@@ -145,10 +145,10 @@ type UrgentLot={lot:string;bin:string;available:number;expiryDate:string|null};
  * before it); expired batches and controlled items are never offered. The server checks permission, released stock, expiry and quantity at
  * every step; its refusal is shown. A step that failed is finished by pressing the button again, it is never repeated.
  */
-export function UrgentIssue({lang}:{lang:"en"|"fr"}){
+export function UrgentIssue({lang,onDone}:{lang:"en"|"fr";onDone?:()=>void}){
  const [open,setOpen]=useState(false);const w=WORDS[lang];
  return <><button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setOpen(true)}><Zap aria-hidden="true"/>{w.urgentIssue}</button>
-  {open&&<UrgentIssueDialog lang={lang} onClose={()=>setOpen(false)}/>}</>;
+  {open&&<UrgentIssueDialog lang={lang} onClose={()=>{setOpen(false);onDone?.();}}/>}</>;
 }
 /**
  * Issues an item at once without a request: reserve, issue, name the receiving unit, then record it. Each step has its own command id, so a repeat

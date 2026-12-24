@@ -19,6 +19,8 @@ export type Wire={
  alsoNeeds?:string[];
  /** Drawn field values shown when the dialog opens, from the selected service row (edit forms). */
  prefill?:(row:WireRow)=>Record<string,string>;
+ /** What the person must still know after the form was saved [EN, FR], from the service's answer; null when nothing is left. */
+ after?:(answer:WireRow)=>[string,string]|null;
 };
 const OFFICE="M22/stores/office/";
 const t=(v:string|undefined)=>(v??"").trim();
@@ -72,6 +74,13 @@ function reg(kind:string,page:string,o:RegOpts={}):Wire{
   return {kind,page,subjectRef:subject||null,subjectId,witnessId:witness||null,fields};
  }};
 }
+/** The two things a return to the supplier may leave to do. Only what the service answered is said. */
+function sentBack(a:WireRow):[string,string]|null{
+ const left:[string,string][]=[];
+ if(a.batchHeld!==true)left.push(["The batch is not held: put it in quarantine.","Le lot n’est pas bloqué : mettez-le en quarantaine."]);
+ if(a.purchaseReturnRecorded!==true)left.push(["The return still has to be recorded on the order.","Le retour doit encore être noté sur la commande."]);
+ return left.length?["Saved. "+left.map(x=>x[0]).join(" "),"Enregistré. "+left.map(x=>x[1]).join(" ")]:null;
+}
 /** Second person signs (accept) or refuses a PENDING register form; the form id comes from the service row. */
 const signForm=(accept:boolean,noteKey:string,noteNeeded:boolean):Wire=>({key:"formId",path:id=>OFFICE+"forms/"+id+"/sign",
  body:v=>noteNeeded&&!t(v[noteKey])?"reason_required":{accept,note:t(v[noteKey])||null}});
@@ -97,7 +106,7 @@ Object.assign(STOCK_WIRES,{
   return {itemPath:"M22/stores/items/"+b.itemId+"/adjustments",lot:b.lot,bin:b.bin,direction:reason==="FOUND"?"INCREASE":"DECREASE",quantity:Number(q),reasonCode:reason,narrative};}},
  /** Approve / reject = the existing checker step (adjustments/{id}/decision): approval posts the ADJUST movement in the same transaction. */
  "adjustments/adjok":{key:"adjustmentId",path:(id:string)=>"M22/stores/adjustments/"+id+"/decision",body:()=>({accept:true})},
- "adjustments/adjno":{key:"adjustmentId",path:(id:string)=>"M22/stores/adjustments/"+id+"/decision",body:(v:Record<string,string>)=>t(v.note)?{accept:false}:"reason_required"},
+ "adjustments/adjno":{key:"adjustmentId",path:(id:string)=>"M22/stores/adjustments/"+id+"/decision",body:(v:Record<string,string>)=>t(v.note)?{accept:false,note:t(v.note).slice(0,500)}:"reason_required"},
  /** New item (POST items): item, profile and reorder levels in one step; no stock. An item of the same name must be confirmed by the person. */
  "items/newitem":{key:null,path:()=>OFFICE+"items",body:(v:Record<string,string>)=>{
   if(!t(v.code)||!t(v.n)||!t(v.unit)||!t(v.cs))return "fields_required";
@@ -131,19 +140,25 @@ Object.assign(STOCK_WIRES,{
 } satisfies Record<string,Wire>);
 Object.assign(STOCK_WIRES,{
  "stock-counts/newcount":reg("COUNT_PLAN","stock-counts",{need:["kind"]}),
- "stock-counts/docount":reg("COUNT_ENTRY","stock-counts",{rowKeys:["countId"]}),
+ /** The count itself: the quantity on the shelf for one batch and bin. The expected quantity is never shown to the person who counts. */
+ "stock-counts/docount":{key:null,path:()=>"",body:(v:Record<string,string>)=>{
+  const b=batchParts(t(v.lot));if(!b.itemId)return "subject_required";
+  const q=t(v.q);if(!/^\d{1,9}$/.test(q))return "fields_required";
+  return {itemPath:"integrations/M22/stock-counts/"+b.itemId,lot:b.lot,bin:b.bin,countedOnHand:Number(q)};}},
  "adjustments/adjclose":reg("ADJUSTMENT_ENQUIRY_CLOSE","adjustments",{need:["note"]}),
  "issue-notes/urgissue":reg("URGENT_ISSUE","issue-notes",{subject:"item",need:["q","why"]}),
  "issue-notes/regular":signForm(true,"n",true),
- "returns/newret":reg("RETURN","returns",{subject:"lot",need:["q","why"]}),
+ "returns/newret":reg("RETURN","returns",{subject:"lot",need:["dept","q","why"]}),
  "batches-and-expiry/balchk":reg("BALANCE_CHECK","batches-and-expiry",{witness:"ph",need:["q"]}),
  /** 07-H16: both hold the batch of the open record (its lot code, always from the service): the service refuses either without it. */
  "batches-and-expiry/quar":reg("QUARANTINE","batches-and-expiry",{rowKeys:["lot"],need:["why"]}),
  "batches-and-expiry/recall":reg("BATCH_RECALL","batches-and-expiry",{rowKeys:["lot"],need:["why"]}),
- "batches-and-expiry/newsret":reg("SUPPLIER_RETURN","batches-and-expiry",{subject:"lot",need:["sup","q","why"]}),
- "supplier-returns/newsret":reg("SUPPLIER_RETURN","supplier-returns",{subject:"lot",need:["sup","q","why"]}),
+ /** The service holds the batch, so nobody can issue it while it waits, and records the purchase return on the order when it finds it. */
+ "batches-and-expiry/newsret":{...reg("SUPPLIER_RETURN","batches-and-expiry",{subject:"lot",need:["sup","q","why"]}),after:sentBack},
+ "supplier-returns/newsret":{...reg("SUPPLIER_RETURN","supplier-returns",{subject:"lot",need:["sup","q","why"]}),after:sentBack},
  "supplier-returns/credit":reg("CREDIT_NOTE","supplier-returns",{need:["cn"]}),
- "receiving-queue/grnno":reg("INSPECTION_FAILED","receiving-queue",{need:["why"]}),
+ /** A failed inspection holds the batch: the quarantine step, so nobody can issue it. */
+ "receiving-queue/grnno":reg("QUARANTINE","receiving-queue",{subject:"lot",need:["why"]}),
  "disposal/dspdone":reg("DESTRUCTION","disposal",{witness:"wit",need:["place"],rowId:"disposalId",rowIdRequired:true}),
  "settings/addcat":reg("CATEGORY","settings",{need:["n"]}),
  "settings/addsub":reg("SUBCATEGORY","settings",{subject:"c",need:["s"]}),
@@ -218,6 +233,21 @@ Object.assign(STOCK_WIRES,{
   return {stockItemId:item,packs,pricePerPackMinor:price,stockItemId2:item2,packs2:item2?packs2:null,pricePerPack2Minor:item2?price2:null,reason:t(v.why),currency:c};}},
 } satisfies Record<string,Wire>);
 
+type Drawn={k:string;en:string;fr:string;type:string;source?:string};
+const BATCH:Drawn={k:"lot",en:"Batch and bin",fr:"Lot et casier",type:"select",source:"batches"};
+const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. To take it off the stock, record a disposal of the type return to supplier; another person approves it.",
+ "Tout le lot est bloqué aussitôt : personne ne peut le sortir. Pour le retirer du stock, enregistrez une élimination de type retour au fournisseur ; une autre personne l’approuve."];
+const KEPT:[string,string]=["This is kept as a note only: it changes no stock, kit, return or adjustment.","Ceci est gardé en note seulement : aucun stock, kit, retour ni ajustement ne change."];
+/** What a form needs to do its work and the drawing leaves out. "replace" stands for the drawn fields, "first" goes before them. */
+export const FORM_FIELDS:Record<string,{replace?:Drawn[];first?:Drawn[];/** What the form does and does not do to the stock [EN, FR]. */note?:[string,string]}>={
+ "stock-counts/docount":{replace:[BATCH,{k:"q",en:"Quantity counted",fr:"Quantité comptée",type:"number"}]},
+ "receiving-queue/grnno":{first:[BATCH]},
+ "stores-and-bins/movebin":{note:KEPT},"kits/kitline":{note:KEPT},"supplier-returns/credit":{note:KEPT},"adjustments/adjclose":{note:KEPT},
+ "transfers/accept":{note:["The stock goes to the bin planned by the sender. Another bin chosen here is kept as a note: move the stock afterwards.","Le stock va dans le casier prévu par l’expéditeur. Un autre casier choisi ici reste en note : déplacez le stock ensuite."]},
+ "returns/newret":{first:[{k:"dept",en:"Returned by (department)",fr:"Rendu par (département)",type:"select",source:"departments"}],
+  note:["This records the return. The stock does not change until the store receives it on this page.","Ceci enregistre le retour. Le stock ne change pas avant sa réception par le magasin sur cette page."]},
+ "supplier-returns/newsret":{note:SENT_BACK},"batches-and-expiry/newsret":{note:SENT_BACK},
+};
 export function wireFor(page:string,formId:string):Wire|undefined{return STOCK_WIRES[page+"/"+formId];}
 
 /** Record id the wire needs, or null when the open record has none (the form then stays Not connected). */

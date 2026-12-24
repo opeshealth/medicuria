@@ -1,3 +1,4 @@
+/** The number pad of the lock page. */
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Icon } from '../components';

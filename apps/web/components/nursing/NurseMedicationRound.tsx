@@ -60,7 +60,7 @@ import css from "./nurse-medication-round.module.css";
 /** Contract PatientOnRound and DoseOnRound: null or absent is shown as a dash. */
 type Place={recordNumber?:string|null;ward?:string|null;bed?:string|null;weight?:string|null};
 type OnRound={lastGivenAt?:string|null;lastGivenLate?:boolean;reason?:string|null;prescriberId?:string|null;pharmacyState?:"AWAITING"|"RELEASED"|"HANDED_OVER"|null;witnessRequired?:boolean|null};
-type Due=Place&OnRound&{doseId:string;patientId:string;orderId?:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean;doseValue?:string|null;unit?:string|null;route?:string|null};
+type Due=Place&OnRound&{doseId:string;patientId:string;encounterId?:string|null;orderId?:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean;doseValue?:string|null;unit?:string|null;route?:string|null};
 /** A signed order of a patient in a bed with no dose to come: no times yet, times ended, or to be given when needed. */
 type NoTimes=Place&{orderId:string;patientId:string;prescriberId:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;frequency:string|null;need:"NO_TIMES"|"TIMES_ENDED"|"AS_NEEDED";lastGivenAt:string|null};
 type Worklist={items:Due[];total:number;overdue:number;withoutTimes?:NoTimes[];withoutTimesTruncated?:boolean};
@@ -365,6 +365,18 @@ export function NurseMedicationRound(){
   setGiven(g=>({...g,[d.doseId]:form.tm}));saved(t("tRecorded"));if(cur&&!moved()){setOpen("");void loadMar(cur);}
  };
  // ---- not given ----
+ /** "Try again later" becomes a nursing task of the stay at that time, so that the next shift sees it too. False when it could not be kept. */
+ const remindLater=async(d:Dose,dueAt:string):Promise<boolean>=>{
+  const encounter=work?.items.find(x=>x.doseId===d.doseId)?.encounterId;if(!encounter||!cur)return false;
+  const read=await nursingCall("GET","policies"),all=read.ok&&Array.isArray(read.data.policies)?(read.data.policies as Record<string,unknown>[]).filter(p=>p?.status==="ACTIVE"):[];
+  // The kind of task is the hospital's list: the only one there is, or the one for medicines. No kind is guessed.
+  const kind=all.length===1?all[0]:all.find(p=>/MEDIC/i.test(String(p.categoryCode)));if(!kind)return false;
+  const key="later|"+d.doseId+"|"+dueAt,what=fill(t("laterTaskText"),{m:d.medicationDisplay??d.medication}).slice(0,200);
+  const r=await nursingCall("POST","encounters/"+encounter.toLowerCase()+"/tasks",{commandId:pending.current[key]??=newCommand(),patientId:cur.toLowerCase(),categorySystem:kind.categorySystem,categoryCode:kind.categoryCode,
+   categoryDisplay:what,description:what,priority:"ROUTINE",dueAt});
+  if(r.ok)delete pending.current[key];
+  return r.ok;
+ };
  const notGiven=(d:Dose,why:string,escalation:string)=>oneAct(()=>recordNotGiven(d,why,escalation));
  const recordNotGiven=async(d:Dose,why:string,escalation:string)=>{
   if(!shownHere(d))return toast(t("tOtherPatient"));
@@ -372,7 +384,12 @@ export function NurseMedicationRound(){
   if(!why)return toast(t("tReason"));
   if(why.startsWith("later:")){
    if(!/^\d{2}:\d{2}$/.test(form.tryAt))return toast(t("tLater"));
-   setLater(l=>({...l,[d.doseId]:form.tryAt}));setOpen("");setMode("");return saved(fill(t("stillDue"),{t:form.tryAt}));
+   const at=nextAt(form.tryAt);
+   if(!at||Date.parse(at)-Date.now()>43_200_000)return toast(t("tLaterPast"));
+   const reminded=await remindLater(d,at);if(moved())return;
+   setLater(l=>({...l,[d.doseId]:form.tryAt}));setOpen("");setMode("");
+   const words=fill(t("stillDue"),{t:form.tryAt});
+   return reminded?saved(words+" "+t("laterTask")):toast(words+" "+t("laterNoTask"));
   }
   const [outcome,reasonCode]=[why.slice(0,why.indexOf(":")),why.slice(why.indexOf(":")+1)];
   const needsEsc=(pick.data?.escalationRequiredOutcomes??[]).includes(outcome);

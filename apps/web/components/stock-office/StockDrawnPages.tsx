@@ -15,15 +15,15 @@
  */
 import {DateInput} from "../ui/DateInput";
 import Link from "next/link";
-import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
-import {ArrowRight,Ban,CircleCheck,ClipboardCheck,Eye,FileText,MessageSquareWarning,OctagonAlert,Plus,Printer,SlidersHorizontal,Thermometer,X,type LucideIcon} from "lucide-react";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {ArrowRight,Ban,Check,CircleCheck,ClipboardCheck,Eye,FileText,MessageSquareWarning,OctagonAlert,Plus,Printer,SlidersHorizontal,Thermometer,X,type LucideIcon} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {commandOnce} from "../../lib/operations/command-once";
 import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,createRequest,newCommandId} from "../../lib/stock-requests/api";
-import {readList} from "./stock-lists";
+import {listRows,readList} from "./stock-lists";
 import {StockPager} from "./StockOfficeShared";
 import {StockItemsOutput} from "./StockItemsOutput";
 import {StockReportTabs} from "./StockReportTabs";
@@ -33,6 +33,7 @@ import {OFFICE_STATUS,officeRefusal} from "../../lib/stock-requests/labels";
 import {Chips,Cols,Empty,Head,Kpis,Line,SearchBox,Table,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {StockShell} from "./StockShell";
+import {UrgentIssue} from "../stores/StockRequestQueue";
 import {StockFormBar,StockFormButton,SupplierSteps} from "./StockDrawnForms";
 import {LifecycleButton,StoresPanel} from "./StockLifecycle";
 import {FinancePostingButton} from "./StockFinancePosting";
@@ -142,11 +143,11 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
    str(r.state) === "IN_TRANSIT" ? pill(lang === "fr" ? "En transit" : "In transit", "warn") : pill(lang === "fr" ? "Reçu" : "Received", "ok")],
   knownChips: [0, 1, 2]},
  returns: {path: "M22/stores/reports/returns-review?limit=100",
-  chipOf: r => [str(r.conditionCode) ? -1 : 1, (num(r.heldQuantity) ?? 0) > 0 ? 3 : -1],
+  chipOf: r => [str(r.conditionCode) || r.waiting === true ? -1 : 1, (num(r.heldQuantity) ?? 0) > 0 ? 3 : -1],
   knownChips: [0, 1, 3],
   cells: (r, w, lang) => [str(r.referenceCode), <span key="i">{str(r.itemId).slice(0, 8)}<small className={css.sub}>{str(r.lot)} · {str(r.bin)}</small></span>,
    str(r.unitRef) || "—", num(r.quantity) ?? "—",
-   (num(r.heldQuantity) ?? 0) > 0 ? pill(lang === "fr" ? "Quarantaine" : "Quarantine", "warn") : pill(str(r.conditionCode) || (lang === "fr" ? "En attente d’inspection" : "Waiting inspection"), "warn")],
+   r.waiting === true ? pill(lang === "fr" ? "À recevoir" : "To be received", "warn") : (num(r.heldQuantity) ?? 0) > 0 ? pill(lang === "fr" ? "Quarantaine" : "Quarantine", "warn") : pill(str(r.conditionCode) || (lang === "fr" ? "En attente d’inspection" : "Waiting inspection"), "warn")],
   detailHref: () => "/workforce/stores/stock-transfer-and-return"},
  "loans-and-consignment": {path: OFFICE + "loans?limit=100",
   chipOf: r => [str(r.status) === "PENDING_APPROVAL" ? 1 : str(r.status) === "OPEN" ? 2 : str(r.status) === "RETURNED" ? 3 : -1,
@@ -537,6 +538,11 @@ const FORM_BUTTON: Partial<Record<StockSpecPage, [string, string]>> = {kits: ["N
 const HEAD_ICON: Partial<Record<StockSpecPage, LucideIcon>> = {"cold-chain": Thermometer, "store-inspections": ClipboardCheck, "quality-complaints": MessageSquareWarning, "recall-and-quarantine": OctagonAlert};
 
 /** One drawn page of the stock office: list, filters, entry form and row actions, set up in CFG. */
+/** One urgent issue that waits for its second person, as a row of the issue notes. An older one, kept in the register only, has no movement number. */
+function urgentRow(r: Row): Row {
+ let f: Row = {}; try { f = typeof r.fields === "string" ? JSON.parse(r.fields) as Row : {}; } catch { /* the row still shows its batch */ }
+ return {formId: r.formId, issueRef: str(f.ref) || str(r.subjectRef), lot: r.subjectRef, unitCode: f.dept, quantity: f.q, lineCount: 1, status: "TO_REGULARISE", stockClasses: [], submittedAt: r.recordedAt};
+}
 export function StockDrawnPage({page}: {page: StockSpecPage}) {
  const [raw] = useShellLanguage(); const lang: Lang = raw === "fr" ? "fr" : "en"; const w = W[lang];
  const spec = STOCK_SPEC[page][lang]; const cfg = CFG[page];
@@ -554,9 +560,11 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   if (deptPage) {
    try {
     if (page === "issue-notes") {
-     const list = await listRequests({scope: "queue"});
+     // An urgent issue waits here until another person regularises it: without its form number nobody could.
+     const [list, urgent] = await Promise.all([listRequests({scope: "queue"}), readRows(OFFICE + "forms?kind=URGENT_ISSUE&state=PENDING&limit=100")]);
+     if (urgent.state !== "ok") { setData(urgent); return; }
      const issued = list.filter(r => r.status === "ISSUED" || r.status === "PART_ISSUED" || r.status === "RECEIVED");
-     setData({state: "ok", rows: issued.map(r => ({requestNo: r.requestNo, issueRef: r.issueRef ?? null, unitCode: r.unitCode, lineCount: r.lineCount, status: r.status, stockClasses: r.stockClasses ?? [], issuedValueMinor: r.issuedValueMinor ?? null, currency: r.currency ?? null, submittedAt: r.submittedAt ?? r.createdAt}))});
+     setData({state: "ok", rows: [...urgent.rows.map(urgentRow), ...issued.map(r => ({requestNo: r.requestNo, issueRef: r.issueRef ?? null, unitCode: r.unitCode, lineCount: r.lineCount, status: r.status, stockClasses: r.stockClasses ?? [], issuedValueMinor: r.issuedValueMinor ?? null, currency: r.currency ?? null, submittedAt: r.submittedAt ?? r.createdAt}))]});
     } else {
      // One read for all lines issued to departments, never one call per request.
      setData(await readRows("M22/stores/issued-lines?limit=100"));
@@ -596,10 +604,10 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  const PER = page === "batch-trace" || page === "stock-ledger" || page === "count-reconciliation" ? 10
   : page === "items" || page === "audit-trail" || page === "supplier-categories" ? 12 : 8, pages = Math.max(1, Math.ceil(shown.length / PER)), at = Math.min(pg, pages);
  const chips = (spec.chips ?? []).map((label, i) => ({key: String(i), label, count: data.state === "ok" && (i === 0 || !cfg?.knownChips || cfg.knownChips.includes(i) || page === "issue-notes" || page === "issued-vs-received") ? (i === 0 ? rows.length : rows.filter(r => chipOfRow(r).includes(i)).length) : undefined}));
- const detailHref = (r: Row) => page === "issue-notes" ? "/workforce/stores/requests/" + str(r.requestNo) : cfg?.detailHref?.(r);
+ const detailHref = (r: Row) => page === "issue-notes" ? r.formId ? undefined : "/workforce/stores/requests/" + str(r.requestNo) : cfg?.detailHref?.(r);
  const openLabel = w.open;
  const cellsFor = (r: Row): ReactNode[] => {
-  if (page === "issue-notes") return [<span key="r"><b>{str(r.issueRef) || str(r.requestNo)}</b><small className={css.sub}>{str(r.requestNo)}</small></span>, str(r.unitCode), num(r.lineCount) ?? "—", r.issuedValueMinor != null ? money(r.issuedValueMinor, r.currency, lang) : lang === "fr" ? "Coût non enregistré" : "Cost not recorded", pill(OFFICE_STATUS[lang][r.status as keyof (typeof OFFICE_STATUS)["en"]] ?? str(r.status))];
+  if (page === "issue-notes") return [<span key="r"><b>{str(r.issueRef) || str(r.requestNo)}</b><small className={css.sub}>{r.formId ? str(r.lot) : str(r.requestNo)}</small></span>, str(r.unitCode), num(r.lineCount) ?? "—", r.issuedValueMinor != null ? money(r.issuedValueMinor, r.currency, lang) : lang === "fr" ? "Coût non enregistré" : "Cost not recorded", r.formId ? pill(lang === "fr" ? "À régulariser" : "To regularise", "warn") : pill(OFFICE_STATUS[lang][r.status as keyof (typeof OFFICE_STATUS)["en"]] ?? str(r.status))];
   if (page === "issued-vs-received") return [<span key="t"><b>{str(r.title)}</b><small className={css.sub}>{str(r.sku)}</small></span>, str(r.requestNo), num(r.issued) ?? "—", num(r.received) ?? "—",
    (num(r.issued) ?? 0) - (num(r.received) ?? 0), statePill((num(r.issued) ?? 0) === (num(r.received) ?? 0) ? w.balanced : w.difference, null)];
   return cfg ? cfg.cells(r, w, lang) : [];
@@ -618,6 +626,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   : spec.actions?.length ? spec.actions.map(a => FORMS[page]
   ? <button key={a} type="button" className={cx("button-secondary", css.btn)} onClick={() => setFormOpen(true)}><HeadIcon aria-hidden="true"/>{a}</button>
   : <span key={a} className={css.line}>{a}</span>)
+  : page === "issue-notes" ? <UrgentIssue lang={lang} onDone={() => setTick(t => t + 1)}/>
   : page === "reports" ? <FinancePostingButton lang={lang} inHead/>
   : FORM_BUTTON[page] ? <button type="button" className={cx("button-primary", css.btn)} onClick={() => setFormOpen(true)}><Plus aria-hidden="true"/>{FORM_BUTTON[page]![lang === "fr" ? 1 : 0]}</button> : undefined;
  return <StockShell>
@@ -655,12 +664,13 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
      })}/>}
    <StockPager page={at} pages={pages} onPage={setPg} lang={lang}/>
   </section>}
-  <StockFormBar page={page} lang={lang} row={sel ?? undefined} onSaved={() => setTick(t => t + 1)}/>
+  <StockFormBar page={page} lang={lang} omit={page === "issue-notes" ? ["urgissue"] : undefined} row={sel ?? undefined} onSaved={() => setTick(t => t + 1)}/>
   {sel && <DetailPanel row={sel} lang={lang} w={w} kind={spec.title} onClose={() => setSel(null)}>
-   {page === "suppliers" ? <SupplierSteps row={sel} lang={lang} onSaved={() => { setSel(null); setTick(t => t + 1); }}/> : <StockFormBar page={page} lang={lang} record row={sel} onSaved={() => setTick(t => t + 1)} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>}
+   {page === "suppliers" ? <SupplierSteps row={sel} lang={lang} onSaved={() => { setSel(null); setTick(t => t + 1); }}/> : <StockFormBar page={page} lang={lang} record omit={page === "issue-notes" && !sel.formId ? ["regular"] : undefined} row={sel} onSaved={() => { if (page === "issue-notes") setSel(null); setTick(t => t + 1); }} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>}
    {page === "items" && sel.retired === true && <p className={css.line} role="status">{(lang === "fr" ? "Article inactif. Motif : " : "Item out of use. Reason: ") + str(sel.retiredReason)}</p>}
    {page === "items" && str(sel.itemId) && <div className={css.actions}><LifecycleButton kind="items" refId={str(sel.itemId)} name={str(sel.title)} retired={sel.retired === true} lang={lang} onDone={() => { setSel(null); setTick(t => t + 1); }}/></div>}
    {page === "stores-and-bins" && str(sel.bin) && <div className={css.actions}><LifecycleButton kind="bins" refId={str(sel.bin)} name={str(sel.bin)} retired={sel.retired === true} lang={lang} onDone={() => { setSel(null); setTick(t => t + 1); }}/></div>}
+   {page === "returns" && sel.waiting === true && <ReceiveReturn key={str(sel.formId)} row={sel} lang={lang} onDone={() => { setSel(null); setTick(t => t + 1); }}/>}
    {page === "returns" && str(sel.movementId) && <ReturnActions movementId={str(sel.movementId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "loans-and-consignment" && <LoanActions row={sel} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "donations" && str(sel.status) === "RECEIVED" && <DecisionButtons label={lang === "fr" ? "Approuver le don" : "Approve donation"} path={OFFICE + "donations/" + str(sel.donationId) + "/decision"} lang={lang} onDone={() => setTick(t => t + 1)}/>}
@@ -771,6 +781,40 @@ function ColdChainChart({rows, lang}: {rows: Row[]; lang: Lang}) {
    return <div key={unit}><p className={css.line}><b>{unit}</b></p><Cols label={(fr ? "Relevés, " : "Readings, ") + unit} data={data}/></div>;
   })}
  </section>;
+}
+/**
+ * The store receives a department's return: the goods come into the stock, held, and the condition found is recorded. Each step has its own
+ * command, so pressing again after a failure finishes the same return and never receives it twice.
+ */
+function ReceiveReturn({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => void}) {
+ const fr = lang === "fr", ref = str(row.referenceCode), itemId = str(row.itemId);
+ const [cond, setCond] = useState(""); const [busy, setBusy] = useState(false); const [problem, setProblem] = useState<string | null>(null);
+ const [moved, setMoved] = useState(false); const [ids] = useState(() => ({move: uuidV4(), custody: uuidV4()})); const version = useRef<number | null>(null);
+ async function receive() {
+  setBusy(true); setProblem(null);
+  try {
+   if (!moved) {
+    // The version is kept only while no answer came: the same command must then be sent again unchanged.
+    version.current ??= (await call<{version: number}>("M22/items/" + itemId)).version;
+    try { await post("M22/items/" + itemId + "/movements", {movement: "RETURN", lot: str(row.lot), bin: str(row.bin), quantity: num(row.quantity), referenceCode: ref, expectedVersion: version.current, commandId: ids.move}); }
+    catch (e) { if (e instanceof OperationsError && e.status >= 400 && e.status < 500 && e.status !== 401) version.current = null; throw e; }
+    setMoved(true);
+   }
+   const movement = (await listRows(OFFICE + "ledger?limit=100", ref)).find(r => r.referenceCode === ref && r.movement === "RETURN");
+   if (!movement) throw new OperationsError("not_found", 404);
+   await post("M22/stores/movements/" + str(movement.movementId) + "/custody", {unitRef: str(row.unitRef), conditionCode: cond, note: str(row.reason).slice(0, 500) || null, commandId: ids.custody});
+   onDone();
+  } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); }
+ }
+ return <div>
+  {str(row.reason) && <p className={css.line}>{(fr ? "Motif : " : "Reason: ") + str(row.reason)}</p>}
+  {problem && <p className={css.crit} role="alert">{moved ? (fr ? "Le retour est reçu ; son état n’est pas encore enregistré. Appuyez de nouveau pour terminer. " : "The return is received; its condition is not recorded yet. Press again to finish. ") : ""}
+   {problem === "return_provenance_required" ? (fr ? `Rien n’est reçu : une autre personne doit d’abord confirmer la preuve de ce retour, avec la référence ${ref}. ` : `Nothing is received: another person must first confirm the evidence of this return, with the reference ${ref}. `) : officeRefusal(lang, problem)}
+   {problem === "return_provenance_required" && <Link className={css.link} href="/workforce/stores/stock-transfer-and-return">{fr ? "Ouvrir les preuves" : "Open evidence"}</Link>}</p>}
+  <div className={css.fields}>
+   <label>{fr ? "État constaté" : "Condition found"}<select className={css.select} value={cond} disabled={busy} onChange={e => setCond(e.target.value)}><option value="">{fr ? "Choisir…" : "Choose…"}</option>{RETURN_CONDITION.map(c => <option key={c[0]} value={c[0]}>{c[fr ? 2 : 1]}</option>)}</select></label>
+   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy || !cond} onClick={() => void receive()}><Check aria-hidden="true"/>{moved ? (fr ? "Terminer la réception" : "Finish receiving") : (fr ? "Recevoir" : "Receive")}</button>
+  </div></div>;
 }
 /** Checks a return from a ward: condition, and back to stock or not. */
 function ReturnActions({movementId, lang, onDone}: {movementId: string; lang: Lang; onDone: () => void}) {

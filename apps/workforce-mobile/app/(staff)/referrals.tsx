@@ -9,7 +9,7 @@ import { AppText, Badge, Card, ListRow, RowAction, StateView, Watermark } from '
 import { currentRequestLanguage } from '../../src/api/client';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { Chip, SectionTitle } from '../../src/g8/ui';
+import { Chip, SectionTitle } from '../../src/doctor/ui';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { referralPage, type Referral, type ReferralStatus } from '../../src/referrals/api';
 import { referralError, useReferralText, type ReferralText } from '../../src/referrals/text';

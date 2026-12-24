@@ -73,6 +73,7 @@ final class ObservationGovernancePgIntegrationTest {
   refused("command_id_reused",()->s.propose(maker,cmd,range(PolicyKind.CRITICAL,"0","300"),now));
   assertEquals(0,svc(maker).active(tenant,fac,"code-x","unit-x").size(),"PROPOSED policies are never evaluated");
   refused("proposal_pending",()->s.propose(maker,UUID.randomUUID(),range(PolicyKind.PLAUSIBILITY,"1","299"),now));
+  assertEquals(List.of(p.id()),s.waiting(maker).stream().map(ObservationGovernanceJdbc.Policy::policyId).toList(),"what waits is found without knowing its code");
   refused("maker_checker",()->s.activate(maker,p.id(),"self",now));
   var noCap=who(tenant,fac,Set.of("observation:policy_propose"));
   refused("permission_denied",()->svc(noCap).activate(noCap,p.id(),"x",now));

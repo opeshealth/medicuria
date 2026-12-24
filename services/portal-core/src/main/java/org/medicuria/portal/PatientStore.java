@@ -72,6 +72,8 @@ public class PatientStore {
    if(statementText==null||statementText.strip().length()<3||statementText.length()>2000)throw new Problem("invalid_text");
   }
  }
+ /** Null when the reference is not a scheduling booking (an older entry typed by hand). */
+ private static UUID uuid(Object ref){try{return ref==null?null:UUID.fromString(ref.toString());}catch(IllegalArgumentException e){return null;}}
  static String text(String s,int max){
   if(s==null||s.strip().isEmpty()||s.length()>max)throw new Problem("invalid_text");
   return s;
@@ -157,8 +159,8 @@ public class PatientStore {
       case SCOPE_MESSAGES->count("SELECT count(*) FROM medicuria_portal.messages m JOIN medicuria_portal.message_threads t ON "+
         "t.id=m.thread_id AND t.cell_id=m.cell_id AND t.facility_id=m.facility_id WHERE m.cell_id=? AND m.facility_id=? "+
         "AND t.subject_ref=? AND m.sender_kind='STAFF' AND m.read_at IS NULL",a,sub);
-      case SCOPE_RECORD->count("SELECT count(*) FROM medicuria_portal.result_releases WHERE cell_id=? AND facility_id=? "+
-        "AND subject_ref=? AND status='RELEASED'",a,sub);
+      case SCOPE_RECORD->jdbc.queryForObject("SELECT count(*) FROM medicuria_portal.result_releases WHERE cell_id=? AND facility_id=? "+
+        "AND subject_ref=? AND status='RELEASED' AND updated_at<=?",Long.class,a.cell(),a.facility(),sub,store.shownUntil(a));
       default->count("SELECT count(*) FROM medicuria_portal.correction_requests WHERE cell_id=? AND facility_id=? "+
         "AND subject_ref=? AND status='OPEN'",a,sub);
      };
@@ -187,30 +189,62 @@ public class PatientStore {
   return n==null?0:n;
  }
 
- // ---- S02 health record: released references with provenance; content source is a separate authority
+ // ---- S02 health record: what staff released. Titles and pages come from the document archive, always after the portal's own access check.
+ private static final String DOCUMENT="m31-document:";
  public Map<String,Object> record(PatientSession s,UUID requested){
   Actor a=actor(s);
-  return store.scoped(a,()->{
+  Map<String,Object> out=store.scoped(a,()->{
    UUID sub=authorize(s,a,requested,SCOPE_RECORD,null,true);
-   Map<String,Object> out=new LinkedHashMap<>();
-   out.put("subject",sub.toString());
-   out.put("items",jsonRows("SELECT jsonb_build_object('releaseId',id,'resourceRef',resource_ref,'releasedAt',updated_at)::text "+
+   Map<String,Object> m=new LinkedHashMap<>();
+   m.put("subject",sub.toString());
+   m.put("items",jsonRows("SELECT jsonb_build_object('releaseId',id,'resourceRef',resource_ref,'releasedAt',updated_at)::text "+
     "FROM medicuria_portal.result_releases WHERE cell_id=? AND facility_id=? AND subject_ref=? AND status='RELEASED' "+
-    "ORDER BY updated_at DESC,id LIMIT 100",a.cell(),a.facility(),sub));
-   out.put("contentSource","not_connected");
-   return out;
+    "AND updated_at<=? ORDER BY updated_at DESC,id LIMIT 100",a.cell(),a.facility(),sub,store.shownUntil(a)));
+   m.put("contentSource","not_connected");
+   return m;
   });
+  title(a,out);
+  return out;
  }
+ /** Adds the documents' titles. When the archive does not answer, the list is still shown and says that the titles are missing. */
+ private void title(Actor a,Map<String,Object> out){
+  @SuppressWarnings("unchecked") var items=(List<Map<String,Object>>)(List<?>)out.get("items");
+  if(items.stream().noneMatch(i->String.valueOf(i.get("resourceRef")).startsWith(DOCUMENT)))return;
+  try{
+   Map<String,Object> titles=new HashMap<>();
+   for(var d:documents.signed(a.cell(),a.facility(),UUID.fromString((String)out.get("subject"))))titles.put(DOCUMENT+d.get("itemId"),d.get("title"));
+   for(var i:items){Object t=titles.get(String.valueOf(i.get("resourceRef")));if(t!=null)i.put("title",t);}
+   out.put("contentSource","documents");
+  }catch(Problem p){if(!"document_store_not_configured".equals(p.code()))out.put("contentSource","unavailable");}
+ }
+ /**
+  * Opens one released item. The page is fetched outside the transaction, then the access is checked again and the opening recorded before anything is
+  * handed over: a consent or release withdrawn in between still stops it, and no page is shown without its audit record.
+  */
  public Map<String,Object> openRecord(PatientSession s,UUID requested,String resource){
   Actor a=actor(s);
   ref(resource);
+  UUID sub=store.scoped(a,()->authorize(s,a,requested,SCOPE_RECORD,resource,true));
+  Map<String,Object> page=page(a,sub,resource);
   return store.scoped(a,()->{
-   UUID sub=authorize(s,a,requested,SCOPE_RECORD,resource,true);
+   authorize(s,a,requested,SCOPE_RECORD,resource,true);
+   var release=jdbc.queryForMap("SELECT id,version FROM medicuria_portal.result_releases WHERE cell_id=? AND facility_id=? AND subject_ref=? AND resource_ref=? AND status='RELEASED'",
+    a.cell(),a.facility(),sub,resource);
+   store.event(a,UUID.randomUUID(),"release",(UUID)release.get("id"),"OPENED",((Number)release.get("version")).longValue(),Map.of("subjectRef",sub.toString(),"contentShown",!page.isEmpty()));
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("subject",sub.toString());out.put("resourceRef",resource);out.put("released",true);
-   out.put("contentSource","not_connected");
+   out.put("contentSource",page.isEmpty()?"not_connected":"documents");
+   for(String k:List.of("title","language","signedAt","html"))if(page.get(k)!=null)out.put(k,page.get(k));
    return out;
   });
+ }
+ /** Empty when this hospital has no link to the archive, or the item is not an archived document. An archive that does not answer is a Problem. */
+ private Map<String,Object> page(Actor a,UUID subject,String resource){
+  if(!resource.startsWith(DOCUMENT))return Map.of();
+  UUID id=uuid(resource.substring(DOCUMENT.length()));
+  if(id==null)return Map.of();
+  try{return documents.signed(a.cell(),a.facility(),subject,id);}
+  catch(Problem p){if("document_store_not_configured".equals(p.code()))return Map.of();throw p;}
  }
 
  // ---- S03 / S04 appointments
@@ -223,7 +257,12 @@ public class PatientStore {
   });
  }
  // ---- configured choices for the patient forms: the same access check as the screen that uses them
- public List<String> services(PatientSession s,UUID requested){return choices(s,requested,SCOPE_APPOINTMENTS,"SERVICE");}
+ /** Empty while the hospital takes no requests from patients: the form then has nothing to choose. */
+ public List<String> services(PatientSession s,UUID requested){
+  List<String> open=choices(s,requested,SCOPE_APPOINTMENTS,"SERVICE");
+  return store.scoped(actor(s),()->requestsOpen(actor(s)))?open:List.of();
+ }
+ private boolean requestsOpen(Actor a){return Boolean.TRUE.equals(store.setting(a,"m18.patientAppointmentRequests"));}
  public List<String> teams(PatientSession s,UUID requested){return choices(s,requested,SCOPE_MESSAGES,"TEAM");}
  private List<String> choices(PatientSession s,UUID requested,String scope,String kind){
   Actor a=actor(s);
@@ -242,6 +281,7 @@ public class PatientStore {
   if(r==null)throw new Problem("invalid_appointment");
   return store.command(a,key,"PATIENT_APPOINTMENT",r,()->{
    UUID sub=authorize(s,a,r.subject(),SCOPE_APPOINTMENTS,null,false);
+   if(!requestsOpen(a))throw new Problem("appointment_requests_off");
    if(!store.configured(a,"SERVICE",r.serviceCode()))throw new Problem("service_not_configured");
    if(!r.windowEnd().isAfter(clock.instant()))throw new Problem("window_in_past");
    UUID id=UUID.randomUUID();
@@ -280,10 +320,24 @@ public class PatientStore {
   Instant close=java.time.OffsetDateTime.parse(String.valueOf(m.get("checkinClosesAt"))).toInstant();
   return !now.isBefore(open)&&now.isBefore(close);
  }
- /** The patient cancels a request or a confirmed appointment, with a reason. */
+ private volatile BookingCancelSource bookings=BookingCancelSource.NOT_CONNECTED;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void bookingCancelSource(BookingCancelSource source){if(source!=null)this.bookings=source;}
+ /**
+  * The patient cancels a request or a confirmed appointment, with a reason. The booking behind a confirmed one is cancelled at scheduling first: the
+  * patient is told "cancelled" only when the place is really free. If the portal's own step is lost after that, a retry finds the booking cancelled.
+  */
  public Reply cancelAppointment(PatientSession s,UUID key,UUID requested,UUID id,Cancel c){
   Actor a=actor(s);
   if(c==null)throw new Problem("invalid_reason");
+  UUID[] booked=store.scoped(a,()->{
+   UUID sub=authorize(s,a,requested,SCOPE_APPOINTMENTS,null,false);
+   var r=owned("appointment_requests",a,id,sub);
+   if(!"CONFIRMED".equals(r.get("status"))||((Number)r.get("version")).longValue()!=c.expectedVersion())return new UUID[0];
+   UUID ref=uuid(r.get("appointment_ref"));
+   return ref==null?new UUID[0]:new UUID[]{sub,ref};
+  });
+  if(booked.length==2)bookings.cancel(a.cell(),a.facility(),booked[0],booked[1]);
   return store.command(a,key,"PATIENT_CANCEL_APPOINTMENT",List.of(id,c),()->{
    UUID sub=authorize(s,a,requested,SCOPE_APPOINTMENTS,null,false);
    var r=owned("appointment_requests",a,id,sub);
@@ -671,7 +725,7 @@ public class PatientStore {
     "ORDER BY updated_at DESC LIMIT 50",a.cell(),a.facility(),sub));
    parts.put(SCOPE_RECORD,sub->jsonRows("SELECT jsonb_build_object('id','REL-'||id,'kind','RESULT_RELEASED','targetId',id,'text',resource_ref,"+
     "'priority','ROUTINE','at',updated_at)::text FROM medicuria_portal.result_releases WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
-    "AND status='RELEASED' ORDER BY updated_at DESC LIMIT 50",a.cell(),a.facility(),sub));
+    "AND status='RELEASED' AND updated_at<=? ORDER BY updated_at DESC LIMIT 50",a.cell(),a.facility(),sub,store.shownUntil(a)));
    parts.put(SCOPE_CORRECTIONS,sub->jsonRows("SELECT jsonb_build_object('id','COR-'||id,'kind','CORRECTION_'||status,'targetId',id,'text',target_ref,"+
     "'priority','ROUTINE','at',resolved_at)::text FROM medicuria_portal.correction_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
     "AND resolved_at IS NOT NULL ORDER BY resolved_at DESC LIMIT 50",a.cell(),a.facility(),sub));
@@ -1031,10 +1085,11 @@ public class PatientStore {
   String br=u.contains("Edg/")?"Edge":u.contains("OPR/")?"Opera":u.contains("Chrome/")?"Chrome":u.contains("Firefox/")?"Firefox":u.contains("Safari/")?"Safari":"Browser";
   return br+" · "+os;
  }
- /** Records the session on each request and refuses one the patient signed out. Runs in its own scoped transaction. */
+ /** Records the session on each request and refuses one the patient signed out, and everybody while the hospital has closed the portal. Runs in its own scoped transaction. */
  public void touchSession(PatientSession s,String hash,String device){
   Actor a=actor(s);
   store.scoped(a,()->{
+   if(!Boolean.TRUE.equals(store.setting(a,"m18.portalOpen")))throw new Problem("portal_closed");
    var ended=jdbc.queryForList("SELECT 1 FROM medicuria_portal.patient_sessions WHERE cell_id=? AND facility_id=? AND account_id=? AND session_hash=? AND ended_at IS NOT NULL",
     a.cell(),a.facility(),s.accountId(),hash);
    if(!ended.isEmpty())throw new Problem("patient_identity_unverified");

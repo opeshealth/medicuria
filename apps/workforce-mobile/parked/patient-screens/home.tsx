@@ -5,11 +5,11 @@ import { AppText, Badge, Button, Card, Icon, PresencePill, Screen } from '../../
 import type { IconName } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, monoFont, radius, space } from '../../src/theme';
-import { acceptTransfer, getMyRoom, getMyTicket } from '../../src/patient/api';
-import { pillState, useAnnounce, usePoll, useT } from '../../src/patient/hooks';
-import { setLastRoom } from '../../src/patient/store';
-import { getPublicTicket, publicSteps, type PublicTicket, type StepState } from '../../src/patient/publicTicket';
-import type { RoomInfo, Ticket } from '../../src/patient/types';
+import { acceptTransfer, getMyRoom, getMyTicket } from '../patient-code/shared/api';
+import { pillState, useAnnounce, usePoll, useT } from '../patient-code/shared/hooks';
+import { setLastRoom } from '../patient-code/shared/store';
+import { getPublicTicket, publicSteps, type PublicTicket, type StepState } from '../patient-code/shared/publicTicket';
+import type { RoomInfo, Ticket } from '../patient-code/shared/types';
 import { staffHome, useSession } from '../../src/shell';
 import { useDemo } from '../../src/demo/useDemo';
 import { demoPatientSignIn, demoStaffSignIn } from '../../src/demo/api';

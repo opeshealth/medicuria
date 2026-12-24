@@ -149,6 +149,8 @@ export function ActionFail({failure,onReload}:{failure:Failure|null;onReload?:()
   {failure.code==="stale_version"&&onReload&&<button type="button" className="button-secondary b" onClick={onReload}><span>{t("c.reload")}</span></button>}</div>;
 }
 const ERR:Record<string,[string,string]>={
+ payment_file_off:["Payment files of this kind are switched off in the payroll settings.","Les fichiers de paiement de ce type sont désactivés dans les réglages de la paie."],
+ run_takes_stopped_debt:["An advance or deduction in this run was stopped after it was calculated. Refuse the run and calculate it again.","Une avance ou une retenue de cette paie a été arrêtée après le calcul. Refusez la paie et recalculez-la."],
  stale_version:["This record changed. Reload it and try again.","Cette fiche a changé. Rechargez-la et réessayez."],
  approver_must_be_independent:["Another person must approve: nobody approves their own work.","Une autre personne doit approuver : personne n’approuve son propre travail."],
  reason_required:["A reason is needed.","Un motif est nécessaire."],

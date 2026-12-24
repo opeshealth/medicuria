@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText } from '../../src/components';
 import { space } from '../../src/theme';
-import { KButton, KField, KMessage, KPanel, KScreen, KTabs, useKit } from '../../src/g7/kit';
+import { KButton, KField, KMessage, KPanel, KScreen, KTabs, useKit } from '../../src/console/kit';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { codeWord, incidentDeclare, incidentList, oneSend, SEVERITIES, type ItIncident } from '../../src/admin/api';
 import { failText, Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';
@@ -16,12 +16,12 @@ type Filter = 'ACTIVE' | 'RESOLVED';
 const S = {
   en: {
     eyebrow: 'Reliability', title: 'IT incidents', active: 'Active', resolved: 'Resolved', loading: 'Loading…', empty: 'No incidents.',
-    open: 'Opens the incident', overdue: 'Acknowledgement overdue', declare: 'Declare an IT incident', name: 'Title', impact: 'Impact on the hospital',
+    open: 'Opens the incident', overdue: 'Acknowledgement overdue', declareTitle: 'Declare an IT incident', declare: 'Declare', name: 'Title', impact: 'Impact on the hospital',
     severity: 'Severity', send: 'Declare incident', cancel: 'Cancel', declared: 'Incident declared.',
   },
   fr: {
     eyebrow: 'Fiabilité', title: 'Incidents informatiques', active: 'En cours', resolved: 'Résolus', loading: 'Chargement…', empty: 'Aucun incident.',
-    open: 'Ouvre l’incident', overdue: 'Acquittement en retard', declare: 'Déclarer un incident informatique', name: 'Titre', impact: 'Impact sur l’hôpital',
+    open: 'Ouvre l’incident', overdue: 'Acquittement en retard', declareTitle: 'Déclarer un incident informatique', declare: 'Déclarer', name: 'Titre', impact: 'Impact sur l’hôpital',
     severity: 'Gravité', send: 'Déclarer l’incident', cancel: 'Annuler', declared: 'Incident déclaré.',
   },
 };
@@ -64,7 +64,7 @@ export default function AdminIncidents() {
       <Heading k={k} eyebrow={s.eyebrow} title={s.title} />
       {canManage && !form ? <KButton k={k} kind="alarm" label={s.declare} onPress={() => { setForm(true); setMsg(null); }} height={48} /> : null}
       {canManage && form ? (
-        <KPanel k={k} label={s.declare}>
+        <KPanel k={k} label={s.declareTitle}>
           <KField k={k} label={s.name} value={title} onChangeText={setTitle} maxLength={200} />
           <KField k={k} label={s.impact} value={impact} onChangeText={setImpact} maxLength={500} multiline />
           <AppText variant="secondary" color={k.soft}>{s.severity}</AppText>

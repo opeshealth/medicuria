@@ -10,7 +10,6 @@ import { MEDICURIA } from '../medicuria/config';
 import { followHospitalZone } from './zone';
 import { NO_IDENTITY, parseIdentity, type HospitalIdentity } from './parse';
 
-export type { HospitalIdentity } from './parse';
 const KEY = 'hospital-identity';
 const FRESH_MS = 5 * 60_000;
 const kv = Platform.OS === 'web' ? null : createFileKv('medicuria-hospital');
@@ -20,6 +19,7 @@ let reading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 const set = (v: HospitalIdentity) => { current = v; listeners.forEach((l) => l()); };
 
+/** Shows the kept copy first, then asks the hospital for its name and seal. */
 async function read(): Promise<void> {
   if (!current.configured) {
     const saved = await kv?.getItem(KEY).catch(() => null);

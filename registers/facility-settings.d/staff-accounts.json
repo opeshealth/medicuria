@@ -57,7 +57,7 @@
   "screenId": "M33-S01",
   "permission": "m33:read",
   "effect": "next_request",
-  "basis": "Owner decision, 22 December 2026: the administrator adds and Human Resources approve. The kind of approver is stamped on each request, so a later change does not touch what already waits. Nobody approves an account they prepared or their own: that is a rule, not a setting.",
+  "basis": "Owner decision, 22 December 2026: the administrator adds and Human Resources approve. The kind of approver is stamped on each request, so a later change does not touch what already waits. Nobody approves an account they prepared or their own: that is a rule, not a setting. It also decides who approves a reactivation, a change of job, a role, a request for extra access and a clinical privilege (access_decisions_v1.sql).",
   "table": "medicuria_signin.settings.staff_account_approver",
   "state": "working",
   "clinical": false

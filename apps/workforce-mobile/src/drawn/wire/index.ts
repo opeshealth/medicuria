@@ -1,3 +1,4 @@
+/** Joins every drawn page to the hospital's services. Each group of desks has its own folder here. */
 import type { FormWire, HomeWire, OpenWire, ScreenWire, Wire, DocWire, MissingWire } from './types';
 import * as reception from './reception';
 import * as shared from './shared';

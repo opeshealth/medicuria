@@ -62,7 +62,7 @@ const TABLE: Record<string, Rights> = {
   'w-it-incidents': { page: WATCH, rest: REPAIR, Resolve: ['m40:incident_verify'] },
   'w-backups': { page: ['m40:backup_read'], 'Ask for a restore test': ['m40:restore_request'] },
   'w-audit-search': { page: ['m34:search'] },
-  'w-adm-access': { page: [STAFF], rest: [AGREE], 'Clinical privilege': [`${KEEP}+${STAFF}`] },
+  'w-adm-access': { page: [STAFF], rest: [AGREE], 'Clinical privilege': [`${KEEP}+${STAFF}`], 'Review an emergency access': ['m33:read'] },
   'w-adm-system': { page: WATCH, rest: REPAIR, 'Print interruption log': WATCH },
 };
 

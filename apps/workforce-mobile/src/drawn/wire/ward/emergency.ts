@@ -4,13 +4,14 @@ import { mx, seg } from '../../../medicuria/gateway';
 import { casualtyBoard, KIND_TEXT, KINDS, LEVEL_TEXT, sexText, statusChange, statusGet, TAG_TEXT, DISPOSITION_TEXT, type EmergencyKind, type EmergencyLevel } from '../../../emergency/api';
 import { getStaffDirectory } from '../../../ward/api';
 import type { Bi } from '../../spec';
-import { doc, int, people, profile, rawOf, rows, say, sent, str, words, type Raw } from '../doctor/common';
+import { doc, int, missing, people, profile, rawOf, rows, say, sent, str, words, type Raw } from '../doctor/common';
 import { recordNo } from '../shared/common';
 import type { Ctx, Figure, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
 import { join, num, showDateTime, showTime, stepKey } from '../util';
-import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
+import { VITAL_LIMITS as LIMIT } from '../../../triage/vitalLimits';
 import { arrivedAt, asked, assess, hourOrDay, orNone, pair, post, pressure, pressureProblem, queue, ranges, readingName, readings, readingValue, refused, T, YES_NO } from './common';
 import { BEFORE, caseOf, caseRows, priorityOptions, sendToDoctor, signedOnes, startTriage, statusOf, triageList, VITALS_PAGE } from './nurse';
+import { incidentReport, RESULT, resuscitationRecord } from './papers';
 import { lines } from './ward';
 
 const E = `${T}/emergency`;
@@ -170,7 +171,6 @@ const stageIn = (...s: string[]) => (row: WireRow) => s.includes(str(rawOf(row).
 
 // ---------------------------------------------------------------- resuscitation
 
-const RESULT: Record<string, Bi> = { STABILISED: 'Stable', TRANSFERRED_THEATRE_OR_ICU: 'To theatre or intensive care|Vers le bloc ou la réanimation', DIED: 'Died|Décédé' };
 const isRunning = (row: WireRow) => !!rawOf(row).running;
 async function resus(ctx: Ctx): Promise<WireRow[]> {
   const list = await resuscitations(), [who, staff] = await Promise.all([people(list.map((x) => x.patientId), ctx), orNone(getStaffDirectory(), [])]);
@@ -283,7 +283,9 @@ const observed = (x: Here) => !x.board?.outcome && (x.board?.stage === 'OBSERVAT
 export const EMERGENCY: ScreenMap = {
   'w-waiting-casualties': {
     list: { empty: 'No casualty is waiting.|Aucune victime n’attend.', load: async (ctx) => (await caseRows(await stillHere((await queue()).filter(waitingCasualty)), ctx)).map((r) => ({ ...r, status: statusOf(rawOf(r).stage) })) },
-    actions: { 'New casualty': newCasualty }, rowActions: { 'Assess now': { ...assessNow, when: stageIn(...BEFORE) }, 'Open full profile|Ouvrir le dossier': profile },
+    actions: { 'New casualty': newCasualty }, rowActions: { 'Assess now': { ...assessNow, when: stageIn(...BEFORE) }, 'Open full profile|Ouvrir le dossier': profile, 'Resuscitation record': resuscitationRecord,
+      'Wristband label': missing('A wristband carries a code to scan, which this phone cannot print yet. Print it on the hospital computer.|Un bracelet porte un code à scanner, que ce téléphone ne peut pas encore imprimer. Imprimez-le sur l’ordinateur de l’hôpital.'),
+      'Transfer note': missing('This patient has no bed yet, so there is no transfer to print. Record where they go on the page “Emergency patients”.|Ce patient n’a pas encore de lit : il n’y a pas de transfert à imprimer. Notez sa destination à la page « Patients aux urgences ».') },
   },
   'w-resuscitation': {
     list: { load: resus, empty: 'No resuscitation today.|Aucune réanimation aujourd’hui.' }, actions: { 'Start a resuscitation|Démarrer une réanimation': startResus },
@@ -308,7 +310,7 @@ export const EMERGENCY: ScreenMap = {
   },
   'w-er-mass': {
     list: { load: casualties, empty: 'No casualty is tagged for this incident.|Aucune victime étiquetée pour cet événement.' }, figures: massFigures,
-    actions: { 'Declare incident alert': alertForm, 'Declare mass casualty': massForm,
+    actions: { 'Declare incident alert': alertForm, 'Declare mass casualty': massForm, 'Print incident report': incidentReport,
       'Print casualty list': doc(async (ctx) => { const r = await casualties(ctx); return { facts: [['Casualties|Victimes', r.length]], head: ['Tag|Étiquette', 'Sex|Sexe', 'Priority|Priorité', 'Place|Lieu', 'Description'],
         lines: r.map((x) => { const c = x.raw as Awaited<ReturnType<typeof casualtyBoard>>['casualties'][number]; return [c.tag, sexText(c.sex, ctx.lang), say(x.status!.label, ctx), DISPOSITION_TEXT[ctx.lang][c.disposition], c.description ?? '']; }) }; }) },
   },

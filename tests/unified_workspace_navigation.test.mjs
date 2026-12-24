@@ -262,7 +262,12 @@ test("the clinical workspace opens clean: no row of sibling screen links above t
 // the person's name over the job title, Help at the foot. Sections are labels only: every group of the menu is still listed.
 const nav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/role-nav.json"),"utf8"));
 const jobNav=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/job-nav.json"),"utf8"));
-const allAvailable=()=>Object.fromEntries([...catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"]),["programmes","available"]]);
+// Lines added on 24 December 2026 because a job had a step to do and no way to it: the right each one needs, and the menus that have it.
+const RIGHT_LINES={"M25.request":["Transport requests",["R01","R02","R03","R04","R05","R06","R07","R08","R20","R57"]],"M03.emergency":["Emergency",["R01","R02","R06","R07","R20","R40"]],
+ "M06.limits":["Alert limits",["R40"]],"M18.read":["Patient portal",["R37"]],"M23.report":["Report a fault",["R06","R07","R57"]]};
+const allAvailable=()=>Object.fromEntries([...catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"]),["programmes","available"],
+ // Finer rights a drawn line can name as its area (module-status.mjs).
+ ...["M34.exports","M34.holds","pharmacy.adminRequests","gov.confirmEntry",...Object.keys(RIGHT_LINES)].map(id=>[id,"available"])]);
 const sectionLabels=rail=>[...rail.matchAll(/<div data-menu-section="[^"]*"[^>]*><p class="sideLabel">([^<]*)<\/p>/g)].map(m=>m[1]);
 const menuLabels=rail=>[...(rail.match(/<div data-role-menu[\s\S]*$/)?.[0]??"").matchAll(/<li><a[^>]*><svg[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1].replaceAll("&#x27;","'").replaceAll("&amp;","&"));
 // Updated 2026-12-13 (owner: sidebars "exactly as drawn"): a job with a drawing shows only the drawn sections, items and order (role-nav.json "drawn");
@@ -284,13 +289,13 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  }
  // The owner's nurse drawing, word for word: Reports in My department, Help, then Stock requests below Help.
  const nurseRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R06"}}));
- assert.deepEqual(drawnItems(nurseRail),["Triage queue","Vital signs","Doctor's orders","Samples","Inpatients","Medication round","Ward round","Patients","Clinical documents","My workday","Tasks","Handover","Incidents","Team & roster","Reports","Stock requests"]);
+ assert.deepEqual(drawnItems(nurseRail),["Triage queue","Vital signs","Doctor's orders","Samples","Inpatients","Medication round","Ward round","Patients","Clinical documents","Emergency","Transport requests","My workday","Tasks","Handover","Incidents","Team & roster","Reports","Report a fault","Stock requests"]);
  assert.ok(nurseRail.indexOf("data-shell-help")<nurseRail.indexOf("data-drawn-after"),"Stock requests is drawn below Help");
  assert.match(nurseRail,/href="\/workforce\/patients\/patient-search"/,"drawn Patients opens patient search");
  // The owner's doctor drawing, word for word.
  const doctorRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"R01"}}));
  assert.deepEqual(sectionLabels(doctorRail),["OPD · Outpatients","IPD · Inpatients","All patients","My department"]);
- assert.deepEqual(drawnItems(doctorRail),["Patient queue","Consultations","Appointments","Follow-ups","Inpatients","Ward & beds","Results inbox","Patients","Orders & prescriptions","Referrals","Clinical documents","My workday","Tasks","Team & roster","Reports","Handover","Incidents","Stock requests"]);
+ assert.deepEqual(drawnItems(doctorRail),["Patient queue","Consultations","Appointments","Follow-ups","Inpatients","Ward & beds","Results inbox","Patients","Orders & prescriptions","Referrals","Clinical documents","Emergency","Transport requests","My workday","Tasks","Team & roster","Reports","Handover","Incidents","Stock requests"]);
  // The owner's cashier, billing officer and finance manager drawing (1-cashier-billing-finance.html), word for word; Help sits in the drawn list
  // and Stock requests is drawn below it.
  assert.deepEqual(drawnItems(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-CASHIER"}}))),["Cashier desk","Receipts & refunds","My shift","Check a document","Price list","Reports","Help","Stock requests"]);
@@ -345,19 +350,74 @@ const DRAWN_9_21=[["R31","9-hr","HR officer"],["R31R","9-hr","HR officer"],["JOB
 // hospital setting theatre_ward_manager_menu can hide them.
 const DRAWN_EXTRA={"14-wards-maternity|Ward manager":["Theatre schedule","Book a procedure","Readiness"],
  "15-administration-it|System administrator":["Module competency"],"15-administration-it|Security and privacy officer":["Data erasure requests"],
- "17-insurance-referrals-transport|Transport dispatcher":["Trip costs"],"17-insurance-referrals-transport|Ambulance crew":["Trip costs"],
+ "17-insurance-referrals-transport|Transport dispatcher":["Trip costs"],"17-insurance-referrals-transport|Ambulance crew":["Trip costs","Dispatch assignment"],
  "18-support-services-clinics|Dietitian":["Meal substitutions","Kitchen incidents"],"18-support-services-clinics|Kitchen lead":["Meal substitutions","Kitchen incidents"],
  "18-support-services-clinics|Statistician":["Indicators","Report schedules"],"19-health-programmes|Finance officer":["Cover tariffs"],"19-health-programmes|Hospital director":["Cover tariffs"]};
 // Not in the drawing: the owner decided on 22 December 2026 that the administrator adds staff and Human Resources approve.
 // The director and the administrators see all staff and beds (owner, 22 December 2026).
-const SEE_ALL=["Staff list","Beds and wards","Former system records"],OWNER_EXTRA={R38:SEE_ALL,R39:SEE_ALL,R47:["Staff accounts","Add staff"]}; // several jobs share these two menus
+const SEE_ALL=["Staff list","Beds and wards","Former system records"],// 24 December 2026: the eight registers drawing 15 gives the director, with the two pages where something waits for them; and a line for every page the
+// administrator's rights already opened.
+ DIRECTOR_REGISTERS=["Configuration changes","Access reviews","Data erasure requests","Module competency","Audit evidence exports","Retention, holds and disposal","Recovery","IT incidents"],
+ ADMIN_ADDED=["Requests from the pharmacy","Employment record","Audit search","Prices","Insurance payers and plans","Hospital catalogues"],
+ IT_ADDED=["Message templates","System checks before opening","Move a site to another system","System settings","System activity log"],
+ OWNER_EXTRA={R38:[...SEE_ALL,...DIRECTOR_REGISTERS,"Document template approval","New hospital set-up"],R39:[...SEE_ALL,...ADMIN_ADDED],R47:["Staff accounts","Add staff"]}; // several jobs share these two menus
 test("the IT administrator has the drawn System administrator menu, then the IT engineer lines: no access administrator job (owner, 22 December 2026)",()=>{
  const labels=plan=>plan.sections.flatMap(s=>s.items.map(i=>i.en)),foot=["Reports","Settings","Notifications","Help"];
  const admin=labels(nav.drawn.R39),engineer=labels(nav.drawn.R47).filter(l=>!foot.includes(l)&&!["Staff accounts","Add staff","Staff list","Beds and wards"].includes(l));
  const job=labels(nav.drawn["JOB-ITADMINISTRATOR"]);
- assert.deepEqual(job,[...admin.filter(l=>!foot.includes(l)),...engineer,...foot]);
+ assert.deepEqual(job,[...admin.filter(l=>!foot.includes(l)),...engineer,...IT_ADDED,...foot]);
  assert.equal(new Set(job).size,job.length,"no line twice");
  for(const language of ["en","fr"])assert.deepEqual(drawnItems(sidebar(render({language,statuses:allAvailable(),extra:{roleProfile:"JOB-ITADMINISTRATOR"}}))),nav.drawn["JOB-ITADMINISTRATOR"].sections.flatMap(s=>s.items.map(i=>i[language])),language);
+});
+test("the administrator's menus have headings and lose no line; the director has the drawn registers as one group (24 December 2026)",()=>{
+ const heads=key=>nav.drawn[key].sections.map(s=>s.en),items=(key,head)=>nav.drawn[key].sections.find(s=>s.en===head).items.map(i=>i.en);
+ assert.deepEqual(heads("R39"),["People and access","Hospital set-up","Documents",null]);
+ assert.deepEqual(heads("JOB-ITADMINISTRATOR"),["People and access","Hospital set-up","Documents","Systems and devices",null]);
+ assert.deepEqual(items("R38","Administration registers").slice(0,8),DIRECTOR_REGISTERS);
+ for(const key of ["R38","R39","JOB-ITADMINISTRATOR"])for(const s of nav.drawn[key].sections){
+  assert.equal(!!s.en,!!s.fr);
+  for(const i of s.items){assert.ok(i.en&&i.fr&&i.icon,key+" "+i.en);assert.ok(source.includes(i.icon)||readFileSync(path.join(root,"apps/web/components/app-shell/drawn-icons.mjs"),"utf8").includes(i.icon),key+": icon "+i.icon);}
+ }
+ // A register the director has no right for is not offered.
+ const closed=drawnItems(sidebar(render({statuses:{...allAvailable(),M33:"role",M32:"role","M34.exports":"role","M34.holds":"role"},extra:{roleProfile:"R38"}})));
+ for(const l of ["Access reviews","Data erasure requests","Module competency","Audit evidence exports","Retention, holds and disposal"])assert.ok(!closed.includes(l),l);
+ for(const l of ["Configuration changes","Recovery","IT incidents"])assert.ok(closed.includes(l),l);
+ // The deputy is offered the account only with the right to confirm an entry.
+ const deputy=s=>drawnItems(sidebar(render({statuses:s,extra:{roleProfile:"R38D"}})));
+ assert.ok(deputy(allAvailable()).includes("Director’s account"));assert.ok(!deputy({...allAvailable(),"gov.confirmEntry":"role"}).includes("Director’s account"));
+});
+test("the director's addresses are one workspace: the open view lights its line, on the board's address too and on an opened record",()=>{
+ const lit=(route,profile="R38")=>[...sidebar(render({route,statuses:allAvailable(),extra:{roleProfile:profile}})).matchAll(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<\/svg><span(?: data-text="[^"]*")?>([^<]*)/g)].map(m=>m[1]);
+ for(const base of ["/workforce","/workforce/management","/workforce/analytics/director"])for(const profile of ["R38","JOB-HOSPITALDIRECTOR","R38A"]){
+  assert.deepEqual(lit(base,profile),["My work"],profile+" "+base);
+  assert.deepEqual(lit(base+"?view=approvals",profile),["Approvals"],profile+" "+base);
+  assert.deepEqual(lit(base+"?view=money&key=x&lang=fr",profile),["Money"],profile+" "+base);
+ }
+});
+test("the bell and the search box fit the job",()=>{
+ const word=(profile,statuses={})=>render({statuses:{...allAvailable(),"read.patientSearch":"role",...statuses},extra:{roleProfile:profile}});
+ assert.match(word("R38"),/data-shell-search[^>]*title="Find a request or a page"/);
+ assert.match(word("R39"),/data-shell-search[^>]*title="Find staff \(name or staff ID\) or a page"/);
+ assert.match(word("R39",{M33:"role"}),/data-shell-search[^>]*title="Find a page"/);
+ assert.match(source,/allHref=\{noticesHref\}/);
+});
+test("a line added for a missing step shows only with its right, once, and changes nothing else (24 December 2026)",()=>{
+ const flat=key=>nav.drawn[key].sections.flatMap(s=>s.items);
+ for(const [area,[label,menus]] of Object.entries(RIGHT_LINES)){
+  assert.deepEqual(Object.keys(nav.drawn).filter(k=>nav.drawn[k].sections&&flat(k).some(i=>i.area===area)).sort(),[...menus].sort(),label);
+  for(const key of menus)for(const language of ["en","fr"]){
+   const line=flat(key).filter(i=>i.en===label);assert.equal(line.length,1,key+" "+label);assert.ok(line[0].icon&&line[0].fr&&line[0].href);
+   const shown=s=>drawnItems(sidebar(render({language,statuses:s,extra:{roleProfile:key}})));
+   const all=shown(allAvailable()),without=shown({...allAvailable(),[area]:"role"});
+   assert.ok(all.includes(line[0][language]),key+" "+label);
+   assert.deepEqual(without,all.filter(l=>l!==line[0][language]),key+" without "+label+": every other line stays");
+  }
+ }
+ // The reception menu is pinned word for word nowhere else.
+ assert.deepEqual(flat("R08").filter(i=>!RIGHT_LINES[i.area]).map(i=>i.en),["Arrivals","Register patient","Appointments","Today's queue","Check-in points","Patient phone","Waiting room screen","Patients","Patient documents","Messages","My workday","Tasks","Handover","Incidents","Team & roster","Reports","Help"]);
+ assert.equal(nav.drawn.R08.sections.find(s=>s.en==="Records").items.at(-1).en,"Transport requests");
+ const crew=flat("R49").find(i=>i.en==="Dispatch assignment"),desk=flat("R33").find(i=>i.en==="Dispatch assignment");
+ assert.deepEqual(crew,desk,"the crew's line is the dispatcher's line");
 });
 test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",()=>{
  const screenIds=new Set([...catalog.shared.screens.map(s=>s.id),...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>s.id)))]);
@@ -372,7 +432,7 @@ test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",
   assert.ok(row,file+": role "+role+" is in the drawing's menu table");
   const drawing=row.slice(prefix.length).replace(/\s*\|\s*$/,"").replace(/ \(\d+\)/g,"");
   // The drawing as it opens (the .html) wins over its INTEGRATION.md where they differ (INTEGRATOR-GUIDE.md): the table of 15 lacks one item the drawing has.
-  const extra=[...(DRAWN_EXTRA[file+"|"+role]??[]),...(OWNER_EXTRA[profile]??[]),...SEE_ALL.filter(l=>plan.sections.some(x=>x.items.some(i=>i.en===l)))];
+  const extra=[...plan.sections.flatMap(x=>x.items.filter(i=>RIGHT_LINES[i.area]).map(i=>i.en)),...(DRAWN_EXTRA[file+"|"+role]??[]),...(OWNER_EXTRA[profile]??OWNER_EXTRA[Object.keys(OWNER_EXTRA).find(k=>nav.drawn[k]===plan)]??[]),...SEE_ALL.filter(l=>plan.sections.some(x=>x.items.some(i=>i.en===l)))];
   assert.equal([plan.home.en,...plan.sections.flatMap(s=>s.items.map(i=>i.en))].filter(label=>!extra.includes(label)).join(", "),drawing,profile+": the menu is the drawing's, in order");
   for(const label of extra)assert.ok(plan.sections.some(s=>s.items.some(i=>i.en===label)),profile+": "+label+" is drawn");
   assert.equal(plan.help,false,profile+": Help is a drawn item of the list");
@@ -547,7 +607,7 @@ test("pharmacy sidebar: the queue count is read only when its item is on the men
  // Only items marked "match":"exact" take precedence by their query: the laboratory Settings item keeps its current behaviour.
  assert.ok(Object.entries(nav.drawn).every(([role,menu])=>role==="R11"||role==="R39"||role==="JOB-ITADMINISTRATOR"||role==="R41"||!JSON.stringify(menu).includes('"match"')));
  // The administration drawing (15) shares four screens between two pages each; those items choose their page with ?view= and are the only ones that match exactly.
- for(const role of ["R39","R41"])for(const item of nav.drawn[role].sections.flatMap(s=>s.items))if(item.match==="exact")assert.match(item.href,/\?view=(competency|requests|erasure|settings)$/,role+": "+item.en);
+ for(const role of ["R39","R41"])for(const item of nav.drawn[role].sections.flatMap(s=>s.items))if(item.match==="exact")assert.match(item.href,/\?view=(competency|requests|erasure|settings|pharmacy)$/,role+": "+item.en);
 });
 // Updated 2026-12-13: widths and heights copied from the owner's drawings (sidebar 254, bar 68). 2026-12-22: no icon rail; between 1024 and 1279 px every menu keeps its labels at 204.
 test("shell widths follow the drawings: sidebar 254 (204 on a small desktop), bar 68, the bar across the full width above the sidebar",()=>{
@@ -607,7 +667,7 @@ test("a view of the emergency page is not My work, and the phone bar never adds 
 });
 // Added 2026-12-22: the drawn homes have no visible title, so each names itself "My work" once for a screen reader.
 test("every drawn home without a visible title has one h1, in English and in French",()=>{
- for(const [file,times] of [["wards-maternity/WardsHome",1],["surgery-and-theatre/TheatreHome",1],["dashboards/triage/emergency/EmergencyWorkspace",1],["programmes/drawn/Pages",1],["analytics/director/DirectorWorkspace",1]]){
+ for(const [file,times] of [["wards-maternity/WardsHome",1],["surgery-and-theatre/TheatreHome",1],["dashboards/triage/emergency/EmergencyWorkspace",1],["programmes/drawn/Pages",1],["analytics/director/Home",1]]){
   const text=readFileSync(path.join(root,"apps/web/components",file+".tsx"),"utf8");
   assert.equal([...text.matchAll(/<h1 id="my-work" className="visually-hidden">\{[^}]*"My work"[^}]*\}<\/h1>|<h1 id="my-work" className="visually-hidden">\{lang==="fr"\?"Mon travail":"My work"\}<\/h1>/g)].length,times,file);
   assert.match(text,/Mon travail/);

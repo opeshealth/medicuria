@@ -9,7 +9,8 @@ import {useEffect,useRef,useState} from "react";
 import type {QueueRow} from "../../../../lib/dashboards/triage.mjs";
 import type {EdCaseState} from "./ed-events";
 
-const MAX_CASES=60;
+/** More cases than any department holds at once; the newest are read first. */
+const MAX_CASES=200;
 async function getJson(url:string):Promise<Record<string,unknown>|null>{
  try{const r=await fetch(url,{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error"});
   return r.status===200?await r.json() as Record<string,unknown>:null;}catch{return null;}

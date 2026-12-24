@@ -1,3 +1,4 @@
+/** Sign-in with a prepared job, offered only where the hospital's server allows it. */
 import { currentRequestLanguage, setToken } from '../api/client';
 import { asStaffRole, getSession, hydrateSession, setStaffSession, signOut, type StaffRole } from '../shell/session';
 import { MEDICURIA } from '../medicuria/config';

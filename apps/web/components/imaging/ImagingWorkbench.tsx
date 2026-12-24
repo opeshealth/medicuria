@@ -39,6 +39,7 @@ import {DETAIL_TEXT} from "../record-detail/record-detail-text";
 import {recordPath} from "../record-detail/detail-routes.mjs";
 import {imagingPrintPath} from "../../lib/imaging/print";
 import {asksPregnancy,needsPregnancyReason,PREGNANCY_ANSWERS,protocolQuestions} from "../../lib/imaging/screening";
+import {arrivalReviewWaits,reviewDecision,type ArrivalScreening} from "../../lib/imaging/arrival-safety";
 import styles from "./imaging.module.css";
 import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {withPaperLine} from "../../lib/clinical/paper-sheet";
@@ -61,10 +62,10 @@ const I={size:20,"aria-hidden":true};
  * Every list loads when its screen opens and refreshes itself; a row opened on one screen is carried to the next step with its patient. */
 export type Screen="M12-S01"|"M12-S02"|"M12-S03"|"M12-S04"|"M12-S05"|"M12-S06"|"M12-S07";
 type Locale="en"|"fr";
-type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureCode:string;procedureDisplay:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;version:number;cancelledAt:string|null;indication?:string;contrastRequired?:boolean;worklistStudyUid?:string;/** Safety questions at arrival: null when they were not asked. */arrivalScreening?:string|null;/** Not paid yet and not checked in (V1249). */paymentHolds?:boolean;paymentState?:string;arrivedAt?:string|null;screeningConfirmReason?:string|null};
+type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureCode:string;procedureDisplay:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;version:number;cancelledAt:string|null;indication?:string;contrastRequired?:boolean;worklistStudyUid?:string;/** The latest report version was written by the person signed in. */reportByMe?:boolean;/** Safety questions at arrival: null when they were not asked. */arrivalScreening?:string|null;/** Not paid yet and not checked in (V1249). */paymentHolds?:boolean;paymentState?:string;arrivedAt?:string|null;screeningConfirmReason?:string|null};
 type Acquisition={studyInstanceUid:string;outcome:string;numberOfSeries:number;numberOfInstances:number;contrastGiven?:boolean|null;contrastAgent?:string|null;contrastVolumeMl?:string|null;ctdiVolMgy?:string|null;dlpMgyCm?:string|null;dapGyCm2?:string|null;fluoroSeconds?:number|null};
 type Report={versionId:string;versionNo:number;kind:string;status:string;findings:string;impression:string;comparison:string;criticalFinding:boolean;authorId:string;rowVersion:number;verifiedBy:string|null;amendmentReasonCode:string|null;amendsVersionId?:string|null;criticalDefinitionId?:string|null;returnReasonCode?:string|null};
-type Detail=Row&{screeningAnswers?:Record<string,unknown>;bookings:{bookingId:string;appointmentRef:string;resourceRef:string;startsAt:string;status:string}[];acquisition:Acquisition|null;reports:Report[];events:{seq:number;eventType:string;occurredAt:string;authorizationRef:string}[]};
+type Detail=Row&{/** The safety questions asked at arrival and their reviews, oldest first. */arrivalScreenings?:ArrivalScreening[];screeningAnswers?:Record<string,unknown>;bookings:{bookingId:string;appointmentRef:string;resourceRef:string;startsAt:string;status:string}[];acquisition:Acquisition|null;reports:Report[];events:{seq:number;eventType:string;occurredAt:string;authorizationRef:string}[]};
 type VerifyRow={patientId?:string;versionId:string;requestId:string;accessionNumber:string;versionNo:number;kind:string;authorId:string;submittedAt:string;criticalFinding:boolean;rowVersion:number};
 type ResultRow={patientId?:string;requestId:string;versionId:string;versionNo:number;kind:string;accessionNumber:string;procedureDisplay:string;criticalFinding:boolean;verifiedAt:string;amendmentReasonCode:string|null};
 /** V509: one critical finding to acknowledge, as GET critical-alerts lists it for this user (the service decides who sees it and who may acknowledge it). */
@@ -72,6 +73,18 @@ type Attempt={attemptId:string;methodCode:string;outcomeCode:string;attemptedBy:
 type AlertRow={alertId:string;requestId:string;reportVersionId:string;patientId:string;recipientId:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;reportStatus:string;status:string;version:number;
  raisedAt:string;dueAt:string;ackMinutes:number;escalateToRole:string;escalatedAt:string|null;acknowledgedBy:string|null;acknowledgedAt:string|null;recipientIsMe:boolean;canAcknowledge:boolean;attempts:Attempt[]};
 const ATTEMPT_METHODS=["PHONE","PAGER","IN_PERSON","SECURE_MESSAGE"],ATTEMPT_OUTCOMES=["REACHED","NO_ANSWER","LEFT_MESSAGE","WRONG_CONTACT"];
+/** What the scan room heard from the patient, for the radiologist who decides. */
+const ARRIVAL_WORDS:Record<string,[string,string]>={PREGNANCY:["Could be pregnant","Grossesse possible"],IMPLANT_OR_METAL:["Implant or metal in the body","Implant ou métal dans le corps"],KIDNEY_FUNCTION_CHECKED:["Kidney function checked","Fonction rénale vérifiée"],
+ Yes:["Yes","Oui"],No:["No","Non"],"Not applicable":["Does not apply","Sans objet"],"Not needed":["Not needed","Non requise"]};
+function ArrivalAnswers({a,by,lang}:{a:ArrivalScreening;by:string;lang:Locale}){
+ const w=(v:unknown)=>ARRIVAL_WORDS[String(v)]?.[lang==="fr"?1:0]??String(v),fr=lang==="fr",yn=(v:boolean|null|undefined)=>w(v?"Yes":"No");
+ return <><h3>{fr?"Réponses à l’arrivée":"Answers at arrival"}</h3><p className="form-note">{by}{a.recordedAt?" · "+showTime(a.recordedAt):""}</p><dl className="kv">
+  {Object.entries(a.answers??{}).map(([k,v])=><div key={k}><dt>{w(k)}</dt><dd>{w(v)}</dd></div>)}
+  <div><dt>{fr?"Allergie au produit de contraste":"Allergy to contrast"}</dt><dd>{yn(a.allergyContrast)}</dd></div>
+  <div><dt>{fr?"Allergie à un médicament":"Allergy to a medicine"}</dt><dd>{yn(a.allergyDrugs)}</dd></div>
+  <div><dt>{fr?"Allergie au latex":"Allergy to latex"}</dt><dd>{yn(a.allergyLatex)}</dd></div>
+  {a.allergyNote&&<div><dt>Note</dt><dd>{a.allergyNote}</dd></div>}</dl></>;
+}
 type ViewerAnswer={pacs:{available:boolean;reason:string;launchReference?:string};study:Record<string,unknown>};
 type ConfigRow={configId:string;configKey:string;version:number;status:string;content?:Record<string,unknown>};
 type Slot={appointmentId:string;status:string;patientRef?:string;startsAt:string;resourceCode:string;resourceType:string};
@@ -302,7 +315,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   if(!r.data||r.data.requestId!==requested||!uuid.test(r.data.patientId)||!Array.isArray(r.data.reports)||!Array.isArray(r.data.bookings)||!Array.isArray(r.data.events)){selected.current="";resetReport();setF(previous=>({...previous,request:""}));setNotice(words.current.notRead);return;}
   // The saved draft is brought into the editor, but never over text that is not saved yet.
   if(screen==="M12-S06"&&(change||reportKey(current.current)===baseline.current)){
-   const d=r.data.reports.find(x=>x.status==="DRAFT");
+   // A report sent back by the second reader is corrected from its own text, never written again from an empty page.
+   const last=[...r.data.reports].sort((x,y)=>y.versionNo-x.versionNo)[0],d=r.data.reports.find(x=>x.status==="DRAFT")??(last?.status==="RETURNED"?last:undefined);
    const values=d?{findings:d.findings,impression:d.impression,comparison:d.comparison,critical:d.criticalFinding,criticalDef:d.criticalDefinitionId??"",amends:d.amendsVersionId??"",amendReason:reasonWords(d.amendmentReasonCode,lang).replace("—","")}:blankReport;
    baseline.current=reportKey(values);setF(previous=>({...previous,...values}));
   }
@@ -332,7 +346,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    const r=await imaging<Record<string,unknown>>("POST",route,{commandId,...body});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[key];
    if(!live.current||generation!==scopeEpoch.current)return;
-   if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error==="separation_of_duties"&&route.endsWith("/screening-review")?"screening_second_person":r.error,lang));return;}
+   if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error!=="separation_of_duties"||route.startsWith("reports/")?r.error:route.endsWith("/arrival-screening-review")||route.endsWith("/screening-review")?"screening_second_person":r.error,lang));return;}
    baseline.current=reportKey(current.current);setTried("");setNotice(t.ok);if(after)await after();
    await loadAll(true);
    if(detail&&generation===scopeEpoch.current&&selected.current===detail.requestId)await open(detail.requestId,true);
@@ -346,7 +360,15 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const loadSlots=async(day:string,patient:string)=>{
   const mine=++slotTicket.current;setF(previous=>({...previous,day,appointment:""}));setSlots(null);setSlotsFailure(null);
   const from=new Date(day+"T00:00:00");if(!day||Number.isNaN(from.getTime()))return;
-  const r=await api<{items:Slot[]}>("GET","appointments/day",{query:{from:from.toISOString(),to:new Date(from.getTime()+86400000).toISOString(),limit:100}});
+  // The list gives 100 appointments at most: a full answer is read again in two halves, so a busy day hides nobody.
+  const read=async(start:number,end:number):Promise<Awaited<ReturnType<typeof api<{items:Slot[]}>>>>=>{
+   const got=await api<{items:Slot[]}>("GET","appointments/day",{query:{from:new Date(start).toISOString(),to:new Date(end).toISOString(),limit:100}});
+   if(!got.ok||(got.data?.items?.length??0)<100||end-start<=900000)return got;
+   const middle=start+Math.floor((end-start)/2),[a,b]=[await read(start,middle),await read(middle,end)];
+   if(!a.ok||!b.ok)return a.ok?b:a;
+   return {...a,data:{...a.data,items:[...new Map([...a.data.items,...b.data.items].map(x=>[JSON.stringify(x),x])).values()]}};
+  };
+  const r=await read(from.getTime(),from.getTime()+86400000);
   if(!live.current||mine!==slotTicket.current)return;
   if(r.ok&&Array.isArray(r.data?.items))setSlots(r.data.items.filter(x=>x.resourceType==="IMAGING"&&x.patientRef?.toLowerCase()===patient&&(x.status==="CONFIRMED"||x.status==="ARRIVED")));
   else setSlotsFailure(r.ok?{status:503,code:"invalid_response"}:{status:r.status,code:r.error});
@@ -394,7 +416,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const decide=async(r:Detail,decision:"APPROVED"|"DECLINED")=>{
   if(!reasonOk){invalid("review");return;}
   if(decision==="DECLINED"&&!(await ask({title:t.declineTitle,message:fill(t.declineBody,named(r)),confirmLabel:t.decline,tone:"danger"})))return;
-  void run("requests/"+r.requestId+"/screening-review",{decision,reasonCode:typedReason},closeDetail);
+  const answer=reviewDecision(r,decision==="APPROVED",typedReason);
+  void run(answer.route,answer.body,closeDetail);
  };
  /** Links the request to an appointment, at the version read. */
  const book=(r:Row)=>{
@@ -435,6 +458,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const reportBody=()=>({findings:f.findings,impression:f.impression,comparison:f.comparison,criticalFinding:f.critical,...(f.criticalDef.trim()?{criticalDefinitionId:f.criticalDef.trim().toLowerCase()}:{})});
  const reportValid=()=>{const d=f.criticalDef.trim();return d===""||(f.critical&&uuid.test(d));};
  const open1=detail?.reports.find(x=>x.status==="DRAFT");
+ const othersDraft=!!open1&&rows?.find(r=>r.requestId===detail?.requestId)?.reportByMe===false;
  const unsaved=reportKey(f)!==baseline.current;
  const amendCode=reasonCode(f.amendReason);
  const draft=()=>{
@@ -646,7 +670,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      {/* A walk-in who was not checked in meets the payment check here. */}
      {chosen.paymentHolds===true&&!chosen.arrivedAt&&<><p className="form-note" role="note"><Banknote size={16} aria-hidden="true"/> <strong>{PAYMENT_REFUSALS[paymentKind(chosen)==="price"?"payment_price_missing":"payment_required"][lang==="fr"?1:0]}</strong></p>
       <Field label={lang==="fr"?"Examiner sans paiement : écrivez le motif":"Scan unpaid: write the reason"} lang={lang}><input id="im-unpaid" value={f.unpaidWhy} maxLength={500} autoComplete="off" onChange={e=>set("unpaidWhy")(e.target.value)}/></Field></>}
-     {chosen.arrivalScreening===null&&<p className="form-note" role="note"><strong>{lang==="fr"?"Les questions de sécurité n’ont pas été posées à l’arrivée.":"The safety questions were not asked at arrival."}</strong> {lang==="fr"?"Posez-les avant l’examen (Arrivées, Dépistage de sécurité).":"Ask them before the scan (Arrivals, Safety screening)."}</p>}
+     {chosen.arrivalScreening===null&&<p className="form-note" role="note"><strong>{lang==="fr"?"Les questions de sécurité n’ont pas été posées à l’arrivée.":"The safety questions were not asked at arrival."}</strong> {lang==="fr"?"Posez-les avant l’examen, dans la file des examens (Questions de sécurité).":"Ask them before the scan, in the scanning queue (Safety questions)."}</p>}
      <CheckField id="im-id" label={t.identity} lang={lang} required checked={f.identity} onChange={set("identity")} error={need("acquire",f.identity)}/>
      <Field label={lang==="fr"?"Appareil utilisé":"Machine used"} lang={lang} required={rules.machineRequired} error={need("acquire",!rules.machineRequired||!!f.machine)}
       hint={machines?.length===0?(lang==="fr"?"Aucun appareil enregistré. Ajoutez-les dans Salles et appareils.":"No machine is registered. Add them on Rooms and machines."):failures.machines?(lang==="fr"?"La liste des appareils n’a pas pu être lue.":"The machine list could not be read."):undefined}>
@@ -702,7 +726,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <button type="button" className={secondary} onClick={()=>void open(r.requestId)}><ClipboardCheck {...I}/>{t.reviewScreening}</button></li>)}</ul>}</Panel>
    {sheet(underReview&&detail&&<>{banner(detail,allergy)}<form className={"cx-form "+styles.form} noValidate onSubmit={submit(()=>decide(detail,"APPROVED"))}>
     <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
-     <h3>{t.screening}</h3>{detail.screeningConfirmReason&&<p className="form-note"><strong>{lang==="fr"?"Autorisé malgré une grossesse possible :":"Cleared although pregnancy is possible:"}</strong> {detail.screeningConfirmReason}</p>}<dl className="kv">{Object.entries(detail.screeningAnswers??{}).map(([k,v])=><div key={k}><dt>{questionLabel(detail.modalityCode,k)}</dt><dd>{typeof v==="string"?v:JSON.stringify(v)}</dd></div>)}</dl></Panel>
+     <h3>{t.screening}</h3>{detail.screeningConfirmReason&&<p className="form-note"><strong>{lang==="fr"?"Autorisé malgré une grossesse possible :":"Cleared although pregnancy is possible:"}</strong> {detail.screeningConfirmReason}</p>}<dl className="kv">{Object.entries(detail.screeningAnswers??{}).map(([k,v])=><div key={k}><dt>{questionLabel(detail.modalityCode,k)}</dt><dd>{typeof v==="string"?v:JSON.stringify(v)}</dd></div>)}</dl>
+     {arrivalReviewWaits(detail)&&<ArrivalAnswers a={detail.arrivalScreenings!.at(-1)!} by={staff(detail.arrivalScreenings!.at(-1)!.recordedBy??null)} lang={lang}/>}</Panel>
     <FormSection legend={t.reviewTitle}><NcField lang={lang} kind="check" label={["Allergy (contrast, drugs, latex)","Allergie (contraste, médicaments, latex)"]} why={["allergies are read from the patient record (banner above)","les allergies sont lues dans le dossier du patient (bandeau ci-dessus)"]}/>{reasonField("im-rc",lang==="fr"?"Motif et précautions":"Reason and precautions","review",true)}</FormSection>
     <FormActions primary={t.approve} icon={<Check {...I}/>} busy={busy} secondary={<button type="button" className="button button-danger" onClick={()=>void decide(detail,"DECLINED")}><X {...I}/>{t.decline}</button>}/></form></>,closeDetail,detail)}</>}
 
@@ -717,6 +742,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
 
   {sheet(screen==="M12-S06"&&detail&&<>{banner(detail,allergy)}<form className="cx-form" noValidate onSubmit={submit(submitDraft)}>
    <Panel title={studyName(detail)} description={open1?t.draftOpen+" "+open1.versionNo+" · "+t.author+": "+staff(open1.authorId):undefined} action={closeButton}>{requestFacts}</Panel>
+   {othersDraft&&open1&&<DrawnSection legend={lang==="fr"?"Brouillon d’un collègue":"A colleague's draft"}><p className="full note">{lang==="fr"?"Seul l’auteur peut finir ce brouillon. S’il est absent, reprenez-le : son texte est gardé à son nom et recopié dans votre compte rendu.":"Only the author can finish this draft. If they are away, take it over: their text is kept under their name and copied into your report."}</p>
+    {reasonField("im-to",lang==="fr"?"Motif de la reprise":"Reason for taking over","takeover",true)}
+    <button type="button" className="b s" disabled={busy} onClick={()=>{if(!reasonOk){invalid("takeover");return;}void run("reports/"+open1.versionId+"/return",{reasonCode:typedReason,expectedRowVersion:open1.rowVersion},()=>set("reasonText")(""));}}><Undo2 {...I}/>{lang==="fr"?"Reprendre ce brouillon":"Take over this draft"}</button></DrawnSection>}
    <p className="full note">{lang==="fr"?"* Champ obligatoire":"* Required field"}</p>
    {!!templates?.length&&<DrawnSection legend={t.template}><DrawnField label={t.template} lang={lang}><select id="im-tp" value="" onChange={e=>applyTemplate(e.target.value)}><option value="">{t.noTemplate}</option>{templates.map(x=><option key={x.configId} value={x.configId}>{configName(x)}</option>)}</select></DrawnField></DrawnSection>}
    <DrawnSection legend={t.comparison}><DrawnField full label={t.comparison} lang={lang}><textarea id="im-cm" rows={3} maxLength={4000} value={f.comparison} onChange={e=>set("comparison")(e.target.value)}/></DrawnField></DrawnSection>

@@ -2,7 +2,7 @@
 /** Reading the drawn lists: rows from the HR service where it serves them, and how a value is shown. */
 import {useCallback,useEffect,useState} from "react";
 import {COLLECTIONS,type Collection,type Field,type Role} from "../../../lib/hr/people/catalogue";
-import {fieldOpt,isWaitingAction,listed,offersFor,statusOf,type Lang} from "../../../lib/hr/people/model";
+import {fieldOpt,isWaitingAction,listed,offersFor,statusOf,worksOn,type Lang} from "../../../lib/hr/people/model";
 import {isConnected,mayReadList,loadManyRows,loadOrg,loadRows,type Loaded,type Org,type Row} from "../../../lib/hr/people/source";
 import type {Failure} from "../../../lib/hr/client";
 import {localiseCurrency,useCurrencyCode} from "../../../lib/facility-currency";
@@ -50,12 +50,12 @@ export function useWaiting(role:Role,ready=true){
   const ctl=new AbortController();
   const connected=COLLECTIONS.filter(c=>isConnected(c.key)&&listed(c,role)),open=connected.filter(c=>mayReadList(c.key));
   // A list whose steps this role never takes cannot hold work for it, so it is not read here (it is read when it is opened).
-  const lists=open.filter(c=>c.actions.some(a=>a.roles.includes(role)&&(!a.own||role==="self")&&isWaitingAction(a)));
+  const lists=open.filter(c=>worksOn(c,role));
   setSt(s=>({...s,phase:"loading"}));
   void loadManyRows(lists.map(c=>c.key),ctl.signal).then(answers=>{
    if(ctl.signal.aborted)return;
    const all=lists.map(c=>({c,res:answers.get(c.key)!}));
-   const items=all.flatMap(({c,res})=>res.ok?res.data.rows.filter(r=>offersFor(c,r.status,role,role==="self").some(isWaitingAction)).map(r=>({c,r})):[]);
+   const items=all.flatMap(({c,res})=>res.ok?res.data.rows.filter(r=>offersFor(c,r.status,role,role==="self"||!!r.own,r.may).some(isWaitingAction)).map(r=>({c,r})):[]);
    items.sort((a,b)=>a.r.createdAt.localeCompare(b.r.createdAt));
    const refused=all.filter(x=>!x.res.ok&&x.res.kind==="forbidden").length;
    setSt({phase:"ready",items,failed:all.filter(x=>!x.res.ok&&x.res.kind!=="forbidden").map(x=>x.c),notAllowed:connected.length-open.length+refused});

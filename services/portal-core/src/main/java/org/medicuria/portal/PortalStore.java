@@ -3,6 +3,7 @@ package org.medicuria.portal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
@@ -416,6 +417,21 @@ public class PortalStore {
   return jdbc.queryForList("SELECT deceased FROM medicuria_portal.subject_death_marks WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
    "ORDER BY revision DESC LIMIT 1",Boolean.class,actor.cell(),actor.facility(),subject).contains(Boolean.TRUE);
  }
+ /** Installation values of the settings an administrator can change (PortalAdminStore.KEYS). Open and at once until the service sets them at start. */
+ private volatile Map<String,Object> settingDefaults=Map.of("m18.portalOpen",true,"m18.resultsReleaseHours",0L,"m18.patientAppointmentRequests",true);
+ void settingDefaults(Map<String,Object> values){this.settingDefaults=Map.copyOf(values);}
+ /** The setting in force: the newest applied change, else the installation value. Call it inside a scoped transaction. */
+ Object setting(Actor actor,String key){
+  var applied=jdbc.queryForList("SELECT value_json::text FROM medicuria_portal.setting_changes WHERE cell_id=? AND facility_id=? AND setting_key=? "+
+   "AND status='APPLIED' ORDER BY decided_at DESC,id LIMIT 1",String.class,actor.cell(),actor.facility(),key);
+  return applied.isEmpty()?settingDefaults.get(key):decode(applied.getFirst());
+ }
+ /** Releases approved up to this moment are shown. The hospital's delay (m18.resultsReleaseHours) leaves the doctor time to speak to the patient first. */
+ Timestamp shownUntil(Actor actor){
+  long hours=((Number)setting(actor,"m18.resultsReleaseHours")).longValue();
+  // No delay: a day ahead, so that a database clock slightly in front of this one hides nothing.
+  return Timestamp.from(clock.instant().plus(hours==0?Duration.ofDays(1):Duration.ofHours(-hours)));
+ }
  /**
   * The one access decision for the portal: may this account see this patient's data in this area? Everything not clearly allowed is refused: an account
   * not active, a person who died, no grant in force, an area not granted, a result not released.
@@ -447,20 +463,24 @@ public class PortalStore {
   }
   if(resourceRef!=null){
    Long released=jdbc.queryForObject("SELECT count(*) FROM medicuria_portal.result_releases WHERE cell_id=? AND facility_id=? "+
-    "AND subject_ref=? AND resource_ref=? AND status='RELEASED'",Long.class,actor.cell(),actor.facility(),subject,resourceRef);
+    "AND subject_ref=? AND resource_ref=? AND status='RELEASED' AND updated_at<=?",Long.class,actor.cell(),actor.facility(),subject,resourceRef,shownUntil(actor));
    if(released==null||released==0)return "RESULT_NOT_RELEASED";
   }
   return "ALLOWED";
  }
 
  /** Common staff list. Needs m18:read. The table name must be in the fixed list, because it becomes part of the query. */
+ /** The states in which a row still waits for the staff. */
+ private static final String WAITING="'REQUESTED','OPEN','PENDING','INVITED','VERIFIED'";
+ /** One staff list. What still waits comes first, the oldest at the top: when the list is cut, a finished row is lost, never a patient's request. */
  public List<Object> listing(Actor actor,String table,int limit){
   actor.require("m18:read");
   if(!TABLES.contains(table))throw new IllegalArgumentException("table");
   int bounded=Math.max(1,Math.min(limit,100));
   return scoped(actor,()->{
    List<String> rows=jdbc.queryForList("SELECT to_jsonb(t)::text FROM medicuria_portal."+table+" t "+
-    "WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC,id LIMIT ?",String.class,
+    "WHERE cell_id=? AND facility_id=? ORDER BY CASE WHEN to_jsonb(t)->>'status' IN ("+WAITING+") THEN created_at END ASC NULLS LAST,"+
+    "created_at DESC,id LIMIT ?",String.class,
     actor.cell(),actor.facility(),bounded);
    List<Object> out=new ArrayList<>();
    for(String r:rows)out.add(decode(r));

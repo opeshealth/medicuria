@@ -1,15 +1,16 @@
 "use client";
 /** One record of a drawn list (9-hr.html, recordPage): next action, details, the employee, history, attachments and tools, and its documents. */
-import {MessageSquarePlus,Paperclip,Pencil,Printer} from "lucide-react";
+import {MessageSquarePlus,Paperclip,Printer} from "lucide-react";
 import {useRouter} from "next/navigation";
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import type {Collection,DocSpec,Field} from "../../../lib/hr/people/catalogue";
 import {areaOf,col,offersFor,pick,statusOf,isWaitingAction} from "../../../lib/hr/people/model";
 import {HR_PATH} from "../../../lib/hr/people/routes";
-import {isConnected,type Row} from "../../../lib/hr/people/source";
+import {isConnected,loadRecord,type Row} from "../../../lib/hr/people/source";
 import {DwCard,DwEmpty,DwHead,DwKv,DwTable,DwWho} from "../dw/Dw";
 import {Btn,Crumb,NotConnected,Pill,Row as Line} from "./blocks";
-import {actionSpec,attachSpec,editSpec,noteSpec} from "./forms";
+import {DepartmentRoleDialog} from "./DepartmentRole";
+import {actionSpec,attachSpec,noteSpec} from "./forms";
 import {usePeople} from "./Frame";
 import {Entries} from "./entries";
 import {icon} from "./icons";
@@ -39,10 +40,16 @@ function Inner({c,id}:{c:Collection;id:string}){
  const router=useRouter();const org=useOrg();
  const data=useRows(c.key);
  const connected=isConnected(c.key);
- const row=data.rows.find(r=>r.id===id||r.ref===id);
+ const [older,setOlder]=useState<Row|null>(null);const [hired,setHired]=useState(false);
+ const row=data.rows.find(r=>r.id===id||r.ref===id)??(older?.id===id?older:undefined);
+ // The list holds its newest rows only: an older record, or one opened from a notice, is read by itself.
+ const missing=data.phase!=="loading"&&!data.rows.some(r=>r.id===id||r.ref===id);
+ const [looking,setLooking]=useState(true);
+ useEffect(()=>{if(!missing){return;}const a=new AbortController();setLooking(true);
+  void loadRecord(c.key,id,a.signal).then(r=>{if(!a.signal.aborted){setOlder(r);setLooking(false);}});return()=>a.abort();},[missing,data.rows,c.key,id]);
  const area=areaOf(c.key);
  const env={lang,t,role,openForm:p.openForm,say:p.say};
- const offers=useMemo(()=>row?offersFor(c,row.status,role,role==="self"):[],[c,row,role]);
+ const offers=useMemo(()=>row?offersFor(c,row.status,role,role==="self"||!!row.own,row.may):[],[c,row,role]);
  const st=row?statusOf(c,row.status):null;
  const visible=(f:Field)=>!f.secret||role==="health"||role==="officer"||role==="manager"||role==="self";
  const reload=data.reload;
@@ -57,12 +64,12 @@ function Inner({c,id}:{c:Collection;id:string}){
     {st&&<Pill tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>}</>}/>
   {!connected&&<NotConnected c={c} what={t("This record cannot be read or changed from here.","Cette fiche ne peut être ni lue ni modifiée d’ici.")}/>}
   {connected&&data.phase==="loading"&&<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}
-  {connected&&data.phase==="ready"&&!row&&<DwEmpty>{t("This record was not found among the ones the service returned.","Cette fiche n’est pas parmi celles renvoyées par le service.")}</DwEmpty>}
+  {connected&&data.phase==="ready"&&!row&&!looking&&<DwEmpty>{t("This record was not found among the ones the service returned.","Cette fiche n’est pas parmi celles renvoyées par le service.")}</DwEmpty>}
   <div className="home2">
    <div>
     <DwCard title={t("Next action","Action suivante")}>
      <Line>{row?(offers.length?offers.map(a=><Btn key={a.k} kind={a.primary?"p":"s"} label={pick(a.l,lang)} icon={icon(a.danger?"X":a.decide?"Check":"ArrowRight")}
-       onClick={()=>p.openForm(actionSpec(c,a,row,env,reload))}/>):<p className="fnote">{t("Nothing for you to do on this record.","Aucune action pour vous sur cette fiche.")}</p>)
+       onClick={()=>p.openForm(actionSpec(c,a,row,env,()=>{reload();if(c.key==="applications"&&a.k==="hire")setHired(true);}))}/>):<p className="fnote">{t("Nothing for you to do on this record.","Aucune action pour vous sur cette fiche.")}</p>)
       :c.actions.filter(a=>a.roles.includes(role)&&isWaitingAction(a)).map(a=><Btn key={a.k} label={pick(a.l,lang)} icon={icon(a.decide?"Check":"ArrowRight")} disabled title={t("Not connected: no record is open.","Non connecté : aucune fiche n’est ouverte.")}/>)}</Line>
     </DwCard>
     <DwCard title={t("Details","Détails")}>
@@ -76,10 +83,11 @@ function Inner({c,id}:{c:Collection;id:string}){
     </DwCard>
    </div>
   </div>
+  {/* An accepted candidate needs a staff file: the same form as the staff register, with the name filled in. */}
+  {hired&&row&&<DepartmentRoleDialog candidate={row.f.name} onClose={()=>setHired(false)} onSaved={reload}/>}
   <DwCard title={t("Attachments and tools","Pièces jointes et outils")}>
    <Line>
-    <Btn label={t("Edit","Modifier")} icon={Pencil} disabled={!row||st?.tone==="g"||st?.tone==="n"} title={t("Only an open record can be edited.","Seule une fiche ouverte peut être modifiée.")} onClick={()=>row&&p.openForm(editSpec(c,row,env))}/>
-    <Btn label={t("Attach file","Joindre un fichier")} icon={Paperclip} onClick={()=>p.openForm(attachSpec(env,row?.ref??c.key,row?.staffId,bump))}/>
+    <Btn label={t("Note the file’s name","Noter le nom du fichier")} icon={Paperclip} onClick={()=>p.openForm(attachSpec(env,row?.ref??c.key,row?.staffId,bump))}/>
    </Line>
    <NotConnected reason={t("Attached files are not stored by the HR service yet.","Les fichiers joints ne sont pas encore stockés par le service RH.")}/>
   </DwCard>

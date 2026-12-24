@@ -37,6 +37,8 @@ const PARTS: Record<string, [string, string]> = {
   "pharmacy": ["Pharmacy", "Pharmacie"], "portal": ["Patient portal", "Portail des patients"], "privacy": ["Privacy and consent", "Confidentialité et consentement"],
   "programmes": ["Health programmes", "Programmes de santé"], "referrals": ["Referrals", "Références"], "reliability": ["System health", "Santé du système"],
   "scheduling": ["Appointments", "Rendez-vous"], "specialty": ["Specialty care", "Soins spécialisés"], "identity": ["Staff accounts", "Comptes du personnel"],
+  "m07-nutrition-delivery": ["Meal orders to the kitchen", "Régimes transmis à la cuisine"], "m13-feed-relay": ["Prescriptions to the pharmacy", "Ordonnances transmises à la pharmacie"],
+  "clinical-peer-tokens": ["Keys between the services", "Clés entre les services"], "m37-roster-token": ["Key to the staff roster", "Clé du planning de garde"],
   "staff-signin": ["Staff sign-in", "Connexion du personnel"],
 };
 const LONG_ID = /[-_ ]?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

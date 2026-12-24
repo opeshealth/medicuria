@@ -56,6 +56,9 @@ public final class CasualtyBoard {
   }
  }
 
+ /** What may still be recorded on a casualty: everything while its incident is the active one, afterwards only who the person is. */
+ static boolean openFor(String action,long incident,long active){return incident==active||"IDENTIFY".equals(action)||"DESCRIBE".equals(action);}
+
  private static void canRead(OperationWorkflow.Actor a){
   var p=a.permissions();
   if(!p.contains("m29:casualty_read")&&!p.contains("m29:casualty_record")&&!p.contains("m29:emergency_declare")&&!p.contains(EmergencyStatus.START))throw new WorkflowViolation("capability_denied");
@@ -121,7 +124,9 @@ public final class CasualtyBoard {
    }
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("activeIncident",active);m.put("incidentVersion",v);m.put("casualties",out);m.put("byTriageTag",tags);m.put("byDisposition",disp);
-   m.put("canRecord",a.permissions().contains("m29:casualty_record")&&v==active&&active>0);
+   boolean records=a.permissions().contains("m29:casualty_record");
+   m.put("canRecord",records&&v==active&&active>0);
+   m.put("canIdentify",records&&!out.isEmpty());
    return m;
   });
  }
@@ -153,7 +158,7 @@ public final class CasualtyBoard {
   });
  }
 
- /** Triage, identify, disposition or describe one casualty of the active declaration. */
+ /** Triage, identify, disposition or describe one casualty. After the stand-down only identify and describe: relatives often come later. */
  public Map<String,Object> command(OperationWorkflow.Actor a,UUID id,Command c){
   a.require("m29:casualty_record");
   if(id==null)throw new WorkflowViolation("not_found");
@@ -170,7 +175,7 @@ public final class CasualtyBoard {
    }
    var rows=jdbc.queryForList("SELECT incident_version,version FROM "+T+" WHERE cell_id=? AND facility_id=? AND casualty_id=? FOR UPDATE",a.cell(),a.facility(),id);
    if(rows.isEmpty())throw new WorkflowViolation("not_found");
-   if(((Number)rows.getFirst().get("incident_version")).longValue()!=activeIncident(a))throw new WorkflowViolation("incident_closed");
+   if(!openFor(c.action(),((Number)rows.getFirst().get("incident_version")).longValue(),activeIncident(a)))throw new WorkflowViolation("incident_closed");
    if(((Number)rows.getFirst().get("version")).longValue()!=c.expectedVersion())throw new WorkflowViolation("stale_version");
    String set=switch(c.action()){
     case "TRIAGE"->"triage_tag=?";

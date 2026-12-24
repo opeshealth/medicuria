@@ -31,7 +31,7 @@ test("every service of the stack takes the one time zone of the hospital",()=>{
 
 test("prescriptions the pharmacy did not receive are listed with the reason and sent again",()=>{
  const P="services/pharmacy-core/src/main/java/org/medicuria/pharmacy/",service=read(P+"OrderDeliveryService.java");
- assert.match(service,/a\.require\(Perm\.ADMIN_REQUEST_HANDLE\)/);assert.match(service,/pharmacy\?"d\.patient_label,":""/,"the administrator sees no patient name");
+ assert.match(service,/a\.require\(Perm\.ADMIN_REQUEST_HANDLE\)/);assert.match(service,/pharmacy\?"d\.patient_ref,d\.patient_label,":""/,"the administrator sees no patient name");
  assert.match(service,/db\.audit\(a,key,"ORDER_DELIVERY"/);
  assert.match(read(P+"FeedRelay.java"),/patient_label=COALESCE\(\?,patient_label\)/);
  assert.match(read("apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx"),/<NotReceived med=\{q\.med\} onSent=\{q\.refresh\}\/>/);
@@ -57,7 +57,9 @@ test("every right given for a service is one the service knows",()=>{
  assert.ok(given.length>20);
  const missing=new Set();
  for(const [who,aud,perms] of given){
-  const src=read("services/"+domain[aud]+"/src/main/java/org/medicuria/"+files[domain[aud]]);
+  const main=read("services/"+domain[aud]+"/src/main/java/org/medicuria/"+files[domain[aud]]);
+  // A right may be named by a constant of the class that asks for it.
+  const src=main+(/PERMISSIONS=Set\.of\([\s\S]*?MergeCheckApi\.RIGHT\)/.test(main)?read("services/insurance-core/src/main/java/org/medicuria/insurance/MergeCheckApi.java"):"");
   for(const p of perms.split(","))if(p&&!src.includes('"'+p+'"'))missing.add(who+" "+aud+" "+p);
  }
  assert.deepEqual([...missing],[]);

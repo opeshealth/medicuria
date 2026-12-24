@@ -1,3 +1,8 @@
+/**
+ * Grouping and crossmatch (M15), as the web laboratory form: one person records a result exactly as reported (m15:intake);
+ * a different person verifies, rejects (with a note) or later withdraws it (m15:screen_review). Only a verified result counts for a reservation.
+ * GET/POST operations/M15/lab-results, POST lab-results/{id}/decision. The server refuses the recorder as checker (second_person_required).
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AppText, Badge, Button, ListRow, RowAction, Screen, StateView } from '../../src/components';
@@ -16,11 +21,6 @@ import { say, words } from '../../src/drawn/wire/lab/common';
 import { showDateTime } from '../../src/drawn/wire/util';
 import { Chips, confirmBox, Field, NoticeView, useSender } from '../../src/bloodBank/ui';
 
-/**
- * Grouping and crossmatch (M15), as the web laboratory form: one person records a result exactly as reported (m15:intake);
- * a different person verifies, rejects (with a note) or later withdraws it (m15:screen_review). Only a verified result counts for a reservation.
- * GET/POST operations/M15/lab-results, POST lab-results/{id}/decision. The server refuses the recorder as checker (second_person_required).
- */
 const HOUR = 3_600_000;
 const untilIso = (hours: number): string => new Date(Date.now() + hours * HOUR).toISOString();
 

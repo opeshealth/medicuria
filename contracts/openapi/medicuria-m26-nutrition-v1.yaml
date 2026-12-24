@@ -75,6 +75,20 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Invalid'}
+  /feed/patients/{patientRef}/allergy-news:
+    put:
+      tags: [Feed]
+      operationId: feedAllergyNews
+      summary: The allergy list of a patient in a bed was read again and is unchanged (m26:clinical_feed)
+      description: The age of the allergies counts from this moment where the hospital setting `accept_daily_allergy_news` is 1. It never changes a list. 409 `stale_source_version` for another version or an unknown list, 409 `source_event_conflict` for other codes, 422 `patient_not_admitted`.
+      parameters: [{$ref: '#/components/parameters/PatientRef'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AllergyNews'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/FeedApplied'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Invalid'}
   /feed/fasting/{instructionRef}:
     put:
       tags: [Feed]
@@ -372,6 +386,14 @@ paths:
       parameters: [{$ref: '#/components/parameters/BatchId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BatchTransition'}}}}
       responses: *batchTransitionResponses
+  /batches/{batchId}/refresh:
+    post:
+      tags: [Production]
+      operationId: refreshBatch
+      summary: Add the patients who came to the ward, or whose diet was approved, after the plan was made (m26:plan_manage); until the meals are prepared
+      parameters: [{$ref: '#/components/parameters/BatchId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BatchTransition'}}}}
+      responses: *batchTransitionResponses
   /batches/{batchId}/cancel:
     post:
       tags: [Production]
@@ -512,6 +534,21 @@ paths:
       parameters: [{$ref: '#/components/parameters/TrayId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TrayTransition'}}}}
       responses: *trayResponses
+  /trays/{trayId}/replace:
+    post:
+      tags: [Delivery]
+      operationId: replaceTray
+      summary: Return a stopped tray and load a new one for the same meal in one step (m26:delivery_record)
+      description: The tray is in EXCEPTION or RETURNED and its meal is HELD. The safety check runs again; a meal stopped for the diet or an allergy stays HELD (409 `diet_safety_block`).
+      parameters: [{$ref: '#/components/parameters/TrayId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReplaceTrayRequest'}}}}
+      responses:
+        '201': {description: The new tray, content: {application/json: {schema: {$ref: '#/components/schemas/Tray'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Invalid'}
   /trays/{trayId}/exceptions:
     post:
       tags: [Delivery]
@@ -666,6 +703,14 @@ components:
           then: {properties: {allergenCodes: {minItems: 1}}}
         - if: {required: [state], properties: {state: {enum: [NO_KNOWN, UNKNOWN, WITHDRAWN]}}}
           then: {properties: {allergenCodes: {maxItems: 0}}}
+    AllergyNews:
+      type: object
+      additionalProperties: false
+      required: [sourceVersion, allergenCodes, readAt]
+      properties:
+        sourceVersion: {type: integer, format: int64, minimum: 1}
+        allergenCodes: {type: array, maxItems: 64, items: {$ref: '#/components/schemas/Code'}}
+        readAt: {type: string, format: date-time}
     FastingFeed:
       type: object
       additionalProperties: false
@@ -911,6 +956,13 @@ components:
       required: [mealServiceId, trayCode]
       properties:
         mealServiceId: {type: string, format: uuid}
+        trayCode: {type: string, pattern: '^[A-Z0-9_-]{3,40}$'}
+    ReplaceTrayRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, trayCode]
+      properties:
+        expectedVersion: {type: integer, format: int64, minimum: 1}
         trayCode: {type: string, pattern: '^[A-Z0-9_-]{3,40}$'}
     TrayTransition:
       type: object

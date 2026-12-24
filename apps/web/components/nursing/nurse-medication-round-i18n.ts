@@ -34,7 +34,7 @@ const en={
  why:"Why is it not being given now?",laterGroup:"Try again later (stays due)",absent:"Patient absent",fasting:"Patient fasting or in a procedure",
  notGivenGroup:"Not given (doctor is told)",tryAt:"Try again at (if later)",details:"Details",
  escalation:"Reference of the message to the doctor",review:"Doctor looks again at",cancel:"Back",
- stillDue:"Still due. Try again at {t}",
+ stillDue:"Still due. Try again at {t}",laterTask:"A task was added for that time.",laterNoTask:"No task could be added: tell the next nurse.",laterTaskText:"Give again: {m}",tLaterPast:"This time has already passed. Check the time.",
  // stops (drawn)
  stopTitle:"Stop: this dose cannot be given",holdTell:"Tell the doctor and hold",pharmacyWait:"Pharmacy has not dispensed this yet.",askedPharmacy:"Pharmacy asked at {t}",askedDoctor:"Doctor asked at {t}",
  // record (drawn)
@@ -92,7 +92,7 @@ const fr:Record<K,string>={
  why:"Pourquoi n’est-il pas donné maintenant ?",laterGroup:"Réessayer plus tard (reste à donner)",absent:"Patient absent",fasting:"Patient à jeun ou en examen",
  notGivenGroup:"Non donné (le médecin est prévenu)",tryAt:"Réessayer à (si plus tard)",details:"Détails",
  escalation:"Référence du message au médecin",review:"Le médecin réévalue à",cancel:"Retour",
- stillDue:"Reste à donner. Réessayer à {t}",
+ stillDue:"Reste à donner. Réessayer à {t}",laterTask:"Une tâche a été ajoutée pour cette heure.",laterNoTask:"Aucune tâche n’a pu être ajoutée : prévenez l’infirmier suivant.",laterTaskText:"Donner de nouveau : {m}",tLaterPast:"Cette heure est déjà passée. Vérifiez l’heure.",
  stopTitle:"Arrêt : cette dose ne peut pas être donnée",holdTell:"Prévenir le médecin et suspendre",pharmacyWait:"La pharmacie ne l’a pas encore délivré.",askedPharmacy:"Pharmacie interrogée à {t}",askedDoctor:"Médecin interrogé à {t}",
  result:"Résultat",by:"Par",batch:"Lot",lateBecause:"En retard parce que",witness:"Témoin",given:"Donné",reason:"Motif",painScore:"Score de douleur",thrownAway:"Jeté",commentShort:"Commentaire",
  effect:"Effet après 30 minutes",effectOff:"Aucun contrôle de l’effet enregistré pour cette dose.",effLast:"Dernier contrôle : {e} à {t} par {n}",effSaved:"Contrôle de l’effet enregistré",saveCheck:"Enregistrer le contrôle",

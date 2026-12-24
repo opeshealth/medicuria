@@ -18,6 +18,7 @@ import {AlertTriangle,ArrowLeft,ArrowLeftRight,ArrowUpCircle,Coins,FileText,Layo
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-profile";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {rowName} from "../../lib/pharmacy/patient-name.mjs";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {COUNT_REASON_FALLBACK} from "../../lib/pharmacy/settings";
 import {medicationCall} from "../../lib/medication/client";
@@ -354,10 +355,10 @@ export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  const stock=useRead<Row[]>(get,"stock",tick),queue=useRead<Row[]>(get,"queue",tick);
  const today=facilityToday();
  const rows=useMemo(()=>stock&&queue!==null?outOfStock(stock,queue||[],today):[],[stock,queue,today]);
- const names=usePatientNames(rows.flatMap(r=>r.waiting.map(w=>s(w.patientRef))));
+ const waiters=rows.flatMap(r=>r.waiting.map(w=>s(w.patientRef))),names=usePatientNames(waiters,waiters.length);
  const [q,setQ]=useState("");
  const shown=rows.filter(r=>!q||medicine(r.code).toLowerCase().includes(q.toLowerCase()));
- const person=(w:Row)=>{const l=s(w.patientLabel);return l&&!/^[0-9a-f-]{36}$/i.test(l)?l:names(w.patientRef);};
+ const person=(w:Row)=>rowName(w,names,lang);
  return <div className={css.page} data-pharmacy-page="out-of-stock" lang={lang}>
   {/* Drawn as the Out of stock tab of Stock & Expiry: the two list buttons, then the tabs Needs attention and Out of stock. */}
   <h1>{y.stockTitle}</h1>

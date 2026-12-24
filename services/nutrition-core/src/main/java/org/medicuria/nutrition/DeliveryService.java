@@ -16,6 +16,7 @@ public class DeliveryService {
  public DeliveryService(Db db,Safety safety){this.db=db;this.safety=safety;}
 
  public record LoadRequest(UUID mealServiceId,String trayCode){}
+ public record ReplaceRequest(long expectedVersion,String trayCode){}
  public record Transition(long expectedVersion){}
  public record DeliverRequest(long expectedVersion,UUID scannedPatientRef,String identityMethod){}
  public record ExceptionRequest(long expectedVersion,String incidentType,String severity,String description){}
@@ -102,6 +103,37 @@ public class DeliveryService {
     id,a.cell(),a.facility(),r.mealServiceId(),r.trayCode(),a.id());
    db.audit(a,cmd,"TRAY",id,"LOAD",null,"LOADED",1,m("mealServiceId",r.mealServiceId().toString()));
    return new Reply(201,tray(id));
+  });
+ }
+
+ /**
+  * Replaces a tray that was stopped: the wrong tray goes back and a new one is loaded for the same patient's meal, together. The safety check runs
+  * again first, so a meal stopped for the diet or an allergy stays stopped until that is settled.
+  */
+ public Reply replace(Actor a,UUID cmd,UUID id,ReplaceRequest r){
+  a.require(Perm.DELIVERY_RECORD);
+  return db.command(a,cmd,"TRAY_REPLACE|"+id,r,()->{
+   if(r.trayCode()==null||!r.trayCode().matches("[A-Z0-9_-]{3,40}"))throw new Violation("invalid_tray");
+   // The diet order is locked first, as when a tray is loaded.
+   db.rows("SELECT o.id FROM medicuria_nutrition.dietary_orders o JOIN medicuria_nutrition.meal_services ms ON ms.order_id=o.id "+
+    "JOIN medicuria_nutrition.trays t ON t.meal_service_id=ms.id WHERE t.id=? FOR SHARE OF o",id);
+   Map<String,Object> tray=trayLock(id,r.expectedVersion()),meal=mealLock(tray.get("mealServiceId"));
+   String from=(String)tray.get("status");
+   if(!List.of("EXCEPTION","RETURNED").contains(from)||!"HELD".equals(meal.get("status")))throw new Violation("invalid_transition");
+   if(!db.rows("SELECT 1 FROM medicuria_nutrition.trays WHERE tray_code=? OR (meal_service_id=? AND id<>? AND status<>'RETURNED')",
+     r.trayCode(),meal.get("id"),id).isEmpty())throw new Violation("tray_already_issued");
+   gate(a,cmd,meal,null);
+   if("EXCEPTION".equals(from)){
+    db.jdbc.update("UPDATE medicuria_nutrition.trays SET status='RETURNED',version=version+1,updated_at=clock_timestamp() WHERE id=?",id);
+    db.audit(a,cmd,"TRAY",id,"RETURN",from,"RETURNED",r.expectedVersion()+1,m("reason","REPLACED"));
+   }
+   db.jdbc.update("UPDATE medicuria_nutrition.meal_services SET status='DISPATCHED',hold_reason=NULL,version=version+1,updated_at=clock_timestamp() WHERE id=?",meal.get("id"));
+   db.audit(a,cmd,"MEAL",(UUID)meal.get("id"),"REPLACE","HELD","DISPATCHED",((Number)meal.get("version")).longValue()+1,m("heldFor",meal.get("holdReason")));
+   UUID next=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO medicuria_nutrition.trays(id,cell_id,facility_id,meal_service_id,tray_code,status,loaded_by,version) VALUES (?,?,?,?,?,'LOADED',?,1)",
+    next,a.cell(),a.facility(),meal.get("id"),r.trayCode(),a.id());
+   db.audit(a,cmd,"TRAY",next,"LOAD",null,"LOADED",1,m("mealServiceId",meal.get("id").toString(),"replaces",id.toString()));
+   return new Reply(201,tray(next));
   });
  }
 
@@ -252,7 +284,7 @@ public class DeliveryService {
    return t;
   });
  }
- /** Trays by ward and status, in bed order. */
+ /** Trays by ward and status: those not yet served or back first, then the newest day, each in bed order. A finished tray never hides a waiting one. */
  public Map<String,Object> listTrays(Actor a,String ward,String status,int page,int size){
   a.require(Perm.DELIVERY_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -266,7 +298,8 @@ public class DeliveryService {
    long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
    return db.pageOf(db.rows("SELECT t.id,t.tray_code,t.status,t.version,t.updated_at,ms.patient_ref,pc.patient_label,ms.ward_code,ms.bed_code,"+
-    "ms.meal_type,ms.diet_category,ms.texture,ms.status AS meal_status"+from+w+" ORDER BY ms.ward_code,ms.bed_code,t.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+    "ms.meal_type,ms.diet_category,ms.texture,ms.status AS meal_status"+from+w+
+    " ORDER BY t.status IN ('DELIVERED','ACKNOWLEDGED','RETURNED'),ms.meal_date DESC,ms.ward_code,ms.bed_code,t.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
  /** Incidents, newest first, all or of one status. */

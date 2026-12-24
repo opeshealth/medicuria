@@ -106,6 +106,7 @@ public final class RelayMain {
     Instant sourcesDue=Instant.EPOCH,departmentsDue=Instant.EPOCH;
     // A fault that lasts is told to a person (finding HND-10); null when the connection to the messages is not set.
     FaultNotices notices=FaultNotices.configured(System.getenv(),Clock.systemUTC());
+    WorkerHealth health=WorkerHealth.start(System.getenv(WorkerHealth.PORT));
     while(!Thread.currentThread().isInterrupted()){
      Instant now=Instant.now();
      if(!now.isBefore(departmentsDue)){relay.reportDepartments();departmentsDue=now.plus(departmentsEvery);}
@@ -116,6 +117,7 @@ public final class RelayMain {
      Relay.Summary pass=relay.runOnce();
      System.out.println(json.writeValueAsString(pass));
      wait=Relay.nextPollDelay(pass,wait,base,idleMax);
+     health.moved(wait);
      Thread.sleep(wait);
     }
     return 0;

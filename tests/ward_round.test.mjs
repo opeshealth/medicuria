@@ -244,3 +244,19 @@ test("values typed by one person are never recorded under the next person on a s
  assert.ok(asks>0&&clears>asks,"somebody else: the values are cleared and the save ends");
  for(const send of ["await saveEntry(kind)","await saveObservation(kind)"])assert.ok(save.indexOf(send)>clears,send+" comes only after the question who is signed in");
 });
+
+test("the wound, drip line, falls and incident entries of a stay are read back; an unread answer is never none",async()=>{
+ const item={entryId:P,kind:"DRIP_LINE",recordedAt:"2026-12-24T08:00:00Z",recordedBy:P,answers:{site:"x"},worrying:true,reasons:["A",3]};
+ const answers=data=>async(m,route)=>{assert.equal(m,"GET");assert.equal(route,"encounters/"+E+"/ward-check-entries");return data;};
+ const r=await wr.readWardCheckEntries(answers({ok:true,status:200,data:{encounterId:E,items:[item],truncated:true}}),E);
+ assert.equal(r.items[0].kind,"drip");assert.deepEqual(r.items[0].reasons,["A"]);assert.equal(r.more,true);
+ assert.equal(await wr.readWardCheckEntries(answers({ok:false,status:503,error:"unavailable"}),E),null);
+ assert.equal(await wr.readWardCheckEntries(answers({ok:true,status:200,data:{encounterId:P,items:[]}}),E),null,"another stay's answer");
+ assert.equal(await wr.readWardCheckEntries(answers({ok:true,status:200,data:{encounterId:E,items:[{...item,kind:"NEW"}]}}),E),null);
+});
+test("a check without a time that was made today is not asked again; one with a time is left to the service",()=>{
+ const plan={phase:"ready",version:1,admissionReason:null,checks:[{kind:"wound",source:"DIAGNOSIS",dueAt:null},{kind:"pain",source:"ORDER",dueAt:"2026-12-24T12:00:00Z"}]};
+ const made=[{kind:"wound",day:"2026-12-24"},{kind:"pain",day:"2026-12-24"},{kind:"falls",day:"2026-12-24"}];
+ assert.deepEqual([...wr.madeToday(plan,made,"2026-12-24")],["wound"]);
+ assert.equal(wr.madeToday(plan,made,"2026-12-25").size,0);assert.equal(wr.madeToday(null,made,"2026-12-24").size,0);assert.equal(wr.madeToday(plan,[{kind:"wound",day:""}],"").size,0);
+});

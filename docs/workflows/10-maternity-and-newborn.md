@@ -23,7 +23,7 @@ These pages are not in the side menu. Open them from "All my pages" in the accou
 
 1. **Antenatal care**, `/workforce/wards/maternity?view=anc`: register the pregnancy, then record each visit.
 2. **Labour ward**, `/workforce/wards/maternity?view=labour`: start the labour and record the readings. They draw the labour chart.
-3. A caesarean: ask for it on the labour page. The doctor and theatre see the request. Call theatre by telephone too.
+3. A caesarean: ask for it on the labour page. The doctor and theatre see the request. Call theatre by telephone too. When the call is withdrawn, theatre is told and its waiting request closes; an operation already booked must be cancelled by theatre.
 4. **Births and newborns**, `/workforce/wards/maternity?view=births`: record the birth, its real time, the blood loss and the placenta. For more than one baby, record each.
 5. Check the tag of mother and baby, then confirm the baby's record number.
 6. Record the checks after birth for the mother and the baby.

@@ -6,7 +6,7 @@ import { useCallback, useMemo } from 'react';
 import { usePermissions } from '../medicuria/permissions';
 import { useSession, type StaffRole } from '../shell/session';
 import { staffMenu } from '../shell/routes';
-import { buttonsOf, type Button } from './buttons';
+import { buttonsOf, leadTo, type Button } from './buttons';
 import { OPEN, WORK, routesFor } from './links';
 import { screenOf, type DrawnScreen } from './spec';
 import { wireOf } from './wire';
@@ -21,7 +21,7 @@ const REG20_NEEDS: Record<string, Needs> = {
   'r20-tasks': ['nursing_task:read'], 'r20-rounds': ['encounter.worklist'], 'r20-myresults': ['lab:order', 'lab:critical_ack', 'imaging:read'],
 };
 
-export type Who = { desk: string | null; role: StaffRole | null; job?: string | null; held: readonly string[] };
+export type Who = { desk: string | null; role: StaffRole | null; job?: string | null; held: readonly string[]; /** A reviewer: offered "Switch role". */ switches?: boolean };
 
 /** The person's job may open this page. */
 export const pageAllowed = (desk: string, id: string, held: readonly string[]): boolean => mayUse(REG20_NEEDS[id] ?? wireOf(desk, id)?.needs, held);
@@ -54,7 +54,9 @@ function targetAllowed(desk: string, b: Button, row: WireRow | null, w: Who, all
 /** The buttons a person sees: those that work on the phone and that their job may use. */
 export function shownButtons(desk: string, screen: string, s: DrawnScreen, of: 'page' | 'record', w: Who, row: WireRow | null = null): Button[] {
   const allowed = routesFor(w.role, w.held);
-  return buttonsOf(desk, screen, s, of, row).filter((b) => b.target.kind !== 'missing' && b.target.kind !== 'filter' && targetAllowed(desk, b, row, w, allowed));
+  // A paper made on several pages leads to the first one this person may open and use.
+  const led = (b: Button): Button => { const p = b.places?.find((x) => mayUse(x.needs, w.held) && pageAllowed(desk, x.screen, w.held)); return p ? { ...b, target: leadTo(p) } : b; };
+  return buttonsOf(desk, screen, s, of, row).map(led).filter((b) => b.target.kind !== 'missing' && b.target.kind !== 'filter' && targetAllowed(desk, b, row, w, allowed));
 }
 
 /** Something can be read or done on this page: a list, figures, a layout of its own, a form, a document, or a working page behind it. */
@@ -70,9 +72,9 @@ export function pageUseful(desk: string, id: string, w: Who): boolean {
 export const pageShown = (desk: string, id: string, w: Who): boolean => pageAllowed(desk, id, w.held) && pageUseful(desk, id, w);
 
 export function useWho(): Who {
-  const { desk, role, job } = useSession();
-  const held = usePermissions();
-  return useMemo(() => ({ desk, role, job, held }), [desk, role, job, held]);
+  const { desk, role, job, owner } = useSession();
+  const held = usePermissions(), switches = !!owner;
+  return useMemo(() => ({ desk, role, job, held, switches }), [desk, role, job, held, switches]);
 }
 /** For the home page and the bar: does this person see that page of the desk? */
 export function useMaySee(desk: string | null): (id: string) => boolean {

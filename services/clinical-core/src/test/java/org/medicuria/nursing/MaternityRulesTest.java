@@ -101,6 +101,11 @@ public final class MaternityRulesTest {
   ok(MaternityHttpHandler.statusFor("second_person_required")==403&&MaternityHttpHandler.statusFor("tag_not_checked")==409,"confirmation refusals");
   java.util.UUID p1=java.util.UUID.randomUUID(),p2=java.util.UUID.randomUUID();
   ok(MaternityRules.secondPersonOk(p1,p2,false),"another person confirms");
+  var first=java.time.Instant.parse("2026-12-24T01:00:00Z");var fixed=first.plusSeconds(3600);
+  ok(!MaternityRules.staleNewborn(first,"F",3000,first,"F",3000,null,null,null),"never corrected");
+  ok(MaternityRules.staleNewborn(first,"F",3000,first,"F",3000,fixed,"F",3000L),"the first details after a correction are refused");
+  ok(!MaternityRules.staleNewborn(fixed,"F",3000,first,"F",3000,fixed,"F",3000L),"the corrected details are taken");
+  ok(!MaternityRules.staleNewborn(fixed,"M",3000,first,"F",3000,fixed,"F",3000L),"a new change is taken");
   ok(!MaternityRules.secondPersonOk(p1,p1,false),"the midwife who tagged cannot confirm");
   ok(MaternityRules.secondPersonOk(p1,p1,true),"one person when the hospital allows it");
   // V900: caesarean call, check after birth, newborn care

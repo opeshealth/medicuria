@@ -188,7 +188,7 @@ doc = {
             "Forbidden": {"description": "permission_denied, grant_denied or an independence rule (*_must_be_independent), or feed_credential_denied", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "NotFound": {"description": "Absent or outside the caller's cell/facility", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, source_not_verified, metric_not_approved, report_not_approved, export_not_ready, export_expired, evidence_mismatch, still_invalid, retry_limit, duplicate_record", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-            "Invalid": {"description": "Semantic validation failure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+            "Invalid": {"description": "Semantic validation failure, or report_empty for a report without a single figure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
         },
         "schemas": {"Error": {"type": "object", "required": ["error", "details"], "properties": {"error": {"type": "string"}, "details": {"type": "array", "items": {"type": "string"}}}}, **schemas},
     },

@@ -3,7 +3,7 @@ import { ApiError } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
 import { getWardPatients, type WardAdmission } from '../../../ward/api';
 import type { Bi } from '../../spec';
-import { codeOf, int, people, rows, say, sent, str, told, type People, type Raw } from '../doctor/common';
+import { codeOf, doctorTold, int, people, rows, say, str, told, type People, type Raw } from '../doctor/common';
 import type { Ctx, FormWire, Option, Values, WireField } from '../types';
 import { afterSend, hospitalInstant, hospitalToday, join, num, showDate, showDateTime, showTime, stepKey, typedDate } from '../util';
 
@@ -45,6 +45,12 @@ const REFUSED: Record<string, Bi> = {
   m14_cssd_invalid_cycle_transition: 'This cycle has already moved on. Refresh the list.|Ce cycle a déjà avancé. Actualisez la liste.',
   m14_cssd_steriliser_already_out_of_service: 'This steriliser is already out of service.|Ce stérilisateur est déjà hors service.',
   over_setting: 'This is more minutes than the hospital allows for a pre-alert. Write a shorter time.|Ce délai dépasse ce que l’hôpital autorise pour un préavis. Indiquez un délai plus court.',
+  m14_receiver_not_on_shift: 'This colleague is not on duty according to the timetable. Choose another one.|Ce collègue n’est pas de garde selon le planning. Choisissez-en un autre.',
+  m14_recovery_score_missing: 'Record the recovery score first.|Enregistrez d’abord le score de réveil.',
+  m14_recovery_score_too_low: 'The recovery score is too low to leave recovery. Keep watching the patient, then record a new score.|Le score de réveil est trop bas pour quitter le réveil. Continuez la surveillance, puis enregistrez un nouveau score.',
+  m14_recovery_criteria_not_met: 'Not every recovery check is met yet. Finish them on the hospital computer, in Recovery and handover.|Tous les contrôles de réveil ne sont pas encore remplis. Terminez-les sur l’ordinateur de l’hôpital, dans Réveil et transmission.',
+  stale_handover_request: 'Someone else has just sent this patient. Refresh the list.|Quelqu’un vient de transmettre ce patient. Actualisez la liste.',
+  m14_stale_handover_request: 'Someone else has just sent this patient. Refresh the list.|Quelqu’un vient de transmettre ce patient. Actualisez la liste.',
   withheld_by_hr: 'Your work is on hold in the staff file. See human resources.|Votre activité est suspendue dans le dossier du personnel. Voyez les ressources humaines.',
 };
 /** Runs a call; a refusal keeps its status and gets plain words. */
@@ -237,14 +243,14 @@ export async function inpatientOptions(ctx: Ctx): Promise<Option[]> {
 export const pair = (v: string): [string, string] => { const [a, b = ''] = v.split('~'); return [a, b]; };
 export const bedside = (patientId: string, encounterId: string) => `/(staff)/ward/${encodeURIComponent(encounterId)}?patient=${encodeURIComponent(patientId)}`;
 
-/** "Tell the doctor": the service sends it to the doctor in charge of the patient and keeps what was said. */
+/** "Tell the doctor": the service sends it to the doctor on duty and keeps what was said. */
 export const tellDoctor = (options: WireField['options'], fixed?: (raw: Raw) => string): FormWire => ({
-  note: 'The hospital’s system sends this to the doctor in charge. If it is urgent, call them as well.|Le système de l’hôpital envoie ceci au médecin responsable. En cas d’urgence, appelez-le aussi.',
+  note: 'The hospital’s system sends this to the doctor on duty. If it is urgent, call them as well.|Le système de l’hôpital envoie ceci au médecin de garde. En cas d’urgence, appelez-le aussi.',
   fields: [{ l: 'Patient', ty: 'select', req: true, options }, { l: 'What is wrong|Ce qui ne va pas', ty: 'textarea', req: true }],
   initial: (_c, row): Values => (row && fixed ? { 0: fixed(row.raw as Raw) } : {}),
   submit: async ({ values, key, ctx }) => {
     const [patientId, encounterId] = pair(values[0]);
-    await post(ctx, 'clinical/nursing/doctor-reports', { commandId: key, patientId, kind: 'WARD_CONCERN', ...(encounterId ? { encounterId } : {}), note: values[1].slice(0, 1000) }, key);
-    return sent('Message recorded. The doctor may not see it: call them now if it is urgent.|Message enregistré. Le médecin peut ne pas le voir : appelez-le maintenant si c’est urgent.');
+    const kept = await post(ctx, 'clinical/nursing/doctor-reports', { commandId: key, patientId, kind: 'WARD_CONCERN', ...(encounterId ? { encounterId } : {}), note: values[1].slice(0, 1000) }, key);
+    return doctorTold(kept?.reportId);
   },
 });

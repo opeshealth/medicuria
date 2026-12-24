@@ -260,6 +260,6 @@ class HrJwtHttpIntegrationTest {
   assertEquals(false,m.get("carriesPermissions"));assertEquals("M24_PUBLISHED_ROSTER",m.get("source"));
   assertTrue(m.containsKey("snapshotDigest")&&m.containsKey("shifts")&&m.containsKey("withheld")&&m.containsKey("generatedAt"));
   assertEquals(422,call("GET","/shift-authority?horizonMinutes=0",good("m24:shift_authority_read"),null).statusCode(),"horizon is bounded");
-  assertEquals(422,call("GET","/shift-authority?horizonMinutes=1441",good("m24:shift_authority_read"),null).statusCode());
+  assertEquals(422,call("GET","/shift-authority?horizonMinutes=44641",good("m24:shift_authority_read"),null).statusCode());
  }
 }

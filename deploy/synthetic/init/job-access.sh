@@ -39,3 +39,8 @@ awk '
 ' "$ROSTER" "$PERSONAS" "$CAT"
 echo "]\$jobs\$::jsonb,'medicuria-synthetic-operations','medicuria-synthetic-clinical') AS jobs_installed;"
 printf "INSERT INTO medicuria_identity.permission_catalog(cell_id,permission) VALUES('%s','programmes:followup:read'),('%s','programmes:followup:command'),('%s','m17:restricted_specialty') ON CONFLICT(cell_id,permission) DO NOTHING;\n" "$CELL" "$CELL" "$CELL"
+# The same for the rights that access_decisions_v1.sql lets an administrator give to a job of the hospital's choice: who reviews access, evidence exports,
+# holds, disposal and erasures, and who reads module competency.
+for p in m33:access_review m34:export_review m34:hold_read m34:hold_place m34:hold_rescind m34:retention_review m34:manifest_read m32:read m32:erasure_review m30:governance_read; do
+  printf "INSERT INTO medicuria_identity.permission_catalog(cell_id,permission) VALUES('%s','%s') ON CONFLICT(cell_id,permission) DO NOTHING;\n" "$CELL" "$p"
+done

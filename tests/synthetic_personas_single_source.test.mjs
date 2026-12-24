@@ -105,7 +105,9 @@ test("grants that must stay split or narrow",()=>{
  assert.ok(!(has("theatreconfigmaker","m14:configure")&&has("theatreconfigmaker","m14:configure_approve")),"theatre configuration maker never approves");
  assert.ok(!(has("theatreconfigchecker","m14:configure")&&has("theatreconfigchecker","m14:configure_approve")),"theatre configuration approver never proposes");
  // A payer authorization: who drafts the request never records the payer's decision.
- for(const [k,p] of personas)assert.ok(!(p.permissions.has("m20:auth_request")&&p.permissions.has("m20:auth_record")),k+": payer request and decision");
+ // The insurance officer does both (24 December 2026), so the service refuses the answer of whoever drafted or submitted that very request.
+ for(const [k,p] of personas)if(k!=="insuranceclerk")assert.ok(!(p.permissions.has("m20:auth_request")&&p.permissions.has("m20:auth_record")),k+": payer request and decision");
+ assert.match(read("services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceStore.java"),/if\(a\.id\(\)\.equals\(au\.get\("submitted_by"\)\)\|\|a\.id\(\)\.equals\(au\.get\("created_by"\)\)\)throw new Problem\("independent_checker_required"\);/);
  // Workflow steps that need a holder.
  for(const perm of ["m21:close","m22:reorder","m25:dispatch","m25:cancel","m25:escalate","m25:cost","m24:gate_record","m14:receive"])
   assert.ok([...personas.values()].some(p=>p.permissions.has(perm)),perm+" has a holder");

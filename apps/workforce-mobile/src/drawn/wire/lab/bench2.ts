@@ -77,6 +77,7 @@ async function onAnalyser(row: WireRow | null, step: string, body: R, what: stri
   await labPost('tasks', { what: `${what}: ${row?.title ?? ''}`.slice(0, 200), taskKind: 'EQUIPMENT', priority: step === 'fault' ? 'URGENT' : 'ROUTINE', note: s(body.note).slice(0, 300) }, stepKey(key, 1));
   return sent('Written as a task for the manager. The state of the analyser did not change on the list: tell your colleagues.|Inscrit comme tâche pour le responsable. L’état de l’automate n’a pas changé dans la liste : prévenez vos collègues.');
 }
+const STILL_BLOCKED: Bi = 'Repair recorded. The analyser stays blocked until a control passes.|Réparation enregistrée. L’automate reste bloqué jusqu’à un contrôle conforme.';
 const analysers: ScreenMap[string] = {
   needs: ['lab:read'],
   list: {
@@ -112,7 +113,8 @@ const analysers: ScreenMap[string] = {
     'Back in service|Remettre en service': {
       needs: ['lab:result_enter'],
       title: 'Back in service|Remettre en service', submitLabel: 'Confirm|Confirmer', fields: [{ l: 'What was repaired|Réparation faite', ty: 'textarea', req: true }], when: (r) => s(rawOf(r).status) !== 'ONLINE',
-      async submit({ values: v, row, key }) { return onAnalyser(row, 'return', { note: v[0].slice(0, 300) }, 'Back in service', 'The analyser is back in service.|L’automate est remis en service.', key); },
+      // After a failed control the service keeps the machine blocked until a control passes: never say it may be used.
+      async submit({ values: v, row, key }) { return onAnalyser(row, 'return', { note: v[0].slice(0, 300) }, 'Back in service', rawOf(row).qcFailed === true ? STILL_BLOCKED : 'The analyser is back in service.|L’automate est remis en service.', key); },
     },
     'Quality control sheet': qcSheet,
   },
@@ -206,6 +208,29 @@ const SECTION: Record<string, Bi> = {
   HAEMATOLOGY: 'Haematology|Hématologie', BIOCHEMISTRY: 'Biochemistry|Biochimie', CHEMISTRY: 'Chemistry|Chimie', MICROBIOLOGY: 'Microbiology|Microbiologie', PARASITOLOGY: 'Parasitology|Parasitologie',
   SEROLOGY: 'Serology|Sérologie', IMMUNOLOGY: 'Immunology|Immunologie', COAGULATION: 'Coagulation|Coagulation',
 };
+/** Keys of the pharmacy service's dispensing rules (ConfigService), in the words of the hospital's settings register. */
+const PHARMACY: Record<string, Bi> = {
+  MEDICINES_WAIT_FOR_PAYMENT: 'Outpatients pay before the medicine is handed over|Le patient externe paie avant la remise', SECOND_CHECK_SCOPE: 'Medicines that need a second person|Médicaments qui exigent une seconde personne',
+  SUBSTITUTION_SECOND_PERSON: 'A change of medicine needs a second person|Un changement de médicament demande une seconde personne', TECHNICIAN_MAY_DISPENSE: 'Technicians may dispense ordinary medicines|Les préparateurs peuvent dispenser les médicaments ordinaires',
+  PARTIAL_REASON_REQUIRED: 'Giving less than ordered needs a reason|Délivrer moins que prescrit exige un motif', PARTIAL_REASONS: 'Reasons for giving less|Motifs pour délivrer moins', NOT_SUPPLIED_REASONS: 'Reasons for not supplying|Motifs de non-remise',
+  RECIPIENT_NAME_REQUIRED: 'Name of the person who collects|Nom de la personne qui retire', COUNSELLING_REQUIRED_FOR: 'Patients to counsel|Patients à conseiller', COUNSELLING_BLOCKS_HANDOVER: 'Counselling before the hand-over|Conseil avant la remise',
+  PRESCRIPTION_GROUP_MINUTES: 'Medicines grouped in one prescription, minutes|Médicaments réunis en une ordonnance, minutes', RETURN_DEFAULT: 'A medicine brought back|Un médicament rapporté', QUARANTINE_PLACES: 'Places for expired or recalled stock|Emplacements du stock périmé ou rappelé',
+};
+const RULE: Record<string, Bi> = {
+  CONTROLLED: 'Controlled medicines|Médicaments contrôlés', ALL: 'All medicines|Tous les médicaments', ALWAYS: 'Always|Toujours', NEVER: 'Never|Jamais', NONE: 'None|Aucun', NEW_MEDICINE: 'New medicine|Nouveau médicament', NOT_APPROVED_SUBSTITUTE: 'Unless the hospital approved the substitute|Sauf substitut approuvé par l’hôpital',
+  DESTROY: 'Destroyed|Détruit', BACK_TO_STOCK: 'Back to stock|Remis en stock', LOW_STOCK: 'Low stock|Stock faible', PATIENT_ASKED_PART: 'Patient asked for part|Le patient en a demandé une partie', DOCTOR_CHANGED: 'Doctor changed it|Modifié par le médecin', ALLERGY_DOCTOR_ASKED: 'Allergy, doctor asked|Allergie, médecin consulté',
+  BOUGHT_OUTSIDE: 'Bought outside|Acheté ailleurs', NO_MONEY: 'No money|Pas d’argent', PATIENT_REFUSED: 'Patient refused|Refus du patient', OUT_OF_STOCK: 'Out of stock|Rupture de stock', NOT_COLLECTED: 'Not collected|Non retiré',
+};
+/** What the hospital put in force. A rule it never changed follows the pharmacy service's standard, which the service does not send: that is said, no value is guessed. */
+async function pharmacySettings(ctx: Ctx): Promise<WireRow[]> {
+  const got = await mx.get<R[]>('pharmacy', 'pharmacy/config/DISPENSING');
+  return Object.entries(PHARMACY).map(([k, l]): WireRow => {
+    const row = got.find((x) => s(x.configKey) === k && s(x.status) === 'ACTIVE'), body = (typeof row?.body === 'string' ? JSON.parse(row.body) : row?.body) as R | undefined;
+    const value = !body ? say('Standard rule, not changed by the hospital|Règle standard, non modifiée par l’hôpital', ctx.lang)
+      : typeof body.required === 'boolean' ? say(body.required ? 'Yes|Oui' : 'No|Non', ctx.lang) : body.minutes !== undefined ? s(body.minutes) : list(body.codes).map((c) => say(label(RULE, c), ctx.lang)).join(', ');
+    return { id: k, title: say(l, ctx.lang), sub: value, raw: { key: k } };
+  });
+}
 const SETTING: Record<string, Bi> = {
   statTurnaroundMinutes: 'Emergency results ready within, minutes|Résultats urgents prêts en, minutes', urgentTurnaroundMinutes: 'Urgent results ready within, minutes|Résultats rapides prêts en, minutes',
   criticalEscalationMinutes: 'Critical result passed on after, minutes|Résultat critique relancé après, minutes', qcStopOnFail: 'A failed control stops the results|Un contrôle non conforme bloque les résultats',
@@ -310,7 +335,8 @@ export const BENCH2: ScreenMap = {
         title: 'Give this task to somebody|Attribuer cette tâche', submitLabel: 'Assign|Attribuer', fields: [{ l: 'Technician|Technicien', ty: 'select', req: true, options: staffOptions(false) }, { l: 'Due|Échéance', ty: 'date' }], when: (r) => ['NOT_ASSIGNED', 'ASSIGNED'].includes(s(rawOf(r).status)),
         async submit({ values: v, row, key }) { await labPost(`tasks/${seg(s(row?.id))}/assign`, { expectedVersion: n(rawOf(row).version), assigneeId: v[0], ...(v[1] ? { dueAt: hospitalInstant(v[1], '23:59') } : {}) }, key); return sent('Task given.|Tâche attribuée.'); },
       },
-      'Ask to swap a shift': NO_PHONE,
+      // A swap is asked from one's own shift, on the page "My shifts", which every job has.
+      'Ask to swap a shift': { needs: ['staff:self_profile'], kind: 'open', href: () => '/(staff)/desk/w-my-shifts' },
     },
   },
   'w-test-catalog': { needs: ['lab:read'],
@@ -338,8 +364,8 @@ export const BENCH2: ScreenMap = {
     },
     rowActions: { 'Ask to change a setting': ask((row) => `Setting, ${row?.title ?? ''}`) },
   },
-  'pharmacist:w-settings': {
-    noList: 'The pharmacy’s settings are read on the hospital computer for now.|Les réglages de la pharmacie se lisent sur l’ordinateur de l’hôpital pour l’instant.',
+  'pharmacist:w-settings': { needs: ['pharmacy.read'],
+    list: { load: pharmacySettings, empty: 'No setting to show.|Aucun réglage à afficher.' },
     rowActions: { 'Ask to change a setting': NO_PHONE },
   },
 };

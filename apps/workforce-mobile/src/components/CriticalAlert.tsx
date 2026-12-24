@@ -1,3 +1,4 @@
+/** The one critical alert of the app. */
 import React from 'react';
 import { View } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

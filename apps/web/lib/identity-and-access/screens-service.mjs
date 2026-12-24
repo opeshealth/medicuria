@@ -6,7 +6,7 @@
  * database. The lists themselves check nothing (sessions excepted): the HTTP core asks screensAuthority /
  * breakGlassAuthority first and refuses the read without a fitting authority.
  */
-import {GrantAdminError} from "./grant-admin-service.mjs";
+import {GrantAdminError,authoritiesByJob} from "./grant-admin-service.mjs";
 
 export const SCREENS_ROLE="medicuria_identity_m33_screens_runtime";
 export const BG_ROLE="medicuria_identity_break_glass_runtime";
@@ -63,13 +63,15 @@ export function createScreensService({pool}){
  }
  const S=(id,fn)=>tx(id,SCREENS_ROLE,fn);
  const B=(id,fn)=>tx(id,BG_ROLE,fn);
+ // The authorities of a row together with those of an approved job, each once.
+ const withJob=(held,more)=>Array.isArray(more)?[...new Set([...held,...more])]:held;
  const names=(row,pairs)=>row?pairs.filter(([,column])=>row[column]===true).map(([name])=>name):[];
  return Object.freeze({
   /**
    * Which screens authorities this person holds now, by the names m33s_authority checks. Reads the same
    * active, unexpired m33_authorities row the write functions check. No row: no authority.
    */
-  screensAuthority:identity=>S(identity,async c=>names((await c.query(
+  screensAuthority:identity=>S(identity,async c=>withJob(names((await c.query(
    // The see-only flag (access_review_viewer_v1.sql) is read by name, so a database that does not have it yet answers "no" instead of failing.
    `SELECT a.can_onboard,a.can_verify,a.can_request_privilege,a.can_approve_privilege,a.can_revoke_session,
      COALESCE((to_jsonb(a)->>'can_view_sessions')::boolean,false) AS can_view_sessions
@@ -77,7 +79,7 @@ export function createScreensService({pool}){
      WHERE a.cell_id=$1 AND a.facility_id=$2 AND a.admin_id=$3 AND a.active AND a.valid_until>clock_timestamp() LIMIT 1`,
    [identity.cell,identity.facility,identity.adminId])).rows[0],
    [["ONBOARD","can_onboard"],["VERIFY","can_verify"],["PRIV_REQUEST","can_request_privilege"],
-    ["PRIV_APPROVE","can_approve_privilege"],["SESSION_REVOKE","can_revoke_session"],["SESSION_VIEW","can_view_sessions"]])),
+    ["PRIV_APPROVE","can_approve_privilege"],["SESSION_REVOKE","can_revoke_session"],["SESSION_VIEW","can_view_sessions"]]),(await authoritiesByJob(c,identity))?.screens)),
   /** Which emergency access authorities this person holds now, by the names bg_assert_authority checks (same bg_authorities row). */
   breakGlassAuthority:identity=>B(identity,async c=>{
    const row=(await c.query(
@@ -85,10 +87,18 @@ export function createScreensService({pool}){
      WHERE a.cell_id=$1 AND a.facility_id=$2 AND a.actor_id=$3 AND a.active AND a.valid_until>clock_timestamp() LIMIT 1`,
    [identity.cell,identity.facility,identity.adminId])).rows[0];
    const held=names(row,[["REQUEST","can_request"],["REVIEW","can_review"],["VIEW","can_view_queue"]]);
+   // The administrator by job sees the list; the hospital director reviews when the hospital switched that on.
+   const byJob=await authoritiesByJob(c,identity);
+   if(byJob)return withJob(held,byJob.emergencyAccess);
    // Without a row of their own a person may ask by their job (break_glass_request_by_job_v1.sql); a database without that file answers as before.
    if(row||(await c.query("SELECT to_regprocedure('medicuria_identity.bg_may_request_by_job(uuid,uuid,uuid)') IS NOT NULL AS ready")).rows[0]?.ready!==true)return held;
    const job=await c.query("SELECT medicuria_identity.bg_may_request_by_job($1,$2,$3) AS may",[identity.cell,identity.facility,identity.adminId]);
    return job.rows[0]?.may===true?["REQUEST"]:held;
+  }),
+  /** What the pages also need to know about access: who approves, what this person may do with grants, and that a request adds to the job. Empty on an older database. */
+  accessFacts:identity=>S(identity,async c=>{
+   const {grants,approver,requestsAddToJob}=await authoritiesByJob(c,identity)??{};
+   return {grants,approver,requestsAddToJob};
   }),
   listAccounts:identity=>S(identity,async c=>(await c.query(
    `SELECT account_id,subject_id,organization,evidence_ref,contact_ref,employment_ref,roles,status,expires_at,submitted_by,
@@ -111,9 +121,10 @@ export function createScreensService({pool}){
   }),
   listPrivileges:identity=>S(identity,async c=>(await c.query(
    `SELECT privilege_id,subject_id,procedure_code,credential_ref,evidence_ref,valid_from,valid_until,status,requested_by,
-     created_at,decided_by,decided_at,decision_note FROM medicuria_identity.clinical_privileges WHERE facility_id=$1
+     created_at,decided_by,decided_at,decision_note,to_jsonb(p)->>'withdrawn_by' AS withdrawn_by,(to_jsonb(p)->>'withdrawn_at')::timestamptz AS withdrawn_at,
+     to_jsonb(p)->>'withdraw_reason' AS withdraw_reason FROM medicuria_identity.clinical_privileges p WHERE facility_id=$1
      ORDER BY created_at DESC,privilege_id LIMIT 200`,[identity.facility])).rows
-   .map(x=>dates(x,["valid_from","valid_until","created_at","decided_at"]))),
+   .map(x=>dates(x,["valid_from","valid_until","created_at","decided_at","withdrawn_at"]))),
   listProcedures:identity=>S(identity,async c=>(await c.query(
    "SELECT procedure_code FROM medicuria_identity.m33_procedure_catalog ORDER BY procedure_code LIMIT 500")).rows.map(x=>x.procedure_code)),
   listRoles:identity=>S(identity,async c=>(await c.query(

@@ -1,15 +1,16 @@
+/** The person's own shifts for the coming seven days. */
 import React, { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Button, Icon, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space, colors, type as typeScale } from '../../src/theme';
-import { Duty, getMyShifts, NotLinkedToHr, setDuty, Shift } from '../../src/g9/api';
+import { Duty, getMyShifts, NotLinkedToHr, Shift } from '../../src/profile/api';
 import { errorText } from '../../src/consult/text';
-import { errMsg } from '../../src/g4/ui';
-import { FEATURE_READY } from '../../src/medicuria/features';
-import { keepsDay, keepsShift, ShiftFilterBar, type ShiftFilter } from '../../src/g9/shiftFilter';
-import { useT } from '../../src/i18n/g9';
+import { errMsg } from '../../src/components/ErrorCard';
+
+import { keepsDay, keepsShift, ShiftFilterBar, type ShiftFilter } from '../../src/profile/shiftFilter';
+import { useT } from '../../src/i18n/profile';
 import { useT as useTT } from '../../src/i18n/timetable';
 import { hm, isNight, StatusLine, statusText } from '../../src/timetable/ui';
 import { daysAfter, hospitalHour, hospitalToday, showAs } from '../../src/drawn/wire/util';
@@ -20,13 +21,12 @@ export default function Shifts() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
-  const { palette, speak, readAloud, haptic, language, highContrast, textScale } = useA11y();
+  const { palette, language, highContrast, textScale } = useA11y();
   const [duty, setDutyState] = useState<Duty | null>(null);
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [recent, setRecent] = useState<Shift[]>([]);
   const [weekKnown, setWeekKnown] = useState(false);
   const [filter, setFilter] = useState<ShiftFilter>('all');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -49,25 +49,6 @@ export default function Shifts() {
 // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
-
-  async function toggle() {
-    if (!duty) return;
-    setBusy(true);
-    try {
-      const d = await setDuty(!duty.on_duty);
-      setDutyState(d);
-      const msg = d.on_duty ? t.clockedIn : t.clockedOut;
-      AccessibilityInfo.announceForAccessibility(msg);
-      if (readAloud) speak(msg);
-      haptic('tap');
-      load();
-    } catch {
-      setError(t.dutyError);
-      AccessibilityInfo.announceForAccessibility(t.dutyError);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   // Days are the hospital's ("2026-12-24"), whatever the phone is set to.
   const today0 = hospitalToday();
@@ -149,18 +130,6 @@ export default function Shifts() {
         </View>
       </View>
       {/* Clock in/out hidden: setDuty ends in notYet() (attendance is recorded at the gate). */}
-      {duty && FEATURE_READY.dutyToggle ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={duty.on_duty ? t.clockOut : t.clockIn}
-          accessibilityState={{ disabled: busy, busy }}
-          disabled={busy}
-          onPress={toggle}
-          style={({ pressed }) => [styles.clock, { backgroundColor: hc ? colors.white : pressed ? palette.iceCyan : palette.cyan, opacity: busy ? 0.7 : 1 }]}
-        >
-          {busy ? <ActivityIndicator color={palette.nightNavy} /> : <AppText weight="bold" color={hc ? colors.ink : palette.nightNavy}>{duty.on_duty ? t.clockOut : t.clockIn}</AppText>}
-        </Pressable>
-      ) : null}
       {/* Medicuria records attendance at the gate, so the phone links Gate attendance instead of a clock-in toggle. */}
       <AppText variant="secondary" color={palette.glacier}>{weekKnown || !shifts
         ? (language === 'fr' ? 'Votre présence est enregistrée au portail du personnel. Les gardes sont celles du planning publié.' : 'Your attendance is recorded at the staff gate. The shifts are those of the published roster.')

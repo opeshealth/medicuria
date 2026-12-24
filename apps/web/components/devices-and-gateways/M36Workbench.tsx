@@ -69,6 +69,7 @@ const T={
   errKey:"This gateway has no approved signing key. Propose a key and have another person approve it first.",
   errOpen:"A diagnostic is already open for this gateway. Wait for its result or for it to time out.",
   errRole:"Your role is not authorized to run gateway diagnostics.",
+  errArriving:"Your new rights are arriving. Wait a few seconds and try again.",
   keys:"Gateway signing keys",publicKey:"Ed25519 public key (base64)",proposeKey:"Propose key",
   invalidKey:"Enter the gateway's Ed25519 public key in base64 (60 characters). Never enter a private key."},
  fr:{language:"Langue",loading:"Chargement de la liste",signin:"Connectez-vous avec votre compte hospitalier pour voir cette liste.",signIn:"Se connecter",forbidden:"Votre rôle ne permet pas de voir ces enregistrements. Adressez-vous à un administrateur si nécessaire.",
@@ -106,6 +107,7 @@ const T={
   errKey:"Cette passerelle n'a pas de clé de signature approuvée. Proposez une clé et faites-la approuver par une autre personne.",
   errOpen:"Un diagnostic est déjà en cours pour cette passerelle. Attendez son résultat ou l'expiration du délai.",
   errRole:"Votre rôle n'autorise pas le diagnostic des passerelles.",
+  errArriving:"Vos nouveaux droits arrivent. Attendez quelques secondes et réessayez.",
   keys:"Clés de signature de la passerelle",publicKey:"Clé publique Ed25519 (base64)",proposeKey:"Proposer la clé",
   invalidKey:"Saisissez la clé publique Ed25519 de la passerelle en base64 (60 caractères). Ne saisissez jamais une clé privée."}
 } as const;
@@ -424,7 +426,7 @@ function Review({t,lang}:Shared){
 }
 
 const diagState:Record<string,keyof Dict>={REQUESTED:"stREQUESTED",PICKED_UP:"stPICKED_UP",OBSERVED:"stOBSERVED",FAILED:"stFAILED",TIMED_OUT:"stTIMED_OUT"};
-const diagError:Record<string,keyof Dict>={gateway_key_required:"errKey",diagnostic_already_open:"errOpen",capability_denied:"errRole",workforce_grant_not_current:"errRole"};
+const diagError:Record<string,keyof Dict>={gateway_key_required:"errKey",diagnostic_already_open:"errOpen",capability_denied:"errRole",workforce_grant_not_current:"errArriving"};
 /** Operator request and its outcome. Mounted per gateway (key=gateway_id), so a pending command never crosses gateways. */
 function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayId:string;gatewayName:string;onClosed:()=>void}){
  const {ask,dialog,bridge}=useInFrontAwareConfirm(lang);

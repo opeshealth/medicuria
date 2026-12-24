@@ -257,7 +257,11 @@ public class StaffRecordService {
  }
  private static final Set<String> NO_STAFF=Set.of("premiums","note","attachment","sync-log","vacancies","applications","establishment","workforce-plan","job-descriptions","adverts","interviews","preemployment","offers","externals","journals","cnps-declarations","tax-declarations","annual-returns","bonuses","training-plan","delegate-meetings","hr-rules","audit-reviews","imports");
  /** Kinds a member of staff may raise for themselves (POST /me/staff-records): the drawing gives them the "self" create. */
- static final Set<String> SELF_KINDS=Set.of("letters","data-requests");
+ static final Set<String> SELF_KINDS=Set.of("letters","data-requests","permissions","time-off","grievances","protected-reports","medical-cover","callbacks");
+ /** Of these the person sees only what they sent themselves: a report that names them, or one entered for them, stays with who decides. */
+ private static final Set<String> SENT_BY_ME=Set.of("permissions","time-off","grievances","protected-reports","medical-cover","callbacks");
+ /** What the person who decides writes; the person who asks cannot fill it in. */
+ private static final Set<String> ANSWERS=Set.of("answer","outcome");
  private static final int MAX_VALUE=2000;
  /** Occupational-health kinds (V530): read, recorded and stepped only with m24:confidential_read (the health service);
   *  never returned on a general list. PostgreSQL enforces the same through a restrictive policy on medicuria.hr_conf. */
@@ -274,7 +278,10 @@ public class StaffRecordService {
  /** V530 kinds a member of staff raises for themselves through POST /me/staff-records (the drawing's "self" create). */
  static final Set<String> HEALTH_SELF_KINDS=Set.of("missions","accidents","exposures","safety");
  /** Steps the person a record is about takes themselves (POST /me/staff-records/{id}/steps): kind|action. */
- static final Set<String> SELF_STEPS=Set.of("missions|claim");
+ static final Set<String> SELF_STEPS=Set.of("missions|claim","appraisals|selfSend","appraisals|ack","appraisals|appeal","discipline|reply","discipline|appeal",
+  "absences|explain","assets|ack");
+ /** Own steps that are nothing without the words of the person. */
+ private static final Set<String> SELF_WORDS=Set.of("selfSend","reply","appeal");
  // A confidential kind needs confidential_read, or staff_read when the facility lets HR see occupational health
  // (hr_occupational_health_visible_to_hr, checked in the scoped transaction by confidentialRead below).
  private static void guard(Actor a,String kind){if(CONFIDENTIAL.contains(kind)&&!a.has(Perm.STAFF_READ))a.require(Perm.CONFIDENTIAL_READ);}
@@ -328,13 +335,14 @@ public class StaffRecordService {
    db.jdbc.update("INSERT INTO medicuria_hr.staff_records(id,cell_id,facility_id,kind,staff_id,status,fields,requested_by,version) VALUES (?,?,?,?,?,?,?::jsonb,?,1)",
     id,a.cell(),a.facility(),s.kind(),r.staffId(),s.start(),db.encode(f),a.id());
    db.audit(a,cmd,"STAFFRECORD",id,"CREATE",null,s.start(),1,m("kind",s.kind()));
+   askNext(a,cmd,s,id,s.start());
    return new Reply(201,one(id));
   });
  }
 
  /** One drawn step (approve, reject, confirm, evaluate...). The person who recorded the entry never takes a step on it. */
  public Reply step(Actor a,UUID cmd,UUID id,StepRequest r){
-  a.require(Perm.STAFF_APPROVE);
+  if(!a.has(Perm.RECRUITMENT_DECIDE)&&!a.has(Perm.PAYROLL_PREPARE))a.require(Perm.STAFF_APPROVE);
   return db.command(a,cmd,"STAFF_RECORD_STEP|"+id,r,()->{
    List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.staff_records WHERE id=? FOR UPDATE",id);
    if(rows.isEmpty())throw new Violation("not_found");
@@ -345,6 +353,8 @@ public class StaffRecordService {
    // Nobody decides a record about themselves: refuse when the caller is the staff member the record is about (self steps excepted).
    if(x.get("staffId")!=null&&!SELF_STEPS.contains(s.kind()+"|"+r.action())&&!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND user_ref=?",x.get("staffId"),a.id()).isEmpty())throw new Violation("decider_must_be_independent");
    writeGuard(a,s.kind());
+   if(DecisionRules.recruitmentStep(s.kind(),r.action()))DecisionRules.requireRecruitment(db,a);
+   else if(!takesStep(a,s.kind(),r.action()))throw new Violation("permission_denied");
    String from=(String)x.get("status");
    Step st=s.steps().stream().filter(p->p.action().equals(r.action())&&p.from().contains(from)).findFirst().orElseThrow(()->new Violation("invalid_transition"));
    Set<String> takes=new HashSet<>(st.inputs());takes.addAll(OPTIONAL_INPUTS.getOrDefault(s.kind()+"|"+st.action(),Set.of()));
@@ -363,8 +373,41 @@ public class StaffRecordService {
    db.jdbc.update("UPDATE medicuria_hr.staff_records SET status=?,fields=?::jsonb,last_actor=?,last_action=?,last_note=?,last_at=clock_timestamp(),version=version+1 WHERE id=?",
     st.to(),db.encode(merged),a.id(),st.action(),note,id);
    db.audit(a,cmd,"STAFFRECORD",id,st.action().toUpperCase(Locale.ROOT),from,st.to(),r.expectedVersion()+1,m("kind",s.kind()));
+   if(DecisionNotices.RECORDS.containsKey(s.kind())&&Set.of("approve","reject").contains(st.action()))
+    DecisionNotices.tell(db,a,cmd,DecisionNotices.RECORDS.get(s.kind()),st.action().equals("approve"),"/workforce/hr/list/"+s.kind()+"/"+id,x.get("requestedBy"));
+   askNext(a,cmd,s,id,st.to());
    return new Reply(200,one(id));
   });
+ }
+ /** Tells whoever takes the next decision on a recruitment request that it waits; the staffing plan first goes to the finance check. */
+ private void askNext(Actor a,UUID cmd,Spec s,UUID id,String status){
+  DecisionNotices.Matter what=DecisionNotices.RECORDS.get(s.kind());
+  if(what==null)return;
+  Collection<DecisionNotices.Job> jobs=s.steps().stream().anyMatch(p->p.action().equals("approve")&&p.from().contains(status))?DecisionRules.recruitmentJobs(db)
+   :s.steps().stream().anyMatch(p->p.action().equals("fin")&&p.from().contains(status))?List.of(DecisionNotices.Job.PAYROLL,DecisionNotices.Job.HR):List.of();
+  DecisionNotices.ask(db,a,cmd,what,"/workforce/hr/list/"+s.kind()+"/"+id,jobs);
+ }
+ /** A step that is no recruitment decision needs m24:staff_approve; the finance check of the staffing plan is also payroll's, as drawn. */
+ private static boolean takesStep(Actor a,String kind,String action){
+  return a.has(Perm.STAFF_APPROVE)||a.has(Perm.PAYROLL_PREPARE)&&kind.equals("workforce-plan")&&action.equals("fin");
+ }
+ /**
+  * Adds "may" to each row: the steps the reader can take on it now, by the same rules as step(). The screen shows only those buttons.
+  * "own" is true on a record about the reader; its steps are then those of stepMine().
+  */
+ private void addMay(Actor a,List<Map<String,Object>> rows){
+  Set<String> self=new HashSet<>();
+  for(var o:db.rows("SELECT id FROM medicuria_hr.self_staff()"))self.add(String.valueOf(o.get("id")));
+  boolean recruitment=DecisionRules.decidesRecruitment(db,a);
+  for(var x:rows){
+   String kind=(String)x.get("kind");Spec s=SPECS.get(kind);
+   boolean about=x.get("staffId")!=null&&self.contains(x.get("staffId").toString()),raised=a.id().equals(x.get("requestedBy"));
+   x.put("own",about);
+   if(about)x.put("may",s==null||!a.has(Perm.SELF_PROFILE)?List.of():s.steps().stream()
+    .filter(p->p.from().contains(x.get("status"))&&SELF_STEPS.contains(kind+"|"+p.action())&&(!raised||p.action().equals("claim"))).map(Step::action).toList());
+   else x.put("may",s==null||raised||CONFIDENTIAL.contains(kind)&&!a.has(Perm.CONFIDENTIAL_READ)?List.of():s.steps().stream()
+    .filter(p->p.from().contains(x.get("status"))&&(DecisionRules.recruitmentStep(kind,p.action())?recruitment:takesStep(a,kind,p.action()))).map(Step::action).toList());
+  }
  }
 
  /** A request a person raises for themselves (letter, data access): the staff member is the caller's own linked record,
@@ -373,7 +416,8 @@ public class StaffRecordService {
   a.require(Perm.SELF_PROFILE);
   Spec s=spec(r==null?null:r.kind());
   if(!SELF_KINDS.contains(s.kind())&&!HEALTH_SELF_KINDS.contains(s.kind()))throw new Violation("invalid_kind");
-  Map<String,String> f=clean(s,r.fields(),s.fields());
+  Set<String> mine=new HashSet<>(s.fields());mine.removeAll(ANSWERS);
+  Map<String,String> f=clean(s,r.fields(),mine);
   List<String> missing=s.required().stream().filter(k->!f.containsKey(k)).sorted().toList();
   if(!missing.isEmpty())throw new Violation("invalid_field",missing);
   return db.command(a,cmd,"STAFF_RECORD_SELF|"+s.kind(),r,()->{
@@ -393,14 +437,14 @@ public class StaffRecordService {
   return db.scoped(a,()->{
    List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
    if(own.isEmpty())return db.pageOf(List.of(),0,100,0);
-   List<Map<String,Object>> items=db.rows(SELECT+" FROM medicuria_hr.staff_records r LEFT JOIN medicuria_hr.staff s ON s.id=r.staff_id LEFT JOIN medicuria_hr.departments d ON d.id=s.department_id WHERE r.staff_id=? AND r.kind = ANY(?) ORDER BY r.created_at DESC,r.id LIMIT 100",
-    UUID.fromString(String.valueOf(own.getFirst().get("id"))),mineKinds());
+   List<Map<String,Object>> items=db.rows(SELECT+" FROM medicuria_hr.staff_records r LEFT JOIN medicuria_hr.staff s ON s.id=r.staff_id LEFT JOIN medicuria_hr.departments d ON d.id=s.department_id WHERE r.staff_id=? AND r.kind = ANY(?) AND (r.requested_by=? OR NOT (r.kind = ANY(?))) ORDER BY r.created_at DESC,r.id LIMIT 100",
+    UUID.fromString(String.valueOf(own.getFirst().get("id"))),mineKinds(),a.id(),SENT_BY_ME.toArray(new String[0]));
    return db.pageOf(items,0,100,items.size());
   });
  }
 
  private static String[] mineKinds(){Set<String> k=new TreeSet<>(SELF_KINDS);k.addAll(HEALTH_SELF_KINDS);k.add("medical");k.add("dosimetry");k.add("training");return k.toArray(new String[0]);}
- /** A step the person takes on their own record (the mission expense claim). Decisions stay with someone else. */
+ /** A step the person takes on their own record: a claim, an answer, an acknowledgement or an appeal. Decisions stay with someone else. */
  public Reply stepMine(Actor a,UUID cmd,UUID id,StepRequest r){
   a.require(Perm.SELF_PROFILE);
   return db.command(a,cmd,"STAFF_RECORD_SELF_STEP|"+id,r,()->{
@@ -412,13 +456,17 @@ public class StaffRecordService {
    if(((Number)x.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
    String from=(String)x.get("status");
    Step st=s.steps().stream().filter(p->p.action().equals(r.action())&&p.from().contains(from)).findFirst().orElseThrow(()->new Violation("invalid_transition"));
+   // Whoever raised a record cannot also answer it; only the mission claim is theirs (the database says the same, V530).
+   if(a.id().equals(x.get("requestedBy"))&&!st.action().equals("claim"))throw new Violation("decider_must_be_independent");
+   String note=r.note()==null||r.note().isBlank()?null:r.note().strip();
+   if(note==null?SELF_WORDS.contains(st.action()):note.length()>300)throw new Violation("invalid_field",List.of("note"));
    Map<String,String> add=clean(s,r.fields(),st.inputs());
    List<String> missing=st.inputs().stream().filter(k->!add.containsKey(k)).sorted().toList();
    if(!missing.isEmpty())throw new Violation("invalid_field",missing);
    @SuppressWarnings("unchecked") Map<String,Object> merged=new TreeMap<>((Map<String,Object>)x.get("fields"));
    for(var e:add.entrySet())merged.put(merged.containsKey(e.getKey())?e.getKey()+"@"+(((Number)x.get("version")).longValue()+1):e.getKey(),e.getValue());
-   db.jdbc.update("UPDATE medicuria_hr.staff_records SET status=?,fields=?::jsonb,last_actor=?,last_action=?,last_note=NULL,last_at=clock_timestamp(),version=version+1 WHERE id=?",
-    st.to(),db.encode(merged),a.id(),st.action(),id);
+   db.jdbc.update("UPDATE medicuria_hr.staff_records SET status=?,fields=?::jsonb,last_actor=?,last_action=?,last_note=?,last_at=clock_timestamp(),version=version+1 WHERE id=?",
+    st.to(),db.encode(merged),a.id(),st.action(),note,id);
    db.audit(a,cmd,"STAFFRECORD",id,st.action().toUpperCase(Locale.ROOT)+"_SELF",from,st.to(),r.expectedVersion()+1,m("kind",s.kind()));
    return new Reply(200,one(id));
   });
@@ -457,7 +505,26 @@ public class StaffRecordService {
    String f=" FROM medicuria_hr.staff_records r LEFT JOIN medicuria_hr.staff s ON s.id=r.staff_id LEFT JOIN medicuria_hr.departments d ON d.id=s.department_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows(SELECT+f+w+" ORDER BY r.created_at DESC,r.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+   List<Map<String,Object>> rows=db.rows(SELECT+f+w+" ORDER BY r.created_at DESC,r.id LIMIT ? OFFSET ?",args.toArray());
+   addMay(a,rows);
+   return db.pageOf(rows,page,size,total);
+  });
+ }
+ /** One record by its id, for a link or a notice: the same rights, masking and audit as the list of its kind. The person also opens their own. */
+ public Map<String,Object> get(Actor a,UUID id){
+  a.require(Perm.SELF_PROFILE);
+  return db.scoped(a,()->{
+   Map<String,Object> x=one(id);
+   String kind=(String)x.get("kind");UUID staff=(UUID)x.get("staffId");
+   boolean own=staff!=null&&db.ownRecord(staff);
+   if(own&&Arrays.asList(mineKinds()).contains(kind)&&(!SENT_BY_ME.contains(kind)||a.id().equals(x.get("requestedBy")))){addMay(a,List.of(x));return x;}
+   a.require(Perm.STAFF_READ);
+   guard(a,kind);confidentialRead(a,List.of(kind),staff);
+   if(PRIVATE.contains(kind)){if(!a.readsPrivate()&&(!own||kind.equals("note")||kind.equals("protected-reports")))throw new Violation("permission_denied");}
+   if(PAY.contains(kind)&&!a.readsPay()&&!own)throw new Violation("permission_denied");
+   if(!own&&(PRIVATE.contains(kind)||PAY.contains(kind)))db.auditPrivateRead(a,staff,kind);
+   addMay(a,List.of(x));
+   return x;
   });
  }
  private static final String SELECT="SELECT r.id,r.kind,r.staff_id,r.status,r.fields,r.requested_by,r.last_actor,r.last_action,r.last_note,r.last_at,r.version,r.created_at,"+

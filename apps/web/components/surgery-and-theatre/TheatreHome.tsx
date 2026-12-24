@@ -26,6 +26,9 @@ import {dash,screenForState,useTheatreCases,useTheatreSummary,URGENCY,type CaseR
 const roleWord:Record<TheatreRole,[string,string]>={nurse:["Theatre nurse","Infirmière de bloc"],surgeon:["Surgeon","Chirurgien"],anaesthetist:["Anaesthetist","Anesthésiste"],recovery:["Recovery nurse","Infirmière de réveil"],cssd:["Sterilisation technician","Technicien de stérilisation"],manager:["Ward manager","Responsable de service"]};
 const stateTone=(s:string):PillTone=>s==="PRE_OP_VERIFIED"?"done":s==="IN_PROCEDURE"?"info":s==="RECOVERY"||s==="BOOKED"?"waiting":"idle";
 
+/** An emergency booked without a room or a time yet: nobody sees it on a day's list, so the home names it first. */
+const noRoomYet=(c:CaseRow)=>c.state==="PROPOSED"&&c.priority==="EMERGENCY";
+
 /** Home of each theatre job, with only what that job works on. */
 export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}){
  const profile=useFacilityProfile();
@@ -38,11 +41,12 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
  const stateWord=(s:string)=>s==="PRE_OP_VERIFIED"?w("Ready for theatre"):s==="BOOKED"?w("Booked"):s==="IN_PROCEDURE"?w("In theatre"):s==="RECOVERY"?w("In recovery"):stateLabel(s,l);
  const today=useMemo(()=>facilityDay(Date.now(),profile.timeZone),[profile.timeZone]);
  const todays=useMemo(()=>open.filter(c=>c.scheduledStart&&facilityDay(c.scheduledStart,profile.timeZone)===today),[open,today,profile.timeZone]);
- const next=useMemo(()=>[...open.filter(c=>c.state==="BOOKED"||c.state==="PRE_OP_VERIFIED")].sort((a,b)=>URGENCY.indexOf(a.priority)-URGENCY.indexOf(b.priority)||String(a.scheduledStart??"9").localeCompare(String(b.scheduledStart??"9")))[0]??null,[open]);
- const notReady=open.filter(c=>c.state==="BOOKED");
+ const next=useMemo(()=>[...open.filter(c=>c.state==="BOOKED"||c.state==="PRE_OP_VERIFIED"||noRoomYet(c))].sort((a,b)=>URGENCY.indexOf(a.priority)-URGENCY.indexOf(b.priority)||String(a.scheduledStart??"9").localeCompare(String(b.scheduledStart??"9")))[0]??null,[open]);
+ const unplaced=open.filter(noRoomYet),notReady=[...unplaced,...open.filter(c=>c.state==="BOOKED")];
  // The four counts come from the database (exact-theatre 19) so they are never cut at the list's first 100 cases; while the summary is not
  // there (loading or refused) the counts of the list already read are shown.
  const counted=useTheatreSummary(today);
+ const notReadyCount=counted?counted.notReady+unplaced.length:notReady.length;
  const when=(c:CaseRow)=>c.scheduledStart?showTime(c.scheduledStart):"—";
  const openHref=(c:CaseRow)=>screenPath(screenForState(c.state))+"?case="+c.caseId;
  const openBtn=(c:CaseRow)=><Link className="button-secondary b" href={openHref(c)}><ListChecks aria-hidden="true"/><span>{w("Open")}</span></Link>;
@@ -104,7 +108,7 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
    {key:"today",icon:Calendar,label:w("Cases today"),value:n(counted?counted.today:todays.length),href:screenPath("M14-S01")},
    {key:"ready",icon:CalendarCheck,label:w("Ready"),value:n(counted?counted.readyToday:todays.filter(c=>c.state==="PRE_OP_VERIFIED").length),tone:"ok",href:screenPath("M14-S01")},
    {key:"recovery",icon:BedDouble,label:w("In recovery"),value:n(counted?counted.recovery:open.filter(c=>c.state==="RECOVERY").length),tone:"warn",href:screenPath("M14-S06")},
-   {key:"not",icon:TriangleAlert,label:w("Not ready"),value:n(counted?counted.notReady:notReady.length),tone:(counted?counted.notReady:notReady.length)?"urg":undefined,href:screenPath("M14-S03")}]}/>
+   {key:"not",icon:TriangleAlert,label:w("Not ready"),value:n(notReadyCount),tone:notReadyCount?"urg":undefined,href:screenPath("M14-S03")}]}/>
   <Stack>
    <Card id="th-today" title={w("Today’s theatre list")}>
     {busy?<Empty icon={false}>{loadingWords}</Empty>:todays.length===0?<Empty>{w("Nothing here.")}</Empty>:<Table caption={w("Today’s theatre list")} cols={[w("Time"),w("Patient"),w("Procedure"),w("Room"),w("State"),""]} rows={[...todays].sort((a,b)=>String(a.scheduledStart).localeCompare(String(b.scheduledStart))).map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[

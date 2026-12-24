@@ -1,0 +1,23 @@
+[
+ {
+  "key": "emergency_status_audience",
+  "module": "M29",
+  "labelEn": "Who is told when a major incident is declared, raised or ended",
+  "labelFr": "Qui est prévenu quand un incident majeur est déclaré, relevé ou terminé",
+  "type": "CHOICE",
+  "default": "ALL_STAFF",
+  "allowed": "ALL_STAFF (everybody), ED (emergency department), WRD (wards), THR (operating theatre) or EMERGENCY_TEAM (the jobs of the alert cover list)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "A mass casualty plan calls the whole hospital: everybody until the hospital chooses. A group without anybody falls back to everybody, so the alert is never sent to no one. Messages stay in the Medicuria inbox; nothing leaves the hospital.",
+  "helpEn": "The chosen people get a message in Medicuria at once.",
+  "helpFr": "Les personnes choisies reçoivent aussitôt un message dans Medicuria."
+ }
+]

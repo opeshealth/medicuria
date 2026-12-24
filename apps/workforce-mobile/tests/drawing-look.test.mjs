@@ -1,3 +1,4 @@
+/** Icons and colours follow the drawing. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './bench.mjs';

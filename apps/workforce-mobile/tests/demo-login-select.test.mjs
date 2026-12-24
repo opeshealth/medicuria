@@ -1,3 +1,4 @@
+/** The list of prepared jobs, and that it is empty when switched off. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

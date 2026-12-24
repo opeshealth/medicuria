@@ -70,16 +70,16 @@ export function useGet<T>(path:string|null,query?:Record<string,string|number|un
  return {...s,reload:useCallback(()=>setTick(x=>x+1),[])};
 }
 /** A server-paged list (offset, limit): pages already read stay; "more" reads the next one. Every record stays reachable. */
-export function usePaged(path:string,query:Record<string,string|number|undefined>={},deps:unknown[]=[],limit=50){
+export function usePaged(path:string|null,query:Record<string,string|number|undefined>={},deps:unknown[]=[],limit=50){
  const [pages,setPages]=useState(1);const [tick,setTick]=useState(0);
- const [s,setS]=useState<{loading:boolean;items:Row[];total:number;failure?:Failure}>({loading:true,items:[],total:0});
+ const [s,setS]=useState<{loading:boolean;items:Row[];total:number;failure?:Failure;of?:string}>({loading:true,items:[],total:0});
  const q=JSON.stringify(query);
- useEffect(()=>{const ctl=new AbortController();setS(o=>({...o,loading:true}));
+ useEffect(()=>{if(!path)return;const ctl=new AbortController();setS(o=>({...o,loading:true}));
   void (async()=>{const want=limit*pages;const items:Row[]=[];let total=0;
    // The service gives at most 200 rows a request, so a longer list is read in parts.
    for(let at=0;at<want;at+=200){const size=Math.min(200,want-at);
     const r=await call<{items?:Row[];total?:number}|Row[]>("GET",path,{signal:ctl.signal,query:{...JSON.parse(q),offset:at,limit:size}});if(ctl.signal.aborted)return;
-    if(!r.ok){setS(o=>({...o,loading:false,failure:r}));return;}
+    if(!r.ok){setS(o=>({...o,loading:false,failure:r,of:q}));return;}
     const part=Array.isArray(r.data)?r.data:Array.isArray(r.data?.items)?r.data.items:[];
     // A list the service does not page answers its first rows again: that is all it can give.
     if(at&&part.length&&JSON.stringify(part[0])===JSON.stringify(items[0])){total=items.length;break;}
@@ -87,9 +87,19 @@ export function usePaged(path:string,query:Record<string,string|number|undefined
     // A plain list has no total: a full page means there may be more, so "Next" reads on.
     total=Array.isArray(r.data)?(part.length>=size?items.length+1:items.length):Number(r.data?.total??items.length);
     if(part.length<size)break;}
-   setS({loading:false,items,total});})();
+   setS({loading:false,items,total,of:q});})();
   return()=>ctl.abort();},[path,q,pages,tick,limit,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
  return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),busy:s.loading},reload:useCallback(()=>setTick(x=>x+1),[])};
+}
+/**
+ * The words typed in a paged list, searched on the service after a short pause: what is not on the pages already read is found too. Each search is
+ * written to the audit, so it waits for two letters and a pause, never for each key. `q` is the search that `items` answer.
+ */
+export function useSeek(path:string,deps:unknown[]=[],limit=50){
+ const [typed,onQ]=useState("");const [q,setQ]=useState("");
+ useEffect(()=>{const t=setTimeout(()=>setQ(typed.trim()),600);return()=>clearTimeout(t);},[typed]);
+ const on=q.length>1;const r=usePaged(on?path:null,{q},deps,limit);const mine=on&&r.of===JSON.stringify({q});
+ return {onQ,q:mine&&!r.failure?q:"",items:mine&&!r.failure?r.items:[],more:r.more,busy:typed.trim().length>1&&(typed.trim()!==q||!mine),failure:mine?r.failure:undefined};
 }
 /**
  * One page at a time of a list the service pages by cursor. The words typed are searched on the service after a short pause; a new search, filter or

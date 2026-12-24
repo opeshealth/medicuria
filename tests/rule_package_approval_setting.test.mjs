@@ -23,7 +23,9 @@ test("the jobs hold only their own shared rights and nobody in the pharmacy may 
 });
 test("the administrators save the setting from Hospital settings; their right opens nothing else",()=>{
  for(const who of ["hospitaldirector","orgeditor","itadmin"]){assert.ok(grants(who).includes("m30:governance_settings"),who);
-  for(const p of ["m30:competency_verify","m30:governance_decide","m30:review_policy_shared","m30:package_read","m30:package_author_shared"])assert.ok(!grants(who).includes(p),who+" "+p);}
+  // The hospital director confirms a competency (drawing 15); that is a right of its own.
+  assert.equal(grants(who).includes("m30:competency_verify"),who==="hospitaldirector",who+" m30:competency_verify");
+  for(const p of ["m30:governance_decide","m30:review_policy_shared","m30:package_read","m30:package_author_shared"])assert.ok(!grants(who).includes(p),who+" "+p);}
  for(const who of ["contentauthor","contentclinicalreviewer","contentpolicyreviewer"])assert.ok(!grants(who).includes("m30:governance_settings"),who);
  const service=read(J+"GovernanceService.java");
  assert.equal(service.split("Perm.GOV_SETTINGS").length-1,2,"the read and the save of the settings only");
@@ -32,7 +34,7 @@ test("the administrators save the setting from Hospital settings; their right op
  assert.ok(!JSON.parse(m30.slice(21)).some(p=>"m30:governance_settings".startsWith(p)),"the right does not open the clinical content module");
  assert.match(read("apps/web/components/facility-configuration/SettingsArea.tsx"),/active==="clinical"&&<GovernanceSettingsForm/);
  const form=read("apps/web/components/facility-configuration/GovernanceSettingsForm.tsx");assert.match(form,/expectedRevision:read\.revision/);assert.match(form,/stale_version/);
- assert.match(read("apps/web/components/analytics/director/DirectorWorkspace.tsx"),/section=clinical/);
+ assert.match(read("apps/web/components/analytics/director/shared.tsx"),/section=clinical/);
 });
 test("the database keeps the guards of the first migration and refuses a shared approval in the other mode",()=>{
  const sql=read("services/clinical-content-core/db/migration/V562__m30_rule_package_approval_setting.sql");

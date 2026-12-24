@@ -15,6 +15,8 @@ import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {facilityDay} from "../../lib/facility-format";
 import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
+import {dayOfTime} from "../../lib/beds/ward-record";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityInputToIso} from "../dashboards/kit";
 import {Check,FileBadge,Repeat} from "lucide-react";
@@ -48,12 +50,12 @@ export function ReportDeathButton({lang,patients}:{lang:L;patients:DeathPatient[
  // one command id per intent: a retry after a lost reply replays instead of making a second report
  const cmd=useRef<{key:string;id:string}|null>(null);
  const submit=async(v:Record<string,string>):Promise<string|null>=>{
-  const foundAt=facilityInputToIso(facilityToday()+"T"+v.t,profile.timeZone||undefined);
-  if(!foundAt||Date.parse(foundAt)>Date.now()+5*60_000)return t.future;
+  const inHospital=(x:string)=>facilityInputToIso(x,profile.timeZone||undefined),day=dayOfTime("past",facilityToday(),v.t??"",inHospital),foundAt=day?inHospital(day+"T"+v.t):"";
+  if(!foundAt)return t.future;
   const key=JSON.stringify([v.p,foundAt,v.o,v.c]);
   if(cmd.current?.key!==key)cmd.current={key,id:uuidV4()};
   const r=await nursingCall("POST","death-reports",{commandId:cmd.current.id,patientId:v.p.toLowerCase(),foundAt,observations:v.o,colleaguePresent:v.c});
-  if(!r.ok)return t.refused+r.error;
+  if(!r.ok)return t.refused+serverMessage(r.error,lang);
   cmd.current=null;setOpen(false);setSaid(t.sent);return null;
  };
  return <div className="cx-row end" data-nurse-report-death="">
@@ -102,7 +104,7 @@ export function AskSwapButton({lang}:{lang:L}){
   if(!mine)return t.noShift;
   const k=JSON.stringify([mine.id,v.sc]);if(key.current?.k!==k)key.current={k,id:newKey()};
   const r=await call("POST","roster-swaps",{key:key.current.id,body:{staffId:own,shiftId:mine.id,colleagueStaffId:v.sc,reason:t.title}});
-  if(!r.ok)return t.failed+r.code;
+  if(!r.ok)return t.failed+serverMessage(r.code,lang);
   key.current=null;setOpen(false);setSaid(t.sent);return null;
  };
  return <>
@@ -134,7 +136,7 @@ export function MySwapRequests({lang}:{lang:L}){
   setBusy(id);setProblem("");
   const r=await call("POST","roster-swaps/"+encodeURIComponent(id)+"/accept",{key:keys.current[id]??=newKey(),body:{expectedVersion:Number(x.version)}});
   setBusy("");
-  if(!r.ok){setProblem(t.acceptFailed+r.code);return;}
+  if(!r.ok){setProblem(t.acceptFailed+serverMessage(r.code,lang));return;}
   delete keys.current[id];setAccepted(s=>new Set([...s,id]));
  };
  useEffect(()=>{let live=true;

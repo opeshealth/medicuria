@@ -1,3 +1,4 @@
+/** Buttons of the drawn pages: which work, their words and their icons. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './bench.mjs';

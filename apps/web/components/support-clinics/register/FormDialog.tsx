@@ -7,15 +7,23 @@
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useId,useRef,useState,type FormEvent} from "react";
 import {Check,X} from "lucide-react";
+import {PatientCombobox} from "../../shared-pickers/pickers";
 import type {FieldDef,Lang,Values} from "./types";
 import {wordsFor} from "./words";
 
 export type FormSpec={
  title:string;intro?:string;fields:readonly FieldDef[];initial?:Values;reason?:boolean;reasonLabel?:string;confirm?:boolean;
  submit:string;/** Why the submit cannot work yet; the form still opens. */off?:string|null;second?:boolean;
+ /** Facts to decide on, shown above the fields. */notes?:readonly string[];
+ /** Why the step cannot be sent now (or that its facts are still being read). */stop?:string|null;
  /** Returns a message to show in the form, or null when the step was accepted. */
  run:(values:Values)=>Promise<string|null>;
 };
+/** The hospital's own patient search; the chosen patient travels in the form like any other field. */
+function PatientField({name,lang}:{name:string;lang:Lang}){
+ const id=useId(),[patient,setPatient]=useState("");
+ return <><PatientCombobox id={id} value={patient} onChange={setPatient} lang={lang}/><input type="hidden" name={name} value={patient}/></>;
+}
 const pickOpt=(o:readonly [string,string],lang:Lang)=>lang==="fr"?o[1]:o[0];
 
 /** The form of a register step. It checks the fields and gives the focus back when it closes. */
@@ -38,7 +46,7 @@ export function FormDialog({form,lang,onClose}:{form:FormSpec;lang:Lang;onClose:
  };
  const submit=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();
-  if(busy||form.off)return;
+  if(busy||form.off||form.stop)return;
   const fd=new FormData(e.currentTarget),v:Values={};
   fd.forEach((val,k)=>{if(typeof val==="string")v[k]=val;});
   for(const f of form.fields){
@@ -62,11 +70,14 @@ export function FormDialog({form,lang,onClose}:{form:FormSpec;lang:Lang;onClose:
     {form.intro&&<p className="fnote">{form.intro}</p>}
     {form.second&&<p className="fnote">{w.secondPerson}</p>}
     {form.off&&<p className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{form.off}</span></p>}
+    {form.notes?.map(n=><p key={n} className="fnote">{n}</p>)}
+    {form.stop&&<p className="cx-note warn" role="status"><span>{form.stop}</span></p>}
     {form.fields.map(f=>{
      const label=lang==="fr"?f.fr:f.en,name=f.k,init=form.initial?.[f.k]??"";
      if(f.type==="check")return <label key={f.k} className="chk"><input type="checkbox" name={name}/> {label}</label>;
+     if(f.type==="patient")return <PatientField key={f.k} name={name} lang={lang}/>;
      return <label key={f.k}><span>{label}{f.req?" *":""}</span>
-      {f.type==="select"?<select name={name} defaultValue={init}><option value="">-</option>{f.opts.map(o=><option key={o[0]} value={o[0]}>{pickOpt(o,lang)}</option>)}</select>
+      {f.type==="select"?<select name={name} defaultValue={init}><option value="">-</option>{f.opts.map((o,i)=><option key={f.vals?.[i]??o[0]} value={f.vals?.[i]??o[0]}>{pickOpt(o,lang)}</option>)}</select>
        :f.type==="area"?<textarea name={name} rows={3} defaultValue={init}/>
        :f.type==="file"?<input type="file" name={name}/>
        :<DateInput name={name} type={f.type==="number"?"number":f.type==="date"?"date":f.type==="time"?"time":"text"} min={f.type==="number"?0:undefined} defaultValue={init}/>}
@@ -75,7 +86,7 @@ export function FormDialog({form,lang,onClose}:{form:FormSpec;lang:Lang;onClose:
     {form.reason&&<label><span>{(form.reasonLabel??w.reasonOrNote)+" *"}</span><textarea name="why" rows={3}/></label>}
     {form.confirm&&<label className="chk"><input type="checkbox" name="ok"/> {w.checked}</label>}
     <p id="ferr" role="alert" aria-live="assertive" data-for={errId}>{error}</p>
-    <button type="submit" className="button-primary b wide" disabled={!!form.off||busy} aria-busy={busy||undefined}><Check aria-hidden="true"/><span>{form.submit}</span></button>
+    <button type="submit" className="button-primary b wide" disabled={!!form.off||!!form.stop||busy} aria-busy={busy||undefined}><Check aria-hidden="true"/><span>{form.submit}</span></button>
    </form>
   </div>
  </div>;

@@ -47,10 +47,13 @@ const LINKS=[
  ["consultation_call","Calls to waiting patients by SMS","Appels des patients en attente par SMS"],
  ["consultation_intent","Patients held back until paid or measured","Patients retenus jusqu’au paiement ou aux mesures"],
  ["lab_result","Laboratory results to the health programmes","Résultats du laboratoire aux programmes de santé"],
+ ["patient.merged","Merged patient files to the national health number service","Dossiers fusionnés au service du numéro national de santé"],
  ["patient","Patient identity to the other services","Identité du patient aux autres services"],
+ ["patient_death","Deaths and changed identities to the appointments and the portal","Décès et identités modifiées aux rendez-vous et au portail"],
  ["maternity_caesarean","Caesarean requests to the theatre","Demandes de césarienne au bloc"],
  ["medication_question","Questions about medicines","Questions sur les médicaments"],
  ["nursing_incident","Incident reports","Signalements d’incidents"],
+ ["observation_policy","New limits for vital signs to the person who confirms them","Nouvelles limites des signes vitaux à la personne qui les confirme"],
  ["bed","Bed board","Tableau des lits"],
 ];
 /** @param {unknown} aggregates @param {Lang} lang */
@@ -59,6 +62,14 @@ export function linkName(aggregates,lang){
  const hit=LINKS.find(([type])=>has.includes(type));
  return hit?hit[lang==="fr"?2:1]:say(["Clinical service to another service: ","Service clinique vers un autre service : "],lang)+(has.join(", ")||"—");
 }
+/** The timed checks of the clinical service. */
+const TIMERS={
+ LAB_CRITICAL:["Reminder of critical laboratory results nobody answered","Relance des résultats critiques du laboratoire sans réponse"],
+ IMAGING_CRITICAL:["Reminder of critical imaging findings nobody answered","Relance des constats critiques d’imagerie sans réponse"],
+ NURSING_TASKS:["Reminder of nursing tasks due or not done","Relance des tâches infirmières dues ou non faites"],
+};
+/** @param {unknown} kind @param {Lang} lang */
+export function timerName(kind,lang){const pair=TIMERS[String(kind)];return pair?say(pair,lang):String(kind);}
 /** What one undelivered clinical message was about, by event type. */
 const EVENTS={
  "lab.report.released":["Laboratory report ready","Compte rendu du laboratoire prêt"],"lab.report.amended":["Laboratory report corrected","Compte rendu du laboratoire corrigé"],
@@ -66,7 +77,7 @@ const EVENTS={
  "lab.notice.order_returned":["Laboratory request returned","Demande de laboratoire renvoyée"],"lab.notice.specimen_rejected":["Laboratory sample rejected","Échantillon de laboratoire rejeté"],
  "lab.notice.results_ready":["Laboratory results ready","Résultats de laboratoire prêts"],"lab.notice.ward_results_ready":["Laboratory results ready, for the ward","Résultats de laboratoire prêts, pour le service"],
  "lab.notice.ward_results_corrected":["Laboratory report corrected, for the ward","Compte rendu du laboratoire corrigé, pour le service"],"lab.notice.result_withdrawn":["Laboratory result withdrawn","Résultat de laboratoire retiré"],
- "lab.notice.outside_result":["Outside laboratory result","Résultat d’un laboratoire extérieur"],"lab.notice.analyser_fault":["Laboratory analyser fault","Panne d’automate du laboratoire"],
+ "lab.notice.critical_team":["Critical laboratory result, for the responsible doctor and the ward","Résultat de laboratoire critique, pour le médecin responsable et le service"],"lab.notice.outside_result":["Outside laboratory result","Résultat d’un laboratoire extérieur"],"lab.notice.analyser_fault":["Laboratory analyser fault","Panne d’automate du laboratoire"],
  "consultation.queue.called":["Call to a waiting patient","Appel d’un patient en attente"],"emergency.consent.not_possible":["Consent to ask for after an emergency","Consentement à demander après une urgence"],
 };
 /** @param {unknown} eventType @param {unknown} aggregateType @param {Lang} lang */

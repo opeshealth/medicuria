@@ -3654,7 +3654,7 @@
    "get": {
     "operationId": "listDoctorRounds",
     "summary": "When a doctor last saw each of the caller's own stays (V1176). Needs encounter.worklist.",
-    "description": "The newest saved ward round note, or a physician or multidisciplinary round recorded at the bed. Only the caller's own stays in the caller's care scope. The reader compares the time with the hospital's day. At most 500 stays; truncated says when there are more.",
+    "description": "The newest saved ward round note, or a physician or multidisciplinary round recorded at the bed by the doctor responsible for the stay. Only the caller's own stays in the caller's care scope. The reader compares the time with the hospital's day. At most 500 stays; truncated says when there are more.",
     "security": [
      {
       "bearerAuth": []
@@ -3803,6 +3803,163 @@
      },
      "422": {
       "description": "Invalid input"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/adt/encounters/{encounterId}/rounds": {
+   "get": {
+    "operationId": "listRoundsOfStay",
+    "summary": "The latest ward rounds and notes of one stay, newest first, at most 100, in whichever ward they were made. Needs bed:read.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "rounds"
+         ],
+         "properties": {
+          "rounds": {
+           "type": "array",
+           "maxItems": 100,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "roundId",
+             "wardId",
+             "bedId",
+             "bed",
+             "patientId",
+             "encounterId",
+             "roundType",
+             "recordedAt",
+             "recordedBy",
+             "checks",
+             "painScore",
+             "news2Score",
+             "escalationNeeded",
+             "note"
+            ],
+            "properties": {
+             "roundId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "wardId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "bedId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "bed": {
+              "type": "string"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "encounterId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "roundType": {
+              "type": "string"
+             },
+             "recordedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "recordedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "checks": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+               "pain": {
+                "type": "boolean"
+               },
+               "position": {
+                "type": "boolean"
+               },
+               "potty": {
+                "type": "boolean"
+               },
+               "possessions": {
+                "type": "boolean"
+               },
+               "ivSite": {
+                "type": "boolean"
+               },
+               "skinFalls": {
+                "type": "boolean"
+               }
+              }
+             },
+             "painScore": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "news2Score": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "escalationNeeded": {
+              "type": "boolean"
+             },
+             "note": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed, including an unavailable encounter-aggregate seam)"
      }
     }
    }

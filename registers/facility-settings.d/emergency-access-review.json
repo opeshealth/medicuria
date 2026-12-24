@@ -24,5 +24,26 @@
   "web": {
    "read": ""
   }
+ },
+ {
+  "key": "m33.emergencyAccess.directorReviews",
+  "module": "M33",
+  "labelEn": "The hospital director may review emergency accesses",
+  "labelFr": "Le directeur de l'hôpital peut examiner les accès d'urgence",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "Off keeps today's rule: the privacy officer and the access reviewer review, the director only reads the list. On lets the hospital director review and be told that a review waits. Never a setting: nobody reviews their own access (review_break_glass). The acting director is not included. staff-signin V442; AdministrationSettingsSync copies it to the identity database (access_decisions_v1.sql).",
+  "table": "medicuria_signin.admin_settings.director_reviews_emergency",
+  "state": "working",
+  "clinical": false,
+  "noteEn": "Changed on the Settings page of access and identity; the change needs a second person.",
+  "noteFr": "Se modifie sur la page Paramètres des accès et identités ; le changement exige une seconde personne."
  }
 ]

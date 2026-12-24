@@ -1,17 +1,18 @@
+/** Hold back, recall or release a batch of medicine. */
 import React, { useState } from 'react';
 import { Modal, TextInput, View } from 'react-native';
 import { AppText, Button } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space } from '../theme';
 import { P, useCan } from '../medicuria/permissions';
-import { FEATURE_READY } from '../medicuria/features';
+
 import { quarantineBatch, recallBatch, releaseQuarantine } from './api';
 import { pharmacyError, usePharmacyText } from './text';
 import { pharmacyWord } from './words';
 
 /** True when the signed-in person holds any batch action grant (pharmacy.stock.propose or pharmacy.stock.approve). */
 export function useCanHoldBatches(): boolean {
-  return useCan(P.pharmacyStockPropose, P.pharmacyStockApprove) && FEATURE_READY.pharmacyBatchHold;
+  return useCan(P.pharmacyStockPropose, P.pharmacyStockApprove);
 }
 
 /**

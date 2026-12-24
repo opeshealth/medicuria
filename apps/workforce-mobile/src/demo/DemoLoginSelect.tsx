@@ -19,12 +19,14 @@ type Props = {
   error: string | null;
   /** Placed on a dark page (`<Screen dark>`): the label is light while that page is really navy. */
   dark?: boolean;
+  /** The words on the button, where nobody is signing in. */
+  go?: string;
   onPick: (role: string) => void;
 };
 
 const ORIENTATIONS = ['portrait', 'portrait-upside-down', 'landscape', 'landscape-left', 'landscape-right'] as const;
 
-export function DemoLoginSelect({ roles, busy, error, dark, onPick }: Props) {
+export function DemoLoginSelect({ roles, busy, error, dark, go, onPick }: Props) {
   const { palette, language, highContrast, textScale, haptic, reduceMotion, mood } = useA11y();
   const lang = language === 'fr' ? 'fr' : 'en', fr = lang === 'fr';
   const { width, height } = useWindowDimensions();
@@ -63,7 +65,7 @@ export function DemoLoginSelect({ roles, busy, error, dark, onPick }: Props) {
         <AppText color={picked ? palette.nightNavy : palette.slate} style={{ flex: 1 }}>{picked?.label ?? title}</AppText>
         <Icon name="chevronDown" size={20} color={palette.clinicalNavy} />
       </Pressable>
-      <Button variant={navy ? 'inverse' : 'primary'} label={fr ? 'Se connecter avec ce poste' : 'Sign in with this job'}
+      <Button variant={navy ? 'inverse' : 'primary'} label={go ?? (fr ? 'Se connecter' : 'Sign in')}
         icon={<Icon name="arrowRight" size={20} color={navy ? palette.clinicalNavy : palette.white} />}
         loading={!!busy} disabled={!picked} onPress={() => { if (picked) onPick(picked.role); }} />
       {error ? (

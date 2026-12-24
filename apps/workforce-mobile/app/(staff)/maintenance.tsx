@@ -1,3 +1,8 @@
+/**
+ * Maintenance (M23, operations-core). Fault report = FACILITY_REQUEST (building faults: category from the hospital list, location);
+ * equipment fault = WORK_ORDER naming the asset. Steps and grants are those of domain/ModuleCatalog.java; the server re-checks every grant,
+ * refuses closing or verifying your own work (two-person rule) and requires independently issued inspection evidence where listed.
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Badge, Button, ListRow, RowAction, Screen, StateView } from '../../src/components';
@@ -8,11 +13,6 @@ import { Chips, errorText, Field, NoticeView, useSender, useWords } from '../../
 import { ItemSteps, type StepDef } from '../../src/stores/steps';
 import { hospitalInstant, showDateTime } from '../../src/drawn/wire/util';
 
-/**
- * Maintenance (M23, operations-core). Fault report = FACILITY_REQUEST (building faults: category from the hospital list, location);
- * equipment fault = WORK_ORDER naming the asset. Steps and grants are those of domain/ModuleCatalog.java; the server re-checks every grant,
- * refuses closing or verifying your own work (two-person rule) and requires independently issued inspection evidence where listed.
- */
 const W = {
   title: { en: 'Maintenance', fr: 'Maintenance' },
   noAccess: { en: 'Your job does not include maintenance work.', fr: 'Votre poste ne comprend pas la maintenance.' },

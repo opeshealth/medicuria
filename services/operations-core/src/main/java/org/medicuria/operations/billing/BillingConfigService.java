@@ -47,11 +47,14 @@ public class BillingConfigService {
   if(rows.size()>WHOLE_LIST)throw BillingException.conflict("list_too_long_use_paging");
   return rows;
  }
+ /** The hospital's own names of its currencies by code, the shipped ones while it chose none. Call inside the scoped transaction. */
+ static Map<String,String> currencyNames(BillingCore core,OperationWorkflow.Actor a,String loc){
+  return BillingPrintService.PrintRender.currencyNames(org.medicuria.operations.FacilitySettings.storedOrDefault(core.jdbc,a.cell(),a.facility(),"M19","currency_display_names"),loc);
+ }
  /** Each row with the hospital's own name of its currency (setting currency_display_names), for the jobs that may not read the billing settings. */
  private List<Map<String,Object>> named(OperationWorkflow.Actor a,List<Map<String,Object>> rows){
   if(rows.isEmpty())return rows;
-  Object names=org.medicuria.operations.FacilitySettings.storedOrDefault(core.jdbc,a.cell(),a.facility(),"M19","currency_display_names");
-  var en=BillingPrintService.PrintRender.currencyNames(names,"en");var fr=BillingPrintService.PrintRender.currencyNames(names,"fr");
+  var en=currencyNames(core,a,"en");var fr=currencyNames(core,a,"fr");
   return rows.stream().map(r->{
    Map<String,Object> m=new LinkedHashMap<>(r);String c=String.valueOf(r.get("currency")).trim();
    m.put("currencyNameEn",en.getOrDefault(c,c));m.put("currencyNameFr",fr.getOrDefault(c,c));return m;
@@ -154,9 +157,18 @@ public class BillingConfigService {
  }
 
  /** Activate (independent checker) after verifying the entry's dependencies are themselves ACTIVE. */
- public Map<String,Object> approve(Cmd c,String kindName,String key){
-  Kind k=kind(kindName);OperationWorkflow.Actor a=c.actor();a.require("m19:config_approve");
-  return core.command(c,BillingCore.fingerprint("config.approve:"+kindName,"key",key),()->{
+ public Map<String,Object> approve(Cmd c,String kindName,String key){return approve(c,kindName,key,null);}
+ /**
+  * {@code raw} may hold replacesCurrent=true for a tariff price: the price in force then ends on the moment the new one starts, in the same step.
+  * Without it an overlap is refused, as before. A price may also be approved by the narrow right m19:price_approve (the director's approvals page).
+  */
+ public Map<String,Object> approve(Cmd c,String kindName,String key,Map<String,Object> raw){
+  Kind k=kind(kindName);OperationWorkflow.Actor a=c.actor();requireDecider(a,kindName);
+  boolean replaces=Body.of(raw==null?Map.of():raw,"replacesCurrent").optBool("replacesCurrent",false);
+  if(replaces&&!PRICES.equals(kindName))throw BillingException.bad("invalid_replacesCurrent");
+  // A command sent without the new field keeps the fingerprint it always had, so a retry across the update is still a replay.
+  String print=replaces?BillingCore.fingerprint("config.approve:"+kindName,"key",key,"replaces",true):BillingCore.fingerprint("config.approve:"+kindName,"key",key);
+  return core.command(c,print,()->{
    Object keyVal=k.uuidKey()?uuid(key):key;
    Map<String,Object> row=load(a,k,keyVal);
    if(!"DRAFT".equals(row.get("status")))throw BillingException.conflict("invalid_state");
@@ -174,6 +186,7 @@ public class BillingConfigService {
     case "tariff-prices"->{
      requireActive(a,"m19_charge_codes","code",row.get("charge_code"),"charge_code_not_active");
      requireActive(a,"m19_currencies","code",row.get("currency"),"currency_not_active");
+     if(replaces)endCurrentPrices(c,row);
     }
     // the approved mapping of a service replaces its predecessor in the same transaction
     case "service-tariffs"->{
@@ -186,25 +199,70 @@ public class BillingConfigService {
     a.actor(),a.cell(),a.facility(),keyVal);
    UUID entity=keyVal instanceof UUID u?u:UUID.nameUUIDFromBytes((kindName+"|"+key).getBytes());
    core.event(c,"CONFIG_"+k.table(),entity,"APPROVED","DRAFT","ACTIVE",null,Map.of("kind",kindName,"key",key));
+   tellProposer(c,kindName,row,true,null);
    return Map.of("kind",kindName,"key",key,"status","ACTIVE");
   });
  }
 
  /** Ends an entry in use, or refuses a proposal: a refused one was never in force and carries no approver (V1324). The audit row says which. */
- public Map<String,Object> retire(Cmd c,String kindName,String key){
-  Kind k=kind(kindName);OperationWorkflow.Actor a=c.actor();a.require("m19:config_approve");
-  return core.command(c,BillingCore.fingerprint("config.retire:"+kindName,"key",key),()->{
+ public Map<String,Object> retire(Cmd c,String kindName,String key){return retire(c,kindName,key,null);}
+ /** {@code raw} may hold the reason a proposed price is refused; whoever holds only m19:price_approve must give one and ends no price in use. */
+ public Map<String,Object> retire(Cmd c,String kindName,String key,Map<String,Object> raw){
+  Kind k=kind(kindName);OperationWorkflow.Actor a=c.actor();requireDecider(a,kindName);
+  boolean pricesOnly=!a.permissions().contains("m19:config_approve");
+  String reason=Body.of(raw==null?Map.of():raw,"reason").optText("reason",240);
+  if(reason!=null&&!PRICES.equals(kindName))throw BillingException.bad("invalid_reason");
+  if(reason==null&&pricesOnly)throw BillingException.bad("reason_required");
+  String print=reason==null?BillingCore.fingerprint("config.retire:"+kindName,"key",key):BillingCore.fingerprint("config.retire:"+kindName,"key",key,"reason",reason);
+  return core.command(c,print,()->{
    Object keyVal=k.uuidKey()?uuid(key):key;
    Map<String,Object> row=load(a,k,keyVal);
    String from=String.valueOf(row.get("status"));boolean refused="DRAFT".equals(from);
    if(!refused&&!"ACTIVE".equals(from))throw BillingException.conflict("invalid_state");
+   if(!refused&&(pricesOnly||reason!=null))throw BillingException.conflict("invalid_state");
+   if(refused&&pricesOnly&&a.actor().equals(row.get("created_by")))throw BillingException.denied("maker_checker_violation");
    // A colleague may have decided in the meantime: the change applies only to the state that was read.
-   if(core.jdbc.update("UPDATE medicuria_operations."+k.table()+" SET status='RETIRED',retired_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND "+k.keyCol()+"=? AND status=?",
-    a.cell(),a.facility(),keyVal,from)!=1)throw BillingException.conflict("invalid_state");
+   if(core.jdbc.update("UPDATE medicuria_operations."+k.table()+" SET status='RETIRED',retired_at=clock_timestamp()"+(reason==null?"":",refusal_reason=?")+" WHERE cell_id=? AND facility_id=? AND "+k.keyCol()+"=? AND status=?",
+    args(reason,a,keyVal,from))!=1)throw BillingException.conflict("invalid_state");
    UUID entity=keyVal instanceof UUID u?u:UUID.nameUUIDFromBytes((kindName+"|"+key).getBytes());
    core.event(c,"CONFIG_"+k.table(),entity,refused?"REFUSED":"RETIRED",from,"RETIRED",null,Map.of("kind",kindName,"key",key));
+   if(refused)tellProposer(c,kindName,row,false,reason);
    return Map.of("kind",kindName,"key",key,"status","RETIRED");
   });
+ }
+ private static final String PRICES="tariff-prices";
+ /** Billing setup is decided with m19:config_approve; a price also with m19:price_approve, which opens nothing else. */
+ private static void requireDecider(OperationWorkflow.Actor a,String kindName){
+  if(!PRICES.equals(kindName)){a.require("m19:config_approve");return;}
+  if(!a.permissions().contains("m19:price_approve"))a.require("m19:config_approve");
+ }
+ private static Object[] args(String reason,OperationWorkflow.Actor a,Object key,String from){
+  return reason==null?new Object[]{a.cell(),a.facility(),key,from}:new Object[]{reason,a.cell(),a.facility(),key,from};
+ }
+ /**
+  * The proposer of a price is told when the decision came from the approvals page (m19:price_approve). Whoever approves the whole price list works
+  * through hundreds of lines; a message for each would bury the ones that matter.
+  */
+ private void tellProposer(Cmd c,String kindName,Map<String,Object> row,boolean approved,String note){
+  OperationWorkflow.Actor a=c.actor();
+  if(!PRICES.equals(kindName)||!a.permissions().contains("m19:price_approve"))return;
+  String service=core.jdbc.queryForObject("SELECT description FROM medicuria_operations.m19_charge_codes WHERE cell_id=? AND facility_id=? AND code=?",String.class,a.cell(),a.facility(),row.get("charge_code"));
+  AskerNotice.tell(core,c,row.get("created_by"),AskerNotice.Subject.PRICE_CHANGE,approved,service,row.get("unit_price_minor"),row.get("currency"),note);
+ }
+ /**
+  * The price in force ends when the new one starts; one with the same start gives way entirely. An approved price that starts later, or that outlives a new
+  * price with an end, is left alone: the database then refuses the overlap, and a person decides which of the two is meant.
+  */
+ private void endCurrentPrices(Cmd c,Map<String,Object> next){
+  OperationWorkflow.Actor a=c.actor();
+  for(Map<String,Object> old:core.jdbc.queryForList("SELECT price_id,effective_from<?::timestamptz AS earlier FROM medicuria_operations.m19_tariff_prices WHERE cell_id=? AND facility_id=? AND charge_code=? AND status='ACTIVE' "+
+    "AND effective_from<=?::timestamptz AND (effective_until IS NULL OR effective_until>?::timestamptz) AND (?::timestamptz IS NULL OR effective_until<=?::timestamptz) FOR UPDATE",
+    next.get("effective_from"),a.cell(),a.facility(),next.get("charge_code"),next.get("effective_from"),next.get("effective_from"),next.get("effective_until"),next.get("effective_until"))){
+   UUID id=(UUID)old.get("price_id");boolean earlier=Boolean.TRUE.equals(old.get("earlier"));
+   if(earlier)core.jdbc.update("UPDATE medicuria_operations.m19_tariff_prices SET effective_until=?::timestamptz WHERE cell_id=? AND facility_id=? AND price_id=?",next.get("effective_from"),a.cell(),a.facility(),id);
+   else core.jdbc.update("UPDATE medicuria_operations.m19_tariff_prices SET status='RETIRED',retired_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND price_id=?",a.cell(),a.facility(),id);
+   core.event(c,"CONFIG_m19_tariff_prices",id,earlier?"REPLACED":"RETIRED","ACTIVE",earlier?"ACTIVE":"RETIRED",null,Map.of("replacedBy",next.get("price_id").toString()));
+  }
  }
 
  /** Every entry of one kind of configuration, drafts and retired ones included, with whether the caller proposed it. Needs m19:read. */

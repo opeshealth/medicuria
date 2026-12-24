@@ -1,89 +1,105 @@
 "use client";
 /** The drawn pages of drawing 15 that are not one register: My work (home), Reports, Settings, Notifications and Help. */
+import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useEffect,useMemo,useState,type CSSProperties} from "react";
+import {useContext,useEffect,useMemo,useState,type CSSProperties} from "react";
 import {Dw15} from "../../drawn/Dw15";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {showDate,useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
-import {actsFor,bi,fieldLabel,isDone,notYoursList,registersFor,roleWords,type LogLine,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import {bi,fieldLabel,notYoursList,roleWords,type LogLine,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
 import {Bars,Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pill,Timeline,cx,stateText} from "./ui";
-import {pageHref} from "./nav";
+import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
+import {useCurrentStaff} from "../../app-shell/CurrentStaff";
+import {pageHref,pharmacyHref} from "./nav";
+import {registersOf,rolesOf} from "./my-work";
+import {PHARMACY,useMyWork,useRegisters} from "./use-my-work";
+import {useSharedSettings} from "./shared-settings";
+import {settingLabel,settingRefusal,settingSections,settingValue,sharedRow,unitWord,type SettingUnit} from "./settings-words";
 import {useAdminData} from "./useAdminData";
 import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import {notificationHref} from "../../../lib/notification-links";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
-import {HomeUrgentAlerts} from "../../notifications/HomeUrgentAlerts";
+import {HomeUrgentAlerts,own} from "../../notifications/HomeUrgentAlerts";
 import {decideSettings,proposeSettings,readModuleRows,readSettings,saveModuleRow,type ModuleRow,type SettingsChange,type SettingsRead} from "../../../lib/identity-and-access/admin-it/settings";
 import {MODULE_ROWS} from "../../../lib/identity-and-access/admin-it/module-rows.mjs";
 import css from "./admin-it.module.css";
 
-export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
- const regs=registersFor(role);
- const data=useAdminData(regs);
+/** My work: only what this person can really do, for every part of the job (`profile`), and the way to each record. `job` is the job's own title; without it the drawing's words stand. */
+export function HomePage({role,user,profile,job}:{role:RoleKey;user?:string|null;profile?:string|null;job?:readonly [string,string]|null}){
+ const roles=rolesOf(role,profile);
+ const data=useMyWork(roles),{regs,work,accounts,pharmacy}=data;
  const router=useRouter();
- const {lang}=data,t=TEXT[lang];
+ const statuses=useContext(ViewerAccess);
+ const {lang}=data,t=TEXT[lang],fr=lang==="fr";
  const fp=useFacilityProfile() as {timeZone?:string|null;values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
- const readable=regs.filter(p=>data.reads[p]?.phase==="ready");
+ const read=regs.filter(p=>p!=="onboarding"),readable=read.filter(p=>data.reads[p]?.phase==="ready");
  // A list the service refuses to this job is not a failed read: it is named with who holds it. Every other failure stays "could not be read".
  const refused=regs.filter(p=>data.reads[p]?.phase==="forbidden");
- const unread=regs.filter(p=>{const ph=data.reads[p]?.phase;return ph&&ph!=="ready"&&ph!=="loading"&&ph!=="none"&&ph!=="forbidden";});
- const unconnected=regs.filter(p=>data.reads[p]?.phase==="none");
- const todo=readable.flatMap(p=>(data.rows[p]??[]).filter(r=>actsFor(SPEC.screens[p],r,role).length&&!isDone(r.st)).map(r=>[p,r] as [string,Row]));
- const first=todo.find(([,r])=>r.urgent)??todo[0];
+ const failed=(phase?:string)=>!!phase&&!["ready","loading","none","forbidden"].includes(phase);
+ const unread=read.filter(p=>failed(data.reads[p]?.phase)||(p==="accounts"&&failed(accounts.phase))).length+(pharmacy.shown&&failed(pharmacy.phase)?1:0);
+ const unconnected=read.filter(p=>data.reads[p]?.phase==="none");
+ const first=work.find(x=>x.urgent)??work[0];
  const mine=regs.slice(0,2);
- const go=(p:string,r?:Row)=>router.push(pageHref(p,r?.key));
+ const go=(p:string)=>router.push(pageHref(p));
+ const pharmacyName=fr?"Demandes de la pharmacie":"Requests from the pharmacy";
+ const nameOf=(p:string)=>p===PHARMACY?pharmacyName:bi(SPEC.screens[p].n,lang);
  const latest=readable.flatMap(p=>(data.rows[p]??[]).flatMap(r=>r.log.map(l=>({...l,note:r.title||undefined}) as LogLine))).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,6);
- const bars=readable.map(p=>[bi(SPEC.screens[p].n,lang),todo.filter(x=>x[0]===p).length] as [string,number]).filter(x=>x[1]);
- const loading=regs.some(p=>!data.reads[p]||data.reads[p].phase==="loading");
+ const bars=[PHARMACY,...read].map(p=>[nameOf(p),work.filter(x=>x.page===p).length] as [string,number]).filter(x=>x[1]);
+ const loading=read.some(p=>!data.reads[p]||data.reads[p].phase==="loading")||(regs.includes("accounts")&&accounts.phase==="loading")||(pharmacy.shown&&pharmacy.phase==="loading");
  // The lists are read with a cap (50 or 100 rows, bindings.ts). A list that came back exactly at a cap may hold more, so its count is shown
  // as "100+" rather than a number that stops at the cap; the waiting count gets the same "+" when any list it counts may be cut.
  const READ_CAPS=[50,100];
  const full=(p:string)=>READ_CAPS.includes(data.reads[p]?.raws.length??0);
  const atLeast=(n:number,cut:boolean)=>cut?n+"+":String(n);
- const waitingCut=readable.some(full);
+ const waitingCut=readable.some(p=>p!=="accounts"&&full(p));
+ // Onboarding holds the same people as Accounts, so the third figure is the next register instead of the same number twice.
+ const figures=read.slice(0,pharmacy.shown?2:3);
+ const title=job?job[fr?1:0]:roleWords(role,lang);
  return <Dw15 className={css.root}>
   <div className={css.seal} style={seal?({"--hospital-seal":seal} as CSSProperties):undefined}>
-   <h1 className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
+   <h1 className="visually-hidden">{fr?"Mon travail":"My work"}</h1>
    <HomeUrgentAlerts lang={lang} href={pageHref("notices")}/>
-   <div className="hero"><div className="greet"><span>{t.welcome}</span><b>{user||roleWords(role,lang)}</b><span>{roleWords(role,lang)} · {showDate(new Date().toISOString(),lang,fp?.timeZone??null)}</span></div>
-    {first?<Btn primary label={t.nextItem} icon="player-play" onClick={()=>go(first[0],first[1])}/>:mine[0]&&<Btn primary label={bi(SPEC.screens[mine[0]].n,lang)} icon="player-play" onClick={()=>go(mine[0])}/>}
+   <div className="hero"><div className="greet"><span>{t.welcome}</span><b>{user||title}</b><span>{title} · {showDate(new Date().toISOString(),lang,fp?.timeZone??null)}</span></div>
+    {first?<Btn primary label={t.nextItem} icon="player-play" onClick={()=>router.push(first.href)}/>:mine[0]&&<Btn primary label={bi(SPEC.screens[mine[0]].n,lang)} icon="player-play" onClick={()=>go(mine[0])}/>}
     {/* Without a next item the first area is the main button already: the two beside it are the next two, never the same one twice. */}
     {(first?mine:regs.slice(1,3)).map(p=><Btn key={p} label={bi(SPEC.screens[p].n,lang)} icon={SPEC.screens[p].icon} onClick={()=>go(p)}/>)}
    </div>
    {refused.length>0&&<p className="note" role="status" data-not-yours="">{t.notYoursLine(notYoursList(refused,lang))}</p>}
-   {(unread.length>0||unconnected.length>0)&&<p className="note" role="status">
-    {unread.length>0&&t.someNotRead(unread.length)}{unread.length>0&&unconnected.length>0&&" "}
-    {unconnected.length>0&&(lang==="fr"?unconnected.length+" liste(s) ne sont pas encore disponibles et ne sont pas comptées.":unconnected.length+" list(s) are not available yet and are not counted.")}</p>}
+   {(unread>0||unconnected.length>0)&&<p className="note" role="status">
+    {unread>0&&t.someNotRead(unread)}{unread>0&&unconnected.length>0&&" "}
+    {unconnected.length>0&&(fr?unconnected.length+" liste(s) ne sont pas encore disponibles et ne sont pas comptées.":unconnected.length+" list(s) are not available yet and are not counted.")}</p>}
    <div className="cx-kpis">
-    <button type="button" className="cx-kpi warn" onClick={()=>first?go(first[0],first[1]):regs[0]&&go(regs[0])}><span><Ico name="clock"/></span><div><small>{t.waitingForMe}</small><b>{loading?"…":atLeast(todo.length,waitingCut)}</b></div></button>
-    {regs.slice(0,3).map(p=>{const ph=data.reads[p]?.phase;return <button key={p} type="button" className="cx-kpi" onClick={()=>go(p)}><span><Ico name={SPEC.screens[p].icon}/></span><div><small>{bi(SPEC.screens[p].n,lang)}</small><b>{ph==="ready"?atLeast((data.rows[p]??[]).length,full(p)):ph==="loading"||!ph?"…":ph==="forbidden"?t.notYours:t.notRead}</b></div></button>;})}
+    <button type="button" className="cx-kpi warn" onClick={()=>first?router.push(first.href):regs[0]&&go(regs[0])}><span><Ico name="clock"/></span><div><small>{t.waitingForMe}</small><b>{loading?"…":atLeast(work.length,waitingCut)}</b></div></button>
+    {pharmacy.shown&&<button type="button" className="cx-kpi" onClick={()=>router.push(pharmacyHref())}><span><Ico name="pill"/></span><div><small>{pharmacyName}</small><b>{pharmacy.phase==="ready"?work.filter(x=>x.page===PHARMACY).length:pharmacy.phase==="loading"?"…":t.notRead}</b></div></button>}
+    {figures.map(p=>{const ph=data.reads[p]?.phase;return <button key={p} type="button" className="cx-kpi" onClick={()=>go(p)}><span><Ico name={SPEC.screens[p].icon}/></span><div><small>{bi(SPEC.screens[p].n,lang)}</small><b>{ph==="ready"?atLeast((data.rows[p]??[]).length,full(p)):ph==="loading"||!ph?"…":ph==="forbidden"?t.notYours:t.notRead}</b></div></button>;})}
    </div>
    <div className="stack">
     <Card title={t.workWaiting}>
-     {todo.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{t.workWaiting}</caption>
+     {work.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{t.workWaiting}</caption>
       <thead><tr><th scope="col">{t.what}</th><th scope="col">{t.where}</th><th scope="col">{t.state}</th><th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
-      <tbody>{todo.slice(0,8).map(([p,r])=><tr key={p+r.key} className={r.urgent?css.urgRow:undefined}>
-       <td data-l={t.what}><div><b>{r.title||r.v[SPEC.screens[p].f[0].k]||"—"}</b></div></td>
-       <td data-l={t.where}><div>{bi(SPEC.screens[p].n,lang)}</div></td>
-       <td data-l={t.state}><div><Pill code={r.st} lang={lang}/></div></td>
-       <td><div><Btn label={t.open} icon="eye" onClick={()=>go(p,r)}/></div></td></tr>)}</tbody></table></div>
+      <tbody>{[...work].sort((a,b)=>Number(b.urgent)-Number(a.urgent)).slice(0,8).map(x=><tr key={x.page+x.key} className={x.urgent?css.urgRow:undefined}>
+       <td data-l={t.what}><div><b>{x.title}</b></div></td>
+       <td data-l={t.where}><div>{nameOf(x.page)}</div></td>
+       <td data-l={t.state}><div>{"code" in x.state?<Pill code={x.state.code} lang={lang}/>:<span className="pill warn">{bi(x.state.words,lang)}</span>}</div></td>
+       <td><div><Btn label={t.open} icon="eye" onClick={()=>router.push(x.href)}/></div></td></tr>)}</tbody></table></div>
       :<Empty text={loading?t.loading:t.nothingWaiting}/>}
     </Card>
     <div className="grid2">
      <Card title={t.byArea}><Bars items={bars} empty={t.nothingYet}/></Card>
-     <Card title={t.latest}><Timeline lines={latest} empty={t.nothingYet}/></Card>
+     {/* These lines come from the lists above; the activity log holds everything, for the jobs that may read it. */}
+     <Card title={t.latest} extra={statuses?.["M34.activity"]==="available"&&<Btn label={fr?"Journal d’activité":"Activity log"} icon="history" onClick={()=>router.push("/workforce/activity-log")}/>}><Timeline lines={latest} empty={t.nothingYet}/></Card>
     </div>
    </div>
   </div>
  </Dw15>;
 }
 
-export function ReportsPage({role}:{role:RoleKey}){
- const regs=registersFor(role);
- const data=useAdminData(regs);
+export function ReportsPage({role,profile}:{role:RoleKey;profile?:string|null}){
+ const roles=rolesOf(role,profile),regs=registersOf(roles);
+ const data=useRegisters(roles);
  const preview=usePreview(data.lang);
  const {lang}=data,t=TEXT[lang];
  return <Dw15 className={css.root}>
@@ -133,19 +149,19 @@ export function NoticesPage(){
    <thead><tr><th scope="col">{fr?"Quand":"When"}</th><th scope="col">{fr?"Message":"Message"}</th><th scope="col">{fr?"Priorité":"Priority"}</th><th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
    <tbody>{inbox.items.map(n=><tr key={n.id} className={n.urgent?css.urgRow:undefined}>
     <td data-l={fr?"Quand":"When"}><div>{m37When(n.at)}</div></td>
-    <td data-l="Message"><div>{n.read?n.title:<b>{n.title}</b>}</div></td>
+    <td data-l="Message"><div>{n.read?own(n.title,fr):<b>{own(n.title,fr)}</b>}</div></td>
     <td data-l={fr?"Priorité":"Priority"}><div><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?(fr?"Urgent":"Urgent"):n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></div></td>
-    <td><div><Btn label={t.open} icon="eye" onClick={()=>router.push(notificationHref(n.id))}/>{!n.read&&<Btn label={fr?"Marquer lu":"Mark read"} icon="checks" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}/>}</div></td></tr>)}</tbody></table></div>
+    <td><div><Btn label={t.open} icon="eye" onClick={()=>router.push(notificationHref(n.id))}/>{!n.read&&<Btn label={fr?"Marquer lu":"Mark read"} icon="checks" onClick={()=>{setProblem("");void inbox.markRead([n.id]).then(bad=>{if(bad)setProblem(fr?"Cette notification n’a pas pu être marquée comme lue.":"This notification could not be marked read.");});}}/>}</div></td></tr>)}</tbody></table></div>
    :<Empty text={inbox.phase==="loading"?t.loading:inbox.phase==="ready"?t.noNotice:inbox.phase==="denied"?(fr?"Vous n’avez pas accès à vos notifications.":"You do not have access to your notifications."):(fr?"Vos notifications n’ont pas pu être lues. Rien n’a été modifié.":"Your notifications could not be read. Nothing was changed.")} icon={inbox.phase==="ready"||inbox.phase==="loading"?"circle-check":"alert-circle"}/>}</div>
  </Dw15>;
 }
 
-export function HelpPage({role}:{role:RoleKey}){
+export function HelpPage({role,profile}:{role:RoleKey;profile?:string|null}){
  const data=useAdminData([]);
  const {lang}=data,t=TEXT[lang];
  return <Dw15 className={css.root}>
   <Head icon="help-circle" title={t.help} sub={t.helpSub}/>
-  <Card title={t.commonTasks}><Kv missing="—" rows={registersFor(role).map(p=>[bi(SPEC.screens[p].n,lang),bi(SPEC.screens[p].sub,lang)] as [string,string])}/></Card>
+  <Card title={t.commonTasks}><Kv missing="—" rows={registersOf(rolesOf(role,profile)).map(p=>[bi(SPEC.screens[p].n,lang),bi(SPEC.screens[p].sub,lang)] as [string,string])}/></Card>
  </Dw15>;
 }
 
@@ -161,41 +177,30 @@ export function SettingsPage({role}:{role:RoleKey}){
  const {lang}=data,t=TEXT[lang];
  const fr=lang==="fr";
  const [at,setAt]=useState(SPEC.settings[0].id);
- const sec=SPEC.settings.find(x=>x.id===at)??SPEC.settings[0];
  const can=SPEC.setters.includes(role);
- const unit=(u:SettingUnit)=>u?(typeof u==="string"?u:bi(u,lang)):"";
- const sections=useMemo(()=>SPEC.settings,[]);
+ const unit=(u:SettingUnit)=>unitWord(u,lang);
  const store=useSettingsStore();
+ const shared=useSharedSettings();
+ const me=useCurrentStaff();
  // Unsaved changes by drawing key, the reason typed in the bar, and the last refusal or problem in words.
  const [draft,setDraft]=useState<Record<string,string>>({});
  const [why,setWhy]=useState("");
  const [err,setErr]=useState("");
  const [busy,setBusy]=useState(false);
  const stored=store.phase==="ready"?store.data:null;
+ const sections=useMemo(()=>settingSections(stored?.values),[stored?.values]);
+ const sec=sections.find(x=>x.id===at)??sections[0];
  const pending=stored?.pending??null;
  const readOnly=!can||!stored||!!pending||busy;
  const n=Object.keys(draft).length;
  const allRows=sections.flatMap(x=>x.rows);
- // A change of a value that is edited on the hospital settings page only is named here too, never by its key.
- const elsewhere:Record<string,readonly [string,string]>={unl:["Wrong PINs at the lock screen","Mauvais codes PIN à l’écran verrouillé"],rcm:["Minutes a recovery code works","Durée d’un code de récupération (minutes)"],
-  rcs:["A supervisor may issue a recovery code","Un superviseur peut donner un code de récupération"],rci:["The IT desk may issue a recovery code","L’informatique peut donner un code de récupération"],
-  epr:["PIN again before emergency access","Code PIN redemandé avant l’accès d’urgence"],sp:["A settings change needs a second person","Un changement de paramètre exige une seconde personne"]};
- const label=(k:string)=>{const r=allRows.find(x=>x.k===k);return r?bi(r.label,lang):elsewhere[k]?elsewhere[k][fr?1:0]:k;};
- const shown=(k:string,v:string|undefined)=>{const r=allRows.find(x=>x.k===k);if(v==null||v==="")return "—";if(k in elsewhere&&(v==="true"||v==="false"))return v==="true"?(fr?"Oui":"Yes"):(fr?"Non":"No");const o=r?.opts?.find(x=>x[0]===v);return o?o[fr&&o[2]?2:1]!:v+(unit(r?.unit)?" "+unit(r?.unit):"");};
+ const label=(k:string)=>settingLabel(k,lang),shown=(k:string,v:string|undefined)=>settingValue(k,v,lang);
  const inForce=(k:string)=>k in MODULE_ROWS?store.rows[k]?.value:stored?.values[k];
  const valueOf=(k:string)=>k in draft?draft[k]:inForce(k);
  // Only values that need the second person make the button say so.
  const asks=n===0||Object.keys(draft).some(k=>!(k in MODULE_ROWS));
  const set=(k:string,v:string)=>{setErr("");setDraft(d=>{const x={...d};if(v===(inForce(k)??""))delete x[k];else x[k]=v;return x;});};
- const words=(code:string)=>code==="maker_checker_required"?(fr?"Une autre personne doit approuver : vous avez proposé ce changement.":"Another person must approve: you proposed this change.")
-  :code==="change_waiting"?(fr?"Un changement attend déjà une seconde personne.":"A change is already waiting for a second person.")
-  :code==="invalid_value"?(fr?"Une valeur est hors des limites permises.":"A value is outside the allowed range.")
-  :code==="stale_version"?(fr?"Une autre personne vient de modifier cette valeur. La page montre maintenant la nouvelle.":"Another person has just changed this value. The page now shows the new one.")
-  :code==="nothing_changed"?(fr?"Rien n’a changé.":"Nothing changed.")
-  :code==="reason_required"?(fr?"Indiquez le motif (5 à 300 caractères).":"Say why you are changing it (5 to 300 characters).")
-  :code==="authority_denied"||code==="forbidden"?(fr?"Votre poste ne permet pas cette action.":"Your job does not allow this.")
-  :code==="offline"?(fr?"Hors ligne : rien n’a été envoyé.":"Offline: nothing was sent.")
-  :(fr?"Le service n’a pas répondu. Rien n’a été modifié ; réessayez.":"The service did not answer. Nothing was changed; try again.");
+ const words=(code:string)=>settingRefusal(code,lang);
  const save=async()=>{
   const bad=Object.entries(draft).find(([k,v])=>{const r=allRows.find(x=>x.k===k);return !String(v).trim()||(r?.type==="number"&&!(Number(v)>=0));});
   if(bad){setErr((fr?"Vérifiez : ":"Check this value: ")+label(bad[0]));return;}
@@ -229,20 +234,32 @@ export function SettingsPage({role}:{role:RoleKey}){
  };
  const lines=(c:SettingsChange)=>Object.entries(c.changes).map(([k,x])=>[label(k),shown(k,x.from),shown(k,x.to)] as const);
  const when=(iso?:string)=>iso?showDate(iso,lang)+" "+showTime(iso,{part:"time"}):"";
+ const head=<Head icon="settings" title={t.settings} sub={t.settingsSub}/>;
+ // Refused: no row could show a value, so none is drawn. The hospital's other settings are below on the same page.
+ if(store.phase==="error"&&(store.code==="forbidden"||store.code==="authority_denied"))return <Dw15 className={css.root}>{head}
+  <p className="note" role="note">{fr?"Les réglages de connexion et d’accès sont lus et modifiés par l’administrateur informatique.":"The sign-in and access settings are read and changed by the IT administrator."}</p></Dw15>;
+ // With a second person required, the one who proposed the change waits for somebody else.
+ const mine=!!pending&&stored?.secondPersonRequired===true&&pending.proposedBy===me;
  return <Dw15 className={css.root}>
-  <Head icon="settings" title={t.settings} sub={t.settingsSub}/>
-  {store.phase==="error"&&<NotConnected lang={lang} text={store.code==="forbidden"||store.code==="authority_denied"?(fr?"Votre poste ne permet pas de lire ces paramètres.":"Your job cannot read these settings."):(fr?"Les paramètres n’ont pas pu être lus. Rien n’a été modifié.":"The settings could not be read. Nothing was changed.")}/>}
+  {head}
+  {store.phase==="error"&&<NotConnected lang={lang} text={fr?"Les paramètres n’ont pas pu être lus. Rien n’a été modifié.":"The settings could not be read. Nothing was changed."}/>}
   {pending&&<div className="tbb su-wait" role="status"><Ico name="clock"/><div><b>{fr?"Changement en attente d’une seconde personne":"Change waiting for a second person"}</b>
    <span>{data.ctx.who(pending.proposedBy)}{pending.reason?" · "+pending.reason:""}</span>
    <ul>{lines(pending).map(l=><li key={l[0]}>{l[0]}: <s>{l[1]}</s> → <b>{l[2]}</b></li>)}</ul></div>
-   {can&&<><Btn primary label={fr?"Approuver":"Approve"} icon="check" disabled={busy} onClick={()=>void decide(true)}/><Btn label={fr?"Refuser":"Refuse"} icon="x" disabled={busy} onClick={()=>void decide(false)}/></>}</div>}
+   {can&&mine&&<span>{words("maker_checker_required")}</span>}
+   {can&&!mine&&<><Btn primary label={fr?"Approuver":"Approve"} icon="check" disabled={busy} onClick={()=>void decide(true)}/><Btn label={fr?"Refuser":"Refuse"} icon="x" disabled={busy} onClick={()=>void decide(false)}/></>}</div>}
   <div className="su"><nav className="su-nav" aria-label={t.sectionsLabel}>
    {sections.map(x=><button key={x.id} type="button" aria-current={x.id===sec.id} onClick={()=>setAt(x.id)}><Ico name={x.icon}/><span>{bi(x.name,lang)}</span></button>)}
   </nav>
   <div className="su-body"><section className="cx-card su-panel"><header><h2>{bi(sec.name,lang)}</h2></header>
    {!can&&<p className="su-note"><Ico name="eye"/>{fr?"Lecture seule : votre poste ne permet pas de les modifier.":"You can read these settings. Your job cannot change them."}</p>}
    {sec.rows.map(r=>{
-    const name=bi(r.label,lang);
+    const name=bi(r.label,lang),other=sharedRow(r.k);
+    if(other){
+     const at=shared[r.k];
+     return <div key={r.k} className="su-row"><div><b>{name}</b><small>{bi(other.note,lang)}</small></div>
+      <div className={css.sharedValue}><b>{at.refused?(fr?"Votre poste ne permet pas de le lire.":"Your job cannot read it."):settingValue(r.k,at.value,lang)}</b><Link href={at.href}>{bi(other.link,lang)}</Link></div></div>;
+    }
     // A key the store keeps is editable by a setter; the second sign-in step is not kept yet, so it shows "—" and stays off.
     const own=r.k in MODULE_ROWS,kept=own?!!store.rows[r.k]:SETTING_KEYS.includes(r.k);
     const v=kept?valueOf(r.k):undefined;
@@ -279,5 +296,4 @@ function useSettingsStore(){
  return {...state,rows,reload:()=>setTick(x=>x+1)} as ({phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string})&{rows:Record<string,ModuleRow>;reload:()=>void;data?:SettingsRead;code?:string};
 }
 /** The keys the store keeps (AdminSettingsStore.KEYS in staff-signin). */
-const SETTING_KEYS=["lock","try","len","ema","rev","lang","tz","otp","pfx","appr","hrs","unl","rcm","rcs","rci","epr","sp"];
-type SettingUnit=string|readonly [string,string]|undefined;
+const SETTING_KEYS=["lock","try","len","ema","rev","lang","tz","otp","pfx","appr","hrs","unl","rcm","rcs","rci","epr","sp","drv"];

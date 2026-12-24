@@ -4,7 +4,7 @@ import { mx, seg, type Service } from '../../../medicuria/gateway';
 import { totals, type StatReport } from '../../../director/api';
 import type { Bi } from '../../spec';
 import type { Ctx, DocData, HomeMap, Option, ScreenMap, Tone, WireRow } from '../types';
-import { hospitalInstant, hospitalToday, join, showDate, typedDate, wireZone } from '../util';
+import { hospitalInstant, hospitalToday, join, showDate, showNumber, typedDate, wireZone } from '../util';
 import { aboveZero, accountOptions, amount, bi, counts, day, field, gov, iso, items, maybe, missing, money, n, names, opt, path, raw, refuse, sent, several, short, status, t, total, when, word, type Rec, type Words } from './base';
 import { confirmRepair } from './incidents';
 import { checkRun, decideRow, isDecision, isWaiting, payWaiting, recordFiling, waiting } from './decisions';
@@ -46,7 +46,7 @@ const read = (a: Area, from: string, to: string) => mx.get<StatReport>(a.service
 const NOT_KNOWN: Record<string, Bi> = { NOT_APPLICABLE: 'Not offered here|Non proposé ici' };
 /** A figure the service could not work out is said so; it is never shown as zero. */
 function lines(r: StatReport, a: Area, ctx: Ctx): Line[] {
-  const nf = new Intl.NumberFormat(ctx.lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 1 });
+  const nf = { format: (n: number) => showNumber(n, ctx.lang, { max: 1 }) };
   return totals(r, a.keys).map(({ ind, row }) => ({
     key: `${ind.key}:${row.breakdown.currency ?? ''}`, label: bi(figureName(ind.key, `${ind.en}|${ind.fr}`), ctx.lang), area: bi(word(AREAS, a.area), ctx.lang),
     value: n(row.value) === null ? bi(NOT_KNOWN[row.status] ?? 'No figure|Pas de chiffre', ctx.lang) : row.breakdown.currency ? money(row.value, ctx.lang, row.breakdown.currency) : `${nf.format(Number(row.value))}${/percent|%/i.test(ind.unit) ? ' %' : ''}`,
@@ -163,7 +163,7 @@ export const DIRECTOR_SCREENS: ScreenMap = {
       },
       'Name an acting director': {
         note: 'The hospital’s system does not limit what an acting director may approve yet: name only someone you trust with all of it.|Le système ne limite pas encore ce qu’un intérimaire peut approuver : ne désignez qu’une personne à qui vous confiez tout.',
-        fields: [field('Who|Qui', 'select', { options: people }), field('From|Du', 'date'), field('To|Au', 'date'), maybe('Reason|Motif', 'text')], check: (v) => ((iso(v[2]) ?? '') >= (iso(v[1]) ?? '') ? [] : ['The end is before the start.|La fin précède le début.']),
+        fields: [field('Who|Qui', 'select', { options: people }), field('From|Du', 'date'), field('To|Au', 'date'), maybe('Reason|Motif', 'text')], check: (v) => ((iso(v[2]) ?? '') >= (iso(v[1]) ?? '') ? short(v[3], 500) : ['The end is before the start.|La fin précède le début.']),
         async submit({ values: v, key, ctx }) {
           if (v[0] === ctx.userId) refuse(ctx, 'You cannot name yourself.|Vous ne pouvez pas vous désigner vous-même.');
           await gov(ctx, 'delegations', { delegateId: v[0], startsOn: iso(v[1]), endsOn: iso(v[2]), ...(opt(v[3]) ? { reason: v[3] } : {}) }, key); return sent('The acting director is named.|L’intérimaire est désigné.');
@@ -182,7 +182,7 @@ export const DIRECTOR_SCREENS: ScreenMap = {
       async load(ctx) {
         const [e, who] = await Promise.all([govList('account-entries'), names()]);
         return e.map((r) => ({
-          id: t(r.entryId), title: t(r.note), sub: join(money(r.amountMinor, ctx.lang, r.currency), day(r.entryOn, ctx.lang)), status: r.replaced === true ? { label: 'Replaced|Remplacée' as Bi } : status({ WAITING: ['To confirm|À confirmer', 'warn'], CONFIRMED: ['Confirmed|Confirmée', 'ok'] }, r.state), tags: [r.state === 'WAITING' ? 'Waiting' : 'Confirmed'],
+          id: t(r.entryId), title: t(r.note), sub: join(money(r.amountMinor, ctx.lang, r.currency), day(r.entryOn, ctx.lang)), status: r.replaced === true ? { label: 'Replaced|Remplacée' as Bi } : status({ WAITING: ['To confirm|À confirmer', 'warn'], CONFIRMED: ['Confirmed|Confirmée', 'ok'], REFUSED: ['Refused|Refusée', 'bad'] }, r.state), tags: r.state === 'WAITING' ? ['Waiting'] : r.state === 'CONFIRMED' ? ['Confirmed'] : [],
           facts: [['Kind|Type', word(ENTRY, r.kind)], ['Recorded by|Enregistrée par', who(r.recordedBy)], ['Confirmed by|Confirmée par', who(r.confirmedBy)]] as [Bi, string][], raw: { ...r, id: t(r.entryId) },
         }));
       },

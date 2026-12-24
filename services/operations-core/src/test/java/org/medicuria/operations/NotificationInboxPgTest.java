@@ -72,6 +72,23 @@ final class NotificationInboxPgTest {
    refused("invalid_reference",()->s.compose(from,UUID.randomUUID(),doctor.toString(),"T","B","MEDIUM","en",bad));
  }
 
+ /** 34-5: a standstill is told without a message; one stuck message, a held one and the future are no standstill. */
+ @Test void aStandstillOfTheMessagesIsSeen(){
+  var s=service();var it=as(sender,"m37:deliver");java.time.Duration late=java.time.Duration.ofMinutes(15);
+  assertNull(s.deliveryState(it,late).undeliveredSince());
+  UUID held=message("role:SYNTHETIC_ROLE","QUEUED",60,facility),planned=message(doctor.toString(),"QUEUED",60,facility);
+  admin().update("UPDATE medicuria_operations.notification_jobs SET last_error_class='CONFIG',last_error_code='ROLE_EMPTY' WHERE item_id=?",held);
+  admin().update("UPDATE medicuria_operations.notification_jobs SET next_attempt_at=now()+interval '1 hour' WHERE item_id=?",planned);
+  message(doctor.toString(),"QUEUED",5,facility);
+  assertNull(s.deliveryState(it,late).undeliveredSince());
+  message(doctor.toString(),"QUEUED",40,facility);
+  assertNotNull(s.deliveryState(it,late).undeliveredSince());
+  UUID out=message(doctor.toString(),"DELIVERED",3,facility);
+  admin().update("UPDATE medicuria_operations.notification_jobs SET delivered_at=now() WHERE item_id=?",out);
+  assertNull(s.deliveryState(it,late).undeliveredSince(),"others go out: one message is stuck, not the service");
+  refused("capability_denied",()->s.deliveryState(as(doctor,"m37:inbox"),late));
+ }
+
  @Test void thePersonAcknowledgesOwnMessagesOnly(){
   var s=service();UUID mine=message("staff:"+doctor,"DELIVERED",5,facility),waiting=message(doctor.toString(),"QUEUED",5,facility),theirs=message(colleague.toString(),"DELIVERED",5,facility),escalated=message(colleague.toString(),"ESCALATED",5,facility);
   var me=as(doctor,"m37:inbox");

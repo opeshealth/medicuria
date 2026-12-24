@@ -2,7 +2,7 @@
  * The diagnosis search of the consultation. The hospital's own ICD list is asked first. A hospital that has loaded none, or whose list does not
  * answer the words, still gets the common diagnoses: the same short WHO ICD-10 list as the web page (apps/web ConsultationDrawers ICD10_PRESETS).
  */
-import { searchConcepts } from '../g8/consultEncounter';
+import { searchConcepts } from '../doctor/consultEncounter';
 
 export interface FoundDiagnosis { code: string; title: string; system: string }
 const COMMON: [code: string, en: string, fr: string][] = [

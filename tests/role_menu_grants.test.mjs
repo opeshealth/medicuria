@@ -113,10 +113,11 @@ test("the platform administrator's menu lists only screens its grants open (L-12
  const dead=menuScreens("R47").filter(id=>!(shown(id,s)&&opens(id,s)));
  assert.deepEqual(dead,[],"R47 entries the IT administrator cannot open: "+dead.join(", "));
  // Offline and fleet screens are watched, never changed, by the administrator. Since 2026-12-19 the IT administrator job also asks for and
- // reviews integration replays, reviews partner apps (M35) and uses the M36 gateway console; nothing else on these screens.
+ // reviews integration replays, reviews partner apps (M35) and uses the M36 gateway console. Since 2026-12-24 it also keeps the
+ // hospital devices (enrol, link, check, retire); held readings (m36:review) stay with the device reviewer.
  const p=personas.get("itadmin");
  const held=Object.values(p.ents).flat().filter(x=>/^m3[5689]:/.test(x));
- assert.deepEqual([...new Set(held)].sort(),["m35:app_review","m35:read","m35:replay_request","m35:replay_review","m36:gateway","m36:read","m38:history_read","m38:sync_read","m39:fleet_read","m39:route_read"]);
+ assert.deepEqual([...new Set(held)].sort(),["m35:app_review","m35:read","m35:replay_request","m35:replay_review","m36:associate","m36:enrol","m36:gateway","m36:lifecycle","m36:read","m36:verify","m38:history_read","m38:sync_read","m39:fleet_read","m39:route_read"]);
  // IT reads the activity log (owner, 23 December 2026) and nothing else of the audit service, so the menu has no audit screen: the log is in the name menu.
  assert.deepEqual([...new Set(Object.values(p.ents).flat().filter(x=>x.startsWith("m34:")))],["m34:activity_all"]);
  assert.ok(!menuScreens("R47").some(id=>id.startsWith("M34-")),"R47 lists no audit screen");

@@ -16,5 +16,23 @@
   "permission": "m15:configure",
   "effect": "immediate",
   "basis": "AABB Technical Manual: a second person checks a blood group and a cross-match, so the default is 0. 1 lets a shift with one technician go on; the row is stamped, and another person confirms it afterwards. The database reads the same setting (V1334). The independent receiver at issue and the two bedside checks do not change."
+ },
+ {
+  "key": "blood_second_check_by_colleague",
+  "module": "M15",
+  "labelEn": "A second qualified person of the blood bank may do the second check (1 = yes, 0 = no: the head only)",
+  "labelFr": "Une deuxième personne qualifiée de la banque de sang peut faire le second contrôle (1 = oui, 0 = non : le responsable seulement)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "AABB Technical Manual asks for a second qualified person, not for the head. 1 lets two scientists on duty check each other's group, cross-match and received unit (right m15:second_check). Nobody checks their own work with this right. Taking back a verified result stays with the head."
  }
 ]

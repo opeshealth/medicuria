@@ -9,7 +9,7 @@ import { router, Stack } from 'expo-router';
 import { AppText, Badge, Card, ListRow, RowAction, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { Chip, SectionTitle, useAnnounce } from '../../src/g8/ui';
+import { Chip, SectionTitle, useAnnounce } from '../../src/doctor/ui';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { allowedAppt, appointmentAction, appointmentDetail, appointmentsDay, canReschedule, freeSlots, rescheduleAppointment, type ApptAction, type DayAppointment, type DayList, type FreeSlot } from '../../src/clinic/api';

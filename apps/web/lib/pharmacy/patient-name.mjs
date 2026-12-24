@@ -12,9 +12,24 @@ export function patientNameOf(record){
 }
 const TITLE={reading:["Reading the patient’s name…","Lecture du nom du patient…"],failed:["Patient’s name not read","Nom du patient non lu"],
  refused:["Patient’s name not available","Nom du patient indisponible"],unrecorded:["Patient without a recorded name","Patient sans nom enregistré"]};
+const COPIED={en:" (from the prescription, not confirmed)",fr:" (selon l’ordonnance, non confirmé)",both:" (selon l’ordonnance, non confirmé · from the prescription, not confirmed)"};
+const marked=(name,lang)=>name+(COPIED[lang]??COPIED.en);
+const REFERENCE=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** The name copied with the prescription; empty when the prescription carries only a reference. */
+export const copiedName=row=>{const l=typeof row?.patientLabel==="string"?row.patientLabel.trim():"";return REFERENCE.test(l)?"":l;};
+/** Without an answer from the patient record the copy serves, marked: it may be older than a correction. While the record is being read, it waits. */
+export const withCopy=(who,copy)=>copy&&["failed","refused","unrecorded"].includes(who.state)?{state:"copied",name:copy}:who;
+/**
+ * The name on a list, a print or a message. names() is usePatientNames: "Name · number", the number alone, or a dash. The prescription's copy is
+ * used only when no name came, and it says so. lang "both" is for the bilingual papers.
+ */
+export function rowName(row,names,lang){
+ const read=names(row.patientRef),copy=copiedName(row);
+ return copy&&(read==="—"||read===patientNumber(row.patientRef))?marked(copy,lang):read;
+}
 export function patientTitle({state,name},ref,lang){
  const short=patientNumber(ref);
- return (state==="known"?name:TITLE[state][lang==="fr"?1:0])+(short?" · "+short:"");
+ return (state==="known"?name:state==="copied"?marked(name,lang):TITLE[state][lang==="fr"?1:0])+(short?" · "+short:"");
 }
 const HOLD={
  reading:["Wait: the patient’s name is being read.","Patientez : lecture du nom du patient."],

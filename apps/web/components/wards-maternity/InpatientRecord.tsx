@@ -28,7 +28,8 @@ import {nursingCall} from "../../lib/nursing/client";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {readBoards} from "../../lib/beds/read-boards";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {facilityToday,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityToday,facilityZone,useFacilityProfile} from "../../lib/facility-profile";
+import {bedToMoveTo,dayOfTime,readVitals,stayTime,vitalRows,type BoardBed} from "../../lib/beds/ward-record";
 import {facilityInputToIso} from "../dashboards/kit";
 import {allergyCall} from "../../lib/allergies/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
@@ -36,6 +37,11 @@ import {allergyGapWords,allergyWords} from "../../lib/allergies/allergy-reading.
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {OpenOrdersNotice} from "../encounters/OpenOrdersNotice";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
+import {StayOpenWork} from "../encounters/StayOpenWork";
+import {NurseTellDoctor} from "../nursing/NurseTellDoctor";
+import {ageInMonths,judgeVitals} from "../../lib/triage/vital-range.mjs";
+import {useTriageOptions} from "../../lib/triage/use-triage-options";
+import {DOSE_WORD,PLAN_WORD,ROUND_WORD,TASK_WORD,word} from "./ward-words";
 import {WHY_NOT} from "../../lib/nursing/carry-out.mjs";
 import {WardAccessCard,useStayFacts} from "./WardLists";
 import {PrintListButton,RetireRuleButton,WardFormButton} from "./WardDialogs";
@@ -50,6 +56,8 @@ const useL=():L=>{const [lang]=useShellLanguage();return lang==="fr"?"fr":"en";}
  * Record of an inpatient with its drawn tabs and forms: fluids, care plan, discharge. Each open form has one command id, so a repeat after a lost
  * answer is not recorded twice.
  */
+/** The forms that end the stay: they show what is still open for the patient. */
+const ENDS_STAY=["dcplan","dcok","ama","gone","sentout","death"];
 export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:string;bed?:string;patientId?:string;encounter?:string}){
  const l=useL();
  const [tab,setTab]=useState("summary");
@@ -59,14 +67,19 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
  const read=useRecordTab(tab,patientId,encounter,n,l);
  const router=useRouter();
  const stay=useStayBed(patientId,encounter,n);
- const notes=useRoundNotes(tab==="notes"?stay:null,encounter,n);
+ const notes=useRoundNotes(l,tab==="notes"?stay:null,encounter,n);
+ const idn=usePatientIdentities(patientId&&uuid.test(patientId)?[patientId]:[]);
  const sd=useStayDetails(stay,encounter,n);const staff=useStaffNames();
  const ids=!!patientId&&!!encounter&&uuid.test(patientId)&&uuid.test(encounter);
  const profile=useFacilityProfile();
  // The patient's allergy list (M07), the one prescribing checks; read again after a form is saved (the key changes the text's language only).
  const allergy=usePatientAllergyStatus(patientId,l);
  const [savedAllergy,setSavedAllergy]=useState("");
- const limits=useWardLimits();
+ const limits=useWardLimits(),ranges=useTriageOptions().vitalRanges;
+ /** Readings just saved that the doctor may have to know: the hospital's limits raised an alert, a value is outside the usual range, or the alerts could not be read. */
+ const [toTell,setToTell]=useState<{ids:string[];note:string;alert:boolean;unread:boolean}|null>(null);
+ const who0=ids?idn[patientId!]??idn[patientId!.toLowerCase()]:undefined;
+ const wards=useWardChoices(form==="transfer");
  /** Forms wired to a service: the fluid chart (V700) and a new care-plan draft (M10). The command id is fixed per open form, so a retry after a
   *  lost reply makes no duplicate. Every other form keeps its drawn "Not connected" notice. */
  const save=(k:string):((v:Record<string,string>)=>Promise<string|null>)|undefined=>{
@@ -157,26 +170,22 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
    return note.ok?null:tr(l,["Discharge authorised, but the reception was NOT told about the follow-up. Tell the reception: ","Sortie autorisée, mais l’accueil n’a PAS été informé du suivi. Prévenez l’accueil : "])+follow;};
   if(k==="dcback")return settle("outcome-withdraw");
   // Request a transfer: the receiving ward goes to the visit (encounter.request_transfer), the bed and the handover to the transfer details (V801).
-  //  Nobody moves yet: the receiving person accepts under Transfers. The bed code typed is found on the ward boards the server lets this user read.
+  //  Nobody moves yet: the receiving person accepts under Transfers. The ward is chosen from those the server lets this user read, and the bed is found on its board.
   if(k==="transfer")return async v=>{
-   const code=(v.bed??"").trim().toLowerCase();
-   const occ=await bff<{wards?:{wardId:string;name?:string;ward?:string}[]}>("beds","GET","occupancy");
-   if(!occ.ok||!Array.isArray(occ.data?.wards))return refused(occ.status);
-   let to:{ward:string;wardName:string;bed:string;taken:boolean}|null=null;
-   for(const w of occ.data.wards.slice(0,50)){
-    const b=await bff<{beds?:{bedId:string;bed:string;status:string;assignmentId?:string|null}[]}>("beds","GET","board/"+w.wardId.toLowerCase());
-    const hit=b.ok&&Array.isArray(b.data?.beds)?b.data.beds.find(x=>x.bed.trim().toLowerCase()===code):undefined;
-    if(hit){to={ward:w.wardId.toLowerCase(),wardName:w.name??w.ward??"",bed:hit.bed,taken:!!hit.assignmentId||hit.status!=="IN_SERVICE"};break;}
-   }
-   if(!to)return tr(l,["No bed with this number.","Aucun lit avec ce numéro."]);
-   if(to.taken)return tr(l,["This bed is not free. Choose another.","Ce lit n’est pas libre. Choisissez-en un autre."]);
+   // Two wards may use the same bed number: the bed is looked for in the ward that was chosen, and nowhere else.
+   const to=wards?.find(w=>w.wardId===v.ward);if(!to)return tr(l,["Choose the ward.","Choisissez le service."]);
+   const b=await bff<{beds?:BoardBed[]}>("beds","GET","board/"+to.wardId);
+   if(!b.ok||!Array.isArray(b.data?.beds))return refused(b.status);
+   const bed=bedToMoveTo(b.data.beds,v.bed??"");
+   if(bed==="unknown")return tr(l,["This ward has no bed with this number.","Ce service n’a aucun lit avec ce numéro."]);
+   if(bed==="taken")return tr(l,["This bed is not free. Choose another.","Ce lit n’est pas libre. Choisissez-en un autre."]);
    const s0=await readEncounterSummary(p,e);
    if(!("revision" in s0))return refused(s0.status);
    if(s0.adt?.transferRequested)return tr(l,["A transfer is already requested for this patient.","Un transfert est déjà demandé pour ce patient."]);
    // The details first: if the request then fails, a retry sends the same details again and the receiving ward never sees a request without them.
-   const d=await bff("beds","POST","transfer-details/"+e,{idempotencyKey:cmd,body:{commandId:cmd,reason:(to.wardName+BED_MARK+to.bed).slice(0,500),careDuringMove:(v.note??"").trim().slice(0,1000),escortNeeded:false,destinationWardId:to.ward}});
+   const d=await bff("beds","POST","transfer-details/"+e,{idempotencyKey:cmd,body:{commandId:cmd,reason:(to.name+BED_MARK+bed.bed).slice(0,500),careDuringMove:(v.note??"").trim().slice(0,1000),escortNeeded:false,destinationWardId:to.wardId}});
    if(!d.ok)return refused(d.status);
-   const r=await postEncounterCommand(p,e,"adt-commands","encounter.request_transfer",{destinationId:to.ward},s0.revision,cmd);
+   const r=await postEncounterCommand(p,e,"adt-commands","encounter.request_transfer",{destinationId:to.wardId},s0.revision,cmd);
    return r.ok?done():refused(r.status);};
   // M04 bed isolation marker (same call as the bed board): Precautions; the other drawn fields have no service and are not sent.
   if(k==="care")return async v=>{
@@ -235,6 +244,13 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
     }
    }
    // SpO2 is never dropped silently: the other readings are saved, the nurse is told, and the vital signs screen opens for this patient.
+   // What the hospital's limits made of these readings: a dangerous value is not closed over in silence.
+   const saved=readings.map((_,j)=>uuidV5ish(cmd,j)),note=readings.map(([,value,unit])=>value+" "+unit).join(" · ");
+   const reads=await Promise.all(saved.map(async id=>{const r=await fetch("/api/clinical/observation-governance/alerts?observationId="+id,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).catch(()=>null);
+    const j=r?.status===200?await r.json().catch(()=>null) as {items?:unknown[]}|null:null;return Array.isArray(j?.items)?j.items.length:null;}));
+   const outside=judgeVitals({t:readings[0][1],sys:bp[1],dia:bp[2],hr:readings[3][1],rr:readings[4][1]},ageInMonths(who0),ranges).outside.length>0;
+   const alert=reads.some(x=>!!x),unread=reads.some(x=>x===null);
+   setToTell(alert||outside||unread?{ids:saved,note:(sheet||time?hhmm(at)+" · ":"")+note,alert,unread}:null);
    if((v.spo2??"").trim()){
     handOffActivePatient({patient:p,encounter:e,target:screenPath("M06-S01")});
     setTimeout(()=>router.push(screenPath("M06-S01")),5000);
@@ -247,7 +263,10 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
    const pol=await nursingCall("GET","policies");
    const act=pol.ok&&Array.isArray(pol.data.policies)?(pol.data.policies as Record<string,unknown>[]).find(x=>x&&x.status==="ACTIVE"):undefined;
    if(!act)return tr(l,["The hospital has no active nursing task policy yet.","L’hôpital n’a pas encore de politique de tâches active."]);
-   const dueAt=facilityInputToIso(facilityToday()+"T"+v.due,profile.timeZone||undefined);if(!dueAt)return tr(l,["Check the time.","Vérifiez l’heure."]);
+   // A time already gone today is meant for after midnight.
+   const inHospital=(x:string)=>facilityInputToIso(x,profile.timeZone||undefined),day=dayOfTime("next",facilityToday(),v.due??"",inHospital);
+   if(!day)return tr(l,["This time has already passed. Check the time.","Cette heure est déjà passée. Vérifiez l’heure."]);
+   const dueAt=inHospital(day+"T"+v.due);if(!dueAt)return tr(l,["Check the time.","Vérifiez l’heure."]);
    const r=await nursingCall("POST","encounters/"+e+"/tasks",{commandId:cmd,patientId:p,categorySystem:String(act.categorySystem),categoryCode:String(act.categoryCode),categoryDisplay:String(act.categoryDisplay??act.categoryCode),description:(v.text??"").trim(),priority:"ROUTINE",dueAt});
    return r.ok?done():refused(r.status);};
   // M10 task result (same calls as the nurse's doctor orders): done, or not done with the drawn reason codes.
@@ -325,8 +344,9 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
    return r.ok?done():refused(r.status);};
   // M10 death report to the doctor on duty (same call as the nurse's Report a death).
   if(k==="deathReport")return async v=>{
-   const foundAt=facilityInputToIso(facilityToday()+"T"+v.t,profile.timeZone||undefined);
-   if(!foundAt||Date.parse(foundAt)>Date.now()+5*60_000)return tr(l,["The time cannot be in the future.","L’heure ne peut pas être dans le futur."]);
+   const inHospital=(x:string)=>facilityInputToIso(x,profile.timeZone||undefined),day=dayOfTime("past",facilityToday(),v.t??"",inHospital);
+   const foundAt=day?inHospital(day+"T"+v.t):"";
+   if(!foundAt)return tr(l,["The time cannot be in the future.","L’heure ne peut pas être dans le futur."]);
    const r=await nursingCall("POST","death-reports",{commandId:cmd,patientId:p,foundAt,observations:v.o,colleaguePresent:v.w});
    return r.ok?done():refused(r.status);};
   return undefined;
@@ -362,19 +382,21 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
    [tr(l,["Authorised by","Autorisé par"]),o.confirmedBy?staff(o.confirmedBy)+" · "+hhmm(o.confirmedAt):tr(l,["Waiting for confirmation","En attente de confirmation"])]]),
    ...(key==="dc"?[sec(tr(l,["Admission","Admission"]),kvOf("summary",1,summary))]:[])]});
  };
- const idn=usePatientIdentities(patientId&&uuid.test(patientId)?[patientId]:[]);
  const name=patient||(patientId&&uuid.test(patientId)?patientLabel(idn[patientId],l):tr(l,["Patient not chosen","Patient non choisi"]));
  const dlg=form&&(()=>{const s=recordForm(form,l);
   if(form==="taskdone")s.fields=[{name:"task",label:tr(l,["Task","Tâche"]),type:"select",required:true,options:(read.tasks??[]).map(x=>[x.taskId,x.label] as [string,string])},
    {...s.fields[0],options:[["DONE",tr(l,["Done","Fait"])] as [string,string],...WHY_NOT.map(w=>[w.code,tr(l,["Not done: ","Non fait : "])+(l==="fr"?w.fr:w.en)] as [string,string])]},...s.fields.slice(1)];
+  if(form==="transfer")s.fields=s.fields.map(f=>f.name==="ward"?{...f,options:(wards??[]).map(w=>[w.wardId,w.name] as [string,string])}:f);
   if(form==="planreview")s.fields=[{name:"plan",label:tr(l,["Plan","Plan"]),type:"select",required:true,options:(read.plans??[]).map(x=>[x.planId,x.label] as [string,string])},...s.fields];return <FormDialog title={s.title} intro={s.intro} ok={s.ok} fields={s.fields} lang={l} close={tr(l,["Close","Fermer"])} onSubmit={save(form)} notConnected={save(form)?undefined:why} onClose={()=>setForm(null)}
-   notice={(form==="dcplan"||form==="dcok")&&patientId&&encounter?<OpenOrdersNotice patient={patientId} encounter={encounter} lang={l}/>:undefined}/>;})();
+   notice={form&&ENDS_STAY.includes(form)&&patientId&&encounter?<>{(form==="dcplan"||form==="dcok")&&<OpenOrdersNotice patient={patientId} encounter={encounter} lang={l}/>}<StayOpenWork patient={patientId} encounter={encounter} lang={l}/></>:undefined}/>;})();
  return <div lang={l} data-ward-view="record"><WardShell>
   <Crumb label={tr(l,["Inpatients","Patients"])} here={name} href={screenPath("M04-S04")}/>
   <Profile initials={name.split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase()} name={name} line={bed?<><BedMark/>{tr(l,["Bed","Lit"])+" "+bed}</>:"—"}/>
   {/* Drawn: an allergy stays in red at the top of the record. The hospital's list first, then what was told on the ward. */}
   {ids&&(allergy.status==="present"||allergyNamed?<CriticalAlerts label={tr(l,["Allergies","Allergies"])}><CriticalAlert id="ward-allergy" title={tr(l,["Allergies","Allergies"])} detail={allergyNamed||tr(l,["Documented allergies","Allergies documentées"])}/></CriticalAlerts>:null)}
   {ids&&allergy.status==="unknown"&&<div><Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {allergyGapWords(allergy.why,l)}</Pill></div>}
+  {ids&&toTell&&<div role="status"><Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {toTell.alert?tr(l,["These readings raised an alert. Tell the doctor.","Ces mesures ont déclenché une alerte. Prévenez le médecin."]):toTell.unread?tr(l,["Saved, but the alerts could not be read. If a value worries you, tell the doctor.","Enregistré, mais les alertes n’ont pas pu être lues. Si une valeur vous inquiète, prévenez le médecin."]):tr(l,["A reading is outside the usual range. Tell the doctor if it worries you.","Une mesure est hors de la plage habituelle. Prévenez le médecin si elle vous inquiète."])}</Pill>
+   <NurseTellDoctor key={toTell.ids[0]} patientId={patientId!.toLowerCase()} observationIds={toTell.alert?toTell.ids:undefined} direct={toTell.alert?undefined:{note:toTell.note,encounterId:encounter!.toLowerCase()}}/></div>}
   <PTabs tabs={RECORD_TABS.map(x=>({key:x.key,label:tr(l,x.label),icon:x.icon}))} active={tab} onChange={setTab} label={tr(l,["Inpatient record","Dossier d’hospitalisation"])}/>
   <Stack>
    {!read.connected&&!(T.key==="notes"&&Array.isArray(notes))&&!(T.key==="history"&&sd&&sd!=="unavailable")&&!(T.key==="summary"&&stay&&stay!=="none")&&<NotConnected lang={l} why={why}/>}
@@ -469,6 +491,8 @@ export function WardStayList({kind}:{kind:"transfers"|"discharges"}){
  const list=Array.isArray(stays)?stays:[];
  const left=useLeft(kind==="discharges");
  const leftList=Array.isArray(left)?left:[];
+ /** The service gives the 100 latest: a full list says so, never as if it were all. */
+ const leftCut=leftList.length>=100;
  const who=usePatientIdentities([...list,...leftList].map(x=>x.patientId));
  const leftWhy=left==="denied"?tr(l,["your role may not read this list.","votre rôle ne peut pas lire cette liste."]):tr(l,["the bed service did not answer; try again later.","le service des lits n’a pas répondu ; réessayez plus tard."]);
  const readWhy=stays==="denied"?tr(l,["your role may not read this list.","votre rôle ne peut pas lire cette liste."]):tr(l,["the bed service did not answer; try again later.","le service des lits n’a pas répondu ; réessayez plus tard."]);
@@ -487,6 +511,7 @@ export function WardStayList({kind}:{kind:"transfers"|"discharges"}){
    rows={Array.isArray(stays)?[...list,...leftList].map(x=>[bedOf(x),patientLabel(who[x.patientId],l),whyOf(x),alertsOf(x),tr(l,x.label)]):undefined}/></div>
   {cards.map((c,i)=>{const live=i===0;const rows=rowsOf(live?list:leftList);const st=live?stays:left;
    return <Card key={i} id={kind+"-"+i} title={tr(l,c)}><Table caption={tr(l,c)} cols={cols} rows={rows}/>
+    {!live&&leftCut&&<p className="fnote">{tr(l,["Only the 100 latest are shown.","Seuls les 100 derniers sont affichés."])}</p>}
     {!live&&(left==="denied"||left==="unavailable")&&<NotConnected lang={l} why={leftWhy}/>}
     {rows.length===0&&<Empty>{st===null?tr(l,["Loading…","Chargement…"]):tr(l,["Nothing to show.","Rien à afficher."])}</Empty>}</Card>;})}
  </WardShell></div>;
@@ -603,6 +628,18 @@ function outOfLimits(row:string[],lim:ObsVals|null):([string,string]|undefined)[
 /** Deterministic ids derived from the form's command id, so a retry of the same opened form replays the same observation commands. */
 function uuidV5ish(base:string,k:number){const h=(k+1).toString(16).padStart(12,"0");return base.slice(0,24)+h.slice(-12);}
 
+/** The wards a transfer may go to, read when its form opens; null until they are known. */
+function useWardChoices(open:boolean):{wardId:string;name:string}[]|null{
+ const [v,setV]=useState<{wardId:string;name:string}[]|null>(null);
+ useEffect(()=>{
+  if(!open)return;
+  let live=true;
+  void bff<{wards?:{wardId:string;name?:string;ward?:string}[]}>("beds","GET","occupancy").then(r=>{if(live)setV(r.ok&&Array.isArray(r.data?.wards)?r.data.wards.map(w=>({wardId:w.wardId.toLowerCase(),name:w.name||w.ward||"—"})):null);});
+  return()=>{live=false;};
+ },[open]);
+ return v;
+}
+
 type StayBed={wardId:string;ward:string;bed:{bedId:string;bed:string;assignedAt:string|null;metaRevision?:number;meta?:Record<string,string>|null;lastNews2?:number|null}};
 /** The stay's bed, found on the ward boards the server lets this user read (M04 occupancy and board reads). "none" when no bed holds it. */
 function useStayBed(patientId?:string,encounter?:string,n=0):StayBed|"none"|null{
@@ -662,16 +699,16 @@ function useStayDetails(stay:StayBed|"none"|null,encounter?:string,n=0):StayDeta
  },[stay,encounter,n]);
  return v;
 }
-/** Ward round notes of the stay: the ward's latest rounds (M04 rounds read, newest first, at most 100) kept to this encounter. */
-function useRoundNotes(stay:StayBed|"none"|null,encounter?:string,n=0):[string,string][]|"unavailable"|null{
+/** Ward round notes of the stay, newest first, at most 100 (M04). */
+function useRoundNotes(l:L,stay:StayBed|"none"|null,encounter?:string,n=0):[string,string][]|"unavailable"|null{
  const [v,setV]=useState<[string,string][]|"unavailable"|null>(null);
  useEffect(()=>{
   if(!stay||stay==="none"||!encounter){setV(null);return;}
   let live=true;
-  void bff<{rounds?:{encounterId:string;recordedAt:string;roundType:string;note:string;news2Score:number|null;escalationNeeded:boolean}[]}>("beds","GET","rounds/"+stay.wardId.toLowerCase()).then(r=>{
+  void bff<{rounds?:{encounterId:string;recordedAt:string;roundType:string;note:string;news2Score:number|null;escalationNeeded:boolean}[]}>("beds","GET","stay-rounds/"+encounter.toLowerCase()).then(r=>{
    if(!live)return;
    if(!r.ok||!Array.isArray(r.data?.rounds)){setV("unavailable");return;}
-   setV(r.data.rounds.filter(x=>x.encounterId?.toLowerCase()===encounter.toLowerCase()).map(x=>[hhmm(x.recordedAt)+" · "+x.roundType,(x.note||"—")+(x.news2Score!=null?" · NEWS2 "+x.news2Score:"")+(x.escalationNeeded?" · ⚠":"")] as [string,string]));
+   setV(r.data.rounds.filter(x=>x.encounterId?.toLowerCase()===encounter.toLowerCase()).map(x=>[hhmm(x.recordedAt)+" · "+word(l,ROUND_WORD,x.roundType),(x.note||"—")+(x.news2Score!=null?" · NEWS2 "+x.news2Score:"")+(x.escalationNeeded?" · ⚠":"")] as [string,string]));
   });
   return()=>{live=false;};
  },[stay,encounter,n]);
@@ -681,30 +718,26 @@ function useRoundNotes(stay:StayBed|"none"|null,encounter?:string,n=0):[string,s
 /** Reads behind the record tabs, by the stay (patient and encounter ids from the address): observations (longitudinal read, per vital-sign
  *  code), the medication administration record (M07) and the stay's nursing tasks (M10). Each read is the existing service's own, so the
  *  server decides who may see what; a refusal or outage shows the drawn "Not connected" notice with its reason. Tabs without a read keep theirs. */
-const VITALS=["8480-6","8462-4","8867-4","9279-1","8310-5","2708-6"] as const;
 type PlanMeta={planId:string;version:number;status:string;approvedRevision:number|null;content:Record<string,unknown>;label:string};
 type Outcome={outcomeId:string;patientId:string;outcome:string;status:string;reason:string;proposedBy:string|null;proposedAt:string;confirmedBy:string|null;confirmedAt:string|null};
 const OUTCOME_WORD:Record<string,[string,string]>={ABSCONDED:["Left without telling anyone","Parti sans prévenir"],TRANSFERRED_OUT:["Sent to another hospital","Transféré vers un autre hôpital"],DISCHARGED:["Home or other place (discharged)","Sortie"],LEFT_AGAINST_ADVICE:["Left against advice","Sortie contre avis"],DECEASED:["Deceased","Décédé"],ADMISSION_CANCELLED:["Admission cancelled","Admission annulée"]};
 type TabRead={planRevision?:number;outcome?:Outcome;plans?:PlanMeta[];tasks?:{taskId:string;version:number;label:string}[];connected:boolean;loading:boolean;cards:Record<number,string[][]>;kv?:Record<number,string[]>;why?:[string,string]};
-const hhmm=(iso:unknown)=>typeof iso==="string"&&iso.length>=16?iso.slice(0,10)+" "+iso.slice(11,16):"—";
+/** The hospital's clock, never the UTC text the services answer. */
+const hhmm=(iso:unknown)=>stayTime(iso,facilityZone());
 /** One tab's read (also used to build the printed documents). */
 async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
  const fail=(status:number):TabRead=>({connected:false,loading:false,cards:{},why:status===401||status===403||status===404?["your role may not read this part of the record.","votre rôle ne peut pas lire cette partie du dossier."]:["the service did not answer; try again later.","le service n’a pas répondu ; réessayez plus tard."]});
    if(tab==="vitals"){
-    const by=new Map<string,Record<string,string>>();
-    for(const code of VITALS){
-     const r=await fetch("/api/clinical/longitudinal/"+p+"/"+e+"/observations?code="+encodeURIComponent(code)+"&limit=50",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).catch(()=>null);
-     if(!r||r.status!==200){return fail(r?.status??0);}
-     const b=await r.json().catch(()=>null) as {patientId?:string;encounterId?:string;data?:{observations?:{value:string;unit:string;measuredAt:string;status:string;author?:string|null}[]}}|null;
-     if(!b||b.patientId!==p||b.encounterId!==e||!Array.isArray(b.data?.observations)){return fail(503);}
-     for(const o of b.data!.observations!){if(o.status==="ENTERED_IN_ERROR")continue;const k=hhmm(o.measuredAt);const row=by.get(k)??{};row[code]=o.value;if(o.author)row.by=o.author;by.set(k,row);}
-    }
-    const rows=[...by.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([t,v])=>[t,v["8480-6"]||v["8462-4"]?(v["8480-6"]??"—")+"/"+(v["8462-4"]??"—"):"—",v["8867-4"]??"—",v["9279-1"]??"—",v["8310-5"]??"—",v["2708-6"]??"—",v.by??"—"]);
+    const found=await readVitals(p,e,async url=>{
+     const r=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).catch(()=>null);
+     return {status:r?.status??0,body:r?.status===200?await r.json().catch(()=>null):null};});
+    if("failed" in found)return fail(found.failed);
+    const rows=vitalRows(found,facilityZone());
     return({connected:true,loading:false,cards:{0:rows}});
    }else if(tab==="meds"){
     const r=await medicationCall<{doses?:{medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;record:{occurredAt:string;givenLate?:boolean}|null}[]}>("GET","mar/"+p);
     if(!r.ok){return fail(r.status);}
-    const rows=(Array.isArray(r.data.doses)?r.data.doses:[]).map(d=>[d.medicationDisplay??d.medication,[d.doseValue,d.unit,d.route].filter(Boolean).join(" ")||"—",hhmm(d.scheduledAt),d.record?hhmm(d.record.occurredAt)+(d.record.givenLate?" · "+tr(l,["Given late","Donnée en retard"]):""):d.status,""]);
+    const rows=(Array.isArray(r.data.doses)?r.data.doses:[]).map(d=>[d.medicationDisplay??d.medication,[d.doseValue,d.unit,d.route].filter(Boolean).join(" ")||"—",hhmm(d.scheduledAt),d.record?hhmm(d.record.occurredAt)+(d.record.givenLate?" · "+tr(l,["Given late","Donnée en retard"]):""):word(l,DOSE_WORD,d.status),""]);
     return({connected:true,loading:false,cards:{0:rows}});
    }else if(tab==="move"){
     // Longitudinal ADT summary: the requested destination ward (named from the occupancy read) and whether the receiving side accepted.
@@ -741,7 +774,7 @@ async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
     const [r,pl]=await Promise.all([nursingCall("GET","encounters/"+e+"/tasks",undefined,"limit=100"),nursingCall("GET","encounters/"+e+"/care-plans")]);
     if(!r.ok){return fail(r.status);}
     const list=Array.isArray(r.data.tasks)?(r.data.tasks as Record<string,unknown>[]):[];
-    const rows=list.filter(x=>x&&typeof x==="object").map(x=>[String(x.description??x.categoryDisplay??"—"),hhmm(x.dueAt),String(x.status??"—"),""]);
+    const rows=list.filter(x=>x&&typeof x==="object").map(x=>[String(x.description??x.categoryDisplay??"—"),hhmm(x.dueAt),word(l,TASK_WORD,x.status),""]);
     // M10 care plans of the stay: the latest revision of each open plan (need, goals, activities, review date).
     const plans:string[][]=[];const metas:PlanMeta[]=[];
     if(pl.ok&&Array.isArray(pl.data.carePlans)){
@@ -750,7 +783,7 @@ async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
       const revs=Array.isArray(g.data.revisions)?(g.data.revisions as {content?:{title?:string;goals?:{description:string}[];activities?:{description:string;frequencyText?:string}[];reviewDate?:string}}[]):[];
       const c=revs[revs.length-1]?.content;if(!c)continue;
       if(typeof g.data.version==="number"&&(g.data.status==="DRAFT"||g.data.status==="ACTIVE"))metas.push({planId:String(x.planId).toLowerCase(),version:g.data.version,status:String(g.data.status),approvedRevision:typeof g.data.approvedRevision==="number"?g.data.approvedRevision:null,content:c as Record<string,unknown>,label:(c.title??"—")+" · "+(c.goals??[]).map(z=>z.description).join("; ")});
-      plans.push([c.title??"—",(c.goals??[]).map(z=>z.description).join("; ")||"—",(c.activities??[]).map(z=>z.description+(z.frequencyText?" ("+z.frequencyText+")":"")).join("; ")||"—",c.reviewDate??"—",String(x.status??"")]);
+      plans.push([c.title??"—",(c.goals??[]).map(z=>z.description).join("; ")||"—",(c.activities??[]).map(z=>z.description+(z.frequencyText?" ("+z.frequencyText+")":"")).join("; ")||"—",c.reviewDate??"—",word(l,PLAN_WORD,x.status)]);
      }
     }
     const open=list.filter(x=>x&&typeof x.taskId==="string"&&["PLANNED","ASSIGNED","ACCEPTED","IN_PROGRESS"].includes(String(x.status))).map(x=>({taskId:String(x.taskId).toLowerCase(),version:Number(x.version),label:String(x.description??x.categoryDisplay??"—")+" · "+hhmm(x.dueAt)}));
@@ -762,13 +795,15 @@ async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
 function useRecordTab(tab:string,patientId?:string,encounter?:string,n=0,l:L="en"):TabRead{
  const ids=!!patientId&&!!encounter&&uuid.test(patientId)&&uuid.test(encounter);
  const [st,setSt]=useState<TabRead>({connected:false,loading:false,cards:{}});
+ // The times are written when the tab is read, so it is read again once the hospital's time zone is known.
+ const zone=useFacilityProfile().timeZone;
  useEffect(()=>{
   if(!ids||!["vitals","meds","plan","fluids","move","dc"].includes(tab)){setSt({connected:false,loading:false,cards:{}});return;}
   let live=true;
   setSt({connected:true,loading:true,cards:{}});
   void fetchTab(tab,patientId!.toLowerCase(),encounter!.toLowerCase(),l).then(x=>{if(live)setSt(x);});
   return()=>{live=false;};
- },[tab,ids,patientId,encounter,n,l]);
+ },[tab,ids,patientId,encounter,n,l,zone]);
  return st;
 }
 

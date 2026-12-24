@@ -1,8 +1,9 @@
+/** Reads the wards with their beds. */
 import { mx, seg } from '../medicuria/gateway';
 
 /**
  * Bed board from Medicuria clinical-core (needs bed:read): GET clinical/wards/occupancy, then GET clinical/wards/{wardId}/beds per ward.
- * Replaces g8 getWards(), which ended in notYet(). Bed rows carry ids only; the screen reads the names (names.ts).
+ * Bed rows carry ids only; the screen reads the names (names.ts).
  */
 export interface BoardBed { id: string; label: string; status: 'occupied' | 'free' | 'cleaning' | 'out_of_service'; patientId: string | null }
 export interface BoardWard { id: string; name: string; code?: string | null; counts: Record<string, number>; beds: BoardBed[] }

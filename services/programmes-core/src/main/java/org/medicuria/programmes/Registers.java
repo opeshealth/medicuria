@@ -20,7 +20,8 @@ import org.medicuria.programmes.Db.Reply;
 @Service
 public class Registers {
  static final String S="medicuria_programmes.";
- enum Kind{PATIENT,TEXT,INT,TENTHS,DATE,ENUM}
+ /** REF: the id of a record that another module keeps (a laboratory order, a prescription, a stay). */
+ enum Kind{PATIENT,TEXT,INT,TENTHS,DATE,ENUM,REF}
  record Field(String name,String column,Kind kind,boolean required,int min,int max,List<String> options){
   static Field patient(){return new Field("patientRef","patient_ref",Kind.PATIENT,true,0,0,List.of());}
   static Field text(String n,String c,boolean req,int max){return new Field(n,c,Kind.TEXT,req,req?1:0,max,List.of());}
@@ -76,8 +77,17 @@ public class Registers {
  static Def def(String name){Def d=DEFS.get(name);if(d==null)throw new Violation("not_found");return d;}
 
  public record RegisterEntry(Map<String,Object> values){}
- public record RegisterStep(Long expectedVersion,String reason){}
+ /** sentBy, sentOn (yyyy-mm-dd) and sentWay belong to the step "sent"; ownerRef to the step "order". */
+ public record RegisterStep(Long expectedVersion,String reason,String sentBy,String sentOn,String sentWay,String ownerRef){
+  RegisterStep(Long expectedVersion,String reason){this(expectedVersion,reason,null,null,null,null);}
+ }
+ /** The step that keeps the reference of the hospital's own order on a malaria line, without changing its state. */
+ static final String ORDER_STEP="order";
+ /** What the reference of each register names in its owner's module. */
+ static final Map<String,String> OWNER_KIND=Map.of("mtest","LAB_ORDER","plan","PRESCRIPTION","severe","ADMISSION");
 
+ /** Asks the owner whether the order exists. Without it, or when the owner cannot answer, the reference is kept as the person chose it. */
+ @org.springframework.beans.factory.annotation.Autowired(required=false) OwnerRecords owners;
  private final Db db;
  /** Hospital calendar when the caller names none: M02's facility setting, else medicuria.programmes.facility-zone (install default in application.yml). */
  private final FacilityZones zones;
@@ -114,7 +124,13 @@ public class Registers {
   List<String> cols=new ArrayList<>();List<Object> args=new ArrayList<>();
   for(Field f:d.fields()){cols.add(f.column());args.add(value(f,v.get(f.name())));}
   if(d.name().equals("contacts")&&((java.sql.Date)args.get(4)).before((java.sql.Date)args.get(3)))throw new Violation("invalid_field",List.of("followUntil"));
+  int ref=cols.indexOf("owner_ref");
+  if(ref>=0&&args.get(ref)!=null)ownerHas(a,d,(UUID)args.get(ref),(UUID)args.get(cols.indexOf("patient_ref")));
   return db.command(a,cmd,"REGISTER|"+d.name(),q,()->insert(a,cmd,d,cols,args,m()));
+ }
+ /** Refuses a reference that its owner says it does not have. Asked outside any database transaction. */
+ private void ownerHas(Actor a,Def d,UUID ref,UUID patient){
+  if(owners!=null&&owners.check(a,OWNER_KIND.get(d.name()),ref.toString(),patient)==OwnerRecords.Answer.ABSENT)throw new Violation("owner_record_not_found",List.of("ownerRef"));
  }
  /** Writes an entry with its first step and its audit row. Whether one person may verify it is stamped from the hospital's setting at this moment. */
  private Reply insert(Actor a,UUID cmd,Def d,List<String> cols,List<Object> args,Map<String,Object> details){
@@ -181,7 +197,7 @@ public class Registers {
   if(raw==null||(raw instanceof String s&&s.isBlank())){if(f.required())throw new Violation("invalid_field",List.of(f.name()));return null;}
   try{
    return switch(f.kind()){
-    case PATIENT->UUID.fromString(String.valueOf(raw).strip());
+    case PATIENT,REF->UUID.fromString(String.valueOf(raw).strip());
     case TEXT->text(String.valueOf(raw),f.name(),f.min(),f.max());
     case ENUM->oneOf(String.valueOf(raw),f.name(),f.options().toArray(String[]::new));
     case DATE->java.sql.Date.valueOf(LocalDate.parse(String.valueOf(raw).strip()));
@@ -200,18 +216,31 @@ public class Registers {
   if(s==null)throw new Violation("not_found");
   a.require(s.second()?d.approve():d.command()); // Perm.SURVEILLANCE_COMMAND, Perm.COVERAGE_COMMAND; second person: Perm.SURVEILLANCE_APPROVE, Perm.COVERAGE_APPROVE
   String why=s.reason()?reason(q.reason()):q.reason()==null||q.reason().isBlank()?null:reason(q.reason());
+  SentByHand sent=SentByHand.of(stepId,q.sentBy(),q.sentOn(),q.sentWay());
+  UUID ownerRef=ORDER_STEP.equals(stepId)?(UUID)value(new Field("ownerRef","owner_ref",Kind.REF,true,0,0,List.of()),q.ownerRef()):null;
+  if(ownerRef!=null){
+   var line=db.scoped(a,()->db.one("SELECT patient_ref FROM "+S+d.table()+" WHERE id=?",id));
+   ownerHas(a,d,ownerRef,line.get("patientRef")==null?null:UUID.fromString(String.valueOf(line.get("patientRef"))));
+  }
   return db.command(a,cmd,"REGISTER_STEP|"+d.name()+"|"+id+"|"+stepId,q,()->{
    var row=db.one("SELECT * FROM "+S+d.table()+" WHERE id=? FOR UPDATE",id);
    long version=((Number)row.get("version")).longValue();
    if(q.expectedVersion()==null||q.expectedVersion()!=version)throw new Violation("stale_version");
    String from=(String)row.get("status");
    if(!s.from().contains(from))throw new Violation("invalid_transition");
+   // A report marked Sent before V108 has no person behind it: they may still be written, once.
+   if(sent!=null&&row.get("sentWay")!=null)throw new Violation("invalid_transition");
+   if(ownerRef!=null&&row.get("ownerRef")!=null)throw new Violation("owner_record_linked");
+   String to=ownerRef==null?s.to():from;
    if(s.second()&&a.id().toString().equals(String.valueOf(row.get("createdBy")))&&!Boolean.TRUE.equals(row.get("singlePersonAllowed")))throw new Violation("second_person_required");
-   db.jdbc.update("UPDATE "+S+d.table()+" SET status=?,verified_by=COALESCE(?,verified_by),last_step=?,last_reason=?,last_by=?,last_at=clock_timestamp(),version=version+1 WHERE id=?",
-    s.to(),s.second()?a.id():null,stepId,why,a.id(),id);
+   String set="UPDATE "+S+d.table()+" SET status=?,verified_by=COALESCE(?,verified_by),last_step=?,last_reason=?,last_by=?,last_at=clock_timestamp(),version=version+1";
+   List<Object> args=Arrays.asList(to,s.second()?a.id():null,stepId,why,a.id());
+   if(ownerRef!=null)db.jdbc.update(set+",owner_ref=? WHERE id=?",DrawnSteps.args(args,List.of(ownerRef),id));
+   else if(d.steps().containsKey(SentByHand.STEP))db.jdbc.update(set+SentByHand.COLUMNS+" WHERE id=?",DrawnSteps.args(args,SentByHand.columns(sent,to),id));
+   else db.jdbc.update(set+" WHERE id=?",DrawnSteps.args(args,List.of(),id));
    db.jdbc.update("INSERT INTO "+S+"programme_register_steps(id,cell_id,facility_id,register,record_id,step,from_status,to_status,reason,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-    UUID.randomUUID(),a.cell(),a.facility(),d.name(),id,stepId,from,s.to(),why,a.id(),cmd);
-   db.audit(a,cmd,d.aggregate(),id,"STEP_"+stepId.toUpperCase(Locale.ROOT),from,s.to(),version+1,m("register",d.name()));
+    UUID.randomUUID(),a.cell(),a.facility(),d.name(),id,stepId,from,to,why,a.id(),cmd);
+   db.audit(a,cmd,d.aggregate(),id,"STEP_"+stepId.toUpperCase(Locale.ROOT),from,to,version+1,SentByHand.details(sent,ownerRef==null?m("register",d.name()):m("register",d.name(),"ownerRef",ownerRef.toString())));
    return new Reply(200,db.one("SELECT * FROM "+S+d.table()+" WHERE id=?",id));
   });
  }

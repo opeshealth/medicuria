@@ -63,7 +63,7 @@ test("births are asked by mother or by period, never both",async()=>{
 test("the director reads why, who pays and the quotations; a closing note goes only to those who read the whole facility",()=>{
  const inbox=read("services/operations-core/src/main/java/org/medicuria/operations/ApprovalsInbox.java");
  assert.match(inbox,/m\.put\("reason",r\.get\("reason"\)\);m\.put\("costCentre",r\.get\("cost_centre"\)\);m\.put\("quotes",quotes\(a,\(UUID\)r\.get\("id"\)\)\)/);
- const page=read("apps/web/components/analytics/director/DirectorWorkspace.tsx");
+ const page=read("apps/web/components/analytics/director/Approvals.tsx")+read("apps/web/components/analytics/director/Quality.tsx");
  for(const w of ["apItem.reason","apItem.costCentre","apQuotes.map","one.closingNote"])assert.ok(page.includes(w),w);
  const incidents=read("services/clinical-core/src/main/java/org/medicuria/incidents/IncidentJdbc.java");
  assert.match(incidents,/boolean outcome=a\.capabilities\(\)\.contains\("incident:read_unit"\);\n  m\.put\("closingNote",outcome\?r\.getString\(f\+4\):null\)/);

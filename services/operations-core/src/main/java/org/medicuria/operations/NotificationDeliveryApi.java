@@ -24,6 +24,9 @@ public final class NotificationDeliveryApi {
   ProviderSignatures signature){
   this.admission=admission;this.service=service;this.signature=signature;
  }
+ /** The setting the other services read too (MEDICURIA_HAND_OFF_LATE_MINUTES). */
+ private java.time.Duration lateAfter=NotificationDeliveryService.late(null);
+ @org.springframework.beans.factory.annotation.Autowired void lateAfter(@org.springframework.beans.factory.annotation.Value("${MEDICURIA_HAND_OFF_LATE_MINUTES:}")String minutes){lateAfter=NotificationDeliveryService.late(minutes);}
  private OperationWorkflow.Actor actor(Jwt jwt){return admission.requireAuthoritativeGrant(jwt);}
  public record PreferenceRequest(String recipientRef,String channel,boolean optedIn,boolean allowRestricted,
   String consentScope,String locale){}
@@ -57,6 +60,9 @@ public final class NotificationDeliveryApi {
   @RequestParam(required=false)String afterAt,@RequestParam(required=false)UUID afterId,
   @RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
   return service.queue(actor(jwt),state,afterAt,afterId,limit);}
+ /** For the line on every administrator page: a warning about messages cannot be sent as a message. */
+ @GetMapping("/api/v1/operations/connectors/M37/delivery-state")
+ public NotificationDeliveryService.DeliveryState deliveryState(@AuthenticationPrincipal Jwt jwt){return service.deliveryState(actor(jwt),lateAfter);}
  @GetMapping("/api/v1/operations/connectors/M37/inbox")
  public List<Map<String,Object>> inbox(@RequestParam(required=false)String beforeAt,@RequestParam(required=false)UUID beforeId,
   @RequestParam(defaultValue="50")int limit,@RequestParam(required=false)UUID itemId,@AuthenticationPrincipal Jwt jwt){

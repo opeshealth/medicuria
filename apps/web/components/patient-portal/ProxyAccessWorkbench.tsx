@@ -98,9 +98,11 @@ export function ProxyAccessWorkbench(){
  const [offline,setOffline]=useState(false);
  const [section,setSection]=useState<Section>("ACCESS");
  // The drawn menu items open this screen on their own section: "Portal invitations" with ?section=invitations,
- // "Installer" with ?section=installer and "Settings" with ?section=portal. Any other value keeps Family access.
+ // "Installer" with ?section=installer and "Settings" with ?section=portal; the work that waits for staff can be linked to as well.
+ // Any other value keeps Family access.
  useEffect(()=>{const s=new URLSearchParams(window.location.search).get("section");
-  if(s==="invitations")setSection("INVITES");else if(s==="installer")setSection("INSTALLER");else if(s==="portal")setSection("PORTAL");},[]);
+  if(s==="invitations")setSection("INVITES");else if(s==="installer")setSection("INSTALLER");else if(s==="portal")setSection("PORTAL");
+  else if(s==="messages"||s==="bookings"||s==="corrections"||s==="accounts")setSection(s.toUpperCase() as Section);},[]);
  const shown=useRef(false);
  const set=(k:Exclude<keyof Form,"scopes">)=>(v:string)=>setForm(f=>({...f,[k]:v}));
  // undefined: still reading; null: the read failed. A failed read is never shown as an empty list.

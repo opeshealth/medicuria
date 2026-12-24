@@ -19,6 +19,7 @@ Registers equipment and buildings, plans preventive maintenance, records repairs
 - The technician confirms the inspection that ends a repair. The records office can do it instead (`repair_proof_by_records_office`, off).
 - Unsafe equipment cannot be used until it is returned to service.
 - Preventive work and calibration follow a plan, and late work is shown.
+- "Start work" takes a machine that is still in service out of service first.
 
 ## Screens
 

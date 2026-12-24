@@ -391,6 +391,42 @@ final class ImagingPgIntegrationTest {
   assertEquals(1L,s.count("SELECT count(*) FROM imaging_events WHERE request_id=? AND event_type='PACS_LAUNCHED'",req));
  }
 
+ /** V1421: a corrected name marks the scanner entry as changed; a change of language does not, and a finished examination stays off the scanner. */
+ @Test void aCorrectedNameIsSentToTheScannerAgain()throws Exception{
+  ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID waiting=create(p,"CT","CLEARED"),done=create(p,"CT","CLEARED");
+  try(Connection c=ImagingPgSupport.admin()){s.exec(c,"INSERT INTO patient_registration_demographics(tenant_id,patient_id,facility_id,legal_name,date_of_birth,birth_information_status,preferred_language,recorded_at) VALUES(?,?,?,'Synthetic Before',DATE '1990-01-01','KNOWN','en',now())",s.tenant,p,s.fac);}
+  book(waiting,p,1);book(done,p,1);s.svc(rg()).acquire(rg(),UUID.randomUUID(),done,acquisition("CT","1.2.3.93.1",s.now),2,s.now);
+  String entry="SELECT revision FROM imaging_worklist_entries WHERE request_id=?";long before=s.count(entry,waiting),finished=s.count(entry,done);
+  var clerk=rg();
+  try(Connection c=s.scoped(clerk).open()){s.exec(c,"UPDATE patient_registration_demographics SET preferred_language='fr' WHERE patient_id=?",p);c.commit();}
+  assertEquals(before,s.count(entry,waiting));
+  try(Connection c=s.scoped(clerk).open()){s.exec(c,"UPDATE patient_registration_demographics SET legal_name='Synthetic After' WHERE patient_id=?",p);c.commit();}
+  assertEquals(before+1,s.count(entry,waiting),"the same rights as the correction are enough");assertEquals(finished,s.count(entry,done));
+ }
+
+ /** V1420: a colleague closes a draft its author left, once, with the text and the author unchanged, and writes the next version; the author cannot close their own. */
+ @Test void aColleagueTakesOverADraftLeftBehind()throws Exception{
+  ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID req=create(p,"CT","CLEARED");book(req,p,1);
+  s.svc(rg()).acquire(rg(),UUID.randomUUID(),req,acquisition("CT","1.2.3.92.1",s.now),2,s.now);
+  UUID draft=s.svc(rl()).draftReport(rl(),UUID.randomUUID(),req,ImagingPgSupport.report(false),null,null,s.now).id(),cmd=UUID.randomUUID();
+  var text=s.str("SELECT findings||'|'||author_id FROM imaging_report_versions WHERE version_id=?",draft);
+  assertThrows(ImagingRefusal.class,()->s.svc(rl()).returnReport(rl(),UUID.randomUUID(),draft,"AUTHOR_AWAY",1,s.now),"the author has nothing to take over");
+  s.svc(rl2()).returnReport(rl2(),cmd,draft,"AUTHOR_AWAY",1,s.now);
+  assertTrue(s.svc(rl2()).returnReport(rl2(),cmd,draft,"AUTHOR_AWAY",1,s.now).replayed(),"a retry after a lost reply is the same step");
+  assertEquals(text,s.str("SELECT findings||'|'||author_id FROM imaging_report_versions WHERE version_id=?",draft));
+  assertNotNull(s.svc(rl2()).draftReport(rl2(),UUID.randomUUID(),req,ImagingPgSupport.report(false),null,null,s.now).id());
+ }
+
+ /** 11-3: more than 200 newer requests of a colleague do not push the doctor's own request out of the list. */
+ @Test void theDoctorsOwnRequestStaysInAFullList()throws Exception{
+  ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID own=create(p,"CT","CLEARED");
+  var colleague=s.who(s.reviewer,REQUESTER);var service=s.svc(colleague);
+  for(int i=1;i<=205;i++)service.createRequest(colleague,UUID.randomUUID(),request(p,"CT","CLEARED"),s.now.plusSeconds(i));
+  var mine=s.svc(rq()).list(rq(),"requests");
+  assertEquals(200,mine.size());assertEquals(own.toString(),mine.getFirst().get("requestId"));assertEquals(true,mine.getFirst().get("requestedByMe"));
+  assertTrue(service.list(colleague,"requests").stream().allMatch(r->Boolean.TRUE.equals(r.get("requestedByMe"))));
+ }
+
  @Test void worklistsFollowTheLifecycle()throws Exception{
   ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();
   UUID r1=create(p,"CT","CLEARED"),r2=create(p,"CT","REFERRED_TO_REVIEWER"),r3=create(p,"CT","CLEARED");book(r3,p,1);
@@ -399,6 +435,12 @@ final class ImagingPgIntegrationTest {
   var sched=s.svc(rg()).list(rg(),"schedule").stream().map(m->(String)m.get("requestId")).toList();assertTrue(sched.contains(r1.toString())&&sched.contains(r3.toString())&&!sched.contains(r2.toString()));
   assertEquals(List.of(r3.toString()),s.svc(rg()).list(rg(),"acquisition").stream().map(m->(String)m.get("requestId")).toList());
   assertTrue(s.svc(rl()).list(rl(),"verification").isEmpty());
+  // A finished request, even a newer one, never pushes work out of the list; the row says how the arrival questions stand.
+  assertNull(all.get(0).get("arrivalScreening"));
+  s.svc(rg()).recordArrivalScreening(rg(),UUID.randomUUID(),r1,1,new ImagingJdbc.ArrivalScreeningInput(Map.of("PREGNANCY","Yes"),false,false,false,null,"REVIEW"),s.now);
+  s.svc(rq()).cancel(rq(),UUID.randomUUID(),r3,"SYN_REASON",2,s.now);
+  var order=s.svc(rq()).list(rq(),"requests");assertEquals(r3.toString(),order.get(2).get("requestId"));
+  assertEquals("REVIEW",order.stream().filter(m->r1.toString().equals(m.get("requestId"))).findFirst().orElseThrow().get("arrivalScreening"));
   refused("not_found",()->s.svc(rq()).list(rq(),"everything"));
   var nobody=s.who(UUID.randomUUID(),Set.of());refused("permission_denied",()->s.svc(nobody).list(nobody,"requests"));
  }

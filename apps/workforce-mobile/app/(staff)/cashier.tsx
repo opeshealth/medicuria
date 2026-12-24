@@ -9,12 +9,11 @@ import { ApiError } from '../../src/api/client';
 import {
   deferInvoice, getIntent, getInvoice, Invoice, listWaiting, money, PaymentIntent, recordPayment,
   requestMobileMoney, shiftReport, ShiftReport, waiveInvoice,
-} from '../../src/g7/api';
-import { useAnnounce } from '../../src/g7/ui';
-import { amount, KButton, KField, KI, KIcon, KMessage, KPanel, KPill, KScreen, Seal, Tone, useKit , usePoll } from '../../src/g7/kit';
-import { useT } from '../../src/i18n/g7';
+} from '../../src/console/api';
+import { useAnnounce } from '../../src/console/ui';
+import { amount, KButton, KField, KI, KIcon, KMessage, KPanel, KPill, KScreen, Seal, Tone, useKit , usePoll } from '../../src/console/kit';
+import { useT } from '../../src/i18n/cashier';
 
-import { FEATURE_READY } from '../../src/medicuria/features';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { CoverageView, DailyReportButton, DiscountPanel, FindBill, ReceiptPanel, ShiftPanel } from '../../src/cashier/panels';
 import { plain, tenderName } from '../../src/drawn/wire/money/kit';
@@ -26,7 +25,7 @@ const statusTone: Record<string, Tone> = { unpaid: 'warning', part_paid: 'warnin
 export default function Cashier() {
   const t = useT();
   const c = t.k7;
-  const { haptic, language } = useA11y();
+  const { haptic } = useA11y();
   const k = useKit(false);
   const announce = useAnnounce();
   const { width } = useWindowDimensions();
@@ -99,7 +98,7 @@ export default function Cashier() {
     // Never fall back to "full amount" when the cashier typed something unreadable (e.g. "1,500").
     if (minor === null) throw new Error(t.badAmount);
     const p = await recordPayment(inv!.number, method === 'insurance' ? 'insurance' : 'cash', minor, method === 'insurance' ? reference.trim() : undefined);
-    if (FEATURE_READY.cashierReceipt && p.payment_id) setReceiptId(p.payment_id);
+    if (p.payment_id) setReceiptId(p.payment_id);
     return `${t.paid} ${p.receipt_number} · ${p.display}`;
   });
   const momo = () => run(async () => {
@@ -108,13 +107,13 @@ export default function Cashier() {
     setIntent(i);
     if (i.status === 'failed') throw new Error(cs.momoFailed);
     if (i.status !== 'succeeded') return t.momoSent;
-    if (FEATURE_READY.cashierReceipt) setReceiptId(String(i.id));
+    setReceiptId(String(i.id));
     return `${t.paid} ${i.receipt_number ?? ''} · ${i.display}`;
   });
   const poll = () => run(async () => {
     const i = await getIntent(intent!.id);
     setIntent(i);
-    if (FEATURE_READY.cashierReceipt && i.status === 'succeeded') setReceiptId(String(i.id));
+    if (i.status === 'succeeded') setReceiptId(String(i.id));
     return `${t.intentStatus}: ${cs.momoStatus[i.status] ?? i.status}${i.receipt_number ? ` · ${i.receipt_number}` : ''}`;
   });
   const settle = () => run(async () => {
@@ -154,8 +153,8 @@ export default function Cashier() {
 
   const listPane = (
     <View style={{ width: tablet ? '36%' : undefined, maxWidth: tablet ? 400 : undefined, minWidth: tablet ? 260 : undefined, gap: space(2.5) }}>
-      {FEATURE_READY.cashierShift && <ShiftPanel k={k} onChange={load} />}
-      {FEATURE_READY.cashierLookup && <FindBill k={k} onPick={open} />}
+      {<ShiftPanel k={k} onChange={load} />}
+      {<FindBill k={k} onPick={open} />}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(2) }}>
         <AppText variant="body" weight="bold" accessibilityRole="header" color={k.hc ? k.text : k.p.clinicalNavy}>{t.waitingToPay}{list ? ` · ${list.length}` : ''}</AppText>
         <Pressable accessibilityRole="button" accessibilityLabel={t.refresh} onPress={load} hitSlop={8} style={{ minWidth: minTarget, minHeight: minTarget, alignItems: 'center', justifyContent: 'center' }}>
@@ -189,7 +188,7 @@ export default function Cashier() {
           </Pressable>
         );
       })}
-      {FEATURE_READY.cashierDailyReport && canDaily && <DailyReportButton k={k} />}
+      {canDaily && <DailyReportButton k={k} />}
     </View>
   );
 
@@ -197,8 +196,6 @@ export default function Cashier() {
   const methods: { key: Method; label: string; icon: string }[] = [
     { key: 'mobile_money', label: t.mobileMoney, icon: KI.phone },
     { key: 'cash', label: t.cash, icon: KI.cash },
-    // Insurance settlement ends in notYet(): offered only once FEATURE_READY.cashierInsurance is on.
-    ...(FEATURE_READY.cashierInsurance ? [{ key: 'insurance' as Method, label: t.insurance, icon: KI.shield }] : []),
   ];
   const cashLabel = `${c.recordCash} ${amountIn.trim() ? money(toMinor(amountIn, false, inv?.currency) ?? 0, inv?.currency) : inv?.display.outstanding ?? ''} ${c.inCash}`;
 
@@ -226,15 +223,15 @@ export default function Cashier() {
           </View>
         ))}
         {inv.payments?.filter((p) => !p.voided).map((p) => (
-          <Pressable key={p.receipt_number || p.payment_id} disabled={!FEATURE_READY.cashierReceipt || !p.payment_id} onPress={() => setReceiptId(p.payment_id!)}
-            accessibilityRole={FEATURE_READY.cashierReceipt && p.payment_id ? 'button' : undefined} accessibilityLabel={`${cs.viewReceipt} ${p.receipt_number}, ${p.display}`}
+          <Pressable key={p.receipt_number || p.payment_id} disabled={!p.payment_id} onPress={() => setReceiptId(p.payment_id!)}
+            accessibilityRole={p.payment_id ? 'button' : undefined} accessibilityLabel={`${cs.viewReceipt} ${p.receipt_number}, ${p.display}`}
             style={{ minHeight: minTarget, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space(2), borderBottomWidth: 1, borderColor: k.border }}>
             <AppText variant="secondary" color={k.muted}>{p.receipt_number} · {tenderName(p.method, cs.lang)}</AppText>
             <AppText variant="secondary" color={k.muted}>− {p.display}</AppText>
           </Pressable>
         ))}
       </View>
-      {FEATURE_READY.cashierCoverage && <CoverageView k={k} inv={inv} />}
+      {<CoverageView k={k} inv={inv} />}
       {receiptId && <ReceiptPanel k={k} paymentId={receiptId} onClose={() => setReceiptId(null)} />}
 
       {open_ && (
@@ -300,10 +297,7 @@ export default function Cashier() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2.5), marginTop: 'auto' }}>
             {(inv.status === 'unpaid' || inv.status === 'part_paid') && !pending && (
               <>
-                {FEATURE_READY.cashierDiscount && canDiscount && !discounting ? <KButton k={k} kind="ghost" label={cs.discount} onPress={() => setDiscounting(true)} disabled={busy} /> : null}
-                {/* Waive and defer end in notYet(): hidden until FEATURE_READY turns them on. */}
-                {FEATURE_READY.cashierWaive ? <KButton k={k} kind="ghost" label={c.waive} onPress={() => setPending('waive')} disabled={busy} hint={t.waiveAdmin} /> : null}
-                {FEATURE_READY.cashierDefer ? <KButton k={k} kind="ghost" label={c.deferEmergency} onPress={() => setPending('defer')} disabled={busy} /> : null}
+                {canDiscount && !discounting ? <KButton k={k} kind="ghost" label={cs.discount} onPress={() => setDiscounting(true)} disabled={busy} /> : null}
               </>
             )}
             <View style={{ flexGrow: 1 }} />

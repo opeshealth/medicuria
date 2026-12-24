@@ -1,24 +1,24 @@
 /** The one entrance to the shared parts of the phone app. */
 export { Screen } from './Screen';
 export { AppText } from './AppText';
-export type { AppTextProps, TextVariant } from './AppText';
+
 export { Button } from './Button';
-export type { ButtonProps } from './Button';
+
 export { Card } from './Card';
 export { Badge } from './Badge';
 export type { BadgeTone } from './Badge';
 export { PresencePill } from './PresencePill';
-export type { PresenceState } from './PresencePill';
-export { Wayfinding, wayfindingText } from './Wayfinding';
+
+
 export { ReadAloudButton } from './ReadAloudButton';
 export { Watermark } from './Watermark';
 export { Icon, ICONS } from './Icon';
 export type { IconName } from './Icon';
 export { RowAction } from './RowAction';
-export type { RowActionProps } from './RowAction';
+
 export { ListRow } from './ListRow';
-export type { ListRowProps, ListRowValue } from './ListRow';
+
 export { CriticalAlert } from './CriticalAlert';
-export type { CriticalAlertProps } from './CriticalAlert';
+
 export { StateView } from './StateView';
-export type { StateViewProps } from './StateView';
+

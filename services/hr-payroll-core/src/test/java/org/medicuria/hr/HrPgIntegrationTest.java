@@ -78,6 +78,8 @@ class HrPgIntegrationTest {
  Actor a(UUID id,String...p){return new Actor(id,cell,facility,Set.copyOf(Arrays.stream(p).filter(Objects::nonNull).toList()));}
  /** requestSwap needs m24:self_profile (contract, 8e21bc3a7): the same person also holding self-service. */
  Actor swapper(Actor x){Set<String> g=new HashSet<>(x.grants());g.add(Perm.SELF_PROFILE);return new Actor(x.id(),x.cell(),x.facility(),Set.copyOf(g));}
+ /** The same person also deciding recruitment: the hospital director by default (recruitment_approver). */
+ Actor deciding(Actor x){Set<String> g=new HashSet<>(x.grants());g.add(Perm.RECRUITMENT_DECIDE);return new Actor(x.id(),x.cell(),x.facility(),Set.copyOf(g));}
  static UUID k(){return UUID.randomUUID();}
  @SuppressWarnings("unchecked") Map<String,Object> body(Reply r){return (Map<String,Object>)r.body();}
  Reply ok(Reply r){assertTrue(r.status()<300,r.status()+" "+r.body());return r;}
@@ -728,6 +730,22 @@ class HrPgIntegrationTest {
   assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='EXPORT'"));
  }
 
+ /** 33-7: a kind of payment file the hospital switched off holds nobody of that kind, and says who was left out. */
+ @Test void aPaymentKindSwitchedOffIsLeftOutOfTheFile(){
+  Map<String,Object> run=approvedRun("400000","250000");
+  admin.update("UPDATE medicuria_hr.payment_accounts SET method='MOBILE_MONEY' WHERE staff_id=(SELECT id FROM medicuria_hr.staff WHERE staff_number='S2')");
+  UUID s1=admin.queryForObject("SELECT id FROM medicuria_hr.staff WHERE staff_number='S1'",UUID.class);
+  Map<String,Object> all=body(ok(payroll.exportRun(exporter,k(),id(run))));
+  assertEquals(List.of(),all.get("leftOut"));assertTrue(all.get("content").toString().contains("S1,"));assertTrue(all.get("content").toString().contains("S2,"));
+  Actor settings=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
+  new FacilitySettings(db).change(settings,k(),"pay_bank_transfer_enabled",new FacilitySettings.Change(0,settingVersion("pay_bank_transfer_enabled"),"Test: no bank file"));
+  Map<String,Object> some=body(ok(payroll.exportRun(exporter,k(),id(run))));
+  assertEquals(List.of("S1"),some.get("leftOut"));assertFalse(some.get("content").toString().contains("S1,"));assertTrue(some.get("content").toString().contains("S2,"));
+  assertEquals("payment_file_off",code(()->new PayRegisters(db).requestMethod(officer,k(),s1,new PayRegisters.MethodRequest("BANK","vault:tok:S1NEW0000","****S1NW",null))));
+  new FacilitySettings(db).change(settings,k(),"pay_mobile_money_enabled",new FacilitySettings.Change(0,settingVersion("pay_mobile_money_enabled"),"Test: no mobile money"));
+  assertEquals("payment_file_off",code(()->payroll.exportRun(exporter,k(),id(run))));
+ }
+
  // ---------------------------------------------------------------- payments and reconciliation
  @Test void paymentsNeedIndependentExternalEvidenceAndReconcileEmployeeByEmployee(){
   Map<String,Object> run=approvedRun("400000","250000");
@@ -832,6 +850,80 @@ class HrPgIntegrationTest {
   ok(payroll.reverse(approver,k(),id(run),new ReverseRequest(ver(run),"wrong rule set")));
   assertEquals(0L,count("SELECT count(*) FROM medicuria_hr.payment_instructions WHERE status<>'CANCELLED'"));
   assertEquals("OPEN",admin.queryForObject("SELECT status FROM medicuria_hr.pay_periods",String.class));
+ }
+ /** Finding 05: an appraisal opened by HR is answered by the person it is about, in their own words, and decided by others. */
+ @Test void aPersonAnswersTheirOwnAppraisalAndNobodyElseCanAnswerIt(){
+  StaffRecordService records=new StaffRecordService(db);UUID me=UUID.randomUUID(),mine=activeStaff("AP1","400000");
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",me,mine);
+  Actor self=a(me,Perm.SELF_PROFILE,Perm.STAFF_READ),stranger=a(k(),Perm.SELF_PROFILE);
+  UUID ap=id(body(ok(records.create(a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ),k(),new StaffRecordService.RecordRequest("appraisals",mine,Map.of("period","2026","due","2026-12-31"))))));
+  Map<?,?> row=(Map<?,?>)((List<?>)records.list(self,"appraisals",mine,null,0,25).get("items")).getFirst();
+  assertEquals(true,row.get("own"));assertEquals(List.of("selfSend"),row.get("may"));
+  assertEquals("invalid_field",code(()->records.stepMine(self,k(),ap,new StaffRecordService.StepRequest(1,"selfSend",null,null))));
+  assertEquals("not_found",code(()->records.stepMine(stranger,k(),ap,new StaffRecordService.StepRequest(1,"selfSend","Not mine",null))));
+  assertEquals("invalid_transition",code(()->records.stepMine(self,k(),ap,new StaffRecordService.StepRequest(1,"review",null,null))),"the review is the head's");
+  Map<String,Object> sent=body(ok(records.stepMine(self,k(),ap,new StaffRecordService.StepRequest(1,"selfSend","I trained two colleagues",null))));
+  assertEquals("HEAD",sent.get("status"));assertEquals("I trained two colleagues",sent.get("lastNote"));
+ }
+ List<String> toldJobs(String title){return admin.queryForList("SELECT recipient_job FROM medicuria_hr.decision_notices WHERE recipient_job IS NOT NULL AND title LIKE ? ORDER BY recipient_job",String.class,"%"+title+"%");}
+ /** 33-6 and 33-1: whoever may decide is told that something waits, and the administrators are asked to check the job after a transfer. */
+ @Test void theDecidersAreToldAboutARequestAndTheAdministratorsAboutATransfer(){
+  UUID s=activeStaff("NT1","400000"),lt=id(body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("UNPAID",false,"0","0")))));
+  admin.update("DELETE FROM medicuria_hr.decision_notices");
+  UUID key=k();LeaveRequestIn in=new LeaveRequestIn(s,lt,LocalDate.parse("2026-11-02"),LocalDate.parse("2026-11-06"));
+  ok(time.requestLeave(a(officerId,Perm.LEAVE_REQUEST),key,in));ok(time.requestLeave(a(officerId,Perm.LEAVE_REQUEST),key,in));
+  assertEquals(List.of("JOB_HR_OFFICER"),toldJobs("Leave from 02/11/2026"),"one notice, also after a repeated request");
+  ok(new StaffRecordService(db).create(a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ),k(),new StaffRecordService.RecordRequest("vacancies",null,Map.of("job","Nurse","dept","Ward","count","1","closes","2026-12-31","contract","CDI","reason","Growth"))));
+  assertEquals(List.of("JOB_HOSPITAL_DIRECTOR"),toldJobs("Vacancy"));
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",k(),s);
+  Map<String,Object> cur=staff.get(manager,s);LocalDate day=LocalDate.ofInstant(clock.instant(),ZoneOffset.UTC);
+  Map<String,Object> move=body(ok(staff.requestChange(officer,k(),s,new ChangeRequest(ver(cur),"TRANSFER",day,"Other ward",(UUID)cur.get("departmentId"),(UUID)cur.get("positionId")))));
+  assertEquals(List.of(),toldJobs("Check this person"),"a request changes nothing yet");
+  ok(staff.decideChange(manager,k(),id(move),new StaffService.Decision(ver(move),true,null)));
+  assertEquals(List.of("JOB_IT_ADMINISTRATOR"),toldJobs("Check this person’s job: NT1"));
+ }
+ /** 33-12: approved leave ends early or is cancelled by whoever may decide it, never by the person; the days come back and the history stays. */
+ @Test void approvedLeaveEndsEarlyWithAReasonAndTheUnusedDaysComeBack(){
+  UUID me=k(),s=activeStaff("LE1","400000"),lt=id(body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("UNPAID",false,"0","0")))));
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",me,s);
+  clock.now=Instant.parse("2026-11-03T08:00:00Z");
+  Map<String,Object> leave=body(ok(time.requestLeave(a(officerId,Perm.LEAVE_REQUEST),k(),new LeaveRequestIn(s,lt,LocalDate.parse("2026-11-02"),LocalDate.parse("2026-11-13")))));
+  leave=body(ok(time.decideLeave(manager,k(),id(leave),new TimeService.Decision(ver(leave),true,null))));
+  UUID id=id(leave);long v=ver(leave);LocalDate last=LocalDate.parse("2026-11-04");
+  assertEquals("permission_denied",code(()->time.endLeave(officer,k(),id,new TimeService.LeaveEndIn(v,last,"Called back"))));
+  assertEquals("decider_is_subject",code(()->time.endLeave(a(me,Perm.LEAVE_DECIDE),k(),id,new TimeService.LeaveEndIn(v,last,"Called back"))));
+  assertEquals("reason_required",code(()->time.endLeave(manager,k(),id,new TimeService.LeaveEndIn(v,last," "))));
+  assertEquals("invalid_leave",code(()->time.endLeave(manager,k(),id,new TimeService.LeaveEndIn(v,LocalDate.parse("2026-11-13"),"Not earlier"))));
+  assertThrows(DataAccessException.class,()->db.scoped(manager,()->db.jdbc.update("UPDATE medicuria_hr.leave_requests SET to_date='2026-11-04',days=3,version=version+1 WHERE id=?",id)),"never without a recorded ending");
+  UUID key=k();Map<String,Object> ended=body(ok(time.endLeave(manager,key,id,new TimeService.LeaveEndIn(v,last,"Called back"))));
+  ok(time.endLeave(manager,key,id,new TimeService.LeaveEndIn(v,last,"Called back")));
+  assertEquals("APPROVED",ended.get("status"));assertEquals("2026-11-04",ended.get("toDate"));assertEquals(3,((Number)ended.get("days")).intValue());
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.leave_endings WHERE to_date_before='2026-11-13' AND days_before=10 AND reason='Called back'"),"a repeat adds nothing");
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.decision_notices WHERE recipient=? AND title LIKE '%ends on 04/11/2026%'",me));
+  Map<String,Object> whole=body(ok(time.endLeave(manager,k(),id,new TimeService.LeaveEndIn(ver(ended),null,"Never left"))));
+  assertEquals("CANCELLED",whole.get("status"));
+  Map<?,?> row=(Map<?,?>)((List<?>)time.listLeave(manager,s,null,0,25).get("items")).getFirst();
+  assertEquals("Never left",row.get("endReason"));assertEquals(false,row.get("canEnd"));
+  assertThrows(DataAccessException.class,()->db.scoped(manager,()->db.jdbc.update("DELETE FROM medicuria_hr.leave_endings")));
+ }
+ /** V1550: an advance that was paid out is taken back by the run as its own line, never more than is owed, and counted once. */
+ @Test void theRunTakesBackAPaidAdvanceOnItsOwnLine(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
+  PayRegisterService reg=new PayRegisterService(db);LocalDate month=LocalDate.parse("2026-10-01");
+  Map<String,Object> asked=body(ok(reg.requestAdvance(prep,k(),new PayRegisterService.AdvanceRequest(s,"ADVANCE","120000","60000",month,null,"School fees"))));
+  Map<String,Object> agreed=body(ok(reg.decideAdvance(approver,k(),id(asked),new PayRegisterService.RegisterDecision(ver(asked),true,null))));
+  String taken="SELECT count(*) FROM medicuria_hr.pay_advance_deductions";
+  Map<String,Object> before=body(ok(payroll.calculate(prep,k(),p)));
+  assertEquals(0L,count(taken),"money not handed over is not taken back");
+  assertEquals(1L,((Number)((Map<?,?>)payroll.getRun(prep,id(before)).get("leftOut")).get("advancesNotPaidOut")).longValue());
+  ok(reg.payOutAdvance(instructor,k(),id(agreed),new PayRegisterService.PayOutRequest(ver(agreed),"CASH-001")));
+  // A period has one run at a time, so the first one is refused before the next is calculated.
+  rejectRun(body(ok(payroll.submit(prep,k(),id(before),new PayrollService.Transition(ver(before))))));
+  UUID run=id(body(ok(payroll.calculate(prep,k(),p))));
+  assertEquals(1L,count(taken+" WHERE amount=60000"));
+  assertTrue(payroll.getRun(prep,run).toString().contains("PAYBACK_ADVANCE"));
+  // Half of the advance is still owed, so the refusal is about the month and not about the amount.
+  assertEquals("duplicate_record",code(()->reg.recordRepayment(prep,k(),id(agreed),new PayRegisterService.RepaymentRequest(month,"60000"))),"the open run already takes this month");
  }
  @Test void concurrentApprovalsCalculationsAndPaymentInstructionsHaveExactlyOneWinner()throws Exception{
   activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
@@ -1368,6 +1460,11 @@ class HrPgIntegrationTest {
   assertEquals("ON_APPROVED_LEAVE",((Map<?,?>)((List<?>)lv.get("withheld")).getFirst()).get("reason"));
   assertEquals(u1.toString(),String.valueOf(((Map<?,?>)((List<?>)lv.get("withheld")).getFirst()).get("actor_id")));
   assertTrue(!lv.get("snapshotDigest").equals(f.get("snapshotDigest")),"digest changes when authority changes");
+  // 33-2: approved leave is listed however far away it is, with the dates and the account only
+  assertEquals(List.of(),f.get("absences"));
+  Map<?,?> gone=(Map<?,?>)((List<?>)time.shiftAuthority(feed,44640).get("absences")).getFirst();
+  assertEquals(Set.of("leave_id","actor_id","from_date","to_date"),gone.keySet());assertEquals(u1.toString(),String.valueOf(gone.get("actor_id")));assertEquals("2026-11-09",gone.get("to_date"));
+  assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,44641)));
   // suspension revokes authority immediately
   Map<String,Object> cur=staff.get(manager,s2);
   Map<String,Object> sus=body(ok(staff.requestChange(officer,k(),s2,new ChangeRequest(ver(cur),"SUSPEND",LocalDate.parse("2026-11-09"),"investigation",null,null))));
@@ -2031,6 +2128,14 @@ class HrPgIntegrationTest {
   assertEquals(0,((List<?>)records.listMine(stranger).get("items")).size());
   assertEquals("decider_must_be_independent",code(()->records.step(a(me.id(),Perm.STAFF_APPROVE),k(),id(mine),new StaffRecordService.StepRequest(1,"approve",null,null))));
   ok(records.step(manager,k(),id(mine),new StaffRecordService.StepRequest(1,"approve",null,null)));
+  // a protected report: the person sends it and reads it again; one that Human Resources enters about them stays hidden from them
+  Map<String,Object> report=body(ok(records.createMine(me,k(),new StaffRecordService.RecordRequest("protected-reports",null,Map.of("kind","HAR","facts","Said on the ward")))));
+  assertEquals("invalid_field",code(()->records.createMine(me,k(),new StaffRecordService.RecordRequest("protected-reports",null,Map.of("kind","HAR","facts","x","outcome","Closed")))),"the answer is not the sender's to write");
+  Map<String,Object> about=body(ok(records.create(maker,k(),new StaffRecordService.RecordRequest("protected-reports",s,Map.of("kind","HAR","facts","y")))));
+  assertEquals(4,((List<?>)records.listMine(me).get("items")).size());
+  assertEquals(id(report),id(records.get(me,id(report))));
+  assertEquals("permission_denied",code(()->records.get(me,id(about))));
+  assertEquals("permission_denied",code(()->records.get(stranger,id(report))));
 
   // "Change my account": own request, token never audited, decided by another person only
   assertEquals("staff_record_not_linked",code(()->staff.requestMyPaymentAccount(stranger,k(),new AccountRequest("vault:tok:SELF00001","****0001"))));
@@ -2490,7 +2595,7 @@ class HrPgIntegrationTest {
    if(step==null)continue;
    Map<String,String> in=new HashMap<>();for(String i:step.inputs())in.put(i,StaffRecordService.OPTIONS.containsKey(kind+"|"+i)?StaffRecordService.OPTIONS.get(kind+"|"+i).iterator().next():"date".equals(StaffRecordService.TYPES.get(kind+"|"+i))?"2027-01-01":"1");
    assertEquals("decider_must_be_independent",code(()->records.step(maker,k(),id(r),new StaffRecordService.StepRequest(1,step.action(),"n",in))),kind);
-   assertEquals(step.to(),body(ok(records.step(manager,k(),id(r),new StaffRecordService.StepRequest(1,step.action(),"n",in)))).get("status"),kind);
+   assertEquals(step.to(),body(ok(records.step(deciding(manager),k(),id(r),new StaffRecordService.StepRequest(1,step.action(),"n",in)))).get("status"),kind);
   }
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.staff_records WHERE kind='vacancies'"));
   // drawn types are checked: a date must be a date, an amount a number, a drawn list only its codes
@@ -2507,7 +2612,8 @@ class HrPgIntegrationTest {
   admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",me,mine);
   admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",other,theirs);
   Actor self=a(me,Perm.SELF_PROFILE),stranger=a(other,Perm.SELF_PROFILE);
-  Map<String,Object> req=body(ok(time.requestMyLeave(self,k(),new TimeService.SelfLeaveIn(id(lt),LocalDate.parse("2026-12-01"),LocalDate.parse("2026-12-03")))));
+  Map<String,Object> req=body(ok(time.requestMyLeave(self,k(),new TimeService.SelfLeaveIn(id(lt),LocalDate.parse("2026-12-01"),LocalDate.parse("2026-12-03"),"Family event",null))));
+  assertEquals("Family event",req.get("reason"));
   UUID leave=id(req);long v=ver(req);
   assertEquals("reason_required",code(()->time.withdrawMyLeave(self,k(),leave,new TimeService.SelfLeaveWithdrawIn(v,"  "))));
   assertEquals("not_found",code(()->time.withdrawMyLeave(stranger,k(),leave,new TimeService.SelfLeaveWithdrawIn(v,"not mine"))),"nobody withdraws another person's leave");
@@ -2523,7 +2629,7 @@ class HrPgIntegrationTest {
   assertEquals("invalid_transition",code(()->time.decideLeave(manager,k(),leave,new TimeService.Decision(v+1,true,null))),"a withdrawn request cannot be approved");
   assertTrue(admin.queryForObject("SELECT count(*) FROM medicuria_hr.outbox",Long.class)>0);
   // self-service requests HR acts on
-  SelfRequestService sr=new SelfRequestService(db);
+  SelfRequestService sr=new SelfRequestService(db,time,staff);
   assertEquals("work_date_required",code(()->sr.file(self,k(),new SelfRequestService.SelfRequestIn("ATTENDANCE_CORRECTION","forgot to badge",null,null,null,null))));
   Map<String,Object> lost=body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","lost on the bus",null,null,null,null))));
   Map<String,Object> fix=body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("ATTENDANCE_CORRECTION","reader was down",LocalDate.parse("2026-11-06"),java.time.LocalTime.parse("07:30"),null,null))));
@@ -2602,11 +2708,11 @@ class HrPgIntegrationTest {
   Map<String,Object> p0=body(ok(staff.proposeHeadcount(officerConf,k(),new StaffService.HeadcountProposal(pos,999,"plan"))));
   UUID plan=id(p0);
   assertEquals("decider_must_be_independent",code(()->staff.decideHeadcount(a(officerId,Perm.STAFF_APPROVE),k(),plan,new StaffService.Decision(1,true,null))));
-  assertEquals("reason_required",code(()->staff.decideHeadcount(manager,k(),plan,new StaffService.Decision(1,false,""))));
+  assertEquals("reason_required",code(()->staff.decideHeadcount(deciding(manager),k(),plan,new StaffService.Decision(1,false,""))));
   UUID cmd=k();
-  ok(staff.decideHeadcount(manager,cmd,plan,new StaffService.Decision(1,true,null)));
-  ok(staff.decideHeadcount(manager,cmd,plan,new StaffService.Decision(1,true,null)));
-  assertEquals("invalid_transition",code(()->staff.decideHeadcount(manager,k(),plan,new StaffService.Decision(2,true,null))));
+  ok(staff.decideHeadcount(deciding(manager),cmd,plan,new StaffService.Decision(1,true,null)));
+  ok(staff.decideHeadcount(deciding(manager),cmd,plan,new StaffService.Decision(1,true,null)));
+  assertEquals("invalid_transition",code(()->staff.decideHeadcount(deciding(manager),k(),plan,new StaffService.Decision(2,true,null))));
   Map<String,Object> e=staff.establishment(reader);
   long active=admin.queryForObject("SELECT count(*) FROM medicuria_hr.staff WHERE position_id=? AND status='ACTIVE'",Long.class,pos);
   assertTrue(((Number)e.get("vacantTotal")).longValue()>=999-active);
@@ -2949,5 +3055,182 @@ class HrPgIntegrationTest {
   assertEquals("permission_denied",code(()->time.decideSwap(head,k(),id(swap),yes)));
   setting("department_head_decides_swaps",1);
   ok(time.decideSwap(head,k(),id(swap),yes));
+ }
+
+ // ---------------------------------------------------------------- who decides (settings recruitment_approver and head_leave_approver)
+ static final Map<String,Map<String,String>> ASKED=Map.of("vacancies",Map.of("job","Nurse","dept","Ward 1","count","2","closes","2027-01-01","contract","CDI","reason","two posts empty"),
+  "establishment",Map.of("job","Nurse","dept","Ward 1","count","4","grade","5"),"workforce-plan",Map.of("dept","Ward 1","year","2027","job","Nurse","count","3","cost","4000000","why","growth"),
+  "offers",Map.of("name","Candidate One","job","Nurse","base","150000","start","2027-02-01","expires","2027-01-15"));
+ Map<String,Object> asked(StaffRecordService records,String kind){return body(ok(records.create(officer,k(),new StaffRecordService.RecordRequest(kind,null,ASKED.get(kind)))));}
+ static StaffRecordService.StepRequest step(long version,String action){return new StaffRecordService.StepRequest(version,action,"n",Map.of());}
+ @SuppressWarnings("unchecked") static List<Map<String,Object>> items(Map<String,Object> page){return (List<Map<String,Object>>)page.get("items");}
+ long notices(Actor to){return admin.queryForObject("SELECT count(*) FROM medicuria_hr.decision_notices WHERE recipient=?",Long.class,to.id());}
+
+ @Test void theDirectorDecidesRecruitmentUnlessTheHospitalChoseHumanResources(){
+  StaffRecordService records=new StaffRecordService(db);
+  Actor director=a(k(),Perm.RECRUITMENT_DECIDE,Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ);
+  for(String kind:ASKED.keySet()){
+   Map<String,Object> r=asked(records,kind);long v=1;
+   if(kind.equals("workforce-plan")){   // the finance check comes first and is payroll's, as drawn
+    assertEquals("permission_denied",code(()->records.step(director,k(),id(r),step(1,"fin"))));
+    ok(records.step(prep,k(),id(r),step(1,"fin")));v=2;
+   }
+   long version=v;
+   assertEquals("permission_denied",code(()->records.step(manager,k(),id(r),step(version,"approve"))),kind);
+   assertEquals("decider_must_be_independent",code(()->records.step(deciding(officer),k(),id(r),step(version,"approve"))),kind);
+   assertEquals(List.of(),items(records.list(manager,kind,null,null,0,10)).getFirst().get("may"),kind);
+   assertTrue(((List<?>)items(records.list(director,kind,null,null,0,10)).getFirst().get("may")).contains("approve"),kind);
+   UUID cmd=k();
+   ok(records.step(director,cmd,id(r),step(version,"approve")));ok(records.step(director,cmd,id(r),step(version,"approve")));
+  }
+  assertEquals(4,notices(officer),"the asker is told once for each decision, a repeat tells nobody again");
+  Map<String,Object> open=asked(records,"vacancies");
+  setting("recruitment_approver","HR");
+  assertEquals("permission_denied",code(()->records.step(director,k(),id(open),step(1,"reject"))));
+  ok(records.step(manager,k(),id(open),step(1,"reject")));
+  Map<String,Object> other=asked(records,"vacancies");
+  setting("recruitment_approver","EITHER");
+  ok(records.step(director,k(),id(other),step(1,"approve")));
+  assertEquals("permission_denied",code(()->records.step(director,k(),id(other),step(2,"close"))),"closing stays with Human Resources");
+  ok(records.step(manager,k(),id(other),step(2,"close")));
+  // payroll takes the finance check of the plan and no other step
+  Map<String,Object> last=asked(records,"vacancies");
+  assertEquals("permission_denied",code(()->records.step(prep,k(),id(last),step(1,"approve"))));
+ }
+ @Test void recruitmentWaitsInTheInboxOfWhoeverDecidesIt(){
+  StaffRecordService records=new StaffRecordService(db);var api=new PendingDecisionsApi(db,clock);
+  Actor director=a(k(),Perm.RECRUITMENT_DECIDE,Perm.STAFF_PRIVATE_READ),narrow=a(k(),Perm.RECRUITMENT_DECIDE);
+  UUID officerFile=activeStaff("ASK1","1000");admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",officerId,officerFile);
+  Map<String,Object> plan=null;
+  for(String kind:ASKED.keySet()){Map<String,Object> r=asked(records,kind);if(kind.equals("workforce-plan"))plan=r;}
+  Map<String,Object> post=body(ok(staff.proposeHeadcount(officer,k(),new StaffService.HeadcountProposal(pos,7,"two shifts"))));
+  assertEquals(List.of("HEADCOUNT","OFFER","POSTS","VACANCY"),api.items(director).stream().map(m->(String)m.get("kind")).sorted().toList(),"a plan waits for the finance check first");
+  ok(records.step(prep,k(),id(plan),step(1,"fin")));
+  var all=api.items(director);
+  assertEquals(5,all.size());
+  for(var m:all){
+   assertEquals("GivenASK1 FamilyASK1",m.get("requestedByName"));
+   assertEquals("m24:recruitment_decide",m.get("decidePermission"));
+   assertFalse(m.toString().contains("Candidate"),"an offer names no candidate");
+  }
+  assertEquals("150000",all.stream().filter(m->m.get("kind").equals("OFFER")).findFirst().orElseThrow().get("amount"));
+  assertTrue(api.items(narrow).stream().noneMatch(m->m.get("kind").equals("OFFER")),"an offer is private");
+  assertTrue(api.items(deciding(officer)).isEmpty(),"never the asker's own");
+  assertTrue(api.items(a(managerId,Perm.STAFF_APPROVE)).isEmpty(),"not Human Resources while the director decides");
+  setting("recruitment_approver","HR");
+  assertTrue(api.items(director).isEmpty());assertEquals(5,api.items(a(managerId,Perm.STAFF_APPROVE)).size());
+  setting("recruitment_approver","DIRECTOR");
+  assertEquals(List.of(true),flags(staff.establishment(a(director.id(),Perm.RECRUITMENT_DECIDE,Perm.STAFF_READ)),"proposals"));
+  assertEquals(List.of(false),flags(staff.establishment(manager),"proposals"));
+  ok(staff.decideHeadcount(director,k(),id(post),new StaffService.Decision(1,true,null)));
+  assertEquals(4,api.items(director).size());
+ }
+ @SuppressWarnings("unchecked") static List<Object> flags(Map<String,Object> page,String list){return ((List<Map<String,Object>>)page.get(list)).stream().map(x->x.get("canDecide")).toList();}
+
+ @Test void theLeaveOfAHeadIsDecidedByWhomTheHospitalChoseAndNeverByThePersonThemselves(){
+  Actor director=a(rosterRevId,Perm.DEPARTMENT_HEAD_MANAGE,Perm.LEAVE_READ);
+  UUID h=activeStaff("LH1","1000"),n=activeStaff("LN1","1000");Actor head=member("LH1",h);
+  ok(staff.proposeDepartmentHead(rosterRev,k(),dept,new StaffService.HeadChange(h,null)));
+  UUID unpaid=id(body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("UNPAID",false,"0","0")))));
+  LocalDate from=LocalDate.parse("2026-11-16");
+  Map<String,Object> ofHead=body(ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(h,unpaid,from,from)))),ofNurse=body(ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(n,unpaid,from,from))));
+  var yes=new TimeService.Decision(1,true,null);var api=new PendingDecisionsApi(db,clock);
+  Actor headDeciding=a(head.id(),Perm.LEAVE_DECIDE,Perm.DEPARTMENT_HEAD_MANAGE);
+  assertEquals("decider_is_subject",code(()->time.decideLeave(headDeciding,k(),id(ofHead),yes)));
+  assertEquals(List.of(String.valueOf(id(ofNurse))),api.items(headDeciding).stream().map(m->m.get("id")).toList(),"one's own leave is not offered");
+  assertEquals("permission_denied",code(()->time.decideLeave(director,k(),id(ofNurse),yes)),"other leave stays with Human Resources");
+  assertEquals(List.of(String.valueOf(id(ofHead))),api.items(director).stream().map(m->m.get("id")).toList());
+  assertEquals("HEAD",api.items(director).getFirst().get("post"));
+  assertEquals(2,api.items(manager).size(),"either may decide by default");
+  setting("head_leave_approver","DIRECTOR");
+  assertEquals("permission_denied",code(()->time.decideLeave(manager,k(),id(ofHead),yes)));
+  assertEquals(List.of(String.valueOf(id(ofNurse))),api.items(manager).stream().map(m->m.get("id")).toList());
+  for(var x:items(time.listLeave(director,null,null,0,10)))assertEquals(x.get("staffId").equals(h),x.get("canDecide"));
+  ok(time.decideLeave(director,k(),id(ofHead),yes));
+  assertEquals(1,notices(head));assertEquals(1,notices(rosterMgr));
+  setting("head_leave_approver","HR");
+  assertTrue(api.items(director).isEmpty());
+  ok(time.decideLeave(manager,k(),id(ofNurse),yes));
+ }
+ @Test void aWaitingChangeOfHeadTellsTheScreenWhoCanConfirmIt(){
+  UUID h=activeStaff("CH1","1000");
+  setting("department_head_two_person",1);
+  Actor director=a(rosterRevId,Perm.DEPARTMENT_HEAD_MANAGE,Perm.STAFF_READ,Perm.STAFF_APPROVE);
+  Map<String,Object> change=body(ok(staff.proposeDepartmentHead(director,k(),dept,new StaffService.HeadChange(h,null))));
+  assertEquals(false,items(staff.departmentHeads(director)).getFirst().get("pendingCanDecide"),"never the person who asked");
+  assertEquals(true,items(staff.departmentHeads(manager)).getFirst().get("pendingCanDecide"));
+  assertEquals(false,items(staff.departmentHeads(reader)).getFirst().get("pendingCanDecide"));
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",managerId,h);
+  assertEquals(false,items(staff.departmentHeads(manager)).getFirst().get("pendingCanDecide"),"nobody confirms their own post");
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=NULL WHERE id=?",h);
+  ok(staff.decideDepartmentHead(manager,k(),id(change),new StaffService.StepDecision(1,true,null)));
+  assertEquals(1,notices(director));
+ }
+ @Test void whoeverEnteredThroughTheGateIsOnDutyAndLeaveTodayIsCountedOnTheServer(){
+  Actor dir=a(k(),Perm.ON_DUTY_READ);
+  UUID gate=activeStaff("GD1","1000"),both=activeStaff("GD2","1000"),left=activeStaff("GD3","1000");
+  Instant in=Instant.now().minusSeconds(1800);
+  Actor guard=a(k(),Perm.GATE_RECORD);
+  for(UUID s:List.of(gate,both,left))db.scoped(guard,()->db.jdbc.update("INSERT INTO medicuria_hr.gate_visits(id,cell_id,facility_id,staff_id,entered_at,entry_gate,entry_witness,entry_method) VALUES (?,?,?,?,?,'MAIN',?,'BADGE')",k(),cell,facility,s,Timestamp.from(in),guard.id()));
+  LocalDate day=in.atZone(ZoneOffset.UTC).toLocalDate();
+  UUID closed=id(body(ok(time.capture(attendance,k(),new AttendanceRequest(left,day,in,in.plusSeconds(60),"MANUAL",null)))));
+  db.scoped(guard,()->db.jdbc.update("UPDATE medicuria_hr.gate_visits SET exited_at=?,exit_gate='MAIN',exit_witness=?,exit_method='BADGE',attendance_id=? WHERE staff_id=?",Timestamp.from(in.plusSeconds(60)),guard.id(),closed,left));
+  ok(time.capture(attendance,k(),new AttendanceRequest(both,day,in,null,"MANUAL",null)));
+  assertEquals(2L,((Number)time.onDutyNow(dir).get("onDuty")).longValue(),"one person counts once");
+  assertEquals(0L,time.staffFigures(dir,90).get("onLeaveToday"));
+  UUID unpaid=id(body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("UNPAID",false,"0","0")))));
+  LocalDate today=LocalDate.now(ZoneOffset.UTC);
+  Map<String,Object> l=body(ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(gate,unpaid,today.minusDays(3),today.plusDays(3)))));
+  assertEquals(0L,time.staffFigures(dir,90).get("onLeaveToday"),"not before it is approved");
+  ok(time.decideLeave(manager,k(),id(l),new TimeService.Decision(1,true,null)));
+  assertEquals(1L,time.staffFigures(dir,90).get("onLeaveToday"));
+ }
+ @Test void anUncheckedPayrollRunIsNotOfferedAndTheOwnPayQuestionIsAnnounced(){
+  activeStaff("PR1","400000");approvedRules();UUID p=openPeriod();
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
+  Map<String,Object> sent=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  var api=new PendingDecisionsApi(db,clock);
+  assertTrue(api.items(approver).isEmpty(),"the accountant has not checked it yet");
+  Map<String,Object> done=body(ok(payroll.check(accountant,k(),id(sent),new PayrollService.Transition(ver(sent)))));
+  assertTrue(api.items(accountant).isEmpty(),"the checker does not approve");
+  var item=api.items(approver).getFirst();
+  assertEquals(true,item.get("ownPayUnknown"));assertEquals(CUR,item.get("currency"));assertNotNull(item.get("amount"));
+  assertEquals("own_pay_unknown",code(()->payroll.decide(approver,k(),id(done),new PayrollService.Decision(ver(done),true,null))));
+  ok(payroll.decide(approver,k(),id(done),new PayrollService.Decision(ver(done),true,null,true)));
+  assertEquals(1,notices(prep));
+ }
+ @Test void theRegisterOfDecisionsKeepsAskerReasonAndAmount(){
+  StaffRecordService records=new StaffRecordService(db);
+  Actor director=a(k(),Perm.RECRUITMENT_DECIDE,Perm.STAFF_PRIVATE_READ);
+  Map<String,Object> v=asked(records,"vacancies"),o=asked(records,"offers"),h=body(ok(staff.proposeHeadcount(officer,k(),new StaffService.HeadcountProposal(pos,7,"two shifts"))));
+  ok(records.step(director,k(),id(v),step(1,"reject")));ok(records.step(director,k(),id(o),step(1,"approve")));
+  ok(records.step(manager,k(),id(o),step(2,"send")));   // a later step by somebody else keeps the decision in the register
+  ok(staff.decideHeadcount(director,k(),id(h),new StaffService.Decision(1,false,"next year")));
+  var mine=new PendingDecisionsApi(db,clock).decided(director,Instant.now().minusSeconds(600),Instant.now().plusSeconds(600));
+  Map<String,Map<String,Object>> by=new HashMap<>();for(var m:mine)by.put((String)m.get("kind"),m);
+  assertEquals(Set.of("VACANCY","OFFER","HEADCOUNT"),by.keySet());
+  assertEquals(List.of("REJECTED","n","two posts empty"),List.of(by.get("VACANCY").get("decision"),by.get("VACANCY").get("note"),by.get("VACANCY").get("reason")));
+  assertEquals("APPROVED",by.get("OFFER").get("decision"));assertEquals("150000",by.get("OFFER").get("amount"));
+  assertEquals("next year",by.get("HEADCOUNT").get("note"));
+  for(var m:mine)assertEquals(officerId.toString(),m.get("requestedBy"));
+ }
+ /** The notification service is a stand-in: away first, then it takes the message. */
+ @Test void aDecisionNoticeIsSentOnceAndTriedAgainWhenTheServiceIsAway()throws Exception{
+  StaffRecordService records=new StaffRecordService(db);
+  ok(records.step(deciding(manager),k(),id(asked(records,"vacancies")),step(1,"approve")));
+  admin.update("DELETE FROM medicuria_hr.decision_notices WHERE recipient IS NULL"); // the question to the deciders is tested on its own
+  List<DecisionNoticeWorker.Notice> got=new ArrayList<>();var answer=new DecisionNoticeWorker.Answer[]{DecisionNoticeWorker.Answer.UNREACHABLE};
+  var worker=new DecisionNoticeWorker(db,n->{got.add(n);return answer[0];},60000);
+  assertEquals(0,new DecisionNoticeWorker(db,null,60000).runOnce(),"not configured: the notice waits");
+  assertEquals(0,worker.runOnce());assertEquals(0,worker.runOnce());
+  assertEquals(1,got.size(),"the next try waits its turn");
+  admin.update("UPDATE medicuria_hr.decision_notices SET next_attempt_at=clock_timestamp()");answer[0]=DecisionNoticeWorker.Answer.DELIVERED;
+  assertEquals(1,worker.runOnce());
+  admin.update("UPDATE medicuria_hr.decision_notices SET next_attempt_at=clock_timestamp()");
+  assertEquals(0,worker.runOnce());
+  assertEquals(got.get(0).id(),got.get(1).id(),"the same id, so no second message");
+  assertEquals(officerId,got.get(0).recipient());assertEquals("Vacancy: approved / Offre d’emploi : approuvée",got.get(0).title());
+  assertThrows(DataAccessException.class,()->db.scoped(manager,()->db.jdbc.update("UPDATE medicuria_hr.decision_notices SET body='x'")),"the words never change");
+  assertEquals(0,(int)db.scoped(new Actor(managerId,cell,k(),Set.of()),()->db.rows("SELECT id FROM medicuria_hr.decision_notices").size()),"another facility sees nothing");
  }
 }

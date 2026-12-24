@@ -72,7 +72,7 @@ test("what only the older screens could do is on the drawn pages",()=>{
  assert.match(acc,/"accounts\/"\+id\+"\/visit",\{body:\{visitRef:ref\}\}/);assert.match(acc,/!linked&&link/);assert.match(acc,/str\(x\.patientId\)===patientRef/,"only this patient's visits are offered");
  // a payment without an answer is listed, never counted as received, and asked about again
  assert.match(rr,/status:"UNKNOWN_PENDING_LOOKUP"/);assert.match(rr,/status:"INITIATED"/);assert.match(rr,/"payments\/"\+str\(p\.paymentId\)\+"\/lookup"/);
- assert.match(rr,/<ReceiptCharts rows=\{rows\.filter\(p=>stateOf\(p\)!=="Waiting"\)\} tick=\{tick\}\/>/);
+ assert.match(rr,/<ReceiptCharts rows=\{read\.filter\(p=>stateOf\(p\)!=="Waiting"\)\} tick=\{tick\}\/>/);
  // services charged automatically: proposed, approved by another person, retired
  assert.match(setup,/proposeForm\("service-tariffs"/);for(const op of ["approve","retire"])assert.ok(setup.includes('step(r,"'+op+'","service-tariffs")'),op);
  // the record pages stay reachable
@@ -83,7 +83,8 @@ test("the cashier is told money was received only when the payment is confirmed"
  assert.match(desk,/if\(str\(res\.data\.status\)==="FAILED"\)return w\("The operator refused this payment\. Nothing was taken\."\)/);
  assert.match(desk,/WAITING_FOR_OPERATOR=\["INITIATED","UNKNOWN_PENDING_LOOKUP"\]/);
  assert.match(desk,/legs\.some\(l=>str\(l\.status\)!=="CONFIRMED"\)/);
- assert.match(read("ReceiptsRefunds.tsx"),/if\(WAITING_FOR_OPERATOR\.includes\(str\(p\.status\)\)\)return "Waiting";/);
+ const state=readFileSync(new URL("../apps/web/lib/billing-and-cashier/receipt-state.ts",import.meta.url),"utf8");
+ assert.match(state,/WAITING=\["INITIATED","UNKNOWN_PENDING_LOOKUP"\]/);assert.match(state,/if\(WAITING\.includes\(str\(p\.status\)\)\)return "Waiting";/);
 });
 test("a drawn control without a backend stays drawn, disabled, with its reason for screen readers",()=>{
  const kit=read("Kit.tsx");assert.match(kit,/aria-describedby/);

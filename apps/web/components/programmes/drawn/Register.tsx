@@ -7,7 +7,7 @@
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import Link from "next/link";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {Download,Eye,Paperclip,Pencil,Plus,Printer,Search} from "lucide-react";
+import {ClipboardList,Download,Eye,Paperclip,Pencil,Plus,Printer,Search} from "lucide-react";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {SPEC,type Step} from "../../../lib/programmes/drawn/spec.generated.ts";
 import {WHY_ATTACH,WHY_CORRECT,connectorOf,stateLabel,stepWrite,whyNoCreate,whyNoRead,whyNoStep,type Item} from "../../../lib/programmes/drawn/connectors.ts";
@@ -24,10 +24,13 @@ import {Card,Crumb,Empty,Head,Kv,NotConnected,Pill,ReadNotice,Timeline,cx} from 
 import {Frame} from "./Frame";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {FormDrawer,type FormSpec} from "./FormDrawer";
+import {ORDER_WORDS,SENT_FIELDS,isPatientField,orderKindOf,sentOf} from "../../../lib/programmes/drawn/hospital-orders.ts";
+import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {recordDoc,registerDoc} from "./docs";
 import {useRegisterRead} from "./useRead";
 import css from "./drawn.module.css";
 
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const CASE_SCREENS=["mcase","classify","caselist","notify"];
 
 function useLang():Lang{const [l]=useShellLanguage();return l==="fr"?"fr":"en";}
@@ -62,7 +65,12 @@ function useCaseHistory(id:string,item:Item|null){
 export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;role:RoleId;known:boolean;recordKey?:string|null;detailedHref?:string|null}){
  const lang=useLang(),w=W[lang],s=localiseDeep(SPEC.screens[id],useCurrencyCode());
  const allowed=!known||canOpen(role,id);
- const read=useRegisterRead(allowed?id:null);
+ const source=useRegisterRead(allowed?id:null);
+ // A patient is shown by name. The record keeps the reference; only what is drawn, searched and printed changes.
+ const patientKey=s.f.find(isPatientField)?.k;
+ const people=usePatientIdentities(patientKey?source.items.map(x=>x.v[patientKey]).filter(x=>UUID.test(x??"")):[]);
+ const read=useMemo(()=>patientKey?{...source,items:source.items.map(x=>UUID.test(x.v[patientKey]??"")?{...x,v:{...x.v,[patientKey]:patientLabel(people[x.v[patientKey]],lang)}}:x)}:source,[source,people,patientKey,lang]);
+ const orderKind=orderKindOf(id);
  const conn=connectorOf(id);
  const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sort,setSort]=useState("");
  const [form,setForm]=useState<FormSpec|null>(null);
@@ -74,6 +82,7 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  useEffect(()=>{setTab("All");setQ("");setSort("");},[id]);
 
  const cols=s.f.slice(0,3);
+ const sentRows=(r:Item)=>{const x=sentOf(r.raw);return x&&r.st!=="READY"?SENT_FIELDS.map((f,i)=>[fieldLabel(f,lang),showValue(f,x[i],lang,w)] as [string,string]):[];};
  const titleOf=(r:Item)=>showValue(titleField(s),r.v[titleField(s).k],lang,w);
  const stepsOf=(r:Item)=>known?stepsFor(s,r.st,role):s.acts.filter(a=>a.from.includes(r.st));
  const may=known?canCreate(s,role):!!s.create;
@@ -82,7 +91,7 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  const me=useCurrentStaff();
  const selfBlocked=(a:Step,r:Item)=>a.second&&!!me&&String(r.raw.createdBy??"")===me&&r.raw.singlePersonAllowed!==true;
 
- const sendWrite=(step:Step,r:Item)=>async(vals:Record<string,string>):Promise<string|null>=>{
+ const sendWrite=(step:Pick<Step,"id">,r:Item)=>async(vals:Record<string,string>):Promise<string|null>=>{
   const wr=stepWrite(id,step.id);
   if(!wr||(wr.when&&!wr.when(r)))return w.refused+whyNoStep(id)[lang==="en"?0:1];
   const body=wr.body(vals,r);
@@ -99,14 +108,14 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
   // Some services refuse a step without a written reason even where the drawing does not flag one. The connector's body says so by
   // returning nothing when the reason is empty; then the form asks for it ("Reason or note") instead of the step being refused.
   const needsWhy=usable&&!!wr&&wr.body({},r)===null&&wr.body({why:"?"},r)!==null;
-  setForm({title:stepLabel(step,lang),fields:[],confirm:step.confirm,reason:step.reason||needsWhy,submit:stepLabel(step,lang),
+  setForm({title:stepLabel(step,lang),fields:step.id==="sent"?SENT_FIELDS:[],confirm:step.confirm,reason:step.reason||needsWhy,submit:stepLabel(step,lang),
    intro:titleOf(r),notConnected:usable?null:whyNoStep(id)[lang==="en"?0:1],send:sendWrite(step,r)});
  };
  const openCreate=()=>{
   if(!s.create)return;
   const cr=conn?.create;
   if(!cr){setForm({title:pick(s.create,lang),fields:s.f,submit:w.save,notConnected:whyNoCreate(id)[lang==="en"?0:1],send:async()=>w.refused});return;}
-  setForm({title:pick(s.create,lang),fields:s.f,submit:w.save,notConnected:null,send:async vals=>{
+  setForm({title:pick(s.create,lang),fields:s.f,submit:w.save,notConnected:null,order:orderKind?{kind:orderKind}:undefined,send:async vals=>{
    const body=cr.body(vals);
    if(!body)return w.refused;
    const intent=requestIntent("POST",cr.path,body);
@@ -116,6 +125,9 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
    return errorText(lang,out.code)+(out.details.length?" "+out.details.join(" · "):"");
   }});
  };
+ const mayKeepOrder=(r:Item)=>{const wr=stepWrite(id,"order");return !!orderKind&&may&&!!wr&&(!wr.when||wr.when(r))&&r.src==="register";};
+ const openOrder=(r:Item)=>{if(orderKind)setForm({title:ORDER_WORDS[orderKind][lang].add,fields:[],submit:w.save,intro:titleOf(r),notConnected:null,order:{kind:orderKind,patient:r.patientRef??""},
+  send:sendWrite({id:"order"},r)});};
  const openCorrect=(r:Item)=>setForm({title:w.correct,fields:s.f,values:r.v,reason:true,reasonLabel:w.correctReason,submit:w.save,notConnected:WHY_CORRECT[lang==="en"?0:1],send:async()=>w.refused});
  const openAttach=()=>setForm({title:w.attachFile,fields:[],file:true,submit:w.attach,notConnected:WHY_ATTACH[lang==="en"?0:1],send:async()=>w.refused});
 
@@ -156,12 +168,14 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
    <Head icon={s.icon} title={titleOf(item)} sub={item.ref||undefined}>
     <Pill st={item.st} lang={lang}/>
     {acts.map((a,i)=>{const I2=iconOf(a.icon);const own=selfBlocked(a,item);return <button key={a.id} type="button" className={cx(i?"button-secondary":"button-primary","b")} onClick={()=>openStep(a,item)} disabled={own} title={own?w.anotherPerson:undefined}><I2 aria-hidden="true"/><span>{stepLabel(a,lang)}</span></button>;})}
+    {mayKeepOrder(item)&&item.patientRef&&<button type="button" className="button-secondary b" onClick={()=>openOrder(item)}><ClipboardList aria-hidden="true"/><span>{ORDER_WORDS[orderKind!][lang].add}</span></button>}
     {may&&<button type="button" className="button-secondary b" onClick={()=>openCorrect(item)}><Pencil aria-hidden="true"/><span>{w.correct}</span></button>}
     <button type="button" className="button-secondary b" onClick={()=>preview.open(recordDoc(s,item,lang,history))}><Printer aria-hidden="true"/><span>{w.print}</span></button>
     {detailedLink}
    </Head>
    <SavedNotice notice={said} className={css.busy}/>
-   <Card title={w.details}><Kv rows={[[w.state,<Pill key="s" st={item.st} lang={lang}/>],...s.f.map(f=>[fieldLabel(f,lang),showValue(f,item.v[f.k],lang,w)] as [string,string])]}/></Card>
+   <Card title={w.details}><Kv rows={[[w.state,<Pill key="s" st={item.st} lang={lang}/>],...s.f.map(f=>[fieldLabel(f,lang),showValue(f,item.v[f.k],lang,w)] as [string,string]),
+    ...(orderKind&&item.src==="register"?[[ORDER_WORDS[orderKind][lang].label,ORDER_WORDS[orderKind][lang][item.raw.ownerRef?"kept":"missing"]] as [string,string]]:[]),...sentRows(item)]}/></Card>
    <Card title={w.attachments} extra={<button type="button" className="button-secondary b" onClick={openAttach}><Paperclip aria-hidden="true"/><span>{w.attach}</span></button>}><Empty text={w.noFile}/></Card>
    <Card title={w.history}>{CASE_SCREENS.includes(id)
     ?<Timeline items={history??[]} empty={w.noneRecorded}/>

@@ -13,6 +13,11 @@
 --   JOB_NURSE, JOB_WARD_MANAGER, JOB_SURGEON  patient:search  finds a patient by name on the pages where these jobs choose one. Every search is recorded.
 --   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR, JOB_NURSE, JOB_WARD_MANAGER  observation:alert_acknowledge, alert_act  answer a critical alert of the ward; the
 --                          nurse and the ward manager may also pass it on (alert_escalate). An alert nobody answers is sent again.
+--   JOB_HOSPITAL_DIRECTOR  gov:director, gov:account_read, m22:disposal_approve  the director by office; reads their account; approves stock to destroy.
+--   JOB_HOSPITAL_DIRECTOR  m19:price_approve               decides a proposed price, never their own proposal. Opens nothing else of the billing setup.
+--   JOB_HOSPITAL_DIRECTOR  m33:read, m33:access_review     keeps or removes an access in the access review, never their own (drawing 15).
+--   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR  patient:identity-proof  books an appointment or a follow-up: the booking asks for the proof of identity, as at reception.
+--   JOB_IT_ADMINISTRATOR   m36:lifecycle, enrol, associate, verify  keeps the hospital devices. Held readings stay with the device reviewer.
 --   JOB_IT_ADMINISTRATOR   observation:settings_manage     who is told about a critical alert and how often. No patient in them.
 --   JOB_WARD_MANAGER       nursing_task:cancel, nursing_policy:read  cancels a task, always with a reason, and reads the reasons offered.
 --   JOB_NURSE, JOB_WARD_MANAGER  nursing_task:write         the checks and the wound, drip and fall entries of the ward round.
@@ -21,6 +26,16 @@
 --   JOB_BLOOD_BANK_SCIENTIST  m15:policy_propose            proposes a rule of the blood bank. The head approves, never their own proposal.
 --   JOB_BLOOD_BANK_SCIENTIST  patient:read                 the name, date of birth and sex of the patient a unit is for (24 December 2026). No clinical record.
 --   JOB_MORTUARY_ATTENDANT  m27:audit                       the history of a case on the case page. Reading only.
+--   Second round of 24 December 2026, what the pages of these jobs ask for:
+--   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR  m14:read, nursing_task:cancel  the booked operation and the open nursing tasks when a stay ends.
+--   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR, JOB_SURGEON, JOB_NURSE, JOB_TRIAGE_NURSE, JOB_RECEPTIONIST  m25:request  asks for a vehicle; reads only one's own requests.
+--   JOB_NURSE, JOB_TRIAGE_NURSE, JOB_THEATRE_NURSE, JOB_WARD_MANAGER  m23:read, m23:create  reports a fault of a machine.
+--   JOB_WARD_MANAGER       observation.write, triage:read  the ward round and the emergency board.   JOB_SURGEON  triage:read, triage:assess
+--   JOB_ANAESTHETIST       allergy:read                    opens the allergies before ticking that they were checked.
+--   JOB_BIOMEDICAL_TECHNICIAN  m23:hold_place              blocks a dangerous machine at once; another person lets it back into use.
+--   JOB_BLOOD_BANK_SCIENTIST  m15:second_check             checks a colleague's result, never their own.
+--   JOB_TRANSPORT_OFFICER  m25:respond, m25:resolve        answers and closes an exception, never one they opened.   JOB_DRIVER  m25:escalate
+--   JOB_RECORDS_OFFICER    m19:merge_check                 how many open bills a record holds before a merge is decided. Numbers only.
 --
 -- A job nobody has edited receives them from init/job-access.sh, as any other right. A job an administrator has edited keeps its own list there, so it
 -- receives them here, once: only when no version the job ever had held the right. A right the administrator took away is never given back.
@@ -33,21 +48,23 @@ DO $a$
 DECLARE j record; v_add text[];
 BEGIN
  FOR j IN SELECT r.cell_id,r.facility_id,r.profile_code,n.rights,r.permissions FROM medicuria_identity.role_profiles r
-   JOIN (VALUES('JOB_HOSPITAL_DIRECTOR',ARRAY['m19:read','maternity:read','m19:refund_approve','m19:discount_approve','m19:coverage_approve']),
-               ('JOB_TRIAGE_NURSE',ARRAY['allergy:record','allergy:assess']),
+   JOIN (VALUES('JOB_HOSPITAL_DIRECTOR',ARRAY['m19:read','maternity:read','m19:refund_approve','m19:discount_approve','m19:coverage_approve',
+                                               'gov:director','gov:account_read','m22:disposal_approve','m19:price_approve','m33:read','m33:access_review']),
+               ('JOB_TRIAGE_NURSE',ARRAY['allergy:record','allergy:assess','m25:request','m23:read','m23:create']),
                ('JOB_LABORATORY_MANAGER',ARRAY['lab:outside_request']),('JOB_LABORATORY_SCIENTIST',ARRAY['lab:outside_request']),
-               ('JOB_DOCTOR',ARRAY['m22:request','nursing_policy:read','observation:alert_acknowledge','observation:alert_act',
-                                   'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter']),
-               ('JOB_SPECIALIST_DOCTOR',ARRAY['observation:alert_acknowledge','observation:alert_act',
-                                              'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter']),
+               ('JOB_DOCTOR',ARRAY['m22:request','patient:identity-proof','nursing_policy:read','observation:alert_acknowledge','observation:alert_act',
+                                   'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter','nursing_task:cancel','m14:read','m25:request']),
+               ('JOB_SPECIALIST_DOCTOR',ARRAY['patient:identity-proof','observation:alert_acknowledge','observation:alert_act',
+                                              'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter','nursing_task:cancel','m14:read','m25:request']),
                ('JOB_NURSE',ARRAY['m22:request','patient:search','observation:alert_acknowledge','observation:alert_act','observation:alert_escalate',
-                                  'nursing_task:write','observation:quarantine_read','observation:quarantine_reenter']),('JOB_THEATRE_NURSE',ARRAY['m22:request']),
+                                  'nursing_task:write','observation:quarantine_read','observation:quarantine_reenter','m25:request','m23:read','m23:create']),('JOB_THEATRE_NURSE',ARRAY['m22:request','m23:read','m23:create']),
                ('JOB_WARD_MANAGER',ARRAY['nursing_task:cancel','nursing_policy:read','patient:search','observation:alert_acknowledge','observation:alert_act','observation:alert_escalate','nursing_task:write',
-                                         'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter']),
-               ('JOB_IT_ADMINISTRATOR',ARRAY['observation:settings_manage']),
+                                         'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter','observation.write','triage:read','m23:read','m23:create']),
+               ('JOB_IT_ADMINISTRATOR',ARRAY['observation:settings_manage','m36:lifecycle','m36:enrol','m36:associate','m36:verify']),
                ('JOB_MEDICAL_DIRECTOR',ARRAY['statistics:read','ops:statistics_read','gov:read','m24:on_duty_read','m24:roster_read']),
-               ('JOB_PAYROLL_OFFICER',ARRAY['m24:attendance_read','m22:request']),('JOB_RECORDS_OFFICER',ARRAY['patient:merge-request']),
-               ('JOB_BLOOD_BANK_SCIENTIST',ARRAY['m15:policy_propose','patient:read']),('JOB_MORTUARY_ATTENDANT',ARRAY['m27:audit']),('JOB_SURGEON',ARRAY['patient:search'])) n(code,rights) ON n.code=r.profile_code
+               ('JOB_PAYROLL_OFFICER',ARRAY['m24:attendance_read','m22:request']),('JOB_RECORDS_OFFICER',ARRAY['patient:merge-request','m19:merge_check']),
+               ('JOB_ANAESTHETIST',ARRAY['allergy:read']),('JOB_BIOMEDICAL_TECHNICIAN',ARRAY['m23:hold_place']),('JOB_DRIVER',ARRAY['m25:escalate']),('JOB_RECEPTIONIST',ARRAY['m25:request']),('JOB_TRANSPORT_OFFICER',ARRAY['m25:respond','m25:resolve']),
+               ('JOB_BLOOD_BANK_SCIENTIST',ARRAY['m15:policy_propose','patient:read','m15:second_check']),('JOB_MORTUARY_ATTENDANT',ARRAY['m27:audit']),('JOB_SURGEON',ARRAY['patient:search','m25:request','triage:read','triage:assess'])) n(code,rights) ON n.code=r.profile_code
    FOR UPDATE OF r LOOP
   SELECT array_agg(p ORDER BY p) INTO v_add FROM unnest(j.rights) p
    WHERE p<>ALL(j.permissions) AND NOT EXISTS(SELECT 1 FROM medicuria_identity.role_profile_versions v

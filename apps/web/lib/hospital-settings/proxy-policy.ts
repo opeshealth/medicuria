@@ -11,12 +11,14 @@ export const RULE_KEY=/^[a-z][a-z0-9_]{1,30}\.[a-z][a-z0-9_]{2,62}$/;
 export function policy(method:"GET"|"POST",route:string){return (method==="GET"?GET_ROUTES:POST_ROUTES).some(r=>r.test(route));}
 /** The event a hand-off is sent again for. */
 export const EVENT_ID=/^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/;
+/** What a person can do about an undelivered hand-off. */
+const HAND_OFF_ACTIONS=["send-again","told-another-way"];
 /** The upstream path; a POST needs the rule key (or the event) from the body and is refused (null) without a valid one. */
-export function upstreamRoute(method:"GET"|"POST",route:string,ruleKey?:string):string|null{
+export function upstreamRoute(method:"GET"|"POST",route:string,ruleKey?:string,action="send-again"):string|null{
  if(!policy(method,route))return null;
  if(route==="hand-offs"){
   if(method==="GET")return "/api/v1/clinical/hand-offs";
-  return typeof ruleKey==="string"&&EVENT_ID.test(ruleKey)?"/api/v1/clinical/hand-offs/"+ruleKey.toLowerCase()+"/send-again":null;
+  return typeof ruleKey==="string"&&EVENT_ID.test(ruleKey)&&HAND_OFF_ACTIONS.includes(action)?"/api/v1/clinical/hand-offs/"+ruleKey.toLowerCase()+"/"+action:null;
  }
  if(method==="GET")return "/api/v1/clinical/workflow-rules";
  return typeof ruleKey==="string"&&RULE_KEY.test(ruleKey)?"/api/v1/clinical/workflow-rules/"+ruleKey:null;

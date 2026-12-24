@@ -24,6 +24,8 @@ import java.util.regex.Pattern;
  * recovery code works, and whether a supervisor or the IT desk may issue one, V005), epr (the PIN is asked again before emergency access,
  * V432) and sp (a settings change needs a second person, V434). sp follows itself: while it is on, a second person approves switching it off.
  *
+ * <p>drv (V442): the hospital director may review emergency accesses, never their own. Off by default. Copied to the identity database, where it acts.
+ *
  * <p>Three more rows of the page belong to other services, and the page reads and changes them there, so each value exists once: bk (the
  * nightly backup) and keep (days a backup is kept) in reliability-core, off (longest offline work) in offline-sync-core. Their old columns here
  * are kept and act on nothing. A change of them that was waiting for its second person can still be decided.
@@ -33,7 +35,7 @@ import java.util.regex.Pattern;
  */
 final class AdminSettingsStore {
   /** The drawing's keys, in the drawing's order. */
-  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp");
+  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp", "drv");
   private static final Set<String> SIGNIN_KEYS = Set.of("lock", "try", "len", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr");
   private static final Set<String> APPROVERS = Set.of("HUMAN_RESOURCES", "SECOND_ADMINISTRATOR");
   private static final Pattern PREFIX = Pattern.compile("[A-Z]{2,6}");
@@ -70,7 +72,7 @@ final class AdminSettingsStore {
         case "hrs" -> range(v, 1, 24);
         case "unl" -> range(v, 1, 10);
         case "rcm" -> range(v, 5, 60);
-        case "rcs", "rci", "epr", "sp" -> { if (!v.equals("true") && !v.equals("false")) throw new Refused("invalid_value", 422); }
+        case "rcs", "rci", "epr", "sp", "drv" -> { if (!v.equals("true") && !v.equals("false")) throw new Refused("invalid_value", 422); }
         case "pfx" -> { if (!PREFIX.matcher(v).matches()) throw new Refused("invalid_value", 422); }
         case "appr" -> { if (!APPROVERS.contains(v)) throw new Refused("invalid_value", 422); }
         case "bk" -> { if (!TIME.matcher(v).matches()) throw new Refused("invalid_value", 422); }
@@ -114,9 +116,24 @@ final class AdminSettingsStore {
           m.put("tz", "Africa/Douala"); m.put("_secondPerson", "true");
         }
         m.put("sp", m.get("_secondPerson"));
+        String director = directorReviews(c, cell);
+        if (director != null) m.put("drv", director);
       }
     }
     return m;
+  }
+
+  /** "true" or "false"; null on a sign-in database without V442, where the setting is neither shown nor taken. */
+  private static String directorReviews(Connection c, UUID cell) throws SQLException {
+    try (var q = c.prepareStatement("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='medicuria_signin.admin_settings'::regclass AND attname='director_reviews_emergency' AND NOT attisdropped),"
+        + "(SELECT (to_jsonb(s)->>'director_reviews_emergency')::boolean FROM medicuria_signin.admin_settings s WHERE cell_id=?)")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { r.next(); return r.getBoolean(1) ? String.valueOf(r.getBoolean(2)) : null; }
+    }
+  }
+  /** Whether the hospital director may review emergency accesses; false until the hospital switches it on. */
+  boolean directorReviews(UUID cell) throws Exception {
+    try (Connection c = db.open()) { return "true".equals(directorReviews(c, cell)); }
   }
 
   /** What the page reads: values, the change waiting (if any), the recent changes and their total count. */
@@ -196,6 +213,7 @@ final class AdminSettingsStore {
         Map<String, String> changed = new LinkedHashMap<>();
         for (String k : KEYS) {
           if (!proposed.containsKey(k)) continue;
+          if (!now.containsKey(k)) throw new Refused("invalid_request", 400);
           String v = check(k, proposed.get(k));
           if (v.equals(now.get(k))) continue;
           changed.put(k, v);
@@ -301,6 +319,7 @@ final class AdminSettingsStore {
           LocalTime.parse(to.getOrDefault("bk", now.get("bk"))), Short.valueOf(to.getOrDefault("keep", now.get("keep"))),
           Short.valueOf(to.getOrDefault("off", now.get("off"))), to.getOrDefault("lang", now.get("lang")), to.getOrDefault("tz", now.get("tz")),
           Boolean.parseBoolean(to.getOrDefault("sp", now.get("sp"))), actor, cell);
+      if (to.containsKey("drv")) exec(c, "UPDATE medicuria_signin.admin_settings SET director_reviews_emergency=? WHERE cell_id=?", Boolean.parseBoolean(to.get("drv")), cell);
     }
     audit(c, cell, "SETTINGS_CHANGED", actor, "approved settings change " + proposal, at);
     return "APPROVED";

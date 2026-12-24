@@ -5,6 +5,7 @@
  */
 import {operationsSegmentAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {askWithArrivingRights} from "../../../../../lib/identity-and-access/arriving-rights.mjs";
 import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
@@ -124,7 +125,7 @@ extraPost.push(/^M21\/procurement\/policy\/[1-9][0-9]{0,8}\/activate$/,
  new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes/"+m21Code+"/versions/[1-9][0-9]{0,8}/activate$"));
 // M21 procurement office reads (ProcurementOfficeApi, GET only, m21:read checked by the service): the drawn stock office and pharmacy
 // supplier, order, receipt and invoice lists. No office write is proxied here.
-const m21OfficeReads=/^M21\/procurement\/office\/(?:requisitions|orders|receipts|invoices|suppliers|quotations-overview|contracts|supplier-returns|supplier-statements|three-way|budgets|supplier-categories|supplier-performance|supplier-returns-credit)$/;
+const m21OfficeReads=/^M21\/procurement\/office\/(?:requisitions|orders|receipts|invoices|suppliers|quotations-overview|contracts|supplier-returns|supplier-statements|supplier-debts|three-way|budgets|supplier-categories|supplier-performance|supplier-returns-credit)$/;
 extraGet.push(m21OfficeReads);
 extraLimited.push(m21OfficeReads);
 // M21 supplier payments and supplier documents (V620): list (m21:read, optional supplierRef) and record (m21:match / m21:qualify, checked by the service).
@@ -361,7 +362,7 @@ extraQuery.push({test:p=>p==="M25/transport/reports/utilization",keys:["from","t
 }});
 // M25 drawn transport registers (V920, TransportRegisterApi): one screen's cases, one case's steps, a new case, a drawn step (checked by the service).
 const m25RegisterLists=/^M25\/transport\/registers\/(?:trequest|assign|trips|exceptions)$/;
-extraGet.push(m25RegisterLists,new RegExp("^M25/transport/registers/cases/"+uuid+"/steps$"));
+extraGet.push(m25RegisterLists,new RegExp("^M25/transport/registers/cases/"+uuid+"(?:/steps)?$"));
 extraLimited.push(m25RegisterLists);
 extraPost.push(new RegExp("^M25/transport/vehicles/"+uuid+"/availability$"));
 extraPost.push(/^M25\/transport\/registers\/cases$/,new RegExp("^M25/transport/registers/cases/"+uuid+"/step$"));
@@ -379,6 +380,13 @@ const m29Profile=/^M29\/facility-profile$/;
 const m29ProfileHistory=/^M29\/facility-profile\/history$/;
 extraGet.push(m29Profile,m29ProfileHistory);
 extraLimited.push(m29ProfileHistory);
+// M29 changes of the profile that wait for another person: read, propose, and decide one (the service checks who may, and never the author).
+const m29ProfileChanges=/^M29\/facility-profile\/changes$/;
+extraGet.push(m29ProfileChanges);
+extraPost.push(m29ProfileChanges,new RegExp("^M29/facility-profile/changes/"+uuid+"/decision$"));
+// M29 settings: who approves a change of the configuration and of the profile.
+extraGet.push(/^M29\/facility-settings$/);
+extraPost.push(/^M29\/facility-settings\/[a-z][a-z0-9_]{2,59}$/);
 // M29 display profile: hospital name and print identity for any signed-in member of the facility. GET only, no query; the service scopes it to the token's facility.
 const m29ProfileDisplay=/^M29\/facility-profile\/display$/;
 extraGet.push(m29ProfileDisplay);
@@ -481,6 +489,9 @@ extraLimited.push(/^M14\/cases$/);
 // requests, and closing one; for the ward, the theatre cases of one patient (medicines given, orders) and its "Before theatre" form.
 // Sending a request is done by the services themselves, so it is not open here.
 extraGet.push(new RegExp("^M14/patients/"+uuid+"/cases$"));
+// A stay ends with an operation still booked: the list, and asking theatre to cancel (M14StayEndApi).
+extraGet.push(new RegExp("^M14/patients/"+uuid+"/still-booked$"));
+extraPost.push(new RegExp("^M14/cases/"+uuid+"/stay-ended$"));
 extraPost.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/ward-preparation$"));
 extraGet.push(/^M14\/theatre-requests$/);
 extraPost.push(new RegExp("^M14/theatre-requests/"+uuid+"/close$"));
@@ -558,6 +569,13 @@ extraPost.push(new RegExp("^M21/procurement/requisitions/"+uuid+"/first-signatur
 extraQuery.push({test:p=>p==="governance/money-summary"||p==="governance/money-by-method",keys:["from","to"],validate:(sp,url)=>{const f=sp.get("from"),t=sp.get("to");if(!f||!t||!isoInstant.test(f)||!isoInstant.test(t))return "invalid_range";url.searchParams.set("from",f);url.searchParams.set("to",t);return null;}});
 extraGet.push(new RegExp("^governance/records/director-(?:approvals|supplies|incidents|reports|account)/[A-Za-z0-9._:|-]{1,120}(?:/attachments/"+uuid+")?$"));
 extraPost.push(new RegExp("^governance/records/director-(?:approvals|supplies|incidents|reports|account)/[A-Za-z0-9._:|-]{1,120}/attachments$"));
+// The signed-in person's own actions, the groups an announcement reaches, and the director's account: one entry, pages, statement between two days.
+const govPaged=/^governance\/(?:announcements|delegations|account-entries|reports|actions|actions\/mine)$/;
+extraGet.push(/^governance\/(?:actions\/mine|announcement-audiences|account-statement)$/,new RegExp("^governance/account-entries/"+uuid+"$"));
+extraLimited.push(govPaged);
+extraQuery.push({test:p=>p==="governance/actions/mine",keys:["state"],validate:(sp,url)=>{const v=sp.get("state");if(v!==null){if(v!=="OPEN"&&v!=="DONE")return "invalid_state";url.searchParams.set("state",v);}return null;}});
+extraQuery.push({test:p=>p==="governance/account-entries",keys:["offset"],validate:(sp,url)=>{const v=sp.get("offset");if(v!==null){if(!/^\d{1,7}$/.test(v))return "invalid_offset";url.searchParams.set("offset",v);}return null;}});
+extraQuery.push({test:p=>p==="governance/account-statement",keys:["from","to"],validate:(sp,url)=>{for(const k of ["from","to"]){const v=sp.get(k);if(!v||!/^\d{4}-\d{2}-\d{2}$/.test(v))return "invalid_range";url.searchParams.set(k,v);}return null;}});
 // ===== proxy slot governance end =====
 // ===== proxy slot M14 register paging begin =====
 // Implant and incident registers page with offset (M14CaseRecordsApi, 0..1 000 000) so a register is never cut at the first page.
@@ -608,7 +626,7 @@ extraQuery.push({test:p=>m22Forms.test(p),keys:["kind","page","state"],validate:
 // ===== proxy slot M37 drawing 15 route decisions begin =====
 // Drawing 15 message routing and delivery failures: refuse (second person) or stop a role route; record a dead letter told another way, and read those records.
 extraPost.push(/^connectors\/M37\/role-routes\/(?:reject|retire)$/,new RegExp("^connectors/M37/"+uuid+"/told-another-way$"));
-extraGet.push(/^connectors\/M37\/told-another-way$/);
+extraGet.push(/^connectors\/M37\/(?:told-another-way|delivery-state)$/);
 // ===== proxy slot M37 drawing 15 route decisions end =====
 // ===== proxy slot reception print record and M37 sent begin =====
 // Reception: read the messages this user sent (M37 sent; limit, beforeAt, beforeId).
@@ -730,7 +748,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   // An attachment carries its file (base64); the service checks the hospital's size setting (at most 20 MiB).
   const bound=adminRecordAttach.test(path)?28*1048576:path==="documents"?20*1048576:
    // The hospital profile carries the seal (64 KB) and the logo (18 KB) as base64: up to 112,000 characters, plus the text fields.
-   m29Profile.test(path)?131072:32768;
+   m29Profile.test(path)||m29ProfileChanges.test(path)?131072:32768;
   const hinted=Number(request.headers.get("content-length")||"0");
   if(hinted>bound)return send("payload_too_large",413);
   const read=await readBoundedBody(request,bound);
@@ -755,13 +773,13 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   catch{/* HR is not configured here: the units given by hand still answer */}
  }
  try{
-  const upstream=await fetch(url,{
+  const upstream=await askWithArrivingRights(url,()=>({
    method,
    headers:{"Authorization":"Bearer "+token,"Accept":adminRecordFile.test(path)||documentStoreFile.test(path)?"application/octet-stream, application/json":"application/json",
     ...(method!=="GET"?{"Content-Type":"application/json"}:{}),...(idempotencyKey?{"Idempotency-Key":idempotencyKey}:{}),...(hrToken?{"X-Medicuria-Hr-Token":hrToken}:{})},
    ...(method!=="GET"?{body}:{}),
    cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)
-  });
+  }));
   if(method==="GET"&&(adminRecordFile.test(path)||documentStoreFile.test(path))&&upstream.status===200){
    const bytes=await upstream.arrayBuffer();
    return new NextResponse(bytes,{status:200,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Type":"application/octet-stream",

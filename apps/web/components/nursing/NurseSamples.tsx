@@ -23,10 +23,12 @@ import {ArrowLeft,Clock,FlaskConical,MousePointerClick,NotebookText,Printer,Scan
 import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {dayOfTime} from "../../lib/beds/ward-record";
 import {bff} from "../../lib/clinical-bff";
 import {CONTAINERS,asKeptCode} from "../../lib/lab/specimen-input.mjs";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
@@ -113,11 +115,18 @@ export function NurseSamples(){
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<{col:number;dir:1|-1}>({col:0,dir:1});
  const [sel,setSel]=useState(""),[busy,setBusy]=useState(false),[bad,setBad]=useState("");
  const [f,setF]=useState({idc:false,lbl:false,readback:"",container:"",at:"",com:"",unpaid:""});
- const commands=useRef<Record<string,string>>({});
+ const commands=useRef<Record<string,string>>({}),seen=useRef<Record<string,string>>({});
+ // A new order or a sample to take again appears by itself; not while the nurse is writing one.
+ useAutoRefresh(()=>setTick(n=>n+1),!sel&&!busy);
  useEffect(()=>{let live=true;
   void bff<{orders?:unknown}>("lab","GET","orders").then(r=>{if(!live)return;
    if(!r.ok){const b=blockedOf(r.status,r.error);setBlocked(b);setOrders(o=>({rows:o.rows,failed:!b}));return;}
-   setBlocked("");setOrders({rows:list(r.data.orders).filter(o=>UUID.test(str(o.orderId))),failed:false});});
+   const next=list(r.data.orders).filter(o=>UUID.test(str(o.orderId)));
+   // An order that moved on has another sample: its details are read again.
+   const moved=next.filter(o=>seen.current[str(o.orderId)]!==undefined&&seen.current[str(o.orderId)]!==str(o.status)).map(o=>str(o.orderId));
+   seen.current=Object.fromEntries(next.map(o=>[str(o.orderId),str(o.status)]));
+   if(moved.length)setDetails(d=>Object.fromEntries(Object.entries(d).filter(([id])=>!moved.includes(id))));
+   setBlocked("");setOrders({rows:next,failed:false});});
   void bff<{versions?:unknown}>("lab","GET","config/TEST").then(r=>{if(live&&r.ok)setNames(Object.fromEntries(list(r.data.versions).filter(v=>v.status==="ACTIVE").map(v=>[str(v.testCode),str(v.display)||plainCode(str(v.testCode),L)])));});
   return()=>{live=false;};},[tick,L]);
  // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
@@ -153,16 +162,18 @@ export function NurseSamples(){
   // The order is read again on open, so the specimen and its version are current.
   void bff<Json>("lab","GET","orders/"+str(o.orderId)).then(r=>{if(r.ok&&str(r.data.orderId)===str(o.orderId))setDetails(d=>({...d,[str(o.orderId)]:r.data}));else if(!r.ok)setToast(t.readFailed);});},[profile.timeZone,t]);
  const back=()=>{setSel("");setBad("");};
+ /** A sample taken just before midnight and written just after it belongs to the day before. */
+ const takenDay=()=>dayOfTime("past",facilityToday(),f.at,x=>facilityInputToIso(x,profile.timeZone||undefined));
  function print(){
   if(!order||!specimen){setToast(t.eNoSpecimen);return;}
-  const iso=/^\d{2}:\d{2}$/.test(f.at)?facilityInputToIso(facilityToday()+"T"+f.at,profile.timeZone||undefined):"";
+  const iso=/^\d{2}:\d{2}$/.test(f.at)&&takenDay()?facilityInputToIso(takenDay()+"T"+f.at,profile.timeZone||undefined):"";
   const ok=printLabel({accession:str(specimen.accessionNo),patient:pname(str(order.patientId)),recordNo:recordNumber(str(order.patientId)),tests:tests(order),
    type:plainCode(str(specimen.specimenTypeCode),L),collectedAt:showTime(iso||new Date().toISOString()),lang:L,recollect:!!specimen.replacesSpecimenId});
   if(ok)say(t.printed);else setToast(t.printBlocked);
  }
  async function send(){
   if(busy||!order)return;
-  const built=collectBody(f,specimen,t,facilityToday(),profile.timeZone||undefined);
+  const built=collectBody(f,specimen,t,takenDay(),profile.timeZone||undefined);
   if(!built.ok){setBad(built.field);setToast(built.words);requestAnimationFrame(()=>document.getElementById("ns-"+built.field)?.focus());return;}
   const route="specimens/"+str(specimen!.specimenId).toLowerCase()+"/collect",intent=route+" "+JSON.stringify(built.body),commandId=commands.current[intent]??=uuidV4();
   setBusy(true);setToast("");

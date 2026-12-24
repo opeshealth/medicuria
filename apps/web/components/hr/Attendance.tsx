@@ -5,7 +5,7 @@ import {DateInput} from "../ui/DateInput";
 import {facilityInputToIso,FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {FormSection,RequiredNote,CheckField} from "../dashboards/kit/Form";
 import {TabList,TabPanel} from "../dashboards/kit";
-import {CalendarPlus,Check,Clock,MessageSquareWarning,Pencil,Plus,Send,Undo2,X} from "lucide-react";
+import {CalendarPlus,CalendarX,Check,Clock,MessageSquareWarning,Pencil,Plus,Send,Undo2,X} from "lucide-react";
 import {StaffPicker} from "./StaffPicker";
 import {WorkforceAttendance} from "./WorkforceAttendance";
 import {AttendanceImport} from "./AttendanceImport";
@@ -30,6 +30,7 @@ function Inner(){
  const [lv,setLv]=useState({staff:"",type:"",from:"",to:""});
  const [bal,setBal]=useState("");
  const [lt,setLt]=useState({code:"",paid:true,accrual:"",max:"30"});const [hol,setHol]=useState({date:"",name:""});
+ const [lend,setLend]=useState<{id:string;version:number;name:string;to:string}|null>(null);const [lendDay,setLendDay]=useState("");
  const [lrej,setLrej]=useState<{id:string;version:number}|null>(null);const [lnote,setLnote]=useState("");
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const k1=useRef(newKey());const k2=useRef(newKey());
@@ -159,16 +160,23 @@ function Inner(){
      {leaves.data&&leaves.data.items.length>0&&leaves.phase!=="failed"&&<>
       <ul className={styles.list}>{leaves.data.items.map((x:any)=><li key={x.id} className={styles.card}>
        <Badge tone={toneFor(x.status)}>{enumLabel(lang,"leave",x.status)}</Badge> <strong>{x.familyName}</strong> · {x.leaveType}{x.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}
-       <div>{fmtDay(x.fromDate)} → {fmtDay(x.toDate)} · {t("at.days",{n:x.days})}</div>{x.shortNotice===true&&<div className={styles.hint}>{t("at.shortNotice")}</div>}{x.decisionNote&&<div className={styles.hint}>{x.decisionNote}</div>}
+       <div>{fmtDay(x.fromDate)} → {fmtDay(x.toDate)} · {t("at.days",{n:x.days})}</div>{x.shortNotice===true&&<div className={styles.hint}>{t("at.shortNotice")}</div>}{x.decisionNote&&<div className={styles.hint}>{x.decisionNote}</div>}{x.endReason&&<div className={styles.hint}>{t("at.endedEarly")}: {x.endReason}</div>}
        <div className={styles.actions}>
-        <ActionButton need={M24.leaveDecide} icon={Check} label={t("common.approve")} confirmFor={`${x.familyName} · ${fmtDay(x.fromDate)} → ${fmtDay(x.toDate)}`} busy={busy} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>void run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
-        <ActionButton need={M24.leaveDecide} icon={X} label={t("common.reject")} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>{setLrej({id:x.id,version:x.version});setLnote("");}}/>
+        {x.canDecide!==false&&<ActionButton icon={Check} label={t("common.approve")} confirmFor={`${x.familyName} · ${fmtDay(x.fromDate)} → ${fmtDay(x.toDate)}`} busy={busy} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>void run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>}
+        {x.canDecide!==false&&<ActionButton icon={X} label={t("common.reject")} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>{setLend(null);setLrej({id:x.id,version:x.version});setLnote("");}}/>}
+        {x.canEnd===true&&<ActionButton icon={CalendarX} label={t("at.endLeave")} onClick={()=>{setLrej(null);setLend({id:x.id,version:x.version,name:x.familyName,to:x.toDate});setLendDay("");setLnote("");}}/>}
        </div></li>)}</ul>
       <Pager page={leaves.data.page} size={leaves.data.size} total={leaves.data.total} onPage={setLpage}/></>}
     </div>
+    {lend&&<div className={styles.formGrid}>
+     <Field id="le-d" label={`${t("at.lastDay")} · ${lend.name}`} hint={t("at.lastDayHint")}><DateInput id="le-d" type="date" autoFocus max={lend.to} value={lendDay} onChange={e=>setLendDay(e.target.value)}/></Field>
+     <Field id="le-n" required label={t("common.reason")} wide><input id="le-n" maxLength={300} value={lnote} onChange={e=>setLnote(e.target.value)}/></Field>
+     <div className={styles.actions}><ActionButton icon={CalendarX} label={t("at.endLeave")} tone="danger" busy={busy} reason={lnote.trim()?null:t("err.reason_required")}
+      onClick={()=>void run(()=>call("POST",`leave-requests/${lend.id}/end`,{body:{expectedVersion:lend.version,lastDay:lendDay||null,reason:lnote.trim()}}),()=>{setLend(null);setDone(t("at.endLeave"));})}/>
+      <button type="button" className="button-secondary" onClick={()=>setLend(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
     {lrej&&<div className={styles.formGrid}>
      <Field id="lr-n" required label={t("common.reason")} wide><input id="lr-n" autoFocus maxLength={300} value={lnote} onChange={e=>setLnote(e.target.value)}/></Field>
-     <div className={styles.actions}><ActionButton need={M24.leaveDecide} icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={lnote.trim()?null:t("err.reason_required")}
+     <div className={styles.actions}><ActionButton icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={lnote.trim()?null:t("err.reason_required")}
       onClick={()=>void run(()=>call("POST",`leave-requests/${lrej.id}/decision`,{body:{expectedVersion:lrej.version,approve:false,note:lnote.trim()}}),()=>{setLrej(null);setDone(t("common.reject"));})}/>
       <button type="button" className="button-secondary" onClick={()=>setLrej(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>

@@ -247,7 +247,7 @@ test('timetable: published rosters only, on the hospital’s days', async () => 
 });
 test('the director’s day is the hospital’s day', () => { setWireZone('Pacific/Kiritimati'); try { assert.equal(todayPeriod().zone, 'Pacific/Kiritimati'); } finally { setWireZone('Africa/Douala'); } });
 const staffApi = await app('src/staff/api.ts');
-const adminApi = await app('src/g8/adminApi.ts');
+const adminApi = await app('src/doctor/adminApi.ts');
 const { setRequestLanguage } = await app('src/api/client.ts');
 const inFrench = async (work) => { setRequestLanguage('fr'); try { return await work(); } finally { setRequestLanguage('en'); } };
 const QUEUE = 'clinical/triage/consultation-queue', POINTS = 'clinical/triage/consultation-points';

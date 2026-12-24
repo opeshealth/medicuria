@@ -64,7 +64,7 @@ public final class BloodRequestStore {
   this.nested=new TransactionTemplate(manager);this.nested.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_NESTED);
  }
  /** One transaction bound to the caller's cell and facility (row-level security), refused under any other database role. */
- private <T> T scoped(OperationWorkflow.Actor a,Supplier<T> op){
+ <T> T scoped(OperationWorkflow.Actor a,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(s->{
    String user=jdbc.queryForObject("SELECT current_user",String.class);
    if(!ROLE.equals(user))throw new WorkflowViolation("database_role_denied");
@@ -227,7 +227,7 @@ public final class BloodRequestStore {
   * Everyone on shift who prepares blood (m15:reserve). With nobody on shift, everybody who holds that right is told, for too many people is better than
   * nobody, and the person who asked reads that they must call.
   */
- private void tellBank(OperationWorkflow.Actor a,UUID cmd,UUID request,String title,String body){
+ void tellBank(OperationWorkflow.Actor a,UUID cmd,UUID request,String title,String body){
   if(messages==null)return;
   String holders="SELECT DISTINCT g.actor_id FROM medicuria_operations.workforce_grants g WHERE g.cell_id=? AND g.facility_id=? AND g.active AND g.valid_until>clock_timestamp() AND 'm15:reserve'=ANY(g.permissions)";
   List<UUID> to=jdbc.queryForList(holders+" AND g.shift_from<=clock_timestamp() AND g.shift_until>clock_timestamp()",UUID.class,a.cell(),a.facility());
@@ -249,7 +249,7 @@ public final class BloodRequestStore {
    nested.executeWithoutResult(s->messages.sendToStaff(a,"M15",UUID.nameUUIDFromBytes((cmd+"|"+who+"|blood-request").getBytes(StandardCharsets.UTF_8)),who,title,body.replace("{ref}",ref),"en"));
   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"blood_request_message_not_delivered command="+cmd,e);}
  }
- private RequestView one(OperationWorkflow.Actor a,String where,Object...args){
+ RequestView one(OperationWorkflow.Actor a,String where,Object...args){
   List<Object> p=new ArrayList<>(List.of(a.cell(),a.facility()));p.addAll(List.of(args));
   var l=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? AND "+where,BloodRequestStore::row,p.toArray());
   if(l.isEmpty())throw new WorkflowViolation("not_found");
@@ -337,6 +337,8 @@ public final class BloodRequestStore {
    var replay=jdbc.queryForList("SELECT request_version FROM medicuria_operations.blood_request_events WHERE cell_id=? AND facility_id=? AND request_id=? AND actor_id=? AND command_id=? AND action=?",
     Long.class,a.cell(),a.facility(),id,a.actor(),d.commandId(),to);
    if(!replay.isEmpty())return one(a,"request_id=?",id);
+   // Before the request is locked (the order a reservation uses). A refusal below undoes it with the rest of the transaction.
+   int freed="CANCEL".equals(act)?BloodStore.releaseForCancelled(jdbc,a,id,d.commandId()):0;
    var cur=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? AND request_id=? FOR UPDATE",
     BloodRequestStore::row,a.cell(),a.facility(),id);
    if(cur.isEmpty())throw new WorkflowViolation("not_found");
@@ -352,6 +354,10 @@ public final class BloodRequestStore {
    // The doctor who asked learns at once that the blood will not come, with the reason.
    if("REFUSED".equals(to))tell(a,d.commandId(),List.of(r.requestedBy()),id,"The blood bank cannot supply / La banque de sang ne peut pas fournir",
     "Blood request {ref} was refused. Reason: "+why+"\nLa demande de sang {ref} a été refusée. Motif : "+why);
+   // A request the blood bank has already taken up: they stop preparing it and know that the bag is free again.
+   if("CANCELLED".equals(to)&&!"REQUESTED".equals(r.status()))tellBank(a,d.commandId(),id,"Blood request cancelled / Demande de sang annulée",
+    "The doctor cancelled blood request {ref}. "+(freed>0?"Bags put back in stock: "+freed+".":"No bag was reserved for it.")+
+    "\nLe médecin a annulé la demande de sang {ref}. "+(freed>0?"Poches remises en stock : "+freed+".":"Aucune poche n’était réservée."));
    return one(a,"request_id=?",id);
   });
  }

@@ -109,6 +109,7 @@
    "operation_list": [
     "GET /api/v1/scheduling/appointments/day",
     "GET /api/v1/scheduling/appointments/diary",
+    "GET /api/v1/scheduling/appointments/without-staff",
     "GET /api/v1/scheduling/appointments/{id}",
     "GET /api/v1/scheduling/appointments/{id}/history",
     "GET /api/v1/scheduling/appointments/{id}/links",
@@ -133,6 +134,7 @@
     "POST /api/v1/scheduling/doctor-appointment-settings",
     "POST /api/v1/scheduling/facility/settings",
     "POST /api/v1/scheduling/patient-proofs",
+    "POST /api/v1/scheduling/patient-proofs/revocations",
     "POST /api/v1/scheduling/patient-selection",
     "POST /api/v1/scheduling/reception-publish-settings",
     "POST /api/v1/scheduling/recurrence-rules",
@@ -149,7 +151,7 @@
     "POST /api/v1/scheduling/waitlist/{id}/expire",
     "POST /api/v1/scheduling/waitlist/{id}/offer"
    ],
-   "operations": 41,
+   "operations": 43,
    "parity_test_found": true,
    "referencing_tests": [
     "tests/m02_scheduling_openapi.test.mjs",
@@ -320,6 +322,7 @@
     "GET /api/v1/clinical/adt/encounters/{encounterId}/discharge-plan",
     "GET /api/v1/clinical/adt/encounters/{encounterId}/fluid-balance",
     "GET /api/v1/clinical/adt/encounters/{encounterId}/outcome",
+    "GET /api/v1/clinical/adt/encounters/{encounterId}/rounds",
     "GET /api/v1/clinical/adt/encounters/{encounterId}/stay-details",
     "GET /api/v1/clinical/adt/fluid-balance/totals",
     "GET /api/v1/clinical/adt/length-of-stay/{days}",
@@ -350,7 +353,7 @@
     "POST /api/v1/clinical/adt/ward-task-rules/{ruleId}/retire",
     "POST /api/v1/clinical/adt/wards/{wardId}/staff-grants"
    ],
-   "operations": 36,
+   "operations": 37,
    "parity_test_found": true,
    "referencing_tests": [
     "tests/discharge_waits_for_cashier.test.mjs",
@@ -485,10 +488,12 @@
     "GET /api/v1/clinical/orders/desk-settings",
     "GET /api/v1/clinical/orders/open/{patientId}/{encounterId}",
     "GET /api/v1/clinical/orders/result-reviews",
+    "GET /api/v1/clinical/orders/stay-work/{patientId}/{encounterId}",
     "POST /api/v1/clinical/orders/desk-settings",
-    "POST /api/v1/clinical/orders/result-reviews"
+    "POST /api/v1/clinical/orders/result-reviews",
+    "POST /api/v1/clinical/orders/stay-work/{patientId}/{encounterId}"
    ],
-   "operations": 5,
+   "operations": 7,
    "parity_test_found": true,
    "referencing_tests": [
     "tests/unread_results_and_open_orders.test.mjs"
@@ -644,6 +649,7 @@
     "GET /api/v1/operations/M21/procurement/office/receipts",
     "GET /api/v1/operations/M21/procurement/office/requisitions",
     "GET /api/v1/operations/M21/procurement/office/supplier-categories",
+    "GET /api/v1/operations/M21/procurement/office/supplier-debts",
     "GET /api/v1/operations/M21/procurement/office/supplier-documents",
     "GET /api/v1/operations/M21/procurement/office/supplier-payments",
     "GET /api/v1/operations/M21/procurement/office/supplier-performance",
@@ -667,7 +673,7 @@
     "POST /api/v1/operations/M21/procurement/{itemId}/lines",
     "POST /api/v1/operations/M21/procurement/{itemId}/receipts"
    ],
-   "operations": 35,
+   "operations": 36,
    "parity_test_found": true,
    "referencing_tests": [
     "tests/drawn_figures_from_services.test.mjs",
@@ -800,6 +806,7 @@
     "GET /staff-figures",
     "GET /staff-records",
     "GET /staff-records/fitness",
+    "GET /staff-records/{id}",
     "GET /staff/{id}",
     "GET /staff/{id}/account-link",
     "GET /staff/{id}/grade-assignments",
@@ -856,14 +863,17 @@
     "POST /final-settlements",
     "POST /final-settlements/{id}/check",
     "POST /final-settlements/{id}/decision",
+    "POST /final-settlements/{id}/payment",
     "POST /gate/intent",
     "POST /gate/punch",
     "POST /grade-assignments/{id}/decision",
     "POST /holidays",
     "POST /leave-requests",
     "POST /leave-requests/{id}/decision",
+    "POST /leave-requests/{id}/end",
     "POST /leave-types",
     "POST /me/account-link",
+    "POST /me/advances",
     "POST /me/credentials",
     "POST /me/credentials/{id}/withdraw",
     "POST /me/leave-requests",
@@ -946,7 +956,7 @@
     "POST /visitors/passes/{code}/check-out",
     "POST /visitors/passes/{id}/revoke"
    ],
-   "operations": 231,
+   "operations": 235,
    "parity_test_found": true,
    "referencing_tests": [
     "tests/hr_hire_dates_and_jobs.test.mjs",
@@ -1012,6 +1022,7 @@
     "POST /batches/{batchId}/cancel",
     "POST /batches/{batchId}/dispatch-approval",
     "POST /batches/{batchId}/prepared",
+    "POST /batches/{batchId}/refresh",
     "POST /batches/{batchId}/release",
     "POST /facility-settings/{settingKey}",
     "POST /facility-settings/{settingKey}/decision",
@@ -1033,12 +1044,14 @@
     "POST /trays/{trayId}/deliver",
     "POST /trays/{trayId}/dispatch",
     "POST /trays/{trayId}/exceptions",
+    "POST /trays/{trayId}/replace",
     "POST /trays/{trayId}/return",
     "PUT /feed/fasting/{instructionRef}",
     "PUT /feed/patients/{patientRef}/allergies",
+    "PUT /feed/patients/{patientRef}/allergy-news",
     "PUT /feed/patients/{patientRef}/context"
    ],
-   "operations": 44,
+   "operations": 47,
    "parity_test_found": true,
    "referencing_tests": [
     "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyContractTest.java",
@@ -1292,13 +1305,14 @@
    "contract": "contracts/openapi/medicuria-operations-m25-registers-v1.yaml",
    "module": "M25",
    "operation_list": [
+    "GET /api/v1/operations/M25/transport/registers/cases/{id}",
     "GET /api/v1/operations/M25/transport/registers/cases/{id}/steps",
     "GET /api/v1/operations/M25/transport/registers/{screen}",
     "POST /api/v1/operations/M25/transport/registers/cases",
     "POST /api/v1/operations/M25/transport/registers/cases/{id}/step",
     "POST /api/v1/operations/M25/transport/vehicles/{vehicleId}/availability"
    ],
-   "operations": 5,
+   "operations": 6,
    "parity_test_found": false,
    "referencing_tests": []
   },
@@ -1796,7 +1810,6 @@
    "services/operations-core/db/migration/V1397__director_entry_refused.sql",
    "services/operations-core/db/migration/V1398__m22_a_recalled_batch_stays_held.sql",
    "services/operations-core/db/migration/V1399__m21_m23_who_confirms_the_papers.sql",
-   "services/operations-core/db/migration/V1401__m27_second_person_for_a_move_is_a_setting.sql",
    "services/operations-core/db/migration/V140__m36_device_gateway_integration.sql",
    "services/operations-core/db/migration/V144__m22_returned_goods_quarantine.sql",
    "services/operations-core/db/migration/V146__m31_document_renditions.sql",
@@ -2029,7 +2042,7 @@
    "services/staff-signin/db/migration/V440__emergency_access_true_length.sql",
    "services/staff-signin/db/migration/V441__screen_lock_is_kept.sql"
   ],
-  "total": 859
+  "total": 858
  },
  "modules": [
   {
@@ -2113,7 +2126,7 @@
     "contracts": 5,
     "migrations": 9,
     "source": 79,
-    "tests": 80,
+    "tests": 79,
     "web": 14,
     "workflows": 1
    },
@@ -21578,7 +21591,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -22117,7 +22129,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -22343,7 +22354,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -22567,7 +22577,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -22792,7 +22801,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -23071,7 +23079,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -23284,7 +23291,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -23497,7 +23503,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -24362,7 +24367,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -24575,7 +24579,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -24788,7 +24791,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -25001,7 +25003,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -25214,7 +25215,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -25427,7 +25427,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -25640,7 +25639,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -25853,7 +25851,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -26066,7 +26063,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -26279,7 +26275,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -26492,7 +26487,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -26705,7 +26699,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -26918,7 +26911,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -27131,7 +27123,6 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
-    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -48019,6 +48010,7 @@
    "source_paths": [
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/ProcurementExtPanel.tsx",
+    "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
     "apps/web/components/pharmacy/drawn/route.ts",
     "apps/web/components/stock-office/stock-office-text.ts"
    ],
@@ -48087,7 +48079,6 @@
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/ProcurementExtPanel.tsx",
     "apps/web/components/ProcurementGovernancePanel.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/stock-office/stock-office-text.ts"
    ],
    "status": "unverified",
@@ -48741,6 +48732,7 @@
    "source_paths": [
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/ProcurementExtPanel.tsx",
+    "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
     "apps/web/components/pharmacy/drawn/route.ts",
     "apps/web/components/stock-office/stock-office-text.ts"
    ],
@@ -48775,6 +48767,7 @@
    "source_paths": [
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/ProcurementExtPanel.tsx",
+    "apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx",
     "apps/web/components/pharmacy/drawn/route.ts",
     "apps/web/components/stock-office/stock-office-text.ts"
    ],
@@ -48876,7 +48869,6 @@
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/ProcurementExtPanel.tsx",
     "apps/web/components/ProcurementGovernancePanel.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/stock-office/stock-office-text.ts"
    ],
    "status": "unverified",
@@ -48908,7 +48900,6 @@
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/ProcurementExtPanel.tsx",
     "apps/web/components/ProcurementGovernancePanel.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/stock-office/stock-office-text.ts"
    ],
    "status": "unverified",
@@ -49919,7 +49910,6 @@
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/StoresControlPanel.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/dashboards/office/ReceptionPages.tsx",
     "apps/web/components/dashboards/office/ReceptionStock.tsx",
     "apps/web/components/lab/lab-drawn-route.ts",
@@ -50611,7 +50601,6 @@
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/StoresControlPanel.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/dashboards/office/ReceptionPages.tsx",
     "apps/web/components/dashboards/office/ReceptionStock.tsx",
     "apps/web/components/lab/lab-drawn-route.ts",
@@ -50651,7 +50640,6 @@
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/components/OperationsWorkbench.tsx",
     "apps/web/components/StoresControlPanel.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/dashboards/office/ReceptionPages.tsx",
     "apps/web/components/dashboards/office/ReceptionStock.tsx",
     "apps/web/components/lab/lab-drawn-route.ts",
@@ -53150,7 +53138,6 @@
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/app/workforce/hr/attendance/page.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx",
     "apps/web/components/dashboards/office/OfficeDashboard.tsx",
     "apps/web/components/hr/Attendance.tsx",
@@ -53220,7 +53207,6 @@
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/app/workforce/hr/approval/page.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/hr/Approval.tsx",
     "apps/web/components/hr/ui.tsx"
    ],
@@ -55289,7 +55275,6 @@
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/app/workforce/hr/attendance/page.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx",
     "apps/web/components/dashboards/office/OfficeDashboard.tsx",
     "apps/web/components/hr/Attendance.tsx",
@@ -55325,7 +55310,6 @@
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/app/workforce/hr/attendance/page.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx",
     "apps/web/components/dashboards/office/OfficeDashboard.tsx",
     "apps/web/components/hr/Attendance.tsx",
@@ -55429,7 +55413,6 @@
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/app/workforce/hr/approval/page.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/hr/Approval.tsx",
     "apps/web/components/hr/ui.tsx"
    ],
@@ -55462,7 +55445,6 @@
    "source_paths": [
     "apps/web/app/workforce/clinical/[screenId]/page.tsx",
     "apps/web/app/workforce/hr/approval/page.tsx",
-    "apps/web/components/analytics/director/DirectorWorkspace.tsx",
     "apps/web/components/hr/Approval.tsx",
     "apps/web/components/hr/ui.tsx"
    ],

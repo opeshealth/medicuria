@@ -1,5 +1,6 @@
 package org.medicuria.operations.mortuary;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -9,8 +10,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.medicuria.operations.api.FacilitySettingValues;
+import org.medicuria.operations.api.SystemMessages;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,23 +25,29 @@ import tools.jackson.databind.json.JsonMapper;
  * checked the documents. A handover needs an authorised release, once.
  * Settings (M27): cold_places (intake refused when every cold place is taken), daily_storage_fee (stamped on a release),
  * custody_move_second_person (1: a move is confirmed by someone else than who recorded it; stamped on the move and checked by the database, V1401).
+ * The body (V1425): a release names one body held here and needs its identity. A body nobody could identify leaves only by its own route: the release
+ * carries unidentifiedReason. Who may authorise is told once the documents are checked.
  * One transaction writes the record, an append-only event and an outbox row with opaque ids only. One command id per intent.
  */
 @Service
 public final class MortuaryRegisterStore {
  private static final String ROLE="medicuria_operations_runtime";
  public record NewRecord(UUID commandId,String kind,Map<String,String> fields,UUID deathConfirmationRef){}
- public record Step(UUID commandId,long expectedVersion,String action,String reason){}
+ public record Step(UUID commandId,long expectedVersion,String action,String reason,
+  /** IDENTIFY only: who the body is, and what proves it. */ String name,String identityEvidence){
+  Step(UUID commandId,long expectedVersion,String action,String reason){this(commandId,expectedVersion,action,reason,null,null);}
+ }
  public record RecordView(UUID recordId,String recordRef,String kind,Map<String,Object> fields,String status,String identification,
   Instant policeNotifiedAt,UUID releaseRecordId,UUID deathConfirmationRef,Long dailyStorageFee,UUID createdBy,UUID checkedBy,UUID decidedBy,
-  String decisionReason,long version,Instant createdAt,Instant updatedAt,UUID intakeRecordId,String storagePlace,Long daysHeld,Long feesOwed,Boolean secondPersonRequired){}
+  String decisionReason,long version,Instant createdAt,Instant updatedAt,UUID intakeRecordId,String storagePlace,Long daysHeld,Long feesOwed,Boolean secondPersonRequired,
+  String identifiedName,String identityEvidence,Instant handedOverAt,String intakeRef){}
  public record EventView(String action,UUID actorId,long version,Instant occurredAt){}
 
  /** Drawn fields per register: key, required. */
  private static final Map<String,Map<String,Boolean>> FIELDS=Map.of(
   "INTAKE",ordered("name",false,"sex",true,"from",true,"authorisingDocument",true,"belongings",true,"identityEvidence",false,"timeReceived",true),
   "MOVE",ordered("name",true,"from",true,"to",true,"sealNumber",true,"condition",true),
-  "RELEASE",ordered("name",true,"claimant",true,"relationship",true,"claimantDocument",true,"deathCertificateNumber",true,"policeClearance",false,"feesReceipt",false),
+  "RELEASE",ordered("name",true,"claimant",true,"relationship",true,"claimantDocument",true,"deathCertificateNumber",true,"policeClearance",false,"feesReceipt",false,"unidentifiedReason",false),
   "HANDOVER",ordered("name",true,"releaseReference",true,"recipient",true,"belongingsReturned",true,"witness",true,"time",true));
  private static final Map<String,String> PREFIX=Map.of("INTAKE","MIN","MOVE","CUS","RELEASE","REL","HANDOVER","HND");
  private static final Map<String,String> CREATE_PERMISSION=Map.of("INTAKE","m27:intake","MOVE","m27:transfer","RELEASE","m27:review","HANDOVER","m27:handover");
@@ -52,9 +61,14 @@ public final class MortuaryRegisterStore {
  private final TransactionTemplate tx;
  private final JsonMapper json;
  private final DeathConfirmationGate deaths;
- public MortuaryRegisterStore(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,@Value("${medicuria.ops.db-runtime-role}")String role,DeathConfirmationGate deaths){
+ private final SystemMessages messages;
+ /** Joins the transaction with a savepoint: a message that fails is undone alone, the release is still saved. */
+ private final TransactionTemplate nested;
+ private static final System.Logger LOG=System.getLogger(MortuaryRegisterStore.class.getName());
+ public MortuaryRegisterStore(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,@Value("${medicuria.ops.db-runtime-role}")String role,DeathConfirmationGate deaths,SystemMessages messages){
   if(!ROLE.equals(role))throw new IllegalStateException("mortuary_non_owner_runtime_required");
   this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;this.deaths=Objects.requireNonNull(deaths);
+  this.messages=messages;this.nested=new TransactionTemplate(manager);this.nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
  }
  private <T> T scoped(OperationWorkflow.Actor a,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(s->{
@@ -65,6 +79,10 @@ public final class MortuaryRegisterStore {
    return op.get();
   }));
  }
+ /** When the body of intake x was handed over; null while it is still here. */
+ private static final String LEFT_AT="(SELECT max(h.updated_at) FROM medicuria_operations.mortuary_register_records h JOIN medicuria_operations.mortuary_register_records rl"
+  +" ON rl.cell_id=h.cell_id AND rl.facility_id=h.facility_id AND rl.record_id=h.release_record_id"
+  +" WHERE h.cell_id=x.cell_id AND h.facility_id=x.facility_id AND h.kind='HANDOVER' AND h.status='DONE' AND rl.intake_record_id=x.record_id)";
  private static final String COLS="record_id,record_ref,kind,fields::text AS fields,status,identification,police_notified_at,release_record_id,death_confirmation_ref,"
   +"daily_storage_fee,created_by,checked_by,decided_by,decision_reason,version,created_at,updated_at,intake_record_id,"
   // V941: the storage place is the destination of the latest confirmed move of the intake; a release owes days held x its stamped daily fee.
@@ -75,10 +93,13 @@ public final class MortuaryRegisterStore {
   +" AND e.record_id=x.intake_record_id AND e.action='RECEIVE' LIMIT 1) AS days_held,"
   // V1401: a confirmed move keeps the rule it was confirmed under; one still to confirm shows the hospital's setting in force.
   +"(CASE WHEN x.kind='MOVE' AND x.status='DONE' THEN NOT x.single_person_allowed"
-  +" WHEN x.kind='MOVE' THEN medicuria_operations.hospital_setting(x.cell_id,x.facility_id,'M27','custody_move_second_person',0)=1 END) AS second_person_required";
+  +" WHEN x.kind='MOVE' THEN medicuria_operations.hospital_setting(x.cell_id,x.facility_id,'M27','custody_move_second_person',0)=1 END) AS second_person_required,"
+  // V1425: who an identified body is, when it left, and the body a move or release is about.
+  +"identified_name,identity_evidence,(CASE WHEN x.kind='INTAKE' THEN "+LEFT_AT+" END) AS handed_over_at,"
+  +"(SELECT i.record_ref FROM medicuria_operations.mortuary_register_records i WHERE i.cell_id=x.cell_id AND i.facility_id=x.facility_id AND i.record_id=x.intake_record_id) AS intake_ref";
  @SuppressWarnings("unchecked")
  private RecordView row(ResultSet rs,int n)throws SQLException{
-  var p=rs.getTimestamp("police_notified_at");
+  var p=rs.getTimestamp("police_notified_at");var left=rs.getTimestamp("handed_over_at");
   return new RecordView(rs.getObject("record_id",UUID.class),rs.getString("record_ref"),rs.getString("kind"),
    (Map<String,Object>)json.readValue(rs.getString("fields"),Map.class),rs.getString("status"),rs.getString("identification"),
    p==null?null:p.toInstant(),rs.getObject("release_record_id",UUID.class),rs.getObject("death_confirmation_ref",UUID.class),
@@ -86,7 +107,8 @@ public final class MortuaryRegisterStore {
    rs.getObject("decided_by",UUID.class),rs.getString("decision_reason"),rs.getLong("version"),
    rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("updated_at").toInstant(),rs.getObject("intake_record_id",UUID.class),rs.getString("storage_place"),
    (Long)rs.getObject("days_held"),rs.getObject("days_held")==null||rs.getObject("daily_storage_fee")==null?null:rs.getLong("days_held")*rs.getLong("daily_storage_fee"),
-   (Boolean)rs.getObject("second_person_required"));
+   (Boolean)rs.getObject("second_person_required"),
+   rs.getString("identified_name"),rs.getString("identity_evidence"),left==null?null:left.toInstant(),rs.getString("intake_ref"));
  }
  private RecordView one(OperationWorkflow.Actor a,UUID id){
   var l=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.mortuary_register_records x WHERE cell_id=? AND facility_id=? AND record_id=?",this::row,a.cell(),a.facility(),id);
@@ -120,7 +142,7 @@ public final class MortuaryRegisterStore {
   spec.forEach((k,req)->{
    String v=given.get(k);
    if(v==null||v.isBlank()){if(req)throw new WorkflowViolation("invalid_mortuary_record");return;}
-   out.put(k,text(v,1,"belongings".equals(k)||"belongingsReturned".equals(k)||"condition".equals(k)?2000:300));
+   out.put(k,text(v,"unidentifiedReason".equals(k)?3:1,"belongings".equals(k)||"belongingsReturned".equals(k)||"condition".equals(k)?2000:300));
   });
   if("INTAKE".equals(kind)){
    String sex=out.get("sex").toUpperCase(Locale.ROOT);
@@ -138,8 +160,10 @@ public final class MortuaryRegisterStore {
   String k=kind==null||kind.isBlank()?null:kindOf(kind);
   return scoped(a,()->jdbc.query("SELECT "+COLS+" FROM medicuria_operations.mortuary_register_records x WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR kind=?::text)"
    // Work still to do first (asked, checked or authorised releases, moves to confirm), so an old open record is never pushed off the page by newer finished ones.
-   +" ORDER BY (status IN('DONE','REJECTED') OR (kind='RELEASE' AND status='OK' AND EXISTS(SELECT 1 FROM medicuria_operations.mortuary_register_records h"
-   +" WHERE h.cell_id=x.cell_id AND h.facility_id=x.facility_id AND h.kind='HANDOVER' AND h.release_record_id=x.record_id))),created_at DESC,record_id DESC LIMIT ?",this::row,a.cell(),a.facility(),k,k,limit));
+   +" ORDER BY ((status='DONE' AND kind<>'INTAKE') OR status='REJECTED' OR (kind='RELEASE' AND status='OK' AND EXISTS(SELECT 1 FROM medicuria_operations.mortuary_register_records h"
+   +" WHERE h.cell_id=x.cell_id AND h.facility_id=x.facility_id AND h.kind='HANDOVER' AND h.release_record_id=x.record_id))"
+   // A body still here comes before the bodies that left.
+   +" OR (kind='INTAKE' AND "+LEFT_AT+" IS NOT NULL)),created_at DESC,record_id DESC LIMIT ?",this::row,a.cell(),a.facility(),k,k,limit));
  }
  public RecordView get(OperationWorkflow.Actor a,UUID id){
   a.require("m27:read");
@@ -181,10 +205,13 @@ public final class MortuaryRegisterStore {
      release=rel.getFirst();
      if(!jdbc.queryForList("SELECT 1 FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND kind='HANDOVER' AND release_record_id=?",
        a.cell(),a.facility(),release).isEmpty())throw new WorkflowViolation("mortuary_handover_exists");
+     // Two releases may name the same body: it leaves once.
+     if(leftAlready(a,release))throw new WorkflowViolation("mortuary_handover_exists");
     }
     default->{}
    }
    UUID intake=Set.of("MOVE","RELEASE").contains(kind)?intakeOf(a,fields.get("name")):null;
+   if("RELEASE".equals(kind))releasable(a,intake,fields.get("unidentifiedReason"));
    UUID id=UUID.randomUUID();
    String ref=PREFIX.get(kind)+"-"+id.toString().substring(0,8).toUpperCase(Locale.ROOT);
    jdbc.update("INSERT INTO medicuria_operations.mortuary_register_records(record_id,cell_id,facility_id,kind,record_ref,fields,status,identification,release_record_id,"
@@ -228,7 +255,10 @@ public final class MortuaryRegisterStore {
      a.require("m27:identify");need(st,"DONE");
      if(!"UNIDENTIFIED".equals(r.identification()))throw new WorkflowViolation("invalid_state_transition");
      String note=s.reason()==null||s.reason().isBlank()?null:text(s.reason(),3,500);
-     sql="identification='IDENTIFIED',checked_by=?,decision_reason=?";args=new Object[]{a.actor(),note};
+     // Both are asked by the page; an older page sends only the note, which is then the evidence kept.
+     String who=s.name()==null||s.name().isBlank()?null:text(s.name(),2,300),proof=s.identityEvidence()==null||s.identityEvidence().isBlank()?null:text(s.identityEvidence(),3,300);
+     if((who==null)!=(proof==null))throw new WorkflowViolation("invalid_mortuary_record");
+     sql="identification='IDENTIFIED',checked_by=?,decision_reason=?,identified_name=?,identity_evidence=?";args=new Object[]{a.actor(),note,who,proof};
     }
     case "INTAKE:POLICE_NOTIFIED"->{
      a.require("m27:review");need(st,"DONE");
@@ -245,6 +275,7 @@ public final class MortuaryRegisterStore {
     case "RELEASE:AUTHORISE"->{
      a.require("m27:authorize");need(st,"PROGRESS");
      if(a.actor().equals(r.createdBy())||a.actor().equals(r.checkedBy()))throw new WorkflowViolation("second_person_required");
+     releasable(a,r.intakeRecordId(),(String)r.fields().get("unidentifiedReason"));
      sql="status='OK',decided_by=?";args=new Object[]{a.actor()};
     }
     case "RELEASE:REFUSE"->{
@@ -260,24 +291,49 @@ public final class MortuaryRegisterStore {
    all.addAll(List.of(v,a.cell(),a.facility(),id));
    jdbc.update("UPDATE medicuria_operations.mortuary_register_records SET "+sql+",version=? WHERE cell_id=? AND facility_id=? AND record_id=?",all.toArray());
    event(a,id,k,v,act,s.commandId());
+   if("RELEASE:CHECK".equals(k+":"+act))tellAuthorisers(a,r,s.commandId());
    return one(a,id);
   });
  }
+ /** The body a release is about must be one body held here, and identified; without an identity the release must say why the body leaves. */
+ private void releasable(OperationWorkflow.Actor a,UUID intake,String unidentifiedReason){
+  if(intake==null)throw new WorkflowViolation("mortuary_body_not_matched");
+  boolean known="IDENTIFIED".equals(jdbc.queryForObject("SELECT identification FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND record_id=?",
+   String.class,a.cell(),a.facility(),intake));
+  if(!known&&unidentifiedReason==null)throw new WorkflowViolation("mortuary_identity_required");
+ }
+ private boolean leftAlready(OperationWorkflow.Actor a,UUID release){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.mortuary_register_records x JOIN medicuria_operations.mortuary_register_records r"
+   +" ON r.cell_id=x.cell_id AND r.facility_id=x.facility_id AND r.intake_record_id=x.record_id WHERE r.cell_id=? AND r.facility_id=? AND r.record_id=? AND "+LEFT_AT+" IS NOT NULL)",
+   Boolean.class,a.cell(),a.facility(),release));
+ }
+ /** Everyone who may authorise this release is told once its documents are checked, on shift or not: the family waits. The text names the release, never the body. */
+ private void tellAuthorisers(OperationWorkflow.Actor a,RecordView r,UUID cmd){
+  if(messages==null)return;
+  var to=jdbc.queryForList("SELECT DISTINCT actor_id FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? AND active AND valid_until>clock_timestamp()"
+   +" AND 'm27:authorize'=ANY(permissions)",UUID.class,a.cell(),a.facility());
+  for(UUID who:to){
+   if(who.equals(a.actor())||who.equals(r.createdBy()))continue;
+   try{
+    nested.executeWithoutResult(x->messages.sendToStaff(a,"M27",UUID.nameUUIDFromBytes((cmd+"|"+who+"|release").getBytes(StandardCharsets.UTF_8)),who,
+     "Release of a body: your authorisation / Sortie d’un corps : votre autorisation",
+     "The documents of release "+r.recordRef()+" are checked. Open Mortuary > Release review.\nLes pièces de la sortie "+r.recordRef()+" sont vérifiées. Ouvrez Morgue > Autorisation de sortie.","en"));
+   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"mortuary_release_message_not_delivered command="+cmd,e);}
+  }
+ }
  /**
   * The received intake a move or release is about (V941): the drawn "Name" holds the intake reference (MIN-…) for an unidentified body,
-  * or the name of exactly one received intake not yet handed over. Anything else is not linked (no storage place or fees shown).
+  * or the name of exactly one received intake; a body already handed over is never meant. Anything else is not linked, and a release is then refused.
   */
  private UUID intakeOf(OperationWorkflow.Actor a,String name){
   String n=name==null?"":name.strip();
   if(n.isEmpty())return null;
   List<UUID> l;
   if(n.toUpperCase(Locale.ROOT).matches("MIN-[0-9A-F]{8}"))
-   l=jdbc.queryForList("SELECT record_id FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND kind='INTAKE' AND status='DONE' AND record_ref=?",
+   l=jdbc.queryForList("SELECT record_id FROM medicuria_operations.mortuary_register_records x WHERE cell_id=? AND facility_id=? AND kind='INTAKE' AND status='DONE' AND record_ref=? AND "+LEFT_AT+" IS NULL",
     UUID.class,a.cell(),a.facility(),n.toUpperCase(Locale.ROOT));
-  else l=jdbc.queryForList("SELECT i.record_id FROM medicuria_operations.mortuary_register_records i WHERE i.cell_id=? AND i.facility_id=? AND i.kind='INTAKE' AND i.status='DONE'"
-   +" AND lower(btrim(i.fields->>'name'))=lower(?) AND NOT EXISTS(SELECT 1 FROM medicuria_operations.mortuary_register_records h"
-   +" JOIN medicuria_operations.mortuary_register_records rl ON rl.cell_id=h.cell_id AND rl.facility_id=h.facility_id AND rl.record_id=h.release_record_id"
-   +" WHERE h.cell_id=i.cell_id AND h.facility_id=i.facility_id AND h.kind='HANDOVER' AND h.status='DONE' AND rl.intake_record_id=i.record_id)",UUID.class,a.cell(),a.facility(),n);
+  else l=jdbc.queryForList("SELECT record_id FROM medicuria_operations.mortuary_register_records x WHERE cell_id=? AND facility_id=? AND kind='INTAKE' AND status='DONE'"
+   +" AND lower(btrim(COALESCE(identified_name,fields->>'name')))=lower(?) AND "+LEFT_AT+" IS NULL",UUID.class,a.cell(),a.facility(),n);
   return l.size()==1?l.getFirst():null;
  }
  private static void need(String status,String expected){if(!expected.equals(status))throw new WorkflowViolation("invalid_state_transition");}

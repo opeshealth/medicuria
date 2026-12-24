@@ -9,7 +9,7 @@ import { Stack } from 'expo-router';
 import { AppText, Card, ListRow, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { SectionTitle } from '../../src/g8/ui';
+import { SectionTitle } from '../../src/doctor/ui';
 import { failText } from '../../src/admin/ui';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { DIRECTOR_AREAS, readArea, todayPeriod, totals, type StatReport } from '../../src/director/api';

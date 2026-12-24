@@ -166,9 +166,11 @@ export type ServerList={q:string;onQ:(q:string)=>void;chip:string;onChip:(k:stri
 export function Pager({page,pages,hasNext,busy,onPage}:{page:number;pages:string|number;hasNext:boolean;busy?:boolean;onPage:(n:number)=>void}){const w=useW();
  return <div className="cx-pages"><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={page===0||!!busy} reason={w("This is the first page")} onClick={()=>onPage(page-1)}/><span>{w("Page")} {page+1} {w("of")} {pages}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={!hasNext||!!busy} reason={w("This is the last page")} onClick={()=>onPage(page+1)}/></div>;
 }
-export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent,server,loading}:{
+export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,panel,sel,onSel,empty,per=12,more,label,rowUrgent,server,loading,seek}:{
  rows:T[];total?:number;cols:Col<T>[];rowKey:(r:T)=>string;search:(r:T)=>string;chips?:{key:string;label:string}[];chipOf?:(r:T)=>string[];chipIcons?:Record<string,ReactNode>;
  panel?:(r:T)=>ReactNode;sel?:string|null;onSel?:(k:string|null)=>void;empty?:string;per?:number;
+ /** The words typed are also searched on the service (useSeek): what it found for them is shown even when it is on a page not read yet. */
+ seek?:{onQ:(q:string)=>void;q:string;hit:(r:T)=>boolean;busy:boolean;failed:boolean;more?:{has:boolean;load:()=>void;busy?:boolean}};
  /** The first read is still running: the list says so instead of saying it is empty. */
  loading?:boolean;
  /** Rows that must be seen before anything routine (stored urgency, e.g. an emergency patient): a thin, even red edge, no side strip. */
@@ -178,8 +180,9 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
  const w=useW();
  const [ownQ,setOwnQ]=useState("");const [ownChip,setOwnChip]=useState("All");const [ownSort,setOwnSort]=useState(0);const [page,setPage]=useState(0);
  const q=server?server.q:ownQ,chip=server?server.chip:ownChip,sort=server?server.sort:ownSort;
- const setQ=server?server.onQ:setOwnQ,setChip=server?server.onChip:setOwnChip,setSort=server?server.onSort:setOwnSort;
- const searched=useMemo(()=>rows.filter(r=>server||!q||search(r).toLowerCase().includes(q.toLowerCase())),[rows,q,search,server]);
+ const setQ=server?server.onQ:(v:string)=>{setOwnQ(v);seek?.onQ(v);},setChip=server?server.onChip:setOwnChip,setSort=server?server.onSort:setOwnSort;
+ const searched=useMemo(()=>rows.filter(r=>server||!q||!!seek&&seek.q===q.trim()&&seek.hit(r)||search(r).toLowerCase().includes(q.toLowerCase())),[rows,q,search,server,seek]);
+ if(seek&&q.trim().length>1)more=seek.q===q.trim()?seek.more:undefined;
  const counted=useMemo(()=>chips&&!server?Object.fromEntries([["All",searched.length],...chips.map(ch=>[ch.key,searched.filter(r=>(chipOf?.(r)??[]).includes(ch.key)).length])]):{},[chips,chipOf,searched,server]);const counts=server?.counts??counted;
  let shown=!server&&chips&&chip!=="All"?searched.filter(r=>(chipOf?.(r)??[]).includes(chip)):searched;
  if(sort&&!server){const k=Math.abs(sort)-1,d=Math.sign(sort),g=cols[k].sort!;shown=[...shown].sort((a,b)=>{const x=g(a),z=g(b);return(x>z?1:x<z?-1:0)*d;});}
@@ -189,11 +192,12 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
  const next=()=>{if(pg<pages-1)setPage(pg+1);else if(more?.has){more.load();setPage(pg+1);}};
  return <div className={cx("cx-split",selected&&panel&&"two")}><div className={cx("cx-card","cx-list")}>
   <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true" size={16}/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);}} placeholder={w("Search")} aria-label={w("Search this list")} autoComplete="off"/></label><span className="cx-count" aria-live="polite">{server?server.total:shown.length} {w("of")} {server?server.all??server.total:all}</span></div>
+  {seek?.failed&&q&&<Note tone="warn">{w("The search did not reach the older records. Only the list below is searched.")}</Note>}
   {chips&&<div className="cx-chips" role="group" aria-label={label}>{[{key:"All",label:w("All")},...chips].map(ch=><button key={ch.key} type="button" aria-pressed={chip===ch.key} onClick={()=>{setChip(ch.key);setPage(0);}}>{chipIcons?.[ch.key]??(chipIcons&&ch.key==="All"?<LayoutList aria-hidden="true"/>:null)}{ch.label}<em>{counts[ch.key]??0}</em></button>)}</div>}
   {part.length?<table className="list-rows cx-tb"><caption className="sr">{label}</caption><thead><tr>{cols.map((col,k)=><th key={col.t} scope="col" className={col.num?"n":undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{col.sort?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)}>{col.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:col.t}</th>)}</tr></thead>
    <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={cx(k===sel&&"on",rowUrgent?.(r)&&"rurg")||undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>onSel?.(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSel?.(k);}}}:{})}>
     {cols.map(col=><td key={col.t} className={col.num?"n":undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>
-   :server?.busy||(loading&&!rows.length)?<Empty icon={<Search aria-hidden="true"/>} title={loading?w("Loading…"):w("Searching…")}/>
+   :server?.busy||(q&&seek?.busy)||(loading&&!rows.length)?<Empty icon={<Search aria-hidden="true"/>} title={loading?w("Loading…"):w("Searching…")}/>
    :q||chip!=="All"?<Empty icon={<Meh aria-hidden="true"/>} title={rows.length||server?w("Nothing matches"):empty||w("Nothing matches")} sub={w("Change the search or the filter.")}/>
    /* Nobody searched or filtered: the list is simply empty, so it does not ask for another search. */
    :<Empty icon={<Meh aria-hidden="true"/>} title={empty||w("Nothing here")}/>}

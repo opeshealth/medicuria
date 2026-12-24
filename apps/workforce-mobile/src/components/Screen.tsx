@@ -1,3 +1,4 @@
+/** The background, margins and scrolling of a page. */
 import React, { createContext, useContext } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleProp, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

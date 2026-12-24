@@ -89,6 +89,109 @@ final class StockOfficeFormsPgTest {
   assertEquals(1L, admin().queryForObject("SELECT count(*) FROM medicuria_operations.stock_office_forms WHERE cell_id=? AND form_kind='QUARANTINE'", Long.class, cell));
  }
 
+ private UUID stocked(String lot, long onHand) {
+  UUID item = UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
+    + " VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,'{\"title\":\"synthetic gauze\",\"sku\":\"S-1\",\"stockClass\":\"GENERAL_SUPPLIES\"}'::jsonb)",
+    item, cell, facility, keeper, keeper);
+  admin().update("INSERT INTO medicuria_operations.stock_balances(cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) VALUES(?,?,?,?,'B1',?,0,1)",
+    cell, facility, item, lot, onHand);
+  return item;
+ }
+ private String balance(UUID item) {
+  return admin().queryForObject("SELECT on_hand||'/'||held FROM medicuria_operations.stock_balances WHERE item_id=?", String.class, item);
+ }
+
+ /** 16-6: the return waits in the store's list and moves nothing; the RETURN movement with its reference takes its place. */
+ @Test void aDepartmentsReturnWaitsUntilTheStoreReceivesIt() {
+  ready(); var f = forms();
+  var s = new OperationsStore(new JdbcTemplate(ds), JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime");
+  var control = new StockControlService(s, new JdbcTemplate(ds));
+  UUID item = stocked("WL1", 5);
+  admin().update("INSERT INTO medicuria_operations.stock_request_units(cell_id,facility_id,unit_code,name_en,name_fr) VALUES(?,?,'WARD_B','Ward B','Salle B')", cell, facility);
+  Map<String, Object> fields = Map.of("itemId", item.toString(), "bin", "B1", "q", "2", "why", "Not needed", "dept", "WARD_B");
+  var req = new StockOfficeFormsService.FormRequest("RETURN", "returns", "WL1", null, null, fields, UUID.randomUUID());
+  var form = f.record(actor(keeper, facility), req);
+  assertEquals(form.get("formId"), f.record(actor(keeper, facility), req).get("formId"), "a repeat is the same return");
+  assertEquals("RECORD_ONLY", form.get("stockEffect"));
+  assertEquals("5/0", balance(item));
+  var rows = control.returnsNeedingReview(actor(signer, facility), 50);
+  assertEquals(1, rows.size());
+  assertEquals(true, rows.getFirst().get("waiting")); assertNull(rows.getFirst().get("movementId"));
+  assertEquals("WARD_B", rows.getFirst().get("unitRef")); assertEquals(2L, ((Number) rows.getFirst().get("quantity")).longValue());
+  assertFalse(rows.getFirst().containsKey("part"));
+  assertTrue(control.returnsNeedingReview(actor(signer, other), 50).isEmpty(), "another facility sees nothing");
+  for (var wrong : List.of(Map.of("q", "0"), Map.of("q", "two"), Map.of("dept", "NOWHERE"))) {
+   var bad = new HashMap<String, Object>(fields); bad.putAll(wrong);
+   assertEquals("invalid_stock_form", denied(() -> f.record(actor(keeper, facility), new StockOfficeFormsService.FormRequest("RETURN", "returns", "WL1", null, null, bad, UUID.randomUUID()))));
+  }
+  // The store cannot take it in without the proof the movement has always asked for.
+  String ref = String.valueOf(rows.getFirst().get("referenceCode"));
+  assertEquals("return_provenance_required", denied(() -> s.moveStock(actor(signer, facility), item,
+    new OperationsStore.StockMovementRequest("RETURN", "WL1", "B1", 2, ref, 1, UUID.randomUUID()))));
+  // Once received, the movement is listed in its place.
+  admin().update("INSERT INTO medicuria_operations.stock_movements(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code)"
+    + " VALUES(?,?,?,?,'WL1','B1','RETURN',2,?,?,?)", UUID.randomUUID(), cell, facility, item, signer, UUID.randomUUID(), ref);
+  assertTrue(control.returnsNeedingReview(actor(signer, facility), 50).stream().noneMatch(r -> Boolean.TRUE.equals(r.get("waiting"))));
+ }
+
+ /** 16-7: the batch is held at once and nothing leaves the balance; a batch already held stays as it is; an older page changes nothing. */
+ @Test void aReturnToTheSupplierHoldsTheBatchAndLeavesTheBalance() {
+  ready(); var f = forms();
+  UUID item = stocked("SL1", 9);
+  Map<String, Object> fields = Map.of("itemId", item.toString(), "bin", "B1", "q", "4", "why", "torn\nboxes", "sup", UUID.randomUUID().toString());
+  assertEquals("RECORD_ONLY", f.record(actor(keeper, facility), new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "SL1", null, null,
+    Map.of("q", "4", "why", "torn"), UUID.randomUUID())).get("stockEffect"));
+  assertEquals("9/0", balance(item));
+  var req = new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "SL1", null, null, fields, UUID.randomUUID());
+  var form = f.record(actor(keeper, facility), req);
+  assertEquals(true, form.get("batchHeld")); assertEquals(false, form.get("purchaseReturnRecorded"), "no order is known for this batch");
+  assertEquals("9/9", balance(item));
+  assertEquals(form.get("formId"), f.record(actor(keeper, facility), req).get("formId"));
+  f.record(actor(keeper, facility), new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "SL1", null, null, fields, UUID.randomUUID()));
+  assertEquals("9/9", balance(item));
+  assertEquals(1L, admin().queryForObject("SELECT count(*) FROM medicuria_operations.stock_recalls WHERE cell_id=? AND lot_code='SL1'", Long.class, cell));
+  var tooMany = new HashMap<String, Object>(fields); tooMany.put("q", "10");
+  assertEquals("insufficient_available_stock", denied(() -> f.record(actor(keeper, facility),
+    new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "SL1", null, null, tooMany, UUID.randomUUID()))));
+ }
+
+ /** The purchase return is recorded on the order line that delivered the batch, in the order's units, and once. */
+ @Test void aReturnToTheSupplierIsPutOnTheOrderThatDeliveredTheBatch() {
+  ready();
+  var jdbc = new JdbcTemplate(ds);
+  var s = new OperationsStore(jdbc, JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime");
+  var f = forms(); f.setPurchases(new ProcurementExtService(s, jdbc, new ProcurementService(s, jdbc)));
+  UUID item = stocked("OL1", 20), order = UUID.randomUUID(), receipt = UUID.randomUUID();
+  String note = "GRN-" + receipt;
+  var a = admin();
+  a.update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
+    + " VALUES(?,?,?,'M21','REQUISITION','RECEIVED',1,?,?,'{\"title\":\"synthetic order\",\"currency\":\"XAF\"}'::jsonb)", order, cell, facility, signer, signer);
+  a.update("INSERT INTO medicuria_operations.procurement_lines(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by) VALUES(?,?,?,?,1,'gauze',2,100,?)",
+    UUID.randomUUID(), cell, facility, order, signer);
+  a.execute("ALTER TABLE medicuria_operations.procurement_receipts DISABLE TRIGGER m21_receipt_order_guard");
+  try {
+   a.update("INSERT INTO medicuria_operations.procurement_receipts(receipt_id,cell_id,facility_id,item_id,receipt_ref,payload_digest,received_by) VALUES(?,?,?,?,?,repeat('a',64),?)",
+     receipt, cell, facility, order, note, signer);
+  } finally { a.execute("ALTER TABLE medicuria_operations.procurement_receipts ENABLE TRIGGER m21_receipt_order_guard"); }
+  // Two packs of ten were delivered.
+  a.update("INSERT INTO medicuria_operations.procurement_receipt_lines(receipt_id,cell_id,facility_id,item_id,line_no,quantity_received,quantity_accepted,condition_code,stock_item_id,lot_code,bin_code)"
+    + " VALUES(?,?,?,?,1,2,2,'GOOD',?,'OL1','B1')", receipt, cell, facility, order, item);
+  a.update("INSERT INTO medicuria_operations.stock_movements(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code,direction)"
+    + " VALUES(?,?,?,?,'OL1','B1','RECEIVE',20,?,?,?,'INCREASE')", UUID.randomUUID(), cell, facility, item, signer, UUID.randomUUID(), note);
+  var buyer = new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read", "m22:adjust", "m21:read", "m21:receive"));
+  Map<String, Object> fields = Map.of("itemId", item.toString(), "bin", "B1", "q", "10", "why", "torn");
+  // Without the buying right the batch is held, and the answer says that no purchase return exists.
+  assertEquals(false, f.record(actor(keeper, facility), new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "OL1", null, null, fields, UUID.randomUUID()))
+    .get("purchaseReturnRecorded"));
+  var req = new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "OL1", null, null, fields, UUID.randomUUID());
+  assertEquals(true, f.record(buyer, req).get("purchaseReturnRecorded"));
+  f.record(buyer, req);
+  var saved = a.queryForMap("SELECT count(*) AS n,sum(quantity)::bigint AS q,max(credit_state) AS credit FROM medicuria_operations.procurement_returns WHERE cell_id=?", cell);
+  assertEquals(1L, saved.get("n")); assertEquals(1L, saved.get("q"), "one pack"); assertEquals("EXPECTED", saved.get("credit"));
+  assertEquals("20/20", balance(item));
+ }
+
  /** A recall is closed by a second person, once the departments have answered and the held stock has left; a lost answer changes nothing twice. */
  @Test void aRecallIsClosedAfterTheAnswersAndOnceItsStockHasLeft() {
   ready();

@@ -27,6 +27,13 @@ test("a revoked or expired grant closes the clinical grants of that person only"
  assert.ok(clinical.seen.some(q=>/set_config/.test(q.text)&&q.values[0]==="app.facility_id"&&q.values[1]===fac));
 });
 
+test("a job grant that ran out waits for the identity service: one of two jobs may go on",async()=>{
+ const rows=[{...row(expired,true,"2026-12-02T00:00:00Z"),source_ref:"job-assignment:"+expired},{...row(revoked,false,"2026-12-02T00:00:00Z"),source_ref:"job-assignment:"+revoked}];
+ const clinical=client(t=>/close_clinical_grants/.test(t)?{rows:[{closed:1}]}:{rows:[]});
+ await syncWorkforceGrantFeed({feedClient:client(t=>/FROM medicuria_identity/.test(t)?{rows}:{rows:[]}),writerClient:writer(),clinicalClient:clinical,cells:[cell],now:()=>Date.parse("2026-12-03T09:00:00Z")});
+ assert.deepEqual(clinical.seen.filter(q=>/close_clinical_grants/.test(q.text)).map(q=>q.values[1]),[revoked]);
+});
+
 test("without the clinical lane the pass is unchanged, and a clinical failure fails the pass",async()=>{
  assert.deepEqual(await syncWorkforceGrantFeed({feedClient:feed(),writerClient:writer(),cells:[cell]}),{read:3,applied:3,skipped:0});
  const broken=client(t=>{if(/close_clinical_grants/.test(t)){const e=new Error("x");e.code="42501";throw e;}return {rows:[]};});

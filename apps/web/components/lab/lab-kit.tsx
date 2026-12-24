@@ -62,17 +62,28 @@ export function useTestNames(){
  return useCallback((codes:unknown)=>(Array.isArray(codes)?codes:[codes]).map(s).filter(Boolean).map(code=>names[code]??plainCode(code)).join(", ")||"—",[names]);
 }
 
-/** A list read on open and refreshed while the page is visible. A failed refresh keeps the rows already on screen. */
+/** The states an order still needs work in. */
+const OPEN_ORDERS=["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","RECOLLECT_REQUIRED","PROCESSED"];
+/** A list read on open and refreshed while the page is visible. A failed refresh keeps the rows already on screen.
+ * The service sends at most 500 rows with the real total. When all orders are cut there, the orders still open are read by state, so an old one that waits
+ * never disappears; hidden is how many rows are not shown. */
 export function useLabList(route:string,member:string){
  const {get,busy}=useLab();
- const [list,setList]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
+ const [list,setList]=useState<Row[]|null>(null),[failed,setFailed]=useState(false),[hidden,setHidden]=useState(0);
  const load=useCallback(async()=>{
   const r=await get<Record<string,unknown>>(route);
-  if(r&&Array.isArray(r[member])){setList(r[member] as Row[]);setFailed(false);}else setFailed(true);
+  if(!r||!Array.isArray(r[member]))return setFailed(true);
+  let all=r[member] as Row[];const total=Number(r.total??all.length);
+  if(route==="orders"&&total>all.length){
+   const open=await Promise.all(OPEN_ORDERS.map(x=>get<Record<string,unknown>>("orders/status/"+x)));
+   if(open.some(x=>!x))return setFailed(true);
+   all=[...new Map([...all,...open.flatMap(x=>rows(x!.orders))].map(o=>[s(o.orderId),o])).values()];
+  }
+  setList(all);setHidden(Math.max(0,total-all.length));setFailed(false);
  },[get,route,member]);
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,!busy);
- return {rows:list,failed,load};
+ return {rows:list,failed,load,hidden};
 }
 export type LabList=ReturnType<typeof useLabList>;
 

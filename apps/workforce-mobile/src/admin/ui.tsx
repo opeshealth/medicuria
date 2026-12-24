@@ -7,7 +7,7 @@ import { space } from '../theme';
 import { ApiError, currentRequestLanguage } from '../api/client';
 import { bi, refusalFor } from '../drawn/wire/office/base';
 import { refusalWords, showDateTime } from '../drawn/wire/util';
-import { usePoll, type Kit } from '../g7/kit';
+import { usePoll, type Kit } from '../console/kit';
 
 export type Lang = 'en' | 'fr';
 export function useLang(): Lang {

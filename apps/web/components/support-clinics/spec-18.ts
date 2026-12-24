@@ -47,6 +47,11 @@ export const SPEC_18:DrawnSpec={
    "En cours",
    "rou"
   ],
+  "READY": [
+   "Cooked, waiting to leave",
+   "Cuit, en attente de départ",
+   "warn"
+  ],
   "SENT": [
    "Sent",
    "Envoyé",
@@ -562,9 +567,43 @@ export const SPEC_18:DrawnSpec={
      "from": [
       "PROGRESS"
      ],
-     "to": "DONE",
+     "to": "READY",
      "by": [
       "kitchen"
+     ],
+     "second": false,
+     "reason": false,
+     "confirm": false
+    },
+    {
+     "id": "a2",
+     "en": "Allow to leave",
+     "fr": "Autoriser le départ",
+     "icon": "arrow-right",
+     "from": [
+      "READY"
+     ],
+     "to": "DONE",
+     "by": [
+      "diet"
+     ],
+     "second": false,
+     "reason": false,
+     "confirm": true
+    },
+    {
+     "id": "a3",
+     "en": "Add late patients",
+     "fr": "Ajouter les patients arrivés",
+     "icon": "arrow-right",
+     "from": [
+      "NEW",
+      "PROGRESS"
+     ],
+     "to": "",
+     "by": [
+      "kitchen",
+      "diet"
      ],
      "second": false,
      "reason": false,
@@ -772,7 +811,13 @@ export const SPEC_18:DrawnSpec={
    ],
    "pre": "MDL",
    "start": "NEW",
-   "create": null,
+   "create": {
+    "en": "Load a tray",
+    "fr": "Charger un plateau",
+    "by": [
+     "kitchen"
+    ]
+   },
    "f": [
     {
      "k": "f0",
@@ -1611,6 +1656,23 @@ export const SPEC_18:DrawnSpec={
      "second": false,
      "reason": true,
      "confirm": false
+    },
+    {
+     "id": "a5",
+     "en": "Visit done or missed",
+     "fr": "Visite faite ou manquée",
+     "icon": "arrow-right",
+     "from": [
+      "PROGRESS"
+     ],
+     "to": "",
+     "by": [
+      "specialist",
+      "nurse"
+     ],
+     "second": false,
+     "reason": false,
+     "confirm": false
     }
    ]
   },
@@ -1790,6 +1852,23 @@ export const SPEC_18:DrawnSpec={
      ],
      "second": false,
      "reason": true,
+     "confirm": false
+    },
+    {
+     "id": "a5",
+     "en": "Visit done or missed",
+     "fr": "Visite faite ou manquée",
+     "icon": "arrow-right",
+     "from": [
+      "PROGRESS"
+     ],
+     "to": "",
+     "by": [
+      "specialist",
+      "nurse"
+     ],
+     "second": false,
+     "reason": false,
      "confirm": false
     }
    ]
@@ -1971,6 +2050,23 @@ export const SPEC_18:DrawnSpec={
      "second": false,
      "reason": true,
      "confirm": false
+    },
+    {
+     "id": "a5",
+     "en": "Visit done or missed",
+     "fr": "Visite faite ou manquée",
+     "icon": "arrow-right",
+     "from": [
+      "PROGRESS"
+     ],
+     "to": "",
+     "by": [
+      "specialist",
+      "nurse"
+     ],
+     "second": false,
+     "reason": false,
+     "confirm": false
     }
    ]
   },
@@ -2150,6 +2246,23 @@ export const SPEC_18:DrawnSpec={
      ],
      "second": false,
      "reason": true,
+     "confirm": false
+    },
+    {
+     "id": "a5",
+     "en": "Visit done or missed",
+     "fr": "Visite faite ou manquée",
+     "icon": "arrow-right",
+     "from": [
+      "PROGRESS"
+     ],
+     "to": "",
+     "by": [
+      "specialist",
+      "nurse"
+     ],
+     "second": false,
+     "reason": false,
      "confirm": false
     }
    ]
@@ -2331,6 +2444,23 @@ export const SPEC_18:DrawnSpec={
      "second": false,
      "reason": true,
      "confirm": false
+    },
+    {
+     "id": "a5",
+     "en": "Visit done or missed",
+     "fr": "Visite faite ou manquée",
+     "icon": "arrow-right",
+     "from": [
+      "PROGRESS"
+     ],
+     "to": "",
+     "by": [
+      "specialist",
+      "nurse"
+     ],
+     "second": false,
+     "reason": false,
+     "confirm": false
     }
    ]
   },
@@ -2510,6 +2640,23 @@ export const SPEC_18:DrawnSpec={
      ],
      "second": false,
      "reason": true,
+     "confirm": false
+    },
+    {
+     "id": "a5",
+     "en": "Visit done or missed",
+     "fr": "Visite faite ou manquée",
+     "icon": "arrow-right",
+     "from": [
+      "PROGRESS"
+     ],
+     "to": "",
+     "by": [
+      "specialist",
+      "nurse"
+     ],
+     "second": false,
+     "reason": false,
      "confirm": false
     }
    ]
@@ -2691,6 +2838,23 @@ export const SPEC_18:DrawnSpec={
      "second": false,
      "reason": true,
      "confirm": false
+    },
+    {
+     "id": "a5",
+     "en": "Visit done or missed",
+     "fr": "Visite faite ou manquée",
+     "icon": "arrow-right",
+     "from": [
+      "PROGRESS"
+     ],
+     "to": "",
+     "by": [
+      "specialist",
+      "nurse"
+     ],
+     "second": false,
+     "reason": false,
+     "confirm": false
     }
    ]
   },
@@ -2870,6 +3034,23 @@ export const SPEC_18:DrawnSpec={
      ],
      "second": false,
      "reason": true,
+     "confirm": false
+    },
+    {
+     "id": "a5",
+     "en": "Visit done or missed",
+     "fr": "Visite faite ou manquée",
+     "icon": "arrow-right",
+     "from": [
+      "PROGRESS"
+     ],
+     "to": "",
+     "by": [
+      "specialist",
+      "nurse"
+     ],
+     "second": false,
+     "reason": false,
      "confirm": false
     }
    ]

@@ -14,6 +14,7 @@ import { ButtonGrid, R, Vb } from './ui';
 
 type Pending = { proceed: () => void } | null;
 
+/** Asks before a page with unsaved words is left. */
 export function useLeaveGuard(dirty: boolean, onPause: () => Promise<void> | void, onDiscard?: () => Promise<void> | void) {
   const navigation = useNavigation();
   const [pending, setPending] = useState<Pending>(null);
@@ -45,6 +46,7 @@ export function useLeaveGuard(dirty: boolean, onPause: () => Promise<void> | voi
   return { dialog, ask, release };
 }
 
+/** The question itself: stay, pause or throw away. */
 function LeaveDialog({ open, onKeep, onPause, onDiscard }: { open: boolean; onKeep: () => void; onPause: () => void; onDiscard: () => void }) {
   const { palette, language } = useA11y();
   const fr = language === 'fr';

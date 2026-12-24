@@ -1,5 +1,6 @@
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {askWithArrivingRights} from "../../../../../lib/identity-and-access/arriving-rights.mjs";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
@@ -60,7 +61,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   catch{/* insurance cannot be asked here: billing keeps the share and marks it as not checked */}
  }
  try{
-  const upstream=await fetch(url,{method,headers,body,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+  const upstream=await askWithArrivingRights(url,()=>({method,headers,body,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)}));
   if(![200,201,400,401,403,404,409,422,503].includes(upstream.status))return send("billing_unavailable",503);
   const raw=await upstream.text();
   if(raw.length>2097152)return send("billing_unavailable",503);

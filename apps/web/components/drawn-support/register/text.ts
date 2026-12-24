@@ -35,7 +35,7 @@ export const R={
   reasonShort:"Reason",
   formClose:"Close",
   attachNote:"Preview only: the file is not stored.",attachStored:"The file is kept on the hospital’s backup server or drive. It is never deleted.",filesUnread:"The files could not be read.",storeNotReady:"The hospital’s backup drive is not connected: files cannot be attached yet.",retracted:"withdrawn",
-  yes:"Yes",no:"No",
+  yes:"Yes",no:"No",patient:"Patient",
   mandatory:"Required",
  },
  fr:{
@@ -71,7 +71,7 @@ export const R={
   reasonShort:"Motif",
   formClose:"Fermer",
   attachNote:"Aperçu seulement : le fichier n’est pas conservé.",attachStored:"Le fichier est conservé sur le serveur ou le disque de sauvegarde de l’hôpital. Il n’est jamais supprimé.",filesUnread:"Les fichiers n’ont pas pu être lus.",storeNotReady:"Le disque de sauvegarde de l’hôpital n’est pas connecté : impossible de joindre un fichier pour l’instant.",retracted:"retiré",
-  yes:"Oui",no:"Non",
+  yes:"Oui",no:"Non",patient:"Patient",
   mandatory:"Obligatoire",
  },
 } as const;

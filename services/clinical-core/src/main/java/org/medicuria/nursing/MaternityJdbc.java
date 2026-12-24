@@ -167,6 +167,10 @@ public final class MaternityJdbc {
   boolean more=found.size()>PAGE;
   Map<String,Object> m=new LinkedHashMap<>();m.put("items",more?found.subList(0,PAGE):found);m.put("truncated",more);return m;
  }
+ /** A list with whether this person may also write, so a page for readers offers no form the service would refuse. */
+ private static Map<String,Object> listFor(TrustedAccessContext a,List<Map<String,Object>> found){
+  Map<String,Object> m=page(found);m.put("mayWrite",a.capabilities().contains("maternity:write"));return m;
+ }
  /** A period of hospital days, both included; null is open. */
  public record Period(LocalDate from,LocalDate to){
   public static final Period ALL=new Period(null,null);
@@ -177,6 +181,7 @@ public final class MaternityJdbc {
 
  // ---------------------------------------------------------------- pregnancies
  private static final String PREG="SELECT p.pregnancy_id AS \"pregnancyId\",p.patient_id AS \"patientId\",p.gravida,p.para,COALESCE(dd.due_date,p.due_date) AS \"dueDate\",COALESCE(bg.blood_group,p.blood_group) AS \"bloodGroup\",p.registered_at AS \"registeredAt\","
+  +"EXISTS (SELECT 1 FROM maternity_labours dl WHERE dl.pregnancy_id=p.pregnancy_id AND dl.state='DELIVERED') AS delivered,"
   +"b.hiv_status AS \"hivStatus\",b.risk AS risk,COALESCE(b.version,0) AS \"backgroundVersion\" FROM maternity_pregnancies p "
   +"LEFT JOIN LATERAL (SELECT x.hiv_status,x.risk,x.version FROM maternity_pregnancy_background x WHERE x.pregnancy_id=p.pregnancy_id ORDER BY x.version DESC LIMIT 1) b ON true "
   // Not known at registration, added later (V1242): the latest version that names it.
@@ -186,7 +191,7 @@ public final class MaternityJdbc {
  public Map<String,Object> pregnancies(TrustedAccessContext a,UUID patient){
   read(a);
   NursingDb.ownPatient(a,patient);
-  return NursingDb.tx(connections.forActor(a),c->page(patient==null
+  return NursingDb.tx(connections.forActor(a),c->listFor(a,patient==null
    ?rows(c,PREG+"ORDER BY p.registered_at DESC LIMIT 201")
    :rows(c,PREG+"WHERE p.patient_id=? ORDER BY p.registered_at DESC LIMIT 201",patient)));
  }
@@ -289,7 +294,7 @@ public final class MaternityJdbc {
  public Map<String,Object> labours(TrustedAccessContext a,String state){
   read(a);
   if(state!=null&&!java.util.Set.of("ACTIVE","DELIVERED","CLOSED").contains(state))throw new Refused("invalid_filter");
-  return NursingDb.tx(connections.forActor(a),c->page(state==null
+  return NursingDb.tx(connections.forActor(a),c->listFor(a,state==null
    ?rows(c,LABOUR+"ORDER BY l.started_at DESC LIMIT 201"):rows(c,LABOUR+"WHERE l.state=? ORDER BY l.started_at DESC LIMIT 201",state)));
  }
  /** Starts a labour for a registered pregnancy. Needs maternity:write. */
@@ -353,16 +358,23 @@ public final class MaternityJdbc {
 
  // ---------------------------------------------------------------- births and newborns
  public record BirthInput(String mode,String outcome,String babySex,long weightGrams,long apgar1,long apgar5,long bloodLossMl,boolean placentaComplete,String perineum,Instant bornAt,boolean lastBaby,boolean additionalBaby){}
+ /** The detail that stands: a change made when the record number was confirmed, if it came after the last birth correction; else that correction. */
+ private static String latest(String corrected,String confirmed,String first){
+  return "CASE WHEN cf.corrected AND cf.confirmed_at>co.corrected_at THEN cf."+confirmed+" ELSE COALESCE(co."+corrected+",cf."+confirmed+","+first+") END";
+ }
  private static final String BIRTH="SELECT b.birth_id AS \"birthId\",b.labour_id AS \"labourId\",b.mother_patient_id AS \"motherPatientId\",b.mode,b.outcome,"
   // The corrected details stand in for the first ones (V1242), then the ones confirmed with the record number; what was first written is kept beside them.
-  +"COALESCE(co.born_at,cf.born_at,b.born_at) AS \"bornAt\",COALESCE(co.baby_sex,cf.sex,b.baby_sex) AS \"babySex\",COALESCE(co.weight_grams,cf.weight_grams,b.weight_grams) AS \"weightGrams\","
+  +""+latest("born_at","born_at","b.born_at")+" AS \"bornAt\","+latest("baby_sex","sex","b.baby_sex")+" AS \"babySex\","+latest("weight_grams","weight_grams","b.weight_grams")+" AS \"weightGrams\","
   +"b.born_at AS \"firstBornAt\",b.baby_sex AS \"firstBabySex\",b.weight_grams AS \"firstWeightGrams\",co.corrected_at AS \"correctedAt\",co.reason AS \"correctionReason\",cf.baby_name AS \"babyName\","
   +"b.baby_number AS \"babyNumber\",b.last_baby AS \"lastBaby\",COALESCE(b.written_at,b.born_at) AS \"writtenAt\",n.patient_id AS \"babyPatientId\","
   +"b.apgar1,b.apgar5,b.blood_loss_ml AS \"bloodLossMl\",b.placenta_complete AS \"placentaComplete\",b.perineum,"
   +"n.newborn_id AS \"newbornId\",n.record_no AS \"babyRecordNo\",(x.birth_id IS NOT NULL) AS notified,x.notified_at AS \"notifiedAt\","
-  +"b.recorded_by AS \"recordedBy\",ma.mother_alert AS \"motherAlert\",ma.blood_loss_alert_ml AS \"bloodLossAlertMl\" FROM maternity_births b "
+  +"b.recorded_by AS \"recordedBy\",ma.mother_alert AS \"motherAlert\",ma.blood_loss_alert_ml AS \"bloodLossAlertMl\",lc.checked_at AS \"lastCheckAt\",lc.alert AS \"lastCheckAlert\" FROM maternity_births b "
   +"LEFT JOIN maternity_newborns n ON n.birth_id=b.birth_id LEFT JOIN maternity_birth_notifications x ON x.birth_id=b.birth_id "
   +"LEFT JOIN maternity_birth_alerts ma ON ma.birth_id=b.birth_id "
+  // The mother's last measured check, whichever twin it was written under: it says whether she still needs a look. One without a pressure clears nothing.
+  +"LEFT JOIN LATERAL (SELECT pc.checked_at,pc.alert FROM maternity_postnatal_checks pc JOIN maternity_births sb ON sb.birth_id=pc.birth_id "
+  +"WHERE sb.labour_id=b.labour_id AND (pc.alert OR pc.systolic IS NOT NULL) ORDER BY pc.checked_at DESC LIMIT 1) lc ON true "
   +"LEFT JOIN maternity_newborn_confirmations cf ON cf.newborn_id=n.newborn_id "
   +"LEFT JOIN LATERAL (SELECT k.born_at,k.baby_sex,k.weight_grams,k.corrected_at,k.reason FROM maternity_birth_corrections k WHERE k.birth_id=b.birth_id ORDER BY k.corrected_at DESC LIMIT 1) co ON true ";
  /** Adds the baby's hospital record number to rows that name the baby's patient record. */
@@ -378,10 +390,10 @@ public final class MaternityJdbc {
  /** The births of one mother, newest first, for the timeline of her record. */
  public Map<String,Object> birthsOf(TrustedAccessContext a,UUID mother){
   read(a);NursingDb.ownPatient(a,mother);
-  return NursingDb.tx(connections.forActor(a),c->page(withPatientNumber(c,rows(c,BIRTH+"WHERE b.mother_patient_id=? ORDER BY b.born_at DESC LIMIT 201",mother))));
+  return NursingDb.tx(connections.forActor(a),c->listFor(a,withPatientNumber(c,rows(c,BIRTH+"WHERE b.mother_patient_id=? ORDER BY b.born_at DESC LIMIT 201",mother))));
  }
  public Map<String,Object> births(TrustedAccessContext a,Period period){
-  read(a);return NursingDb.tx(connections.forActor(a),c->page(withPatientNumber(c,rows(c,BIRTH+"WHERE b.born_at>=? AND b.born_at<? ORDER BY b.born_at DESC LIMIT 201",period.start(a),period.end(a)))));
+  read(a);return NursingDb.tx(connections.forActor(a),c->listFor(a,withPatientNumber(c,rows(c,BIRTH+"WHERE b.born_at>=? AND b.born_at<? ORDER BY b.born_at DESC LIMIT 201",period.start(a),period.end(a)))));
  }
  /**
   * Records the birth of one baby. Needs maternity:write. The last baby closes the labour; a twin found later needs additionalBaby.
@@ -484,12 +496,12 @@ public final class MaternityJdbc {
  }
  private static final String NEWBORN="SELECT n.newborn_id AS \"newbornId\",n.birth_id AS \"birthId\",n.record_no AS \"babyRecordNo\",n.born_at AS \"bornAt\",n.sex,n.weight_grams AS \"weightGrams\","
   +"b.mother_patient_id AS \"motherPatientId\",b.baby_number AS \"babyNumber\",n.patient_id AS \"babyPatientId\",n.registered_by AS \"registeredBy\",t.checked_at AS \"tagCheckedAt\",t.mother_checked AS \"motherChecked\",t.tag_applied AS \"tagApplied\",t.checked_by AS \"tagCheckedBy\","
-  +"cf.confirmed_at AS \"confirmedAt\",cf.confirmed_by AS \"confirmedBy\",cf.corrected,cf.baby_name AS \"babyName\",COALESCE(co.born_at,cf.born_at) AS \"confirmedBornAt\",COALESCE(co.baby_sex,cf.sex) AS \"confirmedSex\",COALESCE(co.weight_grams,cf.weight_grams) AS \"confirmedWeightGrams\" FROM maternity_newborns n "
+  +"cf.confirmed_at AS \"confirmedAt\",cf.confirmed_by AS \"confirmedBy\",cf.corrected,cf.baby_name AS \"babyName\","+latest("born_at","born_at","NULL")+" AS \"confirmedBornAt\","+latest("baby_sex","sex","NULL")+" AS \"confirmedSex\","+latest("weight_grams","weight_grams","NULL")+" AS \"confirmedWeightGrams\" FROM maternity_newborns n "
   +"JOIN maternity_births b ON b.birth_id=n.birth_id LEFT JOIN LATERAL (SELECT y.check_id,y.checked_at,y.mother_checked,y.tag_applied,y.checked_by FROM maternity_newborn_tag_checks y WHERE y.newborn_id=n.newborn_id ORDER BY y.checked_at DESC LIMIT 1) t ON true "
   +"LEFT JOIN maternity_newborn_confirmations cf ON cf.newborn_id=n.newborn_id "
-  +"LEFT JOIN LATERAL (SELECT k.born_at,k.baby_sex,k.weight_grams FROM maternity_birth_corrections k WHERE k.birth_id=n.birth_id ORDER BY k.corrected_at DESC LIMIT 1) co ON true ";
+  +"LEFT JOIN LATERAL (SELECT k.born_at,k.baby_sex,k.weight_grams,k.corrected_at FROM maternity_birth_corrections k WHERE k.birth_id=n.birth_id ORDER BY k.corrected_at DESC LIMIT 1) co ON true ";
  public Map<String,Object> newborns(TrustedAccessContext a,Period period){
-  read(a);return NursingDb.tx(connections.forActor(a),c->page(withPatientNumber(c,rows(c,NEWBORN+"WHERE n.born_at>=? AND n.born_at<? ORDER BY n.born_at DESC LIMIT 201",period.start(a),period.end(a)))));
+  read(a);return NursingDb.tx(connections.forActor(a),c->listFor(a,withPatientNumber(c,rows(c,NEWBORN+"WHERE n.born_at>=? AND n.born_at<? ORDER BY n.born_at DESC LIMIT 201",period.start(a),period.end(a)))));
  }
  /** Records the identity check of a newborn against the mother, and whether the tag is on. Needs maternity:write. Each check is a new row. */
  public Result tagCheck(TrustedAccessContext a,UUID command,UUID newborn,boolean motherChecked,boolean tagApplied,Instant now){
@@ -524,7 +536,7 @@ public final class MaternityJdbc {
    return new Result(one(c,LABOUR+"WHERE l.labour_id=?",labour),false);
   });
  }
- /** Withdraws the call in force: it leaves the theatre list. Theatre ends its own waiting request, so the operation is stood down by a person who knows. */
+ /** Withdraws the call in force: it leaves the theatre list, and the relay closes theatre's waiting request. An operation already booked stays until theatre cancels it. */
  public Result withdrawCaesarean(TrustedAccessContext a,UUID command,UUID labour,String reason,Instant now){
   NursingDb.need(a,"maternity:write");
   String why=MaternityRules.requiredNote(reason,1000);
@@ -737,6 +749,9 @@ public final class MaternityJdbc {
    try(PreparedStatement s=ps(c,"SELECT check_id FROM maternity_newborn_tag_checks WHERE newborn_id=? ORDER BY checked_at DESC LIMIT 1",newborn);ResultSet r=s.executeQuery()){r.next();tagId=r.getObject(1,UUID.class);}
    NewbornSettings ns=newbornSettings(c,a);
    if(!MaternityRules.secondPersonOk(a.actorId(),tagBy,ns.singlePersonAllowed()))throw new Refused("second_person_required");
+   // An older page still sends the birth as first written: refused, so that the correction is not undone unseen.
+   if(nb.get("confirmedBornAt") instanceof String fixed&&MaternityRules.staleNewborn(in.bornAt(),sex,w,Instant.parse((String)nb.get("bornAt")),(String)nb.get("sex"),((Number)nb.get("weightGrams")).longValue(),
+     Instant.parse(fixed),(String)nb.get("confirmedSex"),((Number)nb.get("confirmedWeightGrams")).longValue()))throw new Refused("version_conflict");
    boolean corrected=!(Instant.parse((String)nb.get("bornAt")).equals(in.bornAt())&&sex.equals(nb.get("sex"))&&((Number)nb.get("weightGrams")).intValue()==w);
    UUID id=UUID.randomUUID();
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_newborn_confirmations (tenant_id,facility_id,confirmation_id,command_id,newborn_id,tag_check_id,tag_checked_by,born_at,sex,weight_grams,baby_name,corrected,reason_code,settings_version,single_person_allowed,confirmed_by,confirmed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",

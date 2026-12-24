@@ -1,3 +1,4 @@
+/** Scan a printed patient access card, so its holder joins the triage list. */
 import React, { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
@@ -5,12 +6,12 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { AppText, Badge, Button, Card, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space, type } from '../../src/theme';
-import { Field, useAnnounce } from '../../src/g7/ui';
-import { newIdempotencyKey } from '../../src/g5/api';
+import { Field, useAnnounce } from '../../src/console/ui';
+import { newIdempotencyKey } from '../../src/triage/api';
 import { normaliseCardCode, redeemAccessCard, type AccessCardRedemption } from '../../src/accessCard/api';
 import { useT } from '../../src/i18n/accessCard';
 import { NotInMedicuria } from '../../src/medicuria/gateway';
-import { errMsg } from '../../src/g4/ui';
+import { errMsg } from '../../src/components/ErrorCard';
 
 /** Nurse: scan a printed patient access card → the holder joins the triage worklist (POST /access-cards/{code}/redeem). */
 export default function AccessCardScan() {

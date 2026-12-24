@@ -13,3 +13,4 @@ SchedulingStatisticsIntegrationTest
 FollowUpIntegrationTest
 SchedulingReceptionFieldsIntegrationTest
 SchedulingReceptionPublishSettingIntegrationTest
+StaffGapsIntegrationTest

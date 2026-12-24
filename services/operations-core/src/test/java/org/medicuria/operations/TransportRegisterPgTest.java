@@ -42,6 +42,23 @@ final class TransportRegisterPgTest {
   assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='REGISTER_TREQUEST_A0'",Integer.class,cell));
  }
 
+ /** A ward asks for an ambulance with m25:request: it sees and opens its own requests only, and takes no dispatcher's step. */
+ @Test void aWardAsksForTransportAndSeesOnlyItsOwnRequests(){
+  ready();var s=svc();var asker=as(ward,"m25:request");
+  Map<String,String> f=Map.of("f1","Ward B","f2","Regional hospital","f3","Oxygen","f4","14:30","f5","Nurse on ward B");
+  UUID mine=id(s.create(asker,new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trequest",f,null)));
+  UUID other=id(s.create(as(dispatcher,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trequest",f,null)));
+  assertEquals(List.of(mine.toString()),s.list(asker,"trequest",50).stream().map(r->r.get("id")).toList());
+  assertEquals(2,s.list(as(dispatcher,ALL),"trequest",50).size());
+  assertEquals("Oxygen",((Map<?,?>)s.get(asker,mine).get("fields")).get("f3"));
+  assertEquals("not_found",code(()->s.get(asker,other)));
+  assertEquals("not_found",code(()->s.steps(asker,other)));
+  assertEquals("capability_denied",code(()->s.list(asker,"trips",50)));
+  assertEquals("capability_denied",code(()->s.create(asker,new TransportRegisterService.CreateRequest(UUID.randomUUID(),"assign",Map.of("f0","1","f1","LT 1","f2","c","f3","r","f4","s"),null))));
+  assertEquals("capability_denied",code(()->s.step(asker,mine,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a0",null))));
+  assertEquals("capability_denied",code(()->s.list(as(ward,"m23:read"),"trequest",50)));
+ }
+
  /** The payment is asked with "urgent" unless the request says that the trip is no emergency. */
  @Test void onlyATripThatIsNoEmergencyAsksForThePayment(){
   ready();var s=svc();List<Boolean> urgent=new ArrayList<>();

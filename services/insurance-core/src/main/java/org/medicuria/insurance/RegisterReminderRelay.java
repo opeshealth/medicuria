@@ -30,9 +30,10 @@ public final class RegisterReminderRelay{
  @FunctionalInterface public interface Inbox{Answer post(UUID facility,Map<String,Object> body,UUID key)throws IOException;}
  private record Work(UUID id,UUID caseId,int attempts,UUID lease){}
  private static final System.Logger LOG=System.getLogger(RegisterReminderRelay.class.getName());
- private final InsuranceStore store;private final InsuranceRegisterStore registers;private final JdbcTemplate jdbc;private final Inbox inbox;private final Settings settings;private final Clock clock;
+ private final InsuranceStore store;private final InsuranceRegisterStore registers;private final JdbcTemplate jdbc;private final Inbox inbox;private final Settings settings;private final Clock clock;private final RegisterFaults faults;
  public RegisterReminderRelay(InsuranceStore store,InsuranceRegisterStore registers,JdbcTemplate jdbc,Inbox inbox,Settings settings,Clock clock){
   this.store=store;this.registers=registers;this.jdbc=jdbc;this.inbox=inbox;this.settings=settings;this.clock=clock;
+  this.faults=new RegisterFaults(store,jdbc,inbox,settings.serviceActor(),clock);
  }
  private Actor actor(Scope s){return new Actor(settings.serviceActor(),s.cell(),s.facility(),Set.of());}
  private static Timestamp ts(Instant i){return Timestamp.from(i);}
@@ -41,10 +42,17 @@ public final class RegisterReminderRelay{
   return Map.of("recordType","MESSAGE","commandId",id.toString(),"fields",Map.of("title","Chase the payer / Relancer l\u2019assureur","recipientRef","role:INSURANCE_OFFICER",
    "templateRef",TEMPLATE,"channel","internal","severity","NORMAL","escalationRef","m20:register/"+caseId));
  }
+ /**
+  * True for an answer that says no to this request. No right yet (401, 403), too slow (408) or too many (429) says nothing about the request: it is tried
+  * again without using up an attempt, because an administrator repairs it.
+  */
+ static boolean refused(Answer a){return a!=null&&a.status()>=400&&a.status()<500&&!Set.of(401,403,408,429).contains(a.status());}
  /** One round: raise, then deliver. Returns the reminders delivered. A facility that fails is logged and does not stop the others. */
  public int runOnce(){
   int delivered=0;
   for(Scope s:settings.scopes()){
+   // The same round tries the insurer shares that billing could not take when their claims were sent.
+   try{store.retryShares(actor(s),settings.retry());}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m20 insurer shares not retried for facility "+s.facility()+": "+e.getClass().getSimpleName());}
    try{registers.raiseReminders(actor(s));}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m20 reminders not raised for facility "+s.facility()+": "+e.getClass().getSimpleName());continue;}
    List<Work> work;
    try{work=lease(s);}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m20 reminders not read for facility "+s.facility()+": "+e.getClass().getSimpleName());continue;}
@@ -52,11 +60,12 @@ public final class RegisterReminderRelay{
     Answer a;
     try{a=inbox.post(s.facility(),message(w.id(),w.caseId()),w.id());}catch(IOException|RuntimeException e){a=null;}
     if(a!=null&&(a.status()==201||a.status()==200||(a.status()==409&&"idempotency_result_superseded".equals(a.error())))){if(finish(s,w,"DELIVERED",null))delivered++;continue;}
-    boolean refused=a!=null&&a.status()>=400&&a.status()<500;
-    String code=a==null?"M37_UNAVAILABLE":refused?"M37_REFUSED_"+a.status():"M37_UNAVAILABLE";
+    boolean refused=refused(a);
+    String code=a!=null&&a.status()>=400&&a.status()<500?"M37_REFUSED_"+a.status():"M37_UNAVAILABLE";
     if(refused&&w.attempts()+1>=settings.maxAttempts())finish(s,w,"DEAD_LETTERED",code);
     else retry(s,w,code,refused);
    }
+   try{faults.look(s);}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m20 refused reminders not told for facility "+s.facility()+": "+e.getClass().getSimpleName());}
   }
   return delivered;
  }

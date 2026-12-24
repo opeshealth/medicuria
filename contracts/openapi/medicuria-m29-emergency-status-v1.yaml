@@ -1,0 +1,90 @@
+openapi: 3.1.0
+info:
+  title: M29 emergency status and casualty list
+  version: 1.0.0
+  description: >-
+    The emergency status of the hospital (normal, major incident alert, mass casualty) and the casualty list of one declaration. Cell and facility
+    come from the verified token. Every change of level is told to the staff in the internal inbox (M37) in the same transaction; who is told is the
+    setting emergency_status_audience. Nothing is sent outside the hospital.
+servers:
+  - url: /api/v1/operations
+paths:
+  /M29/emergency-status:
+    get:
+      operationId: readEmergencyStatus
+      x-module: M29
+      responses:
+        "200": {description: The status now, content: {application/json: {schema: {$ref: "#/components/schemas/Status"}}}}
+    post:
+      operationId: changeEmergencyStatus
+      x-module: M29
+      x-permission: [m29:emergency_declare, m29:emergency_start]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, level, expectedVersion, reason]
+              properties:
+                commandId: {type: string, format: uuid, description: One per intent; a repeat gives the first answer and tells nobody twice}
+                level: {$ref: "#/components/schemas/Level"}
+                expectedVersion: {type: integer, minimum: 0}
+                reason: {type: string, minLength: 5, maxLength: 300}
+                kind: {type: string}
+                incident: {type: string}
+                location: {type: string}
+                expectedCasualties: {type: integer, minimum: 0}
+      responses:
+        "200":
+          description: The new status
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/Status"}
+                  - type: object
+                    properties:
+                      told: {type: integer, minimum: 0, description: How many people have the message; 0 when the level did not change or nobody could be told}
+        "403": {description: Permission denied}
+        "409": {description: The status changed since it was read}
+  /M29/casualties:
+    get:
+      operationId: listCasualties
+      x-module: M29
+      x-permission: [m29:casualty_read, m29:casualty_record, m29:emergency_declare]
+      parameters:
+        - {name: incident, in: query, required: false, schema: {type: integer, minimum: 1}, description: incidentId of a declaration in the history; the active one when absent}
+      responses:
+        "200":
+          description: Casualties of one declaration
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [activeIncident, incidentVersion, casualties, byTriageTag, byDisposition, canRecord, canIdentify]
+                properties:
+                  activeIncident: {type: integer, minimum: 0}
+                  incidentVersion: {type: integer, minimum: 0}
+                  casualties: {type: array, items: {type: object}}
+                  byTriageTag: {type: object, additionalProperties: {type: integer}}
+                  byDisposition: {type: object, additionalProperties: {type: integer}}
+                  canRecord: {type: boolean, description: The declaration is active and the caller records casualties}
+                  canIdentify: {type: boolean, description: "The caller may still send IDENTIFY and DESCRIBE, also after the stand-down; every other step is refused then (409 incident_closed)"}
+        "403": {description: Permission denied}
+components:
+  schemas:
+    Level: {type: string, enum: [NORMAL, ALERT, MASS_CASUALTY]}
+    Status:
+      type: object
+      required: [level, version, canDeclare]
+      properties:
+        level: {$ref: "#/components/schemas/Level"}
+        version: {type: integer, minimum: 0}
+        canDeclare: {type: boolean}
+        incidentId: {type: integer, description: Kept from the declaration to the stand-down}
+        kind: {type: string}
+        incident: {type: string}
+        location: {type: string}
+        expectedCasualties: {type: integer}

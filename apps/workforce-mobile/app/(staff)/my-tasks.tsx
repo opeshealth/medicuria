@@ -1,9 +1,10 @@
+/** The nursing tasks given to the person signed in. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView } from 'react-native';
 import { AppText, Badge, ListRow, RowAction, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { Choices, Field } from '../../src/g5/ui';
+import { Choices, Field } from '../../src/triage/ui';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { getMyTasks, NURSING_REASONS, performTask, taskNotDone, type NursingTask } from '../../src/ward/api';
 import { maybeRecorded } from '../../src/ward/answers';

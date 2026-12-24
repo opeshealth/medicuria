@@ -8,9 +8,8 @@ import { AccessibilityInfo, View } from 'react-native';
 import { router } from 'expo-router';
 import { AppText, Badge, Button, CriticalAlert, ListRow, StateView } from '../components';
 import { space } from '../theme';
-import { Choices, Field } from '../g5/ui';
-import { hhmm } from '../g6/ui';
-import { featureReady } from '../medicuria/features';
+import { Choices, Field } from '../triage/ui';
+import { hhmm } from '../orders/ui';
 import { staffDirectory, type DirectoryRow } from '../self/api';
 import { useSession } from '../shell/session';
 import { useA11y } from '../a11y/A11yProvider';
@@ -54,7 +53,6 @@ export function BenchSection() {
   }, [t, perms]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); const i = setInterval(load, 30_000); return () => clearInterval(i); }, [load]);
-  if (!featureReady('labBenchSpecimens')) return null;
   const prio = (p: string) => (p === 'ROUTINE' ? null : t.priorities[p] ?? words(p));
   return (
     <View style={{ gap: space(2) }}>
@@ -98,7 +96,7 @@ export function CriticalList() {
   }, [t, language]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); const i = setInterval(load, 30_000); return () => clearInterval(i); }, [load]);
-  const canAttempt = perms.includes(P.labCriticalCall) && featureReady('labCritical');
+  const canAttempt = perms.includes(P.labCriticalCall);
   return (
     <View style={{ gap: space(3) }}>
       <AppText variant="title" accessibilityRole="header">{t.critical} · {rows?.length ?? '…'}</AppText>
@@ -119,6 +117,7 @@ export function CriticalList() {
   );
 }
 
+/** Record a call about a dangerous result. */
 function AttemptForm({ t, n, onDone }: { t: LabStrings; n: CriticalNotice; onDone: () => void }) {
   const [method, setMethod] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<string | null>(null);
@@ -152,13 +151,13 @@ function AttemptForm({ t, n, onDone }: { t: LabStrings; n: CriticalNotice; onDon
   };
   return (
     <View style={{ gap: space(2) }}>
-      <AppText variant="headline" accessibilityRole="header">{t.attempt}</AppText>
+      <AppText variant="headline" accessibilityRole="header">{t.attemptTitle}</AppText>
       <Choices<string> label={t.method} value={method ? [method] : []} onChange={(v) => setMethod(v[0] ?? null)} options={ATTEMPT_METHODS.map((m) => ({ value: m, label: t.methods[m] }))} />
       <Choices<string> label={t.outcome} value={outcome ? [outcome] : []} onChange={(v) => setOutcome(v[0] ?? null)} options={ATTEMPT_OUTCOMES.map((m) => ({ value: m, label: t.outcomes[m] }))} />
       {asks ? <Field label={t.reachedId} value={term} onChange={(v) => { setTerm(v); setReached(''); }} /> : null}
       {asks && people.length ? <Choices<string> label={t.reachedId} value={reached ? [reached] : []} onChange={(v) => setReached(v[0] ?? '')} options={people} /> : null}
       {msg ? <AppText accessibilityRole={msg.ok ? undefined : 'alert'} weight="semibold">{msg.text}</AppText> : null}
-      <Button label={cmd.pending ? t.resume : t.attempt} loading={cmd.busy} onPress={submit} />
+      <Button note={cmd.pending ? t.resume : null} label={cmd.pending ? t.sendAgain : t.attempt} loading={cmd.busy} onPress={submit} />
     </View>
   );
 }

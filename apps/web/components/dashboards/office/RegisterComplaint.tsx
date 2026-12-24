@@ -2,17 +2,17 @@
 /** A complaint of a patient, a relative or a visitor, written down at the desk (governance service). The director's office assigns and answers it. */
 import {useRef,useState} from "react";
 import {MessageSquareWarning,Save} from "lucide-react";
-import {govPost} from "../../analytics/director/DirectorWorkspace";
+import {govPost} from "../../analytics/director/shared";
 import {uuidV4} from "../../../lib/uuid";
 import {InFrontDialog} from "../kit";
 const texts={
- en:{open:"Register a complaint",from:"Who complains",subject:"In one line",detail:"What the person says",save:"Save",saving:"Saving…",saved:"Complaint registered. The director’s office sees it.",need:"Write the subject and what the person says.",failed:"The complaint was not saved. Try again; it is never saved twice.",
+ en:{open:"Register a complaint",from:"Who complains",subject:"In one line",detail:"What the person says",save:"Save",saving:"Saving…",saved:"Complaint registered. The director’s office sees it.",need:"Write the subject and what the person says.",refused:"Your account may not register a complaint. Tell the administrator.",failed:"The complaint was not saved. Try again; it is never saved twice.",
   sources:{PATIENT:"Patient",FAMILY:"Family",VISITOR:"Visitor",STAFF:"Staff",OTHER:"Other"}},
- fr:{open:"Enregistrer une réclamation",from:"Qui réclame",subject:"En une ligne",detail:"Ce que dit la personne",save:"Enregistrer",saving:"Enregistrement…",saved:"Réclamation enregistrée. La direction la voit.",need:"Écrivez l’objet et ce que dit la personne.",failed:"La réclamation n’a pas été enregistrée. Réessayez ; elle n’est jamais enregistrée deux fois.",
+ fr:{open:"Enregistrer une réclamation",from:"Qui réclame",subject:"En une ligne",detail:"Ce que dit la personne",save:"Enregistrer",saving:"Enregistrement…",saved:"Réclamation enregistrée. La direction la voit.",need:"Écrivez l’objet et ce que dit la personne.",refused:"Votre compte ne peut pas enregistrer de réclamation. Prévenez l’administrateur.",failed:"La réclamation n’a pas été enregistrée. Réessayez ; elle n’est jamais enregistrée deux fois.",
   sources:{PATIENT:"Patient",FAMILY:"Famille",VISITOR:"Visiteur",STAFF:"Personnel",OTHER:"Autre"}}
 } as const;
 export function RegisterComplaint({lang,onSaved}:{lang:"en"|"fr";onSaved?:()=>void}){
- const t=texts[lang],[open,setOpen]=useState(false),[source,setSource]=useState<keyof typeof t.sources>("PATIENT"),[subject,setSubject]=useState(""),[detail,setDetail]=useState(""),[busy,setBusy]=useState(false),[said,setSaid]=useState<"saved"|"need"|"failed"|null>(null);
+ const t=texts[lang],[open,setOpen]=useState(false),[source,setSource]=useState<keyof typeof t.sources>("PATIENT"),[subject,setSubject]=useState(""),[detail,setDetail]=useState(""),[busy,setBusy]=useState(false),[said,setSaid]=useState<"saved"|"need"|"refused"|"failed"|null>(null);
  const intent=useRef<{key:string;id:string}|null>(null);
  const save=async()=>{
   if(busy)return;
@@ -21,7 +21,7 @@ export function RegisterComplaint({lang,onSaved}:{lang:"en"|"fr";onSaved?:()=>vo
   if(intent.current?.key!==key)intent.current={key,id:uuidV4()};
   setBusy(true);setSaid(null);
   try{const refused=await govPost("complaints",body,intent.current.id);
-   if(refused){setSaid("failed");return;}
+   if(refused){setSaid(refused==="permission_denied"||refused==="forbidden"?"refused":"failed");return;}
    intent.current=null;setSubject("");setDetail("");setSaid("saved");onSaved?.();
   }finally{setBusy(false);}
  };

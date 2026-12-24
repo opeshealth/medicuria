@@ -17,6 +17,10 @@ const GET_ROUTES = [
   "appointments/day",
   // The doctor's clinic diary (V568): appointments and free slots of the clinic the viewer staffs, or of one resource.
   "appointments/diary",
+  // Booked appointments whose doctor is away or whose shift was taken back (V573).
+  "appointments/without-staff",
+  // What a record still holds before a merge closes it: numbers only (m02:merge_check).
+  `merge-check/${UUID}`,
   `appointments/${UUID}`,
   `appointments/${UUID}/links`,
   `appointments/${UUID}/history`,
@@ -98,7 +102,8 @@ const instantOk = (v: string) =>
 const rules: Record<string, Record<string, (v: string) => boolean>> = {
   list: {limit: limitOk},
   // patient: one patient's appointments (reception documents page, appointment slip); a UUID only. The server ignores it on other pages' tables.
-  page: {limit: limitOk, after: (v) => /^[A-Za-z0-9_-]{20,120}$/.test(v), patient: (v) => re(UUID).test(v)},
+  // from/to: the appointments, or the clinic slots, that start in a window, the earliest first.
+  page: {from: instantOk, to: instantOk, limit: limitOk, after: (v) => /^[A-Za-z0-9_-]{20,120}$/.test(v), patient: (v) => re(UUID).test(v)},
   availability: {from: instantOk, to: instantOk, limit: limitOk},
   day: {from: instantOk, to: instantOk, limit: limitOk},
   diary: {from: instantOk, to: instantOk, resourceId: (v) => re(UUID).test(v)},
@@ -118,6 +123,7 @@ function kindOf(route: string): string | null {
   if (route==="appointments/diary") return "diary";
   if (history.test(route)) return "history";
   if (route === "follow-ups") return "followUps";
+  if (route === "appointments/without-staff" || re(`merge-check/${UUID}`).test(route)) return "none";
   if (single.test(route) || links.test(route) || route === "facility/settings" || route === "reception-publish-settings") return "none";
   return null;
 }
@@ -143,7 +149,10 @@ export function scopedQuery(route: string, q: URLSearchParams): URLSearchParams 
     const from = Date.parse(copy.get("from")!), to = Date.parse(copy.get("to")!);
     if (!(to > from) || to - from > DIARY_WINDOW_MAX_MS) return null;
   }
-  if (kind === "day" || kind === "availability" || kind === "roster") {
+  if (kind === "page" && (copy.has("from") || copy.has("to"))) {
+    if (!copy.has("from") || !copy.has("to") || !/^(?:appointments|slots)\//.test(route)) return null;
+  }
+  if ((kind === "page" && copy.has("from")) || kind === "day" || kind === "availability" || kind === "roster") {
     const from = Date.parse(copy.get("from")!), to = Date.parse(copy.get("to")!);
     // A day window: the end after the start, and no wider than 31 days.
     if (!(to > from) || to - from > DAY_WINDOW_MAX_MS) return null;

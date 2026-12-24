@@ -182,7 +182,7 @@ public final class StockOfficeApi {
  }
  @PostMapping("/disposals/{disposalId}/decision")
  public Map<String, Object> disposalDecision(@PathVariable UUID disposalId, @RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {
-  return service.decideDisposal(actor(jwt), disposalId, Boolean.TRUE.equals(body.get("accept")), command(body));
+  return service.decideDisposal(actor(jwt), disposalId, Boolean.TRUE.equals(body.get("accept")), body.get("note") instanceof String s ? s : null, command(body));
  }
  @PostMapping("/disposals/{disposalId}/complete")
  public Map<String, Object> completeDisposal(@PathVariable UUID disposalId, @RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {

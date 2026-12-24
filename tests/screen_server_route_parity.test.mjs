@@ -225,7 +225,7 @@ const REFUSED_AND_NOT_SERVED={
 /** Texts the reader puts together that the screen never sends: two choices that exclude each other are read one by one. Same key. */
 const NEVER_SENT={
  "address billing-and-cashier GET print/templates/page":"only the charge codes are read by page (Setup.tsx, long)",
- "address hr GET runs/none":"the read is switched off when there is no pay run (DirectorWorkspace.tsx)",
+ "address hr GET runs/none":"the read is switched off when there is no pay run (director/data.tsx)",
  "address nursing POST my-department-tasks":"only the head of a department can add a task, at departments/{id}/tasks (DepartmentTasks.tsx, leads)",
  ...Object.fromEntries(["appointments","resources","slots"].flatMap(t=>["accept","expire","offer"].map(a=>
   ["address scheduling POST "+t+"/{}/"+a,"these three steps are shown on the waiting list only (SchedulingWorkbench.tsx)"]))),

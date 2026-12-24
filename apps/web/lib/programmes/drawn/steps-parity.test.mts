@@ -19,12 +19,12 @@ test("parity 12-19: existing programme commands take the drawn steps, in the dra
  assert.equal(CONNECTORS.connect.steps!.a2.path(it("connect",{status:"ACTIVE"})),"connection/x1/stop");
  assert.equal(CONNECTORS.policy.steps!.a0.path(it("policy",{status:"ACTIVE"})),"policies/x1/stop");
 });
-test("parity V102: drawn steps on lookup, UHC, exchange and outside reports; Send is held for the owner",()=>{
+test("parity V102: drawn steps on lookup, UHC, exchange and outside reports; a verified report is ready, not sent",()=>{
  for(const s of ["lookup","enrol","support","recon","decisions","idsr","mreport","notify","expend"])assert.match(CONNECTORS[s].read.path,new RegExp("^drawn/"+s+"\\?"));
  const n=CONNECTORS.idsr.read.row({id:"r1",drawnStatus:"PENDING",drawnVersion:1,revisions:[]});
  assert.equal(CONNECTORS.idsr.steps!.a1.when!(n),true);assert.equal(CONNECTORS.idsr.steps!.a1.path(n),"drawn/idsr/r1/a1");
  const h=CONNECTORS.idsr.read.row({id:"r1",drawnStatus:"PENDING_OWNER_APPROVAL",drawnVersion:2,revisions:[]});
- assert.equal(h.st,"HELD");assert.equal(CONNECTORS.idsr.steps!.a2.when!(h),false);
+ assert.equal(h.st,"READY");assert.equal(CONNECTORS.idsr.steps!.a2.when!(h),false);
  assert.equal(CONNECTORS.support.read.row({id:"s1"}).st,"PENDING");assert.equal(CONNECTORS.recon.read.row({id:"c1"}).st,"OPEN");
 });
 
@@ -38,7 +38,7 @@ test("parity V103: keyed steps name the row by its key; policy Resume and mappin
  assert.equal(a0.when!(c),true);assert.equal(a0.path(c),"keyed/commodity/a0");assert.ok(allowed("POST","keyed/commodity/a0"));
  assert.deepEqual(a0.body({why:"stock low"},c),{key:"ACT",expectedVersion:0,reason:"stock low"});
  const held=CONNECTORS.access.read.row({period:"2026-11",drawnKey:"2026-11",drawnStatus:"PENDING_OWNER_APPROVAL",drawnVersion:2});
- assert.equal(held.st,"HELD");assert.equal(CONNECTORS.access.steps!.a2.when!(held),false);
+ assert.equal(held.st,"READY");assert.equal(CONNECTORS.access.steps!.a2.when!(held),false);
  const p=it("policy",{status:"RETIRED"});
  assert.equal(CONNECTORS.policy.steps!.a1.path(p),"policies/x1/resume");assert.equal(CONNECTORS.policy.steps!.a1.body({},p),null);assert.ok(allowed("POST","policies/0b0c8a5e-1111-4222-8333-944455556666/resume"));
  const m=it("maps",{status:"ACTIVE"});assert.equal(CONNECTORS.maps.steps!.a0.path(m),"mappings/x1/revision");

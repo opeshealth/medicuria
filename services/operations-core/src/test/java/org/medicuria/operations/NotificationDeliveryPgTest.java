@@ -329,9 +329,10 @@ final class NotificationDeliveryPgTest {
  private List<String> actions(UUID id){return admin().queryForList("SELECT action FROM medicuria_operations.audit_events WHERE item_id=? ORDER BY occurred_at,event_id",String.class,id);}
 
  @Test void twoDispatcherInstancesAndARestartShareOneFacilityLimit()throws Exception{
-  ready();activeTemplate(new Rig(null),"tpl-ops","Ops alert ref {{reference}}");freshMinute();
+  ready();activeTemplate(new Rig(null),"tpl-ops","Ops alert ref {{reference}}");
   List<UUID> sent=Collections.synchronizedList(new ArrayList<>());
   for(int i=0;i<30;i++)job(facility,"r-"+UUID.randomUUID(),"HIGH");
+  freshMinute(); // only now: on a slow machine the thirty rows alone could use up the minute, and a new minute rightly allows ten more
   var one=instance(100,10,100,sent);var two=instance(100,10,100,sent);
   var pool=Executors.newFixedThreadPool(2);
   try{
@@ -429,8 +430,8 @@ final class NotificationDeliveryPgTest {
  @Test void oneProviderAccountIsSharedByFacilitiesAndProcessesWithAllocations()throws Exception{
   ready();UUID f2=UUID.randomUUID();List<UUID> sent=Collections.synchronizedList(new ArrayList<>());
   for(UUID f:List.of(facility,f2)){var rig=new Rig(null);int v=rig.svc.registerTemplate(actor(maker,cell,f),"tpl-ops","en","Ops alert ref {{reference}}");rig.svc.activateTemplate(actor(checker,cell,f),"tpl-ops","en",v);}
-  freshMinute();
   for(int i=0;i<20;i++){job(facility,"r-"+UUID.randomUUID(),"HIGH");job(f2,"r-"+UUID.randomUUID(),"HIGH");}
+  freshMinute(); // after the rows, for the same reason as above
   var one=instance(10,100,100,sent);var two=instance(10,100,100,sent);
   var pool=Executors.newFixedThreadPool(2);
   try{

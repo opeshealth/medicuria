@@ -19,6 +19,12 @@ function readRights():Promise<string[]|null>{
   rightsRead=asked;void asked.then(()=>setTimeout(()=>{rightsRead=null;},1000));}
  return rightsRead;
 }
+/** The person's laboratory rights: may("lab:verify") is false only when the service said so; while unread the service decides. */
+export function useLabRights():(right:string)=>boolean{
+ const [rights,setRights]=useState<string[]|null>(null);
+ useEffect(()=>{let live=true;void readRights().then(r=>{if(live)setRights(r);});return()=>{live=false;};},[]);
+ return right=>!rights||rights.includes(right);
+}
 /**
  * May this person create or cancel a laboratory request (lab:order)? null while it is read. Unread afterwards: the laboratory, which normally
  * does not hold it, is not offered the buttons; everybody else keeps them and the service decides.

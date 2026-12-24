@@ -5,6 +5,7 @@ import {sumAmounts} from "../../../lib/hr/pay-money";
 import {pt} from "../../../lib/hr/pay-i18n";
 import type {Lang} from "../../../lib/hr/i18n";
 import {enumLabel} from "../../../lib/hr/i18n";
+import {itemName} from "../../../lib/hr/pay-items";
 import {fullName,runPeriod} from "./data";
 import type {Line,Run} from "./data";
 
@@ -12,14 +13,18 @@ const EMPLOYER="EMPLOYER_CONTRIBUTION";
 const cur=(r:{currency?:string})=>String(r.currency??"").trim();
 const m=(lang:Lang,v:string|null|undefined,c:string)=>v===null||v===undefined?null:`${showMoney(v,lang)}${c?" "+c:""}`;
 
-export function payslipDoc(lang:Lang,run:Run,line:Line):PreviewContent{
+/** The payslip in the language the hospital chose (payslip_language), whatever the language of the screen: both means "English / French". */
+export function payslipDoc(screen:Lang,run:Run,line:Line):PreviewContent{
+ const chosen=run.slipLanguage,lang:Lang=chosen==="EN"?"en":chosen==="FR"?"fr":screen;
+ const say=(word:(l:Lang)=>string)=>chosen==="BOTH"&&word("en")!==word("fr")?`${word("en")} / ${word("fr")}`:word(lang);
+ const w=(key:Parameters<typeof pt>[1])=>say(l=>pt(l,key)),item=(code:string)=>say(l=>itemName(l,code));
  const c=cur(line)||cur(run);
  const earn=line.breakdown.filter(b=>b.kind==="EARNING"),ded=line.breakdown.filter(b=>b.kind==="DEDUCTION");
- return {title:`${pt(lang,"doc.payslip")} · ${runPeriod(run)} · ${line.staffNumber}`,sections:[
-  {heading:pt(lang,"doc.employee"),rows:[[pt(lang,"doc.name"),fullName(line)],[pt(lang,"doc.number"),line.staffNumber],[pt(lang,"doc.period"),runPeriod(run)],...(run.runNo>0?[[pt(lang,"doc.runNo"),String(run.runNo)] as [string,string]]:[])]},
-  {heading:pt(lang,"doc.earnings"),rows:earn.map(b=>[b.code,m(lang,b.amount,c)] as [string,string|null])},
-  {heading:pt(lang,"doc.deductions"),rows:ded.map(b=>[b.code,m(lang,b.amount,c)] as [string,string|null])},
-  {heading:pt(lang,"doc.totals"),rows:[[pt(lang,"c.gross"),m(lang,line.gross,c)],[pt(lang,"doc.totalDeductions"),m(lang,line.totalDeductions,c)],[pt(lang,"doc.netToPay"),m(lang,line.net,c)]]},
+ return {title:`${w("doc.payslip")} · ${runPeriod(run)} · ${line.staffNumber}`,sections:[
+  {heading:w("doc.employee"),rows:[[w("doc.name"),fullName(line)],[w("doc.number"),line.staffNumber],[w("doc.period"),runPeriod(run)],...(run.runNo>0?[[w("doc.runNo"),String(run.runNo)] as [string,string]]:[])]},
+  {heading:w("doc.earnings"),rows:earn.map(b=>[item(b.code),m(lang,b.amount,c)] as [string,string|null])},
+  {heading:w("doc.deductions"),rows:ded.map(b=>[item(b.code),m(lang,b.amount,c)] as [string,string|null])},
+  {heading:w("doc.totals"),rows:[[w("c.gross"),m(lang,line.gross,c)],[w("doc.totalDeductions"),m(lang,line.totalDeductions,c)],[w("doc.netToPay"),m(lang,line.net,c)]]},
  ]};
 }
 export function registerDoc(lang:Lang,run:Run):PreviewContent{
@@ -43,7 +48,7 @@ export function componentsDoc(lang:Lang,run:Run):PreviewContent|null{
   if(e)e.values.push(b.amount);else by.set(k,{kind:b.kind,code:b.code,values:[b.amount]});
  }
  const c=cur(run);
- const rows=[...by.values()].map(e=>[e.code,e.kind==="EARNING"?pt(lang,"doc.earnings"):pt(lang,"doc.deductions"),m(lang,sumAmounts(e.values),c)]);
+ const rows=[...by.values()].map(e=>[itemName(lang,e.code),e.kind==="EARNING"?pt(lang,"doc.earnings"):pt(lang,"doc.deductions"),m(lang,sumAmounts(e.values),c)]);
  if(rows.length===0)return null;
  return {title:`${pt(lang,"doc.components")} · ${runPeriod(run)}`,table:{columns:[pt(lang,"doc.code"),pt(lang,"c.kind"),pt(lang,"c.total")],rows}};
 }

@@ -13,7 +13,7 @@ export type CaseRow={caseId:string;patientRef:string;procedureCode:string;latera
 export type ConfigRow={kind:string;code:string;phase:string|null;labelEn:string;labelFr:string;requiresLaterality:boolean;status:string};
 export type Row=Record<string,unknown>;
 export type Details={case:Row;checklist:Row[];phaseStatus:Record<string,string>;consentProofs:Row[];exceptions:Row[];readiness:Row[];
- anaesthesia:Row[];intraop:Row[];outcome:Row|null;recovery:Row[];canRequestHandover:boolean;handoverRequest:Row|null;handoverHistory:Row[];handover:Row|null;audit:Row[];
+ anaesthesia:Row[];intraop:Row[];outcome:Row|null;recovery:Row[];canRequestHandover:boolean;may?:Record<string,boolean>;handoverRequest:Row|null;handoverHistory:Row[];handover:Row|null;audit:Row[];
  /** Setting theatre_readiness_check in force; absent from an older service, where the check is always asked. */
  readinessCheckRequired?:boolean;
  /** Settings theatre_exception_before_confirmation and theatre_emergency_may_displace, and how an unusual case ended (V1331); absent from an older service. */
@@ -266,6 +266,23 @@ export const CONFIG_KIND_LABELS:Record<string,{en:string;fr:string}>={
 export function configKindLabel(kind:string,locale:Locale):string{return CONFIG_KIND_LABELS[kind]?.[locale]??kind;}
 /** Code rule of M14Service: capital letter first, then capitals, digits or underscores. */
 export const CONFIG_CODE=/^[A-Z][A-Z0-9_]{0,79}$/;
+
+/** Pages of the case list, and how many finished cases are enough: the registers hold the full history. */
+const CASE_PAGE=100,FINISHED_ENOUGH=50,MAX_PAGES=50;
+/**
+ * Every open case and the newest finished ones. The service lists open cases first, so reading stops soon after the finished ones begin.
+ * `read` throws when a page cannot be read; a case that moved between two pages is kept once.
+ */
+export async function theatreCases(read:(path:string)=>Promise<CaseRow[]>):Promise<CaseRow[]>{
+ const all=new Map<string,CaseRow>();
+ for(let page=0;page<MAX_PAGES;page++){
+  const found=await read("cases?limit="+CASE_PAGE+"&offset="+page*CASE_PAGE);
+  const rows=Array.isArray(found)?found:[];
+  for(const c of rows)if(!all.has(c.caseId))all.set(c.caseId,c);
+  if(rows.length<CASE_PAGE||[...all.values()].filter(c=>c.state==="COMPLETED"||c.state==="CANCELLED").length>=FINISHED_ENOUGH)break;
+ }
+ return [...all.values()];
+}
 
 /**
  * Fence for theatre reads (SY-03). Each begin() aborts the previous read and starts a new epoch; a reply is used only while

@@ -61,6 +61,15 @@ test("a person's own requests (pay query) are reachable, and only that path",()=
  assert.equal(isAllowed("POST","me/requests"),true);
  assert.equal(isAllowed("POST",`me/requests/${ID}`),false);
  assert.equal(isAllowed("POST","self-requests"),false);
+ for(const p of [`self-requests/${ID}/decision`,`me/leave-requests/${ID}/withdraw`,`me/staff-records/${ID}/steps`,"me/advances"])assert.equal(isAllowed("POST",p),true,p);
+ assert.equal(isAllowed("GET","self-requests"),true);
+ for(const p of ["me/advances/"+ID,`me/leave-requests/${ID}/decision`,`me/staff-records/${ID}`])assert.equal(isAllowed("POST",p),false,p);
+});
+test("V1552: a final settlement is recorded as paid; one staff record is read by its id",()=>{
+ assert.equal(isAllowed("POST",`final-settlements/${ID}/payment`),true);
+ assert.equal(isAllowed("GET",`final-settlements/${ID}/payment`),false);
+ assert.equal(isAllowed("GET",`staff-records/${ID}`),true);
+ assert.equal(isAllowed("POST",`staff-records/${ID}`),false);
 });
 test("V1500 pay attachments: the list is reachable through the JSON proxy, nothing else",()=>{
  assert.equal(isAllowed("GET",`pay-attachments/runs/${ID}`),true);

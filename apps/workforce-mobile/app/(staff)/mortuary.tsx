@@ -1,3 +1,8 @@
+/**
+ * Mortuary custody (M27). Body intake needs independently issued identity, death, intake-authority and sealed-belongings proofs and an
+ * on-shift receiving officer other than you; then identity check, storage location, location moves, and release in three steps by
+ * different people (review, authorise, handover with an independent witness). The server re-checks every proof, shift and separation.
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Badge, Button, CriticalAlert, ListRow, RowAction, Screen, StateView, type IconName } from '../../src/components';
@@ -11,11 +16,6 @@ import {
   type Action, type Candidate, type CaseView, type Change, type CustodyView, type EvidenceOption, type Receiver,
 } from '../../src/mortuary/api';
 
-/**
- * Mortuary custody (M27). Body intake needs independently issued identity, death, intake-authority and sealed-belongings proofs and an
- * on-shift receiving officer other than you; then identity check, storage location, location moves, and release in three steps by
- * different people (review, authorise, handover with an independent witness). The server re-checks every proof, shift and separation.
- */
 const W = {
   title: { en: 'Mortuary', fr: 'Morgue' },
   noAccess: { en: 'Your job does not include mortuary custody.', fr: 'Votre poste ne comprend pas la garde mortuaire.' },

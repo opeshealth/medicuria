@@ -222,6 +222,7 @@ public final class LabOrderService {
     a.tenantId(), a.facilityId(), orderId, command, reasonCode, n, a.actorId(), now);
    k.outbox(c, a, "lab_order", orderId, version + 1, "lab.order.returned", command, Map.of("orderId", orderId.toString(), "reasonCode", reasonCode));
    k.outbox(c, a, "lab_notice", UUID.randomUUID(), 1, "lab.notice.order_returned", command, Map.of("orderId", orderId.toString(), "recipientId", who[1].toString()));
+   LabFollowers.also(c, k, a, orderId, "lab.notice.order_returned", command, Map.of("orderId", orderId.toString()));
    k.audit(c, a, ref, command, "lab.order.return", "lab_order", orderId, orderId, d);
    return new Result(orderId, false);
   });
@@ -390,6 +391,9 @@ public final class LabOrderService {
    // The panel says "the doctor is told": the message to the ordering doctor (lab_notice aggregate, relayed to M37).
    UUID doctor = one(c, "SELECT ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), s[2]);
    k.outbox(c, a, "lab_notice", UUID.randomUUID(), 1, "lab.notice.specimen_rejected", command, Map.of("orderId", s[2].toString(), "specimenId", specimenId.toString(), "recipientId", doctor.toString()));
+   LabFollowers.also(c, k, a, (UUID) s[2], "lab.notice.specimen_rejected", command, Map.of("orderId", s[2].toString(), "specimenId", specimenId.toString()));
+   String why = one(c, "SELECT display FROM lab_config_versions WHERE config_id = ?", r -> r.getString(1), reason[0]);
+   LabReadyNotices.rejected(c, k, a, (UUID) s[2], (UUID) s[3], specimenId, why == null ? reasonCode : why, command);
    k.audit(c, a, ref, command, "lab.specimen.reject", "lab_specimen", specimenId, replacement, d);
    return new Result(replacement, false);
   });
@@ -533,6 +537,9 @@ public final class LabOrderService {
  private static List<Map<String, Object>> orderRows(Connection c, TrustedAccessContext a, String status, UUID patientId) throws SQLException {
    List<Object> binds = new ArrayList<>(List.of(a.actorId()));
    binds.addAll(listBinds(c, a, status, patientId));
+   // Finished orders grow without end: what this doctor asked for and has not confirmed comes first, so that the limit never cuts an unread result.
+   boolean unreadFirst = "VERIFIED".equals(status);
+   if (unreadFirst) binds.add(a.actorId());
    var rows = query(c, "SELECT " + ORDER_COLS + ",ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id ORDER BY i.test_code),"
      // When the first report of the order was released (null when none): the drawn Released tile and chips.
      + "(SELECT min(rp.released_at) FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id),"
@@ -546,7 +553,9 @@ public final class LabOrderService {
      + "LEFT JOIN LATERAL (SELECT r.test_code AS main_test,r.analyte_code AS main_analyte,r.value_kind AS main_kind,r.value_numeric AS main_numeric,r.value_text AS main_text,r.unit AS main_unit,r.interpretation AS main_flag,r.status AS main_state "
      + "FROM lab_results r WHERE r.tenant_id=lab_orders.tenant_id AND r.facility_id=lab_orders.facility_id AND r.order_id=lab_orders.order_id AND r.status IN ('ENTERED','VERIFIED') AND r.value_kind<>'NOT_PERFORMED' "
      + "ORDER BY (CASE WHEN r.interpretation LIKE 'CRITICAL%' THEN 0 WHEN r.interpretation='OUTSIDE_REFERENCE' THEN 1 ELSE 2 END), (r.status='ENTERED'), r.test_code, r.analyte_code, r.result_id LIMIT 1) mr ON true"
-     + listFilter(patientId) + " ORDER BY requested_at DESC, order_id LIMIT " + LIST_ROWS, ORDER_LIST_ROW, binds.toArray());
+     + listFilter(patientId) + " ORDER BY " + (unreadFirst ? "(ordering_clinician_id = ? AND NOT EXISTS (SELECT 1 FROM lab_report_acknowledgements k WHERE k.tenant_id=lab_orders.tenant_id AND k.facility_id=lab_orders.facility_id "
+      + "AND k.report_id=(SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id ORDER BY rp.report_version DESC LIMIT 1))) DESC, " : "")
+     + "requested_at DESC, order_id LIMIT " + LIST_ROWS, ORDER_LIST_ROW, binds.toArray());
    putRecordNumbers(c, rows);
    for (var row : rows) {
     // patientId is the record an order was filed under; the chart it was asked for may be the record that one was merged into.

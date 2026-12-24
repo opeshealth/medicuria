@@ -1,3 +1,4 @@
+/** Admitted patients per ward with their diet, for the dietitian. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';

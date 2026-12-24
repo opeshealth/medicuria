@@ -1,16 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { VerifyGate } from '../../src/g2/VerifyGate';
+import { VerifyGate } from '../patient-code/visit/VerifyGate';
 import { Linking, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Badge, Button, ReadAloudButton, Screen } from '../../src/components';
-import { DCard, Eyebrow, ICON, IconTile, PrimaryAction, RadioDot, TopBar, mono } from '../../src/g2/design';
+import { DCard, Eyebrow, ICON, IconTile, PrimaryAction, RadioDot, TopBar, mono } from '../patient-code/visit/design';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { ApiError } from '../../src/api/client';
-import { useAnnounce } from '../../src/patient/hooks';
-import { useT } from '../../src/i18n/g2';
-import { useBT } from '../../src/i18n/blockers';
-import { Invoice, PaymentIntent, Provider, getMyInvoice, getPayment, isFinal, startMobileMoney, xaf } from '../../src/g2/api';
+import { useAnnounce } from '../patient-code/shared/hooks';
+import { useT } from '../patient-code/words/visit';
+import { useBT } from '../patient-code/words/blockers';
+import { Invoice, PaymentIntent, Provider, getMyInvoice, getPayment, isFinal, startMobileMoney, xaf } from '../patient-code/visit/api';
 
 /** Stop automatic status checks after 5 minutes; the patient can check again by hand. */
 export const PAY_POLL_MAX_MS = 5 * 60 * 1000;

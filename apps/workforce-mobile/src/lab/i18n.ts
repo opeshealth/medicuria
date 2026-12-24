@@ -1,4 +1,5 @@
 /** Words of the laboratory bench in English and French. */
+import { errorWords } from '../drawn/useLoad';
 import { ApiError } from '../api/client';
 import { NotInMedicuria } from '../medicuria/gateway';
 import { useA11y } from '../a11y/A11yProvider';
@@ -13,19 +14,19 @@ const en = {
   specimens: 'Specimens', container: 'Container', status: 'Status',
   st: { AWAITING_COLLECTION: 'To collect', COLLECTED: 'Collected, to receive', RECEIVED: 'Received', REJECTED: 'Rejected' } as Record<string, string>,
   replaces: 'Recollection of a rejected specimen',
-  collect: 'Collect specimen', idCheck: 'Patient identity check (at least two)', ids: { NAME: 'Full name', BIRTH_DATE: 'Date of birth', HOSPITAL_NUMBER: 'Hospital number', NATIONAL_ID: 'National ID' } as Record<string, string>,
+  collectTitle: 'Collect specimen', collect: 'Collect', idCheck: 'Patient identity check (at least two)', ids: { NAME: 'Full name', BIRTH_DATE: 'Date of birth', HOSPITAL_NUMBER: 'Hospital number', NATIONAL_ID: 'National ID' } as Record<string, string>,
   readback: 'Read the label back (accession number)', readbackHint: 'Type the number printed on the tube label', containerCode: 'Container code (tube type)',
   needTwo: 'Check at least two different identifiers.', readbackWrong: 'The label number does not have the right form (LAB + 10 characters).', needContainer: 'Enter the container code.',
   collected: 'Specimen collected. A second person must receive it in the lab.',
   receive: 'Receive specimen', conditionOk: 'Specimen condition acceptable', conditionNo: 'Not acceptable: reject instead', received: 'Specimen received.',
   youCollected: 'You collected this specimen: another person must receive it (the service refuses your own receipt).',
-  reject: 'Reject specimen', reason: 'Rejection reason', note: 'Note (optional)', rejected: 'Specimen rejected. A recollection specimen was created.', noReasons: 'No rejection reasons are configured at this hospital.',
+  rejectTitle: 'Reject specimen', reject: 'Reject', reason: 'Rejection reason', note: 'Note (optional)', rejected: 'Specimen rejected. A recollection specimen was created.', noReasons: 'No rejection reasons are configured at this hospital.',
   enter: 'Enter results', value: 'Value', unit: 'Unit', kind: 'Kind', kinds: { QUANTITY: 'Number', TEXT: 'Text', NOT_PERFORMED: 'Not performed' } as Record<string, string>,
   save: 'Save result', saved: 'Result saved. A second person verifies it.', correct: 'Correct (supersede)', superseded: 'Result corrected.', current: 'Current',
   needValue: 'Enter a value.', needUnit: 'A number needs its unit.', notNumber: 'Enter a number.', needNotDone: 'Write in a few words why it was not done.', tooLong: 'Keep it under 400 letters.', noPanel: 'This test has no analyte list in the hospital configuration.',
-  resume: 'The last send was not confirmed. Send again (same command, no duplicate).',
+  sendAgain: 'Send again', resume: 'The last send was not confirmed. Send again (same command, no duplicate).',
   critical: 'Critical results', criticalEmpty: 'No open critical result.', due: 'Call by', attempts: 'contact attempts', escalated: 'Escalated',
-  attempt: 'Record contact attempt', method: 'How', outcome: 'Outcome', reachedId: 'Clinician reached', attemptSaved: 'Contact attempt recorded.',
+  attemptTitle: 'Record contact attempt', attempt: 'Record call', method: 'How', outcome: 'Outcome', reachedId: 'Clinician reached', attemptSaved: 'Contact attempt recorded.',
   methods: { PHONE: 'Telephone', PAGER: 'Pager', IN_PERSON: 'In person', SECURE_MESSAGE: 'Secure message' } as Record<string, string>,
   outcomes: { REACHED: 'Reached the clinician', NO_ANSWER: 'No answer', LEFT_MESSAGE: 'Left a message', WRONG_CONTACT: 'Wrong contact' } as Record<string, string>,
   ackIsClinician: 'The clinician who receives the call acknowledges it on their own phone with read-back.',
@@ -93,19 +94,19 @@ const fr: LabStrings = {
   specimens: 'Échantillons', container: 'Contenant', status: 'Statut',
   st: { AWAITING_COLLECTION: 'À prélever', COLLECTED: 'Prélevé, à réceptionner', RECEIVED: 'Reçu', REJECTED: 'Rejeté' },
   replaces: 'Nouveau prélèvement d’un échantillon rejeté',
-  collect: 'Prélever l’échantillon', idCheck: 'Contrôle d’identité du patient (au moins deux)', ids: { NAME: 'Nom complet', BIRTH_DATE: 'Date de naissance', HOSPITAL_NUMBER: 'Numéro hospitalier', NATIONAL_ID: 'Pièce d’identité nationale' },
+  collectTitle: 'Prélever l’échantillon', collect: 'Prélever', idCheck: 'Contrôle d’identité du patient (au moins deux)', ids: { NAME: 'Nom complet', BIRTH_DATE: 'Date de naissance', HOSPITAL_NUMBER: 'Numéro hospitalier', NATIONAL_ID: 'Pièce d’identité nationale' },
   readback: 'Relire l’étiquette (numéro d’accession)', readbackHint: 'Saisissez le numéro imprimé sur l’étiquette du tube', containerCode: 'Code du contenant (type de tube)',
   needTwo: 'Cochez au moins deux identifiants différents.', readbackWrong: 'Le numéro d’étiquette n’a pas la bonne forme (LAB + 10 caractères).', needContainer: 'Saisissez le code du contenant.',
   collected: 'Échantillon prélevé. Une autre personne doit le réceptionner au laboratoire.',
   receive: 'Réceptionner', conditionOk: 'État de l’échantillon acceptable', conditionNo: 'Non acceptable : rejeter plutôt', received: 'Échantillon réceptionné.',
   youCollected: 'Vous avez prélevé cet échantillon : une autre personne doit le réceptionner (le service refuse votre propre réception).',
-  reject: 'Rejeter l’échantillon', reason: 'Motif de rejet', note: 'Note (facultatif)', rejected: 'Échantillon rejeté. Un nouveau prélèvement a été créé.', noReasons: 'Aucun motif de rejet n’est configuré dans cet établissement.',
+  rejectTitle: 'Rejeter l’échantillon', reject: 'Rejeter', reason: 'Motif de rejet', note: 'Note (facultatif)', rejected: 'Échantillon rejeté. Un nouveau prélèvement a été créé.', noReasons: 'Aucun motif de rejet n’est configuré dans cet établissement.',
   enter: 'Saisir les résultats', value: 'Valeur', unit: 'Unité', kind: 'Type', kinds: { QUANTITY: 'Nombre', TEXT: 'Texte', NOT_PERFORMED: 'Non réalisé' },
-  save: 'Enregistrer le résultat', saved: 'Résultat enregistré. Une autre personne le valide.', correct: 'Corriger (remplacer)', superseded: 'Résultat corrigé.', current: 'Actuel',
+  save: 'Enregistrer', saved: 'Résultat enregistré. Une autre personne le valide.', correct: 'Corriger (remplacer)', superseded: 'Résultat corrigé.', current: 'Actuel',
   needValue: 'Saisissez une valeur.', needUnit: 'Un nombre exige son unité.', notNumber: 'Saisissez un nombre.', needNotDone: 'Écrivez en quelques mots pourquoi il n’a pas été fait.', tooLong: 'Restez sous 400 lettres.', noPanel: 'Cet examen n’a pas de liste de paramètres dans la configuration.',
-  resume: 'Le dernier envoi n’a pas été confirmé. Renvoyer (même commande, sans doublon).',
+  sendAgain: 'Renvoyer', resume: 'Le dernier envoi n’a pas été confirmé. Renvoyer (même commande, sans doublon).',
   critical: 'Résultats critiques', criticalEmpty: 'Aucun résultat critique ouvert.', due: 'Appeler avant', attempts: 'tentatives de contact', escalated: 'Escaladé',
-  attempt: 'Enregistrer une tentative de contact', method: 'Moyen', outcome: 'Issue', reachedId: 'Clinicien joint', attemptSaved: 'Tentative de contact enregistrée.',
+  attemptTitle: 'Enregistrer une tentative de contact', attempt: 'Noter l’appel', method: 'Moyen', outcome: 'Issue', reachedId: 'Clinicien joint', attemptSaved: 'Tentative de contact enregistrée.',
   methods: { PHONE: 'Téléphone', PAGER: 'Bipeur', IN_PERSON: 'En personne', SECURE_MESSAGE: 'Message sécurisé' },
   outcomes: { REACHED: 'Clinicien joint', NO_ANSWER: 'Pas de réponse', LEFT_MESSAGE: 'Message laissé', WRONG_CONTACT: 'Mauvais contact' },
   ackIsClinician: 'Le clinicien appelé accuse réception sur son propre téléphone avec relecture.',
@@ -183,5 +184,5 @@ export function labError(t: LabStrings, e: unknown): string {
     if (code && t.codes[code]) return t.codes[code];
     return refusalWords(e.status, e.message, t === fr);
   }
-  return t.failed;
+  return errorWords(e, t === fr);
 }

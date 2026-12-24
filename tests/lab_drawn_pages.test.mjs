@@ -181,7 +181,7 @@ test("nothing the older screens did is lost: record page, patient view, request,
  const request=flow.slice(flow.indexOf("export function RegisterPanel"));
  for(const part of ["<EncounterPicker ","orderReason(indication,copied,300)","indication:reasonText","collectionConstraints:constraints.trim()",'["ROUTINE","URGENT","ASAP","STAT"]',"{encounterId}),priority,tests,","office&&!await confirm(","announceQueueChanged()","t.needEncounter"])assert.ok(request.includes(part),part);
  // Steps: cancel before and after collection, the bedside instructions, entry again while nobody validated, one value at a time.
- assert.match(flow,/order\.status==="REQUESTED"\|\|order\.status==="COLLECTED"\)&&<CancelOrder/);
+ assert.match(flow,/mayOrder&&order\.status==="REQUESTED"&&<CancelOrder/);
  assert.equal((flow.match(/<CollectionNote order=\{order\}\/>/g)||[]).length,2,"at acceptance and at collection");
  assert.match(flow,/mayEnter=mayAddLines\(order/);assert.match(flow,/"Include this result","Inclure ce résultat"/);
  assert.match(flow,/id="le-pick"/,"the sample is chosen when several are on the bench");

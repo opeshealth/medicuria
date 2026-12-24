@@ -12,6 +12,7 @@ import {call} from "../../../lib/billing-and-cashier/client";
 import {bff} from "../../../lib/clinical-bff";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {api} from "../../../lib/insurance/client";
+import {preparedClaims} from "../../../lib/insurance/prepared-claims";
 import {digestEvidence} from "../../../lib/insurance/evidence";
 import {payerRuleBody,insuranceRefusal,insuranceCodeLabel} from "../../../lib/insurance/settings";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
@@ -83,6 +84,16 @@ function useVisits(patient:string){
   :{k:key,label:w("Visit"),type:"select",options:rows.map(x=>({v:x.id,l:[f.day(x.at),x.stage?stateLabel(x.stage,lang):"",short(x.id)].filter(Boolean).join(" · ")})),def:rows.length===1?rows[0].id:undefined};
  return {field,chosen:(o:Record<string,string>)=>str(o[key]).trim()};
 }
+/** The cover list holds the newest hundred. Past that, a patient search in the same form also finds an older cover. */
+function useOlderCovers(newest:R[],tick:number){
+ const w=useW();const find=usePatientFind();const [chosen,setChosen]=useState("");
+ const on=newest.length>=100,who=on?chosen||(find.options.length===1?find.options[0].v:""):"";
+ const more=useIns(who?"coverages":null,{limit:100,patientRef:who},[tick]);
+ return {rows:[...newest,...more.rows.filter(m=>!newest.some(c=>c.id===m.id))],
+  fields:on?find.fields.map(x=>({...x,k:"old-"+x.k,label:x.k==="p"?w("Find an older cover: patient name or number"):x.label,optional:true})):[],
+  note:on?find.note:null,
+  onChange:(k:string,v:string)=>{if(k==="old-p"){setChosen("");find.search(v);}else if(k.startsWith("old-"))setChosen(v);}};
+}
 /** A file field that fingerprints the chosen file; the fingerprint is what the service keeps. */
 function fileField(k:string,label:string,set:(sha:string)=>void,optional?:boolean):Field{
  return {k,label,type:"file",optional,onFile:f=>{set("");void digestEvidence(f).then(r=>set(r.ok?r.sha256:""));}};
@@ -106,7 +117,7 @@ export function CoverPermission(){
  const done=(m:string)=>{setTick(x=>x+1);setSha("");toast.show(m);};
  const active=payers.rows.filter(p=>p.status==="ACTIVE");
  const coverLabel=(cv:R)=>names(cv.patient_ref)+" · "+payerName(cv.payer_id)+" · "+str(cv.member_ref);
- const pickedCover=covers.rows.find(cv=>cv.id===pick);
+ const older=useOlderCovers(covers.rows,tick);const pickedCover=older.rows.find(cv=>cv.id===pick);
  const checks=useIns(pickedCover?"eligibility/"+str(pickedCover.id):null,{limit:50},[tick]);
  const rules=useIns(pickedCover?"rules/"+str(pickedCover.payer_id):null,undefined,[tick]);
  const selCover=tab==="Patient cover"?covers.rows.find(cv=>str(cv.id)===sel):undefined;
@@ -128,13 +139,13 @@ export function CoverPermission(){
     if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
  const units=(cur:string)=>decimalsFor(digits,cur);
  const pa:Act={id:"pa",label:w("New request"),icon:<Plus aria-hidden="true"/>,kind:"p",
-  form:{title:w("Ask for permission"),ok:w("Save draft"),onChange:(k,v)=>{if(k==="p")setPick(v);if(k==="f")setSha("");},
-   fields:[{k:"p",label:w("Patient"),type:"select",options:covers.rows.filter(cv=>cv.status==="ACTIVE").map(cv=>({v:str(cv.id),l:coverLabel(cv)}))},
+  form:{title:w("Ask for permission"),ok:w("Save draft"),onChange:(k,v)=>{older.onChange(k,v);if(k==="p")setPick(v);if(k==="f")setSha("");},live:()=>older.note,
+   fields:[...older.fields,{k:"p",label:w("Patient"),type:"select",options:older.rows.filter(cv=>cv.status==="ACTIVE").map(cv=>({v:str(cv.id),l:coverLabel(cv)}))},
     {k:"i",label:w("Insurer"),type:"text",optional:true,disabled:w("Taken from the patient's cover.")},
     {k:"s",label:w("Service"),type:"select",options:rules.rows.filter(r=>r.rule_kind==="CODE"&&!r.retired_at).map(r=>({v:str(r.code_system)+"|"+str(r.code),l:str(r.description)||str(r.code)}))},
     visits.field,{k:"q",label:w("Quantity"),type:"text",def:"1"},{k:"cost",label:w("Expected cost"),type:"money"},{k:"from",label:w("From"),type:"date"},{k:"to",label:w("To"),type:"date"},
     {k:"cs",label:w("Clinical support reference"),type:"text"},fileField("f",w("Clinical support file"),setSha),{k:"due",label:w("Answer expected by"),type:"date",optional:true}],
-   run:async o=>{const cv=covers.rows.find(x=>x.id===o.p);if(!cv)return w("Fill in:")+" "+w("Patient");
+   run:async o=>{const cv=older.rows.find(x=>x.id===o.p);if(!cv)return w("Fill in:")+" "+w("Patient");
     const el=checks.rows.find(e=>e.decision==="ELIGIBLE"&&new Date(str(e.valid_until)).getTime()>Date.now());if(!el)return insuranceRefusal("eligibility_not_confirmed",lang);
     const visit=visits.chosen(o);if(!UUID.test(visit))return w("Enter the visit number (from the patient's record).");if(!/^\d{1,6}$/.test(o.q)||Number(o.q)<1)return w("Fill in:")+" "+w("Quantity");
     const m=toMinor(o.cost,units(str(cv.currency))??0);if(!m.ok||m.minor<0)return w("Fill in:")+" "+w("Expected cost");if(!sha)return w("Fill in:")+" "+w("Clinical support file");if(o.to<o.from)return insuranceRefusal("invalid_dates",lang);
@@ -221,16 +232,20 @@ export function Claims(){
  const payers=useIns("payers",{limit:100},[tick]);const claims=useIns("claims",{limit:100},[tick]);const covers=useIns("coverages",{limit:100},[tick]);
  const approved=useIns("authorizations",{status:"APPROVED",limit:100},[tick]);
  const payerName=(id:unknown)=>str(payers.rows.find(p=>p.id===id)?.name)||"—";
- const names=usePatientNames([...claims.rows,...covers.rows].map(r=>str(r.patient_ref)).filter(Boolean));
+ // The claims of the insurance officer's forms stand in the same list; their steps stay on that officer's pages.
+ const forms=useIns("registers/claims",{limit:100},[tick]);const answered=useIns("registers/submissions",{limit:100},[tick]);
+ const officer=preparedClaims(forms.rows,answered.rows);const older=useOlderCovers(covers.rows,tick);
+ const insurerOf=(x:R)=>x.payer_id?payerName(x.payer_id):str(x.payer_word)||"—";
+ const names=usePatientNames([...claims.rows,...older.rows,...officer].map(r=>str(r.patient_ref)).filter(Boolean));
  const picked=claims.rows.find(x=>str(x.id)===sel);const detail=useIns(picked?"claim/"+str(picked.id):null,undefined,[tick]);
  const rules=useIns(picked?"rules/"+str(picked.payer_id):null,undefined,[tick]);
  // The write-offs asked for: what still waits first, then the newest, so the first one of a claim is the one that counts.
  const writeoffs=useIns("claim-writeoffs",{limit:100},[tick]);
  const done=(m:string)=>{setTick(x=>x+1);setSha("");toast.show(m);};
- const [pick,setPick]=useState("");const visits=useVisits(str(covers.rows.find(cv=>str(cv.id)===pick)?.patient_ref));
+ const [pick,setPick]=useState("");const visits=useVisits(str(older.rows.find(cv=>str(cv.id)===pick)?.patient_ref));
  const doc=(o:Record<string,string>)=>o.dref?.trim()&&sha?[{ref:o.dref.trim(),sha256:sha}]:null;
  const newClaim:Act={id:"newclaim",label:w("New claim"),icon:<Plus aria-hidden="true"/>,kind:"p",
-  form:{title:w("New claim"),ok:w("Create draft"),onChange:(k,v)=>{if(k==="doc")setSha("");if(k==="a")setPick(v);},fields:[{k:"a",label:w("Account with cover"),type:"select",options:covers.rows.filter(cv=>cv.status==="ACTIVE").map(cv=>({v:str(cv.id),l:names(cv.patient_ref)+" · "+payerName(cv.payer_id)}))},
+  form:{title:w("New claim"),ok:w("Create draft"),onChange:(k,v)=>{older.onChange(k,v);if(k==="doc")setSha("");if(k==="a")setPick(v);},live:()=>older.note,fields:[...older.fields,{k:"a",label:w("Account with cover"),type:"select",options:older.rows.filter(cv=>cv.status==="ACTIVE").map(cv=>({v:str(cv.id),l:names(cv.patient_ref)+" · "+payerName(cv.payer_id)}))},
    visits.field,{k:"sd",label:w("Service date"),type:"date",optional:true},
    {k:"au",label:w("Approved permission"),type:"select",options:[{v:"",l:w("None needed")},...approved.rows.map(a=>({v:str(a.id),l:short(a.id)+" · "+names(a.patient_ref)+" · "+payerName(a.payer_id)}))],optional:true},{k:"dref",label:w("Supporting document"),type:"text"},fileField("doc",w("Supporting document")+" ("+w("file")+")",setSha)],
    run:async o=>{const visit=visits.chosen(o);if(!UUID.test(visit))return w("Enter the visit number (from the patient's record).");const ev=doc(o);if(!ev)return insuranceRefusal("evidence_required",lang);
@@ -256,7 +271,7 @@ export function Claims(){
   const cancel=simple("ccancel","Cancel claim",<X aria-hidden="true"/>,"claim-cancel/"+id,"Cancel the claim","Cancel claim",[{k:"why",label:w("Why"),type:"area",optional:true}]);
   const revise:Act={id:"revise",label:w("Revise"),icon:<Copy aria-hidden="true"/>,form:{title:w("Revise as a new version"),ok:w("Create version"),onChange:k=>{if(k==="doc")setSha("");},
    fields:[{k:"why",label:w("What changes"),type:"area",optional:true,disabled:w(NOT_KEPT)},{k:"dref",label:w("Supporting document"),type:"text"},fileField("doc",w("Supporting document")+" ("+w("file")+")",setSha)],
-   run:async o=>{const ev=doc(o);if(!ev)return insuranceRefusal("evidence_required",lang);const r=await post("claim-revise/"+id,{...v,authorizationIds:[],evidence:ev});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
+   run:async o=>{const ev=doc(o);if(!ev)return insuranceRefusal("evidence_required",lang);if(!d)return w("The claim is still being read. Try again.");const r=await post("claim-revise/"+id,{...v,authorizationIds:(((d?.versions as R[]|undefined)??[]).at(-1)?.authorization_ids as string[]|undefined)??[],evidence:ev});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   const adjAct:Act={id:"adj",label:w("Record adjudication"),icon:<Mail aria-hidden="true"/>,kind:"p",form:{title:w("Insurer's adjudication"),ok:w("Save"),info:w("Confirmed by a second person."),onChange:k=>{if(k==="f")setSha("");},
    fields:[{k:"d",label:w("Decision"),type:"select",options:["PAID","PARTIAL","DENIED"].map(x=>({v:x,l:lbl(x,lang)}))},{k:"amt",label:w("Amount approved"),type:"money"},{k:"rm",label:w("Remittance reference"),type:"text"},
     fileField("f",w("Insurer's answer file"),setSha),{k:"codes",label:w("Denied line codes"),type:"text",optional:true}],
@@ -287,22 +302,28 @@ export function Claims(){
   return <><Who n={names(cl.patient_ref)} sub={short(id)+" · "+payerName(cl.payer_id)}/><Amount label={w("Claimed")}>{f.money(cl.total_minor,cur)}</Amount>
    <ol className="cx-steps">{FLOW.map((x,k)=><li key={x} className={k<at?"done":k===at?"now":undefined}>{lbl(x,lang)}</li>)}</ol>
    <KV rows={[[w("State"),<Badge key="s" s={lbl(s,lang)} code={s}/>],[w("Diagnosis"),str(cl.diagnosis_code)||"—"],[w("Version"),String(numv(cl.claim_version??cl.version)||1)],[w("Prepared by"),cl.prepared_by_me===true?w("You"):w("Another person")]]}/>
+   {cl.share_waiting===true&&<Note tone="warn">{w("The insurer's part is not on the bill yet. It is tried again by itself.")}</Note>}
    {reason&&<Note tone="urg">{reason}</Note>}
    {waits&&<Note tone="warn">{w("The write-off waits for another person on Approvals.")}</Note>}
    {asked?.status==="REJECTED"&&s!=="CANCELLED"&&<Note tone="urg">{w("Write-off refused:")+" "+str(asked.decision_note)}</Note>}
    {asked?.status==="APPROVED"&&<WrittenOff r={asked}/>}
    <Actions items={[s==="DRAFT"&&prep,s==="VALIDATED"&&send,s==="SUBMITTED"&&!recorded.length&&adjAct,s==="SUBMITTED"&&recorded.length>0&&confirm,s==="ADJUDICATED"&&!denied&&settle,s==="ADJUDICATED"&&!!reason&&!waits&&appeal,
-    s==="APPEALED"&&appres,s==="VALIDATED"&&revise,(s==="DRAFT"||s==="VALIDATED")&&cancel,s==="ADJUDICATED"&&denied&&!waits&&writeoff]} open={open} setOpen={setOpen} onDone={done}/></>;};
- const rows=claims.rows;const cur=str(rows[0]?.currency);const sum=(l:R[])=>f.money(l.reduce((s,x)=>s+numv(x.total_minor),0),cur);
- const cols:Col<R>[]=[{t:w("Claim"),f:x=><b>{short(x.id)}</b>,sort:x=>str(x.id)},{t:w("Patient"),f:x=><Who n={names(x.patient_ref)}/>,sort:x=>names(x.patient_ref)},{t:w("Insurer"),f:x=>payerName(x.payer_id),sort:x=>payerName(x.payer_id)},
+    s==="APPEALED"&&appres,(s==="DRAFT"||s==="VALIDATED")&&revise,(s==="DRAFT"||s==="VALIDATED")&&cancel,s==="ADJUDICATED"&&denied&&!waits&&writeoff]} open={open} setOpen={setOpen} onDone={done}/></>;};
+ const officerPanel=(cl:R)=><><Who n={cl.patient_ref?names(cl.patient_ref):str(cl.patient_word)||"—"} sub={short(cl.id)+" · "+insurerOf(cl)}/><Amount label={w("Claimed")}>{f.money(cl.total_minor,cl.currency)}</Amount>
+  <KV rows={[[w("State"),<Badge key="s" s={lbl(cl.status,lang)} code={cl.status}/>],[w("Diagnosis"),str(cl.diagnosis_code)||"—"]]}/>
+  <Note>{w("Prepared by the insurance officer. Its next steps are on that officer's page.")} <a href="/workforce/insurance/claim-preparation">{w("Open claim preparation")}</a></Note></>;
+ const rows=[...claims.rows,...officer];const cur=str(rows[0]?.currency);const sum=(l:R[])=>f.money(l.reduce((s,x)=>s+numv(x.total_minor),0),cur);
+ const cols:Col<R>[]=[{t:w("Claim"),f:x=><b>{short(x.id)}</b>,sort:x=>str(x.id)},{t:w("Patient"),f:x=><Who n={x.patient_ref?names(x.patient_ref):str(x.patient_word)||"—"}/>,sort:x=>names(x.patient_ref)},{t:w("Insurer"),f:insurerOf,sort:insurerOf},
   {t:w("Diagnosis"),f:x=>str(x.diagnosis_code)||"—"},{t:w("Amount"),num:true,f:x=>f.money(x.total_minor,x.currency),sort:x=>numv(x.total_minor)},{t:w("State"),f:x=><Badge s={lbl(x.status,lang)} code={x.status}/>,sort:x=>str(x.status)}];
  return <Page>
   <Head icon={<FileText aria-hidden="true"/>} title={w("Claims")} sub={w("Create, check, send, adjudicate, confirm, settle, appeal")}><Actions items={[newClaim]} open={open} setOpen={setOpen} onDone={done}/></Head>
   <Gate failure={claims.failure}/><NotConnected/>
+  {(claims.rows.length>=100||forms.rows.length>=100)&&<Note>{w("Only the newest 100 claims are shown.")}</Note>}
+  {(forms.failure||answered.failure)&&<Note tone="warn">{w("The claims of the insurance officer could not be read.")}</Note>}
   <Kpis items={[{t:w("Drafts"),v:String(rows.filter(x=>x.status==="DRAFT").length),icon:<Pencil/>},{t:w("With insurers"),v:sum(rows.filter(x=>x.status==="SUBMITTED"||x.status==="APPEALED")),icon:<Send/>,tone:"warn"},
    {t:w("Denied"),v:claims.failure?"—":String(rows.filter(isDenied).length),icon:<X/>,tone:"urg"},{t:w("Settled"),v:sum(rows.filter(x=>x.status==="SETTLED")),icon:<CheckCheck/>,tone:"ok"}]}/>
-  <List label={w("Claims")} rows={rows} cols={cols} rowKey={x=>str(x.id)} search={x=>short(x.id)+" "+names(x.patient_ref)+" "+payerName(x.payer_id)}
-   chips={["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"].map(k=>({key:k,label:lbl(k,lang)}))} chipOf={x=>[str(x.status)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to show.")}/>
+  <List label={w("Claims")} rows={rows} cols={cols} rowKey={x=>str(x.id)} search={x=>short(x.id)+" "+names(x.patient_ref)+" "+str(x.patient_word)+" "+insurerOf(x)}
+   chips={["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"].map(k=>({key:k,label:lbl(k,lang)}))} chipOf={x=>[str(x.status)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={x=>x.source==="REGISTER"?officerPanel(x):panel(x)} empty={w("Nothing to show.")}/>
   <Grid2 insight><Chart title={w("Claims by state")} sub={w("Amount")}><HBars rows={tally(rows.filter(x=>str(x.currency)===cur),x=>lbl(x.status,lang),x=>numv(x.total_minor))} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart>
    <Chart title={w("Claims by insurer")} sub={w("Share")}><Donut rows={tally(rows.filter(x=>str(x.currency)===cur),x=>payerName(x.payer_id),x=>numv(x.total_minor))} label={w("Claims by insurer")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart></Grid2>
   {toast.node}

@@ -34,9 +34,10 @@ public final class RegisterReminderRelay{
  }
  private record Work(UUID id,UUID caseId,int attempts,UUID lease){}
  private static final System.Logger LOG=System.getLogger(RegisterReminderRelay.class.getName());
- private final ReferralStore store;private final ReferralRegisterStore registers;private final JdbcTemplate jdbc;private final Inbox inbox;private final Settings settings;private final Clock clock;
- public RegisterReminderRelay(ReferralStore store,ReferralRegisterStore registers,JdbcTemplate jdbc,Inbox inbox,Settings settings,Clock clock){
+ private final ReferralStore store;private final ReferralRegisterStore registers;private final JdbcTemplate jdbc;private final Inbox inbox;private final Settings settings;private final Clock clock;private final RegisterFaults faults;
+ public RegisterReminderRelay(ReferralStore store,ReferralRegisterStore registers,JdbcTemplate jdbc,Inbox inbox,Settings settings,Duration late,Clock clock){
   this.store=store;this.registers=registers;this.jdbc=jdbc;this.inbox=inbox;this.settings=settings;this.clock=clock;
+  this.faults=new RegisterFaults(store,jdbc,inbox,settings.serviceActor(),late,clock);
  }
  private Actor actor(Scope s){return new Actor(settings.serviceActor(),s.cell(),s.facility(),Set.of());}
  private static Timestamp ts(Instant i){return Timestamp.from(i);}
@@ -45,23 +46,35 @@ public final class RegisterReminderRelay{
   return Map.of("recordType","MESSAGE","commandId",id.toString(),"fields",Map.of("title","Referral waiting for an answer / R\u00e9f\u00e9rence en attente de r\u00e9ponse","recipientRef","role:REFERRAL_COORDINATOR",
    "templateRef",TEMPLATE,"channel","internal","severity","NORMAL","escalationRef","m16:register/"+caseId));
  }
- /** One round: raise, then deliver. Returns the reminders delivered. A facility that fails is logged and does not stop the others. */
+ /**
+  * True for an answer that says no to this request. No right yet (401, 403), too slow (408) or too many (429) says nothing about the request: it is tried
+  * again without using up an attempt, because an administrator repairs it.
+  */
+ static boolean refused(Answer a){return a!=null&&a.status()>=400&&a.status()<500&&!Set.of(401,403,408,429).contains(a.status());}
+ /** One round: raise, then deliver, then tell a person what was refused. Returns the reminders delivered. A facility that fails is logged and does not stop the others. */
  public int runOnce(){
   int delivered=0;
   for(Scope s:settings.scopes()){
-   try{handOver(s);}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 transport requests not handed over for facility "+s.facility()+": "+e.getClass().getSimpleName());}
-   try{registers.raiseReminders(actor(s));}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 reminders not raised for facility "+s.facility()+": "+e.getClass().getSimpleName());continue;}
-   List<Work> work;
-   try{work=lease(s);}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 reminders not read for facility "+s.facility()+": "+e.getClass().getSimpleName());continue;}
-   for(Work w:work){
-    Answer a;
-    try{a=inbox.post(s.facility(),message(w.id(),w.caseId()),w.id());}catch(IOException|RuntimeException e){a=null;}
-    if(a!=null&&(a.status()==201||a.status()==200||(a.status()==409&&"idempotency_result_superseded".equals(a.error())))){if(finish(s,w,"DELIVERED",null))delivered++;continue;}
-    boolean refused=a!=null&&a.status()>=400&&a.status()<500;
-    String code=a==null?"M37_UNAVAILABLE":refused?"M37_REFUSED_"+a.status():"M37_UNAVAILABLE";
-    if(refused&&w.attempts()+1>=settings.maxAttempts())finish(s,w,"DEAD_LETTERED",code);
-    else retry(s,w,code,refused);
-   }
+   delivered+=deliver(s);
+   try{faults.look(s);}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 refused hand-offs not told for facility "+s.facility()+": "+e.getClass().getSimpleName());}
+  }
+  return delivered;
+ }
+ /** Hands over and reminds at one hospital. A step that fails leaves the later ones for the next round. */
+ private int deliver(Scope s){
+  int delivered=0;
+  try{handOver(s);}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 transport requests not handed over for facility "+s.facility()+": "+e.getClass().getSimpleName());}
+  try{registers.raiseReminders(actor(s));}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 reminders not raised for facility "+s.facility()+": "+e.getClass().getSimpleName());return 0;}
+  List<Work> work;
+  try{work=lease(s);}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 reminders not read for facility "+s.facility()+": "+e.getClass().getSimpleName());return 0;}
+  for(Work w:work){
+   Answer a;
+   try{a=inbox.post(s.facility(),message(w.id(),w.caseId()),w.id());}catch(IOException|RuntimeException e){a=null;}
+   if(a!=null&&(a.status()==201||a.status()==200||(a.status()==409&&"idempotency_result_superseded".equals(a.error())))){if(finish(s,w,"DELIVERED",null))delivered++;continue;}
+   boolean refused=refused(a);
+   String code=a!=null&&a.status()>=400&&a.status()<500?"M37_REFUSED_"+a.status():"M37_UNAVAILABLE";
+   if(refused&&w.attempts()+1>=settings.maxAttempts())finish(s,w,"DEAD_LETTERED",code);
+   else retry(s,w,code,refused);
   }
   return delivered;
  }
@@ -105,8 +118,8 @@ public final class RegisterReminderRelay{
     Map<String,Object> body=new LinkedHashMap<>(read);body.put("commandId",h.id().toString());
     a=inbox.transportRequest(s.facility(),body,h.id());
    }catch(IOException|RuntimeException e){a=null;}
-   boolean done=a!=null&&(a.status()==201||a.status()==200),refused=a!=null&&a.status()>=400&&a.status()<500;
-   String code=done?null:refused?"M25_REFUSED_"+a.status():"M25_UNAVAILABLE";
+   boolean done=a!=null&&(a.status()==201||a.status()==200),refused=refused(a);
+   String code=done?null:a!=null&&a.status()>=400&&a.status()<500?"M25_REFUSED_"+a.status():"M25_UNAVAILABLE";
    int attempts=h.attempts()+(refused?1:0);
    String state=done?"DELIVERED":refused&&attempts>=settings.maxAttempts()?"DEAD_LETTERED":"PENDING";
    store.scoped(actor(s),()->{

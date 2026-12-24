@@ -4,7 +4,7 @@
  */
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {policy,upstreamRoute,validSegments} from "./proxy-policy.ts";
+import {policy,scopedQuery,upstreamRoute,validSegments} from "./proxy-policy.ts";
 
 const ID="11111111-1111-4111-8111-111111111111";
 test("V1120 incident follow-up: POST assign and close of one incident reach the clinical service; nothing else",()=>{
@@ -17,4 +17,8 @@ test("V1120 incident follow-up: POST assign and close of one incident reach the 
  assert.equal(upstreamRoute(ID+"/close"),"/api/v1/clinical/incidents/"+ID+"/close");
  assert.equal(upstreamRoute("reports"),"/api/v1/clinical/incidents");
  assert.equal(upstreamRoute("settings"),"/api/v1/clinical/incidents/settings");
+});
+test("a person can ask for the incidents given to them; an unknown scope never leaves the browser proxy",()=>{
+ assert.equal(String(scopedQuery("GET","reports",new URLSearchParams("scope=assigned&limit=100"))),"scope=assigned&limit=100");
+ assert.equal(scopedQuery("GET","reports",new URLSearchParams("scope=everything")),null);
 });

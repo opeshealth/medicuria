@@ -1045,8 +1045,8 @@
    },
    "screen": "form"
   },
-  "helpEn": "One time zone for the whole hospital (M02). Pharmacy, HR, the patient portal and the other modules read it from here. Each change is a new version.",
-  "helpFr": "Un seul fuseau horaire pour tout l'hôpital (M02). La pharmacie, les RH, le portail patient et les autres modules le lisent ici. Chaque modification est une nouvelle version."
+  "helpEn": "Appointments and the patient portal follow this time zone. Patient care, human resources, operations and health programmes follow it only if this was switched on at installation. The pharmacy, the kitchen and the statistics keep the time zone given at installation. Each change is a new version.",
+  "helpFr": "Les rendez-vous et le portail patient suivent ce fuseau. Les soins, les ressources humaines, les opérations et les programmes de santé ne le suivent que si cela a été activé à l'installation. La pharmacie, la cuisine et les statistiques gardent le fuseau donné à l'installation. Chaque modification est une nouvelle version."
  },
  {
   "key": "m02.staffResourceMap",
@@ -10709,6 +10709,114 @@
   }
  },
  {
+  "key": "workflowRules.lab.critical_tells_responsible_doctor",
+  "module": "M11",
+  "labelEn": "A critical laboratory value is also sent to the doctor now responsible for the patient",
+  "labelFr": "Un résultat critique du laboratoire est aussi envoyé au médecin actuellement responsable du patient",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/lab.critical_tells_responsible_doctor",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "A critical value is told at once to somebody who can act (ISO 15189, WHO patient safety). After a handover the doctor who asked may be off duty, so the message also goes to the people with the patient. The doctor who asked is always told; that is not a setting. Enforced by the service (V1445). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the doctor now responsible for the visit, and a colleague who accepted to follow the result, get the alert with the doctor who asked. Off: only the doctor who asked and, if switched on, the ward nurses.",
+  "helpFr": "Activé (défaut) : le médecin actuellement responsable de la visite, et un collègue qui a accepté de suivre le résultat, reçoivent l'alerte avec le médecin demandeur. Désactivé : seulement le médecin demandeur et, si activé, les infirmiers du service.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "lab_critical_tells_responsible_doctor",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "lab.critical_tells_responsible_doctor"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
+  "key": "workflowRules.lab.critical_tells_ward_nurses",
+  "module": "M11",
+  "labelEn": "A critical laboratory value of a patient in a bed is also sent to the ward nurses on duty",
+  "labelFr": "Un résultat critique du laboratoire d'un patient hospitalisé est aussi envoyé aux infirmiers de garde du service",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/lab.critical_tells_ward_nurses",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "A critical value is told at once to somebody who can act (ISO 15189, WHO patient safety). After a handover the doctor who asked may be off duty, so the message also goes to the people with the patient. The doctor who asked is always told; that is not a setting. Enforced by the service (V1445). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the nurses on duty for the bed get the alert at the same moment as the doctors. Off: only the doctors are told.",
+  "helpFr": "Activé (défaut) : les infirmiers de garde pour ce lit reçoivent l'alerte en même temps que les médecins. Désactivé : seuls les médecins sont prévenus.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "lab_critical_tells_ward_nurses",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "lab.critical_tells_ward_nurses"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
   "key": "lab.resultReleaseRoles",
   "module": "M11",
   "labelEn": "Who may validate and release results",
@@ -14852,6 +14960,34 @@
   }
  },
  {
+  "key": "blood_second_check_by_colleague",
+  "module": "M15",
+  "labelEn": "A second qualified person of the blood bank may do the second check (1 = yes, 0 = no: the head only)",
+  "labelFr": "Une deuxième personne qualifiée de la banque de sang peut faire le second contrôle (1 = oui, 0 = non : le responsable seulement)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "AABB Technical Manual asks for a second qualified person, not for the head. 1 lets two scientists on duty check each other's group, cross-match and received unit (right m15:second_check). Nobody checks their own work with this right. Taking back a verified result stays with the head.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/blood-bank/proxy/facility-settings",
+    "key": "blood_second_check_by_colleague"
+   },
+   "read": "/api/blood-bank/proxy/facility-settings",
+   "valuePath": "settings.key=blood_second_check_by_colleague.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "blood_expiry_warning_days",
   "module": "M15",
   "labelEn": "Days before expiry a unit is flagged",
@@ -18961,8 +19097,8 @@
   "screenId": "M21-S05",
   "permission": "m21:configure",
   "effect": "immediate",
-  "labelEn": "Purchases above this amount need two signatures (smallest currency unit; 0 = off, one approval)",
-  "labelFr": "Les achats au-delà de ce montant exigent deux signatures (plus petite unité monétaire ; 0 = désactivé, une seule approbation)",
+  "labelEn": "Purchases and supplier bills above this amount need two signatures (smallest currency unit; 0 = off, one approval)",
+  "labelFr": "Les achats et les factures fournisseurs au-delà de ce montant exigent deux signatures (plus petite unité monétaire ; 0 = désactivé, une seule approbation)",
   "default": 0,
   "min": 0,
   "max": 1000000000000,
@@ -21444,6 +21580,66 @@
   }
  },
  {
+  "key": "recruitment_approver",
+  "module": "M24",
+  "labelEn": "Who decides vacancies, posts, the staffing plan and job offers: DIRECTOR (hospital director), HR (human resources) or EITHER",
+  "labelFr": "Qui décide des offres d’emploi, des postes, du plan d’effectifs et des propositions d’embauche : DIRECTOR (directeur de l’hôpital), HR (ressources humaines) ou EITHER (l’un ou l’autre)",
+  "type": "TEXT",
+  "default": "DIRECTOR",
+  "min": 2,
+  "max": 8,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner drawing 9-hr and 12-director: the hospital director decides recruitment. DIRECTOR is the holder of m24:recruitment_decide, HR the holder of m24:staff_approve. Whoever asked never decides, whatever the setting.",
+  "allowed": "Pattern DIRECTOR|HR|EITHER",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/hr/proxy/facility-settings",
+    "key": "recruitment_approver"
+   },
+   "read": "/api/hr/proxy/facility-settings",
+   "valuePath": "settings.key=recruitment_approver.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "head_leave_approver",
+  "module": "M24",
+  "labelEn": "Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER",
+  "labelFr": "Qui décide du congé d’un chef de service ou de son adjoint : DIRECTOR (directeur de l’hôpital), HR (ressources humaines) ou EITHER (l’un ou l’autre)",
+  "type": "TEXT",
+  "default": "EITHER",
+  "min": 2,
+  "max": 8,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner drawing 12-director: the director decides the leave of a head. EITHER keeps human resources able to decide, so that a director who also heads a department is not left without anybody to decide. DIRECTOR is the holder of m24:department_head_manage, HR the holder of m24:leave_decide. Nobody ever decides their own leave (Java and database, V1543).",
+  "allowed": "Pattern DIRECTOR|HR|EITHER",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/hr/proxy/facility-settings",
+    "key": "head_leave_approver"
+   },
+   "read": "/api/hr/proxy/facility-settings",
+   "valuePath": "settings.key=head_leave_approver.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "pay_register_rounding_scale",
   "module": "M24",
   "labelEn": "Decimals kept in part-month and settlement amounts (0 for whole francs)",
@@ -21586,8 +21782,8 @@
  {
   "key": "pay_day_of_month",
   "module": "M24",
-  "labelEn": "Day of the month salaries are paid",
-  "labelFr": "Jour du mois où les salaires sont payés",
+  "labelEn": "Day of the month salaries are paid (not in use yet)",
+  "labelFr": "Jour du mois où les salaires sont payés (pas encore utilisé)",
   "type": "INTEGER",
   "default": 28,
   "min": 1,
@@ -21615,8 +21811,8 @@
  {
   "key": "payroll_cutoff_day",
   "module": "M24",
-  "labelEn": "Last day of the month on which changes are taken into that month's pay",
-  "labelFr": "Dernier jour du mois où les changements entrent dans la paie du mois",
+  "labelEn": "Last day of the month on which changes are taken into that month's pay (not in use yet)",
+  "labelFr": "Dernier jour du mois où les changements entrent dans la paie du mois (pas encore utilisé)",
   "type": "INTEGER",
   "default": 20,
   "min": 1,
@@ -21644,8 +21840,8 @@
  {
   "key": "thirteenth_month_enabled",
   "module": "M24",
-  "labelEn": "Pay a 13th month (1 = yes, 0 = no)",
-  "labelFr": "Verser un 13e mois (1 = oui, 0 = non)",
+  "labelEn": "Pay a 13th month (1 = yes, 0 = no) (not in use yet)",
+  "labelFr": "Verser un 13e mois (1 = oui, 0 = non) (pas encore utilisé)",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -21789,8 +21985,8 @@
  {
   "key": "pay_hours_per_month",
   "module": "M24",
-  "labelEn": "Hours in a working month",
-  "labelFr": "Heures dans un mois de travail",
+  "labelEn": "Hours in a working month (not in use yet)",
+  "labelFr": "Heures dans un mois de travail (pas encore utilisé)",
   "type": "INTEGER",
   "default": 173,
   "min": 1,
@@ -21963,8 +22159,8 @@
  {
   "key": "pay_currency",
   "module": "M24",
-  "labelEn": "Payroll currency (ISO code)",
-  "labelFr": "Devise de la paie (code ISO)",
+  "labelEn": "Payroll currency (ISO code) (not in use yet)",
+  "labelFr": "Devise de la paie (code ISO) (pas encore utilisé)",
   "type": "TEXT",
   "default": "XAF",
   "scope": "facility",
@@ -22807,6 +23003,34 @@
    },
    "read": "/api/operations/proxy/M25/facility-settings",
    "valuePath": "settings.key=exception_kinds.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "accept_daily_allergy_news",
+  "module": "M26",
+  "labelEn": "Kitchen accepts the daily allergy news of the ward (1: yes, 0: somebody confirms the allergies again)",
+  "labelFr": "La cuisine accepte les nouvelles quotidiennes du service sur les allergies (1 : oui, 0 : quelqu’un confirme de nouveau les allergies)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:plan_release",
+  "effect": "immediate",
+  "basis": "A tray against an allergy is always refused, and a patient whose allergies nobody recorded stays refused. With 1, the age of an unchanged list counts from the ward's latest news; without news the tray is refused as before.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/nutrition/proxy/facility-settings",
+    "key": "accept_daily_allergy_news"
+   },
+   "read": "/api/nutrition/proxy/facility-settings",
+   "valuePath": "settings.key=accept_daily_allergy_news.value",
    "screen": "module"
   }
  },
@@ -24298,6 +24522,36 @@
   "changedFr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_DISPLAY_SIZE sur le serveur web. Il s’applique au redémarrage de ce service."
  },
  {
+  "key": "emergency_status_audience",
+  "module": "M29",
+  "labelEn": "Who is told when a major incident is declared, raised or ended",
+  "labelFr": "Qui est prévenu quand un incident majeur est déclaré, relevé ou terminé",
+  "type": "CHOICE",
+  "default": "ALL_STAFF",
+  "allowed": "ALL_STAFF (everybody), ED (emergency department), WRD (wards), THR (operating theatre) or EMERGENCY_TEAM (the jobs of the alert cover list)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "A mass casualty plan calls the whole hospital: everybody until the hospital chooses. A group without anybody falls back to everybody, so the alert is never sent to no one. Messages stay in the Medicuria inbox; nothing leaves the hospital.",
+  "helpEn": "The chosen people get a message in Medicuria at once.",
+  "helpFr": "Les personnes choisies reçoivent aussitôt un message dans Medicuria.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M29/facility-settings",
+    "key": "emergency_status_audience"
+   },
+   "read": "/api/operations/proxy/M29/facility-settings",
+   "valuePath": "settings.key=emergency_status_audience.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "m29.facilityProfile.taxNumber",
   "module": "M29",
   "labelEn": "Tax number (NIU) on prints",
@@ -24420,6 +24674,102 @@
    "screen": "profile"
   },
   "state": "working"
+ },
+ {
+  "key": "approval_covers_impact",
+  "module": "M29",
+  "labelEn": "The person who approves a change of the hospital configuration also confirms its impact (1 = yes, 0 = no: the records office approves the impact first)",
+  "labelFr": "La personne qui approuve une modification de la configuration de l'hôpital en confirme aussi l'impact (1 = oui, 0 = non : le bureau des documents approuve d'abord l'impact)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "One approval, as drawn. Nobody approves what they prepared, whatever the setting says. 0: evidence issued by the records office is needed first. Stamped on the record (impact_proof_required) and checked by PostgreSQL (V1420).",
+  "helpEn": "On: one person approves the change and its impact. Off: the change waits until the records office has approved the impact.",
+  "helpFr": "Activé : une seule personne approuve la modification et son impact. Désactivé : la modification attend que le bureau des documents ait approuvé l'impact.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M29/facility-settings",
+    "key": "approval_covers_impact"
+   },
+   "read": "/api/operations/proxy/M29/facility-settings",
+   "valuePath": "settings.key=approval_covers_impact.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "profile_second_person",
+  "module": "M29",
+  "labelEn": "Every change of the hospital profile waits for a second person (1 = yes, 0 = no)",
+  "labelFr": "Toute modification du profil de l'hôpital attend une deuxième personne (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Works with one person on duty: the administrator saves at once. 1: another person approves each change. Stamped on the saved version (second_person_required) and checked by PostgreSQL (V1421). Nobody approves their own change.",
+  "helpEn": "Off: the administrator's change applies at once. On: it applies when another person approves it.",
+  "helpFr": "Désactivé : la modification de l'administrateur s'applique aussitôt. Activé : elle s'applique quand une autre personne l'approuve.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M29/facility-settings",
+    "key": "profile_second_person"
+   },
+   "read": "/api/operations/proxy/M29/facility-settings",
+   "valuePath": "settings.key=profile_second_person.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "profile_director_change",
+  "module": "M29",
+  "labelEn": "What the hospital director may do with the hospital profile (0 = read only, 1 = propose a change, 2 = change it directly)",
+  "labelFr": "Ce que le directeur de l'hôpital peut faire du profil de l'hôpital (0 = lecture seule, 1 = proposer une modification, 2 = modifier directement)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 2,
+  "allowed": "0 (read only), 1 (propose) or 2 (change directly)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "As drawn: the director proposes and the administrator approves. Read by the service on every change (V1421 keeps the proposal and its decision).",
+  "helpEn": "Propose: the administrator approves the director's change. Change directly: it applies at once, unless every change waits for a second person.",
+  "helpFr": "Proposer : l'administrateur approuve la modification du directeur. Modifier directement : elle s'applique aussitôt, sauf si toute modification attend une deuxième personne.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M29/facility-settings",
+    "key": "profile_director_change"
+   },
+   "read": "/api/operations/proxy/M29/facility-settings",
+   "valuePath": "settings.key=profile_director_change.value",
+   "screen": "module"
+  }
  },
  {
   "key": "m30.governance.approvalMaxDays",
@@ -26398,8 +26748,8 @@
   "table": "medicuria_signin.admin_settings.default_language",
   "state": "form_here",
   "clinical": false,
-  "noteEn": "Read by staff sign-in for the messages it writes (a new staff account, an approval). The web and phone apps have their own language and time zone settings.",
-  "noteFr": "Lu par la connexion du personnel pour les messages qu'elle écrit (nouveau compte, approbation). Le web et les téléphones ont leurs propres réglages de langue et de fuseau.",
+  "noteEn": "Used for the messages of staff sign-in only while the hospital profile (language) and the appointments (time zone) cannot be read; those two pages decide.",
+  "noteFr": "Ne sert aux messages de la connexion du personnel que si le profil de l'hôpital (langue) et les rendez-vous (fuseau) ne peuvent pas être lus ; ces deux pages décident.",
   "web": {
    "read": "/api/identity-and-access/workforce/settings",
    "write": {
@@ -26453,8 +26803,8 @@
   "table": "medicuria_signin.admin_settings.time_zone",
   "state": "form_here",
   "clinical": false,
-  "noteEn": "Read by staff sign-in for the messages it writes (a new staff account, an approval). The web and phone apps have their own language and time zone settings.",
-  "noteFr": "Lu par la connexion du personnel pour les messages qu'elle écrit (nouveau compte, approbation). Le web et les téléphones ont leurs propres réglages de langue et de fuseau.",
+  "noteEn": "Used for the messages of staff sign-in only while the hospital profile (language) and the appointments (time zone) cannot be read; those two pages decide.",
+  "noteFr": "Ne sert aux messages de la connexion du personnel que si le profil de l'hôpital (langue) et les rendez-vous (fuseau) ne peuvent pas être lus ; ces deux pages décident.",
   "web": {
    "read": "/api/identity-and-access/workforce/settings",
    "write": {
@@ -26637,6 +26987,56 @@
   },
   "changedEn": "Set by the installer in the identity database. No page changes it yet.",
   "changedFr": "Défini par l’installateur dans la base des identités. Aucune page ne le modifie pour l’instant."
+ },
+ {
+  "key": "m33.emergencyAccess.directorReviews",
+  "module": "M33",
+  "labelEn": "The hospital director may review emergency accesses",
+  "labelFr": "Le directeur de l'hôpital peut examiner les accès d'urgence",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "Off keeps today's rule: the privacy officer and the access reviewer review, the director only reads the list. On lets the hospital director review and be told that a review waits. Never a setting: nobody reviews their own access (review_break_glass). The acting director is not included. staff-signin V442; AdministrationSettingsSync copies it to the identity database (access_decisions_v1.sql).",
+  "table": "medicuria_signin.admin_settings.director_reviews_emergency",
+  "state": "form_here",
+  "clinical": false,
+  "noteEn": "Changed on the Settings page of access and identity; the change needs a second person.",
+  "noteFr": "Se modifie sur la page Paramètres des accès et identités ; le changement exige une seconde personne.",
+  "web": {
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.drv",
+      "labelEn": "The hospital director may review emergency accesses",
+      "labelFr": "Le directeur de l'hôpital peut examiner les accès d'urgence",
+      "type": "boolean",
+      "currentPath": "values.drv",
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   },
+   "valuePath": "values.drv",
+   "screen": "form"
+  }
  },
  {
   "key": "m33.signin.oneClickFor",
@@ -26995,7 +27395,7 @@
   "screenId": "M33-S01",
   "permission": "m33:read",
   "effect": "next_request",
-  "basis": "Owner decision, 22 December 2026: the administrator adds and Human Resources approve. The kind of approver is stamped on each request, so a later change does not touch what already waits. Nobody approves an account they prepared or their own: that is a rule, not a setting.",
+  "basis": "Owner decision, 22 December 2026: the administrator adds and Human Resources approve. The kind of approver is stamped on each request, so a later change does not touch what already waits. Nobody approves an account they prepared or their own: that is a rule, not a setting. It also decides who approves a reactivation, a change of job, a role, a request for extra access and a clinical privilege (access_decisions_v1.sql).",
   "table": "medicuria_signin.settings.staff_account_approver",
   "state": "form_here",
   "clinical": false,
@@ -28085,7 +28485,7 @@
   "screenId": "M37-S03",
   "permission": "m37:approve",
   "effect": "immediate",
-  "basis": "The people of these jobs who are on the rota HR published receive the alert; when the rota names none of them, every holder does. The other alert roles are set on the same page. Stored in notification_settings.role_jobs (V1333), audited by the V194 trigger.",
+  "basis": "The people of these jobs who are on the rota HR published receive the alert; when the rota names none of them, every holder does. The other alert roles are set on the same page, and so are who answers patients' messages (PATIENT_PORTAL_DESK, as installed the records officer), who reviews a critical limit (CRITICAL_LIMIT_REVIEWER, the medical director) and the jobs of each announcement group (STAFF_ and its code). Stored in notification_settings.role_jobs (V1333), audited by the V194 trigger.",
   "helpEn": "Choose the jobs, not the people: the published rota decides who is on duty.",
   "helpFr": "Choisissez des postes, pas des personnes : le planning publié décide qui est de garde.",
   "table": "medicuria_operations.notification_settings",
@@ -28313,7 +28713,7 @@
   "min": 1,
   "max": 1440,
   "scope": "facility",
-  "ownerService": "clinical-core, pharmacy-core, operations-core, specialty-core and audit-relay",
+  "ownerService": "clinical-core, pharmacy-core, operations-core, referrals-core, specialty-core and audit-relay",
   "readApi": "GET /api/v1/clinical/hand-offs (lateAfterMinutes); GET /api/v1/pharmacy/order-deliveries (lateAfterMinutes)",
   "screenId": "M40-S01",
   "permission": "deployment (MEDICURIA_HAND_OFF_LATE_MINUTES)",
@@ -28321,7 +28721,7 @@
   "state": "installation",
   "clinical": false,
   "allowed": "1 to 1440 whole minutes; anything else is the default.",
-  "basis": "Common practice for interface monitoring in hospitals: an interface queue older than a quarter of an hour is looked at. The clinical service also sends one message a day per link to the hospital management. A charge capture that fails, specialty sessions that do not reach billing and records that do not reach the activity log are told to them once per fault after the same time.",
+  "basis": "Common practice for interface monitoring in hospitals: an interface queue older than a quarter of an hour is looked at. The clinical service also sends one message a day per link to the hospital management. A charge capture that fails, specialty sessions that do not reach billing and records that do not reach the activity log are told to them once per fault after the same time. The ambulance requests of the referral service and the messages to staff use the same time.",
   "writeApi": "",
   "changedEn": "Set at installation; the server's administrator changes it: MEDICURIA_HAND_OFF_LATE_MINUTES on the clinical and pharmacy services. It applies when that service restarts.",
   "changedFr": "Défini à l’installation ; l’administrateur du serveur le modifie : MEDICURIA_HAND_OFF_LATE_MINUTES sur les services clinique et pharmacie. Il s’applique au redémarrage de ce service.",

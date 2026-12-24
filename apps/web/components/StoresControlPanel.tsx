@@ -94,7 +94,8 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
  const stockOptions=stock.map((b,i)=>({value:String(i),label:b.lot+" · "+b.bin+" · "+L.onHand+" "+b.onHand}));
  const slot=val("slot")===""?undefined:stock[Number(val("slot"))];
  const returnRows=returns.data??[];
- const returnOptions=returnRows.map(r=>({value:String(r.movementId),label:[r.referenceCode,names[String(r.itemId)],r.lot,"× "+r.quantity].filter(Boolean).join(" · ")}));
+ // A return the store has not received yet has no movement: its condition cannot be recorded here.
+ const returnOptions=returnRows.filter(r=>r.movementId).map(r=>({value:String(r.movementId),label:[r.referenceCode,names[String(r.itemId)],r.lot,"× "+r.quantity].filter(Boolean).join(" · ")}));
  const countRows=counts.data??[];
  const adjustable=countRows.filter(c=>c.state==="REVIEWED").map(c=>({value:String(c.countId),label:[c.title,c.lot,c.bin,Number(c.variance)>0?"+"+c.variance:c.variance].filter(x=>x!==null&&x!=="").join(" · ")}));
  const currentLevel=(reorder.data??[]).find(r=>r.itemId===selectedItemId);

@@ -7,6 +7,7 @@ import type {FormEvent} from "react";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {TEXT} from "../../lib/facility-configuration/facility-settings";
 import type {Profile,ProfileChange,ProfileValues} from "../../lib/facility-configuration/facility-settings";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {showTime} from "../../lib/facility-profile";
 import {Seal} from "../brand/Brand";
 import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage} from "../dashboards/kit";
@@ -77,6 +78,8 @@ async function readImage(file:File){
 /** The part of the hospital profile that one section owns, as its own form with its own Save. */
 export function ProfileSection({section,locale,store}:{section:ProfileSectionKey;locale:Locale;store:ProfileStore}){
  const t=AREA[locale],words=TEXT[locale];
+ // Saving needs the right to manage the hospital settings: without it the values are shown, and no form that ends in a refusal.
+ const mayChange=useMayRead("hospitalSettings");
  const {profile,draft}=store;
  const [reason,setReason]=useState("");
  const [tried,setTried]=useState(false);
@@ -125,7 +128,8 @@ export function ProfileSection({section,locale,store}:{section:ProfileSectionKey
  return <>
   <form className="form-stack" noValidate onSubmit={submit}>
    <p className={styles.note}>{profile.configured?fill(t.lastChange,{who:person(profile.changedBy,t)||t.staff,when:profile.changedAt?showTime(profile.changedAt):"—"}):t.firstSetup}</p>
-   <RequiredNote lang={locale}/>
+   {mayChange?<RequiredNote lang={locale}/>:<p className={styles.note} role="note">{t.profileReadOnly}</p>}
+   <fieldset className={styles.plainSet} disabled={!mayChange}>
    <FormSection legend={legend} columns={2}>
     {TEXT_FIELDS[section].map(name=><Field key={name} lang={locale} label={label(name)} required={name==="hospitalName"||name==="defaultCurrency"} wide={name==="address"||name==="confidentialityLine"} error={errorOf(name)}>
      {CHOICES[name]?<select value={String(draft[name]??"")} onChange={e=>text(name,e.target.value)}>{CHOICES[name]!.map(o=><option key={o} value={o}>{name==="defaultLanguage"?(o==="fr"?"Français":"English"):o}</option>)}</select>:
@@ -150,13 +154,14 @@ export function ProfileSection({section,locale,store}:{section:ProfileSectionKey
      <CheckField lang={locale} label={fieldWord("sealWatermark",locale)} checked={draft.sealWatermark!==false} onChange={checked=>edit({sealWatermark:checked})}/>
     </div>
    </FormSection>}
+   </fieldset>
    {dirty.length>0&&<FormSection legend={t.reason}>
     <Field lang={locale} label={t.reason} required hint={t.reasonHint} error={tried?reasonError:null}><input value={reason} minLength={3} maxLength={200} onChange={e=>setReason(e.target.value)}/></Field>
    </FormSection>}
    <FormError message={error||null}/>
    {dirty.length>0&&<Badge tone="warning">{t.changed}</Badge>}
-   <FormActions primary={t.save} busyLabel={t.saving} icon={<Save aria-hidden="true"/>} busy={busy} disabled={dirty.length===0}
-    secondary={dirty.length>0?<button type="button" className="button-secondary" disabled={busy} onClick={()=>{store.reset(section);setReason("");setTried(false);setError("");}}><RotateCcw aria-hidden="true"/>{t.discard}</button>:undefined}/>
+   {mayChange&&<FormActions primary={t.save} busyLabel={t.saving} icon={<Save aria-hidden="true"/>} busy={busy} disabled={dirty.length===0}
+    secondary={dirty.length>0?<button type="button" className="button-secondary" disabled={busy} onClick={()=>{store.reset(section);setReason("");setTried(false);setError("");}}><RotateCcw aria-hidden="true"/>{t.discard}</button>:undefined}/>}
    <p className={styles.status} role="status" aria-live="polite">{done}</p>
   </form>
   <ConfirmDialog open={asking} lang={locale} tone="primary" busy={busy} title={t.confirmSave} confirmLabel={t.save} cancelLabel={t.cancel}

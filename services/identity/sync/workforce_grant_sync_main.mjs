@@ -6,7 +6,7 @@
  *   status reads the last success written by run, exit 0 or 1 (health probe)
  * Passwords come from files only. Logs carry counts and error codes, never grants, names or connection strings.
  */
-import {readFileSync,writeFileSync,renameSync} from "node:fs";
+import {existsSync,readFileSync,writeFileSync,renameSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import pg from "pg";
 import {syncWorkforceGrantFeed} from "./workforce_grant_feed_sync.mjs";
@@ -47,8 +47,9 @@ function connections(env,ssl){
    options:lane!=="FEED"&&placements?"-c app.m39_cell_id="+env.MEDICURIA_CELL_ID+" -c app.m39_cell_placements="+placements:undefined};
  };
  const feed=of("FEED"),operations=of("OPERATIONS");
- // Optional third lane (V208): with its host set, a revocation also closes the person's clinical ward and authority grants.
- const clinical=env.MEDICURIA_GRANT_SYNC_CLINICAL_HOST?of("CLINICAL"):null;
+ // Optional third lane (V208): with its host set, a revocation also closes the person's clinical ward and authority grants. An installation whose
+ // init step has not made the login yet has no password file: the two other lanes go on without it.
+ const clinical=env.MEDICURIA_GRANT_SYNC_CLINICAL_HOST&&existsSync(env.MEDICURIA_GRANT_SYNC_CLINICAL_PASSWORD_FILE||"")?of("CLINICAL"):null;
  if(feed.user===operations.user||(clinical&&(clinical.user===feed.user||clinical.user===operations.user)))fail("distinct_logins_required");
  return {cells,feed,operations,clinical};
 }
@@ -71,7 +72,15 @@ async function withClients(cfg,fn){
   if(!row.is_primary)fail(lane.toLowerCase()+"_not_primary");
   return c;
  };
- try{return await fn(await connect("FEED"),await connect("OPERATIONS"),cfg.clinical?await connect("CLINICAL"):null);}
+ try{
+  const feed=await connect("FEED"),operations=await connect("OPERATIONS");
+  // A clinical database that does not answer never holds a revocation back from operations: the pass runs, and then says that it failed.
+  let clinical=null,missing=null;
+  if(cfg.clinical)try{clinical=await connect("CLINICAL");}catch(e){missing=e;}
+  const out=await fn(feed,operations,clinical);
+  if(missing)throw missing;
+  return out;
+ }
  finally{await Promise.allSettled(open.map(c=>c.end()));}
 }
 const CHECKS={
@@ -124,6 +133,7 @@ export async function main(mode,env=process.env,{ssl,log=m=>console.log(JSON.str
   cfg=connections(env,ssl);
   if(mode==="check"){await check(cfg);log({event:"grant_sync_check",ok:true});return 0;}
   if(mode==="once"){log({event:"grant_sync_pass",...await pass()});return 0;}
+  if(!cfg.clinical)log({event:"grant_sync_clinical_not_connected"}); // when access ends, the ward and professional grants stay open, as before
   let last=clock(),warned=false;
   while(!stopped()){
    try{

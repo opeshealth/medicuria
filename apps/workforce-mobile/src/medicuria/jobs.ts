@@ -8,7 +8,11 @@ import raw from './jobRights.generated.json';
 /** `also`: other desks of the same job, offered in the menu. `home`: the working page of a job the phone drawing has no desk for. */
 export type Job = { desk?: string; home?: string; also?: readonly string[]; rights: readonly string[] };
 const JOBS = raw as Record<string, Job>;
-export const jobOf = (key: string | null | undefined): Job | null => (key && Object.hasOwn(JOBS, key) ? JOBS[key] : null);
+/** The hospital's reviewer accounts: they may open the other jobs (switchRole.ts). The hospital decides it, this only says whom to ask for. */
+export const isReviewer = (key: string | null | undefined): key is string => /^hospitalreviewer[2-5]?$/.test(key ?? '');
+/** The technical reviewers (3 to 5) hold the same rights as the first one. */
+const sameAs = (key: string) => (Object.hasOwn(JOBS, key) || !isReviewer(key) ? key : 'hospitalreviewer');
+export const jobOf = (key: string | null | undefined): Job | null => (key && Object.hasOwn(JOBS, sameAs(key)) ? JOBS[sameAs(key)] : null);
 
 /** The job's own name at its own desk ("Ward manager" works at the ward nurse's desk); null when the desk's name is the right one. */
 export function jobTitle(key: string | null | undefined, desk: string | null | undefined): string | null {

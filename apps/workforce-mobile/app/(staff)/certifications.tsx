@@ -1,18 +1,18 @@
+/**
+ * Staff certifications. The old OPES exam service has no Medicuria backend yet, so this
+ * screen makes no network call and sends no token anywhere: it says so plainly until a
+ * Medicuria certifications service exists (see CONNECTION-CHECKLIST.md).
+ */
 import React from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Button, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space, type as typeScale } from '../../src/theme';
-import { useT } from '../../src/i18n/g9';
+import { useT } from '../../src/i18n/profile';
 import { useSession } from '../../src/shell';
 import { deskFor, screenOf } from '../../src/drawn/spec';
 
-/**
- * Staff certifications. The old OPES exam service has no Medicuria backend yet, so this
- * screen makes no network call and sends no token anywhere: it says so plainly until a
- * Medicuria certifications service exists (see CONNECTION-CHECKLIST.md).
- */
 export default function Certifications() {
   const t = useT();
   const router = useRouter();

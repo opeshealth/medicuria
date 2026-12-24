@@ -65,7 +65,7 @@ final class PatientProofRevocationRelayPgIntegrationTest {
   assertEquals("0",one("SELECT delivery_attempts FROM clinical_outbox WHERE event_id=?",other));
   round();assertEquals(1,sent.size(),"a delivered event is not sent again");
  }
- /** A death goes to scheduling and then to the portal; a mark taken back goes to the portal only. Without a portal the correction stays unclaimed. */
+ /** A death, and a mark taken back, go to scheduling and then to the portal. Without a portal scheduling still hears of both. */
  @Test void theDeathMarkReachesThePortalToo()throws Exception{
   List<Map<String,Object>> marks=new ArrayList<>();boolean[] away={true};
   ServiceReader portal=new ServiceReader(){
@@ -84,7 +84,8 @@ final class PatientProofRevocationRelayPgIntegrationTest {
   away[0]=false;relay.publish(death);relay.publish(corrected);
   assertEquals(List.of(Map.of("patientRef",patient.toString(),"revision",1L,"deceased",true,"sourceEventId",dead.toString()),
    Map.of("patientRef",patient.toString(),"revision",2L,"deceased",false,"sourceEventId",back.toString())),marks);
-  assertEquals(2,sent.size(),"scheduling hears of the death (and of its repeat), never of the correction");
-  assertThrows(IllegalStateException.class,()->new PatientProofRevocationRelay(m02,null).publish(corrected));
+  assertEquals(List.of("DECEASED","DECEASED","DEATH_CORRECTED"),sent.stream().map(x->x.get("reason")).toList(),"the death, its repeat, and the correction");
+  new PatientProofRevocationRelay(m02,null).publish(corrected);
+  assertEquals("DEATH_CORRECTED",sent.getLast().get("reason"),"reception books again also where there is no portal");assertEquals(back,keys.getLast());assertEquals(2,marks.size());
  }
 }

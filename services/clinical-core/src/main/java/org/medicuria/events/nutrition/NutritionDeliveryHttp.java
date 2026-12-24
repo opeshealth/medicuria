@@ -17,7 +17,7 @@ import org.medicuria.security.*;
  * service (M32) whether the data may leave, then sends it. It checks its own token before it sends; the receiving service checks signature and rights
  * again. Tokens never go to the log.
  */
-public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient, ContextDelivery.Recipient {
+public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient, ContextDelivery.Recipient, AllergyNews.Recipient {
     private final AllergyDelivery.Scope scope;
     /** Either a stored token file or tokens this service asks from the issuer and renews itself. */
     interface WriterToken { String current() throws IOException; default void discard() {} }
@@ -110,6 +110,10 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient, C
 
     public void send(UUID patient,UUID key,long version,Map<String,Object> feed) throws AllergyDelivery.Failure {
         put(patient,"allergies","sourceVersion",key,version,feed);
+    }
+    /** The same list as before, read again today. The same consent decision and transport as the list itself. */
+    @Override public void sendNews(UUID patient,UUID key,long version,Map<String,Object> news) throws AllergyDelivery.Failure {
+        put(patient,"allergy-news","sourceVersion",key,version,news);
     }
     /** Patient label, ward, bed and admitted flag from M04. The same writer, consent decision and transport as the allergy feed. */
     @Override public void sendContext(UUID patient,UUID key,long version,Map<String,Object> context) throws AllergyDelivery.Failure {

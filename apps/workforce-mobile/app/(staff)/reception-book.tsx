@@ -9,7 +9,7 @@ import { router, Stack } from 'expo-router';
 import { AppText, Button, Card, Icon, ListRow, RowAction, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { Chip, Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
+import { Chip, Field, SectionTitle, useAnnounce } from '../../src/doctor/ui';
 import { ApiError } from '../../src/api/client';
 import { dayTime } from '../../src/clinic/text';
 import { words } from '../../src/drawn/wire/reception/common';

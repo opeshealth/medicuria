@@ -54,8 +54,10 @@ final class EvidenceIssuancePgTest {
  private long audits(UUID item,String action){return admin().queryForObject(
   "SELECT count(*) FROM medicuria_operations.audit_events a JOIN medicuria_operations.outbox o ON o.event_id=a.event_id WHERE a.item_id=? AND a.action=?",Long.class,item,action);}
 
+ /** This hospital chose that the records office approves the impact; as installed the publisher confirms it (M29 approval_covers_impact). */
+ private void recordsOfficeApprovesImpact(){admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M29','approval_covers_impact','0'::jsonb,?) ON CONFLICT DO NOTHING",CELL,FAC,ISSUER);}
  @Test void m29PublishCompletesThroughRequestAndIndependentIssueWithAuditAndReplay(){
-  ready();var s=store();var e=service();var c=reviewedConfig(s);
+  ready();recordsOfficeApprovesImpact();var s=store();var e=service();var c=reviewedConfig(s);
   denied("trusted_evidence_required",()->s.transition(issuer,"M29",c.id(),new OperationsApi.TransitionItem("PUBLISH",c.version(),Map.of(),UUID.randomUUID())));
   var r=req("PUBLISH",c.version(),"impact_approved","IMPACT-"+c.id());
   var pending=e.request(requester,"M29",c.id(),r);

@@ -85,7 +85,9 @@ test("M15 laboratory grouping and crossmatch reach the service only as a recorde
  // results are typed by staff: no default group, result or validity is set on the forms
  assert.ok(/grpCode:"",grpSample:"",grpUntil:"",xmResult:"",xmSample:"",xmUntil:""/.test(ui));
  const java=read("services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java");
- assert.ok(java.includes('a.require("m15:intake")')&&java.includes('a.require("m15:screen_review")')&&java.includes("second_person_required"));
+ assert.ok(java.includes('a.require("m15:intake")')&&java.includes("second_person_required"));
+ // The checker is the reviewer, or a colleague where the hospital allows it (blood_second_check_by_colleague); taking a checked result back stays the reviewer's.
+ assert.ok(java.includes('REVIEWER="m15:screen_review",SECOND_CHECK="m15:second_check"')&&java.includes("requireChecker(a)")&&java.includes("a.require(REVIEWER)"));
  assert.ok(read("services/operations-core/db/migration/V443__m15_lab_results_and_reaction_detail.sql").includes("blood_lab_result_second_person CHECK(decided_by IS NULL OR decided_by<>recorded_by)"));
 });
 test("M15 commands keep one command id per intent; a retry with the same values is the same command (W1-09)",async()=>{

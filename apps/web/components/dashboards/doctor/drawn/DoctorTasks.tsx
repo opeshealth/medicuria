@@ -24,6 +24,7 @@ import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
 import {Acts,Bars,Btn,Chart,Charts,Detail,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Ring,Tabs,Tiles,Unread,cx,fill,useLang,useToast,type Lang} from "./Kit";
@@ -94,6 +95,7 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
  const who=usePatientIdentities(all.map(x=>s(x.patientId)).filter(id=>UUID.test(id)).map(id=>id.toLowerCase()));
  const [tab,setTab]=useState<Tab>("mine");
  const [open,setOpen]=useState<{task:Task;mineSide:boolean}|null>(null),[creating,setCreating]=useState(false);
+ useAutoRefresh(()=>setTick(n=>n+1),!open&&!creating);
  const [toast,say,sayFailed]=useToast();
  const myOpen=mine.rows.filter(isOpen),givenOpen=given.rows.filter(isOpen);
  const missed=[...myOpen,...givenOpen].filter(x=>x.overdue===true);

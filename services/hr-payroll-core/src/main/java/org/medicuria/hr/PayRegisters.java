@@ -148,6 +148,7 @@ public class PayRegisters {
    if(db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=?",staffId).isEmpty())throw new Violation("not_found");
    boolean cashAllowed=FacilitySettings.number(FacilitySettings.current(db),"cash_payment_allowed")==1;
    if(cash&&!cashAllowed)throw new Violation("invalid_field",List.of("CASH_NOT_ALLOWED"));
+   if(PayrollService.filesOff(FacilitySettings.current(db)).contains(r.method()))throw new Violation("payment_file_off");
    if(r.bankLayoutId()!=null&&db.rows("SELECT 1 FROM medicuria_hr.bank_file_layouts WHERE id=? AND status='ACTIVE'",r.bankLayoutId()).isEmpty())throw new Violation("not_found");
    if(!db.rows("SELECT 1 FROM medicuria_hr.payment_account_changes WHERE staff_id=? AND status='REQUESTED'",staffId).isEmpty())throw new Violation("duplicate_record");
    UUID id=UUID.randomUUID();

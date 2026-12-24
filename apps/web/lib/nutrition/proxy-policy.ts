@@ -13,9 +13,9 @@ const GET_ROUTES = [
 const POST_ROUTES = [
  "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
  "orders", `orders/${uuid}/(?:approve|amend|cancel|revoke)`, "orders/expiry-sweep",
- "batches", `batches/${uuid}/(?:release|prepared|dispatch-approval|cancel)`,
+ "batches", `batches/${uuid}/(?:release|prepared|dispatch-approval|refresh|cancel)`,
  "substitutions", `substitutions/${uuid}/decision`,
- "trays", `trays/${uuid}/(?:dispatch|deliver|acknowledge|return|exceptions)`,
+ "trays", `trays/${uuid}/(?:dispatch|deliver|acknowledge|return|replace|exceptions)`,
  `incidents/${uuid}/(?:escalate|resolve)`,
  // Drawing 18: a ward fasting entry, its update and closing a discharged patient's diet record (m26:order_prescribe, checked by the service).
  "fasting", `fasting/${uuid}/update`, `patients/${uuid}/diet-closure`

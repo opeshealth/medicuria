@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.Consumer;
 import org.medicuria.hr.domain.Domain.Violation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Component;
  * Carries out what is due for people who leave (LeavingService, V1539): works out the end of cases approved elsewhere, ends the employment
  * after the last day, and hands the closure of the sign-in to the sign-in service. The orders are rows written in the transaction of the
  * decision; a try that fails or gets no answer is made again (15 seconds, then longer, at most every 15 minutes) until the service answers.
+ * The same for a suspension and its end, and for approved changes whose day has come (AccessOrders, V1551).
  * Several HR services may run: an order is taken for one try at a time, and the sign-in service answers a repeated order with its first answer.
  * Logs counts and codes only, never a person.
  *
@@ -35,14 +37,14 @@ public class LeavingWorker implements SmartLifecycle {
  /** The service answered, but did not do it. */
  static final class Refused extends Exception{Refused(String code){super(code,null,false,false);}}
 
- private final LeavingService leaving;private final SignIn signIn;private final long pollMillis;
+ private final LeavingService leaving;private final AccessOrders access;private final SignIn signIn;private final long pollMillis;
  private ScheduledExecutorService exec;private volatile boolean running;
  @Autowired
- public LeavingWorker(LeavingService leaving,@Value("${MEDICURIA_HR_SIGNIN_ORIGIN:}")String origin,@Value("${MEDICURIA_HR_SIGNIN_LEAVING_SECRET:}")String secret,
+ public LeavingWorker(LeavingService leaving,AccessOrders access,@Value("${MEDICURIA_HR_SIGNIN_ORIGIN:}")String origin,@Value("${MEDICURIA_HR_SIGNIN_LEAVING_SECRET:}")String secret,
    @Value("${medicuria.hr.leaving-worker.poll-millis:15000}")long pollMillis){
-  this(leaving,over(origin,secret),pollMillis);
+  this(leaving,access,over(origin,secret),pollMillis);
  }
- LeavingWorker(LeavingService leaving,SignIn signIn,long pollMillis){this.leaving=leaving;this.signIn=signIn;this.pollMillis=Math.max(1000,pollMillis);}
+ LeavingWorker(LeavingService leaving,AccessOrders access,SignIn signIn,long pollMillis){this.leaving=leaving;this.access=access;this.signIn=signIn;this.pollMillis=Math.max(1000,pollMillis);}
 
  /**
   * Sends an order as a form to the sign-in service and returns its status word. Without a configured address every order fails with
@@ -75,24 +77,25 @@ public class LeavingWorker implements SmartLifecycle {
     switch(w.kind()){
      case "PLAN"->leaving.planDue(w);
      case "END"->leaving.endDue(w);
-     default->send(w);
+     case "CHANGE"->access.changeDue(w);
+     case "ACCESS"->send(access.claim(w),x->access.answered(w,x),x->access.failed(w,x));
+     default->send(leaving.claim(w),x->leaving.answered(w,x),x->leaving.failed(w,x));
     }
     done++;
    }catch(RuntimeException e){LOG.log(System.Logger.Level.WARNING,"leaving step "+w.kind()+" failed: "+(e instanceof Violation v?v.code():e.getClass().getSimpleName()));}
   }
   return done;
  }
- /** Takes one order for one try. Only the answer that fits the action counts as done; any other result leaves the order open for the next try. */
- private void send(LeavingService.Work w){
-  Optional<LeavingService.Order> o=leaving.claim(w);
+ /** Sends one claimed order. Only the answer that fits the action counts as done; any other result leaves the order open for the next try. */
+ private void send(Optional<LeavingService.Order> o,Consumer<String> answered,Consumer<String> failed){
   if(o.isEmpty())return;
   try{
    String answer=signIn.send(o.get());
    boolean right="REOPEN".equals(o.get().action())?"REOPEN_PROPOSED".equals(answer):TAKEN.contains(answer)&&!("CLOSE".equals(o.get().action())&&"SUSPENDED".equals(answer));
-   if(right)leaving.answered(w,answer);else leaving.failed(w,"sign_in_answer_unknown");
-  }catch(Refused e){leaving.failed(w,e.getMessage());
-  }catch(InterruptedException e){Thread.currentThread().interrupt();leaving.failed(w,"sign_in_unreachable");
-  }catch(Exception e){leaving.failed(w,"sign_in_unreachable");}
+   if(right)answered.accept(answer);else failed.accept("sign_in_answer_unknown");
+  }catch(Refused e){failed.accept(e.getMessage());
+  }catch(InterruptedException e){Thread.currentThread().interrupt();failed.accept("sign_in_unreachable");
+  }catch(Exception e){failed.accept("sign_in_unreachable");}
  }
 
  @Override public synchronized void start(){

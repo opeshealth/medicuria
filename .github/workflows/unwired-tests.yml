@@ -48,6 +48,7 @@ jobs:
             tests/dark_theme_preview_gate.test.mjs \
             tests/ui_prototype_catalog_gate.test.mjs \
             tests/web_security_headers.test.mjs \
+            apps/web/lib/service-links.test.mjs apps/web/lib/app-shell/first-page.test.mjs \
             tests/web_small_defects_d50.test.mjs tests/legacy_coded_redirect_matrix.test.mjs tests/no_shadowed_route_pages.test.mjs tests/web_frontend_defects_batch3.test.mjs \
             tests/clinical_cell_session.test.mjs \
             tests/demo_login.test.mjs \
@@ -275,12 +276,128 @@ jobs:
             tests/pharmacy_patient_name_before_giving.test.mjs \
             tests/pharmacy_receive_delivery.test.mjs \
             tests/pharmacy_expired_and_controlled.test.mjs \
-            tests/wf10_handoffs.test.mjs tests/medicines_and_money_last_round.test.mjs \
+            tests/wf10_handoffs.test.mjs tests/medicines_and_money_last_round.test.mjs tests/money_lists_repairs.test.mjs tests/transport_insurance_referral_repairs.test.mjs \
             tests/restricted_records.test.mjs tests/review_notice_and_record_copy.test.mjs \
             tests/programmes_doctor_access.test.mjs \
             tests/public_hospital_identity.test.mjs tests/patient_number_web.test.mjs \
             tests/drawn_home_areas.test.mjs tests/no_dollar_receipt_icon.test.mjs tests/training_visit_chart_repairs.test.mjs tests/login_staff_app_download.test.mjs tests/drafts_survive_sign_in_again.test.mjs tests/theatre_notices.test.mjs tests/every_job_has_the_bell.test.mjs tests/medicine_doses_recheck.test.mjs tests/drawn_pages_figures.test.mjs tests/note_signed_alone.test.mjs tests/safety_checks_are_settings.test.mjs tests/maternity_babies_pressure_theatre.test.mjs tests/child_health_and_specialty_record.test.mjs tests/doctor_finishes_alone.test.mjs tests/session_memory.test.mjs \
             tests/print_lists_administration.test.mjs tests/print_lists_billing.test.mjs tests/print_lists_imaging.test.mjs tests/print_lists_laboratory.test.mjs tests/print_lists_people.test.mjs tests/print_lists_pharmacy.test.mjs tests/print_lists_stores.test.mjs tests/hospital_clock_screens.test.mjs tests/print_lists_wards.test.mjs tests/print_lists_downtime.test.mjs tests/hospital_stay_repairs.test.mjs tests/discharge_waits_for_cashier.test.mjs
+      - name: Node contract tests wired 2026-12-24 (source and static checks, each run locally first)
+        run: |
+          node --test \
+            tests/administrator_own_pages.test.mjs \
+            tests/blood_second_check.test.mjs \
+            tests/director_second_half_works.test.mjs \
+            tests/web_points_joined.test.mjs \
+            tests/imaging_arrival_safety.test.mjs \
+            tests/m18_portal_opens_what_was_released.test.mjs \
+            tests/m18_requests_name_the_patient.test.mjs \
+            tests/maternity_theatre_day_repairs.test.mjs \
+            tests/mortuary_identity_web.test.mjs \
+            tests/notices_read_is_not_acknowledged.test.mjs \
+            tests/pharmacy_medicine_totals.test.mjs \
+            tests/pharmacy_review_state.test.mjs \
+            tests/portal_privacy_statistics_steps.test.mjs \
+            tests/reception_records_day_work.test.mjs \
+            tests/stay_open_work.test.mjs \
+            tests/ward_record.test.mjs
+      - name: Unit tests that lie beside the web code (no workflow ran them before 2026-12-24)
+        run: |
+          node --test \
+            apps/web/components/analytics/director/director-overview.test.mjs \
+            apps/web/components/consultation/drawer-commands.test.mjs \
+            apps/web/components/consultation/point-posters.test.mjs \
+            apps/web/components/dashboards/kit/in-front-dialog.test.mjs \
+            apps/web/components/lab/lab-return-price.test.mjs \
+            apps/web/components/lab/lab-stock.test.mjs \
+            apps/web/components/lab/specimen-safety.test.mjs \
+            apps/web/components/pharmacy/pharmacy-gaps-2026-12-19.test.mjs \
+            apps/web/components/stock-office/stock-filters.test.mjs \
+            apps/web/components/stock-office/stock-form-options.test.mjs \
+            apps/web/components/stock-office/stock-form-wiring.test.mjs \
+            apps/web/components/stock-office/stock-lifecycle.test.mjs \
+            apps/web/components/stock-office/stock-linked-records.test.mjs \
+            apps/web/components/stock-office/stock-rules.test.mjs \
+            apps/web/components/triage/signed-cases.test.ts \
+            apps/web/lib/analytics/proxy-policy.drawing18.test.mts \
+            apps/web/lib/app-shell/own-records.test.mts \
+            apps/web/lib/beds/read-boards.test.ts \
+            apps/web/lib/blood-bank/proxy-policy.test.mts \
+            apps/web/lib/clinical/own-activity.test.mts \
+            apps/web/lib/dashboards/diagnostics-lab.test.mjs \
+            apps/web/lib/dashboards/doctor-day.test.mjs \
+            apps/web/lib/dashboards/my-work-totals.test.mts \
+            apps/web/lib/dashboards/nurse-reads.test.mts \
+            apps/web/lib/emergency-handover.test.mjs \
+            apps/web/lib/evidence/digest.test.mjs \
+            apps/web/lib/hr/attendance-import.test.mjs \
+            apps/web/lib/hr/client.test.mjs \
+            apps/web/lib/hr/department-role.test.mjs \
+            apps/web/lib/hr/my-department.test.mjs \
+            apps/web/lib/hr/pay-i18n.test.mjs \
+            apps/web/lib/hr/pay-items.test.mjs \
+            apps/web/lib/hr/pay-money.test.mjs \
+            apps/web/lib/hr/payslip-language.test.mjs \
+            apps/web/lib/hr/people/leaving.test.mjs \
+            apps/web/lib/hr/people/own-steps.test.mjs \
+            apps/web/lib/hr/people/who-decides.test.mjs \
+            apps/web/lib/hr/proxy-policy.test.mjs \
+            apps/web/lib/identity-and-access/admin-it/admin-it-wiring.test.mjs \
+            apps/web/lib/identity-and-access/admin-it/admin-it.test.mjs \
+            apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs \
+            apps/web/lib/identity-and-access/admin-it/record-trail.test.mjs \
+            apps/web/lib/identity-and-access/admin-it/staff-lists.test.mjs \
+            apps/web/lib/identity-and-access/admin-it/who-decides.test.mjs \
+            apps/web/lib/identity-and-access/admin-it/with-steps.test.mjs \
+            apps/web/lib/identity-and-access/arriving-rights.test.mjs \
+            apps/web/lib/identity-and-access/pin-step-up.test.mjs \
+            apps/web/lib/identity-and-access/sign-ins.test.mjs \
+            apps/web/lib/identity-and-access/workforce-proxy.test.mjs \
+            apps/web/lib/incidents/proxy-policy.test.mjs \
+            apps/web/lib/insurance/proxy-policy.registers.test.mts \
+            apps/web/lib/longitudinal-cell-portal-choice.test.mjs \
+            apps/web/lib/mobile-gateway.test.mjs \
+            apps/web/lib/nursing/carry-out-send-to.test.mts \
+            apps/web/lib/nursing/incidents-details.test.mts \
+            apps/web/lib/nursing/proxy-policy.test.mts \
+            apps/web/lib/operations/capabilities.test.mjs \
+            apps/web/lib/operations/intent-call.test.mjs \
+            apps/web/lib/operations/refusals.test.mjs \
+            apps/web/lib/patient-portal/patient-policy.drawing20.test.mts \
+            apps/web/lib/patient-portal/proxy-policy.admin.test.mts \
+            apps/web/lib/programmes/drawn/connectors-a.test.mts \
+            apps/web/lib/programmes/drawn/connectors-b.test.mts \
+            apps/web/lib/programmes/drawn/drawn.test.mts \
+            apps/web/lib/programmes/drawn/hospital-orders.test.mts \
+            apps/web/lib/programmes/drawn/steps-parity.test.mts \
+            apps/web/lib/referrals/my-totals-policy.test.mts \
+            apps/web/lib/referrals/proxy-policy.registers.test.mts \
+            apps/web/lib/registry/find-patients.test.mts \
+            apps/web/lib/registry/names-together.test.mts \
+            apps/web/lib/reliability/proxy-policy.test.mjs \
+            apps/web/lib/staff-worklists-signed-today.test.mjs \
+            apps/web/lib/support-clinics/steps.test.mts \
+            apps/web/lib/triage/emergency-known.test.mts \
+            apps/web/lib/uuid.test.mjs \
+            apps/web/lib/wait-text.test.mts \
+            deploy/synthetic/e2e/worker-health.test.mjs
+      - name: Unit tests beside the web code that are written for vitest
+        run: |
+          npx --no-install vitest run \
+            apps/web/components/dashboards/triage/emergency/ed-m29.test.ts \
+            apps/web/components/dashboards/triage/emergency/ed-orders.test.ts \
+            apps/web/lib/beds/proxy-policy.death-register.test.ts \
+            apps/web/lib/beds/proxy-policy.fluid-balance.test.ts \
+            apps/web/lib/beds/proxy-policy.fluid-totals.test.ts \
+            apps/web/lib/beds/proxy-policy.order-search.test.ts \
+            apps/web/lib/beds/proxy-policy.outcomes-confirmed.test.ts \
+            apps/web/lib/beds/proxy-policy.stay-details.test.ts \
+            apps/web/lib/beds/proxy-policy.transfer-details.test.ts \
+            apps/web/lib/dashboards/order-search.test.ts \
+            apps/web/lib/emergency-pre-alerts.test.mjs \
+            apps/web/lib/maternity/proxy-policy.v900.test.ts \
+            apps/web/lib/patient-calls.test.mjs \
+            apps/web/lib/speed-alarm.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py

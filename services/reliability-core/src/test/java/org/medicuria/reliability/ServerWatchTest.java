@@ -21,6 +21,12 @@ class ServerWatchTest {
   assertTrue(w.services(List.of(probe("operations-core",false),probe("nutrition-core",false))).isEmpty(),"one missed answer may be a restart");
   assertEquals(List.of("service-operations-core"),w.services(List.of(probe("operations-core",false),probe("nutrition-core",false))).stream().map(ServerWatch.Finding::key).toList());
  }
+ @Test void aStoppedWorkerIsNamedByWhatStopsForTheHospital(){
+  var w=watch((f,c,t,r)->true);
+  w.services(List.of(probe("m13-feed-relay",true)));w.services(List.of(probe("m13-feed-relay",false)));
+  String title=w.services(List.of(probe("m13-feed-relay",false))).getFirst().title();
+  assertTrue(title.startsWith("Prescriptions no longer reach the pharmacy")&&!title.contains("m13"),title);
+ }
  @Test void aNearlyFullDiskIsReportedAndAnUnreadableOneIsNot(){
   Map<String,Object> unread=new HashMap<>();unread.put("name","backups");unread.put("totalBytes",null);unread.put("freeBytes",null);
   var host=Map.<String,Object>of("disks",List.of(unread,Map.of("name","server","totalBytes",1000L,"freeBytes",199L)));

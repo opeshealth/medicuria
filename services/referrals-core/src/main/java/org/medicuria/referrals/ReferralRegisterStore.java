@@ -66,10 +66,14 @@ public class ReferralRegisterStore{
    ev,a.cell(),a.facility(),id,outward?"m16.register.outward_held":"m16.register."+action,encode(p));
  }
  private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,payer_id::text AS payer_id,"+
-  "amount_minor,currency,version,source_case::text AS source_case,source_referral::text AS source_referral,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at";
+  "amount_minor,currency,version,source_case::text AS source_case,source_referral::text AS source_referral,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at,"+
+  // A departure handover shows whether its ambulance was asked for (V564); any other record has none.
+  "(SELECT h.state FROM "+S+"register_handoffs h WHERE h.cell_id=register_cases.cell_id AND h.facility_id=register_cases.facility_id AND h.case_id=register_cases.id) AS transport_state";
+ /** With its zone: a time without one reads an hour wrong in Douala. */
+ private static String moment(Object at){return at instanceof java.sql.Timestamp t?t.toInstant().toString():String.valueOf(at);}
  private Map<String,Object> shape(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>(r);m.put("fields",decode((String)r.get("fields")));m.put("source","REGISTER");
-  m.put("created_at",String.valueOf(r.get("created_at")));m.put("updated_at",String.valueOf(r.get("updated_at")));return m;
+  m.put("created_at",moment(r.get("created_at")));m.put("updated_at",moment(r.get("updated_at")));return m;
  }
  public List<Map<String,Object>> list(Actor a,String screen,int limit){
   a.require("m16:read");String sc=screen(screen);int l=Math.max(1,Math.min(limit,100));
@@ -175,7 +179,10 @@ public class ReferralRegisterStore{
    var t=jdbc.queryForList("SELECT to_status,second_person,reason_required,outward,permission FROM "+S+"register_transitions WHERE screen=? AND step=? AND from_status=?",sc,r.step(),from);
    if(t.isEmpty())throw new Problem("invalid_transition");
    var tr=t.getFirst();
-   a.require((String)tr.get("permission"));
+   String needed=(String)tr.get("permission");
+   // Same rule as on the hospital's own referrals (ReferralStore.act): the doctor signs their own form, unless the hospital asks for a second person.
+   boolean signsOwn="rprep".equals(sc)&&"m16:authorize".equals(needed)&&a.id().equals(c.get("created_by"))&&a.permissions().containsAll(Set.of("m16:create","m16:send"))&&!store.secondPersonNow(a);
+   if(!signsOwn)a.require(needed);
    store.requireDoctorRight(a,(String)tr.get("permission")); // the doctor's escalate/answer/close rights are a hospital setting (owner 21 Dec)
    boolean second=Boolean.TRUE.equals(tr.get("second_person"));
    if(Boolean.TRUE.equals(tr.get("reason_required"))&&note==null)throw new Problem("reason_required");

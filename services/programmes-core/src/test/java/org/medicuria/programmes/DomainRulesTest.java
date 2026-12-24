@@ -34,6 +34,13 @@ class DomainRulesTest {
   Map<String,Object> p=new HashMap<>();for(String f:d.required())p.put(f,"x");
   d.check(p);p.put("chart_note","x");assertEquals("invalid_payload",code(()->d.check(p)));p.remove("chart_note");p.remove("state");assertEquals("invalid_payload",code(()->d.check(p)));
  }
+ @Test void aNoteWithLineBreaksIsKeptOnOneLineAndOtherControlCharactersAreRefused(){
+  assertEquals("Seen today Next visit in May",Domain.text("Seen today\nNext visit in May","note",1,1000));
+  assertEquals("Seen today Next visit in May",Domain.text("Seen today\r\n\r\nNext visit in May\n","note",1,1000));
+  assertEquals("Moved to another town",Domain.reason("Moved to\ranother town"));
+  for(String refused:List.of("a\u0000b","a\tb","a\u001bb"))assertEquals("invalid_field",code(()->Domain.text(refused,"note",1,1000)));
+  assertEquals("invalid_field",code(()->Domain.text("\n \n","note",1,1000)));
+ }
  @Test void aHealthIdIsNeverTypedAsALink(){
   UUID patient=UUID.randomUUID();
   for(String[] typed:List.of(new String[]{"OHN","X-1"},new String[]{"ohn","X-1"},new String[]{"OHN-02","X-1"},new String[]{"NID","HID-1"},new String[]{"NID","hid-1"}))

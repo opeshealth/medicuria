@@ -57,6 +57,18 @@ final class ConsultationFeePgTest {
   assertEquals("FEE_NOT_CONFIGURED",d.visit(visit,patient).get("state"));
  }
 
+ /** Reception cancels an arrival whose fee was paid: the cashier's list says so, and the fee is not marked twice. */
+ @Test void aPaidFeeOfACancelledArrivalIsListedForCorrection(){
+  ready();var d=new Desk();var f=d.f;UUID visit=UUID.randomUUID(),patient=UUID.randomUUID();
+  f.cfg("service-tariffs",f.m("sourceKind",ConsultationFeeService.KIND,"sourceCode","ARRIVAL","chargeCode","CC2"));
+  d.arrive(visit,patient);f.openShift(d.desk,0);long due=((Number)d.row(visit,true).get("amountDueMinor")).longValue();d.collect(visit,due,"paid-1");
+  var points=new ConsultationFeePoints(f.core,f.billing,d.capture);var cancelled=new ConsultationFeePoints.Seen(visit,null,null,true);
+  assertTrue(points.apply(f.cell,f.fac,cancelled));assertFalse(points.apply(f.cell,f.fac,cancelled),"the next run changes nothing");
+  var list=new CancelledServices(f.core,f.billing).toCorrect(d.desk,0,50);
+  assertEquals(1L,((Number)list.get("total")).longValue());
+  var row=(Map<?,?>)((List<?>)list.get("items")).getFirst();assertEquals(due,((Number)row.get("amountMinor")).longValue());assertNotNull(row.get("paymentId"),"the payment to give back from");
+ }
+
  /** The page "Consultation fee" in Billing setup opens before and after a fee is set (it answered nothing at all until 22 December 2026). */
  @Test void theFeeSetUpPageOpens(){
   ready();var d=new Desk();

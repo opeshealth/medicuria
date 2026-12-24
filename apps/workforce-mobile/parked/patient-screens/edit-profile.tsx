@@ -7,10 +7,10 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { setToken } from '../../src/api/client';
 import { setPatientSession } from '../../src/shell';
 import { minTarget, space } from '../../src/theme';
-import { useT } from '../../src/i18n/g4';
-import { ErrorCard, errMsg, useAnnounce } from '../../src/g4/ui';
-import { PatientField } from '../../src/patient/form';
-import { getProfile, updateProfile } from '../../src/g4/api';
+import { useT } from '../patient-code/words/booking';
+import { ErrorCard, errMsg, useAnnounce } from '../patient-code/booking/ui';
+import { PatientField } from '../patient-code/shared/form';
+import { getProfile, updateProfile } from '../patient-code/booking/api';
 
 const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 const MARITAL = ['single', 'married', 'divorced', 'widowed', 'separated', 'other'] as const;

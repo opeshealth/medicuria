@@ -1,8 +1,9 @@
+/** The triage steps in order, also after a lost answer. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, hospital } from './bench.mjs';
 
-const { openingSteps, runSteps, needsFirstLook } = await app('src/g5/triageFlow.ts');
+const { openingSteps, runSteps, needsFirstLook } = await app('src/triage/triageFlow.ts');
 const actions = (stage) => openingSteps(stage, false, '').map((s) => s.action);
 
 test('an arrival is looked at, queued and called before the assessment begins', () => {
@@ -24,8 +25,8 @@ const CASE = 'POST clinical/triage/patients/p/cases/c/commands';
 const at = (revision) => ({ patientId: 'p', caseId: 'c', revision });
 const temp = { action: 'OBSERVATION_RECORD', observation: { id: 'o1', code: 'BODY_TEMPERATURE', value: '37', unit: '°C', takenAt: '2026-12-23T08:00:00Z' } };
 const pulse = { action: 'OBSERVATION_RECORD', observation: { id: 'o2', code: 'HEART_RATE', value: '80', unit: '/min', takenAt: '2026-12-23T08:00:00Z' } };
-const { refusal } = await app('src/g5/triageFlow.ts');
-const g5 = await app('src/g5/api.ts');
+const { refusal } = await app('src/triage/triageFlow.ts');
+const g5 = await app('src/triage/api.ts');
 const { ApiError } = await app('src/api/client.ts');
 
 test('after a lost answer the same command goes out: same id, same revision, even if the case was read again', async () => {
@@ -76,7 +77,7 @@ test('the preview never shows green while signs are missing', () => {
   assert.deepEqual([all.colour, all.complete], ['green', true]);
 });
 test('a figure is a whole figure: letters or two commas are refused, a comma is a decimal', async () => {
-  const { num } = await app('src/g5/ui.tsx');
+  const { num } = await app('src/triage/ui.tsx');
   assert.deepEqual(['37,5', ' 80 ', '12abc', '37.5.2', '', '.', '-3'].map(num), [37.5, 80, undefined, undefined, undefined, undefined, undefined]);
 });
 test('emergency refusals of the operations service are plain words in both languages', async () => {
@@ -106,7 +107,7 @@ test('oxygen readings are among the signs that can be read and corrected', async
   assert.ok(VITAL_CODES.includes('SPO2_ROOM_AIR') && VITAL_CODES.includes('SPO2_ON_OXYGEN'));
 });
 test('a triage refusal is never a raw code or a technical message, in either language', async () => {
-  const { refusal } = await app('src/g5/triageFlow.ts'), { ApiError } = await app('src/api/client.ts');
+  const { refusal } = await app('src/triage/triageFlow.ts'), { ApiError } = await app('src/api/client.ts');
   for (const lang of ['en', 'fr']) {
     for (const code of ['already_arrived', 'point_required', 'case_closed', 'second_person_required', 'made_up']) assert.doesNotMatch(refusal(new ApiError(409, 'Request failed (409)', { code }), lang), /_|Request failed/, code);
     assert.doesNotMatch(refusal(new TypeError('undefined is not a function'), lang), /undefined/);
@@ -114,7 +115,7 @@ test('a triage refusal is never a raw code or a technical message, in either lan
   assert.match(refusal(new ApiError(409, 'Request failed (409)', { code: 'point_required' }), 'en'), /point/i);
 });
 test('an alert the service does not take from a nurse holds nothing back: the rest is saved, and the refusal is still reported', async () => {
-  const { emergencySteps } = await app('src/g5/triageFlow.ts'), sent = [];
+  const { emergencySteps } = await app('src/triage/triageFlow.ts'), sent = [];
   globalThis.fetch = async (_u, init) => { const b = JSON.parse(init.body); sent.push(b.action); const no = b.action === 'ESCALATION_RAISED'; return { ok: !no, status: no ? 404 : 200, text: async () => JSON.stringify(no ? { code: 'not_found' } : { revision: b.expectedRevision + 1 }) }; };
   await assert.rejects(runSteps({ patientId: 'p', caseId: 'c', revision: 1 }, [...emergencySteps('CALLED', false, 'Pale'), ...openingSteps('CALLED', true, 'Pale')], new Map()), (e) => e.name === 'AlertRefused');
   assert.deepEqual(sent, ['ESCALATION_RAISED', 'FIRST_LOOK', 'ASSESSMENT_BEGIN']);

@@ -9,6 +9,7 @@
  */
 import {checkPaymentActs} from "./CheckPayment";
 import {useEffect,useState} from "react";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {CheckCheck,Clock,FileText,Flag,Settings,ShieldCheck,Tags} from "lucide-react";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {useBilling,useBillingFlow} from "../ui";
@@ -31,6 +32,8 @@ type Req=R&{kind:"Refund"|"Deposit refund"|"Discount"|"Cancellation"|"Credit"|"E
 export function Approvals(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const {lang}=useBilling();const toast=useToast();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
+ // New requests appear by themselves, not while a decision is being written.
+ useAutoRefresh(()=>setTick(n=>n+1),open===null);
  const a=useGet<R[]>("refunds",undefined,[tick]);const b=useGet<R[]>("deposit-refunds",undefined,[tick]);
  const d=useGet<R[]>(flow.can("m19:discount_approve")?"worklists/discount-requests":null,undefined,[tick]);
  const cxReq=useGet<R[]>("worklists/cancellation-requests",undefined,[tick]);

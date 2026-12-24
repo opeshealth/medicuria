@@ -4,7 +4,7 @@ import { useA11y } from '../a11y/A11yProvider';
 const TEXT = {
   en: {
     title: 'Clinical notes', loading: 'Loading notes…', none: 'No notes for this visit yet.', retry: 'Retry', untitled: 'Untitled note',
-    newNote: 'Write a note', noteTitle: 'Title', body: 'Note', save: 'Save draft', cancel: 'Cancel', open: 'Open', close: 'Close',
+    newNote: 'Write a note', noteTitle: 'Title', body: 'Note', save: 'Save', cancel: 'Cancel', open: 'Open', close: 'Close',
     reviewer: 'Reviewer staff ID', reviewerHint: 'Only if another clinician should read the note before you sign it.',
     requestReview: 'Send for review', ready: 'Ready to sign', revise: 'Send back', comment: 'Comment for the author',
     sign: 'Sign note', signAmend: 'Sign amendment', amend: 'Amend', amendReason: 'Reason for amendment', amendText: 'Amended text',
@@ -16,7 +16,7 @@ const TEXT = {
   },
   fr: {
     title: 'Notes cliniques', loading: 'Chargement des notes…', none: 'Aucune note pour cette visite.', retry: 'Réessayer', untitled: 'Note sans titre',
-    newNote: 'Rédiger une note', noteTitle: 'Titre', body: 'Note', save: 'Enregistrer le brouillon', cancel: 'Annuler', open: 'Ouvrir', close: 'Fermer',
+    newNote: 'Rédiger une note', noteTitle: 'Titre', body: 'Note', save: 'Enregistrer', cancel: 'Annuler', open: 'Ouvrir', close: 'Fermer',
     reviewer: 'Identifiant du relecteur', reviewerHint: 'Seulement si un autre clinicien doit relire la note avant votre signature.',
     requestReview: 'Envoyer en relecture', ready: 'Prête à signer', revise: 'Renvoyer', comment: 'Commentaire pour l’auteur',
     sign: 'Signer la note', signAmend: 'Signer l’amendement', amend: 'Amender', amendReason: 'Motif de l’amendement', amendText: 'Texte amendé',

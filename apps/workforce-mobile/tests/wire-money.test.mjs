@@ -1,3 +1,4 @@
+/** The cashier's and insurance drawn pages with the hospital's services. */
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { app, ctx, hospital, KEY } from './bench.mjs';

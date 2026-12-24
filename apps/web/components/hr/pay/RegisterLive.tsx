@@ -4,18 +4,16 @@
  * final settlement and pay questions. Lists, record pages and forms keep the drawn layout of Registers.tsx; this file only supplies the rows,
  * the record values and the form submissions. Every figure comes from the service (the server computes pay, settlement lines and schedules).
  */
-import {facilityToday} from "../../../lib/facility-profile";
 import Link from "next/link";
 import {useCallback,type ReactNode} from "react";
 import {call,showMoney,type Page} from "../../../lib/hr/client";
 import {DwPill,DwWho,type PillTone} from "../dw/Dw";
 import {useStaffOptions} from "./hooks";
 import {PayForm,refusal,useApi,usePay,type FieldSpec,type PayRow,type Values} from "./kit";
+import {monthFromToday} from "./data";
 import {payHref,type PaySlug} from "./routes";
 import type {NcKind} from "./forms";
 import type {RegisterRows} from "./RegisterData";
-/** The month (YYYY-MM) that lies n months from the hospital's present month. */
-const monthFromToday=(n:number)=>{const [y,m]=facilityToday().split("-").map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);};
 
 export type LiveReg="advances"|"part-month"|"settlement"|"questions";
 export const LIVE_REGS:LiveReg[]=["advances","part-month","settlement","questions"];
@@ -26,7 +24,7 @@ type Row=Record<string,unknown>&{id:string;status:string;version:number;staffNum
 const S:Record<string,[string,string,PillTone]>={
  REQUESTED:["Waiting for approval","En attente d’approbation","warn"],APPROVED:["Approved","Approuvé","ok"],REJECTED:["Refused","Refusé","urg"],
  STOPPED:["Stopped","Arrêté","rou"],REPAID:["Repaid","Remboursé","ok"],ENTERED:["Waiting for check","À contrôler","warn"],CHECKED:["Checked","Contrôlé","ok"],
- SENT_BACK:["Sent back","Renvoyé","urg"],CORRECTED:["Corrected","Corrigé","rou"],OPEN:["Waiting for an answer","En attente de réponse","warn"],ANSWERED:["Answered","Répondu","ok"],
+ SENT_BACK:["Sent back","Renvoyé","urg"],CORRECTED:["Corrected","Corrigé","rou"],PAID:["Paid","Payé","ok"],OPEN:["Waiting for an answer","En attente de réponse","warn"],ANSWERED:["Answered","Répondu","ok"],
 };
 const KIND:Record<string,[string,string]>={ADVANCE:["Salary advance","Avance sur salaire"],COURT_ORDER:["Court attachment","Saisie sur salaire"],UNION_DUES:["Union dues","Cotisation syndicale"],LOAN:["Loan","Prêt"]};
 const WHY:Record<string,[string,string]>={STARTER:["New starter","Nouvel employé"],LEAVER:["Leaver","Départ"]};
@@ -50,7 +48,8 @@ export function useLiveRows(reg:string):RegisterRows|null{
  const items=d.phase==="ready"?(d.data?.items??[]):[];
  const money=(v:unknown)=>showMoney(s(v)||null,lang);
  const rows=items.map(r=>{
-  const st=word(r.status);
+  const status=r.paidOn?"PAID":r.status;
+  const st=word(status);
   const open=<Link className="lnk" href={payHref(reg as PaySlug,r.id)}>{l("Open","Ouvrir")}</Link>;
   const name=<DwWho name={who(r)} sub={r.staffNumber}/>;
   const pill=<DwPill tone={st.tone}>{st.label}</DwPill>;
@@ -70,7 +69,7 @@ export function useLiveRows(reg:string):RegisterRows|null{
    plain=[`${who(r)} ${r.staffNumber??""}`,month,s(r.question),st.label];
    cells=[name,month,s(r.question),pill,open];
   }
-  return {key:r.id,search:`${who(r)} ${r.staffNumber??""}`,status:{key:r.status,label:st.label,tone:st.tone},plain,cells} satisfies PayRow;
+  return {key:r.id,search:`${who(r)} ${r.staffNumber??""}`,status:{key:status,label:st.label,tone:st.tone},plain,cells} satisfies PayRow;
  });
  return {rows,loading:d.phase==="loading",failure:d.phase==="failed"?d.failure??null:null,reload:d.reload};
 }
@@ -85,7 +84,7 @@ export function useLiveRecord(reg:string,id:string){
  const r=d.phase==="ready"?d.data:undefined;
  const money=(v:unknown)=>v==null||v===""?"—":showMoney(s(v),lang);
  const date=(v:unknown)=>v?s(v).slice(0,10):"—";
- const st=r?word(r.status).label:"—";
+ const st=r?word(r.paidOn?"PAID":r.status).label:"—";
  const values:Record<string,string>={};
  if(r){
   const base={"Employee":`${who(r)} · ${r.staffNumber??""}`,"Staff member":`${who(r)} · ${r.staffNumber??""}`,"State":st,"Asked by":s(r.requestedBy)||"—","Decided by":s(r.decidedBy??r.checkedBy)||"—"};
@@ -95,7 +94,7 @@ export function useLiveRecord(reg:string,id:string){
   if(reg==="part-month")Object.assign(values,{"Monthly salary":money(r.monthlySalary),"Working days in the month":s(r.workingDays),"Days worked":s(r.daysWorked),
    "Why":WHY[s(r.reason)]?l(WHY[s(r.reason)][0],WHY[s(r.reason)][1]):s(r.reason),"Pay for the days worked":money(r.payAmount)});
   if(reg==="settlement")Object.assign(values,{"Monthly salary":money(r.monthlySalary),"Days worked, not yet paid":s(r.daysUnpaid),"Leave days owed":s(r.leaveDaysOwed),
-   "Notice pay":money(r.noticePay),"End of service pay":money(r.endOfServicePay),"Advances still owed":money(r.advancesOwed),"To pay, before tax":money(r.totalBeforeTax)});
+   "Notice pay":money(r.noticePay),"End of service pay":money(r.endOfServicePay),"Advances still owed":money(r.advancesOwed),"To pay, before tax":money(r.totalBeforeTax),"Paid":r.paidOn?`${money(r.paidAmount)} · ${date(r.paidOn)} · ${s(r.paymentReference)}`:l("Not yet","Pas encore")});
   if(reg==="questions")Object.assign(values,{"Month":s(r.payMonth).slice(0,7),"Question":s(r.question),"Answer":s(r.answer)||"—"});
  }
  const schedule=(r?.schedule as {month:string;taken:string;left:string;recorded:boolean}[]|undefined)??[];
@@ -169,6 +168,9 @@ export function LiveRegisterForm({kind,reg,onClose,onDone,record}:{kind:NcKind;r
   fields:[{name:"ok",label:l("I have checked this","J’ai vérifié"),type:"check"}],
   go:async v=>{if(v.ok!=="1")return l("Tick the box to confirm the check.","Cochez la case pour confirmer le contrôle.");
    const r=await record.send("check",{expectedVersion:record.version,approve:true,note:null});if(!r)onDone();return r;}};
+ if(kind==="settlementPaid"&&record&&reg==="settlement")spec={title:l("Record the payment","Enregistrer le paiement"),submit:save,
+  fields:[n("amount",l("Amount paid, after tax","Montant versé, après impôt")),{name:"on",label:l("Paid on","Payé le"),type:"date",required:true},{name:"ref",label:l("Payment reference","Référence du paiement"),required:true}],
+  go:async v=>{const r=await record.send("payment",{expectedVersion:record.version,amount:v.amount,paidOn:v.on,reference:v.ref});if(!r)onDone();return r;}};
  if(!spec)return null;
  const sp=spec;
  return <PayForm title={sp.title} fields={sp.fields} submit={sp.submit} onClose={onClose} onSubmit={sp.go} offReason={null}/>;
@@ -197,6 +199,6 @@ export function liveAct(reg:string,en:string,status?:string):LiveAct|null{
 export function hasLiveForm(kind:NcKind,reg:string,onRecord:boolean):boolean{
  if(!isLiveReg(reg))return false;
  const list:Record<LiveReg,NcKind[]>={advances:["loan"],"part-month":["partAdd"],settlement:["settlementNew"],questions:["ask"]};
- const rec:Record<LiveReg,NcKind[]>={advances:[],"part-month":["check","partCorrect"],settlement:["check","partCorrect"],questions:["answer"]};
+ const rec:Record<LiveReg,NcKind[]>={advances:[],"part-month":["check","partCorrect"],settlement:["check","partCorrect","settlementPaid"],questions:["answer"]};
  return (onRecord?rec:list)[reg].includes(kind);
 }

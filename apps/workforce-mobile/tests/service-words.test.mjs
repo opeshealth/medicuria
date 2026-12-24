@@ -1,3 +1,4 @@
+/** Codes and failures of the services are said in plain words. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, hospital } from './bench.mjs';

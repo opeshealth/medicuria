@@ -1,3 +1,4 @@
+/** How urgent a patient is, as a word and a colour. */
 import React from 'react';
 import { currentRequestLanguage } from '../api/client';
 import { Badge } from '../components';

@@ -64,6 +64,14 @@ public final class PatientPorts {
   AppointmentHistorySource UNAVAILABLE=(c,f,s)->{throw new Problem("scheduling_history_unavailable");};
  }
 
+ /** M02 scheduling: cancels the booking behind a confirmed portal appointment. Returning means the booking is cancelled, now or earlier; every doubt is
+  * a Problem: booking_not_cancellable (the visit has started or is over) or booking_cancel_unavailable (scheduling did not cancel it). */
+ @FunctionalInterface public interface BookingCancelSource {
+  void cancel(UUID cell,UUID facility,UUID subject,UUID appointment);
+  /** No scheduling connection at this hospital: there is no booking the portal could reach, and staff free the place themselves. */
+  BookingCancelSource NOT_CONNECTED=(c,f,s,a)->{};
+ }
+
  @Configuration(proxyBeanMethods=false)
  public static class Defaults {
   @Bean @ConditionalOnMissingBean QueueStatusSource unavailableQueueStatus(){return QueueStatusSource.UNAVAILABLE;}
@@ -91,7 +99,9 @@ public final class PatientPorts {
      UUID.fromString(jwt.getClaimAsString("medicuria_facility")));
    }catch(IllegalArgumentException|NullPointerException e){throw new Problem("patient_identity_unverified");}
   }
-  @Bean @ConditionalOnMissingBean ConsentPort refusingConsent(){return (c,f,s,a,sc)->false;}
+  @Bean @ConditionalOnMissingBean ConsentPort recordedConsent(org.springframework.jdbc.core.JdbcTemplate jdbc){return new RecordedConsent(jdbc);}
+  /** For a deployment or a test without a consent source. */
+  ConsentPort refusingConsent(){return (c,f,s,a,sc)->false;}
   @Bean @ConditionalOnMissingBean SlotCatalog unavailableSlots(){
    return (c,f,s,from,to)->{throw new Problem("slots_unavailable");};
   }

@@ -95,6 +95,7 @@ const ERR:Record<string,[string,string]>={
  authority_answer_conflict:["The authority declined this request; it cannot be approved here.","L'autorité a refusé cette demande ; elle ne peut pas être approuvée ici."],
  independent_reviewer_required:["Only the independent reviewer can decide this grievance.","Seul le réviseur indépendant peut décider cette réclamation."],
  already_recorded:["This was already recorded.","Ceci a déjà été enregistré."],
+ owner_record_linked:["This line already keeps an order. Open it to read it.","Cette ligne garde déjà une demande. Ouvrez-la pour la lire."],
  owner_record_not_found:["The owner module does not know this record. Check the reference.","Le module responsable ne connaît pas cet enregistrement. Vérifiez la référence."],
  owner_unavailable:["The owner module could not confirm the record. Nothing was linked; try again later.","Le module responsable n'a pas pu confirmer l'enregistrement. Rien n'a été lié ; réessayez plus tard."],
  unknown_dataset:["Unknown message type.","Type de message inconnu."]

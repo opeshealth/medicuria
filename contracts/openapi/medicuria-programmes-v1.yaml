@@ -6913,6 +6913,22 @@ components:
           type: integer
         reason:
           type: string
+        sentBy: &sentBy
+          type: string
+          maxLength: 160
+          description: Step sent only, required there. Who took the report out of the hospital; this service sends nothing itself.
+        sentOn: &sentOn
+          type: string
+          format: date
+          description: Step sent only, required there. The day it was sent, not a day to come.
+        sentWay: &sentWay
+          type: string
+          enum: [PAPER, PHONE, MESSAGE, EMAIL, ONLINE]
+          description: Step sent only, required there. The way it was sent.
+        ownerRef:
+          type: string
+          format: uuid
+          description: Step order only (mtest, plan, severe), required there. The laboratory order, prescription or stay that the hospital already keeps. Written once.
     Handover:
       type: object
       additionalProperties: false
@@ -6938,6 +6954,9 @@ components:
           type: integer
         reason:
           type: string
+        sentBy: *sentBy
+        sentOn: *sentOn
+        sentWay: *sentWay
     Correction:
       type: object
       additionalProperties: false
@@ -6954,6 +6973,9 @@ components:
           type: integer
         reason:
           type: string
+        sentBy: *sentBy
+        sentOn: *sentOn
+        sentWay: *sentWay
     Enrol:
       type: object
       required:

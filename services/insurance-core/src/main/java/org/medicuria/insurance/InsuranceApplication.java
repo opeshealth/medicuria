@@ -43,7 +43,9 @@ public class InsuranceApplication{
   // Decides the write-off of a refused claim (drawing 1, Approvals: the finance manager). It never records money received, which is m20:settle.
   "m20:writeoff_decide",
   // The reception desk: the recorded cover of one named patient with the insurer's name, to compare with the card in hand. No list, no claim, no amount.
-  "m20:cover_read");
+  "m20:cover_read",
+  // Whoever decides a merge of two patient records: how many covers and open claims the closed record holds. Numbers only.
+  MergeCheckApi.RIGHT);
  public static final class Problem extends RuntimeException{
   public final String code;
   public Problem(String code){super(code);this.code=code;}
@@ -124,7 +126,7 @@ public class InsuranceApplication{
     case "grant_denied","permission_denied","independent_checker_required"->403;
     case "not_found"->404;
     case "invalid_transition","stale_version","idempotency_collision","appeal_already_open",
-         "already_settled","duplicate_entry","writeoff_already_waiting","payer_active_suspend_first"->409;
+         "already_settled","duplicate_entry","bill_changed","writeoff_already_waiting","payer_active_suspend_first"->409;
     case "db_role_denied","billing_ledger_unavailable","payer_endpoint_not_configured","payer_gateway_failed"->503;
     default->422;
    };

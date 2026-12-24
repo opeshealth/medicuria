@@ -22,8 +22,18 @@ public final class PortalOutboxDispatcher {
  public static final class Waiting extends java.io.IOException{public Waiting(String message){super(message);}}
  public record RunResult(int delivered,int failed,int deadLettered){}
  private static final Pattern ERROR_CLASS=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
- private final Connections connections;private final int maxAttempts;private final Duration baseBackoff,maxBackoff;
+ private final Connections connections;private final int maxAttempts;private final Duration baseBackoff,maxBackoff,maxAge;private final List<String> types;
+ /** The patient's consent choices, however old: a choice is never given up. */
  public PortalOutboxDispatcher(Connections connections,int maxAttempts,Duration baseBackoff,Duration maxBackoff){
+  this(connections,maxAttempts,baseBackoff,maxBackoff,List.of("m18.consent_choice.%"),null);
+ }
+ /**
+  * types: SQL LIKE patterns of the events this worker takes. Workers share one table, so each takes only its own. maxAge: events older than this are never
+  * started (null: no limit), so that a worker switched on late does not announce what was answered long ago.
+  */
+ public PortalOutboxDispatcher(Connections connections,int maxAttempts,Duration baseBackoff,Duration maxBackoff,List<String> types,Duration maxAge){
+  if(types.isEmpty()||maxAge!=null&&(maxAge.isNegative()||maxAge.isZero()))throw new IllegalArgumentException("dispatcher events");
+  this.types=List.copyOf(types);this.maxAge=maxAge;
   if(maxAttempts<1||maxAttempts>100||baseBackoff.isNegative()||baseBackoff.isZero()||maxBackoff.compareTo(baseBackoff)<0)throw new IllegalArgumentException("dispatcher policy");
   this.connections=Objects.requireNonNull(connections);this.maxAttempts=maxAttempts;this.baseBackoff=baseBackoff;this.maxBackoff=maxBackoff;
  }
@@ -37,7 +47,7 @@ public final class PortalOutboxDispatcher {
  private static Timestamp ts(Instant t){return Timestamp.from(t);}
 
  /**
-  * Takes the events due for sending, for a limited time. Only consent choices are sent. Rows held by another worker are skipped, and the fence number
+  * Takes the events due for sending, for a limited time. Only this worker's kinds of event are taken. Rows held by another worker are skipped, and the fence number
   * stops a worker that comes back late from changing a row someone else now holds.
   */
  public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds){
@@ -45,16 +55,17 @@ public final class PortalOutboxDispatcher {
   Instant until=now.plusSeconds(leaseSeconds);
   return tx(c->{
    try(PreparedStatement seed=c.prepareStatement("INSERT INTO medicuria_portal.outbox_dispatch(outbox_id,cell_id,facility_id,created_at) "+
-     "SELECT o.event_id,o.cell_id,o.facility_id,o.created_at FROM medicuria_portal.outbox o WHERE o.event_type LIKE 'm18.consent_choice.%' AND NOT EXISTS("+
+     "SELECT o.event_id,o.cell_id,o.facility_id,o.created_at FROM medicuria_portal.outbox o WHERE o.event_type LIKE ANY(?) AND (?::timestamptz IS NULL OR o.created_at>?::timestamptz) AND NOT EXISTS("+
      "SELECT 1 FROM medicuria_portal.outbox_dispatch d WHERE d.outbox_id=o.event_id) ORDER BY o.created_at,o.event_id LIMIT ? ON CONFLICT DO NOTHING")){
-    seed.setQueryTimeout(10);seed.setInt(1,limit);seed.executeUpdate();
+    Timestamp oldest=maxAge==null?null:ts(now.minus(maxAge));
+    seed.setQueryTimeout(10);seed.setArray(1,c.createArrayOf("text",types.toArray()));seed.setTimestamp(2,oldest);seed.setTimestamp(3,oldest);seed.setInt(4,limit);seed.executeUpdate();
    }
    List<Claim> out=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT d.outbox_id,d.cell_id,d.facility_id,o.event_type,o.aggregate_id,o.payload::text,d.attempts,to_char(o.created_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'),d.fence "+
      "FROM medicuria_portal.outbox_dispatch d JOIN medicuria_portal.outbox o ON o.event_id=d.outbox_id "+
-     "WHERE d.delivered_at IS NULL AND d.dead_lettered_at IS NULL AND (d.lease_until IS NULL OR d.lease_until<=?) "+
+     "WHERE o.event_type LIKE ANY(?) AND d.delivered_at IS NULL AND d.dead_lettered_at IS NULL AND (d.lease_until IS NULL OR d.lease_until<=?) "+
      "AND (d.next_attempt_at IS NULL OR d.next_attempt_at<=?) ORDER BY d.created_at,d.outbox_id LIMIT ? FOR UPDATE OF d SKIP LOCKED")){
-    s.setQueryTimeout(10);s.setTimestamp(1,ts(now));s.setTimestamp(2,ts(now));s.setInt(3,limit);
+    s.setQueryTimeout(10);s.setArray(1,c.createArrayOf("text",types.toArray()));s.setTimestamp(2,ts(now));s.setTimestamp(3,ts(now));s.setInt(4,limit);
     try(ResultSet r=s.executeQuery()){
      while(r.next()){
       int attempt=r.getInt(7)+1;long fence=r.getLong(9)+1;

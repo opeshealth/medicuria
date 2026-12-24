@@ -110,7 +110,7 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
   const n=(x:Record<string,number|null>)=>setF(o=>({...o,...x}));
   const requests=requestsOnce(role==="requester"?"mine":"queue").then(r=>r as unknown as Row[]);
   if(role==="requester"){
-   put("mine",requests,m=>{setMine(m);n({open:m.filter(r=>["SUBMITTED","APPROVED","PICKED","ISSUED"].includes(s(r.status))).length,confirm:m.filter(r=>s(r.status)==="ISSUED").length,back:m.filter(r=>s(r.status)==="PART_ISSUED").length});});
+   put("mine",requests,m=>{setMine(m);n({open:m.filter(r=>["SUBMITTED","APPROVED","PICKED","ISSUED"].includes(s(r.status))).length,confirm:m.filter(r=>["ISSUED","PART_ISSUED"].includes(s(r.status))).length,back:m.filter(r=>s(r.status)==="PART_ISSUED").length});});
    put("par",listRows(OFFICE+"par-levels?limit=100"),p=>{setPar(p);n({below:p.filter(r=>Number(r.toTopUp??0)>0).length});});
    return ()=>{live=false;};
   }

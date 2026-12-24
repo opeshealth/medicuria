@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { Image, Platform, ScrollView, View } from 'react-native';
 import * as PrintModule from 'expo-print';
+import { SvgXml } from 'react-native-svg';
 import * as Sharing from 'expo-sharing';
 import { AppText } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
@@ -14,12 +15,31 @@ import { space } from '../theme';
 import { useHospitalIdentity } from '../hospital/identity';
 import { useLayout } from './layout';
 import { Facts, Note } from './parts';
-import { documentHtml, type Paper } from './printHtml';
+import { documentHtml, paperOf, type Paper } from './printHtml';
+import { qrSvg } from './qr';
 import { ButtonGrid, R } from './ui';
 import { showDateTime } from './wire/util';
 
-const PAPER_WIDTH: Record<string, number> = { A4: 595, A5: 420, '80 mm': 227 };
+const PAPER_WIDTH: Record<string, number> = { A4: 595, A5: 420, '80 mm': 227, Label: 283 };
 
+/** A browser prints the page it shows, so the paper is printed from a frame of its own. */
+function printInBrowser(html: string): Promise<void> {
+  return new Promise((done, failed) => {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+    frame.onload = () => {
+      const w = frame.contentWindow;
+      if (!w) { frame.remove(); failed(new Error('no frame')); return; }
+      w.onafterprint = () => frame.remove();
+      try { w.focus(); w.print(); done(); } catch (e) { frame.remove(); failed(e); }
+    };
+    frame.srcdoc = html;
+    document.body.appendChild(frame);
+  });
+}
+
+/** Shows a paper before it is printed or shared. */
 export function DocumentViewer({ doc }: { doc: Omit<Paper, 'footer'> }) {
   const { palette, language } = useA11y();
   const fr = language === 'fr', lang = fr ? 'fr' : 'en';
@@ -34,17 +54,17 @@ export function DocumentViewer({ doc }: { doc: Omit<Paper, 'footer'> }) {
   const footer = `${fr ? 'Imprimé le' : 'Printed'} ${showDateTime(at, lang)}${name ? ` · ${name}` : ''} · Medicuria`;
   const html = () => documentHtml({ ...doc, footer }, h, lang);
   const run = async (job: () => Promise<unknown>, failed: string) => { if (busy) return; setBusy(true); setNote(null); try { await job(); } catch { setNote(failed); } finally { setBusy(false); } };
-  const print = () => run(() => PrintModule.printAsync({ html: html() }), fr ? 'L’impression n’a pas abouti. Vérifiez l’imprimante, puis réessayez.' : 'It was not printed. Check the printer, then try again.');
+  const print = () => run(() => (Platform.OS === 'web' ? printInBrowser(html()) : PrintModule.printAsync({ html: html() })), fr ? 'L’impression n’a pas abouti. Vérifiez l’imprimante, puis réessayez.' : 'It was not printed. Check the printer, then try again.');
   const share = () => run(async () => {
     const f = await PrintModule.printToFileAsync({ html: html() });
     await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: doc.title });
   }, fr ? 'Le PDF n’a pas pu être préparé.' : 'The PDF could not be prepared.');
 
-  const width = PAPER_WIDTH[doc.paper] ?? 595;
+  const paper = paperOf(doc.paper), width = PAPER_WIDTH[paper] ?? 595;
   const scale = zoom || wide || width < 330 ? 1 : 0.55;
   const contact = [h.address, h.city, h.phone, h.email].filter(Boolean).join(' · ');
   const sheet = (
-    <View style={{ backgroundColor: palette.white, borderWidth: phone ? 0 : 1, borderColor: palette.silverMist, padding: phone ? space(4) : doc.paper === '80 mm' ? space(3) : space(6), gap: space(3), width: phone ? '100%' : width }}>
+    <View style={{ backgroundColor: palette.white, borderWidth: phone ? 0 : 1, borderColor: palette.silverMist, padding: phone ? space(4) : paper === '80 mm' || paper === 'Label' ? space(3) : space(6), gap: space(3), width: phone ? '100%' : width }}>
       <View style={{ alignItems: 'center', gap: 4, borderBottomWidth: 1, borderBottomColor: palette.silverMist, paddingBottom: space(3) }}>
         {h.sealUri ? <Image source={{ uri: h.sealUri }} style={{ width: 64, height: 64 }} resizeMode="contain" accessible={false} /> : null}
         <AppText weight="bold" center color={palette.nightNavy} style={{ fontSize: 17 }}>{h.name ?? 'Medicuria'}</AppText>
@@ -53,6 +73,7 @@ export function DocumentViewer({ doc }: { doc: Omit<Paper, 'footer'> }) {
       <AppText accessibilityRole="header" weight="bold" style={{ fontSize: phone ? 20 : 18 }} color={palette.nightNavy}>{doc.title}</AppText>
       {doc.number ? <AppText variant="secondary" color={palette.slate}>{doc.number}</AppText> : null}
       <Facts facts={doc.facts} />
+      {doc.qr ? <SvgXml xml={qrSvg(doc.qr)} width={96} height={96} /> : null}
       {doc.text.map((p, i) => <AppText key={i} color={palette.nightNavy} style={{ fontSize: 14 }}>{p}</AppText>)}
       {doc.lines.length ? phone ? doc.lines.map((l, i) => (
         <View key={i} style={{ borderTopWidth: 1, borderTopColor: palette.silverMist, paddingTop: space(2) }}><Facts facts={l.map((c, k) => [doc.head[k] ?? '', c])} /></View>

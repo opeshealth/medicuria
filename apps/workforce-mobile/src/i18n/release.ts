@@ -1,3 +1,4 @@
+/** Words of the update and error messages. They work even when the rest of the app has failed. */
 const en = {
   crashTitle: 'Something went wrong',
   crashBody: 'The app hit an unexpected problem. Your data is safe. Please try again.',

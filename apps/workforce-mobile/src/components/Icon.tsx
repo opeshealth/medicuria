@@ -1,3 +1,4 @@
+/** The one icon set of the app, taken from the phone drawing. */
 import React from 'react';
 import Svg, { Path } from 'react-native-svg';
 import { DRAWN_ICONS as D } from './drawnIcons.generated';

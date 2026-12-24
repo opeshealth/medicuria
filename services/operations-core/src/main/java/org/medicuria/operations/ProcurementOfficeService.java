@@ -33,6 +33,45 @@ public final class ProcurementOfficeService {
   this.zones = FacilityZones.operations(facilityZone);
   this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc);
  }
+ /** Finance's part of the supplier debt. Spring fills it; a test that does not need it leaves it out. */
+ private org.medicuria.operations.api.MoneyFigures money;
+ @org.springframework.beans.factory.annotation.Autowired(required = false)
+ public void setMoneyFigures(org.medicuria.operations.api.MoneyFigures money) { this.money = money; }
+
+ /**
+  * What the hospital owes its suppliers now, in two parts: "purchasing" (bills for M21 orders, less payments and credit notes received) and "finance"
+  * (bills finance recorded itself in M19). They are not added up: nothing stops one paper bill from being recorded in both places, and a sum would then
+  * count it twice. A part that cannot be read is null and named in "unavailable". Needs m21:read, or gov:read for the hospital's figures.
+  */
+ public Map<String, Object> supplierDebts(OperationWorkflow.Actor a) {
+  if (!a.permissions().contains("gov:read")) a.require("m21:read");
+  List<Map<String, Object>> rows = q(a, "WITH moved AS ("
+    + "SELECT o.supplier_ref,v.currency,v.amount_minor AS billed,0::bigint AS paid,0::bigint AS credited FROM medicuria_operations.procurement_invoices v JOIN medicuria_operations.procurement_orders o"
+    + " ON o.cell_id=v.cell_id AND o.facility_id=v.facility_id AND o.item_id=v.item_id WHERE v.cell_id=? AND v.facility_id=?"
+    + " UNION ALL SELECT p.supplier_ref,p.currency,0,p.amount_minor,0 FROM medicuria_operations.procurement_supplier_payments p WHERE p.cell_id=? AND p.facility_id=?"
+    // Only a credit note that was received lowers the debt; an expected one is still a promise.
+    + " UNION ALL SELECT o.supplier_ref,o.currency,0,0,r.quantity*l.unit_price_minor FROM medicuria_operations.procurement_returns r JOIN medicuria_operations.procurement_orders o"
+    + " ON o.cell_id=r.cell_id AND o.facility_id=r.facility_id AND o.item_id=r.item_id JOIN medicuria_operations.procurement_lines l ON l.cell_id=r.cell_id AND l.facility_id=r.facility_id"
+    + " AND l.item_id=r.item_id AND l.line_no=r.line_no WHERE r.cell_id=? AND r.facility_id=? AND r.credit_state='RECEIVED')"
+    + " SELECT m.supplier_ref AS \"supplierId\",max(s.fields->>'title') AS supplier,m.currency::text AS currency,sum(m.billed)::bigint AS \"billedMinor\",sum(m.paid)::bigint AS \"paidMinor\","
+    + "sum(m.credited)::bigint AS \"creditedMinor\",sum(m.billed-m.paid-m.credited)::bigint AS \"owedMinor\" FROM moved m"
+    + " LEFT JOIN medicuria_operations.items s ON s.cell_id=? AND s.facility_id=? AND s.id::text=m.supplier_ref AND s.record_type='SUPPLIER'"
+    + " GROUP BY m.supplier_ref,m.currency HAVING sum(m.billed-m.paid-m.credited)<>0 ORDER BY \"owedMinor\" DESC,m.supplier_ref",
+    a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility());
+  Map<String, Long> owed = new TreeMap<>();
+  // A supplier we paid too much does not make the debt to the others smaller, so an amount below zero stays out of the total.
+  for (var r : rows) owed.merge(String.valueOf(r.get("currency")).trim(), Math.max(0L, ((Number) r.get("owedMinor")).longValue()), Long::sum);
+  List<Map<String, Object>> finance = null;
+  // Finance's figures are for those who may read them; a buyer sees the purchasing part only, and is told so.
+  boolean mayReadFinance = a.permissions().contains("gov:read") || a.permissions().contains("m19:read");
+  if (money != null && mayReadFinance) {
+   try { finance = money.supplierBillsToPay(a); } catch (RuntimeException e) { finance = null; }
+  }
+  Map<String, Object> out = new LinkedHashMap<>();
+  out.put("purchasing", owed.entrySet().stream().map(e -> Map.of("currency", e.getKey(), "owedMinor", e.getValue())).toList());
+  out.put("suppliers", rows); out.put("finance", finance); out.put("unavailable", finance == null ? List.of("M19") : List.of());
+  return out;
+ }
  static void bounded(int limit) { if (limit < 1 || limit > 200) throw new WorkflowViolation("invalid_limit"); }
 
  private List<Map<String, Object>> q(OperationWorkflow.Actor a, String sql, Object... args) {

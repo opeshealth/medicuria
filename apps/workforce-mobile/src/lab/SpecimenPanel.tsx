@@ -7,8 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { AppText, Badge, Button, Card } from '../components';
 import { space } from '../theme';
-import { Choices, Field } from '../g5/ui';
-import { featureReady } from '../medicuria/features';
+import { Choices, Field } from '../triage/ui';
 import { P, usePermissions } from '../medicuria/permissions';
 import {
   ACCESSION, IDENTITY_CHECKS, acceptOrder, collectSpecimen, enterAnalyte, orderDetail, orderResults, receiveSpecimen, rejectSpecimen, rejectionReasons, supersedeAnalyte, testCatalogue,
@@ -26,6 +25,7 @@ function Note({ msg }: { msg: Msg }) {
 }
 const say = (text: string) => AccessibilityInfo.announceForAccessibility(text);
 
+/** The specimens of one order, from collection to the entered result. */
 export function SpecimenPanel({ orderId }: { orderId: string }) {
   const t = useLabT();
   const perms = usePermissions();
@@ -56,14 +56,14 @@ export function SpecimenPanel({ orderId }: { orderId: string }) {
   if (!order) return <View style={{ padding: space(4) }}>{error ? <><AppText accessibilityRole="alert">{error}</AppText><Button label={t.retry} variant="secondary" onPress={load} /></> : <AppText>{t.loading}</AppText>}</View>;
 
   const canSpecimen = perms.includes(P.labSpecimen);
-  const canEnter = perms.includes(P.labResultEnter) && featureReady('labBenchResults');
+  const canEnter = perms.includes(P.labResultEnter);
 
   return (
     <View style={{ padding: space(4), gap: space(3) }}>
       {error ? <AppText accessibilityRole="alert">{error}</AppText> : null}
       <Note msg={msg} />
-      {order.status === 'REQUESTED' && canSpecimen && featureReady('labBenchSpecimens') ? (
-        <Button label={accept.pending ? t.resume : t.accept} loading={accept.busy}
+      {order.status === 'REQUESTED' && canSpecimen ? (
+        <Button note={accept.pending ? t.resume : null} label={accept.pending ? t.sendAgain : t.accept} loading={accept.busy}
           onPress={() => accept.run((k) => acceptOrder(order.orderId, order.version, k)).then(() => done(t.accepted), fail)} />
       ) : null}
       <AppText variant="title" accessibilityRole="header">{t.specimens}</AppText>
@@ -77,8 +77,8 @@ export function SpecimenPanel({ orderId }: { orderId: string }) {
           <AppText variant="caption">{[s.specimenTypeCode ? sampleWord(t, s.specimenTypeCode) : null, s.containerCode ? `${t.container} ${s.containerCode}` : null, s.collectedByName].filter(Boolean).join(' · ')}</AppText>
           {s.replacesSpecimenId ? <AppText variant="caption">{t.replaces}</AppText> : null}
           {s.status === 'REJECTED' && s.rejectReasonCode ? <AppText variant="caption">{t.reason}: {reasons?.find((r) => r.reasonCode === s.rejectReasonCode)?.display || words(s.rejectReasonCode)}</AppText> : null}
-          {canSpecimen && featureReady('labBenchSpecimens') && s.status === 'AWAITING_COLLECTION' ? <CollectForm t={t} s={s} onDone={() => done(t.collected)} onFail={fail} /> : null}
-          {canSpecimen && featureReady('labBenchSpecimens') && s.status === 'COLLECTED' ? (
+          {canSpecimen && s.status === 'AWAITING_COLLECTION' ? <CollectForm t={t} s={s} onDone={() => done(t.collected)} onFail={fail} /> : null}
+          {canSpecimen && s.status === 'COLLECTED' ? (
             <>
               {s.collectedByMe && order.mayReceiveOwn !== true ? <AppText weight="semibold">{t.youCollected}</AppText> : null}
               <ReceiveForm t={t} s={s} onDone={() => done(t.received)} onFail={fail} />
@@ -95,6 +95,7 @@ export function SpecimenPanel({ orderId }: { orderId: string }) {
 
 type FormProps = { t: LabStrings; s: Specimen; onDone: () => void; onFail: (e: unknown) => void };
 
+/** Take the specimen: check the patient, then read the label back. */
 function CollectForm({ t, s, onDone, onFail }: FormProps) {
   const [ids, setIds] = useState<string[]>([]);
   const [readback, setReadback] = useState('');
@@ -111,16 +112,17 @@ function CollectForm({ t, s, onDone, onFail }: FormProps) {
   };
   return (
     <View style={{ gap: space(2) }}>
-      <AppText variant="headline" accessibilityRole="header">{t.collect}</AppText>
+      <AppText variant="headline" accessibilityRole="header">{t.collectTitle}</AppText>
       <Choices<string> multi label={t.idCheck} value={ids} onChange={setIds} options={IDENTITY_CHECKS.map((c) => ({ value: c, label: t.ids[c] }))} />
       <Field label={`${t.readback} — ${t.readbackHint}`} value={readback} onChange={setReadback} />
       <Field label={t.containerCode} value={container} onChange={setContainer} />
       {err ? <AppText accessibilityRole="alert" weight="semibold">{err}</AppText> : null}
-      <Button label={cmd.pending ? t.resume : t.collect} loading={cmd.busy} onPress={submit} />
+      <Button note={cmd.pending ? t.resume : null} label={cmd.pending ? t.sendAgain : t.collect} loading={cmd.busy} onPress={submit} />
     </View>
   );
 }
 
+/** Receive the specimen in the laboratory, or refuse it. */
 function ReceiveForm({ t, s, onDone, onFail }: FormProps) {
   const [readback, setReadback] = useState('');
   const [ok, setOk] = useState<'yes' | 'no' | null>(null);
@@ -138,7 +140,7 @@ function ReceiveForm({ t, s, onDone, onFail }: FormProps) {
       <Field label={`${t.readback} — ${t.readbackHint}`} value={readback} onChange={setReadback} />
       <Choices<'yes' | 'no'> label={t.status} value={ok ? [ok] : []} onChange={(v) => setOk(v[0] ?? null)} options={[{ value: 'yes', label: t.conditionOk }, { value: 'no', label: t.conditionNo }]} />
       {err ? <AppText accessibilityRole="alert" weight="semibold">{err}</AppText> : null}
-      <Button label={cmd.pending ? t.resume : t.receive} loading={cmd.busy} onPress={submit} />
+      <Button note={cmd.pending ? t.resume : null} label={cmd.pending ? t.sendAgain : t.receive} loading={cmd.busy} onPress={submit} />
     </View>
   );
 }
@@ -150,11 +152,11 @@ function RejectForm({ t, s, reasons, onDone, onFail }: FormProps & { reasons: Re
   if (reasons && reasons.length === 0) return <AppText>{t.noReasons}</AppText>;
   return (
     <View style={{ gap: space(2) }}>
-      <AppText variant="headline" accessibilityRole="header">{t.reject}</AppText>
+      <AppText variant="headline" accessibilityRole="header">{t.rejectTitle}</AppText>
       <Choices<string> label={t.reason} value={reason ? [reason] : []} onChange={(v) => setReason(v[0] ?? null)}
         options={(reasons ?? []).map((r) => ({ value: r.reasonCode, label: r.display || words(r.reasonCode) }))} />
       <Field label={t.note} value={note} onChange={setNote} multiline />
-      <Button label={cmd.pending ? t.resume : t.reject} variant="danger" disabled={!reason} loading={cmd.busy}
+      <Button note={cmd.pending ? t.resume : null} label={cmd.pending ? t.sendAgain : t.reject} variant="danger" disabled={!reason} loading={cmd.busy}
         onPress={() => reason && cmd.run((k) => rejectSpecimen(s, reason, note, k)).then(onDone, onFail)} />
     </View>
   );
@@ -163,6 +165,7 @@ function RejectForm({ t, s, reasons, onDone, onFail }: FormProps & { reasons: Re
 const KINDS: ValueKind[] = ['QUANTITY', 'TEXT', 'NOT_PERFORMED'];
 const NUM = /^-?\d+(\.\d+)?$/;
 
+/** Enter the results of one specimen. */
 function ResultForm({ t, s, order, tests, results, onDone, onFail }: Omit<FormProps, 'onDone'> & { order: OrderDetail; tests: TestConfig[]; results: LabResultRow[]; onDone: (msg: string) => void }) {
   const about = (code: string) => tests.find((x) => x.testCode === code);
   // Only the tests made on this kind of sample; a test that does not say its sample is kept.
@@ -186,6 +189,7 @@ function ResultForm({ t, s, order, tests, results, onDone, onFail }: Omit<FormPr
   );
 }
 
+/** One measured value, with its unit. */
 function AnalyteLine({ t, name, specimenId, test, analyte, current, onDone, onFail }: {
   t: LabStrings; name: string; specimenId: string; test: string; analyte: string; current?: LabResultRow; onDone: (msg: string) => void; onFail: (e: unknown) => void;
 }) {
@@ -215,7 +219,7 @@ function AnalyteLine({ t, name, specimenId, test, analyte, current, onDone, onFa
       <Field label={t.value} value={value} onChange={setValue} numeric={kind === 'QUANTITY'} />
       {kind === 'QUANTITY' ? <Field label={t.unit} value={unit} onChange={setUnit} /> : null}
       {err ? <AppText accessibilityRole="alert" weight="semibold">{err}</AppText> : null}
-      <Button label={cmd.pending ? t.resume : current ? t.correct : t.save} variant={current ? 'secondary' : 'primary'} loading={cmd.busy} onPress={submit} />
+      <Button note={cmd.pending ? t.resume : null} label={cmd.pending ? t.sendAgain : current ? t.correct : t.save} variant={current ? 'secondary' : 'primary'} loading={cmd.busy} onPress={submit} />
     </View>
   );
 }

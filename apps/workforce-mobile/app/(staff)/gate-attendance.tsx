@@ -14,7 +14,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { radius, space } from '../../src/theme';
-import { KButton, KHeading, KI, KMessage, KPanel, KPill, KScreen, KTabs, useKit } from '../../src/g7/kit';
+import { KButton, KHeading, KI, KMessage, KPanel, KPill, KScreen, KTabs, useKit } from '../../src/console/kit';
 import { getToken } from '../../src/api/client';
 import { MEDICURIA } from '../../src/medicuria/config';
 import { useSession } from '../../src/shell';
@@ -24,26 +24,27 @@ import type { Api } from '../../../../packages/mobile-runtime/src/enrollment.ts'
 import { hospitalClaims } from '../../src/medicuria/claims';
 import { isCrossing, recordCrossing, scanKind } from '../../../../packages/mobile-runtime/src/attendance.ts';
 import type { Crossing, Direction, ScanKind, Witness } from '../../../../packages/mobile-runtime/src/attendance.ts';
+import { formatHospitalDate } from '../../src/drawn/hospitalTime';
 import { wireZone } from '../../src/drawn/wire/util';
 import { forgetGateScan, gateScanGeneration, gateScanSlot, readGateScan, saveGateScan } from '../../src/attendance/gateScanStore';
 import * as ExpoCrypto from 'expo-crypto';
 
 const copy = {
-  en: { eyebrow: 'Attendance', title: 'Gate attendance', gate: 'My attendance', badge: 'Scan staff badges', IN: 'Check in', OUT: 'Check out', scan: 'Open QR scanner', cancel: 'Close scanner',
+  en: { eyebrow: 'Attendance', title: 'Gate attendance', gate: 'My attendance', badge: 'Scan staff badges', IN: 'Check in', OUT: 'Check out', scan: 'Scan', cancel: 'Close scanner',
     GATE: 'Point the camera at the QR code posted at the hospital gate.', BADGE: 'Check the staff ID and point the camera at its QR code.',
     permission: 'Camera access is required. Allow it in your phone settings.', invalid: 'This code does not match the selected scan mode.',
     busy: 'Recording the crossing…', retry: 'The crossing is unconfirmed. Retry this scan.', witness: 'The gate could not verify this phone on the hospital network.',
-    conflict: 'This movement conflicts with the current attendance record.', denied: 'The gate service declined this scan. Your account may not be linked to a staff record in HR yet: ask HR to link your staff ID.', again: 'Retry the saved scan',
+    conflict: 'This movement conflicts with the current attendance record.', denied: 'The gate service declined this scan. Your account may not be linked to a staff record in HR yet: ask HR to link your staff ID.', again: 'Retry',
     doneIn: 'Check-in recorded', doneOut: 'Check-out recorded', id: 'Staff ID', latest: 'Last recorded crossing', in: 'Entry', out: 'Exit',
     shifts: 'Today’s published shifts', noShifts: 'No published shift today.', unavailable: 'Your workday could not be loaded. If this keeps happening, your account may not be linked to a staff record in HR yet: ask HR to link your staff ID to your record.', saved: 'A previous scan needs confirmation.',
     storage: 'Secure storage is unavailable. The scan cannot be confirmed.', network: 'Hospital network', reachable: 'Verified', unknown: 'Unverified',
     signIn: 'Sign in again to record attendance.', noAccess: 'Your role does not include gate attendance.', phoneOnly: 'Gate scans are made with the Medicuria app on a phone.',
     managed: 'Badge scans need a hospital-managed gate handset. This phone has no gate identity.', myShifts: 'My shifts', badgeHint: 'Attendant mode' },
-  fr: { eyebrow: 'Présence', title: 'Pointage au poste de garde', gate: 'Mon pointage', badge: 'Scanner les badges', IN: 'Enregistrer une entrée', OUT: 'Enregistrer une sortie', scan: 'Ouvrir le lecteur QR', cancel: 'Fermer le lecteur',
+  fr: { eyebrow: 'Présence', title: 'Pointage au poste de garde', gate: 'Mon pointage', badge: 'Scanner les badges', IN: 'Enregistrer une entrée', OUT: 'Enregistrer une sortie', scan: 'Scanner', cancel: 'Fermer le lecteur',
     GATE: 'Visez le code QR affiché au poste de garde.', BADGE: 'Vérifiez la carte du personnel et visez son code QR.',
     permission: 'Autorisez la caméra dans les réglages du téléphone.', invalid: 'Ce code ne correspond pas au mode de lecture sélectionné.',
     busy: 'Enregistrement du passage…', retry: 'Passage non confirmé. Réessayez ce pointage.', witness: 'Le poste de garde ne peut pas vérifier ce téléphone sur le réseau de l’établissement.',
-    conflict: 'Ce passage est incompatible avec le pointage actuel.', denied: 'Le service de pointage a refusé ce passage. Votre compte n’est peut-être pas encore lié à une fiche RH : demandez aux RH de lier votre identifiant.', again: 'Réessayer le pointage enregistré',
+    conflict: 'Ce passage est incompatible avec le pointage actuel.', denied: 'Le service de pointage a refusé ce passage. Votre compte n’est peut-être pas encore lié à une fiche RH : demandez aux RH de lier votre identifiant.', again: 'Réessayer',
     doneIn: 'Entrée enregistrée', doneOut: 'Sortie enregistrée', id: 'Matricule', latest: 'Dernier passage enregistré', in: 'Entrée', out: 'Sortie',
     shifts: 'Gardes publiées pour aujourd’hui', noShifts: 'Aucune garde publiée pour aujourd’hui.', unavailable: 'Votre journée de travail est indisponible. Si cela continue, votre compte n’est peut-être pas lié à une fiche RH : demandez aux RH de lier votre identifiant.', saved: 'Un pointage précédent reste à confirmer.',
     storage: 'Le stockage sécurisé est indisponible. Le pointage reste à confirmer.', network: 'Réseau de l’établissement', reachable: 'Vérifié', unknown: 'Non vérifié',
@@ -195,7 +196,7 @@ function Attendance({ access, deviceId, locale, badgeFirst }: { access: Access; 
     armed.current = false; setCamera(false);
     void submit({ scan: data, direction, key: access.api.uuid() });
   }
-  const format = (date: string) => new Date(date).toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: workday?.timeZone ?? wireZone() });
+  const format = (date: string) => formatHospitalDate(new Date(date), workday?.timeZone ?? wireZone(), locale === 'fr', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const last = workday?.lastGate;
   const phone = Platform.OS === 'ios' || Platform.OS === 'android';
   const row = (label: string, value: string) => (

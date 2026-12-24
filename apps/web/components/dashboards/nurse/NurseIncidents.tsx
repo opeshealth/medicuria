@@ -11,6 +11,7 @@
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
 import {CircleAlert,Eye,Info,RefreshCw,Save,X} from "lucide-react";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {WordIcon} from "../../ui/WordIcon";
 import {facilityInputToIso} from "../kit/index";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
@@ -19,7 +20,7 @@ import {uuidV4} from "../../../lib/uuid";
 import {takeActivePatient} from "../../../lib/patient-context/active-patient";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {StoredDocuments} from "../../document-store/StoredDocuments";
-import {INCIDENT_DETAIL_KEYS,type IncidentDetailKey,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
+import {INCIDENT_DETAIL_KEYS,type IncidentDetailKey,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {listClass} from "../../nursing/NurseKit";
 
@@ -106,7 +107,7 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
    </>
    {field("inc-harm",t.harm,<select className="in" id="inc-harm" aria-labelledby="inc-harm-l" aria-invalid={bad==="harm"||undefined} aria-required="true" value={harm} onChange={e=>setHarm(e.target.value)}>
     <option value="">{t.harm}</option>{INCIDENT_SEVERITIES.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select>,true)}
-   {field("inc-what",t.what,<textarea className="in" id="inc-what" rows={4} maxLength={2000} aria-labelledby="inc-what-l" aria-invalid={bad==="what"||undefined} aria-required="true" value={what} onChange={e=>setWhat(e.target.value)}/>,true)}
+   {field("inc-what",t.what,<textarea className="in" id="inc-what" rows={4} maxLength={INCIDENT_DESCRIPTION_MAX} aria-labelledby="inc-what-l" aria-invalid={bad==="what"||undefined} aria-required="true" value={what} onChange={e=>setWhat(e.target.value)}/>,true)}
    {field("inc-did",t.did,<textarea className="in" id="inc-did" rows={3} maxLength={1000} aria-labelledby="inc-did-l" value={did} onChange={e=>setDid(e.target.value)}/>)}
    {field("inc-why",t.why,<textarea className="in" id="inc-why" rows={3} maxLength={1000} aria-labelledby="inc-why-l" value={why} onChange={e=>setWhy(e.target.value)}/>)}
     {field("inc-witness",t.witness,<input className="in" id="inc-witness" aria-labelledby="inc-witness-l" maxLength={200} autoComplete="off" value={witness} onChange={e=>setWitness(e.target.value)}/>)}
@@ -133,8 +134,12 @@ export function IncidentReportsList({lang,scope,reloadKey}:{lang:Lang;scope:Inci
  const [openId,setOpenId]=useState<string|null>(null);
  const [read,setRead]=useState<{rows:IncidentRow[]|null;failed:boolean}>({rows:null,failed:false});
  const [tick,setTick]=useState(0);
+ // New reports and answers appear by themselves, not while one is open; a timed read that fails leaves the list as it is.
+ const silent=useRef(false);
+ useAutoRefresh(()=>{silent.current=true;setTick(n=>n+1);},openId===null);
  useEffect(()=>{let live=true;setRead(r=>({rows:r.rows,failed:false}));
-  void listIncidents(scope).then(r=>{if(live)setRead(r);});
+  const quiet=silent.current;silent.current=false;
+  void listIncidents(scope).then(r=>{if(live&&!(quiet&&r.failed))setRead(r);});
   return()=>{live=false;};},[scope,tick,reloadKey]);
  const who=usePatientIdentities((read.rows??[]).map(r=>r.patientId).filter((x):x is string=>!!x&&UUID.test(x)));
  const word=(code:string,list:readonly {code:string;en:string;fr:string}[])=>list.find(c=>c.code===code)?(lang==="fr"?list.find(c=>c.code===code)!.fr:list.find(c=>c.code===code)!.en):code;

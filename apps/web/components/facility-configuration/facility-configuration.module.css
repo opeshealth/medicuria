@@ -2,7 +2,7 @@
 .page{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);min-width:0;color:var(--text)}
 .head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3) var(--space-4)}
 .head>div:first-child{flex:1 1 0;min-width:0}
-.head h1{margin:0}
+.head h1,.head h2{margin:0}
 /* The drawn page head: the icon on its tile, the title and its line beside it. */
 .titleRow{display:flex;align-items:center;gap:var(--space-3)}
 .titleRow>div{min-width:0}
@@ -26,6 +26,8 @@
 .indexMeta{grid-column:2;display:flex;flex-wrap:wrap;gap:var(--space-1)}
 .section{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);min-width:0}
 .section:focus{outline:none}
+/* Groups the profile fields so they can all be read-only at once; it looks like nothing. */
+.plainSet{display:contents;border:0;margin:0;padding:0;min-width:0}
 .sectionHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4)}
 .sectionHead h2{margin:0}
 .note{margin:0;color:var(--secondary);font-size:var(--type-helper);line-height:var(--lh-helper);overflow-wrap:anywhere}

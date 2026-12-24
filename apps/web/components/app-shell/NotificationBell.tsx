@@ -108,6 +108,7 @@ const T = {
 
 export function NotificationBell({
  href,
+ allHref = `${href}?view=all`,
  lang,
  scopeKey,
  onNavigate,
@@ -115,6 +116,8 @@ export function NotificationBell({
  canRead = true,
 }: {
  href: string;
+ /** Where "See all notifications" leads: a job whose menu has its own Notifications page opens that one, so both ways show the same page. */
+ allHref?: string;
  lang: "en" | "fr";
  scopeKey: string | null;
  onNavigate?: (href: string) => void;
@@ -422,11 +425,11 @@ export function NotificationBell({
        </ul>
       )}
       <Link
-       href={`${href}?view=all`}
+       href={allHref}
        className={styles.bellFooterLink}
        onClick={() => {
         setOpen(false);
-        onNavigate?.(href);
+        onNavigate?.(allHref);
        }}
       >
        <span>{t.openInbox}</span>

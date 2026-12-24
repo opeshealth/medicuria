@@ -166,7 +166,7 @@ public class SchedulingStore {
   if(value==null||!value.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Denied("invalid_code");
   return value;
  }
- private void audit(Actor a,UUID command,String type,UUID id,String action,long version){audit(a,command,type,id,action,version,null);}
+ void audit(Actor a,UUID command,String type,UUID id,String action,long version){audit(a,command,type,id,action,version,null);}
  /** Same audit and outbox pair, with the coded reason kept on the restricted audit row only (V567), never in the event. */
  private void audit(Actor a,UUID command,String type,UUID id,String action,long version,String reasonCode){
   UUID event=UUID.randomUUID();
@@ -269,7 +269,7 @@ public class SchedulingStore {
  }
  private static final Set<String> RESTRICTED=Set.of("patient_ref","reason","visit_type","consultation_started_by","proof_id","creator_id","last_actor","created_by","updated_by");
  /** Minimum-necessary projection: patient linkage and staff identifiers are returned only to holders of m02:read_patient. */
- private static Map<String,Object> project(Actor a,Map<String,Object> row){
+ static Map<String,Object> project(Actor a,Map<String,Object> row){
   if(a.grants().contains("m02:read_patient"))return row;
   Map<String,Object> out=new LinkedHashMap<>(row);
   RESTRICTED.forEach(out::remove);
@@ -372,6 +372,46 @@ public class SchedulingStore {
   });
  }
 
+ /**
+  * Clinic slots that start inside [from,to) (at most 31 days), earliest first, with the total of the whole window. Same columns as page(), which
+  * lists the furthest slot first and so hides today's behind months of published ones. Keyset cursor on (start, id), refused by any other list.
+  */
+ public Map<String,Object> slotRange(Actor a,Instant from,Instant to,int limit,String cursor){
+  a.require("m02:read");
+  if(limit<1||limit>100)throw new Denied("invalid_collection");
+  if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toDays()>31)throw new Denied("invalid_window");
+  final Timestamp after;final UUID afterId;
+  if(cursor==null||cursor.isEmpty()){after=null;afterId=null;}
+  else{
+   if(!cursor.matches("[A-Za-z0-9_-]{20,120}"))throw new Denied("invalid_cursor");
+   try{
+    String[] parts=new String(Base64.getUrlDecoder().decode(cursor),java.nio.charset.StandardCharsets.UTF_8).split("[|]");
+    if(parts.length!=3||!parts[0].equals("slots-range"))throw new Denied("invalid_cursor");
+    after=Timestamp.from(Instant.parse(parts[1]));afterId=UUID.fromString(parts[2]);
+   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){throw new Denied("invalid_cursor");}
+  }
+  Timestamp f=Timestamp.from(from),t=Timestamp.from(to);
+  final String in=" WHERE p.cell_id=? AND p.facility_id=? AND p.starts_at>=? AND p.starts_at<?";
+  final String rowsOf="SELECT p.*,"+RESOURCE_NAMES+","+SLOT_PRACTITIONER+" FROM medicuria_schedule.slots p"+RESOURCE_JOIN+in;
+  return scoped(a,()->{
+   Long total=jdbc.queryForObject("SELECT count(*) FROM medicuria_schedule.slots p"+in,Long.class,a.cell(),a.facility(),f,t);
+   List<Map<String,Object>> rows=after==null
+    ?jdbc.queryForList(rowsOf+" ORDER BY p.starts_at,p.id LIMIT ?",a.cell(),a.facility(),f,t,limit+1)
+    :jdbc.queryForList(rowsOf+" AND (p.starts_at>? OR (p.starts_at=? AND p.id>?)) ORDER BY p.starts_at,p.id LIMIT ?",
+      a.cell(),a.facility(),f,t,after,after,afterId,limit+1);
+   boolean more=rows.size()>limit;
+   List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("items",project(a,items));
+   out.put("total",total==null?0L:total);
+   if(more){
+    var last=items.get(items.size()-1);
+    String raw="slots-range|"+((Timestamp)last.get("starts_at")).toInstant()+"|"+last.get("id");
+    out.put("nextCursor",Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+   }
+   return out;
+  });
+ }
  /**
   * Appointments whose slot starts inside [from,to) (at most 31 days), earliest first, with the scoped total of the whole window.
   * Keyset cursor on (slot start, id); the same minimum-necessary projection as page(). Only appointments take a date range.
@@ -1285,10 +1325,15 @@ public class SchedulingStore {
   */
  public Reply revokePatientProofs(Actor a,UUID key,ProofRevocation req){
   a.require("m02:proof_revoke");
-  if(req==null||req.patientRef()==null||req.sourceEventId()==null||!Set.of("PATIENT_MERGED","MERGE_REVERSED","IDENTITY_CHANGED",DECEASED).contains(req.reason()))throw new Denied("invalid_revocation");
+  if(req==null||req.patientRef()==null||req.sourceEventId()==null||!Set.of("PATIENT_MERGED","MERGE_REVERSED","IDENTITY_CHANGED",DECEASED,DEATH_CORRECTED).contains(req.reason()))throw new Denied("invalid_revocation");
   return command(a,key,"PROOF_REVOKE",req,()->{
    if(jdbc.update("INSERT INTO medicuria_schedule.inbox_messages(cell_id,facility_id,source,message_id) VALUES(?,?,'medicuria-m01',?) ON CONFLICT DO NOTHING",
      a.cell(),a.facility(),req.sourceEventId())==0)return new Reply(200,Map.of("status","DUPLICATE","revoked",0));
+   // A death marked by mistake is taken back: the proofs that still stand stay, and reception books the lost appointments again.
+   if(DEATH_CORRECTED.equals(req.reason())){
+    audit(a,key,"patient_proof",req.sourceEventId(),DEATH_CORRECTED,1);
+    return new Reply(200,Map.of("status","CORRECTED","revoked",0,"toRebook",askToRebook(a,key,req.patientRef())));
+   }
    int revoked=jdbc.update("UPDATE medicuria_schedule.patient_proofs SET revoked_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND patient_ref=? AND revoked_at IS NULL",
     a.cell(),a.facility(),req.patientRef());
    audit(a,key,"patient_proof",req.sourceEventId(),"REVOKE_"+req.reason(),1);
@@ -1296,10 +1341,10 @@ public class SchedulingStore {
    return new Reply(200,Map.of("status","REVOKED","revoked",revoked));
   });
  }
- private static final String DECEASED="DECEASED",PATIENT_DECEASED="PATIENT_DECEASED";
+ private static final String DECEASED="DECEASED",DEATH_CORRECTED="DEATH_CORRECTED",PATIENT_DECEASED="PATIENT_DECEASED";
  /**
   * The patient died: the appointments still to come and the open waiting list entries are cancelled, so no reminder goes out for them. Appointments of
-  * the past keep their state. Taking a wrong mark back in M01 does not book them again: reception does that with the family or the patient.
+  * the past keep their state. Taking a wrong mark back in M01 does not book them again: see askToRebook.
   */
  private int cancelForDeath(Actor a,UUID key,UUID patient){
   int n=0;
@@ -1318,6 +1363,39 @@ public class SchedulingStore {
    audit(a,key,"waitlist",id,"CANCELLED",((Number)w.get("version")).longValue()+1);n++;
   }
   return n;
+ }
+ /**
+  * One follow-up for reception for each appointment and waiting-list place that a wrong death mark cancelled: they stand on the list "to book" the
+  * desk already works from. The slots may be taken by now, so nothing is booked by itself. The follow-up's id comes from the cancelled row, so a second
+  * correction asks for nothing twice. The words do not mention the death: the list is read at an open desk.
+  */
+ private int askToRebook(Actor a,UUID key,UUID patient){
+  var zones=jdbc.queryForList("SELECT time_zone FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
+  ZoneId zone=zones.isEmpty()||zones.get(0)==null?ZoneOffset.UTC:ZoneId.of(zones.get(0));
+  LocalDate today=LocalDate.now(clock.withZone(zone));int n=0;
+  for(var p:jdbc.queryForList("SELECT p.id,s.starts_at,"+RESOURCE_NAMES+" FROM medicuria_schedule.appointments p JOIN medicuria_schedule.appointment_closure_reasons c ON c.cell_id=p.cell_id AND c.facility_id=p.facility_id "+
+    "AND c.appointment_id=p.id AND c.status='CANCELLED' AND c.reason_code=? JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+    "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id WHERE p.cell_id=? AND p.facility_id=? AND p.patient_ref=? AND p.status='CANCELLED' ORDER BY s.starts_at,p.id",
+    PATIENT_DECEASED,a.cell(),a.facility(),patient)){
+   var at=((Timestamp)p.get("starts_at")).toInstant().atZone(zone);
+   String when=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").format(at);
+   n+=rebook(a,key,patient,(UUID)p.get("id"),at.toLocalDate().isBefore(today)?today:at.toLocalDate(),
+    "Rendez-vous du "+when+" ("+named(p,"resource_name_fr")+") annulé par erreur, à reprendre / Appointment of "+when+" ("+named(p,"resource_name_en")+") cancelled by mistake, book again");
+  }
+  // A place that a doctor's follow-up put on the list needs no second one: that follow-up is still open.
+  for(var w:jdbc.queryForList("SELECT p.id,"+RESOURCE_NAMES+" FROM medicuria_schedule.waitlist p"+RESOURCE_JOIN+" WHERE p.cell_id=? AND p.facility_id=? AND p.patient_ref=? AND p.status='CANCELLED' AND p.cancel_reason=? "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_schedule.follow_ups f WHERE f.cell_id=p.cell_id AND f.facility_id=p.facility_id AND f.waitlist_id=p.id) ORDER BY p.id",a.cell(),a.facility(),patient,PATIENT_DECEASED))
+   n+=rebook(a,key,patient,(UUID)w.get("id"),today,
+    "Place en liste d’attente ("+named(w,"resource_name_fr")+") retirée par erreur, à reprendre / Waiting-list place ("+named(w,"resource_name_en")+") removed by mistake, take up again");
+  return n;
+ }
+ private static String named(Map<String,Object> row,String name){return String.valueOf(row.get(name)==null?row.get("resource_code"):row.get(name));}
+ private int rebook(Actor a,UUID key,UUID patient,UUID cancelled,LocalDate due,String reason){
+  UUID id=UUID.nameUUIDFromBytes(("rebook|"+cancelled).getBytes(StandardCharsets.UTF_8));
+  if(jdbc.update("INSERT INTO medicuria_schedule.follow_ups(id,cell_id,facility_id,patient_ref,due_on,reason,requested_by,last_actor) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+    id,a.cell(),a.facility(),patient,java.sql.Date.valueOf(due),reason.length()>500?reason.substring(0,500):reason,a.id(),a.id())==0)return 0;
+  audit(a,key,"follow_up",id,"requested",1);
+  return 1;
  }
  /** Which staff member stands for which bookable resource. Needs m02:read. */
  public List<Map<String,Object>> staffResources(Actor a){
@@ -1357,10 +1435,13 @@ public class SchedulingStore {
   });
  }
  static final String M24_SOURCE="m24-roster";
+ /** The longest window of HR's feed, in minutes: 31 days, the same window the appointments pages read. An API limit, not a hospital choice. */
+ static final int MAX_HORIZON=31*1440;
  /**
   * One pass of the M24 published roster (GET /api/v1/hr/shift-authority) into roster_shifts. Fail closed: a feed that is not the published M24 roster,
   * carries permissions or is older than it says it is valid for changes nothing. A shift reaches a resource only through an active mapping; the
-  * source event id is derived from the M24 shift and the resource, so a repeat pass ingests nothing twice and a remapping gives a new row.
+  * source event id is derived from the M24 shift and the resource, so a repeat pass ingests nothing twice and a remapping gives a new row. A shift
+  * that was taken back and is given again (leave ended early, a suspension lifted), or whose hours changed, gets the next number and a new row.
   * A row this worker ingested earlier inside the feed's window that the feed no longer authorises (withheld, removed, unmapped or remapped) is revoked.
   */
  public RosterSync syncPublishedRoster(Actor a,Map<String,Object> feed){
@@ -1371,11 +1452,15 @@ public class SchedulingStore {
    generated=Instant.parse((String)feed.get("generatedAt"));horizon=((Number)feed.get("horizonMinutes")).intValue();valid=((Number)feed.get("validForSeconds")).intValue();
   }catch(RuntimeException e){if(e instanceof Denied d)throw d;throw new Denied("roster_feed_invalid");}
   Instant now=clock.instant();
-  if(horizon<1||horizon>1440||valid<1||valid>900||generated.isAfter(now.plusSeconds(30))||generated.plusSeconds(valid).isBefore(now))throw new Denied("roster_feed_invalid");
+  if(horizon<1||horizon>MAX_HORIZON||valid<1||valid>900||generated.isAfter(now.plusSeconds(30))||generated.plusSeconds(valid).isBefore(now))throw new Denied("roster_feed_invalid");
   Map<UUID,UUID> mapped=new HashMap<>();
   scoped(a,()->{for(var r:jdbc.queryForList("SELECT staff_ref,resource_id FROM medicuria_schedule.staff_resource_map WHERE cell_id=? AND facility_id=? AND active",a.cell(),a.facility()))
    mapped.put((UUID)r.get("staff_ref"),(UUID)r.get("resource_id"));return 0;});
   int ingested=0,known=0,unmapped=0,refused=0,revoked=0;
+  // Everything already ingested that has not ended, read once: a month of shifts is too many to ask for one by one every minute.
+  Map<UUID,Map<String,Object>> have=new HashMap<>();
+  scoped(a,()->{for(var r:jdbc.queryForList("SELECT source_event_id,starts_at,ends_at,revoked_at FROM medicuria_schedule.roster_shifts WHERE cell_id=? AND facility_id=? AND source=? AND ends_at>?",
+    a.cell(),a.facility(),M24_SOURCE,Timestamp.from(generated.minusSeconds(2*86400))))have.put((UUID)r.get("source_event_id"),r);return 0;});
   Set<UUID> expected=new HashSet<>();
   if(!(feed.get("shifts") instanceof List<?> shifts))throw new Denied("roster_feed_invalid");
   for(Object o:shifts){
@@ -1385,9 +1470,11 @@ public class SchedulingStore {
    catch(RuntimeException e){refused++;continue;}
    UUID resource=mapped.get(staff);
    if(resource==null){unmapped++;continue;}
-   UUID event=UUID.nameUUIDFromBytes(("m24-shift|"+shift+"|"+resource).getBytes(StandardCharsets.UTF_8));expected.add(event);
-   if(scoped(a,()->!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.inbox_messages WHERE cell_id=? AND facility_id=? AND source=? AND message_id=?",
-     a.cell(),a.facility(),M24_SOURCE,event).isEmpty())){known++;continue;}
+   String name="m24-shift|"+shift+"|"+resource;UUID event=UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
+   for(int next=2;have.get(event) instanceof Map<String,Object> old&&(old.get("revoked_at")!=null||!start.equals(((Timestamp)old.get("starts_at")).toInstant())||!end.equals(((Timestamp)old.get("ends_at")).toInstant()));next++)
+    event=UUID.nameUUIDFromBytes((name+"|"+next).getBytes(StandardCharsets.UTF_8));
+   expected.add(event);
+   if(have.containsKey(event)){known++;continue;}
    try{
     var reply=ingestShift(a,UUID.nameUUIDFromBytes(("m24-ingest|"+event).getBytes(StandardCharsets.UTF_8)),new RosterShift(resource,staff,start,end,List.of(),M24_SOURCE,event));
     if(reply.status()==201)ingested++;else known++;

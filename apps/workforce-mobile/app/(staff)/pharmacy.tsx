@@ -9,13 +9,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, ListRow, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors } from '../../src/theme';
-import { useT } from '../../src/i18n/g6';
-import { listPrescriptions, type Prescription } from '../../src/g6/api';
-import { RxPanel } from '../../src/g6/RxPanel';
+import { useT } from '../../src/i18n/orders';
+import { listPrescriptions, type Prescription } from '../../src/orders/api';
+import { RxPanel } from '../../src/orders/RxPanel';
 import { pharmacyError } from '../../src/pharmacy/text';
 import { useSession } from '../../src/shell/session';
 import { namer } from '../../src/drawn/wire/pharmacy/kit';
-import { T, useConsole } from '../../src/g8/console';
+import { T, useConsole } from '../../src/doctor/console';
 
 
 export default function Pharmacy() {

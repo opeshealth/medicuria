@@ -1,0 +1,108 @@
+[
+ {
+  "key": "workflowRules.lab.critical_tells_responsible_doctor",
+  "module": "M11",
+  "labelEn": "A critical laboratory value is also sent to the doctor now responsible for the patient",
+  "labelFr": "Un résultat critique du laboratoire est aussi envoyé au médecin actuellement responsable du patient",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/lab.critical_tells_responsible_doctor",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "A critical value is told at once to somebody who can act (ISO 15189, WHO patient safety). After a handover the doctor who asked may be off duty, so the message also goes to the people with the patient. The doctor who asked is always told; that is not a setting. Enforced by the service (V1445). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the doctor now responsible for the visit, and a colleague who accepted to follow the result, get the alert with the doctor who asked. Off: only the doctor who asked and, if switched on, the ward nurses.",
+  "helpFr": "Activé (défaut) : le médecin actuellement responsable de la visite, et un collègue qui a accepté de suivre le résultat, reçoivent l'alerte avec le médecin demandeur. Désactivé : seulement le médecin demandeur et, si activé, les infirmiers du service.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "lab_critical_tells_responsible_doctor",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "lab.critical_tells_responsible_doctor"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.lab.critical_tells_ward_nurses",
+  "module": "M11",
+  "labelEn": "A critical laboratory value of a patient in a bed is also sent to the ward nurses on duty",
+  "labelFr": "Un résultat critique du laboratoire d'un patient hospitalisé est aussi envoyé aux infirmiers de garde du service",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/lab.critical_tells_ward_nurses",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "A critical value is told at once to somebody who can act (ISO 15189, WHO patient safety). After a handover the doctor who asked may be off duty, so the message also goes to the people with the patient. The doctor who asked is always told; that is not a setting. Enforced by the service (V1445). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the nurses on duty for the bed get the alert at the same moment as the doctors. Off: only the doctors are told.",
+  "helpFr": "Activé (défaut) : les infirmiers de garde pour ce lit reçoivent l'alerte en même temps que les médecins. Désactivé : seuls les médecins sont prévenus.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "lab_critical_tells_ward_nurses",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "lab.critical_tells_ward_nurses"
+    }
+   }
+  }
+ }
+]

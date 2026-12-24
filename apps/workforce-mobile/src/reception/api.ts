@@ -8,7 +8,7 @@
  * Free slots and moving an appointment reuse src/clinic/api.ts.
  */
 import { idempotencyKey, mx } from '../medicuria/gateway';
-import { searchPatient, type PatientMatch } from '../g5/triageFlow';
+import { searchPatient, type PatientMatch } from '../triage/triageFlow';
 
 export type { PatientMatch };
 export const findPatient = (legalName: string, dateOfBirth: string) => searchPatient(legalName, dateOfBirth);

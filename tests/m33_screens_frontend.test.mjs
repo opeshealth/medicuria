@@ -39,7 +39,7 @@ test("S07 audit panel: EN/FR states, verified/broken chain, redacted, read-only"
 });
 
 test("an empty session list never reads as nobody signed in",()=>{
- const drawn=read("apps/web/lib/identity-and-access/admin-it/bindings.ts");
+ const drawn=read("apps/web/lib/identity-and-access/admin-it/bindings/sessions.ts");
  for(const text of [ui,drawn]){assert.ok(text.includes("so people may be signed in now."));assert.ok(text.includes("des personnes peuvent donc être connectées en ce moment."));}
  assert.ok(!ui.includes("appears here as soon as"));
  assert.ok(read("apps/web/components/identity-and-access/admin-it/Register.tsx").includes("bi(BINDINGS[page]?.none,lang)||t.nothing"));

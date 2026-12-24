@@ -1,4 +1,7 @@
 ﻿import {uuidV4} from "../../../lib/uuid";
+import {facilityClock,facilityDayOf} from "../../../lib/facility-profile";
+import {dictionaries,type Key} from "../../../lib/nutrition/i18n";
+import {operationsRefusal} from "../../../lib/operations/refusals.mjs";
 import type {ActResult,Both,ListResult,Phase} from "./types";
 
 const CSRF="__Host-synq_ops_csrf=";
@@ -43,8 +46,10 @@ export function itemsOf(body:unknown):Record<string,unknown>[]|null{
  return null;
 }
 export const str=(v:unknown):string=>typeof v==="string"?v:typeof v==="number"||typeof v==="boolean"?String(v):"";
-export const day=(v:unknown):string=>{const s=str(v);return /^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):"";};
-export const hhmm=(v:unknown):string=>{const s=str(v);const m=/T(\d{2}:\d{2})/.exec(s);return m?m[1]:"";};
+/** A calendar day; a moment gives its day at the hospital, not in Greenwich. */
+export const day=(v:unknown):string=>{const s=str(v);return !/^\d{4}-\d{2}-\d{2}/.test(s)?"":s.length>10?facilityDayOf(s)??s.slice(0,10):s;};
+/** The time on the hospital clock. */
+export const hhmm=(v:unknown):string=>{const s=str(v);return /T\d{2}:\d{2}/.test(s)?facilityClock(s):"";};
 export const codeWords=(v:unknown):string=>str(v).replace(/_/g," ").toLowerCase().replace(/^./,c=>c.toUpperCase());
 export const short=(v:unknown):string=>str(v).slice(0,8).toUpperCase();
 
@@ -56,10 +61,30 @@ export function refusal(error:string,lang:"en"|"fr"):string{
   forbidden:["Your job does not include this step.","Votre fonction ne comprend pas cette étape."],
   stale_version:["This record changed meanwhile. It was read again; check it and try again.","Cet enregistrement a changé. Il a été relu ; vérifiez puis réessayez."],
   different_person_required:["A different person must do this step.","Une autre personne doit faire cette étape."],
+  maker_checker_same_person:["A different person must do this step.","Une autre personne doit faire cette étape."],
+  stale_revision:["This record changed meanwhile. It was read again; check it and try again.","Cet enregistrement a changé. Il a été relu ; vérifiez puis réessayez."],
+  stale_merge_basis:["One of the two records changed since the merge was asked for. Refuse this request and propose the merge again.","L'un des deux dossiers a changé depuis la demande. Refusez-la, puis proposez de nouveau la fusion."],
+  already_decided:["This was already decided. The list was read again.","La décision est déjà prise. La liste a été relue."],
+  already_pending:["This was already asked for and waits for a decision.","La demande existe déjà et attend une décision."],
+  conflict:["This was already asked for, or the record changed. The list was read again.","La demande existe déjà ou le dossier a changé. La liste a été relue."],
+  patient_merged:["This record was already merged into another one.","Ce dossier est déjà fusionné avec un autre."],
+  open_work:["Work is still open on the record that would close. Close this form, open the step again and check what is open.","Du travail est encore ouvert sur le dossier à fermer. Fermez ce formulaire, rouvrez l'étape et vérifiez ce qui est ouvert."],
+  invalid_evidence:["Choose the document and write the number shown on it.","Choisissez la pièce et écrivez le numéro inscrit dessus."],
+  wristband_not_read:["The wristband was not read. Scan it again.","Le bracelet n'a pas été lu. Lisez-le de nouveau."],
+  meal_not_awaiting:["This meal already has a tray, or it may not leave yet. Open the form again.","Ce repas a déjà un plateau, ou ne peut pas encore partir. Rouvrez le formulaire."],
+  open_followups:["A visit is still planned. First say if it was done or missed.","Une visite est encore prévue. Indiquez d'abord si elle a eu lieu."],
+  invalid_enrolment:["Choose the patient, the pathway, the clinician and the start date.","Choisissez le patient, le parcours, le clinicien et la date de début."],
+  no_referral_facility:["Write the referral to the other hospital first.","Écrivez d'abord la référence vers l'autre hôpital."],
+  technician_required:["Name the technician on the work order first.","Indiquez d'abord le technicien sur l'ordre de travail."],
+  no_active_hold:["This equipment is not blocked. The list was read again.","Cet équipement n'est pas bloqué. La liste a été relue."],
+  maintenance_clearance_not_verified:["The repair of this equipment is not signed yet.","La réparation de cet équipement n'est pas encore signée."],
+  reason_required:["Give the reason.","Indiquez le motif."],
   second_person_required:["A different person must do this step.","Une autre personne doit faire cette étape."],
  };
- const k=known[error];
- return k?k[lang==="fr"?1:0]:(lang==="fr"?"Refusé par le service : ":"Refused by the service: ")+error;
+ const k=known[error],fr=lang==="fr";
+ if(k)return k[fr?1:0];
+ const meal=dictionaries[lang]["err."+error as Key]??operationsRefusal(error,lang);
+ return meal??(fr?"L'étape a été refusée. Rien n'a été enregistré. Référence pour l'assistance : ":"The step was refused. Nothing was saved. Reference for support: ")+error;
 }
 export const fail=(r:{status:number;error:string}):ActResult=>({ok:false,status:r.status,error:r.status===403?"forbidden":r.error});
 

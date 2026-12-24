@@ -1,19 +1,20 @@
+/** The alerts of the person signed in, with the emergencies first. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText, Button, Screen, StateView, Watermark } from '../../src/components';
 import { useA11y, HapticKind } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
-import { getAlerts, isUrgentAlert, markRead, StaffAlert } from '../../src/g9/api';
-import { useT, G9Strings } from '../../src/i18n/g9';
+import { getAlerts, isUrgentAlert, markRead, StaffAlert } from '../../src/profile/api';
+import { useT, ProfileStrings } from '../../src/i18n/profile';
 import { router } from 'expo-router';
-import { G9_ICONS, StrokeIcon, useConsole } from '../../src/g9/ui';
-import { useStatusText } from '../../src/g8/console';
+import { PROFILE_ICONS, StrokeIcon, useConsole } from '../../src/profile/ui';
+import { useStatusText } from '../../src/doctor/console';
 import { errorText } from '../../src/consult/text';
-import { errMsg } from '../../src/g4/ui';
+import { errMsg } from '../../src/components/ErrorCard';
 import { showAs } from '../../src/drawn/wire/util';
 import { currentRequestLanguage } from '../../src/api/client';
 
-function kindWord(t: G9Strings, kind: string | null) {
+function kindWord(t: ProfileStrings, kind: string | null) {
   if (kind === 'called') return t.kind_called;
   if (kind === 'next') return t.kind_next;
   if (kind === 'moved') return t.kind_moved;
@@ -21,12 +22,12 @@ function kindWord(t: G9Strings, kind: string | null) {
 }
 
 function kindIcon(kind: string | null) {
-  if (kind === 'called' || kind === 'next') return G9_ICONS.heart;
-  if (kind === 'moved') return G9_ICONS.pulse;
-  return G9_ICONS.message;
+  if (kind === 'called' || kind === 'next') return PROFILE_ICONS.heart;
+  if (kind === 'moved') return PROFILE_ICONS.pulse;
+  return PROFILE_ICONS.message;
 }
 
-function when(t: G9Strings, iso: string | null) {
+function when(t: ProfileStrings, iso: string | null) {
   if (!iso) return '';
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
   if (mins < 1) return t.now;
@@ -101,7 +102,7 @@ export default function StaffAlerts() {
           onPress={() => set({ readAloud: !readAloud })}
           style={[styles.sound, { backgroundColor: readAloud ? (c.highContrast ? colors.white : palette.techBlue) : 'transparent', borderColor: c.highContrast ? colors.white : palette.techBlue }]}
         >
-          <StrokeIcon d={readAloud ? G9_ICONS.speaker : G9_ICONS.mute} size={26} color={readAloud && c.highContrast ? colors.ink : c.text} />
+          <StrokeIcon d={readAloud ? PROFILE_ICONS.speaker : PROFILE_ICONS.mute} size={26} color={readAloud && c.highContrast ? colors.ink : c.text} />
         </Pressable>
       </View>
       {error ? <StateView kind="error" message={error} onRetry={() => void load()} /> : null}
@@ -124,7 +125,7 @@ export default function StaffAlerts() {
               style={[styles.card, tablet && styles.half, { backgroundColor: c.card, borderColor: red ? palette.danger : c.highContrast ? colors.white : palette.imperial, borderWidth: red ? 2 : 1 }]}
             >
               <View style={styles.tile}>
-                <StrokeIcon d={red ? G9_ICONS.pulse : kindIcon(a.kind)} size={25} color={c.text} />
+                <StrokeIcon d={red ? PROFILE_ICONS.pulse : kindIcon(a.kind)} size={25} color={c.text} />
               </View>
               <View style={{ flex: 1, gap: 3 }}>
                 <View style={styles.titleRow}>

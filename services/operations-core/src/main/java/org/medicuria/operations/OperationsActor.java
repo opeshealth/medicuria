@@ -8,8 +8,9 @@ import org.medicuria.operations.domain.WorkflowViolation;
 
 /** JWT must be issuer/audience/signature validated by Spring Security before use. */
 public final class OperationsActor {
- /** documents: (stored files) and gov: (the hospital director) are checked behind this admission too; a name left out here is refused to everybody. */
- private static final java.util.regex.Pattern OWNED=java.util.regex.Pattern.compile("m(21|22|23|25|27|29|31|37):[a-z_]{1,40}|m(14|15|36):[a-z_]{1,40}|(documents|gov):[a-z_]{1,40}");
+ /** documents: (stored files) and gov: (the hospital director) are checked behind this admission too; a name left out here is refused to everybody.
+  * m33: only the two rights behind the access reviews (AdminStepStore). */
+ private static final java.util.regex.Pattern OWNED=java.util.regex.Pattern.compile("m(21|22|23|25|27|29|31|37):[a-z_]{1,40}|m(14|15|36):[a-z_]{1,40}|(documents|gov):[a-z_]{1,40}|m33:(read|access_review)");
  private OperationsActor(){}
  /**
   * The person, cell, facility and permissions of a verified token. Refuses a grant that has ended or claims to last longer than 15 minutes. The

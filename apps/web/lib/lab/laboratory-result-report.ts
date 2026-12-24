@@ -36,7 +36,7 @@ export async function loadP04(reference:string|null,read:Read):Promise<Loaded>{
   const results=await read(LAB+"orders/"+ref+"/results");
   if(results.status!==200)return fail(results.status,results.body);
   const patientId=s(obj(order.body).patientId);
-  const [patient,critical]=await Promise.all([uuidRe.test(patientId)?maybe(PATIENT+patientId.toLowerCase()):Promise.resolve({gap:"noSource"} as Optional),maybe(LAB+"critical")]);
+  const [patient,critical]=await Promise.all([uuidRe.test(patientId)?maybe(PATIENT+patientId.toLowerCase()):Promise.resolve({gap:"noSource"} as Optional),maybe(LAB+"orders/"+ref+"/critical")]);
   return {records:{order:order.body,reports:reports.body,results:results.body,patient,critical}};
  }catch{return {reason:"unavailable"};}
 }

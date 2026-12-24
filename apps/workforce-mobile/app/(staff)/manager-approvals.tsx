@@ -9,7 +9,7 @@ import { Stack } from 'expo-router';
 import { AppText, Card, ListRow, RowAction, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
+import { Field, SectionTitle, useAnnounce } from '../../src/doctor/ui';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { serviceCode } from '../../src/referrals/text';

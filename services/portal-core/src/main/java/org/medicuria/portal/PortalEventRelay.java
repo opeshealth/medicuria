@@ -39,32 +39,44 @@ public class PortalEventRelay implements SmartLifecycle {
  private record TokenKey(int target,UUID cell,UUID facility){}
  private record Token(String value,Instant renewAt){}
  private final Map<TokenKey,Token> tokens=new ConcurrentHashMap<>();
- private final Optional<Config> config;private final JsonMapper json;private final CellPlacements placements;
+ private final Optional<Config> config;private final JsonMapper json;private final CellPlacements placements;private final String worker;
  private ScheduledExecutorService timer;private volatile boolean running;
  @Autowired public PortalEventRelay(JsonMapper json,CellPlacements placements){this(json,System.getenv(),placements);}
  PortalEventRelay(JsonMapper json,Map<String,String> env){this(json,env,CellPlacements.from(k->null));}
- PortalEventRelay(JsonMapper json,Map<String,String> env,CellPlacements placements){this.json=json;this.config=config(env);this.placements=placements;}
+ PortalEventRelay(JsonMapper json,Map<String,String> env,CellPlacements placements){this(json,config(env),placements,"portal-event-relay");}
+ /** For a worker that sends other events of the same outbox; "worker" names its thread, pool and log lines. */
+ protected PortalEventRelay(JsonMapper json,Optional<Config> config,CellPlacements placements,String worker){this.json=json;this.config=config;this.placements=placements;this.worker=worker;}
 
- /** Empty when the relay is off; throws when it is half configured (a deployment error must not pass silently). */
- static Optional<Config> config(Map<String,String> env){
-  String targets=env.getOrDefault("MEDICURIA_PORTAL_EVENT_RELAY_TARGETS","").trim();
+ /** What this worker takes from the outbox. Consent choices have no age limit. */
+ protected PortalOutboxDispatcher dispatcher(PortalOutboxDispatcher.Connections connections){
+  return new PortalOutboxDispatcher(connections,12,Duration.ofSeconds(5),Duration.ofMinutes(5));
+ }
+ /** What stops working when the settings are missing, for the warning at start. */
+ protected String offWarning(){return "MEDICURIA_PORTAL_EVENT_RELAY_* is not configured: a patient's portal choices reach neither the chart nor the SMS sender";}
+ /** Whether the receiver has the event, from its status and answer. */
+ protected boolean taken(int status,String answer){return status/100==2;}
+
+ static Optional<Config> config(Map<String,String> env){return config(env,"MEDICURIA_PORTAL_EVENT_RELAY_");}
+ /** Empty when the worker is off; throws when it is half configured (a deployment error must not pass silently). */
+ static Optional<Config> config(Map<String,String> env,String prefix){
+  String targets=env.getOrDefault(prefix+"TARGETS","").trim();
   if(targets.isEmpty())return Optional.empty();
   List<URI> uris=new ArrayList<>();
   for(String t:targets.split(","))if(!t.isBlank())uris.add(target(t.trim()));
   String url=need(env,"MEDICURIA_PORTAL_DISPATCHER_JDBC_URL"),user=need(env,"MEDICURIA_PORTAL_DISPATCHER_USER");
   if(!url.startsWith("jdbc:postgresql:"))throw new IllegalStateException("portal_relay_misconfigured");
   Path password=Path.of(need(env,"MEDICURIA_PORTAL_DISPATCHER_PASSWORD_FILE"));
-  if(env.getOrDefault("MEDICURIA_PORTAL_EVENT_RELAY_TOKEN_ENDPOINT","").isBlank())
+  if(env.getOrDefault(prefix+"TOKEN_ENDPOINT","").isBlank())
    return Optional.of(new Config(List.copyOf(uris),url,user,password,Path.of(need(env,"MEDICURIA_PORTAL_RELAY_TOKEN_FILE")),null,List.of()));
-  URI endpoint=target(need(env,"MEDICURIA_PORTAL_EVENT_RELAY_TOKEN_ENDPOINT"));
-  List<String> ids=list(env,"CLIENT_IDS",uris.size()),audiences=list(env,"AUDIENCES",uris.size()),secrets=list(env,"CLIENT_SECRET_FILES",uris.size());
+  URI endpoint=target(need(env,prefix+"TOKEN_ENDPOINT"));
+  List<String> ids=list(env,prefix+"CLIENT_IDS",uris.size()),audiences=list(env,prefix+"AUDIENCES",uris.size()),secrets=list(env,prefix+"CLIENT_SECRET_FILES",uris.size());
   List<Client> clients=new ArrayList<>();
   for(int i=0;i<uris.size();i++)clients.add(new Client(ids.get(i),audiences.get(i),Path.of(secrets.get(i))));
   return Optional.of(new Config(List.copyOf(uris),url,user,password,null,endpoint,List.copyOf(clients)));
  }
  /** Exactly one value per target, none empty. */
  private static List<String> list(Map<String,String> env,String key,int size){
-  List<String> out=Arrays.stream(need(env,"MEDICURIA_PORTAL_EVENT_RELAY_"+key).split(",",-1)).map(String::strip).toList();
+  List<String> out=Arrays.stream(need(env,key).split(",",-1)).map(String::strip).toList();
   if(out.size()!=size||out.stream().anyMatch(String::isEmpty))throw new IllegalStateException("portal_relay_misconfigured");
   return out;
  }
@@ -103,15 +115,15 @@ public class PortalEventRelay implements SmartLifecycle {
  private String deliver(HttpClient client,Config c,int i,PortalOutboxDispatcher.Event e,String body)throws InterruptedException{
   String host=c.targets().get(i).getHost();
   try{
-   HttpResponse<Void> r=client.send(HttpRequest.newBuilder(c.targets().get(i)).timeout(Duration.ofSeconds(10))
+   HttpResponse<String> r=client.send(HttpRequest.newBuilder(c.targets().get(i)).timeout(Duration.ofSeconds(10))
     .header("Authorization","Bearer "+token(client,c,i,e)).header("Content-Type","application/json").header("Accept","application/json")
-    .POST(HttpRequest.BodyPublishers.ofString(body,StandardCharsets.UTF_8)).build(),HttpResponse.BodyHandlers.discarding());
-   if(r.statusCode()/100==2)return null;
+    .POST(HttpRequest.BodyPublishers.ofString(body,StandardCharsets.UTF_8)).build(),HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8),65536));
+   if(taken(r.statusCode(),r.body()))return null;
    if(r.statusCode()==401||r.statusCode()==403)tokens.remove(new TokenKey(i,e.cellId(),e.facilityId()));
-   LOG.warn("portal.relay {} answered {} for event {}",host,r.statusCode(),e.outboxId());
+   LOG.warn("{} {} answered {} for event {}",worker,host,r.statusCode(),e.outboxId());
    return host+"_"+r.statusCode();
   }catch(IOException|RuntimeException x){
-   LOG.warn("portal.relay {} not reached for event {}: {}",host,e.outboxId(),x.getClass().getSimpleName());
+   LOG.warn("{} {} not reached for event {}: {}",worker,host,e.outboxId(),x.getClass().getSimpleName());
    return host+"_unavailable";
   }
  }
@@ -145,18 +157,18 @@ public class PortalEventRelay implements SmartLifecycle {
  /** Starts the worker, which runs every five seconds. Without its settings it does not run, and a warning says what is then not delivered. */
  @Override public synchronized void start(){
   if(running)return;
-  if(config.isEmpty()){LOG.warn("MEDICURIA_PORTAL_EVENT_RELAY_* is not configured: a patient's portal choices reach neither the chart nor the SMS sender");return;}
+  if(config.isEmpty()){LOG.warn(offWarning());return;}
   Config c=config.get();
-  PortalOutboxDispatcher d=new PortalOutboxDispatcher(()->{
+  PortalOutboxDispatcher d=dispatcher(()->{
    Connection x=pool(c).getConnection();x.setAutoCommit(false);return x;
-  },12,Duration.ofSeconds(5),Duration.ofMinutes(5));
+  });
   HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
-  PortalOutboxDispatcher.Sink sink=sink(client,c);UUID worker=UUID.randomUUID();
-  timer=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"portal-event-relay");t.setDaemon(true);return t;});
+  PortalOutboxDispatcher.Sink sink=sink(client,c);UUID holder=UUID.randomUUID();
+  timer=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,worker);t.setDaemon(true);return t;});
   timer.scheduleWithFixedDelay(()->{
-   try{var res=d.runOnce(worker,Instant.now(),10,300,sink);
-    if(res.failed()>0||res.deadLettered()>0)LOG.warn("portal.relay delivered={} failed={} deadLettered={}",res.delivered(),res.failed(),res.deadLettered());}
-   catch(RuntimeException e){LOG.warn("portal.relay unavailable: {}",e.getMessage());}
+   try{var res=d.runOnce(holder,Instant.now(),10,300,sink);
+    if(res.failed()>0||res.deadLettered()>0)LOG.warn("{} delivered={} failed={} deadLettered={}",worker,res.delivered(),res.failed(),res.deadLettered());}
+   catch(RuntimeException e){LOG.warn("{} unavailable: {}",worker,e.getMessage());}
   },5,5,TimeUnit.SECONDS);
   running=true;
  }
@@ -166,7 +178,7 @@ public class PortalEventRelay implements SmartLifecycle {
   if(pool!=null)return pool;
   com.zaxxer.hikari.HikariConfig h=new com.zaxxer.hikari.HikariConfig();
   h.setJdbcUrl(c.jdbcUrl());h.setDataSourceProperties(placements.connect(c.user(),readSecret(c.passwordFile())));
-  h.setUsername(c.user());h.setMaximumPoolSize(2);h.setMinimumIdle(0);h.setInitializationFailTimeout(-1);h.setPoolName("portal-event-relay");
+  h.setUsername(c.user());h.setMaximumPoolSize(2);h.setMinimumIdle(0);h.setInitializationFailTimeout(-1);h.setPoolName(worker);
   pool=new com.zaxxer.hikari.HikariDataSource(h);return pool;
  }
  private static String readSecret(Path p)throws SQLException{

@@ -11,7 +11,7 @@ import { AppText, Badge, Card, ListRow, RowAction, StateView, Watermark } from '
 import { currentRequestLanguage } from '../../../src/api/client';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { space } from '../../../src/theme';
-import { Chip, Field, SectionTitle, useAnnounce } from '../../../src/g8/ui';
+import { Chip, Field, SectionTitle, useAnnounce } from '../../../src/doctor/ui';
 import { idempotencyKey } from '../../../src/medicuria/gateway';
 import { P, useCan } from '../../../src/medicuria/permissions';
 import {

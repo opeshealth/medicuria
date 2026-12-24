@@ -1,3 +1,4 @@
+/** The faint seal behind a page. */
 import React, { createContext, useContext } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

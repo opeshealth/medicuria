@@ -1,3 +1,4 @@
+/** One consultation: the note, the diagnoses, the orders and how the visit ends. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -5,16 +6,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Button, Card, Screen, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { space } from '../../../src/theme';
-import { useT } from '../../../src/i18n/g8';
-import { ActionButton, ICON, T, useConsole } from '../../../src/g8/console';
-import { FigurePanelDark, FigureVitalsLight, PatientHeaderDark, PatientHeaderLight, PreConsultDark, PreConsultLight } from '../../../src/g8/patientView';
-import { Chip, Field, SectionTitle, g8styles, useAnnounce } from '../../../src/g8/ui';
+import { useT } from '../../../src/i18n/doctor';
+import { ActionButton, ICON, T, useConsole } from '../../../src/doctor/console';
+import { FigurePanelDark, FigureVitalsLight, PatientHeaderDark, PatientHeaderLight, PreConsultDark, PreConsultLight } from '../../../src/doctor/patientView';
+import { Chip, Field, SectionTitle, doctorStyles, useAnnounce } from '../../../src/doctor/ui';
 import {
   complete, getNote, getVisit, getWards, NOTE_SECTIONS, saveNote,
   type ConsultVisit, type Diagnosis, type IcdCode, type NoteSection,
   type Sections, type Ward,
-} from '../../../src/g8/api';
-import { settleDiagnoses } from '../../../src/g8/consultEncounter';
+} from '../../../src/doctor/api';
+import { settleDiagnoses } from '../../../src/doctor/consultEncounter';
 import { ImagingOrderCard, LabOrderCard, PrescribeCard } from '../../../src/consult/OrderPanels';
 import { takeCharge } from '../../../src/consult/charge';
 import { consultScope } from '../../../src/consult/orders';
@@ -142,7 +143,7 @@ export default function Consult() {
       {noteRead && NOTE_SECTIONS.map((k: NoteSection) => (
         <Field key={k} label={t[k]} multiline value={sections[k] ?? ''} onChangeText={(v) => setSections({ ...sections, [k]: v })} />
       ))}
-      <View style={[g8styles.wrap, { gap: space(2) }]}>
+      <View style={[doctorStyles.wrap, { gap: space(2) }]}>
         <T size={13} color={palette.slate}>{t.dr.diagnosis}</T>
         {primaryDx ? (
           <View accessible accessibilityLabel={`${t.dr.diagnosis}: ${primaryDx.code} ${primaryDx.title}`} style={[styles.dxPill, { backgroundColor: palette.clinicalNavy }]}>
@@ -159,10 +160,10 @@ export default function Consult() {
     <Card>
       <SectionTitle>{t.diagnosis}</SectionTitle>
       {diagnoses.length ? diagnoses.map((d) => (
-        <View key={d.code} style={[g8styles.row, { borderColor: palette.silverMist }]}>
+        <View key={d.code} style={[doctorStyles.row, { borderColor: palette.silverMist }]}>
           <AppText weight="semibold">{d.code} · {d.title}</AppText>
           <AppText variant="caption">{d.primary ? t.primary : t.secondary}</AppText>
-          <View style={g8styles.wrap}>
+          <View style={doctorStyles.wrap}>
             {!d.primary ? <Chip label={t.primary} selected={false} onPress={() => makePrimary(d.code)} a11yLabel={`${t.primary}: ${d.code}`} /> : null}
             <Chip label={t.remove} selected={false} onPress={() => removeDx(d.code)} a11yLabel={`${t.remove} ${d.code}`} />
           </View>
@@ -173,7 +174,7 @@ export default function Consult() {
       {icd?.length === 0 ? <AppText>{t.noMatches}</AppText> : null}
       {icd?.map((c) => (
         <Pressable key={`${c.system ?? ''}${c.code}`} onPress={() => addDx(c)} accessibilityRole="button" accessibilityLabel={`${t.add} ${c.code} ${c.title}`}
-          style={[g8styles.row, { borderColor: palette.silverMist }]}>
+          style={[doctorStyles.row, { borderColor: palette.silverMist }]}>
           <AppText><AppText weight="bold">{c.code}</AppText> {c.title}</AppText>
         </Pressable>
       ))}
@@ -193,7 +194,7 @@ export default function Consult() {
     <Card>
       <SectionTitle>{t.admit}</SectionTitle>
       {wardsFailed ? <><AppText accessibilityRole="alert" color={palette.danger}>{ct.wardsFail}</AppText><Button label={t.retry} variant="secondary" onPress={loadWards} /></> : null}
-      <View style={g8styles.wrap}>
+      <View style={doctorStyles.wrap}>
         {wards.map((w) => (
           <Chip key={w.id} label={`${w.name} · ${w.counts.free ?? 0} ${t.freeBeds}`} selected={ward === w.id}
             onPress={() => setWard(ward === w.id ? null : w.id)} />
@@ -203,7 +204,7 @@ export default function Consult() {
       {confirming ? (
         <View style={{ gap: space(2) }}>
           <AppText weight="bold" accessibilityRole="alert">{t.confirm}: {confirming === 'admit' ? t.admitAndComplete : t.completeDischarge}?</AppText>
-          <View style={g8styles.wrap}>
+          <View style={doctorStyles.wrap}>
             <Button label={t.confirm} loading={busy === 'complete'} disabled={!!busy || !noteRead} onPress={() => finish(confirming)} />
             <Button label={t.cancel} variant="secondary" disabled={!!busy} onPress={() => setConfirming(null)} />
           </View>

@@ -44,6 +44,12 @@ class FacilityProfileContractTest(unittest.TestCase):
             fields = re.search(r"public record %s\(([^)]*)\)" % name, self.service).group(1)
             self.assertEqual([f.split()[-1] for f in fields.split(",")], list(self.doc["components"]["schemas"][name]["properties"]), name)
 
+    def test_records_of_waiting_changes(self):
+        changes = (JAVA / "FacilityProfileChanges.java").read_text(encoding="utf-8")
+        for name in ("Changes", "Waiting", "Decided", "Decision", "FieldChange"):
+            fields = re.search(r"public record %s\(([^)]*)\)" % name, changes).group(1)
+            self.assertEqual([f.split()[-1] for f in fields.split(",")], list(self.doc["components"]["schemas"][name]["properties"]), name)
+
     def test_current_answer_adds_the_live_time_zone(self):
         fields = re.search(r"public record View\(([^)]*)\)", self.api).group(1)
         schemas = self.doc["components"]["schemas"]

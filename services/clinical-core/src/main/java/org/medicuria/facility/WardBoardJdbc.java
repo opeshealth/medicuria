@@ -108,31 +108,40 @@ public final class WardBoardJdbc {
   });
  }
 
+ /** The latest rounds of one stay, in whichever ward they were made (newest first, at most 100): on a busy ward a patient's older notes are not among the ward's latest. */
+ public List<Map<String,Object>> roundsOfStay(TrustedAccessContext a,UUID encounter){
+  need(a,"bed:read");
+  return tx(c->rounds(c,"r.encounter_id",encounter));
+ }
+
  /** The latest rounds of a ward (newest first, at most 100). */
  public List<Map<String,Object>> rounds(TrustedAccessContext a,UUID ward){
   need(a,"bed:read");
   return tx(c->{
    requireWard(c,ward);
-   List<Map<String,Object>> out=new ArrayList<>();
-   try(PreparedStatement s=prepare(c,"SELECT r.round_id,r.ward_id,r.bed_id,b.bed_code,r.patient_id,r.encounter_id,r.round_type,r.recorded_at,r.recorded_by,r.check_pain,r.check_position,r.check_toileting,r.check_possessions,r.check_iv_site,r.check_skin_falls,r.pain_score,r.news2_score,r.escalation_needed,r.note "+
-     "FROM ward_rounds r JOIN ward_beds b ON b.tenant_id=r.tenant_id AND b.facility_id=r.facility_id AND b.bed_id=r.bed_id WHERE r.ward_id=? ORDER BY r.recorded_at DESC,r.round_id LIMIT 100",ward);ResultSet r=s.executeQuery()){
-    while(r.next()){
-     Map<String,Object> m=new LinkedHashMap<>();
-     m.put("roundId",r.getString(1));m.put("wardId",r.getString(2));m.put("bedId",r.getString(3));m.put("bed",r.getString(4));
-     m.put("patientId",r.getString(5));m.put("encounterId",r.getString(6));m.put("roundType",r.getString(7));
-     m.put("recordedAt",r.getTimestamp(8).toInstant().toString());m.put("recordedBy",r.getString(9));
-     Map<String,Object> checks=new LinkedHashMap<>();
-     checks.put("pain",r.getBoolean(10));checks.put("position",r.getBoolean(11));checks.put("potty",r.getBoolean(12));
-     checks.put("possessions",r.getBoolean(13));checks.put("ivSite",r.getBoolean(14));checks.put("skinFalls",r.getBoolean(15));
-     m.put("checks",checks);
-     short pain=r.getShort(16);m.put("painScore",r.wasNull()?null:(long)pain);
-     short news=r.getShort(17);m.put("news2Score",r.wasNull()?null:(long)news);
-     m.put("escalationNeeded",r.getBoolean(18));m.put("note",r.getString(19));
-     out.add(m);
-    }
-   }
-   return out;
+   return rounds(c,"r.ward_id",ward);
   });
+ }
+ private static List<Map<String,Object>> rounds(Connection c,String column,UUID value) throws SQLException {
+  List<Map<String,Object>> out=new ArrayList<>();
+  try(PreparedStatement s=prepare(c,"SELECT r.round_id,r.ward_id,r.bed_id,b.bed_code,r.patient_id,r.encounter_id,r.round_type,r.recorded_at,r.recorded_by,r.check_pain,r.check_position,r.check_toileting,r.check_possessions,r.check_iv_site,r.check_skin_falls,r.pain_score,r.news2_score,r.escalation_needed,r.note "+
+    "FROM ward_rounds r JOIN ward_beds b ON b.tenant_id=r.tenant_id AND b.facility_id=r.facility_id AND b.bed_id=r.bed_id WHERE "+column+"=? ORDER BY r.recorded_at DESC,r.round_id LIMIT 100",value);ResultSet r=s.executeQuery()){
+   while(r.next()){
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("roundId",r.getString(1));m.put("wardId",r.getString(2));m.put("bedId",r.getString(3));m.put("bed",r.getString(4));
+    m.put("patientId",r.getString(5));m.put("encounterId",r.getString(6));m.put("roundType",r.getString(7));
+    m.put("recordedAt",r.getTimestamp(8).toInstant().toString());m.put("recordedBy",r.getString(9));
+    Map<String,Object> checks=new LinkedHashMap<>();
+    checks.put("pain",r.getBoolean(10));checks.put("position",r.getBoolean(11));checks.put("potty",r.getBoolean(12));
+    checks.put("possessions",r.getBoolean(13));checks.put("ivSite",r.getBoolean(14));checks.put("skinFalls",r.getBoolean(15));
+    m.put("checks",checks);
+    short pain=r.getShort(16);m.put("painScore",r.wasNull()?null:(long)pain);
+    short news=r.getShort(17);m.put("news2Score",r.wasNull()?null:(long)news);
+    m.put("escalationNeeded",r.getBoolean(18));m.put("note",r.getString(19));
+    out.add(m);
+   }
+  }
+  return out;
  }
 
  /** Appends the next revision of a bed's markers. expectedRevision 0 means "no markers yet". Needs bed:manage or observation.write. */
@@ -166,13 +175,13 @@ public final class WardBoardJdbc {
   BedOccupancyJdbc.VISIT_PATIENT_NOT_MERGED+
   "AND NOT patient_is_deceased(i.tenant_id,i.patient_id) ";
 
- /** Current markers and last round of every bed of a ward, keyed by bed id; added to the bed board read. */
+ /** Current markers and last round of every bed of a ward, keyed by bed id; added to the bed board read. A written note without any check is not a round. */
  public Map<String,Map<String,Object>> boardExtras(TrustedAccessContext a,UUID ward){
   need(a,"bed:read");
   return tx(c->{
    Map<String,Map<String,Object>> out=new LinkedHashMap<>();
    try(PreparedStatement s=prepare(c,"SELECT b.bed_id,m.revision,m.cleaning,m.isolation,m.cohort,m.acuity,m.expected_discharge,"+
-     "(SELECT max(r.recorded_at) FROM ward_rounds r WHERE r.tenant_id=b.tenant_id AND r.facility_id=b.facility_id AND r.bed_id=b.bed_id AND r.assignment_id=x.assignment_id),h.encounter_id,h.patient_id "+
+     "(SELECT max(r.recorded_at) FROM ward_rounds r WHERE r.tenant_id=b.tenant_id AND r.facility_id=b.facility_id AND r.bed_id=b.bed_id AND r.assignment_id=x.assignment_id AND (r.round_type<>'MULTIDISCIPLINARY' OR r.check_pain OR r.check_position OR r.check_toileting OR r.check_possessions OR r.check_iv_site OR r.check_skin_falls OR r.pain_score IS NOT NULL OR r.news2_score IS NOT NULL)),h.encounter_id,h.patient_id "+
      "FROM ward_beds b LEFT JOIN bed_assignments x ON x.tenant_id=b.tenant_id AND x.facility_id=b.facility_id AND x.bed_id=b.bed_id AND x.released_at IS NULL "+
      "LEFT JOIN LATERAL (SELECT * FROM ward_bed_markers k WHERE k.tenant_id=b.tenant_id AND k.facility_id=b.facility_id AND k.bed_id=b.bed_id ORDER BY k.revision DESC LIMIT 1) m ON true "+
      // V1176: who a free bed is held for (HOLDS_BED); the oldest reservation when two visits name the same bed

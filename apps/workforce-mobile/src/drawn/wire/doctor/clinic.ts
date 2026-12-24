@@ -90,6 +90,7 @@ async function parts<T>(calls: Promise<T[]>[]): Promise<T[][]> {
 }
 /** A critical value is said with how critical it is, and whether the laboratory has validated or corrected it since. */
 const valueOf = (r: Raw) => str(r.shown) || (r.value ? `${str(r.value)} ${str(r.unit)}`.trim() : '');
+/** Laboratory and imaging results for the doctor to read, with the dangerous ones known. */
 async function results(ctx: Ctx): Promise<WireRow[]> {
   const [critical, imaging, labs, seen] = await parts<Raw>([
     openCritical(), imagingToRead(), orderSearch('lab', LOOK_BACK),

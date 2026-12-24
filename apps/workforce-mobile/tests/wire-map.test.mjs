@@ -1,3 +1,4 @@
+/** Every joined page and button exists in the drawing. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './bench.mjs';

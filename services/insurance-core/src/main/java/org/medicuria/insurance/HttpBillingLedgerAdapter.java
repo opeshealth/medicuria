@@ -46,10 +46,12 @@ public final class HttpBillingLedgerAdapter implements BillingLedgerPort {
   * One request to billing. 401, 403, 5xx, a lost connection or a missing token become "billing_ledger_unavailable" (may be tried again); any other
   * refusal carries billing's own error code to the caller.
   */
- private JsonNode call(HttpRequest.Builder b){
+ private JsonNode call(HttpRequest.Builder b){return call(b,null);}
+ /** With a facility the token is asked for that facility, because a retry runs outside any request. */
+ private JsonNode call(HttpRequest.Builder b,UUID facility){
   requireConfigured();
   String token;
-  try{token=bearerToken.get();}catch(RuntimeException e){throw unavailable();}
+  try{token=facility!=null&&bearerToken instanceof BillingLedgerConfig.BillingLedgerBearer s?s.forFacility(facility):bearerToken.get();}catch(RuntimeException e){throw unavailable();}
   if(token==null||token.isBlank())throw unavailable();
   try{
    HttpResponse<String> r=client.send(b.timeout(timeout).header("Authorization","Bearer "+token).header("Accept","application/json").build(),
@@ -100,7 +102,7 @@ public final class HttpBillingLedgerAdapter implements BillingLedgerPort {
   requireConfigured();
   String body=json.writeValueAsString(Map.of("encounterRef",encounterRef.toString(),"payerRef",payerRef,"amountMinor",amountMinor,"currency",currency));
   JsonNode n=call(HttpRequest.newBuilder(URI.create(baseUrl+BASE_PATH+"/claims/"+claimId+"/shares")).header("Content-Type","application/json")
-   .header("Idempotency-Key",commandId.toString()).POST(HttpRequest.BodyPublishers.ofString(body)));
+   .header("Idempotency-Key",commandId.toString()).POST(HttpRequest.BodyPublishers.ofString(body)),facility);
   if(n.hasNonNull("allocatedMinor"))return n.get("allocatedMinor").asLong();
   throw unavailable();
  }

@@ -21,10 +21,7 @@ import type { WireRow } from './wire/types';
  *  facility-settings read yet, so this default (12 hours, one shift) is the fallback until it exists. */
 export const PAUSED_FORM_TTL_HOURS_DEFAULT = 12;
 let ttlHours = PAUSED_FORM_TTL_HOURS_DEFAULT;
-/** Applies the hospital's value once a settings read supplies it; anything not a whole number from 1 to 72 keeps the default. */
-export function setPausedFormTtlHours(hours: unknown) {
-  ttlHours = Number.isInteger(hours) && (hours as number) >= 1 && (hours as number) <= 72 ? (hours as number) : PAUSED_FORM_TTL_HOURS_DEFAULT;
-}
+
 const ttlMs = () => ttlHours * 60 * 60 * 1000;
 
 export type PausedForm = {

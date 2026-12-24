@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { AppText, ListRow, Screen, StateView } from '../../src/components';
 import { space } from '../../src/theme';
-import { Field } from '../../src/g8/ui';
+import { Field } from '../../src/doctor/ui';
 import { staffDirectory, type DirectoryRow } from '../../src/self/api';
 import { selfError, useSelfText } from '../../src/self/text';
 

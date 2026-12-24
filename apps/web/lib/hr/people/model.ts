@@ -72,10 +72,15 @@ export const TONE_CLASS:Record<Tone,"warn"|"rou"|"ok"|"urg">={w:"warn",i:"rou",g
 export const statusOf=(c:Collection,k:string):Status=>c.statuses.find(s=>s.k===k)??{k,l:[k,k],tone:"n"};
 /** Rows with the most urgent first (danger, warning, info, neutral, success), as the drawing sorts them. */
 export const URGENCY:Record<Tone,number>={r:0,w:1,i:2,n:3,g:4};
-/** What a person may do on a row, in the drawing's own rule: the action starts from the row's status and the role may use it. */
-export function offersFor(c:Collection,status:string,role:Role,own:boolean):Action[]{
- return c.actions.filter(a=>a.from.includes(status)&&a.roles.includes(role)&&(!a.own||own));
+/** What the service answered for the steps of one row: true when this person can take it now. A step it does not name follows the drawing. */
+export type May=Record<string,boolean>;
+/** What a person may do on a row: the action starts from the row's status, and the service allows it (who decides is the hospital's choice).
+ *  Without an answer of the service the drawing's roles decide. */
+export function offersFor(c:Collection,status:string,role:Role,own:boolean,may?:May):Action[]{
+ return c.actions.filter(a=>a.from.includes(status)&&(a.own?own&&(may?.[a.k]??a.roles.includes(role)):may?.[a.k]??a.roles.includes(role)));
 }
+/** Lists this person can have work in: their own drawn steps, and for the HR manager the director's, which the hospital may give to HR. */
+export const worksOn=(c:Collection,role:Role)=>c.actions.some(a=>(a.roles.includes(role)||role==="manager"&&a.roles.includes("director"))&&(!a.own||role==="self")&&isWaitingAction(a));
 export const SKIP_WAITING=new Set(["cancel","end","freeze","close","supersede","revise","thaw"]);
 /** An action that moves work forward and is waiting for this person: a decision or a step, never a refusal or a closing. */
 export const isWaitingAction=(a:Action)=>!a.danger&&!SKIP_WAITING.has(a.k);

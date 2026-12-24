@@ -50,12 +50,12 @@ public class WorklistService {
   if(q.q()!=null&&q.q().length()>80)throw new Violation("invalid_filter");
   Instant now=db.clock.instant();
   java.sql.Timestamp t=java.sql.Timestamp.from(now);
-  // SQL mirror of the domain gate, for filtering/paging only. Row-level codes come from Domain.evaluate.
-  String exc="(o.id IS NULL OR al.patient_ref IS NULL OR al.verified_at < ?::timestamptz - make_interval(secs => ?) "+
-   "OR (o.reconciled_allergy_version IS NOT NULL AND al.source_version > o.reconciled_allergy_version) "+
-   "OR fa.reason_code IS NOT NULL OR COALESCE(lm.status='HELD',false) OR inc.n > 0 "+
-   "OR COALESCE(NOT (al.allergen_codes <@ o.excluded_allergens),false))";
   return db.scoped(a,()->{
+   // SQL mirror of the domain gate, for filtering/paging only. Row-level codes come from Domain.evaluate.
+   String exc="(o.id IS NULL OR al.patient_ref IS NULL OR "+(Safety.acceptsWardNews(db)?"GREATEST(al.verified_at,al.ward_news_at)":"al.verified_at")+" < ?::timestamptz - make_interval(secs => ?) "+
+    "OR (o.reconciled_allergy_version IS NOT NULL AND al.source_version > o.reconciled_allergy_version) "+
+    "OR fa.reason_code IS NOT NULL OR COALESCE(lm.status='HELD',false) OR inc.n > 0 "+
+    "OR COALESCE(NOT (al.allergen_codes <@ o.excluded_allergens),false))";
    // The worklist needs the approved allergy freshness limit; without one it is refused with setting_not_approved.
    long staleBefore=FacilitySettings.governed(db,"allergy_max_age_hours")*3600;
    List<Object> args=new ArrayList<>(List.of(t,t));
@@ -78,7 +78,7 @@ public class WorklistService {
    List<Map<String,Object>> rows=db.rows("SELECT pc.patient_ref,pc.patient_label,pc.ward_code,pc.bed_code,pc.identity_version,pc.ward_diet,pc.ward_diet_at,"+
     "o.id AS order_id,o.status AS order_status,o.diet_category,o.texture,o.restrictions,o.excluded_allergens,o.meal_timing,o.special_instructions,"+
     "o.version AS order_version,o.approved_at,o.effective_to,o.reconciled_allergy_version,"+
-    "al.allergen_codes,al.no_known_allergies,al.source_version AS allergy_version,al.verified_at AS allergy_verified_at,"+
+    "al.allergen_codes,al.no_known_allergies,al.source_version AS allergy_version,al.verified_at AS allergy_verified_at,al.ward_news_at AS allergy_news_at,"+
     "fa.reason_code AS fasting_reason,fa.ends_at AS fasting_until,fa.instruction_ref AS fasting_ref,fa.source_version AS fasting_version,fa.origin AS fasting_origin,"+
     "lm.id AS meal_id,lm.status AS meal_status,lm.meal_type,lm.meal_date,lm.hold_reason,lm.updated_at AS meal_updated_at,inc.n AS open_incidents,"+
     exc+" AS has_exception,count(*) OVER() AS total_count"+BASE+w+

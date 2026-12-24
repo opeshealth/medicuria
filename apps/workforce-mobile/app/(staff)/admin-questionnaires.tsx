@@ -4,8 +4,8 @@ import { Pressable, Switch, TextInput, View } from 'react-native';
 import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, type as typeScale } from '../../src/theme';
-import { KMessage, KScreen, useKit, usePoll } from '../../src/g7/kit';
-import { getQuestionnaires, updateQuestionnaire, type Questionnaire } from '../../src/g8/adminApi';
+import { KMessage, KScreen, useKit, usePoll } from '../../src/console/kit';
+import { getQuestionnaires, updateQuestionnaire, type Questionnaire } from '../../src/doctor/adminApi';
 
 const S = {
   en: {

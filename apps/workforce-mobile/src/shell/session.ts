@@ -1,3 +1,4 @@
+/** Who is signed in on this phone, with their job and rights. */
 import { useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
 import { within } from '../../../../packages/mobile-runtime/src/limit.ts';
@@ -5,10 +6,10 @@ import { currentRequestLanguage, getToken, setToken } from '../api/client';
 import { readKey, writeKey } from './storage';
 import { lockAtStart, setLocked } from './locked';
 import { clearLockPin } from '../security/pin';
+import { readPass, writePass } from '../medicuria/reviewerPass';
 import { unregisterPush } from '../push/register';
 import { offline } from '../offline/runtime';
 import { clearAllGateScans, countGateScans } from '../attendance/gateScanStore';
-import { USE_MOCKS } from '../medicuria/flags';
 import { clearPausedForms, countPausedForms, pausedWords } from '../drawn/paused';
 import { forgetRows } from '../drawn/wire/rows';
 import { forgetMoney } from '../drawn/wire/money/kit';
@@ -20,6 +21,8 @@ import { forgetUnits } from '../money/units';
 export type StaffRole = 'doctor' | 'nurse' | 'ward_nurse' | 'lab' | 'radiologist' | 'sonographer' | 'pediatrician' | 'obstetrician' | 'pharmacist' | 'cashier' | 'security' | 'admin';
 export type SessionKind = 'staff' | 'patient';
 
+/** The reviewer behind an open job: the account that signed in with a PIN. */
+export type Owner = { id: string; job: string };
 export type Session = {
   kind: SessionKind | null;
   role: StaffRole | null;
@@ -27,6 +30,8 @@ export type Session = {
   desk: string | null;
   /** The hospital's key of the person's job, from the sign-in itself (medicuria/jobs.ts): decides the desk, the menu and the buttons. */
   job: string | null;
+  /** Set when this person may switch role (medicuria/switchRole.ts): their own account, also while another job is open. */
+  owner: Owner | null;
   /** The sign-in ran out while the app was open: the page stays as it was, covered, until the same person signs in again. */
   expired: boolean;
   name: string | null;
@@ -43,15 +48,15 @@ const KEY = 'opes.session';
 const STAFF_ROLES: StaffRole[] = ['doctor', 'nurse', 'ward_nurse', 'lab', 'radiologist', 'sonographer', 'pediatrician', 'obstetrician', 'pharmacist', 'cashier', 'security', 'admin'];
 export const DEFAULT_LOCK_MINUTES = 5;
 
-let state: Session = { kind: null, role: null, desk: null, job: null, expired: false, name: null, id: null, lockMinutes: DEFAULT_LOCK_MINUTES, hydrated: false, signInFirst: false };
+let state: Session = { kind: null, role: null, desk: null, job: null, owner: null, expired: false, name: null, id: null, lockMinutes: DEFAULT_LOCK_MINUTES, hydrated: false, signInFirst: false };
 const listeners = new Set<() => void>();
 
 function emit(next: Partial<Session>, persist = true) {
   state = { ...state, ...next };
   listeners.forEach((l) => l());
   if (persist) {
-    const { kind, role, desk, job, name, id, lockMinutes } = state;
-    void writeKey(KEY, JSON.stringify({ kind, role, desk, job, name, id, lockMinutes }));
+    const { kind, role, desk, job, owner, name, id, lockMinutes } = state;
+    void writeKey(KEY, JSON.stringify({ kind, role, desk, job, owner, name, id, lockMinutes }));
   }
 }
 
@@ -59,6 +64,7 @@ export function asStaffRole(role: string | null | undefined): StaffRole | null {
   return role && (STAFF_ROLES as string[]).includes(role) ? (role as StaffRole) : null;
 }
 
+/** Reads who was signed in when the app was last open. */
 export async function hydrateSession(): Promise<Session> {
   if (state.hydrated) return state;
   const raw = await readKey(KEY);
@@ -73,6 +79,7 @@ export async function hydrateSession(): Promise<Session> {
     role: asStaffRole(saved.role ?? null),
     desk: typeof saved.desk === 'string' ? saved.desk : asStaffRole(saved.role ?? null),
     job: typeof saved.job === 'string' ? saved.job : null,
+    owner: typeof saved.owner?.id === 'string' && typeof saved.owner.job === 'string' ? { id: saved.owner.id, job: saved.owner.job } : null,
     name: saved.name ?? null,
     id: saved.id ?? null,
     lockMinutes: typeof saved.lockMinutes === 'number' ? saved.lockMinutes : DEFAULT_LOCK_MINUTES,
@@ -90,10 +97,10 @@ export function useSession(): Session {
 }
 
 /** Call after a successful staff sign-in. */
-export function setStaffSession(role: string | null | undefined, name?: string | null, id?: string | number | null, job: string | null = null) {
+export function setStaffSession(role: string | null | undefined, name?: string | null, id?: string | number | null, job: string | null = null, owner: Owner | null = null) {
   // The person has just proved who they are; the PIN they choose next counts from the next lock.
   setLocked(false);
-  emit({ kind: 'staff', role: asStaffRole(role), desk: role ?? null, job, expired: false, signInFirst: false, name: name ?? null, id: id ?? null });
+  emit({ kind: 'staff', role: asStaffRole(role), desk: role ?? null, job, owner, expired: false, signInFirst: false, name: name ?? null, id: id ?? null });
   if (id != null) void sayWhatWasDeleted(id).catch(() => undefined);
 }
 
@@ -104,10 +111,10 @@ export function setExpired(expired: boolean) { emit(expired ? { expired } : { ex
 
 /** Call after a successful patient sign-in. */
 export function setPatientSession(name?: string | null, id?: string | number | null) {
-  emit({ kind: 'patient', role: null, desk: null, job: null, expired: false, name: name ?? null, id: id ?? null });
+  emit({ kind: 'patient', role: null, desk: null, job: null, owner: null, expired: false, name: name ?? null, id: id ?? null });
 }
 
-/** Staff screen-saver timeout (G9 profile setting). 0 disables it. */
+/** Staff screen-saver timeout (chosen on the profile page). 0 disables it. */
 export function setLockMinutes(minutes: number) { emit({ lockMinutes: Math.max(0, Math.round(minutes)) }); }
 
 /** No step of a sign-out may hold the phone: each gets this long, then the next one runs. */
@@ -136,8 +143,8 @@ async function sayWhatWasDeleted(id: string | number): Promise<void> {
   Alert.alert(fr ? 'Formulaires effacés' : 'Forms deleted', pausedWords(n, fr).gone);
 }
 
-/** Sign-out by the person's own button: forms not sent are counted and the person may go back first. False when they stay signed in. */
-export async function askSignOut(): Promise<boolean> {
+/** Forms not sent are counted and the person may go back first: false when they stay. */
+export async function mayLeaveForms(): Promise<boolean> {
   const n = state.kind === 'staff' ? await within(countPausedForms(state.id), STEP_MS).catch(() => 0) : 0;
   if (n > 0) {
     const fr = currentRequestLanguage() === 'fr';
@@ -147,14 +154,19 @@ export async function askSignOut(): Promise<boolean> {
     ], { cancelable: false }));
     if (!go) return false;
   }
+  return true;
+}
+/** Sign-out by the person's own button. False when they stay signed in. */
+export async function askSignOut(): Promise<boolean> {
+  if (!(await mayLeaveForms())) return false;
   await signOut({ told: true });
   return true;
 }
 
-/** Clears the token locally and forgets the role. Medicuria tokens expire on their own; no server sign-out call is needed.
+/** Clears the token locally and forgets the role. Medicuria tokens expire on their own; only a reviewer's pass is ended at the hospital.
  *  `expired` (a 401 from the gateway): the offline queue is locked and its token dropped from memory, but an unconfirmed gate scan
  *  is kept so the same person can sign in again and retry it with the same key (SM-04). A real sign-out clears both. */
-export async function signOut(opts?: { expired?: boolean; told?: boolean }): Promise<void> {
+export async function signOut(opts?: { expired?: boolean; told?: boolean; /** The same person goes on with another job: their pass goes on too. */ switching?: boolean }): Promise<void> {
   let left: string | null = null;
   // Nobody was asked (too many wrong PINs, another person signing in): the owner of the forms is told at their next sign-in.
   if (!opts?.told && state.kind === 'staff' && state.id != null) await step(async () => {
@@ -168,15 +180,17 @@ export async function signOut(opts?: { expired?: boolean; told?: boolean }): Pro
     await step(() => clearAllGateScans());
   }
   // Drop this device's push token while the bearer token is still valid, then forget the lock PIN.
-  if (!USE_MOCKS) {
-    await step(() => unregisterPush());
-  }
+  await step(() => unregisterPush());
   await step(() => clearLockPin());
+  // Off the phone first, then ended on the server: a slow network leaves no pass behind.
+  const pass = await within(readPass(), STEP_MS).catch(() => null);
+  await step(() => writePass(null));
+  if (pass && !opts?.switching) await step(async () => (await import('../medicuria/switchRole')).endPass(pass));
   // Paused forms belong to the person signing out (drawing 22): never left for the next user.
   await step(() => clearPausedForms());
   forgetRows(); forgetMoney(); forgetUnits(); forgetNumbers();
   await step(() => setToken(null));
-  emit({ kind: null, role: null, desk: null, job: null, expired: false, signInFirst: false, name: null, id: null });
+  emit({ kind: null, role: null, desk: null, job: null, owner: null, expired: false, signInFirst: false, name: null, id: null });
   setLocked(false);
   // Said once the person is out, whichever button they used. The entries stay theirs (api/offline.ts).
   if (left) Alert.alert(currentRequestLanguage() === 'fr' ? 'Pas encore envoyé' : 'Not sent yet', left);

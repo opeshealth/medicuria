@@ -23,7 +23,7 @@ import {bff} from "../../../lib/clinical-bff";
 import {intentIds} from "../../../lib/uuid";
 import {serverMessage} from "../../../lib/clinical/server-message";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
-import {SOURCES,camelKeys,imagingState,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
+import {SOURCES,camelKeys,fullLists,imagingState,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -46,7 +46,7 @@ const TEXT={
   deptLab:"Laboratory",deptImaging:"Radiology",deptHeart:"Cardiology",toReview:"to review",
   list:"Results to review",criticalList:"Critical results",num:"#",patient:"Patient",mrn:"MRN",result:"Result",time:"Time",flag:"Flag",action:"Action",open:"Open",
   flagCritical:"Critical",flagNew:"New",labResult:"Laboratory result",imagingResult:"Imaging report",search:"Search this list",showing:"Showing {a}–{b} of {n}",
-  none:"No result is waiting for your review.",reading:"Reading results…",notListed:"The result of this message is not in your lists. It may have been withdrawn, or the patient is no longer in your care.",
+  none:"No result is waiting for your review.",reading:"Reading results…",notListed:"The result of this message is not in your lists. It may have been withdrawn, the patient may no longer be in your care, or the list may be full. Look in the patient’s record.",listFull:"These lists are full: {which}. More may be waiting than is shown here. Look in the patient’s record.",fullOf:{labResults:"laboratory results",labCritical:"critical laboratory values",imagingResults:"imaging reports",imagingRequests:"imaging requests",medication:"prescriptions"},
   failed:"Some results could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   srcLab:"laboratory",srcImaging:"imaging",
   waitingNotYet:"The results you are waiting for could not be read. This does not mean there are none.",waitingNone:"No laboratory result is awaited.",test:"Test",due:"Due",overdue:"Overdue",waitTitle:"Requested, not back yet",request:"Request",sent:"Sent",department:"Department",remind:"Remind",reminded:"Reminder sent to the department.",remindFailed:"The reminder was not sent: ",remindTitle:"Result still awaited",chaseFailed:"The reminder was sent, but it could not be noted on the laboratory’s list.",waitPart:"Only the first {n} awaited laboratory results are shown.",
@@ -58,7 +58,7 @@ const TEXT={
   deptLab:"Laboratoire",deptImaging:"Radiologie",deptHeart:"Cardiologie",toReview:"à examiner",
   list:"Résultats à lire",criticalList:"Résultats critiques",num:"N°",patient:"Patient",mrn:"N° de dossier",result:"Résultat",time:"Heure",flag:"Alerte",action:"Action",open:"Ouvrir",
   flagCritical:"Critique",flagNew:"Nouveau",labResult:"Résultat de laboratoire",imagingResult:"Compte rendu d’imagerie",search:"Chercher dans la liste",showing:"Affichage de {a} à {b} sur {n}",
-  none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",notListed:"Le résultat de ce message n’est pas dans vos listes. Il a peut-être été retiré, ou vous ne suivez plus ce patient.",
+  none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",notListed:"Le résultat de ce message n’est pas dans vos listes. Il a peut-être été retiré, vous ne suivez peut-être plus ce patient, ou la liste est pleine. Regardez dans le dossier du patient.",listFull:"Ces listes sont pleines : {which}. Il peut y en avoir plus que ce qui est affiché ici. Regardez dans le dossier du patient.",fullOf:{labResults:"résultats de laboratoire",labCritical:"valeurs critiques de laboratoire",imagingResults:"comptes rendus d’imagerie",imagingRequests:"demandes d’imagerie",medication:"ordonnances"},
   failed:"Certains résultats n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   srcLab:"laboratoire",srcImaging:"imagerie",
   waitingNotYet:"Les résultats attendus n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",waitingNone:"Aucun résultat de laboratoire attendu.",test:"Examen",due:"Prévu",overdue:"En retard",waitTitle:"Demandés, pas encore rendus",request:"Demande",sent:"Envoyée",department:"Service",remind:"Relancer",reminded:"Rappel envoyé au service.",remindFailed:"Le rappel n’a pas été envoyé : ",remindTitle:"Résultat toujours attendu",chaseFailed:"Le rappel est envoyé, mais il n’a pas pu être noté sur la liste du laboratoire.",waitPart:"Seuls les {n} premiers résultats de laboratoire attendus sont affichés.",
@@ -199,6 +199,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const waits:Wait[]=[...expected.rows.map((w):Wait=>({key:w.itemId,patientId:w.patientId,request:facts.data?.[w.orderId]?.test[w.testCode]??plainCode(w.testCode,lang),sent:facts.data?.[w.orderId]?.at??null,dept:t.deptLab,late:w.timing==="OVERDUE",lab:w})),
   ...(imgReq.data??[]).filter(x=>!!me&&x.by===me&&!x.cancelled&&["REQUESTED","SCHEDULED","ACQUIRED","REPORTED"].includes(x.state)).map((x):Wait=>({key:x.id,patientId:x.patientId,request:x.study,sent:x.at||null,dept:t.deptImaging,late:false,lab:null}))]
   .sort((a,b)=>Number(b.late)-Number(a.late)||(Date.parse(a.sent??"")||0)-(Date.parse(b.sent??"")||0));
+ const full=fullLists({labCritical:critical.data?.length??null,labResults:lab.data?.length??null,imagingResults:imaging.data?.length??null,imagingRequests:imgReq.data?.length??null});
  useAutoRefresh(()=>setAgain(n=>n+1),!opened);
  const [sending,setSending]=useState("");
  /** Remind: an internal message to the department's role; for a laboratory result it is then noted on the laboratory's own list (chase). */
@@ -285,6 +286,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
    {key:"reviewed",label:t.reviewed,icon:FileText,count:shownPhase(reviews)==="ready"||shownPhase(acked)==="ready"?done.length:undefined},
    ...extraLists.filter(x=>desk.resultLists==="TABS"||x.key===tab),
   ]}/>
+  {full.length>0&&<NotConnected>{fill(t.listFull,{which:full.map(k=>t.fullOf[k]).join(", ")})}</NotConnected>}
   <div id={"res-panel-"+tab} role="tabpanel" aria-labelledby={"res-tab-"+tab} className={drawnMore.page}>
    {(tab==="review"||tab==="critical")&&<>
     <ul className={drawnMore.chips} aria-label={t.kinds}>{(["all","lab","blood","xray","us","heart"] as Kind[]).map(k=>{const K=KIND_ICON[k];return <li key={k}>

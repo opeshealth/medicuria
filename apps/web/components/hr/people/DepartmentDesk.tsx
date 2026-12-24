@@ -16,8 +16,8 @@ import styles from "./people.module.css";
 
 type Waiting={id:string;departmentName:string;periodStart:string;periodEnd:string;revision:number;submittedAt:string|null;submittedAs:string|null;submittedByName:string|null;shiftCount:number;vacancies:number;version:number};
 type Shift={id:string;templateCode:string;startsAt:string;endsAt:string;familyName:string|null;staffNumber:string|null};
-export type Posts={id:string;name:string;headStaffId:string|null;headName:string|null;pendingId:string|null;pendingHeadName:string|null;pendingVersion:number|null;pendingRequestedOnly:boolean|null;
- assistantStaffId:string|null;assistantName:string|null;assistantPendingId:string|null;assistantPendingAction:string|null;assistantPendingName:string|null;assistantPendingVersion:number|null;assistantPendingRequestedOnly:boolean|null};
+export type Posts={id:string;name:string;headStaffId:string|null;headName:string|null;pendingId:string|null;pendingHeadName:string|null;pendingVersion:number|null;pendingRequestedOnly:boolean|null;/** The service: this person can confirm or refuse the waiting change. */pendingCanDecide?:boolean;
+ assistantStaffId:string|null;assistantName:string|null;assistantPendingId:string|null;assistantPendingAction:string|null;assistantPendingName:string|null;assistantPendingVersion:number|null;assistantPendingRequestedOnly:boolean|null;assistantPendingCanDecide?:boolean};
 type Gap={id:string;noHead:boolean;noAssistant:boolean;noRosterNextWeek:boolean};
 /** The service answers PROPOSED when a second person must still confirm: the message must say so. */
 const waits=(data:unknown)=>!!data&&typeof data==="object"&&(data as {status?:unknown}).status==="PROPOSED";
@@ -104,9 +104,9 @@ export function DepartmentPostsCard({onChanged}:{onChanged?:()=>void}){
  const rows=st.rows??[],gap=(d:Posts)=>st.gaps?.get(d.id);
  const is:Record<Show,(d:Posts)=>boolean>={all:()=>true,head:d=>!!gap(d)?.noHead,assistant:d=>!!gap(d)?.noAssistant,roster:d=>!!gap(d)?.noRosterNextWeek,waiting:d=>!!d.pendingId||!!d.assistantPendingId};
  const words:[Show,string][]=[["all",t("All","Tous")],["head",t("No head","Sans chef")],["assistant",t("No assistant","Sans adjoint")],["roster",t("No roster next week","Sans planning la semaine prochaine")],["waiting",t("Choice waiting","Choix en attente")]];
- const cell=(d:Posts,post:"head"|"assistant")=>{const id=post==="head"?d.headStaffId:d.assistantStaffId,holder=post==="head"?d.headName:d.assistantName,wait=post==="head"?d.pendingId:d.assistantPendingId,asked=post==="head"?d.pendingRequestedOnly:d.assistantPendingRequestedOnly;
+ const cell=(d:Posts,post:"head"|"assistant")=>{const id=post==="head"?d.headStaffId:d.assistantStaffId,holder=post==="head"?d.headName:d.assistantName,wait=post==="head"?d.pendingId:d.assistantPendingId,can=post==="head"?d.pendingCanDecide:d.assistantPendingCanDecide;
   return <span key={post}>{id?holder??t("Name not shown","Nom non affiché"):<Pill tone="w">{t("Nobody","Personne")}</Pill>}
-   {wait&&<><small>{pending(d,post)}</small>{asked?<span className="cx-row"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(d,post,true)}/><Btn label={t("Refuse","Refuser")} icon={X} onClick={()=>decide(d,post,false)}/></span>:<small>{t("A second person confirms it.","Une seconde personne le confirme.")}</small>}</>}</span>;};
+   {wait&&<><small>{pending(d,post)}</small>{can?<span className="cx-row"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(d,post,true)}/><Btn label={t("Refuse","Refuser")} icon={X} onClick={()=>decide(d,post,false)}/></span>:<small>{t("A second person confirms it.","Une seconde personne le confirme.")}</small>}</>}</span>;};
  const list=rows.filter(is[show]);
  return <DwCard title={title}>
   {error&&<p className={styles.err} role="alert">{error}</p>}

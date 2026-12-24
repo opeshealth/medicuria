@@ -3,17 +3,17 @@ import {csrfHeader,newIntentKey,type Result} from "../clinical-bff";
 import {PAYMENT_REFUSALS} from "../payment-state";
 import {invalidateRequests} from "../request-cache.mjs";
 
-export type Pregnancy={pregnancyId:string;patientId:string;gravida:number;para:number;dueDate:string|null;bloodGroup:string|null;registeredAt:string;hivStatus:string|null;risk:string|null;backgroundVersion:number};
+export type Pregnancy={pregnancyId:string;patientId:string;gravida:number;para:number;dueDate:string|null;bloodGroup:string|null;registeredAt:string;hivStatus:string|null;risk:string|null;backgroundVersion:number;/** A birth of this pregnancy is recorded. */delivered?:boolean};
 export type Visit={visitId:string;visitedAt:string;gestationWeeks:number|null;bloodPressure:string;weightKg:number;fundalHeightCm:number|null;fetalHeartRate:number|null;note:string|null;nextVisitOn:string;alert?:boolean};
 export type Labour={labourId:string;pregnancyId:string;patientId:string;bed:string;membranes:string;startedAt:string;state:"ACTIVE"|"DELIVERED"|"CLOSED";lastDilationCm:number|null;lastFetalHeartRate:number|null;lastAlert:boolean|null;theatreCalledAt?:string|null;theatreIndication?:string|null;theatreToldAt?:string|null;babies?:number;lastBloodPressure?:string|null;closeReason?:string|null;closeNote?:string|null};
 export type Reading={readingId:string;recordedAt:string;dilationCm:number;fetalHeartRate:number;contractionsPer10Min:number;bloodPressure:string;note:string|null;alert:boolean};
-export type Birth={birthId:string;labourId:string;motherPatientId:string;bornAt:string;mode:string;outcome:string;babySex:"F"|"M";weightGrams:number;newbornId:string|null;babyRecordNo:string|null;notified:boolean;apgar1?:number;apgar5?:number;bloodLossMl?:number;placentaComplete?:boolean;perineum?:string|null;notifiedAt?:string|null;motherAlert?:boolean|null;bloodLossAlertMl?:number|null;babyNumber?:number;lastBaby?:boolean;writtenAt?:string;babyPatientId?:string|null;babyPatientNumber?:string|null;babyName?:string|null;correctedAt?:string|null;correctionReason?:string|null};
+export type Birth={birthId:string;labourId:string;motherPatientId:string;bornAt:string;mode:string;outcome:string;babySex:"F"|"M";weightGrams:number;newbornId:string|null;babyRecordNo:string|null;notified:boolean;apgar1?:number;apgar5?:number;bloodLossMl?:number;placentaComplete?:boolean;perineum?:string|null;notifiedAt?:string|null;motherAlert?:boolean|null;bloodLossAlertMl?:number|null;babyNumber?:number;lastBaby?:boolean;writtenAt?:string;babyPatientId?:string|null;babyPatientNumber?:string|null;babyName?:string|null;correctedAt?:string|null;correctionReason?:string|null;lastCheckAt?:string|null;lastCheckAlert?:boolean|null};
 export type Newborn={newbornId:string;birthId:string;babyRecordNo:string;bornAt:string;sex:"F"|"M";weightGrams:number;motherPatientId:string;registeredBy:string;tagCheckedAt:string|null;motherChecked:boolean|null;tagApplied:boolean|null;tagCheckedBy?:string|null;confirmedAt?:string|null;confirmedBy?:string|null;corrected?:boolean|null;babyName?:string|null;confirmedBornAt?:string|null;confirmedSex?:"F"|"M"|null;confirmedWeightGrams?:number|null;babyNumber?:number;babyPatientId?:string|null;babyPatientNumber?:string|null};
 /** V1396: a visit or a planned birth that is paid first; the payment facts are there while it waits. */
 export type PlannedCare={planId:string;kind:"ANTENATAL"|"BIRTH";pregnancyId:string;patientId:string;birthMode:string|null;plannedAt:string;state:"WAITING"|"STARTED";paymentState?:string;paysLater?:boolean;paymentHolds?:boolean};
 export type PlannedCareList={visitPaidFirst:boolean;birthPaidFirst:boolean;items:PlannedCare[]};
-/** A list page: truncated says that older rows exist beyond it. */
-export type Page<T>={items:T[];truncated?:boolean};
+/** A list page: truncated says that older rows exist beyond it; mayWrite is false for a job that only reads. */
+export type Page<T>={items:T[];truncated?:boolean;mayWrite?:boolean};
 
 /** V1300: a dose given to a child, a line of the hospital's vaccine calendar, a measurement. errorReason: the line was entered in error. */
 export type ChildVaccine={recordId:string;patientId:string;vaccine:string;doseNumber:number;lot:string|null;givenOn:string;nextDueOn:string|null;givenElsewhere:boolean;note:string|null;reaction:string|null;errorReason:string|null};

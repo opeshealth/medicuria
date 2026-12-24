@@ -110,8 +110,9 @@ public final class Domain {
   if(v==null||!CODE.matcher(v).matches())throw new Violation("invalid_field",List.of(field));
   return v;
  }
+ /** A note typed over several lines is kept on one line, not refused; every other control character is. */
  static String text(String v,String field,int min,int max){
-  String s=v==null?"":v.strip();
+  String s=v==null?"":v.replaceAll("[\\r\\n]+"," ").strip();
   if(s.length()<min||s.length()>max||s.chars().anyMatch(c->c<32)||s.indexOf('<')>=0)throw new Violation("invalid_field",List.of(field));
   return s;
  }

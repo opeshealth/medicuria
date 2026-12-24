@@ -4,6 +4,7 @@
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {Ban,Check,Download,Pencil,Plus,Save,Send,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useGrantSteps} from "./admin-it/use-work";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useState} from "react";
 import {call,uuid,type RequestRow,type GrantRow,type AuditRow,type ProfileRow} from "../../lib/identity-and-access/client";
@@ -76,6 +77,8 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
  const [profile,setProfile]=useState("");
  const [profilesFailure,setProfilesFailure]=useState<{status:number;code:string}|null>(null);
  const [edit,setEdit]=useState<Edit|null>(null);
+ // Who approves access rights also keeps the job profiles; the database asks for the same step.
+ const steps=useGrantSteps(),keeps=steps===null||!!steps?.includes("APPROVE");
  const [f,setF]=useState({actor:"",perms:"",from:"",until:"",valid:""});
  const [revoking,setRevoking]=useState<string|null>(null);
  const [reason,setReason]=useState("");
@@ -189,17 +192,17 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
     </form>
    </Panel>
    <Panel title={t.manage} description={t.manageNote}>
-    <div className={styles.actions}>
+    {keeps&&<div className={styles.actions}>
      <Button icon={Download} disabled={busy} onClick={()=>void send("profiles/standard",{})}>{t.install}</Button>
      <Button icon={Plus} disabled={busy} onClick={()=>setEdit({code:"",expectedVersion:0,category:"CLINICAL",nameEn:"",nameFr:"",audiences:"",permissions:"",active:true})}>{t.newProfile}</Button>
-    </div>
+    </div>}
     {profilesFailure&&<UnreadList failure={profilesFailure} reading={false}/>}
     {profiles.length>0&&<WorklistTable caption={t.manage} rows={profiles} rowKey={p=>p.profile_code} columns={[
      {key:"name",label:t.profile,render:p=>lang==="fr"?p.name_fr:p.name_en},
      {key:"category",label:t.category,render:p=>t.categories[p.category]},
      {key:"perms",label:t.perms,render:p=>p.permissions.join(", ")},
      {key:"status",label:t.status,render:p=><Badge tone={p.active&&p.usable?"good":undefined}>{p.active&&p.usable?t.inUse:t.off}</Badge>},
-     {key:"actions",label:t.actions,render:p=><Button icon={Pencil} disabled={busy} onClick={()=>setEdit({code:p.profile_code,expectedVersion:p.version,category:p.category,nameEn:p.name_en,nameFr:p.name_fr,audiences:p.audiences.join(", "),permissions:p.permissions.join(", "),active:p.active})}>{t.editProfile}</Button>}
+     ...(keeps?[{key:"actions",label:t.actions,render:(p:ProfileRow)=><Button icon={Pencil} disabled={busy} onClick={()=>setEdit({code:p.profile_code,expectedVersion:p.version,category:p.category,nameEn:p.name_en,nameFr:p.name_fr,audiences:p.audiences.join(", "),permissions:p.permissions.join(", "),active:p.active})}>{t.editProfile}</Button>}]:[])
     ]}/>}
     <InFrontDialog open={edit!==null} onClose={()=>setEdit(null)} title={edit&&edit.expectedVersion>0?t.editProfile:t.newProfile} icon={Pencil} lang={lang} busy={busy}>
     {edit&&<form className="form-stack" noValidate aria-label={t.saveProfile} onSubmit={e=>{e.preventDefault();void send("profiles",{...edit,audiences:split(edit.audiences),permissions:split(edit.permissions)});}}>

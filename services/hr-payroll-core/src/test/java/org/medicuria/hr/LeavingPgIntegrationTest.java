@@ -48,7 +48,7 @@ class LeavingPgIntegrationTest {
   DriverManagerDataSource rds=new DriverManagerDataSource(url,RUNTIME,RUNTIME_PASSWORD);
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),Clock.systemUTC(),RUNTIME,"UTC");
   staff=new StaffService(db);leaving=new LeavingService(db,staff);
-  worker=new LeavingWorker(leaving,o->{sent.add(o);String x=signIn.apply(o);if(x==null)throw new java.net.ConnectException();return x;},60000);
+  worker=new LeavingWorker(leaving,new AccessOrders(db,staff),o->{sent.add(o);String x=signIn.apply(o);if(x==null)throw new java.net.ConnectException();return x;},60000);
   officer=a(Perm.STAFF_MANAGE,Perm.STAFF_READ);manager=a(Perm.STAFF_APPROVE,Perm.STAFF_READ);manager2=a(Perm.STAFF_APPROVE,Perm.STAFF_READ);
   dept=id(staff.createDepartment(officer,k(),new DeptRequest("WARD1","Ward 1")).body());
   pos=id(staff.createPosition(officer,k(),new PositionRequest("NURSE","Nurse",dept)).body());
@@ -193,5 +193,36 @@ class LeavingPgIntegrationTest {
   Actor other=new Actor(k(),cell,k(),Set.of(Perm.STAFF_READ,Perm.STAFF_MANAGE,Perm.STAFF_APPROVE));
   refused("not_found",()->leaving.get(other,c));refused("not_found",()->leaving.urgent(other,k(),c,new Why("Synthetic reason")));
   refused("permission_denied",()->leaving.start(a(Perm.STAFF_READ),k(),p,new Start("OTHER","Synthetic reason",today,false)));
+ }
+ /** V1551: a suspension reaches the sign-in, waits while the service is away, and its end asks the access back. */
+ @Test void aSuspensionReachesTheSignInAndItsEndAsksForAccessAgain(){
+  UUID ref=UUID.randomUUID(),p=person(ref,"STANDARD");
+  changed(p,"SUSPEND",today);assertEquals("SUSPENDED",status(p));
+  var back=signIn;signIn=o->null;worker.runOnce();
+  assertEquals("sign_in_unreachable",admin.queryForObject("SELECT last_error FROM medicuria_hr.staff_access_orders",String.class));
+  signIn=back;admin.update("UPDATE medicuria_hr.staff_access_orders SET next_attempt_at=now()-interval '1 second'");sent.clear();
+  worker.runOnce();worker.runOnce();
+  assertEquals(List.of("SUSPEND"),sent.stream().map(Order::action).toList(),"answered once, sent no more");
+  assertEquals(ref,sent.getFirst().userRef());assertEquals(manager.id(),sent.getFirst().authorisedBy());
+  changed(p,"REINSTATE",today);worker.runOnce();
+  assertEquals(List.of("SUSPEND","REOPEN"),sent.stream().map(Order::action).toList());
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='STAFFACCESS' AND action='ACCESS_CONFIRMED'",Long.class));
+ }
+ @Test void aSuspensionLiftedBeforeItWasSentIsWithdrawnAndAskedNothing(){
+  UUID p=person(UUID.randomUUID(),"STANDARD");changed(p,"SUSPEND",today);changed(p,"REINSTATE",today);worker.runOnce();
+  assertTrue(sent.isEmpty());
+ }
+ @Test void aChangeApprovedForLaterIsAppliedOnItsDayWithoutAButton(){
+  UUID p=person(UUID.randomUUID(),"STANDARD"),c=changed(p,"SUSPEND",today.plusDays(3));
+  worker.runOnce();assertEquals("ACTIVE",status(p));
+  admin.execute("ALTER TABLE medicuria_hr.staff_changes DISABLE TRIGGER USER");admin.update("UPDATE medicuria_hr.staff_changes SET effective_date=? WHERE id=?",java.sql.Date.valueOf(today),c);admin.execute("ALTER TABLE medicuria_hr.staff_changes ENABLE TRIGGER USER");
+  worker.runOnce();assertEquals("SUSPENDED",status(p));
+  worker.runOnce();assertEquals(List.of("SUSPEND"),sent.stream().map(Order::action).toList());
+ }
+ /** Asked by HR and approved by the manager. */
+ UUID changed(UUID p,String kind,LocalDate day){
+  long v=admin.queryForObject("SELECT version FROM medicuria_hr.staff WHERE id=?",Long.class,p);
+  UUID c=id(staff.requestChange(officer,k(),p,new ChangeRequest(v,kind,day,"Synthetic reason",null,null)).body());
+  staff.decideChange(manager,k(),c,new Decision(1,true,null));return c;
  }
 }

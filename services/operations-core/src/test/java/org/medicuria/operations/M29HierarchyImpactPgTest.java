@@ -56,6 +56,34 @@ final class M29HierarchyImpactPgTest {
   return move(s,r,"PUBLISH",reviewer(),Map.of());
  }
 
+ /** This hospital chose that the records office approves the impact; as installed the publisher confirms it (M29 approval_covers_impact). */
+ private void recordsOfficeApprovesImpact(){admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M29','approval_covers_impact','0'::jsonb,?) ON CONFLICT DO NOTHING",CELL,fac,B);}
+
+ /** As installed one approval is enough: the person who publishes confirms the impact, and it is never the person who prepared the change. */
+ @Test void asInstalledThePublisherConfirmsTheImpactAndTheRuleIsStamped(){
+  ready();var s=store();String key=uniq("THEATRE");
+  var maker=actor(fac,A,"m29:create","m29:read","m29:publish");
+  var draft=s.create(maker,"M29",new OperationsApi.NewItem("CONFIGURATION",Map.of("title","Theatre","locationRef",key,"schemaVersion","v1","changeImpact","Two rooms",
+   "owner","Head of theatre","rollbackPlan","Use the old room again","areaKind","Theatre"),UUID.randomUUID()));
+  var reviewed=move(s,draft,"REVIEW",reviewer(),Map.of());
+  var impact=service(s).impact(reviewer(),reviewed.id());
+  assertTrue(impact.approval().byPublisher());assertFalse(impact.approval().present());assertEquals(List.of(),impact.publishBlockers());
+  assertEquals("maker_checker_denied",assertThrows(WorkflowViolation.class,()->move(s,reviewed,"PUBLISH",maker,Map.of())).getMessage());
+  assertEquals("PUBLISHED",move(s,reviewed,"PUBLISH",reviewer(),Map.of()).status());
+  assertEquals(Boolean.FALSE,admin().queryForObject("SELECT impact_proof_required FROM medicuria_operations.items WHERE id=?",Boolean.class,reviewed.id()));
+  var node=service(s).hierarchy(maker).nodes().stream().filter(n->n.key().equals(key)).findFirst().orElseThrow();
+  assertEquals("Head of theatre",node.owner());assertEquals("Use the old room again",node.rollbackPlan());assertEquals("Theatre",node.areaKind());assertNull(node.amountMinor());
+ }
+ /** The database keeps the check when the setting asks for it, whoever writes, and refuses the author whatever the setting says. */
+ @Test void theDatabaseRefusesAPublicationWithoutTheProofTheSettingAsksForAndOneByItsAuthor(){
+  ready();var s=store();
+  var reviewed=move(s,config(s,maker(),uniq("DIRECT"),null,"v1"),"REVIEW",reviewer(),Map.of());
+  String sql="UPDATE medicuria_operations.items SET status='PUBLISHED',version=version+1,last_actor=?,impact_proof_required=false WHERE id=?";
+  assertTrue(String.valueOf(assertThrows(RuntimeException.class,()->admin().update(sql,A,reviewed.id())).getMessage()).contains("m29_maker_checker"));
+  recordsOfficeApprovesImpact();
+  assertTrue(String.valueOf(assertThrows(RuntimeException.class,()->admin().update(sql,B,reviewed.id())).getMessage()).contains("m29_impact_proof_missing"));
+ }
+
  @Test void hierarchyLinksParentsAndFlagsMissingAndCycles(){
   ready();var s=store();String root=uniq("ROOT"),child=uniq("CHILD"),leaf=uniq("LEAF"),orphan=uniq("ORPHAN"),c1=uniq("C1"),c2=uniq("C2");
   config(s,maker(),root,null,"v1");config(s,maker(),child,root,"v1");config(s,maker(),leaf,child,"v1");
@@ -80,7 +108,7 @@ final class M29HierarchyImpactPgTest {
   assertThrows(RuntimeException.class,()->service(s).hierarchy(actor(fac,A,"m21:read")));
  }
  @Test void impactReportsDiffDependentsDescendantsAndApproval(){
-  ready();var s=store();String key=uniq("WARD"),child=uniq("BAY"),grand=uniq("BED");
+  ready();recordsOfficeApprovesImpact();var s=store();String key=uniq("WARD"),child=uniq("BAY"),grand=uniq("BED");
   var v1=published(s,key,"v1");
   config(s,maker(),child,key,"v1");config(s,maker(),grand,child,"v1");
   s.create(maker(),"M29",new OperationsApi.NewItem("SERVICE",Map.of("title","Svc","serviceCode",uniq("SVC"),"departmentRef",key,"changeImpact","x"),UUID.randomUUID()));
@@ -106,7 +134,7 @@ final class M29HierarchyImpactPgTest {
   assertEquals(2,old.history().size());
  }
  @Test void impactIncludesEveryDescendantBeyondTheBrowsePageInTheCurrentFacility(){
-  ready();var s=store();
+  ready();recordsOfficeApprovesImpact();var s=store();
   var root=move(s,config(s,maker(),"ROOT",null,"v1"),"REVIEW",reviewer(),Map.of());
   var branch=config(s,maker(),"BRANCH",root.id().toString(),"v1");
   // An older version's UUID remains a valid parent reference. Publication outranks a newer draft.

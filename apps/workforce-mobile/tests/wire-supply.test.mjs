@@ -190,7 +190,9 @@ test('extra steps carry their French, and every page opens on an empty hospital'
     assert.ok(mine.length, k);
     for (const [of, map] of [['buttons', w.actions], ['rowButtons', w.rowActions]]) for (const l of Object.keys(map ?? {})) assert.ok(l.includes('|') || mine.some((s) => s[of].some((b) => en(b.label) === l)), `${k}: ${l}`);
     hospital(new Proxy({}, { get: (_, r) => (typeof r === 'string' && /approvals|reorder-suggestions|batches|items-overview|nutrition\//.test(r) && !/awaiting/.test(r) ? { items: [], total: 0 } : []), has: () => true, ownKeys: () => [] }));
-    assert.deepEqual(await w.list.load(ctx('stock', 'fr')), [], k);
+    // “Print documents” leads to other pages and has no list of its own.
+    assert.ok(w.list || k.endsWith('w-print-documents'), k);
+    if (w.list) assert.deepEqual(await w.list.load(ctx('stock', 'fr')), [], k);
   }
 });
 test('a refusal of the stores is said in the language of the person, not as a missing permission', async () => {
@@ -327,9 +329,16 @@ test('receiving: goods that were all refused wait for nobody, and a missing proo
   const w = SCREENS['w-receiving-queue'].rowActions; hospital({ [`POST ${O}/M21/procurement/${ID}/receipts`]: {} });
   const none = await w['Receive goods'].submit({ values: V('B', '1', 'L', '', '10', '0', 'Refused', 'A1'), row: row({ kind: 'ORDER', itemId: ID }), key: KEY, ctx: ctx('stock') });
   assert.doesNotMatch(none.message, /inspects/); assert.match(none.message, /No stock/);
+  const good = async (line) => { hospital({ [`POST ${O}/M21/procurement/${ID}/receipts`]: { receipts: [{ receipt_ref: 'B', line_no: 1, ...line }] } }); return (await w['Receive goods'].submit({ values: V('B', '1', 'L', '', '10', '10', '', 'A1'), row: row({ kind: 'ORDER', itemId: ID }), key: KEY, ctx: ctx('stock') })).message; };
+  assert.match(await good({ stock_item_id: ID2, quarantined: true }), /Another person inspects/);
+  assert.match(await good({ stock_item_id: ID2, quarantined: false }), /stock is added/);
+  assert.match(await good({ stock_item_id: null, quarantined: false }), /No stock was added/);
   const done = Object.entries(w).find(([l]) => en(l) === 'Delivery is complete')[1];
   hospital({ [`GET ${O}/M21/procurement/office/receipts`]: [{ itemId: ID, receiptRef: 'B', receivedAt: '2026-12-01' }], [`POST ${O}/M21/items/${ID}/transitions`]: [403, { error: 'trusted_evidence_required' }] });
   await says(() => done.submit({ values: {}, row: row({ itemId: ID, item: { id: ID, version: 4 } }), key: KEY, ctx: ctx('stock') }), /proof of this delivery/);
+  const calls = hospital({ [`GET ${O}/M21/procurement/office/receipts`]: [{ itemId: ID, receiptRef: 'B', receivedAt: '2026-12-01' }], [`POST ${O}/M21/items/${ID}/transitions`]: { id: ID, version: 5, status: 'RECEIVED' } });
+  assert.match((await done.submit({ values: {}, row: row({ itemId: ID, item: { id: ID, version: 4 } }), key: KEY, ctx: ctx('stock') })).message, /closed for deliveries/);
+  assert.deepEqual([sentBy(calls)[0].body.action, sentBy(calls)[0].body.fields.receiptRef], ['RECEIVE', 'B']);
 });
 test('the store control page speaks of the reader’s own decisions; a temperature alarm sends nobody to a button they do not have', async () => {
   assert.match(SCREENS['w-stk-control'].list.empty, /your decision/);

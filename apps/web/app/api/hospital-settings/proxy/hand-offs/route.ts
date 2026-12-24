@@ -7,6 +7,7 @@ import {upstreamRoute} from "../../../../../lib/hospital-settings/proxy-policy";
  * Links between services and undelivered hand-offs (clinical-core V1244), for the administrator's Health page (operations session).
  *   GET  -> GET  /api/v1/clinical/hand-offs                        every link, and the messages nobody received
  *   POST {eventId,commandId} -> POST /api/v1/clinical/hand-offs/{eventId}/send-again
+ *   POST {eventId,commandId,reason} -> POST /api/v1/clinical/hand-offs/{eventId}/told-another-way
  * The event is named in the body because the page posts to this one path. No query, no scope from the browser: the clinical service checks the
  * clinical:hand_offs right and the facility scope (contracts/openapi/medicuria-clinical-hand-offs-v1.json).
  */
@@ -20,7 +21,7 @@ function origin(){
  return parsed.origin;
 }
 /**
- * Reads the hand-offs or sends one command about them. Only the command id is taken from the body and sent on; anything else typed there is dropped.
+ * Reads the hand-offs or sends one command about them. Only the command id, and the reason of "told another way", are taken from the body and sent on; anything else typed there is dropped.
  */
 async function proxy(request:NextRequest,method:"GET"|"POST"){
  let config,source;
@@ -42,10 +43,12 @@ async function proxy(request:NextRequest,method:"GET"|"POST"){
   if(!read.ok)return fail(read.status===413?"payload_too_large":"malformed_request",read.status);
   let value:Record<string,unknown>;
   try{const x=JSON.parse(read.text);if(x===null||typeof x!=="object"||Array.isArray(x))throw Error();value=x;}catch{return fail("invalid_json",400);}
-  const upstream=upstreamRoute("POST","hand-offs",typeof value.eventId==="string"?value.eventId:undefined);
+  const told=value.reason!==undefined;
+  if(told&&(typeof value.reason!=="string"||value.reason.trim().length<3||value.reason.trim().length>300))return fail("reason_required",422);
+  const upstream=upstreamRoute("POST","hand-offs",typeof value.eventId==="string"?value.eventId:undefined,told?"told-another-way":"send-again");
   if(!upstream||typeof value.commandId!=="string"||!UUID.test(value.commandId))return fail("route_denied",404);
   path=upstream;
-  body=JSON.stringify({commandId:value.commandId.toLowerCase()});
+  body=JSON.stringify({commandId:value.commandId.toLowerCase(),...(told?{reason:(value.reason as string).trim()}:{})});
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
  }
  try{

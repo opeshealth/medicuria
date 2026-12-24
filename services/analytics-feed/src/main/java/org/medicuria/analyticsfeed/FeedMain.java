@@ -3,6 +3,7 @@ package org.medicuria.analyticsfeed;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.sql.DriverManager;
+import java.time.Duration;
 import java.util.*;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -68,7 +69,14 @@ public final class FeedMain {
   JsonMapper json=JsonMapper.builder().build();
   switch(mode){
    case "run-once"->{System.out.println(json.writeValueAsString(feed.runOnce()));return 0;}
-   case "run"->{while(!Thread.currentThread().isInterrupted()){System.out.println(json.writeValueAsString(feed.runOnce()));Thread.sleep(feed.interval());}return 0;}
+   case "run"->{
+    WorkerHealth health=WorkerHealth.start(System.getenv(WorkerHealth.PORT));
+    while(!Thread.currentThread().isInterrupted()){
+     System.out.println(json.writeValueAsString(feed.runOnce()));
+     Duration wait=feed.interval();health.moved(wait);Thread.sleep(wait);
+    }
+    return 0;
+   }
    case "status"->{var s=feed.status();System.out.println(json.writeValueAsString(s));return Feed.healthy(s)?0:2;}
    default->throw new IllegalStateException("feed_unknown_mode");
   }

@@ -122,6 +122,18 @@ final class StockControlPgTest {
   assertTrue(s.reorderReport(other,100).stream().noneMatch(r->item.toString().equals(r.get("itemId"))));
  }
 
+ /** The reason of a refusal used to be dropped: it is kept with the decision, shown in the list, and moves no stock. */
+ @Test void aRefusedAdjustmentKeepsTheReasonAndMovesNoStock(){
+  ready();var s=svc();UUID item=stock("ADJ-N");balance(item,"N1","B1",10,0);
+  var ck=actor(checker,"m22:adjust","m22:read");
+  UUID id=UUID.fromString((String)s.requestAdjustment(actor(maker,"m22:count","m22:read"),item,adj("N1","B1","DECREASE",3,"DAMAGED")).get("adjustmentId"));
+  assertThrows(WorkflowViolation.class,()->s.decideAdjustment(ck,id,false,"x".repeat(501)));
+  var refused=s.decideAdjustment(ck,id,false,"Count again\nwith the ward");
+  assertEquals("REJECTED",refused.get("state"));assertEquals("Count again with the ward",refused.get("reviewNote"));
+  assertEquals("Count again with the ward",s.adjustments(ck,"REJECTED",50).stream().filter(r->id.toString().equals(r.get("adjustmentId"))).findFirst().orElseThrow().get("reviewNote"));
+  assertEquals(10L,admin().queryForObject("SELECT on_hand FROM medicuria_operations.stock_balances WHERE item_id=? AND lot_code='N1'",Long.class,item));
+ }
+
  @Test void adjustmentNeedsReasonAndIndependentApproverAndOnlyThenMovesStockThroughTheLedger(){
   ready();var s=svc();UUID item=stock("ADJ-1");balance(item,"A1","B1",10,4);
   var mk=actor(maker,"m22:count","m22:read");var ck=actor(checker,"m22:adjust","m22:read");

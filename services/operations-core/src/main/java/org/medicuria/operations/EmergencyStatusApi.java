@@ -11,6 +11,7 @@ import org.medicuria.operations.domain.WorkflowViolation;
  * M29 emergency status (mass casualty). Cell and facility come from the verified token, never from the request.
  *   GET  /api/v1/operations/M29/emergency-status           current status, for any signed-in member of the facility (FacilityMembership)
  *   GET  /api/v1/operations/M29/emergency-status/history   last 20 changes, m29:emergency_declare, emergency_start, read, casualty_read or casualty_record (workforce grant)
+ *        A change of level is told to the staff (setting emergency_status_audience); the answer's "told" is how many people have the message.
  *   POST /api/v1/operations/M29/emergency-status           {level,kind,incident,expectedCasualties,location,expectedVersion,reason,commandId}, m29:emergency_declare (or m29:emergency_start, to start or raise only)
  */
 @RestController

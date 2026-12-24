@@ -13,7 +13,7 @@ const en = {
   monthHint: 'Shifts worked against planned',
   loadError: 'Could not load the timetable. Pull down to try again.',
   shiftLabel: (kind: string, from: string, to: string, status: string) => `${kind} shift ${from} to ${to}. ${status}`,
-  recent: 'Last 7 days', upcomingTitle: 'Coming up', since: (t: string) => `On duty since ${t}`, notOnDuty: 'Not on duty',
+  recent: 'Last 7 days', since: (t: string) => `On duty since ${t}`, notOnDuty: 'Not on duty',
   roles: { doctor: 'Doctor', nurse: 'Nurse', admin: 'Admin', lab: 'Lab', pharmacist: 'Pharmacist', cashier: 'Cashier', security: 'Security' } as Record<string, string>,
 };
 
@@ -31,7 +31,7 @@ const fr: Dict = {
   monthHint: 'Gardes effectuées par rapport au planning',
   loadError: 'Impossible de charger le planning. Tirez vers le bas pour réessayer.',
   shiftLabel: (kind, from, to, status) => `Garde de ${kind.toLowerCase()} de ${from} à ${to}. ${status}`,
-  recent: '7 derniers jours', upcomingTitle: 'À venir', since: (t) => `En service depuis ${t}`, notOnDuty: 'Hors service',
+  recent: '7 derniers jours', since: (t) => `En service depuis ${t}`, notOnDuty: 'Hors service',
   roles: { doctor: 'Médecin', nurse: 'Infirmier', admin: 'Admin', lab: 'Laboratoire', pharmacist: 'Pharmacien', cashier: 'Caisse', security: 'Sécurité' },
 };
 

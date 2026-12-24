@@ -54,7 +54,7 @@ class StaffAdminController {
     this.cell = cell; this.caller = caller; this.url = url; this.user = user; this.password = password;
   }
 
-  private static ResponseEntity<String> answer(int status, Map<String, Object> body) {
+  static ResponseEntity<String> answer(int status, Map<String, Object> body) {
     return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).header("Content-Type", "application/json")
         .body(EmergencyAccessOverviewController.json(body));
   }
@@ -63,9 +63,10 @@ class StaffAdminController {
   /** The database's own error words, as HTTP answers. */
   static ResponseEntity<String> refused(SQLException e) {
     String m = String.valueOf(e.getMessage());
-    String code = m.contains("MAKER_CHECKER_VIOLATION") || m.contains("SELF_CHANGE_FORBIDDEN") ? "maker_checker_required"
+    String code = m.contains("MAKER_CHECKER_VIOLATION") || m.contains("SELF_CHANGE_FORBIDDEN") || m.contains("SELF_GRANT_FORBIDDEN") ? "maker_checker_required"
         : m.contains("AUTHORITY_DENIED") || m.contains("SCOPE_DENIED") ? "authority_denied"
-        : m.contains("ACCOUNT_NOT_FOUND") ? "not_found"
+        : m.contains("GRANT_NOT_FOUND") ? "grant_not_found"
+        : m.contains("ACCOUNT_NOT_FOUND") || m.contains("REQUEST_NOT_FOUND") || m.contains("PRIVILEGE_NOT_FOUND") ? "not_found"
         : m.contains("INVALID_TRANSITION") ? "invalid_transition"
         : m.contains("REASON_REQUIRED") ? "reason_required"
         : m.contains("UNKNOWN_ROLE") ? "unknown_role"
@@ -74,7 +75,7 @@ class StaffAdminController {
     if (code == null) return answer(503, Map.of("error", "unavailable"));
     int status = switch (code) {
       case "maker_checker_required", "authority_denied" -> 403;
-      case "not_found" -> 404;
+      case "not_found", "grant_not_found" -> 404;
       case "invalid_transition", "idempotency_conflict" -> 409;
       default -> 422;
     };
@@ -100,7 +101,7 @@ class StaffAdminController {
       } catch (SQLException e) { c.rollback(); throw e; }
     }
   }
-  private static String one(Connection c, String sql, Object... args) throws SQLException {
+  static String one(Connection c, String sql, Object... args) throws SQLException {
     try (var s = c.prepareStatement(sql)) {
       for (int i = 0; i < args.length; i++) {
         Object a = args[i];
@@ -118,6 +119,20 @@ class StaffAdminController {
   }
   private ResponseEntity<String> run(UUID facility, Work work) {
     try { return answer(200, Map.of("status", inTx(facility, work))); } catch (SQLException e) { return refused(e); }
+  }
+
+  @FunctionalInterface interface FacilityStep { ResponseEntity<String> run(UUID facility) throws Exception; }
+  /** The same checks for a step that reads its own form (StaffAccessController); command: the step changes something and needs a command id. */
+  ResponseEntity<String> guarded(StaffAccountController.Form f, boolean command, FacilityStep step) {
+    var bad = guard(f.auth(), f.text("actor_ref"), f.text("facility_id"), command ? f.text("command_id") : UUID.randomUUID().toString());
+    if (bad != null) return bad;
+    try { return step.run(f.ref("facility_id")); }
+    catch (StaffAccountController.Bad b) { return answer(b.status, Map.of("error", b.getMessage())); }
+    catch (SQLException e) { return refused(e); }
+    catch (Exception e) {
+      System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "access step failed (" + e.getClass().getSimpleName() + ")");
+      return answer(503, Map.of("error", "unavailable"));
+    }
   }
 
   /**
@@ -233,23 +248,35 @@ class StaffAdminController {
     UUID fac = UUID.fromString(facility);
     try {
       List<Map<String, Object>> roles = new ArrayList<>(), changes = new ArrayList<>();
+      UUID who = UUID.fromString(actor);
       inTx(fac, c -> {
+        // Whether this person may decide each line, and if not, who does. Without access_decisions_v1.sql the lines are answered without it.
+        boolean decides = "true".equals(one(c, "SELECT (to_regprocedure('medicuria_identity.access_decision_block(uuid,uuid,uuid,uuid,uuid)') IS NOT NULL)::text"));
         try (var s = c.prepareStatement("SELECT definition_id,role_code,version,name,permissions_text,scope,limits_text,status,proposed_by,decided_by,retire_reason "
             + "FROM medicuria_identity.m33_role_definitions WHERE cell_id=? ORDER BY role_code,version DESC LIMIT 500")) {
           s.setObject(1, cell.get());
           try (var r = s.executeQuery()) { while (r.next()) roles.add(row(r)); }
         }
+        if (decides) for (var d : roles) if ("SUBMITTED".equals(d.get("status"))) block(c, d, fac, who, d.get("proposed_by"), null);
         try (var s = c.prepareStatement("SELECT change_id,account_id,kind,roles,organization,reason,status,proposed_by,proposed_at,decided_by,decision_note "
             + "FROM medicuria_identity.m33_account_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 500")) {
           s.setObject(1, cell.get()); s.setObject(2, fac);
           try (var r = s.executeQuery()) { while (r.next()) changes.add(row(r)); }
         }
+        if (decides) for (var d : changes) if ("PROPOSED".equals(d.get("status")))
+          block(c, d, fac, who, d.get("proposed_by"), one(c, "SELECT subject_id::text FROM medicuria_identity.workforce_accounts WHERE account_id=?", UUID.fromString(String.valueOf(d.get("account_id")))));
         return "";
       });
       Map<String, Object> out = new LinkedHashMap<>();
       out.put("roles", roles); out.put("accountChanges", changes);
       return answer(200, out);
     } catch (SQLException e) { return refused(e); }
+  }
+  /** The same two fields as a staff account request: may this person decide, and the reason when not. */
+  private void block(Connection c, Map<String, Object> line, UUID fac, UUID who, Object maker, String subject) throws SQLException {
+    String why = one(c, "SELECT medicuria_identity.access_decision_block(?,?,?,?,?)", cell.get(), fac, who, UUID.fromString(String.valueOf(maker)), subject == null ? null : UUID.fromString(subject));
+    line.put("can_be_decided_by_you", why == null);
+    line.put("decision_block", why);
   }
   private static Map<String, Object> row(java.sql.ResultSet r) throws SQLException {
     Map<String, Object> m = new LinkedHashMap<>();

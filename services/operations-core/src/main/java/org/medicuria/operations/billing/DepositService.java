@@ -177,6 +177,7 @@ public class DepositService {
    core.jdbc.update("UPDATE "+S+"m19_deposit_refunds SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",
     next,a.actor(),note,a.cell(),a.facility(),refundId);
    core.event(c,"DEPOSIT_REFUND",refundId,d,"REQUESTED",next,"m19.deposit_refund."+next.toLowerCase(Locale.ROOT),Map.of("depositId",r.get("deposit_id").toString()));
+   AskerNotice.tell(core,c,r.get("requested_by"),AskerNotice.Subject.DEPOSIT_REFUND,next.equals("APPROVED"),null,r.get("amount_minor"),r.get("currency"),note);
    return Map.of("refundId",refundId.toString(),"status",next,"version",n(r.get("version"))+1);
   });
  }

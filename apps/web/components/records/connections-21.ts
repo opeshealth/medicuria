@@ -6,30 +6,55 @@ import {shortCode} from "../../lib/registry/patient-number.mjs";
 import {bff} from "../../lib/clinical-bff";
 import {api as scheduling,type Row as SchedRow} from "../../lib/scheduling/client";
 import {BLOCK_REASONS} from "../../lib/scheduling/reason-codes";
-import {MERGE_DECISION_REASONS} from "../../lib/registry/governed-codes";
-import {recordNumber} from "../../lib/registry/patient-search";
+import {EVIDENCE_KINDS,MERGE_DECISION_REASONS,describeEvidence,evidenceRef} from "../../lib/registry/governed-codes";
+import {heldWords,readHeld,workWords} from "../../lib/registry/merge-work";
+import {recordNumber,sexShort} from "../../lib/registry/patient-search";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bi} from "../support-clinics/register/text";
 import {mayRead} from "../../lib/app-shell/viewer-access";
 import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
-import type {ActResult,Both,Conn,Conns,FieldDef,ListResult,Row,SettingToggle} from "../support-clinics/register/types";
+import type {ActCheck,ActResult,Both,Conn,Conns,Env,FieldDef,ListResult,Row,SettingToggle} from "../support-clinics/register/types";
 import {showTime,facilityZone} from "../../lib/facility-profile";
 
 const b=(en:string,fr:string):Both=>[en,fr];
 const link=(id:string)=>{try{return screenPath(id);}catch{return undefined;}};
 
 /* ---------- patient registry: the merge queue ---------- */
-type Queue={merges:{requestId:string;sourcePatientId:string;targetPatientId:string;evidenceRef:string;requestedAt:string}[];unmerges?:unknown[]};
+type Queue={merges:{requestId:string;sourcePatientId:string;targetPatientId:string;evidenceRef:string;requestedAt:string;openWork?:Record<string,number>}[];unmerges?:unknown[]};
 const reasonSelect:FieldDef={k:"reasonCode",en:"Decision reason",fr:"Motif de décision",type:"select",req:true,opts:MERGE_DECISION_REASONS.map(r=>[r.en,r.fr] as const)};
 const codeOf=(label:string|undefined)=>MERGE_DECISION_REASONS.find(r=>r.en===label)?.code??"";
 /** Approves or refuses a merge of two patient records. A reason is required. */
 const decide=(approve:boolean)=>async(row:Row,v:Record<string,string>,key:string):Promise<ActResult>=>{
  const reasonCode=codeOf(v.reasonCode);
  if(!reasonCode)return {ok:false,status:422,error:"reason_required"};
- const r=await bff("registry","POST","merge-decision/"+row.id,{body:{commandId:key,approve,reasonCode},idempotencyKey:key});
+ const r=await bff("registry","POST","merge-decision/"+row.id,{body:{commandId:key,approve,reasonCode,...(approve&&workWords(row.openWork,"en")?{openWorkSeen:true}:{})},idempotencyKey:key});
  return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};
 };
+type Who={legalName:string|null;dateOfBirth:string|null;estimatedAgeYears?:number|null;administrativeSex?:string|null};
+/** One patient in a line: name, number, birth date or age, sex. null when the registry does not give the record. */
+async function person(id:string,lang:"en"|"fr"):Promise<string|null>{
+ const r=await bff<Who>("registry","GET","read/"+id);
+ if(!r.ok)return null;
+ const d=r.data,born=d.dateOfBirth?d.dateOfBirth.split("-").reverse().join("/"):d.estimatedAgeYears!=null?"≈ "+d.estimatedAgeYears+(lang==="fr"?" ans":" years"):lang==="fr"?"naissance inconnue":"birth date unknown";
+ return [d.legalName||"—",recordNumber(id),born,sexShort(d.administrativeSex??null,lang)].filter(Boolean).join(" · ");
+}
+/** Two records are joined only by someone who has both in front of them: an unread one stops the step. */
+async function bothPeople(first:string,second:string,lang:"en"|"fr"):Promise<{people:[string,string]}|{stop:string}>{
+ const [a,b2]=await Promise.all([person(first,lang),person(second,lang)]);
+ return a&&b2?{people:[a,b2]}:{stop:lang==="fr"?"L’un des deux dossiers n’a pas pu être lu : l’étape ne peut pas continuer. Fermez ce formulaire et réessayez.":"One of the two records could not be read, so this step cannot go on. Close this form and try again."};
+}
+const mergeFacts=async(row:Row,lang:"en"|"fr"):Promise<ActCheck>=>{
+ const [r,held]=await Promise.all([bothPeople(row.patientRef??"",row.refs?.f1??"",lang),readHeld(row.refs?.f1??"")]);
+ if("stop" in r)return {notes:[],stop:r.stop};
+ const fr=lang==="fr",work=workWords(row.openWork,lang);
+ return {notes:[(fr?"Dossier conservé : ":"Record kept: ")+r.people[0],(fr?"Dossier fermé : ":"Record closed: ")+r.people[1],
+  ...(work?[fr?"Encore ouvert sur le dossier à fermer : "+work+". Rien ne pourra plus y être ajouté.":"Still open on the record that closes: "+work+". Nothing more can be added to it."]:[]),heldWords(held,lang)]};
+};
+/** The merges done and the requests to undo one are decided on the registry's own page, which shows the effect first. */
+const undoLink=(()=>{const href=link("M01-S06");return href?{label:b("Undo a merge or decide an undo request","Annuler une fusion ou décider d’une demande d’annulation"),href}:undefined;})();
+const MERGE_LIST_MAX=100,PAIR_LIST_MAX=200;
 const merges:Conn={
+ actCheck:{a0:mergeFacts,a1:async(row,lang)=>{const f=await mergeFacts(row,lang);return {notes:f.notes};}},noReason:["a1"],also:undoLink,
  why:b("The registry did not give the merge queue.","Le registre n'a pas donné la file des fusions."),link:link("M01-S06"),
  actWhy:b("A merge is proposed from the registry workbench, where both patients are chosen and the evidence document is entered; undoing a merge shows its effect first.","Une fusion se propose depuis le poste du registre, où les deux patients sont choisis et la pièce justificative saisie ; annuler une fusion en montre d'abord l'effet."),
  actFields:{a0:[reasonSelect],a1:[reasonSelect]},
@@ -38,25 +63,25 @@ const merges:Conn={
   if(signal?.aborted)return {ok:false,phase:"unavailable"};
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.merges))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.merges.map(m=>({id:m.requestId,ref:shortCode(m.requestId),patientRef:m.targetPatientId,state:"PENDING",at:m.requestedAt,
-   values:{f0:recordNumber(m.targetPatientId),f1:recordNumber(m.sourcePatientId),f2:m.evidenceRef}}))};
+  return {ok:true,cut:r.data.merges.length>=MERGE_LIST_MAX?"end":undefined,rows:r.data.merges.map(m=>({id:m.requestId,ref:shortCode(m.requestId),patientRef:m.targetPatientId,refs:{f1:m.sourcePatientId},openWork:m.openWork,state:"PENDING",at:m.requestedAt,
+   values:{f0:recordNumber(m.targetPatientId),f1:recordNumber(m.sourcePatientId),f2:bi(describeEvidence(m.evidenceRef,"en"),describeEvidence(m.evidenceRef,"fr"))}}))};
  },
  acts:{a0:decide(true),a1:decide(false)},
 };
 
 /* ---------- scheduling ---------- */
 type Page={items:SchedRow[];nextCursor?:string};
-/** Reads up to four pages of 50 rows from the appointments service, so a long list cannot run without end. */
-async function pages(route:string,signal?:AbortSignal):Promise<{ok:true;rows:SchedRow[]}|{ok:false;res:ListResult}>{
+/** Reads four pages of 50 rows from the appointments service, four more each time the person asks for more, and says when others follow. */
+async function pages(route:string,{signal,more=1}:Env):Promise<{ok:true;rows:SchedRow[];cut?:"more"}|{ok:false;res:ListResult}>{
  const rows:SchedRow[]=[];let after:string|undefined;
- for(let i=0;i<4;i++){
+ for(let i=0;i<4*more;i++){
   const r=await scheduling<Page>("GET",route,{query:after?{limit:50,after}:{limit:50},signal});
   if(!r.ok)return {ok:false,res:{ok:false,phase:phaseOf(r.status,r.error)}};
   if(!Array.isArray(r.data?.items))return {ok:false,res:{ok:false,phase:"unavailable"}};
   rows.push(...r.data.items);after=r.data.nextCursor;
   if(!after)break;
  }
- return {ok:true,rows};
+ return {ok:true,rows,cut:after?"more":undefined};
 }
 // The weekday is read in the hospital time zone (facility setting, default Africa/Douala); UTC only while the profile has not arrived.
 const weekday=(iso:string)=>{const d=new Date(iso);if(Number.isNaN(d.getTime()))return "";const timeZone=facilityZone()??"UTC";return bi(d.toLocaleDateString("en",{weekday:"long",timeZone}),d.toLocaleDateString("fr",{weekday:"long",timeZone}));};
@@ -66,10 +91,10 @@ const availability:Conn={
  why:b("The scheduling service did not give the bookable slots.","Le service de rendez-vous n'a pas donné les plages réservables."),link:link("M02-S05"),
  actWhy:b("A new slot is made from a registered doctor or room, with its roster; the scheduling workbench does that.","Une plage se crée depuis un médecin ou une salle enregistrés, avec son tour de service ; le poste des rendez-vous le fait."),
  actFields:{a0:[stopReason]},
- list:async({signal})=>{
-  const r=await pages("slots/page",signal);
+ list:async env=>{
+  const r=await pages("slots/page",env);
   if(!r.ok)return r.res;
-  return {ok:true,rows:r.rows.map(s=>({id:s.id,ref:(s.resource_code??"")+" "+(s.starts_at?showTime(s.starts_at):""),state:/BLOCK/.test(s.status)?"OFF":"ACTIVE",version:s.version,at:s.created_at,
+  return {ok:true,cut:r.cut,rows:r.rows.map(s=>({id:s.id,ref:(s.resource_code??"")+" "+(s.starts_at?showTime(s.starts_at):""),state:/BLOCK/.test(s.status)?"OFF":"ACTIVE",version:s.version,at:s.created_at,
    values:{f0:s.resource_code?codeWords(s.resource_code):"",f1:s.starts_at?weekday(s.starts_at):"",f2:s.starts_at?showTime(s.starts_at):"",f3:s.ends_at?showTime(s.ends_at):"",f4:""}}))};
  },
  acts:{
@@ -81,11 +106,11 @@ const availability:Conn={
 const waitlist:Conn={
  why:b("The scheduling service did not give the waiting list.","Le service de rendez-vous n'a pas donné la liste d'attente."),link:link("M02-S04"),
  actWhy:b("Adding a patient needs a verified patient and a registered service, and giving a slot needs the slot chosen; the waiting-list form of the scheduling workbench does both.","Ajouter un patient demande un patient vérifié et un service enregistré, et attribuer une plage demande de la choisir ; le formulaire de liste d'attente du poste des rendez-vous fait les deux."),
- list:async({signal})=>{
-  const [w,res]=await Promise.all([pages("waitlist/page",signal),scheduling<SchedRow[]>("GET","resources",{query:{limit:100},signal})]);
+ list:async env=>{
+  const [w,res]=await Promise.all([pages("waitlist/page",env),scheduling<SchedRow[]>("GET","resources",{query:{limit:100},signal:env.signal})]);
   if(!w.ok)return w.res;
   const codes=new Map((res.ok&&Array.isArray(res.data)?res.data:[]).map(x=>[x.id,x.resource_code??""]));
-  return {ok:true,rows:w.rows.map(x=>({id:x.id,ref:x.id.slice(0,8).toUpperCase(),patientRef:x.patient_ref,version:x.version,at:x.created_at,
+  return {ok:true,cut:w.cut,rows:w.rows.map(x=>({id:x.id,ref:x.id.slice(0,8).toUpperCase(),patientRef:x.patient_ref,version:x.version,at:x.created_at,
    state:/ACCEPT|FULFIL/.test(x.status)?"DONE":/CANCEL|EXPIRE/.test(x.status)?"REJECTED":"NEW",
    values:{f0:x.patient_ref?recordNumber(x.patient_ref):"",f1:codeWords(x.resource_code||codes.get(x.resource_id??"")||""),f2:x.priority!=null?String(x.priority):"",f3:day(x.preferred_from)}}))};
  },
@@ -98,16 +123,17 @@ type M31Doc={itemId:string;title?:string|null;status:string;itemVersion:number;d
  signedAt?:string|null;printCount?:number|null;printRefusal?:string|null;signatureRef?:string|null;patientRef?:string|null};
 const OPS="/api/operations/proxy/M31/documents";
 const m31State=(s:string,draft:"NEW"|"PENDING")=>s==="DOCUMENT_DRAFT"?draft:s==="DOCUMENT_SIGNED"?"DONE":s==="DOCUMENT_AMENDED"?"CLOSED":"OPEN";
-async function m31Docs(status:string|null,signal?:AbortSignal):Promise<{ok:true;docs:M31Doc[]}|{ok:false;res:ListResult}>{
+/** 400 documents at first, 400 more each time the person asks for more. */
+async function m31Docs(status:string|null,{signal,more=1}:Env):Promise<{ok:true;docs:M31Doc[];cut?:"more"}|{ok:false;res:ListResult}>{
  const docs:M31Doc[]=[];
- for(let offset=0;offset<400;offset+=100){
+ for(let offset=0;offset<400*more;offset+=100){
   const r=await http<M31Doc[]>("GET",OPS+"?limit=100&offset="+offset+(status?"&status="+status:""),{signal});
   if(!r.ok)return {ok:false,res:{ok:false,phase:phaseOf(r.status,r.error)}};
   if(!Array.isArray(r.data))return {ok:false,res:{ok:false,phase:"unavailable"}};
   docs.push(...r.data);
-  if(r.data.length<100)break;
+  if(r.data.length<100)return {ok:true,docs};
  }
- return {ok:true,docs};
+ return {ok:true,docs,cut:"more"};
 }
 const docRow=(d:M31Doc,draft:"NEW"|"PENDING",values:Record<string,string>):Row=>({id:d.itemId,ref:d.title??shortCode(d.itemId),
  state:m31State(d.status,draft),version:d.itemVersion,at:d.signedAt??undefined,patientRef:d.patientRef??undefined,values});
@@ -115,8 +141,8 @@ const m31Link=link("M31-S06");
 const workbench:Conn={
  why:b("The document service did not give the documents being written.","Le service des documents n'a pas donné les documents en cours de rédaction."),link:link("M31-S04"),
  actWhy:b("A document is written on its published template and marked ready in the document workbench of the forms service, where its content is stored.","Un document se rédige sur son modèle publié et se marque prêt dans le poste des documents du service des formulaires, où son contenu est enregistré."),
- list:async({signal})=>{const r=await m31Docs("DOCUMENT_DRAFT",signal);if(!r.ok)return r.res;
-  return {ok:true,rows:r.docs.map(d=>docRow(d,"NEW",{f0:d.patientRef?recordNumber(d.patientRef):"",f1:d.title??"",f2:"",f3:d.language??""}))};},
+ list:async env=>{const r=await m31Docs("DOCUMENT_DRAFT",env);if(!r.ok)return r.res;
+  return {ok:true,cut:r.cut,rows:r.docs.map(d=>docRow(d,"NEW",{f0:d.patientRef?recordNumber(d.patientRef):"",f1:d.title??"",f2:"",f3:d.language??""}))};},
 };
 /** The paper copy: the service records the release and its copy number first, then gives the page to print. Never printed without a number. */
 function printPage(html:string){
@@ -129,14 +155,14 @@ function printPage(html:string){
 const signing:Conn={
  why:b("The document service did not give the documents waiting for a signature.","Le service des documents n'a pas donné les documents en attente de signature."),link:m31Link,
  actWhy:b("Signing needs the signer's credential and the stored content digest, and an amendment needs its new content stored first; the signing panel of the document archive does both. The original signed version is never changed: an amendment is a new version with its reason.","La signature demande l'identifiant du signataire et l'empreinte du contenu enregistré, et un avenant demande d'abord d'enregistrer son nouveau contenu ; le panneau de signature des archives fait les deux. La version signée d'origine n'est jamais modifiée : un avenant est une nouvelle version avec son motif."),
- list:async({signal})=>{const r=await m31Docs(null,signal);if(!r.ok)return r.res;
-  return {ok:true,rows:r.docs.map(d=>docRow(d,"PENDING",{f0:d.title??"",f1:d.signatureRef?codeWords(d.signatureRef.split(":")[0]):"",f2:""}))};},
+ list:async env=>{const r=await m31Docs(null,env);if(!r.ok)return r.res;
+  return {ok:true,cut:r.cut,rows:r.docs.map(d=>docRow(d,"PENDING",{f0:d.title??"",f1:d.signatureRef?codeWords(d.signatureRef.split(":")[0]):"",f2:""}))};},
 };
 const archive:Conn={
  why:b("The document service did not give the signed documents.","Le service des documents n'a pas donné les documents signés."),link:m31Link,
  actWhy:b("Releasing a document to the patient is recorded from the document archive, which shows who receives it.","La remise d'un document au patient s'enregistre depuis les archives des documents, qui montrent qui le reçoit."),
- list:async({signal})=>{const r=await m31Docs("DOCUMENT_SIGNED",signal);if(!r.ok)return r.res;
-  return {ok:true,rows:r.docs.map(d=>({...docRow(d,"PENDING",{f0:d.title??"",f1:d.patientRef?recordNumber(d.patientRef):"",f2:d.documentVersion!=null?String(d.documentVersion):"",f3:day(d.signedAt)})}))};},
+ list:async env=>{const r=await m31Docs("DOCUMENT_SIGNED",env);if(!r.ok)return r.res;
+  return {ok:true,cut:r.cut,rows:r.docs.map(d=>({...docRow(d,"PENDING",{f0:d.title??"",f1:d.patientRef?recordNumber(d.patientRef):"",f2:d.documentVersion!=null?String(d.documentVersion):"",f3:day(d.signedAt)})}))};},
  acts:{
   a0:async(row,v,key)=>{
    const d=await http<M31Doc>("GET",OPS+"/"+row.id);
@@ -238,7 +264,8 @@ const returns:Conn={
   const r=await http<Return[]>("GET",STORES+"/reports/returns-review?limit=200",{signal});
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.map(x=>({id:x.movementId,ref:x.referenceCode??shortCode(x.movementId),state:"PENDING",at:x.returnedAt??undefined,
+  // A return the store has not received yet has no movement, so there is nothing to decide here.
+  return {ok:true,rows:r.data.filter(x=>x.movementId).map(x=>({id:x.movementId,ref:x.referenceCode??shortCode(x.movementId),state:"PENDING",at:x.returnedAt??undefined,
    values:{f0:x.unitRef?codeWords(x.unitRef):"",f1:x.bin??"",f2:String(x.heldQuantity||x.quantity)+(x.lot?" · "+x.lot:""),f3:x.conditionCode?codeWords(x.conditionCode):""}}))};
  },
  actFields:{a0:[{k:"note",en:"What was checked (at least 5 characters)",fr:"Ce qui a été vérifié (au moins 5 caractères)",type:"area",req:true,opts:[]}]},
@@ -250,25 +277,32 @@ const returns:Conn={
 
 /* ---------- M01 registry: facility-wide possible duplicate pairs (GET patients/duplicate-pairs) ---------- */
 type Pair={firstPatientId:string;secondPatientId:string;candidateRevision:number;basis:string};
-const evidenceField:FieldDef={k:"evidenceRef",en:"Evidence document reference",fr:"Référence de la pièce justificative",type:"text",req:true,opts:[]};
+const evidenceFields:FieldDef[]=[{k:"kind",en:"Document seen",fr:"Pièce présentée",type:"select",req:true,opts:EVIDENCE_KINDS.map(k=>[k.en,k.fr] as const)},
+ {k:"number",en:"Number on the document",fr:"Numéro de la pièce",type:"text",req:true,opts:[]}];
 const duplicates:Conn={
  why:b("The registry did not give the possible duplicate patients.","Le registre n'a pas donné les doublons possibles."),link:link("M01-S06"),
  actWhy:b("A pair is reported from the registry workbench, which shows both records side by side; judging two records as different people is recorded there too.","Une paire se signale depuis le poste du registre, qui montre les deux dossiers côte à côte ; juger qu'il s'agit de deux personnes différentes s'y enregistre aussi."),
- actFields:{a0:[evidenceField]},
+ actFields:{a0:evidenceFields},noReason:["a0"],also:undoLink,
+ actCheck:{a0:async(row,lang)=>{
+  const [first,second]=row.id.split(":"),r=await bothPeople(first,second,lang);
+  if("stop" in r)return {notes:[],stop:r.stop};
+  return {notes:[],fields:[{k:"keep",en:"Record kept (the other one closes)",fr:"Dossier conservé (l’autre se ferme)",type:"select",req:true,opts:r.people.map(p=>[p,p] as const),vals:[first,second]}]};
+ }},
  list:async()=>{
   // The registry gives this list only to a person who reviews identities; anyone else is told, without asking.
   if(!mayRead("duplicates"))return {ok:false,phase:phaseOf(403,"")};
   const r=await bff<{pairs:Pair[]}>("registry","GET","duplicate-pairs");
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.pairs))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:r.data.pairs.map(x=>({id:x.firstPatientId+":"+x.secondPatientId,ref:recordNumber(x.firstPatientId),patientRef:x.firstPatientId,state:"NEW",
+  return {ok:true,cut:r.data.pairs.length>=PAIR_LIST_MAX?"end":undefined,rows:r.data.pairs.map(x=>({id:x.firstPatientId+":"+x.secondPatientId,ref:recordNumber(x.firstPatientId),patientRef:x.firstPatientId,refs:{f1:x.secondPatientId},state:"NEW",
    values:{f0:recordNumber(x.firstPatientId),f1:recordNumber(x.secondPatientId),f2:codeWords(x.basis),f3:""}}))};
  },
- // The second record is merged into the first; a different person decides the merge in Merge approval and history.
+ // The person chooses which of the two is kept; a different person decides the merge in Merge approval and history.
  acts:{a0:async(row,v,key)=>{
-  const [target,source]=row.id.split(":");
-  const ev=(v.evidenceRef??"").trim();
-  if(!/^[A-Za-z0-9:._\/-]{8,200}$/.test(ev))return {ok:false,status:422,error:"invalid_evidence"};
+  const ids=row.id.split(":"),target=v.keep,source=ids.find(x=>x!==target);
+  if(!ids.includes(target)||!source)return {ok:false,status:422,error:"reason_required"};
+  const ev=evidenceRef(EVIDENCE_KINDS.find(k=>k.en===v.kind)?.code??"",v.number??"");
+  if(!ev)return {ok:false,status:422,error:"invalid_evidence"};
   const r=await bff("registry","POST","merge-request",{body:{commandId:key,sourcePatientId:source,targetPatientId:target,evidenceRef:ev},idempotencyKey:key});
   return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};}},
 };

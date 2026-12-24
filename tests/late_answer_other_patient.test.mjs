@@ -114,7 +114,7 @@ test("a department named in both languages reads in one of them in the list of r
  const {titleIn}=load("apps/web/lib/service-names.ts");
  assert.equal(titleIn("Medicine|Médecine","en"),"Medicine");assert.equal(titleIn("Medicine|Médecine","fr"),"Médecine");
  assert.equal(titleIn("Consulting room 1","fr"),"Consulting room 1");assert.equal(titleIn("A|B|C","en"),"A|B|C");assert.equal(titleIn("Ward |","en"),"Ward |");
- assert.match(readFileSync(path.join(root,"apps/web/lib/identity-and-access/admin-it/bindings.ts"),"utf8"),/parentDept:titleIn\(dept\?\.title\?\?"",ctx\.lang\)/);
+ assert.match(readFileSync(path.join(root,"apps/web/lib/identity-and-access/admin-it/bindings/facility-reads.ts"),"utf8"),/parentDept:titleIn\(dept\?\.title\?\?"",ctx\.lang\)/);
 });
 
 // Both patient pickers read the first page of the hospital's patients. When more follow, the picker says how many are shown; when the job cannot search

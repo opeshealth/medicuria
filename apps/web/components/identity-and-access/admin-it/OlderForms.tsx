@@ -26,6 +26,15 @@ export function OlderFormsProvider({children}:{children:ReactNode}){
  return <OlderCtx.Provider value={{open,toggle}}>{children}</OlderCtx.Provider>;
 }
 
+/** Opens the working forms from a drawn button; null on a page without them. */
+export function useOpenOlderForms():(()=>void)|null{
+ const older=useContext(OlderCtx);
+ return older?()=>{
+  if(!older.open){older.toggle();return;}
+  const box=document.getElementById(SECTION);box?.focus({preventScroll:true});box?.scrollIntoView({block:"start"});
+ }:null;
+}
+
 /** The button in the page head; nothing on a page without older forms. */
 export function OlderFormsButton({lang}:{lang:"en"|"fr"}){
  const older=useContext(OlderCtx);

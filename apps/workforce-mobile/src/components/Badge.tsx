@@ -1,3 +1,4 @@
+/** A small status label. It always carries a word, never colour alone. */
 import React from 'react';
 import { View } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

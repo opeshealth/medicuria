@@ -1,0 +1,202 @@
+// The drawn forms and steps of access and hospital set-up reach the service that owns the record, or say that they are only a note (audit 08, 09, 10).
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync, existsSync} from "node:fs";
+import {createRequire} from "node:module";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url)), web = path.resolve(here, "../../..");
+const ts = createRequire(path.join(web, "package.json"))("typescript");
+const ok = data => ({ok: true, status: 200, data});
+
+/** bindings.ts and its register files, run as the page runs them. `answers` gives what each address answers; every write is kept in `sent`. */
+function app(answers = {}, noted = []) {
+  const sent = [], at = p => Object.hasOwn(answers, p) ? answers[p] : undefined;
+  const access = async (method, p, o = {}) => {
+    if (method === "POST") { sent.push({path: p, body: o.body}); return at("POST " + p) ?? ok({status: "OK"}); }
+    const a = at(p); return a === undefined ? {ok: false, status: 503, code: "unavailable"} : a.ok === false ? a : ok(a);
+  };
+  class OperationsError extends Error { constructor(code, status) { super(code); this.status = status; } }
+  const operations = async (p, o) => {
+    if (o) { sent.push({path: p, body: o.body}); const a = at("POST " + p); if (a?.refused) throw new OperationsError(a.refused, 409); return a ?? {version: (o.body.expectedVersion ?? 0) + 1}; }
+    if (/^admin-registers\//.test(p)) return noted;
+    const a = at(p); if (a === undefined) throw new OperationsError("unavailable", 503); return a;
+  };
+  let n = 0;
+  const stubs = [
+    [/facility-configuration\/api$/, {call: operations, OperationsError}], [/^\.\.\/\.\.\/client$|\/identity-and-access\/client$/, {call: access, SCREENS: "screens"}],
+    [/facility-profile$/, {showDate: v => String(v).slice(0, 10), showTime: v => String(v), facilityToday: () => "2026-12-24", facilityInstant: (d, t) => d + "T" + t + ":00.000Z", facilityCurrencyCode: () => "XAF"}],
+    [/state-words$/, {stateWord: (_l, x) => String(x ?? "")}], [/viewer-access$/, {mayRead: () => true}], [/\/uuid$/, {uuidV4: () => "id-" + ++n}],
+    [/billing-and-cashier\/client$/, {call: access}], [/access-people$/, {readPeople: async () => new Map(at("people") ?? [])}],
+    [/\/(audit|privacy|integrations|content|offline|reliability|fleet)[^/]*\/client$|devices|intent-call/, {call: access}],
+  ];
+  const cache = new Map();
+  const load = file => {
+    if (cache.has(file)) return cache.get(file).exports;
+    const module = {exports: {}}; cache.set(file, module);
+    const js = ts.transpileModule(readFileSync(file, "utf8"), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true}}).outputText;
+    new Function("require", "module", "exports", js)(name => {
+      const local = name.startsWith("./") && file.includes("bindings");
+      const stub = local ? null : stubs.find(([re]) => re.test(name)); if (stub) return stub[1];
+      const base = path.resolve(path.dirname(file), name);
+      const found = [base, base + ".ts", base + ".tsx", base + ".mjs", base + "/index.ts"].find(f => existsSync(f) && /\.(ts|tsx|mjs)$/.test(f));
+      if (!found) return {};
+      return /\.mjs$/.test(found) ? createRequire(import.meta.url)(found) : load(found);
+    }, module, module.exports);
+    return module.exports;
+  };
+  return {B: load(path.join(here, "bindings.ts")).BINDINGS, sent, load};
+}
+const ctx = {lang: "en", who: x => "who:" + x, patient: String};
+const rows = async (b, c = ctx) => { const r = await b.read(); assert.equal(r.ok, true, r.code); return r.items.map(x => b.map(x, c)); };
+const item = (id, recordType, status, fields = {}, version = 3) => ({id, recordType, status, version, fields});
+const node = (id, status, more = {}) => ({id, key: id, recordType: "CONFIGURATION", status, version: 3, title: id, parentKey: null, departmentRef: "", effectiveAt: "", ...more});
+
+test("End now, Withdraw and Remove the access are asked of the service that holds the access", async () => {
+  const {B, sent} = app({requests: {items: [{request_id: "r1", actor_id: "p1", permissions: ["a"], status: "APPROVED", shift_from: "2026-12-01T00:00:00Z", valid_until: "2026-12-11T00:00:00Z", reason: "night cover"}]},
+    privileges: {items: [{privilege_id: "v1", subject_id: "p1", status: "APPROVED"}]}, audit: {items: []}});
+  const [request] = await rows(B.requests);
+  assert.deepEqual([request.st, request.v.why, request.v.days], ["ACTIVE", "night cover", "10"]);
+  assert.equal(B.requests.acts.end.recordOnly, undefined);
+  await B.requests.acts.end.run(request, {why: "work is done"}, ctx);
+  const [privilege] = await rows(B.privileges);
+  await B.privileges.acts.revoke.run(privilege, {why: "left the ward"}, ctx);
+  assert.deepEqual(sent.map(x => x.path), ["access-requests/r1/end", "privileges/v1/withdrawal"]);
+  for (const x of sent) assert.ok(x.body.commandId && x.body.reason.length >= 5);
+});
+
+test("a request whose access has ended reads Closed; an older answer without that word keeps its state", async () => {
+  const base = {actor_id: "p1", permissions: [], status: "APPROVED"};
+  const {B} = app({requests: {items: [{...base, request_id: "a", held: false}, {...base, request_id: "b", held: true}, {...base, request_id: "c"}]}});
+  assert.deepEqual((await rows(B.requests)).map(r => r.st), ["CLOSED", "ACTIVE", "ACTIVE"]);
+});
+
+test("a new privilege and a renewal are real requests with a person and a procedure from the lists", async () => {
+  const {B, sent} = app({people: [["p1", "Awa Test"]], procedures: {items: ["SUTURE"]}, audit: {items: []},
+    privileges: {items: [{privilege_id: "v1", subject_id: "p1", status: "APPROVED", procedure_code: "SUTURE", credential_ref: "C1", evidence_ref: "E1"}]}});
+  const form = await B.privileges.create.load();
+  const pick = k => form.fields.find(f => f.k === k).opts;
+  assert.match(pick("name"), /Awa Test/);
+  const v = {name: pick("name"), proc: pick("proc"), cred: "Diploma 12", ev: "File 7", from: "2026-12-24", to: "2027-12-24"};
+  assert.equal(B.privileges.create.check(v, ctx), null);
+  assert.equal(B.privileges.create.check({...v, to: "2026-12-24"}, ctx), "dates");
+  assert.deepEqual(await B.privileges.create.run(v, ctx), {ok: true});
+  const [row] = await rows(B.privileges);
+  await B.privileges.acts.renew.run(row, {nto: "2027-06-01"}, ctx);
+  assert.deepEqual(sent.map(x => [x.path, x.body.subjectId, x.body.procedureCode, x.body.credentialRef]), [["privileges", "p1", "SUTURE", "Diploma 12"], ["privileges", "p1", "SUTURE", "C1"]]);
+});
+
+test("a list the form needs that was not read stops the form with a reason", async () => {
+  assert.deepEqual(await app().B.privileges.create.load(), {code: "list_not_read"});
+});
+
+test("a drawn form with no service says Record only; a request for access gives nothing yet, so it says so too", () => {
+  const {B} = app();
+  for (const page of ["requests", "templates"]) assert.equal(B[page].create.recordOnly, true, page);
+  assert.ok(B.requests.create.recordOnlyWhy[0] && B.requests.create.recordOnlyWhy[1]);
+  for (const page of ["facility", "locations", "services", "publications", "privileges", "reviews"]) assert.ok(!B[page].create.recordOnly, page);
+});
+
+test("the four hospital set-up forms make a real draft", async () => {
+  const {B, sent} = app({"M29/hierarchy": {nodes: []}, "M29/items?limit=100": [], "config/currencies": [{code: "XAF", status: "ACTIVE", minor_digits: 0}]});
+  await B.facility.create.load(); await B.services.create.load?.();
+  const made = [];
+  for (const [page, v] of [["facility", {name: "Bloc B", kind: "Department|Service", owner: "Head nurse", impact: "New rooms"}],
+    ["locations", {code: "W-1", name: "Ward 1", parent: "Medicine|Médecine", type: "Ward|Salle", from: "2026-12-30", impact: "New beds"}],
+    ["services", {name: "Plâtre", dept: "Surgery|Chirurgie", who: "Surgeon", price: "5000", impact: "New price"}],
+    ["publications", {what: "Visiting\nhours", impact: "All wards", at: "2026-12-30", back: "Old hours"}]]) {
+    assert.equal(B[page].create.check?.(v, ctx) ?? null, null, page);
+    assert.deepEqual(await B[page].create.run(v, ctx), {ok: true}, page); made.push(sent.at(-1));
+  }
+  assert.ok(made.every(x => x.path === "M29/items" && x.body.commandId));
+  assert.deepEqual(made.map(x => x.body.recordType), ["CONFIGURATION", "CONFIGURATION", "SERVICE", "CONFIGURATION"]);
+  const [f, l, s, p] = made.map(x => x.body.fields);
+  assert.deepEqual([f.owner, f.areaKind, l.locationRef, l.effectiveAt, l.departmentRef], ["Head nurse", "Department", "W-1", "2026-12-30T00:00:00.000Z", "Medicine"]);
+  assert.deepEqual([s.serviceCode, s.amountMinor, s.currency, s.deliveredBy], ["platre", 5000, "XAF", "Surgeon"]);
+  assert.deepEqual([p.title, p.rollbackPlan], ["Visiting hours", "Old hours"]);
+  for (const x of [f, l, s, p]) for (const [k, v] of Object.entries(x)) if (/Ref$|schemaVersion|serviceCode/.test(k)) assert.match(v, /^[a-zA-Z0-9_.:/-]{1,160}$/, k);
+});
+
+test("a fee is not sent when the currency was not read, and a code in use is refused before it is sent", async () => {
+  const {B, sent} = app({"M29/hierarchy": {nodes: [node("W-1", "PUBLISHED")]}, "M29/items?limit=100": []});
+  assert.equal((await B.services.create.run({name: "X", dept: "Surgery|Chirurgie", who: "Y", price: "5", impact: "z"}, ctx)).code, "fee");
+  await B.locations.read();
+  assert.equal(B.locations.create.check({code: "W-1", name: "x"}, ctx), "code_used");
+  assert.equal(B.locations.create.check({code: "W 1", name: "x"}, ctx), "code");
+  assert.equal(sent.length, 0);
+});
+
+test("Approve checks and then puts in force, each with the version the service gave", async () => {
+  const {B, sent} = app({"M29/items?limit=100": [item("s1", "SERVICE", "SERVICE_DRAFT", {title: "Plaster"}), item("c1", "CONFIGURATION", "REVIEWED", {title: "Hours"})]});
+  const list = await rows(B.publications);
+  await B.publications.acts.ok.run(list[0], {}, ctx); await B.publications.acts.ok.run(list[1], {}, ctx);
+  assert.deepEqual(sent.map(x => [x.path.split("/")[2], x.body.action, x.body.expectedVersion]),
+    [["s1", "REVIEW_SERVICE", 3], ["s1", "PUBLISH_SERVICE", 4], ["c1", "PUBLISH", 3]]);
+});
+
+test("a refused check stops Approve", async () => {
+  const items = {"M29/items?limit=100": [item("c1", "CONFIGURATION", "DRAFT", {title: "Hours"})]};
+  const no = app({...items, "POST M29/items/c1/transitions": {refused: "maker_checker_denied"}});
+  const [r] = await rows(no.B.publications);
+  assert.deepEqual(await no.B.publications.acts.ok.run(r, {}, ctx), {ok: false, code: "maker_checker_denied"});
+  assert.equal(no.sent.length, 1);
+});
+
+test("when only the second half of Approve fails, trying again goes on from there", async () => {
+  const answers = {"M29/items?limit=100": [item("c1", "CONFIGURATION", "DRAFT", {title: "Hours"})]}, at = "POST M29/items/c1/transitions";
+  const {B, sent} = app(answers);
+  const [r] = await rows(B.publications);
+  const push = sent.push.bind(sent);
+  // The check is answered; the publication is refused once.
+  sent.push = x => { answers[at] = x.body.action === "PUBLISH" && !answers.tried ? (answers.tried = true, {refused: "stale_version"}) : undefined; return push(x); };
+  assert.deepEqual(await B.publications.acts.ok.run(r, {}, ctx), {ok: false, code: "stale_version"});
+  assert.deepEqual(await B.publications.acts.ok.run(r, {}, ctx), {ok: true});
+  assert.deepEqual(sent.map(x => x.body.action), ["REVIEW", "PUBLISH", "PUBLISH"]);
+});
+
+test("a place is In use only when published, and its closing is a real step", async () => {
+  const {B, sent} = app({"M29/hierarchy": {nodes: [node("site", "PUBLISHED", {owner: "Director"}), node("ward", "DRAFT", {parentKey: "site", areaKind: "Ward"})]}, "M29/items?limit=100": []});
+  const list = await rows(B.facility);
+  assert.deepEqual(list.map(r => [r.st, r.v.parent, r.v.owner]), [["ACTIVE", "", "Director"], ["DRAFT", "site", ""]]);
+  assert.deepEqual((await rows(B.locations)).map(r => r.key), ["ward"]);
+  await B.facility.acts.retire.run(list[0], {why: "moved away"}, ctx);
+  assert.deepEqual([sent[0].body.action, sent[0].body.expectedVersion, sent[0].body.fields.retiredReason], ["SUPERSEDE", 3, "moved away"]);
+});
+
+test("a room kept only in this list keeps its own steps; any other note offers no step of a service that does not know it", async () => {
+  const note = (ref, values) => ({stepId: "s", recordRef: ref, step: "start", fromState: null, toState: "DRAFT", values, reason: null, actorId: "a", recordedAt: "2026-12-20T10:00:00Z"});
+  const {B, sent} = app({"M29/hierarchy": {nodes: []}, "M29/items?limit=100": [], requests: {items: []}}, [note("n1", {name: "Old room"})]);
+  const [room] = await rows(B.locations);
+  assert.equal(room.note, true); assert.ok(!room.without?.includes("use"));
+  await B.locations.acts.use.run(room, {}, ctx);
+  assert.equal(sent[0].path, "admin-registers/locations/n1/steps");
+  const [asked] = await rows(B.requests);
+  assert.deepEqual([...asked.without].sort(), ["end", "no", "ok"]);
+});
+
+test("sign-ins with a staff ID are listed; ending them says it covers every device", async () => {
+  const {B, sent} = app({sessions: {items: []}, "sign-ins": {sign_ins: [{person_id: "p1", name: "Awa Test", device: "Phone", signed_in_at: "2026-12-24T08:00:00Z", signed_out_at: null, device_blocked: false},
+    {person_id: "p1", name: "Awa Test", device: "Computer", signed_in_at: "2026-12-24T07:00:00Z", signed_out_at: "2026-12-24T07:30:00Z", device_blocked: true}]}});
+  const list = await rows(B.sessions);
+  assert.deepEqual(list.map(r => [r.st, r.v.device]), [["ACTIVE", "Phone"], ["HELD", "Computer"]]);
+  assert.notEqual(list[0].key, list[1].key);
+  await B.sessions.acts.end.run(list[0], {why: "end of shift"}, ctx);
+  assert.equal(sent[0].path, "sign-ins/p1/end");
+  assert.match(B.sessions.acts.end.about[0], /every device/);
+});
+
+test("the older sign-in service gives the list as before", async () => {
+  const {B} = app({sessions: {items: [{session_ref: "x", actor_id: "p1", active: true}]}});
+  assert.deepEqual((await rows(B.sessions)).map(r => r.key), ["x"]);
+});
+
+test("a waiting change of an account or a role names who decides when it is not this person", async () => {
+  const {B} = app({accounts: {items: [{account_id: "a1", subject_id: "p1", status: "SUSPENDED"}]}, audit: {items: []}, profiles: {items: [{profile_code: "JOB", name_en: "Nurse", name_fr: "Infirmier", permissions: ["a", "b"], active: true, usable: true}]},
+    lifecycle: {accountChanges: [{account_id: "a1", change_id: "c1", status: "PROPOSED", can_be_decided_by_you: false, decision_block: "HUMAN_RESOURCES_DECIDES"}],
+      roles: [{definition_id: "d1", name: "New", status: "PROPOSED", version: 1, can_be_decided_by_you: true, decision_block: null}]}});
+  const [a] = await rows(B.accounts);
+  assert.equal(a.st, "SUBMITTED"); assert.equal(a.decides.ok[0], "Human Resources"); assert.equal(a.change, true);
+  const [job, role] = await rows(B.roles);
+  assert.equal(job.fixed, true); assert.equal(job.short.can, "2 permissions"); assert.equal(role.decides, undefined);
+});

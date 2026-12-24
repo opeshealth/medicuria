@@ -192,6 +192,18 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    return out;
   });
  }
+ /** The proposals of every code that wait for a decision, oldest first, so the reviewer does not have to know their codes. */
+ public List<Policy> waiting(TrustedAccessContext a){
+  need(a,"observation:policy_read");
+  return tx(c->{
+   List<Policy> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT policy_id,policy_kind,observation_code,unit,version,lower_bound,upper_bound,max_age_seconds,max_future_skew_seconds,source_ref,status,proposed_by,reviewed_by,age_from_months,age_to_months FROM observation_policy_versions WHERE tenant_id=? AND facility_id=? AND status='PROPOSED' ORDER BY proposed_at,policy_id LIMIT 200")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+    try(ResultSet r=s.executeQuery()){while(r.next())out.add(policy(r));}
+   }
+   return out;
+  });
+ }
  /** One critical limit in force; a bound that is not set is null. */
  public record CriticalLimit(String code,String unit,BigDecimal lower,BigDecimal upper,Integer fromMonths,Integer toMonths){}
  /** The hospital's critical limits in force, for the screens where readings are signed. Empty: the hospital entered none. */

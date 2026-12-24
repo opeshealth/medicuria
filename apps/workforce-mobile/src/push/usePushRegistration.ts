@@ -1,3 +1,4 @@
+/** Keeps the phone registered while somebody is signed in, and opens the page a notification points to. */
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { router, type Href } from 'expo-router';

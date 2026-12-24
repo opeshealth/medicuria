@@ -545,12 +545,14 @@
   [
    "R41",
    "m32:read",
-   "!patient:register"
+   "!patient:register",
+   "!medication:prescribe"
   ],
   [
    "R41",
    "m32:directive_create",
-   "!patient:register"
+   "!patient:register",
+   "!medication:prescribe"
   ],
   [
    "R41",
@@ -5317,7 +5319,7 @@
     }
    ]
   },
-  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All my pages (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it. setting (20 December 2026): an item shown or hidden by a hospital setting; it is hidden while the setting read from \"read\" equals \"hideWhen\" (reception Stock requests, m01.reception.stockRequestsScreen = HIDDEN), and shown when the setting cannot be read (the registered default). phone \"top\": the drawing has its phone bar at the top (drawings 1 to 4); every other menu has it at the foot. 22 December 2026: R12, R13, R14, R16, R50, R59 and R61 have no drawing of their own and use the closest drawn account (pharmacy, laboratory, or drawings 9 to 21) with the pages their permissions open. JOB-ITADMINISTRATOR (22 December 2026): there is no access administrator job, so this job has the System administrator menu of drawing 15 as drawn, then the IT engineer lines under Systems and devices.",
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All my pages (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it. setting (20 December 2026): an item shown or hidden by a hospital setting; it is hidden while the setting read from \"read\" equals \"hideWhen\" (reception Stock requests, m01.reception.stockRequestsScreen = HIDDEN), and shown when the setting cannot be read (the registered default). phone \"top\": the drawing has its phone bar at the top (drawings 1 to 4); every other menu has it at the foot. 22 December 2026: R12, R13, R14, R16, R50, R59 and R61 have no drawing of their own and use the closest drawn account (pharmacy, laboratory, or drawings 9 to 21) with the pages their permissions open. JOB-ITADMINISTRATOR (22 December 2026): there is no access administrator job, so this job has the System administrator menu of drawing 15 as drawn, then the IT engineer lines under Systems and devices. 24 December 2026: the administrator menus (R39, JOB-ITADMINISTRATOR) have headings, every line kept; pages their rights opened without a line now have one. The hospital director (R38) has the eight administration registers of drawing 15 as one group, with document template approval and new hospital set-up. The deputy's line Director's account needs the right to confirm an entry (area gov.confirmEntry). area may also name a finer right of module-status.mjs (M34.exports). Lines added on 24 December 2026 because a job had a step to do and no way to it, each shown only with its right: Transport requests (M25.request), Emergency (M03.emergency), Alert limits (M06.limits), Patient portal (M18.read), and Dispatch assignment for the ambulance crew.",
   "R01": {
    "home": {
     "en": "My work",
@@ -5474,6 +5476,20 @@
         "M31-S05",
         "M31-S06"
        ]
+      },
+      {
+       "en": "Emergency",
+       "fr": "Urgences",
+       "icon": "Siren",
+       "href": "/workforce/emergency",
+       "area": "M03.emergency"
+      },
+      {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "href": "/workforce/transport/transport-requests",
+       "area": "M25.request"
       }
      ]
     },
@@ -5680,6 +5696,20 @@
         "M31-S05",
         "M31-S06"
        ]
+      },
+      {
+       "en": "Emergency",
+       "fr": "Urgences",
+       "icon": "Siren",
+       "href": "/workforce/emergency",
+       "area": "M03.emergency"
+      },
+      {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "href": "/workforce/transport/transport-requests",
+       "area": "M25.request"
       }
      ]
     },
@@ -5753,6 +5783,13 @@
        ],
        "href": "/workforce/nurse?view=reports",
        "area": "M10"
+      },
+      {
+       "en": "Report a fault",
+       "fr": "Signaler une panne",
+       "icon": "Wrench",
+       "href": "/workforce/maintenance/work-orders",
+       "area": "M23.report"
       }
      ]
     }
@@ -5907,6 +5944,13 @@
         "M37-S02"
        ],
        "gap": -1
+      },
+      {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "href": "/workforce/transport/transport-requests",
+       "area": "M25.request"
       }
      ]
     },
@@ -8128,6 +8172,13 @@
        "area": "M03"
       },
       {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "href": "/workforce/transport/transport-requests",
+       "area": "M25.request"
+      },
+      {
        "en": "Shift handover",
        "fr": "Relève",
        "icon": "ArrowLeftRight",
@@ -8187,6 +8238,13 @@
        "icon": "Users",
        "href": "/workforce/emergency?view=patients",
        "area": "M03"
+      },
+      {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "href": "/workforce/transport/transport-requests",
+       "area": "M25.request"
       },
       {
        "en": "Shift handover",
@@ -8564,7 +8622,97 @@
        "icon": "Archive",
        "href": "/workforce/former-records",
        "area": "M28"
+      }
+     ]
+    },
+    {
+     "en": "Administration registers",
+     "fr": "Registres d’administration",
+     "items": [
+      {
+       "en": "Configuration changes",
+       "fr": "Publication des paramètres",
+       "icon": "Rocket",
+       "ids": [
+        "M29-S04"
+       ]
       },
+      {
+       "en": "Access reviews",
+       "fr": "Revues d’accès",
+       "icon": "ListChecks",
+       "ids": [
+        "M33-S05"
+       ]
+      },
+      {
+       "en": "Data erasure requests",
+       "fr": "Demandes d’effacement",
+       "icon": "UserX",
+       "href": "/workforce/privacy/privacy-requests-and-incidents?view=erasure",
+       "area": "M32"
+      },
+      {
+       "en": "Module competency",
+       "fr": "Habilitations par module",
+       "icon": "Award",
+       "href": "/workforce/access/clinical-privilege-review?view=competency",
+       "area": "M33"
+      },
+      {
+       "en": "Audit evidence exports",
+       "fr": "Exports de preuves",
+       "icon": "FileOutput",
+       "href": "/workforce/audit/audit-evidence-export",
+       "area": "M34.exports"
+      },
+      {
+       "en": "Retention, holds and disposal",
+       "fr": "Conservation et destruction",
+       "icon": "Archive",
+       "href": "/workforce/audit/retention-hold-and-disposal-review",
+       "area": "M34.holds"
+      },
+      {
+       "en": "Recovery",
+       "fr": "Restauration",
+       "icon": "LifeBuoy",
+       "ids": [
+        "M40-S04",
+        "M40-S05"
+       ]
+      },
+      {
+       "en": "IT incidents",
+       "fr": "Incidents",
+       "icon": "Siren",
+       "ids": [
+        "M40-S02"
+       ]
+      },
+      {
+       "en": "Document template approval",
+       "fr": "Approbation des modèles",
+       "icon": "FileCheck",
+       "ids": [
+        "M31-S03"
+       ]
+      },
+      {
+       "en": "New hospital set-up",
+       "fr": "Installation d’un hôpital",
+       "icon": "SquarePlus",
+       "ids": [
+        "M39-S02"
+       ]
+      }
+     ]
+    },
+    {
+     "en": null,
+     "fr": null,
+     "gap": 6,
+     "items": [
       {
        "en": "Hospital settings",
        "fr": "Paramètres",
@@ -8739,6 +8887,20 @@
        "ids": [
         "M14-S06"
        ]
+      },
+      {
+       "en": "Emergency",
+       "fr": "Urgences",
+       "icon": "Siren",
+       "href": "/workforce/emergency",
+       "area": "M03.emergency"
+      },
+      {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "href": "/workforce/transport/transport-requests",
+       "area": "M25.request"
       },
       {
        "en": "Registers and reports",
@@ -8992,6 +9154,20 @@
        "area": "M04"
       },
       {
+       "en": "Emergency",
+       "fr": "Urgences",
+       "icon": "Siren",
+       "href": "/workforce/emergency",
+       "area": "M03.emergency"
+      },
+      {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "href": "/workforce/transport/transport-requests",
+       "area": "M25.request"
+      },
+      {
        "en": "Ward handover",
        "fr": "Relève",
        "icon": "NotebookText",
@@ -9006,6 +9182,13 @@
        "fr": "Demandes de stock",
        "icon": "Package",
        "href": "/workforce/wards/views/stock"
+      },
+      {
+       "en": "Report a fault",
+       "fr": "Signaler une panne",
+       "icon": "Wrench",
+       "href": "/workforce/maintenance/work-orders",
+       "area": "M23.report"
       },
       {
        "en": "Registers and reports",
@@ -9190,6 +9373,13 @@
        "area": "M04"
       },
       {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "href": "/workforce/transport/transport-requests",
+       "area": "M25.request"
+      },
+      {
        "en": "Registers and reports",
        "fr": "Registres",
        "icon": "ChartColumn",
@@ -9305,6 +9495,13 @@
        ]
       },
       {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "href": "/workforce/transport/transport-requests",
+       "area": "M25.request"
+      },
+      {
        "en": "Ward handover",
        "fr": "Relève",
        "icon": "NotebookText",
@@ -9319,6 +9516,13 @@
        "fr": "Demandes de stock",
        "icon": "Package",
        "href": "/workforce/wards/views/stock"
+      },
+      {
+       "en": "Report a fault",
+       "fr": "Signaler une panne",
+       "icon": "Wrench",
+       "href": "/workforce/maintenance/work-orders",
+       "area": "M23.report"
       },
       {
        "en": "Registers and reports",
@@ -9460,8 +9664,8 @@
    "help": false,
    "sections": [
     {
-     "en": null,
-     "fr": null,
+     "en": "People and access",
+     "fr": "Personnel et accès",
      "items": [
       {
        "en": "Staff accounts",
@@ -9477,14 +9681,6 @@
        "icon": "Users",
        "ids": [
         "M24-S01"
-       ]
-      },
-      {
-       "en": "Beds and wards",
-       "fr": "Lits et services",
-       "icon": "Bed",
-       "ids": [
-        "M04-S04"
        ]
       },
       {
@@ -9552,6 +9748,45 @@
        "match": "exact"
       },
       {
+       "en": "Requests from the pharmacy",
+       "fr": "Demandes de la pharmacie",
+       "icon": "Pill",
+       "href": "/workforce/access/account-onboarding-and-verification?view=pharmacy",
+       "area": "pharmacy.adminRequests",
+       "match": "exact"
+      },
+      {
+       "en": "Employment record",
+       "fr": "Dossier d’emploi",
+       "icon": "IdCard",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Audit search",
+       "fr": "Journal d’audit",
+       "icon": "History",
+       "ids": [
+        "M34-S01",
+        "M34-S02"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Hospital set-up",
+     "fr": "Organisation de l’hôpital",
+     "items": [
+      {
+       "en": "Beds and wards",
+       "fr": "Lits et services",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
        "en": "Facility hierarchy",
        "fr": "Organisation",
        "icon": "Hospital",
@@ -9584,6 +9819,36 @@
        ]
       },
       {
+       "en": "Prices",
+       "fr": "Tarifs",
+       "icon": "Tag",
+       "ids": [
+        "M19-S08"
+       ]
+      },
+      {
+       "en": "Insurance payers and plans",
+       "fr": "Assureurs et régimes",
+       "icon": "Umbrella",
+       "ids": [
+        "M20-S07"
+       ]
+      },
+      {
+       "en": "Hospital catalogues",
+       "fr": "Catalogues de l’hôpital",
+       "icon": "BookOpen",
+       "ids": [
+        "M30-S02"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Documents",
+     "fr": "Documents",
+     "items": [
+      {
        "en": "Forms and document templates",
        "fr": "Modèles de documents",
        "icon": "FileText",
@@ -9599,7 +9864,14 @@
        "icon": "Archive",
        "href": "/workforce/former-records",
        "area": "M29"
-      },
+      }
+     ]
+    },
+    {
+     "en": null,
+     "fr": null,
+     "gap": 6,
+     "items": [
       {
        "en": "Reports",
        "fr": "Rapports",
@@ -9838,6 +10110,20 @@
        "ids": [
         "M37-S03"
        ]
+      },
+      {
+       "en": "Alert limits",
+       "fr": "Seuils d’alerte",
+       "icon": "HeartPulse",
+       "href": "/workforce/observations/observation-verification",
+       "area": "M06.limits"
+      },
+      {
+       "en": "Emergency",
+       "fr": "Urgences",
+       "icon": "Siren",
+       "href": "/workforce/emergency",
+       "area": "M03.emergency"
       },
       {
        "en": "Reports",
@@ -10096,8 +10382,8 @@
    "help": false,
    "sections": [
     {
-     "en": null,
-     "fr": null,
+     "en": "People and access",
+     "fr": "Personnel et accès",
      "items": [
       {
        "en": "Staff accounts",
@@ -10113,14 +10399,6 @@
        "icon": "Users",
        "ids": [
         "M24-S01"
-       ]
-      },
-      {
-       "en": "Beds and wards",
-       "fr": "Lits et services",
-       "icon": "Bed",
-       "ids": [
-        "M04-S04"
        ]
       },
       {
@@ -10188,6 +10466,45 @@
        "match": "exact"
       },
       {
+       "en": "Requests from the pharmacy",
+       "fr": "Demandes de la pharmacie",
+       "icon": "Pill",
+       "href": "/workforce/access/account-onboarding-and-verification?view=pharmacy",
+       "area": "pharmacy.adminRequests",
+       "match": "exact"
+      },
+      {
+       "en": "Employment record",
+       "fr": "Dossier d’emploi",
+       "icon": "IdCard",
+       "ids": [
+        "M24-S02"
+       ]
+      },
+      {
+       "en": "Audit search",
+       "fr": "Journal d’audit",
+       "icon": "History",
+       "ids": [
+        "M34-S01",
+        "M34-S02"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Hospital set-up",
+     "fr": "Organisation de l’hôpital",
+     "items": [
+      {
+       "en": "Beds and wards",
+       "fr": "Lits et services",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
        "en": "Facility hierarchy",
        "fr": "Organisation",
        "icon": "Hospital",
@@ -10219,6 +10536,36 @@
         "M29-S04"
        ]
       },
+      {
+       "en": "Prices",
+       "fr": "Tarifs",
+       "icon": "Tag",
+       "ids": [
+        "M19-S08"
+       ]
+      },
+      {
+       "en": "Insurance payers and plans",
+       "fr": "Assureurs et régimes",
+       "icon": "Umbrella",
+       "ids": [
+        "M20-S07"
+       ]
+      },
+      {
+       "en": "Hospital catalogues",
+       "fr": "Catalogues de l’hôpital",
+       "icon": "BookOpen",
+       "ids": [
+        "M30-S02"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Documents",
+     "fr": "Documents",
+     "items": [
       {
        "en": "Forms and document templates",
        "fr": "Modèles de documents",
@@ -10414,12 +10761,53 @@
        "ids": [
         "M39-S04"
        ]
+      },
+      {
+       "en": "Message templates",
+       "fr": "Modèles de messages",
+       "icon": "MessageSquare",
+       "ids": [
+        "M37-S03"
+       ]
+      },
+      {
+       "en": "System checks before opening",
+       "fr": "Vérifications avant ouverture",
+       "icon": "ClipboardCheck",
+       "ids": [
+        "M39-S03"
+       ]
+      },
+      {
+       "en": "Move a site to another system",
+       "fr": "Déplacer un site",
+       "icon": "Route",
+       "ids": [
+        "M39-S05"
+       ]
+      },
+      {
+       "en": "System settings",
+       "fr": "Paramètres des systèmes",
+       "icon": "SlidersHorizontal",
+       "ids": [
+        "M39-S06"
+       ]
+      },
+      {
+       "en": "System activity log",
+       "fr": "Journal d’activité du système",
+       "icon": "NotebookText",
+       "ids": [
+        "M40-S06"
+       ]
       }
      ]
     },
     {
      "en": null,
      "fr": null,
+     "gap": 6,
      "items": [
       {
        "en": "Reports",
@@ -11276,6 +11664,16 @@
        "area": "M25"
       },
       {
+       "en": "Dispatch assignment",
+       "fr": "Affectation",
+       "icon": "Route",
+       "ids": [
+        "M25-S03"
+       ],
+       "href": "/workforce/transport/dispatch-assignment",
+       "area": "M25"
+      },
+      {
        "en": "Trips and handover",
        "fr": "Trajets et remise",
        "icon": "Truck",
@@ -11749,6 +12147,20 @@
        ],
        "href": "/workforce/specialties/rehabilitation?role=specialist",
        "area": "M17"
+      },
+      {
+       "en": "Emergency",
+       "fr": "Urgences",
+       "icon": "Siren",
+       "href": "/workforce/emergency",
+       "area": "M03.emergency"
+      },
+      {
+       "en": "Transport requests",
+       "fr": "Demandes de transport",
+       "icon": "PhoneCall",
+       "href": "/workforce/transport/transport-requests",
+       "area": "M25.request"
       },
       {
        "en": "Reports",
@@ -12697,6 +13109,13 @@
        "area": "M31"
       },
       {
+       "en": "Patient portal",
+       "fr": "Portail patients",
+       "icon": "MessagesSquare",
+       "href": "/workforce/patient-portal/proxy-access-management",
+       "area": "M18.read"
+      },
+      {
        "en": "Reports",
        "fr": "Rapports",
        "icon": "ChartColumn",
@@ -13603,7 +14022,7 @@
        "fr": "Compte du directeur",
        "icon": "Wallet",
        "href": "/workforce/analytics/director?view=account",
-       "area": "M28"
+       "area": "gov.confirmEntry"
       },
       {
        "en": "Notifications",

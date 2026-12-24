@@ -109,3 +109,17 @@ test("staff accounts: the department name goes with the request, and the three s
   assert.equal(set.form.get("appr"), "HUMAN_RESOURCES");
   assert.equal(formBody(`/internal/workforce/staff-job-assignments/${id}/decision`, {commandId: id, approve: false, note: "Not in this service"}, me).form.get("note"), "Not in this service");
 });
+
+test("ending an access, a request, a privilege or a sign-in: one address each, always with a reason, and the person from the session", () => {
+  for (const [segments, limit] of [[["access", id, "end"], 500], [["access-requests", id, "end"], 500], [["privileges", id, "withdrawal"], 500], [["sign-ins", id, "end"], 300]]) {
+    const path = target("POST", segments);
+    assert.equal(path, "/internal/workforce/" + segments.join("/"));
+    assert.equal(target("GET", segments), null);
+    const made = formBody(path, {commandId: id, reason: "Left the hospital"}, me);
+    assert.deepEqual([made.form.get("actor_ref"), made.form.get("reason")], [me.adminId, "Left the hospital"]);
+    for (const reason of [undefined, "no", "x".repeat(limit + 1)]) assert.deepEqual(formBody(path, {commandId: id, reason}, me), {error: "reason_required"});
+  }
+  assert.equal(target("GET", ["people"]), "/internal/workforce/people");
+  assert.equal(target("GET", ["sign-ins"]), "/internal/workforce/sign-ins");
+  for (const wrong of [["access", "me", "end"], ["access", id, "withdrawal"], ["privileges", id, "end"], ["people", id, "end"]]) assert.equal(target("POST", wrong), null);
+});

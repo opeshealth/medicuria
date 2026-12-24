@@ -8,7 +8,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, CriticalAlert, ListRow } from '../../src/components';
 import { space } from '../../src/theme';
-import { KButton, KField, KMessage, KPanel, KScreen, useKit } from '../../src/g7/kit';
+import { KButton, KField, KMessage, KPanel, KScreen, useKit } from '../../src/console/kit';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { unanswered } from '../../src/api/intents';
 import { useKept } from '../../src/emergency/useKept';
@@ -20,14 +20,14 @@ const S = {
     eyebrow: 'Hospital', title: 'Emergency status', loading: 'Loading…', normal: 'The hospital is on normal status.',
     expected: (n: number) => `${n} casualties expected`, since: 'Since', change: 'Change the status', level: 'Status', kind: 'Type of incident',
     incident: 'Incident (what and where it happened)', location: 'Where casualties come from', casualties: 'Casualties expected', reason: 'Reason (at least 5 characters)',
-    declare: 'Declare', standDown: 'Stand down to normal', done: 'Status changed. It shows on phones where Medicuria is open. Call the teams you need.', history: 'Recent changes', noHistory: 'No change recorded yet.',
+    declare: 'Declare', standDown: 'Stand down', done: 'Status changed. It shows on phones where Medicuria is open. Call the teams you need.', history: 'Recent changes', noHistory: 'No change recorded yet.',
     readOnly: 'Only the hospital director or the medical director can change the status.',
   },
   fr: {
     eyebrow: 'Hôpital', title: 'État d’urgence', loading: 'Chargement…', normal: 'L’hôpital est en fonctionnement normal.',
     expected: (n: number) => `${n} victimes attendues`, since: 'Depuis', change: 'Modifier l’état', level: 'État', kind: 'Type d’incident',
     incident: 'Incident (quoi et où)', location: 'Provenance des victimes', casualties: 'Victimes attendues', reason: 'Motif (au moins 5 caractères)',
-    declare: 'Déclarer', standDown: 'Retour à la normale', done: 'État modifié. Il s’affiche sur les téléphones où Medicuria est ouvert. Appelez les équipes nécessaires.', history: 'Changements récents', noHistory: 'Aucun changement enregistré.',
+    declare: 'Déclarer', standDown: 'Lever l’alerte', done: 'État modifié. Il s’affiche sur les téléphones où Medicuria est ouvert. Appelez les équipes nécessaires.', history: 'Changements récents', noHistory: 'Aucun changement enregistré.',
     readOnly: 'Seuls le directeur de l’hôpital ou le directeur médical peuvent modifier l’état.',
   },
 };

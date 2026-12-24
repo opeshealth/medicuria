@@ -233,6 +233,9 @@ test("pages that take an identifier in their address only render behind a readab
   // 2026-12-22: a staff account request is opened from the notification by its reference; anything else is refused first.
   if(file==="apps/web/app/workforce/hr/accounts/[id]/page.tsx"){const src=read(file);
    assert.match(src,/if\(!\/\^\[a-f0-9-\]\{36\}\$\/i\.test\(id\)\)notFound\(\);/,file);assert.ok(src.indexOf("notFound();")<src.indexOf("return renderPeople("),file);continue;}
+  // 2026-12-24: the message about an incident links here by its reference. The page refuses anything else first, then only redirects.
+  if(file==="apps/web/app/workforce/incidents/[incidentId]/page.tsx"){const src=read(file);
+   assert.match(src,/if\(!UUID\.test\(incidentId\)\)notFound\(\);/,file);assert.ok(src.indexOf("notFound();")<src.lastIndexOf("redirect("),file);assert.doesNotMatch(src,/return\s*</,file);continue;}
   // 2026-12-19: the drawn work-area desks (0ffed1cb5, 7bbdb09d5: insurance, referrals, records, maintenance, mortuary, nutrition, support
   // clinics, transport, ward views) take a plain-word screen slug of their own register (plus reports, settings, help, notifications).
   // The page looks the slug up and refuses an unknown one with notFound() before the register renders; no screen code is ever a destination.

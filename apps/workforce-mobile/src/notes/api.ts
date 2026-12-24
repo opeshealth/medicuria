@@ -9,7 +9,7 @@
  * NoteActions has no amendment-reason field, so the reason is written as the first line of the amendment body.
  */
 import { idempotencyKey } from '../medicuria/gateway';
-import { encounterCommand, noteIndex, readNote, summary, type NoteIndexRow, type NoteRead } from '../g8/consultEncounter';
+import { encounterCommand, noteIndex, readNote, summary, type NoteIndexRow, type NoteRead } from '../doctor/consultEncounter';
 
 export type { NoteIndexRow, NoteRead };
 export const notesOf = noteIndex;
@@ -39,7 +39,7 @@ async function run(p: string, e: string, steps: (noteId: string) => [string, Rec
 /** Creates a draft with a title and body. Returns the new note id. */
 export const createNote = (p: string, e: string, title: string, body: string, entry?: string): Promise<string> =>
   run(p, e, (noteId) => [['note.create_draft', { noteId }], ['note.title_draft', { noteId, title }], ['note.write_draft', { noteId, body }]], entry);
-export const rewriteDraft = (p: string, e: string, noteId: string, body: string) => run(p, e, () => [['note.write_draft', { noteId, body }]]);
+
 export const requestReview = (p: string, e: string, noteId: string, reviewerId: string) => run(p, e, () => [['note.request_review', { noteId, reviewerId }]]);
 export const readyToSign = (p: string, e: string, noteId: string) => run(p, e, () => [['note.ready_to_sign', { noteId }]]);
 export const requestRevision = (p: string, e: string, noteId: string, comment: string, entry?: string) =>

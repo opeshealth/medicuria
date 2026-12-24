@@ -74,10 +74,7 @@ export async function orderResults(orderId: string): Promise<LabResultRow[]> {
 export async function orderReports(orderId: string): Promise<LabReport[]> {
   return (await mx.get<{ reports?: LabReport[] }>('clinical', `clinical/lab/orders/${seg(orderId)}/reports`)).reports ?? [];
 }
-/** POST /clinical/lab/reports/{id}/acknowledge {commandId, note?} (lab:order, patient in scope). */
-export async function acknowledgeLabReport(reportId: string): Promise<void> {
-  await acknowledge(`clinical/lab/reports/${seg(reportId)}/acknowledge`);
-}
+
 
 // ---- imaging (clinical-core ImagingHttpHandler)
 

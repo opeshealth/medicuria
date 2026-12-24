@@ -56,8 +56,8 @@ const REGS:Record<RegKey,Reg>={
    acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},...registerActs]}},
  settlement:{slug:"settlement",icon:Calculator,titleKey:"settlement.title",sub:["Worked out line by line from the figures entered.","Calculé ligne par ligne."],
   cols:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("State","État")],create:[{en:"New settlement",fr:"Nouveau solde",icon:Plus,kind:"p",form:"settlementNew"}],nc:"nc.settlement",
-  record:{en:"Final settlement calculation",fr:"Calcul du solde de tout compte",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("Leave days owed","Congés dus"),f("Notice pay","Préavis"),f("End of service pay","Indemnité de départ"),f("Advances still owed","Avances restantes"),f("To pay, before tax","À payer, avant impôt")],
-   acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Approve",fr:"Approuver",icon:Check,off:"nc.formOff" as const},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},...registerActs]}},
+  record:{en:"Final settlement calculation",fr:"Calcul du solde de tout compte",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("Leave days owed","Congés dus"),f("Notice pay","Préavis"),f("End of service pay","Indemnité de départ"),f("Advances still owed","Avances restantes"),f("To pay, before tax","À payer, avant impôt"),f("Paid","Payé")],
+   acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Approve",fr:"Approuver",icon:Check,off:"nc.formOff" as const},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},{en:"Record the payment",fr:"Enregistrer le paiement",icon:Check,kind:"p",form:"settlementPaid"},...registerActs]}},
  "bank-layouts":{slug:"bank-layouts",icon:Landmark,titleKey:"bank.title",sub:["Each bank gets its own columns and order.","Chaque banque a son format."],
   cols:[f("Bank","Banque"),f("Columns in order","Colonnes dans l’ordre"),f("Separator","Séparateur"),f("State","État")],create:[{en:"Add a bank",fr:"Ajouter",icon:Plus,kind:"p",form:"bankAdd"}],nc:"nc.bank",
   record:{en:"Bank file layout",fr:"Format de fichier bancaire",kind:"register",fields:[f("Bank","Banque"),f("Columns in order","Colonnes dans l’ordre"),f("Separator","Séparateur"),f("Tested with the bank","Testé avec la banque")],
@@ -126,7 +126,7 @@ export function NcRecord({reg,id}:{reg:RegKey;id:string}){
  };
  return <>
   <Crumb label={t(r.titleKey)} href={payHref(r.slug)} id={id==="layout"?"—":id}/>
-  <PayHead title={title} sub={t("nc.recordSub")} icon={rec.kind==="question"?CircleHelp:FileText} acts={<Acts>{rec.acts.map(a=>
+  <PayHead title={title} sub={t("nc.recordSub")} icon={rec.kind==="question"?CircleHelp:FileText} acts={<Acts>{rec.acts.filter(a=>a.form!=="settlementPaid"||lr?.status==="APPROVED"&&!lr.row?.paidOn).map(a=>
    <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} reason={a.off&&!(lr&&liveAct(reg,a.en,lr.status))?t(a.off):undefined}
     onClick={a.print?()=>prev.open({title,sections:paper(),warning:lr?undefined:t(r.nc)}):lr&&liveAct(reg,a.en,lr.status)?()=>void runAct(liveAct(reg,a.en,lr.status)!):a.form?()=>setForm(a.form!):undefined}/>)}</Acts>}/>
   {!lr&&<NotConnected reason={t(r.nc)}/>}

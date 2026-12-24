@@ -168,6 +168,7 @@ public final class LabResultService {
  static void tellWithdrawn(Connection c, LabKernel k, TrustedAccessContext a, UUID resultId, UUID orderId, UUID command) throws SQLException {
   UUID doctor = one(c, "SELECT ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
   k.outbox(c, a, "lab_notice", UUID.randomUUID(), 1, "lab.notice.result_withdrawn", command, Map.of("orderId", orderId.toString(), "resultId", resultId.toString(), "recipientId", doctor.toString()));
+  LabFollowers.also(c, k, a, orderId, "lab.notice.result_withdrawn", command, Map.of("orderId", orderId.toString(), "resultId", resultId.toString()));
  }
  static boolean alerted(Connection c, UUID resultId) throws SQLException {
   return one(c, "SELECT 1 FROM lab_critical_notifications WHERE result_id = ?", r -> 1, resultId) != null;

@@ -18,7 +18,7 @@ import org.medicuria.programmes.Db.Reply;
  * snapshot that is never changed) and the drawn state lives in programme_signoffs like the other drawn steps (V100). Only the drawn transitions are
  * taken (the database refuses any other); a second-person step needs the approve permission and another person than the maker unless the hospital
  * set register_single_person_verify; every step writes its audit and outbox event in the same transaction. A step is only taken on a row the page can
- * still read (the view is read again before the step). "Send" of the access report is held in PENDING_OWNER_APPROVAL and transmits nothing.
+ * still read (the view is read again before the step). The access report is made ready to send and is "sent" only when a person writes who sent it, when and how.
  * Outbox "Send again" proposes the redrive of the failed message (two-person: approved on the errors page, then re-queued through the outbox).
  * "Ask the stock office" also writes an audit and outbox event for the stock office (M22), with the commodity code, in the same transaction.
  */
@@ -47,14 +47,17 @@ public class KeyedSteps {
    r->"ALERT".equals(s(r.get("status")))?"ALERT":"OK",(k,a)->k.weekly(a))),
   Map.entry("reserve",new K("reserve",COV,"NEW",steps(st("a0","NEW","SENT",false,false),st("a1","SENT","OK",true,false),st("a2","SENT","REJECTED",true,false),st("a3","OK","CLOSED",true,false)),
    "items",r->s(r.get("id")),fixed("NEW"),(k,a)->k.views.preauthorisations(a))),
-  Map.entry("access",new K("access",COV,"NEW",steps(st("a0","NEW","PENDING",false,false),st("a1","PENDING",DrawnSteps.HELD,false,true),st("a2","SENT","DONE",true,false),st("a3","SENT","NEW",true,false)),
+  Map.entry("access",new K("access",COV,"NEW",steps(st("a0","NEW","PENDING",false,false),st("a1","PENDING",DrawnSteps.HELD,false,true),st(SentByHand.STEP,DrawnSteps.HELD,"SENT",false,false),st("a2","SENT","DONE",true,false),st("a3","SENT","NEW",true,false)),
    "items",r->s(r.get("period")),fixed("NEW"),(k,a)->k.reg.accessReport(a,12,null))),
   Map.entry("remit",new K("remit",FIN,"NEW",steps(st("a0","NEW","PENDING",false,false),st("a1","PENDING","DONE",false,true)),"items",r->s(r.get("id")),fixed("NEW"),(k,a)->k.cov.remittances(a,null))),
   Map.entry("costs",new K("costs",FIN,"ACTIVE",steps(st("a0","ACTIVE","ACTIVE",true,false)),"items",r->s(r.get("id")),fixed("ACTIVE"),(k,a)->k.cov.costCentres(a))),
   Map.entry("outbox",new K("outbox",OUT,"SENT",steps(st("a0","ALERT","SENT",true,false),st("a1","SENT","DONE",true,false)),"items",r->s(r.get("id")!=null?r.get("id"):r.get("eventId")),
    r->Set.of("failed","quarantined","FAILED","QUARANTINED","HELD").contains(s(r.get("state")))?"ALERT":"SENT",(k,a)->k.x.outbox(a,null,null,null,null,null,0,100))));
 
- public record KeyedStep(String key,Long expectedVersion,String reason){}
+ /** sentBy, sentOn (yyyy-mm-dd) and sentWay belong to the step "sent" only. */
+ public record KeyedStep(String key,Long expectedVersion,String reason,String sentBy,String sentOn,String sentWay){
+  KeyedStep(String key,Long expectedVersion,String reason){this(key,expectedVersion,reason,null,null,null);}
+ }
 
  private final Db db;
  @Autowired @Lazy OwnerViews views;
@@ -85,9 +88,10 @@ public class KeyedSteps {
   db.scoped(a,()->{
    for(var r:l){
     String key=k.key().apply(r);r.put("drawnKey",key);
-    var o=db.rows("SELECT o.id,o.status,o.version,k.id AS record_id FROM "+S+"programme_keyed_records k LEFT JOIN "+S+"programme_signoffs o ON o.screen=k.screen AND o.record_id=k.id WHERE k.screen=? AND k.record_key=?",screen,key);
+    var o=db.rows("SELECT o.id,o.status,o.version,o.sent_by,o.sent_on,o.sent_way,k.id AS record_id FROM "+S+"programme_keyed_records k LEFT JOIN "+S+"programme_signoffs o ON o.screen=k.screen AND o.record_id=k.id WHERE k.screen=? AND k.record_key=?",screen,key);
     if(o.isEmpty()){r.put("drawnStatus",k.startOf().apply(r));r.put("drawnVersion",0L);}
-    else{var x=o.getFirst();r.put("drawnId",s(x.get("recordId")));r.put("drawnStatus",x.get("status")==null?k.startOf().apply(r):x.get("status"));r.put("drawnVersion",x.get("version")==null?0L:x.get("version"));}
+    else{var x=o.getFirst();r.put("drawnId",s(x.get("recordId")));r.put("drawnStatus",x.get("status")==null?k.startOf().apply(r):x.get("status"));r.put("drawnVersion",x.get("version")==null?0L:x.get("version"));
+     r.put("drawnSentBy",x.get("sentBy"));r.put("drawnSentOn",x.get("sentOn"));r.put("drawnSentWay",x.get("sentWay"));}
    }
    return Boolean.TRUE;
   });
@@ -102,6 +106,7 @@ public class KeyedSteps {
   if(q==null||q.expectedVersion()==null)throw new Violation("invalid_field",List.of("expectedVersion"));
   if(q.key()==null||q.key().isBlank()||q.key().length()>200)throw new Violation("invalid_field",List.of("key"));
   String why=st.reason()?reason(q.reason()):q.reason()==null||q.reason().isBlank()?null:reason(q.reason());
+  SentByHand sent=SentByHand.of(stepId,q.sentBy(),q.sentOn(),q.sentWay());
   // The row must still be on the page: read the owner's view again (outside the command transaction, as the page does).
   var row=rows(k,k.view().apply(this,a)).stream().filter(r->q.key().equals(k.key().apply(r))).findFirst().orElseThrow(()->new Violation("not_found"));
   String start=k.startOf().apply(row);
@@ -130,12 +135,12 @@ public class KeyedSteps {
     var o=cur.getFirst();signoff=UUID.fromString(s(o.get("id")));
     boolean single=Boolean.TRUE.equals(o.get("singlePersonAllowed"));
     if(st.second()&&!single&&a.id().toString().equals(s(o.get("makerBy"))))throw new Violation("second_person_required");
-    db.jdbc.update("UPDATE "+S+"programme_signoffs SET status=?,verified_by=COALESCE(?,verified_by),last_step=?,last_reason=?,last_by=?,last_at=clock_timestamp(),version=version+1 WHERE id=?",
-     st.to(),st.second()?a.id():null,stepId,why,a.id(),signoff);
+    db.jdbc.update("UPDATE "+S+"programme_signoffs SET status=?,verified_by=COALESCE(?,verified_by),last_step=?,last_reason=?,last_by=?,last_at=clock_timestamp(),version=version+1"+SentByHand.COLUMNS+" WHERE id=?",
+     DrawnSteps.args(Arrays.asList(st.to(),st.second()?a.id():null,stepId,why,a.id()),SentByHand.columns(sent,st.to()),signoff));
    }
    db.jdbc.update("INSERT INTO "+S+"programme_register_steps(id,cell_id,facility_id,register,record_id,step,from_status,to_status,reason,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),screen,id,stepId,from,st.to(),why,a.id(),cmd);
-   db.audit(a,cmd,"DRAWN_SIGNOFF",id,"STEP_"+stepId.toUpperCase(Locale.ROOT),from,st.to(),version+1,m("screen",screen));
+   db.audit(a,cmd,"DRAWN_SIGNOFF",id,"STEP_"+stepId.toUpperCase(Locale.ROOT),from,st.to(),version+1,SentByHand.details(sent,m("screen",screen)));
    if("outbox".equals(screen)&&"a0".equals(stepId)){
     // "Send again" proposes the redrive of the failed message on its open exchange exception (Exchange.resolve PROPOSE REDRIVE). A second person
     // approves it on the errors page, which re-queues the message through the outbox; a payload is never edited.

@@ -1,0 +1,68 @@
+package org.medicuria.hr;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import org.medicuria.hr.domain.Domain.Actor;
+
+/**
+ * Tells the person who asked that their request is decided, and whoever may decide it that it waits. The notice is a row written in the
+ * transaction of the step (V1547, V1548) and sent later by {@link DecisionNoticeWorker}. It names the matter and the answer; the amount, the
+ * reason and the names of people are read on the page itself.
+ */
+final class DecisionNotices {
+ private DecisionNotices(){}
+ private static final DateTimeFormatter DAY=DateTimeFormatter.ofPattern("dd/MM/yyyy");
+ /** What was decided, in both languages, as it stands in front of "approved" or "refused"; {@code feminine} is for the French ending. */
+ record Matter(String en,String fr,boolean feminine){}
+ static final Matter HEADCOUNT=new Matter("Number of posts","Effectif d’un poste",false),RUN=new Matter("Payroll run","Paie",true),
+  HELD_PAY=new Matter("Pay held for another approver","Paie en attente d’un autre approbateur",true),
+  HEAD=new Matter("Head of department","Chef de service",false),ASSISTANT=new Matter("Assistant head of department","Adjoint au chef de service",false),
+  STAFF_CHANGE=new Matter("Change of a staff file","Changement d’un dossier du personnel",false),CONTRACT=new Matter("Contract","Contrat",false),
+  CONTRACT_END=new Matter("End of contract","Fin de contrat",true),UNIT_CLOSE=new Matter("Closing of a unit","Fermeture d’un service",true);
+ /** The jobs that hold the deciding rights. The notification service finds who holds a job now, and a hospital can name other jobs there. */
+ enum Job{
+  DIRECTOR("JOB_HOSPITAL_DIRECTOR"),HR("JOB_HR_OFFICER"),PAYROLL("JOB_PAYROLL_OFFICER"),ADMINISTRATOR("JOB_IT_ADMINISTRATOR");
+  final String code;Job(String code){this.code=code;}
+ }
+ /** The records of the register that the hospital decides through a request (DecisionRules); the other lists show their own state. */
+ static final Map<String,Matter> RECORDS=Map.of("vacancies",new Matter("Vacancy","Offre d’emploi",true),"establishment",new Matter("Request for posts","Demande de postes",true),
+  "workforce-plan",new Matter("Staffing plan","Plan d’effectifs",false),"offers",new Matter("Job offer","Proposition d’embauche",true));
+ static Matter leave(Object from,Object to){
+  String a=DAY.format(LocalDate.parse(String.valueOf(from))),b=DAY.format(LocalDate.parse(String.valueOf(to)));
+  return new Matter("Leave from "+a+" to "+b,"Congé du "+a+" au "+b,false);
+ }
+
+ /** One notice for each person, never for the one who decided. A person without a sign-in (null) is left out. */
+ static void tell(Db db,Actor a,UUID cmd,Matter what,boolean approved,String link,Object... people){
+  String title=what.en()+(approved?": approved":": refused")+" / "+what.fr()+(approved?" : approuvé":" : refusé")+(what.feminine()?"e":"");
+  String body=(approved?"Your request was approved.":"Your request was refused. Open the page to read the reason.")+"\n"+
+   (approved?"Votre demande a été approuvée.":"Votre demande a été refusée. Ouvrez la page pour lire le motif.");
+  for(Object p:new LinkedHashSet<>(Arrays.asList(people)))if(p!=null&&!p.equals(a.id()))write(db,a,cmd,(UUID)p,null,title,body,link);
+ }
+ /** Tells the jobs that may decide it that something waits. The director decides on the approvals page, everybody else on the given page. */
+ static void ask(Db db,Actor a,UUID cmd,Matter what,String link,Collection<Job> jobs){
+  for(Job j:jobs)write(db,a,cmd,null,j,"Waits for your decision: "+what.en()+" / Attend votre décision : "+what.fr(),
+   "Somebody asked for this. Open the page to read it and decide.\nQuelqu’un a fait cette demande. Ouvrez la page pour la lire et décider.",j==Job.DIRECTOR?"/workforce/hr/approval":link);
+ }
+ /** After a transfer: what the person may open is decided in Administration, never by HR, so the administrators are asked to look at it. */
+ static void checkJob(Db db,Actor a,UUID cmd,Object staffNumber){
+  write(db,a,cmd,null,Job.ADMINISTRATOR,"Check this person’s job: "+staffNumber+" / Vérifiez la fonction de cette personne : "+staffNumber,
+   "This person moved to another department or post. Their sign-in still has the rights of the earlier job. Check the job on Staff accounts.\n"
+   +"Cette personne a changé de service ou de poste. Sa connexion garde les droits de l’ancienne fonction. Vérifiez la fonction dans Comptes du personnel.","/workforce/staff-accounts");
+ }
+ /** Tells the person that their approved leave was ended early; lastDay is null when the whole leave was cancelled. */
+ static void leaveEnded(Db db,Actor a,UUID cmd,Object from,Object to,LocalDate lastDay,Object person){
+  if(person==null||person.equals(a.id()))return;
+  Matter leave=leave(from,to);
+  write(db,a,cmd,(UUID)person,null,leave.en()+(lastDay==null?": cancelled":": ends on "+DAY.format(lastDay))+" / "+leave.fr()+(lastDay==null?" : annulé":" : se termine le "+DAY.format(lastDay)),
+   "The days you did not take are yours again. Open the page to read the reason.\nLes jours non pris vous sont rendus. Ouvrez la page pour lire le motif.","/workforce/my-profile");
+ }
+ private static void write(Db db,Actor a,UUID cmd,UUID person,Job job,String title,String body,String link){
+  // the same command, receiver and matter always give the same id, which is also the command id at the notification service
+  UUID id=UUID.nameUUIDFromBytes((cmd+"|notice|"+(person==null?job.code:person)+"|"+title).getBytes(StandardCharsets.UTF_8));
+  db.jdbc.update("INSERT INTO medicuria_hr.decision_notices(id,cell_id,facility_id,recipient,recipient_job,decided_by,title,body,link) VALUES (?,?,?,?,?,?,?,?,?)",
+   id,a.cell(),a.facility(),person,job==null?null:job.code,a.id(),title,body,link);
+ }
+}

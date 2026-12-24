@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { app, ctx, hospital, KEY } from './bench.mjs';
 
 const { SCREENS } = await app('src/drawn/wire/doctor.ts');
-const { settleDiagnoses } = await app('src/g8/consultEncounter.ts');
+const { settleDiagnoses } = await app('src/doctor/consultEncounter.ts');
 const P1 = '11111111-1111-4111-8111-111111111111', E1 = '22222222-2222-4222-8222-222222222222', X = '33333333-3333-4333-8333-333333333333';
 const D1 = '44444444-4444-4444-8444-444444444444', D2 = '55555555-5555-4555-8555-555555555555', D3 = '66666666-6666-4666-8666-666666666666';
 const c = ctx('doctor'), source = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -126,7 +126,7 @@ test('death report: whether a colleague was there is sent as words, as the servi
 
 // ---- the note the consultation writes in
 
-const { draftNote } = await app('src/g8/consultEncounter.ts');
+const { draftNote } = await app('src/doctor/consultEncounter.ts');
 const { setStaffSession } = await app('src/shell/session.ts');
 const N = (n) => `${String(n).repeat(8)}-7777-4777-8777-777777777777`, notesAt = `clinical/clinical/patients/${P1}/encounters/${E1}`;
 const notes = (...list) => { setStaffSession('doctor', 'Test', 'doc-1', 'jobdoctor'); return hospital({ [`GET ${notesAt}/note-index`]: { notes: list.map((n) => ({ id: n.id, status: n.status ?? 'DRAFT', title: null, confidential: false, parent: null })) },
@@ -150,7 +150,7 @@ test('with two own drafts, the one with sections is opened, not the untouched on
   notes({ id: N(1), sections: { plan: 'mine' } }, { id: N(9) });
   assert.equal((await draftNote(P1, E1)).id, N(1));
 });
-const { requestAdmission } = await app('src/g8/consultEncounter.ts');
+const { requestAdmission } = await app('src/doctor/consultEncounter.ts');
 const W = '88888888-8888-4888-8888-888888888888';
 test('an admission from the consultation names the ward to the bed service, and a retry does not ask twice', async () => {
   const cmd = `POST ${notesAt}/commands`, adt = `POST clinical/clinical/adt/encounters/${E1}/admission-request`;
@@ -166,8 +166,8 @@ test('an admission from the consultation names the ward to the bed service, and 
 
 // ---- what the doctor sees of the triage, and starting from the queue
 
-const { getVisit } = await app('src/g8/api.ts');
-const { fromObservations, vitalFlag } = await app('src/g8/vitals.ts');
+const { getVisit } = await app('src/doctor/api.ts');
+const { fromObservations, vitalFlag } = await app('src/doctor/vitals.ts');
 const { setRequestLanguage } = await app('src/api/client.ts');
 const TRIAGE = `GET clinical/triage/consultation-queue/${X}/triage`;
 const taken = (code, value, unit, takenAt = '2026-12-24T08:00:00Z') => ({ code, value, unit, takenAt });
@@ -191,10 +191,10 @@ test('the priority of the patient is in the language of the reader', async () =>
   const q = { entries: [{ ...line.entries[0], priorityCode: 'RED', priorityLabelEn: 'Emergency', priorityLabelFr: 'Urgence vitale' }] };
   hospital({ 'GET clinical/triage/consultation-queue': q });
   try { setRequestLanguage('fr'); assert.equal((await getVisit(X)).acuity.label, 'Urgence vitale'); } finally { setRequestLanguage('en'); }
-  assert.match(source('src/g8/patientView.tsx'), /acuityInWords\(acuity\)/); assert.doesNotMatch(source('src/g8/patientView.tsx'), /acuity\.toUpperCase\(\)/);
+  assert.match(source('src/doctor/patientView.tsx'), /acuityInWords\(acuity\)/); assert.doesNotMatch(source('src/doctor/patientView.tsx'), /acuity\.toUpperCase\(\)/);
 });
 
-const { beginOrContinue, startWords } = await app('src/g8/queueStart.ts');
+const { beginOrContinue, startWords } = await app('src/doctor/queueStart.ts');
 const { ApiError } = await app('src/api/client.ts');
 test('a patient already in consultation is opened again, not started a second time', async () => {
   const calls = hospital({});
@@ -210,7 +210,7 @@ test('a refused start says why', () => {
   assert.doesNotMatch(startWords(new ApiError(503, 'x', {}), 'fr'), /_/);
 });
 test('the queue page offers no attendance button that the hospital cannot take, and my results name the patient', () => {
-  assert.match(source('app/(staff)/doctor-queue.tsx'), /USE_MOCKS && data/);
+  assert.doesNotMatch(source('app/(staff)/doctor-queue.tsx'), /setSeat\(|toggleSeat/);
   const s = source('app/(staff)/my-results.tsx');
   assert.doesNotMatch(s, /id\.slice\(0, 8\)/); assert.match(s, /usePatientNumbers\(/);
 });

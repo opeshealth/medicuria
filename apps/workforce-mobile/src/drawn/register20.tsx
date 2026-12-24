@@ -86,6 +86,7 @@ function Input({ label, value, onChange, multiline, secure, numeric }: { label: 
   );
 }
 
+/** One choice among a few. */
 function Pick({ label, options, value, onChange, lang }: { label: string; options: string[]; value: number; onChange: (i: number) => void; lang: Lang }) {
   const { palette } = useA11y();
   return (
@@ -173,6 +174,7 @@ function ActionBlock({ a, lang, id, row, onDone }: { a: A; lang: Lang; id: strin
   );
 }
 
+/** The form for a new line of the register. */
 function CreateForm({ r, id, lang, onDone }: { r: Reg; id: string; lang: Lang; onDone: () => void }) {
   const fr = lang === 'fr';
   const fields = r.createFields ?? [];
@@ -213,6 +215,7 @@ function CreateForm({ r, id, lang, onDone }: { r: Reg; id: string; lang: Lang; o
   );
 }
 
+/** One register page of drawing 20. */
 export function Register20Page({ id }: { id: string }) {
   const { language, palette } = useA11y();
   const router = useRouter();

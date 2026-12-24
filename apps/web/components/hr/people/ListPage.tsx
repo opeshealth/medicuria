@@ -5,14 +5,15 @@ import {useRouter} from "next/navigation";
 import {useMemo,useState} from "react";
 import {areaOf,col,columnsOf,filtersOf,hasStaff,pick,statusOf,URGENCY} from "../../../lib/hr/people/model";
 import {HR_PATH} from "../../../lib/hr/people/routes";
-import {isConnected} from "../../../lib/hr/people/source";
+import {isConnected,RECORD_KINDS} from "../../../lib/hr/people/source";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {DwBar,DwCard,DwChips,DwEmpty,DwHead,DwPages,DwSelect,DwTable,DwWho} from "../dw/Dw";
 import {Bars,Btn,Crumb,NotConnected,Pill} from "./blocks";
-import {createSpec} from "./forms";
+import {createSpec,ownReport} from "./forms";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
 import {cellValue,exportCsv,statusLabel,useOrg,useRows} from "./lists";
+import {M24} from "../ui";
 import {WorkByJobSetting} from "../../signing/WorkByJobSetting";
 import styles from "./people.module.css";
 
@@ -33,7 +34,9 @@ function Inner({listKey}:{listKey:string}){
  const [tab,setTab]=useState("All");const [q,setQ]=useState("");const [f1,setF1]=useState("");const [f2,setF2]=useState("");const [sort,setSort]=useState("urgent");const [page,setPage]=useState(0);
  const cols=columnsOf(c),filters=filtersOf(c),who=hasStaff(c);
  const area=areaOf(listKey);
- const canCreate=c.create.includes(role);
+ // A record of the staff register is entered with the right to staff files; people raise their own requests from their own pages.
+ // Everybody can report their own blood exposure or accident.
+ const canCreate=ownReport(listKey,role)||c.create.includes(role)&&(role==="self"||!(RECORD_KINDS as readonly string[]).includes(listKey)||p.caps.can(M24.staffManage)!==false);
  const open=()=>p.openForm(createSpec(c,{lang,t,role,openForm:p.openForm,say:p.say},{onDone:data.reload}));
  const view=useMemo(()=>{
   const lc=q.trim().toLowerCase();

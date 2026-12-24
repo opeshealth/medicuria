@@ -25,7 +25,7 @@ type AllergyText = typeof en;
 const fr: AllergyText = {
   reconFail: 'Les vérifications de la liste n’ont pas pu être chargées.', title: 'Allergies', loading: 'Lecture du dossier d’allergies…', retry: 'Réessayer', none: 'Aucune allergie enregistrée.',
   NOT_ASSESSED: 'Les allergies n’ont pas été évaluées.', NO_KNOWN_ALLERGIES: 'Aucune allergie connue (enregistré).', UNKNOWN: 'Statut allergique inconnu (enregistré avec un motif).', HAS_ALLERGIES: 'Allergies enregistrées.',
-  record: 'Enregistrer une allergie', correct: 'Corriger', reconcile: 'Rapprocher la liste', noKnown: 'Aucune allergie connue', unknown: 'Statut inconnu', cancel: 'Fermer', save: 'Enregistrer',
+  record: 'Ajouter', correct: 'Corriger', reconcile: 'Rapprocher la liste', noKnown: 'Aucune allergie connue', unknown: 'Statut inconnu', cancel: 'Fermer', save: 'Enregistrer',
   substance: 'Substance (telle que nommée par le patient ou le dossier)', type: 'Type', category: 'Catégorie', criticality: 'Criticité', verification: 'Vérification', clinical: 'Statut clinique',
   source: 'Source', reason: 'Motif', reasonNeeded: 'Choisissez un motif.', substanceNeeded: 'Indiquez la substance.', saved: 'Enregistré.', replay: 'Déjà enregistré.',
   correcting: 'Correction de', coded: 'Substance codée : le code est conservé.', disposition: 'Décision pour chaque entrée', context: 'Moment', declared: 'Statut allergique après revue',

@@ -127,6 +127,16 @@ final class WardRoundPgIntegrationTest {
   var calm=ward(f,nurse).record(nurse,UUID.randomUUID(),stay.encounter(),"WOUND",at,json(wound("YELLOW_GREEN",7)),f.now);
   assertEquals(false,calm.body().get("worrying"));assertEquals(List.of(),calm.body().get("reasons"));
   assertEquals(1,f.count("SELECT settings_version FROM nursing_ward_check_entries WHERE entry_id=?::uuid",calm.body().get("entryId")));
+  // the next person reads both back, newest first, with their answers; only with the reading right, and only in this facility
+  var list=ward(f,f.who(WARD)).entries(f.who(WARD),stay.encounter());
+  @SuppressWarnings("unchecked") var items=(List<Map<String,Object>>)list.get("items");
+  assertEquals(2,items.size());assertEquals(false,list.get("truncated"));
+  assertEquals(Set.of(first.body().get("entryId"),calm.body().get("entryId")),Set.of(items.get(0).get("entryId"),items.get(1).get("entryId")));
+  assertEquals("WOUND",items.get(0).get("kind"));assertEquals(json(wound("YELLOW_GREEN",7)),items.get(0).get("answers"));
+  var noRight=f.who(Set.of("bed:read"));
+  NursingFixture.refused("permission_denied",()->ward(f,noRight).entries(noRight,stay.encounter()));
+  var away=f.who(f.tenant,f.fac2,WARD);
+  NursingFixture.refused("encounter_not_in_bed",()->ward(f,away).entries(away,stay.encounter()));
   // another facility still has the install defaults (settings are per facility, isolated by row-level security)
   var other=f.who(f.tenant,f.fac2,WARD);
   assertEquals(0L,ward(f,other).settings(other).get("version"));

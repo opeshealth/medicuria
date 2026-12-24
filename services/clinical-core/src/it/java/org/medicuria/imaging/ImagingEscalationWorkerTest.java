@@ -33,4 +33,17 @@ final class ImagingEscalationWorkerTest {
   assertEquals(nurse.toString(),ward.get("recipientRef"));assertEquals("/workforce/radiology/imaging-requests",ward.get("link"));assertNotEquals(ready.get("commandId"),ward.get("commandId"));
   assertEquals(ward,ImagingAlertRelay.wardMessage(ready,event,nurse,true),"a retry sends the same command");
  }
+ @Test void aReturnedOrRefusedExaminationIsToldToTheDoctorWhoAskedAndAnApprovalIsNot(){
+  UUID event=UUID.randomUUID();
+  assertTrue(ImagingAlertRelay.refusal(ImagingAlertRelay.RETURNED,Map.of("reasonCode","UNCLEAR_INDICATION")));
+  assertTrue(ImagingAlertRelay.refusal(ImagingAlertRelay.REVIEWED,Map.of("decision","DECLINED")));
+  assertTrue(ImagingAlertRelay.refusal(ImagingAlertRelay.ARRIVAL_REVIEWED,Map.of("decision","DECLINED")));
+  assertFalse(ImagingAlertRelay.refusal(ImagingAlertRelay.REVIEWED,Map.of("decision","APPROVED")));
+  assertFalse(ImagingAlertRelay.refusal(ImagingAlertRelay.ARRIVAL_REVIEWED,Map.of("decision","CLEARED")));
+  for(String type:List.of(ImagingAlertRelay.RETURNED,ImagingAlertRelay.REVIEWED,ImagingAlertRelay.ARRIVAL_REVIEWED)){
+   var told=ImagingAlertRelay.message(event,type,Map.of("requestingClinicianId",actor.toString(),"reasonCode","UNCLEAR_INDICATION"));
+   assertEquals(actor.toString(),told.get("recipientRef"));assertEquals(event.toString(),told.get("commandId"),"a retry sends the same command");
+   assertFalse((told.get("title")+" "+told.get("body")).contains("UNCLEAR"),"the reason is read on the request, where the permissions apply");
+  }
+ }
 }

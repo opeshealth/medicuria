@@ -2,8 +2,8 @@
  {
   "key": "pay_day_of_month",
   "module": "M24",
-  "labelEn": "Day of the month salaries are paid",
-  "labelFr": "Jour du mois où les salaires sont payés",
+  "labelEn": "Day of the month salaries are paid (not in use yet)",
+  "labelFr": "Jour du mois où les salaires sont payés (pas encore utilisé)",
   "type": "INTEGER",
   "default": 28,
   "min": 1,
@@ -21,8 +21,8 @@
  {
   "key": "payroll_cutoff_day",
   "module": "M24",
-  "labelEn": "Last day of the month on which changes are taken into that month's pay",
-  "labelFr": "Dernier jour du mois où les changements entrent dans la paie du mois",
+  "labelEn": "Last day of the month on which changes are taken into that month's pay (not in use yet)",
+  "labelFr": "Dernier jour du mois où les changements entrent dans la paie du mois (pas encore utilisé)",
   "type": "INTEGER",
   "default": 20,
   "min": 1,
@@ -40,8 +40,8 @@
  {
   "key": "thirteenth_month_enabled",
   "module": "M24",
-  "labelEn": "Pay a 13th month (1 = yes, 0 = no)",
-  "labelFr": "Verser un 13e mois (1 = oui, 0 = non)",
+  "labelEn": "Pay a 13th month (1 = yes, 0 = no) (not in use yet)",
+  "labelFr": "Verser un 13e mois (1 = oui, 0 = non) (pas encore utilisé)",
   "type": "INTEGER",
   "default": 0,
   "min": 0,

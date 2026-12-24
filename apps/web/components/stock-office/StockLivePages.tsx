@@ -9,7 +9,7 @@
 import {useStaffNames} from "../notes/use-staff-names";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
-import {ArrowRight,Check,ClipboardList,Eye,FilePlus,Flag,Printer,Snowflake,Trash2,X} from "lucide-react";
+import {ArrowRight,Check,ClipboardList,Eye,FilePlus,Flag,Printer,Snowflake,Trash2} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {commandOnce} from "../../lib/operations/command-once";
@@ -69,13 +69,13 @@ const W={
   dir:{INCREASE:"+",DECREASE:"−"},open:"Open",notBuilt:"Not available yet.",noRead:"This list could not be read. This does not mean it is empty.",
   denied:"Your job does not include this list.",off:"Stores is not switched on for this hospital.",login:"Sign in again to continue.",
   partial:"Not available yet.",days:(n:number)=>n<0?`${-n} days ago`:`in ${n} days`,today:"Today this work is done on: ",
-  useFirst:"Use first",dispose:"Dispose",approve:"Approve",reject:"Reject",createReq:"Create requisition",reqCreated:"Requisition created.",print:"Print",buckets:(a:number,b:number,c:number)=>`Expiring within 30d: ${a} · 90d: ${b} · 180d: ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recount needed on variance",
+  useFirst:"Use first",dispose:"Dispose",approve:"Approve",reject:"Reject",createReq:"Create requisition",reqCreated:"Draft requisition created: open it under Purchase requisitions, complete it and send it.",print:"Print",buckets:(a:number,b:number,c:number)=>`Expiring within 30d: ${a} · 90d: ${b} · 180d: ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recount needed on variance",
   search:"Search this list",reasons:{DAMAGED:"Damaged",EXPIRED_WRITE_OFF:"Expired write-off",LOST:"Lost",FOUND:"Found",DATA_CORRECTION:"Data correction",COUNT_VARIANCE:"Count variance"} as Record<string,string>},
  fr:{status:{EXPIRED:"Périmé",EXPIRING:"Bientôt périmé",PENDING:"En attente",APPROVED:"Approuvé",REJECTED:"Refusé",COUNT_WAITING:"En attente d’approbation",BELOW:"Au seuil de commande ou en dessous"},
   dir:{INCREASE:"+",DECREASE:"−"},open:"Ouvrir",notBuilt:"Pas encore disponible : aucun service n’enregistre cette étape.",noRead:"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
   denied:"Votre fonction ne donne pas accès à cette liste.",off:"Le magasin n’est pas activé pour cet hôpital.",login:"Reconnectez-vous pour continuer.",
   partial:"Pas encore disponible : le service du magasin ne donne pas cette vue.",days:(n:number)=>n<0?`il y a ${-n} jours`:`dans ${n} jours`,today:"Aujourd’hui, ce travail se fait sur : ",
-  useFirst:"À utiliser en premier",dispose:"Détruire",approve:"Approuver",reject:"Refuser",createReq:"Créer la demande d’achat",reqCreated:"Demande d’achat créée.",print:"Imprimer",buckets:(a:number,b:number,c:number)=>`Expire sous 30 j : ${a} · 90 j : ${b} · 180 j : ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recomptage requis en cas d’écart",
+  useFirst:"À utiliser en premier",dispose:"Détruire",approve:"Approuver",reject:"Refuser",createReq:"Créer la demande d’achat",reqCreated:"Brouillon de demande d’achat créé : ouvrez-le dans Demandes d’achat, complétez-le et envoyez-le.",print:"Imprimer",buckets:(a:number,b:number,c:number)=>`Expire sous 30 j : ${a} · 90 j : ${b} · 180 j : ${c}`,ven:(v:string)=>`VEN ${v}`,recount:"Recomptage requis en cas d’écart",
   search:"Rechercher dans cette liste",reasons:{DAMAGED:"Abîmé",EXPIRED_WRITE_OFF:"Mise au rebut pour péremption",LOST:"Perdu",FOUND:"Retrouvé",DATA_CORRECTION:"Correction de saisie",COUNT_VARIANCE:"Écart d’inventaire"} as Record<string,string>},
 };
 type Words=(typeof W)["en"];
@@ -93,7 +93,7 @@ function chipOf(page:LivePage,r:Row):number[]{
 const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],adjustments:[0,1,3,4],"stock-counts":[0,2]};
 
 // quick: setting stock_show_batch_quick_actions ("Use first" and "Dispose" on batch rows), shown as shipped.
-type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;createReq:(r:Row)=>void;busy:boolean;quick?:boolean};
+type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;/** A refusal needs its reason: it goes through the drawn form. */lang:Lang;reload:()=>void;createReq:(r:Row)=>void;busy:boolean;quick?:boolean};
 /** The cells of one row on each page. */
 function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNode[]{
  const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}><Eye aria-hidden="true"/>{w.open}</Link>;
@@ -110,9 +110,9 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
   case "adjustments":{const st=str(r.state);const reason=str(r.reasonCode);
    return [<span key="a"><b>{stockRecordName(r,timeOf(r))}</b><small className={css.sub}>{[str(r.recordNo)?timeOf(r):"",str(r.askedBy)].filter(Boolean).join(" · ")}</small></span>,
     <span key="i">{str(r.lot)}<small className={css.sub}>{str(r.bin)}</small></span>,(w.dir[str(r.direction) as "INCREASE"]??"")+(num(r.quantity)??"—"),
-    w.reasons[reason]??reason,<span key="s" className={cx(css.opill,st==="APPROVED"?css.ok:st==="REJECTED"?css.urg:css.warn)}>{w.status[st as "PENDING"]??st}</span>,
+    w.reasons[reason]??reason,<span key="s" className={cx(css.opill,st==="APPROVED"?css.ok:st==="REJECTED"?css.urg:css.warn)}>{w.status[st as "PENDING"]??st}{str(r.reviewNote)&&<small className={css.sub}>{str(r.reviewNote)}</small>}</span>,
     <span key="a" className={css.actions}>{open}<Link key="p" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/adjustments/"+str(r.adjustmentId)+"/print"}><Printer aria-hidden="true"/>{w.print}</Link>{st==="PENDING"&&<><button type="button" className={cx("button-primary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,true)}>{w.approve}</button>
-     <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={acts.busy} onClick={()=>acts.decide(r,false)}><X aria-hidden="true"/>{w.reject}</button></>}</span>];}
+     <StockFormButton page="adjustments" id="adjno" lang={acts.lang} label={w.reject} row={r} refText={stockRecordName(r,timeOf(r))} onSaved={acts.reload}/></>}</span>];}
   case "stock-counts":return [<span key="c"><b>{stockRecordName(r,timeOf(r))}</b><small className={css.sub}>{[str(r.recordNo)?timeOf(r):"",str(r.askedBy)].filter(Boolean).join(" · ")}</small></span>,
    <span key="w">{str(r.title)||"—"}<small className={css.sub}>{str(r.lot)}</small></span>,str(r.bin)||"—",1,<span key="s" className={cx(css.opill,css.warn)}>{w.status.COUNT_WAITING}</span>,open];
  }
@@ -155,7 +155,7 @@ export function StockLivePage({page}:{page:LivePage}){
     fields:{title:`Reorder ${str(r.sku)} ${str(r.title)}${suggested>0?` × ${suggested}`:""} `,description:lang==="fr"?`Réapprovisionnement depuis le seuil : ${str(r.title)}`:`Reorder point suggestion: ${str(r.title)}`}});
    setDone(`${w.reqCreated} ${created.number??created.reference??created.id}`);
   }),
-  busy};
+  busy,lang,reload:load};
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  const staff=useStaffNames();
@@ -182,7 +182,7 @@ export function StockLivePage({page}:{page:LivePage}){
      rows.filter(r=>{const d=num(r.daysToExpiry);return d!==null&&d>=0&&d<=180;}).length):null;
  const failed=data.state==="failed"?data:null;
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?HEAD_FORM[page]?<StockFormButton page={page} id={HEAD_FORM[page]!} lang={lang} label={spec.actions[0]} primary onSaved={load}/>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?HEAD_FORM[page]?<>{page==="stock-counts"&&<StockFormButton page={page} id="docount" lang={lang} label={lang==="fr"?"Compter le stock":"Count stock"} title={lang==="fr"?"Compter le stock":"Count stock"} onSaved={load}/>}<StockFormButton page={page} id={HEAD_FORM[page]!} lang={lang} label={spec.actions[0]} primary onSaved={load}/></>
    :<StockListPreview label={spec.actions[0]} title={spec.title} lang={lang} cols={cols.filter(c=>c!=="")} rows={shown.map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:cells(page,r,w,href,rowActs)}))}/>:undefined}/>
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
   {done&&<p className={css.line} role="status">{done}</p>}
@@ -214,7 +214,8 @@ export function StockLivePage({page}:{page:LivePage}){
    <Table caption={l.title??spec.title} cols={l.cols} rows={[]}/><Empty>{w.partial}</Empty></section>)}
   {existing&&display("stock_show_other_screen_links")&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
   <StockFormBar page={page} lang={lang} row={sel??undefined} omit={HEAD_FORM[page]?[HEAD_FORM[page]!]:undefined}/>
-  <StockFormBar page={page} lang={lang} record row={sel??undefined} refText={sel?stockRecordName(sel,timeOf(sel),str(sel.askedBy)):undefined}/>
+  {/* Counting sits in the page head: a count that waits is already counted. */}
+  <StockFormBar page={page} lang={lang} record omit={["docount"]} onSaved={load} row={sel??undefined} refText={sel?stockRecordName(sel,timeOf(sel),str(sel.askedBy)):undefined}/>
  </StockShell>;
 }
 

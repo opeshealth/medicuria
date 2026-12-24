@@ -1,3 +1,4 @@
+/** Each job gets its own desk, rights and menu. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './bench.mjs';

@@ -13,8 +13,9 @@ import {usePreview} from "../../drawn-support/DualPreview";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant,showDate,showTime} from "../../../lib/facility-profile";
-import {preparesAccounts,csvText,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
-import {documentName,notRecorded,type OnboardingIdentity,CLINICAL_STEPS,accountState,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,replacePassword,canResetPin,requestsWaiting,resetPin,unlockAccount,
+import {pageOf} from "../../../lib/list-output";
+import {preparesAccounts,csvText,LIST_PAGE,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
+import {documentName,notRecorded,type OnboardingIdentity,CLINICAL_STEPS,accountState,changeText,addJob,approverName,blockOf,canDecide,endJob,issuePassword,jobName,jobState,oneByOne,passwordState,readAccount,refusalText,replacePassword,canResetPin,requestsWaiting,resetPin,unlockAccount,
  alone,openedAlone,waitsForPassword,type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {onboardingIdentity,askHrLink,personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {loadAccountLink,loadOrg,type Org} from "../../../lib/hr/people/source";
@@ -23,7 +24,7 @@ import {pageHref} from "./nav";
 import {OneTimeSlips,type Slip} from "./OneTimeSlips";
 import {RegisterPage} from "./Register";
 import {StatePill,Warn,WhoApproves,phaseOf,useStaffAccounts,type Failed} from "./staff-parts";
-import {Btn,Card,Dialog,Empty,Head,Ico,Kv,PhaseMessage,Pill,Toast} from "./ui";
+import {Btn,Card,Dialog,Empty,Head,Ico,Kv,Pages,PhaseMessage,Pill,Toast} from "./ui";
 import {useAdminData} from "./useAdminData";
 import css from "./admin-it.module.css";
 
@@ -43,7 +44,7 @@ async function givePasswords(list:readonly StaffAccount[],progress?:(n:number)=>
 export function StaffAccountsPage({role,user,record,below}:{role:RoleKey;user?:string|null;record?:string|null;below?:ReactNode}){
  const st=useStaffAccounts();
  const [shell]=useShellLanguage();const lang:Lang=shell==="fr"?"fr":"en";
- const mine=record?st.list?.accounts.find(a=>a.account_id===record):undefined;
+ const mine=record?st.list?.accounts.find(a=>a.account_id===record||a.user_ref===record):undefined;// a message names the person, the list the account
  const old=<RegisterPage page="accounts" role={role} user={user} record={record} below={below}/>;
  if(record){
   if(st.phase==="loading")return <Dw15 className={css.root}><PhaseMessage phase="loading" lang={lang}/></Dw15>;
@@ -57,16 +58,20 @@ export function StaffAccountsPage({role,user,record,below}:{role:RoleKey;user?:s
 function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang:Lang;role:RoleKey}){
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
  const router=useRouter(),preview=usePreview(lang),earlier=useAdminData(["accounts"]);
- const [q,setQ]=useState(""),[tab,setTab]=useState(""),[picked,setPicked]=useState<ReadonlySet<string>>(new Set());
+ const [q,setQ]=useState(""),[tab,setTab]=useState(""),[sort,setSort]=useState(""),[shownPage,setPage]=useState(0),[picked,setPicked]=useState<ReadonlySet<string>>(new Set());
  const [busy,setBusy]=useState<number|null>(null),[given,setGiven]=useState<{slips:Slip[];refused:Refused}|null>(null);
  const all=useMemo(()=>st.list?.accounts??[],[st.list]);
  const states=[...new Set(all.map(a=>a.state))],toGive=all.filter(waitsForPassword),active=tab===TO_GIVE?(toGive.length?tab:""):states.includes(tab)?tab:"",term=q.trim().toLowerCase();
- const shown=all.filter(a=>(!active||(active===TO_GIVE?waitsForPassword(a):a.state===active))&&(!term||[personOf(a),a.staff_id,jobsText(a,lang)].join(" ").toLowerCase().includes(term)));
+ useEffect(()=>{setPage(0);},[q,tab,sort]);
+ const found=all.filter(a=>(!active||(active===TO_GIVE?waitsForPassword(a):a.state===active))&&(!term||[personOf(a),a.staff_id,jobsText(a,lang)].join(" ").toLowerCase().includes(term)));
+ const shown=sort==="name"?[...found].sort((a,b)=>personOf(a).localeCompare(personOf(b),lang)):found;
+ // The screen shows one page; the search, the file and the paper take the whole list.
+ const at=pageOf(shown,shownPage,LIST_PAGE);
  const requests=useMemo(()=>requestsWaiting(all),[all]);
  const decidable=requests.filter(r=>canDecide(r)&&!openedAlone(r,st.jobs)&&picked.has(r.account.account_id)),issue=all.filter(a=>picked.has(a.account_id)&&waitsForPassword(a));
  const useful=(a:StaffAccount)=>waitsForPassword(a)||requests.some(r=>r.account.account_id===a.account_id&&canDecide(r)&&!openedAlone(r,st.jobs));
  const single=(a:StaffAccount)=>requests.some(r=>r.account.account_id===a.account_id&&canDecide(r)&&openedAlone(r,st.jobs));
- const pickable=shown.filter(useful),allPicked=pickable.length>0&&pickable.every(a=>picked.has(a.account_id));
+ const pickable=at.rows.filter(useful),allPicked=pickable.length>0&&pickable.every(a=>picked.has(a.account_id));
  const toggle=(ids:string[],on:boolean)=>setPicked(old=>{const x=new Set(old);for(const i of ids)if(on)x.add(i);else x.delete(i);return x;});
  const give=async()=>{setBusy(0);try{setGiven(await givePasswords(issue,setBusy));}finally{setBusy(null);}setPicked(new Set());void st.reload();};
  const cols=[t("Name","Nom"),t("Staff ID","Matricule"),t("Jobs","Postes"),t("Prepared by","Préparé par"),t("One-time password","Mot de passe à usage unique"),t("State","État")];
@@ -83,19 +88,21 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
     {(states.length>1||toGive.length>0)&&<div className="cx-chips" role="group" aria-label={title}>{[["",t("All","Tous"),all.length] as const,...(toGive.length?[[TO_GIVE,t("Waiting for a one-time password","En attente d’un mot de passe à usage unique"),toGive.length] as const]:[]),...states.map(s=>[s,accountState(lang,s).text,all.filter(a=>a.state===s).length] as const)].map(([k,l,n])=>
      <button key={k||"all"} type="button" aria-pressed={active===k} onClick={()=>setTab(k)}>{l}<em>{n}</em></button>)}</div>}
     <div className="cx-bar fil"><label className="cx-search"><Ico name="search"/><input type="search" value={q} maxLength={80} placeholder={t("Name, staff ID or job","Nom, matricule ou poste")} aria-label={t("Search accounts","Rechercher un compte")} onChange={e=>setQ(e.target.value)}/></label>
-     <span className="cx-count">{shown.length} / {all.length}</span></div>
+     <label className="fsel">{t("Sort","Trier")}<select value={sort} onChange={e=>setSort(e.target.value)}><option value="">{t("As listed","Ordre initial")}</option><option value="name">{t("By name","Par nom")}</option></select></label>
+     <span className="cx-count">{at.pages>1?`${at.from}–${at.to} / ${shown.length}`:`${shown.length} / ${all.length}`}</span></div>
     {pickable.length>0&&<div className="cx-form"><label className="chk"><input type="checkbox" checked={allPicked} onChange={e=>toggle(pickable.map(a=>a.account_id),e.target.checked)}/> {t("Select every account shown that has a next step for you","Sélectionner chaque compte affiché qui attend une étape de votre part")}</label></div>}
     {issue.length>0&&<div className="cx-row"><Btn primary label={busy!==null?t(`Making ${busy} of ${issue.length}…`,`Création ${busy} sur ${issue.length}…`):t(`Give one-time passwords (${issue.length})`,`Donner les mots de passe (${issue.length})`)} icon="key" haspopup disabled={busy!==null} onClick={()=>void give()}/></div>}
     <StaffRequestDecision requests={decidable} lang={lang} onDone={()=>{setPicked(new Set());void st.reload();}}/>
     {shown.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{title}</caption>
      <thead><tr><th scope="col"><span className="visually-hidden">{t("Select","Sélectionner")}</span></th>{cols.map(c=><th key={c} scope="col">{c}</th>)}<th scope="col"><span className="visually-hidden">{t("Open","Ouvrir")}</span></th></tr></thead>
-     <tbody>{shown.map(a=><tr key={a.account_id}>
+     <tbody>{at.rows.map(a=><tr key={a.account_id}>
       <td data-l={t("Select","Sélectionner")}><div>{useful(a)&&<input type="checkbox" aria-label={t("Select ","Sélectionner ")+personOf(a)} checked={picked.has(a.account_id)} onChange={e=>toggle([a.account_id],e.target.checked)}/>}{single(a)&&<small>{alone(lang)}</small>}</div></td>
       <td data-l={cols[0]}><div><b>{personOf(a)}</b></div></td><td data-l={cols[1]}><div>{a.staff_id}</div></td><td data-l={cols[2]}><div>{jobsText(a,lang)||"—"}</div></td>
       <td data-l={cols[3]}><div>{a.created_by_name??"—"} · {day(a.created_at,lang)}</div></td><td data-l={cols[4]}><div>{passwordState(lang,a.one_time_password)}</div></td>
-      <td data-l={cols[5]}><div><StatePill s={accountState(lang,a.state)}/></div></td>
+      <td data-l={cols[5]}><div><StatePill s={accountState(lang,a.state)}/>{st.changes.filter(c=>c.account_id===a.account_id).map(c=><small key={c.change_id}>{t("Waits for a decision: ","En attente d’une décision : ")+changeText(lang,c,st.jobs)}</small>)}</div></td>
       <td><div><Btn label={t("Open","Ouvrir")} icon="eye" onClick={()=>router.push(pageHref("accounts",a.account_id))}/></div></td></tr>)}</tbody></table></div>
      :<Empty text={all.length?t("No account matches.","Aucun compte ne correspond."):t("No account prepared yet. Start with New account.","Aucun compte préparé. Commencez par Nouveau compte.")}/>}
+    <Pages at={at} total={shown.length} go={setPage} lang={lang}/>
     {st.list&&all.length>=st.list.limit&&<p className="fnote">{t(`The latest ${st.list.limit} accounts are shown.`,`Les ${st.list.limit} derniers comptes sont affichés.`)}</p>}
    </>}
   </div>

@@ -1,3 +1,4 @@
+/** Fields, choices, notices and safe sending for the blood bank pages. */
 import React, { useRef, useState } from 'react';
 import { Alert, TextInput, View, type TextInputProps } from 'react-native';
 import { AppText, Badge, RowAction, StateView } from '../components';

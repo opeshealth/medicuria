@@ -46,6 +46,10 @@ public enum WorkflowRule {
  DISCHARGE_PAYMENT_BEFORE_BED_RELEASE("discharge.payment_before_bed_release",true),
  /** M11 (V1249): an outpatient's sample is taken only once the test is paid. An admitted patient, an emergency and an urgent order never wait. Imaging keeps its own setting, payment_before_scan. */
  LAB_PAYMENT_BEFORE_COLLECTION("lab.payment_before_collection",true),
+ /** M11 (V1445): a critical value also reaches the doctor now responsible for the visit and a colleague who follows the result. On by default. The doctor who asked is always told. */
+ LAB_CRITICAL_TELLS_RESPONSIBLE_DOCTOR("lab.critical_tells_responsible_doctor",true),
+ /** M11 (V1445): a critical value of a patient in a bed also reaches the nurses on duty for that bed. On by default. */
+ LAB_CRITICAL_TELLS_WARD_NURSES("lab.critical_tells_ward_nurses",true),
  /** M10 (V1396): a planned antenatal visit is charged when the woman arrives and starts only once it is paid. Off by default. Recording a visit is never refused;
   *  an admitted woman, an emergency and a woman in labour never wait. */
  MATERNITY_PAYMENT_BEFORE_VISIT("maternity.payment_before_visit",false),

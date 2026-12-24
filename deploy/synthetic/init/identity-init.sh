@@ -13,7 +13,7 @@ H=${MEDICURIA_IDENTITY_DB_HOST:-postgres}
 DB=identity_synthetic_test
 hex() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 mkdir -p "$S/identity"
-for n in admin screens roster overview grantwriter leaving; do [ -s "$S/identity/$n.pw" ] || hex > "$S/identity/$n.pw"; done
+for n in admin screens roster overview grantwriter grantcloser leaving; do [ -s "$S/identity/$n.pw" ] || hex > "$S/identity/$n.pw"; done
 chmod 600 "$S"/identity/*.pw
 row() { grep -v '^#' "$S/issuer/personas.txt" | awk -F'|' -v k="$1" '$1==k{print;exit}'; }
 sub() { row "$1" | cut -d'|' -f3; }
@@ -47,7 +47,7 @@ $D -c "CREATE SCHEMA IF NOT EXISTS medicuria_identity AUTHORIZATION medicuria_id
 # It is the one file here that cannot be applied twice, so it is applied only when its table is absent.
 $D -tAc "SELECT to_regclass('medicuria_identity.staff_sessions') IS NOT NULL" | grep -q t || $D -f /services/identity/db/staff_sessions_v1.sql
 for f in workforce_grant_admin_v1 workforce_grant_revocation_reason_v1 workforce_grant_feed_reader_v1 hospital_role_profiles_v1 \
-         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1 staff_account_approval_v1 staff_leaving_v1 staff_administrator_authority_v1 access_review_viewer_v1 staff_job_holders_feed_v1 break_glass_review_delay_v1 rights_ceiling_v1 job_roles_activity_log_v1 break_glass_request_by_job_v1 job_roles_reserved_rights_v1 job_rights_second_person_v1 job_roles_added_rights_v1 break_glass_review_notice_v1 staff_line_names_v1 administration_settings_v1; do
+         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1 m33_account_lifecycle_guard_v1 m33_account_changes_fk_index_v1 staff_onboarding_v1 staff_account_approval_v1 staff_leaving_v1 staff_administrator_authority_v1 access_review_viewer_v1 staff_job_holders_feed_v1 break_glass_review_delay_v1 rights_ceiling_v1 job_roles_activity_log_v1 break_glass_request_by_job_v1 job_roles_reserved_rights_v1 job_rights_second_person_v1 job_roles_added_rights_v1 break_glass_review_notice_v1 staff_line_names_v1 administration_settings_v1 access_decisions_v1; do
   $D -c "SET ROLE medicuria_identity_owner" -f "/services/identity/db/$f.sql"
 done
 $D <<SQL
@@ -87,9 +87,25 @@ if $P -d "$OPS" -tAc "SELECT to_regclass('medicuria_operations.workforce_grants'
   [ -z "$($P -d "$OPS" -Atc "SELECT to_regclass('medicuria_operations.staff_job_holders')")" ] ||
     $P -d "$OPS" -c "SET ROLE \"$OPSOWNER\"" -f /services/identity/db/operations_staff_job_holders_sync_v1.sql
 else echo "WARNING: no operations grants table yet; run identity-init again after db-init, or new staff cannot use the operations screens" >&2; fi
-# The worker's own folder (node, uid 1000): the authority that signed the database certificate and its two passwords, nothing else.
+# When access ends, the same worker closes the person's ward and professional grants in clinical-core (V208), with a third login that can only do that.
+# R208 gives its role the rights. It was skipped where the role did not exist yet, so it is applied here, once: when its last grant is absent.
+CLIN=clinical_synthetic_test; CLOSER=
+CLOSE='close_clinical_grants_after_m33_revocation(uuid,uuid,uuid,timestamptz)'
+if $P -d "$CLIN" -tAc "SELECT to_regprocedure('$CLOSE') IS NOT NULL" 2>/dev/null | grep -q t; then
+  role medicuria_clinical_grant_sync "NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+  if $P -d "$CLIN" -tAc "SELECT has_function_privilege('medicuria_clinical_grant_sync','$CLOSE','EXECUTE')" | grep -q t ||
+     $P -d "$CLIN" -f /services/clinical-core/db/runtime-authority/R208__m33_clinical_grant_sync_scope.sql; then
+    login medicuria_clinical_grant_closer grantcloser
+    $P -c "GRANT medicuria_clinical_grant_sync TO medicuria_clinical_grant_closer WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+    $P -c "GRANT CONNECT ON DATABASE $CLIN TO medicuria_clinical_grant_closer"
+    CLOSER=yes
+  fi
+fi
+[ -n "$CLOSER" ] || echo "WARNING: ended access does not close ward and professional grants yet; run identity-init again after db-init" >&2
+# The worker's own folder (node, uid 1000): the authority that signed the database certificate and its passwords, nothing else.
 mkdir -p "$S/grant-sync"
 cp "$S/web/ca.pem" "$S/grant-sync/ca.pem"; cp "$S/identity/roster.pw" "$S/grant-sync/feed.pw"; cp "$S/identity/grantwriter.pw" "$S/grant-sync/operations.pw"
+rm -f "$S/grant-sync/clinical.pw"; [ -z "$CLOSER" ] || cp "$S/identity/grantcloser.pw" "$S/grant-sync/clinical.pw"
 printf "export MEDICURIA_GRANT_SYNC_CELLS='%s'\n" "$CELL" > "$S/grant-sync/service.env"
 chown -R 1000:1000 "$S/grant-sync"; chmod 500 "$S/grant-sync"; chmod 400 "$S"/grant-sync/*
 
@@ -145,8 +161,8 @@ V="now()+interval '1 year'"
    INSERT INTO medicuria_identity.admin_authorities(cell_id,facility_id,admin_id,active,valid_until,can_view_grants) VALUES('$CELL','$FAC','$a',true,$V,true) ON CONFLICT (cell_id,facility_id,admin_id) DO UPDATE SET can_view_grants=true;
    INSERT INTO medicuria_identity.m33_authorities(cell_id,facility_id,admin_id,active,valid_until,can_view_sessions) VALUES('$CELL','$FAC','$a',true,$V,true) ON CONFLICT (cell_id,facility_id,admin_id) DO UPDATE SET can_view_sessions=true;"
   done
-  # The system administrator sees the emergency accesses on their drawn page: no request, no review.
-  for k in jobitadministrator jobitadministrator2; do
+  # The system administrator and the hospital administrator see the emergency accesses on their drawn page: no request, no review.
+  for k in jobitadministrator jobitadministrator2 orgeditor; do
     a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities(cell_id,facility_id,actor_id,can_request,can_review,active,valid_until,can_view_queue) VALUES('$CELL','$FAC','$a',false,false,true,$V,true) ON CONFLICT (cell_id,facility_id,actor_id) DO UPDATE SET can_view_queue=true;"
   done
   # The care jobs may ask too: their accounts hold the same work as the single-role accounts.
@@ -156,6 +172,10 @@ V="now()+interval '1 year'"
     a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$a',true,false,true,$V) ON CONFLICT DO NOTHING;"
   done
   for a in $DIRECTORS; do echo "INSERT INTO medicuria_identity.bg_authorities(cell_id,facility_id,actor_id,can_request,can_review,active,valid_until,can_view_overview) VALUES('$CELL','$FAC','$a',false,false,true,$V,true) ON CONFLICT (cell_id,facility_id,actor_id) DO UPDATE SET can_view_overview=true;"; done
+  # The hospital director may review them once the hospital switches that on (m33.emergencyAccess.directorReviews, off at the start). Not the acting director.
+  for k in hospitaldirector jobhospitaldirector jobhospitaldirector2; do
+    a=$(sub "$k"); [ -n "$a" ] && echo "UPDATE medicuria_identity.bg_authorities SET reviews_by_setting=true WHERE cell_id='$CELL' AND facility_id='$FAC' AND actor_id='$a';"
+  done
   echo "INSERT INTO medicuria_identity.bg_eligible_permissions VALUES('$CELL','clinical:emergency-patient-access') ON CONFLICT DO NOTHING;"
 } | $D >/dev/null
 

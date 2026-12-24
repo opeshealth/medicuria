@@ -6,7 +6,8 @@ import { mx } from '../../../medicuria/gateway';
 import type { Ctx, DocData, FormWire, HomeWire, Option, Outcome, ScreenMap, Tone, WireField, WireRow } from '../types';
 import { hospitalToday, isoDate, join, num, showDate, showDateTime } from '../util';
 import { utcTime } from '../shared/office';
-import { PATIENT, amount, codeWords, currency, explain, missing, money, n, nameOf, onePatient, people, rawOf, readable, refuse, rowsOf, s, say, seg, short, type Rec } from './kit';
+import { NO_PROFILE, PATIENT, amount, codeWords, currency, explain, money, n, nameOf, onePatient, people, rawOf, readable, refuse, rowsOf, s, say, seg, short, type Rec } from './kit';
+import { REMITTANCE } from './print';
 import { unreadIn } from '../unread';
 
 const done = (message: string): Outcome => ({ kind: 'sent', message });
@@ -169,7 +170,7 @@ export const SCREENS: ScreenMap = {
           return done(yes ? COVERAGE[s(r.coverage)] ?? COVERAGE.CREATED : 'Recorded as not covered.|Enregistré comme non couvert.');
         },
       },
-      'Record permission': recordPermission, 'Mark as sent|Marquer comme envoyée': sendRequest,
+      'Open full profile': NO_PROFILE, 'Record permission': recordPermission, 'Mark as sent|Marquer comme envoyée': sendRequest,
     },
   },
   'w-ins-auth': {
@@ -203,9 +204,9 @@ export const SCREENS: ScreenMap = {
     },
     rowActions: {
       'Insurance claim form': { ...factsDoc, when: isA('claims') },
-      'Prior authorization request': missing('Open the request itself on the Authorisations page.|Ouvrez la demande elle-même sur la page Accords préalables.'),
+      'Prior authorization request': { kind: 'open', href: () => '/(staff)/desk/w-ins-auth' },
       'Insurer batch statement': { kind: 'doc', load: (ctx) => claimsDoc(ctx, false) },
-      'Insurer remittance': missing('The amounts of an insurer’s payment are matched and printed on the hospital computer.|Les montants d’un paiement d’assureur sont rapprochés et imprimés sur l’ordinateur de l’hôpital.'),
+      'Insurer remittance': REMITTANCE,
       'Send claim': {
         when: (r) => ['NEW', 'PENDING', 'OK'].includes(stateOf(r)),
         check: (v) => (v[0] === 'No' ? ['Complete the attachments first.|Complétez d’abord les pièces jointes.'] : []),

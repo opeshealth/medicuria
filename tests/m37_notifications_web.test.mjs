@@ -217,6 +217,6 @@ test("urgent alerts to management: the setting is reachable, in both languages, 
  assert.ok(wb.includes("<UrgentAlertReceivers ")&&form.includes("{jobs,expectedRevision:revision}")&&form.includes("holders.every(h=>h.count===0)"));
  for(const k of ["heading","note","legend","none","noneDetail","one","many","save","ok","refused"])assert.equal(form.split(new RegExp("\\b"+k+":\"")).length-1,2,k+" in EN and FR");
  const strip=read(root+"components/notifications/HomeUrgentAlerts.tsx");
- assert.ok(strip.includes("x.critical&&!x.read")&&strip.includes("<CriticalAlert ")&&strip.includes('inbox.phase==="failed"'));
- for(const f of ["components/analytics/director/DirectorWorkspace.tsx","components/identity-and-access/admin-it/Pages.tsx"])assert.ok(read(root+f).includes("<HomeUrgentAlerts "),f);
+ assert.ok(strip.includes("x.critical&&!x.acked")&&strip.includes("<CriticalAlert ")&&strip.includes('inbox.phase==="failed"'));
+ for(const f of ["components/analytics/director/Home.tsx","components/identity-and-access/admin-it/Pages.tsx"])assert.ok(read(root+f).includes("<HomeUrgentAlerts "),f);
 });

@@ -3,7 +3,7 @@
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 export const CLAIM_STATUSES=["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"];
 export const AUTH_STATUSES=["DRAFT","SUBMITTED","APPROVED","DENIED","EXPIRED","CANCELLED"];
-const reads=new RegExp("^(rules|terms|eligibility|authorization|auth-history|claim|claim-history)/"+uuid+"$");
+const reads=new RegExp("^(rules|terms|eligibility|authorization|auth-history|claim|claim-history|merge-check)/"+uuid+"$");
 const plainReads=new Set(["payers","coverages","eligibility","authorizations","claims","claim-writeoffs"]);
 /** Drawn registers of drawing 17 (V537): the list of one screen, the steps of one case, a new case, a drawn step. */
 const registerRead=new RegExp("^(register-settings|registers/(eligibility|preauth|tracking|claims|submissions|appeals)|register-steps/"+uuid+")$");
@@ -24,7 +24,9 @@ const postMap:Record<string,string>={"payer-status":"/payers/#/status","payer-re
  "appeal":"/claims/#/appeals","settlement":"/claims/#/settlement","adjudication":"/claims/#/adjudications",
  "adjudication-confirm":"/adjudications/#/confirm","appeal-decision":"/appeals/#/decision"};
 const getMap:Record<string,string>={"rules":"/payers/#/rules","terms":"/payers/#/terms","eligibility":"/coverages/#/eligibility","authorization":"/authorizations/#",
- "auth-history":"/authorizations/#/history","claim":"/claims/#","claim-history":"/claims/#/history"};
+ "auth-history":"/authorizations/#/history","claim":"/claims/#","claim-history":"/claims/#/history",
+ // What a patient record still holds before a merge closes it (contract medicuria-merge-check-v1); numbers only.
+ "merge-check":"/merge-check/#"};
 /** The address of an insurance route in the insurance service, or null for a route it does not know. */
 export function upstreamRoute(route:string):string|null{
  if(["payers","coverages","eligibility","authorizations","claims"].includes(route))return base+"/"+route;

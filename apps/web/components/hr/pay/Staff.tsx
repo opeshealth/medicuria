@@ -15,7 +15,9 @@ import {payslipDoc} from "./docs";
 import {NcForm,type NcKind} from "./forms";
 import {useRunLines} from "./hooks";
 import {Acts,Crumb,Failed,Loading,M24,NotConnected,PayBtn,PayHead,PayList,Timeline,useApi,usePay,type Page,type PayRow} from "./kit";
+import {advanceKind} from "./RegisterLive";
 import {payHref} from "./routes";
+import {itemName} from "../../../lib/hr/pay-items";
 import {certDoc} from "./printouts";
 
 type Contract={id:string;contractVersion:number;employerCode:string;countryCode:string;currency:string;payBasis:string;baseAmount:string;effectiveFrom:string;effectiveTo?:string|null;status:string};
@@ -60,6 +62,7 @@ export function StaffRecord({id}:{id:string}){
  const {t,lang,who}=usePay();
  const s=useApi<Detail>(`staff/${id}`,undefined,[]);
  const acct=useApi<Page<AccountChange>>("payment-account-changes",{staffId:id,size:20},[]);
+ const debts=useApi<Page<{id:string;kind:string;totalAmount:string;leftAmount:string}>>("advances",{staffId:id,status:"APPROVED",size:20},[]);
  const lines=useRunLines(id,6);
  const prev=usePreview(lang);
  const [form,setForm]=useState<NcKind|null>(null);
@@ -103,7 +106,7 @@ export function StaffRecord({id}:{id:string}){
      <div className="cx-tb"><table className="list-rows" aria-label={t("staff.calc")}>
       <thead><tr><th scope="col">{t("run.line")}</th><th scope="col">{t("c.amount")}</th></tr></thead>
       <tbody>
-       {latest.line.breakdown.filter(b=>b.kind!=="EMPLOYER_CONTRIBUTION").map((b,i)=><tr key={i}><td data-l={t("run.line")}><div>{b.code}</div></td><td data-l={t("c.amount")}><div>{b.kind==="EARNING"?"":"− "}{showMoney(b.amount,lang)}</div></td></tr>)}
+       {latest.line.breakdown.filter(b=>b.kind!=="EMPLOYER_CONTRIBUTION").map((b,i)=><tr key={i}><td data-l={t("run.line")}><div>{itemName(lang,b.code)}</div></td><td data-l={t("c.amount")}><div>{b.kind==="EARNING"?"":"− "}{showMoney(b.amount,lang)}</div></td></tr>)}
        <tr><td data-l={t("run.line")}><div><b>{t("c.gross")}</b></div></td><td data-l={t("c.amount")}><div><b>{showMoney(latest.line.gross,lang)} {String(latest.line.currency).trim()}</b></div></td></tr>
        <tr><td data-l={t("run.line")}><div><b>{t("run.netToPay")}</b></div></td><td data-l={t("c.amount")}><div><b>{showMoney(latest.line.net,lang)} {String(latest.line.currency).trim()}</b></div></td></tr>
       </tbody></table></div>
@@ -124,7 +127,9 @@ export function StaffRecord({id}:{id:string}){
     <p className="fnote">{t("staff.accountNote")}</p>
    </DwCard>
    <DwCard title={t("allowances.title")}><NotConnected reason={t("nc.allowances")}/></DwCard>
-   <DwCard title={t("advances.title")}><NotConnected reason={t("nc.advances")}/></DwCard>
+   <DwCard title={t("advances.title")}>{debts.phase==="failed"&&debts.failure?<Failed failure={debts.failure} onRetry={debts.reload}/>:debts.phase==="loading"&&!debts.data?<Loading/>:
+    !(debts.data?.items??[]).length?<DwEmpty>{t("c.none")}</DwEmpty>:<DwKv rows={(debts.data?.items??[]).map(x=>[advanceKind(x.kind,lang),
+     <Link key={x.id} className="lnk" href={payHref("advances",x.id)}>{`${showMoney(x.leftAmount,lang)} / ${showMoney(x.totalAmount,lang)}`}</Link>])}/>}</DwCard>
    <DwCard title={t("c.history")}><Timeline empty={t("run.nothingRecorded")} items={[...(d.history??[])].reverse().map(h=>({what:h.toStatus?`${h.action} → ${enumLabel(lang,"staff",h.toStatus)}`:h.action,when:fmtTime(lang,h.occurredAt),by:who(h.actorId)}))}/></DwCard>
   </div></div>
   {form&&<NcForm kind={form} staffId={d.id} onClose={()=>setForm(null)} gradeOptions={form==="stepChange"?gradeOptions:undefined} onSend={form==="stepChange"?proposeGrade:undefined}/>}

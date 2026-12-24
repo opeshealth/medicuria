@@ -15,6 +15,8 @@ const CASE: Needs = ['m14:read'], SETS: Needs = ['m14:readiness', 'm14:intraop']
 const STEPS: Needs = ['m14:checklist', 'm14:readiness', 'm14:perform', 'm14:intraop', 'm14:anaesthesia', 'm14:recovery', 'm14:receive'];
 const MASS: Needs = ['m29:casualty_read', 'm29:casualty_record', 'm29:emergency_declare', 'm29:emergency_start'];
 
+const BEDS: Rights = { page: ['bed:read'], 'Admit or transfer': ['encounter.write', 'bed:assign'], 'Admit to this ward': ['bed:assign'] };
+const DOCTORS_BEDS: Rights = { ...BEDS, 'Theatre list': CASE };
 const TABLE: Record<string, Rights> = {
   'nurse:search': { page: ['patient:search', 'patient:read'] },
   'nurse:walkin': { page: ['triage:intake', 'triage:queue'], 'Send to cashier': ['triage:intake'] },
@@ -28,18 +30,18 @@ const TABLE: Record<string, Rights> = {
   'w-doctor-s-orders': { page: ['nursing_task:read'], 'Medication chart': ['medication:read'], 'Acknowledge order': TASK, 'Mark carried out': TASK, 'Cannot do': TASK, 'Give dose': GIVE },
   'w-samples': { page: ['lab:read'], 'Collect sample': TUBE, 'Collect again': TUBE, 'Collect sample again': TUBE, 'Prepare the tubes': TUBE },
   'w-awaiting-my-witness': { page: ['medication:witness'] },
-  'w-ward-beds': { page: ['bed:read'], 'Admit or transfer': ['encounter.write', 'bed:assign'], 'Admit to this ward': ['bed:assign'] },
+  'w-ward-beds': BEDS, 'doctor:w-ward-beds': DOCTORS_BEDS, 'obstetrician:w-ward-beds': DOCTORS_BEDS, 'pediatrician:w-ward-beds': DOCTORS_BEDS,
 
   'w-waiting-casualties': { page: SEE, 'New casualty': ['triage:emergency-intake+triage:intake'], 'Assess now': ['triage:assess+triage:sign'] },
   'w-resuscitation': { page: SEE, 'Start a resuscitation': ASSESS, 'Record intervention': ASSESS, 'Decide where the patient goes': ASSESS },
   'w-triage-queue': { page: SEE, 'Start triage': OPEN_CASE, 'Set priority': RANK, 'Triage again': ['triage:prioritize+triage:assess'], 'Vital signs and triage': ASSESS, 'Send to doctor': SEND },
   'w-er-patients': { page: SEE, 'Register arrival': ['triage:emergency-intake+triage:intake'], 'Record a pre-alert': ['triage:intake'], 'Leaving the department': ASSESS },
   'w-er-observation': { page: SEE, 'Repeat observations': ASSESS },
-  'w-er-mass': { page: MASS, 'Declare incident alert': ['m29:emergency_declare', 'm29:emergency_start'], 'Declare mass casualty': ['m29:emergency_declare'] },
+  'w-er-mass': { page: MASS, 'Declare incident alert': ['m29:emergency_declare', 'm29:emergency_start'], 'Declare mass casualty': ['m29:emergency_declare', 'm29:emergency_start'] },
 
   'w-theatre-list': { page: CASE, 'Sign in': STEPS },
   'w-sterilisation': { page: CASE, 'Record result': SETS },
-  'w-anaesthesia-records': { page: CASE, 'Add a chart note': CHART, 'Record observation': CHART, 'Recovery score': ['m14:recovery'] },
+  'w-anaesthesia-records': { page: CASE, 'Add a chart note': CHART, 'Record observation': CHART, 'Recovery score': ['m14:recovery'], 'Send to the ward': ['m14:handover'] },
   'w-th-booking': { page: CASE, 'Book a procedure': ['m14:book'], 'Readiness check': STEPS },
   'w-th-sets': { page: CASE, 'Move a set': SETS, 'New set': SETS, 'Start a cycle': SETS, 'Record a test': SETS, 'Take out of service': SETS },
 };

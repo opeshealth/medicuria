@@ -244,7 +244,7 @@ export function RegisterNotifications({area,workingSettings}:{area:Area;workingS
   <div className="cx-card"><table className="list-rows"><thead><tr><th scope="col">{r.notifWhen}</th><th scope="col">{r.notifMessage}</th><th scope="col">{r.notifPriority}</th></tr></thead>
    <tbody>{inbox.phase==="ready"&&inbox.items.length?inbox.items.map(n=><tr key={n.id}>
     <td data-l={r.notifWhen}>{m37When(n.at)}</td>
-    <td data-l={r.notifMessage}>{n.read?n.title:<b>{n.title}</b>}{!n.read&&<> <button type="button" className="button-secondary b" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}>{fr?"Marquer lu":"Mark read"}</button></>}</td>
+    <td data-l={r.notifMessage}>{n.read?n.title:<b>{n.title}</b>}{!n.read&&<> <button type="button" className="button-secondary b" onClick={()=>{setProblem("");void inbox.markRead([n.id]).then(bad=>{if(bad)setProblem(fr?"Cette notification n’a pas pu être marquée comme lue.":"This notification could not be marked read.");});}}>{fr?"Marquer lu":"Mark read"}</button></>}</td>
     <td data-l={r.notifPriority}><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?"Urgent":n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></td></tr>)
     :<tr><td colSpan={3}><div className="cx-empty" role="status"><CircleCheck aria-hidden="true"/><b>{inbox.phase==="loading"?r.loading:inbox.phase==="ready"?r.noNotice:off}</b></div></td></tr>}</tbody></table></div>
  </div></Wrap>;

@@ -103,6 +103,16 @@ public class DepartmentService {
   for(var s:db.rows("SELECT id FROM medicuria_hr.self_staff()"))mine.add(String.valueOf(s.get("id")));
   return Arrays.stream(staff).anyMatch(x->x!=null&&mine.contains(x.toString()));
  }
+ /** The staff who hold a post today (staff id to HEAD or ASSISTANT); head wins when somebody holds one of each in two departments. */
+ static Map<String,String> posts(Db db,Actor a){
+  Map<String,String> out=new HashMap<>();
+  for(var d:leads(db,a.id())){
+   if(yes(d,"closed"))continue;
+   if(d.get("headStaffId")!=null)out.put(d.get("headStaffId").toString(),"HEAD");
+   if(d.get("assistantStaffId")!=null)out.putIfAbsent(d.get("assistantStaffId").toString(),"ASSISTANT");
+  }
+  return out;
+ }
  static boolean inDepartment(Db db,Object staff,Object department){
   return !db.rows("SELECT 1 AS x FROM medicuria_hr.staff WHERE id=? AND department_id=?",staff,department).isEmpty();
  }
@@ -181,6 +191,7 @@ public class DepartmentService {
    " VALUES (?,?,?,?,?,?,?,?,?,?"+(assistant?",?":"")+","+(two?"NULL":"clock_timestamp()")+")",args.toArray());
   String step="END".equals(action)?(two?"PROPOSE_END":"END"):two?"PROPOSE":"APPLY";
   db.audit(a,cmd,p.audit,id,step,null,two?"PROPOSED":"APPLIED",1,m("departmentId",department.toString(),p==Post.HEAD?"headStaffId":"assistantStaffId",person.toString()));
+  if(two)DecisionNotices.ask(db,a,cmd,p==Post.HEAD?DecisionNotices.HEAD:DecisionNotices.ASSISTANT,"/workforce/hr/work",List.of(requestOnly?DecisionNotices.Job.DIRECTOR:DecisionNotices.Job.HR));
   return db.one("SELECT "+columns(p)+" FROM "+p.table+" WHERE id=?",id);
  }
  Reply decideHead(Actor a,UUID cmd,UUID id,StaffService.StepDecision d){return decide(a,cmd,Post.HEAD,id,d);}
@@ -210,6 +221,7 @@ public class DepartmentService {
    String to=d.approve()?"APPLIED":"REFUSED";
    db.jdbc.update("UPDATE "+p.table+" SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,applied_at="+(d.approve()?"clock_timestamp()":"NULL")+",version=version+1 WHERE id=?",to,a.id(),note,id);
    db.audit(a,cmd,p.audit,id,!d.approve()?"REFUSE":end?"END":"APPLY","PROPOSED",to,d.expectedVersion()+1,m("departmentId",department.toString()));
+   DecisionNotices.tell(db,a,cmd,p==Post.HEAD?DecisionNotices.HEAD:DecisionNotices.ASSISTANT,d.approve(),"/workforce/hr/work",x.get("proposedBy"));
    return new Reply(200,m("id",id,"status",to,"version",d.expectedVersion()+1));
   });
  }

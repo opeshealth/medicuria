@@ -30,7 +30,7 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
  static String escalationRole(String chosen){return ORDERING_DOCTOR.equals(chosen)?URGENT_ALERT_JOBS:chosen;}
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000011a2");
  private static final System.Logger LOG=System.getLogger(LabNotificationRelay.class.getName());
- private static final Set<String> CRITICAL=Set.of("lab.critical.created","lab.critical.escalated");
+ private static final Set<String> CRITICAL=Set.of("lab.critical.created","lab.critical.escalated",LabFollowers.CRITICAL);
  private final ServiceReader writer;private final LabAlertBacklog backlog;
  LabNotificationRelay(ServiceReader writer,LabAlertBacklog backlog){this.writer=Objects.requireNonNull(writer);this.backlog=Objects.requireNonNull(backlog);}
 
@@ -56,11 +56,13 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
    case "lab.report.amended",LabReadyNotices.WARD_CORRECTED->results(e,p,"Laboratory report corrected / Compte rendu de laboratoire corrigé","HIGH");
    // "validated" is absent on alerts written before V1246: those were raised by the validation.
    case "lab.critical.created"->message(e,"false".equals(p.get("validated"))?"Critical laboratory result, not yet validated":"Critical laboratory result awaiting acknowledgement",id(p,"recipientId"),"M11_CRITICAL_RESULT","CRITICAL","m11:critical/"+id(p,"notificationId"));
+   // The same alert for the responsible doctor and the nurses of the ward; a nurse opens the page a nurse may read.
+   case LabFollowers.CRITICAL->results(e,p,"false".equals(p.get("validated"))?"Critical laboratory result, not yet validated / Résultat critique du laboratoire, pas encore validé":"Critical laboratory result / Résultat critique du laboratoire","CRITICAL");
    // The escalation names a role, not a person. M37 staff see it on the delivery queue; every holder of lab:critical_ack already sees the escalated alert on M11-S08.
    case "lab.critical.escalated"->LabCriticalService.ON_DUTY.equals(p.get("escalateToRoleCode"))?onDuty(e):message(e,"Critical laboratory result escalated","role:"+escalationRole(String.valueOf(Objects.requireNonNull(p.get("escalateToRoleCode")))),"M11_CRITICAL_ESCALATED","CRITICAL","m11:critical/"+id(p,"notificationId"));
    // Hand-offs back to the ordering doctor. The words, reasons and results are read on the order itself, where the care scope applies.
    case "lab.notice.order_returned"->message(e,"Laboratory request returned to you",id(p,"recipientId"),"M11_ORDER_RETURNED","HIGH",order+"/returned");
-   case "lab.notice.specimen_rejected"->message(e,"Laboratory sample rejected, a new sample is needed",id(p,"recipientId"),"M11_SPECIMEN_REJECTED","NORMAL",order+"/specimen/"+id(p,"specimenId"));
+   case "lab.notice.specimen_rejected"->"true".equals(p.get("nurse"))?drawAgain(e,p):message(e,"Laboratory sample rejected, a new sample is needed",id(p,"recipientId"),"M11_SPECIMEN_REJECTED","NORMAL",order+"/specimen/"+id(p,"specimenId"));
    case "lab.notice.result_withdrawn"->results(e,p,"A laboratory result was withdrawn or corrected: read the order again / Un résultat de laboratoire a été retiré ou corrigé : relisez la demande","HIGH");
    case "lab.notice.outside_result"->message(e,"Outside laboratory result attached",id(p,"recipientId"),"M11_OUTSIDE_RESULT","NORMAL",order+"/sendout/"+id(p,"sendoutId"));
    // The machine's code tells maintenance which analyser; no patient or order is involved. A machine out of use is the urgent case.
@@ -79,11 +81,18 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
    "title","Critical laboratory result not acknowledged in time / Résultat critique du laboratoire sans accusé de réception à temps",
    "body","Open the critical results list to read it and acknowledge it. / Ouvrez la liste des résultats critiques pour le lire et accuser réception.","severity","CRITICAL","locale","en"));
  }
+ static final String SAMPLES_PAGE="/workforce/laboratory/specimen-collection";
  static final String READY_TITLE="Laboratory results ready / Résultats de laboratoire prêts",DOCTOR_PAGE="/workforce/laboratory/critical-result-acknowledgement?result=",NURSE_PAGE="/workforce/laboratory/results?order=";
  /** A message about the results of one order: M37 always has its text, and the link opens that order (the results inbox for a doctor, the laboratory results for a nurse). */
  private static Optional<Map<String,Object>> results(Event e,Map<String,Object> p,String title,String severity){
   return Optional.of(Map.of("commandId",e.eventId().toString(),"recipientRef",id(p,"recipientId"),"title",title,"body","Open it to read the results. / Ouvrez-le pour lire les résultats.",
    "severity",severity,"locale","en","link",("true".equals(p.get("nurse"))?NURSE_PAGE:DOCTOR_PAGE)+id(p,"orderId")));
+ }
+ /** To the nurse at the bed: what to do, why, and the page of the samples to take. */
+ private static Optional<Map<String,Object>> drawAgain(Event e,Map<String,Object> p){
+  String why=String.valueOf(p.get("reason"));
+  return Optional.of(Map.of("commandId",e.eventId().toString(),"recipientRef",id(p,"recipientId"),"title","Take a new sample: the last one was rejected / Refaire le prélèvement : échantillon rejeté",
+   "body","Reason: "+why+". / Motif : "+why+".","severity","HIGH","locale","en","link",SAMPLES_PAGE));
  }
  private static String id(Map<String,Object> p,String key){return UUID.fromString(String.valueOf(p.get(key))).toString();}
  private static Optional<Map<String,Object>> message(Event e,String title,String recipient,String template,String severity,String reference){
@@ -110,6 +119,8 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
  private void send(Event e) throws Exception {
   var body=request(e);
   if(body.isEmpty())return;
+  // Somebody acknowledged it meanwhile: the others need not be woken.
+  if(LabFollowers.CRITICAL.equals(e.eventType())&&backlog.acknowledged(e))return;
   if("lab.report.released".equals(e.eventType())&&backlog.toldReady(e,UUID.fromString(id(ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8))),"orderId"))))return;
   boolean composed=!body.get().containsKey("fields");
   ServiceReader.Reply reply;

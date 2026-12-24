@@ -356,11 +356,185 @@ paths:
                         reviewDeadline: {type: [string, 'null'], format: date-time}
                         overdue: {type: boolean}
                         noReviewShiftConfigured: {type: boolean}
+                        actorId: {type: string, format: uuid}
+                        actorName: {type: [string, 'null']}
+                        reviewerId: {type: [string, 'null'], format: uuid}
+                        reviewerName: {type: [string, 'null']}
+                        reason: {type: [string, 'null'], description: 'Why the person used it. Only for a viewer who may review.'}
+                        mayReview: {type: boolean, description: 'This viewer may review this line now. The hospital director only with m33.emergencyAccess.directorReviews; nobody their own.'}
               example: {pendingReview: 1, overdue: 0, active: 0, items: [{grantId: 3f1d2c4e-0b7a-4e8e-9d55-1c2b3a4d5e6f, actorRef: 9a8b7c6d, permissions: ['clinical:emergency-patient-access'], resourceRef: null, grantedAt: '2026-12-19T08:00:00Z', expiresAt: '2026-12-19T08:30:00Z', revokedAt: null, currentlyActive: false, reviewStatus: PENDING, reviewerRef: null, reviewedAt: null, reviewDeadline: '2026-12-19T20:00:00Z', overdue: false, noReviewShiftConfigured: false}]}
         '400': {description: A reference is not a UUID or the limit is out of range.}
         '401': {description: Missing or wrong back-channel secret.}
         '403': {description: 'authority_denied: the viewer has no overview or review authority in the identity database.'}
         '503': {description: 'not_configured (no identity database login set) or unavailable.'}
+  /internal/workforce/people:
+    get:
+      operationId: listAccessPeople
+      summary: 'The staff of the facility by name, for whoever holds an access authority (services/identity/db/access_decisions_v1.sql). Not everybody is in the practitioner register.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Names, content: {application/json: {schema: {type: object, required: [people], properties: {people: {type: array, items: {type: object, required: [person_id, name], properties: {person_id: {type: string, format: uuid}, name: {type: string}}}}}}}}}
+        '401': {description: unauthorized or staff_token_required}
+        '403': {description: authority_denied}
+        '503': {description: not_configured or unavailable}
+  /internal/workforce/sign-ins:
+    get:
+      operationId: listRunningSignIns
+      summary: 'The last successful sign-in of each person on each kind of device that may still be running: younger than the longest sign-in the hospital allows, and not ended by an administrator. The caller needs the authority to see or end sessions. The sign-in keeps no list of open sessions, so signed_out_at is the last sign-out of the person on any device.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sign_ins]
+                properties:
+                  sign_ins:
+                    type: array
+                    items:
+                      type: object
+                      required: [person_id, name, device, signed_in_at, ends_by, signed_out_at, device_blocked]
+                      properties:
+                        person_id: {type: string, format: uuid}
+                        name: {type: string}
+                        device: {type: string, maxLength: 60}
+                        signed_in_at: {type: string, format: date-time}
+                        ends_by: {type: string, format: date-time, description: 'The latest moment this sign-in can last'}
+                        signed_out_at: {type: [string, 'null'], format: date-time}
+                        device_blocked: {type: boolean}
+        '401': {description: unauthorized or staff_token_required}
+        '403': {description: authority_denied}
+        '503': {description: not_configured or unavailable}
+  /internal/workforce/sign-ins/{personId}/end:
+    post:
+      operationId: endSignIns
+      summary: 'Ends every sign-in of one person, on every device. The person can sign in again.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: personId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 5, maxLength: 300}
+      responses:
+        '200': {description: 'Done; the same step sent again changes nothing.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string, enum: [ENDED, REPLAYED]}}}}}}
+        '400': {description: invalid_request}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required'}
+        '403': {description: 'authority_denied or maker_checker_required (it is your own)'}
+        '404': {description: not_found}
+        '422': {description: reason_required}
+        '503': {description: 'not_configured or unavailable (also while the identity database does not have access_decisions_v1.sql)'}
+  /internal/workforce/access/{personId}/end:
+    post:
+      operationId: endAccess
+      summary: 'Ends everything a person holds at once: the grant, the running jobs behind it and the sign-ins. Audit row and hand-off in the same transaction. Whoever prepares or approves accounts may do it, never on themselves.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: personId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 5, maxLength: 500}
+      responses:
+        '200': {description: 'Done; the same step sent again changes nothing.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string, enum: [ENDED]}}}}}}
+        '400': {description: invalid_request}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required'}
+        '403': {description: 'authority_denied or maker_checker_required (it is your own)'}
+        '404': {description: grant_not_found}
+        '422': {description: reason_required}
+        '503': {description: 'not_configured or unavailable (also while the identity database does not have access_decisions_v1.sql)'}
+  /internal/workforce/access-requests/{requestId}/end:
+    post:
+      operationId: endRequestedAccess
+      summary: 'Ends only the extra access one approved request gave; the access of the person''s job is given back in the same transaction.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 5, maxLength: 500}
+      responses:
+        '200': {description: 'Done; the same step sent again changes nothing.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string, enum: [ENDED]}}}}}}
+        '400': {description: invalid_request}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required'}
+        '403': {description: 'authority_denied or maker_checker_required (it is your own)'}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition: this request gives no access now'}
+        '422': {description: reason_required}
+        '503': {description: 'not_configured or unavailable (also while the identity database does not have access_decisions_v1.sql)'}
+  /internal/workforce/privileges/{privilegeId}/withdrawal:
+    post:
+      operationId: withdrawPrivilege
+      summary: 'Withdraws an approved clinical privilege. The decision before it stays as written.'
+      security:
+      - unlockSecret: []
+        staffToken: []
+      parameters:
+      - {name: privilegeId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 5, maxLength: 500}
+      responses:
+        '200': {description: 'Done; the same step sent again changes nothing.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string, enum: [WITHDRAWN]}}}}}}
+        '400': {description: invalid_request}
+        '401': {description: 'unauthorized (back-channel secret) or staff_token_required'}
+        '403': {description: 'authority_denied or maker_checker_required (it is your own)'}
+        '404': {description: not_found}
+        '409': {description: invalid_transition or idempotency_conflict}
+        '422': {description: reason_required}
+        '503': {description: 'not_configured or unavailable (also while the identity database does not have access_decisions_v1.sql)'}
   /internal/workforce/accounts/{accountId}/changes:
     post:
       operationId: changeWorkforceAccount
@@ -522,7 +696,7 @@ paths:
   /internal/workforce/lifecycle:
     get:
       operationId: workforceLifecycle
-      summary: 'The facility''s role definitions and account changes (latest 500 each), for the drawn registers.'
+      summary: 'The facility''s role definitions and account changes (latest 500 each), for the drawn registers. A line that waits also has can_be_decided_by_you and decision_block (null, YOU_PREPARED_IT, IT_IS_YOURS, HUMAN_RESOURCES_DECIDES or SECOND_ADMINISTRATOR_DECIDES), as a staff account request has.'
       security:
       - unlockSecret: []
         staffToken: []
@@ -565,7 +739,7 @@ paths:
   /internal/workforce/settings:
     get:
       operationId: readWorkforceSettings
-      summary: 'Drawing 15 Settings page (V434): the values in force by drawing key (lock, try, len, ema, rev, lang, tz, otp, pfx, appr, hrs, unl, rcm, rcs, rci, epr, sp), the change waiting for a second person, the most recent 50 decided changes and their total count (logTotal). The caller needs M33 ONBOARD authority (identity database).'
+      summary: 'Drawing 15 Settings page (V434): the values in force by drawing key (lock, try, len, ema, rev, lang, tz, otp, pfx, appr, hrs, unl, rcm, rcs, rci, epr, sp, drv), the change waiting for a second person, the most recent 50 decided changes and their total count (logTotal). The caller needs M33 ONBOARD authority (identity database).'
       security:
       - unlockSecret: []
         staffToken: []
@@ -626,6 +800,7 @@ paths:
                 rci: {type: string, enum: ['true', 'false'], description: 'The IT desk may issue a recovery code (m33.recovery.itDeskIssues)'}
                 epr: {type: string, enum: ['true', 'false'], description: 'The PIN is asked again before emergency access (m33.emergencyAccess.pinRecheck)'}
                 sp: {type: string, enum: ['true', 'false'], description: 'A settings change needs a second person (identity.settings_second_person_required)'}
+                drv: {type: string, enum: ['true', 'false'], description: 'The hospital director may review emergency accesses, never their own (m33.emergencyAccess.directorReviews, V442)'}
       responses:
         '200': {description: 'PENDING, APPLIED, or REPLAYED for the same command_id.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
         '400': {description: invalid_request}

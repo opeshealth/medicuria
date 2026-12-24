@@ -1,3 +1,4 @@
+/** The person's own page: security, display, language and signing out. */
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View , Image } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -6,14 +7,14 @@ import { AppText, Screen, Watermark } from '../../src/components';
 import { getVersionLabel } from '../../src/release';
 import { TextSize, useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
-import { getMe, getStaffProfile, jobName, Me } from '../../src/g9/api';
-import { getMyAttendance, type AttendanceToday } from '../../src/g8/adminApi';
+import { getMe, getStaffProfile, jobName, Me } from '../../src/profile/api';
+import { getMyAttendance, type AttendanceToday } from '../../src/doctor/adminApi';
 import { setLockMinutes as shellSetLockMinutes, askSignOut } from '../../src/shell';
-import { getLockMinutes, LOCK_CHOICES, setLockMinutes } from '../../src/g9/prefs';
-import { useT } from '../../src/i18n/g9';
+import { getLockMinutes, LOCK_CHOICES, setLockMinutes } from '../../src/profile/prefs';
+import { useT } from '../../src/i18n/profile';
 import { showTime } from '../../src/drawn/wire/util';
 import { initials } from '../../src/timetable/ui';
-import { G9_ICONS, StrokeIcon, useConsole } from '../../src/g9/ui';
+import { PROFILE_ICONS, StrokeIcon, useConsole } from '../../src/profile/ui';
 
 type Row = { key: string; label: string; value?: string; icon: string; onPress?: () => void; role?: 'button' | 'switch' | 'link'; checked?: boolean; hint?: string };
 
@@ -63,7 +64,7 @@ export default function StaffProfile() {
       rows: [{
         key: 'clock',
         label: attendance?.checked_in && !attendance?.checked_out_at ? t.clockInOut.out : t.clockInOut.in,
-        icon: G9_ICONS.clock,
+        icon: PROFILE_ICONS.clock,
         value: attendance == null ? '—'
           : attendance.checked_in && !attendance.checked_out_at
             ? (attendance.checked_in_at ? `${t.clockInOut.since} ${showTime(attendance.checked_in_at, a.language === 'fr' ? 'fr' : 'en')}` : t.clockInOut.on)
@@ -74,32 +75,32 @@ export default function StaffProfile() {
       title: t.security,
       rows: [
         {
-          key: '2fa', label: t.twoStepRow, icon: G9_ICONS.shield, role: 'link',
+          key: '2fa', label: t.twoStepRow, icon: PROFILE_ICONS.shield, role: 'link',
           value: a.language === 'fr' ? 'Géré sur la page de connexion' : 'Managed on the sign-in page',
           onPress: () => router.push('/(staff)/two-factor' as never),
         },
-        { key: 'pin', label: a.language === 'fr' ? 'Changer mon PIN' : 'Change my PIN', icon: G9_ICONS.lock, role: 'link', onPress: () => router.push('/(staff)/change-pin' as never) },
+        { key: 'pin', label: a.language === 'fr' ? 'Changer mon PIN' : 'Change my PIN', icon: PROFILE_ICONS.lock, role: 'link', onPress: () => router.push('/(staff)/change-pin' as never) },
       ],
     },
     {
       title: t.preferences,
       rows: [
-        { key: 'voice', label: t.alertVoice, icon: G9_ICONS.speakerSmall, value: onOff(a.readAloud), role: 'switch', checked: a.readAloud, onPress: () => a.set({ readAloud: !a.readAloud }) },
-        { key: 'vibrate', label: t.vibrate, icon: G9_ICONS.vibrate, value: onOff(a.vibrate), role: 'switch', checked: a.vibrate, onPress: () => a.set({ vibrate: !a.vibrate }) },
-        { key: 'lang', label: t.language, icon: G9_ICONS.language, value: a.language === 'fr' ? 'Français' : 'English', hint: t.changeHint, onPress: () => a.set({ language: a.language === 'fr' ? 'en' : 'fr' }) },
-        { key: 'mood', label: t.mood, icon: a.mood === 'daylight' ? G9_ICONS.moon : G9_ICONS.sun, value: a.mood === 'daylight' ? t.moodDaylight : t.moodMidnight, hint: t.moodHint, onPress: () => a.set({ mood: a.mood === 'daylight' ? 'midnight' : 'daylight' }) },
-        { key: 'size', label: t.textSize, icon: G9_ICONS.text, value: t[a.textSize], hint: t.changeHint, onPress: () => a.set({ textSize: sizes[(sizes.indexOf(a.textSize) + 1) % sizes.length] }) },
-        { key: 'hc', label: t.highContrast, icon: G9_ICONS.contrast, value: onOff(a.highContrast), role: 'switch', checked: a.highContrast, onPress: () => a.set({ highContrast: !a.highContrast }) },
-        { key: 'lock', label: t.lock, icon: G9_ICONS.clock, value: `${lock} ${t.minutes}`, hint: t.changeHint, onPress: nextLock },
+        { key: 'voice', label: t.alertVoice, icon: PROFILE_ICONS.speakerSmall, value: onOff(a.readAloud), role: 'switch', checked: a.readAloud, onPress: () => a.set({ readAloud: !a.readAloud }) },
+        { key: 'vibrate', label: t.vibrate, icon: PROFILE_ICONS.vibrate, value: onOff(a.vibrate), role: 'switch', checked: a.vibrate, onPress: () => a.set({ vibrate: !a.vibrate }) },
+        { key: 'lang', label: t.language, icon: PROFILE_ICONS.language, value: a.language === 'fr' ? 'Français' : 'English', hint: t.changeHint, onPress: () => a.set({ language: a.language === 'fr' ? 'en' : 'fr' }) },
+        { key: 'mood', label: t.mood, icon: a.mood === 'daylight' ? PROFILE_ICONS.moon : PROFILE_ICONS.sun, value: a.mood === 'daylight' ? t.moodDaylight : t.moodMidnight, hint: t.moodHint, onPress: () => a.set({ mood: a.mood === 'daylight' ? 'midnight' : 'daylight' }) },
+        { key: 'size', label: t.textSize, icon: PROFILE_ICONS.text, value: t[a.textSize], hint: t.changeHint, onPress: () => a.set({ textSize: sizes[(sizes.indexOf(a.textSize) + 1) % sizes.length] }) },
+        { key: 'hc', label: t.highContrast, icon: PROFILE_ICONS.contrast, value: onOff(a.highContrast), role: 'switch', checked: a.highContrast, onPress: () => a.set({ highContrast: !a.highContrast }) },
+        { key: 'lock', label: t.lock, icon: PROFILE_ICONS.clock, value: `${lock} ${t.minutes}`, hint: t.changeHint, onPress: nextLock },
       ],
     },
     {
       title: t.profile,
       rows: [
-        { key: 'cert', label: t.certTitle, icon: G9_ICONS.award, role: 'link', onPress: () => router.push('/(staff)/certifications' as never) },
-        { key: 'manual', label: t.manual, icon: G9_ICONS.book, role: 'link', onPress: () => router.push('/(staff)/manual' as never) },
-        { key: 'about', label: a.language === 'fr' ? 'À propos de Medicuria' : 'About Medicuria', icon: G9_ICONS.shield, role: 'link', onPress: () => router.push('/(staff)/about' as never) },
-        { key: 'edit', label: t.editProfile, icon: G9_ICONS.user, role: 'link', onPress: () => router.push('/(staff)/edit-profile' as never) },
+        { key: 'cert', label: t.certTitle, icon: PROFILE_ICONS.award, role: 'link', onPress: () => router.push('/(staff)/certifications' as never) },
+        { key: 'manual', label: t.manual, icon: PROFILE_ICONS.book, role: 'link', onPress: () => router.push('/(staff)/manual' as never) },
+        { key: 'about', label: a.language === 'fr' ? 'À propos de Medicuria' : 'About Medicuria', icon: PROFILE_ICONS.shield, role: 'link', onPress: () => router.push('/(staff)/about' as never) },
+        { key: 'edit', label: t.editProfile, icon: PROFILE_ICONS.user, role: 'link', onPress: () => router.push('/(staff)/edit-profile' as never) },
       ],
     },
   ];

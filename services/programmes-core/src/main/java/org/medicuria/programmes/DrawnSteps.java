@@ -34,6 +34,7 @@ public class DrawnSteps {
  static final String OPEN_CASE="state NOT IN('discarded','retracted') AND ?::text IS NOT NULL";
  /** A malaria-programme case: its condition is an active condition of the MAL programme (as sur/cases?programme=MAL lists them). */
  static final String MAL_CASE="state NOT IN('discarded','retracted') AND condition_code IN(SELECT code FROM medicuria_programmes.sur_conditions WHERE status='ACTIVE' AND ?=ANY(programmes))";
+ /** Verified and ready to send (the stored name is older than the rule). Nothing leaves by itself: SENT needs a person's own words (SentByHand). */
  static final String HELD="PENDING_OWNER_APPROVAL";
  /** Source with no person who made it (a message received from outside): the nil id, never a staff member, so any second person qualifies. */
  static final String NIL_AUTHOR="coalesce(decided_by,'00000000-0000-0000-0000-000000000000'::uuid)";
@@ -64,15 +65,14 @@ public class DrawnSteps {
   // Exchange: reconciliation runs (explain a difference, close) and district decisions received (acknowledge, applied).
   Map.entry("recon",new Source("recon","reconciliation_runs","?::text IS NOT NULL",List.of("recon"),"created_by","created_at","OPEN",steps(st("a0","OPEN","OPEN",true,false),st("a1","OPEN","CLOSED",false,false)))),
   Map.entry("decisions",new Source("decisions","inbox_messages","?::text IS NOT NULL",List.of("decisions"),NIL_AUTHOR,"received_at","NEW",steps(st("a0","NEW","PROGRESS",false,false),st("a1","PROGRESS","DONE",true,false)))),
-  // Reports to an outside body (district IDSR, malaria monthly report, case notification, expenditure report): "Send" is held in
-  // PENDING_OWNER_APPROVAL. Nothing is transmitted: the step only records the hand-off (audit + outbox event in the same transaction); a transmitter
-  // for these hand-offs is not built and needs the owner's yes (messages to outside bodies, AGENTS.md section 5).
+  // Reports to an outside body (district IDSR, malaria monthly report, case notification, expenditure report). Nothing is transmitted: the second
+  // person makes the report ready to send, and "sent" is written by the person who knows who took it, when and by which way.
   Map.entry("idsr",outside("idsr","sur_report_roster","?::text IS NOT NULL","idsr",st("a4","ALERT","PENDING",true,false))),
   Map.entry("mreport",outside("mreport","sur_report_roster",MAL_ROSTER,"MAL")),
   Map.entry("notify",outside("notify",CASES,OPEN_CASE,"notify")),
   Map.entry("expend",new Source("expend","financial_closes","?::text IS NOT NULL",List.of("expend"),"proposed_by","created_at","NEW",outsideSteps())));
  private static Map<String,Step> outsideSteps(Step... extra){
-  List<Step> l=new ArrayList<>(List.of(st("a0","NEW","PENDING",false,false),st("a1","PENDING",HELD,false,true),st("a2","SENT","DONE",true,false),st("a3","SENT","NEW",true,false)));
+  List<Step> l=new ArrayList<>(List.of(st("a0","NEW","PENDING",false,false),st("a1","PENDING",HELD,false,true),st(SentByHand.STEP,HELD,"SENT",false,false),st("a2","SENT","DONE",true,false),st("a3","SENT","NEW",true,false)));
   l.addAll(List.of(extra));return steps(l.toArray(Step[]::new));
  }
  private static Source outside(String screen,String table,String filter,Object arg,Step... extra){return new Source(screen,table,filter,List.of(arg),"created_by","created_at","NEW",outsideSteps(extra));}
@@ -86,7 +86,10 @@ public class DrawnSteps {
   "outcomes",new Correctable("episode_outcomes","status='REVIEWED'"),
   "plan",new Correctable(null,null),"pregnancy",new Correctable(null,null),"vaccine",new Correctable(null,null));
 
- public record DrawnStep(Long expectedVersion,String reason){}
+ /** sentBy, sentOn (yyyy-mm-dd) and sentWay belong to the step "sent" only. */
+ public record DrawnStep(Long expectedVersion,String reason,String sentBy,String sentOn,String sentWay){
+  DrawnStep(Long expectedVersion,String reason){this(expectedVersion,reason,null,null,null);}
+ }
  public record Correction(String reason){}
 
  private final Db db;
@@ -109,7 +112,7 @@ public class DrawnSteps {
   if(page<0||page>10000||size<1||size>100)throw new Violation("invalid_field",List.of("page"));
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();args.add(screen);args.addAll(s.args());args.add(size);args.add((long)page*size);
-   var rows=db.rows("SELECT r.*,coalesce(o.status,?) AS drawn_status,coalesce(o.version,0) AS drawn_version,o.last_step AS drawn_last_step,o.last_by AS drawn_last_by,o.verified_by AS drawn_verified_by "+
+   var rows=db.rows("SELECT r.*,coalesce(o.status,?) AS drawn_status,coalesce(o.version,0) AS drawn_version,o.last_step AS drawn_last_step,o.last_by AS drawn_last_by,o.sent_by AS drawn_sent_by,o.sent_on AS drawn_sent_on,o.sent_way AS drawn_sent_way,o.verified_by AS drawn_verified_by "+
     "FROM (SELECT * FROM "+S+s.table()+" WHERE "+s.filter()+") r LEFT JOIN "+S+"programme_signoffs o ON o.screen=? AND o.record_id=r.id ORDER BY r."+s.orderColumn()+" DESC,r.id LIMIT ? OFFSET ?",
     prepend(s.start(),args));
    // Report roster pages show the latest revision (total, zero attestation) as sur/reports does.
@@ -135,6 +138,7 @@ public class DrawnSteps {
   a.require(st.second()?approvePerm(screen):commandPerm(screen)); // Perm.SURVEILLANCE_COMMAND, Perm.COVERAGE_COMMAND; second person: Perm.SURVEILLANCE_APPROVE, Perm.COVERAGE_APPROVE
   if(q==null)throw new Violation("invalid_field",List.of("expectedVersion"));
   String why=st.reason()?reason(q.reason()):q.reason()==null||q.reason().isBlank()?null:reason(q.reason());
+  SentByHand sent=SentByHand.of(stepId,q.sentBy(),q.sentOn(),q.sentWay());
   return db.command(a,cmd,"DRAWN_STEP|"+screen+"|"+id+"|"+stepId,q,()->{
    List<Object> sa=new ArrayList<>();sa.add(id);sa.addAll(s.args());
    // An append-only source (UPDATE and DELETE refused by its trigger, V011) cannot change, so it is not locked: the runtime role holds
@@ -160,15 +164,18 @@ public class DrawnSteps {
     var row=cur.getFirst();signoff=UUID.fromString(String.valueOf(row.get("id")));
     boolean single=Boolean.TRUE.equals(row.get("singlePersonAllowed"));
     if(st.second()&&!single&&(a.id().toString().equals(String.valueOf(row.get("makerBy")))||a.id().equals(author)))throw new Violation("second_person_required");
-    db.jdbc.update("UPDATE "+S+"programme_signoffs SET status=?,verified_by=COALESCE(?,verified_by),last_step=?,last_reason=?,last_by=?,last_at=clock_timestamp(),version=version+1 WHERE id=?",
-     st.to(),st.second()?a.id():null,stepId,why,a.id(),signoff);
+    db.jdbc.update("UPDATE "+S+"programme_signoffs SET status=?,verified_by=COALESCE(?,verified_by),last_step=?,last_reason=?,last_by=?,last_at=clock_timestamp(),version=version+1"+SentByHand.COLUMNS+" WHERE id=?",
+     args(Arrays.asList(st.to(),st.second()?a.id():null,stepId,why,a.id()),SentByHand.columns(sent,st.to()),signoff));
    }
    db.jdbc.update("INSERT INTO "+S+"programme_register_steps(id,cell_id,facility_id,register,record_id,step,from_status,to_status,reason,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),screen,id,stepId,from,st.to(),why,a.id(),cmd);
-   db.audit(a,cmd,"DRAWN_SIGNOFF",id,"STEP_"+stepId.toUpperCase(Locale.ROOT),from,st.to(),version+1,m("screen",screen));
+   db.audit(a,cmd,"DRAWN_SIGNOFF",id,"STEP_"+stepId.toUpperCase(Locale.ROOT),from,st.to(),version+1,SentByHand.details(sent,m("screen",screen)));
    return new Reply(200,db.one("SELECT * FROM "+S+"programme_signoffs WHERE id=?",signoff));
   });
  }
+
+ /** The arguments of an update in order: the step's own, the three sent facts, then the row. */
+ static Object[] args(List<Object> step,List<Object> sent,UUID row){var l=new ArrayList<>(step);l.addAll(sent);l.add(row);return l.toArray();}
 
  /** A roster report past its due time with no submitted revision (the database checks the same in the transition trigger, V103). */
  private boolean missing(UUID roster){

@@ -56,7 +56,7 @@ public final class ModuleCatalog {
  static {
   Map<String,Module> all=new LinkedHashMap<>();
   add(all,new Module("M21","Procurement & Suppliers","DRAFT",screens("M21",6),
-   Set.of("REQUISITION","SUPPLIER"),Set.of("title","supplierRef","amountMinor","currency","costCentre","description","purchaseRef","receiptRef","invoiceRef","registrationRef","taxRef","qualificationRef","phone","email","address","urgencyCode","departmentCode","deliveryNeedCode","paymentTermsCode"),
+   Set.of("REQUISITION","SUPPLIER"),Set.of("title","supplierRef","amountMinor","currency","costCentre","description","purchaseRef","receiptRef","invoiceRef","registrationRef","taxRef","qualificationRef","phone","email","address","urgencyCode","departmentCode","deliveryNeedCode","paymentTermsCode","decisionNote"),
    List.of(s("DRAFT","SUBMIT","SUBMITTED","m21:submit"),check("SUBMITTED","APPROVE","APPROVED","m21:approve"),
     check("SUBMITTED","REJECT","REJECTED","m21:approve"),s("APPROVED","ORDER","ORDERED","m21:order"),
     proof("ORDERED","RECEIVE","RECEIVED","m21:receive","purchase_receipt"),checkedProof("RECEIVED","MATCH","MATCHED","m21:match","invoice_matched"),
@@ -121,7 +121,9 @@ public final class ModuleCatalog {
     s("VEHICLE_AVAILABLE","OFFLINE_VEHICLE","VEHICLE_OFFLINE","m25:dispatch"),
     proof("VEHICLE_OFFLINE","RESTORE_VEHICLE","VEHICLE_AVAILABLE","m25:assign","vehicle_driver_qualified"))));
   add(all,new Module("M29","Facility/Service Configuration","DRAFT",screens("M29",4),
-   Set.of("CONFIGURATION","SERVICE"),Set.of("title","locationRef","departmentRef","serviceCode","schemaVersion","changeImpact","description","parentRef","effectiveAt","retiredReason","supersedesRef"),
+   // owner: the person in charge; deliveredBy: who can give the service; amountMinor and currency: its fee; rollbackPlan: how to go back; areaKind: what a place is
+   Set.of("CONFIGURATION","SERVICE"),Set.of("title","locationRef","departmentRef","serviceCode","schemaVersion","changeImpact","description","parentRef","effectiveAt","retiredReason","supersedesRef",
+    "owner","deliveredBy","amountMinor","currency","rollbackPlan","areaKind"),
    List.of(check("DRAFT","REVIEW","REVIEWED","m29:review"),
     checkedProof("REVIEWED","PUBLISH","PUBLISHED","m29:publish","impact_approved"),
     s("PUBLISHED","SUPERSEDE","SUPERSEDED","m29:supersede"),

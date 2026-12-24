@@ -7,7 +7,7 @@ import React, { useCallback, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { AppText } from '../../src/components';
 import { space } from '../../src/theme';
-import { KButton, KField, KMessage, KScreen, useKit } from '../../src/g7/kit';
+import { KButton, KField, KMessage, KScreen, useKit } from '../../src/console/kit';
 import { codeWord, issueBadge, oneSend, revokeBadge, staffGet, staffList, type StaffDetail, type StaffRow } from '../../src/admin/api';
 import { showDate } from '../../src/drawn/wire/util';
 import { failText, Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';
@@ -15,14 +15,14 @@ import { failText, Heading, LoadView, Row, useLang, useLoad, when } from '../../
 const S = {
   en: {
     eyebrow: 'HR', title: 'Staff records', search: 'Search by name or staff ID', go: 'Search', loading: 'Loading…', empty: 'No staff match.',
-    total: (n: number) => `${n} staff`, back: 'Back to list', open: 'Opens the staff record',
+    total: (n: number) => `${n} staff`, back: 'Back', open: 'Opens the staff record',
     staffId: 'Staff ID', status: 'Status', dept: 'Department', position: 'Position', hired: 'Hired', changes: 'Changes', history: 'History',
     issue: 'Issue badge', revoke: 'Revoke badge', issued: 'Badge issued.', revoked: 'Badge revoked.', readOnly: 'Read only: badge changes need HR staff management.',
     confirmTitle: 'Revoke badge?', confirmBody: (n: string) => `${n}'s badge will stop opening doors and gates.`, cancel: 'Cancel',
   },
   fr: {
     eyebrow: 'RH', title: 'Dossiers du personnel', search: 'Rechercher par nom ou ID', go: 'Rechercher', loading: 'Chargement…', empty: 'Aucun membre trouvé.',
-    total: (n: number) => `${n} membres`, back: 'Retour à la liste', open: 'Ouvre le dossier',
+    total: (n: number) => `${n} membres`, back: 'Retour', open: 'Ouvre le dossier',
     staffId: 'ID du personnel', status: 'Statut', dept: 'Service', position: 'Poste', hired: 'Embauche', changes: 'Changements', history: 'Historique',
     issue: 'Émettre le badge', revoke: 'Révoquer le badge', issued: 'Badge émis.', revoked: 'Badge révoqué.', readOnly: 'Lecture seule : les badges relèvent de la gestion RH.',
     confirmTitle: 'Révoquer le badge ?', confirmBody: (n: string) => `Le badge de ${n} n’ouvrira plus les portes ni les accès.`, cancel: 'Annuler',

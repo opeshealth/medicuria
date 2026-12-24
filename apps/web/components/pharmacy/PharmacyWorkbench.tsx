@@ -26,6 +26,7 @@ import {Barcode,BookOpen,CalendarClock,ClipboardList,PackageX,ShieldAlert,Messag
 import {bff,uuid} from "../../lib/clinical-bff";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {nameOf} from "./drawn/data";
 import styles from "./pharmacy.module.css";
 import {stashOrder,takeOrder,stashDispense,takeDispense,clearPharmacySelection} from "./task-context";
 import {PharmacySettings} from "./PharmacySettings";
@@ -461,7 +462,7 @@ function Queue({t,get,post,busy,setNotice,notice}:Props){
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,!busy);
  const missing=useMissingSetup();
- const patientName=usePatientNames(rows?.map(r=>s(r.patientRef))??[]);const med=useMedicineNames(t);
+ const patientName=usePatientNames(rows?.map(r=>s(r.patientRef))??[],rows?.length);const med=useMedicineNames(t);
  const q=query.trim().toLowerCase();
  const found=byUrgency(rows??[]).filter(r=>!q||[orderName(r,patientName),med(r.productCode),stateLabel(r.priority,lang)].join(" ").toLowerCase().includes(q));
  const count=(stage:Stage)=>found.filter(r=>stageOf(r)===stage).length;
@@ -532,8 +533,8 @@ function DrawnBar({lang,items}:{lang:Locale;items:Drawn[]}){
 }
 /** A name that opens its record page (the drawing's prescription and drug detail pages); plain text when the reference is not valid. */
 function DetailLink({href,children}:{href:string|undefined;children:ReactNode}){return href?<Link className={styles.recordLink} href={href}>{children}</Link>:<>{children}</>;}
-/** The name on the pharmacy order; orders fed before names were sent carry the reference, resolved as before. */
-const orderName=(row:Row,fallback:(id:unknown)=>string)=>{const label=s(row.patientLabel);return label&&!uuid.test(label)?label:fallback(row.patientRef);};
+/** The present name from the patient record, as on the drawn pages. */
+const orderName=nameOf;
 const emptyOrderDraft=(order="")=>({order,product:"",quantity:"",unit:"",location:"",substitution:"",subProduct:"",subReason:"",subId:"",dispense:"",checks:""});
 /** Prepares a prescription: reserve, partial quantity, substitute, or give the reservation back. */
 function Workbench({t,get,post,busy,setNotice}:Props){
@@ -545,7 +546,7 @@ function Workbench({t,get,post,busy,setNotice}:Props){
  const [queue]=useList(get,"queue");
  const [stock]=useList(get,"stock");
  const checks=useCodes(get,"PREPARATION_CHECKS","DEFAULT");
- const patientName=usePatientNames(queue?.map(r=>s(r.patientRef))??[]);const med=useMedicineNames(t);
+ const patientName=usePatientNames(queue?.map(r=>s(r.patientRef))??[],queue?.length);const med=useMedicineNames(t);
  // Changing prescription removes the previous record's actionable review links.
  const set=(k:keyof typeof f)=>(v:string)=>{
   setErrors(x=>({...x,[k]:""}));

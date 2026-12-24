@@ -13,7 +13,8 @@ import org.medicuria.operations.domain.OperationWorkflow;
 public interface MoneyFigures {
  /**
   * One row per currency: revenueMinor (payments confirmed in [from,to)), invoicedMinor (invoices issued in [from,to)),
-  * owedByInsurersMinor (third-party payer share of issued invoices not yet settled, at the time of reading), minorDigits.
+  * owedByInsurersMinor (third-party payer share of issued invoices not yet settled, at the time of reading), minorDigits. Beside revenue and never part
+  * of it: depositsMinor (advances received), insurersPaidMinor (shares the insurers paid) and paidBackMinor (refunds and deposits given back), all in [from,to).
   * The implementation checks the viewer holds gov:read or m19:read.
   */
  List<Map<String,Object>> summary(OperationWorkflow.Actor viewer,Instant from,Instant to);
@@ -23,4 +24,9 @@ public interface MoneyFigures {
   * (shares billed in the period and not taken back) and settledMinor (shares the insurers paid in it). Same readers as {@link #summary}.
   */
  Map<String,Object> byMethod(OperationWorkflow.Actor viewer,Instant from,Instant to);
+ /**
+  * Supplier bills recorded by finance, approved and not paid yet, at the time of reading: one row per active currency with toPayMinor and bills, and the
+  * part past its due date (overdueMinor, overdueBills), minorDigits. Invoices the purchasing module keeps itself are not in it. Same readers as {@link #summary}.
+  */
+ List<Map<String,Object>> supplierBillsToPay(OperationWorkflow.Actor viewer);
 }

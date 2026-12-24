@@ -78,8 +78,8 @@
  {
   "key": "pay_hours_per_month",
   "module": "M24",
-  "labelEn": "Hours in a working month",
-  "labelFr": "Heures dans un mois de travail",
+  "labelEn": "Hours in a working month (not in use yet)",
+  "labelFr": "Heures dans un mois de travail (pas encore utilisé)",
   "type": "INTEGER",
   "default": 173,
   "min": 1,
@@ -192,8 +192,8 @@
  {
   "key": "pay_currency",
   "module": "M24",
-  "labelEn": "Payroll currency (ISO code)",
-  "labelFr": "Devise de la paie (code ISO)",
+  "labelEn": "Payroll currency (ISO code) (not in use yet)",
+  "labelFr": "Devise de la paie (code ISO) (pas encore utilisé)",
   "type": "TEXT",
   "default": "XAF",
   "scope": "facility",

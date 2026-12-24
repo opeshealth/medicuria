@@ -38,7 +38,7 @@ public class OrderDeliveryService {
     "(SELECT max(finished_at) FROM "+S+"feed_deliveries WHERE status='DELIVERED') AS last_delivered_at,count(*) FILTER (WHERE d.status='PENDING') AS waiting,"+
     "min(d.occurred_at) FILTER (WHERE d.status='PENDING') AS oldest_waiting_at,count(*) FILTER (WHERE d.status='BLOCKED') AS refused FROM "+S+"feed_deliveries d WHERE "+NOT_RECEIVED));
    // The administrator repairs the link and needs no patient name for it: the prescription number tells the pharmacist which one it is.
-   out.put("items",db.rows("SELECT d.source_event_id AS delivery_id,d.kind,d.order_ref,d.order_version,"+(pharmacy?"d.patient_label,":"")+"d.product_code,d.occurred_at,d.status,d.last_error AS reason,d.attempts,"+
+   out.put("items",db.rows("SELECT d.source_event_id AS delivery_id,d.kind,d.order_ref,d.order_version,"+(pharmacy?"d.patient_ref,d.patient_label,":"")+"d.product_code,d.occurred_at,d.status,d.last_error AS reason,d.attempts,"+
     "d.sent_again_by,d.sent_again_at,d.sent_again_count,(d.status='BLOCKED' AND d.order_ref IS NOT NULL) AS can_send_again FROM "+S+"feed_deliveries d WHERE "+NOT_RECEIVED+
     " AND (d.status='BLOCKED' OR d.occurred_at<?) ORDER BY (d.kind='STOP') DESC,d.occurred_at LIMIT 200",before));
    // Prescriptions of the last week whose newest version has no quantity to give (V572): the doctor who wrote them fills it. The cashier lists the same ones (BillingGaps).

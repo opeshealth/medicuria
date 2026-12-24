@@ -15,6 +15,7 @@ import {monthDays,payHome,runPeriod,runTone,type RuleSet,type Adjustment,type Li
 import {componentsDoc,payslipDoc,registerDoc,summaryDoc} from "./docs";
 import {Acts,ActionFail,Alert,Crumb,Failed,Kpis,Loading,M24,NotConnected,PayBtn,PayForm,PayHead,PayList,Timeline,useApi,useCommand,usePay,refusal,type FieldSpec,type Page,type PayRow,type TimelineItem} from "./kit";
 import {payHref} from "./routes";
+import {itemName,notInstructed} from "../../../lib/hr/pay-items";
 
 const cur=(x:{currency?:string})=>String(x.currency??"").trim();
 
@@ -70,8 +71,10 @@ export function RunsList({embedded,acts=true}:{embedded?:boolean;acts?:boolean})
 }
 
 /* ---------------------------------------------------------------- one run */
+/** Why somebody who has not left has no line in the run. */
+const LEFT_OUT:Record<string,"run.why.SUSPENDED"|"run.why.ONBOARDING"|"run.why.ACTIVE">={SUSPENDED:"run.why.SUSPENDED",ONBOARDING:"run.why.ONBOARDING",ACTIVE:"run.why.ACTIVE"};
 export function RunDetail({id}:{id:string}){
- const {t,lang,who,hrt}=usePay();
+ const {t,lang,who,hrt,say}=usePay();
  const router=useRouter();
  const run=useApi<Run>(`runs/${id}`,undefined,[],true);
  const r=run.data;
@@ -93,6 +96,8 @@ export function RunDetail({id}:{id:string}){
  const warnings:string[]=[
   ...lines.filter(l=>{const k=compareAmounts(l.net,"0");return k!==null&&k<=0;}).map(l=>`${l.familyName} (${l.staffNumber}): ${t("run.warnNothing")}`),
   ...lines.filter(l=>{const d2=sumAmounts([l.totalDeductions,l.totalDeductions]);return d2!==null&&compareAmounts(d2,l.gross)===1;}).map(l=>`${l.familyName} (${l.staffNumber}): ${t("run.warnHalf")}`),
+  ...(r.leftOut?.people??[]).map(x=>`${x.familyName} (${x.staffNumber}): ${t("run.warnLeftOut",{why:t(LEFT_OUT[x.status]??"run.why.ACTIVE")})}`),
+  ...(r.leftOut?.advancesNotPaidOut?[t("run.warnAdvances",{n:r.leftOut.advancesNotPaidOut})]:[]),
   ...(pendingAdj.length?[t("run.warnAdj",{n:pendingAdj.length})]:[]),
  ];
  const waits=(l:Line)=>r.heldPayWaiting===true&&l.staffId===r.heldStaffId;
@@ -127,8 +132,8 @@ export function RunDetail({id}:{id:string}){
     <PayBtn label={t("run.sendBack")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("refuse")}/></>}
    {(r.status==="REJECTED"||r.status==="REVERSED")&&period?.status==="OPEN"&&<PayBtn kind="p" label={t("run.recalc")} icon={RefreshCw} need={M24.payrollPrepare} busy={cmd.busy}
      onClick={()=>void cmd.run(()=>call<Run>("POST",`periods/${r.periodId}/runs`,{body:{}}),d=>router.push(payHref("runs",d.id)),t("run.recalculated"))}/>}
-   {r.status==="APPROVED"&&<><PayBtn kind="p" label={t("run.makeFile")} icon={FileDown} need={M24.exportRun} busy={cmd.busy}
-     onClick={()=>void cmd.run(()=>call<{filename:string;content:string}>("POST",`runs/${r.id}/export`,{body:{}}),d=>{setFile(d);downloadCsv(d);},t("run.fileMade"))}/>
+   {r.status==="APPROVED"&&<>{r.paymentFile!==false&&<PayBtn kind="p" label={t("run.makeFile")} icon={FileDown} need={M24.exportRun} busy={cmd.busy}
+     onClick={()=>void cmd.run(()=>call<{filename:string;content:string;leftOut?:string[]}>("POST",`runs/${r.id}/export`,{body:{}}),d=>{setFile(d);downloadCsv(d);say(d.leftOut?.length?t("run.fileMadeSome",{who:notInstructed(d.leftOut,lines)}):t("run.fileMade"));})}/>}
     <PayBtn label={t("run.reverse")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("reverse")}/></>}
   </>}/>
   <ActionFail failure={cmd.failure} onReload={()=>{run.reload();cmd.clear();}}/>
@@ -204,7 +209,7 @@ export function RunLine({runId,lineId}:{runId:string;lineId:string}){
  const c=cur(line)||cur(r),name=[line.familyName,line.givenName].filter(Boolean).join(" ");
  const paid=["APPROVED","RECONCILED"].includes(r.status);
  const rows:PayRow[]=[
-  ...line.breakdown.filter(b=>b.kind!=="EMPLOYER_CONTRIBUTION").map((b,i)=>({key:`b${i}`,search:b.code,plain:[],cells:[b.code,`${b.kind==="EARNING"?"":"− "}${showMoney(b.amount,lang)}`]})),
+  ...line.breakdown.filter(b=>b.kind!=="EMPLOYER_CONTRIBUTION").map((b,i)=>({key:`b${i}`,search:b.code,plain:[],cells:[itemName(lang,b.code),`${b.kind==="EARNING"?"":"− "}${showMoney(b.amount,lang)}`]})),
  ];
  return <>
   <Crumb label={`${t("run.payroll")} ${runPeriod(r)}`} href={payHref("runs",r.id)} id={name}/>

@@ -3,7 +3,8 @@ import { ApiError } from '../../../api/client';
 import type { Ctx, DocData, FormWire, HomeWire, Outcome, ScreenMap, Tone, WireRow } from '../types';
 import { hospitalToday, join, showDate, showDateTime, stepKey } from '../util';
 import { PAY_REF, bills, payBill } from './bills';
-import { METHOD, PATIENT, REFERENCE, amount, bill, codeWords, currency, docNo, endOfDay, missing, money, n, nameOf, nameless, onePatient, pick, rawOf, readable, reference, refusalCode, refuse, rowsOf, s, say, seg, send, short, tenderName, tenderOf, type Money, type Rec } from './kit';
+import { METHOD, NO_PROFILE, PATIENT, REFERENCE, amount, bill, codeWords, currency, docNo, endOfDay, missing, money, n, nameOf, nameless, onePatient, pick, rawOf, readable, reference, refusalCode, refuse, rowsOf, s, say, seg, send, short, tenderName, tenderOf, type Money, type Rec } from './kit';
+import { CASH_BOOK, COUNT_SHEET, SHIFT_SLIP, isAdvance, numbered, receiptPath } from './print';
 import { unreadIn } from '../unread';
 
 const NOT_PRINTED = 'Printed and signed copies are made on the hospital computer, which gives each its number.|Les copies imprimées et signées se font sur l’ordinateur de l’hôpital, qui leur donne un numéro.';
@@ -28,6 +29,7 @@ export async function withPatients(refunds: Rec[]): Promise<Rec[]> {
 /** Money patients left in advance. A job or a hospital without it simply shows none. */
 const advances = async (): Promise<Rec[]> => rowsOf(await bill('deposits', { limit: 200 }).catch(() => null));
 const left = (list: Rec[], accountId: unknown) => list.filter((d) => s(d.accountId) === s(accountId) && n(d.availableMinor) > 0);
+/** Bills still to pay. */
 export async function unpaid(ctx: Ctx): Promise<WireRow[]> {
   const [list, m, held] = await Promise.all([bill<Rec>('worklists/unpaid', { limit: 200 }), money(ctx), advances()]), who = await nameless(rowsOf(list));
   // The hospital says these are not issued: an invoice issued earlier for the same account is paid, and must not be paid again.
@@ -225,6 +227,7 @@ const REFUND: Record<string, { label: string; tone: Tone }> = {
 /** Kept with the refunds, but no money left the hospital: the payment was recorded and never arrived. */
 const neverCame = (r: Rec) => r.kind === 'NOT_RECEIVED';
 const refundState = (r: Rec): { label: string; tone?: Tone } => (neverCame(r) ? { label: 'Money never received|Argent jamais reçu', tone: 'bad' } : REFUND[s(r.status)] ?? { label: codeWords(r.status) });
+/** Payments taken, with what was given back. */
 async function payments(ctx: Ctx): Promise<WireRow[]> {
   const [list, refunds, m, held, given] = await Promise.all([bill('payments'), bill('refunds').catch(() => null), money(ctx), advances(), bill('deposit-refunds').catch(() => null)]), who = await nameless([...rowsOf(list), ...held]);
   const back = new Map(rowsOf(refunds).filter((r) => r.status !== 'REJECTED').map((r) => [s(r.paymentId), r]));
@@ -252,12 +255,15 @@ async function payments(ctx: Ctx): Promise<WireRow[]> {
   });
   return [...taken, ...before].sort((a, b) => b.at.localeCompare(a.at)).map(({ at: _, ...r }) => r);
 }
-const isAdvance = (row: WireRow | null) => !!s(rawOf(row).depositId) && !s(rawOf(row).paymentId);
 /** What the hospital's own account check answers now: may this patient leave? Nothing is said from the phone's own sums. */
-async function exitDoc(ctx: Ctx, row: WireRow | null): Promise<DocData> {
+async function settled(ctx: Ctx, row: WireRow | null): Promise<{ account: string; c: Rec; m: Money }> {
   const p = rawOf(row), account = s(p.accountId) || s((await bill<Rec>(`invoices/${seg(s(p.invoiceId))}`)).accountId);
   const [c, m] = await Promise.all([bill<Rec>(`accounts/${seg(account)}/clearance`), money(ctx)]);
   if (c.cleared !== true) return refuse(ctx, `This account is not settled. Still to pay: ${m.show(c.outstandingMinor, c.currency)}.`, `Ce compte n’est pas soldé. Reste à payer : ${m.show(c.outstandingMinor, c.currency)}.`);
+  return { account, c, m };
+}
+async function exitDoc(ctx: Ctx, row: WireRow | null): Promise<DocData> {
+  const { c, m } = await settled(ctx, row);
   return { facts: [['Patient|Patient', row?.title ?? ''], ['Account|Compte', 'Settled|Soldé'], ['Billed|Facturé', m.show(c.obligationMinor, c.currency)], ['Paid|Payé', m.show(c.confirmedMinor, c.currency)], ['Insurer’s share|Part de l’assureur', n(c.insuredMinor) ? m.show(c.insuredMinor, c.currency) : ''], ['Checked on|Vérifié le', showDateTime(new Date().toISOString(), ctx.lang)]], text: [pick(NOT_PRINTED, ctx.lang)] };
 }
 async function refundDoc(ctx: Ctx, r: Rec, name?: string): Promise<DocData> {
@@ -289,7 +295,7 @@ export const SCREENS: ScreenMap = {
   invoice: {
     list: { load: unpaid, empty: 'No bill is waiting to be paid.|Aucune facture n’attend de paiement.' },
     rowActions: {
-      ...BILL_ACTIONS, 'Hospital invoice': INVOICE_OF_BILL,
+      ...BILL_ACTIONS, 'Hospital invoice': INVOICE_OF_BILL, 'Open full profile': NO_PROFILE,
       'Defer payment': {
         when: hasAccount,
         note: 'Asks for credit for the whole balance until this date. Another person agrees to it.|Demande un crédit pour tout le solde jusqu’à cette date. Une autre personne l’accorde.',
@@ -338,9 +344,7 @@ export const SCREENS: ScreenMap = {
       'Cash up and close': CLOSE, 'Hand over shift|Remettre la caisse': HAND_OVER,
       'Cashier shift report': { kind: 'doc', load: shiftDoc },
       'Print shift report': { kind: 'doc', load: shiftDoc },
-      'Denomination count sheet': missing('Notes and coins are counted one by one on the hospital computer.|Le billetage se fait sur l’ordinateur de l’hôpital.'),
-      'Cash book': missing('The numbered cash book is printed on the hospital computer.|Le livre de caisse numéroté s’imprime sur l’ordinateur de l’hôpital.'),
-      'Bank or mobile money deposit slip': missing('A deposit slip follows a transfer of cash, which is recorded on the hospital computer.|Le bordereau suit un versement, enregistré sur l’ordinateur de l’hôpital.'),
+      'Denomination count sheet': COUNT_SHEET, 'Cash book': CASH_BOOK, 'Bank or mobile money deposit slip': SHIFT_SLIP,
     },
   },
   'w-direct-payment': {
@@ -364,14 +368,17 @@ export const SCREENS: ScreenMap = {
   'w-receipts-refunds': {
     list: { load: payments, empty: 'No payment yet.|Aucun paiement pour l’instant.' },
     actions: {
-      'Reprint a receipt': missing('A second copy is numbered and marked as a copy on the hospital computer. Open a payment in the list to show its receipt here.|Une seconde copie est numérotée et marquée comme copie sur l’ordinateur de l’hôpital. Ouvrez un paiement de la liste pour voir son reçu ici.'),
+      'Reprint a receipt': numbered('Reprint a receipt|Réimprimer un reçu', async (_row, v, ctx) => receiptPath((await payments(ctx)).find((r) => r.id === v[0]) ?? refuse(ctx, 'This receipt is no longer in the list. Open the page again.', 'Ce reçu n’est plus dans la liste. Rouvrez la page.')), {
+        fields: [{ l: 'Receipt|Reçu', ty: 'select', req: true, options: async (ctx) => (await payments(ctx)).filter((r) => confirmed(r) || isAdvance(r)).map((r) => ({ value: r.id, label: join(r.sub?.split(' · ')[0], r.title, r.sub?.split(' · ')[1]) })) }],
+      }),
     },
     rowActions: {
       'Payment receipt': { kind: 'doc', when: confirmed, load: (ctx, row) => receiptDoc(ctx, row!.id, row!.title) },
-      'Print receipt': { kind: 'doc', when: confirmed, load: (ctx, row) => receiptDoc(ctx, row!.id, row!.title) },
+      'Print receipt': numbered('Print receipt|Imprimer le reçu', receiptPath, { when: (r) => confirmed(r) || isAdvance(r) }),
       'Credit note and refund': { kind: 'doc', when: (r) => !!refundOf(r) && !neverCame(refundOf(r)!), load: (ctx, row) => refundDoc(ctx, refundOf(row)!, row!.title) },
       'Cash payment authorization': { kind: 'doc', when: (r) => ['APPROVED', 'SETTLED'].includes(s(refundOf(r)?.status)) && !neverCame(refundOf(r)!), load: (ctx, row) => refundDoc(ctx, refundOf(row)!, row!.title) },
       'Exit pass': { kind: 'doc', when: confirmed, load: exitDoc },
+      'Print exit pass|Imprimer le quitus': numbered('Exit pass|Quitus / Bon de sortie', async (row, _v, ctx) => `exit-passes/${seg((await settled(ctx, row)).account)}`, { when: confirmed }),
       'Ask for a refund': {
         // One request at a time on an advance; once it is paid out, the rest can be asked for.
         when: (r) => (isAdvance(r) ? n(rawOf(r).availableMinor) > 0 && !['REQUESTED', 'APPROVED'].includes(s(refundOf(r)?.status)) : confirmed(r) && !refundOf(r)),
@@ -441,7 +448,7 @@ export const SCREENS: ScreenMap = {
         note: 'Without the code, only the number is checked.|Sans le code, seul le numéro est vérifié.',
         submit: ({ values, ctx }) => lookFor(values[0], values[1] ?? '', ctx),
       },
-      'Use camera or QR picture': missing('This page cannot open the camera yet. Type the number and the code printed under the QR in Check.|Cette page ne peut pas encore ouvrir l’appareil photo. Saisissez le numéro et le code imprimé sous le QR dans Vérifier.'),
+      'Use camera or QR picture': { fields: [{ l: 'QR code|Code QR', ty: 'scan', req: true }], submit: ({ values, ctx }) => lookFor(values[0], '', ctx) },
     },
   },
 };

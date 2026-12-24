@@ -1,3 +1,4 @@
+/** A button on a list line, with its icon and its word. */
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

@@ -6,9 +6,9 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { setToken } from '../../src/api/client';
 import { setPatientSession } from '../../src/shell';
 import { minTarget, radius, space } from '../../src/theme';
-import { requestOtp, verifyOtp } from '../../src/patient/api';
-import { useT } from '../../src/patient/hooks';
-import { OtpStep } from '../../src/patient/OtpStep';
+import { requestOtp, verifyOtp } from '../patient-code/shared/api';
+import { useT } from '../patient-code/shared/hooks';
+import { OtpStep } from '../patient-code/shared/OtpStep';
 
 /** PatientSignIn + PatientOtp designs: navy seal header, Glacier bottom sheet, SMS code. */
 export default function PatientSignIn() {

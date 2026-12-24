@@ -1,3 +1,4 @@
+/** The fields of the sign-in form. What is typed is never kept. */
 import React, { useRef, useState } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 import { AppText, Icon } from '../components';

@@ -9,17 +9,17 @@ import { ApiError } from '../../src/api/client';
 import { identify, placed, type Placed } from '../../src/drawn/wire/reception/queue';
 import { keyAfter } from '../../src/drawn/wire/util';
 import { useSession } from '../../src/shell';
-import { useT } from '../../src/i18n/g5';
+import { useT } from '../../src/i18n/triage';
 import { idempotencyKey } from '../../src/medicuria/gateway';
-import { FEATURE_READY } from '../../src/medicuria/features';
+
 import { P, useCan } from '../../src/medicuria/permissions';
-import { RED_FLAGS } from '../../src/g5/api';
+import { RED_FLAGS } from '../../src/triage/api';
 import {
   emergencyIntake, getArrivals, knownEmergency, recordDangerSigns, refusal, registerArrival, searchPatient,
   type ArrivalPoint, type PatientMatch,
-} from '../../src/g5/triageFlow';
-import { Choices, Field, num } from '../../src/g5/ui';
-import { Icon, ICON } from '../../src/g5/icons';
+} from '../../src/triage/triageFlow';
+import { Choices, Field, num } from '../../src/triage/ui';
+import { Icon, ICON } from '../../src/triage/icons';
 import { usePatientNumbers } from '../../src/reception/numbers';
 
 const TX = {
@@ -29,7 +29,7 @@ const TX = {
     record: 'Patient record', identity: { VERIFIED: 'identity verified', PROVISIONAL: 'provisional identity' } as Record<string, string>,
     newPerson: 'Not found: register the person as declared', declaredName: 'Name as given', phone: 'Phone (optional)',
     point: 'Consultation point', needPoint: 'Choose a consultation point.', needName: 'Choose a patient record or type the name as given.',
-    register: 'Register arrival', registerEmergency: 'Register emergency', number: 'Queue number', queued: 'Added to the consultation queue.',
+    register: 'Register', registerEmergency: 'Register', number: 'Queue number', queued: 'Added to the consultation queue.',
     notQueued: 'Registered. Not yet in the consultation queue', identifyLater: 'Link the patient record from the arrivals list on the triage screen.',
     emergencyPath: 'Danger signs ticked: this registers an emergency arrival straight to triage (provisional identity).',
     emergencyKnown: 'Danger signs ticked: this opens an emergency in the patient’s own record, straight to triage.', emergencyKnownDone: 'Emergency opened in the patient’s own record. Start triage now.',
@@ -44,7 +44,7 @@ const TX = {
     record: 'Dossier patient', identity: { VERIFIED: 'identité vérifiée', PROVISIONAL: 'identité provisoire' } as Record<string, string>,
     newPerson: 'Introuvable : enregistrer la personne telle que déclarée', declaredName: 'Nom déclaré', phone: 'Téléphone (facultatif)',
     point: 'Point de consultation', needPoint: 'Choisissez un point de consultation.', needName: 'Choisissez un dossier ou saisissez le nom déclaré.',
-    register: 'Enregistrer l’arrivée', registerEmergency: 'Enregistrer l’urgence', number: 'Numéro de file', queued: 'Ajouté à la file de consultation.',
+    register: 'Enregistrer', registerEmergency: 'Enregistrer', number: 'Numéro de file', queued: 'Ajouté à la file de consultation.',
     notQueued: 'Enregistré. Pas encore dans la file de consultation', identifyLater: 'Liez le dossier depuis la liste des arrivées de l’écran de triage.',
     emergencyPath: 'Signes de danger cochés : enregistre une arrivée d’urgence directement au triage (identité provisoire).',
     emergencyKnown: 'Signes de danger cochés : ouvre une urgence dans le dossier du patient, directement au triage.', emergencyKnownDone: 'Urgence ouverte dans le dossier du patient. Commencez le triage.',
@@ -68,7 +68,7 @@ export default function WalkIn() {
   const wide = useWindowDimensions().width >= 768;
   const params = useLocalSearchParams<{ arrivalId?: string; revision?: string; number?: string }>();
   const identifyId = typeof params.arrivalId === 'string' && params.arrivalId ? params.arrivalId : null;
-  const canEmergency = useCan(P.emergencyIntake) && FEATURE_READY.emergencyIntake;
+  const canEmergency = useCan(P.emergencyIntake);
 
   const [legalName, setLegalName] = useState('');
   const [dob, setDob] = useState('');

@@ -99,6 +99,21 @@ final class M31DocumentPrintPgTest {
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events a JOIN medicuria_operations.outbox o "+
    "ON o.event_id=a.event_id WHERE a.item_id=? AND a.action='PRINT' AND a.actor_id=?",Long.class,d.id(),B));
  }
+ /** The portal's client gets a signed document of the named patient; every other question has the same answer. */
+ @Test void thePortalReadsOnlySignedDocumentsOfTheNamedPatient(){
+  ready();UUID patient=UUID.randomUUID();var portal=actor(fac,UUID.randomUUID(),"documents:patient_portal_read");
+  var d=create("DOCUMENT",Map.of("title","Discharge letter","templateRef",template().id().toString(),"retentionCode",retention(),"patientRef",patient.toString()));
+  save(maker,d,"en",Map.of("reason","Rest at home","route","x","agreed","true"));
+  assertEquals("not_found",code(()->service.portalDocument(portal,patient,d.id())),"not signed yet");
+  assertEquals(List.of(),service.portalDocuments(portal,patient));
+  sign(current(d.id()));
+  var out=service.portalDocument(portal,patient,d.id());
+  assertEquals("Discharge letter",out.get("title"));assertTrue(((String)out.get("html")).contains("Rest at home"));
+  assertEquals(1,service.portalDocuments(portal,patient).size());assertFalse(service.portalDocuments(portal,patient).getFirst().containsKey("html"));
+  assertEquals("not_found",code(()->service.portalDocument(portal,UUID.randomUUID(),d.id())),"another patient");
+  assertEquals("not_found",code(()->service.portalDocument(actor(UUID.randomUUID(),B,"documents:patient_portal_read"),patient,d.id())),"another facility");
+  assertEquals("capability_denied",code(()->service.portalDocument(checker,patient,d.id())),"no staff right opens this door");
+ }
  @Test void aRepeatedCommandReturnsTheSamePrintEvenAfterOthersHavePrinted(){
   ready();var d=signed("en");long v=d.version();
   var first=req(d,v,"ORIGINAL");

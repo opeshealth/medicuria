@@ -1,8 +1,8 @@
 /** Triage nurse: find a patient, walk-in arrivals, vital signs, red flags, sharing patients between rooms. */
 import { ApiError } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
-import { getArrivals } from '../../../g5/triageFlow';
-import { openArrival, waitingArrivals, type Waiting } from '../../../g5/waitingArrivals';
+import { getArrivals } from '../../../triage/triageFlow';
+import { openArrival, waitingArrivals, type Waiting } from '../../../triage/waitingArrivals';
 import { mxConsultQueue, mxPoints } from '../../../staff/api';
 import type { Bi } from '../../spec';
 import { by, doc, int, opens, people, profile, rawOf, rows, say, sent, str, type Raw } from '../doctor/common';
@@ -10,7 +10,7 @@ import { can, recordNo } from '../shared/common';
 import { searchBody } from '../shared/registry';
 import type { Ctx, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireRow } from '../types';
 import { isoDate, join, num, showDateTime, showTime, stepKey } from '../util';
-import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
+import { VITAL_LIMITS as LIMIT } from '../../../triage/vitalLimits';
 import { alertRefused, arrivedAt, asked, assess, NO_ALERT, orNone, post, queue, ranges, readingName, readingValue, readings, T, tellDoctor, YES_NO } from './common';
 
 // ---------------------------------------------------------------- find a patient
@@ -34,6 +34,7 @@ async function findRecent(text: string, ctx: Ctx): Promise<Raw[]> {
   if (born) return all.filter((x) => str(x.dateOfBirth) === born);
   return all.filter((x) => t.split(/\s+/).every((w) => plain(x.legalName).includes(w)) || str(x.patientId).toLowerCase().startsWith(t) || (digits.length >= 6 && str(x.phone).replace(/\D/g, '').includes(digits)));
 }
+/** Finds a patient by name, number or phone, in the ways the hospital allows this person. */
 async function find(text: string, ctx: Ctx): Promise<WireRow[]> {
   let recent = false;
   for (const body of searchBodies(text)) {
@@ -83,7 +84,7 @@ export async function caseRows(items: Raw[], ctx: Ctx): Promise<WireRow[]> {
 }
 export const caseOf = (row: WireRow | null) => ({ patientId: str(rawOf(row).patientId), caseId: str(rawOf(row).caseId) });
 const vitalsOf = opens((row) => { const c = caseOf(row); return `/(staff)/vitals/${encodeURIComponent(`${c.patientId}|${c.caseId}`)}`; });
-/** Registered at reception, with no triage case yet (see g5/waitingArrivals). */
+/** Registered at reception, with no triage case yet (see src/triage/waitingArrivals). */
 const isArrival = (row: WireRow | null) => !!rawOf(row).arrivalId;
 export const VITALS_PAGE = { ...vitalsOf, when: (row: WireRow) => !isArrival(row) && BEFORE.includes(str(rawOf(row).stage)) };
 /** The case of the row; for a patient still without one it is opened now, because the nurse starts. */

@@ -47,6 +47,8 @@ public final class PatientMergeReversal {
   new Source("lab_report_acknowledgements","report_id::text","acknowledged_at"),
   // What a doctor did after reading a result of the patient (V1172): one row per doctor and result version.
   new Source("doctor_result_reviews","review_id::text","reviewed_at"),
+  // What was decided about open work when a stay of the patient ended (V1446).
+  new Source("stay_open_work_decisions","command_id::text||':'||kind||':'||item_id","decided_at"),
   // The interaction screening that let a prescription through, with its findings and any override reason. Kept for good, unlike a dose check.
   new Source("medication_interaction_screens","screen_id::text","screened_at"),
   // The allergies a prescriber read before signing a prescription (V1211), as they stood then.

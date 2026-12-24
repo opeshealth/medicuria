@@ -139,7 +139,7 @@ function S01({c}:{c:Ctx}){
 type RecordItem={releaseId:string;resourceRef:string;releasedAt:string;category?:string;title?:string;summary?:string};
 type RecordView={items:RecordItem[]};
 type Corr={id:string;targetRef:string;statementText?:string|null;status:string;resolutionCode:string|null};
-type OpenedRecord={summary?:string;category?:string;details?:Record<string,unknown>};
+type OpenedRecord={summary?:string;category?:string;page?:string;language?:string;details?:Record<string,unknown>};
 /** My record: only what the hospital has released, with the way to ask for a correction. */
 function S02({c}:{c:Ctx}){
  const {t,x,lang}=c;const w=WORDS[lang];const r=useLoad<RecordView>("record",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
@@ -158,7 +158,8 @@ function S02({c}:{c:Ctx}){
   void pcall<Record<string,unknown>>("GET","record/open",{query:{resource:item.resourceRef,subject:c.subject||undefined}}).then(x2=>{
    if(!live)return;
    if(x2.ok){const p=x2.data&&typeof x2.data==="object"?x2.data:{};
-    setOpened({category:typeof p.category==="string"?p.category:item.category,summary:typeof p.summary==="string"?p.summary:typeof p.text==="string"?p.text:item.summary,details:p});}
+    setOpened({category:typeof p.category==="string"?p.category:item.category,summary:typeof p.summary==="string"?p.summary:typeof p.text==="string"?p.text:item.summary,
+     page:typeof p.html==="string"?p.html:undefined,language:typeof p.language==="string"?p.language:undefined,details:p});}
    else{if(losesScope(x2))c.scopeLost(x2.status);setMsg(serverMessage(x2.code,lang));}
   });
   return()=>{live=false;};// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -179,7 +180,9 @@ function S02({c}:{c:Ctx}){
   return <>
    <RecordFrame c={c} backLabel={screenName("S02",lang)} onBack={()=>setSel("")} id={item.releaseId.slice(0,8).toUpperCase()} title={titleOf(item)} icon="file-text" status={<Pill tone="ok">{x.active}</Pill>}
     actions={<Btn label={x.reportMistake} icon="pencil" onClick={()=>{c.setCorrectionTarget(item.resourceRef);setFormItem(item);}}/>} details={details}
-    extra={<>{msg&&<p role="alert" className="cx-note urg">{msg}</p>}{opened&&!opened.summary&&<p className="fnote">{w.noSummary}</p>}</>}
+    extra={<>{msg&&<p role="alert" className="cx-note urg">{msg}</p>}{opened&&!opened.summary&&!opened.page&&<p className="fnote">{w.noSummary}</p>}
+     {/* The signed page as it was signed. The empty sandbox lets it run nothing and reach nothing. */}
+     {opened?.page&&<iframe className={styles.page} title={titleOf(item)} lang={opened.language} sandbox="" referrerPolicy="no-referrer" srcDoc={opened.page}/>}</>}
     history={<Timeline empty={x.nothingRecorded} events={[{key:"rel",what:x.releasedOn,small:portalTime(item.releasedAt,lang,c.zone)},
      ...mine.map(q=>({key:q.id,what:x.reportMistake,small:statusWord(q.status,lang),note:q.statementText||undefined}))]}/>}/>
    {form2}

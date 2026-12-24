@@ -1,13 +1,15 @@
 /** What each drawn button does (which of them a person sees: access.ts): a form, a document, another page, a filter of the list, or nothing on the phone yet (with the reason). */
 import { screenOf, SPEC, type DrawnButton, type DrawnScreen } from './spec';
 import { tabName } from './words';
+import { placesOf, type Place } from './printedOn';
 import { isDoc, isForm, isMissing, isOpen, wireOf } from './wire';
+import { profileWire } from './wire/shared/open';
 import type { DocWire, FormWire, OpenWire, Wire, WireRow } from './wire/types';
 
 export type Target =
   | { kind: 'form'; wire: FormWire } | { kind: 'open'; wire: OpenWire } | { kind: 'doc'; wire: DocWire | null } | { kind: 'page'; screen: string }
   | { kind: 'filter' } | { kind: 'missing'; why: string };
-export type Button = { label: string; key: string; drawn: DrawnButton | null; target: Target };
+export type Button = { label: string; key: string; drawn: DrawnButton | null; target: Target; /** A paper made on other pages of the desk: the pages it leads to, best first (access.ts takes the first this person may open). */ places?: Place[] };
 
 export const NOT_ON_PHONE = 'This is done on the hospital computer for now.|Ceci se fait sur l’ordinateur de l’hôpital pour l’instant.';
 export const en = (s: string) => s.split('|')[0];
@@ -34,6 +36,10 @@ function bothLanguages(k: string): string {
   return named.get(k) ?? k;
 }
 
+/** Where a paper button leads that makes nothing itself: to the page that prints the paper. */
+export const leadTo = (p: Place): Target => ({ kind: 'open', wire: { kind: 'open', needs: p.needs, href: () => `/(staff)/desk/${p.screen}` } });
+
+/** The buttons of a drawn page or record, each with what it does; a button that does not fit this record is left out. */
 export function buttonsOf(desk: string, screen: string, s: DrawnScreen, of: 'page' | 'record', row?: WireRow | null): Button[] {
   const wire = wireOf(desk, screen);
   const map: Record<string, Wire & { when?: (r: WireRow) => boolean }> = (of === 'record' ? wire?.rowActions : wire?.actions) ?? {};
@@ -45,8 +51,13 @@ export function buttonsOf(desk: string, screen: string, s: DrawnScreen, of: 'pag
     const key = en(b.label);
     if (seen.has(key)) continue;
     seen.add(key);
-    const w = byEn.get(key)?.[1];
-    if (fits(w)) out.push({ label: b.label, key, drawn: b, target: target(desk, b, w) });
+    const given = byEn.get(key)?.[1];
+    // A desk without a patient page of its own opens the short profile, with the parts its rights allow; where a page says why it has none, that stands.
+    const w = key === 'Open full profile' && !given ? profileWire(desk) ?? undefined : given;
+    if (!fits(w)) continue;
+    const does = target(desk, b, w);
+    const places = does.kind === 'missing' && b.doc && (!w || screen === 'w-print-documents') ? placesOf(desk, screen, b) : [];
+    out.push({ label: b.label, key, drawn: b, target: places.length ? leadTo(places[0]) : does, ...(places.length ? { places } : {}) });
   }
   // Steps the service needs that the drawing has no button for.
   for (const [key, [k, w]] of byEn) if (!seen.has(key) && !isMissing(w) && fits(w)) out.push({ label: bothLanguages(k), key, drawn: null, target: target(desk, null, w) });
@@ -57,6 +68,9 @@ const isSample = (label: string) => /\p{Ll}\p{Lu}/u.test(en(label));
 /** The tabs of a page: the drawn ones and the drawn buttons that only sort the list, by name, never with a figure of the drawing. */
 export const tabsOf = (desk: string, screen: string, s: DrawnScreen): string[] =>
   [...s.tabs, ...buttonsOf(desk, screen, s, 'page').filter((b) => b.target.kind === 'filter' && !isSample(b.label)).map((b) => b.label)].map(tabName);
+
+/** A paper: made here, printed on the page it leads to, or drawn as one. It stands under "Documents" and is never a line's next step. */
+export const isPaper = (b: Button) => b.target.kind === 'doc' || !!b.drawn?.doc;
 
 /** The main (solid navy) button: the first page action, unless it is a danger or the report of an incident, which the drawing keeps white. */
 export function mainButton(list: Button[]): Button | null {

@@ -7,6 +7,7 @@ import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {SHARED_ROWS} from "../identity-and-access/admin-it/shared-rows";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
@@ -28,6 +29,7 @@ import {EncounterPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {joinFirstPage} from "../../lib/app-shell/first-page.mjs";
 import {api as referralApi,type Page as ReferralPage,type Row as ReferralRow} from "../../lib/referrals/client";
 import {ResourceSelect,SlotDayPicker,SlotSelect,kindName,resourceName,type ResourceList} from "./pickers";
 import {AppointmentPatientBanner} from "./AppointmentPatientBanner";
@@ -77,7 +79,7 @@ const dict={
   
   
   loadMore:"Load more records",extraSlots:"Room, ward or equipment slot to co-book (optional, up to 4)",
-  facilityZone:"Facility time zone",facilityZoneHelp:"Times are stored in UTC and shown in the facility time zone.",
+  facilityZone:"Facility time zone",facilityZoneHelp:SHARED_ROWS.tz.note[0],
   zoneNotSet:"Not configured: set the facility time zone before using recurrence rules.",setZone:"Save time zone",
   zoneInput:"IANA time zone (for example America/Toronto)",
   alternatives:"This slot is no longer available. Open slots for the same resource in the next 7 days.",noAlternatives:"This slot is no longer available and the resource has no open slots in the next 7 days.",altUnknown:"This slot is no longer available. Select a slot from a resource to see alternatives.",useSlot:"Use this slot",availability:"Open slots for a resource",checkAvailability:"Show open slots",noSlots:"No open slots in this window.",
@@ -130,7 +132,7 @@ const dict={
   
   
   loadMore:"Charger plus d'enregistrements",extraSlots:"Créneau de salle, unité ou équipement à co-réserver (facultatif, 4 au plus)",
-  facilityZone:"Fuseau horaire de l'établissement",facilityZoneHelp:"Les heures sont stockées en UTC et affichées dans le fuseau de l'établissement.",
+  facilityZone:"Fuseau horaire de l'établissement",facilityZoneHelp:SHARED_ROWS.tz.note[1],
   zoneNotSet:"Non configuré : définissez le fuseau horaire avant d'utiliser les règles de récurrence.",setZone:"Enregistrer le fuseau horaire",
   zoneInput:"Fuseau horaire IANA (par exemple America/Toronto)",
   alternatives:"Ce créneau n'est plus disponible. Créneaux ouverts de la même ressource dans les 7 prochains jours :",noAlternatives:"Ce créneau n'est plus disponible et la ressource n'a aucun créneau ouvert dans les 7 prochains jours.",altUnknown:"Ce créneau n'est plus disponible. Sélectionnez un créneau d'une ressource pour voir les alternatives.",useSlot:"Utiliser ce créneau",availability:"Créneaux ouverts d'une ressource",checkAvailability:"Afficher les créneaux ouverts",noSlots:"Aucun créneau ouvert dans cette période.",
@@ -350,11 +352,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  };
  /** Start and end of a time range, the end as a time only when it falls on the same day. */
  const span=(from:string,to:string)=>when(from)+" – "+(dayIsoOf(from)===dayIsoOf(to)?hhmm(to):when(to));
- const refresh=useCallback(async()=>{
+ /** Reads the list. A timed read (quiet) that fails leaves the rows and the selection as they are; pages added by hand stay. */
+ const shown=useRef<Row[]>([]);shown.current=rows;
+ const refresh=useCallback(async(quiet=false)=>{
   const reply=await api<Page>("GET",table+"/page",{query:{limit:50}});
   if(reply.ok){
-   setRows(reply.data.items);setCursor(reply.data.nextCursor);setState("ready");
-   setSelected(previous=>reply.data.items.find(x=>x.id===(previous?.id||wanted.current))||null);
+   const list=joinFirstPage(reply.data.items,quiet?shown.current:[],50,(x:Row)=>x.id);
+   setRows(list.rows);if(!list.joined)setCursor(reply.data.nextCursor);setState("ready");
+   setSelected(previous=>list.rows.find(x=>x.id===(previous?.id||wanted.current))||null);
    if(screen==="M02-S04"){
     const a=await api<Row[]>("GET","appointments",{query:{limit:50}});
     if(a.ok)setAppointments(a.data);
@@ -367,21 +372,22 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    setSlotRows(sl.ok?sl.data:[]);
    setVersion(v=>v+1);
   }else if(reply.status===401){setMessage(t.expired);setState(stayOpen("ready","signin"));
-  }else{
+  }else if(!quiet||reply.status===403){
    setRows([]);setCursor(undefined);setSelected(null);setMessage(serverMessage(reply.error,lang));
    setState(reply.status===403?"forbidden":"error");
   }
  },[table,screen]);
  useEffect(()=>{void refresh();},[refresh]);
- const loadDay=useCallback(async()=>{
+ const loadDay=useCallback(async(quiet=false)=>{
   const from=new Date(dayDate+"T00:00:00");
   if(screen!=="M02-S01"||!Number.isFinite(from.getTime()))return;
   const r=await api<Day>("GET","appointments/day",{query:{from:from.toISOString(),to:new Date(from.getTime()+86400000).toISOString(),limit:100}});
+  if(!r.ok&&quiet&&r.status!==401&&r.status!==403)return;
   setDay(r.ok?r.data:null);setDayFailure(r.ok?null:{status:r.status,code:r.error});
  },[screen,dayDate]);
  useEffect(()=>{setDay(null);setDayFailure(null);void loadDay();},[loadDay]);
- // Queues refresh by themselves; a list extended with "load more" is left as it is.
- useAutoRefresh(()=>{if(!busy){if(rows.length<=50)void refresh();void loadDay();}},state==="ready");
+ // Queues refresh by themselves, also after a failed first read, so a wall screen comes back with the service.
+ useAutoRefresh(()=>{if(!busy){void refresh(state==="ready");void loadDay(true);}},state==="ready"||state==="error");
  useEffect(()=>{
   // The pane clears at once; a reply for an earlier selection is aborted and ignored.
   let live=true;const abort=new AbortController();setDetail(null);setDetailFailure(null);

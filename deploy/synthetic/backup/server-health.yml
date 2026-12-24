@@ -25,6 +25,13 @@ medicuria:
         - { name: reliability-core, url: "http://reliability-core:8101/synthetic-liveness-probe" }
         - { name: scheduling-core, url: "http://scheduling-core:8102/synthetic-liveness-probe" }
         - { name: specialty-core, url: "http://specialty-core:8117/synthetic-liveness-probe" }
+        # Workers without a page: each says whether it still finishes its rounds. One that this hospital does not run is no fault.
+        - { name: m07-nutrition-delivery, url: "http://m07-nutrition-delivery:8490/health" }
+        - { name: m13-feed-relay, url: "http://m13-feed-relay:8490/health" }
+        - { name: clinical-peer-tokens, url: "http://clinical-peer-tokens:8490/health" }
+        - { name: m37-roster-token, url: "http://m37-roster-token:8490/health" }
+        - { name: audit-relay, url: "http://audit-relay:8490/health" }
+        - { name: analytics-feed, url: "http://analytics-feed:8490/health" }
     backup:
       destinations:
         - { key: host-disk, kind: LOCAL_DISK, label: 'Server folder C:\MedicuriaBackups', path: /mnt/backup-host-disk }

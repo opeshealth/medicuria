@@ -1,6 +1,7 @@
+/** Ward patients, observations, medicine doses and handover: calls for the ward pages. */
 import { ApiError } from '../api/client';
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
-import { summary } from '../g8/consultEncounter';
+import { summary } from '../doctor/consultEncounter';
 import { hospitalInstant, hospitalToday, typedDate } from '../drawn/wire/util';
 import { maybeRecorded } from './answers';
 
@@ -245,6 +246,7 @@ type Cmd = { operation: string; inputs: Record<string, string>; commandId: strin
 /** A prepared set of observation commands; keep it to resume after a lost reply (same command ids, so the server replays). */
 export interface ObsDraft { patientId: string; encounterId: string; commands: Cmd[]; next: number }
 
+/** The readings of one round as entries, with their time fixed now so that sending again repeats the same ones. */
 export function prepareObservations(patientId: string, encounterId: string, v: VitalsInput): ObsDraft {
   const measuredAt = new Date().toISOString();
   const entries: [string, string, string][] = [];
@@ -324,8 +326,7 @@ export interface CarePlanRow { planId: string; status: string; latestRevision: n
 /** GET clinical/nursing/encounters/{id}/care-plans (nursing_plan:read). */
 export const getCarePlans = (encounterId: string) =>
   mx.get<{ carePlans: CarePlanRow[] }>('clinical', `clinical/nursing/encounters/${seg(encounterId)}/care-plans`).then((r) => r.carePlans ?? []);
-/** GET clinical/nursing/care-plans/{id} (nursing_plan:read): content of the plan. */
-export const getCarePlan = (planId: string) => mx.get<{ planId: string; status: string; content?: Record<string, unknown> | null; revision?: number }>('clinical', `clinical/nursing/care-plans/${seg(planId)}`);
+
 
 export interface NursingTask {
   taskId: string; encounterId: string | null; patientId: string | null; categoryDisplay: string | null; description: string; priority: string;

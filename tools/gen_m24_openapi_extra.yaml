@@ -4,8 +4,8 @@
   get:
     operationId: myHrDecisions
     summary: The caller's own HR decisions
-    description: 'Leave requests the caller decided and payroll runs the caller approved or rejected in [from,to), for the director''s register
-      of decisions. Only the caller''s own decisions, read-only.
+    description: 'Leave, payroll runs, vacancies, posts, staffing plans and offers the caller decided in [from,to), for the director''s register
+      of decisions. The pay of an offer is given only to a person who may read pay. Only the caller''s own decisions, read-only.
 
       '
     parameters:
@@ -49,6 +49,12 @@
                         enum:
                         - LEAVE
                         - PAYROLL_RUN
+                        - PAYROLL_HELD_PAY
+                        - VACANCY
+                        - POSTS
+                        - HEADCOUNT
+                        - WORKFORCE_PLAN
+                        - OFFER
                       id:
                         type: string
                       title:
@@ -57,6 +63,25 @@
                         type: string
                       decidedAt:
                         type: string
+                      requestedBy:
+                        type: string
+                      requestedByName:
+                        type: [string, 'null']
+                      note:
+                        description: What the caller wrote with the decision.
+                        type: [string, 'null']
+                      reason:
+                        description: What the asker wrote.
+                        type: [string, 'null']
+                      amount:
+                        type: [string, number, 'null']
+                      currency:
+                        type: [string, 'null']
+                      days:
+                        type: [string, number, 'null']
+                      record:
+                        description: The staff-records kind, for the address of the record.
+                        type: [string, 'null']
       '401':
         $ref: '#/components/responses/Unauthorized'
       '403': &id001
@@ -66,7 +91,7 @@
     operationId: staffFigures
     summary: Staff figures for the director overview
     description: 'Requires `m24:on_duty_read`. Counts only, no names: active staff by department, verified credentials expiring within expiringWithinDays
-      (1 to 365, default 90) by kind, and approved leave overlapping the current month (staff and days). The read is audited (aggregate STAFF_FIGURES,
+      (1 to 365, default 90) by kind, approved leave overlapping the current month (staff and days), and `onLeaveToday`, the people on approved leave on the hospital''s day. The read is audited (aggregate STAFF_FIGURES,
       action READ) in the same transaction.
 
       '
@@ -124,6 +149,8 @@
                       type: integer
                     days:
                       type: number
+                onLeaveToday:
+                  type: integer
                 attendanceThisMonth:
                   type: object
                   description: The current month so far. recorded is false, and the three clock figures null, while nobody clocked in this month. unjustifiedAbsences and absencesToDecide count the absence register of Human Resources (absence and abandonment, not lateness).
@@ -296,12 +323,44 @@
   get:
     operationId: pendingHrDecisions
     summary: HR items waiting for a decision the caller may make
-    description: Read by the operations approvals inbox ("Waiting for you"). Leave needs `m24:leave_decide`, payroll runs `m24:payroll_approve`;
+    description: Read by the operations approvals inbox ("Waiting for you"). Leave needs `m24:leave_decide`, the leave of a head or assistant whoever `head_leave_approver` names, payroll runs `m24:payroll_approve`;
+      the kinds VACANCY, POSTS, HEADCOUNT, WORKFORCE_PLAN (after the finance check) and OFFER whoever `recruitment_approver` names. A 3-step payroll run is listed only after its check;
       never an item the caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY` is the pay of the person who approved a run,
-      held out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller with neither permission gets an empty list. Read-only.
+      held out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller with none of these permissions gets an empty list. Read-only.
     responses:
-      '200': &id002
-        $ref: '#/components/responses/Result'
+      '200':
+        description: OK
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [source, kind, id, title, requestedBy, version, decidePermission]
+                    properties:
+                      source: {const: M24}
+                      kind: {enum: [LEAVE, PAYROLL_RUN, PAYROLL_HELD_PAY, VACANCY, POSTS, HEADCOUNT, WORKFORCE_PLAN, OFFER]}
+                      id: {type: string}
+                      title: {type: string}
+                      requestedBy: {type: string}
+                      requestedByName: {type: [string, 'null']}
+                      since: {type: [string, 'null'], format: date-time}
+                      version: {type: integer}
+                      decidePermission: {type: string}
+                      who: {type: [string, 'null'], description: The person who goes on leave or the department concerned.}
+                      days: {type: [string, number, 'null']}
+                      post: {enum: [HEAD, ASSISTANT, null], description: The leave of a head of department or assistant.}
+                      periodId: {type: string}
+                      amount: {type: [string, number, 'null']}
+                      currency: {type: [string, 'null']}
+                      reason: {type: [string, 'null']}
+                      record: {type: string, description: The staff-records kind of the item.}
+                      refusable: {type: boolean, description: False when the drawing has no refusal for the kind (POSTS and OFFER).}
+                      ownPayUnknown: {type: boolean, description: True when the approval needs `notPaidHere` true.}
       '401': &id003
         $ref: '#/components/responses/Unauthorized'
       '403': *id001
@@ -312,7 +371,8 @@
     description: Requires `staff:self_profile`.
     x-permission: staff:self_profile
     responses:
-      '200': *id002
+      '200': &id002
+        $ref: '#/components/responses/Result'
       '401': *id003
       '403': *id001
   post:
@@ -388,7 +448,8 @@
     description: 'Requires `m24:staff_read` or `m24:department_head_manage`. Open departments with the head and the assistant (latest APPLIED change of
       each post, V1520 and V1538), any change waiting for a second person, and whether the facility asks for one (setting department_head_two_person).
       headCurrent and assistantCurrent are false when that person is no longer active staff of the department. A pending change with
-      requestedOnly true is decided by a holder of m24:department_head_manage, any other by m24:staff_approve.
+      requestedOnly true is decided by a holder of m24:department_head_manage, any other by m24:staff_approve. pendingCanDecide and
+      assistantPendingCanDecide are true when the reader can confirm or refuse the waiting change now.
 
       '
     x-permission: m24:department_head_manage
@@ -419,6 +480,7 @@
                       headCurrent: {type: boolean}
                       pendingHeadName: {type: [string, "null"]}
                       pendingRequestedOnly: {type: [boolean, "null"]}
+                      pendingCanDecide: {type: boolean}
                       assistantStaffId: {type: [string, "null"], format: uuid}
                       assistantName: {type: [string, "null"]}
                       assistantCurrent: {type: boolean}
@@ -429,6 +491,7 @@
                       assistantPendingProposedBy: {type: [string, "null"], format: uuid}
                       assistantPendingVersion: {type: [integer, "null"]}
                       assistantPendingRequestedOnly: {type: [boolean, "null"]}
+                      assistantPendingCanDecide: {type: boolean}
       '401':
         $ref: '#/components/responses/Unauthorized'
       '403':

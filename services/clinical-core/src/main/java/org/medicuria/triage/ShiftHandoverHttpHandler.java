@@ -40,7 +40,7 @@ public final class ShiftHandoverHttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/emergency/handovers(?:/("+U+")(/accept)?)?$");
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
- private static final int MAX_BODY=16384;
+ private static final int MAX_BODY=32768;
 
  private final BearerAdmission bearer;private final Function<TrustedAccessContext,ShiftHandovers> store;
  private final TriageCommandHttpHandler.ClinicalEvidenceSource evidence;private final ConsultationEligibility.OpenCases openCases;

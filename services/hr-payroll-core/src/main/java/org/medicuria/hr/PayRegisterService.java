@@ -23,6 +23,7 @@ public class PayRegisterService {
  public PayRegisterService(Db db){this.db=db;}
 
  public record AdvanceRequest(UUID staffId,String kind,String totalAmount,String monthlyAmount,LocalDate firstMonth,String reference,String reason){}
+ public record MyAdvanceRequest(String totalAmount,String monthlyAmount,LocalDate firstMonth,String reason){}
  public record RegisterDecision(long expectedVersion,boolean approve,String note){}
  public record StopRequest(long expectedVersion,String reason){}
  public record RepaymentRequest(LocalDate month,String amount){}
@@ -81,7 +82,18 @@ public class PayRegisterService {
   */
  public Reply requestAdvance(Actor a,UUID cmd,AdvanceRequest r){
   a.require(Perm.PAYROLL_PREPARE);
-  return db.command(a,cmd,"PAY_ADVANCE",r,()->{
+  return db.command(a,cmd,"PAY_ADVANCE",r,()->enterAdvance(a,cmd,r));
+ }
+ /** An employee asks for an advance on their own pay: the same limits, and the same decision by somebody else. The person comes from the sign-in. */
+ public Reply requestMyAdvance(Actor a,UUID cmd,MyAdvanceRequest r){
+  a.require(Perm.SELF_PROFILE);
+  return db.command(a,cmd,"PAY_ADVANCE_SELF",r,()->{
+   if(r==null)throw new Violation("invalid_advance");
+   UUID own=self().orElseThrow(()->new Violation("staff_record_not_linked"));
+   return enterAdvance(a,cmd,new AdvanceRequest(own,"ADVANCE",r.totalAmount(),r.monthlyAmount(),r.firstMonth(),null,r.reason()));
+  });
+ }
+ private Reply enterAdvance(Actor a,UUID cmd,AdvanceRequest r){
    if(r==null||r.staffId()==null||r.kind()==null||!ADVANCE_KINDS.contains(r.kind()))throw new Violation("invalid_advance");
    BigDecimal total=money(r.totalAmount(),"invalid_advance"),monthly=money(r.monthlyAmount(),"invalid_advance");
    if(total.signum()<=0||monthly.signum()<=0||monthly.compareTo(total)>0)throw new Violation("invalid_advance");
@@ -103,7 +115,6 @@ public class PayRegisterService {
     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'REQUESTED',?,1)",id,a.cell(),a.facility(),r.staffId(),r.kind(),total,monthly,Date.valueOf(first),ref,reason,base,(int)maxMonths,(int)maxPct,a.id());
    db.audit(a,cmd,"PAYADVANCE",id,"REQUEST",null,"REQUESTED",1,m("staffId",r.staffId().toString(),"kind",r.kind()));
    return new Reply(201,advance(id));
-  });
  }
  /** Another person approves or refuses it; never the one who asked and never the person it is about. A refusal needs a reason. */
  public Reply decideAdvance(Actor a,UUID cmd,UUID id,RegisterDecision d){
@@ -146,11 +157,14 @@ public class PayRegisterService {
    if(month.isBefore(LocalDate.parse((String)x.get("firstMonth"))))throw new Violation("invalid_repayment");
    BigDecimal total=(BigDecimal)x.get("totalAmount"),monthly=(BigDecimal)x.get("monthlyAmount");
    BigDecimal paid=db.jdbc.queryForObject("SELECT coalesce(sum(amount),0) FROM medicuria_hr.pay_advance_repayments WHERE advance_id=?",BigDecimal.class,id);
-   BigDecimal left=total.subtract(paid);
+   // What a run on its way already takes is not free to be paid back a second time.
+   BigDecimal left=total.subtract(paid).subtract(db.jdbc.queryForObject("SELECT medicuria_hr.advance_in_open_runs(?)",BigDecimal.class,id));
    BigDecimal amount=r.amount()==null||r.amount().isBlank()?monthly.min(left):money(r.amount(),"invalid_repayment");
    if(amount.signum()<=0||amount.compareTo(left)>0)throw new Violation("invalid_repayment",List.of("LEFT:"+plain(left)));
-   if(!db.rows("SELECT 1 FROM medicuria_hr.pay_advance_repayments WHERE advance_id=? AND repay_month=?",id,Date.valueOf(month)).isEmpty())throw new Violation("duplicate_record");
-   BigDecimal after=left.subtract(amount);
+   if(!db.rows("SELECT 1 FROM medicuria_hr.pay_advance_repayments WHERE advance_id=? AND repay_month=?",id,Date.valueOf(month)).isEmpty()
+     ||!db.rows("SELECT 1 FROM medicuria_hr.pay_advance_deductions d JOIN medicuria_hr.payroll_runs r ON r.id=d.run_id WHERE d.advance_id=? AND d.repay_month=? AND r.status IN ('CALCULATED','SUBMITTED','APPROVED')",id,Date.valueOf(month)).isEmpty())
+    throw new Violation("duplicate_record");
+   BigDecimal after=total.subtract(paid).subtract(amount);
    db.jdbc.update("INSERT INTO medicuria_hr.pay_advance_repayments(id,cell_id,facility_id,advance_id,repay_month,amount,left_after,recorded_by) VALUES (?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),id,Date.valueOf(month),amount,after,a.id());
    long v=version(x);
@@ -277,9 +291,9 @@ public class PayRegisterService {
  // ---------------------------------------------------------------- final settlement (V528)
  private static final String FS_COLS="f.id,f.staff_id,f.end_reason,f.last_day,f.monthly_salary,f.days_unpaid,f.leave_days_owed,f.notice_months,f.service_years,f.rules,"+
   "f.unpaid_pay,f.leave_pay,f.notice_pay,f.end_of_service_pay,f.advances_owed,f.total_before_tax,f.corrects_id,f.correction_reason,f.status,f.entered_by,f.checked_by,f.checked_at,"+
-  "f.approved_by,f.approved_at,f.decision_note,f.version,f.created_at,s.staff_number,s.given_name,s.family_name";
- private static final String FS_FROM=" FROM medicuria_hr.final_settlements f JOIN medicuria_hr.staff s ON s.id=f.staff_id";
- private static final String[] FS_MONEY={"monthlySalary","daysUnpaid","leaveDaysOwed","noticeMonths","serviceYears","unpaidPay","leavePay","noticePay","endOfServicePay","advancesOwed","totalBeforeTax"};
+  "f.approved_by,f.approved_at,f.decision_note,f.version,f.created_at,s.staff_number,s.given_name,s.family_name,fp.amount AS paid_amount,fp.paid_on,fp.reference AS payment_reference";
+ private static final String FS_FROM=" FROM medicuria_hr.final_settlements f JOIN medicuria_hr.staff s ON s.id=f.staff_id LEFT JOIN medicuria_hr.final_settlement_payments fp ON fp.settlement_id=f.id";
+ private static final String[] FS_MONEY={"monthlySalary","daysUnpaid","leaveDaysOwed","noticeMonths","serviceYears","unpaidPay","leavePay","noticePay","endOfServicePay","advancesOwed","totalBeforeTax","paidAmount"};
  private Map<String,Object> settlement(UUID id){return money(db.one("SELECT "+FS_COLS+FS_FROM+" WHERE f.id=?",id),FS_MONEY);}
  /**
   * End-of-service pay (indemnité de licenciement) under the stamped tiers: a percentage of the monthly salary per year of service, by band
@@ -329,7 +343,7 @@ public class PayRegisterService {
     db.audit(a,cmd,"SETTLEMENT",r.correctsId(),"CORRECT",(String)old.get("status"),"CORRECTED",version(old)+1,m());
    }
    if(!db.rows("SELECT 1 FROM medicuria_hr.final_settlements WHERE staff_id=? AND status IN ('ENTERED','CHECKED','APPROVED')",r.staffId()).isEmpty())throw new Violation("duplicate_record");
-   BigDecimal owed=db.jdbc.queryForObject("SELECT coalesce(sum(v.total_amount-coalesce((SELECT sum(p.amount) FROM medicuria_hr.pay_advance_repayments p WHERE p.advance_id=v.id),0)),0) "+
+   BigDecimal owed=db.jdbc.queryForObject("SELECT coalesce(sum(v.total_amount-medicuria_hr.advance_in_open_runs(v.id)-coalesce((SELECT sum(p.amount) FROM medicuria_hr.pay_advance_repayments p WHERE p.advance_id=v.id),0)),0) "+
     "FROM medicuria_hr.pay_advances v WHERE v.staff_id=? AND v.status='APPROVED'",BigDecimal.class,r.staffId());
    BigDecimal sev=severance(r.endReason(),salary,years,minYears,p1,p2,p3,scale);
    Map<String,Object> rules=m("settlementDayDivisor",divisor,"settlementNoticeMonths",noticeDefault,"severanceMinYears",minYears,"severancePercentYears1To5",q1,
@@ -379,6 +393,27 @@ public class PayRegisterService {
    String to=d.approve()?"APPROVED":"SENT_BACK";
    db.audit(a,cmd,"SETTLEMENT",id,d.approve()?"APPROVE":"SEND_BACK","CHECKED",to,d.expectedVersion()+1,m());
    return new Reply(200,settlement(id));
+  });
+ }
+ public record SettlementPaidRequest(long expectedVersion,String amount,LocalDate paidOn,String reference){}
+ /** Records that an approved settlement was paid, once. The figures stay before tax, so the paid amount may be lower and is never higher. */
+ public Reply paySettlement(Actor a,UUID cmd,UUID id,SettlementPaidRequest r){
+  a.require(Perm.PAYMENT_INSTRUCT);
+  if(r==null||r.reference()==null||r.reference().isBlank()||r.reference().strip().length()>120)throw new Violation("invalid_field",List.of("reference"));
+  if(r.amount()==null||!r.amount().matches("\\d{1,14}(\\.\\d{1,4})?")||new BigDecimal(r.amount()).signum()<=0)throw new Violation("invalid_field",List.of("amount"));
+  return db.command(a,cmd,"FINAL_SETTLEMENT_PAID|"+id,r,()->{
+   if(r.paidOn()==null||r.paidOn().isAfter(LocalDate.ofInstant(db.clock.instant(),db.zone())))throw new Violation("invalid_field",List.of("paidOn"));
+   Map<String,Object> x=locked("final_settlements",id);
+   if(version(x)!=r.expectedVersion())throw new Violation("stale_version");
+   if(!"APPROVED".equals(x.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(x.get("enteredBy")))throw new Violation("approver_must_be_independent");
+   notSubject(x);
+   if(!db.rows("SELECT 1 FROM medicuria_hr.final_settlement_payments WHERE settlement_id=?",id).isEmpty())throw new Violation("duplicate_record");
+   if(new BigDecimal(r.amount()).compareTo(new BigDecimal(String.valueOf(x.get("totalBeforeTax"))))>0)throw new Violation("invalid_field",List.of("amount"));
+   db.jdbc.update("INSERT INTO medicuria_hr.final_settlement_payments(id,cell_id,facility_id,settlement_id,staff_id,amount,paid_on,reference,paid_by) VALUES (?,?,?,?,?,?,?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),id,x.get("staffId"),new BigDecimal(r.amount()),Date.valueOf(r.paidOn()),r.reference().strip(),a.id());
+   db.audit(a,cmd,"SETTLEMENT",id,"PAY","APPROVED","APPROVED",r.expectedVersion(),m("paidOn",r.paidOn().toString()));
+   return new Reply(201,settlement(id));
   });
  }
  public Map<String,Object> getSettlement(Actor a,UUID id){

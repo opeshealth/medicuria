@@ -6,10 +6,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '../components';
 import { minTarget, radius, space } from '../theme';
-import { money } from '../g7/api';
-import type { Invoice } from '../g7/api';
-import { KButton, KField, KI, KMessage, KPanel, KPill, type Kit } from '../g7/kit';
-import { useAnnounce } from '../g7/ui';
+import { money } from '../console/api';
+import type { Invoice } from '../console/api';
+import { KButton, KField, KI, KMessage, KPanel, KPill, type Kit } from '../console/kit';
+import { useAnnounce } from '../console/ui';
 import {
   findInvoices, getReceipt, htmlText, InvoiceHit, myShift, openShift, printDailyReport, PrintedDocument, printReceipt, Receipt,
   requestDiscount, shareDocument, Shift, submitShift,

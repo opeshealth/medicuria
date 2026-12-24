@@ -16,13 +16,15 @@ import org.medicuria.operations.domain.WorkflowViolation;
 @Service
 public final class M29HierarchyService {
  public record Node(UUID id,String key,String recordType,String status,long version,String title,String parentRef,
-  String parentKey,String departmentRef,String effectiveAt,int versions,boolean parentMissing,boolean inCycle,List<String> children){}
+  String parentKey,String departmentRef,String effectiveAt,int versions,boolean parentMissing,boolean inCycle,List<String> children,
+  String owner,String deliveredBy,Long amountMinor,String currency,String rollbackPlan,String description,String areaKind){}
  public record Hierarchy(List<Node> nodes,List<String> roots,boolean truncated){}
  public record Change(String field,String inForce,String proposed){}
  public record Dependent(String module,String recordType,String status,String relation,long count){}
  public record Publication(UUID publicationId,UUID itemId,String schemaVersion,long itemVersion,String effectiveAt,
   String publishedAt,String supersededAt,String kind){}
- public record Approval(String action,boolean present,String validUntil){}
+ /** byPublisher: the hospital lets the person who puts the change in force confirm its impact, so no issued evidence is awaited. */
+ public record Approval(String action,boolean present,String validUntil,boolean byPublisher){}
  public record Impact(UUID itemId,String key,String recordType,String status,long version,String proposedEffectiveAt,
   List<Change> changes,Publication inForce,List<Dependent> dependents,List<String> descendantKeys,
   List<Publication> history,Approval approval,List<String> publishBlockers,boolean rollbackAvailable){}
@@ -31,11 +33,13 @@ public final class M29HierarchyService {
  private static final Set<String> PUBLISHED=Set.of("PUBLISHED","SERVICE_PUBLISHED");
  private static final Set<String> RETIRED=Set.of("SUPERSEDED","SERVICE_RETIRED");
  private static final List<String> DIFF_FIELDS=List.of("title","locationRef","departmentRef","serviceCode","schemaVersion",
-  "changeImpact","parentRef","effectiveAt","description");
+  "changeImpact","parentRef","effectiveAt","description","owner","deliveredBy","amountMinor","currency","rollbackPlan","areaKind");
  private static final String COLUMNS="id,record_type,status,version,"+
   "fields->>'title' title,fields->>'locationRef' location_ref,fields->>'departmentRef' department_ref,"+
   "fields->>'serviceCode' service_code,fields->>'schemaVersion' schema_version,fields->>'changeImpact' change_impact,"+
-  "fields->>'parentRef' parent_ref,fields->>'effectiveAt' effective_at,fields->>'description' description";
+  "fields->>'parentRef' parent_ref,fields->>'effectiveAt' effective_at,fields->>'description' description,"+
+  "fields->>'owner' owner,fields->>'deliveredBy' delivered_by,fields->>'amountMinor' amount_minor,fields->>'currency' currency,"+
+  "fields->>'rollbackPlan' rollback_plan,fields->>'areaKind' area_kind";
  private static final String TERMINAL="('RETIRED','SUPERSEDED','SERVICE_RETIRED','COMPLETED','CANCELLED','CLOSED',"+
   "'FACILITY_CLOSED','FACILITY_CANCELLED','WORK_VERIFIED')";
 
@@ -49,6 +53,11 @@ public final class M29HierarchyService {
   if(!service.isBlank())return service;
   String location=text(row,"location_ref");
   return location.isBlank()?String.valueOf(row.get("id")):location;
+ }
+ /** A fee as whole minor units, or null when the record has none. */
+ private static Long amount(Map<String,Object> row){
+  String text=text(row,"amount_minor");
+  try{return text.isBlank()?null:new java.math.BigDecimal(text).longValueExact();}catch(ArithmeticException|NumberFormatException e){return null;}
  }
  private static String iso(Object value){return value instanceof Timestamp t?t.toInstant().toString():null;}
 
@@ -92,7 +101,8 @@ public final class M29HierarchyService {
    if(parent==null)roots.add(key);
    nodes.add(new Node((UUID)row.get("id"),key,text(row,"record_type"),text(row,"status"),((Number)row.get("version")).longValue(),
     text(row,"title"),text(row,"parent_ref"),parent,text(row,"department_ref"),text(row,"effective_at"),
-    versions.get(key),missing.contains(key),inCycle,children.getOrDefault(key,List.of())));
+    versions.get(key),missing.contains(key),inCycle,children.getOrDefault(key,List.of()),
+    text(row,"owner"),text(row,"delivered_by"),amount(row),text(row,"currency"),text(row,"rollback_plan"),text(row,"description"),text(row,"area_kind")));
   });
   nodes.sort(Comparator.comparing(Node::key));
   Collections.sort(roots);
@@ -198,8 +208,9 @@ public final class M29HierarchyService {
      "AND item_id=? AND for_action=? AND expected_version=? AND evidence_kind='impact_approved' AND revoked_at IS NULL "+
      "AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp() ORDER BY valid_until DESC LIMIT 1",
      actor.cell(),actor.facility(),itemId,action,version);
-    approval=new Approval(action,!valid.isEmpty(),valid.isEmpty()?null:iso(valid.getFirst().get("valid_until")));
-    if(valid.isEmpty())blockers.add("impact_approval_missing");
+    boolean byPublisher=M29Approvals.approvalCoversImpact(jdbc,actor.cell(),actor.facility());
+    approval=new Approval(action,!valid.isEmpty(),valid.isEmpty()?null:iso(valid.getFirst().get("valid_until")),byPublisher);
+    if(valid.isEmpty()&&!byPublisher)blockers.add("impact_approval_missing");
    }
    if(text(item,"change_impact").isBlank())blockers.add("change_impact_required");
    String effective=text(item,"effective_at");

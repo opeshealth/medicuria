@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Function;
+import org.medicuria.events.BackgroundTimers;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -22,6 +23,8 @@ public final class LabCriticalSweepWorker {
  private static final System.Logger LOG = System.getLogger(LabCriticalSweepWorker.class.getName());
  private final List<TrustedAccessContext> identities;
  private final Function<TrustedAccessContext, LabKernel.Result> sweep;
+ /** Set when the loop starts; a single round run by a test has none. */
+ private volatile Duration period;
 
  LabCriticalSweepWorker(UUID tenant, UUID actor, List<UUID> facilities, Function<TrustedAccessContext, LabKernel.Result> sweep) {
   if (facilities.isEmpty() || facilities.size() > 64 || new HashSet<>(facilities).size() != facilities.size()) throw new IllegalArgumentException("facilities");
@@ -77,7 +80,7 @@ public final class LabCriticalSweepWorker {
   int ran = 0;
   for (TrustedAccessContext a : identities) {
    // A module that is switched off (Issue #71 gate) answers null: nothing to do, nothing to report.
-   try { if (sweep.apply(a) != null) ran++; }
+   try { if (sweep.apply(a) != null) { ran++; BackgroundTimers.done(BackgroundTimers.LAB, a.facilityId()); } else waiting(a); }
    catch (RuntimeException e) { LOG.log(System.Logger.Level.WARNING, "M11 critical-result sweep failed for one facility; it is tried again on the next round"); }
   }
   return ran;
@@ -94,11 +97,16 @@ public final class LabCriticalSweepWorker {
   return n < MIN_SECONDS || n > MAX_SECONDS ? null : Duration.ofMillis(TimeUnit.SECONDS.toMillis(n));
  }
 
+ /** While the module is off, or another copy does the work, the time of this timer has not begun. */
+ private void waiting(TrustedAccessContext a) { if (period != null) BackgroundTimers.waiting(BackgroundTimers.LAB, period, a.facilityId()); }
+
  /** Daemon loop on the configured interval; closing the result stops it. The first round runs after one interval. */
  public AutoCloseable start(Duration period) {
   long ms = Objects.requireNonNull(period, "period").toMillis();
+  this.period = period;
+  identities.forEach(this::waiting);
   var pool = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "m11-critical-sweep"); t.setDaemon(true); return t; });
-  pool.scheduleWithFixedDelay(()->{if(org.medicuria.events.BackgroundWorkGate.active())runOnce();}, ms, ms, TimeUnit.MILLISECONDS);
+  pool.scheduleWithFixedDelay(()->{if(org.medicuria.events.BackgroundWorkGate.active())runOnce();else identities.forEach(this::waiting);}, ms, ms, TimeUnit.MILLISECONDS);
   return pool::shutdownNow;
  }
 

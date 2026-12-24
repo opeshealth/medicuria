@@ -556,6 +556,7 @@
     "Engineering only, 23 December 2026: the privacy service accepts up to 512 rights of one person, the same ceiling as every other service, so a member of staff with several jobs is not refused. No right given or taken. No requirement status changed; not built, not deployed. Test: tests/rights_ceiling.test.mjs (run).",
     "Engineering only, 23 December 2026: a right the service does not know, or one named twice, is ignored and logged instead of refusing the whole person; nothing known at all is still refused. No requirement status changed; Java tests not run, not deployed. Test: tests/rights_ceiling.test.mjs (run).",
     "Engineering only, 23 December 2026 (hospital clock): days, months and typed times are read on the hospital's clock, not on UTC or the computer's. No requirement status changed; node tests only, no PostgreSQL or browser run, not deployed. Test: hospital_clock_screens.test.mjs, print_lists_stores.test.mjs.",
-    "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed."
+    "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed.",
+    "Engineering only, 24 December 2026: The registers open the working forms instead of drawn forms no service receives, and read every page of 100. Java tests, browser and hospital checks are still to run. No requirement status changed."
   ]
 }

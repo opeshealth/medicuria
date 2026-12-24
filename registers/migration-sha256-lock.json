@@ -294,6 +294,12 @@
     "V1397__m04_night_release_hours_on_the_row.sql": "2cd6b799ca71e259de79c9f4eeefbeef5bd02396a90337a7d70a63c87b5c6ce7",
     "V1398__m11_result_copied_from_a_paper_sheet.sql": "c966a980365437aeff8df115e17dce92afd6b3ef56b7e2ced5dc7b31c90bfe1e",
     "V1399__m10_incident_follow_up_without_update_right.sql": "7c8b68617d8b568c2ae09f7e6feb1e240f1e747ade5bac5496b842e5fff4bc16",
-    "V1401__m01_registrar_may_prove_identity.sql": "80ee5d83856d97bdbfca17680bb9ea8fae21d4f539297332fb3b1b0b44fd7a73"
+    "V1401__m01_registrar_may_prove_identity.sql": "80ee5d83856d97bdbfca17680bb9ea8fae21d4f539297332fb3b1b0b44fd7a73",
+    "V1414__m04_corrected_name_reaches_the_kitchen.sql": "92d466e9ea9b9372f9907ffb6d645ba01811076dd41aa7cc61df6d2ec6f33333",
+    "V1420__m12_colleague_takes_over_a_draft_report.sql": "1ba39f29a65a2c63f4913e81e6d6a594360b949e190a849586ff95918234aa1e",
+    "V1421__m12_corrected_identity_reaches_the_scanner.sql": "bb2f06bf67d44f622778e82b55401215116e622f22806eed1bfa003e1a3086f8",
+    "V1445__m11_who_hears_a_critical_value.sql": "9a1c1d7a0212086a5284fa61ae0129be3bd72d83082954325833a09352b45d71",
+    "V1446__m05_open_work_when_a_stay_ends.sql": "dddd1a25005e651679178548f481ed665c289a39d8e386b6cd9e2d3e764037b5",
+    "V1450__undelivered_hand_offs_told_another_way.sql": "c5b2b2fc0268be47fd61e903f5d16af265a19d1a6dc4bb522e701f516284f1b9"
   }
 }

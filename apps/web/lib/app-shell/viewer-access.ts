@@ -6,8 +6,8 @@
  */
 import {createContext,useContext} from "react";
 
-export type ReadName="staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"bedOutcomes"|"maternity"|"imagingAudit"|"specialty"|"restrictedSpecialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
- |"bloodRequests"|"billing"|"medicinePrices"|"stockRequests"|"stockItems"|"hospitalIncidents"|"accessRequests"|"adminSteps"|"accessReviewSteps"|"inbox"|"hospitalSettings"|"backupSettings"|"offlineSettings"|"programmeCoverage"|"programmeFollowUp"|"programmeFinance"|"hrStaff"|"hrRosters"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList"|"competencies"|"referrals"|"transport";
+export type ReadName="statPrepare"|"statApprove"|"statSubmit"|"statReopen"|"staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"bedOutcomes"|"maternity"|"imagingAudit"|"specialty"|"restrictedSpecialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
+ |"transportRequests"|"bloodRequests"|"billing"|"medicinePrices"|"stockRequests"|"stockItems"|"hospitalIncidents"|"accessRequests"|"adminSteps"|"recordTrail"|"accessReviewSteps"|"inbox"|"hospitalSettings"|"backupSettings"|"offlineSettings"|"programmeCoverage"|"programmeFollowUp"|"programmeFinance"|"hrStaff"|"hrRosters"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList"|"competencies"|"referrals"|"transport";
 type Statuses=Readonly<Record<string,string>>;
 
 const allowed=(statuses:Statuses|null,read:ReadName)=>statuses?.["read."+read]!=="role";

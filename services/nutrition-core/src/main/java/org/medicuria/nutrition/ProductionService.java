@@ -48,23 +48,55 @@ public class ProductionService {
    db.jdbc.update("INSERT INTO medicuria_nutrition.production_batches(id,cell_id,facility_id,ward_code,meal_date,meal_type,status,cutoff_at,planned_by,version) "+
     "VALUES (?,?,?,?,?,?,'DRAFT',?,?,1)",id,a.cell(),a.facility(),r.wardCode(),java.sql.Date.valueOf(r.mealDate()),mt.name(),
     OrderService.Timestamp(r.cutoffAt()),a.id());
-   List<Map<String,Object>> exceptions=new ArrayList<>();
-   for(Map<String,Object> p:db.rows("SELECT patient_ref FROM medicuria_nutrition.patient_context WHERE ward_code=? AND admitted ORDER BY bed_code,patient_ref FOR SHARE",r.wardCode())){
-    UUID patient=(UUID)p.get("patientRef");
-    List<Map<String,Object>> o=db.rows("SELECT * FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? AND status='APPROVED'",patient);
-    UUID orderId=o.isEmpty()?null:(UUID)o.getFirst().get("id");
-    List<String> block=safety.check(a,patient,orderId,null,r.mealDate(),mt,false);
-    if(!block.isEmpty()){exceptions.add(m("patientRef",patient.toString(),"codes",block));continue;}
-    UUID mid=UUID.randomUUID();
-    db.jdbc.update("INSERT INTO medicuria_nutrition.meal_services(id,cell_id,facility_id,batch_id,patient_ref,order_id,ward_code,bed_code,meal_date,"+
-     "meal_type,diet_category,texture,status,version) SELECT ?,?,?,?,?,?,pc.ward_code,pc.bed_code,?,?,o.diet_category,o.texture,'PLANNED',1 "+
-     "FROM medicuria_nutrition.patient_context pc,medicuria_nutrition.dietary_orders o WHERE pc.patient_ref=? AND o.id=?",
-     mid,a.cell(),a.facility(),id,patient,orderId,java.sql.Date.valueOf(r.mealDate()),mt.name(),patient,orderId);
-    db.audit(a,cmd,"MEAL",mid,"PLAN",null,"PLANNED",1,m("batchId",id.toString()));
-   }
+   List<Map<String,Object>> exceptions=planMeals(a,cmd,id,r.wardCode(),r.mealDate(),mt);
    refreshPortions(id,exceptions);
    db.audit(a,cmd,"BATCH",id,"CREATE",null,"DRAFT",1,m("ward",r.wardCode(),"mealType",mt.name(),"exceptions",exceptions.size()));
    return new Reply(201,detail(id));
+  });
+ }
+
+ /**
+  * Adds a meal for each patient now in the ward who has none for this mealtime. The patients whose diet, allergies or fasting do not allow a meal are
+  * returned with the reasons.
+  */
+ private List<Map<String,Object>> planMeals(Actor a,UUID cmd,UUID batch,String ward,LocalDate date,MealType mt){
+  List<Map<String,Object>> exceptions=new ArrayList<>();
+  for(Map<String,Object> p:db.rows("SELECT pc.patient_ref FROM medicuria_nutrition.patient_context pc WHERE pc.ward_code=? AND pc.admitted AND NOT EXISTS("+
+    "SELECT 1 FROM medicuria_nutrition.meal_services ms WHERE ms.patient_ref=pc.patient_ref AND ms.meal_date=? AND ms.meal_type=? AND ms.status<>'CANCELLED') "+
+    "ORDER BY pc.bed_code,pc.patient_ref FOR SHARE OF pc",ward,java.sql.Date.valueOf(date),mt.name())){
+   UUID patient=(UUID)p.get("patientRef");
+   List<Map<String,Object>> o=db.rows("SELECT * FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? AND status='APPROVED'",patient);
+   UUID orderId=o.isEmpty()?null:(UUID)o.getFirst().get("id");
+   List<String> block=safety.check(a,patient,orderId,null,date,mt,false);
+   if(!block.isEmpty()){exceptions.add(m("patientRef",patient.toString(),"codes",block));continue;}
+   UUID mid=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO medicuria_nutrition.meal_services(id,cell_id,facility_id,batch_id,patient_ref,order_id,ward_code,bed_code,meal_date,"+
+    "meal_type,diet_category,texture,status,version) SELECT ?,?,?,?,?,?,pc.ward_code,pc.bed_code,?,?,o.diet_category,o.texture,'PLANNED',1 "+
+    "FROM medicuria_nutrition.patient_context pc,medicuria_nutrition.dietary_orders o WHERE pc.patient_ref=? AND o.id=?",
+    mid,a.cell(),a.facility(),batch,patient,orderId,java.sql.Date.valueOf(date),mt.name(),patient,orderId);
+   db.audit(a,cmd,"MEAL",mid,"PLAN",null,"PLANNED",1,m("batchId",batch.toString()));
+  }
+  return exceptions;
+ }
+
+ /**
+  * Adds the patients who came to the ward, or whose diet was approved, after the plan was made. Allowed until the meals are cooked, also after the
+  * closing time: a late patient still has to eat.
+  */
+ public Reply refresh(Actor a,UUID cmd,UUID id,Transition t){
+  a.require(Perm.PLAN_MANAGE);
+  return db.command(a,cmd,"BATCH_REFRESH|"+id,t,()->{
+   Map<String,Object> b=batchLock(id,t.expectedVersion());
+   if(!List.of("DRAFT","RELEASED").contains(b.get("status")))throw new Violation("invalid_transition");
+   List<Map<String,Object>> now=planMeals(a,cmd,id,(String)b.get("wardCode"),LocalDate.parse((String)b.get("mealDate")),MealType.valueOf((String)b.get("mealType")));
+   // Only a stopped meal keeps its earlier reason: a patient without a meal was just checked again.
+   Set<String> held=new HashSet<>();
+   for(Map<String,Object> h:db.rows("SELECT patient_ref FROM medicuria_nutrition.meal_services WHERE batch_id=? AND status='HELD'",id))held.add(h.get("patientRef").toString());
+   for(Map<String,Object> x:existingExceptions(b))if(held.contains(String.valueOf(x.get("patientRef"))))now.add(x);
+   refreshPortions(id,now);
+   db.jdbc.update("UPDATE medicuria_nutrition.production_batches SET version=version+1,updated_at=clock_timestamp() WHERE id=?",id);
+   db.audit(a,cmd,"BATCH",id,"REFRESH",(String)b.get("status"),(String)b.get("status"),t.expectedVersion()+1,m("exceptions",now.size()));
+   return new Reply(200,detail(id));
   });
  }
 

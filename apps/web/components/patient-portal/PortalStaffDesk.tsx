@@ -74,6 +74,7 @@ const D={
   entryHint:"For example: parent. It is saved as a short code.",add:"Add",turnOff:"Turn off",turnOn:"Turn on",inUse:"In use",off:"Off",
   needEntry:"Give the entry in 2 to 64 letters or numbers.",list:"List",
   selected:"Selected",
+ cut:"This list shows 100 items: those still waiting come first, the oldest at the top. Finished ones may be missing here.",
   codes:{independent_checker_required:"A different member of staff must do this step.",stale_version:"Someone changed this record a moment ago. Refresh and try again.",
    invalid_transition:"This record is no longer waiting for this step.",thread_closed:"This conversation is closed.",permission_denied:"Your role does not allow this action.",
    idempotency_collision:"This request was already sent with other values. Refresh and try again.",
@@ -121,6 +122,7 @@ const D={
   entryHint:"Par exemple : parent. Elle est enregistrée sous forme de code court.",add:"Ajouter",turnOff:"Désactiver",turnOn:"Activer",inUse:"Utilisée",off:"Désactivée",
   needEntry:"Indiquez l’entrée en 2 à 64 lettres ou chiffres.",list:"Liste",
   selected:"Sélection",
+ cut:"Cette liste montre 100 éléments : ceux qui attendent encore d’abord, le plus ancien en premier. Des éléments terminés peuvent manquer ici.",
   codes:{independent_checker_required:"Un autre membre du personnel doit faire cette étape.",stale_version:"Quelqu’un vient de modifier cet élément. Actualisez et réessayez.",
    invalid_transition:"Cet élément n’attend plus cette étape.",thread_closed:"Cette conversation est fermée.",permission_denied:"Votre rôle ne permet pas cette action.",
    idempotency_collision:"Cette demande a déjà été envoyée avec d’autres valeurs. Actualisez et réessayez.",
@@ -254,6 +256,7 @@ function MessagesDesk(s:Shared){
    <FormError message={openFail||null}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.threadsEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-threads"/>
+    {list.rows.length>=100&&<p className={styles.note} role="status">{t.cut}</p>}
     <TabPanel idPrefix="m18-threads" tabKey={view} active>
      <WorklistTable caption={t.threads} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
     </TabPanel>
@@ -303,13 +306,13 @@ function BookingsDesk(s:Shared){
  const confirmIntent=useIntentKey(),declineIntent=useIntentKey();
  const who=usePatientIdentities(list.rows.map(r=>r.subject_ref));
  const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.noName;
- /** Booked M02 appointments of this patient inside the dates the patient asked for (Scheduling allows 31 days per read). */
+ /** This patient's own booked appointments (asked by patient, so a busy month hides none) inside the dates the patient asked for (Scheduling allows 31 days per read). */
  const readBooked=useCallback(async(row:BookingRow)=>{
   setBooked({state:"loading",rows:[],capped:false});
   const from=Date.parse(row.window_start),to=Date.parse(row.window_end),max=SCHEDULING_READ_MAX_MS;
   if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from){setBooked({state:"fail",rows:[],capped:false});return;}
   const end=Math.min(to,from+max);
-  const r=await schedulingApi<{items?:Booked[]}>("GET","appointments/page",{query:{from:new Date(from).toISOString(),to:new Date(end).toISOString(),limit:100}});
+  const r=await schedulingApi<{items?:Booked[]}>("GET","appointments/page",{query:{from:new Date(from).toISOString(),to:new Date(end).toISOString(),limit:100,patient:row.subject_ref}});
   if(!r.ok){setBooked({state:r.status===403||r.status===401?"denied":"fail",rows:[],capped:false});return;}
   const items=Array.isArray(r.data?.items)?r.data.items:[];
   // Without the patient-reading permission Scheduling hides patient_ref: never guess which appointment is whose.
@@ -354,6 +357,7 @@ function BookingsDesk(s:Shared){
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.bookingsEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-bookings"/>
+    {list.rows.length>=100&&<p className={styles.note} role="status">{t.cut}</p>}
     <TabPanel idPrefix="m18-bookings" tabKey={view} active>
      <WorklistTable caption={t.bookings} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
     </TabPanel>
@@ -433,6 +437,7 @@ function ReleasesDesk(s:Shared){
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.releasesEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-releases"/>
+    {list.rows.length>=100&&<p className={styles.note} role="status">{t.cut}</p>}
     <TabPanel idPrefix="m18-releases" tabKey={view} active>
      <WorklistTable caption={t.releases} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
     </TabPanel>
@@ -498,6 +503,7 @@ function CorrectionsDesk(s:Shared){
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.correctionsEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-corrections"/>
+    {list.rows.length>=100&&<p className={styles.note} role="status">{t.cut}</p>}
     <TabPanel idPrefix="m18-corrections" tabKey={view} active>
      <WorklistTable caption={t.corrections} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
     </TabPanel>

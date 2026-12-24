@@ -204,11 +204,12 @@ public final class StockControlService {
  public record AdjustmentRequest(String lot,String bin,String direction,long quantity,String reasonCode,
   String narrative,UUID commandId){}
  public record CountAdjustmentRequest(String reasonCode,String narrative,UUID commandId){}
- public record Decision(boolean accept){}
+ /** note: why the correction was approved or refused, in the words of the person who decided. Optional. */
+ public record Decision(boolean accept,String note){}
  private static final String ADJ_COLS="adjustment_id::text AS \"adjustmentId\",item_id::text AS \"itemId\",lot_code AS lot,"+
   "bin_code AS bin,direction,quantity,reason_code AS \"reasonCode\",narrative,count_id::text AS \"countId\","+
   "stock_version AS \"stockVersion\",state,requested_by::text AS \"requestedBy\",reviewed_by::text AS \"reviewedBy\","+
-  "requested_at::text AS \"requestedAt\",reviewed_at::text AS \"reviewedAt\"";
+  "requested_at::text AS \"requestedAt\",reviewed_at::text AS \"reviewedAt\",review_note AS \"reviewNote\"";
  private Map<String,Object> oneAdjustment(UUID id){
   return jdbc.queryForMap("SELECT "+ADJ_COLS+" FROM medicuria_operations.stock_adjustments WHERE adjustment_id=?",id);
  }
@@ -291,9 +292,12 @@ public final class StockControlService {
   });
  }
  /** Checker step: independent approver applies (or rejects) the adjustment; applied atomically with a ledger row. */
- public Map<String,Object> decideAdjustment(OperationWorkflow.Actor actor,UUID adjustmentId,boolean accept){
+ public Map<String,Object> decideAdjustment(OperationWorkflow.Actor actor,UUID adjustmentId,boolean accept){return decideAdjustment(actor,adjustmentId,accept,null);}
+ /** The same step with the optional note of the person who decides; it is kept with the decision and shown on the adjustment. */
+ public Map<String,Object> decideAdjustment(OperationWorkflow.Actor actor,UUID adjustmentId,boolean accept,String note){
   actor.require("m22:adjust");
   if(adjustmentId==null)throw new WorkflowViolation("invalid_stock_adjustment");
+  String words=StockRequestService.note(note);
   return store.scoped(actor,()->{
    var rows=jdbc.queryForList("SELECT item_id,lot_code,bin_code,direction,quantity,stock_version,state,requested_by,count_id "+
     "FROM medicuria_operations.stock_adjustments WHERE adjustment_id=? FOR UPDATE",adjustmentId);
@@ -329,8 +333,8 @@ public final class StockControlService {
      UUID.randomUUID(),actor.cell(),actor.facility(),itemId,lot,bin,qty,actor.actor(),adjustmentId,
      "ADJ-"+adjustmentId,adjustmentId,a.get("direction"));
    }
-   if(jdbc.update("UPDATE medicuria_operations.stock_adjustments SET state=?,reviewed_by=?,reviewed_at=clock_timestamp() "+
-     "WHERE adjustment_id=? AND state='PENDING'",accept?"APPROVED":"REJECTED",actor.actor(),adjustmentId)!=1)
+   if(jdbc.update("UPDATE medicuria_operations.stock_adjustments SET state=?,reviewed_by=?,review_note=?,reviewed_at=clock_timestamp() "+
+     "WHERE adjustment_id=? AND state='PENDING'",accept?"APPROVED":"REJECTED",actor.actor(),words,adjustmentId)!=1)
     throw new WorkflowViolation("adjustment_already_decided");
    audit(actor,itemId,accept?"STOCK_ADJUSTMENT_APPROVED":"STOCK_ADJUSTMENT_REJECTED",adjustmentId,"adj-decision|"+adjustmentId+"|"+accept);
    return oneAdjustment(adjustmentId);
@@ -607,19 +611,33 @@ public final class StockControlService {
  /**
   * Returns waiting for a decision: everything in quarantine, inspected or not. A return recorded before V144 as unfit is
   * also listed when no hold could be placed (heldQuantity 0: already reserved, moved, issued or written off).
+  * A department's return that the store has not received yet comes first, with waiting=true, its formId and no movementId. The storekeeper
+  * receives it with the RETURN movement under the same referenceCode; from then on that movement is listed in its place.
   */
  public List<Map<String,Object>> returnsNeedingReview(OperationWorkflow.Actor actor,int limit){
   actor.require("m22:read");bounded(limit);
   return store.scoped(actor,()->jdbc.queryForList(
-   "SELECT m.movement_id::text AS \"movementId\",m.item_id::text AS \"itemId\",m.reference_code AS \"referenceCode\","+
-   "c.unit_ref AS \"unitRef\",c.condition_code AS \"conditionCode\",m.lot_code AS lot,m.bin_code AS bin,m.quantity,"+
-   "COALESCE(h.quantity,0) AS \"heldQuantity\",c.recorded_at::text AS \"recordedAt\",m.occurred_at::text AS \"returnedAt\" "+
+   "SELECT * FROM (SELECT NULL::text AS \"movementId\",f.fields->>'itemId' AS \"itemId\",'RET-'||f.form_id AS \"referenceCode\","+
+   "f.fields->>'dept' AS \"unitRef\",NULL::text AS \"conditionCode\",f.subject_ref AS lot,f.fields->>'bin' AS bin,(f.fields->>'q')::bigint AS quantity,"+
+   "0::bigint AS \"heldQuantity\",f.recorded_at::text AS \"recordedAt\",NULL::text AS \"returnedAt\",true AS waiting,f.form_id::text AS \"formId\","+
+   "f.fields->>'why' AS reason,f.recorded_at AS at,0 AS part,f.form_id AS id "+
+   "FROM medicuria_operations.stock_office_forms f WHERE f.cell_id=? AND f.facility_id=? AND f.form_kind='RETURN' "+
+   // An older form names no item or department: it was only kept, and nobody waits for it.
+   "AND f.fields->>'itemId' IS NOT NULL AND f.fields->>'dept' IS NOT NULL AND f.fields->>'q' ~ '^[1-9][0-9]{0,5}$' "+
+   "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_movements r WHERE r.cell_id=f.cell_id AND r.facility_id=f.facility_id "+
+   " AND r.movement='RETURN' AND r.reference_code='RET-'||f.form_id) UNION ALL "+
+   "SELECT m.movement_id::text,m.item_id::text,m.reference_code,"+
+   "c.unit_ref,c.condition_code,m.lot_code,m.bin_code,m.quantity,"+
+   "COALESCE(h.quantity,0),c.recorded_at::text,m.occurred_at::text,false,NULL::text,NULL::text,m.occurred_at,"+
+   "CASE WHEN h.movement_id IS NULL THEN 2 ELSE 1 END,m.movement_id "+
    "FROM medicuria_operations.stock_movements m "+
    "LEFT JOIN medicuria_operations.stock_return_holds h ON h.movement_id=m.movement_id "+
    "LEFT JOIN medicuria_operations.stock_custody_records c ON c.movement_id=m.movement_id "+
    "WHERE m.cell_id=? AND m.facility_id=? AND m.movement='RETURN' "+
-   "AND (h.state='HELD' OR (h.movement_id IS NULL AND c.condition_code<>'SERVICEABLE')) "+
-   "ORDER BY (h.movement_id IS NULL),m.occurred_at DESC,m.movement_id LIMIT ?",actor.cell(),actor.facility(),limit));
+   "AND (h.state='HELD' OR (h.movement_id IS NULL AND c.condition_code<>'SERVICEABLE'))) q "+
+   "ORDER BY part,at DESC,id LIMIT ?",actor.cell(),actor.facility(),actor.cell(),actor.facility(),limit).stream().map(row->{
+    // The sorting columns are not part of the answer.
+    Map<String,Object> v=new LinkedHashMap<>(row);v.keySet().removeAll(Set.of("part","at","id"));return v;}).toList());
  }
 
  // ---------------------------------------------------------------- disposition of quarantined returns

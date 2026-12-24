@@ -60,9 +60,10 @@ test("the operations proxy opens only the three profile routes and the read-only
  assert.ok(slot.includes("extraGet.push(m29Profile,m29ProfileHistory)"));
  assert.ok(slot.includes(String.raw`const m29ProfileDisplay=/^M29\/facility-profile\/display$/;`)&&slot.includes("extraGet.push(m29ProfileDisplay)"));
  assert.equal(proxy.split("m29ProfileDisplay").length-1,2,"declared and opened for GET, nowhere else");
- // The only write of the slot is the hospital areas list (m29:settings_manage, checked by the service).
+ // Besides the hospital areas list (m29:settings_manage, checked by the service):
+ // Updated 2026-12-24: a change of the profile that waits for another person is proposed and decided here, and the M29 settings are saved here.
  // Updated 2026-12-19: the emergency status and casualty commands of the drawn emergency screens are also posted here (6ab07df7d).
- assert.deepEqual(slot.match(/extraPost\.push\([^)]*\)/g),["extraPost.push(m29Areas)",String.raw`extraPost.push(/^M29\/emergency-status$/,/^M29\/casualties$/,new RegExp("^M29/casualties/"+uuid+"/commands$")`]);
+ assert.deepEqual(slot.match(/extraPost\.push\([^)]*\)/g),[String.raw`extraPost.push(m29ProfileChanges,new RegExp("^M29/facility-profile/changes/"+uuid+"/decision$")`,String.raw`extraPost.push(/^M29\/facility-settings\/[a-z][a-z0-9_]{2,59}$/)`,"extraPost.push(m29Areas)",String.raw`extraPost.push(/^M29\/emergency-status$/,/^M29\/casualties$/,new RegExp("^M29/casualties/"+uuid+"/commands$")`]);
  assert.ok(slot.includes(String.raw`const m29Areas=/^M29\/hospital-areas$/;`));
  // Updated 2026-12-19: per-type notification preferences are also saved with PUT (m37TypePreferences, cf543aaef).
  assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m29Profile.test(path);'));

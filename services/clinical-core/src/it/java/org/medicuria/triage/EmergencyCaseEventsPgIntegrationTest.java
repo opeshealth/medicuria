@@ -50,6 +50,16 @@ final class EmergencyCaseEventsPgIntegrationTest {
   assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='emergency_case_event' AND correlation_id=? AND payload::text ~* 'stable|notification'",caseId));
  }
 
+ /** A bed is held only while its patient is under observation: going to treatment frees it, staying keeps it. */
+ @Test void anObservationBedIsFreeAgainWhenThePatientLeavesIt() throws Exception {
+  UUID next=UUID.randomUUID();
+  events.record(staff,UUID.randomUUID(),caseId,patient,"STAGE","OBSERVATION",null,start);
+  events.record(staff,UUID.randomUUID(),caseId,patient,"OBS_BED","OBS 2",null,start.plusSeconds(1));
+  assertEquals("bed_in_use",assertThrows(ConsultationJdbc.Refused.class,()->events.record(staff,UUID.randomUUID(),next,patient,"OBS_BED","OBS 2",null,start.plusSeconds(2))).code());
+  events.record(staff,UUID.randomUUID(),caseId,patient,"STAGE","TREATMENT",null,start.plusSeconds(3));
+  assertFalse(events.record(staff,UUID.randomUUID(),next,patient,"OBS_BED","OBS 2",null,start.plusSeconds(4)).replayed());
+ }
+
  private String mark() throws Exception {return SafetyPgFixture.str("SELECT string_agg(state||':'||source,',' ORDER BY revision) FROM patient_death_marks WHERE patient_id=?",patient);}
  /** V1393: the corrected outcome of the case lifts the mark and keeps its record; a death recorded elsewhere is never lifted by it. */
  @Test void aCorrectedEmergencyDeathLiftsTheMark() throws Exception {

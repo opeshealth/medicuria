@@ -5,9 +5,11 @@ import {readFileSync} from "node:fs";
 import {SPEC} from "./spec.ts";
 
 const here = new URL(".", import.meta.url);
-const bindings = readFileSync(new URL("bindings.ts", here), "utf8");
+// Each register is written in its own file of bindings/.
+const source = file => readFileSync(new URL("bindings/" + file, here), "utf8");
+const FILE_OF = {FORMULARY: "clinical-content.ts", TEMPLATES: "templates.ts", MESSAGE_ROUTES: "messages.ts", DELIVERY: "messages.ts"};
 const proxy = readFileSync(new URL("../../../app/api/operations/proxy/[...segments]/route.ts", here), "utf8");
-const block = name => { const i = bindings.indexOf("const " + name + ":Binding"); assert.ok(i >= 0, name); return bindings.slice(i, bindings.indexOf("\n};", i)); };
+const block = name => { const bindings = source(FILE_OF[name]); const i = bindings.indexOf("const " + name + ":Binding"); assert.ok(i >= 0, name); return bindings.slice(i, bindings.indexOf("\n};", i)); };
 
 test("every newly wired step is a drawn step of its register", () => {
  const drawn = (page, id) => SPEC.screens[page].acts.some(a => a.id === id);
@@ -26,8 +28,9 @@ test("formulary New version, template Refuse/New version, route Refuse/Change/St
 });
 
 test("route decisions and told-another-way carry a command id so a retry makes no duplicate", () => {
- assert.match(bindings, /const opsOnce=async\(intent:string,path:string,body:R\)/);
- assert.match(bindings, /commandId:intentOf\(intent\)/);
+ const calls = source("operations-calls.ts");
+ assert.match(calls, /const opsOnce=async\(intent:string,path:string,body:R\)/);
+ assert.match(calls, /commandId:intentOf\(intent\)/);
 });
 
 test("the operations proxy allows exactly the new routes", () => {

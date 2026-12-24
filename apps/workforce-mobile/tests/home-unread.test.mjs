@@ -16,8 +16,8 @@ test('a refused list is left out, a failed one is said, and a home with nothing 
   assert.deepEqual(unread([no, no, no], 3), [NONE_ALLOWED]);
   assert.deepEqual(unread([new Error('no network')], 3), [FAILED]);
 });
-/** A failure of these hides nothing: they only take finished cases off a list, or add a name or a currency. */
-const HIDES_NOTHING = /registers\/outcome$|emergency\/board$/;
+/** A failure of these hides nothing: they only take finished cases off a list, add a name or a currency, or narrow what a decider sees. */
+const HIDES_NOTHING = /registers\/outcome$|M19\/billing\/me$|emergency\/board$/;
 async function homeWith(desk, broken) {
   const seen = new Set();
   globalThis.fetch = async (url) => {

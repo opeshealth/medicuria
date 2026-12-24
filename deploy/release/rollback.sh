@@ -25,7 +25,10 @@ if [ "$TARGET" = demo ]; then
   export MEDICURIA_SYNTHETIC_BIND_ADDRESS=0.0.0.0 MEDICURIA_SYNTHETIC_WEB_HOST=medicuria.hospital MEDICURIA_SYNTHETIC_OIDC_PORT=443 \
          MEDICURIA_SYNTHETIC_HTTP_PORT=80 MEDICURIA_E2E_BFF_BACKENDS=1 MEDICURIA_SYNTHETIC_FAILOVER=1 MEDICURIA_SYNTHETIC_PILOT_ROLES=1 \
          MEDICURIA_SYNTHETIC_PATIENT_SCOPE=facility-registered MEDICURIA_BACKUP_HOST_DIR=D:/MedicuriaBackups
-  FILES=(compose.yaml compose.e2e.yaml compose.ha.yaml compose.staff-signin.yaml compose.identity.yaml)
+  FILES=(compose.yaml compose.e2e.yaml compose.ha.yaml compose.staff-signin.yaml compose.identity.yaml compose.tz-m02.yaml)
+  # The demo reads the hospital's time zone from its own setting (compose.tz-m02.yaml, made for the demo only). Without this file the care service
+  # finds half a connection among its secrets and refuses to start.
+  export MEDICURIA_TZ_FROM_M02=1
   BACKUP_DIR=$MEDICURIA_BACKUP_HOST_DIR
 else
   LIVE_ENV=${MEDICURIA_LIVE_ENV:-/opt/medicuria/live.env}

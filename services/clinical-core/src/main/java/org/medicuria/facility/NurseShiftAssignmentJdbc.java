@@ -227,4 +227,18 @@ public final class NurseShiftAssignmentJdbc {
   }
   return out;
  }
+ /** The running shifts of a ward, or of the bed the patient is in now, as {nurse, who planned it}. On the caller's connection; WardShiftReads is the public read. */
+ public static List<UUID[]> running(Connection c,UUID tenant,UUID facility,UUID ward,UUID patient,Instant now,int most)throws SQLException{
+  if(ward==null&&patient==null)return List.of();
+  String place=ward!=null?"n.ward_id=?"
+   :"EXISTS (SELECT 1 FROM bed_assignments a JOIN ward_beds b ON b.tenant_id=a.tenant_id AND b.facility_id=a.facility_id AND b.bed_id=a.bed_id "
+    +"WHERE a.tenant_id=n.tenant_id AND a.facility_id=n.facility_id AND a.patient_id=? AND a.released_at IS NULL AND b.ward_id=n.ward_id AND (n.bed_id IS NULL OR n.bed_id=b.bed_id))";
+  try(PreparedStatement p=c.prepareStatement("SELECT DISTINCT n.nurse_id,n.assigned_by FROM nurse_shift_assignments n WHERE n.tenant_id=? AND n.facility_id=? AND n.shift_start<=? AND n.shift_end>? AND "+place
+   +" AND NOT EXISTS (SELECT 1 FROM nurse_shift_assignment_ends e WHERE e.tenant_id=n.tenant_id AND e.facility_id=n.facility_id AND e.assignment_id=n.assignment_id) ORDER BY n.nurse_id,n.assigned_by LIMIT "+most)){
+   p.setQueryTimeout(5);p.setObject(1,tenant);p.setObject(2,facility);p.setTimestamp(3,Timestamp.from(now));p.setTimestamp(4,Timestamp.from(now));p.setObject(5,ward!=null?ward:patient);
+   List<UUID[]> out=new ArrayList<>();
+   try(ResultSet r=p.executeQuery()){while(r.next())out.add(new UUID[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class)});}
+   return out;
+  }
+ }
 }

@@ -20,6 +20,7 @@
     "tables": [
       "clinical_outbox",
       "clinical_outbox_resends",
+      "clinical_outbox_told_another_way",
       "clinical_inbox",
       "clinical_read_audit",
       "restricted_record_marks",
@@ -116,6 +117,7 @@
       "tables": [
         "doctor_desk_settings",
         "doctor_result_reviews",
+        "stay_open_work_decisions",
         "encounter_diagnoses",
         "encounters",
         "note_*",

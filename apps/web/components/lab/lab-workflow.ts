@@ -45,15 +45,42 @@ export function labStepFor(order:Rec|null|undefined,results:unknown,staffId:stri
   return order.mayReceiveOwn!==true&&collected.length>0&&collected.every(x=>x.collectedByMe===true)?"awaitReceipt":"receive";
  }
  if(status==="RECEIVED")return "enter";
- if(status==="PROCESSED"){
-  const entered=recs(results).filter(r=>r.status==="ENTERED");
-  if(!entered.length)return "enter";
-  const me=typeof staffId==="string"&&UUID.test(staffId)?staffId.toLowerCase():"";
-  // ownValidationAllowed: the hospital lets one qualified person validate their own entry (lab.ownResultValidationAllowed, off by default).
-  return me&&entered.every(r=>r.ownValidationAllowed!==true&&String(r.enteredBy??"").toLowerCase()===me)?"awaitVerify":"verify";
- }
+ if(status==="PROCESSED")return enteredStep(results,staffId)??"enter";
  if(status==="VERIFIED")return "release";
  return "closed";
+}
+/** Entered values wait for validation: by this reader, or by somebody else when every one is the reader's own. Null when none is entered. */
+function enteredStep(results:unknown,staffId:string|null|undefined):"awaitVerify"|"verify"|null{
+ const entered=recs(results).filter(r=>r.status==="ENTERED");
+ if(!entered.length)return null;
+ const me=typeof staffId==="string"&&UUID.test(staffId)?staffId.toLowerCase():"";
+ // ownValidationAllowed: the hospital lets one qualified person validate their own entry (lab.ownResultValidationAllowed, off by default).
+ return me&&entered.every(r=>r.ownValidationAllowed!==true&&String(r.enteredBy??"").toLowerCase()===me)?"awaitVerify":"verify";
+}
+/**
+ * The work on a sample that has arrived while another sample of the same order is still awaited. The order as a whole then still reads "to collect" or
+ * "to receive", but an urgent blood result must not wait for the urine. Null when there is no such work: the order's own step serves.
+ */
+export function benchStep(order:Rec|null|undefined,results:unknown,staffId:string|null|undefined):"enter"|"awaitVerify"|"verify"|null{
+ if(!order||!["ACCEPTED","RECOLLECT_REQUIRED","COLLECTED"].includes(String(order.status??"")))return null;
+ return enteredStep(results,staffId)??(recs(order.specimens).some(x=>x.status==="RECEIVED")?"enter":null);
+}
+/** What one worklist row asks for. It is about its own sample: the state of the whole order may still wait for another one. */
+export function rowStep(row:Rec):"enter"|"validate"{
+ if(row.enteredResults===undefined)return row.orderStatus==="PROCESSED"?"validate":"enter";
+ return Number(row.enteredResults)>0?"validate":"enter";
+}
+/** A critical value, by the limit or by the laboratory's own mark. */
+export const isCriticalValue=(r:Rec)=>r.criticalCheck==="MARKED"||String(r.interpretation??"").startsWith("CRITICAL");
+/**
+ * What "Verify all entered results" may cover: the reader's checkable values, grouped by patient so that each patient is shown and ticked. Critical values
+ * and corrections stand in "alone": each is read and validated on its own order.
+ */
+export function verifyAllPlan<T extends Rec>(results:T[],mine:(r:T)=>boolean):{patients:{patientId:string;results:T[]}[];alone:T[]}{
+ const open=results.filter(r=>r.status==="ENTERED"&&r.acceptanceRequired!==true&&!mine(r)),alone=open.filter(r=>isCriticalValue(r)||!!r.amendsResultId);
+ const by=new Map<string,T[]>();
+ for(const r of open)if(!alone.includes(r)){const id=String(r.patientId??"");by.set(id,[...(by.get(id)??[]),r]);}
+ return {patients:[...by].map(([patientId,list])=>({patientId,results:list})),alone};
 }
 /** One result line no value was given for. */
 export type EmptyLine={testCode:string;analyteCode:string};

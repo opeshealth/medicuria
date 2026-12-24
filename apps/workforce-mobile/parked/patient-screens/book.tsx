@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { VerifyGate } from '../../src/g2/VerifyGate';
+import { VerifyGate } from '../patient-code/visit/VerifyGate';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Badge, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
-import { useT } from '../../src/i18n/g4';
-import { Appointment, book, Clinic, getAppointments, getClinics, getSlots, Slot } from '../../src/g4/api';
-import { ErrorCard, errMsg, fmtDay, fmtTime, isoDate, useAnnounce } from '../../src/g4/ui';
-import { DCard, Eyebrow, Icon, ICON, PrimaryAction, TopBar, mono } from '../../src/g2/design';
+import { useT } from '../patient-code/words/booking';
+import { Appointment, book, Clinic, getAppointments, getClinics, getSlots, Slot } from '../patient-code/booking/api';
+import { ErrorCard, errMsg, fmtDay, fmtTime, isoDate, useAnnounce } from '../patient-code/booking/ui';
+import { DCard, Eyebrow, Icon, ICON, PrimaryAction, TopBar, mono } from '../patient-code/visit/design';
 
 const DAYS = 7;
 

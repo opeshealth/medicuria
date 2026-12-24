@@ -21,6 +21,7 @@ import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-prof
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {rowName} from "../../lib/pharmacy/patient-name.mjs";
 import {keepReading} from "../../lib/pharmacy/keep-reading.mjs";
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {routeWords} from "../../lib/medication/route-words.mjs";
@@ -267,8 +268,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const back=<Link className={css.b} href={screenPath("M13-S01")}><ArrowLeft aria-hidden="true"/><span>{x.back}</span></Link>;
  if(queue===null||dispenses===null)return <div className={css.page} data-pharmacy-page="prescription" lang={lang}><h1>{x.rxTitle}</h1><div className={css.bar}>{back}</div><StateMessage kind="loading" message={x.loading} lang={lang}/></div>;
  if(queue===false&&dispenses===false)return <div className={css.page} data-pharmacy-page="prescription" lang={lang}><h1>{x.rxTitle}</h1><div className={css.bar}>{back}</div><Retry x={x} lang={lang} onRetry={retry}/></div>;
- const label=s(order?.patientLabel);
- const patientName=label&&!UUID.test(label)?label:patientRef?names(patientRef):"—";
+ const patientName=order?rowName(order,names,lang):"—";
  const medName=product?medicine(product):"—",medTo=medicineHref(product);
  const events:[string,string,ReactNode][]=[
   ...mine.map((d):[string,string,ReactNode]=>[s(d.reservedAt),at(d.reservedAt),<>{x.dispensed}: {stateWord(d.status)} · {medicine(d.productCode)} × {s(d.quantity)} {s(d.unit)}{d.batchNo?" · "+s(d.batchNo):""}</>]),

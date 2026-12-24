@@ -1,3 +1,4 @@
+/** Several people on one phone: entries kept offline stay with the person who made them. */
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';

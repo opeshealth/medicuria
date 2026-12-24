@@ -1,6 +1,6 @@
 /** How many messages of the inbox are unread, for the number on the bell. Read again after a minute, or when the person comes back from the messages. */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { getAlerts } from '../g9/api';
+import { getAlerts } from '../profile/api';
 import { getSession } from './session';
 
 const EVERY = 60_000;

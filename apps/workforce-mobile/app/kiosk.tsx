@@ -1,12 +1,13 @@
+/** The self-service page for a tablet at the entrance. It keeps nobody signed in; leaving it asks for the kiosk PIN. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Image, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Button, Card, Screen, Watermark } from '../src/components';
 import { useA11y } from '../src/a11y/A11yProvider';
 import { minTarget, space, type } from '../src/theme';
-import { useT } from '../src/i18n/g1';
-import { useT as useG9 } from '../src/i18n/g9';
-import { G9_ICONS, StrokeIcon, useConsole } from '../src/g9/ui';
+import { useT } from '../src/i18n/shell';
+import { useT as useProfileT } from '../src/i18n/profile';
+import { PROFILE_ICONS, StrokeIcon, useConsole } from '../src/profile/ui';
 import { useBT } from '../src/i18n/blockers';
 import { getToken } from '../src/api/client';
 import { signOut } from '../src/shell';
@@ -28,7 +29,7 @@ export default function Kiosk() {
   const router = useRouter();
   const t = useT();
   const bt = useBT();
-  const g = useG9();
+  const g = useProfileT();
   const c = useConsole();
   const { palette, language, set, haptic, textScale } = useA11y();
   const wide = useWindowDimensions().width >= 768;
@@ -233,8 +234,8 @@ export default function Kiosk() {
 
         {step === 'home' && (
           <View style={{ flexDirection: wide ? 'row' : 'column', gap: 20, flexGrow: 1 }}>
-            {tile('visit', g.newVisitTitle, g.newVisitBody, G9_ICONS.plus, () => { setFound(null); setStep('register'); })}
-            {tile('appt', g.apptTitle, g.apptBody, G9_ICONS.calendar, () => setStep('lookup'))}
+            {tile('visit', g.newVisitTitle, g.newVisitBody, PROFILE_ICONS.plus, () => { setFound(null); setStep('register'); })}
+            {tile('appt', g.apptTitle, g.apptBody, PROFILE_ICONS.calendar, () => setStep('lookup'))}
           </View>
         )}
 
@@ -291,7 +292,7 @@ export default function Kiosk() {
         )}
 
         <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 18, paddingHorizontal: 22, borderRadius: 20, backgroundColor: palette.dangerBg, borderWidth: c.highContrast ? 2 : 0, borderColor: palette.danger }}>
-          <StrokeIcon d={G9_ICONS.pulse} size={30} color={palette.danger} />
+          <StrokeIcon d={PROFILE_ICONS.pulse} size={30} color={palette.danger} />
           <AppText weight="semibold" color={palette.danger} style={{ flex: 1, fontSize: (wide ? 20 : 17) * textScale, lineHeight: (wide ? 28 : 24) * textScale }}>{g.kioskEmergency}</AppText>
         </View>
 

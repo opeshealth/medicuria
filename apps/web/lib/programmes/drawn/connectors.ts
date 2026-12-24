@@ -5,6 +5,7 @@
  */
 import {SPEC} from "./spec.generated.ts";
 import {currencyCodeNow} from "../../facility-currency.ts";
+import {orderKindOf,sentBody,sentOf} from "./hospital-orders.ts";
 
 export type Raw=Record<string,unknown>;
 /** src: which source of a merged page the row came from (absent: the page's own source). */
@@ -28,9 +29,9 @@ const money=(amount:unknown,cur:unknown)=>amount===null||amount===undefined||amo
 /** A stored service status and the drawn state it is shown as. A value not listed is shown as it is, in grey. */
 export const STATE_MAP:Record<string,string>={
  ACTIVE:"ACTIVE",CONFIGURED:"ACTIVE",ON:"ACTIVE",APPLIED:"DONE",RECONCILED:"DONE",RESOLVED:"DONE",RECEIVED:"DONE",LINKED:"DONE",PASSED:"DONE",DONE:"DONE",COMPLETED:"DONE",DELIVERED:"DONE",RECORDED:"DONE",
- CLOSED:"CLOSED",OK:"OK",APPROVED:"OK",ACCEPTED:"OK",ROUTED:"DONE",OPEN:"OPEN",DRAFT:"NEW",NEW:"NEW",SUBMITTED:"NEW",REQUESTED:"PENDING",PROPOSED:"PENDING",PENDING:"PENDING",UNLINK_PROPOSED:"PENDING",
+ CLOSED:"CLOSED",READY:"READY",OK:"OK",APPROVED:"OK",ACCEPTED:"OK",ROUTED:"DONE",OPEN:"OPEN",DRAFT:"NEW",NEW:"NEW",SUBMITTED:"NEW",REQUESTED:"PENDING",PROPOSED:"PENDING",PENDING:"PENDING",UNLINK_PROPOSED:"PENDING",
  SENT:"SENT",QUEUED:"QUEUED",RETRY_SCHEDULED:"QUEUED",FAILED:"HELD",HELD:"HELD",QUARANTINED:"HELD",UNAVAILABLE:"HELD",FENCED:"HELD",MISMATCH:"ALERT",DIFFERENCE:"ALERT",
- PENDING_OWNER_APPROVAL:"HELD",REJECTED:"REJECTED",REFUSED:"REJECTED",DISMISSED:"REJECTED",STORED_ONLY:"OFF",RETIRED:"OFF",STOPPED:"OFF",WITHDRAWN:"OFF",VOID:"OFF",VOIDED:"OFF",SUPERSEDED:"OFF",OFF:"OFF",DISABLED:"OFF"};
+ PENDING_OWNER_APPROVAL:"READY",REJECTED:"REJECTED",REFUSED:"REJECTED",DISMISSED:"REJECTED",STORED_ONLY:"OFF",RETIRED:"OFF",STOPPED:"OFF",WITHDRAWN:"OFF",VOID:"OFF",VOIDED:"OFF",SUPERSEDED:"OFF",OFF:"OFF",DISABLED:"OFF"};
 export const stateOf=(stored:unknown,over?:Record<string,string>)=>{const k=str(stored).toUpperCase();return k?(over?.[k]??STATE_MAP[k]??k):"";};
 
 const items=(key="items")=>(b:unknown):Raw[]|null=>{
@@ -173,13 +174,15 @@ for(const k of Object.keys(PART_A))delete NR[k];
 
 // Drawn sign-off steps (programmes-core DrawnSteps, V100): these pages read their records through drawn/<screen>, which adds the drawn state
 // (drawnStatus, drawnVersion) of each MAL care link or intervention; the record itself is never changed by a step. The columns stay as drawn.
+/** The step "sent" carries who, when and how; without the three facts there is no body to send. */
+const withSent=(sid:string,v:Record<string,string>,body:object)=>{if(sid!=="sent")return body;const s=sentBody(v);return s?{...body,...s}:null;};
 const SIGNOFF_STEPS:Record<string,Record<string,string>>={pregnancy:{a0:"NEW"},vaccine:{a0:"NEW"},delivery:{a0:"NEW",a1:"PENDING"},plan:{a0:"NEW"},
  severe:{a0:"NEW"},mtest:{a0:"NEW",a1:"PENDING"},labreview:{a0:"NEW",a1:"NEW"},
  classify:{a0:"NEW",a1:"PENDING",a2:"PENDING"},mcase:{a0:"OPEN"},caselist:{a1:"OPEN"},renew:{a0:"NEW|ALERT"},check:{a0:"NEW"},
- // V102 (parity 2026-12-19). Reports to an outside body: "Send" (a1) is held as PENDING_OWNER_APPROVAL; nothing is transmitted.
+ // Reports to an outside body: a1 makes the report ready (stored as PENDING_OWNER_APPROVAL); nothing is transmitted. "sent" is written by a person.
  lookup:{a0:"NEW",a1:"NEW"},enrol:{a0:"NEW",a1:"SENT",a2:"SENT"},support:{a0:"PENDING",a1:"PENDING"},recon:{a0:"OPEN",a1:"OPEN"},decisions:{a0:"NEW",a1:"PROGRESS"},
- idsr:{a0:"NEW",a1:"PENDING",a2:"SENT",a3:"SENT",a4:"ALERT"},mreport:{a0:"NEW",a1:"PENDING",a2:"SENT",a3:"SENT"},notify:{a0:"NEW",a1:"PENDING",a2:"SENT",a3:"SENT"},
- expend:{a0:"NEW",a1:"PENDING",a2:"SENT",a3:"SENT"}};
+ idsr:{a0:"NEW",a1:"PENDING",a2:"SENT",a3:"SENT",a4:"ALERT",sent:"PENDING_OWNER_APPROVAL"},mreport:{a0:"NEW",a1:"PENDING",a2:"SENT",a3:"SENT",sent:"PENDING_OWNER_APPROVAL"},notify:{a0:"NEW",a1:"PENDING",a2:"SENT",a3:"SENT",sent:"PENDING_OWNER_APPROVAL"},
+ expend:{a0:"NEW",a1:"PENDING",a2:"SENT",a3:"SENT",sent:"PENDING_OWNER_APPROVAL"}};
 /** The drawn state before the first step: Open for the case lists, New elsewhere. */
 const START:Record<string,string>={mcase:"OPEN",caselist:"OPEN",recon:"OPEN",support:"PENDING"};
 /** A source record that was withdrawn, voided or retracted keeps its stored state and offers no drawn step. */
@@ -191,7 +194,7 @@ for(const [screen,steps] of Object.entries(SIGNOFF_STEPS)){
  const c=CONNECTORS[screen];if(!c)continue;
  const row=c.read.row;
  const w:Record<string,Write>={...(c.steps??{})};
- for(const [sid,from] of Object.entries(steps))w[sid]={when:i=>from.split("|").includes(drawnState(i,screen)),path:i=>"drawn/"+screen+"/"+i.id+"/"+sid,body:(v,i)=>({expectedVersion:i.version??0,reason:v.why?v.why:null})};
+ for(const [sid,from] of Object.entries(steps))w[sid]={when:i=>from.split("|").includes(drawnState(i,screen)),path:i=>"drawn/"+screen+"/"+i.id+"/"+sid,body:(v,i)=>withSent(sid,v,{expectedVersion:i.version??0,reason:v.why?v.why:null})};
  CONNECTORS[screen]={...c,read:{...c.read,path:"drawn/"+screen+"?page=0&size=100",
   row:r=>{const it=row(r);const gone=GONE.includes(str(r.status||r.state).toUpperCase());
    return {...it,st:KEEP_STATE.has(screen)?it.st:r.drawnStatus?stateOf(r.drawnStatus):gone?it.st:START[screen]??"NEW",version:typeof r.drawnVersion==="number"?r.drawnVersion:0};}},steps:w};
@@ -238,9 +241,9 @@ addSteps("maps",{a1:{when:i=>["PROPOSED","DRAFT","PENDING"].includes(str(i.raw.s
 
 // Drawn steps on computed or owner-module rows (programmes-core KeyedSteps, V103): the page reads keyed/<screen>, which is the same view plus the
 // row's key and drawn state (drawnKey, drawnStatus, drawnVersion); a step names the row by its key. Columns stay as drawn.
-// The access report "Send" is held as PENDING_OWNER_APPROVAL (nothing is transmitted); commodity "Ask the stock office" also hands off to M22.
+// The access report is made ready and "sent" is written by a person (nothing is transmitted); commodity "Ask the stock office" also hands off to M22.
 const KEYED_STEPS:Record<string,Record<string,string>>={mover:{a0:"OPEN"},commodity:{a0:"OK|ALERT",a1:"SENT"},receivables:{a0:"OPEN",a1:"OPEN",a2:"OPEN",a3:"PENDING"},
- sdash:{a0:"ALERT",a1:"PROGRESS"},reserve:{a0:"NEW",a1:"SENT",a2:"SENT",a3:"OK"},access:{a0:"NEW",a1:"PENDING",a2:"SENT",a3:"SENT"},
+ sdash:{a0:"ALERT",a1:"PROGRESS"},reserve:{a0:"NEW",a1:"SENT",a2:"SENT",a3:"OK"},access:{a0:"NEW",a1:"PENDING",a2:"SENT",a3:"SENT",sent:"PENDING_OWNER_APPROVAL"},
  remit:{a0:"NEW",a1:"PENDING"},costs:{a0:"ACTIVE"},outbox:{a0:"ALERT",a1:"SENT"}};
 const BASE_PATH:Record<string,string>={access:"keyed/access"};
 for(const [screen,steps] of Object.entries(KEYED_STEPS)){
@@ -248,7 +251,7 @@ for(const [screen,steps] of Object.entries(KEYED_STEPS)){
  const row=c.read.row;const ds=(i:Item)=>str(i.raw.drawnStatus);
  const w:Record<string,Write>={...(c.steps??{})};
  for(const [sid,from] of Object.entries(steps))w[sid]={when:i=>from.split("|").includes(ds(i)),path:()=>"keyed/"+screen+"/"+sid,
-  body:(v,i)=>({key:str(i.raw.drawnKey),expectedVersion:i.version??0,reason:v.why?v.why:null})};
+  body:(v,i)=>withSent(sid,v,{key:str(i.raw.drawnKey),expectedVersion:i.version??0,reason:v.why?v.why:null})};
  CONNECTORS[screen]={...c,read:{...c.read,path:BASE_PATH[screen]??"keyed/"+screen,row:r=>{const it=row(r);return {...it,st:r.drawnStatus?stateOf(r.drawnStatus):it.st,version:typeof r.drawnVersion==="number"?r.drawnVersion:0};}},steps:w};
  delete NR[screen];
 }
@@ -272,12 +275,16 @@ withCreate("costs",{path:"fin/cost-centres",body:v=>v.f0?{code:v.f0.trim().toUpp
 // ---- Merged pages (owner decision 2026-12-19): each page reads its existing source and its form register (programmes-core RegistersForms, V104)
 // together; credit also reads billing's refunds. Each row keeps the steps of its own source (src). The register gives the drawn create form.
 import {FORM_REGISTERS} from "./forms.generated.ts";
+/** Pages whose record is a report that a person takes outside the hospital. */
+const isReport=(screen:string)=>SPEC.screens[screen].acts.some(a=>a.id==="sent");
+/** A report that was called Sent before anyone could write how is still to be sent. */
+const regState=(screen:string,r:Raw)=>isReport(screen)&&str(r.status)==="SENT"&&!sentOf(r)?"READY":stateOf(r.status);
 const regRow=(screen:string)=>(r:Raw):Item=>{
  const d=FORM_REGISTERS[screen];const v:Record<string,string>={};
  d.fields.forEach(([name,kind,codes],i)=>{const x=r[name];
   v["f"+i]=kind==="ENUM"?(d.opts[i]?.[codes.indexOf(str(x))]??str(x)):kind==="DATE"?day(x):str(x);});
  const id=str(r.id);
- return {id,ref:id.slice(0,8),st:stateOf(r.status),v,at:str(r.createdAt),version:typeof r.version==="number"?r.version:undefined,raw:r,
+ return {id,ref:id.slice(0,8),st:regState(screen,r),v,at:str(r.createdAt),version:typeof r.version==="number"?r.version:undefined,raw:r,
   patientRef:typeof r.patientRef==="string"?r.patientRef:undefined,src:"register"};
 };
 /** Rows read from a register: the register's own camel-case columns (Db) mapped back to the drawn field names. */
@@ -288,6 +295,9 @@ export const registerSource=(screen:string):Source=>{
  const d=FORM_REGISTERS[screen];const steps:Record<string,Write>={};
  for(const [sid,from] of Object.entries(d.steps))steps[sid]={when:i=>from.includes(str(i.raw.status)),path:i=>"registers/"+screen+"/"+i.id+"/"+sid,
   body:(v,i)=>({expectedVersion:i.version,reason:v.why?v.why:null})};
+ // Who sent the report, when and how; and the hospital's own order on a malaria line, kept once.
+ if(isReport(screen))steps.sent={when:i=>i.st==="READY",path:i=>"registers/"+screen+"/"+i.id+"/sent",body:(v,i)=>withSent("sent",v,{expectedVersion:i.version,reason:null})};
+ if(orderKindOf(screen))steps.order={when:i=>!i.raw.ownerRef,path:i=>"registers/"+screen+"/"+i.id+"/order",body:(v,i)=>v.ownerRef?{expectedVersion:i.version,reason:null,ownerRef:v.ownerRef}:null};
  return {tag:"register",read:{path:"registers/"+screen+"?page=0&size=100",list:regList(screen),row:regRow(screen)},steps};
 };
 export const registerCreate=(screen:string):Create=>({path:"registers/"+screen,body:vals=>{
@@ -295,6 +305,7 @@ export const registerCreate=(screen:string):Create=>({path:"registers/"+screen,b
  for(const [i,[name,kind,codes]] of d.fields.entries()){const x=vals["f"+i];if(x===undefined||x==="")continue;
   if(kind==="ENUM"){const k=(d.opts[i]??[]).indexOf(x);const c=k<0?(codes.includes(x)?x:null):codes[k];if(!c)return null;values[name]=c;}
   else values[name]=typeof x==="string"?x.trim():x;}
+ if(orderKindOf(screen))for(const k of ["patientRef","ownerRef"])if(vals[k])values[k]=vals[k];
  return {values};}});
 /** Billing refunds on the credit page (M19): Approve and Refuse are billing's refund decision; the requester cannot decide (maker-checker). */
 const REFUND_STATE:Record<string,string>={REQUESTED:"PENDING",APPROVED:"DONE",REJECTED:"REJECTED",SETTLED:"DONE"};

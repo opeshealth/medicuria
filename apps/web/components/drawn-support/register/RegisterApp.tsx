@@ -19,6 +19,8 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {isKnownServerCode,serverMessage} from "../../../lib/clinical/server-message";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {showTime} from "../../../lib/facility-profile";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
+import {useCapabilities} from "../../ui/ActionButton";
 import {PAYMENT_REFUSALS,UNPAID_WHY} from "../../../lib/payment-state";
 import {usePreview} from "../DualPreview";
 import type {Lang} from "../support-text";
@@ -30,7 +32,7 @@ import {SPEC16} from "./spec16";
 import {SPEC17} from "./spec17";
 import {R} from "./text";
 import {attachable,fileHref,listDocs,storeDoc,type DocList} from "./documents";
-import type {ActResult,Bi,Connector,Field,Input,Phase,ReadResult,RegRow,RegScreen,RegSpec,Step} from "./types";
+import type {ActResult,Bi,Choices,Connector,Extra,Field,Input,Phase,ReadResult,RegRow,RegScreen,RegSpec,Step} from "./types";
 
 export const SPECS:Record<16|17,RegSpec>={16:SPEC16,17:SPEC17};
 
@@ -57,19 +59,22 @@ function csvDownload(name:string,rows:string[][]){
 type Dialog={kind:"create";fill?:Record<string,string>}|{kind:"act";step:Step;row:RegRow}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
 export type Loaded={phase:Phase|"unconnected";rows:RegRow[];ctx?:unknown;warn?:Bi};
 
+const STALE:Bi={en:"The list could not be refreshed. What you see may be old.",fr:"La liste n’a pas pu être actualisée. Elle peut être ancienne."};
 /** Reads a register through its connector. A screen with no read says so instead of showing an empty list. */
 export function useRegisterRows(conn:Connector|undefined){
  const [state,setState]=useState<Loaded>({phase:conn?.read?"loading":"unconnected",rows:[]});
  const [turn,setTurn]=useState(0);
+ /** A read nobody asked for: the rows stay on screen while it runs, and when it fails. */
+ const quiet=useRef(false);
  useEffect(()=>{
-  const read=conn?.read;
+  const read=conn?.read,own=quiet.current;quiet.current=false;
   if(!read){setState({phase:"unconnected",rows:[]});return;}
   let live=true;
-  setState(s=>({...s,phase:"loading"}));
-  void read().then((r:ReadResult)=>{if(!live)return;setState(r.phase==="ready"?{phase:"ready",rows:r.rows,ctx:r.ctx,warn:r.warn}:{phase:r.phase,rows:[]});}).catch(()=>{if(live)setState({phase:"unavailable",rows:[]});});
+  if(!own)setState(s=>({...s,phase:"loading"}));
+  void read().then((r:ReadResult)=>{if(!live)return;if(own&&r.phase==="unavailable"){setState(s=>({...s,warn:STALE}));return;}setState(r.phase==="ready"?{phase:"ready",rows:r.rows,ctx:r.ctx,warn:r.warn}:{phase:r.phase,rows:[]});}).catch(()=>{if(live)setState(s=>own?{...s,warn:STALE}:{phase:"unavailable",rows:[]});});
   return()=>{live=false;};
  },[conn,turn]);
- return {state,reload:useCallback(()=>setTurn(n=>n+1),[])};
+ return {state,reload:useCallback(()=>{quiet.current=false;setTurn(n=>n+1);},[]),refresh:useCallback(()=>{quiet.current=true;setTurn(n=>n+1);},[])};
 }
 
 export function RegisterScreen({id,recordKey}:{id:string;recordKey?:string|null}){
@@ -83,21 +88,27 @@ export function RegisterScreen({id,recordKey}:{id:string;recordKey?:string|null}
 function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;recordKey:string|null}){
  const lang=useLang(),r=R[lang],Dw=DW[spec.dw];
  const conn=CONNECTORS[screen.id];
- const {state,reload}=useRegisterRows(conn);
+ const {state,reload,refresh}=useRegisterRows(conn);
+ const {can}=useCapabilities("operations",[conn?.rights?.create,...Object.values(conn?.rights?.act??{})]);
+ /** Unknown rights leave the step to the service; only a right the person surely lacks hides it. */
+ const mayCreate=can(conn?.rights?.create)!==false;
  const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sort,setSort]=useState("");
  const router=useRouter(),pathname=usePathname(),params=useSearchParams();
  // The open record is part of the address (?record=): the back button, a reload and a shared link land on the same page.
  const key=params.get("record")??recordKey;
  const [dialog,setDialog]=useState<Dialog|null>(null);
  const [notice,setNotice]=useState<{ok:boolean;text:string}|null>(null);
+ useAutoRefresh(refresh,state.phase==="ready"&&!dialog);
  const [docTurn,setDocTurn]=useState(0);
  const preview=usePreview(lang);
  const names=usePatientNames(state.rows.map(x=>x.patientRef));
- const [extra,setExtra]=useState<{key:string;log?:RegRow["log"];extra?:[Bi,string][]}|null>(null);
+ const [extra,setExtra]=useState<{key:string;log?:RegRow["log"];extra?:Extra}|null>(null);
  const Icon=iconOf(screen.icon);
  const cols=screen.f.slice(0,3);
  /** What the register's create form starts with for this row, when the connector gives it (a donor's bag waiting to be received). */
  const fillOf=(x:RegRow)=>(state.ctx as {fill?:Record<string,Record<string,string>>}|null|undefined)?.fill?.[x.key];
+ /** The reader may only ask: the steps belong to the people who answer. */
+ const ownOnly=(state.ctx as {ownOnly?:boolean}|null|undefined)?.ownOnly===true;
  const [fetched,setFetched]=useState<RegRow|null>(null);
  const inList=key?state.rows.find(x=>x.id===key||x.key===key)??null:null;
  const row=inList??(key&&fetched&&(fetched.id===key||fetched.key===key)?fetched:null);
@@ -115,6 +126,10 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  },[row?.key,row?.version,conn]); // eslint-disable-line react-hooks/exhaustive-deps -- the row object changes on every read; its key and version are what matter
 
  const shown=(x:RegRow,f:Field)=>f.k===patientField(screen)&&x.patientRef?names(x.patientRef):show(x.v[f.k],f,lang);
+ /** The lines read with the record. The patient comes first where the drawn form has no field for the person. */
+ const more=(x:RegRow):[string,string][]=>[...(x.patientRef&&!patientField(screen)?[[r.patient,names(x.patientRef)] as [string,string]]:[]),
+  ...(x.facts??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string]),
+  ...(extra?.key===x.key?(extra.extra??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string]):[])];
  const text=(x:RegRow)=>[x.id,...screen.f.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st].join(" ");
  const kinds=useMemo(()=>[...new Set(state.rows.map(x=>x.st))],[state.rows]);
  const list=useMemo(()=>{
@@ -122,7 +137,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
   if(sort==="name")a=[...a].sort((x,y)=>text(x).localeCompare(text(y)));
   return a;
  },[state.rows,tab,q,sort,names,lang]); // eslint-disable-line react-hooks/exhaustive-deps -- text() reads the same inputs
- const steps=(x:RegRow)=>screen.acts.filter(a=>a.from.includes(x.st));
+ const steps=(x:RegRow)=>ownOnly?[]:screen.acts.filter(a=>a.from.includes(x.st)&&can(conn?.rights?.act?.[a.id])!==false);
  const open=(x:RegRow|null)=>{
   setNotice(null);
   const next=new URLSearchParams(params.toString());
@@ -135,7 +150,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const exportList=()=>csvDownload(screen.id,[[ "", ...cols.map(f=>f.l[lang]),r.state],...list.map(x=>[x.id,...cols.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st])]);
  const printRecord=(x:RegRow)=>preview.open({title:screen.n[lang],sections:[
   {heading:r.details,rows:[[r.docNumber,x.id],...screen.f.map(f=>[f.l[lang],shown(x,f)] as [string,string]),
-   ...(extra?.key===x.key?(extra.extra??[]).map(([k,v])=>[k[lang],v] as [string,string]):[])]},
+   ...more(x)]},
   {heading:r.history,rows:(extra?.key===x.key&&extra.log?extra.log:x.log??[]).map(l=>[(l.at?showTime(l.at):"")+(l.by?" · "+l.by:""),l.what[lang]+(l.note?" : "+l.note:"")] as [string,string])}]});
 
  const head=(acts:ReactNode)=><div className="cx-head"><div className="cx-title"><span className="cx-mark"><Icon aria-hidden="true"/></span><div><h1>{screen.n[lang]}</h1><p>{screen.sub[lang]}</p></div></div><div className="cx-acts">{acts}</div></div>;
@@ -145,7 +160,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
    <button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{r.retry}</button></p>:null)
   :<p className={cx(css.state,css.bad)} role="alert">{state.phase==="login"?r.login:state.phase==="denied"?r.denied:state.phase==="off"?r.off:r.unreadable}{" "}
    {state.phase==="unavailable"&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{r.retry}</button>}</p>;
- const classic=conn?.classic?<Link className={cx("button-secondary","b",css.lnk)} href={conn.classic}><Eye aria-hidden="true"/><span>{r.workingScreen}</span></Link>:null;
+ const classic=conn?.classic&&!ownOnly?<Link className={cx("button-secondary","b",css.lnk)} href={conn.classic}><Eye aria-hidden="true"/><span>{r.workingScreen}</span></Link>:null;
 
  let body:ReactNode;
  if(key&&row){
@@ -156,17 +171,17 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
    {head(<>
     <Pill spec={spec} st={row.st} lang={lang}/>{row.mark&&<span className="pill warn">{row.mark[lang]}</span>}
     {acts.map(stepBtn)}
-    {screen.create&&fillOf(row)&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create",fill:fillOf(row)})}><Plus aria-hidden="true"/><span>{screen.create.l[lang]}</span></button>}
-    {screen.create&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"correct",row})}><Pencil aria-hidden="true"/><span>{r.correct}</span></button>}
+    {screen.create&&mayCreate&&fillOf(row)&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create",fill:fillOf(row)})}><Plus aria-hidden="true"/><span>{screen.create.l[lang]}</span></button>}
+    {screen.create&&conn?.correct&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"correct",row})}><Pencil aria-hidden="true"/><span>{r.correct}</span></button>}
     <button type="button" className="button-secondary b" onClick={()=>printRecord(row)}><Printer aria-hidden="true"/><span>{r.print}</span></button>
     {classic}
    </>)}
    {notice&&<p className={cx(css.state,!notice.ok&&css.bad)} role="status">{notice.text}</p>}
    <div className="cx-card"><div className="ch"><h2>{r.details}</h2></div>
-    <dl className="cx-kv">{[[r.docNumber,row.id] as [string,string],...screen.f.map(f=>[f.l[lang],shown(row,f)] as [string,string]),...(extra?.key===row.key?(extra.extra??[]).map(([k,v])=>[k[lang],v] as [string,string]):[])].map(([k,v],i)=><div key={i} style={{display:"contents"}}><dt>{k}</dt><dd>{v||"—"}</dd></div>)}</dl>
+    <dl className="cx-kv">{[[r.docNumber,row.id] as [string,string],...screen.f.map(f=>[f.l[lang],shown(row,f)] as [string,string]),...more(row)].map(([k,v],i)=><div key={i} style={{display:"contents"}}><dt>{k}</dt><dd>{v||"—"}</dd></div>)}</dl>
    </div>
    <div className="cx-card"><div className="ch"><h2>{r.attachments}</h2>
-    <button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"attach",row})}><Paperclip aria-hidden="true"/><span>{r.attach}</span></button></div>
+    {attachable(screen.id)&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"attach",row})}><Paperclip aria-hidden="true"/><span>{r.attach}</span></button>}</div>
     <Files screenId={screen.id} rowKey={row.key} turn={docTurn} lang={lang}/></div>
    <div className="cx-card"><div className="ch"><h2>{r.history}</h2></div>
     {log.length?<ul className="tl">{[...log].reverse().map((l,i)=><li key={i}><b>{l.what[lang]}</b><small>{l.at?showTime(l.at):""}{l.by?" · "+l.by:""}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
@@ -177,7 +192,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
   const CreateIcon=Plus;
   body=<>
    {head(<>
-    {create&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create"})}><CreateIcon aria-hidden="true"/><span>{create.l[lang]}</span></button>}
+    {create&&mayCreate&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create"})}><CreateIcon aria-hidden="true"/><span>{create.l[lang]}</span></button>}
     {classic}
    </>)}
    {phaseLine}
@@ -209,6 +224,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  return <Dw><div className={css.reg} data-register={screen.id}>
   {body}
   {dialog&&<FormDialog key={dialog.kind+("row" in dialog?dialog.row.key:"")+("step" in dialog?dialog.step.id:"")} spec={spec} screen={screen} conn={conn} dialog={dialog} ctx={state.ctx} lang={lang}
+   facts={dialog.kind==="act"?[...screen.f.map(f=>[f.l[lang],shown(dialog.row,f)] as [string,string]),...(dialog.row.facts??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string])].filter(x=>x[1]):undefined}
    onClose={()=>setDialog(null)} onDone={(text)=>{setDialog(null);setNotice({ok:true,text});setDocTurn(n=>n+1);reload();}}/>}
   {preview.node}
  </div></Dw>;
@@ -223,7 +239,7 @@ const show=(v:string|undefined,f:Field,lang:Lang)=>{
  return v;
 };
 
-function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegSpec;screen:RegScreen;conn:Connector|undefined;dialog:Dialog;ctx:unknown;lang:Lang;onClose:()=>void;onDone:(text:string)=>void}){
+function FormDialog({spec,screen,conn,dialog,ctx,lang,facts,onClose,onDone}:{spec:RegSpec;screen:RegScreen;conn:Connector|undefined;dialog:Dialog;ctx:unknown;lang:Lang;/** What the record says, for the person who checks it. */facts?:[string,string][];onClose:()=>void;onDone:(text:string)=>void}){
  const r=R[lang];
  const [err,setErr]=useState(""),[busy,setBusy]=useState(false);
  /** The last answer was "not paid": the reason to go on is then offered. */
@@ -238,7 +254,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
   :attachable(screen.id)?async(i:Input)=>storeDoc(screen.id,dialog.row.key,i.__file as unknown as File,String(i.note??"").trim()):undefined;
  const reason=dialog.kind==="create"?conn?.reasonCreate??conn?.reasonAct:dialog.kind==="act"?conn?.reasonAct:undefined;
  const why=fn?"":dialog.kind==="attach"?r.noAttach:dialog.kind==="correct"?r.noCorrect:(dialog.kind==="create"?r.noCreate:r.noStep)+pick(reason??FALLBACK,lang);
- const fields:Field[]=dialog.kind==="create"?screen.f:dialog.kind==="correct"?screen.f:dialog.kind==="act"?conn?.actFields?.(dialog.row,dialog.step.id)??[]:[];
+ const fields:Field[]=dialog.kind==="create"?[...screen.f,...(conn?.createFields??[])]:dialog.kind==="correct"?screen.f:dialog.kind==="act"?conn?.actFields?.(dialog.row,dialog.step.id)??[]:[];
  const submit=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();
   if(sending.current)return;
@@ -259,17 +275,21 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
    const res=await fn(input);
    if(res.ok){onDone(r.saved);return;}
    if(PAYMENT_REFUSALS[res.error])setUnpaid(true);
-   setErr(res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:r.notSaved+serverMessage(res.error,lang));
+   setErr(res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:
+    // The mismatch itself was saved: "Not saved" would send the bag back to the bed.
+    res.error==="bedside_identity_mismatch"?serverMessage(res.error,lang):r.notSaved+serverMessage(res.error,lang));
   }catch{setErr(r.notSaved);}
   finally{sending.current=false;setBusy(false);}
  };
  return <InFrontDialog open onClose={onClose} title={title} icon={step?iconOf(step.icon):Plus} size="form" placement="side" lang={lang} busy={busy}>
   <div className={css.regForm}><form className="cx-form" noValidate onSubmit={submit}>
    {row&&<p><b>{show(row.v[screen.f[0].k],screen.f[0],lang)||row.id}</b></p>}
+   {step?.second&&facts&&<dl className="cx-kv">{facts.map(([k,v])=><div key={k} style={{display:"contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
    {step?.second&&!row?.onePerson&&<p className="fnote">{r.second}</p>}
    {dialog.kind==="attach"&&<p className="fnote">{fn?r.attachStored:r.attachNote}</p>}
    {why&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {why}</p>}
-   {fields.map(f=><FieldInput key={f.k} f={f} lang={lang} value={dialog.kind==="correct"?dialog.row.v[f.k]:dialog.kind==="create"?dialog.fill?.[f.k]:undefined}/>)}
+   {fields.map(f=><FieldInput key={f.k} f={f} lang={lang} value={dialog.kind==="correct"?dialog.row.v[f.k]:dialog.kind==="create"?dialog.fill?.[f.k]:undefined}
+    choices={dialog.kind==="create"?(ctx as {choices?:Choices}|null|undefined)?.choices?.[f.k]:undefined}/>)}
    {dialog.kind==="correct"&&<label><span>{r.correctWhy} *</span><textarea name="why" rows={3}/></label>}
    {step?.confirm&&<label className="chk"><input type="checkbox" name="ok"/> {r.checked}</label>}
    {step?.reason&&<label><span>{r.reasonNote} *</span><textarea name="why" rows={3}/></label>}
@@ -299,7 +319,17 @@ function Files({screenId,rowKey,turn,lang}:{screenId:string;rowKey:string;turn:n
   <small>{showTime(d.uploadedAt)} · {Math.max(1,Math.round(d.sizeBytes/1024))} KB{d.retracted?" · "+r.retracted:""}</small></li>)}</ul>;
 }
 
-function FieldInput({f,lang,value}:{f:Field;lang:Lang;value?:string}){
+/** A text field with a list to choose from; another value is allowed and the reader is told what that means. */
+function ChoiceInput({f,lang,value,choices}:{f:Field;lang:Lang;value?:string;choices:Choices[string]}){
+ const [v,setV]=useState(value??""),id="choices-"+f.k,same=(x:string)=>x.trim().toUpperCase().replace(/\s+/g," ");
+ const said=!choices.list?choices.unread:v.trim()&&!choices.list.some(c=>same(c.v)===same(v))?choices.other:null;
+ return <><label><span>{f.l[lang]}{f.r?" *":""}</span><input name={f.k} type="text" list={id} autoComplete="off" value={v} onChange={e=>setV(e.target.value)} aria-describedby={id+"-note"}/></label>
+  <datalist id={id}>{(choices.list??[]).map(c=><option key={c.v} value={c.v}>{c.l[lang]}</option>)}</datalist>
+  <p id={id+"-note"} className="fnote" role="status">{said?said[lang]:""}</p></>;
+}
+
+function FieldInput({f,lang,value,choices}:{f:Field;lang:Lang;value?:string;choices?:Choices[string]}){
+ if(choices)return <ChoiceInput f={f} lang={lang} value={value} choices={choices}/>;
  const label=<span>{f.l[lang]}{f.r?" *":""}</span>;
  if(f.t==="select")return <label>{label}<select name={f.k} defaultValue={value??""}><option value="">—</option>{(f.o??[]).map(o=><option key={o.v} value={o.v}>{o.l[lang]}</option>)}</select></label>;
  if(f.t==="area")return <label>{label}<textarea name={f.k} rows={3} defaultValue={value??""}/></label>;

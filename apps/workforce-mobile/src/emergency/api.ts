@@ -2,6 +2,7 @@
  * Emergency status (operations-core M29, EmergencyStatusApi): normal, major-incident alert or mass casualty. Every staff device polls it
  * (EmergencyMonitor); declaring, changing and standing down need m29:emergency_declare and keep a reason in the permanent history.
  */
+import { errorWords } from '../drawn/useLoad';
 import { ApiError } from '../api/client';
 import { refusalWords } from '../drawn/wire/util';
 import { mx } from '../medicuria/gateway';
@@ -42,7 +43,7 @@ const REFUSED: Record<string, [string, string]> = {
   capability_denied: ['You do not have permission to do this.', 'Vous n’avez pas l’autorisation de faire ceci.'],
 };
 export function emergencyRefusal(e: unknown, lang: 'en' | 'fr'): string {
-  if (!(e instanceof ApiError)) return lang === 'fr' ? 'Une erreur est survenue sur l’appareil. Réessayez.' : 'Something went wrong on this device. Try again.';
+  if (!(e instanceof ApiError)) return errorWords(e, lang === 'fr');
   const own = REFUSED[String((e.data as { error?: unknown } | null)?.error ?? '')];
   return own ? own[lang === 'fr' ? 1 : 0] : refusalWords(e.status, e.message, lang === 'fr');
 }

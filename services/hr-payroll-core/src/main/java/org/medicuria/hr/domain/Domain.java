@@ -42,13 +42,15 @@ public final class Domain {
    /** Read, never change, the private part of a colleague's staff file: birth date, address, telephone, next of kin, notes (hospital director). */
    STAFF_PRIVATE_READ="m24:staff_private_read",
    /** Read the attendance records, never capture, correct or decide them (hospital director). */ ATTENDANCE_READ="m24:attendance_read",
-   /** Name a new head of department (V1520, drawing 12-director). */ DEPARTMENT_HEAD_MANAGE="m24:department_head_manage";
+   /** Name a new head of department (V1520, drawing 12-director). */ DEPARTMENT_HEAD_MANAGE="m24:department_head_manage",
+   /** Decide vacancies, posts, the staffing plan and job offers (hospital director), without the rest of m24:staff_approve. */
+   RECRUITMENT_DECIDE="m24:recruitment_decide";
   public static final Set<String> ALL=Set.of(STAFF_READ,STAFF_MANAGE,STAFF_APPROVE,CONFIDENTIAL_READ,COMP_READ,CONTRACT_MANAGE,CONTRACT_APPROVE,ROSTER_READ,ROSTER_MANAGE,
    ROSTER_REVIEW,OVERTIME_AUTHORIZE,ATTENDANCE_CAPTURE,ATTENDANCE_REVIEW,LEAVE_REQUEST,LEAVE_DECIDE,LEAVE_READ,RULES_MANAGE,RULES_APPROVE,PAYROLL_READ,PAYROLL_PREPARE,
    PAYROLL_APPROVE,PAYMENT_INSTRUCT,PAYMENT_CONFIRM,RECONCILE,EXPORT,SHIFT_AUTHORITY_READ,SELF_WORKDAY_READ,SELF_GATE_SCAN,GATE_RECORD,SELF_PROFILE,
-   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ);
+   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE,STAFF_PRIVATE_READ,ATTENDANCE_READ,RECRUITMENT_DECIDE);
   /** Checker-side permissions: never combined with the matching maker permission in one role by policy (also enforced per record). */
-  public static final Set<String> CHECKER=Set.of(STAFF_APPROVE,CONTRACT_APPROVE,ROSTER_REVIEW,LEAVE_DECIDE,RULES_APPROVE,PAYROLL_APPROVE,PAYMENT_CONFIRM,ATTENDANCE_REVIEW);
+  public static final Set<String> CHECKER=Set.of(STAFF_APPROVE,CONTRACT_APPROVE,ROSTER_REVIEW,LEAVE_DECIDE,RULES_APPROVE,PAYROLL_APPROVE,PAYMENT_CONFIRM,ATTENDANCE_REVIEW,RECRUITMENT_DECIDE);
  }
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants){
   public Actor{grants=Set.copyOf(grants);}

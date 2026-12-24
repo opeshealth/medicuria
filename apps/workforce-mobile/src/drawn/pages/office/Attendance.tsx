@@ -16,10 +16,11 @@ import { useLoad } from '../../useLoad';
 import type { Ctx } from '../../wire/types';
 import { hours, monthOf, monthRow, personRow, readMonth, readWork, type Person } from '../../wire/office/attendance';
 import { rememberRow } from '../../wire/rows';
-import { fold } from '../../wire/util';
+import { fold, showAs } from '../../wire/util';
 
 const PAGE = 50;
 
+/** The month of one member of staff. */
 function One({ p, month, ctx, onClose }: { p: Person; month: string; ctx: Ctx; onClose?: () => void }) {
   const { palette } = useA11y();
   const fr = ctx.lang === 'fr';
@@ -47,6 +48,7 @@ function One({ p, month, ctx, onClose }: { p: Person; month: string; ctx: Ctx; o
   );
 }
 
+/** Attendance of all staff, for human resources. */
 export function AttendanceAll({ ctx, title }: { ctx: Ctx; title: string }) {
   const { palette } = useA11y();
   const fr = ctx.lang === 'fr';
@@ -65,7 +67,7 @@ export function AttendanceAll({ ctx, title }: { ctx: Ctx; title: string }) {
   const hits = people.filter((p) => (filter === 'check' ? toCheck(p) : filter === 'waiting' ? p.waiting > 0 : true) && fold(`${p.name} ${p.number}`).includes(fold(q.trim())));
   const opened = people.find((p) => p.id === openId) ?? null;
   const one = opened ? <One key={opened.id} p={opened} month={month} ctx={ctx} onClose={wide ? undefined : () => setOpenId(null)} /> : null;
-  const when = new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-15T12:00:00Z`));
+  const when = showAs(`${month}-15`, { month: 'long', year: 'numeric' }, fr ? 'fr' : 'en');
   const head = <PageHead icon={iconFor('Attendance')} title={title} sub={when} count={list.data ? people.length : undefined} />;
   if (one && !wide) return <>{head}{one}</>;
 

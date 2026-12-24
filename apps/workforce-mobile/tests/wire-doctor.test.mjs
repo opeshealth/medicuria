@@ -1,3 +1,4 @@
+/** The doctor's drawn pages with the hospital's services. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, ctx, hospital, KEY } from './bench.mjs';
@@ -394,7 +395,7 @@ test('a result outside the normal values, or not evaluated, is never called norm
   assert.equal(flagText('within_reference', 'en'), 'Normal');
   for (const f of ['outside_reference', 'critical_high', undefined, 'not_evaluated']) assert.doesNotMatch(flagText(f, 'en'), /^Normal$/);
   assert.equal(flagText('critical_low', 'fr'), 'CRITIQUE');
-  const { getLabOrder } = await app('src/g6/api.ts');
+  const { getLabOrder } = await app('src/orders/api.ts');
   hospital({ 'GET clinical/clinical/lab/orders/o1': { orderId: 'o1', patientId: P1, priority: 'ROUTINE', status: 'PROCESSED', testCodes: ['FBC'] },
     'GET clinical/clinical/lab/orders/o1/results': { results: [['HB', 'OUTSIDE_REFERENCE'], ['WBC', 'WITHIN_REFERENCE'], ['PLT', 'NOT_EVALUATED']].map(([analyteCode, interpretation]) => ({ resultId: analyteCode, testCode: 'FBC', analyteCode, valueNumeric: 5, interpretation, status: 'ENTERED' })) } });
   assert.deepEqual((await getLabOrder('o1')).items.map((i) => i.flags?.[Object.keys(i.result)[0]] ?? null), ['A', 'N', null]);

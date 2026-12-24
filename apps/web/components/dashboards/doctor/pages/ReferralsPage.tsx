@@ -15,7 +15,7 @@ import {browserReferralIntents} from "../../../../lib/referrals/intents";
 import {EvidenceProofPicker} from "../../../referrals/EvidenceProofPicker";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
-import {ArrowRight,BarChart3,Bell,CalendarDays,Check,CircleAlert,CircleHelp,FolderOpen,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,ArrowRightLeft,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
+import {Ambulance,ArrowRight,BarChart3,Bell,CalendarDays,Check,CircleAlert,CircleHelp,FolderOpen,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,ArrowRightLeft,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
 import {REFERRAL_REASONS,referralReasonLabel} from "../../../../lib/referrals/reason-codes";
 import {showTime} from "../../../../lib/facility-profile";
 import {EncounterPicker,NotePicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
@@ -29,14 +29,17 @@ import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
 import {DualPreview,type PreviewContent} from "../../../drawn-support/DualPreview";
 import {FacilityDateTimeInput} from "../../kit";
 import {HospitalField,useHospitals} from "../../../referrals/ReceivingHospitals";
+import {letterSections} from "../../../../lib/referrals/letter";
+import {useMayRead} from "../../../../lib/app-shell/viewer-access";
 import {hospitalNameOf} from "../../../../lib/referrals/hospitals.mjs";
 import {Printer} from "lucide-react";
+import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 
 type Ref={id:string;received?:boolean;patientId:string|null;to:string;reason:string;status:string;urgency:string|null;at:string|null;version:number;
  /** V563 notices: when the other hospital received it, asked something, what it answered, and an urgency raised after sending. */
  receivedAt:string|null;askedAt:string|null;answer:string|null;raised:string|null;
  /** A drawn "Referral preparation" form record (registers/rprep, 17-H9): its reason is the doctor's own words, and it opens on the drawn form. */
- form?:boolean};
+ form?:{summary:string;treatment:string}};
 const str=(v:unknown)=>typeof v==="string"&&v?v:null;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function parseRefs(body:unknown):Ref[]|null{
@@ -60,7 +63,7 @@ function parseForms(body:unknown):Ref[]|null{
   const status=FORM_STATE[String(r.status??"")];
   if(!status)return [];
   const f=r.fields&&typeof r.fields==="object"?r.fields as Record<string,unknown>:{};
-  return [{id:String(r.id),form:true,patientId:typeof r.patient_ref==="string"&&UUID.test(r.patient_ref)?r.patient_ref.toLowerCase():null,
+  return [{id:String(r.id),form:{summary:str(f.f3)??"",treatment:str(f.f4)??""},patientId:typeof r.patient_ref==="string"&&UUID.test(r.patient_ref)?r.patient_ref.toLowerCase():null,
    to:typeof f.f1==="string"?f.f1:"",reason:typeof f.f2==="string"?f.f2:"",status,urgency:f.f5==="Emergency"?"EMERGENCY":null,
    version:typeof r.version==="number"?r.version:0,receivedAt:null,askedAt:null,answer:null,raised:null,
    at:typeof r.updated_at==="string"?r.updated_at:typeof r.created_at==="string"?r.created_at:null}];
@@ -78,7 +81,7 @@ const TEXT={
   patient:"Patient",to:"Sent to",reason:"Reason",date:"Date",urgency:"Urgency",where:"Where it is",action:"Action",open:"Open",
   steps:["Sent","Received","Accepted","Seen"],urgent:"Urgent",emergency:"Emergency",routine:"Routine",search:"Search patient, MRN or service, then Enter",showing:"Showing {a}–{b} of {n}",readReply:"Read reply",
   none:"No referral in this list.",receivedW:"Received",forms:"referral forms",formsMore:"Only the newest {n} referral forms are shown.",
-  letter:"Referral letter",charts:"Referral charts",sentReceived:"Sent and received",byUrgency:"Urgency",referrals:"referrals",src:"referrals",
+  letter:"Referral letter",readingLetter:"Reading the letter…",transport:"Ask for transport",charts:"Referral charts",sentReceived:"Sent and received",byUrgency:"Urgency",referrals:"referrals",src:"referrals",
   answerBtn:"Answer",proof:"Receiving proof",capacity:"What is available",refusal:"Reason for refusing",accept:"Record as accepted",decline:"Record as refused",
   deadline:"Reply expected by",acceptedOk:"Referral accepted.",rejectedOk:"Referral declined with its reason recorded.",refused:"Not recorded: ",needProof:"Choose the issued receiving proof first.",needCapacity:"Choose what is available first.",needRefusal:"Choose the reason for refusing first.",
   detailFailed:"This referral could not be opened. Try again.",choose:"Choose…",prepared:"Not sent yet",asked:"More information asked",
@@ -98,7 +101,7 @@ const TEXT={
   patient:"Patient",to:"Envoyée à",reason:"Motif",date:"Date",urgency:"Urgence",where:"Où cela se trouve",action:"Action",open:"Ouvrir",
   steps:["Envoyée","Reçue","Acceptée","Vu"],urgent:"Urgent",emergency:"Urgence",routine:"Normal",search:"Chercher patient, n° de dossier ou service, puis Entrée",showing:"Affichage de {a} à {b} sur {n}",readReply:"Lire la réponse",
   none:"Aucune orientation dans cette liste.",receivedW:"Reçues",forms:"formulaires d’orientation",formsMore:"Seuls les {n} formulaires d’orientation les plus récents sont affichés.",
-  letter:"Lettre d’orientation",charts:"Graphiques des orientations",sentReceived:"Envoyées et reçues",byUrgency:"Urgence",referrals:"orientations",src:"orientations",
+  letter:"Lettre d’orientation",readingLetter:"Lecture de la lettre…",transport:"Demander un transport",charts:"Graphiques des orientations",sentReceived:"Envoyées et reçues",byUrgency:"Urgence",referrals:"orientations",src:"orientations",
   answerBtn:"Répondre",proof:"Preuve de réception",capacity:"Ce qui est disponible",refusal:"Motif du refus",accept:"Enregistrer comme acceptée",decline:"Enregistrer comme refusée",
   deadline:"Réponse attendue avant le",acceptedOk:"Orientation acceptée.",rejectedOk:"Orientation refusée avec son motif enregistré.",refused:"Non enregistré : ",needProof:"Choisissez d’abord la preuve de réception émise.",needCapacity:"Choisissez d’abord ce qui est disponible.",needRefusal:"Choisissez d’abord le motif du refus.",
   detailFailed:"Cette orientation n’a pas pu être ouverte. Réessayez.",choose:"Choisir…",prepared:"Pas encore envoyée",asked:"Informations demandées",
@@ -156,24 +159,28 @@ function Urgency({r,lang}:{r:Ref;lang:Lang}){const l=levelOf(r);return <Pill ton
 const PAGE_LIMIT=20;
 /** Reads the referrals page by page up to a limit. `cut` says that more exist; one failed page fails the whole read, so a part is never shown as the
  * whole. */
-function useAllReferrals(again:number,onScope:(s:string)=>void):{phase:ReadPhase;data:Ref[]|null;cut:boolean}{
+function useAllReferrals(again:number,onScope:(s:string)=>void,silent:{current:boolean}):{phase:ReadPhase;data:Ref[]|null;cut:boolean}{
  const [state,setState]=useState<{phase:ReadPhase;data:Ref[]|null;cut:boolean}>({phase:"reading",data:null,cut:false});
- useEffect(()=>{let live=true;setState(p=>({...p,phase:"reading"}));
+ useEffect(()=>{let live=true;
+  // A read by the timer changes nothing on the screen until its answer is there, and nothing at all when it fails.
+  const quiet=silent.current;silent.current=false;
+  const fail=(phase:ReadPhase)=>setState(p=>quiet&&p.data&&phase!=="login"&&phase!=="denied"?p:{phase,data:null,cut:false});
+  if(!quiet)setState(p=>({...p,phase:"reading"}));
   void (async()=>{
    const rows:Ref[]=[];let after="";
    for(let i=0;i<PAGE_LIMIT;i++){
     const r=await referralApi<{items?:unknown;nextCursor?:unknown}>("GET","page",{query:after?{limit:100,after}:{limit:100}});
     if(!live)return;
-    if(!r.ok){setState({phase:r.status===401?"login":r.status===403||r.status===404?"denied":r.status===503?"off":"failed",data:null,cut:false});return;}
+    if(!r.ok){fail(r.status===401?"login":r.status===403||r.status===404?"denied":r.status===503?"off":"failed");return;}
     if(r.commandScope)onScope(r.commandScope);
     const part=parseRefs(r.data);
-    if(!part){setState({phase:"failed",data:null,cut:false});return;}
+    if(!part){fail("failed");return;}
     rows.push(...part);after=str(r.data.nextCursor)??"";
     if(!after)break;
    }
    setState({phase:"ready",data:rows,cut:after!==""});
   })();
-  return()=>{live=false;};},[again,onScope]);
+  return()=>{live=false;};},[again,onScope,silent]);
  return state;
 }
 /** Setting "Print letter on each row" (referral_letter_on_each_row, V563): off unless the hospital switched it on. */
@@ -220,7 +227,9 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const lang=usePageLang(asked),t=TEXT[lang],open=useOpenable();
  const [tick,setTick]=useState(0),[answering,setAnswering]=useState<Ref|null>(null),[opened,setOpened]=useState<Ref|null>(null),[referring,setReferring]=useState(false),[notice,setNotice]=useState("");
  const scopeRef=useRef(""),keepScope=useCallback((s:string)=>{scopeRef.current=s;},[]),scope=useCallback(()=>scopeRef.current,[]);
- const read=useAllReferrals(tick,keepScope);
+ const silent=useRef(false),read=useAllReferrals(tick,keepScope,silent);
+ // Answers of other hospitals appear by themselves, not while a referral or a form is open.
+ useAutoRefresh(()=>{silent.current=true;setTick(n=>n+1);},!answering&&!opened&&!referring&&read.phase!=="reading");
  const rowLetter=useJsonRead("/api/referrals/proxy/register-settings",parseLetterSetting).data?.on===true;
  // Referrals other facilities sent to this one (referrals-core V100): the "To answer" list and the received share of the chart.
  const inbound=useJsonRead<Ref[]>("/api/referrals/proxy/received?limit=100",parseRefs,tick);
@@ -241,8 +250,14 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const canPrepare=!!open("M16-S02");
  const done=(m:string)=>{setAnswering(null);setOpened(null);setReferring(false);setNotice(m);setTick(n=>n+1);};
  const nameOf=(r:Ref)=>r.patientId?patientLabel(who[r.patientId],lang):"—";
- const letterFor=(r:Ref):PreviewContent=>({title:t.letter,sections:[{heading:t.title,rows:[[t.patient,r.patientId?who[r.patientId]?.name??null:null],[r.received?t.from:t.to,r.to||null],
-  [t.reason,r.reason?reasonText(r,lang):null],[t.date,r.at?showTime(r.at,{part:"date"}):null],[t.urgency,t[levelOf(r)]],[t.where,t.steps[stepOf(r)-1]??stateLabel(r.status,lang)]]}]});
+ const letterFor=(r:Ref,clinical:PreviewContent["sections"]=[]):PreviewContent=>({title:t.letter,sections:[{heading:t.title,rows:[[t.patient,r.patientId?who[r.patientId]?.name??null:null],[r.received?t.from:t.to,r.to||null],
+  [t.reason,r.reason?reasonText(r,lang):null],[t.date,r.at?showTime(r.at,{part:"date"}):null],[t.urgency,t[levelOf(r)]],[t.where,t.steps[stepOf(r)-1]??stateLabel(r.status,lang)]]},...clinical]});
+ // The letter opens once its clinical part was read, so it is never printed without it. Only the letter asked for last is shown.
+ const letterTurn=useRef(0);
+ const openLetter=(r:Ref)=>{
+  const turn=++letterTurn.current;setNotice(t.readingLetter);
+  void letterSections({id:r.id,patientId:r.patientId,form:r.form},lang).then(clinical=>{if(turn===letterTurn.current){setNotice("");setLetter(letterFor(r,clinical));}});
+ };
  const sentAll=of([...PREPARED,...SENT,...DECLINED,...CLOSED]);
  const levels:Record<Level,number>={routine:0,urgent:0,emergency:0};
  for(const r of [...sentAll,...received])levels[levelOf(r)]++;
@@ -272,7 +287,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
         <td data-label={t.where}><Where r={r} lang={lang}/></td>
         <td data-action="">{r.form?<a className={"button-secondary "+drawn.rowAction} href={FORM_HREF}><ArrowRight aria-hidden="true"/>{t.open}</a>:<button type="button" className={(waiting?"button-primary ":"button-secondary ")+drawn.rowAction} onClick={()=>{setNotice("");if(r.received)setAnswering(r);else setOpened(r);}}>
          {waiting||reply?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{waiting?t.answerBtn:reply?t.readReply:t.open}</button>}
-         {rowLetter&&<button type="button" className="button-secondary" onClick={()=>setLetter(letterFor(r))}><Printer aria-hidden="true"/>{t.print}</button>}</td>
+         {rowLetter&&<button type="button" className="button-secondary" onClick={()=>openLetter(r)}><Printer aria-hidden="true"/>{t.print}</button>}</td>
        </tr>;})}</tbody>
       </table></div>
       {tab!=="answer"&&(forms.data?.length??0)>=100&&<p className={drawnMore.none}>{fill(t.formsMore,{n:forms.data!.length})}</p>}
@@ -285,8 +300,8 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
   {notice&&<p role="status">{notice}</p>}
   <DualPreview content={letter} lang={lang} onClose={()=>setLetter(null)}/>
   {referring&&<ReferPanel hospitals={[...new Set([...(read.data??[]),...(inbound.data??[])].map(r=>r.to.toLowerCase()).filter(x=>UUID.test(x)))]} lang={lang} scope={scope} fullScreen={canPrepare} onClose={()=>setReferring(false)} onDone={done}/>}
-  {answering&&<AnswerPanel r={answering} name={nameOf(answering)} lang={lang} scope={scope} onClose={()=>setAnswering(null)} onDone={done} onPrint={()=>{setLetter(letterFor(answering));setAnswering(null);}}/>}
-  {opened&&<SentPanel r={opened} name={nameOf(opened)} lang={lang} scope={scope} fullScreen={canPrepare} onClose={()=>setOpened(null)} onDone={done} onPrint={()=>{setLetter(letterFor(opened));setOpened(null);}}/>}
+  {answering&&<AnswerPanel r={answering} name={nameOf(answering)} lang={lang} scope={scope} onClose={()=>setAnswering(null)} onDone={done} onPrint={()=>{openLetter(answering);setAnswering(null);}}/>}
+  {opened&&<SentPanel r={opened} name={nameOf(opened)} lang={lang} scope={scope} fullScreen={canPrepare} onClose={()=>setOpened(null)} onDone={done} onPrint={()=>{openLetter(opened);setOpened(null);}}/>}
   {ready&&<DrawnCharts label={t.charts}>
    <DrawnChart icon={PieChart} title={t.sentReceived} data-chart="sent-received">
     <CountRing label={t.sentReceived+" ("+(sentAll.length+received.length)+" "+t.referrals+")"} rows={[{key:"sent",label:t.sent,value:sentAll.length,tone:"navy"},
@@ -374,6 +389,7 @@ function ReferPanel({lang,scope,fullScreen,hospitals,onClose,onDone}:{hospitals:
 /** "Open" on one of our own referrals: the drawn actions of its present step, and the receiver's decision recorded on its issued proof. */
 function SentPanel({r,name,lang,scope,fullScreen,onClose,onDone,onPrint}:PanelProps&{fullScreen:boolean}){
  const t=TEXT[lang],{busy,error,setError,run,sendOwn}=useReferralCommand(scope,t,lang);
+ const mayAsk=useMayRead("transportRequests");
  const [detail,setDetail]=useState<ReferralDetail|null>(null),[failed,setFailed]=useState(false);
  const [why,setWhy]=useState(""),[again,setAgain]=useState(""),[visit,setVisit]=useState(""),[note,setNote]=useState("");
  const [proof,setProof]=useState(""),[capacity,setCapacity]=useState(""),[refusal,setRefusal]=useState("");
@@ -404,6 +420,7 @@ function SentPanel({r,name,lang,scope,fullScreen,onClose,onDone,onPrint}:PanelPr
    {["DRAFT","AUTHORIZED","SENT"].includes(status)&&<><div className={cx.gap10}/>
     <Choose id="rs-cancel" label={t.cancelReason} lang={lang} options={CANCELLING} value={why} onChange={setWhy}/>
     <Btn wide icon={XCircle} busy={busy} onClick={stop}>{t.cancel}</Btn></>}
+   {status==="ACCEPTED"&&mayAsk&&<Btn wide icon={Ambulance} href="/workforce/transport/transport-requests">{t.transport}</Btn>}
    {["ACCEPTED","TRANSFERRED"].includes(status)&&r.patientId&&<PatientTaskLink screen={status==="ACCEPTED"?"M16-S04":"M16-S05"} patient={r.patientId} className="button-primary"><Check aria-hidden="true"/>{t.attended}</PatientTaskLink>}
    {status==="ATTENDED"&&r.patientId&&<>
     <EncounterPicker id="rs-visit" lang={lang} label={t.visit} patient={r.patientId} value={visit} onChange={v=>{setVisit(v);setNote("");}}/>

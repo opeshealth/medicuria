@@ -22,6 +22,7 @@ import {DOCS,DOC_PAGES,reportJob} from "../DrawnPages";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {Actions,Badge,Btn,Card,Chart,Cols,Donut,Form,Grid2,HBars,Head,Kpis,Line,Note,Page,Tabs,useToast} from "./Kit";
 import type {Act,Field} from "./Kit";
+import {hoursOf} from "../../../lib/billing-and-cashier/receipt-state";
 import {mainTotals,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import type {CurrencyTotals} from "../../../lib/billing-and-cashier/totals";
 import {catOf,listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
@@ -32,7 +33,7 @@ import {useW} from "./words";
 
 const TABS:Record<"C"|"B"|"F",string[]>={C:["Today","By way of paying","By service","Refunds & cancellations"],B:["By service","Money owed","Insurance","Not invoiced"],
  F:["Today","By way of paying","By service","Money owed","Insurance","Refunds & cancellations"]};
-const SUB:Record<"C"|"B"|"F",string>={C:"My own takings",B:"Accounts, invoices and claims",F:"The whole hospital"};
+const SUB:Record<"C"|"B"|"F",string>={C:"Money received by all cashiers",B:"Accounts, invoices and claims",F:"The whole hospital"};
 const main=(rows:R[])=>Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=str(r.currency);if(k)m[k]=(m[k]??0)+1;return m;},{})).sort((a,b)=>b[1]-a[1])[0]?.[0]??"";
 /** Drawn document code -> the print action below that makes its copy (PrintApi + the drawn Preview). */
 const DOC_ACT:Record<string,string>={"DOC-M19-15":"exitpass","DOC-M19-16":"proforma","DOC-M19-17":"instalment","DOC-M19-18":"exemption-cert","DOC-M19-19":"billetage","DOC-M19-20":"cashbook","DOC-M19-21":"depslip","DOC-M19-22":"pettycash","DOC-M19-23":"agedbalance","DOC-M19-24":"bankrec","DOC-M19-25":"insurerbatch","DOC-M19-26":"ledstmt","DOC-M19-27":"ledstmt","DOC-M19-28":"ledstmt","DOC-M19-29":"ledstmt","DOC-M19-30":"pricelist","DOC-M20-01":"eligibility","DOC-M20-02":"priorauth","DOC-M20-03":"claimform","DOC-M20-07":"remittance"};
@@ -117,7 +118,7 @@ function Today(){
    {t:w("Average receipt"),v:count?f.money(Math.round(got/count),cur):"—",icon:<Calculator/>},{t:w("Against yesterday"),v:yest?(got>=yest?"+":"")+Math.round((got/yest-1)*100)+"%":"—",icon:<TrendingUp/>,tone:got>=yest?"ok":"warn"}]}/>
   <Grid2>
    <Chart wide title={w("Money received, last 7 days")} sub={w("Today is darker")}><Cols label={w("Last 7 days")} rows={days.map(x=>[x.day.slice(8)+"/"+x.day.slice(5,7),x.amountMinor])} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} lastIsNow/></Chart>
-   <Chart title={w("By hour, today")} sub={w("When patients pay")}><Cols label={w("By hour")} rows={[...Array(11)].map((_x,k)=>[String(7+k).padStart(2,"0")+"h",t?.byHour.find(x=>x.hour===7+k)?.amountMinor??0])} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)}/></Chart>
+   <Chart title={w("By hour, today")} sub={w("When patients pay")}><Cols label={w("By hour")} rows={hoursOf(t?.byHour??[]).map(h=>[String(h).padStart(2,"0")+"h",t?.byHour.find(x=>x.hour===h)?.amountMinor??0])} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)}/></Chart>
    <Chart title={w("By service")} sub={w("What was paid for")}><Donut rows={cats.slice(0,6)} label={w("Money by service")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={currencyName(cur)} none={w("Nothing yet")}/></Chart>
   </Grid2>
  </>;

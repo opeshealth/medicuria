@@ -75,6 +75,11 @@ export const SUPPLY_NEEDS: NeedsMap = {
     'Report a fault': ['m23:create'], 'Take this fault': WORK, 'Fault is repaired': WORK, 'Close this fault': WORK, 'Not repaired yet': WORK, 'Cancel this fault': WORK, 'Verify the repair': ['m23:return'],
     'Start work': WORK, 'Close work order': WORK, 'Open this work': WORK, 'Wait for parts': WORK, 'Parts have arrived': WORK, 'Ask for help': WORK, 'Take this work back': WORK,
   }],
+  'biomedical:w-equipment': [ASSETS, { 'Add equipment': ['m23:create'], 'Report a fault': ['m23:create'], 'Log maintenance': WORK, 'Record calibration': ['m23:calibrate'], Retire: ['m23:retire'] }],
+  'stock:w-print-documents': [READ, { 'Goods received note · A4': BUY }],
+  'buyer:w-print-documents': [BUY],
+  'kitchen:w-print-documents': [['m26:delivery_read', 'm26:worklist_read'], { 'Diet sheet and tray label · A5': ['m26:delivery_read'], 'Production list · A4': ['m26:worklist_read'], 'Tray labels · A4': ['m26:worklist_read'] }],
+  'biomedical:w-print-documents': [ASSETS],
   'w-bio-safety': [ASSETS, {
     'Commission new equipment': ['m23:create'], 'Mark unsafe': ['m23:hold_place'], 'Return to service': ['m23:hold_release'], 'Record the tests': ['m23:commission'], 'Refuse this equipment': ['m23:commission'], 'Put in use': ['m23:activate'],
     'Put in maintenance': WORK, 'Back in use': ['m23:return'],

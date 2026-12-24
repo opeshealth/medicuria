@@ -40,7 +40,7 @@ class ProcurementOpenApiParity(unittest.TestCase):
         doc = json.loads(CONTRACT.read_text(encoding="utf-8"))
         actual = {(m, p) for p, ops in doc["paths"].items() for m in ops}
         self.assertEqual(java_routes(), actual)
-        self.assertEqual(35, len(actual))  # 6 ProcurementApi + 28 office + 1 first signature
+        self.assertEqual(36, len(actual))  # 6 ProcurementApi + 29 office + 1 first signature
 
     def test_security_and_overstatement_guards(self):
         doc = json.loads(CONTRACT.read_text(encoding="utf-8"))

@@ -95,6 +95,12 @@ public final class OperationalRules {
   if(months!=null&&!(months instanceof Integer n&&n>=1&&n<=100000))
    throw new WorkflowViolation("invalid_retention_period");
  }
+ /** The reason of a purchase decision is written by the person who decides, with the decision: the person who asks cannot fill it in. */
+ static void noteOnlyWithDecision(String module,String action,Map<String,Object> sent){
+  if(!module.equals("M21")||!sent.containsKey("decisionNote"))return;
+  if(!Set.of("APPROVE","REJECT").contains(action)||!(sent.get("decisionNote") instanceof String s)||s.isBlank()||s.length()>500)
+   throw new WorkflowViolation("invalid_decision_note");
+ }
  /** The rules of a new record. A document can never arrive already signed: the signature is a step with its own proof. */
  public static void validateNew(String module,String type,Map<String,Object>fields){
   if(!(fields.get("title") instanceof String title)||title.isBlank())

@@ -47,6 +47,12 @@ final class NutritionContextDeliveryPgIntegrationTest {
    assertEquals("WARD_DIET",str(String.format(last,"reason"),patient));assertEquals("No salt",str(String.format(last,"ward_diet"),patient));
    move(c,a.tenantId(),a.facilityId(),bed2,encounter,patient);
    assertEquals("B2",str(String.format(last,"bed_code"),patient));assertEquals("No salt",str(String.format(last,"ward_diet"),patient),"the diet moves with the patient");
+   exec(c,"INSERT INTO patient_registration_demographics(tenant_id,facility_id,patient_id,legal_name,birth_information_status,preferred_language,recorded_at) VALUES(?,?,?,'Synthetic Old','UNKNOWN','fr',now()) ON CONFLICT DO NOTHING",a.tenantId(),a.facilityId(),patient);
+   exec(c,"UPDATE patient_registration_demographics SET preferred_language=preferred_language WHERE patient_id=?",patient);
+   assertEquals("BED_ASSIGNED",str(String.format(last,"reason"),patient),"nothing is sent when the name stays the same");
+   exec(c,"UPDATE patient_registration_demographics SET legal_name='Synthetic Corrected' WHERE patient_id=?",patient);
+   assertEquals("NAME_CHANGED",str(String.format(last,"reason"),patient));assertEquals("Synthetic Corrected",str(String.format(last,"patient_label"),patient));
+   assertEquals("B2",str(String.format(last,"bed_code"),patient));assertEquals("No salt",str(String.format(last,"ward_diet"),patient),"the diet is repeated, never lost");
    release(c,patient,"DISCHARGED");
    assertEquals("false",str(String.format(last,"admitted::text"),patient));assertNull(str(String.format(last,"ward_diet"),patient),"the diet ends with the stay");
   }

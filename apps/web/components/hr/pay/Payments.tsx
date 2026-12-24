@@ -11,6 +11,7 @@ import {fmtTime} from "../ui";
 import {requestTone,runPeriod,runTone,type Payment,type Run} from "./data";
 import {Acts,ActionFail,Crumb,Failed,Loading,M24,PayBtn,PayForm,PayHead,PayList,useApi,useCommand,usePay,refusal,type PayRow} from "./kit";
 import {payHref} from "./routes";
+import {notInstructed} from "../../../lib/hr/pay-items";
 
 type RunMethods={instructions:{id:string;method:string;bankLayoutId?:string|null;bankName?:string|null}[];totals:{method:string;currency:string;people:number|string;total:string}[]};
 const METHOD_KEY:Record<string,"pay.bank"|"pay.momo"|"pay.cash">={BANK:"pay.bank",MOBILE_MONEY:"pay.momo",CASH:"pay.cash"};
@@ -33,7 +34,7 @@ export function PaymentsList({embedded}:{embedded?:boolean}){
 }
 
 export function PaymentDetail({runId}:{runId:string}){
- const {t,lang}=usePay();
+ const {t,lang,say}=usePay();
  const run=useApi<Run>(`runs/${runId}`,undefined,[],true);
  const pays=useApi<{items:Payment[]}>(`runs/${runId}/payments`,undefined,[run.data?.version],true);
  const methods=useApi<RunMethods>(`runs/${runId}/payment-methods`,undefined,[run.data?.version,pays.data?.items.length],true);   // V521
@@ -62,10 +63,13 @@ export function PaymentDetail({runId}:{runId:string}){
    <DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill>
    <PayBtn label={t("pay.openRun")} icon={Eye} href={payHref("runs",r.id)}/>
    <PayBtn kind="p" label={t("pay.instruct")} icon={Send} need={M24.paymentInstruct} busy={cmd.busy} confirmFor={label} reason={r.status==="APPROVED"?null:t("c.notPending")}
-    onClick={()=>void cmd.run(()=>call("POST",`runs/${r.id}/payments`,{body:{expectedVersion:r.version}}),reload,t("pay.instructed"))}/>
-   <PayBtn label={t("run.makeFile")} icon={FileDown} need={M24.exportRun} busy={cmd.busy} reason={["APPROVED","RECONCILED"].includes(r.status)?null:t("c.notPending")}
-    onClick={()=>void cmd.run(()=>call<{filename:string;content:string}>("POST",`runs/${r.id}/export`,{body:{}}),d=>{
-     const url=URL.createObjectURL(new Blob([d.content],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=d.filename;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);},t("run.fileMade"))}/></>}/>
+    onClick={()=>void cmd.run(()=>call<{created:number;missingAccounts?:string[]}>("POST",`runs/${r.id}/payments`,{body:{expectedVersion:r.version}}),d=>{
+     const left=notInstructed(d.missingAccounts??[],r.lines??[]);
+     say(left?t("pay.instructedSome",{n:d.created,who:left}):t("pay.instructed"));reload();})}/>
+   {r.paymentFile!==false&&<PayBtn label={t("run.makeFile")} icon={FileDown} need={M24.exportRun} busy={cmd.busy} reason={["APPROVED","RECONCILED"].includes(r.status)?null:t("c.notPending")}
+    onClick={()=>void cmd.run(()=>call<{filename:string;content:string;leftOut?:string[]}>("POST",`runs/${r.id}/export`,{body:{}}),d=>{
+     const url=URL.createObjectURL(new Blob([d.content],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=d.filename;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+     say(d.leftOut?.length?t("run.fileMadeSome",{who:notInstructed(d.leftOut,r.lines??[])}):t("run.fileMade"));})}/>}</>}/>
   <ActionFail failure={cmd.failure} onReload={()=>{reload();cmd.clear();}}/>
   <div className="grid3">{(["pay.bank","pay.momo","pay.cash"] as const).map(k=>{const tot=(methods.data?.totals??[]).filter(x=>METHOD_KEY[x.method]===k);return <DwCard key={k} title={t(k)}>
    {methods.phase==="failed"&&methods.failure?<Failed failure={methods.failure} onRetry={methods.reload}/>:null}

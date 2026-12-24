@@ -1,16 +1,17 @@
+/** Medicines in stock: everything, what runs low and what expires soon. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { AppText, Button, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, tintBorder, type as typeScale } from '../../src/theme';
-import { useT } from '../../src/i18n/g6';
-import { lowStock, nearExpiry, searchStock, type ExpiryBatch, type FormularyItem } from '../../src/g6/api';
-import { createFormularyItem, updateFormularyItem } from '../../src/g8/adminApi';
-import { FEATURE_READY } from '../../src/medicuria/features';
+import { useT } from '../../src/i18n/orders';
+import { lowStock, nearExpiry, searchStock, type ExpiryBatch, type FormularyItem } from '../../src/orders/api';
+import { createFormularyItem, updateFormularyItem } from '../../src/doctor/adminApi';
+
 import { useSession } from '../../src/shell';
 import { ApiError } from '../../src/api/client';
-import { mmYYYY, num, Pill, Seal } from '../../src/g6/ui';
+import { mmYYYY, num, Pill, Seal } from '../../src/orders/ui';
 import { namer } from '../../src/drawn/wire/pharmacy/kit';
 import { BatchActions, useCanHoldBatches } from '../../src/pharmacy/BatchActions';
 import { pharmacyError, usePharmacyText } from '../../src/pharmacy/text';
@@ -20,13 +21,13 @@ type Row = { key: string; name: string; batch: string; exp: string; qty: number;
 
 const ES = {
   en: {
-    addMed: 'Add medicine', editMed: 'Edit medicine', medCode: 'Code (unique)', medName: 'Generic name', medLabel: 'Label (printed)',
+    addMed: 'Add', editMed: 'Edit medicine', medCode: 'Code (unique)', medName: 'Generic name', medLabel: 'Label (printed)',
     medForm: 'Form (tablet, vial…)', medStrength: 'Strength (e.g. 500mg)', medRoute: 'Route (oral, IV…)', medUnit: 'Dispensing unit (tablet, vial…)',
     medDoseUnit: 'Dose unit', reorder: 'Reorder level', price: 'Selling price (e.g. 3500)', controlled: 'Controlled substance', highAlert: 'High alert',
     save: 'Save', cancel: 'Cancel', saved: 'Medicine saved.', medError: 'Could not save the medicine.', active: 'Active', inactive: 'Inactive',
   },
   fr: {
-    addMed: 'Ajouter un médicament', editMed: 'Modifier le médicament', medCode: 'Code (unique)', medName: 'Dénomination commune', medLabel: 'Libellé (imprimé)',
+    addMed: 'Ajouter', editMed: 'Modifier le médicament', medCode: 'Code (unique)', medName: 'Dénomination commune', medLabel: 'Libellé (imprimé)',
     medForm: 'Forme (comprimé, flacon…)', medStrength: 'Dosage (ex. 500mg)', medRoute: 'Voie (orale, IV…)', medUnit: 'Unité de délivrance (comprimé, flacon…)',
     medDoseUnit: 'Unité de dose', reorder: 'Seuil de réappro.', price: 'Prix de vente (ex. 3500)', controlled: 'Substance contrôlée', highAlert: 'Alerte maximale',
     save: 'Enregistrer', cancel: 'Annuler', saved: 'Médicament enregistré.', medError: 'Impossible d’enregistrer le médicament.', active: 'Actif', inactive: 'Inactif',
@@ -55,8 +56,7 @@ export default function PharmacyStock() {
   const { palette, textScale, language } = useA11y();
   const s = ES[language === 'fr' ? 'fr' : 'en'];
   const session = useSession();
-  // Add/Edit medicine end in notYet() (g8 adminApi formulary editing): hidden until FEATURE_READY.formularyEdit is on.
-  const canManage = FEATURE_READY.formularyEdit && (session.role === 'pharmacist' || session.role === 'admin');
+  const canManage = false;
   const [all, setAll] = useState<FormularyItem[]>([]);
   const [low, setLow] = useState<FormularyItem[]>([]);
   const [expiry, setExpiry] = useState<ExpiryBatch[]>([]);

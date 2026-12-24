@@ -1,3 +1,4 @@
+/** The step buttons of one line, with the small form a step may need. */
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Button, RowAction, type IconName } from '../components';

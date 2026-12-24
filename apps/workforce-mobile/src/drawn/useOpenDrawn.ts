@@ -1,3 +1,4 @@
+/** Opens a menu entry: a drawn page, an older page of the app, or an action such as the lock. */
 import { useRouter } from 'expo-router';
 import { AccessibilityInfo } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

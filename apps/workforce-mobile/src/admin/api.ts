@@ -112,14 +112,16 @@ export const backupCreate = (target: string, keyRef: string, commandId = idempot
 
 // ---------------------------------------------------------------- reports (M28)
 
-export interface ReportDef { id: string; reportKey: string; versionNo: number; nameEn: string; nameFr?: string | null; metricKeys?: string[]; maxPeriodDays?: number; status: string; version?: number }
-export interface RunSection { title?: string; titleEn?: string; titleFr?: string; rows?: Record<string, unknown>[] }
+export interface ReportDef { id: string; reportKey: string; versionNo: number; nameEn: string; nameFr?: string | null; metricKeys?: string[]; maxPeriodDays?: number; /** The right a person needs to run and read it. */ requiredPermission?: string; status: string; version?: number }
+export interface RunSection { metricKey?: string; state?: string; title?: string; titleEn?: string; titleFr?: string; rows?: Record<string, unknown>[] }
 export interface ReportRun {
   id: string; reportId?: string; reportKey?: string; nameEn?: string; nameFr?: string | null; status: string; periodStart?: string; periodEnd?: string;
   trigger?: string; createdAt?: string; finishedAt?: string | null; errorCode?: string | null; result?: { sections?: RunSection[] } | null;
 }
 export const reportList = (page = 0, size = 50) => mx.get<Page<ReportDef>>('analytics', 'analytics/reports', { page, size });
 export const runList = (page = 0, size = 50) => mx.get<Page<ReportRun>>('analytics', 'analytics/runs', { page, size });
+/** Fills in the reports that were asked for. The service has no clock of its own for this: like the web page, the person's phone asks for it. */
+export const runsProcess = (key: string) => mx.command('analytics', 'POST', 'analytics/runs/process', {}, key);
 export const runGet = (id: string) => mx.get<ReportRun>('analytics', `analytics/runs/${seg(id)}`);
 
 // ---------------------------------------------------------------- audit (M34) and privacy (M32): raw rows, snake_case

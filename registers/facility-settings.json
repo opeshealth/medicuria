@@ -310,8 +310,8 @@
      ]
     }
    },
-   "helpEn": "One time zone for the whole hospital (M02). Pharmacy, HR, the patient portal and the other modules read it from here. Each change is a new version.",
-   "helpFr": "Un seul fuseau horaire pour tout l'hôpital (M02). La pharmacie, les RH, le portail patient et les autres modules le lisent ici. Chaque modification est une nouvelle version."
+   "helpEn": "Appointments and the patient portal follow this time zone. Patient care, human resources, operations and health programmes follow it only if this was switched on at installation. The pharmacy, the kitchen and the statistics keep the time zone given at installation. Each change is a new version.",
+   "helpFr": "Les rendez-vous et le portail patient suivent ce fuseau. Les soins, les ressources humaines, les opérations et les programmes de santé ne le suivent que si cela a été activé à l'installation. La pharmacie, la cuisine et les statistiques gardent le fuseau donné à l'installation. Chaque modification est une nouvelle version."
   },
   {
    "key": "m03.acuityPolicy",

@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { VerifyGate } from '../../src/g2/VerifyGate';
+import { VerifyGate } from '../patient-code/visit/VerifyGate';
 import { AccessibilityInfo, Pressable, View, useWindowDimensions } from 'react-native';
 import { AppText, Badge, Button, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
-import { useT } from '../../src/i18n/g3';
-import { getLab, getMedicines, getVisits, LabParameter, LabResult, Medicine, Visit } from '../../src/g3/api';
-import { DCard, ICON, IconTile } from '../../src/g2/design';
+import { useT } from '../patient-code/words/records';
+import { getLab, getMedicines, getVisits, LabParameter, LabResult, Medicine, Visit } from '../patient-code/records/api';
+import { DCard, ICON, IconTile } from '../patient-code/visit/design';
 
 type Tab = 'lab' | 'medicines' | 'visits';
 

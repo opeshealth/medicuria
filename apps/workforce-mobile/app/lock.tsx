@@ -1,3 +1,4 @@
+/** The locked app: the person opens it again with the PIN of their own account. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, BackHandler, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -6,8 +7,8 @@ import { StatusBar } from 'expo-status-bar';
 import { AppText, Icon } from '../src/components';
 import { useA11y } from '../src/a11y/A11yProvider';
 import { minTarget, space } from '../src/theme';
-import { useT as useG9 } from '../src/i18n/g9';
-import { useT } from '../src/i18n/g1';
+import { useT as useProfileT } from '../src/i18n/profile';
+import { useT } from '../src/i18n/shell';
 import { askSignOut, getSession, setLocked, useSession } from '../src/shell';
 import { HospitalSeal } from '../src/hospital/HospitalSeal';
 import { UnlockPage } from '../src/signin/UnlockPage';
@@ -27,7 +28,7 @@ function useClock() {
 export default function LockScreen() {
   const router = useRouter();
   const t = useT();
-  const g = useG9();
+  const g = useProfileT();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const { language, speak, palette, textScale } = useA11y();
   const { expired, signInFirst } = useSession();

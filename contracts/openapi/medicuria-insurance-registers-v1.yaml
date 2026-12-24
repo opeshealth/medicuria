@@ -107,6 +107,9 @@ components:
         expectedVersion: {type: integer, minimum: 1}
         step: {type: string, pattern: '^a[0-9]$'}
         note: {type: [string, 'null'], maxLength: 500}
+        outcome: {type: [string, 'null'], enum: [APPROVED, REFUSED, null], description: 'Only with Record the answer (a1) of tracking. The request it follows is answered in the same transaction; an answer that contradicts the one already recorded is 409 invalid_transition.'}
+        amountMinor: {type: [integer, 'null'], minimum: 0, description: 'The limit the payer approved. Only with a1 of tracking or a1 of preauth; written once, on the tracking record.'}
+        currency: {type: [string, 'null'], pattern: '^[A-Z]{3}$', description: Required with amountMinor.}
     Case:
       type: object
       properties:
@@ -115,6 +118,7 @@ components:
         status: {type: string}
         fields: {$ref: '#/components/schemas/Fields'}
         patient_ref: {type: [string, 'null'], format: uuid}
+        source_case: {type: [string, 'null'], format: uuid, description: 'The record this one follows: tracking its request, submissions and appeals their claim.'}
         version: {type: integer}
         created_by: {type: string, format: uuid}
         last_actor: {type: string, format: uuid}

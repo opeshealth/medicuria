@@ -1,3 +1,4 @@
+/** One operation: is the patient ready, the safety checklist step by step, and the exceptions of an emergency. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Switch, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -11,7 +12,7 @@ import { showDateTime } from '../../../src/drawn/wire/util';
 import { idempotencyKey } from '../../../src/medicuria/gateway';
 import { P, useCan } from '../../../src/medicuria/permissions';
 import {
-  activeOf, approveException, confirmReadiness, getCase, getConfig, getOperativeSummary, itemsForPhase, LATERALITY, liveProofs, needsNewTime, PHASES, recordChecklist, recordException,
+  activeOf, approveException, confirmReadiness, getCase, getConfig, getOperativeSummary, itemsForPhase, LATERALITY, liveProofs, needsNewTime, phaseDone, PHASES, recordChecklist, recordException, usableConsentExceptions,
   type ConfigRow, type Details, type OperativeSummary, type Phase,
 } from '../../../src/theatre/api';
 import { theatreError, useTheatreT } from '../../../src/theatre/i18n';
@@ -29,7 +30,8 @@ export default function TheatreCase() {
   const canRead = useCan(P.theatreRead);
   const canChecklist = useCan(P.theatreChecklist);
   const canReadiness = useCan(P.theatreReadiness);
-  const canException = useCan(P.theatreEmergencyRecord);
+  // The surgeon and the anaesthetist of an emergency record the exception themselves (M14Service.recordException).
+  const canException = useCan(P.theatreEmergencyRecord, 'm14:perform', P.theatreAnaesthesia);
   const canApprove = useCan(P.theatreEmergencyApprove);
 
   const [d, setD] = useState<Details | null>(null);
@@ -51,6 +53,8 @@ export default function TheatreCase() {
   const [excPhase, setExcPhase] = useState<'' | Phase>('');
   const [reason, setReason] = useState('');
   const [rationale, setRationale] = useState('');
+  /** The second person's words, per exception. */
+  const [approvalNotes, setApprovalNotes] = useState<Record<string, string>>({});
   /** One commandId per distinct command content, so a retry after a lost answer is not recorded twice. */
   const keys = useRef(new Map<string, string>());
   const keyFor = (sig: string) => { let k = keys.current.get(sig); if (!k) { k = idempotencyKey(); keys.current.set(sig, k); } return k; };
@@ -155,7 +159,7 @@ export default function TheatreCase() {
       <View key={phase} style={{ gap: space(2) }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), flexWrap: 'wrap' }}>
           <AppText variant="body" weight="medium" accessibilityRole="header">{t.phases[phase]}</AppText>
-          <Badge tone={status === 'COMPLETE' ? 'success' : status === 'NOT_CONFIGURED' ? 'danger' : 'neutral'} label={t.phaseStatuses[status] ?? status} />
+          <Badge tone={phaseDone(status) ? 'success' : status === 'NOT_CONFIGURED' ? 'danger' : 'neutral'} label={t.phaseStatuses[status] ?? status} />
         </View>
         {all.length === 0 ? <StateView kind="empty" message={t.notConfigured} /> : null}
         {answered.map((r, n) => (
@@ -181,10 +185,10 @@ export default function TheatreCase() {
 
   // ---- readiness ----
   const proofs = liveProofs(d.consentProofs, now);
-  const consentExceptions = d.exceptions.filter((e) => e.scope === 'CONSENT' && e.approvedBy);
+  const consentExceptions = usableConsentExceptions(d);
   const basisWords: Record<string, string> = {
     ...Object.fromEntries(proofs.map((p) => [`proof:${p.proofId}`, `${t.proof} ${p.externalRef}`])),
-    ...Object.fromEntries(consentExceptions.map((e) => [`exc:${e.exceptionId}`, `${t.useException} · ${label('EMERGENCY_REASON', e.reasonCode)}`])),
+    ...Object.fromEntries(consentExceptions.map((e) => [`exc:${e.exceptionId}`, `${e.approvedBy ? t.useException : t.useWaitingException} · ${label('EMERGENCY_REASON', e.reasonCode)}`])),
   };
   const submitReadiness = async () => {
     if (!identity || !site || !basis) { setNotice({ ok: false, text: t.fillAll }); return; }
@@ -203,16 +207,18 @@ export default function TheatreCase() {
   const reasons = activeOf(config, 'EMERGENCY_REASON');
   const submitException = async () => {
     if (!scope || !reason || !rationale.trim() || (scope === 'CHECKLIST' && !excPhase)) { setNotice({ ok: false, text: t.fillAll }); return; }
-    if (!(await ask(t.exceptionTitle, `${subject}. ${t.exceptionBody}`))) return;
+    if (!(await ask(t.exceptionTitle, `${subject}. ${scope === 'CONSENT' && d.exceptionBeforeConfirmation ? t.exceptionBodyAfter : t.exceptionBody}`))) return;
     const body = { scope, phase: scope === 'CHECKLIST' ? (excPhase as Phase) : undefined, reasonCode: reason, rationale: rationale.trim() };
     const sig = `exception|${c.caseId}|${JSON.stringify(body)}`;
     await run(async () => { await recordException(c.caseId, body, keyFor(sig)); keys.current.delete(sig); },
       () => { setScope(''); setExcPhase(''); setReason(''); setRationale(''); });
   };
-  const approve = async (exceptionId: string) => {
+  const approve = async (exceptionId: string, needsNote: boolean) => {
+    const words2 = (approvalNotes[exceptionId] ?? '').trim();
+    if (needsNote && words2.length < 3) { setNotice({ ok: false, text: t.codes.m14_consent_confirmation_note_required }); return; }
     if (!(await ask(t.approveTitle, `${subject}. ${t.approveBody}`))) return;
-    const sig = `approve|${c.caseId}|${exceptionId}`;
-    await run(async () => { await approveException(c.caseId, exceptionId, keyFor(sig)); keys.current.delete(sig); });
+    const sig = `approve|${c.caseId}|${exceptionId}|${words2}`;
+    await run(async () => { await approveException(c.caseId, exceptionId, keyFor(sig), words2 || undefined); keys.current.delete(sig); });
   };
 
   return (
@@ -255,9 +261,12 @@ export default function TheatreCase() {
         {section(t.exceptions, <>
           {d.exceptions.length === 0 ? <AppText variant="secondary">—</AppText> : null}
           {d.exceptions.map((e) => (
-            <ListRow key={e.exceptionId} title={`${t.scopes[e.scope]}${e.phase ? ` · ${t.phases[e.phase] ?? e.phase}` : ''}`} subtitle={e.rationale}
+            <View key={e.exceptionId} style={{ gap: space(2) }}>
+            <ListRow title={`${t.scopes[e.scope]}${e.phase ? ` · ${t.phases[e.phase] ?? e.phase}` : ''}`} subtitle={e.rationale}
               values={[{ label: t.reason, value: label('EMERGENCY_REASON', e.reasonCode) }, { label: t.state, value: e.approvedBy ? t.approved : t.pending, tone: e.approvedBy ? 'success' : 'warning' }]}
-              actions={canApprove && !e.approvedBy ? <RowAction label={t.approve} icon="users" tone="primary" disabled={busy} onPress={() => approve(e.exceptionId)} /> : null} />
+              actions={canApprove && !e.approvedBy ? <RowAction label={t.approve} icon="users" tone="primary" disabled={busy} onPress={() => approve(e.exceptionId, e.scope === 'CONSENT')} /> : null} />
+            {canApprove && !e.approvedBy && e.scope === 'CONSENT' ? field(t.approvalNote, <TextInput value={approvalNotes[e.exceptionId] ?? ''} onChangeText={(v) => setApprovalNotes((prev) => ({ ...prev, [e.exceptionId]: v }))} multiline maxLength={500} accessibilityLabel={t.approvalNote} style={input} />) : null}
+            </View>
           ))}
           {canException && open ? (c.priority !== 'EMERGENCY' ? <AppText variant="secondary">{t.exceptionOnlyEmergency}</AppText> : (<>
             <AppText variant="body" weight="medium">{t.recordException}</AppText>

@@ -49,11 +49,13 @@ export async function attachFile(page:string,key:string,file:File,maxBytes?:numb
  return post("attach|"+page+"|"+key+"|"+digest+"|"+file.name,base(page,key)+"/attachments",
   {fileName:file.name.replace(/[\\/]/g,"_").slice(0,200),contentType:file.type||"application/octet-stream",contentBase64:b64(buf),contentSha256:digest});
 }
+/** Typed text on one line: the service refuses a value or a reason holding a line break or a tab, and the form's boxes let people type both. */
+const oneLine=(v:string)=>v.replace(/[\r\n\t]+/g," ").trim();
 export async function correctRecord(page:string,key:string,values:Record<string,unknown>,reason:string){
  const corrected:Record<string,string>={};
- for(const [k,v] of Object.entries(values)){if(k==="why"||k==="ok"||!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(k))continue;if(typeof v==="string"&&v.trim())corrected[k]=v.trim().slice(0,500);}
+ for(const [k,v] of Object.entries(values)){if(k==="why"||k==="ok"||!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(k))continue;if(typeof v==="string"&&v.trim())corrected[k]=oneLine(v).slice(0,500);}
  if(!Object.keys(corrected).length)return {ok:false as const,code:"nothing_corrected"};
- const why=reason.trim();
+ const why=oneLine(reason);
  if(why.length<5)return {ok:false as const,code:"reason"};
  return post("correct|"+page+"|"+key+"|"+JSON.stringify(corrected)+"|"+why,base(page,key)+"/corrections",{corrected,reason:why.slice(0,500)});
 }

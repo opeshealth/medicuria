@@ -5,7 +5,7 @@ import type {Action,Collection,Field,Role} from "../../../lib/hr/people/catalogu
 import {pick,type Lang} from "../../../lib/hr/people/model";
 import {RECORD_KINDS,loadPersonShifts,type Row} from "../../../lib/hr/people/source";
 import {localiseCurrency} from "../../../lib/facility-currency";
-import {facilityCurrencyCode,facilityToday} from "../../../lib/facility-profile";
+import {facilityCurrencyCode,facilityDayOf,facilityToday} from "../../../lib/facility-profile";
 import type {FormField,FormSpec} from "./Frame";
 /** Drops empty values: the service keeps only what was filled in. */
 const clean=(v:Record<string,string|undefined>)=>Object.fromEntries(Object.entries(v).filter(([,x])=>typeof x==="string"&&x.trim()!=="").map(([k,x])=>[k,(x as string).trim()]));
@@ -40,30 +40,33 @@ async function leaveTypeId(c:Collection,code:string):Promise<string|Failure>{
  return hit?.id??local("This leave type is not set up at this hospital: ask HR to add it.");
 }
 
-/** Kinds a member of staff raises for themselves (V535). */
-export const SELF_RECORD_KINDS=["letters","data-requests"] as const;
+/** Kinds a member of staff raises for themselves (V535, V530): the service accepts each on POST /me/staff-records. */
+export const SELF_RECORD_KINDS=["letters","data-requests","permissions","time-off","grievances","protected-reports","medical-cover","callbacks","missions","accidents","exposures","safety"] as const;
+/** A report anybody can always send about themselves, whatever their job: a blood exposure, or their own accident (a head may also record one of the team). */
+export const ownReport=(key:string,role:Role)=>key==="exposures"||key==="accidents"&&role!=="head";
 
 export function createSpec(c:Collection,env:Env,o:{staffId?:string;onDone?:()=>void}={}):FormSpec{
  const {t,lang,role}=env;
  const self=role==="self"||role==="health";
- const fields=formFields(c,env,{noStaff:!!o.staffId});
+ const own=!o.staffId&&ownReport(c.key,role);
+ const fields=formFields(c,env,{noStaff:!!o.staffId||own});
  let run:FormSpec["run"];let note:string|undefined;
  if(c.key==="leave"){
   fields.push({k:"proof",label:t("Certificate or proof","Certificat ou justificatif"),type:"file"});
-  note=t("Covered by, reason and proof are shown on the form but the HR service does not store them yet: only the type and the two dates are sent.","Remplaçant, motif et justificatif figurent sur le formulaire mais le service RH ne les enregistre pas encore : seuls le type et les deux dates sont envoyés.");
+  note=t("The proof is not stored here yet: give the paper to Human Resources.","Le justificatif n’est pas encore enregistré ici : remettez le document aux Ressources humaines.");
   run=async(v,key)=>{
    const id=await leaveTypeId(c,v.type);
    if(typeof id!=="string")return id;
    if((c.needsProof??[]).includes(v.type)&&!v.proof)return local(t("Attach the certificate or proof for this type of leave.","Joignez le certificat ou le justificatif pour ce type de congé."));
    if(v.to<v.from)return local(t("The last day is before the first day.","Le dernier jour précède le premier jour."));
-   return self||(!o.staffId&&!v.staff)?call("POST","me/leave-requests",{key,body:{leaveTypeId:id,fromDate:v.from,toDate:v.to}})
-    :call("POST","leave-requests",{key,body:{staffId:o.staffId??v.staff,leaveTypeId:id,fromDate:v.from,toDate:v.to}});
+   return self||(!o.staffId&&!v.staff)?call("POST","me/leave-requests",{key,body:{leaveTypeId:id,fromDate:v.from,toDate:v.to,reason:v.reason||null,coverStaffId:v.cover||null}})
+    :call("POST","leave-requests",{key,body:{staffId:o.staffId??v.staff,leaveTypeId:id,fromDate:v.from,toDate:v.to,reason:v.reason||null,coverStaffId:v.cover||null}});
   };
  }
  if((RECORD_KINDS as readonly string[]).includes(c.key)){
   run=(v,key)=>{const {staff,...rest}=v;return call("POST","staff-records",{key,body:{kind:c.key,staffId:o.staffId??(staff||undefined),fields:clean(rest)}});};
   // a person's own letter or data request: the service takes the staff member from the signed-in account (POST /me/staff-records)
-  if(self&&(SELF_RECORD_KINDS as readonly string[]).includes(c.key))
+  if((self||own)&&(SELF_RECORD_KINDS as readonly string[]).includes(c.key))
    run=(v,key)=>{const {staff:_s,...rest}=v;return call("POST","me/staff-records",{key,body:{kind:c.key,fields:clean(rest)}});};
  }
  if(c.key==="cover")note=t("Sending opens a new draft of the latest published roster for that day. Place the replacement in the draft and submit it: another person reviews it before it is published. The reason is not stored by the roster.","L’envoi ouvre un nouveau brouillon du dernier planning publié pour ce jour. Placez le remplaçant dans le brouillon et soumettez-le : une autre personne le vérifie avant publication. Le motif n’est pas enregistré par le planning.");
@@ -106,7 +109,7 @@ async function periodFor(month:string|undefined,env:Env):Promise<{id:string}|Fai
 async function shiftOn(staffId:string,date:string|undefined,code:string|undefined,env:Env):Promise<string|Failure>{
  if(!date)return local(env.t("Give the date.","Indiquez la date."));
  const r=await loadPersonShifts(staffId);if(!r.ok)return r;
- const hit=r.data.find(x=>x.startsAt.slice(0,10)===date&&(!code||x.template.toUpperCase().startsWith(code)));
+ const hit=r.data.find(x=>facilityDayOf(x.startsAt)===date&&(!code||x.template.toUpperCase().startsWith(code)));
  return hit?.id??local(env.t("No shift on the roster for this person on that day.","Aucune garde au planning pour cette personne ce jour-là."));
 }
 const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
@@ -222,12 +225,6 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  },
 };
 
-/** Edit of a record that is still open: the drawn "Edit". */
-export function editSpec(c:Collection,r:Row,env:Env):FormSpec{
- const initial=Object.fromEntries(Object.entries(r.f));
- return {title:env.t("Edit","Modifier")+" "+r.ref,fields:formFields(c,env,{noStaff:true}),initial,ok:env.t("Save","Enregistrer"),notConnected:notConnectedText(c,env)};
-}
-
 /** A decision or a step on a record: its own inputs, then a note (required when the drawing asks for it). */
 export function actionSpec(c:Collection,a:Action,r:Row,env:Env,done:()=>void):FormSpec{
  const {t,lang}=env;
@@ -239,7 +236,9 @@ export function actionSpec(c:Collection,a:Action,r:Row,env:Env,done:()=>void):Fo
   run=(v,key)=>call("POST",`leave-requests/${r.id}/decision`,{key,body:{expectedVersion:r.version,approve:a.k!=="reject",note:(v.note??"").trim()||undefined}});
  }
  if((RECORD_KINDS as readonly string[]).includes(c.key)&&r.version!==undefined){
-  run=(v,key)=>{const {note,...rest}=v;return call("POST",`staff-records/${r.id}/steps`,{key,body:{expectedVersion:r.version,action:a.k,note:(note??"").trim()||undefined,fields:clean(rest)}});};
+  // A person's own step (their review, explanation or expenses) has its own address: the general one is for those who decide.
+  const path=env.role==="self"||r.own?"me/staff-records":"staff-records";
+  run=(v,key)=>{const {note,...rest}=v;return call("POST",`${path}/${r.id}/steps`,{key,body:{expectedVersion:r.version,action:a.k,note:(note??"").trim()||undefined,fields:clean(rest)}});};
  }
  // The drawn approve / refuse steps of the lists the service already decides (all take {expectedVersion, approve, note});
  // the person who raised the record never decides it (checked by the service and PostgreSQL).
@@ -279,6 +278,7 @@ const STEP_INPUTS:Record<string,{k:string;en:string;fr:string;type:FormField["ty
  "licences|renew":[{k:"expires",en:"New expiry date",fr:"Nouvelle date d’expiration",type:"date"}],
  "suspensions|reinstate":[{k:"from",en:"From",fr:"À compter du",type:"date"}],
  "suspensions|terminate":[{k:"from",en:"From",fr:"À compter du",type:"date"}],
+ "settlements|pay":[{k:"amount",en:"Amount paid, after tax",fr:"Montant versé, après impôt",type:"number"},{k:"on",en:"Paid on",fr:"Payé le",type:"date"},{k:"ref",en:"Payment reference",fr:"Référence du paiement",type:"text"}],
  "advances|pay":[{k:"ref",en:"Payment reference",fr:"Référence du paiement",type:"text"}],
 };
 const STEP_CALLS:Record<string,(r:Row,note:string,v:Record<string,string>)=>[string,unknown]|null>={
@@ -296,6 +296,7 @@ const STEP_CALLS:Record<string,(r:Row,note:string,v:Record<string,string>)=>[str
  "payment-issues|send":r=>r.f.payment&&r.version!==undefined?[`payments/${r.id}/resend`,{expectedVersion:r.version}]:null,
  "transfers|apply":r=>[`changes/${r.id}/apply`,{}],
  "advances|pay":(r,_n,v)=>r.version!==undefined&&v.ref?[`advances/${r.id}/pay-out`,{expectedVersion:r.version,reference:v.ref.trim()}]:null,
+ "settlements|pay":(r,_n,v)=>r.version!==undefined&&v.amount&&v.on&&v.ref?[`final-settlements/${r.id}/payment`,{expectedVersion:r.version,amount:v.amount,paidOn:v.on,reference:v.ref.trim()}]:null,
  "contracts|renew":(r,_n,v)=>v.until?[`contracts/${r.id}/renew`,{effectiveTo:v.until}]:null,
  "licences|renew":(r,_n,v)=>v.expires?[`credentials/${r.id}/renew`,{expiresOn:v.expires}]:null,
  "visitors|in":r=>r.f.code?[`visitors/passes/${encodeURIComponent(r.f.code)}/check-in`,{}]:null,
@@ -339,7 +340,7 @@ export function noteSpec(env:Env,ref:string,staffId?:string,onDone?:()=>void):Fo
   notConnected:env.t("Not connected: the HR service does not keep notes on records yet.","Non connecté : le service RH ne conserve pas encore de notes sur les fiches.")};
 }
 export function attachSpec(env:Env,ref:string,staffId?:string,onDone?:()=>void):FormSpec{
- return {title:env.t("Attach file","Joindre un fichier")+" · "+ref,fields:[{k:"file",label:env.t("File","Fichier"),type:"file",req:true}],ok:env.t("Attach","Joindre"),onDone,
+ return {title:env.t("Note the file’s name","Noter le nom du fichier")+" · "+ref,fields:[{k:"file",label:env.t("File","Fichier"),type:"file",req:true}],ok:env.t("Save","Enregistrer"),onDone,
   note:env.t("The file’s name is recorded on the record; the file itself is kept in the hospital’s paper or document store.","Le nom du fichier est noté sur la fiche ; le fichier lui-même est conservé dans le dossier papier ou la GED de l’hôpital."),
   run:(v,key)=>call("POST","staff-records",{key,body:{kind:"attachment",staffId,fields:clean({file:v.file,on:ref})}}),
   notConnected:env.t("Not connected: the HR service does not store attached files yet.","Non connecté : le service RH ne stocke pas encore les fichiers joints.")};

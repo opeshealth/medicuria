@@ -3,7 +3,7 @@ import { ApiError } from '../../../api/client';
 import { mx, seg, type Service } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, Lang, MissingWire, Option, Outcome, Tone, WireField, WireRow } from '../types';
-import { fcfa, isoDate, join, num, showAs, showDate, showDateTime } from '../util';
+import { fcfa, isoDate, join, num, showAs, showDate, showDateTime, showNumber } from '../util';
 import { unreadOf } from '../unread';
 
 /** A record as the service sent it; every value is read through t() or n(). */
@@ -22,7 +22,7 @@ export const fullName = (r: Rec) => join2(t(r.givenName), t(r.familyName)) || t(
 const join2 = (...x: string[]) => x.filter(Boolean).join(' ');
 /** Amounts are in the hospital's own currency; another currency is always named. */
 export const money = (v: unknown, lang: Lang, currency: unknown = 'XAF') => (n(v) === null ? '' : t(currency) && t(currency) !== 'XAF'
-  ? `${new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB').format(Number(v))} ${t(currency)}` : fcfa(Number(v), lang));
+  ? `${showNumber(Number(v), lang)} ${t(currency)}` : fcfa(Number(v), lang));
 
 /** Codes become words. A code this version does not know is said to be unknown, never printed. */
 export type Words = Record<string, [Bi, Tone?]>;
@@ -67,6 +67,10 @@ const REFUSALS: Record<string, Bi> = {
   negative_net: 'The deductions are larger than the pay of one person. Check the changes of the month.|Les retenues dépassent la paie d’une personne. Vérifiez les changements du mois.',
   own_pay_waiting: 'The only pay left in this run is that of the person who approved it. Another person must approve that pay on the hospital computer first.|Il ne reste dans cette paie que celle de la personne qui l’a approuvée. Une autre personne doit d’abord l’approuver sur l’ordinateur de l’hôpital.',
   assistant_required: 'This department has no assistant head yet, and the hospital asks for one before the rota is sent. Name the assistant on the hospital computer.|Ce service n’a pas encore d’adjoint au chef, et l’établissement en demande un avant l’envoi du planning. Désignez l’adjoint sur l’ordinateur de l’hôpital.',
+  own_pay_unknown: 'Your sign-in is not linked to a staff record, so the system cannot tell if this pay run pays you. Open the pay run again and say whether your own pay is in it.|Votre compte n’est pas relié à un dossier du personnel : le système ne sait pas si cette paie vous concerne. Rouvrez la paie et indiquez si votre propre salaire s’y trouve.',
+  evidence_mismatch: 'The lines of this pay run no longer match its calculation. Refuse it, then calculate the month again.|Les lignes de cette paie ne correspondent plus à son calcul. Refusez-la, puis recalculez le mois.',
+  invalid_state: 'This has already been decided. Go back to the list.|Ceci a déjà été décidé. Revenez à la liste.',
+  invalid_answer: 'Write an answer of 2 to 2,000 letters.|Écrivez une réponse de 2 à 2 000 lettres.',
   payment_exists: 'The payments of this month are already prepared.|Les paiements de ce mois sont déjà préparés.',
   payment_method_missing: 'Some staff have no approved bank or mobile money account.|Certains agents n’ont pas de compte bancaire ou mobile approuvé.',
   insufficient_leave: 'Not enough leave days are left for this request.|Il ne reste pas assez de jours de congé pour cette demande.',

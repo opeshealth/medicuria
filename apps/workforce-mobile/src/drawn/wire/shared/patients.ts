@@ -71,7 +71,7 @@ const CHART: OpenWire = { kind: 'open', href: (row) => `/(staff)/chart/${seg(raw
 const patients: ScreenWire = {
   needs: READ,
   list,
-  actions: { 'Print registration form': regform },
+  actions: { 'Print registration form|Imprimer la fiche d’inscription': regform },
   rowActions: {
     'Patient card': card, 'Print patient card': card,
     'Start a visit today': {
@@ -89,7 +89,7 @@ const patients: ScreenWire = {
       },
     },
     'Book an appointment': { needs: ['m02:book+service:scheduling'], kind: 'open', href: () => '/(staff)/reception-book' },
-    'Open the record': notYet('This job opens a patient’s record from its own work list, not from here.|Ce poste ouvre le dossier d’un patient depuis sa propre liste de travail, pas d’ici.'),
+    'Open the record': notYet('The full record is for the care team. Choose “Open full profile” for what your job may see.|Le dossier complet est réservé à l’équipe de soins. Choisissez « Ouvrir le profil complet » pour voir ce que votre poste permet.'),
     'Release a copy': notYet('The hospital’s system cannot take this from a phone yet. Record the copy on the hospital computer.|Le système de l’hôpital ne peut pas encore recevoir ceci d’un téléphone. Enregistrez la copie sur l’ordinateur de l’hôpital.'),
     'Vaccination card': notYet('The vaccination card is printed on the hospital computer for now.|La carte de vaccination s’imprime sur l’ordinateur de l’hôpital pour l’instant.'),
   },

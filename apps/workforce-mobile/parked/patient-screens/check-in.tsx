@@ -2,20 +2,20 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Badge, Button, ReadAloudButton, Screen } from '../../src/components';
-import { CheckBox, DCard, Eyebrow, Pill, PrimaryAction, RadioDot, StepBars, TopBar } from '../../src/g2/design';
+import { CheckBox, DCard, Eyebrow, Pill, PrimaryAction, RadioDot, StepBars, TopBar } from '../patient-code/visit/design';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
 import { ApiError } from '../../src/api/client';
-import { useAnnounce } from '../../src/patient/hooks';
-import { useT } from '../../src/i18n/g2';
+import { useAnnounce } from '../patient-code/shared/hooks';
+import { useT } from '../patient-code/words/visit';
 import {
   AnswerValue, Department, Question, Questionnaire, VisitType,
   dropIntakeDraft, getIntakeDraft, getQuestionnaire, joinQueue, listDepartments, listVisitTypes, saveIntakeDraft,
-} from '../../src/g2/api';
-import { PublicTicket, getTrackingToken, publicCheckIn, setTrackingToken } from '../../src/g2/public';
-import { LiveTicket } from '../../src/g2/LiveTicket';
+} from '../patient-code/visit/api';
+import { PublicTicket, getTrackingToken, publicCheckIn, setTrackingToken } from '../patient-code/visit/public';
+import { LiveTicket } from '../patient-code/visit/LiveTicket';
 import { deptIconPath } from '../../src/icons/departments';
-import { Icon as PathIcon } from '../../src/g5/icons';
+import { Icon as PathIcon } from '../../src/triage/icons';
 import { useSession } from '../../src/shell/session';
 
 type Step = 'type' | 'dept' | 'questions' | 'details';
@@ -57,7 +57,7 @@ export default function CheckIn() {
   const session = useSession();
   const signedIn = session.kind === 'patient';
   const [tracked, setTracked] = useState<{ token: string; ticket: PublicTicket | null } | null>(null);
-  const [draft, setDraft] = useState<Exclude<import('../../src/g2/api').IntakeDraft, null> | null>(null);
+  const [draft, setDraft] = useState<Exclude<import('../patient-code/visit/api').IntakeDraft, null> | null>(null);
   const [firstName, setFirstName] = useState('');
   const [phone, setPhone] = useState('');
   const [sex, setSex] = useState<'male' | 'female' | null>(null);

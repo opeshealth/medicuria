@@ -489,6 +489,42 @@ final class M14SurgeryPgTest {
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_emergency_exceptions SET rationale='tamper' WHERE exception_id=?",xid));
  }
 
+ @Test void openCasesComeBeforeFinishedOnes(){
+  ready();var e=new Env();e.fullConfig();
+  UUID old=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");e.sched(old,"R1",Instant.now().plus(1,ChronoUnit.DAYS),1);
+  e.s.cancel(e.A(),old,cmd("reason","synthetic","expectedVersion",2));
+  UUID waiting=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");
+  assertEquals(List.of(waiting.toString(),old.toString()),e.s.listCases(e.A(),null,null,null,10).stream().map(c->String.valueOf(c.get("caseId"))).toList());
+ }
+ @Test void aWithdrawnCallClosesItsWaitingRequestOnce(){
+  ready();var e=new Env();
+  var jdbc=new JdbcTemplate(shared);var store=new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(shared),"medicuria_operations_runtime");
+  var links=new M14WardLinkService(store,jdbc,e.s);Actor ward=e.a(e.p1,"m14:request"),theatre=e.a(e.p2,"m14:read");
+  String call=UUID.randomUUID().toString();
+  assertEquals(false,links.withdrawRequest(ward,cmd("source","MATERNITY","sourceRef",call)).get("known"));
+  links.request(ward,cmd("source","MATERNITY","sourceRef",call,"patientRef","ext-pt-1","reason","synthetic"));
+  var back=cmd("source","MATERNITY","sourceRef",call);
+  assertEquals("CLOSED",links.withdrawRequest(ward,back).get("state"));
+  assertEquals("CLOSED",links.withdrawRequest(ward,back).get("state"),"the same command answers the same");
+  assertEquals(List.of(),links.openRequests(theatre).get("items"));
+  assertEquals(1L,e.count("m14_audit_events","action='THEATRE_REQUEST_CLOSED'"));
+  assertEquals("capability_denied",code(()->links.withdrawRequest(theatre,cmd("source","MATERNITY","sourceRef",call))));
+ }
+ /** A stay ends with an operation still booked: it is listed, theatre is asked once, and only a holder of m14:cancel takes it off the list. */
+ @Test @SuppressWarnings("unchecked") void aStayThatEndsAsksTheatreToCancelAndCancelsNothingItself(){
+  ready();var e=new Env();e.fullConfig();UUID id=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");
+  var jdbc=new JdbcTemplate(shared);var ends=new M14StayEndService(new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(shared),"medicuria_operations_runtime"),jdbc,e.s);
+  Actor ward=e.a(e.p1,"m14:read");
+  var open=ends.stillBooked(ward,"ext-pt-1");
+  assertEquals(id.toString(),((List<Map<String,Object>>)open.get("items")).getFirst().get("caseId"));assertEquals(false,open.get("mayCancel"));
+  var ask=cmd();
+  assertEquals(ends.stayEnded(ward,id,ask),ends.stayEnded(ward,id,ask));
+  assertEquals(1L,e.count("m14_audit_events","action='STAY_ENDED_CANCEL_ASKED'"));assertEquals("PROPOSED",e.state(id));
+  assertEquals("capability_denied",code(()->ends.stayEnded(e.a(e.p1,"m14:receive"),id,cmd())));
+  e.s.cancel(e.A(),id,cmd("reason","stay ended (synthetic)","expectedVersion",1));
+  assertEquals(List.of(),ends.stillBooked(ward,"ext-pt-1").get("items"));
+  assertEquals("invalid_case_state",code(()->ends.stayEnded(ward,id,cmd())));
+ }
  @Test void cancellationPreservesPreparationAndRoomsCannotDoubleBook(){
   ready();var e=new Env();e.fullConfig();
   var when=Instant.now().plus(2,ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);

@@ -301,6 +301,94 @@
         }
       }
     },
+    "/api/v1/operations/M14/theatre-requests/withdraw": {
+      "post": {
+        "operationId": "withdrawM14TheatreRequest",
+        "summary": "Take a request back",
+        "description": "The department that asked takes its request back, named by its own record. A waiting request is closed (THEATRE_REQUEST_CLOSED); one already booked keeps its case and answers state BOOKED. The theatre team is told either way. known is false when theatre never had the request. A repeated commandId answers the same and tells nobody twice. Permission: m14:request or m14:book.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId",
+                  "source",
+                  "sourceRef"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "EMERGENCY",
+                      "MATERNITY"
+                    ]
+                  },
+                  "sourceRef": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The record the request was sent for."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "known"
+                  ],
+                  "properties": {
+                    "known": {
+                      "type": "boolean"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "CLOSED",
+                        "BOOKED"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/operations/M14/theatre-requests/{requestId}/close": {
       "post": {
         "operationId": "closeM14TheatreRequest",
@@ -346,6 +434,132 @@
                     "minLength": 3,
                     "maxLength": 500,
                     "description": "Why no operation is booked; required without caseId."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/patients/{patientRef}/still-booked": {
+      "get": {
+        "operationId": "listM14StillBooked",
+        "summary": "Operations of one patient that have not started",
+        "description": "For the person who ends the stay (discharge or death). items: caseId, state (PROPOSED, BOOKED, PRE_OP_VERIFIED), version, procedureCode, procedureEn, procedureFr, scheduledStart; truncated above 100; mayCancel says whether this person holds m14:cancel. Permission: m14:read.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cases/{caseId}/stay-ended": {
+      "post": {
+        "operationId": "askM14CancelStayEnded",
+        "summary": "Tell theatre that the stay ended",
+        "description": "The surgeon, the team and everybody on shift with m14:cancel are asked to cancel. The case does not change. The same commandId sends nothing twice. 409 or 422 when the operation has started or ended. Permission: m14:read.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 }
               }

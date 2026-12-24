@@ -2,7 +2,7 @@
 /** Pieces shared by the drawn Accounts and Onboarding pages: the lists read once and kept fresh, who approves, a status, a department name. */
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import {approverName,readAccounts,readJobs,type AccountList,type Lang,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
+import {approverName,readAccounts,readChanges,readJobs,waitingChanges,type AccountChange,type AccountList,type Lang,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {Ico,cx} from "./ui";
 import css from "./admin-it.module.css";
 import type {Phase} from "./useAdminData";
@@ -10,11 +10,11 @@ import type {Phase} from "./useAdminData";
 export type Failed=Exclude<Phase,"ready"|"none">;
 export const phaseOf=(r:{status:number;code:string}):Failed=>r.code==="offline"?"offline":r.status===401?"signin":r.status===403?"forbidden":"error";
 export function useStaffAccounts(){
- const [st,setSt]=useState<{phase:Failed|"ready";list:AccountList|null;jobs:StaffJob[];/** The list of jobs was read, now or earlier: an empty list is then really empty. */jobsRead:boolean}>({phase:"loading",list:null,jobs:[],jobsRead:false});
+ const [st,setSt]=useState<{phase:Failed|"ready";list:AccountList|null;jobs:StaffJob[];/** The list of jobs was read, now or earlier: an empty list is then really empty. */jobsRead:boolean;/** Accounts that wait to be opened again or for another job. */changes:AccountChange[]}>({phase:"loading",list:null,jobs:[],jobsRead:false,changes:[]});
  const load=useCallback(async(quiet:boolean)=>{
-  const [list,jobs]=await Promise.all([readAccounts(),readJobs()]);
-  if(list.ok)setSt(old=>({phase:"ready",list:list.data,jobs:jobs.ok?jobs.data.jobs:old.jobs,jobsRead:jobs.ok||old.jobsRead}));
-  else if(!quiet)setSt({phase:phaseOf(list),list:null,jobs:[],jobsRead:false});
+  const [list,jobs,life]=await Promise.all([readAccounts(),readJobs(),readChanges()]);
+  if(list.ok)setSt(old=>({phase:"ready",list:list.data,jobs:jobs.ok?jobs.data.jobs:old.jobs,jobsRead:jobs.ok||old.jobsRead,changes:life.ok?waitingChanges(life.data.accountChanges??[]):old.changes}));
+  else if(!quiet)setSt({phase:phaseOf(list),list:null,jobs:[],jobsRead:false,changes:[]});
  },[]);
  useEffect(()=>{void load(false);},[load]);
  useAutoRefresh(()=>load(true),true);

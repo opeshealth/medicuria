@@ -16,6 +16,7 @@ import {bff} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
 import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {rowFacts,waitPhrase} from "../../lib/consultation/queue-row-words.mjs";
 import type {OwnConsultation,QueueCommand} from "../../lib/consultation/queue-commands.mjs";
 import {parseWaitingQueue,startConsultation,type OwnTicket,type WaitingTicket} from "./consultation-pause";
@@ -26,7 +27,7 @@ import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {StateMessage} from "../dashboards/kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {Dw2Page} from "../dashboards/doctor/Dw2Page";
-import {CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,minutesSince,useJsonRead} from "../dashboards/doctor/DrawnMore";
+import {CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,minutesSince,steady,useJsonRead} from "../dashboards/doctor/DrawnMore";
 import type {OwnPhase} from "./OwnConsultations";
 
 type Lang="en"|"fr";
@@ -116,11 +117,11 @@ export function parseProgress(body:unknown):Map<string,Progress>|null{
   {notes:step(r.notes),sent:step(r.sent),results:step(r.results),diagnosis:step(r.diagnosis),signed:step(r.signed)}]));
 }
 /** How far each open consultation has got. A step nobody could read stays empty and says so; it is read again when the list changes. */
-function useProgress(own:readonly OwnTicket[]):{of:(e:OwnTicket)=>Progress;partial:boolean}{
+function useProgress(own:readonly OwnTicket[],beat:number):{of:(e:OwnTicket)=>Progress;partial:boolean}{
  const visits=own.map(e=>e.encounterId).filter(Boolean).sort().join(","),turn=useRef(0);
  // eslint-disable-next-line react-hooks/exhaustive-deps
- const again=useMemo(()=>++turn.current,[visits]);
- const read=useJsonRead<Map<string,Progress>>(visits?PROGRESS_API:null,parseProgress,again);
+ const again=useMemo(()=>++turn.current,[visits,beat]);
+ const read=steady(useJsonRead<Map<string,Progress>>(visits?PROGRESS_API:null,parseProgress,again));
  const steps=read.phase==="ready"?read.data:null;
  // A ticket whose visit could not be opened has nothing recorded on it yet.
  const of=(e:OwnTicket):Progress=>!e.encounterId?{notes:false,sent:false,results:false,diagnosis:false,signed:false}:steps?.get(e.encounterId.toLowerCase())??NOT_READ;
@@ -176,15 +177,17 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHr
  useFacilityProfile();
  const t=TEXT[lang];
  const [again,setAgain]=useState(0);
- const queue=useJsonRead<WaitingTicket[]>(QUEUE_API,parseWaitingQueue,again);
- const signed=useJsonRead<{items:SignedNote[];total:number}>(SIGNED_API,parseSignedPage);
+ // The queue moves while the page is open: it, the signed notes and the steps are read again; the last answer stays on screen meanwhile.
+ useAutoRefresh(()=>setAgain(n=>n+1));
+ const queue=steady(useJsonRead<WaitingTicket[]>(QUEUE_API,parseWaitingQueue,again));
+ const signed=steady(useJsonRead<{items:SignedNote[];total:number}>(SIGNED_API,parseSignedPage,again));
  const signedRows=signed.data?.items??[],signedTotal=signed.data?.total??0;
  // The history and the charts stand below the lists: they are asked for once the queue and the open consultations have answered, never in front of them.
  const listsIn=queue.phase!=="reading"&&ownPhase!=="reading",[below,setBelow]=useState(false);
  useEffect(()=>{if(listsIn)setBelow(true);},[listsIn]);
  const waitingTurn={phase:"reading" as const,data:null};
  const summaryRead=useJsonRead<Summary>(below?SUMMARY_API:null,parseSummary),summary=below?summaryRead:waitingTurn;
- const progress=useProgress(own??[]);
+ const progress=useProgress(own??[],again);
  const waiting=useMemo(()=>(queue.data??[]).filter(r=>r.state==="WAITING"||r.state==="CALLED"),[queue.data]);
  const mine=own??[];
  const [tab,setTab]=useState<Tab>(initialTab);

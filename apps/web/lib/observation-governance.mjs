@@ -70,17 +70,19 @@ async function scoped(request,options,capability){
  const scope=await admission(request,{...options,capability});
  return scope;
 }
+/** The versions of one code (?code=), or every proposal that waits for a decision (?status=PROPOSED). */
 export async function listPolicies(request,options={}){
  const u=new URL(request.url);
- const keys=[...u.searchParams.keys()];
- const code=u.searchParams.get("code");
- if(keys.length!==1||keys[0]!=="code"||u.searchParams.getAll("code").length!==1||!code||!CODE.test(code))return reject(400,"invalid_request");
+ const [[key,value]=[],...more]=[...u.searchParams];
+ const waiting=key==="status"&&value==="PROPOSED";
+ if(more.length||!(waiting||key==="code"&&CODE.test(value)))return reject(400,"invalid_request");
  const scope=await scoped(request,options,"observation:policy_read");
  if(scope.error)return scope.error;
- const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-policies?code="+encodeURIComponent(code),scope.staff.bearer,scope.fetcher,{maxBytes:65536});
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-policies?"+key+"="+encodeURIComponent(value),scope.staff.bearer,scope.fetcher,{maxBytes:65536});
  if(r.status!==200)return mapRefusal(r.status);
  if(Object.keys(r.body).join(",")!=="policies"||!Array.isArray(r.body.policies)||r.body.policies.length>200||!r.body.policies.every(verifyPolicy))return reject(503,"invalid_source_record");
- return ok({code,facilityId:scope.staff.facilityId,policies:r.body.policies});
+ if(waiting&&r.body.policies.some(p=>p.status!=="PROPOSED"))return reject(503,"invalid_source_record");
+ return ok({...(waiting?{}:{code:value}),facilityId:scope.staff.facilityId,policies:r.body.policies});
 }
 /** Proposes an observation policy. Needs observation:policy_propose. It is not in force before it is activated. */
 export async function proposePolicy(request,options={}){

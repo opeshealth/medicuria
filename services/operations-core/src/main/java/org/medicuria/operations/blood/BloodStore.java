@@ -391,12 +391,20 @@ public final class BloodStore {
    "UNION SELECT g.actor_id FROM medicuria_operations.workforce_grants g WHERE g.cell_id=? AND g.facility_id=? AND g.active AND g.shift_from<=clock_timestamp() "+
    "AND g.shift_until>clock_timestamp() AND g.valid_until>clock_timestamp() AND 'm15:reaction_review'=ANY(g.permissions)",
    (rs,i)->rs.getObject(1,UUID.class),a.cell(),a.facility(),reservation,a.cell(),a.facility());
-  for(UUID who:to){
-   if(who.equals(a.actor()))continue;
-   try{
-    nested.executeWithoutResult(s->messages.sendToStaff(a,"M15",UUID.nameUUIDFromBytes((cmd+"|"+who+"|blood-alert").getBytes(StandardCharsets.UTF_8)),who,title,body.replace("{unit}",unitRef),"en"));
-   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"blood_alert_not_delivered command="+cmd,e);}
+  if(to.stream().allMatch(a.actor()::equals)){
+   // Nobody to tell on shift: every doctor who reviews reactions gets it, and the person at the bedside is told to call.
+   LOG.log(System.Logger.Level.WARNING,"blood_alert_nobody_on_shift command="+cmd);
+   to=jdbc.queryForList("SELECT DISTINCT g.actor_id FROM medicuria_operations.workforce_grants g WHERE g.cell_id=? AND g.facility_id=? AND g.active "+
+    "AND g.valid_until>clock_timestamp() AND 'm15:reaction_review'=ANY(g.permissions)",UUID.class,a.cell(),a.facility());
+   alert(a,cmd,a.actor(),"No doctor is on shift: call one now / Aucun médecin n’est de service : appelez-en un",
+    "The alert for bag "+unitRef+" is saved, but no doctor is on shift in Medicuria. Call a doctor now.\nL’alerte pour la poche "+unitRef+" est enregistrée, mais aucun médecin n’est de service dans Medicuria. Appelez un médecin maintenant.");
   }
+  for(UUID who:to)if(!who.equals(a.actor()))alert(a,cmd,who,title,body.replace("{unit}",unitRef));
+ }
+ private void alert(OperationWorkflow.Actor a,UUID cmd,UUID who,String title,String body){
+  try{
+   nested.executeWithoutResult(s->messages.sendToStaff(a,"M15",UUID.nameUUIDFromBytes((cmd+"|"+who+"|blood-alert").getBytes(StandardCharsets.UTF_8)),who,title,body,"en"));
+  }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"blood_alert_not_delivered command="+cmd,e);}
  }
 
  // ---------- configured-policy helpers (fail closed) ----------
@@ -589,7 +597,7 @@ public final class BloodStore {
   req(req.commandId());
   final Action action;
   try{action=Action.valueOf(req.action());}catch(RuntimeException e){throw new WorkflowViolation("invalid_blood_action");}
-  a.require(action.permission);
+  if(action==Action.SCREEN_REVIEW)requireChecker(a);else a.require(action.permission);
   String base=hashParts("CHANGE",unitId,action,req.expectedVersion(),req.reasonCode(),req.storageCode(),resultsKey(req.results()),req.patientRef(),
    req.requestRef(),req.receiverId(),req.transportRef(),req.conditionCode(),req.disposition(),req.scannedUnitRef(),req.scannedPatientRef(),
    req.observationCode(),req.observationRef(),req.reaction(),req.review());
@@ -607,6 +615,7 @@ public final class BloodStore {
   if(req.volumeMl()!=null&&(action!=Action.COMPLETE_TRANSFUSION||req.volumeMl()<1||req.volumeMl()>2000))throw new WorkflowViolation("invalid_blood_reference");
   Done done=scoped(a,()->{
    UUID prior=start(a,req.commandId(),commandHash);
+   if(prior==null&&action==Action.SCREEN_REVIEW)checkerAllowed(a);
    if(prior!=null){
     if(!prior.equals(unitId))throw new WorkflowViolation("idempotency_collision");
     UnitView v=unitView(a,prior);
@@ -821,6 +830,28 @@ public final class BloodStore {
   if(f.isEmpty())throw new WorkflowViolation("invalid_state_transition");
   return f.getFirst();
  }
+ /**
+  * The blood bank's own RELEASE_RESERVATION step for every bag still kept for a cancelled request, in the caller's transaction: the bag is free for
+  * another patient at once. The caller calls it before it locks the request, because a reservation locks the bag first and the request second.
+  * Returns how many bags were put back.
+  */
+ static int releaseForCancelled(JdbcTemplate jdbc,OperationWorkflow.Actor a,UUID request,UUID command){
+  var kept=jdbc.queryForList("SELECT u.unit_id,u.version,r.reservation_id,r.patient_ref FROM medicuria_operations.blood_units u JOIN medicuria_operations.blood_reservations r "+
+   "ON r.cell_id=u.cell_id AND r.facility_id=u.facility_id AND r.unit_id=u.unit_id WHERE u.cell_id=? AND u.facility_id=? AND u.state='RESERVED' AND r.status='ACTIVE' AND r.request_ref=? "+
+   "ORDER BY u.unit_id FOR UPDATE OF u,r",a.cell(),a.facility(),request.toString());
+  for(var bag:kept){
+   UUID unit=(UUID)bag.get("unit_id"),event=UUID.randomUUID();long version=((Number)bag.get("version")).longValue()+1;
+   jdbc.update("UPDATE medicuria_operations.blood_reservations SET status='RELEASED',updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND reservation_id=?",
+    a.cell(),a.facility(),bag.get("reservation_id"));
+   jdbc.update("UPDATE medicuria_operations.blood_units SET state='AVAILABLE',version=?,last_actor=? WHERE cell_id=? AND facility_id=? AND unit_id=?",version,a.actor(),a.cell(),a.facility(),unit);
+   jdbc.update("INSERT INTO medicuria_operations.blood_audit_events (event_id,cell_id,facility_id,unit_id,unit_version,action,from_state,to_state,"+
+    "actor_id,patient_ref,reservation_id,command_id,evidence_hash) VALUES(?,?,?,?,?,'RELEASE_RESERVATION','RESERVED','AVAILABLE',?,?,?,?,?)",
+    event,a.cell(),a.facility(),unit,version,a.actor(),bag.get("patient_ref"),bag.get("reservation_id"),command,digest(request+"|CANCELLED|"+unit+"|"+version));
+   jdbc.update("INSERT INTO medicuria_operations.blood_outbox (event_id,cell_id,facility_id,unit_id,unit_version,event_type,payload) VALUES(?,?,?,?,?,'RELEASE_RESERVATION',?::jsonb)",
+    event,a.cell(),a.facility(),unit,version,"{\"unitId\":\""+unit+"\",\"module\":\"M15\",\"version\":"+version+",\"state\":\"AVAILABLE\",\"action\":\"RELEASE_RESERVATION\"}");
+  }
+  return kept.size();
+ }
  private void closeReservation(OperationWorkflow.Actor a,UUID reservation,String status){
   jdbc.update("UPDATE medicuria_operations.blood_reservations SET status=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND reservation_id=?",
    status,a.cell(),a.facility(),reservation);
@@ -923,17 +954,28 @@ public final class BloodStore {
    return labView(a,id);
   });
  }
+ private static final String REVIEWER="m15:screen_review",SECOND_CHECK="m15:second_check";
+ /** The second check of a result or of a received unit: the reviewer, or a qualified colleague who holds the second check. */
+ private static void requireChecker(OperationWorkflow.Actor a){if(!a.permissions().contains(SECOND_CHECK))a.require(REVIEWER);}
+ /** The hospital decides whether a colleague's second check counts (setting blood_second_check_by_colleague). Call inside the scoped transaction. */
+ private void checkerAllowed(OperationWorkflow.Actor a){
+  if(!a.permissions().contains(REVIEWER)&&org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_second_check_by_colleague")==0)
+   throw new WorkflowViolation("capability_denied");
+ }
  /** Checker: VERIFY (a different person) writes the evidence row the reservation reads; REJECT closes the result; REVOKE withdraws verified evidence, which blocks issue and administration. */
  public LabResultView decideLab(OperationWorkflow.Actor a,UUID id,LabDecision d){
-  a.require("m15:screen_review");
+  requireChecker(a);
   if(d==null||d.expectedVersion()<1||d.decision()==null)throw new WorkflowViolation("invalid_blood_action");
   String decision=d.decision();
   if(!Set.of("VERIFY","REJECT","REVOKE","CONFIRM").contains(decision))throw new WorkflowViolation("invalid_blood_action");
   String note=d.note()==null||d.note().isBlank()?null:d.note().strip();
+  // Taking back a verified result stays with the reviewer.
+  if("REVOKE".equals(decision))a.require(REVIEWER);
   if(note!=null&&(note.length()>300||note.chars().anyMatch(Character::isISOControl)))throw new WorkflowViolation("invalid_blood_action");
   if("REJECT".equals(decision)&&(note==null||note.length()<3))throw new WorkflowViolation("invalid_blood_action");
   String reason="REVOKE".equals(decision)?code(d.reasonCode(),160):null;
   return scoped(a,()->{
+   checkerAllowed(a);
    var rows=jdbc.queryForList("SELECT kind,patient_ref,group_code,unit_id,result_code,sample_ref,valid_until,recorded_by,status,row_version,evidence_id,single_person,second_checked_by FROM medicuria_operations.blood_lab_results "+
     "WHERE cell_id=? AND facility_id=? AND result_id=? FOR UPDATE",a.cell(),a.facility(),req(id));
    if(rows.isEmpty())throw new WorkflowViolation("not_found");
@@ -959,6 +1001,8 @@ public final class BloodStore {
    // Two people by default; the hospital may let one person do both (a night with one technician). The database reads the same setting,
    // the row says so for good, and another person confirms it afterwards.
    boolean alone=a.actor().equals(p.get("recorded_by"));
+   // A colleague who holds only the second check never checks their own result, whatever that setting says.
+   if(alone&&!a.permissions().contains(REVIEWER))throw new WorkflowViolation("second_person_required");
    if(alone&&org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_lab_one_person_allowed")==0)throw new WorkflowViolation("second_person_required");
    UUID evidence=null;
    if("VERIFY".equals(decision)){

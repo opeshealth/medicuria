@@ -20,13 +20,13 @@ import {labStatus,plainCode} from "./lab-text";
 import {LAB_PAGE_TEXT,type LabPage,type LabPageText} from "./lab-pages-text";
 import {LAB_REQUIRED,LAB_SECTIONS,LOCAL_CODE_SYSTEM,labSettingBody,labSettingProblems} from "../../lib/lab/settings";
 import {LAB_REFERENCE_SYSTEM,OfferedLabPicker} from "./OfferedLabPicker";
-import {useLabViewer} from "./drawn/LabViewer";
+import {useLabRights,useLabViewer} from "./drawn/LabViewer";
 import {QualityControl,Equipment} from "./drawn/LabQualityEquipment";
 import {Reagents,Reports} from "./drawn/LabReagentsReports";
 import {Team,Settings,StockRequests} from "./drawn/LabTeamSettings";
 import {AnalyserResults,SentOutTests} from "./drawn/LabAnalyserSendout";
 import {NotConnected} from "./drawn/NotConnected";
-import {DrawnTable as Table,EmptyLine as Empty,ReadLine,StaleLine} from "./lab-drawn-bits";
+import {DrawnTable as Table,EmptyLine as Empty,OlderHidden,ReadLine,StaleLine} from "./lab-drawn-bits";
 import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
 import {call as billingCall} from "../../lib/billing-and-cashier/client";
 import {pages as css,f as flow} from "./lab-classes";
@@ -440,6 +440,10 @@ function Results({t}:{t:LabPageText}){
  };
  const toCheck=corrections(false),checking=new Set(toCheck.map(r=>s(r.orderId)));
  const toIssue=corrections(true).filter(r=>!checking.has(s(r.orderId))),issuing=new Set(toIssue.map(r=>s(r.orderId)));
+ // Values of a sample that has arrived while another sample of the order is awaited: the order is in neither list by status, the values wait all the same.
+ const listed=new Set([...(toValidate.rows??[]),...(verified.rows??[])].map(r=>s(r.orderId)));
+ const early:Row[]=[...new Map((pending.rows??[]).filter(x=>x.status==="ENTERED"&&!x.amendsResultId&&!listed.has(s(x.orderId))).map(x=>[s(x.orderId),x] as const)).entries()].map(([id,x])=>({orderId:id,patientId:x.patientId,requestedAt:x.enteredAt,
+  testCodes:[...new Set((pending.rows??[]).filter(y=>s(y.orderId)===id).map(y=>s(y.testCode)))]}));
  const settled=(r:Row)=>!checking.has(s(r.orderId))&&!issuing.has(s(r.orderId));
  /** The values of one order on this tab: what must be validated, or the corrected values to release. */
  const valuesOf=(r:Row)=>(pending.rows??[]).filter(x=>s(x.orderId)===s(r.orderId)&&(x.waitingFor==="CORRECTED_REPORT")===(tab==="release"));
@@ -449,7 +453,7 @@ function Results({t}:{t:LabPageText}){
  const all=[...(toValidate.rows??[]),...(verified.rows??[]),...(critical.rows??[]),...(pending.rows??[])];
  const patient=usePatientNames(all.map(r=>s(r.patientId)));
  const byTab:Record<ResultTab,Row[]|null>={
-  validate:toValidate.rows?[...toCheck,...toValidate.rows.filter(r=>!checking.has(s(r.orderId)))]:null,
+  validate:toValidate.rows?[...toCheck,...early,...toValidate.rows.filter(r=>!checking.has(s(r.orderId)))]:null,
   release:verified.rows&&released?[...toIssue,...verified.rows.filter(r=>settled(r)&&released[s(r.orderId)]===false)]:null,
   released:verified.rows&&released?verified.rows.filter(r=>settled(r)&&released[s(r.orderId)]===true):null,
   critical:critical.rows?[...critical.rows].sort((a,b)=>s(a.dueAt).localeCompare(s(b.dueAt))):null,
@@ -458,7 +462,7 @@ function Results({t}:{t:LabPageText}){
  const list=byTab[tab];
  const finding=(r:Row)=>[testNames(r.testCode),plainCode(s(r.analyteCode),lang),s(r.value),s(r.unit)].filter(Boolean).join(" ")||"—";
  // <total-pharmacy-lab> each row opens its step in the drawn side panel (6-laboratory.html step(), work("crit")), never an older screen.
- const {openOrder,openCritical,changed,toast,toggleFollowUp}=useSteps();
+ const {openOrder,openCritical,changed,toast,toggleFollowUp}=useSteps();const may=useLabRights();
  const escalate=async()=>{
   if(!await confirm({title:t.escalateOverdue,message:t.escalateConfirm,confirmLabel:t.escalateOverdue,tone:"danger"}))return;
   if(await post("critical/sweep",{})){toast(t.escalatedToast);void critical.load();}
@@ -469,16 +473,16 @@ function Results({t}:{t:LabPageText}){
   const order=s(r.orderId);
   const say=(en:string,fr:string)=>lang==="fr"?fr:en;
   // Drawn: the next step, then Call doctor on a critical row, Correct on a released row, and Preview on every row.
-  const validate=<button key="v" type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}>{say("Validate","Valider")}</button>;
+  const validate=<button key="v" type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order,{bench:true})}>{say("Validate","Valider")}</button>;
   const release=<button key="r" type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}><ClipboardCheck aria-hidden="true"/>{lt.release}</button>;
   const view=<button key="o" type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}><FileText aria-hidden="true"/>{say("View report","Voir le compte rendu")}</button>;
   // A critical row gives no order state of its own: its next step is the one of the list its order is in; an order in none of them offers none.
   const inList=(rows:Row[]|null)=>!!rows?.some(x=>s(x.orderId)===order);
-  const next=tab==="validate"||tab==="critical"&&inList(byTab.validate)?validate:tab==="release"||tab==="critical"&&inList(byTab.release)?release:tab==="released"||tab==="critical"&&inList(byTab.released)?view:null;
+  const next=tab==="validate"||tab==="critical"&&inList(byTab.validate)?may("lab:verify")?validate:null:tab==="release"||tab==="critical"&&inList(byTab.release)?may("lab:release")?release:null:tab==="released"||tab==="critical"&&inList(byTab.released)?view:null;
   return <>{next}
    {tab==="critical"&&<button type="button" className={css.chip} onClick={()=>openCritical(s(r.notificationId).toLowerCase())}><Phone aria-hidden="true"/>{t.callDoctor}</button>}
    {/* The correction starts on the released report, which keeps the first version. */}
-   {tab==="released"&&<button type="button" className={css.chip} onClick={()=>openOrder(order,false,true)}>{say("Correct","Corriger")}</button>}
+   {tab==="released"&&may("lab:amend")&&<button type="button" className={css.chip} onClick={()=>openOrder(order,{correct:true})}>{say("Correct","Corriger")}</button>}
    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>inList(byTab.released)?openOrder(order):setPreview(r)}>{say("Preview","Aperçu")}</button></>;
  };
  const tone={validate:css.warn,release:css.info,released:css.ok,critical:css.crit}[tab];
@@ -490,7 +494,7 @@ function Results({t}:{t:LabPageText}){
   {tab==="critical"&&<p className={css.w+" "+flow.wr} role="note"><Phone aria-hidden="true"/><span>{lt.criticalTell}</span></p>}
   {tab==="critical"&&office&&<LastSweep/>}
   {/* Drawn on every Results tab, under the tabs: the switch to the awaited results, the escalation; then the six-step bar with Validate current. */}
-  <div className={css.bar}><button type="button" className={css.chip} aria-pressed={false} onClick={toggleFollowUp}><Clock4 aria-hidden="true"/>{t.awaited}</button><button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button></div>
+  <div className={css.bar}><button type="button" className={css.chip} aria-pressed={false} onClick={toggleFollowUp}><Clock4 aria-hidden="true"/>{t.awaited}</button>{may("lab:critical_sweep")&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button>}</div>
   <Flow now={4}/>
   {!list?<ReadLine failed={failed} reload={reread}/>
    :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="250px 1fr 180px 130px 260px">{[
@@ -563,6 +567,7 @@ function Patients({t}:{t:LabPageText}){
     <span className={css.pill+" "+statusTone(order.status)}>{labStatus(lt,lang,order.status)}</span>,
     <button key="h" type="button" className={css.chip} onClick={()=>openPatient(id)}>{t.openHistory}</button>]}</DrawnRow>)}</div>
    :<Empty>{needle?lt.noMatch:t.noPatients}</Empty>}
+  {!!orders.hidden&&<OlderHidden count={orders.hidden}/>}
   {orders.failed&&orders.rows&&<StaleLine reload={()=>void orders.load()}/>}
  </div>;
 }

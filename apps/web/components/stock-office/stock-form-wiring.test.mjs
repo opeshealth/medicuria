@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {STOCK_WIRES,wireFor,wireId,wireRequest} from "./stock-form-wiring.ts";
+import {FORM_FIELDS,STOCK_WIRES,wireFor,wireId,wireRequest} from "./stock-form-wiring.ts";
 
 const ID="33333333-3333-4333-8333-333333333333",CMD="44444444-4444-4444-8444-444444444444";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8").replace(/\r\n/g,"\n");
@@ -66,9 +66,9 @@ test("register forms send the picked reference, the witness apart, and the drawn
  const r=wireRequest(w,"",{wit:ID,place:"incinerator","$currency":"XAF"},{disposalId:ID},CMD);
  assert.equal(r.path,"M22/stores/office/forms");
  assert.deepEqual(r.body,{kind:"DESTRUCTION",page:"disposal",subjectRef:null,subjectId:ID,witnessId:ID,fields:{place:"incinerator"},commandId:CMD});
- assert.equal(wireRequest(wireFor("returns","newret"),"",{lot:"",why:"Damaged",q:"2"},{},CMD),"subject_required");
- assert.equal(wireRequest(wireFor("returns","newret"),"",{lot:"L 1",why:"Damaged",q:"2"},{},CMD),"subject_required","a typed free text is not a reference");
- const ret=wireRequest(wireFor("returns","newret"),"",{lot:ID+"|B1|L1",why:"Damaged",q:"2"},{},CMD).body;
+ assert.equal(wireRequest(wireFor("returns","newret"),"",{dept:"WARD_A",lot:"",why:"Damaged",q:"2"},{},CMD),"subject_required");
+ assert.equal(wireRequest(wireFor("returns","newret"),"",{dept:"WARD_A",lot:"L 1",why:"Damaged",q:"2"},{},CMD),"subject_required","a typed free text is not a reference");
+ const ret=wireRequest(wireFor("returns","newret"),"",{dept:"WARD_A",lot:ID+"|B1|L1",why:"Damaged",q:"2"},{},CMD).body;
  assert.equal(ret.subjectRef,"L1");assert.equal(ret.fields.itemId,ID);assert.equal(ret.fields.bin,"B1");
  assert.equal(wireRequest(wireFor("count-reconciliation","rcprep"),"",{ok:""},{sku:"S1"},CMD),"confirm_required");
  assert.equal(wireRequest(wireFor("count-reconciliation","rcprep"),"",{ok:"1"},{sku:"S1"},CMD).body.subjectRef,"S1");
@@ -191,4 +191,35 @@ test("M21: the purchase-requisitions page has one New requisition button, the dr
  const forms=read("./StockDrawnForms.tsx");
  assert.ok(!/"purchase-requisitions":\[\["New requisition"/.test(forms));
  assert.ok(forms.includes("QuoteRows"));
+});
+
+test("a count sends the quantity on the shelf to the real count step, not a remark to a register",()=>{
+ const w=wireFor("stock-counts","docount"),r=wireRequest(w,"",{lot:ID+"|B1|L1",q:"0"},{},CMD);
+ assert.equal(r.path,"integrations/M22/stock-counts/"+ID);assert.deepEqual(r.body,{lot:"L1",bin:"B1",countedOnHand:0,commandId:CMD});
+ assert.equal(wireRequest(w,"",{lot:ID+"|B1|L1",q:""},{},CMD),"fields_required");assert.equal(wireRequest(w,"",{lot:"",q:"3"},{},CMD),"subject_required");
+ assert.deepEqual(FORM_FIELDS["stock-counts/docount"].replace.map(f=>f.k),["lot","q"]);
+});
+test("a failed inspection holds the batch; a return names its department",()=>{
+ const body=wireRequest(wireFor("receiving-queue","grnno"),"",{lot:ID+"|B1|L1",why:"Broken seal"},{},CMD).body;
+ assert.equal(body.kind,"QUARANTINE");assert.equal(body.subjectRef,"L1");assert.equal(body.fields.why,"Broken seal");
+ assert.equal(wireRequest(wireFor("receiving-queue","grnno"),"",{lot:"",why:"Broken seal"},{},CMD),"subject_required");
+ assert.equal(wireRequest(wireFor("returns","newret"),"",{lot:ID+"|B1|L1",why:"Damaged",q:"2"},{},CMD),"fields_required");
+});
+test("a batch going back to its supplier is held; a refused adjustment keeps its reason",()=>{
+ const w=wireFor("supplier-returns","newsret"),b=wireRequest(w,"",{lot:ID+"|B1|L1",sup:ID,q:"4",why:"Broken"},{},CMD).body;
+ assert.equal(b.kind,"SUPPLIER_RETURN");assert.equal(b.subjectRef,"L1");assert.deepEqual(b.fields,{lot:ID+"|B1|L1",sup:ID,q:"4",why:"Broken",itemId:ID,bin:"B1"});
+ assert.equal(w.after({batchHeld:true,purchaseReturnRecorded:true}),null);assert.match(w.after({batchHeld:true,purchaseReturnRecorded:false})[0],/still has to be recorded on the order/);
+ assert.match(w.after({batchHeld:false,purchaseReturnRecorded:true})[0],/not held/);
+ for(const k of ["supplier-returns/newsret","batches-and-expiry/newsret","returns/newret"])assert.equal(FORM_FIELDS[k].note.length,2);
+ assert.deepEqual(wireRequest(wireFor("adjustments","adjno"),ID,{note:"Counted twice"},{},CMD).body,{accept:false,note:"Counted twice",commandId:CMD});
+});
+test("a department's return is received with its own reference, then its condition is recorded",()=>{
+ const page=read("./StockDrawnPages.tsx"),form=page.slice(page.indexOf("function ReceiveReturn"),page.indexOf("function ReturnActions"));
+ assert.match(form,/movement: "RETURN"/);assert.match(form,/referenceCode: ref/);assert.match(form,/\/custody/);assert.match(form,/return_provenance_required/);
+ assert.match(page,/sel\.waiting === true && <ReceiveReturn/);
+});
+test("Issue notes opens the issue that moves the stock, and lists the urgent issues to regularise",()=>{
+ const page=read("./StockDrawnPages.tsx");
+ assert.match(page,/<UrgentIssue lang=\{lang\} onDone=/);assert.match(page,/omit=\{page === "issue-notes" \? \["urgissue"\]/);
+ assert.match(page,/forms\?kind=URGENT_ISSUE&state=PENDING/);assert.match(page,/formId: r\.formId/);
 });

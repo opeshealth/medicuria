@@ -9,8 +9,8 @@
  */
 import { unanswered } from '../api/intents';
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
-import { encounterCommand, summary } from '../g8/consultEncounter';
-import { OBS } from '../g5/triageFlow';
+import { encounterCommand, summary } from '../doctor/consultEncounter';
+import { OBS } from '../triage/triageFlow';
 
 export interface Reading { id: string; code: string; value: string; unit: string; measuredAt: string; status: string; replaces: string | null; sourceType: string }
 

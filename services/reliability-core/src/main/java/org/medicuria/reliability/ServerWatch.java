@@ -78,12 +78,20 @@ public class ServerWatch {
   return sent;
  }
 
+ /** What stops for the hospital when one of the workers without a page stops: its name alone tells the reader nothing. */
+ private static final Map<String,String> WORKERS=Map.of(
+  "m07-nutrition-delivery","Diet orders no longer reach the kitchen: call the kitchen / Les régimes n'arrivent plus à la cuisine : appelez la cuisine",
+  "m13-feed-relay","Prescriptions no longer reach the pharmacy: call the pharmacy / Les ordonnances n'arrivent plus à la pharmacie : appelez la pharmacie",
+  "clinical-peer-tokens","The services will soon refuse each other: their keys are no longer renewed / Les services vont se refuser entre eux : leurs clés ne sont plus renouvelées",
+  "m37-roster-token","Messages will soon miss the staff on duty: a key is no longer renewed / Les messages n'atteindront plus le personnel de garde : une clé n'est plus renouvelée",
+  "audit-relay","The activity log receives nothing new / Le journal d'activité ne reçoit plus rien",
+  "analytics-feed","The reports receive no new figures / Les rapports ne reçoivent plus de chiffres");
  /** A service counts as stopped after two passes without an answer, and only when it answered before: a service this hospital does not run is no fault. */
  List<Finding> services(List<Map<String,Object>> probes){
   Set<String> down=new TreeSet<>();
   for(var p:probes){String name=(String)p.get("name");if(Boolean.TRUE.equals(p.get("up")))seenUp.add(name);else down.add(name);}
   List<Finding> out=new ArrayList<>();
-  for(String name:down)if(seenUp.contains(name)&&downBefore.contains(name))out.add(new Finding("service-"+name,"The service "+name+" does not answer / Le service "+name+" ne répond pas"));
+  for(String name:down)if(seenUp.contains(name)&&downBefore.contains(name))out.add(new Finding("service-"+name,WORKERS.getOrDefault(name,"The service "+name+" does not answer / Le service "+name+" ne répond pas")));
   downBefore=Set.copyOf(down);
   return out;
  }

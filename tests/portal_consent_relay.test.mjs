@@ -26,7 +26,7 @@ function installation(work){
   writeFileSync(join(dir,"clinical-core/roster.txt"),`schema=medicuria.synthetic-roster.v1\nsynthetic=true\ngrant.1.tenant=${TENANT}\ngrant.1.actor=b\ngrant.9.actor=c\ngrant.12.actor=d`);
   writeFileSync(join(dir,"db/helper_roles"),"medicuria_outbox_dispatcher pw1");
   const run=()=>{const r=spawnSync(sh,["-s","--",dir.replaceAll("\\","/")],{input:script,encoding:"utf8"});assert.equal(r.status,0,r.stderr);return r.stdout+r.stderr;};
-  work(p=>readFileSync(join(dir,p),"utf8"),run);
+  work(Object.assign(p=>readFileSync(join(dir,p),"utf8"),{write:(p,text)=>writeFileSync(join(dir,p),text)}),run);
  }finally{rmSync(dir,{recursive:true,force:true});}
 }
 
@@ -109,3 +109,29 @@ test("a running hospital gets the same database login as a new one: the grants a
  assert.match(login,/NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS/);
  assert.doesNotMatch(login,/\b(DELETE|DROP|TRUNCATE)\b/);
 });
+test("notices of appointments, human resources and the portal: one principal each that may only send a message",()=>installation((file,run)=>{
+ run();const lines=file("issuer/service_clients").split("\n");
+ for(const [id,dir,prefix,s] of [["medicuria-synthetic-m02-notices","scheduling-core","MEDICURIA_SCHEDULING_NOTICES_",""],["medicuria-synthetic-m24-notices","hr-payroll-core","MEDICURIA_HR_NOTICES_",""],
+  ["medicuria-synthetic-m18-notices","portal-core","MEDICURIA_PORTAL_STAFF_NOTICES_","S"]]){
+  const f=lines.filter(l=>l.startsWith(id+"|")).map(l=>l.split("|"));assert.equal(f.length,1,id);
+  assert.deepEqual(f[0].slice(2,6),["medicuria-synthetic-operations",CELL,FAC,"m37:create"]);
+  assert.equal(file(dir+"/notices_client_secret"),f[0][1]);
+  assert.ok(file("seed/ops_grants.txt").split("\n").includes(f[0][6]+"|m37:create"),id);
+  const env=n=>new RegExp("\\b"+prefix+n+": (.+)").exec(compose)?.[1].trim();
+  assert.deepEqual([env("CLIENT_ID"+s),env("AUDIENCE"+s),env("CLIENT_SECRET_FILE"+s)],[id,"medicuria-synthetic-operations","/run/medicuria/notices_client_secret"]);
+ }
+ assert.equal(new URL(/MEDICURIA_PORTAL_STAFF_NOTICES_TARGETS: (.+)/.exec(compose)[1].trim()).pathname,"/api/v1/operations/connectors/M37/compose");
+}));
+test("an older installation: a client gets its later right once, and keeps the rest",()=>installation((file,run)=>{
+ const of=id=>file("issuer/service_clients").split("\n").filter(l=>l.startsWith(id+"|")).map(l=>l.split("|"));
+ run();const S="medicuria-synthetic-m18-scheduling",D="medicuria-synthetic-m18-documents",docs="documents:read,documents:attach,documents:kind_portal_message";
+ const kept=[of(S),of(D),file("seed/ops_grants.txt")];
+ // As it was before these rights existed.
+ const back=(p,from,to)=>file.write(p,file(p).replaceAll(from,to));
+ back("issuer/service_clients",",m02:cancel","");back("issuer/service_clients",",documents:patient_portal_read","");back("seed/ops_grants.txt",",documents:patient_portal_read","");
+ assert.equal(of(D)[0][5],docs);
+ run();
+ assert.deepEqual([of(S),of(D),file("seed/ops_grants.txt")],kept);
+ assert.equal(of(S)[0][5],"m02:read,m02:read_patient,m02:cancel");assert.equal(of(D)[0][5],docs+",documents:patient_portal_read");
+ assert.ok(file("seed/ops_grants.txt").split("\n").includes(of(D)[0][6]+"|"+docs+",documents:patient_portal_read"));
+}));

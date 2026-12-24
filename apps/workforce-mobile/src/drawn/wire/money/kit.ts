@@ -5,7 +5,7 @@
 import { ApiError } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
 import type { Ctx, Lang, MissingWire, Option, WireField, WireRow } from '../types';
-import { afterSend, hospitalInstant, num, refusalWords, showDate } from '../util';
+import { afterSend, hospitalInstant, num, refusalWords, showDate, showNumber } from '../util';
 import { searchBody } from '../shared/registry';
 import { withUnread } from '../unread';
 
@@ -16,6 +16,7 @@ export const say = (ctx: Ctx, en: string, fr: string) => (ctx.lang === 'fr' ? fr
 /** The chosen language of an "English|French" text. */
 export const pick = (t: string, lang: Lang) => { const [en, fr] = t.split('|'); return lang === 'fr' ? fr ?? en : en; };
 export const missing = (why: string): MissingWire => ({ kind: 'missing', why });
+export const NO_PROFILE = missing('The medical record is for the care team. This page shows what concerns the bill.|Le dossier médical est réservé à l’équipe de soins. Cette page montre ce qui concerne la facture.');
 export const rawOf = (row: WireRow | null): Rec => (row?.raw ?? {}) as Rec;
 /** A list answer: an array, or a page with `items`. */
 export const rowsOf = (r: unknown): Rec[] => (Array.isArray(r) ? r : Array.isArray((r as Rec | null)?.items) ? (r as { items: Rec[] }).items : []) as Rec[];
@@ -95,13 +96,16 @@ const WORDS: Record<string, string> = {
   tender_not_configured: 'This way of paying is not set up at this hospital.|Ce mode de paiement n’est pas configuré dans cet hôpital.',
   gateway_not_configured: 'The mobile money link is not set up. Take the money in cash or with a transaction number.|La liaison mobile money n’est pas configurée. Encaissez en espèces ou avec un numéro de transaction.',
   gateway_refund_not_configured: 'This refund cannot go through the operator. Ask finance how to pay it back.|Ce remboursement ne peut pas passer par l’opérateur. Demandez à la comptabilité comment rembourser.',
-  posting_account_not_configured: 'The accounting account for this is not set up yet. It is set on the hospital computer.|Le compte comptable nécessaire n’est pas encore défini. Il se définit sur l’ordinateur de l’hôpital.',
+  posting_account_not_configured: 'The accounting account for this is not set up yet. Finance proposes it in Billing setup, as a System account, and another person approves it.|Le compte comptable nécessaire n’est pas encore défini. La comptabilité le propose dans les paramètres de facturation, comme Compte système, et une autre personne l’approuve.',
   payer_rules_not_configured: 'This insurer has no code yet. The insurance office adds one first: Add a code.|Cet assureur n’a encore aucun code. Le bureau des assurances en ajoute d’abord un : Ajouter un code.',
   payer_active_suspend_first: 'This insurer is in use. Its codes are changed on the hospital computer.|Cet assureur est en service. Ses codes se changent sur l’ordinateur de l’hôpital.',
   duplicate_entry: 'This is already recorded.|C’est déjà enregistré.',
   deposit_amount_exceeds_held: 'This is more than what is left of the advance.|C’est plus que ce qui reste de l’avance.',
   deposit_amount_exceeds_due: 'This is more than what is still owed on the bill.|C’est plus que ce qui reste dû sur la facture.',
   deposit_refund_already_open: 'Giving back this advance is already asked.|Le remboursement de cette avance est déjà demandé.',
+  print_template_not_configured: 'The hospital has not approved the model of this paper yet. Finance adds it on the hospital computer.|L’hôpital n’a pas encore approuvé le modèle de ce document. La comptabilité l’ajoute sur l’ordinateur de l’hôpital.',
+  account_not_cleared: 'This account is not settled yet.|Ce compte n’est pas encore soldé.',
+  payment_not_printable: 'This payment is not confirmed yet, so it has no receipt.|Ce paiement n’est pas encore confirmé ; il n’a pas de reçu.',
   tariff_not_configured: 'This service has no price yet. Billing must set it first.|Cet acte n’a pas encore de prix. La facturation doit d’abord le fixer.',
 };
 export const refusalCode = (e: unknown): string => (e instanceof ApiError ? s((e.data as Rec | null)?.error ?? (e.data as Rec | null)?.code) : '');
@@ -156,7 +160,7 @@ export async function money(ctx: Ctx): Promise<Money> {
   const text = (minor: unknown, c: unknown) => {
     const k = at(c);
     if (k === undefined || minor === null || minor === undefined || minor === '') return '';
-    return new Intl.NumberFormat(ctx.lang === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: k, maximumFractionDigits: k }).format(Number(minor) / 10 ** k);
+    return showNumber(Number(minor) / 10 ** k, ctx.lang, { min: k, max: k });
   };
   return {
     known: (c) => at(c) !== undefined,

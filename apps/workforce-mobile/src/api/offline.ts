@@ -1,15 +1,15 @@
 /**
- * Batch 7 — offline-first nurse operations.
+ * Entries that could not reach the hospital, kept on this phone and sent later.
  *
- * The nurse's crucial writes (walk-in registration, vitals, recall,
- * intake review, flag ack) are POSTed with an Idempotency-Key. When the
- * network is down they are stored locally WITH their exact headers, then
- * replayed in order when connectivity returns. The server is idempotent per
- * key, so a replay is always safe. A conflict (409) or validation rejection
- * (422) is NEVER replayed: it is surfaced as "blocked" in the sync banner
- * until a human reconciles it — clinical records are never silently
- * overwritten. TheOriginally recorded offline time travels in the body as
- * _offline_submitted_at for the server-side recovery audit (Batch 8).
+ * Only what is given to enqueue() is kept: the steps sent through write() in
+ * src/drawn/register20-api.ts, and at sign-out a command that got no answer
+ * (api/intents.ts). The triage form (vital signs) is NOT kept when there is no
+ * network: the person must send it again while the form is open.
+ *
+ * An entry is stored WITH its exact headers and its Idempotency-Key, then
+ * replayed in order when connectivity returns, so the server never records it
+ * twice. A conflict (409) or validation rejection (422) is NEVER replayed: it
+ * is shown as "blocked" in the sync banner until a person settles it.
  *
  * Shared phones: each entry carries the person, the hospital and the sign-in
  * that made it. It goes out only with a token of that same person at that same
@@ -73,13 +73,7 @@ let stored = true;
 /** False when the phone could not keep the queue: it is only in memory, and closing the app loses it. The banner says so. */
 export const queueIsStored = (): boolean => stored;
 
-/** The paths whose writes ride out an outage (nurse + front-desk clinical writes). */
-export const OFFLINE_PATHS = /queue\/[^/]+\/(vitals|intake-review|red-flag-ack|recall|start)$|^queue\/walk-in$|^patient\/ticket$/;
-
-export function isOfflinePath(path: string): boolean {
-  return OFFLINE_PATHS.test(path.replace(/^\/+/, '').replace(/\/$/, ''));
-}
-
+/** The entries waiting on this phone, read once and then kept in memory. */
 async function load(): Promise<QueuedWrite[]> {
   if (cache) return cache;
   try {
@@ -258,6 +252,7 @@ function flush(byPerson: boolean): Promise<void> {
   running ??= round(byPerson).finally(() => { running = null; });
   return running;
 }
+/** Sends the waiting entries one after the other. `byPerson` means that somebody pressed "Retry". */
 async function round(byPerson: boolean): Promise<void> {
   if (byPerson) {
     await change((all) => (all.some((i) => i.blocked_reason === EXPIRED && mine(i)) ? all.map((i) => (i.blocked_reason === EXPIRED && mine(i) ? { ...i, blocked_reason: null } : i)) : all));

@@ -24,7 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
  * NotificationDispatcher and never marks anything DELIVERED without a verified provider receipt.
  * Business effects are idempotent under at-least-once provider delivery (no exactly-once promise for SMS/e-mail).
  */
-public final class NotificationDeliveryService implements org.medicuria.operations.api.SystemMessages,org.medicuria.operations.api.ManagementNotices {
+public final class NotificationDeliveryService implements org.medicuria.operations.api.SystemMessages,org.medicuria.operations.api.ManagementNotices,
+ org.medicuria.operations.api.StaffAnnouncements {
  private static final Logger LOG=LoggerFactory.getLogger(NotificationDeliveryService.class);
  private static final Set<String> STATES=Set.of("QUEUED","SENT","DELIVERED","ACKNOWLEDGED","FAILED",
   "RETRYING","ESCALATED","DEAD_LETTERED");
@@ -558,7 +559,10 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   "MAINTENANCE_TEAM",List.of("JOB_BIOMEDICAL_TECHNICIAN"),
   "INSURANCE_OFFICER",List.of("JOB_INSURANCE_OFFICER"),
   "REFERRAL_COORDINATOR",List.of("JOB_RECEPTIONIST"),
-  "OHN_CONNECTION_ADMIN",List.of("JOB_IT_ADMINISTRATOR"));
+  "OHN_CONNECTION_ADMIN",List.of("JOB_IT_ADMINISTRATOR"),
+  // Messages of patients to the hospital, and a critical limit that waits for a doctor's review.
+  "PATIENT_PORTAL_DESK",List.of("JOB_RECORDS_OFFICER"),
+  "CRITICAL_LIMIT_REVIEWER",List.of("JOB_MEDICAL_DIRECTOR"));
  private static final List<String> DEFAULT_ESCALATION_JOBS=List.of("JOB_DOCTOR","JOB_MEDICAL_DIRECTOR");
  private static boolean jobList(List<String> jobs){
   return jobs!=null&&!jobs.isEmpty()&&jobs.size()<=10&&jobs.stream().noneMatch(j->j==null||!j.matches("[A-Z][A-Z0-9_]{2,47}"))&&new HashSet<>(jobs).size()==jobs.size();
@@ -581,7 +585,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /** gapFrom: the first moment of the next 24 hours when nobody of these jobs is on the published rota; null when covered, or when the rota could not be read. */
  public record RoleCover(String role,List<String> jobs,int holders,Instant gapFrom){}
- public record AlertCover(List<RoleCover> roles,List<String> escalationJobs,int escalationHolders,boolean rotaRead,long revision){}
+ public record AlertCover(List<RoleCover> roles,List<String> escalationJobs,int escalationHolders,boolean rotaRead,long revision,List<RoleCover> otherRoles){}
  /** The roles that receive urgent clinical alerts, who answers them, and whether HR's rota covers the next 24 hours. */
  public AlertCover getAlertCover(OperationWorkflow.Actor a){
   if(!a.permissions().contains("m37:escalate"))a.require("m37:deliver");
@@ -594,8 +598,15 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
     roles.add(new RoleCover(role,jobs,people.size(),rota.flatMap(f->f.firstGap(people,now,now.plus(Duration.ofHours(24)))).orElse(null)));
    }
    var second=escalationJobs(a);
-   return new AlertCover(roles,second,holdersOf(a,second).size(),rota.isPresent(),settings(a).revision());
+   return new AlertCover(roles,second,holdersOf(a,second).size(),rota.isPresent(),settings(a).revision(),otherRoles(a));
   });
+ }
+ /** Who answers ordinary messages: these roles, and each group of an announcement (STAFF_ and its code). They wait for nobody on duty, so the rota is not asked. */
+ private List<RoleCover> otherRoles(OperationWorkflow.Actor a){
+  var jobs=new TreeMap<String,List<String>>();
+  DEFAULT_AUDIENCE_JOBS.forEach((code,list)->jobs.put("STAFF_"+code,list));
+  allRoleJobs(a).forEach((role,list)->{if(role.startsWith("STAFF_")||Set.of("PATIENT_PORTAL_DESK","CRITICAL_LIMIT_REVIEWER").contains(role))jobs.put(role,list);});
+  return jobs.entrySet().stream().map(e->new RoleCover(e.getKey(),e.getValue(),holdersOf(a,e.getValue()).size(),null)).toList();
  }
  /** Changes the jobs of the alert roles and of the second call (m37:approve, optimistic revision; audited by the V194 trigger). A role left out keeps what it has. */
  public long putAlertCover(OperationWorkflow.Actor a,Map<String,List<String>> roles,List<String> escalation,long expectedRevision){
@@ -1143,6 +1154,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    boolean mine=j!=null&&(own(a,j.recipient())||roleMember(a,item));
    if(j==null||(!accountable&&!mine))throw new WorkflowViolation("not_found");
    if("ACKNOWLEDGED".equals(j.state()))return Boolean.TRUE; // idempotent
+   // An announcement is one message with many readers: one person's acknowledgement is their own read mark and closes it for nobody else.
+   if(announcedTo(a,item)){read(a,j);return Boolean.TRUE;}
    boolean local=localEscalated(a,item);
    if(!local&&!Set.of("DELIVERED","ESCALATED").contains(j.state()))throw new WorkflowViolation("not_delivered");
    // The addressed recipient acknowledges a delivered message; once escalated, any accountable m37:acknowledge holder may take it.
@@ -1174,12 +1187,16 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    for(UUID item:new TreeSet<>(items)){
     Job j=lockJob(a,item,"");
     if(j==null||inboxRows(a,null,null,1,item).isEmpty())continue;
-    if(jdbc.update("INSERT INTO medicuria_operations.notification_reads(cell_id,facility_id,item_id,actor_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
-      a.cell(),a.facility(),item,a.actor())==1)audit(a,item,"M37_READ",j.state(),j.state(),"read",UUID.randomUUID().toString());
+    read(a,j);
     done.add(item);
    }
    return done;
   });
+ }
+ /** The caller's own read mark, once, audited. The caller of this method holds the job row lock. */
+ private void read(OperationWorkflow.Actor a,Job j){
+  if(jdbc.update("INSERT INTO medicuria_operations.notification_reads(cell_id,facility_id,item_id,actor_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+    a.cell(),a.facility(),j.item(),a.actor())==1)audit(a,j.item(),"M37_READ",j.state(),j.state(),"read",UUID.randomUUID().toString());
  }
  /**
   * What happened to one message of the caller's inbox, oldest first: RAISED, DELIVERED, READ, FORWARDED, ESCALATED, ACKNOWLEDGED, each with its time,
@@ -1307,6 +1324,28 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    "AND (?::timestamptz IS NULL OR (created_at,item_id)>(?::timestamptz,?::uuid)) ORDER BY created_at,item_id LIMIT ?",
    a.cell(),a.facility(),state,state,after==null?null:ts(after),after==null?null:ts(after),afterId,limit));
  }
+ /** Messages stand still since undeliveredSince; null while they go out. */
+ public record DeliveryState(Instant undeliveredSince,long lateAfterMinutes){}
+ /** A value outside 1..1440 is the default. */
+ static Duration late(String raw){
+  try{int n=Integer.parseInt(raw.trim());if(n>=1&&n<=1440)return Duration.ofMinutes(n);}catch(RuntimeException e){/* the default below */}
+  return Duration.ofMinutes(15);
+ }
+ /**
+  * Whether the staff messages of this hospital still go out: the oldest one that is due and waits longer than the set time, when none was delivered after
+  * it. One stuck message among delivered ones is a line on the delivery page, not a standstill. A message held because its role names nobody waits
+  * on purpose.
+  */
+ public DeliveryState deliveryState(OperationWorkflow.Actor a,Duration late){
+  a.require("m37:deliver");
+  return store.scoped(a,()->{
+   Timestamp oldest=jdbc.queryForObject("SELECT min(CASE WHEN delivery_attempts=0 THEN GREATEST(created_at,COALESCE(next_attempt_at,created_at)) ELSE created_at END) FROM medicuria_operations.notification_jobs "+
+    "WHERE cell_id=? AND facility_id=? AND channel='internal' AND state IN('QUEUED','FAILED','RETRYING') AND last_error_class IS DISTINCT FROM 'CONFIG'",Timestamp.class,a.cell(),a.facility());
+   boolean stopped=oldest!=null&&oldest.toInstant().plus(late).isBefore(clock.instant())&&!Boolean.TRUE.equals(jdbc.queryForObject(
+    "SELECT EXISTS(SELECT 1 FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND channel='internal' AND delivered_at>?)",Boolean.class,a.cell(),a.facility(),oldest));
+   return new DeliveryState(stopped?oldest.toInstant():null,late.toMinutes());
+  });
+ }
  /** Messages addressed to the signed-in person, newest first. An m37:acknowledge holder also sees escalated messages of the facility, because an escalation is theirs to take. There is no parameter that names another recipient. The cursor has millisecond precision, as browsers do. */
  public List<Map<String,Object>> inbox(OperationWorkflow.Actor a,String beforeAt,UUID beforeId,int limit){
   return inbox(a,beforeAt,beforeId,limit,null);
@@ -1415,10 +1454,112 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if(recipientStaff==null)throw new WorkflowViolation("invalid_recipient");
   return message(onBehalfOf,"module:"+fromModule,commandId,recipientStaff.toString(),title,body,"MEDIUM",locale,true).id();
  }
+ /** The page takes the place of the module's mark in routingRef; the message keeps the person the module acts for as its sender. */
+ @Override public UUID sendToStaff(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,UUID recipientStaff,String title,String body,String locale,String page){
+  if(!OperationWorkflow.staffPage(page))throw new WorkflowViolation("invalid_reference");
+  if(recipientStaff==null)throw new WorkflowViolation("invalid_recipient");
+  return message(onBehalfOf,"page:"+page,commandId,recipientStaff.toString(),title,body,"MEDIUM",locale,true).id();
+ }
  /** ManagementNotices: a fault another module reports about itself, to the jobs that receive urgent alerts. */
  @Override public void tellManagement(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,String title,String body){
   if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");
   message(onBehalfOf,"module:"+fromModule,commandId,"role:"+MANAGEMENT,title,body,"HIGH","en",true);
+ }
+ @Override public void tellAccountAdministrators(OperationWorkflow.Actor onBehalfOf,UUID commandId,String title,String body,String page){
+  if(!OperationWorkflow.staffPage(page))throw new WorkflowViolation("invalid_reference");
+  message(onBehalfOf,"page:"+page,commandId,"role:JOB_IT_ADMINISTRATOR",title,body,"MEDIUM","en",true);
+ }
+ // ---------------------------------------------------------------- announcements to staff (StaffAnnouncements)
+ private static final String ANNOUNCEMENT="ANNOUNCEMENT";
+ /** One message holds this many characters of an announcement; a longer one goes out in numbered parts, so nobody receives half a text. */
+ private static final int PART=1900;
+ /** Which jobs a group stands for until the hospital chooses others in the alert-cover setting, under the role STAFF_ and the code of the group. */
+ private static final Map<String,List<String>> DEFAULT_AUDIENCE_JOBS=Map.of(
+  "OPD",List.of("JOB_RECEPTIONIST","JOB_TRIAGE_NURSE","JOB_NURSE","JOB_DOCTOR","JOB_SPECIALIST_DOCTOR"),
+  "ED",List.of("JOB_TRIAGE_NURSE","JOB_NURSE","JOB_DOCTOR"),
+  "WRD",List.of("JOB_WARD_MANAGER","JOB_NURSE","JOB_DOCTOR","JOB_SPECIALIST_DOCTOR"),
+  "THR",List.of("JOB_SURGEON","JOB_ANAESTHETIST","JOB_THEATRE_NURSE"),
+  "MAT",List.of("JOB_WARD_MANAGER","JOB_NURSE","JOB_DOCTOR","JOB_SPECIALIST_DOCTOR"),
+  "LAB",List.of("JOB_LABORATORY_MANAGER","JOB_LABORATORY_SCIENTIST","JOB_BLOOD_BANK_SCIENTIST"),
+  "IMG",List.of("JOB_RADIOLOGIST","JOB_RADIOGRAPHER"),
+  "PHA",List.of("JOB_PHARMACIST","JOB_PHARMACY_TECHNICIAN"));
+ @Override public int reach(OperationWorkflow.Actor a,String audience){return store.scoped(a,()->audience(a,audience).size());}
+ @Override public Sent announce(OperationWorkflow.Actor a,String fromModule,UUID commandId,String audience,String title,String body){
+  return announce(a,fromModule,commandId,audience,title,body,"MEDIUM");
+ }
+ @Override public Sent announceUrgently(OperationWorkflow.Actor a,String fromModule,UUID commandId,String audience,String title,String body){
+  return announce(a,fromModule,commandId,audience,title,body,"CRITICAL");
+ }
+ private Sent announce(OperationWorkflow.Actor a,String fromModule,UUID commandId,String audience,String title,String body,String severity){
+  if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");
+  if(body==null||body.isBlank())throw new WorkflowViolation("invalid_body");
+  return store.scoped(a,()->{
+   var people=audience(a,audience);
+   if(people.isEmpty())throw new WorkflowViolation("audience_has_nobody");
+   var parts=parts(body.strip());
+   UUID first=null;
+   for(int i=parts.size();i>=1;i--){
+    // Written last to first, so the first part is the newest and stands on top of the inbox.
+    String mark=parts.size()==1?"":" ("+i+"/"+parts.size()+")";
+    UUID command=i==1?commandId:UUID.nameUUIDFromBytes((commandId+"|part|"+i).getBytes(StandardCharsets.UTF_8));
+    first=message(a,"module:"+fromModule,command,"role:"+ANNOUNCEMENT,DecisionNotices.cut(title,200-mark.length())+mark,parts.get(i-1),severity,"en",true).id();
+    putInInboxes(a,first,people);
+   }
+   return new Sent(first,people.size());
+  });
+ }
+ /**
+  * Delivers at once instead of through the dispatcher: the audience is who works here at the moment of sending, and the inbox is the delivery. There is
+  * no acknowledgement deadline, so an announcement somebody did not open is never raised as an unanswered alert.
+  */
+ private void putInInboxes(OperationWorkflow.Actor a,UUID item,List<UUID> people){
+  jdbc.batchUpdate("INSERT INTO medicuria_operations.notification_role_deliveries(cell_id,facility_id,item_id,staff_ref,role_key,route_version,via) VALUES(?,?,?,?,?,0,'ROLE')",
+   people.stream().map(p->new Object[]{a.cell(),a.facility(),item,p,ANNOUNCEMENT}).toList());
+  Job j=lockJob(a,item,"");
+  jdbc.update("UPDATE medicuria_operations.notification_jobs SET sent_at=clock_timestamp(),delivered_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND item_id=?",
+   a.cell(),a.facility(),item);
+  move(a,j,"DELIVERED","M37_DELIVERED_ROLE",null,null,null,UUID.randomUUID().toString());
+ }
+ @Override public Map<UUID,Integer> readBy(OperationWorkflow.Actor a,Collection<UUID> messages){
+  if(messages.isEmpty())return Map.of();
+  Map<UUID,Integer> out=new HashMap<>();
+  store.scoped(a,()->{
+   jdbc.query("SELECT r.item_id,count(*) FROM medicuria_operations.notification_reads r JOIN medicuria_operations.notification_role_deliveries d ON d.cell_id=r.cell_id "+
+    "AND d.facility_id=r.facility_id AND d.item_id=r.item_id AND d.staff_ref=r.actor_id WHERE r.cell_id=? AND r.facility_id=? AND r.item_id=ANY(?::uuid[]) GROUP BY r.item_id",
+    rs->{out.put(rs.getObject(1,UUID.class),rs.getInt(2));},a.cell(),a.facility(),messages.stream().map(UUID::toString).toArray(String[]::new));
+   return Boolean.TRUE;
+  });
+  return out;
+ }
+ private boolean announcedTo(OperationWorkflow.Actor a,UUID item){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries WHERE cell_id=? AND facility_id=? "+
+   "AND item_id=? AND staff_ref=? AND role_key=?)",Boolean.class,a.cell(),a.facility(),item,a.actor(),ANNOUNCEMENT));
+ }
+ /** The people of an audience who can open an inbox now, without the sender. Everybody means whoever holds a job here, or any inbox while the job list was never copied. */
+ private List<UUID> audience(OperationWorkflow.Actor a,String audience){
+  String inbox="SELECT DISTINCT g.actor_id FROM medicuria_operations.workforce_grants g WHERE g.cell_id=? AND g.facility_id=? AND g.active AND g.valid_until>clock_timestamp() "+
+   "AND g.permissions && ARRAY['m37:inbox','m37:acknowledge']::text[] AND g.actor_id<>?";
+  String holder=" AND EXISTS(SELECT 1 FROM medicuria_operations.staff_job_holders h WHERE h.cell_id=g.cell_id AND h.facility_id=g.facility_id AND h.actor_id=g.actor_id "+
+   "AND h.active AND h.ends_at>clock_timestamp()";
+  if(!ALL_STAFF.equals(audience))
+   return jdbc.queryForList(inbox+holder+" AND h.profile_code=ANY(string_to_array(?,','))) ORDER BY g.actor_id",UUID.class,a.cell(),a.facility(),a.actor(),String.join(",",audienceJobs(a,audience)));
+  boolean known=Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.staff_job_holders WHERE cell_id=? AND facility_id=?)",Boolean.class,a.cell(),a.facility()));
+  return jdbc.queryForList(inbox+(known?holder+")":"")+" ORDER BY g.actor_id",UUID.class,a.cell(),a.facility(),a.actor());
+ }
+ private List<String> audienceJobs(OperationWorkflow.Actor a,String audience){
+  var chosen=allRoleJobs(a).get("STAFF_"+audience);
+  return chosen!=null?chosen:DEFAULT_AUDIENCE_JOBS.getOrDefault(audience,List.of());
+ }
+ /** Cuts a long text at a space or a line end where there is one in the last part of the piece. */
+ static List<String> parts(String body){
+  var out=new ArrayList<String>();String rest=body;
+  while(rest.length()>PART){
+   int at=Math.max(rest.lastIndexOf(' ',PART),rest.lastIndexOf('\n',PART));
+   if(at<PART/2)at=Character.isHighSurrogate(rest.charAt(PART-1))?PART-1:PART;
+   out.add(rest.substring(0,at).strip());rest=rest.substring(at).strip();
+  }
+  if(!rest.isEmpty())out.add(rest);
+  return out;
  }
  /**
   * Creates an internal message. The alert addresses are replaced here by the role the hospital chose. The body stays in the message: the

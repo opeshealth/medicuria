@@ -70,6 +70,7 @@ async function open(deps: HereDeps, c: MedicuriaConfig): Promise<Found & { walk:
   return { ends, oidc, pkce, walk };
 }
 
+/** Signs in inside the app: the same steps as the hospital's sign-in page, without opening it. */
 export async function signInHere(deps: HereDeps, i: { staffId: string; secret: string; method: Method; language: 'en' | 'fr'; job?: string }, c: MedicuriaConfig = MEDICURIA): Promise<Here> {
   const { ends, oidc, pkce, walk } = await open(deps, c);
 

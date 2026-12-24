@@ -24,7 +24,10 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 @Configuration(proxyBeanMethods=false)
 public class BillingLedgerConfig{
  /** Optional deployment hook returning a platform-issued bearer token for the M19 ledger service principal. */
- @FunctionalInterface public interface BillingLedgerBearer extends Supplier<String>{}
+ @FunctionalInterface public interface BillingLedgerBearer extends Supplier<String>{
+  /** A token for work outside any request, such as a share that is tried again; the default is the one of the request. */
+  default String forFacility(java.util.UUID facility){return get();}
+ }
 
  /**
   * Picks the way to billing. Without a base address the service still starts, but every call to billing is refused. A bearer supplied by a relay is used

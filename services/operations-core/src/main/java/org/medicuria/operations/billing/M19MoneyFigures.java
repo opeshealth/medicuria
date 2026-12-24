@@ -8,7 +8,7 @@ import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 import org.springframework.stereotype.Component;
 
-/** M19's money figures for the director (revenue, invoiced, owed by insurers), read from M19's own tables only. Read-only. */
+/** M19's money figures for the director (revenue, invoiced, deposits, insurers, money paid back, supplier bills to pay), read from M19's own tables only. Read-only. */
 @Component
 public class M19MoneyFigures implements MoneyFigures {
  private final BillingCore core;
@@ -21,10 +21,26 @@ public class M19MoneyFigures implements MoneyFigures {
    "WITH c AS (SELECT code,minor_digits FROM medicuria_operations.m19_currencies WHERE cell_id=? AND facility_id=? AND status='ACTIVE'),"+
    " p AS (SELECT currency,sum(amount_minor) s FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND status='CONFIRMED' AND resolved_at>=? AND resolved_at<? GROUP BY currency),"+
    " i AS (SELECT currency,sum(total_minor) s FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND status IN('ISSUED','SETTLED') AND issued_at>=? AND issued_at<? GROUP BY currency),"+
-   " o AS (SELECT currency,sum(payer_allocated_minor-payer_settled_minor) s FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND status='ISSUED' GROUP BY currency) "+
-   "SELECT btrim(c.code) AS currency,c.minor_digits AS \"minorDigits\",COALESCE(p.s,0) AS \"revenueMinor\",COALESCE(i.s,0) AS \"invoicedMinor\",COALESCE(o.s,0) AS \"owedByInsurersMinor\" "+
-   "FROM c LEFT JOIN p ON p.currency=c.code LEFT JOIN i ON i.currency=c.code LEFT JOIN o ON o.currency=c.code ORDER BY c.code",
-   a.cell(),a.facility(),a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),a.cell(),a.facility()));
+   " o AS (SELECT currency,sum(payer_allocated_minor-payer_settled_minor) s FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND status='ISSUED' GROUP BY currency),"+
+   // Beside revenue, never inside it: the same records as byMethod, so the two answers always agree.
+   " d AS (SELECT currency,sum(amount_minor) s FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND issued_at>=? AND issued_at<? GROUP BY currency),"+
+   " n AS (SELECT currency,sum(amount_minor) s FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND closed_at>=? AND closed_at<? GROUP BY currency),"+
+   " b AS (SELECT currency,sum(amount_minor) s FROM (SELECT currency,amount_minor FROM medicuria_operations.m19_refunds WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND settled_at>=? AND settled_at<? "+
+   "UNION ALL SELECT currency,amount_minor FROM medicuria_operations.m19_deposit_refunds WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND settled_at>=? AND settled_at<?) r GROUP BY currency) "+
+   "SELECT btrim(c.code) AS currency,c.minor_digits AS \"minorDigits\",COALESCE(p.s,0) AS \"revenueMinor\",COALESCE(i.s,0) AS \"invoicedMinor\",COALESCE(o.s,0) AS \"owedByInsurersMinor\","+
+   "COALESCE(d.s,0)::bigint AS \"depositsMinor\",COALESCE(n.s,0)::bigint AS \"insurersPaidMinor\",COALESCE(b.s,0)::bigint AS \"paidBackMinor\" "+
+   "FROM c LEFT JOIN p ON p.currency=c.code LEFT JOIN i ON i.currency=c.code LEFT JOIN o ON o.currency=c.code LEFT JOIN d ON d.currency=c.code LEFT JOIN n ON n.currency=c.code LEFT JOIN b ON b.currency=c.code ORDER BY c.code",
+   a.cell(),a.facility(),a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),a.cell(),a.facility(),
+   a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),
+   a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to)));
+ }
+
+ @Override public List<Map<String,Object>> supplierBillsToPay(OperationWorkflow.Actor a){
+  if(!a.permissions().contains("gov:read"))a.require("m19:read");
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT btrim(c.code) AS currency,c.minor_digits AS \"minorDigits\",COALESCE(sum(e.net_minor+e.tax_minor),0)::bigint AS \"toPayMinor\",count(e.expense_id) AS bills,"+
+   "COALESCE(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.due_date<clock_timestamp()),0)::bigint AS \"overdueMinor\",count(e.expense_id) FILTER(WHERE e.due_date<clock_timestamp()) AS \"overdueBills\" "+
+   "FROM medicuria_operations.m19_currencies c LEFT JOIN medicuria_operations.m19_expenses e ON e.cell_id=c.cell_id AND e.facility_id=c.facility_id AND e.currency=c.code AND e.status='APPROVED' "+
+   "WHERE c.cell_id=? AND c.facility_id=? AND c.status='ACTIVE' GROUP BY c.code,c.minor_digits ORDER BY c.code",a.cell(),a.facility()));
  }
 
  @Override public Map<String,Object> byMethod(OperationWorkflow.Actor a,Instant from,Instant to){

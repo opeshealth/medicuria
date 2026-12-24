@@ -7,7 +7,7 @@
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {specOf} from "./spec-lookup";
 import {short,str} from "./connect-util";
-import type {ActFn,ActResult,Connector,Input,ReadResult,RegRow} from "./types";
+import type {ActFn,ActResult,Bi,Connector,Extra,Input,ReadResult,RegRow} from "./types";
 
 export type CaseAnswer={ok:true;data:unknown}|{ok:false;error:string;status:number};
 export type CaseIO={
@@ -37,20 +37,32 @@ export function amountOf(input:Input,field:string|undefined):{amountMinor:number
  const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits??0;
  return {amountMinor:Math.round(n*10**digits),currency};
 }
+/** The cases are read a hundred at a time, newest first. */
+const CUT=100;
+const HALF:Bi={en:"Part of this list could not be read. Records may be missing.",fr:"Une partie de cette liste n’a pas pu être lue. Des dossiers peuvent manquer."};
+const NEWEST:Bi={en:"Only the newest "+CUT+" records are shown.",fr:"Seuls les "+CUT+" dossiers les plus récents sont affichés."};
 const done=(r:CaseAnswer):ActResult=>r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 /**
  * A register joined to its cases. The service's own rows and steps stay as they were; the cases are added to the list, creation makes a case
  * (unless the service creates the record itself), and a drawn step on a case is sent to the case. A drawn step on a service record that the
  * service does not offer answers "use the working screen" instead of changing anything.
  */
-export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountField?:string;patient?:(input:Input)=>string|null;keepCreate?:boolean}):Connector{
+export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountField?:string;patient?:(input:Input)=>string|null;keepCreate?:boolean;
+ /** More about a case, from the records it is joined to. */
+ facts?:(row:RegRow)=>Promise<Extra>;
+ /** The note of a step whose form has fields of its own. */
+ note?:(step:string,input:Input)=>string|null;
+ /** What the step sends besides its note, or why it cannot be sent. */
+ more?:(step:string,input:Input)=>Record<string,unknown>|{error:string}}):Connector{
  const found=specOf(screen);
  const stepIds=found?found.screen.acts.map(a=>a.id):[];
  const act:Record<string,ActFn>={};
  for(const id of stepIds){
   const own=conn.act?.[id];
   act[id]=async(row,input,ctx)=>{
-   if(isCase(row))return done(await io.step(row.key,{expectedVersion:row.version,step:id,note:str(input.why).trim()||null,...(str(input.unpaidWhy).trim()?{paymentOverrideReason:str(input.unpaidWhy).trim()}:{})}));
+   const more=isCase(row)?opts?.more?.(id,input)??{}:{};
+   if("error" in more)return {ok:false,error:String(more.error),status:400};
+   if(isCase(row))return done(await io.step(row.key,{expectedVersion:row.version,step:id,note:opts?.note?.(id,input)??(str(input.why).trim()||null),...(str(input.unpaidWhy).trim()?{paymentOverrideReason:str(input.unpaidWhy).trim()}:{}),...more}));
    if(own)return own(row,input,ctx);
    return {ok:false,error:"use_working_screen",status:409};
   };
@@ -66,16 +78,23 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
  const read=async():Promise<ReadResult>=>{
   const [base,cases]=await Promise.all([conn.read?conn.read():Promise.resolve(null),io.list(screen)]);
   const caseRows=cases.ok&&Array.isArray(cases.data)?(cases.data as Rec[]).map(caseRow):null;
-  if(base&&base.phase==="ready")return {...base,rows:[...(caseRows??[]),...base.rows]};
-  if(caseRows)return {phase:"ready",rows:caseRows,ctx:undefined};
+  const cut=caseRows&&caseRows.length>=CUT?NEWEST:undefined;
+  if(base&&base.phase==="ready")return {...base,rows:[...(caseRows??[]),...base.rows],warn:base.warn??(caseRows?cut:HALF)};
+  // A list this person may not read is no fault: only one that failed is announced.
+  if(caseRows)return {phase:"ready",rows:caseRows,ctx:undefined,warn:base?.phase==="unavailable"?HALF:cut};
   return base??{phase:"unavailable"};
  };
  const detail=async(row:RegRow)=>{
   if(!isCase(row))return conn.detail?conn.detail(row):null;
-  const r=await io.steps(row.key);
-  if(!r.ok||!Array.isArray(r.data))return null;
-  return {log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:str(s.actor_id)?short(s.actor_id):undefined,
-   what:{en:str(s.from_status)+" → "+str(s.to_status),fr:str(s.from_status)+" → "+str(s.to_status)},note:str(s.note)||undefined}))};
+  const [r,extra]=await Promise.all([io.steps(row.key),opts?.facts?.(row)]);
+  if(!r.ok||!Array.isArray(r.data))return extra?{extra}:null;
+  // The step's own words and the state it led to, as the drawing writes them.
+  const what=(s:Rec):Bi=>{
+   const act=found?.screen.acts.find(a=>a.id===str(s.step))?.l,to=found?.spec.states[str(s.to_status)]?.l;
+   const say=(l:"en"|"fr")=>[act?.[l],str(s.from_status)===str(s.to_status)&&act?"":to?.[l]].filter(Boolean).join(" → ");
+   return {en:say("en"),fr:say("fr")};
+  };
+  return {extra,log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:str(s.actor_id)?short(s.actor_id):undefined,what:what(s),note:str(s.note)||undefined}))};
  };
  return {...conn,read,act,create,detail};
 }

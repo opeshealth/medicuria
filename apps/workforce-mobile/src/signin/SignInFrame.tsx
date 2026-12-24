@@ -20,6 +20,7 @@ export function useFrame() {
   return { width, height, tablet, short, seal: tablet ? 104 : height < 620 ? 40 : short ? 64 : 88 };
 }
 
+/** The dark-blue frame of the sign-in and lock pages. */
 export function SignInFrame({ head, children, foot }: { /** Under the hospital's name, on the dark blue. */ head?: React.ReactNode; children: React.ReactNode; foot?: React.ReactNode }) {
   const { palette } = useA11y();
   const insets = useSafeAreaInsets();

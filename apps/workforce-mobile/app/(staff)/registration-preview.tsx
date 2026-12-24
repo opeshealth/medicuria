@@ -8,7 +8,7 @@ import { Pressable, View } from 'react-native';
 import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, radius, space } from '../../src/theme';
-import { KHeading, KMessage, KPanel, KScreen, useKit } from '../../src/g7/kit';
+import { KHeading, KMessage, KPanel, KScreen, useKit } from '../../src/console/kit';
 import { duplicateStatus } from '../../../../packages/ux-core/src/registration-duplicate-status.ts';
 import { registrationActionPresentation } from '../../../../packages/ux-core/src/registration-accessible-actions.ts';
 import { intakeA11ySummary } from '../../../../packages/ux-core/src/registration-a11y-summary.ts';

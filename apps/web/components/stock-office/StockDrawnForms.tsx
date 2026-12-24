@@ -15,7 +15,7 @@ import {STOCK_FORMS,type DrawnForm} from "./stock-forms-generated";
 import {StockStepButton} from "./StockStepActions";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
-import {RECORD_FORMS,wireFor,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
+import {FORM_FIELDS,RECORD_FORMS,wireFor,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
 import {OPTION_SOURCES,toOptions,type Opt} from "./stock-form-options";
 import {listRows} from "./stock-lists";
 import {STOCK_CLASSES,supplierOmit,supplierStatusStep} from "./stock-lifecycle";
@@ -56,14 +56,16 @@ export function useSourceOptions(sources:string[],withRetired=false):Record<stri
  return opts;
 }
 /** One drawn form of the stock office, sent as stock-form-wiring.ts says. The version of the record is read just before a step is sent. */
-function Dialog({form,page,lang,refText,row,onClose,onSaved,title}:{title?:string;form:DrawnForm;page:string;lang:Lang;refText:string;row?:WireRow;onClose:()=>void;onSaved?:()=>void}){
+function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{title?:string;form:DrawnForm;page:string;lang:Lang;refText:string;row?:WireRow;onClose:()=>void;onSaved?:()=>void}){
+ const extra=FORM_FIELDS[page+"/"+drawnForm.id];
+ const form=extra?{...drawnForm,fields:(extra.replace??[...(extra.first??[]),...drawnForm.fields]) as DrawnForm["fields"]}:drawnForm;
  const currency=useCurrencyCode();
  /** One command id per opened dialog: a retry after a lost reply is recognised by the service, never recorded twice. */
  const [commandId]=useState(uuidV4);
  const wire=wireFor(page,form.id);const wid=wire?wireId(wire,row):null;
  const fr=lang==="fr";const fill=(s:string)=>s.replace(/\{ref\}/g,refText).replace(/\{currency\}/g,currency||"");
  const rules=page==="settings"&&form.id==="rules";
- const loaded=useSourceOptions(wire&&wid!==null?form.fields.flatMap(f=>f.source?[String(f.source)]:[]):[],form.id==="urgissue");
+ const loaded=useSourceOptions(wire&&wid!==null?form.fields.flatMap(f=>f.source?[String(f.source)]:[]):[]);
  /** New item: the class comes from the fixed list the service accepts; an item of the same name asks for one more tick. */
  const newItem=page==="items"&&form.id==="newitem";const [sameName,setSameName]=useState(false);
  /** Staff appear by name from the HR staff directory; the grant reference stays when the directory cannot be read. */
@@ -88,7 +90,7 @@ function Dialog({form,page,lang,refText,row,onClose,onSaved,title}:{title?:strin
  const why=fr?"ce formulaire ne peut pas encore être enregistré"+(sources.length?" ; listes non lues : "+sources.map(s=>SOURCE[s][1]).join(", "):"")+"."
   :"this form cannot be saved yet"+(sources.length?"; lists not read: "+sources.map(s=>SOURCE[s][0]).join(", "):"")+".";
  /** The drawn line under the pop-up's title, then any note among the fields. */
- const notes=[fr?form.introFr??form.intro:form.intro,...form.fields.filter(f=>f.type==="note").map(f=>fill(fr?f.fr:f.en))].filter(Boolean);
+ const notes=[fr?form.introFr??form.intro:form.intro,extra?.note?.[fr?1:0],...form.fields.filter(f=>f.type==="note").map(f=>fill(fr?f.fr:f.en))].filter(Boolean);
  const okWord=form.ok?(fr?form.ok[1]:form.ok[0]):(fr?"Enregistrer":"Save");
  if(rules){
   /** Change rules writes the hospital's facility settings (M22/M21), only the values changed, each with its current version; the service audits each. */
@@ -112,7 +114,9 @@ function Dialog({form,page,lang,refText,row,onClose,onSaved,title}:{title?:strin
     const labels=Object.fromEntries(fields.filter(f=>f.options).map(f=>["$label:"+f.name,f.options!.find(o=>o[0]===v[f.name])?.[1]??""]));
     const req=wireRequest(wire,wid,{...v,...labels,"$currency":currency||""},row??{},commandId,version);
     if(typeof req==="string")return wireSay(req,fr);
-    await call(req.path,{method:"POST",body:req.body});onSaved?.();onClose();return null;
+    const left=wire.after?.(await call<WireRow>(req.path,{method:"POST",body:req.body}));
+    // Something is still to be done: the form stays open to say so. Pressing again repeats the same command, which the service recognises.
+    onSaved?.();if(left)return left[fr?1:0];onClose();return null;
    }catch(e){if(newItem&&e instanceof OperationsError&&e.message==="item_name_exists")setSameName(true);return wireSay(e instanceof OperationsError?e.message:"operations_unavailable",fr);}
   };
   return <Dw7><FormDialog lang={lang} title={title??fill(fr?form.fr:form.en)} intro={notes.join(" ")||undefined} fields={fields} ok={okWord} close={fr?"Fermer":"Close"} onSubmit={submit} onClose={onClose}/></Dw7>;
@@ -136,7 +140,11 @@ const WIRE_MSG:Record<string,[string,string]>={confirm_required:["Tick the box t
  change_waiting_confirmation:["A change already waits for another person.","Une modification attend déjà une autre personne."],
  m22_medication_item_refused:["Medicines belong to the pharmacy.","Les médicaments relèvent de la pharmacie."],
  currency_missing:["The hospital currency is not set in the hospital profile. Nothing was saved.","La devise de l’hôpital n’est pas définie dans le profil. Rien n’a été enregistré."],
- not_found:["Not found.","Introuvable."],subject_required:["Pick the record from the list.","Choisissez l’élément dans la liste."],
+ not_found:["Not found.","Introuvable."],stock_lot_not_found:["This batch is no longer in this bin.","Ce lot n’est plus dans ce casier."],stock_not_released:["This item is not in use for stock work.","Cet article n’est pas ouvert aux mouvements de stock."],
+ stock_balance_not_found:["This batch is no longer in this bin.","Ce lot n’est plus dans ce casier."],
+ insufficient_available_stock:["There is not that much of this batch in stock.","Il n’y a pas autant de ce lot en stock."],
+ invalid_stock_form:["Some details are not valid. Check the quantity and the department.","Des informations ne sont pas valides. Vérifiez la quantité et le département."],
+ recall_already_open:["This batch is already held.","Ce lot est déjà bloqué."],subject_required:["Pick the record from the list.","Choisissez l’élément dans la liste."],
  witness_required:["Pick the witness from the staff list.","Choisissez le témoin dans la liste du personnel."],witness_not_staff:["The witness must be staff of this facility.","Le témoin doit faire partie du personnel de cet établissement."],
  fields_required:["Fill in the required fields.","Renseignez les champs obligatoires."],select_row_first:["Select a row in the list first.","Sélectionnez d’abord une ligne de la liste."],operations_unavailable:["The service could not be reached. Nothing was saved.","Le service est injoignable. Rien n’a été enregistré."]};
 const wireSay=(c:string,fr:boolean)=>{const m=WIRE_MSG[c];return m?(fr?m[1]:m[0]):(fr?"Refusé : ":"Refused: ")+c;};

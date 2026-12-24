@@ -1,3 +1,4 @@
+/** The drawn pages that every desk has. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, hospital, ctx, KEY } from './bench.mjs';
@@ -352,7 +353,8 @@ test('a report is asked for, and only a finished one can be opened', async () =>
   assert.deepEqual(rows.map((r) => see.when(r)), [false, true, false]);
   assert.deepEqual((await see.load(ctx('director'), rows[1])).lines, [['Visits · 2026-12', '12']]);
   await send(make, { 0: '01/12/2026', 1: '23/12/2026' }, rows[2]);
-  assert.deepEqual([calls.at(-1).body, calls.at(-1).key], [{ periodStart: '2026-12-01', periodEnd: '2026-12-23' }, KEY]);
+  const asked = calls.find((c) => c.method === 'POST');
+  assert.deepEqual([asked.body, asked.key], [{ periodStart: '2026-12-01', periodEnd: '2026-12-23' }, KEY]);
   assert.equal(make.check({ 0: '01/11/2026', 1: '23/12/2026' }, ctx('director'), rows[2]).length, 1);
 });
 test('a read the job has no right to is not made, and the rest of the page stays', async () => {

@@ -19,14 +19,16 @@ import styles from "./people.module.css";
 /** What was really saved, one line per part; a part that waits is marked as waiting. */
 export function OutcomeNotes({lines}:{lines:OutcomeLine[]}){return <>{lines.map(l=><DwNote key={l.text} tone={l.tone}>{l.text}</DwNote>)}</>;}
 
+/** The last word is taken as the family name; the person who enters it sees both boxes and corrects them. */
+export const namesOf=(full:string)=>{const w=full.trim().split(/\s+/).filter(Boolean);return {given:w.slice(0,-1).join(" "),family:w.at(-1)??""};};
 type Saved={id:string;version:number;name:string;number:string};
 type Existing={id:string;version:number;name:string;number:string;status:string;departmentId:string};
 /** "Add staff member" (no `person`), or "Department and role" of somebody already on file. */
-export function DepartmentRoleDialog({person,onClose,onSaved}:{person?:Existing;onClose:()=>void;onSaved:()=>void}){
+export function DepartmentRoleDialog({person,candidate,onClose,onSaved}:{person?:Existing;/** the full name of an accepted candidate */candidate?:string;onClose:()=>void;onSaved:()=>void}){
  const {lang,t,say}=usePeople();
  const ref=useRef<HTMLDialogElement>(null);
  const lists=useDepartmentLists();
- const [who,setWho]=useState({given:"",family:"",hire:facilityToday(),cls:"STANDARD",number:""});
+ const [who,setWho]=useState({...namesOf(candidate??""),hire:facilityToday(),cls:"STANDARD",number:""});
  const [choice,setChoice]=useState<DepartmentChoice>({...NO_CHOICE,departmentId:person?.departmentId??""});
  const [saved,setSaved]=useState<Saved|null>(null);
  const [failure,setFailure]=useState<Failure|null>(null);const [busy,setBusy]=useState(false);

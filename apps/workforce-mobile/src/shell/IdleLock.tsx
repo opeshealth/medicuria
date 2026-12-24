@@ -1,9 +1,10 @@
+/** Locks the app after some minutes without a touch. */
 import React, { useCallback, useEffect, useRef } from 'react';
 import { AppState, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { useSession } from './session';
 import { isLocked, setLocked } from './locked';
-import { getLockMinutes } from '../g9/prefs';
+import { getLockMinutes } from '../profile/prefs';
 
 
 /**
@@ -31,7 +32,7 @@ export function IdleLock({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!active) return;
     last.current = Date.now();
-    // Timeout is the G9 profile preference (mobile/src/g9/prefs.ts); 0 disables the screen saver.
+    // Timeout is the choice on the profile page (mobile/src/profile/prefs.ts); 0 disables the screen saver.
     const check = async () => {
       const minutes = await getLockMinutes().catch(() => 2);
       if (minutes > 0 && Date.now() - last.current >= minutes * 60_000) lock();

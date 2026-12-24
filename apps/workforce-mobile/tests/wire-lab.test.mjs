@@ -365,7 +365,7 @@ test('one command at a time: a double tap sends once, a retry after a lost answe
 });
 
 test('order panel and board: verify and release keep their key after a lost answer', async () => {
-  const g6 = await app('src/g6/api.ts'); let answer = 'no answer';
+  const g6 = await app('src/orders/api.ts'); let answer = 'no answer';
   const routes = { [`GET ${C}/results/${X1}`]: { orderId: O1 }, [`POST ${C}/results/${X1}/verifications`]: () => answer, [`POST ${C}/orders/${O1}/report`]: () => answer };
   for (const send of [g6.verifyResult, g6.releaseResult]) {
     answer = 'no answer'; const calls = hospital(routes);
@@ -376,7 +376,7 @@ test('order panel and board: verify and release keep their key after a lost answ
 });
 
 test('board: validated but the release lost: the next press only releases, with the same key', async () => {
-  const g6 = await app('src/g6/api.ts'); let answer = 'no answer';
+  const g6 = await app('src/orders/api.ts'); let answer = 'no answer';
   const calls = hospital({ [`GET ${C}/results/${X1}`]: { orderId: O1 }, [`POST ${C}/results/${X1}/verifications`]: [201, { id: 'x' }], [`POST ${C}/orders/${O1}/report`]: () => answer });
   await assert.rejects(g6.verifyAndReleaseResult(X1)); answer = [201, { id: 'x' }];
   await g6.verifyAndReleaseResult(X1);
@@ -394,7 +394,7 @@ test('sent out: an answer that does not match goes back to "Sent", with the reas
 });
 
 test('chart: diagnoses or notes that could not be read are told, never shown as none', async () => {
-  const { getChart } = await app('src/g8/api.ts');
+  const { getChart } = await app('src/doctor/api.ts');
   const visit = { encounterId: S1, patientId: P1, stage: 'IN_CONSULTATION', updatedAt: NOW_ISO };
   const real = globalThis.fetch;
   const answers = (dx, notes) => { globalThis.fetch = async (url, init) => { const u = String(url); const [status, body] = /diagnoses/.test(u) ? dx : /note-index/.test(u) ? notes : /worklist/.test(u) ? [200, { items: [visit], encounters: [visit] }] : [404, {}]; return { ok: status < 400, status, text: async () => JSON.stringify(body) }; }; };
@@ -415,7 +415,6 @@ const may = (needs, job) => needs.some((x) => x.split('+').every((r) => held(job
 test('every page and every working button says which right opens it', () => {
   const without = [];
   for (const [id, w] of Object.entries(SCREENS)) {
-    if (id === 'pharmacist:w-settings') continue; // no list and no button there
     if (!w.needs?.length) without.push(id);
     for (const [k, a] of [...Object.entries(w.actions ?? {}), ...Object.entries(w.rowActions ?? {})]) if (a.kind !== 'missing' && !a.needs?.length) without.push(`${id} · ${k}`);
   }

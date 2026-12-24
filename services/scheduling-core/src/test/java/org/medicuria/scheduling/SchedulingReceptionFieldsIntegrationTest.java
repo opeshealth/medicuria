@@ -104,6 +104,29 @@ class SchedulingReceptionFieldsIntegrationTest{
   assertEquals("Outpatients 2",items(window).get(0).get("location"));
  }
 
+ /** The desk sees the nearest slots first and all of them, however many later ones are published. */
+ @Test void slotsOfAWindowAreReadEarliestFirstWithACursor(){
+  UUID res=resource("Outpatients 5");
+  UUID far=slot(res,20L*86400),third=slot(res,10800),first=slot(res,3600),second=slot(res,7200),outside=slot(res,40L*86400);
+  var reader=actor("m02:read");
+  Instant from=Instant.now(),to=from.plusSeconds(30L*86400);
+  var mine=List.of(first.toString(),second.toString(),third.toString(),far.toString());
+  List<String> seen=new ArrayList<>();String cursor=null;
+  do{
+   var part=store.slotRange(reader,from,to,2,cursor);
+   for(var row:items(part)){seen.add(row.get("id").toString());assertTrue(row.containsKey("resource_code")&&row.containsKey("practitionerId"),"same columns as the page");}
+   assertTrue(((Number)part.get("total")).longValue()>=4);
+   cursor=(String)part.get("nextCursor");
+  }while(cursor!=null);
+  assertEquals(mine,seen.stream().filter(mine::contains).toList());
+  assertFalse(seen.contains(outside.toString()));
+  assertEquals(seen.size(),new HashSet<>(seen).size(),"no slot is listed twice");
+  code("invalid_window",()->store.slotRange(reader,from,from.plusSeconds(33L*86400),25,null));
+  code("invalid_window",()->store.slotRange(reader,to,from,25,null));
+  code("invalid_cursor",()->store.slotRange(reader,from,to,25,"bm90LWEtcmVhbC1jdXJzb3I"));
+  code("permission_denied",()->store.slotRange(actor("m02:book"),from,to,25,null));
+ }
+
  @Test void reasonAndLocationBoundsAreChecked(){
   UUID res=resource(null);
   code("invalid_booking",()->store.book(actor("m02:book"),key(),new Booking(PATIENT,proof(PATIENT),slot(res,3600),null,null,"x")));

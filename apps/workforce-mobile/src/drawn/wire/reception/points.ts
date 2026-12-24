@@ -4,6 +4,7 @@ import type { Bi } from '../../spec';
 import type { Ctx, FormWire, ScreenWire, Values, WireField, WireRow } from '../types';
 import { join, stepKey } from '../util';
 import { missing, once, optional, pick, refuse, RIGHT } from './common';
+import { printSheet } from './papers';
 import { readDay } from './queue';
 
 const P = 'triage/consultation-points', C = 'triage/queue-calls/points';
@@ -83,14 +84,13 @@ const open = (active: boolean, title: Bi, done: Bi): FormWire & { when: (r: Wire
   async submit({ row, key, ctx }) { const p = raw(row).point; await update(ctx, p, { ...same(p), active }, key); return { kind: 'sent', message: done }; },
 });
 const inList = missing('Open the point in the list first.|Ouvrez d’abord le point dans la liste.');
-const paper = missing('The poster and the door card carry the point’s QR code. They are printed from the hospital computer.|L’affiche et la carte de porte portent le code QR du point. Elles s’impriment depuis l’ordinateur de l’hôpital.');
 export const HARM: WireField = { l: 'Was anyone hurt?|Quelqu’un a-t-il été blessé ?', ty: 'select', req: true, o: ['No harm|Aucun dommage', 'Minor|Léger', 'Moderate|Modéré', 'Severe|Grave', 'Death|Décès'] };
 export const harmCode = (v: string) => v.toUpperCase().replace(/ /g, '_');
 
 export const checkInPoints: ScreenWire = {
   needs: RIGHT.arrivals,
   list: { load, empty: 'No check-in point yet.|Aucun point d’enregistrement pour l’instant.' },
-  actions: { 'New point': add, 'Edit point': inList, 'Close point': inList, 'Print poster': paper, 'Print door card': paper },
+  actions: { 'New point': add, 'Edit point': inList, 'Close point': inList, 'Print poster': printSheet('poster'), 'Print door card': printSheet('card') },
   rowActions: {
     'Edit point|Modifier': edit,
     'Close point|Fermer': open(false, 'Close check-in point|Fermer le point', 'Check-in point closed.|Point fermé.'),

@@ -1,3 +1,4 @@
+/** The first page: the sign-in form, or the person's own home when they are still signed in. */
 import React, { useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { getToken } from '../src/api/client';

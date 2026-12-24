@@ -9,6 +9,8 @@ const STATUS:Record<string,[string,string]>={
 };
 /** "GENERAL_MEDICINE" -> "General medicine". Configured codes carry no separate label. */
 export function humanize(value:unknown):string{
+ // A released document arrives as "m31-document:<number>"; the number means nothing to a patient, and the word is the same in both languages.
+ if(/^m31-document:/.test(String(value??"")))return "Document";
  const words=String(value??"").replaceAll("_"," ").trim().toLowerCase();
  return words?words.charAt(0).toUpperCase()+words.slice(1):"—";
 }

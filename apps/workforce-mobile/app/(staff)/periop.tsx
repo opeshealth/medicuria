@@ -1,3 +1,4 @@
+/** Operations going on now. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';

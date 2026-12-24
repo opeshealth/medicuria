@@ -19,6 +19,10 @@ Takes diet orders, checks them against allergies and fasting, plans meals, and r
 - The kitchen plans the meals and prepares trays. A tray that meets an allergy or a fasting period is blocked.
 - The tray is delivered and confirmed. It can be returned after delivery, with a reason.
 - A move to another bed or a new fasting period asks for a review.
+- After the kitchen has cooked, the dietitian allows the meals to leave; the kitchen then loads one tray for each patient. A patient who comes after the plan was made is added with "Add late patients" until the meals are cooked.
+- A wrong tray is replaced in one step: it goes back and a new tray is loaded for the same meal, after a new diet and allergy check.
+- A name corrected at reception is sent to the kitchen at once.
+- For a patient in a bed, the clinical service tells the kitchen twice a day that the allergy list is unchanged, read from the record at that moment. The age of the list counts from that news (setting "Kitchen accepts the daily allergy news of the ward", on by default). Without news the tray is refused and the page says why. A patient whose allergies nobody recorded stays refused.
 
 ## Screens
 

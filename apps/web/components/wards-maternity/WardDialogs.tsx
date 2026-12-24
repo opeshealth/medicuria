@@ -5,8 +5,9 @@
  * Each opens with the drawing's fields (DrawnKit FormDialog / ConfirmSheet / DualPreview). Handover, stock, action taken, laboratory order and rule proposal save
  * through real services; the others state "Not connected: <reason>"; nothing is invented.
  */
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {nursingCall} from "../../lib/nursing/client";
+import {facilityToday} from "../../lib/facility-profile";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {mayRead} from "../../lib/app-shell/viewer-access";
 import {createRequest,failure,getCatalogue,getRequestUnits} from "../../lib/stock-requests/api";
@@ -19,16 +20,20 @@ import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 type Bi=[string,string];
 const tr=(l:L,x:Bi)=>l==="fr"?x[1]:x[0];
-const WARDS:[string,Bi][]=[["medicine",["Medicine","Médecine"]],["surgery",["Surgery","Chirurgie"]],["paediatrics",["Paediatrics","Pédiatrie"]],["maternity",["Maternity","Maternité"]]];
+/** Where the form lists the wards of this hospital, read when it opens. */
+const WARDS:[string,Bi][]=[];
+type Ward={wardId:string;name:string};
 type F={name:string;label:Bi;type?:FieldSpec["type"];required?:boolean;options?:[string,Bi][]};
 type Spec={title:Bi;ok:Bi;icon:LucideIcon;button:Bi;fields:F[];why:Bi;primary?:boolean;
  /** Saves through a real service; the command id is fixed per open dialog so a retry after a lost reply makes no duplicate. */
- save?:(v:Record<string,string>,commandId:string,l:L,ctx?:WardCtx)=>Promise<string|null>};
+ save?:(v:Record<string,string>,commandId:string,l:L,ctx?:WardCtx,wards?:Ward[])=>Promise<string|null>};
 /** What the page knows about the patient or task the form is about. */
 export type WardCtx={patient?:string;taskId?:string};
 
 /** The note service keeps one line and refuses line breaks: what was written on several lines is joined, never cut. */
 const oneLine=(x:string|undefined)=>(x??"").trim().replace(/\s*[\r\n]+\s*/g," / ").replace(/\t/g," ");
+/** The second command of one form, always the same for the same form: a repeat after a lost answer is not kept twice. */
+const askId=(id:string)=>id.slice(0,24)+"0000000000a1";
 /** Sent when a ward handover was written, so that the open list reads itself again. */
 export const HANDOVER_CHANGED="ward-handover-changed";
 
@@ -53,8 +58,8 @@ export const WARD_DIALOGS={
   // Handovers are saved as nursing handover notes (V515); this line only explains a refused save.
   why:["the handover is saved as a nursing handover note for the ward's nurses.","la transmission est enregistrée comme note de relève pour les infirmiers du service."],
   // V515 handover note to the ward's nurses (POST nursing/handover-notes, nursing_handover:submit or nursing_handover_note:write on the server).
-  save:async(v,commandId,l)=>{
-   const ward=WARDS.find(([k])=>k===v.ward);const text=(ward?tr(l,ward[1])+": ":"")+oneLine(v.text);
+  save:async(v,commandId,l,_ctx,wards)=>{
+   const ward=wards?.find(x=>x.wardId===v.ward);const text=(ward?ward.name+": ":"")+oneLine(v.text);
    if(!oneLine(v.text))return tr(l,["Write the handover first.","Écrivez d’abord la transmission."]);
    if(text.length>1000)return tr(l,["The handover is too long (1000 characters at most). Shorten it or write a second one.","La transmission est trop longue (1000 caractères au plus). Raccourcissez-la ou écrivez-en une seconde."]);
    const r=await nursingCall("POST","handover-notes",{commandId,toRole:"NURSE",body:text});
@@ -65,18 +70,18 @@ export const WARD_DIALOGS={
   fields:[{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},{name:"item",label:["Item","Article"],required:true},{name:"qty",label:["Quantity","Quantité"],type:"number",required:true},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
   why:["ward stock requests are not yet sent to the stock office service from this page.","les demandes de stock du service ne sont pas encore envoyées au magasin depuis cette page."],
   // M22 department request (m22:request and unit membership checked by the server): the ward's request unit, the stock list item named, submitted at once.
-  save:async(v,commandId,l)=>{
+  save:async(v,commandId,l,_ctx,wards)=>{
    const qty=Number(v.qty);if(!Number.isInteger(qty)||qty<1)return tr(l,["Enter a whole quantity.","Saisissez une quantité entière."]);
    const item=(v.item??"").trim();const reason=(v.reason??"").trim();if(!item||!reason)return tr(l,["Fill in every field.","Remplissez tous les champs."]);
    try{
-    const ward=WARDS.find(([k])=>k===v.ward);
+    const ward=wards?.find(x=>x.wardId===v.ward)?.name.trim().toLowerCase();
     const units=(await getRequestUnits()).filter(u=>u.roles.includes("REQUESTER"));
-    const unit=units.find(u=>ward&&[u.en,u.fr,u.unitCode].some(x=>x.toLowerCase().includes(ward[1][0].toLowerCase())||x.toLowerCase().includes(ward[1][1].toLowerCase())))??(units.length===1?units[0]:undefined);
+    const unit=units.find(u=>ward&&[u.en,u.fr,u.unitCode].some(x=>x.toLowerCase().includes(ward)||(x.length>2&&ward.includes(x.toLowerCase()))))??(units.length===1?units[0]:undefined);
     if(!unit)return tr(l,["You may not request stock for this ward.","Vous ne pouvez pas demander de stock pour ce service."]);
     const found=await getCatalogue(item);const low=item.toLowerCase();
     const exact=found.filter(c=>c.title.toLowerCase()===low||c.sku.toLowerCase()===low);const pick=exact.length===1?exact[0]:found.length===1?found[0]:undefined;
     if(!pick)return found.length?tr(l,["Several items match; type the exact name or code from the stock list.","Plusieurs articles correspondent ; saisissez le nom ou le code exact."]):tr(l,["No item of the stock list has this name.","Aucun article de la liste de stock ne porte ce nom."]);
-    await createRequest({unitCode:unit.unitCode,neededBy:new Date().toISOString().slice(0,10),priority:"ROUTINE",reason,lines:[{stockItemId:pick.stockItemId,quantity:qty}],submit:true,commandId});
+    await createRequest({unitCode:unit.unitCode,neededBy:facilityToday()||new Date().toISOString().slice(0,10),priority:"ROUTINE",reason,lines:[{stockItemId:pick.stockItemId,quantity:qty}],submit:true,commandId});
     return null;
    }catch(e){const f=failure(e);return f.kind==="denied"||f.kind==="login"?tr(l,["Your role may not request stock.","Votre rôle ne peut pas demander de stock."]):f.kind==="refused"?tr(l,["The stock office refused the request","Le magasin a refusé la demande"])+" ("+f.code+").":tr(l,["Not sent; try again.","Non envoyée ; réessayez."]);}
   }},
@@ -164,6 +169,9 @@ export const WARD_DIALOGS={
     const r=await postEncounterCommand(who,e,"adt-commands","encounter.request_admission",{reason},sum.revision,commandId);
     if(!r.ok)return r.status===403?tr(l,["Your role may not request an admission.","Votre rôle ne permet pas de demander une admission."]):r.status===409?tr(l,["The visit changed meanwhile; try again.","La visite a changé entre-temps ; réessayez."]):tr(l,["Not sent; try again.","Non envoyé ; réessayez."]);
    }
+   // The ward asked for, kept with the request so that the bed is looked for there (V1163).
+   const asked=await bff("beds","POST","admission-request/"+e,{idempotencyKey:askId(commandId),body:{commandId:askId(commandId),patientId:who,reason:reason.slice(0,500),wardId:v.ward}});
+   if(!asked.ok)return tr(l,["Admission requested, but the ward was not kept with it; try again.","Admission demandée, mais le service n’a pas été enregistré avec elle ; réessayez."]);
    // Stay details (V820): found through the bed, or through the open visit when there is no bed yet, so the reason and doctor are written now.
    const sd=await bff<{revision?:number;details?:{diet:string;allergies:string;resuscitationStatus:string}|null}>("beds","GET","stay-details/"+e);
    if(sd.ok&&typeof sd.data?.revision==="number"){
@@ -197,11 +205,15 @@ export type WardDialogKey=keyof typeof WARD_DIALOGS;
 export function WardFormButton({k,l,ctx}:{k:WardDialogKey;l:L;ctx?:WardCtx}){
  const [open,setOpen]=useState(false);const s:Spec=WARD_DIALOGS[k];const I=s.icon;
  const [cmd,setCmd]=useState("");
+ const asksWard=s.fields.some(f=>f.options===WARDS),[wards,setWards]=useState<Ward[]>([]),[noWards,setNoWards]=useState(false);
+ useEffect(()=>{if(!open||!asksWard)return;let live=true;setNoWards(false);
+  void bff<{wards?:{wardId:string;name?:string;ward?:string}[]}>("beds","GET","occupancy").then(r=>{if(!live)return;const list=r.ok&&Array.isArray(r.data?.wards)?r.data.wards.map(w=>({wardId:w.wardId.toLowerCase(),name:w.name||w.ward||"—"})):[];setWards(list);setNoWards(!list.length);});
+  return()=>{live=false;};},[open,asksWard]);
  return <>
   <button type="button" className={s.primary?"button-primary b":"button-secondary b"} aria-haspopup="dialog" data-ward-form={k} onClick={()=>{setCmd(crypto.randomUUID());setOpen(true);}}><I aria-hidden="true"/>{tr(l,s.button)}</button>
-  {open&&<FormDialog title={tr(l,s.title)} ok={tr(l,s.ok)} close={tr(l,["Close","Fermer"])} lang={l} notConnected={s.save?undefined:tr(l,s.why)} onClose={()=>setOpen(false)}
-   onSubmit={s.save?async v=>{const e=await s.save!(v,cmd,l,ctx);if(e===null)setOpen(false);return e;}:undefined}
-   fields={s.fields.map(f=>({name:f.name,label:tr(l,f.label),type:f.type,required:f.required,options:f.options?.map(([v,b])=>[v,tr(l,b)] as [string,string])}))}/>}
+  {open&&<FormDialog title={tr(l,s.title)} ok={tr(l,s.ok)} close={tr(l,["Close","Fermer"])} lang={l} intro={noWards?tr(l,["The list of wards could not be read. Close and open again.","La liste des services n’a pas pu être lue. Fermez et rouvrez."]):undefined} notConnected={s.save?undefined:tr(l,s.why)} onClose={()=>setOpen(false)}
+   onSubmit={s.save?async v=>{const e=await s.save!(v,cmd,l,ctx,wards);if(e===null)setOpen(false);return e;}:undefined}
+   fields={s.fields.map(f=>({name:f.name,label:tr(l,f.label),type:f.type,required:f.required,options:f.options===WARDS?wards.map(w=>[w.wardId,w.name] as [string,string]):f.options?.map(([v,b])=>[v,tr(l,b)] as [string,string])}))}/>}
  </>;
 }
 

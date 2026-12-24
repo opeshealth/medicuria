@@ -22,8 +22,10 @@ for (const k of ['log', 'info', 'warn', 'error', 'debug']) { const was = console
 
 const [staff, session, client, pin, lock] = [await app('src/medicuria/staffSession.ts'), await app('src/shell/session.ts'), await app('src/api/client.ts'), await app('src/security/pin.ts'), await app('src/shell/locked.ts')];
 const jwt = (o) => `h.${Buffer.from(JSON.stringify(o)).toString('base64url')}.s`;
-const PINS = { 'N-0001': ['493817', 'anna', 'jobdoctor'], 'anna@hospital.test': ['493817', 'anna', 'jobdoctor'], 'N-0002': ['600417', 'bea', 'jobcashier'] };
-let net, person, job, n = 0;
+const PINS = { 'R-0001': ['271828', 'rea', 'hospitalreviewer3'], 'N-0001': ['493817', 'anna', 'jobdoctor'], 'anna@hospital.test': ['493817', 'anna', 'jobdoctor'], 'N-0002': ['600417', 'bea', 'jobcashier'] };
+let net, person, job, n = 0, passes = 'given';
+let left; // the pass on the phone at the moment the hospital is told
+const asks = [], used = new Set(), ended = [];
 globalThis.__step = async (url, init) => {
   if (net === 'down') throw new TypeError('Network request failed');
   const u = new URL(url), say = (status, location, text = '') => ({ status, headers: { get: (h) => (h === 'location' ? location : null) }, text: async () => text });
@@ -39,6 +41,22 @@ globalThis.fetch = async (url, init) => {
   if (net === 'down') throw new TypeError('Network request failed');
   const json = (j) => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) });
   if (url.endsWith('/.well-known/openid-configuration')) return json({ issuer: `${HERE}/oidc`, authorization_endpoint: `${HERE}/oidc/authorize`, token_endpoint: `${HERE}/oidc/token` });
+  const f = url.endsWith('/oidc/token') ? new URLSearchParams(init.body) : null;
+  if (f?.get('grant_type')?.endsWith(':job-switch')) {
+    const from = JSON.parse(Buffer.from(f.get('subject_token').split('.')[1], 'base64url')), to = f.get('job');
+    if (f.get('end')) { left = await readPass(); ended.push(f.get('subject_token')); return passes === 'older' ? { ok: false, status: 400, json: async () => ({ error: 'invalid_grant' }) } : json({ ended: true }); }
+    // A hospital before the change knows no such question; one half updated opens no job.
+    if (passes === 'before') return { ok: false, status: 400, json: async () => ({ error: 'unsupported_grant_type' }) };
+    if (passes === 'half' && to) return { ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) };
+    asks.push(to);
+    const pass = f.get('subject_token');
+    if (to && used.has(pass)) return { ok: false, status: 400, json: async () => ({ error: 'invalid_grant' }) };
+    if (passes === 'no cashier' && to === 'jobcashier') return { ok: false, status: 400, json: async () => ({ error: 'invalid_target' }) };
+    if (!['given', 'no cashier', 'half'].includes(passes) || !from.medicuria_persona?.startsWith('hospitalreviewer')) return { ok: false, status: 403, json: async () => ({ error: 'access_denied' }) };
+    if (to) used.add(pass);
+    return json({ ...(to ? { next_pass: jwt({ aud: 'pass', sub: from.sub, medicuria_persona: from.medicuria_persona, n: ++n }) } : null), access_token: jwt({ iss: `${HERE}/oidc`, aud: to ? 'c' : 'pass', sub: !to || to === from.medicuria_persona ? from.sub : `sub-${to}`, exp: Math.floor(Date.now() / 1000) + 900, medicuria_persona: to ?? from.medicuria_persona, n: ++n }) });
+  }
+  if (f?.get('subject_token') && f.get('audience')) { const from = JSON.parse(Buffer.from(f.get('subject_token').split('.')[1], 'base64url')); return json({ access_token: jwt({ ...from, aud: f.get('audience'), n: ++n }) }); }
   if (url.endsWith('/oidc/token')) return json({ access_token: jwt({ iss: `${HERE}/oidc`, aud: new URLSearchParams(init.body).get('audience') ?? 'c', sub: person, exp: Math.floor(Date.now() / 1000) + 900, medicuria_persona: job, n: ++n }) });
   return json({});
 };
@@ -115,4 +133,102 @@ test('the PIN is never stored or logged, and the PIN of an older version is remo
   assert.equal(stored.has('opes.lock.pin'), false);
   const all = JSON.stringify([...stored]) + logged.join('\n');
   for (const secret of ['493817', '111222']) assert.ok(!all.includes(secret), 'a PIN was kept');
+});
+
+// ---- Switch role: the hospital's reviewer accounts only.
+const role = await app('src/medicuria/switchRole.ts'), { readPass } = await app('src/medicuria/reviewerPass.ts');
+async function reviewer() {
+  passes = 'given'; await session.signOut();
+  assert.deepEqual(await staff.signInHere(typed('R-0001', '271828')), { step: 'done', who: 'new' });
+}
+const at = () => { const s = session.getSession(); return [s.id, s.job, s.desk, s.owner?.id ?? null]; };
+
+test('switch role: a reviewer opens a job and comes back; staff never can', async () => {
+  assert.equal(session.getSession().owner, null); assert.equal(await readPass(), null);
+  await assert.rejects(role.switchRole('nurse'), (e) => e.code === 'no_access');
+  await reviewer();
+  assert.ok(role.SWITCH_JOBS.length > 30 && role.SWITCH_JOBS.every((j) => j.account.startsWith('job')));
+  await assert.rejects(role.switchRole('midwife'), (e) => e.code === 'no_access', 'an account that is no job account is not offered');
+  assert.deepEqual(at(), ['rea', 'hospitalreviewer3', 'admin', 'rea']);
+  assert.equal(await role.switchRole('nurse'), true);
+  assert.deepEqual(at(), ['sub-jobtriagenurse', 'jobtriagenurse', 'nurse', 'rea']);
+  assert.equal(JSON.parse(Buffer.from((await client.getToken()).split('.')[1], 'base64url')).sub, 'sub-jobtriagenurse');
+  assert.equal(await role.switchRole('sonographer'), true);
+  assert.deepEqual(at(), ['sub-jobradiologist', 'jobradiologist', 'sonographer', 'rea']);
+  assert.equal(await role.switchRole(null), true);
+  assert.deepEqual(at(), ['rea', 'hospitalreviewer3', 'admin', 'rea']);
+});
+test('switch role: a refusal or no network leaves the open job as it was', async () => {
+  await reviewer(); await role.switchRole('cashier');
+  const before = at(), token = await client.getToken();
+  passes = 'none'; await assert.rejects(role.switchRole('doctor'), (e) => e.code === 'no_access');
+  net = 'down'; await assert.rejects(role.switchRole('doctor'), (e) => e.code === 'issuer_unavailable');
+  assert.deepEqual(at(), before); assert.equal(await client.getToken(), token);
+  net = 'up'; passes = 'given'; assert.equal(await role.switchRole('doctor'), true, 'the pass is not lost by a refusal');
+});
+test('switch role: the lock page takes the reviewer\'s own PIN and the open job goes on', async () => {
+  await reviewer(); await role.switchRole('cashier'); lock.setLocked(true);
+  assert.equal(await pin.readSignInName('rea'), 'R-0001');
+  assert.equal((await open('493817')).kind, 'failed', 'another person');
+  assert.equal(at()[1], 'jobcashier'); assert.equal(lock.isLocked(), true);
+  assert.deepEqual(await open('271828', 'R-0001'), { kind: 'in' });
+  assert.deepEqual(at(), ['sub-jobcashier', 'jobcashier', 'cashier', 'rea']); assert.equal(lock.isLocked(), false);
+  // The hospital takes the right away: the same PIN then opens the reviewer's own account, and no job.
+  passes = 'none'; lock.setLocked(true);
+  assert.deepEqual(await open('271828', 'R-0001'), { kind: 'in' });
+  assert.deepEqual(at(), ['rea', 'hospitalreviewer3', 'admin', null]);
+});
+test('switch role: the open job is renewed by itself, and sign-out leaves nothing', async () => {
+  await reviewer(); await role.switchRole('doctor');
+  const token = await client.getToken();
+  assert.equal(await role.keepRole(), true); assert.notEqual(await client.getToken(), token); assert.equal(asks.at(-1), 'jobdoctor');
+  passes = 'none'; assert.equal(await role.keepRole(), false); assert.equal(at()[1], 'jobdoctor');
+  await session.signOut();
+  assert.equal(await readPass(), null); assert.equal(await role.keepRole(), false); assert.equal(session.getSession().owner, null);
+});
+test('switch role: a renewal and a switch at the same moment do not lose the pass', async () => {
+  await reviewer(); await role.switchRole('doctor');
+  const [, switched] = await Promise.all([role.keepRole(), role.switchRole('cashier')]);
+  assert.equal(switched, true); assert.equal(at()[1], 'jobcashier');
+  assert.equal(JSON.parse(Buffer.from((await client.getToken()).split('.')[1], 'base64url')).sub, 'sub-jobcashier');
+  assert.equal(await role.switchRole('nurse'), true);
+});
+test('switch role: signing out tells the hospital that the pass is over; a change of job does not', async () => {
+  await reviewer(); ended.length = 0;
+  await role.switchRole('doctor'); await role.switchRole(null);
+  assert.deepEqual(ended, []);
+  const pass = await readPass();
+  await session.signOut();
+  assert.deepEqual(ended, [pass]); assert.equal(left, null, 'gone from the phone before the hospital is told'); assert.equal(await readPass(), null);
+  await session.signOut(); assert.equal(ended.length, 1, 'nothing to end');
+  // The same PIN again on the lock page is a new sign-in: the pass of the one before ends.
+  await reviewer(); ended.length = 0; const first = await readPass(); lock.setLocked(true);
+  assert.deepEqual(await open('271828', 'R-0001'), { kind: 'in' });
+  assert.deepEqual(ended, [first]); assert.notEqual(await readPass(), first); assert.equal(await role.switchRole('nurse'), true);
+});
+test('switch role: when the open job is not given back after the PIN, the new sign-in stays good', async () => {
+  await reviewer(); await role.switchRole('cashier'); const before = await readPass(); ended.length = 0; lock.setLocked(true); passes = 'no cashier';
+  assert.deepEqual(await open('271828', 'R-0001'), { kind: 'in' });
+  assert.deepEqual(at(), ['rea', 'hospitalreviewer3', 'admin', 'rea']);
+  assert.deepEqual(ended, [before], 'only the sign-in before ends'); assert.equal(await role.switchRole('nurse'), true); passes = 'given';
+});
+test('switch role: signing out works without a network and at a hospital that does not know the question', async () => {
+  for (const how of ['down', 'older']) {
+    await reviewer(); if (how === 'down') net = 'down'; else passes = 'older';
+    await session.signOut();
+    assert.equal(await readPass(), null); assert.equal(await client.getToken(), null); assert.equal(session.getSession().kind, null);
+    net = 'up'; passes = 'given';
+  }
+});
+test('switch role: a hospital without it signs the reviewer in as before and offers no change of job', async () => {
+  passes = 'before'; await session.signOut(); ended.length = 0;
+  assert.deepEqual(await staff.signInHere(typed('R-0001', '271828')), { step: 'done', who: 'new' });
+  assert.deepEqual(at(), ['rea', 'hospitalreviewer3', 'admin', null]);
+  await session.signOut(); assert.deepEqual(ended, []); passes = 'given';
+});
+test('switch role: a hospital updated by half opens no job, says so, and the reviewer stays in their account', async () => {
+  await reviewer(); const pass = await readPass(); passes = 'half';
+  await assert.rejects(role.switchRole('doctor'), (e) => e.code === 'issuer_unavailable');
+  assert.deepEqual(at(), ['rea', 'hospitalreviewer3', 'admin', 'rea']); assert.equal(await readPass(), pass);
+  passes = 'given'; assert.equal(await role.switchRole('doctor'), true);
 });

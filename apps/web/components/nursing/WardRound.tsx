@@ -42,9 +42,9 @@ import {sendBedsideCapture,type BedsideCapture} from "../../lib/observations/bed
 import {observationSessionBoundary} from "../../lib/clinical-notes-and-diagnoses/observation-handoff";
 import {MAX_ALLERGY_READS,SOURCES,allergyStateOfRead,boardUrl,hasRows,parserFor,readPhase,validId as validRecordId,type Allergy,type Read} from "../../lib/dashboards/nurse.mjs";
 import {
- ADDABLE,addWardCheck,buildCaptureDraft,checkOf,checksFor,fluidTotals,inChartUnits,initialValues,listedChecks,newsFor,nextBed,observationEntries,ordersOf,overdue,
- readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,worryOf,WARD_ROUND_TEXT,
- type AlertRead,type CaptureDraft,type CheckId,type NursingCall,type Plan,type ReadyPlan,type Role,type Values,type Worry,
+ ADDABLE,addWardCheck,buildCaptureDraft,checkOf,checksFor,fluidTotals,inChartUnits,initialValues,listedChecks,newsFor,nextBed,madeToday,observationEntries,ordersOf,overdue,
+ readWardCheckEntries,readWardChecks,readWardChecksTogether,reasonError,reasonWords,recordWardCheckEntry,roundBeds,toCheckToday,validateCheck,worryOf,WARD_ROUND_TEXT,
+ type AlertRead,type CaptureDraft,type CheckId,type NursingCall,type Plan,type ReadyPlan,type Role,type StayEntry,type Values,type Worry,
 } from "./ward-round.mjs";
 import {readAllergies} from "../../lib/dashboards/read-allergies";
 import {PageMore} from "../dashboards/doctor/PageMore";
@@ -56,7 +56,7 @@ type Lang="en"|"fr";
 type T=Readonly<Record<string,string>>;
 /** assignedAt: when the patient took this bed; the drawn "In for" adds "day n" of the stay from it. */
 export type WardRoundBed={bedId:string;bed:string;room?:string|null;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt?:string|null;lastNews2?:number|null;allergy:AllergyState};
-/** ids: the observations this save made, so the entry is not listed twice once the chart has been read again. */
+/** ids: the observations or the entry this save made, so the entry is not listed twice once the chart has been read again. */
 type Saved={at:string;kind:CheckId;line:string;ids?:string[]};
 type Told="idle"|"busy"|"done"|"refused"|"failed"|"reported"|"kept";
 type Shown={lines:string[];alerts:Worry|null};
@@ -97,8 +97,8 @@ const FLUID_IN=["FLUID_INTAKE_ORAL","FLUID_INTAKE_IV"],FLUID_OUT=["URINE_OUTPUT"
 export const VOID_STATES=["REJECTED","INVALIDATED","CORRECTED"];
 export type Reading={id:string;code:string;value:string;unit:string;measuredAt:string;status:string;author:string|null};
 type FluidEntry={entryId:string;direction:"IN"|"OUT";description:string;volumeMl:number;measuredAt:string;recordedBy:string|null;enteredInError:boolean};
-/** failed: the codes that could not be read. fluidChart: null when the ward fluid chart could not be read. */
-type StayChart={readings:Reading[];failed:string[];fluidChart:FluidEntry[]|null};
+/** failed: the codes that could not be read. fluidChart, entries (wound, drip line, falls, incident): null when they could not be read. */
+type StayChart={readings:Reading[];failed:string[];fluidChart:FluidEntry[]|null;entries:{items:StayEntry[];more:boolean}|null};
 const counts=(r:Reading)=>!VOID_STATES.includes(r.status);
 
 /** Every reading of one code, page by page (the service answers oldest first, 100 at a time); null when a page is refused or fails. */
@@ -121,8 +121,8 @@ function useStayChart(pid:string,enc:string,tick:number):StayChart|null{
   const queue=Object.keys(CHART_CODES),readings:Reading[]=[],failed:string[]=[];
   const worker=async()=>{for(let code=queue.shift();code&&live;code=queue.shift()){const rows=await readCode(pid,enc,code,on);if(rows)readings.push(...rows);else failed.push(code);}};
   void (async()=>{
-   const [fluid]=await Promise.all([bff<{encounterId?:string;entries?:FluidEntry[]}>("beds","GET","fluid-balance/"+enc),...Array.from({length:4},worker)]);
-   if(live)setChart({readings,failed,fluidChart:fluid.ok&&fluid.data?.encounterId===enc&&Array.isArray(fluid.data.entries)?fluid.data.entries:null});
+   const [fluid,entries]=await Promise.all([bff<{encounterId?:string;entries?:FluidEntry[]}>("beds","GET","fluid-balance/"+enc),readWardCheckEntries(call,enc),...Array.from({length:4},worker)]);
+   if(live)setChart({readings,failed,fluidChart:fluid.ok&&fluid.data?.encounterId===enc&&Array.isArray(fluid.data.entries)?fluid.data.entries:null,entries});
   })();
   return()=>{live=false;};
  },[pid,enc,tick]);
@@ -160,6 +160,11 @@ function chartRows(chart:StayChart,t:T,lang:Lang):ChartRow[]{
    return {text:name+": "+(r.code==="CONSCIOUSNESS_AVPU"?t["opt_"+r.value]??r.value:r.value+(r.unit?" "+r.unit:"")),bad:counts(r)?null:stateLabel(r.status,lang)};})};
  });
  for(const f of chart.fluidChart??[])rows.push({key:f.entryId,at:f.measuredAt,by:f.recordedBy,kind:"fluids",parts:[{text:(f.direction==="IN"?b.in:b.out)+": "+f.description+" · "+f.volumeMl+" mL",bad:f.enteredInError?stateLabel("ENTERED_IN_ERROR",lang):null}]});
+ for(const e of chart.entries?.items??[]){
+  const said=(checkOf(e.kind)?.fields??[]).filter(f=>{const v=e.answers[f.id];return f.type==="check"?v===true||v==="YES":v!==null&&v!==undefined&&String(v).trim()!=="";})
+   .map(f=>({text:(t[e.kind+"_"+f.id]??f.id).replace(/ \(.*\)$/,"")+": "+(f.type==="check"?t.opt_YES:f.type==="select"?t["opt_"+String(e.answers[f.id])]??String(e.answers[f.id]):String(e.answers[f.id])),bad:null}));
+  rows.push({key:e.entryId,at:e.recordedAt,by:e.recordedBy,kind:e.kind,parts:[...(e.worrying?[{text:t.worrying+(e.reasons.length?": "+e.reasons.map(c=>reasonWords(c,lang)).join(", "):""),bad:null}]:[]),...said]});
+ }
  return rows.sort((x,y)=>Date.parse(y.at)-Date.parse(x.at));
 }
 
@@ -332,7 +337,9 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  },[enc]);
  const ready:ReadyPlan|null=plan?.phase==="ready"?plan:null;
  const shown=checksFor(role,plan);
- const done=new Set(saved.map(s=>s.kind));
+ const zone=useFacilityProfile().timeZone;
+ const made=[...(chart?.readings??[]).filter(counts).map(r=>({kind:CHART_CODES[r.code][0] as string,day:facilityDay(r.measuredAt,zone)})),...(chart?.entries?.items??[]).map(e=>({kind:e.kind as string,day:facilityDay(e.recordedAt,zone)}))];
+ const done=new Set<string>([...saved.map(s=>s.kind),...madeToday(plan,made,facilityToday())]);
  const isDue=(k:CheckId)=>shown.due[k]!==undefined&&!done.has(k);
  const check=kind?checkOf(kind):null;
  // The word beside blood sugar is the unit the hospital's meters show; the chart keeps mmol/L.
@@ -350,7 +357,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  };
  const recorded=(k:CheckId,v:Values,at:string,ids?:string[])=>{
   setSaved(s=>[{at,kind:k,line:summary(k,v),ids},...s]);
-  if(ids)setChartTick(n=>n+1);
+  setChartTick(n=>n+1);
   setKind(null);setValues({});setErrors({});setFormMsg(null);setStatus(t.saved);
   onRecorded?.();
   if(typeof window!=="undefined")window.scrollTo(0,0);
@@ -412,7 +419,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   entryDraft.current=null;
   concern.current={kind:"WARD_CONCERN",patientId:pid,encounterId:enc,subject:label("check_"+k),note:[...r.entry.reasons.map(c=>reasonWords(c,lang)),summary(k,values)].filter(Boolean).join("\n")||label("check_"+k)};
   setWorry(r.entry.worrying?{lines:r.entry.reasons.map(c=>reasonWords(c,lang)),alerts:null}:null);setTold("idle");setUnread(false);
-  recorded(k,values,r.entry.recordedAt);
+  recorded(k,values,r.entry.recordedAt,[r.entry.entryId]);
  };
 
  const save=async()=>{
@@ -494,8 +501,8 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const fluidsMissing=!!chart&&(chart.fluidChart===null||[...FLUID_IN,...FLUID_OUT].some(c=>chart.failed.includes(c)));
  const showFluids=listed.has("fluids")||(!!fluids&&(fluids.i>0||fluids.o>0));
  const rows=chart?chartRows(chart,t,lang):[];
- // What this page saved and the chart does not list yet: ward-check entries (no read exists for them), and readings until the chart is read again.
- const onChart=new Set((chart?.readings??[]).map(r=>r.id));
+ // What this page saved and the chart does not list yet: entries and readings until the chart is read again.
+ const onChart=new Set([...(chart?.readings??[]).map(r=>r.id),...(chart?.entries?.items??[]).map(e=>e.entryId)]);
  const mine=saved.filter(s=>!s.ids?.some(id=>onChart.has(id)));
 
  return <section className={styles.root} aria-labelledby="ward-round-patient" data-ward-round="bedside" data-patient={pid}>
@@ -575,7 +582,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
    {rows.map(r=><div key={r.key} className={styles.logRow}><div className={styles.logText}><small className={styles.small}>{showTime(r.at)} · {r.by?staffName(staff,r.by,lang):"—"} · {label("check_"+r.kind)}</small>
     <div>{r.parts.map((p,i)=><span key={i}>{i?" · ":""}{p.bad?<><s>{p.text}</s> <span className={styles.g}>({p.bad})</span></>:p.text}</span>)}</div></div></div>)}
    {!chart?<p className={styles.empty} role="status">{b.loading}</p>
-    :chart.failed.length>0||chart.fluidChart===null?<p className={styles.empty} role="alert">{b.partial}</p>
+    :chart.failed.length>0||chart.fluidChart===null||!chart.entries||chart.entries.more?<p className={styles.empty} role="alert">{b.partial}</p>
     :!rows.length&&!mine.length?<p className={styles.empty}>{t.nothingSaved}</p>:null}
    {allReadings&&<div className={styles.logRow}><PatientTaskLink screen="M06-S04" patient={pid} encounter={enc} className={styles.sm}><LineChart aria-hidden="true"/>{t.fullChart}</PatientTaskLink></div>}
   </div>

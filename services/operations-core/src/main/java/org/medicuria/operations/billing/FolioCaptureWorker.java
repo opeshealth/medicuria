@@ -103,8 +103,8 @@ public class FolioCaptureWorker implements SmartLifecycle {
   // One failing step never holds back the others; its cursor stays where it was.
   try{stays(s);}catch(SQLException|RuntimeException e){fail("m19 folio stay copy failed: {}",e.getClass().getSimpleName());}
   // Without it the cashier still sees who owes; only "discharge signed" is missing (grant: db/source-authority/clinical__m19_inpatient_folios.sql).
-  try{signed(s);}catch(SQLException|RuntimeException e){LOG.warn("m19 signed discharges copy failed: {}",e.getClass().getSimpleName());}
-  try{nights(s);}catch(SQLException|RuntimeException e){LOG.warn("m19 night releases copy failed: {}",e.getClass().getSimpleName());}
+  try{signed(s);}catch(SQLException|RuntimeException e){fail("m19 signed discharges copy failed: {}",e.getClass().getSimpleName());}
+  try{nights(s);}catch(SQLException|RuntimeException e){fail("m19 night releases copy failed: {}",e.getClass().getSimpleName());}
   try{clinical(s,ROUNDS,ROUND_SQL,rules.rounds().toArray(String[]::new));}catch(SQLException|RuntimeException e){fail("m19 folio ward round capture failed: {}",e.getClass().getSimpleName());}
   if(rules.doses())try{clinical(s,DOSES,DOSE_SQL,null);}catch(SQLException|RuntimeException e){fail("m19 folio eMAR capture failed: {}",e.getClass().getSimpleName());}
   try{procedures(s);}catch(RuntimeException e){fail("m19 folio procedure capture failed: {}",e.getClass().getSimpleName());}

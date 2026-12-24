@@ -67,8 +67,8 @@
   "table": "medicuria_signin.admin_settings.default_language",
   "state": "working",
   "clinical": false,
-  "noteEn": "Read by staff sign-in for the messages it writes (a new staff account, an approval). The web and phone apps have their own language and time zone settings.",
-  "noteFr": "Lu par la connexion du personnel pour les messages qu'elle écrit (nouveau compte, approbation). Le web et les téléphones ont leurs propres réglages de langue et de fuseau."
+  "noteEn": "Used for the messages of staff sign-in only while the hospital profile (language) and the appointments (time zone) cannot be read; those two pages decide.",
+  "noteFr": "Ne sert aux messages de la connexion du personnel que si le profil de l'hôpital (langue) et les rendez-vous (fuseau) ne peuvent pas être lus ; ces deux pages décident."
  },
  {
   "key": "m33.adminSettings.timeZone",
@@ -88,8 +88,8 @@
   "table": "medicuria_signin.admin_settings.time_zone",
   "state": "working",
   "clinical": false,
-  "noteEn": "Read by staff sign-in for the messages it writes (a new staff account, an approval). The web and phone apps have their own language and time zone settings.",
-  "noteFr": "Lu par la connexion du personnel pour les messages qu'elle écrit (nouveau compte, approbation). Le web et les téléphones ont leurs propres réglages de langue et de fuseau."
+  "noteEn": "Used for the messages of staff sign-in only while the hospital profile (language) and the appointments (time zone) cannot be read; those two pages decide.",
+  "noteFr": "Ne sert aux messages de la connexion du personnel que si le profil de l'hôpital (langue) et les rendez-vous (fuseau) ne peuvent pas être lus ; ces deux pages décident."
  },
  {
   "key": "identity.settings_second_person_required",

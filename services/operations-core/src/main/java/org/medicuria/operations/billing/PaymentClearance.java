@@ -260,6 +260,10 @@ public class PaymentClearance {
    core.jdbc.update("UPDATE "+T+"m19_coverages SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND coverage_id=?",
     next,a.actor(),b.optText("note",240),a.cell(),a.facility(),id);
    core.event(c,"COVERAGE",id,d,"REQUESTED",next,"m19.coverage."+next.toLowerCase(Locale.ROOT),Map.of("accountId",k.get("account_id").toString(),"kind",k.get("kind")));
+   Object currency=core.jdbc.queryForObject("SELECT currency FROM "+T+"m19_accounts WHERE cell_id=? AND facility_id=? AND account_id=?",String.class,a.cell(),a.facility(),k.get("account_id"));
+   // INSURANCE cover from before the insurance module is decided here too, but nobody asks for it from the approvals page.
+   if(!"INSURANCE".equals(k.get("kind")))
+    AskerNotice.tell(core,c,k.get("requested_by"),AskerNotice.Subject.valueOf((String)k.get("kind")),next.equals("APPROVED"),null,k.get("limit_minor"),currency,b.optText("note",240));
    recalculate(c,(UUID)k.get("account_id"));
    return Map.of("coverageId",id.toString(),"status",next,"version",n(k,"version")+1);
   });

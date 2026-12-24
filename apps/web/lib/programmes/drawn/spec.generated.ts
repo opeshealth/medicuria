@@ -40,6 +40,11 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
    "En attente",
    "warn"
   ],
+  "READY": [
+   "Ready to send",
+   "Prêt à envoyer",
+   "warn"
+  ],
   "OK": [
    "Accepted",
    "Accepté",
@@ -1361,13 +1366,13 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
     },
     {
      "id": "a1",
-     "en": "Send",
-     "fr": "Envoyer",
+     "en": "Ready to send",
+     "fr": "Prêt à envoyer",
      "icon": "arrow-right",
      "from": [
       "PENDING"
      ],
-     "to": "SENT",
+     "to": "READY",
      "by": [
       "lead",
       "surv"
@@ -1406,6 +1411,23 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
      ],
      "second": false,
      "reason": true,
+     "confirm": false
+    },
+    {
+     "id": "sent",
+     "en": "Record as sent",
+     "fr": "Noter l’envoi",
+     "icon": "arrow-right",
+     "from": [
+      "READY"
+     ],
+     "to": "SENT",
+     "by": [
+      "surv",
+      "lead"
+     ],
+     "second": false,
+     "reason": false,
      "confirm": false
     }
    ]
@@ -1665,13 +1687,13 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
     },
     {
      "id": "a1",
-     "en": "Send",
-     "fr": "Envoyer",
+     "en": "Ready to send",
+     "fr": "Prêt à envoyer",
      "icon": "arrow-right",
      "from": [
       "PENDING"
      ],
-     "to": "SENT",
+     "to": "READY",
      "by": [
       "lead",
       "surv"
@@ -1710,6 +1732,23 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
      ],
      "second": false,
      "reason": true,
+     "confirm": false
+    },
+    {
+     "id": "sent",
+     "en": "Record as sent",
+     "fr": "Noter l’envoi",
+     "icon": "arrow-right",
+     "from": [
+      "READY"
+     ],
+     "to": "SENT",
+     "by": [
+      "surv",
+      "lead"
+     ],
+     "second": false,
+     "reason": false,
      "confirm": false
     }
    ]
@@ -2408,13 +2447,13 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
     },
     {
      "id": "a1",
-     "en": "Send",
-     "fr": "Envoyer",
+     "en": "Ready to send",
+     "fr": "Prêt à envoyer",
      "icon": "arrow-right",
      "from": [
       "PENDING"
      ],
-     "to": "SENT",
+     "to": "READY",
      "by": [
       "lead",
       "surv"
@@ -2469,6 +2508,23 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
      ],
      "second": false,
      "reason": true,
+     "confirm": false
+    },
+    {
+     "id": "sent",
+     "en": "Record as sent",
+     "fr": "Noter l’envoi",
+     "icon": "arrow-right",
+     "from": [
+      "READY"
+     ],
+     "to": "SENT",
+     "by": [
+      "surv",
+      "lead"
+     ],
+     "second": false,
+     "reason": false,
      "confirm": false
     }
    ]
@@ -3536,13 +3592,13 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
     },
     {
      "id": "a1",
-     "en": "Send",
-     "fr": "Envoyer",
+     "en": "Ready to send",
+     "fr": "Prêt à envoyer",
      "icon": "arrow-right",
      "from": [
       "PENDING"
      ],
-     "to": "SENT",
+     "to": "READY",
      "by": [
       "lead"
      ],
@@ -3580,6 +3636,23 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
      ],
      "second": false,
      "reason": true,
+     "confirm": false
+    },
+    {
+     "id": "sent",
+     "en": "Record as sent",
+     "fr": "Noter l’envoi",
+     "icon": "arrow-right",
+     "from": [
+      "READY"
+     ],
+     "to": "SENT",
+     "by": [
+      "coverage",
+      "lead"
+     ],
+     "second": false,
+     "reason": false,
      "confirm": false
     }
    ]
@@ -4236,13 +4309,13 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
     },
     {
      "id": "a1",
-     "en": "Send",
-     "fr": "Envoyer",
+     "en": "Ready to send",
+     "fr": "Prêt à envoyer",
      "icon": "arrow-right",
      "from": [
       "PENDING"
      ],
-     "to": "SENT",
+     "to": "READY",
      "by": [
       "lead"
      ],
@@ -4280,6 +4353,23 @@ export const SPEC:{key:string;setters:string[];done:string[];st:Record<string,[s
      ],
      "second": false,
      "reason": true,
+     "confirm": false
+    },
+    {
+     "id": "sent",
+     "en": "Record as sent",
+     "fr": "Noter l’envoi",
+     "icon": "arrow-right",
+     "from": [
+      "READY"
+     ],
+     "to": "SENT",
+     "by": [
+      "finance",
+      "lead"
+     ],
+     "second": false,
+     "reason": false,
      "confirm": false
     }
    ]

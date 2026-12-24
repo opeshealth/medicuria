@@ -515,6 +515,8 @@
     "Engineering only, 23 December 2026 (hospital clock): days, months and typed times are read on the hospital's clock, not on UTC or the computer's. No requirement status changed; node tests only, no PostgreSQL or browser run, not deployed. Test: hospital_clock_screens.test.mjs, print_lists_stores.test.mjs.",
     "Engineering only, 23 December 2026 (who opened a stored file or a bill): the relay carries two new sources, m31.document-reads and m19.bill-reads, to the activity log, with words in English and French. Tests: tests/activity_log.test.mjs, tests/who_opened_files_and_bills.test.mjs. No requirement status changed; not built, not run on PostgreSQL, not seen in a browser.",
     "Engineering only, 23 December 2026 (records that do not reach the activity log are told to a person): the relay tells the hospital management once per fault. Test: FaultNoticesTest (run). No requirement status changed; not a clinical, legal or production approval.",
-    "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed."
+    "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed.",
+    "Engineering only, 24 December 2026: The registers open the working forms, exports and retention read every page of 100, and Audit search says it shows the latest 100 entries and links to the activity log. Java tests, browser and hospital checks are still to run. No requirement status changed.",
+    "Engineering only, 24 December 2026 (how the modules talk): the relay of the activity log has a health check. Test: WorkerHealthTest. No requirement status changed; the Java tests are written and wait for their run on GitHub; not seen in a browser; not a clinical, legal or production approval."
   ]
 }

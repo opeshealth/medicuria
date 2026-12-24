@@ -5,7 +5,7 @@
 import {call as hr,newKey,type Result} from "../hr/client";
 import {mayRead} from "../app-shell/viewer-access";
 import {loadAllStaff,loadOrg,loadStaffPage,type Org} from "../hr/people/source";
-import {decideAccount,decideJob,oneByOne,type HrPerson,type OnboardingIdentity,type Request,type StaffAccount} from "./staff-accounts";
+import {decideAccount,decideChange,decideJob,oneByOne,type HrPerson,type OnboardingIdentity,type Request,type StaffAccount} from "./staff-accounts";
 
 export type HrStaff={people:HrPerson[];linked:Set<string>;org:Org};
 export async function loadHrStaff():Promise<Result<HrStaff>>{
@@ -51,11 +51,11 @@ export const personOf=(a:{given_name:string;family_name:string})=>a.given_name+"
  * account the HR link that waits for it is decided too, when this person may; otherwise it stays in the HR waiting list as the next step.
  */
 export async function decideRequests(requests:readonly Request[],approve:boolean,note:string,progress?:(done:number)=>void):Promise<Outcome[]>{
- const found=requests.some(r=>!r.job)?await linksWaiting():null;
+ const found=requests.some(r=>!r.job&&!r.change)?await linksWaiting():null;
  const links=found?.ok?found.data:null;
- const done=await oneByOne<Request,unknown>(requests,r=>r.job?decideJob(r.job.assignment_id,approve,note):decideAccount(r.account.account_id,approve,note),progress);
+ const done=await oneByOne<Request,unknown>(requests,r=>r.change?decideChange(r.change.change_id,approve,note):r.job?decideJob(r.job.assignment_id,approve,note):decideAccount(r.account.account_id,approve,note),progress);
  const out:Outcome[]=[];
  for(const {item,result} of done)out.push({key:item.key,name:personOf(item.account),ok:result.ok,code:result.ok?"":result.code,
-  link:!result.ok||item.job?null:links?await decideHrLink(item.account,links,approve,note):"later"});
+  link:!result.ok||item.job||item.change?null:links?await decideHrLink(item.account,links,approve,note):"later"});
  return out;
 }

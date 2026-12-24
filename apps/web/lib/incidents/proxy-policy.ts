@@ -30,7 +30,7 @@ export function scopedQuery(method: "GET" | "POST", route: string, search: URLSe
   const out = new URLSearchParams();
   for (const [k, v] of search.entries()) {
     if (out.has(k)) return null;
-    if (k === "scope" && (v === "mine" || v === "unit")) out.set(k, v);
+    if (k === "scope" && (v === "mine" || v === "unit" || v === "assigned")) out.set(k, v);
     else if (k === "limit" && /^[1-9][0-9]{0,2}$/.test(v) && Number(v) <= 100) out.set(k, v);
     else return null;
   }

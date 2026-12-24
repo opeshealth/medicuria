@@ -7,8 +7,9 @@ import {mayRead,type ReadName} from "../../app-shell/viewer-access";
 import {readKinds,shareReads} from "./batches";
 import type {Activity} from "./activity";
 import type {MyPayslip} from "../my-payslips";
+import {col,type May} from "./model";
 
-export type Row={id:string;ref:string;createdAt:string;status:string;staffId?:string;staffName?:string;staffNo?:string;version?:number;f:Record<string,string>};
+export type Row={id:string;ref:string;createdAt:string;status:string;staffId?:string;staffName?:string;staffNo?:string;version?:number;/** The steps the service allows this person now (model.ts offersFor). */may?:May;/** The record is about the reader. */own?:boolean;f:Record<string,string>};
 type Item=Record<string,any>;
 const s=(v:unknown)=>v===null||v===undefined?"":String(v);
 const name=(x:Item)=>[x.givenName,x.familyName].filter(Boolean).join(" ");
@@ -49,7 +50,9 @@ const licenceStatus=(x:Item)=>{const st=s(x.status);if(st!=="VERIFIED")return st
 const ADAPTERS:Record<string,Adapter>={
  attendance:{path:"attendance",map:x=>{const r=base(x,remap({CAPTURED:"RECORDED",DISPUTED:"DISPUTED",APPROVED:"APPROVED",REJECTED:"REJECTED",RETURNED:"REJECTED"})(x.status));
   r.f={date:day(x.workDate),in:clock(x.clockIn),out:clock(x.clockOut),hours:hours(x.clockIn,x.clockOut),overtime:s(x.overtime===true?"1":""),source:s(x.source),comment:s(x.reason??x.note)};return r;}},
- leave:{path:"leave-requests",map:x=>{const r=base(x,s(x.status));r.f={type:s(x.leaveTypeCode??x.leaveType??x.typeCode),from:day(x.fromDate),to:day(x.toDate),days:s(x.days??x.workingDays),cover:"",reason:""};return r;}},
+ leave:{path:"leave-requests",map:x=>{const r=base(x,s(x.status));r.f={type:s(x.leaveTypeCode??x.leaveType??x.typeCode),from:day(x.fromDate),to:day(x.toDate),days:s(x.days??x.workingDays),cover:s(x.coverName),reason:s(x.reason)};if(typeof x.canDecide==="boolean")r.may={head:x.canDecide,hr:x.canDecide,reject:x.canDecide,
+  // No service carries these steps yet; a person cancels their own request from "My leave".
+  back:false,submit:false,cancel:false,recall:false,return:false};return r;}},
  shifts:{path:"roster-swaps",map:x=>{const r=base(x,remap({REQUESTED:"COLLEAGUE",PROPOSED:"COLLEAGUE",ACCEPTED:"SUBMITTED"})(x.status));
   r.staffName=[x.requesterGivenName??x.givenName,x.requesterFamilyName??x.familyName].filter(Boolean).join(" ")||undefined;
   r.f={date:x.startsAt?dayAt(x.startsAt):day(x.shiftDate),shift:s(x.templateCode),with:[x.colleagueGivenName,x.colleagueFamilyName].filter(Boolean).join(" "),reason:s(x.reason)};return r;}},
@@ -95,7 +98,9 @@ export const RECORD_KINDS=["leave-plan","permissions","time-off","absences","onc
  // V739: the remaining drawn lists
  "vacancies","applications","training","appraisals","discipline","grievances","establishment","workforce-plan","job-descriptions","adverts","interviews","preemployment","offers","externals","cnps-registration","payment-issues","journals","cnps-declarations","tax-declarations","annual-returns","claims","medical-cover","attachments","bonuses","housing","transport","meals","training-plan","mandatory","bonds","improvement-plans","protected-reports","delegate-meetings","revocations","keys","assets","deaths","reminders","hr-rules","audit-reviews","imports"] as const;
 const recordRow=(x:Item):Row=>{const r=base(x,s(x.status));const f:Record<string,string>={};for(const [k,v] of Object.entries((x.fields??{}) as Item))f[k]=s(v);
- if(!f.dept&&x.departmentCode)f.dept=s(x.departmentCode);r.f=f;return r;};
+ if(!f.dept&&x.departmentCode)f.dept=s(x.departmentCode);r.f=f;
+ if(x.own===true)r.own=true;
+ if(Array.isArray(x.may))r.may=Object.fromEntries((col(s(x.kind))?.actions??[]).map(a=>[a.k,x.may.includes(a.k)]));return r;};
 for(const k of RECORD_KINDS)ADAPTERS[k]={path:"staff-records",query:{kind:k},map:recordRow};
 // Failed and cash payments: the FAILED payment instructions of every run (row id = the instruction, so "Re-send" acts on it),
 // followed by the cases recorded by hand in the staff records register (cash, mismatch).
@@ -105,9 +110,9 @@ ADAPTERS["payment-issues"]={path:"payments",load:async(signal?:AbortSignal)=>{
  return {ok:true,status:p.status,data:{items:[...listOf(p.data).map((x:Item)=>({...x,_payment:true})),...(r.ok?listOf(r.data):[])]}};
 },map:x=>{if(!x._payment)return recordRow(x);const r=base(x,"OPEN");r.f={amount:s(x.amount),kind:"FAILED",proof:s(x.failureReason),payment:"1"};return r;}};
 /** Final settlements are computed and decided in the payroll registers (V528, /final-settlements): the people list reads them there. */
-// The register's own steps map onto the drawn statuses: entered = computed, checked or approved = approved. Payment and the
-// signature are not held by the register, so PAID and SIGNED stay empty rather than guessed.
-ADAPTERS.settlements={path:"final-settlements",map:x=>{const r=base(x,remap({ENTERED:"COMPUTED",CORRECTED:"COMPUTED",SENT_BACK:"COMPUTED",CHECKED:"COMPUTED",APPROVED:"APPROVED"})(x.status));
+// The register's own steps map onto the drawn statuses: entered or checked = computed, approved with a recorded payment = paid. The
+// signature is not held by the register, so SIGNED stays empty rather than guessed.
+ADAPTERS.settlements={path:"final-settlements",map:x=>{const r=base(x,x.paidOn?"PAID":remap({ENTERED:"COMPUTED",CORRECTED:"COMPUTED",SENT_BACK:"COMPUTED",CHECKED:"COMPUTED",APPROVED:"APPROVED"})(x.status));
  // step: the register's own state, so the drawn Approve takes the right step (ENTERED -> check, CHECKED -> decision).
  r.f={notice:s(x.noticePay),leave:s(x.leavePay),severance:s(x.endOfServicePay),loans:s(x.advancesOwed),net:s(x.totalBeforeTax),step:s(x.status)};return r;}};
 /** Advances and loans live in the payroll registers (V525, /advances): read here; requests and decisions are taken in Pay. */
@@ -165,6 +170,12 @@ const NEEDS:Record<string,ReadName>={attendance:"hrAttendance","attendance-impor
 export const mayReadList=(key:string)=>!NEEDS[key]||mayRead(NEEDS[key]);
 
 export type Loaded={rows:Row[];total:number;capped:boolean};
+/** One record that is not among the first rows of its list, read by its id (staff records only); null when it is not of this list. */
+export async function loadRecord(key:string,id:string,signal?:AbortSignal):Promise<Row|null>{
+ if(!(RECORD_KINDS as readonly string[]).includes(key))return null;
+ const r=await call<Item>("GET",`staff-records/${encodeURIComponent(id)}`,{signal});
+ return r.ok&&r.data?.kind===key?recordRow(r.data):null;
+}
 /** Several lists at once, each with the answer loadRows gives it: the staff-record lists travel together and identical reads are sent once. */
 export async function loadManyRows(keys:readonly string[],signal?:AbortSignal):Promise<Map<string,Result<Loaded>>>{
  const plain=(k:string)=>ADAPTERS[k]?.path==="staff-records"&&!ADAPTERS[k].load;
@@ -209,7 +220,7 @@ export async function loadStaffWithSex(signal?:AbortSignal):Promise<Result<{rows
  return r.ok?{ok:true,status:r.status,data:{rows:r.data,shown}}:r;
 }
 /** The pay part of one staff file: registration numbers (masked where the service masks them) and payslips. */
-export type PayFile={registration:{cnpsNumber:string|null;taxNumber:string|null;status:string}|null;masked:boolean;payslipsShown:boolean;payslips:MyPayslip[]};
+export type PayFile={registration:{cnpsNumber:string|null;taxNumber:string|null;status:string}|null;masked:boolean;payslipsShown:boolean;payslips:MyPayslip[];slipLanguage?:string|null};
 export const loadPayFile=(staffId:string,signal?:AbortSignal)=>call<PayFile>("GET",`staff/${staffId}/pay-file`,{signal});
 export const loadActivity=(signal?:AbortSignal)=>call<{items:Activity[]}>("GET","activity",{signal,query:{size:5}});
 export type Failed=Failure;

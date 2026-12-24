@@ -1,3 +1,4 @@
+/** Reads the hospital's public name, address and seal. */
 export type HospitalIdentity = { configured: boolean; name: string | null; city: string | null; address: string | null; phone: string | null; email: string | null; sealUri: string | null };
 export const NO_IDENTITY: HospitalIdentity = Object.freeze({ configured: false, name: null, city: null, address: null, phone: null, email: null, sealUri: null });
 

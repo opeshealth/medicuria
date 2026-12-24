@@ -8,6 +8,7 @@ import {Button,TabList,TabPanel} from "../dashboards/kit";
 import {UUID_RE} from "../../lib/analytics/client";
 import {listReportTypes,listReports,reportCalendar} from "../../lib/statistics/reports";
 import type {ReportStatus,StatReport,StatReportType} from "../../lib/statistics/reports";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {PrepareReport} from "./PrepareReport";
 import type {Preset} from "./PrepareReport";
 import {ReportView} from "./ReportView";
@@ -68,6 +69,7 @@ function Lists({onOpen}:{onOpen:(id:string)=>void}){
  const [preset,setPreset]=useState<Preset|null>(null);
  // Preparing a report opens in front of the lists, not at the end of the due list.
  const [prepOpen,setPrepOpen]=useState(false);
+ const prepares=useMayRead("statPrepare");
  const types=useLoad(s=>listReportTypes({signal:s}),[],false);
  const span=useMemo(()=>today?{from:monthOf(today,-1).from,to:today}:null,[today]);
  const calendar=useLoad(s=>span?reportCalendar(span,{signal:s}):new Promise<never>(()=>{}),[span?.from,span?.to]);
@@ -89,7 +91,7 @@ function Lists({onOpen}:{onOpen:(id:string)=>void}){
  };
  return <>
   <PageHead title="title.reports" intro="intro.reports">
-   <Button variant="primary" icon={FilePlus2} onClick={()=>{setPreset(null);setPrepOpen(true);}}>{t("prep.title")}</Button>
+   {prepares&&<Button variant="primary" icon={FilePlus2} onClick={()=>{setPreset(null);setPrepOpen(true);}}>{t("prep.title")}</Button>}
   </PageHead>
   <TabList tabs={tabs} active={tab} onChange={setTab} label={t("title.reports")} idPrefix="rep" className={styles.statTabs}/>
   <TabPanel idPrefix="rep" tabKey="due" active={tab==="due"} className={styles.tabBody}>
@@ -110,8 +112,8 @@ function Lists({onOpen}:{onOpen:(id:string)=>void}){
       <span className={styles.helper}>{periodWords(e.periodStart,e.periodEnd)} · {t("due.by",{time:fmtTime(lang,e.dueAt)})}</span></div>
      <span className={styles.marks}>
       {e.overdue===true&&<span className={styles.overdue}><TriangleAlert aria-hidden="true"/>{t("due.overdue")}</span>}
-      <Button icon={FilePlus2} aria-label={t("rep.prepareNamed",{report:typeName(t,lang,e.reportType,types.data),period:periodWords(e.periodStart,e.periodEnd)})}
-       onClick={()=>prepare({reportType:e.reportType,from:e.periodStart,to:e.periodEnd})}>{t("rep.prepare")}</Button>
+      {prepares&&<Button icon={FilePlus2} aria-label={t("rep.prepareNamed",{report:typeName(t,lang,e.reportType,types.data),period:periodWords(e.periodStart,e.periodEnd)})}
+       onClick={()=>prepare({reportType:e.reportType,from:e.periodStart,to:e.periodEnd})}>{t("rep.prepare")}</Button>}
      </span>
     </li>)}</ul>
     <div className={an.pager}>

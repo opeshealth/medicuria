@@ -7,8 +7,10 @@ export type Lang="en"|"fr";
 export type Both=readonly [string,string];
 export type Tone="rou"|"ok"|"warn"|"urg"|"crit"|"info"|"off";
 
-export type FieldType="text"|"area"|"select"|"date"|"time"|"number"|"check"|"file";
-export type FieldDef={k:string;en:string;fr:string;type:FieldType;opts:readonly (readonly [string,string])[];req:boolean};
+export type FieldType="text"|"area"|"select"|"date"|"time"|"number"|"check"|"file"|"patient";
+export type FieldDef={k:string;en:string;fr:string;type:FieldType;opts:readonly (readonly [string,string])[];req:boolean;
+ /** What each choice sends, in the order of opts; without it the English word is sent. */
+ vals?:readonly string[]};
 export type ActDef={id:string;en:string;fr:string;icon:string;from:readonly string[];to:string;by:readonly string[];second:boolean;reason:boolean;confirm:boolean};
 export type ScreenDef={
  icon:string;n:Both;sub:Both;pre:string;start:string;
@@ -35,6 +37,10 @@ export type Row={
  values:Record<string,string>;
  /** A patient reference whose name the engine looks up for the first field. */
  patientRef?:string;
+ /** Other patients of the row, by field key: the engine shows their names there. */
+ refs?:Record<string,string>;
+ /** Work still open on a record that a step would close, by kind. */
+ openWork?:Record<string,number>;
  version?:number;
  by?:string;
  at?:string;
@@ -42,7 +48,7 @@ export type Row={
  log?:LogLine[];
 };
 export type Phase="login"|"denied"|"off"|"unavailable";
-export type ListResult={ok:true;rows:Row[]}|{ok:false;phase:Phase};
+export type ListResult={ok:true;rows:Row[];/** The list is longer than what is given: "more" can be asked for (Env.more), "end" is all the service gives. */cut?:"more"|"end"}|{ok:false;phase:Phase};
 export type ActResult={ok:true}|{ok:false;status:number;error:string};
 /** A settings row of type "toggle" that a service stores: read the value in force, write a new version with a reason. */
 export type SettingToggle={
@@ -57,7 +63,10 @@ export type SettingToggle={
  note?:Both;
 };
 export type Values=Record<string,string>;
-export type Env={signal?:AbortSignal};
+/** more: how many times the usual length the person asked for (1 at first). */
+export type Env={signal?:AbortSignal;more?:number};
+/** What a step shows before it is sent. stop: why it cannot be sent now. */
+export type ActCheck={notes:string[];fields?:readonly FieldDef[];stop?:string};
 
 export type Conn={
  /** Reads the register from its service. Absent: the register is drawn but not connected. */
@@ -71,6 +80,19 @@ export type Conn={
  createFields?:(env:Env)=>Promise<readonly FieldDef[]|null>;
  /** Fields a service needs that the drawing does not have, added to a step form (for example a governed reason list). Keyed by step id. */
  actFields?:Record<string,readonly FieldDef[]>;
+ /** Read when the step's form opens: the facts to decide on, extra fields, or why the step cannot go on. */
+ actCheck?:Record<string,(row:Row,lang:Lang,env:Env)=>Promise<ActCheck>>;
+ /** Steps whose free reason no service keeps: it is not asked. */
+ noReason?:readonly string[];
+ /** Where a new record is really made, when that is a page of its own and not the drawn form. */
+ createHref?:string;
+ /** Steps the service has and the drawing lacks; they follow the drawn ones. */
+ moreActs?:readonly ActDef[];
+ /** Present: a step is offered only to the jobs that may take it, from the drawing's "by" list or, by step id, from here. Without it every step is
+  * offered and the service decides. */
+ jobs?:Record<string,readonly string[]>;
+ /** Another page of the same work, always offered on the list. */
+ also?:{label:Both;href:string};
  /** Why the register cannot be read yet. */
  why:Both;
  /** Why the steps that are not connected are not connected. */

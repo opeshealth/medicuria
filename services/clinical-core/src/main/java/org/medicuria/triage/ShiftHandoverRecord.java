@@ -16,8 +16,8 @@ public final class ShiftHandoverRecord {
  private ShiftHandoverRecord(){}
  /** Database column bound (V640 CHECK), not a hospital choice. */
  public static final int MESSAGE_MAX=4000;
- /** Request bound (V640 position CHECK allows 100); a department never hands over more at once. Not a hospital choice. */
- public static final int PATIENTS_MAX=50;
+ /** Request bound, as many as the V640 position CHECK allows; the screen says when patients are left out. Not a hospital choice. */
+ public static final int PATIENTS_MAX=100;
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
  public record HandedPatient(UUID caseId,UUID patientId){}

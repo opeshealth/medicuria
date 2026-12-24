@@ -5,6 +5,7 @@
  */
 import {moduleAuthorized} from "../issue71-module-gate.mjs";
 import {SETTING_RIGHTS} from "../facility-configuration/setting-rights.mjs";
+import {workStatuses} from "./work-rights.mjs";
 
 export const STATUS=Object.freeze({AVAILABLE:"available",OFF:"off",SETUP:"setup",ROLE:"role",UNREACHABLE:"unreachable",CHECK:"check",SIGNIN:"signin"});
 
@@ -58,6 +59,16 @@ const FEATURES=Object.freeze({
  "M34.exports":["audit",["m34:export_request","m34:export_review"]],
  "M34.holds":["audit",["m34:hold_read"]],
  "M34.retention":["audit",["m34:retention_request","m34:retention_review"]],
+ // Menu lines added for a step a job must do elsewhere: shown to the people who hold the right, in a menu that other jobs share.
+ "M03.emergency":["clinical",["triage:read"]],
+ "M06.limits":["clinical",["observation:policy_review"]],
+ "M18.read":["portal",["m18:read"]],
+ "M25.request":["operations",["m25:request","m25:read"]],
+ "M23.report":["operations",["m23:create"]],
+ // The deputy confirms or refuses what the director recorded in the account: the rights the service asks for.
+ "gov.confirmEntry":["operations",["gov:budget_manage","gov:account_confirm"]],
+ // Requests the pharmacy sends to the administrator; a pharmacy right that is not access to the pharmacy itself.
+ "pharmacy.adminRequests":["pharmacy",["pharmacy.admin_request.handle"]],
  programmes:["programmes",["programmes:"]],
 });
 /**
@@ -65,6 +76,11 @@ const FEATURES=Object.freeze({
  * known not to hold ("role"). Unlike the features above, an unknown answer stays "check": the screen then asks, and the service decides.
  */
 const READS=Object.freeze({
+ // The steps of a statistical report: the page of a report shows a person only the steps their job takes.
+ "read.statPrepare":["analytics",["m28:stat_prepare"]],
+ "read.statApprove":["analytics",["m28:stat_approve"]],
+ "read.statSubmit":["analytics",["m28:stat_submit"]],
+ "read.statReopen":["analytics",["m28:stat_reopen"]],
  "read.staffNames":["clinical",["authority:read"]],
  "read.patients":["clinical",["patient:read"]],
  "read.patientSearch":["clinical",["patient:search"]],
@@ -90,6 +106,8 @@ const READS=Object.freeze({
  "read.stockItems":["operations",["m22:read"]],
  "read.stockRequests":["operations",["m22:request"]],
  "read.adminSteps":["operations",["m31:read"]],
+ // Adding a correction, a file or a drawn step to a record of the administration pages.
+ "read.recordTrail":["operations",["m31:amend"]],
  // The access review is read with the right that shows who has access (AdminStepStore.steps).
  "read.accessReviewSteps":["operations",["m31:read","m33:read"]],
  "read.accessRequests":["operations",["m33:grant_request","m33:grant_approve"]],
@@ -110,6 +128,8 @@ const READS=Object.freeze({
  "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],
  "read.referrals":["referrals",["m16:read"]],
  "read.transport":["operations",["m25:read"]],
+ // A ward asks for an ambulance and follows its own requests; the dispatch board stays with the transport desk.
+ "read.transportRequests":["operations",["m25:read","m25:request"]],
  // Module competency is a list of the clinical content service: its reader is the clinical reviewer.
  "read.competencies":["content",["m30:governance_read"]],
  "read.operationsList":["content",["m30:catalogue_read","m30:stocklist_manage"]],
@@ -121,6 +141,7 @@ const READS=Object.freeze({
 const SIDE_TASKS=Object.freeze({
  "home.M10":["clinical","nursing_",["nursing_task:desk_perform","nursing_handover_note:reception:read","nursing_handover_note:write"],"nursing_task:desk_perform"],
  "home.M22":["operations","m22:",["m22:request"],"m22:request"],
+ "home.M25":["operations","m25:",["m25:request"],"m25:request"],
  "home.M32":["privacy","m32:",["m32:directive_create","m32:read","m32:care_consent_record"],"m32:directive_create"],
  "home.M40":["reliability","m40:",["m40:support_request"],"m40:support_request"],
 });
@@ -146,7 +167,7 @@ export function featureStatuses(exchange){
   if(result?.ok&&Array.isArray(result.permissions))return holds(result.permissions,prefixes)?STATUS.AVAILABLE:STATUS.ROLE;
   return result?.status===403?STATUS.ROLE:unknown;
  };
- return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(settingStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
+ return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(settingStatuses(exchange)),...Object.entries(workStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
 }
 
 /** True when a code means the screen cannot serve anyone in this state, as opposed to a business rule on one action. */

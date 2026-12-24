@@ -12,4 +12,8 @@ import org.medicuria.operations.domain.OperationWorkflow;
 public interface SystemMessages {
  /** An internal message to one staff member; commandId makes a retry replay. Returns the M37 message id. */
  UUID sendToStaff(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,UUID recipientStaff,String title,String body,String locale);
+ /** The same message, opening a page of the staff workspace (/workforce/...). A sender that cannot carry a page still delivers the words. */
+ default UUID sendToStaff(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,UUID recipientStaff,String title,String body,String locale,String page){
+  return sendToStaff(onBehalfOf,fromModule,commandId,recipientStaff,title,body,locale);
+ }
 }

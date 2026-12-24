@@ -448,14 +448,15 @@ public final class ProductionCompositionRoot {
      return out;});
   // Doctor order search: composes the M08, M11 and M12 api reads; each kind only when its own gate is on.
   var orderSearchLab=new LabModuleGate(env::get);
-  var orderSearch=new org.medicuria.longitudinal.OrderSearchHttpHandler(bearer,a->()->scoped.open(a),new org.medicuria.longitudinal.OrderSearchHttpHandler.Gates(medicationGate::enabled,orderSearchLab::enabled,imagingGate::open),clock);
+  var orderSearch=new org.medicuria.longitudinal.OrderSearchHttpHandler(bearer,a->()->scoped.open(a),new org.medicuria.longitudinal.OrderSearchHttpHandler.Gates(medicationGate::enabled,orderSearchLab::enabled,imagingGate::open),clock)
+   .withStayWork(StayWorks.all(a->()->scoped.open(a),orderSearchLab,imagingGate,c->new ImagingJdbc(c,imagingGate,imagingAppointments,imagingViewer,imagingWorklist),new NursingModuleGate(env::get),nursingShifts));
   // M11 overdue critical-result escalation runs on a schedule when MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID and _FACILITIES are set; otherwise a warning says it is manual only.
   var labSweep=org.medicuria.laboratory.LabCriticalSweepWorker.configured(env::get,cfg.tenant(),a->()->scoped.open(a),new LabModuleGate(env::get),clock,warnings);
   // With M11 switched on the sweep is required: starting without it would leave unacknowledged critical results to a person remembering to press a button.
   org.medicuria.laboratory.LabCriticalSweepWorker.requireForEnabledLaboratory(new LabModuleGate(env::get),labSweep);
   if(labSweep!=null)labSweep.start(org.medicuria.laboratory.LabCriticalSweepWorker.period(env::get));
   // M10 task reminders (V613) on a schedule when MEDICURIA_M10_REMINDER_SWEEP_ACTOR_ID, _FACILITIES and _SECONDS are set; otherwise a warning says the sweep is manual.
-  var reminderSweep=org.medicuria.nursing.NursingReminderSweepWorker.configured(env::get,cfg.tenant(),a->()->scoped.open(a),new NursingModuleGate(env::get),clock,warnings);
+  var reminderSweep=org.medicuria.nursing.NursingReminderSweepWorker.configured(env::get,cfg.tenant(),a->()->scoped.open(a),nursingShifts,new NursingModuleGate(env::get),clock,warnings);
   if(reminderSweep!=null)reminderSweep.start(org.medicuria.nursing.NursingReminderSweepWorker.period(env::get));
 
   // The outbox worker is required once its connection is configured. MEDICURIA_OUTBOX_REQUIRED=true also makes an installation without that connection not ready.
@@ -546,6 +547,9 @@ public final class ProductionCompositionRoot {
    // A serious incident report (the harm levels of the hospital's setting) reaches hospital management, over the same alert connection.
    var incidentAlerts=org.medicuria.incidents.IncidentAlertRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    if(incidentAlerts!=null)incidentAlerts.start(Duration.ofSeconds(5));
+   // A proposed limit waits for a decision: the reviewer the hospital chose is told, over the same alert connection.
+   var policyProposals=org.medicuria.observation.PolicyProposalRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->scoped.open(a),cfg.cell(),cfg.tenant(),clock,warnings);
+   if(policyProposals!=null)policyProposals.start(Duration.ofSeconds(5));
    // What a nurse reports to the doctor (V1165): sent to M37 over the MEDICURIA_M06_ALERTS_* connection. Without it the reports are kept and stay "not delivered".
    var doctorReports=org.medicuria.nursing.NurseDoctorReportRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),a->()->scoped.open(a),cfg.cell(),cfg.tenant(),clock,warnings);
    if(doctorReports!=null)doctorReports.start(Duration.ofSeconds(5));

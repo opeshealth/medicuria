@@ -23,3 +23,6 @@ export function pageHref(page:string,record?:string|null):string{
  const s=q.toString();
  return base+(s?"?"+s:"");
 }
+/** "Requests from the pharmacy" is no register of the drawing: it shares the address of the access requests, and ?view= names it. */
+export const PHARMACY_VIEW="pharmacy";
+export const pharmacyHref=(request?:string)=>screenPath("M33-S02")+"?view="+PHARMACY_VIEW+(request?"&record="+encodeURIComponent(request):"");

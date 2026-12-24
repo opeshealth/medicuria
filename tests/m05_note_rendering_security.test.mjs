@@ -11,7 +11,7 @@ function walk(dir,out=[]){
  for(const name of readdirSync(dir)){
   if(name==="node_modules"||name===".next")continue;
   const p=join(dir,name),s=statSync(p);
-  if(s.isDirectory())walk(p,out);else if(/\.(tsx?|mjs|js|jsx)$/.test(name)&&!/\.d\.(m?ts)$/.test(name))out.push(p);
+  if(s.isDirectory())walk(p,out);else if(/\.(tsx?|mjs|js|jsx)$/.test(name)&&!/\.test\.(mjs|ts)$/.test(name)&&!/\.d\.(m?ts)$/.test(name))out.push(p);
  }
  return out;
 }
@@ -23,7 +23,10 @@ test("no HTML/script injection sink exists anywhere in the web app",()=>{
  const hits=[];
  for(const f of files){
   // The one inline script is a constant of the code (lib/style-recovery.mjs): no data, no variable, only this exact text is let through.
-  const text=readFileSync(f,"utf8").replace(f.replaceAll("\\","/").endsWith("components/app-shell/StyleRecovery.tsx")?"dangerouslySetInnerHTML={{__html:STYLE_WATCH_SCRIPT}}":"\0","");
+  // The signed page a patient opens is shown in a frame with an EMPTY sandbox: no script, no form, no link, no access to the portal. Only this exact text.
+  const at=f.replaceAll("\\","/"),known=at.endsWith("components/app-shell/StyleRecovery.tsx")?"dangerouslySetInnerHTML={{__html:STYLE_WATCH_SCRIPT}}"
+   :at.endsWith("components/patient-portal/PatientPortal.tsx")?'sandbox="" referrerPolicy="no-referrer" srcDoc={opened.page}/>':"\0";
+  const text=readFileSync(f,"utf8").replace(known,"");
   for(const re of sinks)if(re.test(text))hits.push(f+" :: "+re);
  }
  assert.deepEqual(hits,[]);

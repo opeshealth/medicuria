@@ -34,6 +34,8 @@ public class FolioService {
  private final BillingService billing;
  private final ChargeCaptureService capture;
  private final DischargeClearance discharges;
+ private final CancelledServices cancelled;
+ private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(FolioService.class);
  private final BiFunction<UUID,UUID,Optional<ZoneId>> zones;
  private final Supplier<Instant> floor;
  private final Clock clock;
@@ -46,6 +48,7 @@ public class FolioService {
  /** Test seam: facility zone, start of automatic capture and clock. */
  FolioService(BillingCore core,BillingService billing,ChargeCaptureService capture,BiFunction<UUID,UUID,Optional<ZoneId>> zones,Supplier<Instant> floor,Clock clock){
   this.discharges=new DischargeClearance(core,billing.clearance);
+  this.cancelled=new CancelledServices(core,billing);
   this.core=core;this.billing=billing;this.capture=capture;this.zones=zones;this.floor=floor;this.clock=clock;
  }
  /** Nothing before the start of automatic charge capture is billed; without capture there is no ward feed and no census. */
@@ -92,6 +95,7 @@ public class FolioService {
  /** leaving: the admission the ward asks about at the last step of its discharge; it counts as signed although the capture worker has not copied the signature yet. */
  private int accrue(OperationWorkflow.Actor a,UUID patient,UUID leaving,ZoneId zone,Instant from){
   Instant now=clock.instant();
+  int added=takeBackErrors(a,patient,zone,now);
   record Rules(int hour,boolean minimumOne,List<BedDays.Stay> stays,Set<UUID> signed){}
   Rules rules=core.scoped(a,()->{
    int hour=(int)FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","bed_day_census_hour");
@@ -115,20 +119,63 @@ public class FolioService {
     ?new BedDays.Stay(s.stayRef(),s.patient(),s.encounter(),s.wardCode(),s.wardName(),s.admittedAt(),now,s.releaseReason()):s).toList();
    for(BedDays.Day d:BedDays.plan(ending,zone,rules.hour(),true,from,now)){
     if(d.at().equals(BedDays.census(d.date(),zone,rules.hour())))continue;   // an ordinary bed day, already listed
-    if(!rules.signed().contains(d.encounter())){if(!hasBedDay(a,d.encounter()))due.add(d);continue;}
+    if(hasBedDay(a,d.encounter()))continue;
+    if(!rules.signed().contains(d.encounter())){due.add(d);continue;}
     // It takes the place of the next census, so a patient who stays past it after all is not charged that day twice.
     LocalDate next=BedDays.census(d.date(),zone,rules.hour()).isBefore(d.at())?d.date().plusDays(1):d.date();
     due.add(new BedDays.Day(BedDays.ref(d.patient(),next),d.patient(),d.encounter(),d.wardCode(),d.wardName(),d.date(),d.at()));
    }
   }
-  int added=0;
   for(BedDays.Day d:due)
-   if(capture.record(a.cell(),a.facility(),new ChargeCaptureService.Item("BED_DAY",d.ref(),d.wardCode(),"Bed day "+d.wardName()+" "+d.date(),d.patient(),d.encounter(),java.math.BigDecimal.ONE,d.at())))added++;
+   if(capture.record(a.cell(),a.facility(),new ChargeCaptureService.Item("BED_DAY",free(a,d.ref()),d.wardCode(),"Bed day "+d.wardName()+" "+d.date(),d.patient(),d.encounter(),java.math.BigDecimal.ONE,d.at())))added++;
   return added;
+ }
+ private record InError(String kind,UUID ref,UUID encounter,Instant at,Instant ended,boolean covered,String wardCode,String wardName,Instant from,UUID patient){}
+ /**
+  * A bed given in error, or an admission cancelled as one, costs the patient nothing: its bed fee and the bed days counted in it are taken back through
+  * {@link CancelledServices}, except a day that another stay in the same ward covers. When the right bed was recorded later on the same day, that day is
+  * charged once at the right ward's price. Returns how many days were charged again. Repeating it changes nothing.
+  */
+ private int takeBackErrors(OperationWorkflow.Actor a,UUID patient,ZoneId zone,Instant now){
+  String covers="FROM medicuria_operations.m19_inpatient_stays k WHERE k.cell_id=b.cell_id AND k.facility_id=b.facility_id AND k.patient_ref=b.patient_ref AND k.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' "+
+   "AND k.admitted_at<=b.occurred_at AND (k.released_at IS NULL OR k.released_at>b.occurred_at)";
+  List<InError> found=core.scoped(a,()->core.jdbc.query("SELECT DISTINCT ON(b.source_kind,b.source_ref) b.source_kind,b.source_ref,e.encounter_ref,b.occurred_at,e.released_at,EXISTS(SELECT 1 "+covers+") AS covered,r.ward_code,r.ward_name,r.admitted_at,b.patient_ref "+
+   "FROM medicuria_operations.m19_inpatient_stays e JOIN medicuria_operations.m19_billable_items b ON b.cell_id=e.cell_id AND b.facility_id=e.facility_id AND b.patient_ref=e.patient_ref AND b.service_cancelled_at IS NULL "+
+   "AND (b.source_kind='BED' AND b.source_ref=e.stay_ref OR b.source_kind='BED_DAY' AND b.encounter_ref=e.encounter_ref AND b.source_code=e.ward_code AND b.occurred_at>=e.admitted_at AND b.occurred_at<=e.released_at "+
+    "AND NOT EXISTS(SELECT 1 "+covers+" AND k.ward_code=b.source_code)) "+
+   // The right bed of the same admission, recorded after the count but on the same hospital day.
+   "LEFT JOIN medicuria_operations.m19_inpatient_stays r ON b.source_kind='BED_DAY' AND r.cell_id=e.cell_id AND r.facility_id=e.facility_id AND r.patient_ref=e.patient_ref AND r.encounter_ref=e.encounter_ref "+
+    "AND r.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' AND r.admitted_at>b.occurred_at AND (r.admitted_at AT TIME ZONE ?::text)::date=(b.occurred_at AT TIME ZONE ?::text)::date "+
+   "WHERE e.cell_id=? AND e.facility_id=? AND (?::uuid IS NULL OR e.patient_ref=?::uuid) AND e.release_reason='ASSIGNED_IN_ERROR' AND e.released_at>? ORDER BY b.source_kind,b.source_ref,r.admitted_at",
+   (rs,i)->new InError(rs.getString(1),rs.getObject(2,UUID.class),rs.getObject(3,UUID.class),rs.getTimestamp(4).toInstant(),rs.getTimestamp(5).toInstant(),rs.getBoolean(6),rs.getString(7),rs.getString(8),
+    rs.getTimestamp(9)==null?null:rs.getTimestamp(9).toInstant(),rs.getObject(10,UUID.class)),
+   zone.getId(),zone.getId(),a.cell(),a.facility(),patient,patient,Timestamp.from(now.minus(RELEASED_LOOKBACK))));
+  int added=0;
+  for(InError x:found)if(core.scoped(a,()->{
+   boolean[] again={false};
+   // Taken back and charged again together, or neither; one that fails is tried again by the next run and holds nobody else back.
+   try{core.nested(()->again[0]=takeBackError(a,x,zone));}
+   catch(RuntimeException e){LOG.error("m19 bed given in error not taken back: {}",e.getClass().getSimpleName());return false;}
+   return again[0];
+  }))added++;
+  return added;
+ }
+ /** True when the day was charged again, on the stay in the right ward. */
+ private boolean takeBackError(OperationWorkflow.Actor a,InError x,ZoneId zone){
+  if(!cancelled.apply(a.cell(),a.facility(),x.kind(),new CancelledServices.Cancelled(x.ref(),x.ended()))||x.covered()||x.from()==null)return false;
+  return capture.record(a.cell(),a.facility(),new ChargeCaptureService.Item("BED_DAY",free(a,x.ref()),x.wardCode(),"Bed day "+x.wardName()+" "+LocalDate.ofInstant(x.at(),zone),x.patient(),x.encounter(),java.math.BigDecimal.ONE,x.from()));
+ }
+ /** The reference a bed day is stored under: its own, or the next one after each charge of that day that was taken back. */
+ private UUID free(OperationWorkflow.Actor a,UUID ref){
+  return core.scoped(a,()->{
+   UUID r=ref;
+   while(Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind='BED_DAY' AND source_ref=? AND service_cancelled_at IS NOT NULL)",Boolean.class,a.cell(),a.facility(),r)))r=BedDays.again(r);
+   return r;
+  });
  }
  /** A bed day is already recorded for this admission, so its minimum day is not due again. */
  private boolean hasBedDay(OperationWorkflow.Actor a,UUID encounter){
-  return core.scoped(a,()->Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind='BED_DAY' AND encounter_ref=?)",Boolean.class,a.cell(),a.facility(),encounter)));
+  return core.scoped(a,()->Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind='BED_DAY' AND encounter_ref=? AND service_cancelled_at IS NULL)",Boolean.class,a.cell(),a.facility(),encounter)));
  }
  /** POST folios/census-accrue: the census of every admitted patient now. The new bed days are priced at once where the tariff covers them. */
  public Map<String,Object> censusAccrue(Cmd c){
@@ -367,15 +414,17 @@ public class FolioService {
   });
  }
  /** GET deposits: recorded deposits, newest first, with the patient's name. */
- public Map<String,Object> deposits(OperationWorkflow.Actor a,int offset,int limit){
-  a.require("m19:read");
-  if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");
+ public Map<String,Object> deposits(OperationWorkflow.Actor a,int offset,int limit){return deposits(a,null,offset,limit);}
+ /** The same list; {@code q} finds a receipt number, an outside reference or the patient's name, and total then counts what was found. */
+ public Map<String,Object> deposits(OperationWorkflow.Actor a,String q,int offset,int limit){
+  a.require("m19:read");BillingService.page(offset,limit);String find=BillingService.search(q);
+  String found="AND (?::text IS NULL OR strpos(lower(concat_ws(' ',d.receipt_number,d.external_ref)),?)>0 OR EXISTS(SELECT 1 FROM medicuria_operations.m19_accounts a WHERE a.cell_id=d.cell_id AND a.facility_id=d.facility_id AND a.account_id=d.account_id AND "+BillingService.PATIENT_NAMED+")) ";
   return core.scoped(a,()->{
-   long total=core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility());
+   long total=core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_folio_deposits d WHERE d.cell_id=? AND d.facility_id=? "+found,Long.class,a.cell(),a.facility(),find,find,find);
    List<Map<String,Object>> items=core.jdbc.queryForList(DEPOSIT_SQL.replace("FROM medicuria_operations.m19_folio_deposits d ",",ac.patient_ref AS \"patientRef\",l.display_name AS \"patientName\" FROM medicuria_operations.m19_folio_deposits d "+
     "JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=d.cell_id AND ac.facility_id=d.facility_id AND ac.account_id=d.account_id "+
     "LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=ac.cell_id AND l.facility_id=ac.facility_id AND l.patient_ref=ac.patient_ref ")+
-    "WHERE d.cell_id=? AND d.facility_id=? ORDER BY d.issued_at DESC,d.deposit_id LIMIT ? OFFSET ?",a.actor(),a.cell(),a.facility(),limit,offset);
+    "WHERE d.cell_id=? AND d.facility_id=? "+found+"ORDER BY d.issued_at DESC,d.deposit_id LIMIT ? OFFSET ?",a.actor(),a.cell(),a.facility(),find,find,find,limit,offset);
    List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).distinct().sorted().toList();
    if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","DEPOSITS","patients",named));
    return Map.of("total",total,"offset",offset,"items",items);

@@ -69,6 +69,8 @@ paths:
       description: >
         One drawn step with no module service (V1241). Catalogue - reviews start/keep, emergency close, devices fix/diag/off, fleet
         qual/move/done, integration hold. The step must start from the record's current state (its latest step, or currentState when none);
+        a step that is only a note (for example devices fix or diag, fleet qual, incidents log) also starts from the currentState sent, because the
+        service that owns the record still shows its true state, so the same note can be recorded again;
         a reason is required where drawn; keep and close refuse the person whose record it is; fleet done needs a second person when the M31
         setting admin_step_second_person is 1 (off by default). m31:amend.
       requestBody:

@@ -19,6 +19,7 @@ Gives specialty clinics their own workspaces, records and follow-up, using the s
 - Tests, scans and medicines are ordered in the normal modules. They are never copied here.
 - A session is planned, started or cancelled. A finished session is sent to billing once. Payment before a session is off by default (`specialty_sessions_wait_for_payment`).
 - A restricted specialty needs its own right. By default this is psychiatry (`m17.specialty.restrictedPackages`).
+- The record of an episode shows the earlier assessments, treatments and visits. A planned visit is marked done or missed before the episode is closed or transferred, with a closing reason from the hospital's list.
 
 ## Screens
 

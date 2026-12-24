@@ -17,7 +17,7 @@ import org.medicuria.portal.Rules.Problem;
 /**
  * The patient portal's link to the one document store (operations-core, contracts/openapi/medicuria-operations-document-store-v1.yaml,
  * owner portal-message). Module to module: the portal's own service client (client credentials for the one facility) calls the
- * operations service; that client's operations workforce grant holds documents:read and documents:attach only. The portal checks that
+ * operations service; that client's operations workforce grant holds documents:read, documents:attach and documents:patient_portal_read only. The portal checks that
  * the thread is the patient's own BEFORE any call ({@link PatientStore}); the operations service checks permission, facility, size, type
  * and hash. Settings MEDICURIA_PORTAL_DOCUMENTS_BASE_URL, _TOKEN_ENDPOINT, _CLIENT_ID, _CLIENT_SECRET, _AUDIENCE: all or none. Without
  * them the patient's upload answers 503 document_store_not_configured; nothing is kept elsewhere.
@@ -66,6 +66,20 @@ public final class PortalDocumentStore implements PortalDocumentPort {
  @Override public FileBytes file(UUID cell,UUID facility,UUID document){
   var r=send(new Scope(cell,facility),b->b.uri(URI.create(base()+"/"+document+"/file")).timeout(Duration.ofSeconds(30)).GET(),20*1048576);
   return new FileBytes(r.headers().firstValue("Content-Disposition").orElse("attachment"),r.body());
+ }
+ /** Reads need documents:patient_portal_read for the portal's service client (contracts/openapi/medicuria-m31-portal-documents-v1.yaml). */
+ private String archive(){return connection.get("BASE_URL").replaceAll("/+$","")+"/api/v1/operations/M31/portal-documents";}
+ @Override public List<Map<String,Object>> signed(UUID cell,UUID facility,UUID subject){
+  Object rows=json(send(new Scope(cell,facility),b->b.uri(URI.create(archive()+"?patient="+subject)).timeout(Duration.ofSeconds(5)).GET(),1048576)).get("documents");
+  if(!(rows instanceof List<?> list))throw new Problem("document_store_unavailable");
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(Object r:list)if(r instanceof Map<?,?> m){@SuppressWarnings("unchecked") var row=(Map<String,Object>)m;out.add(row);}
+  return out;
+ }
+ @Override public Map<String,Object> signed(UUID cell,UUID facility,UUID subject,UUID document){
+  try{return json(send(new Scope(cell,facility),b->b.uri(URI.create(archive()+"/"+document+"?patient="+subject)).timeout(Duration.ofSeconds(5)).GET(),900000));}
+  // "Not found" here is about the page, not about the patient's access: the portal must not sign the patient out for it.
+  catch(Problem p){throw "not_found".equals(p.code())?new Problem("document_store_unavailable"):p;}
  }
  @SuppressWarnings("unchecked")
  private static Map<String,Object> json(HttpResponse<byte[]> r){

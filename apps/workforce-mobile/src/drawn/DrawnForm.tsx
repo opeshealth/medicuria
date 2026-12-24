@@ -20,6 +20,7 @@ import { errorWords, useLoad } from './useLoad';
 import type { Ctx, FormWire, Option, Values, WireField, WireRow } from './wire/types';
 import { afterSend, checkFields, keyAfter, shown } from './wire/util';
 import { formIcon } from './icons';
+import { shortest } from './words';
 
 type Props = { wire: FormWire; fields: WireField[]; title: Bi; submitLabel: Bi; sub: string; ctx: Ctx; row: WireRow | null; href: string; kept: PausedForm | null; onBack: () => void; onHome: () => void };
 
@@ -28,6 +29,7 @@ function Field({ f, i, ctx, row, ...rest }: { f: WireField; i: number; ctx: Ctx;
   return <FormField f={f} id={`f${i}`} options={f.options ? options : null} find={f.find ? (t) => f.find!(ctx, t) : undefined} {...rest} />;
 }
 
+/** A form of the drawing: its fields, its checks and its sending. */
 export function DrawnForm({ wire, fields, title, submitLabel, sub, ctx, row, href, kept, onBack, onHome }: Props) {
   const { haptic } = useA11y();
   const fr = ctx.lang === 'fr';
@@ -108,7 +110,7 @@ export function DrawnForm({ wire, fields, title, submitLabel, sub, ctx, row, hre
   };
   const change = () => { const k = idempotencyKey(); setKey(k); setUnknown(false); void keep({ key: k, unknown: false }); };
 
-  const label = tr(submitLabel, ctx.lang) || (fr ? 'Envoyer' : 'Send');
+  const [label] = shortest([{ label: tr(submitLabel, ctx.lang) || (fr ? 'Envoyer' : 'Send') }], fr ? 'fr' : 'en');
   return (
     <View style={{ gap: space(4), width: '100%', maxWidth: wide ? 720 : undefined, alignSelf: 'center' }}>
       {guard.dialog}

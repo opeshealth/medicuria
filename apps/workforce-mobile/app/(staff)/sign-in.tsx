@@ -1,3 +1,4 @@
+/** The sign-in form, opened from inside the app. */
 import React from 'react';
 import { SignInPage } from '../../src/signin/SignInPage';
 

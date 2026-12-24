@@ -11,6 +11,7 @@ import {serverMessage} from "../../lib/clinical/server-message";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {uuidV4} from "../../lib/uuid";
 import {FacilityDateTimeInput,Field,FormActions,StateMessage,formatFacilityDateTime} from "../dashboards/kit";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import styles from "./nurse-assignments.module.css";
 
@@ -50,17 +51,23 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged}:{wardId:strin
  // one command id per intent, so a retry after a lost reply replays instead of assigning twice
  const intents=useRef<Record<string,string>>({});
 
+ const shownWard=useRef("");
  useEffect(()=>{
-  let live=true;setList(l=>({...l,phase:"loading"}));
+  // The same ward again (after a step, or on the timer): its rows stay on screen, also when this read fails.
+  const again=shownWard.current===wardId;
+  let live=true;if(!again)setList({phase:"loading",rows:[]});
   void bff<{assignments:Assignment[]}>("beds","GET","nurse-assignments/"+wardId).then(r=>{
    if(!live)return;
-   if(r.ok&&Array.isArray(r.data.assignments))setList({phase:"ready",rows:r.data.assignments});
-   else setList({phase:!r.ok&&r.status===403?"denied":"failed",rows:[]});
+   if(r.ok&&Array.isArray(r.data.assignments)){shownWard.current=wardId;setList({phase:"ready",rows:r.data.assignments});return;}
+   const denied=!r.ok&&(r.status===401||r.status===403);
+   if(again&&!denied)return;
+   shownWard.current="";setList({phase:!r.ok&&r.status===403?"denied":"failed",rows:[]});
   });
   return()=>{live=false;};
  },[wardId,round]);
 
  const reload=useCallback(()=>setRound(n=>n+1),[]);
+ useAutoRefresh(reload,!busy&&ending===null);
  const nurses=staff.entries.filter(e=>e.userRef);
  const nameOf=(id:string)=>staff.find(id)?.displayName??t.unknownNurse;
  const bedName=(a:Assignment)=>a.bedId?(lang==="fr"?"Lit ":"Bed ")+(a.bed??""):t.wholeWard;

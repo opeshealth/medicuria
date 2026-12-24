@@ -45,8 +45,9 @@ const EVERYBODY = new Set(['shifts', 'my-leave', 'emergency', 'emergency-access'
 const ALWAYS: Record<string, Bi> = { 'w-change-pin': 'Change PIN|Changer le code', 'w-lock-now': 'Lock now|Verrouiller' };
 const PROFILE = '/(staff)/profile', ALERTS = '/(staff)/alerts';
 
+/** The menu of one person: the pages of their desk that their rights open. */
 export function sideMenu(who: Who): SideMenu {
-  const { desk, role, job, held } = who;
+  const { desk, role, job, held, switches } = who;
   const allowed = routesFor(role, held);
   const d = desk ? SPEC.desks[desk] : null;
   const homeRoute = d ? '/(staff)/desk' : jobOf(job)?.home ?? '/(staff)/desk';
@@ -87,6 +88,7 @@ export function sideMenu(who: Who): SideMenu {
   const take = (id: string, key: string) => { if (listed.has(id)) mine.push(page(id)); else if (other.has(key)) mine.push(other.get(key)!); };
   if (desk !== 'kiosk') { take('w-my-shifts', 'shifts'); take('w-my-leave', 'my-leave'); mine.push(link('alerts', 'Alerts|Alertes', 'bell', ALERTS)); }
   const foot = [
+    ...(switches ? [link('switch-role', 'Switch role|Changer de rôle', 'users', '/(staff)/desk/switch-role')] : []),
     ...(desksOf(job).length > 1 ? [link('change-desk', 'Change desk|Changer de poste', 'swap', '/(staff)/desk/workspace')] : []),
     link('settings', 'Settings|Réglages', 'settings', PROFILE),
     { ...page('w-sign-out'), label: 'Sign out|Se déconnecter', say: 'Sign out|Se déconnecter', icon: 'logout' as const },

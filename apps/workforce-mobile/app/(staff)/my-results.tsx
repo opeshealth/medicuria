@@ -10,7 +10,7 @@ import { AppText, Badge, Card, CriticalAlert, ListRow, RowAction, StateView, Wat
 import { currentRequestLanguage } from '../../src/api/client';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { Chip, Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
+import { Chip, Field, SectionTitle, useAnnounce } from '../../src/doctor/ui';
 import { P, useCan } from '../../src/medicuria/permissions';
 import {
   acknowledgeCritical, acknowledgeImagingReport, assignedExpected, criticalValue, imagingResults, openCritical,

@@ -7,7 +7,8 @@ info:
     Records are never deleted. A move is confirmed by the person who recorded it, or by another person when the setting M27
     custody_move_second_person is 1 (stamped on the move when it is confirmed, checked by the database); a release is authorised or refused by someone other than who asked
     for it and who checked the documents (database-enforced). A handover needs an authorised release, once. Settings M27 cold_places and
-    daily_storage_fee. Every write takes a commandId; a retry returns the same record.
+    daily_storage_fee. A release names one body held here (its MIN reference, or the name of exactly one body) and that body is identified; a body nobody could
+    identify leaves only with unidentifiedReason (V1425, database-enforced). Who may authorise is told when the documents are checked. Every write takes a commandId; a retry returns the same record.
 servers:
   - url: /api/v1/operations/M27
 paths:
@@ -28,7 +29,7 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/NewRecord'}}}
       responses:
         '201': {description: Recorded (or the earlier record of the same commandId), content: {application/json: {schema: {$ref: '#/components/schemas/Record'}}}}
-        '409': {description: "mortuary_release_not_authorised, mortuary_handover_exists"}
+        '409': {description: "mortuary_release_not_authorised, mortuary_handover_exists (the release or the body already left), mortuary_body_not_matched, mortuary_identity_required"}
         '422': {description: invalid_mortuary_record}
   /registers/{id}:
     get:
@@ -52,7 +53,7 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/Step'}}}
       responses:
         '200': {description: The record after the step, content: {application/json: {schema: {$ref: '#/components/schemas/Record'}}}}
-        '409': {description: "stale_version, invalid_state_transition, second_person_required, mortuary_full"}
+        '409': {description: "stale_version, invalid_state_transition, second_person_required, mortuary_full, mortuary_body_not_matched, mortuary_identity_required"}
 components:
   schemas:
     Kind: {type: string, enum: [INTAKE, MOVE, RELEASE, HANDOVER]}
@@ -69,7 +70,7 @@ components:
           description: >
             INTAKE: name?, sex (MALE|FEMALE), from, authorisingDocument, belongings, identityEvidence?, timeReceived (HH:MM).
             MOVE: name, from, to, sealNumber, condition. RELEASE: name, claimant, relationship, claimantDocument, deathCertificateNumber,
-            policeClearance?, feesReceipt?. HANDOVER: name, releaseReference (REL-…), recipient, belongingsReturned, witness, time (HH:MM).
+            policeClearance?, feesReceipt?, unidentifiedReason? (3 characters or more; needed when the body is not identified). HANDOVER: name, releaseReference (REL-…), recipient, belongingsReturned, witness, time (HH:MM).
     Step:
       type: object
       required: [commandId, expectedVersion, action]
@@ -78,6 +79,8 @@ components:
         expectedVersion: {type: integer, minimum: 1}
         action: {type: string, enum: [RECEIVE, REFUSE, IDENTIFY, POLICE_NOTIFIED, CONFIRM, CHECK, AUTHORISE, SIGN]}
         reason: {type: [string, 'null'], maxLength: 500}
+        name: {type: [string, 'null'], minLength: 2, maxLength: 300, description: "IDENTIFY: who the body is; sent together with identityEvidence."}
+        identityEvidence: {type: [string, 'null'], minLength: 3, maxLength: 300, description: "IDENTIFY: what proves it."}
     Record:
       type: object
       properties:
@@ -96,6 +99,10 @@ components:
         daysHeld: {type: [integer, 'null'], description: "RELEASE only: whole days from receipt to authorisation (or now), at least 1."}
         feesOwed: {type: [integer, 'null'], description: RELEASE only, daysHeld x dailyStorageFee.}
         secondPersonRequired: {type: [boolean, 'null'], description: "MOVE only: another person than createdBy confirms it. Until it is confirmed, the hospital's setting in force; afterwards, the rule it was confirmed under."}
+        identifiedName: {type: [string, 'null'], description: INTAKE only, the name written at identification.}
+        identityEvidence: {type: [string, 'null'], description: INTAKE only, what proved it.}
+        handedOverAt: {type: [string, 'null'], format: date-time, description: INTAKE only, when the body left.}
+        intakeRef: {type: [string, 'null'], description: "MOVE and RELEASE: the MIN reference of the body."}
         createdBy: {type: string, format: uuid}
         checkedBy: {type: [string, 'null'], format: uuid}
         decidedBy: {type: [string, 'null'], format: uuid}

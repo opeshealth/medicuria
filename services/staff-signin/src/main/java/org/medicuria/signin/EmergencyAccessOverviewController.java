@@ -123,6 +123,7 @@ class EmergencyAccessOverviewController {
             }
           }
         }
+        people(c, viewer, facility, limit, items);
         c.commit();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
@@ -133,6 +134,28 @@ class EmergencyAccessOverviewController {
       } catch (SQLException e) {
         c.rollback();
         throw e;
+      }
+    }
+  }
+
+  /**
+   * Adds who used the access and who reviewed it, by name; the reason and mayReview only for a viewer who may review (read_break_glass_people in
+   * access_decisions_v1.sql decides). An identity database without that function answers the list as before.
+   */
+  private void people(Connection c, UUID viewer, UUID facility, int limit, List<Map<String, Object>> items) throws SQLException {
+    if (!"true".equals(StaffAdminController.one(c, "SELECT (to_regprocedure('medicuria_identity.read_break_glass_people(uuid,uuid,uuid,integer)') IS NOT NULL)::text"))) return;
+    Map<Object, Map<String, Object>> byGrant = new HashMap<>();
+    for (var m : items) byGrant.put(m.get("grantId"), m);
+    try (var s = c.prepareStatement("SELECT * FROM medicuria_identity.read_break_glass_people(?,?,?,?)")) {
+      s.setObject(1, server.cell()); s.setObject(2, facility); s.setObject(3, viewer); s.setInt(4, limit);
+      try (var r = s.executeQuery()) {
+        while (r.next()) {
+          var m = byGrant.get(r.getString("grant_id"));
+          if (m == null) continue;
+          m.put("actorId", r.getString("actor_id")); m.put("actorName", r.getString("actor_name"));
+          m.put("reviewerId", r.getString("reviewer_id")); m.put("reviewerName", r.getString("reviewer_name"));
+          m.put("reason", r.getString("reason")); m.put("mayReview", r.getBoolean("may_review"));
+        }
       }
     }
   }

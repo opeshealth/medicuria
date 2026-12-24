@@ -2117,6 +2117,36 @@
   },
   {
    "settings": {
+    "m33.emergencyAccess.directorReviews": "values.drv"
+   },
+   "read": "/api/identity-and-access/workforce/settings",
+   "write": {
+    "path": "/api/identity-and-access/workforce/settings/proposals",
+    "command": true,
+    "secondPersonFrom": "secondPersonRequired",
+    "fields": [
+     {
+      "name": "values.drv",
+      "labelEn": "The hospital director may review emergency accesses",
+      "labelFr": "Le directeur de l'hôpital peut examiner les accès d'urgence",
+      "type": "boolean",
+      "currentPath": "values.drv",
+      "asText": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 5,
+      "max": 300
+     }
+    ]
+   }
+  },
+  {
+   "settings": {
     "m33.adminSettings.accessReviewMonths": "values.rev"
    },
    "read": "/api/identity-and-access/workforce/settings",

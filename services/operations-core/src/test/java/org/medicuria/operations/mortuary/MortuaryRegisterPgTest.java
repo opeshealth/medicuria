@@ -22,7 +22,68 @@ final class MortuaryRegisterPgTest {
  private MortuaryRegisterStore store(){
   DataSource ds=new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
   return new MortuaryRegisterStore(new JdbcTemplate(ds),new DataSourceTransactionManager(ds),JsonMapper.builder().build(),"medicuria_operations_runtime",
-   id->KNOWN_DEATH.equals(id)?DeathConfirmationGate.Verdict.CONFIRMED:DeathConfirmationGate.Verdict.ABSENT);
+   id->KNOWN_DEATH.equals(id)?DeathConfirmationGate.Verdict.CONFIRMED:DeathConfirmationGate.Verdict.ABSENT,
+   (a,module,cmd,who,title,body,locale)->{told.add(who+"|"+body);return UUID.randomUUID();});
+ }
+ private final List<String> told=new ArrayList<>();
+ /** A received body; with a name and its proof it is identified. */
+ private MortuaryRegisterStore.RecordView body(MortuaryRegisterStore s,OperationWorkflow.Actor a,String name){
+  var f=new HashMap<String,String>(Map.of("sex","Female","from","Medicine","authorisingDocument","Death record","belongings","None","timeReceived","05:00"));
+  if(name!=null){f.put("name",name);f.put("identityEvidence","CNI 0000");}
+  var r=s.create(a,new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"INTAKE",f,null));
+  return s.step(a,r.recordId(),step(1,"RECEIVE",null));
+ }
+ private MortuaryRegisterStore.NewRecord release(String name,String reason){
+  var f=new HashMap<String,String>(Map.of("name",name,"claimant","C","relationship","Son","claimantDocument","CNI","deathCertificateNumber","DC-7"));
+  if(reason!=null)f.put("unidentifiedReason",reason);
+  return new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"RELEASE",f,null);
+ }
+ @Test void aReleaseNeedsOneBodyHeldHereAndItsIdentity(){
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);
+  body(s,a,"Synthetic One");body(s,a,"Synthetic Two");body(s,a,"synthetic two");var unknown=body(s,a,null);
+  assertEquals("mortuary_body_not_matched",code(()->s.create(a,release("Sinthetic One",null))),"a misspelt name");
+  assertEquals("mortuary_body_not_matched",code(()->s.create(a,release("Synthetic Two",null))),"two bodies share the name");
+  assertEquals("mortuary_identity_required",code(()->s.create(a,release(unknown.recordRef(),null))));
+  assertEquals("invalid_mortuary_record",code(()->s.create(a,release(unknown.recordRef(),"x"))));
+  assertNotNull(s.create(a,release("synthetic one",null)).intakeRef());
+  assertEquals(unknown.recordRef(),s.create(a,release(unknown.recordRef(),"Burial ordered by the prosecutor, no family found")).intakeRef());
+  // The database refuses too: a release without a body, and an identity written later.
+  assertThrows(Exception.class,()->admin().update("INSERT INTO medicuria_operations.mortuary_register_records(record_id,cell_id,facility_id,kind,record_ref,fields,status,created_by,command_id)"
+   +" VALUES(?,?,?,'RELEASE','REL-00000001','{}'::jsonb,'PENDING',?,?)",UUID.randomUUID(),cell,fac,attendant,UUID.randomUUID()));
+ }
+ @Test void identificationKeepsTheNameAndItsProofOnce(){
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);var in=body(s,a,null);
+  assertEquals("invalid_mortuary_record",code(()->s.step(a,in.recordId(),new MortuaryRegisterStore.Step(UUID.randomUUID(),2,"IDENTIFY",null,"Synthetic Three",null))));
+  var i=s.step(a,in.recordId(),new MortuaryRegisterStore.Step(UUID.randomUUID(),2,"IDENTIFY",null,"Synthetic Three","Family, CNI 0000"));
+  assertEquals("Synthetic Three",i.identifiedName());assertEquals("Family, CNI 0000",i.identityEvidence());
+  assertEquals(in.recordRef(),s.create(a,release("Synthetic Three",null)).intakeRef(),"the release finds the body by the new name");
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET identified_name='Other',version=version+1 WHERE record_id=?",in.recordId()));
+ }
+ @Test void aBodyThatLeftIsShownAsLeftAndCannotLeaveAgain(){
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);var c=as(checker,fac,ALL);var dir=as(director,fac,ALL);
+  var in=body(s,a,"Synthetic Four");
+  var one=s.create(a,release("Synthetic Four",null));var two=s.create(a,release(in.recordRef(),null));
+  for(var r:List.of(one,two)){s.step(c,r.recordId(),step(1,"CHECK",null));s.step(dir,r.recordId(),step(2,"AUTHORISE",null));}
+  java.util.function.Function<String,MortuaryRegisterStore.NewRecord> hand=ref->new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"HANDOVER",
+   Map.of("name","Synthetic Four","releaseReference",ref,"recipient","C","belongingsReturned","None","witness","Nurse","time","14:00"),null);
+  var h=s.create(a,hand.apply(one.recordRef()));
+  assertNull(s.get(a,in.recordId()).handedOverAt());
+  s.step(a,h.recordId(),step(1,"SIGN",null));
+  assertNotNull(s.get(a,in.recordId()).handedOverAt());
+  assertEquals("mortuary_handover_exists",code(()->s.create(a,hand.apply(two.recordRef()))));
+  assertEquals("mortuary_body_not_matched",code(()->s.create(a,release(in.recordRef(),null))));
+  var here=body(s,a,"Synthetic Five");
+  var list=s.list(a,"INTAKE",200).stream().map(MortuaryRegisterStore.RecordView::recordId).toList();
+  assertTrue(list.indexOf(here.recordId())<list.indexOf(in.recordId()));
+ }
+ @Test void thePersonWhoMayAuthoriseIsToldWhenTheDocumentsAreChecked(){
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);var c=as(checker,fac,ALL);
+  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref)"
+   +" VALUES(?,?,?,1,ARRAY['m27:authorize'],true,clock_timestamp()-interval '9 hours',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day',?,'synthetic-ci')",cell,fac,director,checker);
+  body(s,a,"Synthetic Six");var r=s.create(a,release("Synthetic Six",null));
+  var check=step(1,"CHECK",null);s.step(c,r.recordId(),check);s.step(c,r.recordId(),check);
+  assertEquals(1,told.size());assertTrue(told.getFirst().startsWith(director.toString())&&told.getFirst().contains(r.recordRef()));
+  assertFalse(told.getFirst().contains("Synthetic Six"),"the message never names the body");
  }
  private static final UUID KNOWN_DEATH=UUID.randomUUID();
  private OperationWorkflow.Actor as(UUID who,UUID facility,String...p){return new OperationWorkflow.Actor(who,cell,facility,Set.of(p));}
@@ -81,6 +142,7 @@ final class MortuaryRegisterPgTest {
   var mv=s.create(a,new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"MOVE",Map.of("name","Synthetic","from","Intake","to","C-1","sealNumber","SL-1","condition","Normal"),null));
   assertEquals("second_person_required",code(()->s.step(a,mv.recordId(),step(1,"CONFIRM",null))));
   assertEquals("DONE",s.step(c,mv.recordId(),step(1,"CONFIRM",null)).status());
+  body(s,a,"Synthetic");body(s,a,"S");
   var rel=s.create(a,new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"RELEASE",Map.of("name","Synthetic","claimant","Claimant","relationship","Daughter",
    "claimantDocument","CNI 1","deathCertificateNumber","DC-1"),null));
   assertEquals(5000L,rel.dailyStorageFee());
@@ -119,14 +181,14 @@ final class MortuaryRegisterPgTest {
   s.step(c,mv.recordId(),step(1,"CONFIRM",null));
   assertEquals("C-4",s.get(a,in.recordId()).storagePlace());
   var rel=s.create(a,new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"RELEASE",Map.of("name",in.recordRef(),"claimant","C","relationship","Son",
-   "claimantDocument","CNI","deathCertificateNumber","DC-9"),null));
+   "claimantDocument","CNI","deathCertificateNumber","DC-9","unidentifiedReason","Synthetic reason"),null));
   assertEquals(1L,rel.daysHeld());assertEquals(5000L,rel.feesOwed());assertEquals("C-4",rel.storagePlace());
   var loose=s.create(a,new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"MOVE",Map.of("name","Nobody known","from","A","to","B","sealNumber","S","condition","N"),null));
   assertNull(loose.intakeRecordId());
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET intake_record_id=NULL,version=version+1 WHERE record_id=?",mv.recordId()));
  }
  @Test void aReleaseNamingAnUnknownClinicalDeathConfirmationIsRefused(){
-  pgOnly();var s=store();var a=as(attendant,fac,ALL);
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);body(s,a,"S");
   var f=Map.of("name","S","claimant","C","relationship","Son","claimantDocument","CNI","deathCertificateNumber","DC-3");
   assertEquals("death_confirmation_not_found",code(()->s.create(a,new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"RELEASE",f,UUID.randomUUID()))));
   assertEquals(KNOWN_DEATH,s.create(a,new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"RELEASE",f,KNOWN_DEATH)).deathConfirmationRef());

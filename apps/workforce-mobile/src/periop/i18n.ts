@@ -1,3 +1,4 @@
+/** Words of the nursing pages inside theatre, in English and French. */
 import { useA11y } from '../a11y/A11yProvider';
 
 /** Words for the in-theatre nursing screens. Error codes reuse the theatre wording (src/theatre/i18n.ts) plus the count codes below. */

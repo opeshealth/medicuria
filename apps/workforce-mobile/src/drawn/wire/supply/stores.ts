@@ -2,13 +2,13 @@
 import { REF } from '../../../stores/ops';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, Lang, ScreenMap, WireRow } from '../types';
-import { hospitalToday, isoDate, isoMonth, join, num, showDate, showDateTime } from '../util';
+import { hospitalToday, isoDate, isoMonth, join, num, showAs, showDate, showDateTime } from '../util';
 import {
-  PO, S, SO, amount, batchLabel, batchOf, batchOptions, batchValue, batches, binOptions, codeOptions, get, itemNames, itemOptions, missing, money, post, quantityAt, reasonAt, rec, refAt, refFrom, say, seg, sent, state, step,
+  PO, S, SO, amount, batchLabel, batchOf, batchOptions, batchValue, batches, binOptions, codeOptions, get, itemNames, itemOptions, missing, money, paperOf, post, quantityAt, reasonAt, rec, refAt, refFrom, say, seg, sent, state, step,
   supplierStatement, text, tick, unitNames, unitOptions, whole, witnessOptions, type Rec, type Words,
 } from './common';
 import { OVERVIEW } from './buying';
-import { countRow, countSheet, issueNote, moveWord, sheetOfAll } from './stock';
+import { STOCK, countRow, countSheet, issueNote, moveWord, sheetOfAll } from './stock';
 
 const is = (k: string, ...codes: string[]) => (row: WireRow) => codes.includes(text(rec(row), k));
 const lotBin = (r: Rec, lang: Lang) => join(text(r, 'lot') && `${say('Batch|Lot', lang)} ${text(r, 'lot')}`, text(r, 'bin') && `${say('Bin|Case', lang)} ${text(r, 'bin')}`);
@@ -116,7 +116,7 @@ const trace = async (lot: string, ctx: Ctx): Promise<WireRow[]> => {
 const WAITING: Record<string, Bi> = {
   REQUEST: 'Request|Demande', REQUISITION: 'Purchase request|Demande d’achat', ORDER: 'Purchase order|Bon de commande', INSPECTION: 'Inspection of a delivery|Contrôle d’une livraison', ADJUSTMENT: 'Adjustment|Ajustement', COUNT: 'Count|Inventaire', DISPOSAL: 'Disposal|Destruction',
 };
-const monthWords = (iso: string, lang: Lang) => new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 7)}-01T00:00:00Z`));
+const monthWords = (iso: string, lang: Lang) => showAs(`${iso.slice(0, 7)}-01`, { month: 'long', year: 'numeric' }, lang);
 const monthField = { l: 'Month|Mois' as Bi, ty: 'month' as const, req: true };
 const badMonth: Bi = 'Write the month like 12/2026.|Écrivez le mois comme 12/2026.';
 const binLabels: DocWire = { kind: 'doc', load: async (ctx) => ({ lines: (await batches()).map((b) => [text(b, 'bin'), text(b, 'title'), text(b, 'lot'), showDate(text(b, 'expiryDate'), ctx.lang)]) }) };
@@ -528,7 +528,7 @@ export const STORES: ScreenMap = {
         fields: [{ l: 'Month|Mois', ty: 'select', req: true, options: async (ctx) => (await get(`${SO}/periods`)).filter((p) => p.state === 'CLOSED').map((p) => ({ value: text(p, 'month'), label: monthWords(text(p, 'month'), ctx.lang) })) }], note: 'Another person than the one who closed it.|Une autre personne que celle qui l’a clos.',
         submit: async ({ values: v, key }) => { await post(`${SO}/periods/sign`, { month: v[0] }, key); return sent('The month is signed.|Le mois est signé.'); },
       },
-      'Print stock card': missing('A stock card belongs to one article: open the article under “Items” and print its card.|Une fiche de stock concerne un article : ouvrez l’article sous « Articles » et imprimez sa fiche.'),
+      'Print stock card': paperOf('w-items', 'Print stock card', 'Article|Article', () => STOCK['w-items']),
       'Print stock ledger': { kind: 'doc', load: async (ctx) => ({ lines: (await list('ledger')).map((r) => [showDate(text(r, 'occurredAt'), ctx.lang), text(r, 'title'), moveWord(r, ctx.lang), text(r, 'signed') || text(r, 'quantity')]) }) },
     },
   },

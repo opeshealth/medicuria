@@ -7,12 +7,13 @@ import {Ban,ShieldCheck} from "lucide-react";
 import {call} from "../../lib/patient-portal/client";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {Badge,Button,Panel,StateMessage} from "../dashboards/kit";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
-type Row={id:string;person_name:string;relationship_code:string;evidence_text:string;scopes:string[];until_date:string;status:string;version:number};
+type Row={id:string;subject_ref:string;person_name:string;relationship_code:string;evidence_text:string;scopes:string[];until_date:string;status:string;version:number};
 const W={
- en:{title:"Family access requested by patients",none:"No request waits.",person:"Person",rel:"Relationship",evidence:"Evidence",see:"May see",until:"Until",state:"State",
+ en:{title:"Family access requested by patients",none:"No request waits.",patient:"Patient",noName:"Name not available",person:"Person",rel:"Relationship",evidence:"Evidence",see:"May see",until:"Until",state:"State",
   accept:"Approve after checking",refuse:"Refuse",checked:"I have checked this",reason:"Reason (needed to refuse)",note:"After approval, create the access below: one person checks the evidence and a different one activates it."},
- fr:{title:"Accès des proches demandés par les patients",none:"Aucune demande en attente.",person:"Proche",rel:"Lien",evidence:"Justificatif",see:"Peut voir",until:"Jusqu’au",state:"État",
+ fr:{title:"Accès des proches demandés par les patients",none:"Aucune demande en attente.",patient:"Patient",noName:"Nom non disponible",person:"Proche",rel:"Lien",evidence:"Justificatif",see:"Peut voir",until:"Jusqu’au",state:"État",
   accept:"Approuver",refuse:"Refuser",checked:"J’ai vérifié",reason:"Motif (obligatoire pour refuser)",note:"Après approbation, créez l’accès ci-dessous : une personne vérifie le justificatif, une autre l’active."}
 };
 /** Requests to act for a patient, accepted or declined with a reason. */
@@ -22,7 +23,7 @@ export function ProxyRequestsPanel({lang}:{lang:"en"|"fr"}){
  const [checked,setChecked]=useState<Record<string,boolean>>({});const [reason,setReason]=useState<Record<string,string>>({});
  // One key per row and decision, kept until the service answers, so a retry after a lost reply makes no duplicate.
  const keys=useRef<Record<string,string>>({});
- const load=useCallback(async()=>{const r=await call<Row[]>("GET","proxy-requests",{query:{limit:50}});
+ const load=useCallback(async()=>{const r=await call<Row[]>("GET","proxy-requests",{query:{limit:100}});
   if(r.ok)setRows(r.data);else{setRows([]);setErr(serverMessage(r.code,lang));}},[lang]);
  useEffect(()=>{void load();},[load]);
  const decide=async(row:Row,accept:boolean)=>{
@@ -32,18 +33,21 @@ export function ProxyRequestsPanel({lang}:{lang:"en"|"fr"}){
   setBusy(false);void load();
  };
  const pending=(rows||[]).filter(r=>r.status==="PENDING");
+ const who=usePatientIdentities(pending.map(r=>r.subject_ref));
+ // The decision changes somebody's record or lets a relative in: it waits until the patient's name is read.
+ const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.noName;
  return <Panel title={t.title}>
   <p>{t.note}</p>
   {err&&<StateMessage kind="error" message={err}/>}
   {rows&&pending.length===0&&<p>{t.none}</p>}
   {pending.length>0&&<table className="list-rows" aria-label={t.title}>
-   <thead><tr><th scope="col">{t.person}</th><th scope="col">{t.rel}</th><th scope="col">{t.evidence}</th><th scope="col">{t.see}</th><th scope="col">{t.until}</th><th scope="col">{t.state}</th><th scope="col"><span className="visually-hidden">{t.accept}</span></th></tr></thead>
+   <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.person}</th><th scope="col">{t.rel}</th><th scope="col">{t.evidence}</th><th scope="col">{t.see}</th><th scope="col">{t.until}</th><th scope="col">{t.state}</th><th scope="col"><span className="visually-hidden">{t.accept}</span></th></tr></thead>
    <tbody>{pending.map(r=><tr key={r.id}>
-    <td data-primary>{r.person_name}</td><td>{stateLabel(r.relationship_code,lang)}</td><td>{r.evidence_text}</td>
+    <td data-primary>{name(r.subject_ref)}</td><td>{r.person_name}</td><td>{stateLabel(r.relationship_code,lang)}</td><td>{r.evidence_text}</td>
     <td>{r.scopes.map(s=>stateLabel(s,lang)).join(", ")}</td><td data-time>{r.until_date}</td><td><Badge tone="warning">{stateLabel(r.status,lang)}</Badge></td>
     <td data-action>
      <label><input type="checkbox" checked={!!checked[r.id]} onChange={e=>setChecked(c=>({...c,[r.id]:e.target.checked}))}/> {t.checked}</label>
-     <Button icon={ShieldCheck} disabled={busy||!checked[r.id]} onClick={()=>void decide(r,true)}>{t.accept}</Button>
+     <Button icon={ShieldCheck} disabled={busy||!who[r.subject_ref]?.name||!checked[r.id]} onClick={()=>void decide(r,true)}>{t.accept}</Button>
      <input aria-label={t.reason} placeholder={t.reason} value={reason[r.id]||""} onChange={e=>setReason(x=>({...x,[r.id]:e.target.value}))}/>
      <Button icon={Ban} disabled={busy||(reason[r.id]||"").trim().length<3} onClick={()=>void decide(r,false)}>{t.refuse}</Button>
     </td></tr>)}</tbody></table>}

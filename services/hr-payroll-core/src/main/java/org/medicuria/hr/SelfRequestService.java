@@ -23,8 +23,8 @@ import static org.medicuria.hr.Db.m;
 public class SelfRequestService {
  private static final Set<String> KINDS=Set.of("CARD_LOST","ATTENDANCE_CORRECTION","PAY_QUERY");
  private static final String COLS="id,staff_id,kind,work_date,clock_in,clock_out,reason,status,requested_at,decided_at,decision_note,version,pay_period";
- private final Db db;
- public SelfRequestService(Db db){this.db=db;}
+ private final Db db;private final TimeService time;private final StaffService staff;
+ public SelfRequestService(Db db,TimeService time,StaffService staff){this.db=db;this.time=time;this.staff=staff;}
 
  public record SelfRequestIn(String kind,String reason,LocalDate workDate,LocalTime clockIn,LocalTime clockOut,String payPeriod){}
  public record SelfRequestDecision(long expectedVersion,boolean approve,String note){}
@@ -83,6 +83,7 @@ public class SelfRequestService {
    if(!"SUBMITTED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("requestedBy")))throw new Violation("decider_must_be_independent");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
+   if(d.approve())carryOut(a,cmd,x);
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.staff_self_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",
     to,a.id(),d.note()==null?null:d.note().strip(),id);
@@ -90,6 +91,20 @@ public class SelfRequestService {
    return new Reply(200,db.one("SELECT "+COLS+" FROM medicuria_hr.staff_self_requests WHERE id=?",id));
   });
  }
+ /**
+  * What an approval does, in the same transaction. A card reported lost stops working at once. Corrected times become an attendance record that
+  * a second reviewer still approves before they are paid. A pay question has nothing to carry out.
+  */
+ private void carryOut(Actor a,UUID cmd,Map<String,Object> x){
+  UUID person=(UUID)x.get("staffId");
+  if("ATTENDANCE_CORRECTION".equals(x.get("kind")))time.captureOwnRequest(a,cmd,person,LocalDate.parse(String.valueOf(x.get("workDate"))),at(x.get("clockIn")),at(x.get("clockOut")),(String)x.get("reason"));
+  if(!"CARD_LOST".equals(x.get("kind")))return;
+  if(!db.rows("SELECT 1 FROM medicuria_hr.staff_badges WHERE staff_id=? AND badge_hash IS NOT NULL",person).isEmpty())staff.revokeBadge(a,part(cmd,"badge"),person);
+  for(Map<String,Object> c:db.rows("UPDATE medicuria_hr.staff_cards SET status='REVOKED',revoked_at=clock_timestamp(),revoked_by=? WHERE staff_id=? AND status='ACTIVE' RETURNING revision",a.id(),person))
+   db.audit(a,cmd,"STAFF_CARD",person,"REVOKE","ACTIVE","REVOKED",((Number)c.get("revision")).longValue(),m("reportedLost",true));
+ }
+ private static LocalTime at(Object v){return v==null?null:LocalTime.parse(String.valueOf(v));}
+ private static UUID part(UUID cmd,String name){return UUID.nameUUIDFromBytes((cmd+"|"+name).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
 
  /** Routes, /api/v1/hr. Contract: contracts/openapi/medicuria-m24-hr-v1.yaml (me/requests, self-requests). */
  @RestController

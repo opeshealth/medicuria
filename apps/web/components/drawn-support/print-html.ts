@@ -20,7 +20,7 @@ export function paperHtml(x:{lang:Lang;title:string;hospital:LetterheadModel;pri
  return "<!DOCTYPE html><html lang=\""+x.lang+"\"><head><meta charset=\"utf-8\"><title>"+esc(x.title)+"</title><style>"+
   "@page{size:A4 "+(x.landscape?"landscape":"portrait")+";margin:14mm}body{font:12px/1.45 system-ui,sans-serif;color:#000;background:#fff;margin:0}"+
   ".mark{border:1px solid #000;padding:4px 8px;font-weight:700;margin:0 0 12px}h2{font-size:14px;margin:16px 0 6px}"+
-  "table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}th[scope=row]{width:40%;font-weight:600}"+
+  "table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}td{white-space:pre-line}th[scope=row]{width:40%;font-weight:600}"+
   ".warn{border:2px solid #000;padding:6px 8px;font-weight:700}section,tr{break-inside:avoid}"+lh.css+
   "</style></head><body class=\"mc-lh-paper\">"+lh.watermark+lh.head+"<p class=\"mark\">"+esc(w.workingCopy)+"</p>"+lh.title(x.title)+
   (x.warning?"<p class=\"warn\" role=\"alert\">"+esc(x.warning)+"</p>":"")+sections+table+lh.foot({printedAt:x.printedAt})+"</body></html>";

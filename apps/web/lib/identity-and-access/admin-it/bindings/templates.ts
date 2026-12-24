@@ -1,0 +1,35 @@
+/**
+ * Register: templates (Forms and document templates). Steps go to the document templates of the operations service.
+ */
+import {call as operations} from "../../../facility-configuration/api";
+import {screenPath} from "../../../app-shell/workforce-routes.mjs";
+import {stateWord as word} from "../../../../components/reliability/state-words";
+import {fromThrown,versions,s,plain,row,stateOf,type R,type Binding} from "./shared";
+import {opsTransition,opsCreate} from "./operations-calls";
+
+const tplFields=new Map<string,R>();
+const TPL_STATE:Record<string,string>={DRAFT:"DRAFT",APPROVED:"SUBMITTED",PUBLISHED:"PUBLISHED",RETIRED:"RETIRED"};
+
+export const TEMPLATES:Binding={
+ read:async()=>{try{const items=await operations<{id:string;recordType:string}[]>("M31/items?limit=100");
+   return {ok:true,items:items.filter(i=>i.recordType==="TEMPLATE")};}catch(e){return fromThrown(e);}},
+ map:(r,ctx)=>{const f=(r.fields as R)||{};versions.set("o:"+s(r.id),Number(r.version));tplFields.set(s(r.id),f);
+  const name=plain(f.title)||plain(f.templateRef);
+  return row(s(r.id),TPL_STATE[s(r.status)]??stateOf(r.status),
+   {name,module:plain(f.description),lang:word(ctx.lang,f.language),sections:"",rules:"",
+    keep:s(f.retentionPeriodMonths)?String(Math.round(Number(f.retentionPeriodMonths)/12)):""},{title:name,links:[{label:ctx.lang==="fr"?"Ouvrir l’outil de conception":"Open the designer",href:screenPath("M31-S02")},
+     {label:ctx.lang==="fr"?"Aperçu":"Preview",href:screenPath("M31-S03")}]});},
+ why:["Templates are designed (sections, fields, both languages) on the template designer screen; the drawn create form is not sent from here. Send for approval records the approval by a second person, Approve publishes it, Refuse (a second person) keeps it as refused, New version starts a draft naming the one it replaces, and Withdraw retires it.",
+  "Les modèles se conçoivent (sections, champs, deux langues) sur l’écran de conception des modèles ; le formulaire de création dessiné n’est pas envoyé d’ici. Envoyer enregistre l’approbation par une seconde personne, Approuver le publie, Refuser (une seconde personne) le garde comme refusé, Nouvelle version ouvre un brouillon qui le remplace et Retirer le retire."],
+ acts:{send:{about:["The hospital director’s approval is what sends a template on: this step is that approval.","C’est l’approbation du directeur de l’hôpital qui fait avancer un modèle : cette étape est cette approbation."],run:async row=>opsTransition("M31",row,"APPROVE")},ok:{run:async row=>opsTransition("M31",row,"PUBLISH")},
+  retire:{noReason:true,run:async row=>opsTransition("M31",row,"RETIRE")},
+  /* Refuse: second person (the service refuses the last actor), status only; the refused template stays as evidence. */
+  no:{noReason:true,run:async row=>opsTransition("M31",row,"REJECT")},
+  /* New version: a new DRAFT template naming the one it supersedes, with the reason as amendment reason. */
+  new:{check:v=>s(v.why).trim().length>=5?null:"reason",run:async (row,v)=>{const f=tplFields.get(row.key);if(!f)return {ok:false,code:"not_found"};
+   const keep=["title","templateRef","schemaVersion","description","retentionCode","language","fieldSchemaDigest","retentionPeriodMonths","reviewBasisRef",
+    "renderVersion"];
+   const fields:R={};for(const k of keep)if(f[k]!=null&&f[k]!=="")fields[k]=f[k];
+   fields.supersedesTemplateRef=row.key;fields.amendmentReason=s(v.why).trim().slice(0,300);
+   return opsCreate("M31","TEMPLATE",fields,"new|"+row.key);}}}
+};

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
-import { VitalsForm } from '../../../src/g5/VitalsForm';
+import { VitalsForm } from '../../../src/triage/VitalsForm';
 
 export default function VitalsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

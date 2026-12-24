@@ -1124,6 +1124,27 @@
           }
         }
       },
+      "DeliveryState": {
+        "type": "object",
+        "required": [
+          "undeliveredSince",
+          "lateAfterMinutes"
+        ],
+        "properties": {
+          "undeliveredSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lateAfterMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        }
+      },
       "ToldAnotherWay": {
         "type": "object",
         "required": [
@@ -5152,6 +5173,95 @@
         ]
       }
     },
+    "/api/v1/operations/connectors/M37/delivery-state": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_deliveryState",
+        "summary": "Whether the staff messages of this hospital still go out: since when the oldest due one waits, or null",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:deliver",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "responses": {
+          "400": {
+            "description": "Malformed request or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, or no current workforce grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: missing m37 permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or deliberately concealed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable command.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/connectors/M37/told-another-way": {
       "get": {
         "operationId": "NotificationDeliveryApi_toldAnotherWayList",
@@ -5628,6 +5738,20 @@
                     "revision": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "otherRoles": {
+                      "type": "array",
+                      "description": "Who answers ordinary messages, by role: PATIENT_PORTAL_DESK, CRITICAL_LIMIT_REVIEWER, and STAFF_ with the code of each announcement group. Changed with the same PUT, under roles. gapFrom is always null: nobody has to be on duty for them.",
+                      "items": {
+                        "type": "object",
+                        "required": ["role", "jobs", "holders"],
+                        "properties": {
+                          "role": {"type": "string"},
+                          "jobs": {"type": "array", "items": {"type": "string"}},
+                          "holders": {"type": "integer", "minimum": 0},
+                          "gapFrom": {"type": "null"}
+                        }
+                      }
                     }
                   }
                 }

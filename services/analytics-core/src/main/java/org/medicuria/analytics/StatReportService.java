@@ -172,6 +172,8 @@ public class StatReportService {
  // ---------------------------------------------------------------- report instances
  private static final String COLS="id,report_type,period_start,period_end,revision_no,supersedes_id,status,template_id,template_key,template_version,content_sha256,changes_total,cutoff_at,"+
   "prepared_by,ready_at,approved_by,approved_at,approval_note,submitted_by,submitted_at,submission_route,recipient,receipt_ref,acknowledged_at,reopen_reason,created_by,created_at,version";
+ /** How many figure rows are stored; null when the content has no list of rows. */
+ private static final String ROWS="CASE WHEN jsonb_typeof(content->'rows')='array' THEN jsonb_array_length(content->'rows') END AS total_rows";
  /** The row without its figures: what lists and command replies carry. */
  private Map<String,Object> summary(UUID id){return db.one("SELECT "+COLS+" FROM "+T+"stat_reports WHERE id=?",id);}
  /** Locks a report and refuses a version that has moved on since the screen was opened. */
@@ -235,12 +237,13 @@ public class StatReportService {
    return new Reply(200,summary(id));
   });
  }
- /** Marks a draft as ready to be signed. */
+ /** Marks a draft as ready to be signed. A report without a single figure is refused: it would be signed and sent as an official "nothing". */
  public Reply ready(Actor a,UUID cmd,UUID id,ReadyRequest r){
   a.require(Perm.STAT_PREPARE);
   return db.command(a,cmd,"STAT_REPORT_READY|"+id,r,()->{
    Map<String,Object> x=locked(id,r.expectedVersion());
    if(!"DRAFT".equals(x.get("status")))throw new Violation("invalid_transition");
+   if(Boolean.TRUE.equals(db.jdbc.queryForObject("SELECT content='{}'::jsonb OR content->'rows'='[]'::jsonb FROM "+T+"stat_reports WHERE id=?",Boolean.class,id)))throw new Violation("report_empty");
    db.jdbc.update("UPDATE "+T+"stat_reports SET status='READY',ready_at=?,version=version+1 WHERE id=?",Timestamp.from(db.clock.instant()),id);
    db.audit(a,cmd,"STAT_REPORT",id,"READY","DRAFT","READY",r.expectedVersion()+1,facts(x,(String)x.get("contentSha256")));
    return new Reply(200,summary(id));
@@ -349,7 +352,7 @@ public class StatReportService {
    if(to!=null){w.append(" AND period_start<=?");args.add(Date.valueOf(to));}
    long total=db.jdbc.queryForObject("SELECT count(*) FROM "+T+"stat_reports"+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT "+COLS+" FROM "+T+"stat_reports"+w+" ORDER BY period_end DESC,report_type,revision_no DESC,id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+   return db.pageOf(db.rows("SELECT "+COLS+","+ROWS+" FROM "+T+"stat_reports"+w+" ORDER BY period_end DESC,report_type,revision_no DESC,id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
  /** The full row: figures, their SHA-256, the changed figures of a revision, every revision of the same report and period, and the delivery events. */
@@ -361,7 +364,7 @@ public class StatReportService {
  public Map<String,Object> get(Actor a,UUID id,boolean withContent){
   a.require(Perm.STAT_READ);
   return db.scoped(a,()->{
-   Map<String,Object> x=db.one("SELECT "+COLS+",identity,CASE WHEN jsonb_typeof(content->'rows')='array' THEN jsonb_array_length(content->'rows') END AS total_rows,"+
+   Map<String,Object> x=db.one("SELECT "+COLS+",identity,"+ROWS+","+
     (withContent?"content,":"")+"changes FROM "+T+"stat_reports WHERE id=?",id);
    x.put("revisions",db.rows("SELECT id,revision_no,status,supersedes_id,content_sha256,reopen_reason,prepared_by,approved_by,approved_at,submitted_at,acknowledged_at,created_at FROM "+T+"stat_reports "+
     "WHERE report_type=? AND period_start=? AND period_end=? ORDER BY revision_no",x.get("reportType"),Date.valueOf((String)x.get("periodStart")),Date.valueOf((String)x.get("periodEnd"))));

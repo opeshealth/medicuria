@@ -253,6 +253,32 @@ paths:
         '403': {description: Required scheduling permission missing}
         '409': {description: Proof unavailable}
         '422': {description: Invalid purpose}
+  /api/v1/scheduling/patient-proofs/revocations:
+    post:
+      operationId: receivePatientIdentityChange
+      description: >-
+        Service to service (m02:proof_revoke), never a browser. A change in the patient registry. PATIENT_MERGED, MERGE_REVERSED and IDENTITY_CHANGED
+        revoke the patient's booking proofs; DECEASED also cancels what is still booked. DEATH_CORRECTED (the mark was a mistake) revokes nothing and
+        gives reception one follow-up for each appointment and waiting-list place the mark had cancelled. One effect for each sourceEventId.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [patientRef, reason, sourceEventId]
+              properties:
+                patientRef: {type: string, format: uuid}
+                reason: {type: string, enum: [PATIENT_MERGED, MERGE_REVERSED, IDENTITY_CHANGED, DECEASED, DEATH_CORRECTED]}
+                sourceEventId: {type: string, format: uuid}
+      responses:
+        '200': {description: "{status: REVOKED|CORRECTED|DUPLICATE, revoked, toRebook?}"}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '422': {description: invalid_revocation}
   /api/v1/scheduling/patient-proofs:
     post:
       operationId: redeemSchedulingPatientProof
@@ -329,12 +355,12 @@ paths:
         - name: from
           in: query
           required: false
-          description: Appointments only. With to, returns appointments whose slot starts in [from,to) (at most 31 days), earliest first, with total.
+          description: Appointments and clinic slots only. With to, returns the appointments whose slot starts in [from,to), or the clinic slots starting in [from,to) (at most 31 days), earliest first, with total.
           schema: {type: string, format: date-time}
         - name: to
           in: query
           required: false
-          description: Appointments only. Exclusive end of the slot-start window; required with from.
+          description: Appointments and clinic slots only. Exclusive end of the start window; required with from.
           schema: {type: string, format: date-time}
         - name: patient
           in: query
@@ -343,7 +369,7 @@ paths:
           schema: {type: string, format: uuid}
       responses:
         '200':
-          description: Authorized scoped page with optional nextCursor; a from/to appointment window also returns total (all rows in the window). Appointment rows also carry their slot's starts_at and ends_at, the booked resource's resource_id, resource_code, resource_name_en, resource_name_fr (either may be null; show the code) and location (resource place, may be null), reason (only with m02:read_patient, may be null) and reminderState (NONE or REQUESTED); patient_ref only with m02:read_patient. Slot rows also carry practitionerId (staff reference of the covering roster shift, else of the active staff-resource mapping; may be null). Slot and waitlist rows also carry their resource's resource_code, resource_name_en and resource_name_fr; resource rows carry name_en and name_fr.
+          description: Authorized scoped page with optional nextCursor; a from/to window also returns total (all rows in the window). Appointment rows also carry their slot's starts_at and ends_at, the booked resource's resource_id, resource_code, resource_name_en, resource_name_fr (either may be null; show the code) and location (resource place, may be null), reason (only with m02:read_patient, may be null) and reminderState (NONE or REQUESTED); patient_ref only with m02:read_patient. Slot rows also carry practitionerId (staff reference of the covering roster shift, else of the active staff-resource mapping; may be null). Slot and waitlist rows also carry their resource's resource_code, resource_name_en and resource_name_fr; resource rows carry name_en and name_fr.
           content:
             application/json:
               schema:
@@ -398,6 +424,18 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid window or limit}
+  /api/v1/scheduling/appointments/without-staff:
+    get:
+      operationId: listAppointmentsWithoutStaff
+      description: >-
+        Read-only (m02:read). Requested and confirmed appointments still to come whose doctor will not be there: the shift was taken back, or everybody
+        linked to the service is on approved leave, suspended or gone on that hospital day (HR shift-authority feed). Nothing is cancelled or moved by
+        itself; an appointment leaves the list when it is moved or cancelled, or when the doctor is back. Reception also gets one message for all
+        appointments found in one pass.
+      responses:
+        '200': {description: "{items:[a row of /appointments/page],hasMore}, earliest first, at most 100. patient_ref only with m02:read_patient."}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
   /api/v1/scheduling/appointments/diary:
     get:
       operationId: getClinicDiary

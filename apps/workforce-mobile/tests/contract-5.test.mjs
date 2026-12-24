@@ -1,3 +1,4 @@
+/** Pharmacy: refusals, repeated sending and batches. */
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { app, ctx, hospital, KEY } from './bench.mjs';

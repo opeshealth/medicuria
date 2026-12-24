@@ -60,6 +60,10 @@ public final class StockOfficeFormsService {
  public StockOfficeFormsService(OperationsStore store, JdbcTemplate jdbc, StockOfficeService office) {
   this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc); this.office = Objects.requireNonNull(office);
  }
+ /** The buying side of a return to the supplier. Spring fills it; without it the form still holds the batch. */
+ private ProcurementExtService purchases;
+ @org.springframework.beans.factory.annotation.Autowired(required = false)
+ public void setPurchases(ProcurementExtService purchases) { this.purchases = purchases; }
  /** Command id of the stock step a form posts, derived from the form's own command so a retry is the same step. */
  static UUID stepCommand(UUID command, String step) {
   return UUID.nameUUIDFromBytes((step + ":" + command).getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -102,11 +106,16 @@ public final class StockOfficeFormsService {
   if (k.witness() && r.witnessId() == null) throw new WorkflowViolation("witness_required");
   if (!k.witness() && r.witnessId() != null) throw new WorkflowViolation("invalid_stock_form");
   Map<String, Object> fields = clean(r.fields());
+  // A form that names its item stands for a real quantity of a real batch, so it is checked; an older page sends no item and is only kept.
+  boolean goods = Set.of("RETURN", "SUPPLIER_RETURN").contains(r.kind()) && fields.get("itemId") != null;
+  UUID item = goods ? itemOf(fields) : null;
+  long quantity = goods ? quantityOf(fields) : 0;
   String payload = json.writeValueAsString(fields);
   return store.scoped(a, () -> {
    var prior = jdbc.queryForList("SELECT form_id FROM medicuria_operations.stock_office_forms WHERE cell_id=? AND facility_id=?"
      + " AND recorded_by=? AND command_id=?", a.cell(), a.facility(), a.actor(), r.commandId());
    if (!prior.isEmpty()) return view((UUID) prior.getFirst().get("form_id"));
+   if (goods) requireGoods(a, r.kind(), item, subject, quantity, fields);
    boolean single = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "stock_forms_single_person_allowed") == 1;
    if (k.witness()) {
     if (!single && a.actor().equals(r.witnessId())) throw new WorkflowViolation("second_person_required");
@@ -133,10 +142,81 @@ public final class StockOfficeFormsService {
       String.valueOf(fields.getOrDefault("why", "Quarantine")), stepCommand(r.commandId(), "recall")));
     case "BATCH_RECALL" -> office.startRecall(a, new StockOfficeService.RecallRequest(subject,
       String.valueOf(fields.getOrDefault("why", "Recall")), stepCommand(r.commandId(), "recall")));
+    case "SUPPLIER_RETURN" -> { if (goods) sendBack(a, id, item, subject, quantity, fields, r.commandId()); }
+    // RETURN moves nothing: it waits in the returns list until the storekeeper receives the goods with the RETURN movement.
     default -> { }
    }
    return view(id);
   });
+ }
+
+ private static UUID itemOf(Map<String, Object> fields) {
+  try { return UUID.fromString(String.valueOf(fields.get("itemId"))); }
+  catch (IllegalArgumentException e) { throw new WorkflowViolation("invalid_stock_form"); }
+ }
+ private static long quantityOf(Map<String, Object> fields) {
+  String q = String.valueOf(fields.get("q"));
+  if (!q.matches("[1-9][0-9]{0,5}")) throw new WorkflowViolation("invalid_stock_form");
+  return Long.parseLong(q);
+ }
+ /** The named batch exists for the item here; a department's return names an active department; no more goes back to the supplier than there is. */
+ private void requireGoods(OperationWorkflow.Actor a, String kind, UUID item, String lot, long quantity, Map<String, Object> fields) {
+  Object bin = fields.get("bin");
+  var held = jdbc.queryForList("SELECT on_hand FROM medicuria_operations.stock_balances WHERE cell_id=? AND facility_id=? AND item_id=? AND lot_code=? AND bin_code=?",
+    a.cell(), a.facility(), item, lot, bin == null ? "" : bin.toString());
+  if (held.size() != 1) throw new WorkflowViolation("stock_balance_not_found");
+  if ("SUPPLIER_RETURN".equals(kind)) {
+   if (((Number) held.getFirst().get("on_hand")).longValue() < quantity) throw new WorkflowViolation("insufficient_available_stock");
+   return;
+  }
+  Object dept = fields.get("dept");
+  if (dept == null) return;
+  Long known = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_request_units WHERE cell_id=? AND facility_id=? AND unit_code=? AND active",
+    Long.class, a.cell(), a.facility(), dept.toString());
+  if (known == null || known != 1) throw new WorkflowViolation("invalid_stock_form");
+ }
+ /**
+  * A return to the supplier: the batch is held at once, so nobody can issue it, and the purchase return is recorded with its credit expected.
+  * Nothing leaves the balance here. A batch that is already held stays held by the recall or quarantine it has.
+  */
+ private void sendBack(OperationWorkflow.Actor a, UUID form, UUID item, String lot, long quantity, Map<String, Object> fields, UUID command) {
+  Long open = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_recalls WHERE cell_id=? AND facility_id=? AND lot_code=? AND status='OPEN'",
+    Long.class, a.cell(), a.facility(), lot);
+  if (open == null || open == 0) {
+   String why = "Return to supplier: " + OperationWorkflow.oneLine(String.valueOf(fields.getOrDefault("why", "no reason written")));
+   office.startQuarantine(a, new StockOfficeService.RecallRequest(lot, why.length() > 500 ? why.substring(0, 500) : why, stepCommand(command, "recall")));
+  }
+  // The purchase return keeps its own right. Without it, or without an order to put it on, the form alone keeps the return and says so.
+  if (purchases == null || !a.permissions().contains("m21:receive")) return;
+  var line = orderLine(a, item, lot, quantity);
+  if (line == null) return;
+  purchases.recordReturn(a, (UUID) line.get("order_item"), new ProcurementExtService.ReturnRequest(returnRef(form), ((Number) line.get("line_no")).intValue(),
+    ((Number) line.get("units")).longValue(), String.valueOf(line.get("reason")), stepCommand(command, "purchase-return")));
+ }
+ private static String returnRef(UUID form) { return "SR-" + form; }
+ /**
+  * The latest received order line of this batch that can still take the quantity, in the units of the order (a delivery may be counted in packs
+  * and the stock in pieces), or null. A delivery with the batch on several lines is left out: its stock cannot be told apart by line.
+  * The person's own words stay on the form; the purchase return carries the hospital's code OTHER, and is left out where that code was removed.
+  */
+ private Map<String, Object> orderLine(OperationWorkflow.Actor a, UUID item, String lot, long quantity) {
+  try { FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "return_reasons", "OTHER", "invalid_return"); }
+  catch (WorkflowViolation e) { return null; }
+  var rows = jdbc.queryForList("SELECT l.item_id AS order_item,l.line_no,?::bigint*l.quantity_accepted/m.pieces AS units,'OTHER' AS reason"
+    + " FROM medicuria_operations.procurement_receipt_lines l"
+    + " JOIN medicuria_operations.procurement_receipts p ON p.cell_id=l.cell_id AND p.facility_id=l.facility_id AND p.receipt_id=l.receipt_id"
+    + " JOIN medicuria_operations.items o ON o.cell_id=l.cell_id AND o.facility_id=l.facility_id AND o.id=l.item_id AND o.status IN('RECEIVED','MATCHED','CLOSED')"
+    + " JOIN LATERAL (SELECT sum(s.quantity)::bigint AS pieces FROM medicuria_operations.stock_movements s WHERE s.cell_id=l.cell_id AND s.facility_id=l.facility_id"
+    + "  AND s.item_id=l.stock_item_id AND s.lot_code=l.lot_code AND s.movement='RECEIVE' AND s.reference_code=p.receipt_ref) m ON m.pieces>0"
+    + " WHERE l.cell_id=? AND l.facility_id=? AND l.stock_item_id=? AND l.lot_code=? AND l.quantity_accepted>0 AND ?::bigint*l.quantity_accepted%m.pieces=0"
+    + " AND (SELECT count(*) FROM medicuria_operations.procurement_receipt_lines t WHERE t.cell_id=l.cell_id AND t.facility_id=l.facility_id AND t.receipt_id=l.receipt_id"
+    + "  AND t.stock_item_id=l.stock_item_id AND t.lot_code=l.lot_code)=1"
+    + " AND (SELECT COALESCE(sum(t.quantity_accepted),0) FROM medicuria_operations.procurement_receipt_lines t WHERE t.cell_id=l.cell_id AND t.facility_id=l.facility_id"
+    + "  AND t.item_id=l.item_id AND t.line_no=l.line_no)"
+    + " -(SELECT COALESCE(sum(t.quantity),0) FROM medicuria_operations.procurement_returns t WHERE t.cell_id=l.cell_id AND t.facility_id=l.facility_id"
+    + "  AND t.item_id=l.item_id AND t.line_no=l.line_no)>=?::bigint*l.quantity_accepted/m.pieces"
+    + " ORDER BY p.received_at DESC,p.receipt_id LIMIT 1", quantity, a.cell(), a.facility(), item, lot, quantity, quantity);
+  return rows.isEmpty() ? null : rows.getFirst();
  }
 
  /** Second person signs (accept=true) or refuses a PENDING form. The recorder cannot unless the stamped setting allows it. */
@@ -225,6 +305,15 @@ public final class StockOfficeFormsService {
  private Map<String, Object> view(UUID id) {
   Map<String, Object> row = new LinkedHashMap<>(jdbc.queryForMap(SELECT + " WHERE form_id=?", id));
   row.put("stockEffect", stockEffect(String.valueOf(row.get("kind")), row.get("subjectId") != null));
+  // What a return to the supplier really did: is the batch held now, and is the purchase return with its expected credit recorded.
+  if ("SUPPLIER_RETURN".equals(row.get("kind"))) {
+   row.put("batchHeld", Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.stock_recalls r"
+     + " JOIN medicuria_operations.stock_office_forms f ON f.cell_id=r.cell_id AND f.facility_id=r.facility_id AND f.subject_ref=r.lot_code"
+     + " WHERE f.form_id=? AND r.status='OPEN')", Boolean.class, id)));
+   row.put("purchaseReturnRecorded", Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.procurement_returns r"
+     + " JOIN medicuria_operations.stock_office_forms f ON f.cell_id=r.cell_id AND f.facility_id=r.facility_id WHERE f.form_id=? AND r.return_ref=?)",
+     Boolean.class, id, returnRef(id))));
+  }
   return row;
  }
  static String stockEffect(String kind, boolean hasSubjectId) {

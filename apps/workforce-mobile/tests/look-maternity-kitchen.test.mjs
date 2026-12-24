@@ -1,3 +1,4 @@
+/** Maternity and kitchen pages. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, ctx, hospital, KEY } from './bench.mjs';

@@ -1,3 +1,8 @@
+/**
+ * One operation in progress: the anaesthetic record (M14-S04) and the swab / needle / instrument counts (M14-S05).
+ * Fields and count items come only from the facility's approved configuration; the server and database decide every gate
+ * (a discrepancy needs a note; the outcome cannot be recorded until every configured item is counted).
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -14,11 +19,6 @@ import { theatreError, theatreErrorCode, useTheatreT } from '../../src/theatre/i
 import { getPeriopCase, latestCounts, recordAnaesthesia, recordCount, type PeriopDetails } from '../../src/periop/api';
 import { usePeriopT } from '../../src/periop/i18n';
 
-/**
- * One operation in progress: the anaesthetic record (M14-S04) and the swab / needle / instrument counts (M14-S05).
- * Fields and count items come only from the facility's approved configuration; the server and database decide every gate
- * (a discrepancy needs a note; the outcome cannot be recorded until every configured item is counted).
- */
 export default function PeriopCase() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheatreT();

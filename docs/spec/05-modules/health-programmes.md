@@ -49,6 +49,9 @@ State of the 24 workflows of the specification, as noted on 13 December in the s
 | Identity and authority cutover | facility side built |
 | Privacy request and incident handling | facility side partly built |
 
+- Malaria tests, treatment and admission use the hospital's own orders, prescriptions and admissions. The programme line keeps the reference. A person who may not order is told to ask the doctor.
+- Nothing is sent outside the hospital. A typed report is "Ready to send"; it is "Sent" only when a person writes who sent it, when and how.
+
 ## Screens
 
 The 58 hospital pages, from `registers/health-programmes.json`.

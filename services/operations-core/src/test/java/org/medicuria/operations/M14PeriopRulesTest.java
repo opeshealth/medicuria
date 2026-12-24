@@ -20,6 +20,14 @@ final class M14PeriopRulesTest {
   assertEquals("invalid_route",code(()->M14PeriopService.oneOf("NASAL",M14PeriopService.ROUTES,"invalid_route")));
   assertEquals("invalid_results_seen",code(()->M14PeriopService.flag(null,"invalid_results_seen")));
  }
+ /** The surgeon operates (m14:perform) and the theatre nurse assists (m14:intraop): either writes the operation record and ends the operation. */
+ @Test void theOperationRecordTakesTheSurgeonOrTheNurse(){
+  for(String right:new String[]{"m14:perform","m14:intraop"})assertDoesNotThrow(()->M14Service.operationRight(person(right)));
+  assertEquals("capability_denied",code(()->M14Service.operationRight(person("m14:read"))));
+ }
+ private static org.medicuria.operations.domain.OperationWorkflow.Actor person(String right){
+  var id=java.util.UUID.randomUUID();return new org.medicuria.operations.domain.OperationWorkflow.Actor(id,id,id,java.util.Set.of(right));
+ }
  @Test void timesAreNotInTheFuture(){
   Instant now=Instant.parse("2026-12-19T10:00:00Z");
   assertDoesNotThrow(()->M14PeriopService.notFuture(now.plusSeconds(200),now,"invalid_given_at"));

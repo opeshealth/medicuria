@@ -1,3 +1,4 @@
+/** Dispensing one prescription, step by step, to the right person. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText, Button } from '../components';
@@ -8,7 +9,7 @@ import { allergies, allergyName, type AllergySummary } from '../consult/orders';
 import * as rx from './api';
 import { codeWord, pharmacyError, usePharmacyText } from './text';
 import { dangerWord, unitWord } from './words';
-import { mmYYYY } from '../g6/ui';
+import { mmYYYY } from '../orders/ui';
 
 const n = (v: number | string | null | undefined) => Number(v ?? 0) || 0;
 const LIVE: rx.DispenseStatus[] = ['RESERVED', 'RELEASE_REQUESTED', 'PREPARED', 'CONSUME_PENDING', 'AUTHORIZED'];

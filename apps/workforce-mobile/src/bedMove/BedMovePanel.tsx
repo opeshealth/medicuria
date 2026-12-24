@@ -51,7 +51,7 @@ export function BedMovePanel({ encounterId }: { encounterId: string }) {
 
   return (
     <Card style={{ gap: space(3) }}>
-      <AppText variant="headline" accessibilityRole="header">{t.move}</AppText>
+      <AppText variant="headline" accessibilityRole="header">{t.moveTitle}</AppText>
       {placeErr ? <StateView kind="error" message={placeErr} onRetry={loadPlace} retryLabel={t.retry} /> : place === null ? <StateView kind="loading" message={t.loading} /> : place === 'none' ? <AppText>{t.notPlaced}</AppText>
         : <ListRow title={`${place.ward} · ${t.bed} ${place.bed}`} subtitle={`${t.current} · ${t.since} ${showDateTime(place.assignedAt, language)}`} />}
       {!open ? (place !== 'none' && place ? <RowAction label={t.move} icon="swap" tone="primary" onPress={start} /> : null) : (

@@ -1,3 +1,4 @@
+/** The seal of the hospital, or Medicuria's while the hospital has none. */
 import React from 'react';
 import { Image } from 'react-native';
 import { useHospitalIdentity } from './identity';

@@ -17,7 +17,9 @@ export default function ChangePin() {
   const lang = language === 'fr' ? 'fr' : 'en', fr = lang === 'fr';
   const w = SIGN_IN_TEXT[lang];
   const router = useRouter();
-  const { id } = useSession();
+  const { id: open, owner } = useSession();
+  // A reviewer's PIN is that of their own account, whichever job is open.
+  const id = owner?.id ?? open;
   const [v, setV] = useState<PinChangeValues>(NO_PIN_CHANGE);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);

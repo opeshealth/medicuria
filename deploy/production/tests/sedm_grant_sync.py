@@ -50,6 +50,16 @@ class GrantSyncChart(unittest.TestCase):
         roles = next(e["value"] for e in provision["env"] if e["name"] == "MEDICURIA_HELPER_ROLES").split()
         self.assertIn("medicuria_operations_grant_sync", roles)
 
+    def test_clinical_connection_is_optional_and_has_its_own_login(self):
+        env = lambda docs: {e["name"]: e["value"] for e in named(docs, "Deployment")[0]["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertNotIn("MEDICURIA_GRANT_SYNC_CLINICAL_HOST", env(documents()))
+        docs = documents("grantSync.clinical.username=render_grant_closer")
+        self.assertEqual(("medicuria_clinical", "render_grant_closer"),
+                         (env(docs)["MEDICURIA_GRANT_SYNC_CLINICAL_DATABASE"], env(docs)["MEDICURIA_GRANT_SYNC_CLINICAL_USER"]))
+        secret = named(docs, "ExternalSecret", "sync-" + NAME)[0]
+        self.assertIn("render/only/grant-sync/clinical-db-password", {i["remoteRef"]["key"] for i in secret["spec"]["data"]})
+        self.assertNotEqual(0, render("grantSync.clinical.username=render_grant_feed").returncode)
+
     def test_the_image_contains_the_worker(self):
         self.assertIn("services/identity/sync services/identity/sync", (ROOT / "apps/web/Dockerfile").read_text(encoding="utf-8"))
         self.assertTrue((ROOT / MAIN.removeprefix("/app/")).is_file())

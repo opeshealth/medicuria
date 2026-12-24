@@ -6,7 +6,7 @@ import { AppText, StateView } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
 import { addressOf, shownButtons, useWho, type Who } from './access';
-import { buttonsOf, mainButton, tabsOf, en, type Button } from './buttons';
+import { isPaper, mainButton, tabsOf, en, type Button } from './buttons';
 import { buttonIcon, iconFor, toneFor } from './icons';
 import { useLayout } from './layout';
 import { WORK } from './links';
@@ -27,7 +27,7 @@ export function useButtonProps(ctx: Ctx, screen: string, openPage: (id: string) 
   const router = useRouter();
   return (b: Button, row: WireRow | null, main?: Button | null): VbProps => ({
     label: tr(shortLabel(b.label), ctx.lang), say: tr(b.label, ctx.lang),
-    icon: buttonIcon(b),
+    icon: buttonIcon(b), print: b.target.kind === 'doc' || !!b.places,
     cta: b.drawn?.act != null, go: !!b.drawn?.main || b === main || toneFor(b.label) === 'ok', danger: !!b.drawn?.danger || toneFor(b.label) === 'bad', outlined: toneFor(b.label) === 'warn',
     onPress: () => {
       if (row) rememberRow(row);
@@ -46,10 +46,11 @@ const leadsTo = (b: Button, to: string | undefined, ctx: Ctx) => {
   try { return b.target.wire.href(null, ctx) === to; } catch { return false; }
 };
 
+/** The chosen line of a list, with its details, steps and papers. */
 function Record({ row, ctx, who, screen, spec, openPage, onClose }: { row: WireRow; ctx: Ctx; who: Who; screen: string; spec: DrawnScreen; openPage: (id: string) => void; onClose?: () => void }) {
   const { palette } = useA11y();
   const props = useButtonProps(ctx, screen, openPage);
-  const able = shownButtons(ctx.desk, screen, spec, 'record', who, row), papers = able.filter((b) => b.target.kind === 'doc'), steps = able.filter((b) => b.target.kind !== 'doc');
+  const able = shownButtons(ctx.desk, screen, spec, 'record', who, row), papers = able.filter(isPaper), steps = able.filter((b) => !isPaper(b));
   const fr = ctx.lang === 'fr';
   return (
     <View style={{ gap: 10 }}>
@@ -65,11 +66,12 @@ function Record({ row, ctx, who, screen, spec, openPage, onClose }: { row: WireR
       {row.facts?.some(([, v]) => v != null && v !== '') ? <><SectionTitle>{fr ? 'Détails' : 'Details'}</SectionTitle><Facts facts={row.facts} /></> : null}
       <ButtonGrid items={steps.map((b) => props(b, row, mainButton(steps)))} />
       {papers.length ? <><SectionTitle>Documents</SectionTitle><ButtonGrid items={papers.map((b) => props(b, row))} /></> : null}
-      {onClose ? <ButtonGrid items={[{ label: fr ? 'Retour liste' : 'Back to list', icon: 'list', onPress: onClose }]} /> : null}
+      {onClose ? <ButtonGrid items={[{ label: fr ? 'Retour' : 'Back', icon: 'list', onPress: onClose }]} /> : null}
     </View>
   );
 }
 
+/** Any drawn page: its buttons, search, tabs and list, filled by the wire of that page. */
 export function ScreenBody({ ctx, screen, spec, title, openPage, work }: { ctx: Ctx; screen: string; spec: DrawnScreen; title: string; openPage: (id: string) => void; work: VbProps | null }) {
   const { palette } = useA11y();
   const fr = ctx.lang === 'fr';
@@ -119,7 +121,7 @@ export function ScreenBody({ ctx, screen, spec, title, openPage, work }: { ctx: 
     .filter((b) => !(b.target.kind === 'doc' && !b.target.wire && !canPrintList) && !beside.has(`${addressOf(b, null, ctx.desk)?.replace('/(staff)', '')} ${tr(b.label, ctx.lang)}`));
 
   // The words of the next step on each line: the record's first button.
-  const nextStep = (r: WireRow) => { const b = shownButtons(ctx.desk, screen, spec, 'record', who, r).find((x) => x.target.kind !== 'doc' && !x.drawn?.danger && !/^correct /i.test(x.key) && toneFor(x.label) !== 'bad'); return b ? tr(shortLabel(b.label), ctx.lang) : fr ? 'Ouvrir' : 'Open'; };
+  const nextStep = (r: WireRow) => { const b = shownButtons(ctx.desk, screen, spec, 'record', who, r).find((x) => !isPaper(x) && !x.drawn?.danger && !/^correct /i.test(x.key) && toneFor(x.label) !== 'bad'); return b ? tr(shortLabel(b.label), ctx.lang) : fr ? 'Ouvrir' : 'Open'; };
   const stale = list.error && rows.length ? <Note tone="warn" text={`${list.error} ${list.at ? (fr ? `Liste lue à ${showTime(new Date(list.at).toISOString(), 'fr')}.` : `List read at ${showTime(new Date(list.at).toISOString(), 'en')}.`) : ''}`} /> : null;
   const listPart = !wire?.list ? (!main.length && !work && !wire?.figures ? <Note tone="info" text={fr ? 'Rien à faire sur cette page.' : 'Nothing to do on this page.'} />
     : wire?.noList ? <Note tone="info" text={tr(wire.noList, ctx.lang)} /> : null) : (

@@ -9,7 +9,9 @@ import {nextReadDelay} from "../../../lib/pharmacy/keep-reading.mjs";
 import {quantityInPacks,sellingUnitLabel} from "../../../lib/pharmacy/selling-unit.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
-import {holdForName,patientNameOf,patientTitle,type PatientName} from "../../../lib/pharmacy/patient-name.mjs";
+import {copiedName,holdForName,patientNameOf,patientTitle,rowName,withCopy,type PatientName} from "../../../lib/pharmacy/patient-name.mjs";
+import {readShellLang} from "../../../lib/app-shell/lang-sync";
+import {sexShort} from "../../../lib/registry/patient-search";
 import {readNamesTogether} from "../../../lib/registry/names-together";
 import type {Lang,Row} from "./kit";
 import {s} from "./kit";
@@ -88,7 +90,7 @@ export function notListed(rows:Row[]|null|undefined):number{
  return Math.max(0,total-waiting.length);
 }
 export const STAGE_FR:Record<string,string>={"To verify":"À vérifier","To prepare":"À préparer","Awaiting second check":"En attente de second contrôle","Ready to hand over":"Prêt à remettre","Handed over":"Remis","Not supplied":"Non remis","Part given":"Remis en partie","Given in error":"Remis par erreur","Stop requested":"Arrêt demandé","Outcome unknown":"Résultat inconnu","Denied":"Refusé","Exception":"Exception","Urgent":"Urgent","Normal":"Normal","Counselling":"Conseil","Waiting for stores":"En attente du magasin","Received":"Reçu",
- "Reconciled":"Rapproché","Open":"Ouverte","Proposed":"Proposé","Resolved":"Résolue","Approved":"Approuvé","Rejected":"Rejeté","Low":"Bas","Expiring":"Bientôt périmé","Expired":"Périmé","Quarantined":"En quarantaine","Recalled":"Rappelé","OK":"OK","Out of stock":"Rupture","In use":"En vigueur","Waiting for review":"En attente de revue","Held":"Retenu","Active":"Actif","Waiting":"En attente","Done":"Terminé","On hold":"En attente","Use first":"À utiliser en premier"};
+ "Reconciled":"Rapproché","Open":"Ouverte","Proposed":"Proposé","Resolved":"Résolue","Approved":"Approuvé","Rejected":"Rejeté","Low":"Bas","Expiring":"Bientôt périmé","Expired":"Périmé","Quarantined":"En quarantaine","Recalled":"Rappelé","OK":"OK","Empty":"Vide","Out of stock":"Rupture","In use":"En vigueur","Waiting for review":"En attente de revue","Held":"Retenu","Active":"Actif","Waiting":"En attente","Done":"Terminé","On hold":"En attente","Use first":"À utiliser en premier"};
 export const word=(lang:Lang,en:string)=>lang==="fr"?STAGE_FR[en]??en:en;
 /** The status shown in a queue row (the drawing: Stop requested when the doctor asked to stop). */
 export function statusOf(r:Row):string{
@@ -121,26 +123,29 @@ export const since=(r:Row)=>s(r.receivedAt)||s(r.authorizedAt)||s(r.createdAt);
 /** sortedWaiting(): urgent first, then by time. */
 export const sortedWaiting=(rows:Row[])=>rows.map((r,i)=>({r,i})).sort((a,b)=>urgency(a.r)-urgency(b.r)||(Date.parse(since(a.r))||9e15)-(Date.parse(since(b.r))||9e15)||a.i-b.i).map(x=>x.r);
 export function useClock(){useFacilityProfile();return {time:(v:unknown)=>s(v)?showTime(s(v),{part:"time"}):"—",date:(v:unknown)=>s(v)?showTime(s(v),{part:"date"}):"—",isToday:(v:unknown)=>Boolean(s(v))&&facilityDay(s(v))===facilityDay(new Date())};}
-/** The patient's name as the queue row gives it, else the registry name read. */
-export const nameOf=(r:Row,names:(id:unknown)=>string)=>{const l=s(r.patientLabel);return l&&!uuid.test(l)?l:names(r.patientRef);};
+/** The patient's present name from the patient record; the copy sent with the prescription only without it, and marked. */
+export const nameOf=(r:Row,names:(id:unknown)=>string)=>rowName(r,names,readShellLang()==="fr"?"fr":"en");
+/** Birth date and sex from the patient record, for the identity check. */
+const facts=(v:{dateOfBirth?:unknown;administrativeSex?:unknown}|null|undefined,lang:Lang)=>
+ [s(v?.dateOfBirth)?showTime(s(v?.dateOfBirth),{part:"date",utc:true}):"",sexShort(s(v?.administrativeSex),lang)].filter(Boolean).join(" · ");
 /**
  * Whose medicine an open drawer is about. The drawer may open before the names of the list are read (right after a reload), so it asks for this one
  * patient itself, asks again while the registry cannot answer, and holds every giving step (`hold`) until the name is there.
  */
 export function usePatientName(r:Row,lang:Lang):{title:string;hold:string}{
- const label=s(r.patientLabel),given=label&&!uuid.test(label)?label:"",id=s(r.patientRef).toLowerCase();
- const [read,setRead]=useState<{id:string;who:PatientName}|null>(null);
+ const copy=copiedName(r),id=s(r.patientRef).toLowerCase();
+ const [read,setRead]=useState<{id:string;who:PatientName;record?:Parameters<typeof facts>[0]}|null>(null);
  useEffect(()=>{
-  if(given||!uuid.test(id))return;
+  if(!uuid.test(id))return;
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined,failures=0;
-  const told=(who:PatientName)=>{if(controller.signal.aborted)return;setRead({id,who});if(who.state==="failed")timer=setTimeout(ask,nextReadDelay(failures++));};
-  const ask=()=>void readNamesTogether([id],answers=>told(patientNameOf(answers[id])),{signal:controller.signal,ttlMs:30_000}).catch(()=>told(patientNameOf(undefined)));
+  const told=(who:PatientName,record?:Parameters<typeof facts>[0])=>{if(controller.signal.aborted)return;setRead({id,who,record});if(who.state==="failed")timer=setTimeout(ask,nextReadDelay(failures++));};
+  const ask=()=>void readNamesTogether([id],answers=>told(patientNameOf(answers[id]),answers[id]),{signal:controller.signal,ttlMs:30_000}).catch(()=>told(patientNameOf(undefined)));
   ask();
   return()=>{controller.abort();clearTimeout(timer);};
- },[given,id]);
- if(given)return {title:given,hold:""};
- const who:PatientName=!uuid.test(id)?patientNameOf(null):read?.id===id?read.who:{state:"reading",name:""};
- return {title:patientTitle(who,id,lang),hold:holdForName(who.state,lang)};
+ },[id]);
+ const mine=read?.id===id?read:null;
+ const who=withCopy(!uuid.test(id)?patientNameOf(null):mine?.who??{state:"reading",name:""},copy);
+ return {title:[patientTitle(who,id,lang),facts(mine?.record,lang)].filter(Boolean).join(" · "),hold:holdForName(who.state,lang)};
 }
 /** Stock state of one batch row (the drawing's stockState). */
 export function stockState(b:Row,today=new Date()):string{
@@ -149,10 +154,12 @@ export function stockState(b:Row,today=new Date()):string{
  if(st==="RECALLED")return "Recalled";
  const exp=Date.parse(s(b.expiryDate));
  if(!Number.isNaN(exp)&&exp<today.getTime())return "Expired";
- const n=Number(s(b.available)||"0");
- if(n<=0)return "Out of stock";
+ // The reorder level is the medicine's: an empty batch is not a shortage while other batches of the medicine are full.
+ const n=Number(s(b.available)||"0"),all=typeof b.medicineAvailable==="number"?b.medicineAvailable:n;
+ if(all<=0)return "Out of stock";
+ if(n<=0)return "Empty";
  const min=Number(s(b.reorderLevel)||"NaN");
- if(!Number.isNaN(min)&&n<min)return "Low";
+ if(!Number.isNaN(min)&&all<min)return "Low";
  if(!Number.isNaN(exp)&&exp-today.getTime()<=90*864e5)return "Expiring";
  return "OK";
 }

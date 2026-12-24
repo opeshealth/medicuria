@@ -15,7 +15,7 @@ import {uuidV4} from "../../lib/uuid";
 import {mayRead} from "../../lib/app-shell/viewer-access";
 import {imagingMessage} from "../../lib/imaging/messages";
 import {departmentDateTime} from "../../lib/imaging/date-format";
-import {facilityZone} from "../../lib/facility-profile";
+import {facilityZone,showTime} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {PAYMENT_REFUSALS,isPaymentWait,paymentKind,type PaymentFacts} from "../../lib/payment-state";
 import {call} from "../../lib/billing-and-cashier/client";
@@ -23,6 +23,7 @@ import {everyPage} from "../../lib/billing-and-cashier/price-list";
 import type {PriceItem} from "../../lib/billing-and-cashier/price-list";
 import {decimalsFromCurrencyList,decimalsFor,type DecimalsMap} from "../../lib/billing-and-cashier/amount";
 import {useStaffNames} from "../notes/use-staff-names";
+import {NO_ANSWERS,arrivalAnswers,type SafetyAnswers} from "../../lib/imaging/arrival-safety";
 import {cx,imagingCss as css,imagingFormCss as fcss,type Lang} from "../drawn-work/DrawnWork";
 import type {ImagingText} from "./imaging-drawn-text";
 
@@ -143,6 +144,37 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Check aria-hidden="true"/>{t.checkIn}</button>
  </form>;
 }
+/** The safety questions, asked again when the patient is here. "Ask the radiologist" holds the patient: nobody scans before the answer. */
+export function SafetyQuestionsForm({requestId,expectedVersion,lang,t,onDone}:{requestId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
+ const post=useImagingPost(),[a,setA]=useState<SafetyAnswers>(NO_ANSWERS),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
+ const fr=lang==="fr",no=["No",fr?"Non":"No"],yes=["Yes",fr?"Oui":"Yes"];
+ const questions:[Exclude<keyof SafetyAnswers,"note">,string,string[][]][]=[
+  ["pregnancy",fr?"Grossesse possible":"Could be pregnant",[no,yes,["Not applicable",fr?"Sans objet":"Does not apply"]]],
+  ["implant",fr?"Implant ou métal dans le corps":"Implant or metal in the body",[no,yes]],
+  ["contrast",fr?"Allergie au produit de contraste":"Allergy to contrast",[no,yes]],
+  ["drugs",fr?"Allergie à un médicament":"Allergy to a medicine",[no,yes]],
+  ["latex",fr?"Allergie au latex":"Allergy to latex",[no,yes]],
+  ["kidney",fr?"Fonction rénale vérifiée":"Kidney function checked",[yes,no,["Not needed",fr?"Non requise":"Not needed"]]],
+  ["goAhead",fr?"L’examen peut-il se faire ?":"Can the examination go ahead?",[["YES",fr?"Oui":"Yes"],["ASK",fr?"Demander au radiologue":"Ask the radiologist"]]]];
+ const submit=async(e:FormEvent)=>{
+  e.preventDefault();if(busy)return;
+  const body=arrivalAnswers(a,expectedVersion);
+  if(!body){setNotice({kind:"err",text:fr?"Répondez à chaque question. En cas d’allergie, écrivez pourquoi c’est sans danger ou demandez au radiologue.":"Answer every question. With an allergy, write why it is safe or ask the radiologist."});return;}
+  setBusy(true);setNotice(null);
+  const r=await post("requests/"+requestId+"/arrival-screening",body);
+  setBusy(false);
+  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  setNotice({kind:"ok",text:t.saved});onDone();
+ };
+ return <form className={fcss.form} onSubmit={e=>void submit(e)}>
+  <h3>{fr?"Questions de sécurité":"Safety questions"}</h3>
+  {questions.map(([k,label,options])=><Field key={k} label={label}><select className={fcss.input} value={a[k]} onChange={e=>setA({...a,[k]:e.target.value})} required>
+   <option value="">{fr?"Choisir":"Choose"}</option>{options.map(([v,w])=><option key={v} value={v}>{w}</option>)}</select></Field>)}
+  <Field label={fr?"Note (en cas d’allergie, pourquoi c’est sans danger)":"Note (with an allergy, why it is safe)"}><input className={fcss.input} value={a.note} maxLength={500} onChange={e=>setA({...a,note:e.target.value})}/></Field>
+  <NoticeBox notice={notice}/>
+  <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Check aria-hidden="true"/>{fr?"Enregistrer les réponses":"Save the answers"}</button>
+ </form>;
+}
 /** The drawn "No show": the booked patient did not come. The service records the missed appointment and frees the room; the order stays, to be booked again. */
 export function NoShowForm({requestId,expectedVersion,lang,t,onDone}:{requestId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[code,setCode]=useState("DID_NOT_ATTEND"),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
@@ -223,8 +255,8 @@ export function CriticalActions({alert,lang,t,onDone}:{alert:CriticalAlertLike;l
  };
  return <div className={fcss.form}>
   <h3>{t.recordAttempt}</h3>
-  {(alert.dueAt||alert.escalatedAt)&&<p className={fcss.hint}>{t.dueBy}: {alert.dueAt??"—"}{alert.escalatedAt?" · "+t.escalated:""}</p>}
-  {alert.attempts.length?<ul className={fcss.attempts}>{alert.attempts.map((a,i)=><li key={a.attemptId??i}>{METHOD_W[lang][a.methodCode]??a.methodCode} — {OUTCOME_W[lang][a.outcomeCode]??a.outcomeCode}{a.attemptedAt?" · "+a.attemptedAt:""}</li>)}</ul>
+  {(alert.dueAt||alert.escalatedAt)&&<p className={fcss.hint}>{t.dueBy}: {alert.dueAt?showTime(alert.dueAt):"—"}{alert.escalatedAt?" · "+t.escalated:""}</p>}
+  {alert.attempts.length?<ul className={fcss.attempts}>{alert.attempts.map((a,i)=><li key={a.attemptId??i}>{METHOD_W[lang][a.methodCode]??a.methodCode} — {OUTCOME_W[lang][a.outcomeCode]??a.outcomeCode}{a.attemptedAt?" · "+showTime(a.attemptedAt):""}</li>)}</ul>
    :<p className={fcss.hint}>{t.nothingWaiting}</p>}
   <form onSubmit={e=>void attempt(e)} className={fcss.form}>
    <div className={fcss.row2}>

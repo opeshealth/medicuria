@@ -2,11 +2,10 @@
 import type { Ctx, DocData, DocWire, FormWire, ScreenMap, Tone, WireRow } from '../types';
 import { hospitalToday, join, showDate, showDateTime } from '../util';
 import { payment } from '../lab/common';
-import { missing, nameOf, people } from '../money/kit';
+import { nameOf, people } from '../money/kit';
 import { permittedUse, routeWord } from '../../../pharmacy/words';
+import { directionsOf, MEDICINE_LABEL, PATIENT_PROFILE } from './label';
 import { amount, codeWords, done, medicines, nameOfMedicine, namer, n, oneMedicine, orderOf, pairAdvice, qty, rawOf, read, readOne, refuse, rowsOf, s, say, send, seg, SEVERITY, type Rec } from './kit';
-
-const LABEL = missing('The label carries the directions of the doctor, which the pharmacy’s system does not give to a phone. Print it on the pharmacy computer.|L’étiquette porte la posologie du médecin, que le système de la pharmacie ne donne pas au téléphone. Imprimez-la sur l’ordinateur de la pharmacie.');
 
 // ---------------------------------------------------------------- prescriptions
 
@@ -41,7 +40,44 @@ async function orders(ctx: Ctx, keep: (r: Rec) => boolean): Promise<WireRow[]> {
   });
 }
 const waiting = (r: Rec) => r.waiting !== false;
-const RX: DocWire = { kind: 'doc', load: async (ctx, row): Promise<DocData> => { const r = rawOf(row); return { number: s(r.prescriptionNumber), facts: [['Patient|Patient', row?.title ?? ''], ['Received|Reçue le', showDateTime(s(r.receivedAt), ctx.lang)]], head: ['Medicine|Médicament', 'Qty|Qté'], lines: [[s(r.medicine), amount(r.quantity, r.unit, ctx)]], text: [say(ctx, 'The directions are on the doctor’s signed prescription.', 'La posologie est sur l’ordonnance signée du médecin.')] }; } };
+
+/** What the doctors sent and this list does not hold (GET order-deliveries): the link stands still, a prescription was refused or is late, or it says no quantity. */
+export type Arrivals = { still: boolean; since: string; missing: Rec[]; noQuantity: Rec[] };
+/** Refused with a 404 when the hospital's system has no such list yet. */
+export async function arrivals(): Promise<Arrivals> {
+  const r: Rec = await readOne('order-deliveries'), since = s(r.lastCheckedAt);
+  return { still: !since || Date.now() - Date.parse(since) > n(r.lateAfterMinutes) * 60_000, since, missing: rowsOf(r.items), noQuantity: rowsOf(r.quantityMissing) };
+}
+const missed = (d: Rec, med: (code: unknown) => string, ctx: Ctx) => join(d.kind === 'STOP' && say(ctx, 'The doctor asked to stop a medicine', 'Le médecin a demandé l’arrêt d’un médicament'), /^[0-9a-f]{8}-/i.test(s(d.patientLabel)) ? '' : s(d.patientLabel), d.productCode ? med(d.productCode) : '', showDateTime(s(d.occurredAt), ctx.lang));
+/** An empty list must never be read as "no prescription" when some did not arrive: this stands above it. */
+async function notArrived(ctx: Ctx): Promise<WireRow[]> {
+  let a: Arrivals;
+  try { a = await arrivals(); } catch (e) { return (e as { status?: number }).status === 404 ? [] : [{ id: 'arrivals-unread', notice: true, title: say(ctx, 'It could not be read whether a prescription is missing here', 'Impossible de savoir s’il manque une ordonnance ici'), sub: say(ctx, 'If a patient is waiting, ask the doctor', 'Si un patient attend, demandez au médecin') }]; }
+  const med = await namer(ctx), names = (l: Rec[]) => l.slice(0, 5).map((d) => missed(d, med, ctx)).join('; ') + (l.length > 5 ? '…' : '');
+  return [
+    ...(a.still ? [{ id: 'arrivals-still', notice: true, title: a.since ? `${say(ctx, 'No new prescription has arrived since', 'Aucune nouvelle ordonnance n’est arrivée depuis')} ${showDateTime(a.since, ctx.lang)}` : say(ctx, 'Prescriptions are not arriving', 'Les ordonnances n’arrivent pas'), sub: say(ctx, 'Call the doctors, and tell the administrator', 'Appelez les médecins et prévenez l’administrateur') }] : []),
+    ...(a.missing.length ? [{ id: 'arrivals-missing', notice: true, title: `${say(ctx, 'Not received by the pharmacy', 'Non reçues par la pharmacie')}: ${a.missing.length}`, sub: names(a.missing) }] : []),
+    ...(a.noQuantity.length ? [{ id: 'arrivals-quantity', notice: true, title: `${say(ctx, 'Quantity missing, the doctor must write it', 'Quantité manquante, le médecin doit l’écrire')}: ${a.noQuantity.length}`, sub: names(a.noQuantity) }] : []),
+  ];
+}
+const toGive = async (ctx: Ctx): Promise<WireRow[]> => { const [notices, list] = await Promise.all([notArrived(ctx), orders(ctx, waiting)]); return [...notices, ...list]; };
+/** Puts a refused prescription back in line. The pharmacy checks it again as any other; one that is only late is tried again by itself. */
+const sendAgain: FormWire = {
+  title: 'Resend prescription|Renvoyer l’ordonnance', submitLabel: 'Send again|Renvoyer',
+  note: 'Only prescriptions the pharmacy’s system refused are listed. A late one is tried again by itself.|Seules les ordonnances refusées par le système de la pharmacie sont listées. Une ordonnance en retard est renvoyée toute seule.',
+  fields: [{ l: 'Prescription|Ordonnance', ty: 'select', req: true, options: async (ctx) => { const [a, med] = await Promise.all([arrivals(), namer(ctx)]); return (a?.missing ?? []).filter((d) => d.canSendAgain === true).map((d) => ({ value: s(d.deliveryId), label: missed(d, med, ctx) })); } }],
+  submit: async ({ values: v, key, ctx }) => { await send(ctx, `order-deliveries/${seg(v[0])}/send-again`, {}, key); return done('Sent again. It appears in the list when it is received.|Renvoyée. Elle apparaît dans la liste dès sa réception.'); },
+};
+const RX: DocWire = {
+  kind: 'doc',
+  load: async (ctx, row): Promise<DocData> => {
+    const r = rawOf(row), how = await directionsOf(r, ctx);
+    return {
+      number: s(r.prescriptionNumber), facts: [['Patient|Patient', row?.title ?? ''], ['Received|Reçue le', showDateTime(s(r.receivedAt), ctx.lang)], ['Directions|Posologie', how]], head: ['Medicine|Médicament', 'Qty|Qté'], lines: [[s(r.medicine), amount(r.quantity, r.unit, ctx)]],
+      text: how ? [] : [say(ctx, 'The directions are on the doctor’s signed prescription.', 'La posologie est sur l’ordonnance signée du médecin.')],
+    };
+  },
+};
 /** The register of the last 31 days, as the stock ledger keeps it. A patient's page shows only that patient. */
 const controlled: DocWire = {
   kind: 'doc',
@@ -58,7 +94,7 @@ const latest = (row: WireRow | null) => s(rawOf(row).latestDispenseId) || undefi
 /** The question is kept, but the service answered that its message did not leave (doctorTold). */
 const NOT_TOLD = 'The question is saved, but the message did not reach the doctor. Call the doctor.|La question est enregistrée, mais le message n’a pas atteint le médecin. Appelez le médecin.';
 const QUEUE_ACTIONS: NonNullable<ScreenMap[string]['rowActions']> = {
-  Prescription: RX, 'Medicine label': LABEL, 'Print medicine label': LABEL,
+  Prescription: RX, 'Open full profile': PATIENT_PROFILE, 'Medicine label': MEDICINE_LABEL, 'Print medicine label': MEDICINE_LABEL,
   Verify: {
     when: (r) => waiting(rawOf(r)) && rawOf(r).stopRequested !== true,
     check: (v) => (v[0] === 'No' ? ['Check them first. If something is wrong, ask the doctor or put it on hold.|Vérifiez d’abord. En cas de problème, interrogez le médecin ou mettez en attente.'] : []),
@@ -117,16 +153,19 @@ const pairs = async (ctx: Ctx): Promise<WireRow[]> => {
 const BOX = 'yes';
 
 export const SCREENS: ScreenMap = {
-  dispense: { list: { load: (ctx) => orders(ctx, waiting), empty: 'No medicine is waiting.|Aucun médicament en attente.' }, rowActions: { Prescription: RX, 'Medicine label': LABEL, 'Controlled medicines register': controlled, Dispense: OPEN } },
-  'w-prescription-queue': { list: { load: (ctx) => orders(ctx, waiting), empty: 'No prescription is waiting.|Aucune ordonnance en attente.' }, rowActions: QUEUE_ACTIONS },
+  dispense: { list: { load: toGive, empty: 'No medicine is waiting.|Aucun médicament en attente.' }, rowActions: { 'Open full profile': PATIENT_PROFILE, Prescription: RX, 'Medicine label': MEDICINE_LABEL, 'Controlled medicines register': controlled, Dispense: OPEN } },
+  'w-prescription-queue': {
+    list: { load: toGive, empty: 'No prescription is waiting.|Aucune ordonnance en attente.' },
+    actions: { 'Resend prescription|Renvoyer l’ordonnance': sendAgain }, rowActions: QUEUE_ACTIONS,
+  },
   'w-patient-medications': {
     list: { load: (ctx) => orders(ctx, () => true), empty: 'No prescription yet.|Aucune ordonnance pour l’instant.' },
-    rowActions: { 'Controlled medicines register': controlled, 'Add a pharmacy note': { submit: async ({ values, row, key, ctx }) => { await send(ctx, `orders/${orderOf(row)}/notes`, { note: values[0].trim().slice(0, 1000) }, key); return done('Note saved.|Note enregistrée.'); } } },
+    rowActions: { 'Open full profile': PATIENT_PROFILE, 'Controlled medicines register': controlled, 'Add a pharmacy note': { submit: async ({ values, row, key, ctx }) => { await send(ctx, `orders/${orderOf(row)}/notes`, { note: values[0].trim().slice(0, 1000) }, key); return done('Note saved.|Note enregistrée.'); } } },
   },
   'w-medication-review': {
     list: { load: (ctx) => orders(ctx, waiting), empty: 'No treatment to review.|Aucun traitement à revoir.' },
     rowActions: {
-      'Controlled medicines register': controlled,
+      'Open full profile': PATIENT_PROFILE, 'Controlled medicines register': controlled,
       'Record decision': { submit: async ({ values: v, row, key, ctx }) => { const r = await send(ctx, `orders/${orderOf(row)}/reviews`, { decision: v[0] === 'No change' ? 'AUTHORIZE' : 'ASK', note: v[1].trim(), dispenseId: latest(row) }, key); return done(r.doctorTold === false ? NOT_TOLD : 'Decision recorded.|Décision enregistrée.'); } },
     },
   },
@@ -139,7 +178,7 @@ export const SCREENS: ScreenMap = {
       },
     },
     rowActions: {
-      'Medicine label': LABEL,
+      'Open full profile': PATIENT_PROFILE, 'Medicine label': MEDICINE_LABEL,
       'Record counselling': {
         when: (r) => rawOf(r).status === 'WAITING',
         fields: [{ l: 'Dose, duration and side effects explained|Dose, durée et effets expliqués', ty: 'select', req: true, o: ['Yes|Oui', 'No|Non'] }, { l: 'Language used|Langue utilisée', ty: 'text', req: true }, { l: 'The patient explained it back in their own words|Le patient l’a réexpliqué avec ses propres mots', ty: 'checkbox', req: true }],

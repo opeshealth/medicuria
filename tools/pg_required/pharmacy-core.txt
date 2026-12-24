@@ -8,3 +8,5 @@ StatisticsPgIntegrationTest
 AdminRequestPgIntegrationTest
 MedicineReferencePgIntegrationTest
 MedicineCodesPgIntegrationTest
+MergeCheckPgIntegrationTest
+ReviewCancelPgIntegrationTest

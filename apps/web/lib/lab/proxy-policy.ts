@@ -16,6 +16,7 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^orders/"+U+"$"),
  new RegExp("^orders/"+U+"/results$"),
  new RegExp("^orders/"+U+"/reports$"),
+ new RegExp("^orders/"+U+"/critical$"),
  new RegExp("^results/"+U+"$"),
  new RegExp("^worklist$"),
  new RegExp("^expected-results(?:/(?:overdue|assigned|offered))?(?:/after/"+U+")?$"),

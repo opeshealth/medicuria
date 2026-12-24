@@ -108,6 +108,16 @@ const questionRow = (r: Rec, ctx: Ctx): WireRow => ({
 });
 const questions = () => items('hr', 'hr/pay-questions', { status: 'OPEN', size: 50 });
 const answer = (ctx: Ctx, id: string, version: number, text: string, key: string) => post(ctx, 'hr', path('hr/pay-questions', id, 'answer'), { expectedVersion: version, answer: text }, key);
+/** The service prepares whom it can and names the others: said at once, or somebody goes unpaid without anyone knowing. */
+export function prepared(r: { missingAccounts?: string[]; heldPayWaiting?: boolean }): Bi {
+  const of = (kind: string) => (r.missingAccounts ?? []).filter((x) => x.startsWith(`${kind}:`)).map((x) => x.slice(kind.length + 1)).join(', '), account = of('NO_ACCOUNT'), hours = of('ATTENDANCE_OVERLAP');
+  const say = (l: 'en' | 'fr') => [
+    bi('The payment list is prepared.|La liste des paiements est préparée.', l), account && `${bi('Left out, no approved pay account:|Non inclus, sans compte de paie approuvé :', l)} ${account}.`,
+    hours && `${bi('Left out, hours counted twice:|Non inclus, heures comptées deux fois :', l)} ${hours}.`, r.heldPayWaiting && bi('The pay of the person who approved the run waits for another approval.|La paie de la personne qui a approuvé attend une autre approbation.', l),
+  ].filter(Boolean).join(' ');
+  return `${say('en')}|${say('fr')}`;
+}
+const longAnswer = (v: string | undefined): Bi[] => ((v ?? '').trim().length < 2 ? ['Write an answer.|Écrivez une réponse.'] : short(v, 2000));
 const heldBy = (what: string, ...states: string[]) => (row: WireRow) => raw(row).what === what && (!states.length || states.includes(t(raw(row).status)));
 /** Yes or no on a pay register that has its own step name. */
 const verdict = (title: Bi, base: string, last: string, fit: (row: WireRow) => boolean): FormWire & { when: (row: WireRow) => boolean } => ({
@@ -161,7 +171,10 @@ export const PAYROLL_SCREENS: ScreenMap = {
       'Salary transfer list': transfers, 'Preview payslip': PAYSLIPS,
       'Prepare file': {
         when: is('APPROVED'), check: mustBeYes, note: 'This prepares the payment list. No money leaves the hospital from here.|Ceci prépare la liste des paiements. Aucun argent ne part d’ici.',
-        async submit({ row, key, ctx }) { await post(ctx, 'hr', path('hr/runs', raw(row).id, 'payments'), { expectedVersion: raw(row).version }, key); return sent('The payment list is prepared.|La liste des paiements est préparée.'); },
+        async submit({ row, key, ctx }) {
+          const r = await post<{ missingAccounts?: string[]; heldPayWaiting?: boolean }>(ctx, 'hr', path('hr/runs', raw(row).id, 'payments'), { expectedVersion: raw(row).version }, key);
+          return sent(prepared(r ?? {}));
+        },
       },
       'Release payslips': missing('Nothing to do: each person sees their payslip as soon as the pay run is approved.|Rien à faire : chacun voit son bulletin dès que la paie est approuvée.'),
     },
@@ -220,7 +233,7 @@ export const PAYROLL_SCREENS: ScreenMap = {
     actions: {
       'Propose a grade': {
         note: 'It applies from the day another person approves it.|Il s’applique dès qu’une autre personne l’approuve.', fields: [field('Grade|Échelon', 'text', { hint: 'Capital letters and numbers, for example A3|Lettres majuscules et chiffres, par exemple A3' }), field('Name in English|Nom en anglais', 'text'), field('Name in French|Nom en français', 'text'), field('Base pay FCFA|Salaire de base FCFA', 'number'), maybe('Added each step FCFA|Ajout par palier FCFA', 'number'), maybe('Reason|Motif', 'textarea')],
-        check: (v) => (/^[A-Z0-9_-]{1,16}$/.test(v[0].trim().toUpperCase()) ? [...aboveZero(v[3]), ...notNegative(v[4]), ...short(v[5])] : ['The grade is up to 16 letters and numbers, without spaces.|L’échelon compte 16 lettres et chiffres au plus, sans espace.']),
+        check: (v) => (/^[A-Z0-9_-]{1,16}$/.test(v[0].trim().toUpperCase()) ? [...aboveZero(v[3]), ...notNegative(v[4]), ...short(v[1], 80), ...short(v[2], 80), ...short(v[5])] : ['The grade is up to 16 letters and numbers, without spaces.|L’échelon compte 16 lettres et chiffres au plus, sans espace.']),
         async submit({ values: v, key, ctx }) { await post(ctx, 'hr', 'hr/pay-grades', { code: v[0].toUpperCase(), nameEn: v[1], nameFr: v[2], baseAmount: amount(v[3]), stepAmount: amount(v[4]) ?? '0', ...(opt(v[5]) ? { reason: v[5] } : {}) }, key); return waits(); },
       },
       'Propose new rates': missing('CNPS and tax rates are one full set of rules; they are prepared on the hospital computer and approved by a second person.|Les taux CNPS et impôt forment un ensemble de règles ; ils se préparent sur l’ordinateur de l’hôpital et une seconde personne les approuve.'),
@@ -262,11 +275,12 @@ export const PAYROLL_SCREENS: ScreenMap = {
       },
       'Answer a pay question': {
         fields: [field('Question|Question', 'select', { options: async () => (await questions()).map((q) => ({ value: `${q.id}:${q.version}`, label: join(fullName(q), t(q.question).slice(0, 80)) })) }), field('Answer|Réponse', 'textarea')],
+        check: (v) => longAnswer(v[1]),
         async submit({ values: v, key, ctx }) { const [id, ver] = v[0].split(':'); await answer(ctx, id, Number(ver), v[1], key); return sent('The answer is sent.|La réponse est envoyée.'); },
       },
     },
     rowActions: {
-      'Answer|Répondre': { title: 'Answer a pay question|Répondre à une question de paie', submitLabel: 'Save|Enregistrer', when: heldBy('question'), fields: [field('Answer|Réponse', 'textarea')], async submit({ values: v, row, key, ctx }) { await answer(ctx, raw(row).id, raw(row).version, v[0], key); return sent('The answer is sent.|La réponse est envoyée.'); } },
+      'Answer|Répondre': { title: 'Answer a pay question|Répondre à une question de paie', submitLabel: 'Save|Enregistrer', when: heldBy('question'), fields: [field('Answer|Réponse', 'textarea')], check: (v) => longAnswer(v[0]), async submit({ values: v, row, key, ctx }) { await answer(ctx, raw(row).id, raw(row).version, v[0], key); return sent('The answer is sent.|La réponse est envoyée.'); } },
       'Check|Contrôler': verdict('Check|Contrôler', 'hr/final-settlements', 'check', heldBy('settlement', 'ENTERED')), 'Approve|Approuver': verdict('Approve|Approuver', 'hr/final-settlements', 'decision', heldBy('settlement', 'CHECKED')),
     },
   },

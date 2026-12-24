@@ -1,9 +1,10 @@
+/** The phone accepts the same readings as the computer. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './bench.mjs';
 import { VITAL_FIELDS, canConfirm as webConfirm } from '../../web/lib/triage-vitals.mjs';
 
-const { VITAL_LIMITS, canConfirm } = await app('src/g5/vitalLimits.ts');
+const { VITAL_LIMITS, canConfirm } = await app('src/triage/vitalLimits.ts');
 const WEB = { temp: 'temperature', pulse: 'heartRate', bp_sys: 'systolic', bp_dia: 'diastolic', spo2: 'spo2', rr: 'respRate', pain: 'pain', weight: 'weight', height: 'height' };
 
 test('the phone accepts exactly what the triage page of the computer accepts', () => {

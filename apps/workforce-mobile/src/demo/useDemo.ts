@@ -1,3 +1,4 @@
+/** Asks the server once whether prepared jobs are offered. */
 import { useEffect, useState } from 'react';
 import { getDemo, type DemoInfo } from './api';
 

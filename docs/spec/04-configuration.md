@@ -151,6 +151,8 @@ These tables were compared with the settings register on 24 December. They show 
 | Stores | Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking) | `request_office_approval_required` | On |
 | Stores | One person may record and sign the same stock office form (1 = yes, 0 = no: a second person signs or witnesses) | `stock_forms_single_person_allowed` | Off |
 | Human resources and payroll | Who approves a department roster: DIRECTOR (hospital director), REVIEWER (roster reviewer in human resources) or EITHER | `department_roster_approver` | `DIRECTOR` |
+| Human resources and payroll | Who decides vacancies, posts, the staffing plan and job offers: DIRECTOR (hospital director), HR (human resources) or EITHER | `recruitment_approver` | `DIRECTOR` |
+| Human resources and payroll | Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER | `head_leave_approver` | `EITHER` |
 | Human resources and payroll | A second person must approve that somebody leaves (1 = yes, 0 = no) | `leaving_second_person_required` | On |
 | Human resources and payroll | A second person approves a new head of department or assistant (1 = yes, 0 = no) | `department_head_two_person` | Off |
 | Human resources and payroll | Approval steps for a payroll run (2 or 3) | `pay_run_approval_steps` | `3` |

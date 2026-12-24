@@ -205,6 +205,9 @@ final class LabNotificationRelayPgIntegrationTest {
   var doctors = LabNotificationRelay.request(event("lab.report.released", 1, "{" + order + "\"reportId\":\"" + u + "4\"," + recipient + "}")).orElseThrow();
   assertEquals(LabNotificationRelay.DOCTOR_PAGE + u + "3", doctors.get("link")); assertEquals("MEDIUM", doctors.get("severity"));
   assertEquals(LabNotificationRelay.NURSE_PAGE + u + "3", LabNotificationRelay.request(event(LabReadyNotices.WARD, 1, "{" + order + "\"nurse\":\"true\"," + recipient + "}")).orElseThrow().get("link"));
+  // The nurse who must draw again reads why, and lands on the samples to take.
+  var again = LabNotificationRelay.request(event("lab.notice.specimen_rejected", 1, "{" + order + "\"specimenId\":\"" + u + "5\",\"nurse\":\"true\",\"reason\":\"Clotted\"," + recipient + "}")).orElseThrow();
+  assertEquals(LabNotificationRelay.SAMPLES_PAGE, again.get("link")); assertTrue(String.valueOf(again.get("body")).contains("Clotted"));
   assertTrue(LabNotificationRelay.request(event("lab.critical.attempted", 1, "{}")).isEmpty());
   assertThrows(IllegalStateException.class, () -> LabNotificationRelay.request(event("lab.report.withdrawn", 3, "{}")), "an unknown event is never swallowed");
  }

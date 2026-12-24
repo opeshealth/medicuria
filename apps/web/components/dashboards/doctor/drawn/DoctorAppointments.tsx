@@ -26,7 +26,8 @@ import {facilityClockIn,facilityDay} from "../../../../lib/facility-format";
 import {facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory,type StaffDirectory} from "../../../../lib/hr/staff-directory";
 import {patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
-import {useJsonRead} from "../DrawnMore";
+import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
+import {steady,useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {Acts,Bars,Btn,Card,Chart,Charts,Cols,Detail,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,useLang,useToast,type Icon,type Lang,type Tone} from "./Kit";
@@ -100,11 +101,12 @@ export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initial
  // zone is a dependency because the first and last instant of a hospital day depend on it.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  const url=useMemo(()=>diaryUrl(today,7,clinic||null),[today,clinic,zone]);
- const read=useJsonRead<Diary>(url,parseDiary,tick);
+ const read=steady(useJsonRead<Diary>(url,parseDiary,tick));
  const diary=read.data,ready=read.phase==="ready";
  const all=useMemo(()=>diary?.items??[],[diary]);
  const [day,setDay]=useState(""),[view,setView]=useState<"day"|"list">("day");
  const [booking,setBooking]=useState<Asked|null>(null),[openId,setOpenId]=useState<string|null>(null);
+ useAutoRefresh(()=>setTick(n=>n+1),!booking&&!openId&&sub===0);
  const [toast,say]=useToast();
  const shownDay=days.includes(day)?day:today;
  const onDay=all.filter(x=>sameDay(x.startsAt,shownDay,zone)),freeOnDay=(diary?.free??[]).filter(x=>sameDay(x.startsAt,shownDay,zone));

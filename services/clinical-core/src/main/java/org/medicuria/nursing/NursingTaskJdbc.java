@@ -3,6 +3,7 @@ package org.medicuria.nursing;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
+import org.medicuria.facility.api.WardShiftReads;
 import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.nursing.NursingDb.Coding;
 import org.medicuria.nursing.NursingDb.Refused;
@@ -252,6 +253,15 @@ public final class NursingTaskJdbc {
   });
  }
 
+ /** The open tasks this person holds for one stay, the soonest due first: at most the 50 a handover may name. */
+ static List<UUID> openOf(Connection c,UUID holder,UUID encounter,UUID patient) throws SQLException {
+  List<UUID> out=new ArrayList<>();
+  try(PreparedStatement s=c.prepareStatement("SELECT task_id FROM nursing_tasks WHERE encounter_id=? AND patient_id=? AND assigned_to=? AND status='ASSIGNED' ORDER BY due_at,task_id LIMIT 50")){
+   s.setQueryTimeout(5);s.setObject(1,encounter);s.setObject(2,patient);s.setObject(3,holder);
+   try(ResultSet r=s.executeQuery()){while(r.next())out.add(r.getObject(1,UUID.class));}
+  }
+  return out;
+ }
  /**
   * Handover transfer (called by NursingHandoverJdbc inside the acknowledging transaction): every listed task still ASSIGNED to the sender
   * moves to the receiving nurse, who is recorded as having accepted it (she acknowledged the handover that names it). Tasks that are no
@@ -526,28 +536,44 @@ public final class NursingTaskJdbc {
 
  /**
   * Escalation sweep: critical tasks still open past due + grace + escalation delay (all from the snapshotted governed policy, evaluated on the
-  * DATABASE clock) get a set-once escalated_at and ONE outbox event for M37. SKIP LOCKED makes concurrent sweeps disjoint. Returns the task ids.
+  * DATABASE clock) get a set-once escalated_at and ONE outbox event, which {@link NursingTaskReminderRelay} brings to the people it names
+  * ({@link #toTell}). SKIP LOCKED makes concurrent sweeps disjoint. Returns the task ids.
   */
  public List<UUID> escalateOverdue(TrustedAccessContext a,int limit,Instant now){
   NursingDb.need(a,"nursing_task:escalate");
   if(limit<1||limit>200)throw new Refused("invalid_limit");
+  Map<UUID,Boolean> working=new HashMap<>();
   return NursingDb.tx(connections,c->{
    List<Object[]> due=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT task_id,category_code,due_at,version FROM nursing_tasks WHERE status IN ('PLANNED','ASSIGNED') AND is_critical AND escalated_at IS NULL AND clock_timestamp() > due_at + make_interval(secs => grace_seconds + escalate_after_seconds) ORDER BY due_at,task_id LIMIT ? FOR UPDATE SKIP LOCKED")){
+   try(PreparedStatement s=c.prepareStatement("SELECT task_id,category_code,due_at,version,ward_id,patient_id,COALESCE(assigned_by,created_by) FROM nursing_tasks WHERE status IN ('PLANNED','ASSIGNED') AND is_critical AND escalated_at IS NULL AND clock_timestamp() > due_at + make_interval(secs => grace_seconds + escalate_after_seconds) ORDER BY due_at,task_id LIMIT ? FOR UPDATE SKIP LOCKED")){
     s.setQueryTimeout(5);s.setInt(1,limit);
-    try(ResultSet r=s.executeQuery()){while(r.next())due.add(new Object[]{r.getObject(1,UUID.class),r.getString(2),NursingDb.ts(r,3),r.getLong(4)});}
+    try(ResultSet r=s.executeQuery()){while(r.next())due.add(new Object[]{r.getObject(1,UUID.class),r.getString(2),NursingDb.ts(r,3),r.getLong(4),r.getObject(5,UUID.class),r.getObject(6,UUID.class),r.getObject(7,UUID.class)});}
    }
    List<UUID> out=new ArrayList<>();
    for(Object[] d:due){
     UUID id=(UUID)d[0];long v=(Long)d[3];
+    String people=toTell(c,a,(UUID)d[4],(UUID)d[5],(UUID)d[6],now,working).stream().map(p->NursingJson.quote(p.toString())).collect(java.util.stream.Collectors.joining(","));
     bump(c,"escalated_at=?",v,id,now);
     event(c,a,id,UUID.randomUUID(),"ESCALATED",now,null,null,null);
     NursingDb.outbox(c,a,"nursing_task",id,v+1,"nursing_task.escalation_required",UUID.randomUUID(),authRef,
-     "\"taskId\":"+NursingJson.quote(id.toString())+",\"categoryCode\":"+NursingJson.quote((String)d[1])+",\"dueAt\":"+NursingJson.quote(((Instant)d[2]).toString()));
+     "\"taskId\":"+NursingJson.quote(id.toString())+",\"categoryCode\":"+NursingJson.quote((String)d[1])+",\"dueAt\":"+NursingJson.quote(((Instant)d[2]).toString())+",\"recipientIds\":["+people+"]");
     out.add(id);
    }
    return out;
   });
+ }
+ /**
+  * Who hears that a critical task was not done: the head nurse on duty (who planned a shift running now on the ward and is at work). When there is none, or
+  * the roster cannot say so, the nurses of the ward and the person who gave the task: too many people is better than nobody.
+  */
+ private Set<UUID> toTell(Connection c,TrustedAccessContext a,UUID ward,UUID patient,UUID giver,Instant now,Map<UUID,Boolean> working)throws SQLException{
+  var running=WardShiftReads.running(c,a.tenantId(),a.facilityId(),ward,patient,now);
+  Set<UUID> nurses=new LinkedHashSet<>(),heads=new LinkedHashSet<>();
+  for(var s:running)nurses.add(s.nurse());
+  for(var s:running)if(nurses.contains(s.plannedBy())||working.computeIfAbsent(s.plannedBy(),p->"VERIFIED".equals(shifts.standing(p,now).check())))heads.add(s.plannedBy());
+  if(!heads.isEmpty())return heads;
+  nurses.add(giver);
+  return nurses;
  }
 
  // ---- reads ----

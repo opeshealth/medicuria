@@ -62,7 +62,7 @@ export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fi
    {name:"mother",label:w("Mother: pressure, bleeding, uterus"),type:"textarea",required:true},
    {name:"baby",label:w("Baby: breathing, temperature, feeding"),type:"textarea",required:true},
    {name:"loss",label:w("Blood loss (mL)"),type:"number",min:0,max:10000,hint:pick(l,"Blood lost since the last check.","Sang perdu depuis le dernier contrôle.")},{name:"bp",label:w("Blood pressure")},
-   {name:"pulse",label:pick(l,"Pulse (per minute)","Pouls (par minute)"),type:"number",min:20,max:250},{name:"temp",label:pick(l,"Temperature (°C)","Température (°C)"),type:"number",min:30,max:45}]};
+   {name:"pulse",label:pick(l,"Mother's pulse (per minute)","Pouls de la mère (par minute)"),type:"number",min:20,max:250},{name:"temp",label:pick(l,"Mother's temperature (°C)","Température de la mère (°C)"),type:"number",min:30,max:45}]};
   case "notify":return {title:w("Record the birth notification"),ok:w("Save"),fields:[]};
   case "tag":return {title:w("Check mother and tag"),ok:w("Check mother and tag"),fields:[]};
  }

@@ -213,15 +213,20 @@ type Payslip = { id: string; periodStart: string; periodEnd: string; currency: s
 type Payslips = { linked: boolean; staff?: { staffNumber: string; givenName: string; familyName: string }; items: Payslip[] };
 const money = (v: number | string | undefined, currency: string, lang: Lang) => (/^(XAF|FCFA)$/.test(currency) ? fcfa(v, lang) : join(v).concat(` ${currency}`));
 const breakdown = (b: Payslip['breakdown']): PayLine[] => { if (Array.isArray(b)) return b; try { const v: unknown = JSON.parse(b ?? '[]'); return Array.isArray(v) ? (v as PayLine[]) : []; } catch { return []; } };
+type PayQuestion = { staffNumber: string; payMonth: string; question: string; answer?: string | null };
+/** My own questions with their answers. The payroll office reads everybody's here, so only mine are kept; without an answer the payslips still show. */
+const myPayQuestions = async (staffNumber?: string) => ((await mx.get<{ items?: PayQuestion[] }>('hr', 'hr/pay-questions', { size: 100 }).catch(() => null))?.items ?? []).filter((q) => q.staffNumber === staffNumber);
 const payslips: ScreenWire = {
   needs: SELF,
   list: {
     async load(ctx) {
       const r = await mx.get<Payslips>('hr', 'hr/me/payslips'), l = ctx.lang;
       if (!r.linked) refuse(NOT_LINKED, l);
+      const asked = r.items.length ? await myPayQuestions(r.staff?.staffNumber) : [];
       return r.items.map((p): WireRow => ({
         id: p.id, title: `${showDate(p.periodStart, l)} – ${showDate(p.periodEnd, l)}`, sub: `${say('Net|Net', l)} ${money(p.net, p.currency, l)}`, status: { label: 'Approved|Approuvé', tone: 'ok' },
-        facts: [['Gross|Brut', money(p.gross, p.currency, l)], ['Deductions|Retenues', money(p.totalDeductions, p.currency, l)], ['Net pay|Net à payer', money(p.net, p.currency, l)]], raw: { ...p, staff: r.staff },
+        facts: [['Gross|Brut', money(p.gross, p.currency, l)], ['Deductions|Retenues', money(p.totalDeductions, p.currency, l)], ['Net pay|Net à payer', money(p.net, p.currency, l)],
+          ...asked.filter((q) => q.payMonth.slice(0, 7) === p.periodStart.slice(0, 7)).flatMap((q): [Bi, string][] => [['Your question|Votre question', q.question], ['Answer|Réponse', q.answer || say('Waiting for the payroll office|En attente du service de la paie', l)]])], raw: { ...p, staff: r.staff },
       }));
     },
     empty: 'No approved payslip yet.|Aucun bulletin de paie approuvé pour l’instant.',
@@ -243,10 +248,11 @@ const payslips: ScreenWire = {
     'My payslips': { kind: 'missing', why: 'This is the page you are on.|C’est la page où vous êtes.', when: () => false },
     'Ask about this payslip|Poser une question sur ce bulletin': {
       fields: [{ l: 'Your question|Votre question', ty: 'textarea', req: true }],
-      check: (v) => [...tooShort(v[0], 3, 'Your question|Votre question'), ...tooLong(v[0], 300, 'Your question|Votre question')],
+      check: (v) => [...tooShort(v[0], 3, 'Your question|Votre question'), ...tooLong(v[0], 1000, 'Your question|Votre question')],
+      // The register the payroll office answers from ("Answer a pay question"). A PAY_QUERY in hr/me/requests is shown on no page of theirs.
       async submit({ values, row, key }) {
-        await mx.command('hr', 'POST', 'hr/me/requests', { kind: 'PAY_QUERY', reason: oneLine(values[0]), payPeriod: rawOf<Payslip>(row).periodStart.slice(0, 7) }, key);
-        return { kind: 'sent' };
+        await mx.command('hr', 'POST', 'hr/pay-questions', { month: `${rawOf<Payslip>(row).periodStart.slice(0, 7)}-01`, question: oneLine(values[0]) }, key);
+        return { kind: 'sent', message: 'Sent to the payroll office. The answer will show on this payslip.|Envoyé au service de la paie. La réponse s’affichera sur ce bulletin.' };
       },
     },
   },

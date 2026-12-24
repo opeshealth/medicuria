@@ -89,10 +89,22 @@ const nutritionDrawn:Record<string,{page:string;Old:typeof Worklist}>={
 };
 /** Scheduling and registry screens (drawing 21) on their catalogue addresses. */
 const recordsDrawn:Record<string,string>={"M02-S04":"waitlist","M02-S05":"availability","M01-S05":"duplicates","M01-S06":"merges"};
-/** The administration and IT job (drawing 15) behind a role profile; the director has a workspace of her own and is not one of them. */
+/** The administration and IT job (drawing 15) behind a role profile; the director has a workspace of their own and is not one of them. */
 function adminItProfile(profile:string|null|undefined):string|null{
  for(const p of [profile,dashboardProfile(profile)]){const role=roleForProfile(p);if(p&&role&&role!=="director")return p;}
  return null;
+}
+/** The registers of the drawing that the director opens too (configuration changes, access reviews, erasure, competency, exports, retention, recovery,
+ * incidents). Every other page of these screens stays as it is for them: home, settings and notifications are in their own workspace. */
+function directorRegister(profile:string|null|undefined,page:string|null):string|null{
+ const p=[profile,dashboardProfile(profile)].find(x=>roleForProfile(x)==="director");
+ return p&&page&&isRegister(page)&&canOpen("director",page)?p:null;
+}
+/** The title of the person's job as the bar shows it, in both languages; null, when it has no French, leaves the words of the drawing. */
+function jobTitle(profile:string|null|undefined):readonly [string,string]|null{
+ const en=(roleNav as unknown as {roles?:Record<string,{name?:string}>}).roles?.[profile??""]?.name;
+ const fr=en?frenchRoleTitle(en):null;
+ return en&&fr?[en,fr]:null;
 }
 type ShellState=Awaited<ReturnType<typeof loadShellState>>;
 type ScreenContext={screen:CanonicalRouteSpec;screenId:string;searchParams?:Promise<Record<string,string|string[]|undefined>>;shellState:ShellState;nurse:boolean;physician:boolean};
@@ -102,8 +114,10 @@ const noteScreens=new Set(["M05-S02","M05-S04","M05-S05"]);
 
 import {M33Workstation} from "../../../../components/identity-and-access/M33Workstation";
 // Drawn pages that stand in for the old workbenches on the shared addresses; the old screen is handed to each so a step the drawn page does not carry yet stays reachable.
-import {AdminItWithClassic} from "../../../../components/identity-and-access/admin-it/AdminItWithClassicLazy";
-import {ADMIN_IT_SCREEN_IDS,canOpen,pageFor,roleForProfile} from "../../../../lib/identity-and-access/admin-it/model";
+import {AdminItWithClassic,HospitalSettings,PharmacyRequestsPage} from "../../../../components/identity-and-access/admin-it/AdminItWithClassicLazy";
+import {PHARMACY_VIEW} from "../../../../components/identity-and-access/admin-it/nav";
+import {frenchRoleTitle} from "../../../../lib/app-shell/role-titles-fr.mjs";
+import {ADMIN_IT_SCREEN_IDS,canOpen,isRegister,pageFor,roleForProfile} from "../../../../lib/identity-and-access/admin-it/model";
 import {DrawnWithClassic} from "../../../../components/app-shell/DrawnWithClassic";
 
 // Existing module owners' screen components, not newly generated copies.
@@ -290,19 +304,20 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
  if(nurse&&screen.module==="M09")return <NurseMedicationRound/>;
  // </total-nurse-med>
  // <total-nurse-3> end
+ // "Requests from the pharmacy" shares the address of the access requests; the pharmacy service decides who reads and who answers.
+ if(screenId==="M33-S02"&&(searchParams?await searchParams:{}).view===PHARMACY_VIEW)return <PharmacyRequestsPage/>;
  const context:ScreenContext={screen,screenId,searchParams,shellState,nurse,physician};
  // Administration and IT (drawing 15): the drawn page for the five jobs of that drawing, with the old screen kept under it (none of the registers
  // writes through the drawn forms yet, and ten of them have no list to read). The M33 screens do the same inside M33Workstation; Notifications (M37-S01/S02) took the shared drawn page above.
- const adminProfile=!nurse&&!physician&&!screenId.startsWith("M33-")&&ADMIN_IT_SCREEN_IDS.includes(screenId)?adminItProfile(shellState.roleProfile):null;
+ const asked=searchParams?(await searchParams).view:undefined,askedPage=pageFor(screenId,typeof asked==="string"?asked:null);
+ const adminProfile=!nurse&&!physician&&!screenId.startsWith("M33-")&&ADMIN_IT_SCREEN_IDS.includes(screenId)?adminItProfile(shellState.roleProfile)??directorRegister(shellState.roleProfile,askedPage):null;
  if(adminProfile){
-  const rawView=searchParams?(await searchParams).view:undefined;
-  const view=typeof rawView==="string"?rawView:null;
-  const page=pageFor(screenId,view);
+  const page=askedPage;
   const classicNode=await renderClassic(context);
-  // The hospital settings are saved on the old page only: the drawn Settings page sends nothing yet.
-  if(screenId==="M29-S01"&&view==="settings")return classicNode;
   const role=roleForProfile(adminProfile,page);
-  if(page&&role&&canOpen(role,page))return <AdminItWithClassic screenId={screenId} profile={adminProfile} classic={screenId==="G-S04"||screenId==="G-S11"?undefined:classicNode}/>;
+  // Settings: the drawn sections, then every other hospital setting on the same page.
+  if(page==="settings")return role&&canOpen(role,page)?<HospitalSettings role={role}>{classicNode}</HospitalSettings>:classicNode;
+  if(page&&role&&canOpen(role,page))return <AdminItWithClassic screenId={screenId} profile={adminProfile} user={shellState.user} job={jobTitle(shellState.roleProfile)} classic={screenId==="G-S04"||screenId==="G-S11"?undefined:classicNode}/>;
   return classicNode;
  }
  // 2-doctor.html (17 Dec): inside a consultations extra screen, "Back to consultations" and one dropdown of the others.
@@ -395,7 +410,10 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  if(ordinary){const ExistingScreen=ordinary;return <ExistingScreen/>;}
  if(screenId==="M28-S02")return <Analytics domain="CLINICAL"/>;
  if(screenId==="M28-S03")return <Analytics domain="FINANCIAL"/>;
- if(screen.module==="M33")return <M33Workstation screen={screenId} profile={adminItProfile(shellState.roleProfile)}/>;
+ if(screen.module==="M33"){
+  const view=searchParams?(await searchParams).view:undefined;
+  return <M33Workstation screen={screenId} profile={adminItProfile(shellState.roleProfile)??directorRegister(shellState.roleProfile,pageFor(screenId,typeof view==="string"?view:null))}/>;
+ }
  if(screen.module==="M32")return <PrivacyWorkbench screen={screenId as PrivacyScreen}/>;
  if(screen.module==="M34")return <AuditWorkbench screen={screenId as AuditScreen}/>;
  // M37: templates and consent, failures and escalation (the inbox and one notification are answered above) through the allow-listed operations proxy.

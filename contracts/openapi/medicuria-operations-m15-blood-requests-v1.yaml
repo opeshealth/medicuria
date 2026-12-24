@@ -67,6 +67,23 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M15/requests/{id}/stay-ended:
+    post:
+      operationId: tellBloodBankStayEnded
+      summary: Another doctor ended the stay of this patient (m15:request). The blood bank is told; the request does not change. Only before the blood is issued. A repeated commandId sends no second message.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [commandId], properties: {commandId: {type: string, format: uuid}}}
+      responses:
+        '200': {description: The unchanged request, content: {application/json: {schema: {$ref: '#/components/schemas/BloodRequest'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /api/v1/operations/M15/requests/{id}/emergency-release:
     post:
       operationId: signBloodEmergencyRelease
