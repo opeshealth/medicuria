@@ -113,6 +113,7 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
   const key=uuidV4();
   try{const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});
    if(r.ok)say(fill(t.remindSent,{n:name(x.assignedTo)??"—"}));else sayFailed(t.remindFailed);}catch{sayFailed(t.remindFailed);}};
+ /** One task as drawn, with its patient, due time and the late warning in words. */
  const card=(x:Task)=>{const id=s(x.taskId),pid=s(x.patientId).toLowerCase(),urgent=urgentTask(x),late=x.overdue===true&&typeof x.overdueSeconds==="number"?x.overdueSeconds:null,side=isGiven(x),closed=!isOpen(x);
   return <div key={id+(side?"g":"m")} className={cx.item}>
    <span className={cx.ico} data-tone={urgent?"urg":undefined} aria-hidden="true"><Ic icon={taskIcon(x)}/></span>
@@ -178,6 +179,7 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
    const r=await nursingCall("POST","tasks/"+id+"/stop-repeating",{commandId:cmds.id("stopRepeat",inputs),expectedVersion:Number(detail.version)});setBusy("");
    if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
    cmds.done("stopRepeat",inputs);onDone(t.stopDone);};
+ /** Sends one step of the task with the version read. Its command id is kept until the service confirms, so a retry records the step once. */
  const send=async(kind:"perform"|"assign"|"cancel",body:Record<string,unknown>,okWords:string)=>{
   const inputs={task:id,version:detail.version,kind,...body};
   setBusy(kind);setError("");
@@ -254,6 +256,8 @@ export function NewTask({lang,people,prefill,onClose,onDone}:{lang:Lang;people:{
   setPolicies(Array.isArray(p)?{rows:p.filter(x=>x&&typeof x==="object"&&(x as Record<string,unknown>).status==="ACTIVE") as Record<string,unknown>[],failed:false}:{rows:[],failed:true});});
   return()=>{live=false;};},[]);
  const active=policies?.rows??[];
+ /** Creates a task for a member of staff, once or repeated (2 to 366 times). Times are the hospital's, not the device's. Needs an active task rule of
+  * the hospital. */
  const assign=async()=>{
   const pol=active.length===1?active[0]:active.find(p=>String(p.policyId)===policy);
   let dueAt=due?facilityInputToIso(due,facility.timeZone||undefined):"";let repeatInterval:string|undefined,repeatTotal:number|undefined;

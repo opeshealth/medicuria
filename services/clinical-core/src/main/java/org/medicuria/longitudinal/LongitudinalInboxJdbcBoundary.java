@@ -19,6 +19,7 @@ public final class LongitudinalInboxJdbcBoundary {
   private static void unique(ResultSet rs)throws SQLException{
     if(rs.next())throw new SQLException("ambiguous connection proof","42501");
   }
+  /** Runs the work only after the database has confirmed the scope and the restricted login. Every failure undoes the work. */
   public static <T> T transact(DataSource dataSource,Scope scope,String approvedRestrictedRole,Work<T> work) {
     Objects.requireNonNull(dataSource);Objects.requireNonNull(scope);Objects.requireNonNull(work);
     if(approvedRestrictedRole==null||!approvedRestrictedRole.matches("medicuria_inbox_[a-z0-9_]{1,48}"))

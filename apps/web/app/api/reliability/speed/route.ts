@@ -10,6 +10,7 @@ import {speedAlarm} from "../../../../lib/speed-alarm.mjs";
  * which the alarm then uses. Route templates hold no identifiers, so no patient data is returned.
  */
 function send(error:string,status:number){return NextResponse.json({error,details:[]},{status,headers:{"Cache-Control":"no-store"}});}
+/** The reliability service must first accept the caller's token; only then is the report of this web process given. */
 export async function GET(request:NextRequest){
  const raw=process.env.MEDICURIA_RELIABILITY_API_ORIGIN;
  let origin:string;

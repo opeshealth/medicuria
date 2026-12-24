@@ -172,6 +172,8 @@ function WardField({lang,value,onChange}:{lang:Lang;value:string;onChange:(v:str
 
 /* ---------- Transfer coordination ---------- */
 type Placement={ward:string|null;bed:string|null}|null|"unread";
+/** The drawn transfer form: asks for the move, then keeps its reason, care during the move and escort on the visit. The bed service checks the right,
+ * the stage and the revision. */
 export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),e=useEncounterForms(lang,()=>{setWard("");setReason("");setCare("");setEscort(false);setDetailsNote(null);}),t=e.t;
  const [ward,setWard]=useState(""),[place,setPlace]=useState<Placement>(null);

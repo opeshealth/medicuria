@@ -4,6 +4,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** The period of a report: inclusive local dates, at most 366 days, and only a real time zone. Needs no database. */
 final class StatPeriodTest {
  private static StatisticsException refused(String from,String to,String zone){
   return assertThrows(StatisticsException.class,()->StatPeriod.parse(from,to,zone));

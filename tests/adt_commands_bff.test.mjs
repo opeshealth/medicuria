@@ -1,3 +1,8 @@
+/**
+ * Admission, bed and ward-access commands: the web server sends them to the right clinical-core path, takes tenant, facility and person
+ * only from the session, and refuses a wrong origin, a missing right or a malformed body before anything is sent.
+ * Needs no database, browser or running service.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {writeAdtEncounterCommand,writeWardPrivilegeGrant,revokeWardPrivilegeGrant} from "../apps/web/lib/adt-commands.mjs";

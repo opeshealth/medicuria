@@ -1,3 +1,8 @@
+/**
+ * Giving medicines: the same routes as the contract and clinical-core, a dose bound to its patient, a second person's PIN sent only to
+ * the sign-in service, and no default answers.
+ * Needs no database, browser or running service.
+ */
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";

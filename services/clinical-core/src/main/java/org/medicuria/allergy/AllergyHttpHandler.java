@@ -91,6 +91,10 @@ public final class AllergyHttpHandler implements HttpHandler {
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
  private static String problem(int st,String code){return ClinicalResponse.problem(st,code);}
 
+ /**
+  * The order of the checks matters: module gate, path, method, headers, sign-in, body, then the service. A caller who is refused early learns nothing
+  * about the patient. Anything unexpected answers 503.
+  */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

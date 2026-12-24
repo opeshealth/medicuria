@@ -1,5 +1,8 @@
 package org.medicuria.scheduling;
-/** Allow-listed SQL identifiers; never interpolate untrusted resource identifiers. */
+/**
+ * Allow-listed SQL identifiers; never interpolate untrusted resource identifiers.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentSqlIdentifier {
  private AppointmentSqlIdentifier(){}
  public static String require(String value){

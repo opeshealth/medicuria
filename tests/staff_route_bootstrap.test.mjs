@@ -1,3 +1,7 @@
+/**
+ * The sign-in routes do not start without three separate database connections and a trusted way to reach the provider.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {initializeVerifiedStaffRoutes,StaffRouteInitializationError}

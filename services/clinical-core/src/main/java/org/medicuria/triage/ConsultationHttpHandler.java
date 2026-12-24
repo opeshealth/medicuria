@@ -152,6 +152,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   };
  }
 
+ /** One request: route, headers, bearer, then the action of that route. Each action checks its own permission. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
@@ -258,6 +259,10 @@ public final class ConsultationHttpHandler implements HttpHandler {
  }
  private static boolean mine(TrustedAccessContext a,ConsultationJdbc.Point p){return p.staff().stream().anyMatch(s->s.staffId().equals(a.actorId()));}
 
+ /**
+  * The waiting patients of the caller's points, or of one point. Another point needs triage:queue or consultation:manage.
+  * Patients out of the caller's scope are counted, not shown.
+  */
  private void list(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID only,Instant now,UUID rid)throws IOException{
   need(a,"triage:read");
   var points=db.points();
@@ -281,6 +286,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   boolean truncated=visible.size()>100;
   send(x,200,map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"truncated",truncated),rid);
  }
+ /** The rows of a queue as JSON. Numbers and notes are read once for the whole list, not per patient. */
  private List<Map<String,Object>> rows(TrustedAccessContext a,ConsultationJdbc db,List<ConsultationJdbc.Entry> shown,Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label,Instant now){
   // The day's arrival number (V484), so staff and the calling screen use the number the patient holds.
   var numbers=db.arrivalNumbers(shown);
@@ -393,6 +399,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   var port=cases;if(port==null)throw new IllegalStateException("triage cases unavailable");
   sendTriage(x,a,db,port,db.latestTriagedForEncounter(encounterId).orElseThrow(()->new ConsultationJdbc.Refused("not_found")),now,rid);
  }
+ /** What triage recorded for a queued patient. Needs the point or triage:queue, and evidence for the patient. The opening is logged. */
  private void sendTriage(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,TriagePersistencePort port,ConsultationJdbc.Entry e,Instant now,UUID rid)throws IOException{
   UUID entryId=e.entryId();
   if(db.point(e.pointId()).filter(p->mine(a,p)).isEmpty())need(a,"triage:queue");
@@ -405,6 +412,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   // Built by the one builder that also serves the nurse's read of the same case (TriageRecordView), so the two answers cannot drift.
   send(x,200,TriageRecordView.forTicket(c,e.patient(),e.encounterId()),rid);
  }
+ /** Adds a patient to a queue from a scan, from triage or from the desk. Each source needs its own permission. */
  private void add(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   fields(b,Set.of("patientId","source"),"pointId","pointToken","triageCaseId","encounterId","priorityCode","emergency");
   String source=match(b,"source","SCAN|TRIAGE|REGISTRATION");
@@ -443,6 +451,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   var e=db.comeBack(a,patient,id(b,"commandId"),now);
   send(x,200,map("entryId",e.entryId(),"state",e.state(),"pointId",e.pointId(),"pointNameEn",e.pointNameEn(),"pointNameFr",e.pointNameFr()),rid);
  }
+ /** One action on a queue ticket. Seeing the patient is for a clinician of that point; calling is also open to who runs the waiting room. */
  private void act(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   fields(b,Set.of("action","expectedRevision"),"reason","commandId","pointId","seenCriticalResults");
   String action=match(b,"action","CALL|NO_ANSWER|START|COMPLETE|REMOVE|PAUSE|RESUME|SENT_IN|TAKE_OVER|RETURN|SEND_TO");

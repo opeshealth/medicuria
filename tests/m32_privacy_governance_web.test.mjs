@@ -1,3 +1,8 @@
+/**
+ * Keeping periods, legal holds, erasure and disclosure lists: only allowed steps, asked first, and no staff number shown in the
+ * disclosure list.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

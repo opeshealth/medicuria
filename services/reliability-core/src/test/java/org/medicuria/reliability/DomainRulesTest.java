@@ -8,6 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.medicuria.reliability.domain.Domain;
 import org.medicuria.reliability.domain.Domain.*;
 
+/**
+ * The reliability rules: unknown is never healthy, identifiers and secrets are removed from texts, and gaps in the
+ * backup log are found. Needs no database.
+ */
 class DomainRulesTest {
  static final Instant NOW=Instant.parse("2026-11-07T10:00:00Z");
  static Signal s(String kind,String state,long agoSeconds){return new Signal(kind,state,NOW.minusSeconds(agoSeconds));}

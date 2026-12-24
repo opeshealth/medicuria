@@ -100,6 +100,7 @@ def give_screen(entry, web, declared, safety):
     return True
 
 
+# Joins the setting files into one register and collects every error first, so that one run shows them all.
 def build(root: Path):
     errors, merged, seen = [], [], set()
     catalog = json.loads((root / "apps/web/lib/app-shell/catalog.json").read_text(encoding="utf-8"))

@@ -8,7 +8,10 @@ import java.util.stream.Collectors;
 import org.medicuria.safety.*;
 import org.medicuria.security.TrustedAccessContext;
 
-/** The hospital's medicine round times (V1240): append-only versions with author, time and reason; without a row the defaults of {@link DoseTimes} apply. */
+/**
+ * The hospital's medicine round times (V1240): append-only versions with author, time and reason; without a row the defaults of {@link DoseTimes} apply.
+ * {@link MedicationDoses} uses the row in force to place the ward doses. A change does not move doses that were already issued.
+ */
 public final class MedicationRoundTimes extends MedicationSupport {
  /** Works on the connections and the module gate of another medicine service. */
  public MedicationRoundTimes(MedicationDoses doses){super(doses.connections,doses.gate);}

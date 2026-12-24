@@ -1,3 +1,8 @@
+/**
+ * The vital-signs pages share one patient and one signed-in person, in a real browser with invented answers: an answer for another
+ * patient or person is refused.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp,readFile,writeFile,rm} from "node:fs/promises";

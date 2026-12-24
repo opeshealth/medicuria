@@ -1,3 +1,7 @@
+/**
+ * A sign-in attempt can be used once: two answers at the same moment cannot both succeed, and without the store nothing is redirected.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";

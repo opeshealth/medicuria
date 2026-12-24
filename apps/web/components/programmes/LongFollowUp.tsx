@@ -42,6 +42,7 @@ export function FollowUpRefused({lang}:{lang:L}){
  </Card></WardShell>;
 }
 
+/** Long follow-up of one patient: visits, next date and the end of the follow-up with its reason. */
 export function PatientFollowUp({patientId,lang}:{patientId:string;lang:L}){
  const t=(en:string,fr:string)=>pick(lang,en,fr);
  const [rows,setRows]=useState<FollowUp[]|null>(null),[entries,setEntries]=useState<Record<string,Entry[]>>({}),[err,setErr]=useState<string|null>(null);

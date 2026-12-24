@@ -1,3 +1,8 @@
+/**
+ * Opens and prints every blank hospital document in a real browser: all fields present, marked as a sample, nothing cut off or
+ * overlapping.
+ * Needs a running web app (MEDICURIA_UI_BASE_URL) and Chromium. Writes PDF files and screenshots to MEDICURIA_DOC_EVIDENCE.
+ */
 import assert from "node:assert/strict";
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 import {resolve} from "node:path";

@@ -37,6 +37,7 @@ public final class FacilityZones {
  public static FacilityZones programmes(String installDefault){return from(System.getenv(),"MEDICURIA_PROGRAMMES_",installDefault,Clock.systemUTC());}
  /** The zone of the deployment only, or no zone at all when it is blank. */
  public static FacilityZones fixed(String zone){return new FacilityZones(Map.of(),zone==null||zone.isBlank()?null:ZoneId.of(zone),Clock.systemUTC());}
+ /** Reads the connection settings. None at all means the fixed zone of the deployment; an incomplete or non-https set stops the start. */
  public static FacilityZones from(Map<String,String> env,String prefix,String zone,Clock clock){
   Map<String,String> c=new HashMap<>();
   for(String k:KEYS){String v=env.get(prefix+"SCHEDULING_"+k);if(v!=null&&!v.isBlank())c.put(k,v.strip());}
@@ -69,6 +70,7 @@ public final class FacilityZones {
   return h.known()?Optional.ofNullable(h.zone()!=null?h.zone():deployment):Optional.empty();
  }
  private static Held kept(Held h,Instant now){return new Held(h==null?null:h.zone(),h!=null&&h.known(),now.plus(RETRY));}
+ /** Asks for the zone of one facility. Null means the scheduling service has none; any other answer than expected is an error, never a guess. */
  private ZoneId ask(Scope s,Instant now)throws IOException,InterruptedException{
   HttpResponse<byte[]> r=http.send(HttpRequest.newBuilder(URI.create(connection.get("BASE_URL").replaceAll("/+$","")+"/api/v1/scheduling/facility/settings")).timeout(Duration.ofSeconds(3))
    .header("Authorization","Bearer "+token(s,now)).header("Accept","application/json").header("Cache-Control","no-store").GET().build(),HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),MAX_BODY));
@@ -79,6 +81,7 @@ public final class FacilityZones {
   return configured.asBoolean()?ZoneId.of(body.get("timeZone").asString()):null;
  }
  private static String q(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+ /** A service token for this facility, renewed a minute before it ends. */
  private String token(Scope s,Instant now)throws IOException,InterruptedException{
   Token t=tokens.get(s);
   if(t!=null&&now.isBefore(t.renewAt()))return t.value();

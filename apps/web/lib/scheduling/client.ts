@@ -1,3 +1,7 @@
+/**
+ * Calls the scheduling service for the appointment screens and names a service in the page language.
+ * A booking keeps its idempotency key for a retry, so one request never books two appointments.
+ */
 import {clientIntents,requestIntent} from "../uuid.ts";
 import {knownService,serviceWords} from "../service-words.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -19,6 +23,7 @@ function csrf(){
  const part=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return part?decodeURIComponent(part.slice("__Host-synq_ops_csrf=".length)):"";
 }
+/** One call of the scheduling pages. It never throws, and a write without an answer keeps its key for the next try. */
 export async function api<T>(method:"GET"|"POST",route:string,
    options?:{body?:object;query?:Record<string,string|number>;signal?:AbortSignal;idempotencyKey?:string}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&navigator.onLine===false)

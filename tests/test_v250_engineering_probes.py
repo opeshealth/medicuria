@@ -1,3 +1,5 @@
+# Three release checks: unsafe migrations, a database role with too many rights, and an incomplete application build are found.
+# Needs no database: PostgreSQL answers are simulated.
 import unittest,tempfile,json,sys,shutil
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]

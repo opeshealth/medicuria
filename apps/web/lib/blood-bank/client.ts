@@ -1,3 +1,5 @@
+// What the blood bank screens receive from the blood bank service, and the functions they call it with.
+// The service decides compatibility, release and payment holds; these screens only show its answer.
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const ref=/^[A-Za-z0-9_.:/-]{1,160}$/;
 export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};

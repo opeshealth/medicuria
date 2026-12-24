@@ -1,4 +1,5 @@
 "use client";
+/** Attendance, leave requests and leave balances. An approved record is not changed any more, and nobody decides their own leave. */
 import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {facilityInputToIso,FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
@@ -50,11 +51,13 @@ function Inner(){
  const iso=(local:string)=>new Date(facilityInputToIso(local)).toISOString();
  const capReason=!UUID_RE.test(cap.staff)||!cap.date||!cap.inn?t("disabled.input"):cap.out&&cap.out<=cap.inn?t("disabled.input"):null;
  const leaveReason=!UUID_RE.test(lv.staff)||!UUID_RE.test(lv.type)||!lv.from||!lv.to||lv.to<lv.from?t("disabled.input"):null;
+ /** Chooses the person for the three forms of the page. Another person is another intent, so the command keys are renewed. */
  const pick=(x:any)=>{
   if(busy||capturePending.current)return;
   if(x.id!==cap.staff){k1.current=newKey();k2.current=newKey();}
   setCap(c=>({...c,staff:x.id}));setLv(c=>({...c,staff:x.id}));setBal(x.id);
  };
+ /** Records hours by hand. The answer must repeat what was sent (person, day, times); otherwise the page does not call it saved. */
  async function capture(){
   if(busy||capturePending.current||capReason)return;
   capturePending.current=true;setBusy(true);setFailure(null);setDone(null);

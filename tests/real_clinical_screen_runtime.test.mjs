@@ -1,3 +1,8 @@
+/**
+ * The clinical session cookie and the reads behind it: encrypted, at most an hour, bound to the facility, and "not found" never tells
+ * whether a patient exists.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";

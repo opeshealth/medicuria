@@ -41,6 +41,7 @@ const TEXT={
   staffFailed:"La liste du personnel n’a pas pu être lue ; personne ne peut être choisi pour l’instant.",from:"De",when:"Quand",state:"État",open:"Ouvrir",choose:"Choisissez un message pour le lire ici."},
 } as const;
 
+/** Sends one message through the notifications service; the caller keeps the key, so a retry is the same message. */
 async function postCompose(payload:Record<string,unknown>,key:string):Promise<{ok:boolean;status:number;error:string}>{
  try{
   const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({...payload,commandId:key})});

@@ -1,5 +1,6 @@
 package org.medicuria.scheduling;
 import java.sql.SQLException;
+/** Which database errors may be retried, and how often. Plain program with a main method; needs no database. */
 public class AppointmentRetryPolicyTest {
  public static void main(String[] args){int n=0;
   for(String s:new String[]{"40001","40P01"})for(int a=1;a<=2;a++){if(!AppointmentRetryPolicy.retryable(new SQLException("",s),a))throw new AssertionError();n++;}

@@ -1,3 +1,8 @@
+/**
+ * Request bodies are counted while they are read, so an upload that is too large is stopped even when it hides its length. Every proxy
+ * that takes a body uses this reader.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

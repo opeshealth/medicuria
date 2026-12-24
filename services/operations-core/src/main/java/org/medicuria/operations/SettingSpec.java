@@ -78,6 +78,7 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   return List.copyOf(out.values());
  }
  private static final int MAX_NUMBERS=6;
+ /** A list of whole numbers within the bounds, each greater than the one before. */
  private List<Long> checkWholeNumbers(Object raw){
   if(!(raw instanceof List<?> l)||l.isEmpty()||l.size()>MAX_NUMBERS)throw new IllegalArgumentException("list");
   List<Long> out=new ArrayList<>();
@@ -91,6 +92,7 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   return List.copyOf(out);
  }
  static final int MAX_AMOUNTS=12;
+ /** A list of amounts within the bounds without repeats, stored from the largest to the smallest. */
  private List<Long> checkAmounts(Object raw){
   if(!(raw instanceof List<?> l)||l.isEmpty()||l.size()>MAX_AMOUNTS)throw new IllegalArgumentException("list");
   TreeSet<Long> out=new TreeSet<>(Comparator.reverseOrder());
@@ -103,6 +105,7 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   return List.copyOf(out);
  }
  private static final java.util.regex.Pattern CATEGORY=java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{1,39}");
+ /** Payer names and the category each belongs to. A payer appears once; reserved categories are refused. */
  private List<Map<String,String>> checkPayerCategories(Object raw){
   if(!(raw instanceof List<?> l)||l.size()<min||l.size()>max)throw new IllegalArgumentException("list");
   Map<String,Map<String,String>> out=new LinkedHashMap<>();
@@ -121,6 +124,7 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   for(Object o:(List<?>)value)out.add((String)((Map<?,?>)o).get("code"));
   return out;
  }
+ /** The setting as the administrator's editor needs it: value, shipped default, labels and bounds. */
  Map<String,Object> view(Object value,Object shipped,long version){
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("key",key);m.put("type",type.name());m.put("labelEn",labelEn);m.put("labelFr",labelFr);m.put("value",value);m.put("default",shipped);

@@ -1,5 +1,9 @@
 package org.medicuria.reliability;
 import java.util.*;
+/**
+ * The same change always gives the same event id, so a retry never creates a second event. Plain program with a main
+ * method; needs no database.
+ */
 public final class OutboxIntentTest {
  static int n=0; static void ok(boolean yes){if(!yes)throw new AssertionError("Outbox "+n);n++;}
  public static void main(String[]args){var t=UUID.randomUUID();var a=UUID.randomUUID();var hash="d".repeat(64);

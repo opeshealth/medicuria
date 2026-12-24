@@ -2,6 +2,10 @@ package org.medicuria.longitudinal;
 import java.time.Instant;import java.util.*;
 import static org.medicuria.longitudinal.LongitudinalInboxSafety.*;
 import static org.medicuria.longitudinal.ClinicalCaseCore.Scope;
+/**
+ * A broker record reads back unchanged, and a forged partition key or header is refused. Plain program with a main
+ * method; needs no database.
+ */
 public class LongitudinalInboxBrokerRecordTest {
  public static void main(String[] args){Scope s=new Scope(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID());
  Envelope e=new Envelope(s,UUID.randomUUID(),UUID.randomUUID(),1,"a".repeat(64),"note.sign",Instant.now());

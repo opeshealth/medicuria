@@ -21,6 +21,7 @@ const HEADERS={
 function failure(error:string,status:number){
  return NextResponse.json({error},{status,headers:HEADERS});
 }
+/** The verified facts of the session, for the offline part of the browser. Without a full check there is no answer. */
 export async function GET(request:NextRequest){
  const exchanged=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"operations");
  if(!exchanged.ok)return failure(exchanged.status===401?"identity_denied":"identity_not_configured",exchanged.status);

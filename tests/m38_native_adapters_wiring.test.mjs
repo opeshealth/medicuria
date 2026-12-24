@@ -1,3 +1,7 @@
+/**
+ * The phone apps share one wiring for sign-in and encryption, pin the same native packages, and reach them only after sign-in.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

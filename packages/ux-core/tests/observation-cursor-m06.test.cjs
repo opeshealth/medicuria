@@ -1,3 +1,7 @@
+/**
+ * Reading observations page by page: the next page starts after the last row received, and no other mark is accepted.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {longitudinalClient,clinicalObservationView}=require('../dist');

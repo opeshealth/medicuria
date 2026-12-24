@@ -1,3 +1,7 @@
+/**
+ * Patient search: how the typed text is understood (name, number, phone or too short) and what the page sends.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

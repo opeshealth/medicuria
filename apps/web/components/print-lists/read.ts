@@ -3,6 +3,7 @@ import {rememberPatientNumbers} from "../../lib/registry/patient-number.mjs";
 export type ReadProblem="unauthorized"|"forbidden"|"off"|"offline"|"unavailable";
 export class ListReadError extends Error{kind:ReadProblem;constructor(kind:ReadProblem){super(kind);this.kind=kind;}}
 
+/** Reads one address for a list. Offline, refused and failed are thrown as different errors, so a list is never printed empty by mistake. */
 export async function readJson<T>(url:string,signal?:AbortSignal):Promise<T>{
  if(typeof navigator!=="undefined"&&navigator.onLine===false)throw new ListReadError("offline");
  let r:Response;

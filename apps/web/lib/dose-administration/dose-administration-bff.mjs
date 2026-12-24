@@ -137,6 +137,10 @@ export function windowQuery(url){
  return Number.isFinite(a)&&Number.isFinite(b)&&b>a&&b-a<=48*3600e3?"from="+from+"&to="+to:null;
 }
 const PASS=new Set([200,201,400,401,403,404,409,412,422,503]);
+/**
+ * One call to the medication service with a time limit, no redirects and at most 1 MiB. A doubtful answer becomes 503, never an empty
+ * list of doses. Of a refusal only its code reaches the browser.
+ */
 export async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch}){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
  try{

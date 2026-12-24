@@ -53,6 +53,7 @@ function SignInService({locale}:{locale:Locale}){
  </Panel>;
 }
 
+/** Whether the signed-in person is assigned to this hospital, asked again with verify(). A newer check cancels the one before it. */
 function useAssignment(){
  const [assignment,setAssignment]=useState<Assignment>("checking");
  const current=useRef<AbortController|null>(null);
@@ -94,6 +95,7 @@ function RoleHub({locale}:{locale:Locale}){
 }
 
 type Match={id:string;mrn?:string;fullName?:string;birthDate?:string;status?:string};
+/** Patient search by name, birth date or phone. What was typed and found stays in memory only and can be erased from the screen. */
 function PatientLookup({locale}:{locale:Locale}){
  const [query,setQuery]=useState(""),[dob,setDob]=useState(""),[phone,setPhone]=useState("");
  const [matches,setMatches]=useState<Match[]>([]);
@@ -169,6 +171,10 @@ function PatientLookup({locale}:{locale:Locale}){
 
 type BrowserSessions={staff:boolean;operations:boolean};
 type LockState="absent"|"pending"|"complete"|"uncertain";
+/**
+ * Ends the staff session and the operations session of this browser and says of each whether the sign-out was confirmed. An unconfirmed one is never
+ * shown as done.
+ */
 function SessionLock({locale,sessions}:{locale:Locale;sessions:BrowserSessions}){
  const [staff,setStaff]=useState<LockState>(sessions.staff?"pending":"absent");
  const [operations,setOperations]=useState<LockState>(sessions.operations?"pending":"absent");
@@ -222,6 +228,7 @@ function ReviewAccess({locale}:{locale:Locale}){
    "Vous n’avez pas accès à cette page. Cela n’indique pas si un dossier patient existe. Demandez l’accès à votre responsable ou à l’administrateur.")}
   action={<Button icon={LifeBuoy} href={screenPath("G-S11")}>{t(locale,"Help and support","Aide et assistance")}</Button>}/>;
 }
+/** Explains what emergency access asks of a person. It opens nothing itself. */
 function EmergencyAccess({locale}:{locale:Locale}){
  return <Panel title={t(locale,"What emergency access needs","Ce qu’exige l’accès d’urgence")}>
   <ul className="ops001-checklist">

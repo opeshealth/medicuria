@@ -11,6 +11,7 @@ public final class M36Workflow {
  private M36Workflow(){}
  public record DeviceStep(String next,String permission,boolean needsReason,boolean independentOfCreator,
                           boolean independentOfLastActor){}
+ /** The next state for an action, with the right it needs and who may not do it. Refuses an action the present state does not allow. */
  public static DeviceStep deviceStep(String state,String action){
   if(state==null||action==null)throw new WorkflowViolation("invalid_device_action");
   return switch(action){

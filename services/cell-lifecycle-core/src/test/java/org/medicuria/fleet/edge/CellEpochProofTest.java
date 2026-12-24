@@ -14,6 +14,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
+/**
+ * The proof sent with a forwarded request is bound to hospital, installation, epoch, method, path, query, token and
+ * body, and cannot be replayed. Needs no database.
+ */
 class CellEpochProofTest {
  private static final UUID A=UUID.fromString("00000000-0000-4000-8000-000000000011");
  private static final UUID B=UUID.fromString("00000000-0000-4000-8000-000000000022");

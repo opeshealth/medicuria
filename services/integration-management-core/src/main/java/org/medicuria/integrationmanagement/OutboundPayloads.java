@@ -19,6 +19,7 @@ final class OutboundPayloads{
  static Result transientFailure(String code){return new Result(Outcome.TRANSIENT_FAILURE,null,code);}
  static Result delivered(String ack){return new Result(Outcome.DELIVERED,ack,null);}
 
+ /** Loads the content to send and checks its fingerprint. Content that differs from what was approved is never sent. */
  static Loaded load(OutboundPayloadSource source,OutboundAdapter.Request request){
   Optional<byte[]> value;
   try{value=source.load(request);}

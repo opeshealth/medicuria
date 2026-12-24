@@ -11,6 +11,7 @@ public final class NotificationRetryPolicy {
   if(base.isNegative()||base.isZero()||cap.compareTo(base)<0)throw new IllegalArgumentException("bad_backoff");
   this.base=base;this.cap=cap;this.random=random;
  }
+ /** The policy in use: the first retry within 30 seconds, later ones further apart, never more than 30 minutes. */
  public static NotificationRetryPolicy standard(){
   return new NotificationRetryPolicy(Duration.ofSeconds(30),Duration.ofMinutes(30),Math::random);
  }

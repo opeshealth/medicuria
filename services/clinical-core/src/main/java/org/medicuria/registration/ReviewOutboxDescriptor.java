@@ -1,6 +1,9 @@
 package org.medicuria.registration;
 import java.time.Instant;import java.util.UUID;
-/** P05-B0030: minimal metadata-only outbox descriptor; excludes patient name/medical content. */
+/**
+ * P05-B0030: minimal metadata-only outbox descriptor; excludes patient name/medical content.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public record ReviewOutboxDescriptor(UUID tenant,UUID facility,UUID reviewId,UUID commandId,long version,Kind kind,
  Instant occurredAt,String auditDigest){
  public enum Kind { REVIEW_APPROVED, REVIEW_REVOKED }

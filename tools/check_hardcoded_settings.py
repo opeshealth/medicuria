@@ -78,6 +78,8 @@ def scan(root: Path):
     return found
 
 
+# Compares the fixed values found in the code with the allowed list. An allowed value that is gone is an error too: the list only
+# shrinks.
 def check(root: Path):
     errors, allowed = [], {}
     entries = json.loads((root / ALLOWLIST).read_text(encoding="utf-8"))["entries"]

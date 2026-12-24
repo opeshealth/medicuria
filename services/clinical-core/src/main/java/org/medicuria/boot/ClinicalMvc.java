@@ -75,6 +75,7 @@ public final class ClinicalMvc {
   * over that no mapping claims gets the same 404 problem the legacy router gave; anything else loses the connection, as an unanswered legacy request does.
   */
  static final class Errors implements HandlerExceptionResolver,Ordered {
+  /** An unknown path answers 404. Any other error that escaped a handler drops the connection without an answer: no detail of the failure reaches the caller. */
   @Override public int getOrder(){return Ordered.HIGHEST_PRECEDENCE;}
   @Override public ModelAndView resolveException(HttpServletRequest request,HttpServletResponse response,Object handler,Exception failure){
    try{

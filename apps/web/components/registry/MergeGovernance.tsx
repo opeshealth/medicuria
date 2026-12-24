@@ -65,6 +65,10 @@ function usePeople(ids:string[]){
  return people;
 }
 
+/**
+ * Merging two records of one person, and undoing it: request, effect, decision. The effect is shown first, and the decision is tied to exactly that
+ * effect.
+ */
 export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;source:string;selected:string;onSelect:(requestId:string)=>void}){
  useFacilityProfile();
  const t=dict[lang];

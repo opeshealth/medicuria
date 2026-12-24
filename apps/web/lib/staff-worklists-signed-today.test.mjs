@@ -1,3 +1,7 @@
+/**
+ * Notes signed today and the consultation summary: a row or question of another shape is refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {validSignedTodayPage,readNotesSignedToday} from "./staff-worklists.mjs";

@@ -80,6 +80,7 @@ public class RecordCopyRequests implements SmartLifecycle {
   return opened;
  }
 
+ /** Starts the worker that hands over the record copy requests. It does not run while its connection or its hospital is not configured. */
  @Override public synchronized void start(){
   if(timer!=null||cases==null||cell==null||facility==null)return;
   timer=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"portal-record-copies");t.setDaemon(true);return t;});

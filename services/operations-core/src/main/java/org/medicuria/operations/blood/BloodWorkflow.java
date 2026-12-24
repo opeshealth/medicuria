@@ -5,7 +5,11 @@ import java.util.Set;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 
-/** M15 canonical lifecycle: received -> screened -> available -> reserved -> issued -> administered / returned / discarded. Pure, no I/O. */
+/**
+ * M15 life of one blood unit, pure and without database: RECEIVED, then AVAILABLE or QUARANTINED after the screening review, RESERVED, ISSUED, then
+ * ADMINISTERED or RETURNED; DISCARDED is the end. Each action names the right it needs and the states it may start from. BloodStore asks
+ * {@link #authorize} before every step; a new action belongs in this list first.
+ */
 public final class BloodWorkflow {
  private BloodWorkflow(){}
  public enum State { RECEIVED, QUARANTINED, AVAILABLE, RESERVED, ISSUED, ADMINISTERED, RETURNED, DISCARDED }

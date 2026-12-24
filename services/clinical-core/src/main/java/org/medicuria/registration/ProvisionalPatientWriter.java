@@ -17,6 +17,7 @@ public final class ProvisionalPatientWriter {
    return s.executeUpdate();
   }
  }
+ /** Writes the five rows of a new patient. Any row that does not land fails the caller's transaction, so a patient without audit cannot exist. */
  public static void write(Connection c,TrustedAccessContext actor,RegistrationCommand command,Instant now) throws SQLException {
   if(c==null||c.getAutoCommit()||actor==null||command==null||now==null)throw new SQLException("explicit transaction required");
     UUID t=actor.tenantId(),f=actor.facilityId(),p=command.patientId(),id=command.commandId(),corr=command.correlationId();

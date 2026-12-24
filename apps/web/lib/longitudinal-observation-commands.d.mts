@@ -1,3 +1,5 @@
+// The commands that record observations.
+// Types only: the code and the reasons are in longitudinal-observation-commands.mjs; a change there is made here too.
 export const OBSERVATION_COMMANDS:Readonly<Record<string,{in:string[]}>>;
 export type ObservationCommand={commandId:string;expectedRevision:number;operation:string;inputs:Readonly<Record<string,string>>};
 export function parseObservationCommand(value:unknown):ObservationCommand|null;

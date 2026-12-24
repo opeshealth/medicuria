@@ -17,6 +17,7 @@ final class FileSignature {
  private static boolean text(byte[] b,int from,String mark){
   return b.length>=from+mark.length()&&new String(b,from,mark.length(),StandardCharsets.ISO_8859_1).equals(mark);
  }
+ /** True when the first bytes fit the media type. An unknown type passes unless it is a program or a web page. */
  static boolean matches(String mediaType,byte[] b){
   if(mediaType==null||b==null||b.length==0)return false;
   return switch(mediaType.toLowerCase(Locale.ROOT)){

@@ -559,7 +559,7 @@
       "description": "Placed"
      },
      "409": {
-      "description": "Bed occupied, encounter already placed, command id reused, stale revision, out of service, closed ward or merged patient"
+      "description": "Bed occupied, encounter already placed, command id reused, stale revision, out of service, closed ward or merged patient. bed_reserved: the bed is held for another visit; release that reservation or choose another bed."
      }
     }
    }
@@ -805,7 +805,7 @@
       "description": "Moved atomically"
      },
      "409": {
-      "description": "Bed occupied, encounter already placed, command id reused, stale revision, out of service, closed ward or merged patient"
+      "description": "Bed occupied, encounter already placed, command id reused, stale revision, out of service, closed ward or merged patient. bed_reserved: the bed is held for another visit; release that reservation or choose another bed."
      },
      "422": {
       "description": "Invalid reason"

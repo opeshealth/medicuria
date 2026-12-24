@@ -45,6 +45,7 @@ function Figure({request}:{request:RecordsRequest}){
 
 /** The reason for access: a standard reason with optional details, or the person's own words. What was typed is kept when it is refused. */
 type Entry={choice:string;detail:string};
+/** Asks for the reason before patient records behind a figure are shown. */
 function ReasonForm({entry,onEntry,refused,onGiven}:{entry:Entry;onEntry:(next:Entry)=>void;refused:boolean;onGiven:(reason:string)=>void}){
  const t=useWords();
  const {t:statWords}=useStat();
@@ -113,6 +114,7 @@ function useRecords(request:RecordsRequest|null,reason:string|null,zone:string|n
  return {load,first:(trail.length-1)*PAGE_SIZE+1,hasPrevious:trail.length>1,retry,next,previous,restart};
 }
 
+/** The patient records behind a figure. */
 function Rows({rows,caption}:{rows:PatientRecord[];caption:string}){
  const t=useWords();
  const {t:statWords,lang}=useStat();
@@ -139,6 +141,7 @@ function Rows({rows,caption}:{rows:PatientRecord[];caption:string}){
  </div>;
 }
 
+/** Patient records behind one figure, read only after a reason was given. */
 function Body({query}:{query:Record<string,string|string[]|undefined>}){
  const t=useWords();
  const {lang,zone,t:statWords}=useStat();

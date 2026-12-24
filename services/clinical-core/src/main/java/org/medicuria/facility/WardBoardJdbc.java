@@ -153,6 +153,19 @@ public final class WardBoardJdbc {
   });
  }
 
+ /**
+  * V1176: which visit (alias i) keeps a bed that was reserved for it. One rule for the board and for the placement check, so that nobody is refused for a
+  * reservation the board does not show. A visit holds its bed only while it is in progress and still waiting for one. It holds none once it has
+  * ended or been given a bed (a bed given by mistake does not count), its end is confirmed (left, cancelled, moved to another hospital), or the
+  * patient has died or was merged into another record: such a visit can no longer be placed, and its reservation may be impossible to release.
+  * A reservation has no time limit: whoever may write on the visit can release it, not only the person who made it.
+  */
+ static final String HOLDS_BED="i.stage='ACTIVE' "+
+  "AND NOT EXISTS (SELECT 1 FROM bed_assignments g WHERE g.tenant_id=i.tenant_id AND g.facility_id=i.facility_id AND g.encounter_id=i.encounter_id AND (g.released_at IS NULL OR g.release_reason<>'ASSIGNED_IN_ERROR')) "+
+  "AND NOT EXISTS (SELECT 1 FROM encounter_outcomes o WHERE o.tenant_id=i.tenant_id AND o.facility_id=i.facility_id AND o.encounter_id=i.encounter_id AND o.status='CONFIRMED') "+
+  BedOccupancyJdbc.VISIT_PATIENT_NOT_MERGED+
+  "AND NOT patient_is_deceased(i.tenant_id,i.patient_id) ";
+
  /** Current markers and last round of every bed of a ward, keyed by bed id; added to the bed board read. */
  public Map<String,Map<String,Object>> boardExtras(TrustedAccessContext a,UUID ward){
   need(a,"bed:read");
@@ -162,9 +175,9 @@ public final class WardBoardJdbc {
      "(SELECT max(r.recorded_at) FROM ward_rounds r WHERE r.tenant_id=b.tenant_id AND r.facility_id=b.facility_id AND r.bed_id=b.bed_id AND r.assignment_id=x.assignment_id),h.encounter_id,h.patient_id "+
      "FROM ward_beds b LEFT JOIN bed_assignments x ON x.tenant_id=b.tenant_id AND x.facility_id=b.facility_id AND x.bed_id=b.bed_id AND x.released_at IS NULL "+
      "LEFT JOIN LATERAL (SELECT * FROM ward_bed_markers k WHERE k.tenant_id=b.tenant_id AND k.facility_id=b.facility_id AND k.bed_id=b.bed_id ORDER BY k.revision DESC LIMIT 1) m ON true "+
-     // V1176: who a free bed is held for: a visit in progress with this bed proposed that has not been given a bed (one given by mistake does not count)
-     "LEFT JOIN LATERAL (SELECT i.encounter_id,i.patient_id FROM encounter_worklist_index i WHERE x.assignment_id IS NULL AND i.tenant_id=b.tenant_id AND i.facility_id=b.facility_id AND i.proposed_bed_id=b.bed_id AND i.stage='ACTIVE' "+
-     "AND NOT EXISTS (SELECT 1 FROM bed_assignments g WHERE g.tenant_id=i.tenant_id AND g.facility_id=i.facility_id AND g.encounter_id=i.encounter_id AND (g.released_at IS NULL OR g.release_reason<>'ASSIGNED_IN_ERROR')) ORDER BY i.updated_at,i.encounter_id LIMIT 1) h ON true WHERE b.ward_id=?",ward);ResultSet r=s.executeQuery()){
+     // V1176: who a free bed is held for (HOLDS_BED); the oldest reservation when two visits name the same bed
+     "LEFT JOIN LATERAL (SELECT i.encounter_id,i.patient_id FROM encounter_worklist_index i WHERE x.assignment_id IS NULL AND i.tenant_id=b.tenant_id AND i.facility_id=b.facility_id AND i.proposed_bed_id=b.bed_id AND "+HOLDS_BED+
+     "ORDER BY i.updated_at,i.encounter_id LIMIT 1) h ON true WHERE b.ward_id=?",ward);ResultSet r=s.executeQuery()){
     while(r.next()){
      Map<String,Object> e=new LinkedHashMap<>();
      long rev=r.getLong(2);boolean has=!r.wasNull();

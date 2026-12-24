@@ -225,6 +225,7 @@ type BatchTab="over"|"where"|"buy"|"moves"|"disp"|"price";
 const BATCH_TABS:[BatchTab,typeof MapPin][]=[["over",LayoutDashboard],["where",MapPin],["buy",FileText],["moves",ArrowLeftRight],["disp",Pill],["price",Coins]];
 /** The name of a medicine by its code, and a typed quantity of it in packs. */
 type MedicineWords=((code:unknown)=>string)&{packs:(code:unknown,quantity:unknown)=>string};
+/** One batch: quantity, expiry, movements, who received it, and the steps to hold it back, use it first or remove it. */
 export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:string;lang:Lang;get:PharmacyGet;medicine:MedicineWords;stateWord:(v:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];const profile=useFacilityProfile();
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
@@ -343,6 +344,7 @@ export function outOfStock(stock:unknown,queue:unknown,today:string):OutRow[]{
  for(const r of waiting){const k=s(r.productCode).toUpperCase();if(k&&!list(stock).some(b=>isBatchOf(b,k))&&!out.some(o=>o.code.toUpperCase()===k))out.push({code:s(r.productCode),why:"never",waiting:waitFor(k)});}
  return out;
 }
+/** Medicines that are asked for and not in stock, with others of the same group from the approved catalogue. */
 export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];useFacilityProfile();
  const [catalogue,setCatalogue]=useState<CatalogueEntry[]|null>(null);
@@ -379,6 +381,7 @@ export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
 
 // ---------------- Stock count ----------------
 const COUNT_STATUS:Record<string,string>={COUNTING:"Counting",NEEDS_REASONS:"Needs reasons",WAITING_APPROVAL:"Waiting approval",APPROVED:"Approved",REJECTED:"Rejected"};
+/** Stock count: start, enter what was counted, give a reason for each difference, decide. The stock changes only through the decision. */
 export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;medicine:MedicineWords}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];
  const [tick,setTick]=useState(0);
@@ -497,6 +500,10 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
 
 // ---------------- Interaction list ----------------
 type Version={kind:string;version:number;status:string;evidenceRef:string;proposedBy:string;approvedBy:string|null};
+/**
+ * The approved list of medicine pairs that must not or should not go together, its versions and the proposals to change it. A list that could not be
+ * read is said and blocks new proposals.
+ */
 export function InteractionListPage({lang}:{lang:Lang}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];
  const [rows,setRows]=useState<Version[]|null>(null),[error,setError]=useState(""),[tick,setTick]=useState(0);

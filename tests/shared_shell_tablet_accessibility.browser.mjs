@@ -1,3 +1,7 @@
+/**
+ * The page frame on tablets and at 200% zoom in a real browser: one menu button, readable text, usable by keyboard.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp,mkdir,readFile,writeFile,rm} from "node:fs/promises";

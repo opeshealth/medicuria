@@ -89,6 +89,7 @@ public final class MedicationHttpHandler implements HttpHandler {
   }
   return out;
  }
+ /** HTTP status of a refusal code. An unknown code answers 503, so a new code never reads as success. */
  static int statusFor(String code){
   return switch(code){
    case "permission_denied","forbidden","maker_checker_violation"->403;
@@ -108,6 +109,7 @@ public final class MedicationHttpHandler implements HttpHandler {
  private static void replyOk(HttpExchange x,Map<String,Object> r,UUID id)throws IOException{send(x,200,SafetyJson.render(r),id);}
  private static String items(List<Map<String,Object>> l){return "{\"items\":"+SafetyJson.render(l)+"}";}
 
+ /** One request: gate, route, headers, bearer, body, then the service. The order matters: nothing is parsed or answered about a patient before the module is on and the caller is known. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
@@ -182,6 +184,7 @@ public final class MedicationHttpHandler implements HttpHandler {
   }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
   }catch(RuntimeException e){send(x,503,problem(503,"unavailable"),rid);}
  }
+ /** The commands on one order (/orders/{id}/{verb}). Each verb accepts its own fields only; the last case issues the pharmacy's release ticket. */
  private static void orderCommand(HttpExchange x,MedicationJdbc svc,MedicationRelease rel,MedicationDoses doses,TrustedAccessContext a,UUID id,String verb,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   UUID command=uuid(b.get("commandId"));
   switch(verb){

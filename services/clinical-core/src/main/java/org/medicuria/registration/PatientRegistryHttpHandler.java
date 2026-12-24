@@ -198,6 +198,10 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   };
  }
 
+ /**
+  * One request: route, method, refused headers, size, bearer, body, then the service of that route.
+  * An unknown query key or body field is refused, so a mistyped filter never widens a read.
+  */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

@@ -1,4 +1,6 @@
 "use client";
+/** All reads of the doctor's home and lists: queue, patients, results, beds, follow-ups, through the existing proxies. Reads only. Each read keeps its
+ * own state, so one refused or failed list never hides the others or reads as empty. */
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";

@@ -38,6 +38,7 @@ public final class M29InForceService {
   "AND (?::text IS NULL OR p.config_key=?) AND (?::text IS NULL OR p.config_key>?) "+
   "ORDER BY p.config_key,p.published_at DESC,p.publication_id DESC";
 
+ /** The publications in force at a moment (now when none is given), one page at a time by key. Needs m29:read. */
  public Page inForce(OperationWorkflow.Actor actor,String at,String key,String afterKey,int limit){
   actor.require("m29:read");
   if(limit<1||limit>100)throw new WorkflowViolation("invalid_limit");

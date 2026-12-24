@@ -45,6 +45,7 @@ public final class StatResult {
   if(indicators.putIfAbsent(key,new Indicator(key,label(en),label(fr),unit,counts))!=null)throw new IllegalStateException("indicator declared twice: "+key);
   return this;
  }
+ /** The one place a row is added. Refuses an undeclared indicator, an unknown breakdown, a missing value and a row written twice. */
  private StatResult add(String indicator,Map<String,String> breakdown,BigDecimal value,BigDecimal numerator,BigDecimal denominator,String status){
   if(indicator==null||!indicators.containsKey(indicator))throw new IllegalStateException("indicator not declared: "+indicator);
   if(status==null||!STATUSES.contains(status))throw new IllegalArgumentException("status not in the contract: "+status);

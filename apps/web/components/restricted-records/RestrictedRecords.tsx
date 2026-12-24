@@ -1,4 +1,8 @@
 "use client";
+/**
+ * The privacy office's page for restricted records: which records are marked, and who opened them and why. Goes through
+ * /api/restricted-records/proxy.
+ */
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Eye,EyeOff,LockKeyhole,LockOpen,RefreshCw} from "lucide-react";
 import {csrfHeader,newIntentKey} from "../../lib/clinical-bff";

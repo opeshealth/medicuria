@@ -1,3 +1,7 @@
+/**
+ * The department page of a head or assistant: the newest roster of the week is shown and nobody on it is lost.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ledDepartments,rosterDays,rosterOfWeek,weekLines} from "./my-department.ts";

@@ -1,3 +1,8 @@
+/**
+ * The NEWS2 score at triage: points and advised response, the right oxygen reading, and escalation with a reason. It advises; it decides
+ * nothing.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

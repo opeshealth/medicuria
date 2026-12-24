@@ -26,6 +26,7 @@ public final class SchedulingOutboxDispatcher {
   this.connections=Objects.requireNonNull(connections);this.maxAttempts=maxAttempts;this.baseBackoff=baseBackoff;this.maxBackoff=maxBackoff;
  }
  private interface Work<T>{T run(Connection c)throws SQLException;}
+ /** One writable transaction; any fault rolls it back. */
  private <T> T tx(Work<T> w){
   try(Connection c=connections.open()){
    if(c.getAutoCommit()||c.isReadOnly())throw new IllegalStateException("explicit writable transaction required");
@@ -34,6 +35,10 @@ public final class SchedulingOutboxDispatcher {
  }
  private static Timestamp ts(Instant t){return Timestamp.from(t);}
 
+ /**
+  * Takes the next due events for one worker. SKIP LOCKED and the lease keep two workers from the same event; the fence number makes a late worker's
+  * answer worthless.
+  */
  public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds){
   if(worker==null||now==null||limit<1||limit>100||leaseSeconds<1||leaseSeconds>300)throw new IllegalArgumentException("claim policy");
   Instant until=now.plusSeconds(leaseSeconds);
@@ -93,6 +98,7 @@ public final class SchedulingOutboxDispatcher {
   });
  }
 
+ /** Sends each claimed event and marks it. An event may be sent twice, so the receiver must recognise its id. */
  public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Sink sink){
   int ok=0,failed=0,dead=0;
   for(Claim claim:claim(worker,now,limit,leaseSeconds)){

@@ -1,3 +1,8 @@
+/**
+ * The imaging routes and screens: module switch first, the image viewer only at the configured address, and a report must be opened
+ * before its receipt is confirmed.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

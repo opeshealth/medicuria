@@ -1,3 +1,7 @@
+/**
+ * Opens the print library in a real browser: every document answers, and one of each group is checked at three widths and printed.
+ * Needs a running web app (MEDICURIA_PRINT_BASE_URL) and Chromium. Writes to MEDICURIA_PRINT_AUDIT_DIR.
+ */
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";

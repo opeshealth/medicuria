@@ -65,6 +65,10 @@ final class HttpMedicineList implements MedicineList {
   }
   return fetch(scope,actor);
  }
+ /**
+  * Reads the list with the person's own rights. After a failed reading the last whole list is used until its time is over; then the answer is "not
+  * known".
+  */
  private List<MedicineCodes.Entry> fetch(Scope scope,Actor actor){
   String token;
   // A person who may not read the list, or whose token cannot be exchanged, says nothing about the list itself: not remembered for the others.
@@ -106,6 +110,7 @@ final class HttpMedicineList implements MedicineList {
   }
   throw new IOException("too_long");
  }
+ /** Reads one entry strictly; a missing part refuses the whole list, because a partial list would hide medicines. */
  private static MedicineCodes.Entry entry(JsonNode e)throws IOException{
   String id=e.path("id").asString("").toUpperCase(Locale.ROOT),key=e.path("entryKey").asString(""),code=e.path("productCode").asString("").toUpperCase(Locale.ROOT),status=e.path("status").asString("");
   if(!MedicineCodes.isEntryId(id)||key.isEmpty()||code.isEmpty()||status.isEmpty())throw new IOException("shape");

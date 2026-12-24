@@ -84,6 +84,8 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
  function shown2(k:string){const st=live(k);if(!st)return "";return Array.isArray(st.value)?(st.value as {code:string}[]).map(c=>c.code).join(", "):String(st.value??"");}
  const connected=(area==="blood"&&!!m15.data)||(dw===17&&Object.values(s17.data).some(Boolean));
  const editable=connected&&(area==="blood"?!!m15.data?.canEdit:Object.values(s17.data).some(x=>x?.canEdit));
+ /** Sends each changed setting as a proposal with one reason. It stops at the first refusal and reads the settings again, so what was accepted and what
+  * was not is visible. */
  const send=async()=>{
   if(busy||!dirty.length)return;
   if(why.trim().length<3){setMsg(r.sayWhy);return;}

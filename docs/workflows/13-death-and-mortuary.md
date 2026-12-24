@@ -1,6 +1,6 @@
 # 13. Death and mortuary
 
-**Who:** doctor (confirms the death), nurse (tells the doctor), mortuary attendant, medical records officer (corrections).
+**Who:** doctor (confirms the death), nurse (tells the doctor), mortuary attendant, head doctor (authorises the release), medical records officer (corrections).
 
 ```mermaid
 flowchart TD
@@ -13,13 +13,13 @@ flowchart TD
 
 ## Steps
 
-1. The nurse reports the death to the doctor. Only a doctor confirms it.
-2. The doctor opens the patient's record, confirms identity and examination, and records the causes, the manner, what the family was told and the witness. The doctor signs.
+1. The nurse opens **Inpatients**, writes "Report a death to the doctor" (time found, what was seen) and presses "Call the doctor". Only a doctor confirms a death.
+2. The doctor opens **Inpatients**, `/workforce/admissions/encounter-overview`, or the patient's ward record. The doctor ticks identity, examination and no signs of life, and records the causes, the manner, what the family was told and the witness. Tick that the body goes to the mortuary, so that the mortuary sees it. Then "Sign death record". The bed is freed at once, without waiting for the cashier.
 3. The death certificate is printed from the **Death register** in **Registers and reports**, `/workforce/wards/views/registers`. The civil registry number is added there when it is known.
-4. **Mortuary intake**, `/workforce/mortuary/mortuary-intake`: identity evidence, origin, document, belongings.
-5. **Storage and custody transfer**, `/workforce/mortuary/storage-and-custody-transfer`: each move with the people who hand over and receive.
-6. **Release review**, `/workforce/mortuary/decedent-release-review`: the claimant's document, the certificate, police or court clearance when needed, and the fees.
-7. **Handover record**, `/workforce/mortuary/decedent-handover-record`: recipient, belongings and witnesses.
+4. **Mortuary intake**, `/workforce/mortuary/mortuary-intake`: identity evidence, origin, document, belongings. Then "Receive the body", or refuse with the missing document.
+5. **Storage and custody transfer**, `/workforce/mortuary/storage-and-custody-transfer`: each move. A second mortuary attendant confirms that they received the body.
+6. **Release review**, `/workforce/mortuary/decedent-release-review`: the claimant's document, the certificate, police or court clearance when needed, and the fees. One person presses "Ask for release". A mortuary attendant presses "Check the documents". Then a doctor who is head of department presses "Authorise release"; this is neither the person who asked nor the one who checked. The doctor finds the page in "All my pages".
+7. **Handover record**, `/workforce/mortuary/decedent-handover-record`: the release reference, recipient, belongings and witnesses. Then "Sign the handover".
 
 A person brought in dead is recorded as an emergency outcome. A death outside the hospital is recorded in the patient's record.
 
@@ -34,6 +34,10 @@ A person brought in dead is recorded as an emergency outcome. A death outside th
 | What you see | How to go on |
 | --- | --- |
 | No cold place is free | Release or move somebody, or correct the number of places in the settings. |
+| "The death of this patient is already signed" | Do not sign again. The records office corrects the record first. |
+| "No authorised release has this reference." | Finish the release review first, then copy its reference. |
+| Another person must do this | Call a colleague. The person who wrote a release cannot confirm it. For a move this applies only when the hospital switches `custody_move_second_person` on (from the next release; before it, a move always needs a colleague). |
+| The body is not identified | Record the identification on **Mortuary register**, `/workforce/mortuary/mortuary-register`, before the release. |
 | A release document is missing | Record it, then ask again. |
 | The patient was marked by mistake | The records office corrects the mark with a reason. Medicines and appointments do not come back by themselves: the doctor orders again and reception books again. |
 
@@ -42,7 +46,7 @@ A person brought in dead is recorded as an emergency outcome. A death outside th
 | Setting | Default |
 | --- | --- |
 | `cold_places` | 6 |
-| `daily_storage_fee` | set by the hospital |
+| `daily_storage_fee` | 5000: check it before starting |
 
 ## Not built
 

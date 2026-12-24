@@ -25,12 +25,14 @@ public final class SecretHasher {
     dummy = hash("not-a-real-secret".toCharArray());
   }
 
+  /** A new random salt for every secret, stored with the hash. */
   public String hash(char[] secret) {
     byte[] salt = new byte[SALT_BYTES];
     random.nextBytes(salt);
     return PREFIX + ENC.encodeToString(salt) + "$" + ENC.encodeToString(derive(secret, salt, HASH_BYTES));
   }
 
+  /** False for a wrong secret and for any stored value that is not a full hash of today's strength. The comparison takes the same time whatever differs. */
   public boolean verify(char[] secret, String stored) {
     if (secret == null || stored == null || !stored.startsWith(PREFIX)) return false;
     String[] parts = stored.substring(PREFIX.length()).split("\\$", -1);
@@ -52,6 +54,7 @@ public final class SecretHasher {
     return false;
   }
 
+  /** Each run needs much memory, so only a limited number work at the same time and the others wait. The copy of the secret is wiped afterwards. */
   private static byte[] derive(char[] secret, byte[] salt, int length) {
     var params = new Argon2Parameters.Builder(Argon2Parameters.ARGON2_id).withVersion(Argon2Parameters.ARGON2_VERSION_13)
         .withMemoryAsKB(MEMORY_KIB).withIterations(ITERATIONS).withParallelism(LANES).withSalt(salt).build();

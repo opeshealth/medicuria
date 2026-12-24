@@ -26,6 +26,7 @@ const out=(status:number,body:object)=>NextResponse.json(body,{status,headers:HE
 
 type PgPool=InstanceType<typeof pg.Pool>;
 let pool:PgPool|null=null;
+/** One small shared pool to the identity database, made at the first call. Null when the database is not configured; the caller then answers 503. */
 function adminPool():PgPool|null{
  if(pool)return pool;
  const url=process.env.MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL;
@@ -34,6 +35,10 @@ function adminPool():PgPool|null{
   ssl:{rejectUnauthorized:true,ca:process.env.MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_CA||undefined}});
  return pool;
 }
+/**
+ * Order of the checks: configuration, address, origin and form token, body, who the person is, and for emergency access their PIN. Only then does the
+ * identity service run the action, and the database decides whether this person may.
+ */
 async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
  let config;
  try{config=opsConfig();}catch{return out(503,{error:"identity_not_configured"});}

@@ -67,6 +67,7 @@ public class PayCatalogService {
  private static final String AT_COLS="id,code,name_en,name_fr,usual_amount,taxable,status,proposed_by,reason,decided_by,decided_at,decision_note,version,created_at";
  private static final String OT_COLS="id,code,name_en,name_fr,extra_percent,band,status,proposed_by,reason,decided_by,decided_at,decision_note,version,created_at";
 
+ /** One page of a catalogue table, newest first within a code. Column and table names are constants of this class, never input. */
  private Map<String,Object> list(Actor a,String table,String cols,String status,int page,int size,String...money){
   a.require(Perm.PAYROLL_READ);
   page(page,size);
@@ -118,6 +119,7 @@ public class PayCatalogService {
 
  public Map<String,Object> listAllowanceTypes(Actor a,String status,int page,int size){return list(a,"allowance_types",AT_COLS,status,page,size,"usualAmount");}
  public Map<String,Object> getAllowanceType(Actor a,UUID id){return get(a,"allowance_types",AT_COLS,"ALLOWANCETYPE",id,"usualAmount");}
+ /** Proposes an allowance type. It has no effect before another person approves it. Needs m24:rules_manage. */
  public Reply proposeAllowanceType(Actor a,UUID cmd,AllowanceTypeRequest r){
   a.require(Perm.RULES_MANAGE);
   return db.command(a,cmd,"ALLOWANCE_TYPE",r,()->{
@@ -135,6 +137,10 @@ public class PayCatalogService {
 
  public Map<String,Object> listOvertimeRates(Actor a,String status,int page,int size){return list(a,"overtime_rates",OT_COLS,status,page,size,"extraPercent");}
  public Map<String,Object> getOvertimeRate(Actor a,UUID id){return get(a,"overtime_rates",OT_COLS,"OVERTIMERATE",id,"extraPercent");}
+ /**
+  * Proposes the extra percentage of an overtime rate, for one overtime band or none. An approved rate with a band is the one payroll pays (see
+  * OvertimeBands). Needs m24:rules_manage.
+  */
  public Reply proposeOvertimeRate(Actor a,UUID cmd,OvertimeRateRequest r){
   a.require(Perm.RULES_MANAGE);
   return db.command(a,cmd,"OVERTIME_RATE",r,()->{
@@ -156,6 +162,7 @@ public class PayCatalogService {
 
  /* ------------------------------------------------------------ statutory declarations */
  private static final String D_COLS="id,kind,pay_month,amount,currency,run_id,status,prepared_by,note,single_person_allowed,filed_by,filed_at,receipt_ref,decision_note,version,created_at";
+ /** The declarations to the pay authorities, newest month first. Needs m24:payroll_read and the right to see other people's pay. */
  public Map<String,Object> listDeclarations(Actor a,String status,int page,int size){
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   page(page,size);
@@ -168,6 +175,7 @@ public class PayCatalogService {
    return db.pageOf(plain(db.rows("SELECT "+D_COLS+" FROM medicuria_hr.statutory_declarations"+w+" ORDER BY pay_month DESC,kind,created_at DESC LIMIT ? OFFSET ?",args.toArray()),"amount"),page,size,total);
   });
  }
+ /** One declaration with its history from the audit trail. Same rights as the list. */
  public Map<String,Object> getDeclaration(Actor a,UUID id){
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->{
@@ -176,6 +184,10 @@ public class PayCatalogService {
    return r;
   });
  }
+ /**
+  * Prepares the monthly declaration of one kind (CNPS, tax and others). Without an amount it adds up the payslip lines of the run that the hospital
+  * counts for it. One live declaration per kind and month.
+  */
  public Reply prepareDeclaration(Actor a,UUID cmd,DeclarationRequest r){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"DECLARATION",r,()->{

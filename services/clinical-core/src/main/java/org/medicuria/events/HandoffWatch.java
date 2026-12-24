@@ -32,6 +32,7 @@ public final class HandoffWatch {
   }catch(IllegalArgumentException e){warnings.add(PREFIX+"* is invalid"+effect);}
   return null;
  }
+ /** Checks every few minutes, only on the copy that is active for background work. A failed check is logged and repeated. Close the result to stop it. */
  public AutoCloseable start(){
   Thread loop=new Thread(()->{
    while(!Thread.currentThread().isInterrupted()){
@@ -49,6 +50,7 @@ public final class HandoffWatch {
   for(Finding f:findings(clock.instant()))if(tell(f))sent++;
   return sent;
  }
+ /** Per hospital, how many events were given up and how many wait longer than the set time. */
  private List<Finding> findings(Instant now)throws SQLException{
   List<Finding> out=new ArrayList<>();
   try(Connection c=dispatcher.open()){
@@ -72,6 +74,7 @@ public final class HandoffWatch {
   }
   return out;
  }
+ /** Sends one message for a finding, at most one a day of each kind. True only when the message was new. */
  private boolean tell(Finding f){
   // The same facility, kind and day give the same command, which M37 takes once, also after a restart.
   UUID command=UUID.nameUUIDFromBytes(("hand-off-watch|"+f.facility()+"|"+f.kind()+"|"+LocalDate.ofInstant(clock.instant(),ZoneOffset.UTC)).getBytes(java.nio.charset.StandardCharsets.UTF_8));

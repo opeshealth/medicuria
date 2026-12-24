@@ -165,6 +165,7 @@ public final class PatientMergeReversal {
  private static void reversalOf(Connection c,String patient) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT set_config('app.merge_reversal_patient_id',?,true)")){s.setQueryTimeout(5);s.setString(1,patient);s.executeQuery().close();}
  }
+ /** Every visit that any clinical table knows for this patient, because encounter diagnoses are readable one visit at a time only. */
  private static List<UUID> encounters(Connection c,UUID patient) throws SQLException {
   List<UUID> out=new ArrayList<>();
   try(PreparedStatement s=c.prepareStatement("SELECT encounter_id FROM encounter_worklist_index WHERE patient_id=? UNION SELECT encounter_id FROM bed_assignments WHERE patient_id=?"
@@ -183,6 +184,7 @@ public final class PatientMergeReversal {
    try(ResultSet r=s.executeQuery()){while(r.next())out.add(new Item(x.table(),r.getString(1),patient,r.getTimestamp(2)));}
   }
  }
+ /** The records of one patient in a period. It narrows the connection's scope per visit, so the caller sets it again before its next read. */
  private static List<Item> collect(Connection c,UUID patient,Timestamp from,Timestamp until) throws SQLException {
   List<Item> out=new ArrayList<>();
   scope(c,patient,null);
@@ -193,6 +195,7 @@ public final class PatientMergeReversal {
   for(UUID e:encounters(c,patient)){scope(c,patient,e);read(c,ENCOUNTER,patient,from,until,out);}
   return out;
  }
+ /** What a reversal would touch, with a digest of it. The approver confirms that digest, so a record added in between makes the approval stale. */
  private static Impact impact(Connection c,Basis b,Master s,Master t) throws SQLException {
   List<Item> items=collect(c,b.source(),b.mergedAt(),null);items.addAll(collect(c,b.target(),b.mergedAt(),null));
   TreeSet<String> lines=new TreeSet<>();for(Item i:items)lines.add(i.type()+"|"+i.ref()+"|"+i.filed());
@@ -329,6 +332,7 @@ public final class PatientMergeReversal {
   }
  }
 
+ /** Worklist rows matching a fixed condition. {@code where} is code, never text from a request. */
  static List<Map<String,Object>> items(Connection c,String where,Object... args) throws SQLException {
   List<Map<String,Object>> out=new ArrayList<>();
   try(PreparedStatement s=c.prepareStatement("SELECT item_id,record_type,record_ref,recorded_at,filed_patient_id,source_patient_id,target_patient_id,status,version,assigned_patient_id,evidence_ref,proposed_by,decided_at"

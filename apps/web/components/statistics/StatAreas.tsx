@@ -16,6 +16,7 @@ import {DocActions} from "./StatPrint";
 import {useAreaData} from "./useAreaData";
 import {Announce,Busy,Fail,Nothing,PageHead,Section,StatProvider,an,areaName,fmtTime,periodWords,screenHref,styles,useStat} from "./ui";
 
+/** Figures of one reporting area for a chosen period. */
 function Body(){
  const {t,lang,today,zone,facility}=useStat();
  const [areaId,setAreaId]=useState<string>(REPORTING_AREAS[0].id);

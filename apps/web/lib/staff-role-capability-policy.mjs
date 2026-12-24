@@ -13,6 +13,7 @@ export class StaffRolePolicyError extends Error{
 }
 const deny=()=>{throw new StaffRolePolicyError();};
 
+/** Reads which rights each role has. One unknown field, repeated right or other hospital refuses the whole policy. */
 export function parseStaffRolePolicy(source,expectedTenantId){
  if(typeof source!=="string"||source.length>16384||!UUID.test(expectedTenantId))deny();
  let input;

@@ -1,4 +1,5 @@
 "use client";
+/** Fills a document from its published template (M31-S04). The document service renders and stores it; the browser never makes the text that is signed. */
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {Save} from "lucide-react";
@@ -46,6 +47,7 @@ export function DocumentContentPanel(){
   try{const c=await call<Content>("M31/documents/"+id+"/content");if(mine===epoch.current)show(c);}
   catch(e){if(mine===epoch.current)setNotice(reason(e instanceof Error?e.message:"",t));}
  };
+ /** Saves the filled values against the version read. The same values keep their command id, and an answer for a document no longer open is dropped. */
  const save=async()=>{
   if(!content||busy)return;
   const mine=epoch.current,body={values,language,expectedVersion:content.itemVersion},key=JSON.stringify(body);

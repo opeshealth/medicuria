@@ -490,7 +490,9 @@ public final class FacilitySettings {
    SettingSpec.number("identity_max_age_seconds","Seconds an identity check stays valid for a release step","Secondes de validité du contrôle d'identité pour une remise",15,5,120),
    // Drawn mortuary registers (MortuaryRegisterStore, V940): drawing 16 settings "Cold places" and "Daily storage fee".
    SettingSpec.number("cold_places","Cold places in the mortuary (an intake is refused when all are taken)","Cases froides de la morgue (admission refusée quand toutes sont occupées)",6,1,500),
-   SettingSpec.number("daily_storage_fee","Daily storage fee (hospital currency), stamped on a release","Frais journaliers de conservation (monnaie de l’hôpital), inscrits sur la sortie",5000,0,10_000_000)));
+   SettingSpec.number("daily_storage_fee","Daily storage fee (hospital currency), stamped on a release","Frais journaliers de conservation (monnaie de l’hôpital), inscrits sur la sortie",5000,0,10_000_000),
+   // Who confirms a body move (MortuaryRegisterStore, V1401): 0 = the attendant who recorded it may (default, one attendant on duty), 1 = another person. A release always needs a second person.
+   SettingSpec.number("custody_move_second_person","A body move is confirmed by another person (1 = yes, 0 = no: the attendant who recorded the move may confirm it)","Un déplacement de corps est confirmé par une autre personne (1 = oui, 0 = non : l’agent qui a noté le déplacement peut le confirmer)",0,0,1)));
   // Administration record pages (drawing 15, AdminRecordStore, V1240): the largest file accepted on a record's Attachments card.
   m.put("M31",List.of(
    SettingSpec.number("admin_attachment_max_bytes","Largest file, in bytes, that can be attached to an administration record",

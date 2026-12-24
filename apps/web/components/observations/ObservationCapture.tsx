@@ -77,6 +77,10 @@ const BLANK_VITALS={rr:"",spo2:"",onO2:false,o2flow:"",pain:"",glucose:"",weight
 /** Inside the consultation's vitals drawer: the visit is the chart's, so the page header, patient picker, bedside links and
  * recorded list are left to the page; the vitals form shows at once and the visit loads behind it. */
 export type EmbeddedVitals={patient:string;encounter:string;lang:"en"|"fr";onRecorded?:()=>void};
+/**
+ * Records a set of vital signs for one visit. Every reading takes three commands (create and the steps after it); the steps already confirmed are
+ * skipped on a repeat, so no reading is stored twice.
+ */
 export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}={}){
  const [shellLang,setLang]=useShellLanguage(),lang=embedded?.lang??shellLang,x=t[lang],staff=useCurrentStaff();
  const {ask,dialog}=useConfirmDialog(lang);

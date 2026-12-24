@@ -1,20 +1,27 @@
 # Tenant and cell fleet
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. For many sites; one hospital does not need it. All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Installs, upgrades and moves Medicuria installations, and holds the deployment manager (installer).
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Hospital director, IT administrator.
-- Users named in the source architecture: Platform operator; release approver.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- The people who install Medicuria, the IT administrator and the hospital director. One hospital rarely needs these pages.
+- Jobs with its pages in their menu: Hospital director, IT administrator.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Medicuria is installed once for each hospital, on its own server.
+- An installation is prepared, checked and switched on.
+- A release goes out in steps and can be stopped.
+- A move freezes and closes the old place before the new one opens. There is never more than one active place.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -25,36 +32,23 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Cell migration and routing | `/workforce/fleet/cell-migration-and-routing` | Copy, catchup, freeze, fencing, verify, switch, observe and retirement evidence | Advance permitted migration step |
 | System settings | `/workforce/fleet/configuration` | filters, records, actions | Open record |
 
-## Main workflows
-
-- Life cycle: provisioning → qualified → active → draining → fenced → migrated/retired; one authoritative placement.
-- Provision, qualify, activate, stage releases and observe; migration freezes and fences before route change.
-- Default deployment: one on-premises hospital per installation, many hospitals in total. Multi-cell fleet operation is an option, not the default.
-- Release, migration and fencing steps are vendor operator controls, not hospital settings.
-
 ## Settings
 
-No setting is registered for this module yet.
+This module has no setting of its own.
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+How settings work: [configuration](../04-configuration.md).
 
-## Safety
+## Connections
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
+- Service: cell-lifecycle-core. Contract: 1 file, 40 operations.
+- Installation and release steps are in [backup, release and going back](../../workflows/24-backup-release-and-going-back.md).
+- Health comes from reliability (M40).
 
-## Current state
+## Not built or not proven
 
-- Service: cell-lifecycle-core. Contract: 1 file, 40 operations, 40 with a described answer.
-- Acceptance: 0 of 43 items in `registers/acceptance/modules/tenant-and-cell-fleet.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Clean-server offline install test on hold until a 16 GB machine is available.
-- The installer records hospital name, country, time zone and languages, but cannot apply other settings yet.
-
-## Open decisions for the owner
-
-None recorded.
+- Installing on an empty hospital server is not proven.
+- Managing several sites has been tested with invented sites only.
+- None of the 43 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

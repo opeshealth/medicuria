@@ -47,6 +47,7 @@ const T={
 } as const;
 
 type Res<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
+/** One call to the triage service. Offline and refusals come back as a result, never as an exception. */
 async function call<T>(method:"GET"|"POST",url:string,body?:unknown):Promise<Res<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  try{
@@ -75,6 +76,7 @@ export function proposalLabels(rows:Row[]):Label[]|null{
  return out.sort((a,b)=>a.rank-b.rank);
 }
 
+/** The hospital's triage levels with their waiting times: propose, activate or reject. People without the right do not see it. */
 export function AcuityPolicyGovernance({lang}:{lang:Lang}){
  const t=T[lang];
  const [view,setView]=useState<View|null>(null),[state,setState]=useState<"loading"|"ready"|"hidden"|"failed">("loading");

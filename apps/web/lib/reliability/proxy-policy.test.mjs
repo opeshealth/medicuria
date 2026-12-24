@@ -1,3 +1,7 @@
+/**
+ * The support proxy: any member of staff files a request and reads their own, and nothing else.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {isAllowed} from "./proxy-policy.ts";

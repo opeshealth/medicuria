@@ -1225,6 +1225,7 @@ function registerPrintDoc(st, keyPrefix, meta, htmlBuilder) {
   };
 }
 
+/** Demo only: answers the billing reads from memory. Null when the address is not a billing one. */
 export function handleM19Get(path, url, jsonRes) {
   const st = getM19State();
   const prefix = "/api/v1/operations/M19/billing/";
@@ -1693,6 +1694,7 @@ export function handleM19Get(path, url, jsonRes) {
   return jsonRes([]);
 }
 
+/** Demo only: answers the billing commands and changes the invented figures in memory. Null when the address is not a billing one. */
 export function handleM19Post(path, parsedBody, claims, jsonRes) {
   const st = getM19State();
   const prefix = "/api/v1/operations/M19/billing/";
@@ -3280,6 +3282,7 @@ function computeAccountMetrics(st, acc) {
   };
 }
 
+/** Demo only: numbers an invoice, files its document and posts it to the invented ledger. */
 function issueInvoiceAndReclassify(st, inv) {
   const n = nextSeq(st);
   inv.status = "ISSUED";

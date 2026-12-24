@@ -77,6 +77,7 @@ public final class WardListSettingsHttpHandler {
  }
  private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** Entry point of all ward list routes. Each smaller handler is asked first; what is left is the ward list setting itself. */
  public void handle(ClinicalExchange x)throws IOException{
   if(WardTaskRulesHttpHandler.handles(x.getRequestURI().getRawPath())){taskRules.handle(x);return;}
   if(FluidBalanceHttpHandler.handles(x.getRequestURI().getRawPath())){fluids.handle(x);return;}

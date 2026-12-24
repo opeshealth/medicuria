@@ -20,6 +20,7 @@ export const kindWord=(kinds:Programme[]|undefined,code:string,lang:L)=>{const k
 const refusal=(lang:L,code:string)=>code==="m14_implant_wrong_case_state"?pick(lang,"Implants are recorded once the operation has started.","Les implants s'enregistrent une fois l'intervention commencée.")
  :code==="m14_incident_kind_not_configured"?pick(lang,"This kind is not one of the hospital's incident kinds.","Ce type ne fait pas partie des types d'incident de l'hôpital."):cssdError(lang,code);
 
+/** Incidents during an operation. The command id belongs to the open form, so a repeat is not a second incident. */
 export function CaseIncidents({caseId,lang}:{caseId:string;lang:L}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:Incident[];kinds:Programme[]}>("cases/"+encodeURIComponent(caseId)+"/incidents");
@@ -42,6 +43,7 @@ export function CaseIncidents({caseId,lang}:{caseId:string;lang:L}){
  </>;
 }
 
+/** Implants with lot or serial number. A mistake is put right by a new entry that names the wrong one; nothing is changed or removed. */
 export function CaseImplants({caseId,lang,canRecord}:{caseId:string;lang:L;canRecord:boolean}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:Implant[]}>("cases/"+encodeURIComponent(caseId)+"/implants");

@@ -19,6 +19,10 @@ public final class TypedDefinition {
   private Compiled(String id,String code,int rev,String digest,String predecessor,String source,Map<String,Stage> stages){this.packageId=id;this.code=code;revision=rev;this.digest=digest;this.predecessor=predecessor;sourceDigest=source;this.stages=Map.copyOf(stages);}
   public String packageId(){return packageId;} public String code(){return code;} public int revision(){return revision;} public String digest(){return digest;} public String predecessor(){return predecessor;} public String sourceDigest(){return sourceDigest;} public Map<String,Stage> stages(){return stages;}
  }
+ /**
+  * Checks a package definition against its reviewed source and turns it into the forms the service uses. Every field must be the reviewed one, with the
+  * same labels, type and owner; anything extra or missing is refused.
+  */
  public static Compiled compile(byte[] exactDefinition,byte[] exactReviewSource){
   if(exactDefinition==null||exactReviewSource==null)throw reject("typed_definition_missing");
   if(exactDefinition.length==0||exactReviewSource.length==0||exactDefinition.length>PackageInstaller.MAX_DEFINITION||exactReviewSource.length>PackageInstaller.MAX_DEFINITION)throw reject("typed_json_size");
@@ -57,6 +61,7 @@ public final class TypedDefinition {
  static String identifier(Object v,int max){String s=text(v,max);if(s.codePoints().anyMatch(c->Character.isWhitespace(c)))throw reject("typed_identifier_invalid");return s;}
  static String kind(Map<String,Object> n){return text(n.get("kind"),20);}
  static boolean module(String m){return m.matches("M(?:0[1-9]|[1-3][0-9]|40)");}
+ /** Checks the shape of one field and what lies inside it, with limits on depth and number of parts. */
  static void schema(Map<String,Object> n,int depth,int[] count){
   if(depth>5||++count[0]>1024)throw reject("typed_schema_complexity");String k=kind(n);
   switch(k){
@@ -76,6 +81,7 @@ public final class TypedDefinition {
  static Map<String,Object> item(Map<String,Object> n,String... ks){expect(n,"LIST");Map<String,Object> i=object(n.get("item"));expect(i,ks);return i;}
  static void sides(Map<String,Object> n,Set<String> permitted){expect(n,"ENUM");if(!permitted.containsAll(uniqueStrings(n.get("values"),64,80)))throw reject("typed_laterality_invalid");}
  static void onlyProps(Map<String,Object> n,Set<String> allowed){if(!allowed.containsAll(object(n.get("properties")).keySet()))throw reject("typed_control_shape");}
+ /** Each kind of control has one allowed shape, so the screen and the stored value cannot differ. */
  static void shape(Field f){Map<String,Object> n=f.node();
   if(!"reference".equals(f.control())&&!"single".equals(f.multiplicity()))throw reject("typed_control_multiplicity");
   switch(f.control()){

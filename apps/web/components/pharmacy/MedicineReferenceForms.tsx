@@ -17,6 +17,9 @@ const s=(v:unknown)=>v===null||v===undefined?"":String(v);
 const list=(v:unknown):Row[]=>Array.isArray(v)?v.filter(r=>r&&typeof r==="object") as Row[]:[];
 const CODE=/^[A-Z0-9_.-]{1,80}$/,UUIDV=/^[0-9a-f-]{36}$/i;
 
+/**
+ * Proposes and decides the reference facts of a medicine and its relations to others (interaction, substitute). What is retired stays in the history.
+ */
 export function MedicineReferenceForms({lang,productCode,data,names,choices,onDone}:{lang:Lang;productCode:string;data:Row|null;names:(code:unknown)=>string;choices:{code:string;name:string}[];onDone:()=>void}){
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  const intents=useRef<Record<string,string>>({});

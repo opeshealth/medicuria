@@ -3,6 +3,7 @@ package org.medicuria.operations.domain;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** Stock movements always balance, never go below zero, and a return is held apart from good stock. Needs no database. */
 final class StockLedgerTest {
  @Test void receiveRequiresVerifiedGoodsReceiptAndNeverUsesNegativeQuantities(){
   var zero=new StockLedger.Balance(0,0,0,0);

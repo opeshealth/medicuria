@@ -18,6 +18,7 @@ public final class DocumentRetentionService {
  public DocumentRetentionService(OperationsStore store,JdbcTemplate jdbc){
   this.store=Objects.requireNonNull(store);this.jdbc=Objects.requireNonNull(jdbc);
  }
+ /** Signed documents whose retention review date has come, soonest first. Needs m31:read. A list for people to review; nothing is removed. */
  public List<Map<String,Object>> reviewDue(OperationWorkflow.Actor actor,int limit){
   actor.require("m31:read");
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
@@ -28,6 +29,7 @@ public final class DocumentRetentionService {
    "FROM medicuria_operations.document_retention_review_due WHERE cell_id=? AND facility_id=? "+
    "ORDER BY review_due_at,item_id LIMIT ?",actor.cell(),actor.facility(),limit));
  }
+ /** The facility's retention codes and their periods. Needs m31:read. */
  public List<Map<String,Object>> catalogue(OperationWorkflow.Actor actor,int limit){
   actor.require("m31:read");
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");

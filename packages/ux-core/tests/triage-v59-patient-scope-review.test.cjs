@@ -1,3 +1,7 @@
+/**
+ * Triage lists and audit pages of one patient: only cases that were asked for, in order, and nothing left after a change of patient.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');const a=require('node:assert/strict');
 const {TriageBoundedWorklist,TriageAuditReview,TriagePriorityDesk,TriageArrivalEvidenceDesk,TriageTransportError}=require('../dist');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;

@@ -136,6 +136,10 @@ public final class ClaimProgrammesRelay{
   return e;
  }
 
+ /**
+  * Puts the row back for a later attempt, with a doubling delay up to the maximum. Only the holder of the current lease may do it. "counts" is false
+  * when the attempt must not use up one of the allowed tries.
+  */
  private void retry(Scope s,Work w,Instant now,String code,boolean counts){
   int attempts=w.attempts()+(counts?1:0);
   Duration backoff=settings.baseBackoff().multipliedBy(1L<<Math.min(20,Math.max(0,attempts)));
@@ -173,6 +177,10 @@ public final class ClaimProgrammesRelay{
    if(http.followRedirects()!=HttpClient.Redirect.NEVER)throw new IllegalStateException("m20_programmes_redirects");
    this.origin=origin;this.token=token;this.http=http;this.json=json;this.timeout=timeout;
   }
+  /**
+   * Sends one claim event. A 400, 409 or 422 is the receiver's final answer and is returned; everything else, a missing token included, means "try again
+   * later" and is thrown.
+   */
   @Override public Answer post(UUID cell,UUID facility,Map<String,Object> event,UUID key)throws Unavailable{
    String bearer=token.apply(facility);
    if(bearer==null||bearer.isBlank())throw new Unavailable("PROGRAMMES_TOKEN_UNAVAILABLE");

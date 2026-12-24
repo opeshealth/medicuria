@@ -14,7 +14,11 @@ import org.medicuria.hr.Db.Reply;
 import org.medicuria.hr.domain.Domain;
 import org.medicuria.hr.domain.Domain.*;
 
-/** M24-S01/S02: organisation, workforce records, dated lifecycle changes (maker-checker) and employment contracts. */
+/**
+ * M24-S01/S02: organisation, workforce records, dated lifecycle changes (maker-checker) and employment contracts.
+ * Called by the HR routes. Writes only the medicuria_hr schema, with audit and outbox in the same transaction.
+ * Nobody approves their own change, contract or payment account, and no account number is kept: only a token and a mask.
+ */
 @Service
 public class StaffService {
  private static final java.security.SecureRandom BADGE_RANDOM=new java.security.SecureRandom();
@@ -37,6 +41,7 @@ public class StaffService {
 
  LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),db.zone());}
 
+ /** Adds a department. The code is unique in the hospital. Needs m24:staff_manage. */
  public Reply createDepartment(Actor a,UUID cmd,DeptRequest r){
   a.require(Perm.STAFF_MANAGE);
   return db.command(a,cmd,"DEPT",r,()->{
@@ -48,6 +53,7 @@ public class StaffService {
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.departments WHERE id=?",id));
   });
  }
+ /** Adds a position to a department. The code is unique in the hospital. Needs m24:staff_manage. */
  public Reply createPosition(Actor a,UUID cmd,PositionRequest r){
   a.require(Perm.STAFF_MANAGE);
   return db.command(a,cmd,"POSITION",r,()->{
@@ -113,6 +119,7 @@ public class StaffService {
   });
  }
 
+ /** Departments and positions, with the letters a new staff ID of each department starts with. */
  public Map<String,Object> organisation(Actor a){
   a.require(Perm.STAFF_READ);
   return db.scoped(a,()->{
@@ -176,6 +183,7 @@ public class StaffService {
    return new Reply(issued.status(),m("staffNumber",stored.get("staffNumber"),"scan",null,"revision",stored.get("revision")));
   });
  }
+ /** Stops the gate badge at once. The attendance lock comes first, so a scan in progress and this change cannot cross. */
  public Reply revokeBadge(Actor a,UUID cmd,UUID staffId){
   a.require(Perm.STAFF_MANAGE);
   return db.command(a,cmd,"BADGE_REVOKE",staffId,()->{
@@ -300,6 +308,7 @@ public class StaffService {
    return new Reply(200,staff(a,staffId));
   });
  }
+ /** Shows only the end of the identity card number to a reader who may not see it in full. */
  private static Map<String,Object> forReader(Actor a,Map<String,Object> idn){
   if(idn!=null&&!a.readsIdentityCard())idn.computeIfPresent("idCard",(k,v)->masked((String)v));
   return idn;
@@ -311,6 +320,7 @@ public class StaffService {
   return r.isEmpty()?null:r.getFirst();
  }
 
+ /** One staff file. The private part is shown to the person, Human Resources and the director; reading it for somebody else is audited. */
  public Map<String,Object> get(Actor a,UUID id){
   a.require(Perm.STAFF_READ);
   return db.scoped(a,()->{
@@ -364,6 +374,7 @@ public class StaffService {
    db.audit(a,cmd,"STAFFCHANGE",id,"REQUEST",null,"REQUESTED",1,m("kind",kind.name(),"staffId",staffId.toString()));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.staff_changes WHERE id=?",id));
  }
+ /** Another person approves or refuses a dated change. Approved: applied now when its day has come, otherwise on that day (applyDue). */
  public Reply decideChange(Actor a,UUID cmd,UUID changeId,Decision d){
   a.require(Perm.STAFF_APPROVE);
   return db.command(a,cmd,"CHANGE_DECIDE|"+changeId,d,()->{
@@ -415,6 +426,7 @@ public class StaffService {
   db.jdbc.update("UPDATE medicuria_hr.staff_changes SET status='APPLIED',applied_at=clock_timestamp(),version=version+1 WHERE id=?",changeId);
   db.audit(a,cmd,"STAFF",(UUID)s.get("id"),kind.name(),from.name(),to.name(),v,m("effectiveDate",eff.toString(),"changeId",changeId.toString()));
  }
+ /** Applies every approved change whose day has come. Safe to run again: an applied change is no longer SCHEDULED. */
  public Reply applyDue(Actor a,UUID cmd){
   a.require(Perm.STAFF_APPROVE);
   return db.command(a,cmd,"APPLY_DUE",m("day",LocalDate.ofInstant(db.clock.instant(),db.zone(a)).toString()),()->{
@@ -470,6 +482,7 @@ public class StaffService {
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.contracts WHERE id=?",id));
   });
  }
+ /** Another person approves or refuses a contract; never the person it is about. Approval ends the earlier contract the day before the new one starts. */
  public Reply decideContract(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.CONTRACT_APPROVE);
   return db.command(a,cmd,"CONTRACT_DECIDE|"+id,d,()->{
@@ -516,6 +529,7 @@ public class StaffService {
    return insertAccountChange(a,cmd,UUID.fromString(String.valueOf(own.getFirst().get("id"))),r);
   });
  }
+ /** Asks for a new payment account. Only a token and a masked number are kept, and one change can wait at a time. */
  private Reply insertAccountChange(Actor a,UUID cmd,UUID staffId,AccountRequest r){
    if(r==null||r.accountToken()==null||r.accountToken().length()<8||r.accountToken().length()>120||!r.accountToken().matches("[A-Za-z0-9._:/+=-]+")||
       r.accountMask()==null||!r.accountMask().matches("[*A-Za-z0-9 -]{4,20}"))throw new Violation("invalid_account");
@@ -530,6 +544,7 @@ public class StaffService {
  private Map<String,Object> accountChange(UUID id){
   return db.one("SELECT id,staff_id,account_mask,status,requested_by,decided_by,decided_at,decision_note,applied_at,version,created_at FROM medicuria_hr.payment_account_changes WHERE id=?",id);
  }
+ /** Another person approves or refuses it; never the person who is paid on it. The account in use changes only here. */
  public Reply decideAccountChange(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.CONTRACT_APPROVE);
   return db.command(a,cmd,"ACCOUNT_DECIDE|"+id,d,()->{
@@ -677,6 +692,7 @@ public class StaffService {
    return proposeStep(a,cmd,"CONTRACT_END",contractId,end,reason);
   });
  }
+ /** Proposes to close a department. Refused while anybody still works in it. */
  public Reply proposeUnitClose(Actor a,UUID cmd,UUID departmentId,StepNote r){
   a.require(Perm.STAFF_MANAGE);
   String reason=why(r==null?null:r.reason(),true);
@@ -689,6 +705,7 @@ public class StaffService {
    return proposeStep(a,cmd,"UNIT_CLOSE",departmentId,null,reason);
   });
  }
+ /** Writes a proposal for a second person. One proposal can wait per kind and target. */
  private Reply proposeStep(Actor a,UUID cmd,String kind,UUID target,LocalDate date,String reason){
   if(!db.rows("SELECT 1 FROM medicuria_hr.domain_step_requests WHERE kind=? AND target_id=? AND status='PROPOSED'",kind,target).isEmpty())throw new Violation("duplicate_record");
   UUID id=UUID.randomUUID();
@@ -697,6 +714,7 @@ public class StaffService {
   db.audit(a,cmd,"DOMAIN_STEP",id,"PROPOSE",null,"PROPOSED",1,m("kind",kind,"target",target.toString()));
   return new Reply(201,db.one("SELECT id,kind,target_id,effective_date,reason,status,requested_by,version,created_at FROM medicuria_hr.domain_step_requests WHERE id=?",id));
  }
+ /** The step requests, newest first, at most 200. Needs m24:staff_read or m24:contract_manage. */
  public Map<String,Object> listSteps(Actor a,String status){
   if(!a.has(Perm.STAFF_READ))a.require(Perm.CONTRACT_MANAGE);
   return db.scoped(a,()->m("items",db.rows("SELECT id,kind,target_id,effective_date,reason,status,requested_by,decided_by,decided_at,decision_note,version,created_at "+
@@ -776,6 +794,7 @@ public class StaffService {
    return new Reply(waits?202:200,m("staffId",staffId,"version",version,"department",department,"role",role));
   });
  }
+ /** Another person decides a proposed contract end or department closing, and an approval carries it out. The right needed depends on the kind. */
  public Reply decideStep(Actor a,UUID cmd,UUID id,StepDecision d){
   if(d==null)throw new Violation("malformed_request");
   return db.command(a,cmd,"DOMAIN_STEP_DECIDE|"+id,d,()->{
@@ -837,6 +856,7 @@ public class StaffService {
  /** The drawn onboarding checklist. HR records it; "ready" needs every item; another person confirms it done. */
  public record ChecklistRequest(LocalDate startDate,UUID mentorStaffId,boolean identityCard,boolean diploma,boolean medical,boolean badge,boolean induction){}
  public record ChecklistStep(long expectedVersion,String action){}
+ /** Saves the starter's checklist while the papers are being collected. A person cannot be their own mentor. */
  public Reply saveChecklist(Actor a,UUID cmd,UUID staffId,ChecklistRequest r){
   a.require(Perm.STAFF_MANAGE);
   if(r==null||r.startDate()==null)throw new Violation("invalid_field",List.of("startDate"));

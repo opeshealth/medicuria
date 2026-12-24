@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.*;import java.lang.reflect.*;
+/**
+ * The connection must use the expected restricted role, never a superuser or a role that bypasses row-level security.
+ * Plain program with a main method; the database connection is a fake.
+ */
 public class AppointmentJdbcSafetyGateTest{
  static int n=0;static void ok(boolean b){if(!b)throw new AssertionError();n++;}
  static Object proxy(Class<?> c,InvocationHandler h){return Proxy.newProxyInstance(c.getClassLoader(),new Class<?>[]{c},h);}

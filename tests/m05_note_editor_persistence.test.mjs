@@ -1,3 +1,8 @@
+/**
+ * The note editor after a save: only the part that was confirmed is marked as saved, and text not yet saved is never lost or moved to
+ * another note.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {noteDraftChanged,reconcileNoteDraft,savedNotePart} from "../apps/web/lib/clinical-notes-and-diagnoses/note-editor-state.ts";

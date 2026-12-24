@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.*;import java.lang.reflect.*;import java.util.*;
+/**
+ * Work commits once when it succeeds and rolls back on any error. Plain program with a main method; the database
+ * connection is a fake.
+ */
 public class AppointmentTransactionExecutorTest {
  static int assertions=0;static void check(boolean value){if(!value)throw new AssertionError();assertions++;}
  @SuppressWarnings("unchecked") static <T>T proxy(Class<T> cls,InvocationHandler handler){return (T)Proxy.newProxyInstance(cls.getClassLoader(),new Class[]{cls},handler);}

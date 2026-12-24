@@ -176,6 +176,7 @@ export function LiveRegisterForm({kind,reg,onClose,onDone,record}:{kind:NcKind;r
 
 /** What a drawn record button does on a live register: the command, and whether it needs a written reason. Null: not a live command. */
 export type LiveAct={path:string;body:(version:number,note:string)=>unknown;note?:[string,string]};
+/** The service step behind a drawn button, with the note it asks for; null when the button is not connected. */
 export function liveAct(reg:string,en:string,status?:string):LiveAct|null{
  if(!isLiveReg(reg))return null;
  const decide=(path:string,approve:boolean,note?:[string,string]):LiveAct=>({path,note,body:(v,n)=>({expectedVersion:v,approve,note:n||null})});

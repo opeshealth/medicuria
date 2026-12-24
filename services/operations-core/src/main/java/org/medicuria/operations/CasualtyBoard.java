@@ -71,6 +71,7 @@ public final class CasualtyBoard {
  }
  /** A database time as an instant with its zone (UTC), so a phone or a page shows it in hospital time and never an hour off. */
  static String instant(Object at){return at==null?null:at instanceof java.sql.Timestamp ts?ts.toInstant().toString():at instanceof java.time.OffsetDateTime o?o.toInstant().toString():String.valueOf(at);}
+ /** One casualty as the board shows it; the tag number is printed as MC-001. */
  private static Map<String,Object> row(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("casualtyId",String.valueOf(r.get("casualty_id")));m.put("incidentVersion",r.get("incident_version"));

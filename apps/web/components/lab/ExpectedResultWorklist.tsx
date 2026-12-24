@@ -102,6 +102,7 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
  const labelOutcome=(value:string|null)=>value==="CONTACTED_LAB"?t.contacted:value==="NO_RESPONSE"?t.missed:value==="ESCALATED"?t.escalated:"—";
  function select(id:string,next:Task="chase"){setSelected(id);setTask(next);setNotice(null);setDue("");setPolicy("");setRecipient("");setOutcome("");}
  function go(next:View,cursors:string[]){setView(next);setTrail(cursors);setLater(null);select("");}
+ /** Sends one step on an awaited result with the revision read. A lost answer is shown as unknown, not as refused, and the same step keeps its id. */
  async function send(action:string,fields:Record<string,string>={}){
   if(!row||pending.current)return;
   // The same action on the same item keeps its command reference, so sending it twice is recorded once.

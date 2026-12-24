@@ -58,6 +58,10 @@ export function withSessionCheck(exchange,refused=sessionRefused){
  return async(subjectToken,service,config)=>typeof subjectToken==="string"&&await refused(subjectToken)?denied(401,"identity_denied"):exchange(subjectToken,service,config);
 }
 
+/**
+ * Exchanges the session token for one that a single backend service accepts. Kept in memory under a fingerprint, never longer than it is
+ * valid. 401 means sign in again, 403 no access to that service, 503 the sign-in service did not answer properly.
+ */
 export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntries=2048}={}){
  const cache=new Map();
  const remember=(key,token,expiresAt)=>{

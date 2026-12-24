@@ -1,3 +1,8 @@
+/**
+ * Opens every registered staff screen in a real browser and checks that its address answers with a page, without a server error or a
+ * wrong redirect.
+ * Needs a running web app (MEDICURIA_UI_BASE_URL) and Chromium.
+ */
 import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import {moduleAuthorized} from "../apps/web/lib/issue71-module-gate.mjs";
 import {screenIdForHref} from "../apps/web/lib/app-shell/workforce-routes.mjs";

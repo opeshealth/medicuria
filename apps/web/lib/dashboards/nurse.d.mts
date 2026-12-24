@@ -1,3 +1,5 @@
+// The nurse's home page: wards, beds, doses, tasks, handovers and alerts.
+// Types only: the code and the reasons are in nurse.mjs; a change there is made here too.
 export type Lang="en"|"fr";
 export type Phase="loading"|"ready"|"empty"|"denied"|"login"|"off"|"unavailable";
 export type Read<Row>={phase:Phase;rows?:Row[];more?:boolean;total?:number;overdue?:number};

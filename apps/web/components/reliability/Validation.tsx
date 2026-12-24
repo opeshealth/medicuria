@@ -13,6 +13,7 @@ type Rec={id:string;scenario:string;exercise:boolean;state:string;version:number
 type Meas={recoveryId:string;scenario:string;source:string;rtoSeconds:number;rpoSeconds:number|null;lastRecoveredTransactionAt:string|null;measuredAt:string};
 type Board={services:{serviceKey:string;name:string}[]};
 
+/** Checks after a recovery before the service opens again, each with a result and evidence. */
 function Body(){
  const {t,lang}=useRl();
  const [sel,setSel]=useState("");const [item,setItem]=useState("SMOKE_TESTS");const [result,setResult]=useState("PASS");const [ev,setEv]=useState("");const [risk,setRisk]=useState("");const [scope,setScope]=useState<string[]>([]);

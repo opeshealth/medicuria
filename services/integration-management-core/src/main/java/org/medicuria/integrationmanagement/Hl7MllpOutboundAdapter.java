@@ -36,6 +36,7 @@ public final class Hl7MllpOutboundAdapter implements OutboundAdapter{
  private final Map<String,Target> targets;
  private final OutboundPayloadSource source;
 
+ /** Checks every address at start-up. */
  public Hl7MllpOutboundAdapter(Map<String,Endpoint> endpoints,OutboundPayloadSource source,boolean allowLoopbackPlaintext){
   if(source==null)throw new IllegalStateException("m35_payload_source_required");
   if(endpoints==null||endpoints.isEmpty())throw new IllegalStateException("m35_mllp_endpoints_required");
@@ -43,6 +44,7 @@ public final class Hl7MllpOutboundAdapter implements OutboundAdapter{
   this.targets=endpoints.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
    Map.Entry::getKey,e->target(e.getValue(),allowLoopbackPlaintext)));
  }
+ /** One partner's address. The connection is encrypted; a plain one is allowed only on this machine, for tests. */
  private static Target target(Endpoint e,boolean allowLoopbackPlaintext){
   if(e==null||e.host()==null||e.host().isBlank()||e.port()==null||e.port()<1||e.port()>65535)
    throw new IllegalStateException("m35_mllp_endpoint_incomplete");
@@ -56,6 +58,7 @@ public final class Hl7MllpOutboundAdapter implements OutboundAdapter{
 
  @Override public String code(){return CODE;}
 
+ /** Sends one HL7 message and waits for its answer. No answer is tried again later; an answer that cannot be read is not. */
  @Override public Result send(Request request){
   Target target=targets.get(request.partnerCode());
   if(target==null)return permanent("ENDPOINT_NOT_CONFIGURED");
@@ -73,6 +76,7 @@ public final class Hl7MllpOutboundAdapter implements OutboundAdapter{
   catch(BadFrame e){return permanent("HL7_ACK_INVALID");}
   catch(IOException e){return transientFailure("HL7_TRANSPORT_ERROR");}
  }
+ /** Opens the connection and checks that the certificate belongs to the host. */
  private static Socket open(Target t) throws IOException{
   Socket plain=new Socket();
   try{
@@ -88,6 +92,7 @@ public final class Hl7MllpOutboundAdapter implements OutboundAdapter{
   }catch(IOException e){plain.close();throw e;}
   catch(NoSuchAlgorithmException e){plain.close();throw new IOException("tls_unavailable");}
  }
+ /** Reads one answer between its start and end marks, up to a size limit. */
  private static byte[] readFrame(InputStream in) throws IOException{
   int first=in.read();
   if(first<0)throw new EOFException();
@@ -118,6 +123,7 @@ public final class Hl7MllpOutboundAdapter implements OutboundAdapter{
  private static String[] fields(String msh){
   return msh.split(java.util.regex.Pattern.quote(String.valueOf(msh.charAt(3))),-1);
  }
+ /** Delivered means the partner accepted this very message: the answer must carry the same message number. */
  private static Result interpret(byte[] frame,String controlId){
   String text=new String(frame,StandardCharsets.ISO_8859_1);
   String[] segments=text.split("\r");

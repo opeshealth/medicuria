@@ -104,6 +104,10 @@ public final class ArchiveService {
   try{return LocalDate.parse(v);}catch(DateTimeException e){throw new WorkflowViolation("invalid_range");}
  }
 
+ /**
+  * One page of one list, with its full count. Only lists of the groups the caller may read; the reading is recorded in former_record_reads with
+  * its purpose (view, print or export) in the same transaction.
+  */
  public Map<String,Object> rows(Actor a,String key,Ask ask){
   List<String> open=groupsOf(a);
   if(key==null||!key.matches("[a-z][a-z0-9-]{1,59}"))throw new WorkflowViolation("not_found");

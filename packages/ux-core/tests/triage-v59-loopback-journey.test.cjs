@@ -1,3 +1,7 @@
+/**
+ * The triage client against a small HTTP server: a command, its audit and the new state, and a lost answer that is not called success.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {TriageSecuredCommandJourney,triageActionPresentation}=require('../dist');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;

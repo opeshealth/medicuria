@@ -51,6 +51,10 @@ public final class TriageAuthenticatedCommandGateway {
   try{to.announce(actor,command.commandId(),scope.caseId(),scope.patient(),outcome,command.trustedNow());}
   catch(RuntimeException e){System.err.println("triage call was not announced: "+e.getClass().getSimpleName());}
  }
+ /**
+  * Runs one command: input shape, permission, hospital policy, then the change with its audit and outbox rows.
+  * A retry of the same command answers the stored result.
+  */
  private TriageCommandCoordinator.Result run(TrustedAccessContext actor,TrustedClinicalAccessEvidence proof,TriagePersistencePort.Scope scope,TriageCommand command,Input input){
   if(input==null)throw new IllegalArgumentException("triage input required");
   validateInput(input);
@@ -271,6 +275,7 @@ public final class TriageAuthenticatedCommandGateway {
  }
  private volatile SignDestination destination;
  public TriageAuthenticatedCommandGateway sendingSignedTo(SignDestination signDestination){this.destination=signDestination;return this;}
+ /** Refuses an input that carries more or less than its action needs. */
  private static void validateInput(Input input){
   // ASSESSMENT_ATTEST may carry the consultation point the patient is sent to; without one it signs only, as before.
   if(input.action().equals("ASSESSMENT_ATTEST")){
@@ -288,6 +293,7 @@ public final class TriageAuthenticatedCommandGateway {
   };
   if((input.reference()!=null)!=needsRef||(input.observation()!=null)!=needsObs||(input.text()!=null)!=needsText||needsText&&!TriageCase.safe(input.text(),4000))throw new IllegalArgumentException("triage command argument shape invalid");
  }
+ /** The permission an action needs. A new action must be listed here, or it is refused. */
  public static String capability(String action){return switch(action){
   case "ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL","REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE" -> "triage:intake";
   case "QUEUE_ENQUEUE","QUEUE_CALL","QUEUE_RECALL","QUEUE_RETURN","QUEUE_PAUSE","QUEUE_RESUME","QUEUE_MOVE_STATION","QUEUE_PATIENT_UNAVAILABLE","PAYMENT_CHECK" -> "triage:queue";

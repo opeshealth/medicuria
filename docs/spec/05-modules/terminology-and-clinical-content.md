@@ -1,20 +1,28 @@
 # Terminology and clinical content
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. Clinical content must be approved by the hospital. All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Holds formularies, terminologies and clinical rule packages with versions, approval and rollback, and hosts the Issue #71 governance service.
+Holds formularies, terminologies and clinical rule packages with versions, approval and rollback, and hosts the governance service of Issue #71.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Medical director.
-- Users named in the source architecture: Clinical informaticist; clinical approver.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- The medical director, records office and IT administrator. Pharmacists propose and approve medicine content.
+- Jobs with its pages in their menu: IT administrator, Medical director, Medical records officer.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- A list (medicines, diagnoses, units) is imported and checked.
+- Another person than the author approves each formulary entry. This is not a setting.
+- Who approves a rule package is a setting (`m30.rulePackageApproval`).
+- An approved version is switched on. The old one is kept and can be brought back.
+- Each decision keeps the version it used.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -24,43 +32,29 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Content validation and approval | `/workforce/clinical-content/content-validation-and-approval` | Test cases, mappings, golden results, unresolved failures and clinical sign-off | Approve content package |
 | Content activation and rollback | `/workforce/clinical-content/content-activation-and-rollback` | Target cell, current and proposed versions, impact, schedule and rollback evidence | Activate approved package |
 
-## Main workflows
-
-- Life cycle: imported → validated → clinically approved → activated → retired/rolled back; version pinned per decision.
-- Import, validate, approve, activate and monitor; immutable versions and approved rollback are required.
-- The Cameroon national formulary can be loaded.
-- Drug reference and hospital stock lists are never deleted; database triggers refuse deletion.
-
 ## Settings
 
-Made from the settings register on 23 December 2026 (3 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+3 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m30.governance.approvalMaxDays` | Longest review validity (days) | `366` | Yes |
-| `m30.governance.competencyMaxDays` | Longest competency validity (days) | `1096` | Yes |
-| `m30.rulePackageApproval` | Who writes and approves the prescribing rule package | `THREE_JOBS` | Yes |
+| `m30.governance.approvalMaxDays` | Longest review validity (days) | `366` | on a page |
+| `m30.governance.competencyMaxDays` | Longest competency validity (days) | `1096` | on a page |
+| `m30.rulePackageApproval` | Who writes and approves the prescribing rule package | `THREE_JOBS` | on a page |
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+How settings work: [configuration](../04-configuration.md).
 
-## Safety
+## Connections
 
-- Hazards this module helps control (architecture hazard register): Incorrect unit/dose/rule.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
+- Service: clinical-content-core. Contract: 1 file, 59 operations.
+- Prescribing (M08) uses the formulary and rules. The consultation (M05) uses the ICD-10 list.
+- The medicine and stock lists can never be deleted; the database refuses it.
 
-## Current state
+## Not built or not proven
 
-- Service: clinical-content-core. Contract: 1 file, 59 operations, 59 with a described answer.
-- Acceptance: 0 of 42 items in `registers/acceptance/modules/terminology-and-clinical-content.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- One pharmacist importing a drug list cannot make it usable: formulary entries need a second approver and activator today (see Settings).
-- Emits events with the catering module's prefix (bug).
-
-## Open decisions for the owner
-
-None recorded.
+- The content itself is the hospital's: nothing here is clinically approved by this project.
+- The hospital must load its lists before prescribing works.
+- None of the 42 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

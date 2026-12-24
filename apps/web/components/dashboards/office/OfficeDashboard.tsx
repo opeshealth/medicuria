@@ -1,4 +1,6 @@
 "use client";
+/** Home of the office jobs at /workforce, such as admissions, and the way to the reception and billing homes. Reads the lists the session may open; an
+ * action is offered only with the matching permission, and the service checks it again. */
 import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
 import {BedMark} from "../../ui/BedMark";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";

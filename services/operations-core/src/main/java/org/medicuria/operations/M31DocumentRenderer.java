@@ -72,6 +72,10 @@ final class M31DocumentRenderer {
   if(!known.containsAll(raw.keySet()))throw invalid();
   return accepted;
  }
+ /**
+  * The document itself. The same inputs always give the same bytes, because their digest is what is signed: a change here changes every new
+  * digest. Every value is escaped.
+  */
  static String body(UUID document,String title,String templateTitle,String schemaVersion,String language,
                     Map<String,Object> definition,Map<String,String> values){
   boolean fr=language.equals("fr");
@@ -113,6 +117,7 @@ final class M31DocumentRenderer {
   for(String l:lines)if(!l.isBlank())h.append("<p class=\"strip\" style=\"white-space:pre-wrap\">").append(esc(l)).append("</p>");
   return h.toString();
  }
+ /** The printed page around the stored body: letterhead, copy mark, signature and print details. Never changes the body. */
  static String page(String storedBody,Issue i,SigningSettings.Branding b){
   boolean fr=i.language().equals("fr");
   String kind=switch(i.kind()){

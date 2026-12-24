@@ -25,6 +25,7 @@ function csrf():string{
 
 /** A print never waits longer than this for the release service: after it, the paper prints without a code. */
 const RELEASE_WAIT_MS=5000;
+/** Records that a document is printed and returns its release number. Null means the record could not be made. */
 export async function recordPrintRelease(req:PrintReleaseRequest,commandId:string=uuidV4()):Promise<PrintRelease|null>{
  try{
   const r=await fetch("/api/operations/proxy/M31/print-releases",{method:"POST",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(RELEASE_WAIT_MS),
@@ -120,6 +121,7 @@ export function stampFooter(doc:Document,rel:PrintRelease){
 let nativePrint:(()=>void)|null=null;
 /** Ctrl+P or Cmd+P alone; with Shift or Alt it stays the browser's own. */
 export const isPrintKey=(e:{key:string;ctrlKey:boolean;metaKey:boolean;shiftKey:boolean;altKey:boolean})=>(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="p";
+/** Makes the browser's own print command record the print as well. It takes over window.print once and calls the original. */
 export function installPagePrintReleases(){
  if(typeof window==="undefined"||nativePrint)return;
  nativePrint=window.print;

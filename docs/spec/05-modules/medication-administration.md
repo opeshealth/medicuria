@@ -1,20 +1,30 @@
 # Medication administration
 
-**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/09-inpatient-stay.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/09-inpatient-stay.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Shows the doses due on the ward, checks patient and medicine at the bedside, and records given, omitted, refused or held doses once each.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Nurse.
-- Users named in the source architecture: Nurse; authorized administering clinician.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Nurses give and record. Ward managers follow late doses. Doctors and pharmacists read.
+- Jobs with its pages in their menu: Doctor, Nurse, Pharmacist, Ward manager.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- The nurse opens the list of doses due, checks the patient and the medicine, and records the result.
+- Given, omitted, refused and held are different results. All but "given" ask for a reason.
+- A late dose can still be recorded, with its reason. A dose has one result, even after a lost reply.
+- A controlled medicine always needs a witness. This is not a setting.
+- Without a scanner the nurse checks by hand; a second person confirms such a dose (`workflowRules.medication.manual_dose_second_person`, on).
+- A correction is added to the record. The first entry stays.
+- Printed here: medication administration export.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -24,58 +34,32 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Omitted refused or held dose | `/workforce/medication-administration/omitted-refused-or-held-dose` | Dose ID, outcome category, reason, clinical escalation and review time | Record non-administration |
 | Administration correction | `/workforce/medication-administration/administration-correction` | Original record, proposed correction, reason, witness and audit history | Submit linked correction |
 
-## Main workflows
-
-- Life cycle: due → checked → administered; omitted/refused/held branches; one effect per dose ID.
-- Select due dose, identify patient and medication, complete required checks, administer and document; omitted/refused/held are distinct outcomes.
-- Most wards have no barcode scanners; a manual check records a reason and needs a witness only where the dose policy says so (high-alert, controlled).
-- Printed output owned here: medication administration export.
-
 ## Settings
 
-Made from the settings register on 23 December 2026 (5 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+5 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m09.administration.sites` | Sites offered when giving a medicine | `["EXISTING_DRIP_LINE", "LEFT_ARM", "RIGHT_ARM", "ABDOMEN"...` | Yes |
-| `m09.administrationPolicy` | Dose administration policy | none (entered by the hospital) | Yes |
-| `m09.scanMaxAgeSeconds` | Maximum age of a bedside scan, in seconds | none (entered by the hospital) | Yes |
-| `m09.witness.bedsidePin` | Witness may confirm at the bedside with staff ID and PIN | On | Yes |
-| `workflowRules.medication.manual_dose_second_person` | A second person confirms a dose given without scanning | On | Yes |
+| `m09.administration.sites` | Sites offered when giving a medicine | `["EXISTING_DRIP_LINE", "LEFT_ARM", "RIGHT_ARM", "ABDOMEN"...` | on a page |
+| `m09.administrationPolicy` | Dose administration policy | none (the hospital enters it) | on a page |
+| `m09.scanMaxAgeSeconds` | Maximum age of a bedside scan, in seconds | none (the hospital enters it) | on a page |
+| `m09.witness.bedsidePin` | Witness may confirm at the bedside with staff ID and PIN | on | on a page |
+| `workflowRules.medication.manual_dose_second_person` | A second person confirms a dose given without scanning | on | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| A dose checked without a barcode scan always needs a witness | `workflowRules.emar.manual_check_needs_witness` | Off | hardcoded | Most wards have no scanners. Witness stays for flagged (high-alert, controlled) medicines; a reason is recorded. |
-| Witness for orders carrying a policy flag | `eMAR policy witnessRequiredFlags` | High-alert and controlled | already a setting | Already in the dose policy; move to the settings screen. |
-| Witness for a dose correction | `eMAR policy correctionWitnessRequired` | Off | already a setting | Already in the dose policy. |
+## Connections
 
-Refuses until configured (installation must supply a value):
+- Service: clinical-core. Contract: 1 file, 21 operations.
+- Doses come from prescribing (M08). Medicines come from pharmacy (M13).
+- The encounter and bed come from M04; allergies from M07.
 
-- No active dose administration policy: every dose is refused. The installation supplies: clinical: a starting template marked not approved; the medication safety lead approves it in the product.
+## Not built or not proven
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
-
-## Safety
-
-- Hazards this module helps control (architecture hazard register): Duplicate dose/dispense/payment.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: clinical-core. Contract: 1 file, 21 operations, 13 with a described answer.
-- Acceptance: 0 of 44 items in `registers/acceptance/modules/medication-administration.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Needs a real dose policy approved in the product and a bedside device list (Issue #71 inputs).
-- A dose checked by hand, without a scan, needs a second person by default. It is a setting (`workflowRules.medication.manual_dose_second_person`).
-
-## Open decisions for the owner
-
-None recorded.
+- A new hospital must approve its rules for giving medicines (how early, how late, which privilege). Until then every dose is refused.
+- `m09.scanMaxAgeSeconds` has no starting value.
+- Bedside scanning with real scanners is not proven.
+- None of the 44 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

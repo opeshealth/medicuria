@@ -1,3 +1,5 @@
+// Renews, locks and ends a staff session together with the sign-in service.
+// Types only: the code and the reasons are in session-renewal.mjs; a change there is made here too.
 export const RENEWAL_GRANT:string;
 export const KEEP_SECONDS:number;
 export type SessionClaims={iat?:unknown;sub?:unknown;sid?:unknown;jti?:unknown;exp?:unknown;session_end?:unknown}|null|undefined;

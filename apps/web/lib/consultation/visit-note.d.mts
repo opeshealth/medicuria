@@ -1,3 +1,5 @@
+// The doctor's visit note that is saved while it is typed.
+// Types only: the code and the reasons are in visit-note.mjs; a change there is made here too.
 export type NoteField="title"|"history"|"examination"|"assessment"|"plan";
 export type NoteFields=Record<NoteField,string>;
 export const NOTE_FIELDS:readonly NoteField[];

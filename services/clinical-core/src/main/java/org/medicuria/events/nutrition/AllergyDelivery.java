@@ -6,7 +6,11 @@ import java.util.*;
 import org.medicuria.allergy.AllergyFeedProjection;
 import org.medicuria.safety.SafetyJson;
 
-/** Independent receipts for the M26 recipient. No mutation of the shared outbox or allergy list. */
+/**
+ * Sends the allergy list of a patient (M07) to the kitchen's nutrition service (M26), so that a meal can be refused. {@link NutritionDeliveryMain} runs
+ * it. It keeps its own receipts and never changes the shared outbox or the allergy list. The newest version of a patient goes first; a list that cannot
+ * be proven complete is not sent.
+ */
 public final class AllergyDelivery {
     public record Scope(UUID cell, UUID tenant, UUID facility, UUID writer, String origin, String audience,
                         String issuer, String consentOrigin, String recipient) {}
@@ -36,6 +40,10 @@ public final class AllergyDelivery {
 
     @FunctionalInterface private interface Work<T> { T run(Connection db) throws SQLException; }
 
+    /**
+     * Runs the work in the delivery login with short time limits. It first proves that login, grants, row security and hospital are exactly those that
+     * were set up; any difference stops the delivery.
+     */
     private <T> T transaction(Work<T> work) throws SQLException {
         try (Connection db=connections.open()) {
             db.setAutoCommit(false);
@@ -119,6 +127,10 @@ public final class AllergyDelivery {
         record(event,reason);
         return true;
     }
+    /**
+     * Takes one receipt that is due. Rows held by another worker are skipped. The next attempt is moved forward first, so the receipt of a crashed
+     * worker comes back by itself.
+     */
     private Event claim() throws SQLException {
         return transaction(db -> {
             Event event;
@@ -154,6 +166,7 @@ public final class AllergyDelivery {
             return event;
         });
     }
+    /** Stores the outcome of one attempt. After a failure the next attempt waits longer each time, up to 300 seconds. */
     private void record(Event event,Reason reason) throws SQLException {
         transaction(db -> {
             String disposition=reason==null ? "DELIVERED"
@@ -174,6 +187,7 @@ public final class AllergyDelivery {
         });
     }
 
+    /** The feed must carry the id and version of the event and well-formed codes; otherwise nothing is sent. */
     @SuppressWarnings("unchecked")
     private Map<String,Object> checkedFeed(Event event) throws Failure {
         if (event.projection()==null) throw new Failure(Reason.PROJECTION_MISSING);

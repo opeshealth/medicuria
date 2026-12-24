@@ -1,4 +1,6 @@
 "use client";
+/** Clinical rule packages: write one with its test cases, validate it and try it on sample facts.
+   A validated version is never edited; a change is a new version. */
 import {FilePlus2,FileText,Play,RefreshCw,ShieldCheck} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey,parseJsonObject} from "../../lib/content/client";
@@ -29,6 +31,7 @@ function Inner(){
  const list=useLoad<Page<Pkg>>(s=>call("GET","packages",{signal:s,query:{status:status||undefined,key:/^[A-Za-z0-9._-]{1,64}$/.test(keyQ)?keyQ:undefined,page,size:25}}),[status,keyQ,page]);
  const detail=useLoad<Pkg>(s=>sel?call("GET",`packages/${sel}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[sel]);
  const p=sel?detail.data:undefined;
+ /** Every edit of the draft is a new intent with a new command key; a retry keeps its key, so one package is created once. */
  const edit=(patch:Partial<typeof f>)=>{setF(x=>({...x,...patch}));createKey.current=newKey();setFailure(null);};
  const def=parseJsonObject(f.def);const goldenParsed=(()=>{try{const v=JSON.parse(f.golden);return Array.isArray(v)&&v.length<=200?v:null;}catch{return null;}})();
  const deps=f.deps.split("\n").map(x=>x.trim()).filter(Boolean);

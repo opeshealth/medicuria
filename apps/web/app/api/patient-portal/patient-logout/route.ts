@@ -8,6 +8,7 @@ import {patientCookieName} from "../../../../lib/patient-portal/patient-policy";
 function send(body:Record<string,unknown>,status:number){
  return NextResponse.json(body,{status,headers:{"Cache-Control":"no-store"}});
 }
+/** Expires the patient's cookie in this browser. */
 export async function POST(request:NextRequest){
  try{
   const config=opsConfig();

@@ -1,3 +1,7 @@
+/**
+ * The five audit screens exist, show real events, and give the browser no way to write or delete audit records.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

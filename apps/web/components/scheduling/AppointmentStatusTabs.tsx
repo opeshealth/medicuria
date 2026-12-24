@@ -8,6 +8,7 @@ import {APPOINTMENT_FILTERS,APPOINTMENT_FILTER_LABELS} from "./appointment-statu
 
 const ICONS:Record<string,LucideIcon>={all:List,upcoming:CalendarClock,confirmed:CalendarCheck,arrived:UserCheck,missed:UserX,cancelled:Ban,completed:CheckCheck};
 
+/** Tabs by appointment state with their numbers; the arrow keys move between them. */
 export function AppointmentStatusTabs({idPrefix,lang,label,active,counts,onChange}:{
  idPrefix:string;lang:"en"|"fr";label:string;active:string;counts:Record<string,number>;onChange:(key:string)=>void;
 }){

@@ -16,6 +16,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
 import org.medicuria.security.TrustedAccessContext;
 
+/**
+ * The clinical service asks the privacy service for a consent decision: only an explicit "allowed" counts, and every
+ * failure is a refusal. Uses a small HTTP server inside the test. Needs no database.
+ */
 class M32HttpConsentEvidencePortTest {
  private static final UUID T=UUID.randomUUID(),F=UUID.randomUUID(),A=UUID.randomUUID(),P=UUID.randomUUID();
  private static final TrustedAccessContext ACTOR=new TrustedAccessContext(T,F,A,Set.of("patient:read"),Set.of(P));

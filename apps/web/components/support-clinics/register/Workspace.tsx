@@ -243,7 +243,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
  const person=spec.people.find(x=>x.id===p.role)??spec.people[0];
  const ids=useMemo(()=>person.menu.filter(m=>spec.screens[m]),[person,spec]);
  const {data,reload}=useMulti(ids,conns);
- const fp=useFacilityProfile() as {values?:{sealBase64?:string|null;sealMediaType?:string|null}};
+ const fp=useFacilityProfile() as {timeZone?:string|null;values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?"url(data:"+fp.values.sealMediaType+";base64,"+fp.values.sealBase64+")":null;
  const loading=ids.some(i=>!data[i]||data[i].phase==="loading");
  const todo=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>!spec.done.includes(r.state)&&actsFor(spec.screens[id],r).length).map(r=>({id,r})));
@@ -261,7 +261,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
   {/* The drawing has no visible page title: the one h1 still names the page, as on the other drawn homes. */}
   <h1 className="visually-hidden">{HOME_TEXT[lang].title}</h1>
   <div className="hero">
-   <div className="greet"><span>{w.welcome}</span><b>{p.user||pick([person.en,person.fr],lang)}</b><span>{pick([person.en,person.fr],lang)} · {showDate(new Date(),lang)}</span></div>
+   <div className="greet"><span>{w.welcome}</span><b>{p.user||pick([person.en,person.fr],lang)}</b><span>{pick([person.en,person.fr],lang)} · {showDate(new Date(),lang,fp.timeZone??null)}</span></div>
    <Btn kind="p" ic="player-play" label={first?w.next:pick(spec.screens[usable[0]??ids[0]].n,lang)} href={first?href(first.id,first.r.id):href(usable[0]??ids[0])}/>
    {two.map(id=><Btn key={id} ic={spec.screens[id].icon} label={pick(spec.screens[id].n,lang)} href={href(id)}/>)}
   </div>

@@ -1,3 +1,7 @@
+/**
+ * The audit route of the web server allows origin search and holds, and never the writing of audit events.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

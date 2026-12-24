@@ -1,3 +1,4 @@
+/** Server side shared by all human-resources pages under /workforce/hr: finds the person's menu and opens the right screen. */
 import {loadShellState} from "../../app-shell/load-shell-state";
 import {dashboardProfile} from "../../app-shell/role-nav.mjs";
 import {bilingualTitle} from "../../app-shell/page-title";

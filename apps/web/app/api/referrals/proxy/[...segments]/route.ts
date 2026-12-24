@@ -15,6 +15,10 @@ type Context={params:Promise<{segments:string[]}>};
 function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
+/**
+ * The address of the service, from the server's settings. Only a plain https origin is accepted, so a wrong setting is answered as "not configured"
+ * and never receives a token.
+ */
 function origin(){
  const value=process.env.MEDICURIA_REFERRAL_API_ORIGIN;
  if(!value)throw Error("missing_origin");
@@ -23,6 +27,11 @@ function origin(){
    parsed.hash||parsed.pathname!=="/")throw Error("invalid_origin");
  return parsed.origin;
 }
+/**
+ * Carries one call to the service. The address must be on the fixed list; the session token is exchanged for one the service accepts ("referrals"); a
+ * change also needs origin and form token. A change without an idempotency key is refused, because a repeat could then write twice. A status the
+ * service is not expected to give becomes 503.
+ */
 async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  let config,source;
  try{config=opsConfig();source=origin();}catch{return fail("referrals_not_configured",503);}

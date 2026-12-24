@@ -1,3 +1,7 @@
+/**
+ * The migration gives each identity database role its own login without inherited rights. Reads the SQL text only.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -1,4 +1,7 @@
 "use client";
+/** Shared frame and form parts of the billing and cashier pages: currencies, amounts, permissions, loading and refused states. Calls the billing
+ * service through lib/billing-and-cashier/client. Amounts are whole minor units; while the decimal places of a currency are unknown, nothing may be
+ * sent. */
 import {stateLabel} from "../../lib/clinical/server-message";
 import {containDialogFocus} from "../../lib/ui/dialog";
 

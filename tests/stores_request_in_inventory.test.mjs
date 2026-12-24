@@ -1,3 +1,7 @@
+/**
+ * A medicine delivery is compared with the receipts of its request, and a difference is shown in both languages.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

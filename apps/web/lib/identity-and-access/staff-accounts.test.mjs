@@ -1,3 +1,7 @@
+/**
+ * Opening and approving staff accounts: proposed job, one request each, and accounts with strong rights are never decided in a group.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {CLINICAL_STEPS,REFUSAL_CODES,canDecide,oneByOne,openedAlone,proposedJob,refusalText,requestsWaiting,rightsInWords,waitsForPassword,withoutAccount} from "./staff-accounts.ts";

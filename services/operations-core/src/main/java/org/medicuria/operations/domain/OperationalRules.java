@@ -2,9 +2,13 @@ package org.medicuria.operations.domain;
 
 import java.util.*;
 
-/** Module-specific invariant checks before any persisted state transition. */
+/**
+ * What a step needs before it is stored: the business fields each action requires and the format rules of its module. Pure, no database.
+ * {@link OperationWorkflow} calls it for every new record and every step; the steps themselves are listed in {@link ModuleCatalog}.
+ */
 public final class OperationalRules {
  private OperationalRules(){}
+ /** Refuses the step when a field it needs is missing or badly formed. {@code values} are the record's fields with the changes of this step. */
  public static void requireFields(String module,String type,String action,Map<String,Object> values){
   String key=module+":"+type+":"+action;
   String[] required=switch(key){
@@ -79,6 +83,7 @@ public final class OperationalRules {
     throw new WorkflowViolation("invalid_stock_quantity");
   }
  }
+ /** Formats of a template version, a field digest and a retention rule. */
  private static void validateM31Definition(Map<String,Object> values){
   if(values.get("renderVersion") instanceof String r&&!r.matches("[A-Za-z0-9_.:-]{1,64}"))
    throw new WorkflowViolation("invalid_render_version");
@@ -90,6 +95,7 @@ public final class OperationalRules {
   if(months!=null&&!(months instanceof Integer n&&n>=1&&n<=100000))
    throw new WorkflowViolation("invalid_retention_period");
  }
+ /** The rules of a new record. A document can never arrive already signed: the signature is a step with its own proof. */
  public static void validateNew(String module,String type,Map<String,Object>fields){
   if(!(fields.get("title") instanceof String title)||title.isBlank())
    throw new WorkflowViolation("title_required");

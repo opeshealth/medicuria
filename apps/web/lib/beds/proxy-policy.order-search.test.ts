@@ -1,3 +1,7 @@
+/**
+ * The bed proxy: the doctor's search over orders can only be read, with five known questions.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import {describe,expect,it} from "vitest";
 import {policy,scopedQuery,upstreamRoute} from "./proxy-policy";
 describe("beds proxy: doctor order search",()=>{

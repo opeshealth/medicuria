@@ -1,20 +1,32 @@
 # Patient registration
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/01-registration-and-consent.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/01-registration-and-consent.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Registers each patient once, finds them again, keeps their identifiers and merges duplicates without losing either history.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Medical records officer, Receptionist.
-- Users named in the source architecture: Registration officer; identity steward.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Reception registers. The records office handles duplicates. Doctors and nurses search and read.
+- Jobs with its pages in their menu: Doctor, Medical director, Medical records officer, Nurse, Pharmacist, Receptionist, Specialist doctor, Statistician, Surgeon, Triage nurse, Ward manager.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Search first. If a possible match is found, compare before registering a new person.
+- Record the names, birth date, sex, phone and an identity document, and the consent for care at the desk. Sex is male or female. It may stay empty only in an emergency or a mass-casualty registration; it is then shown as "Not recorded".
+- The database gives every patient a hospital number such as `SPH-0000123`. Prefix and length are settings. The number is unique, never reused and never changed; a repeated registration gives the same number. Search accepts it without zeros or dash.
+- Identity is proved and kept for a set time (`m01.identityProof.verifiedDays`, 90 days). By default the person who registered may prove it alone (`m01.identityProof.registrarMayProve`).
+- An emergency patient without a name is registered at once and identified later. A child can be linked to a parent.
+- Two records of one person are merged after a review by another person. Both histories stay, the other number still finds the patient, and the chart shows both.
+- A patient may check in by phone with the QR code of a check-in point and gets a queue number.
+- When a death is recorded, new orders stop and the record is marked.
+- Printed here: patient identity card.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -26,103 +38,69 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Merge approval and lineage | `/workforce/patients/merge-approval-and-lineage` | Survivor, absorbed record, reference changes, approvals, reversal history | Approve reviewed merge |
 | Global patient search | `/workforce/workspace/global-patient-search` | Identifiers, demographics, scope and permitted matching results | Open verified patient context |
 
-## Main workflows
-
-- Life cycle: provisional → identified → merged; reversible reviewed merge; IDs never reassigned.
-- Search before registration; possible matches require comparison; provisional identities remain visibly provisional; merge requires independent review and must preserve both histories.
-- Health IDs come from OHN (national Health ID and patient index). Medicuria stores the OHN Health ID as an identifier from that issuer and never invents one. Lookup and link go through the OHN exchange connection, which is off by default (`programmes.health_id_link`).
-- Sex is male or female. It may be left empty only in emergency (unidentified) or mass-casualty quick registration; it is then shown as "Not recorded" and is never an option in a list. Statistics count it as missing data. Older records are not rewritten.
-- Emergency registration never requires an invented name or birth date.
-- Check-in by QR code with no account (owner, 12 December): staff create a consultation point, Medicuria shows its QR code, the patient scans it and enters their details, joins the queue and is called for vitals. The routine payment rule and the emergency bypass apply.
-- Cross-module journey led from here: Outpatient visit.
-- Printed output owned here: patient identity card.
+Other pages in the menus: Arrivals, Register patient, Appointments, Today's queue, Check-in points, Patient phone, Waiting room screen, Patients, Patient documents, Messages, My workday, Tasks, Handover, Incidents, Team & roster, Reports.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (37 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+38 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m01.facility.displayLocaleEn` | Date and number format for screens shown in English | `en-CM` | Yes |
-| `m01.facility.displayLocaleFr` | Date and number format for screens shown in French | `fr-CM` | Yes |
-| `m01.facility.installationType` | Where the hospital's server runs | `ON_PREMISES` | Yes |
-| `m01.identityProof.documentTypes` | Accepted identity documents | `NATIONAL_ID, PASSPORT, BIRTH_CERTIFICATE, RESIDENCE_PERMI...` | Yes |
-| `m01.identityProof.evidenceKinds` | Accepted identity checks | `DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD` | Yes |
-| `m01.identityProof.intakeMinutes` | Time to use a proof for a new booking (minutes) | `30` | Yes |
-| `m01.identityProof.presentMinutes` | Time to present a proof (minutes) | `10` | Yes |
-| `m01.identityProof.provisionalDays` | Validity of a provisional identity proof (days) | `7` | Yes |
-| `m01.identityProof.registrarMayProve` | The person who registered a patient may also prove the identity | on | Yes |
-| `m01.identityProof.verifiedDays` | Validity of a verified identity proof (days) | `90` | Yes |
-| `m01.identityProof.verifiedPurposes` | Purposes that need a verified identity | none (entered by the hospital) | Yes |
-| `m01.reception.appointmentPreparationEn` | What to do before an appointment, English (appointment slip) | `Come 15 minutes early with an identity document and your ...` | Yes |
-| `m01.reception.appointmentPreparationFr` | What to do before an appointment, French (appointment slip) | `Venez 15 minutes avant avec une pièce d’identité et votre...` | Yes |
-| `m01.reception.consentRemindersOnTasks` | Consent reminders on the reception Tasks page | `HIDDEN` | Yes |
-| `m01.reception.dayPlan` | Steps of the reception day on My workday (HH:MM\|English\|French per line) | `["07:00\|Open the desk and check-in points\|Ouvrir le guich...` | Yes |
-| `m01.reception.defaultRegistrationLanguage` | Language chosen first on the registration form | `fr` | Yes |
-| `m01.reception.defaultTaskKind` | Kind of a task added at reception | empty | Yes |
-| `m01.reception.defaultTaskWard` | Department of a task added at reception | empty | Yes |
-| `m01.reception.emergencyMark` | Red Emergency mark on emergency arrivals (Arrivals, Today's queue) | `SHOWN` | Yes |
-| `m01.reception.frenchWording` | French wording of the reception screens | `CORRECTED` | Yes |
-| `m01.reception.identityDocumentType` | Type of identity document at registration | `REQUIRED` | Yes |
-| `m01.reception.noAnswerButton` | No answer button on a called person (Arrivals, Today's queue) | `HIDDEN` | Yes |
-| `m01.reception.panelVisitType` | Visit type line in the arrival panel | `HIDDEN` | Yes |
-| `m01.reception.phonePointPicker` | Check-in point list above the patient phone | `HIDDEN` | Yes |
-| `m01.reception.pointBlocks` | Buildings or blocks offered for a check-in point (code\|English\|French per line) | `["A\|A\|A", "B\|B\|B", "C\|C\|C", "D\|D\|D"]` | Yes |
-| `m01.reception.pointDepartments` | Departments a check-in point can belong to (code\|English\|French per line) | `["Outpatients\|Outpatients\|Consultations externes", "Mater...` | Yes |
-| `m01.reception.pointFloors` | Floors offered for a check-in point (code\|English\|French per line) | `["Ground floor\|Ground floor\|Rez-de-chaussée", "1st floor\|...` | Yes |
-| `m01.reception.recordsOfficeRole` | Message role that stands for the records office | `RECORDS_OFFICE` | Yes |
-| `m01.reception.reviewQuestionRow` | Pregnancy question row on Review of a check-in point | `HIDDEN` | Yes |
-| `m01.reception.stockRequestsScreen` | Stock requests item of the reception menu | `STOCK_REQUESTS` | Yes |
-| `m01.reception.teamView` | Reception team page: today only, or with a date and vacant shifts | `DRAWN` | Yes |
-| `m01.reception.unsavedChangesWarning` | Warn before leaving a reception form with unsaved changes | `OFF` | Yes |
-| `m01.reception.workdayGateScan` | Gate QR scan and attendance on the reception My workday page | `OFF` | Yes |
-| `m01.registration.defaultAttributeCodes` | Identity documents and phone numbers a patient record can keep (kind\|code\|English\|French per line) | `["IDENTIFIER_SYSTEM\|NATIONAL_ID\|National ID card\|Carte na...` | Yes |
-| `m01.registration.patientNumberDigits` | Digits in the patient number | `7` | Yes |
-| `m01.registration.patientNumberPrefix` | Letters in front of the patient number | `SPH` | Yes |
-| `m01.registration.patientSearchesPerMinute` | Patient searches one person may make in a minute | `120` | Yes |
-| `workflowRules.registration.sex_required` | Patient's sex (male or female) required at registration | On | Yes |
+| `m01.facility.displayLocaleEn` | Date and number format for screens shown in English | `en-CM` | on a page |
+| `m01.facility.displayLocaleFr` | Date and number format for screens shown in French | `fr-CM` | on a page |
+| `m01.facility.installationType` | Where the hospital's server runs | `ON_PREMISES` | on a page |
+| `m01.identityProof.documentTypes` | Accepted identity documents | `NATIONAL_ID, PASSPORT, BIRTH_CERTIFICATE, RESIDENCE_PERMI...` | on a page |
+| `m01.identityProof.evidenceKinds` | Accepted identity checks | `DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD` | on a page |
+| `m01.identityProof.intakeMinutes` | Time to use a proof for a new booking (minutes) | `30` | on a page |
+| `m01.identityProof.presentMinutes` | Time to present a proof (minutes) | `10` | on a page |
+| `m01.identityProof.provisionalDays` | Validity of a provisional identity proof (days) | `7` | on a page |
+| `m01.identityProof.registrarMayProve` | The person who registered a patient may also prove the identity | on | on a page |
+| `m01.identityProof.verifiedDays` | Validity of a verified identity proof (days) | `90` | on a page |
+| `m01.identityProof.verifiedPurposes` | Purposes that need a verified identity | none (the hospital enters it) | on a page |
+| `m01.reception.appointmentPreparationEn` | What to do before an appointment, English (appointment slip) | `Come 15 minutes early with an identity document and your ...` | on a page |
+| `m01.reception.appointmentPreparationFr` | What to do before an appointment, French (appointment slip) | `Venez 15 minutes avant avec une pièce d’identité et votre...` | on a page |
+| `m01.reception.consentRemindersOnTasks` | Consent reminders on the reception Tasks page | `HIDDEN` | on a page |
+| `m01.reception.dayPlan` | Steps of the reception day on My workday (HH:MM\|English\|French per line) | `["07:00\|Open the desk and check-in points\|Ouvrir le guich...` | on a page |
+| `m01.reception.defaultRegistrationLanguage` | Language chosen first on the registration form | `fr` | on a page |
+| `m01.reception.defaultTaskKind` | Kind of a task added at reception | empty | on a page |
+| `m01.reception.defaultTaskWard` | Department of a task added at reception | empty | on a page |
+| `m01.reception.emergencyMark` | Red Emergency mark on emergency arrivals (Arrivals, Today's queue) | `SHOWN` | on a page |
+| `m01.reception.frenchWording` | French wording of the reception screens | `CORRECTED` | on a page |
+| `m01.reception.identityDocumentType` | Type of identity document at registration | `REQUIRED` | on a page |
+| `m01.reception.noAnswerButton` | No answer button on a called person (Arrivals, Today's queue) | `HIDDEN` | on a page |
+| `m01.reception.panelVisitType` | Visit type line in the arrival panel | `HIDDEN` | on a page |
+| `m01.reception.phonePointPicker` | Check-in point list above the patient phone | `HIDDEN` | on a page |
+| `m01.reception.pointBlocks` | Buildings or blocks offered for a check-in point (code\|English\|French per line) | `["A\|A\|A", "B\|B\|B", "C\|C\|C", "D\|D\|D"]` | on a page |
+| `m01.reception.pointDepartments` | Departments a check-in point can belong to (code\|English\|French per line) | `["Outpatients\|Outpatients\|Consultations externes", "Mater...` | on a page |
+| `m01.reception.pointFloors` | Floors offered for a check-in point (code\|English\|French per line) | `["Ground floor\|Ground floor\|Rez-de-chaussée", "1st floor\|...` | on a page |
+| `m01.reception.recordsOfficeRole` | Message role that stands for the records office | `RECORDS_OFFICE` | on a page |
+| `m01.reception.reviewQuestionRow` | Pregnancy question row on Review of a check-in point | `HIDDEN` | on a page |
+| `m01.reception.stockRequestsScreen` | Stock requests item of the reception menu | `STOCK_REQUESTS` | on a page |
+| `m01.reception.teamView` | Reception team page: today only, or with a date and vacant shifts | `DRAWN` | on a page |
+| `m01.reception.unsavedChangesWarning` | Warn before leaving a reception form with unsaved changes | `OFF` | on a page |
+| `m01.reception.workdayGateScan` | Gate QR scan and attendance on the reception My workday page | `OFF` | on a page |
+| `m01.registration.defaultAttributeCodes` | Identity documents and phone numbers a patient record can keep (kind\|code\|English\|French per line) | `["IDENTIFIER_SYSTEM\|NATIONAL_ID\|National ID card\|Carte na...` | on a page |
+| `m01.registration.patientNumberDigits` | Digits in the patient number | `7` | on a page |
+| `m01.registration.patientNumberPrefix` | Letters in front of the patient number | `SPH` | on a page |
+| `m01.registration.patientSearchesPerMinute` | Patient searches one person may make in a minute | `120` | on a page |
+| `workflowRules.registration.sex_required` | Patient's sex (male or female) required at registration | on | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| A second clerk must verify an identity the first clerk registered | `workflowRules.registration.verifier_differs_from_registrar` | Off | hardcoded | The clerk sees the identity document at the desk. Which purposes need a verified identity is already a setting. |
-| A patient merge (and unmerge) is decided by a second person | `workflowRules.registration.merge_second_person` | On | hardcoded | A wrong merge mixes two patients' records; records-management norm. Administrator may switch off. |
-| Patient searches allowed per minute per user (zero refuses every search) | `registration.search_rate_per_minute` | 30 | environment value | Today an environment value only; zero blocks search on a fresh install. |
+## Connections
 
-Refuses until configured (installation must supply a value):
+- Service: clinical-core. Contract: 5 files, 43 operations.
+- Triage (M03) receives arrivals; appointments (M02) use the identity proof.
+- Consent (M32) receives consent still to be collected.
+- Death is told to the patient portal (M18) and to appointments (M02). Merges are told to the health programmes.
+- The national Health ID comes only from OHN, through the exchange of the [health programmes](health-programmes.md). Medicuria never invents one. The link is off by default.
+- Leads this path across modules: outpatient visit.
 
-- Patient search limit zero: search refused. The installation supplies: 30 per minute as the starting value.
+## Not built or not proven
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
-
-## Hospital patient number (owner decision, 23 December 2026)
-
-- Every patient has a number such as `SPH-0000123`: prefix, dash, digits counting up in one series for each hospital. The prefix and the number of digits are settings; a change applies to new patients only.
-- The database gives the number in the transaction that writes the patient record, for every way in. It is unique, never reused and never changed; a repeated registration gives the same number. Patients registered before get theirs in the order of registration (clinical V1380).
-- After a merge the kept record keeps its number, and the other number still finds the patient.
-- It is the record number of this hospital. The national Health ID comes only from OHN and stays separate.
-- Lists, banners, search, papers, labels and wristbands show it. Search and scanning accept it without zeros, without the dash and in small letters. Where a job may not see the patient, the number is not shown.
-
-## Safety
-
-- Hazards this module helps control (architecture hazard register): Wrong patient/action.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: clinical-core. Contract: 5 files, 43 operations, 23 with a described answer.
-- Acceptance: 0 of 47 items in `registers/acceptance/modules/patient-registration.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- QR self check-in code exists (poster, self-registration form, arrival handler) but has not been run; it answers "not configured" until the self check-in actor and facility are set at installation.
-- Identity verification needs a second clerk and merges need a second person; both become settings (see Settings).
-- Check the code, contracts, database checks and demo data against the male/female rule.
-
-## Open decisions for the owner
-
-- Should the QR self check-in actor and facility become hospital settings instead of installation environment values?
+- OHN is not connected, so no real Health ID has been linked.
+- QR self check-in answers only when the installation gives it an account and a facility. These are installation values, not settings on a page.
+- None of the 47 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

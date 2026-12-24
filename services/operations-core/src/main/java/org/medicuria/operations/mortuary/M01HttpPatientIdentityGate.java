@@ -31,6 +31,7 @@ public final class M01HttpPatientIdentityGate implements PatientIdentityGate {
  private final Duration timeout;
  private final JsonMapper json;
 
+ /** Refuses at start an address that is not https (plain http only to this computer), that carries credentials or a query, or a time limit above 10 seconds. */
  public M01HttpPatientIdentityGate(URI base,Supplier<String> serviceToken,Duration timeout,JsonMapper json){
   Objects.requireNonNull(base);Objects.requireNonNull(serviceToken);Objects.requireNonNull(timeout);Objects.requireNonNull(json);
   String scheme=base.getScheme()==null?"":base.getScheme().toLowerCase(Locale.ROOT);

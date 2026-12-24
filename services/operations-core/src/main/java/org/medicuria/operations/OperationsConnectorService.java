@@ -95,6 +95,7 @@ public final class OperationsConnectorService {
    return queued.getFirst();
   });
  }
+ /** Orders waiting to be handed to finance, oldest first. Needs m21:read. Reading does not mark them as sent. */
  public List<ProcurementExport> pendingProcurement(OperationWorkflow.Actor actor,int max){
   actor.require("m21:read");limit(max);
   return store.scoped(actor,()->jdbc.query(
@@ -187,6 +188,7 @@ public final class OperationsConnectorService {
     req.reservationRef(),"RESERVED");
   });
  }
+ /** Cancels a vehicle reservation. Needs m25:cancel. The row stays with the person who cancelled it. */
  public VehicleReservation cancelReservation(OperationWorkflow.Actor actor,UUID reservationId){
   actor.require("m25:cancel");
   if(reservationId==null)throw new WorkflowViolation("invalid_reservation");
@@ -257,6 +259,7 @@ public final class OperationsConnectorService {
   actor.require("m37:deliver");
   if(max<1||max>25)throw new WorkflowViolation("invalid_limit");
   return store.scoped(actor,()->{
+   // Several workers may run at once: a message locked by one is skipped by the others, and a lease that ran out can be taken again.
    UUID lease=UUID.randomUUID();
    return jdbc.query("WITH picked AS ("+
     "SELECT n.item_id FROM medicuria_operations.notification_jobs n "+

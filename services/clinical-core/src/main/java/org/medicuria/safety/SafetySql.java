@@ -20,6 +20,7 @@ public final class SafetySql {
  public static int exec(Connection c,String sql,Object... binds) throws SQLException {
   try(PreparedStatement s=c.prepareStatement(sql)){s.setQueryTimeout(5);bind(s,binds);return s.executeUpdate();}
  }
+ /** Every row of a query, with a 5 second limit. */
  public static <T> List<T> query(Connection c,String sql,RowMapper<T> m,Object... binds) throws SQLException {
   try(PreparedStatement s=c.prepareStatement(sql)){
    s.setQueryTimeout(5);bind(s,binds);

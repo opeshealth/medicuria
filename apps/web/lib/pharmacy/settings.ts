@@ -19,6 +19,7 @@ export const COUNT_REASON_FALLBACK:[string,string,string][]=[
 export const STATISTICS_KEYS=["TRACER_MEDICINES","LOSS_REASONS","RELEASE_WAIT_HOURS","MOVEMENT_WAIT_HOURS"] as const;
 export type PharmacySettingKind=(typeof PHARMACY_SETTING_KINDS)[number];
 export const CODE=/^[A-Z0-9_]{2,64}$/;
+/** Builds the value of a pharmacy setting from the form, or null when it is out of range. A controlled medicine always needs a witness. */
 export function pharmacySettingBody(kind:PharmacySettingKind,f:Record<string,string>):Record<string,unknown>|null{
  if(kind==="RELEASE_TIMING"){
   const a=Number(f.unconfirmed),b=Number(f.escalation);

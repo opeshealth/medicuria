@@ -20,6 +20,10 @@ function validHeaders(response,maxBytes){
  if(length!==null&&(!/^(?:0|[1-9][0-9]{0,5})$/.test(length)||Number(length)>maxBytes))deny();
  return length===null?null:Number(length);
 }
+/**
+ * Reads an answer of the sign-in provider within a size limit and gives it back as a new, clean JSON response. Anything unexpected
+ * throws.
+ */
 export async function verifyBoundedIdentityResponse(response,{expectedUrl,maxBytes,signal}={}){
  if(!(response instanceof Response)||response.status!==200||response.redirected||
     response.type==="opaque"||response.type==="opaqueredirect"||!response.body||

@@ -1,3 +1,4 @@
+/* The line that says whether planned care is paid, unpaid or only priced. The words carry the meaning; the colour supports them. */
 .root{display:grid;gap:12px}
 .root p{margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}

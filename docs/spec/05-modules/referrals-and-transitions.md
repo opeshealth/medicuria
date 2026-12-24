@@ -1,21 +1,29 @@
 # Referrals and transitions
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Prepares referrals to other hospitals or services, records acceptance and handover, and tracks attendance.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Doctor, Medical records officer, Receptionist.
-- The department-head tick adds this module's approval powers for: Doctor.
-- Users named in the source architecture: Referring clinician; receiving coordinator.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Doctors refer. Reception, nurses and the records office send and follow up.
+- Jobs with its pages in their menu: Doctor, Medical records officer, Nurse, Pharmacist, Receptionist, Specialist doctor.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- The doctor writes the referral and chooses the receiving hospital from a list. The letter names it.
+- The patient's consent to share is required.
+- A second person to authorise sending is off by default (`referral_second_person`).
+- The answer is recorded. A refused referral returns to the doctor who sent it.
+- Attendance and the reply letter close the referral. Referrals from other hospitals are recorded too.
+- Printed here: referral letter.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -25,58 +33,37 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Transition handover | `/workforce/referrals/transition-handover` | Transport, clinical risks, outstanding results, receiver and acknowledgement | Confirm handover |
 | Referral follow-up and closure | `/workforce/referrals/referral-follow-up-and-closure` | Attendance, returned advice, unresolved tasks and closure reason | Close reviewed referral |
 
-## Main workflows
-
-- Life cycle: initiated → accepted/rejected → transferred → attended → closed; explicit receiving owner.
-- Prepare referral, seek acceptance, hand over and track attendance; rejection returns ownership to referring team.
-- A rejected referral returns to the referring team.
-- The patient's consent proof for the referral stays required.
-- Cross-module journey led from here: Referral.
-- Printed output owned here: referral letter.
+Other pages in the menus: Reports.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (8 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+8 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m16.doctor.mayEscalateAnswerClose` | A doctor may make a referral urgent, answer a received referral and close a referral | `1` | Yes |
-| `m16.evidence.issuers` | Authorities accepted as issuers of referral consent, receiving decision, handover and follow-up evidence | `[]` | Yes |
-| `m16.evidence.maxValidityDays` | Longest validity of issued referral consent, receiving decision, handover and follow-up evidence (days) | none (entered by the hospital) | Yes |
-| `m16_register_single_person_allowed` | Let one person take the second-person steps of the drawn referral registers | Off | Yes |
-| `referral_consent_required` | A referral needs the recorded consent proof of the patient | `0` | Yes |
-| `referral_letter_on_each_row` | Print letter on each row of the doctor's referral lists | Off | Yes |
-| `referral_second_person` | Another person must authorise a referral before it is sent, and close it | `0` | Yes |
-| `urgent_referral_answer_hours` | Urgent referral answered within (hours) | `2` | Yes |
+| `m16.doctor.mayEscalateAnswerClose` | A doctor may make a referral urgent, answer a received referral and close a referral | `1` | on a page |
+| `m16.evidence.issuers` | Authorities accepted as issuers of referral consent, receiving decision, handover and follow-up evidence | `[]` | on a page |
+| `m16.evidence.maxValidityDays` | Longest validity of issued referral consent, receiving decision, handover and follow-up evidence (days) | none (the hospital enters it) | on a page |
+| `m16_register_single_person_allowed` | Let one person take the second-person steps of the drawn referral registers | off | on a page |
+| `referral_consent_required` | A referral needs the recorded consent proof of the patient | `0` | on a page |
+| `referral_letter_on_each_row` | Print letter on each row of the doctor's referral lists | off | on a page |
+| `referral_second_person` | Another person must authorise a referral before it is sent, and close it | `0` | on a page |
+| `urgent_referral_answer_hours` | Urgent referral answered within (hours) | `2` | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| The referring doctor cannot authorise their own referral | `workflowRules.referrals.authoriser_differs_from_creator` | Off | hardcoded | Three people for one letter otherwise. |
-| The authoriser cannot send the referral | `workflowRules.referrals.sender_differs_from_authoriser` | Off | hardcoded | Shortest real path. |
-| A referral escalation acknowledged by someone other than the raiser | `workflowRules.referrals.escalation_ack_differs` | Off | hardcoded | Shortest real path. |
-| The creator may not request the consent proof | `workflowRules.referrals.creator_cannot_request_consent_proof` | Off | hardcoded | The consent proof itself stays required (legal). |
-| Hospital attestations (evidence issuer) decided by a second person | `workflowRules.evidence.second_person` | On | hardcoded | The hospital's own attestation authority. Also used by mortuary and privacy. |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: referrals-core. Contract: 3 files, 29 operations.
+- Consent proof comes from consent and privacy (M32).
+- The letter prints on the letterhead (M31).
+- Leads this path across modules: referral.
 
-## Safety
+## Not built or not proven
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: referrals-core. Contract: 3 files, 29 operations, 16 with a described answer.
-- Acceptance: 0 of 42 items in `registers/acceptance/modules/referrals-and-transitions.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Evidence routes lack a contract.
-
-## Open decisions for the owner
-
-None recorded.
+- No other hospital is connected: letters are printed and answers are typed in.
+- Drawn registers still ask for a second person unless `m16_register_single_person_allowed` is switched on.
+- None of the 42 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

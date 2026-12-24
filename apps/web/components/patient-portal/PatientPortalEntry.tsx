@@ -24,6 +24,7 @@ const TEXT = {
   docs: "Modèles de formulaires de l’hôpital", start: "Page de départ du portail patient", lang: "English"}
 } as const;
 
+/** First page of the portal: the portal itself with a patient session, otherwise the way to sign in. */
 export function PatientPortalEntry({locale:initialLocale,initial,present,configured}:{locale:Locale;initial?:Screen;present:boolean;configured:boolean}){
  const locale=usePortalLocale(initialLocale),t=TEXT[locale];
  // One brand bar in both cases: the portal draws it when the patient session is present, this page draws it otherwise.

@@ -4,6 +4,10 @@ import java.lang.reflect.Proxy;
 import java.sql.*;
 import java.util.*;
 
+/**
+ * The update statement names the expected table and columns, and binds scope, revision and state. Plain program with a
+ * main method; the database connection is a fake.
+ */
 public final class AppointmentSchemaAlignmentTest {
     private static int assertions;
     private static void check(boolean b) { assertions++; if (!b) throw new AssertionError("check " + assertions); }

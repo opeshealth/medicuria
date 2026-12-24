@@ -105,6 +105,10 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
    }finally{c.rollback();}
   }
  }
+ /**
+  * Tells the doctor who asked, then the ward. A message that was already acknowledged or settled is not sent. Every failure is tried again, because a
+  * critical finding must not get lost.
+  */
  @Override public void publish(Event e) throws Exception {
   var sender=new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of());
   try{

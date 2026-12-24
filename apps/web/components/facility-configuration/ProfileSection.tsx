@@ -26,6 +26,7 @@ export type ProfileStore=ReturnType<typeof useHospitalProfile>;
 /** One read of the hospital profile for the three sections that save parts of it. A section saves only its own fields. */
 /** The reason the installation script stored with the first version. The record itself is never changed; only its words on screen are. */
 const FIRST_SETUP=new Set(["Hospital profile for the demonstration stack"]);
+/** Reads the hospital profile, holds the edited copy and saves it with the version read. */
 export function useHospitalProfile(){
  const [profile,setProfile]=useState<Profile|null>(null);
  const [draft,setDraft]=useState<ProfileValues|null>(null);

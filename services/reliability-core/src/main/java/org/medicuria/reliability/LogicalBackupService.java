@@ -124,6 +124,7 @@ public class LogicalBackupService {
    source.commit();return new Manifest(FORMAT,schema,tables,seqs);
   }finally{source.setAutoCommit(ac);}
  }
+ /** Reads the list of tables and counters inside a backup. Any line that is not exactly as expected means the file was changed. */
  static Manifest parseManifest(String mtext){
   String[] l=mtext.split("\n");
   if(l.length<2||!FORMAT.equals(l[0])||!l[1].matches(NAME))throw new Violation("backup_tampered");
@@ -278,6 +279,7 @@ public class LogicalBackupService {
   if(s.length()<5||s.length()>300||s.chars().anyMatch(c->c<32))throw new Violation("invalid_restore_request");
   return s;
  }
+ /** Asks to restore a verified backup, with a reason. Needs the request right. Nothing is restored until another person approves. */
  public Reply requestRestore(Actor a,UUID cmd,UUID backupId,RestoreRequest r){
   a.require(Perm.RESTORE_REQUEST);
   String why=reason(r);
@@ -291,6 +293,7 @@ public class LogicalBackupService {
    return new Reply(201,db.one(RR+" WHERE id=?",id));
   });
  }
+ /** Approves a restore. Needs the approve right and never the person who asked. */
  public Reply approveRestore(Actor a,UUID cmd,UUID id,RestoreDecision d){
   a.require(Perm.RESTORE_APPROVE);
   if(d==null||d.expectedVersion()==null)throw new Violation("invalid_restore_request");
@@ -366,6 +369,7 @@ public class LogicalBackupService {
   if(role==null)return;
   try(Statement s=target.createStatement()){s.execute("SET ROLE \""+role+"\"");}
  }
+ /** Which tables each table refers to, so rows are restored after the rows they depend on. */
  static Map<String,Set<String>> parents(Connection c,String schema,Collection<String> tables)throws SQLException{
   Map<String,Set<String>> parents=new HashMap<>();
   for(String t:tables)parents.put(t,new HashSet<>());

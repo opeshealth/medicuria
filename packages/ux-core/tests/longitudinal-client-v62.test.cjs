@@ -1,3 +1,7 @@
+/**
+ * The list of notes and the history of corrections: only known fields, the right patient and a sound order.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {longitudinalClient,clinicalNoteIndex,clinicalObservationLineage}=require('../dist');

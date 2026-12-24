@@ -69,6 +69,7 @@ public final class StockOfficeFormsService {
    Map<String, Object> fields, UUID commandId) {}
  public record SignRequest(Boolean accept, String note, UUID commandId) {}
 
+ /** Checks the fields of a form: plain names, text, numbers and yes/no only. Empty values are left out. */
  private static Map<String, Object> clean(Map<String, Object> in) {
   Map<String, Object> out = new LinkedHashMap<>();
   if (in == null) return out;
@@ -163,6 +164,7 @@ public final class StockOfficeFormsService {
   });
  }
 
+ /** The recorded forms, newest first, by kind, page or state. Needs m22:read. */
  public List<Map<String, Object>> list(OperationWorkflow.Actor a, String kind, String page, String state, int limit) {
   a.require("m22:read");
   StockOfficeService.bounded(limit);
@@ -233,6 +235,7 @@ public final class StockOfficeFormsService {
   };
  }
 
+ /** Audit row and outbox event of a form. Forms are not items of their own, so all of them hang on one fixed register item per facility. */
  private void audit(OperationWorkflow.Actor a, String action, UUID command, UUID formId, String digest) {
   UUID subject = UUID.nameUUIDFromBytes((a.cell() + ":" + a.facility() + ":M22:stock-office-registers").getBytes(java.nio.charset.StandardCharsets.UTF_8));
   jdbc.update("INSERT INTO medicuria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,"

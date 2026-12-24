@@ -1,3 +1,8 @@
+/**
+ * The triage screens against clinical-core: the same actions and rights as the Java code, strict bodies, clear refusal reasons, and
+ * priority labels only from the hospital's approved policy.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

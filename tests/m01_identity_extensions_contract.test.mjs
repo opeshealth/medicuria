@@ -1,3 +1,7 @@
+/**
+ * Three identity operations are described in the API contract but not built: they can only refuse, and no handler exists for them.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

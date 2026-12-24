@@ -154,6 +154,10 @@ async function readList(path:string):Promise<Record<string,unknown>|null>{
  try{const r=await fetch("/api/clinical/triage/"+path,READ);return r.status===200?await r.json() as Record<string,unknown>:r.status===403||r.status===404?{}:null;}catch{return null;}
 }
 
+/**
+ * First triage as the nurse sees it: the queue, the triage form, and where each signed patient is now. The clinical service decides who may assess
+ * and send.
+ */
 export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  useFacilityProfile();
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t:T=NURSE_TRIAGE_TEXT[L];

@@ -1,3 +1,7 @@
+/**
+ * The catalogue of document templates: every template has its fields and safety groups, prints blank and unissued, and has French titles.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

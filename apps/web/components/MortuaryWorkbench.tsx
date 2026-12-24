@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Mortuary screens M27-S01 to S05, for the mortuary staff (drawings 16 and 17). Goes through /api/operations/proxy; the mortuary service decides
+ * every step, and a release needs its checks and an authorisation first.
+ */
 // The drawing's own sheet first, so this page's overrides come after it.
 import {stayOpen} from "../lib/ui/forget-on-new-person";
 import "./drawn/Dw16";
@@ -176,6 +180,10 @@ const csrf=()=>{
  return entry?decodeURIComponent(entry.slice("__Host-synq_ops_csrf=".length)):"";
 };
 const unreadList=(why:ReadFailure|"reading")=><UnreadList failure={why==="reading"?null:why} reading={why==="reading"}/>;
+/**
+ * One call to the mortuary service through the web proxy. A refusal is thrown as an error whose message is the service's code and whose status is the
+ * HTTP status.
+ */
 async function request<T>(path:string,body?:object):Promise<T>{
  const response=await fetch(apiPrefix+path,{
   method:body?"POST":"GET",cache:"no-store",credentials:"same-origin",
@@ -252,6 +260,7 @@ function unknownRefusal(code:string,language:"en"|"fr"){
  if(!referenceCode.test(code))return plainErrors.operation_failed[language];
  return text+"\n"+(language==="fr"?"Référence pour l'assistance : ":"Reference for support: ")+code;
 }
+/** The words shown for a refusal: release blocks first, then known refusals, then the name of the missing or wrong field. */
 function message(error:unknown,language:"en"|"fr"="en"){
  if(error instanceof Error&&gateMessages[error.message])return gateMessages[error.message][language];
  if(error instanceof Error){
@@ -278,6 +287,10 @@ function readableDate(value:string|null){
 export function MortuaryWorkbench(props:{screenId:string;name:string;nameFr:string;primaryAction:string}){
  return <DrawnOrClassic id={CATALOGUE_REGISTER[props.screenId]}><ClassicMortuaryWorkbench {...props}/></DrawnOrClassic>;
 }
+/**
+ * The mortuary screens M27: intake, storage, custody, release and audit. Each step carries the version of the case and a command id, so two people
+ * cannot overwrite each other and a repeat is not recorded twice.
+ */
 function ClassicMortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  screenId:string;name:string;nameFr:string;primaryAction:string
 }){

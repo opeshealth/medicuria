@@ -1,3 +1,7 @@
+/**
+ * Opens every specialised screen preview in a real browser, narrow and wide: controls present, no overlap, no call to a clinical service.
+ * Needs a running web app (MEDICURIA_UI_BASE_URL) and Chrome. Writes to MEDICURIA_UI_AUDIT_DIR.
+ */
 import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";

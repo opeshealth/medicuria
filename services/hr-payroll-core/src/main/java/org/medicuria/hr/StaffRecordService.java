@@ -291,6 +291,7 @@ public class StaffRecordService {
  public StaffRecordService(Db db){this.db=db;}
 
  private static Spec spec(String kind){Spec s=kind==null?null:SPECS.get(kind);if(s==null)throw new Violation("invalid_kind");return s;}
+ /** Keeps the filled fields of this kind. An unknown field or a wrong value is refused by name, never dropped silently. */
  private static Map<String,String> clean(Spec s,Map<String,String> in,Set<String> allowed){
   Map<String,String> out=new TreeMap<>();
   if(in!=null)for(var e:in.entrySet()){
@@ -303,12 +304,14 @@ public class StaffRecordService {
   return out;
  }
 
+ /** Checks a value against its drawn type or list of options. A field without either is free text. */
  static boolean valid(String key,String v){
  String t=TYPES.get(key);
   if("date".equals(t)){try{java.time.LocalDate.parse(v);}catch(java.time.DateTimeException e){return false;}return true;}
   if("number".equals(t))return v.matches("\\d{1,13}(\\.\\d{1,4})?");
   Set<String> o=OPTIONS.get(key);return o==null||o.contains(v);
  }
+ /** Adds a record in the first step of its kind. Some kinds need more than m24:staff_manage (writeGuard). */
  public Reply create(Actor a,UUID cmd,RecordRequest r){
   a.require(Perm.STAFF_MANAGE);
   Spec s=spec(r.kind());
@@ -428,6 +431,10 @@ public class StaffRecordService {
    return db.pageOf(items,0,500,items.size());
   });
  }
+ /**
+  * One page of records. Private and pay kinds are refused to those without the right, left out of a list without a kind, and reading them for
+  * somebody else is audited.
+  */
  public Map<String,Object> list(Actor a,String kind,UUID staff,String status,int page,int size){
   a.require(Perm.STAFF_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

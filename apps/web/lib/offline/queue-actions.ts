@@ -24,6 +24,7 @@ export type TxStore = { transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> }
 const META = "q/meta";
 const slot = (seq: number) => "q/e/" + String(seq).padStart(12, "0");
 
+/** Removes one entry from the offline queue if its state allows it. Its number is never used again. */
 export async function discardEntry(store: TxStore, seq: number): Promise<{ ok: true } | { ok: false; code: "not_found" | "not_discardable" }> {
  return store.transaction(async tx => {
   const raw = await tx.get(slot(seq));

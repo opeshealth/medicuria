@@ -1,3 +1,7 @@
+// Checks that the audit of every approved facility and source reaches the central audit store.
+// It compares four files: what was approved, what runs, what is known and what was seen. A missing stream is a gap and never passes as
+// fine.
+
 package sedm
 
 import (
@@ -74,6 +78,7 @@ var relaySelectors = map[string]map[string]string{
 	"status": {"cell": "", "facility": "", "sourceKey": "", "streamId": "", "pending": "", "awaitingAttestation": "", "blocked": "", "delivered": ""},
 }
 
+// exactRelayFields refuses a field that is repeated or written with other capitals, at any depth.
 func exactRelayFields(d *json.Decoder, kind string, level int) bool {
 	if level > 8 {
 		return false

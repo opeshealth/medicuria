@@ -53,6 +53,7 @@ public final class MyWorkTotalsJdbc {
   try{return ZoneId.of(zone);}catch(DateTimeException e){throw new Refused("invalid_period");}
  }
 
+ /** The caller's own totals for one period, the patients seen by day in the given time zone, and the most frequent diagnoses. */
  public Map<String,Object> mine(TrustedAccessContext a,Instant from,Instant to,String zone){
   if(a==null||a.actorId()==null)throw new Refused("permission_denied");
   ZoneId z=check(from,to,zone);

@@ -1,3 +1,8 @@
+/**
+ * The demonstration sign-in is off by default and refused with production settings. Each job card stands for one seeded account with
+ * limited rights, and the patient account gets no staff session.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync,statSync} from "node:fs";

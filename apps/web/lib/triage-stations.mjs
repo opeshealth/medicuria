@@ -8,6 +8,7 @@ export const MAX_STATIONS=64;
 /** The station of a hospital that has named none: every hospital triages somewhere, and the queue step needs a station. `configured` still says none was set. */
 export const DEFAULT_STATION=Object.freeze({id:"7a3e0c10-0000-4e00-8a00-000000000000",nameEn:"Triage",nameFr:"Triage",active:true});
 
+/** Reads the triage stations from the settings ("id|English|French;..."). One wrong entry makes the whole list invalid. */
 export function parseTriageStations(raw){
  if(typeof raw!=="string"||raw.trim()==="")return {configured:false,stations:[]};
  const entries=raw.split(";").map(s=>s.trim()).filter(Boolean);

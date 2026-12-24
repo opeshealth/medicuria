@@ -82,6 +82,7 @@ public final class StaffCellHttpHandler implements HttpHandler {
  }
  private static String text(Map<String,Object> body,String key){return body.get(key) instanceof String s?s:"";}
 
+ /** Answers one disclosure question. Every refusal is the same not_found, so nobody learns whether a patient or a consent exists. */
  private void disclose(HttpExchange x,TrustedAccessContext a,boolean encounter,Instant now,UUID rid)throws IOException,SQLException{
   var len=x.getRequestHeaders().getFirst("Content-Length");
   if(len==null||!len.matches("[0-9]{1,5}")||Integer.parseInt(len)>MAX_BODY){fail(x,400,"invalid_request",rid);return;}
@@ -109,6 +110,7 @@ public final class StaffCellHttpHandler implements HttpHandler {
   ClinicalResponse.send(x,200,out.toString(),rid);
  }
 
+ /** One request. Every path needs a verified bearer; the two disclosure paths are POST, the others GET. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

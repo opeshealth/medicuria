@@ -61,6 +61,7 @@ public final class ConsultationSummaryHttpHandler {
   return b.append('"').toString();
  }
 
+ /** Two reads share this handler: the summary, which takes no query, and the history, which takes page, size and patients in one strict shape. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

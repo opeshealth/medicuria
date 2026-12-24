@@ -73,6 +73,7 @@ public final class M29HierarchyService {
    if(parent==null)missing.add(key);
    else parents.put(key,parent);
   });
+  // Areas that name each other as parent must not disappear: they are shown as roots and marked.
   Set<String> cycle=new HashSet<>();
   for(String start:chosen.keySet()){
    Set<String> seen=new LinkedHashSet<>();
@@ -106,6 +107,7 @@ public final class M29HierarchyService {
   boolean truncated=rows.size()>MAX_NODES;
   return build(truncated?rows.subList(0,MAX_NODES):rows,truncated);
  }
+ /** The tree of areas and services, one node per key. Needs m29:read. */
  public Hierarchy hierarchy(OperationWorkflow.Actor actor){
   actor.require("m29:read");
   return store.scoped(actor,()->hierarchyOf(items(actor)));
@@ -153,6 +155,10 @@ public final class M29HierarchyService {
    SELECT node_key FROM descendants ORDER BY node_key COLLATE "C"
    """,String.class,actor.cell(),actor.facility(),root,root);
  }
+ /**
+  * What a change would touch: the fields that differ from the version in force, the records that point at it, its descendants, and what would
+  * stop its publication. Needs m29:read. Changes nothing.
+  */
  public Impact impact(OperationWorkflow.Actor actor,UUID itemId){
   actor.require("m29:read");
   return store.scoped(actor,()->{

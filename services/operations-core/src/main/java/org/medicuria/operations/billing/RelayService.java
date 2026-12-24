@@ -55,6 +55,10 @@ public class RelayService {
  }
 
  // ------------------------------------------------------------------ consumer configuration (maker-checker)
+ /**
+  * Proposes a receiver of M19 events (DRAFT, nothing is sent yet). Needs m19:config. An HTTPS receiver names the environment variable of its
+  * secret; the secret itself is never accepted or stored here.
+  */
  public Map<String,Object> createConsumer(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:config");
   Body b=Body.of(raw,"consumerId","kind","endpointUrl","secretEnv","eventPrefixes");
@@ -83,6 +87,7 @@ public class RelayService {
    return Map.of("consumerId",id,"status","DRAFT");
   });
  }
+ /** Starts deliveries to a proposed receiver. Needs m19:config_approve, never the person who proposed it. */
  public Map<String,Object> approveConsumer(Cmd c,String consumerId){
   OperationWorkflow.Actor a=c.actor();a.require("m19:config_approve");
   return core.command(c,BillingCore.fingerprint("relay.consumer.approve","id",consumerId),()->{
@@ -94,6 +99,7 @@ public class RelayService {
    return Map.of("consumerId",consumerId,"status","ACTIVE");
   });
  }
+ /** Stops a receiver for good. Needs m19:config; one person is enough, because stopping only withholds data. */
  public Map<String,Object> retireConsumer(Cmd c,String consumerId){
   OperationWorkflow.Actor a=c.actor();a.require("m19:config");
   return core.command(c,BillingCore.fingerprint("relay.consumer.retire","id",consumerId),()->{
@@ -109,6 +115,7 @@ public class RelayService {
   if(r.isEmpty())throw BillingException.notFound("not_found");
   return r.getFirst();
  }
+ /** The receivers of this facility, retired ones included. Needs m19:read. */
  public List<Map<String,Object>> consumers(OperationWorkflow.Actor a){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT consumer_id AS \"consumerId\",kind,endpoint_url AS \"endpointUrl\",secret_env AS \"secretEnv\",event_prefixes::text AS \"eventPrefixes\",status,created_by AS \"createdBy\",approved_by AS \"approvedBy\" "+
@@ -116,17 +123,20 @@ public class RelayService {
  }
 
  // ------------------------------------------------------------------ operator views and dead-letter requeue
+ /** The last 200 deliveries, optionally of one state. Needs m19:read. */
  public List<Map<String,Object>> deliveries(OperationWorkflow.Actor a,String state){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT delivery_id AS \"deliveryId\",event_id AS \"eventId\",consumer_id AS \"consumerId\",state,attempts,requeue_count AS \"requeueCount\",fence,next_attempt_at AS \"nextAttemptAt\","+
    "last_error AS \"lastError\",delivered_at AS \"deliveredAt\",dead_at AS \"deadAt\" FROM medicuria_operations.m19_relay_deliveries WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) "+
    "ORDER BY created_at DESC,delivery_id LIMIT 200",a.cell(),a.facility(),state,state));
  }
+ /** The last 200 deliveries given up, with the reason. Needs m19:read. */
  public List<Map<String,Object>> deadLetters(OperationWorkflow.Actor a){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT dead_letter_id AS \"deadLetterId\",delivery_id AS \"deliveryId\",event_id AS \"eventId\",consumer_id AS \"consumerId\",attempts,reason,dead_at AS \"deadAt\" "+
    "FROM medicuria_operations.m19_relay_dead_letters WHERE cell_id=? AND facility_id=? ORDER BY dead_at DESC LIMIT 200",a.cell(),a.facility()));
  }
+ /** Sends a DEAD delivery again from the first attempt. Needs m19:relay_admin and a receiver still ACTIVE; its dead-letter row stays. */
  public Map<String,Object> requeue(Cmd c,UUID deliveryId){
   OperationWorkflow.Actor a=c.actor();a.require("m19:relay_admin");
   return core.command(c,BillingCore.fingerprint("relay.requeue","id",deliveryId),()->{
@@ -217,6 +227,7 @@ public class RelayService {
    }
   }));
  }
+ /** Gives a delivery up and writes its dead-letter row. False when this worker no longer holds the lease: then nothing changes. */
  private boolean die(Leased l,String reason){
   Envelope e=l.envelope();Scope s=l.scope();
   int n=core.jdbc.update("UPDATE medicuria_operations.m19_relay_deliveries SET state='DEAD',dead_at=clock_timestamp(),lease_owner=NULL,lease_expires_at=NULL,last_error=? "+

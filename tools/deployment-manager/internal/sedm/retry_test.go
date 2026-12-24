@@ -1,3 +1,6 @@
+// Proves that a failed installation continues at the step that failed, and that an uncertain change needs an approved finding first.
+// Needs only the Go tools.
+
 package sedm
 
 import (

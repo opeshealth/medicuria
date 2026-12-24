@@ -17,6 +17,10 @@ public final class FacilityBranding {
 
  public record Values(String name,String address,String phone,String email,String emblem,String taxNumber,String authorisationNumber){}
 
+ /**
+  * The name, address, contacts, seal or logo and official numbers of this hospital for a printed document. The newest profile first, then the
+  * settings for a number the profile lacks. What is set nowhere is null. Call inside the scoped transaction.
+  */
  public static Values read(JdbcTemplate jdbc,UUID cell,UUID facility){
   String name=null,address=null,phone=null,email=null,emblem=null,tax=null,auth=null;
   try{

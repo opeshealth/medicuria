@@ -1,3 +1,7 @@
+/**
+ * Reading an attendance file: a wrong heading refuses the whole file, a bad line is named and the good ones are kept.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {parseAttendanceFile} from "./attendance-import.mjs";

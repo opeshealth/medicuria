@@ -396,15 +396,19 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   if(decision==="DECLINED"&&!(await ask({title:t.declineTitle,message:fill(t.declineBody,named(r)),confirmLabel:t.decline,tone:"danger"})))return;
   void run("requests/"+r.requestId+"/screening-review",{decision,reasonCode:typedReason},closeDetail);
  };
+ /** Links the request to an appointment, at the version read. */
  const book=(r:Row)=>{
   if(!uuid.test(f.appointment.trim())){invalid("book");return;}
   void run("requests/"+r.requestId+"/book",{appointmentRef:f.appointment.trim().toLowerCase(),expectedVersion:r.version},resetTarget);
  };
+ /** Cancels the request after a confirmation that names it, with a reason. */
  const cancel=async(r:Row)=>{
   if(!reasonOk){invalid("cancel");return;}
   if(!(await ask({title:t.cancelTitle,message:fill(t.cancelBody,named(r)),confirmLabel:t.cancel,tone:"danger"})))return;
   void run("requests/"+r.requestId+"/cancel",{reasonCode:typedReason,expectedVersion:r.version},resetTarget);
  };
+ /** Records that the examination was done. Identity must be confirmed, contrast answered where the request needs it, and the dose figures must be
+  * numbers; they become part of the patient's radiation record. */
  const acquire=(r:Row)=>{
   const series=Number(f.series),instances=Number(f.instances),at=new Date(f.performed),fluoro=f.fluoro.trim()?Number(f.fluoro):null;
   const given=f.contrastGiven==="yes"?true:f.contrastGiven==="no"?false:null;
@@ -415,6 +419,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    ...(f.machine?{machineId:f.machine}:{}),...(given!==null?{contrastGiven:given}:{}),...(given&&f.contrastAgent.trim()?{contrastAgent:f.contrastAgent.trim()}:{}),...(given&&f.contrastVolume.trim()?{contrastVolumeMl:decimal(f.contrastVolume)}:{}),
    ...(f.ctdi.trim()?{ctdiVolMgy:decimal(f.ctdi)}:{}),...(f.dlp.trim()?{dlpMgyCm:decimal(f.dlp)}:{}),...(f.dap.trim()?{dapGyCm2:decimal(f.dap)}:{}),...(fluoro!==null?{fluoroSeconds:fluoro}:{}),...(f.unpaidWhy.trim().length>2?{paymentOverrideReason:f.unpaidWhy.trim()}:{})},resetTarget);
  };
+ /** Opens the pictures in the viewer. An answer for a request that is no longer open is dropped. */
  const launch=async()=>{
   if(!detail||pending.current)return;pending.current=true;const generation=scopeEpoch.current,requested=detail.requestId;setBusy(true);setNotice("");
   try{

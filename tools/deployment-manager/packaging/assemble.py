@@ -179,6 +179,7 @@ def read_limited(path: Path, limit: int) -> bytes:
     return data
 
 
+# Builds the release folder from the tracked files, the Linux program and the wizard. Refuses an existing output and incomplete input.
 def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release: str,
              source_commit: str, source_dirty: bool, go_info: dict, ui_info: dict,
              source_inventory: dict | None = None, *, os_packages: Path | None = None,
@@ -298,6 +299,7 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
             shutil.rmtree(staging)
 
 
+# Signs through the Go program only; the private key is never read here and must lie outside the release. Then checks what was signed.
 def sign_candidate(cli: Path, candidate: Path, signing_key: Path, bundle: Path, release: str) -> None:
     if candidate.resolve() in signing_key.resolve().parents:
         raise Rejected("signing key must remain outside the candidate")

@@ -116,6 +116,10 @@ final class StaffTokenVerifier {
     if (v instanceof Number n && n.longValue() > 0) return n.longValue();
     throw new IllegalArgumentException("time");
   }
+  /**
+   * The issuer's public key with this id. Keys are read again when they are old or the id is unknown, but not more often than AGAIN, so made-up ids
+   * cannot flood the issuer.
+   */
   private synchronized PublicKey key(String kid) throws KeysUnavailable {
     Instant now = clock.instant();
     boolean old = readAt.equals(Instant.MIN) || now.isAfter(readAt.plus(KEEP));

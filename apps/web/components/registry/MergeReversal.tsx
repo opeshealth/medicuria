@@ -64,6 +64,7 @@ export function ReversalImpact({lang,preview}:{lang:Locale;preview:ReversalPrevi
   <h4>{t.returning}</h4>{list(preview.returning)}<h4>{t.ambiguous} ({preview.ambiguousTotal})</h4>{list(preview.ambiguous)}
   <p role="note">{t.others} {preview.otherServices.map(s=>label(SERVICES,s,lang)).join(", ")}.</p></section>;
 }
+/** After an undone merge: entries that must be given to the right one of the two patients, each with proof and a decision. */
 export function ReversalItems({lang,turn}:{lang:Locale;turn:number}){
  useFacilityProfile();
  const t=dict[lang];

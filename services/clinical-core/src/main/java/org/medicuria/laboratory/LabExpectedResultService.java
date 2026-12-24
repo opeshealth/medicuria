@@ -6,7 +6,10 @@ import java.time.Instant;
 import java.util.*;
 import org.medicuria.security.TrustedAccessContext;
 
-/** Clinical responsibility for an ordered item whose M11 report has yet to be released. */
+/**
+ * Who follows up an ordered test that has no released report yet. The doctor who ordered owns it until another person accepts it. Called by {@link
+ * LabHttpHandler}. Every step is a new row in lab_expected_result_actions; no row is ever changed.
+ */
 public final class LabExpectedResultService {
  private final LabKernel k;
  public LabExpectedResultService(LabKernel k) { this.k = Objects.requireNonNull(k); }
@@ -57,6 +60,10 @@ public final class LabExpectedResultService {
    view==View.ASSIGNED,a.actorId(),view==View.OFFERED,a.actorId(),view==View.OVERDUE,now,after,after));
  }
 
+ /**
+  * The owner plans, offers and chases; only the person it was offered to accepts or declines. The caller sends the revision on screen, so two people
+  * cannot decide at once.
+  */
  public Result change(TrustedAccessContext a, UUID command, UUID item, Change change, Instant now) {
   String ref = k.guard(a, "lab:order");
   if (change == null || change.action()==null || change.revision()<0 || change.revision()==Integer.MAX_VALUE)

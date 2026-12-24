@@ -11,6 +11,12 @@ test("a profile whose staff file is not linked still shows the person's own staf
  assert.match(own,/fetch\("\/api\/operations\/auth\/sign-ins"/,"asked without naming a person");
  assert.match(read("apps/web/app/api/operations/auth/sign-ins/route.ts"),/json\(\{staffId:parseOwnStaffId\(answer\),items\},200\)/);
 });
+test("a doctor whose staff file is not linked can ask for the link, with the form everybody has",()=>{
+ const my=read("apps/web/components/profile/MyProfile.tsx"),doctor=read("apps/web/components/dashboards/doctor/drawn/DoctorProfile.tsx");
+ assert.match(my,/export function LinkRequest\(/);
+ assert.match(doctor,/import \{ContactsForm,LinkRequest,type LinkState\} from "[./]*profile\/MyProfile"/);
+ assert.match(doctor,/if\(!emp\)return [^\n]*<LinkRequest lang=\{L\} request=\{data\?\.linkRequest\?\?null\} onDone=\{reload\}\/>/);
+});
 test("HR and the director read the sign-in staff ID in the list, its print and export, and the staff file",()=>{
  const list=read("apps/web/components/hr/people/StaffRegister.tsx"),file=read("apps/web/components/hr/people/StaffFile.tsx");
  assert.match(list,/sub=\{idOf\(r\)\}/);assert.equal((list.match(/idOf\(x\)/g)||[]).length,2);

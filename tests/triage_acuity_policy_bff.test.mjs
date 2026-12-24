@@ -1,3 +1,7 @@
+/**
+ * Proposing and deciding the hospital's triage priorities: fixed fields, a refusal needs a note, and another site is refused first.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {parseProposal,parseDecision,proposeAcuityPolicy} from "../apps/web/lib/triage-acuity-policy.mjs";

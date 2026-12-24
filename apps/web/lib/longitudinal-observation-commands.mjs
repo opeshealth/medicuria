@@ -40,6 +40,7 @@ export function parseObservationCommand(v){
  }
  return Object.freeze({commandId:v.commandId.toLowerCase(),expectedRevision:v.expectedRevision,operation:v.operation,inputs:Object.freeze(out)});
 }
+/** Sends one observation command to clinical-core. Needs observation.write and patient:view, and the disclosure check where it is on. */
 export async function writeObservationCommand(request,patientId,encounterId,options={}){
  if(!validUuid(patientId)||!validUuid(encounterId))return reject(400,"invalid_request");
  const env=options.env??process.env;

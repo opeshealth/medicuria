@@ -7,6 +7,7 @@ import {operationsSignInError} from "../../../../../lib/auth-navigation-error.mj
 import {OPS_COOKIE,opsBeginLogin,opsCallback,opsChallenge,opsConfig,opsCookieOptions,opsRandom,opsRequestOrigin} from "../../../../../lib/operations-auth";
 import {issueSyntheticAuthCode,syntheticInProcessEnabled} from "../../../../../lib/synthetic-preview/oidc.mjs";
 
+/** Starts the sign-in. State and verifier are kept in short-lived cookies and checked by the callback. */
 export async function GET(request:NextRequest){
  try{
   if(syntheticInProcessEnabled(process.env)){

@@ -36,6 +36,10 @@ export function vitalProblem(ids:readonly {id:string;label:string}[],form:Record
  }
  return "";
 }
+/**
+ * One vital sign: a value, or the reason it was not measured. A value outside the usual range asks the nurse to confirm it, so a typing error is
+ * caught.
+ */
 export function VitalField({prefix,id,label,icon:Icon,value,onValue,why,onWhy,sure,onSure,invalid,lang}:{prefix:string;id:string;label:string;icon:LucideIcon;value:string;onValue:(v:string)=>void;
  /** undefined: measured. */why:string|undefined;onWhy:(v:string|undefined)=>void;sure:boolean;onSure:()=>void;invalid:boolean;lang:Lang}){
  const w=VITAL_FIELD_TEXT[lang],at=prefix+"-"+id,not=why!==undefined;

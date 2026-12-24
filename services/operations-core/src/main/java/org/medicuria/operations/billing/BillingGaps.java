@@ -39,6 +39,7 @@ public class BillingGaps {
   return s!=null&&s.cell().equals(a.cell())&&s.facility().equals(a.facility())?s:null;
  }
 
+ /** Per catalogue (tests, examinations, medicines): how many active services exist and which have no price in force. Needs m19:read. */
  public Map<String,Object> withoutPrice(OperationWorkflow.Actor a){
   a.require("m19:read");
   var s=settings(a);
@@ -57,6 +58,7 @@ public class BillingGaps {
   }
   return Map.of("total",items.size(),"counts",counts,"unread",unread,"items",items);
  }
+ /** Code and name of the active services of one catalogue, read from its own database with the read-only capture login. */
  private Map<String,String> read(ChargeCaptureWorker.Settings s,Catalogue catalogue)throws SQLException{
   Map<String,String> out=new TreeMap<>();
   try(Connection c=worker.source(s,catalogue.pharmacy());PreparedStatement p=c.prepareStatement(catalogue.sql()+" LIMIT "+MOST)){

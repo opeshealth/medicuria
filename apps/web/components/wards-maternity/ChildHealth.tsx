@@ -22,6 +22,7 @@ type Open={form:"dose"|"measure"}|{form:"REACTION"|"ENTERED_IN_ERROR";record:str
 const MEASURES=[["weightKg","kg"],["heightCm","cm"],["headCm","cm"]] as const;
 const BIRTH_CARE:Record<string,[string,string]>={BCG:["BCG","BCG"],POLIO_0:["Polio dose 0","Polio dose 0"],HEPATITIS_B:["Hepatitis B dose","Dose d’hépatite B"]};
 
+/** Vaccines and growth of a child, with the forms to add an entry. */
 export function ChildHealth({patientId,lang}:{patientId:string;lang:L}){
  const id=patientId.toLowerCase(),t=(en:string,fr:string)=>pick(lang,en,fr);
  const who=usePatientIdentities([patientId])[patientId],name=patientLabel(who,lang);

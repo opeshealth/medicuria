@@ -92,6 +92,8 @@ export function DiagnosisWorkbench(){
   return false;
  },[f.patient,f.encounter,t.invalid]);
  useEffect(()=>{if(autoLoad&&uuid.test(f.patient)&&uuid.test(f.encounter)){setAutoLoad(false);void load();}},[autoLoad,f.patient,f.encounter,load]);
+ /** Sends one diagnosis command for the open visit. An answer for a visit that is no longer open is dropped, and a retry of the same content repeats the
+  * same command. */
  const run=async(route:string,body:Record<string,unknown>)=>{
   if(inFlight.current||!loaded||loadedFor!==currentScope)return;
   inFlight.current=true;setBusy(true);setNotice("");const requested=currentScope;

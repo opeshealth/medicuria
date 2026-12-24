@@ -1,3 +1,6 @@
+// Proves that a restore onto the source or onto a machine with data, and a rollback that would lose clinical records, are refused. Needs
+// only the Go tools.
+
 package sedm
 
 import (

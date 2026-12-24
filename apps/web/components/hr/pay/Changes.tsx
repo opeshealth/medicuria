@@ -32,6 +32,7 @@ export function ChangesList({embedded}:{embedded?:boolean}){
  const cmd=useCommand();
  const [dlg,setDlg]=useState<null|"new"|{id:string;version:number}>(null);
  const periodOf=(id?:string)=>{const p=adj.periods.find(x=>x.id===id);return p?runPeriod(p):"—";};
+ /** Decides one pay change of the list at the version read; a refusal carries its note. */
  const decide=(a:Adjustment,approve:boolean,note?:string)=>call("POST",`adjustments/${a.id}/decision`,{body:{expectedVersion:a.version,approve,...(note?{note}:{})}});
  const rows:PayRow[]=adj.items.map(a=>({key:a.id,search:`${a.familyName??""} ${a.staffNumber??""} ${a.reason}`,
   status:{key:a.status,label:enumLabel(lang,"adjst",a.status),tone:requestTone(a.status)},
@@ -104,6 +105,7 @@ export function AccountsList(){
  const cmd=useCommand();
  const [dlg,setDlg]=useState<null|"new"|{id:string;version:number}>(null);
  const sendAccount=useAccountNewSend(list.reload);   // V521 payment method, approved by another person
+ /** Decides one payment account change of the list at the version read; a refusal carries its note. */
  const decide=(a:AccountChange,approve:boolean,note?:string)=>call("POST",`payment-account-changes/${a.id}/decision`,{body:{expectedVersion:a.version,approve,...(note?{note}:{})}});
  const rows:PayRow[]=(list.data?.items??[]).map(a=>({key:a.id,search:`${a.familyName??""} ${a.staffNumber??""}`,
   status:{key:a.status,label:enumLabel(lang,"acct",a.status),tone:requestTone(a.status)},

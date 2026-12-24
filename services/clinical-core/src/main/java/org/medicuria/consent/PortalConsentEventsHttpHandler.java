@@ -43,6 +43,7 @@ public final class PortalConsentEventsHttpHandler {
 
  /** A CARE_TEAM_READ choice parsed from the relay body, or null for a well-formed consent event about another consent. */
  public record Choice(UUID eventId,UUID tenant,UUID facility,UUID patient,boolean given,Instant chosenAt){}
+ /** Reads one event strictly. Null means a consent this service does not use: it is acknowledged as ignored, so the sender does not repeat it. */
  public static Choice parse(Map<String,Object> body){
   if(body==null)throw new IllegalArgumentException("invalid_request");
   String type=str(body.get("eventType"));
@@ -61,6 +62,7 @@ public final class PortalConsentEventsHttpHandler {
   catch(IllegalArgumentException e){throw new IllegalArgumentException("invalid_request");}
  }
 
+ /** Checks the message envelope and the sender's sign-in before the body is read, then stores the event once; a repeat of the same event changes nothing. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

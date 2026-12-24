@@ -1,3 +1,7 @@
+/**
+ * Without the checked identity runtime the sign-in routes answer 503 and set no cookie, and a false one cannot be installed.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {dispatchVerifiedStaffAuthRoute,bindVerifiedStaffRouteRuntime,StaffRouteBootstrapError}

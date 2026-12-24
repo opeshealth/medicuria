@@ -70,6 +70,10 @@ export function carePlanContent(f:{problem:string;goal:string;activities:string;
 
 type PlanDoc={/** The hospital asks for a second person (setting m10.carePlan.secondPerson). */secondPerson:boolean;planId:string;status:string;version:number;latestRevision:number;approvedRevision:number|null;revisions:Json[]};
 
+/**
+ * Care plans of one stay: draft, publish, revise and close. When the hospital asks for a second person, a revision waits for that decision. Every
+ * step carries the plan's version.
+ */
 export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:string;encounterId:string;onChanged?:()=>void}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=CARE_PLAN_TEXT[L];
  const pid=patientId.toLowerCase(),enc=encounterId.toLowerCase();

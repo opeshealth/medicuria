@@ -7,7 +7,10 @@ import java.util.function.Function;
 import javax.crypto.SecretKey;
 import static org.medicuria.longitudinal.ClinicalCaseCore.*;
 
-/** Quarantined JDBC adapter for V020 schema. Production role has NO grants until reviewed deployment. */
+/**
+ * The store of a visit: the encrypted picture, its events, receipts and outbox entries (medicuria_longitudinal_*_quarantine). {@link ClinicalCaseCore}
+ * calls it. All parts of a step are written in one transaction, and the whole chain is checked each time a visit is opened.
+ */
 public final class LongitudinalJdbcPersistence implements Persistence {
  private final DataSource source;
  private final LongitudinalEnvelopeCrypto.KeyResolver keys;
@@ -72,6 +75,10 @@ public final class LongitudinalJdbcPersistence implements Persistence {
    try{return LongitudinalEnvelopeCrypto.seal(new LongitudinalEnvelopeCrypto.Context(scope,s.revision,keyId),bytes,key);}
    finally{Arrays.fill(bytes,(byte)0);}
   }
+  /**
+   * Opens the visit and locks its row until the transaction ends, so two steps on one visit follow each other. Null when there is no such visit. A
+   * picture that does not fit its row is refused.
+   */
   @Override public State loadLocked(){
    if(loadedOnce)throw new IllegalStateException("aggregate already loaded");loadedOnce=true;
    String sql="SELECT revision,key_id,encrypted_snapshot,audit_head FROM medicuria_longitudinal_cases_quarantine "+
@@ -94,6 +101,10 @@ public final class LongitudinalJdbcPersistence implements Persistence {
     }
    }catch(SQLException e){throw new IllegalStateException("scoped case unavailable",e);}
   }
+  /**
+   * Compares every stored event, receipt and outbox entry with the picture. A missing, extra or changed row makes the visit unreadable instead of
+   * showing something wrong.
+   */
   private void verifyLedger(State s){
    String sql="SELECT e.revision,e.command_id,e.action,e.actor_id,e.occurred_at,e.previous_hash,e.state_digest,e.event_hash,"+
     "r.fingerprint,r.event_hash,o.event_hash FROM medicuria_longitudinal_events_quarantine e "+
@@ -120,6 +131,7 @@ public final class LongitudinalJdbcPersistence implements Persistence {
     }
    }catch(SQLException e){throw new SecurityException("clinical evidence unavailable",e);}
   }
+  /** Writes one step: picture, event, receipt, outbox entry and the two worklists. The revision must be exactly one higher than the one that was read. */
   @Override public void saveAtomically(State next,Event event,Receipt receipt){
    if(written||!loadedOnce||loaded==null||next==null||event==null||receipt==null||
       !scope.equals(next.scope)||!scope.equals(loaded.scope)||next.revision!=loaded.revision+1||

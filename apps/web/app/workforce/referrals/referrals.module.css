@@ -1,3 +1,5 @@
+/* Written for referrals, now also used by allergies, diagnoses, beds, encounters, medicines and notifications. Check those screens too before
+   changing a class. */
 .root{max-width:1320px;margin:0;color:var(--text)}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .head h1{font-size:1.75rem;line-height:1.286;margin:9px 0 15px}

@@ -52,6 +52,7 @@ public class Db {
  public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,String role,long allergyHours,long mealWindowMinutes,String zone){
   this(jdbc,json,manager,clock,role,Long.valueOf(allergyHours),Long.valueOf(mealWindowMinutes),FacilityZones.from(System.getenv(),"MEDICURIA_NUTRITION_",zone,clock));
  }
+ /** Refuses to start with any database role other than the restricted runtime role, or with a time limit outside its range. */
  public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock, String role, Long allergyHours, Long mealWindowMinutes, FacilityZones zones){
   if(!"medicuria_nutrition_runtime".equals(role))throw new IllegalStateException("nutrition_db_role_must_be_least_privileged");
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
@@ -63,6 +64,10 @@ public class Db {
  }
  Long settingSeed(String key){return seeds.get(key);}
 
+ /**
+  * Runs work in one transaction limited to the caller's installation and facility by row-level security. A database role that could bypass row-level
+  * security is refused.
+  */
  public <T> T scoped(Actor actor,Supplier<T> op){
   // The zone is read before the transaction, so no database lock waits for M02.
   Optional<ZoneId> outer=ZONE.get();

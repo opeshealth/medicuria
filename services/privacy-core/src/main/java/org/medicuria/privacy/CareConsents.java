@@ -79,6 +79,7 @@ public class CareConsents {
   store.jdbc().queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,32))::text",
    "m32|consent-followup|"+actor.cell()+"|"+actor.facility()+"|"+subject);
  }
+ /** The consent rules in force: the newest version the hospital saved, else the installation defaults. */
  static InForce inForce(PrivacyStore store,Actor actor){
   var rows=store.jdbc().queryForList("SELECT * FROM medicuria_privacy.care_consent_settings WHERE cell_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",
    actor.cell(),actor.facility());
@@ -89,6 +90,7 @@ public class CareConsents {
    ((Number)r.get("case_due_days")).intValue(),((Number)r.get("guardian_under_age")).intValue(),
    ((Number)r.get("version")).longValue(),r.get("changed_by"),r.get("changed_at"));
  }
+ /** The rules as the settings screen shows them, with where they come from and who changed them last. */
  private static Map<String,Object> view(InForce s){
   var out=new LinkedHashMap<String,Object>();
   out.put("required",s.required());out.put("approval",s.approval());out.put("validDays",s.validDays());out.put("emergencyHours",s.emergencyHours());out.put("caseDueDays",s.caseDueDays());out.put("guardianUnderAge",s.guardianUnderAge());out.put("version",s.version());
@@ -210,6 +212,7 @@ public class CareConsents {
   out.put("state","NOT_RECORDED");out.put("allowed",false);
   return out;
  }
+ /** Adds the consent record to the answer. Only a recorded consent counts as allowed. */
  private static Map<String,Object> consent(Map<String,Object> out,String state,Map<String,Object> d){
   out.put("state",state);out.put("allowed","RECORDED".equals(state));out.put("directiveId",d.get("id").toString());
   out.put("givenBy",d.get("given_by"));out.put("recordedBy",d.get("creator_id").toString());

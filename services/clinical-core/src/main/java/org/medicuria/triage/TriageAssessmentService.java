@@ -7,6 +7,7 @@ public final class TriageAssessmentService {
  public TriageCase begin(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
   return TriageMutation.change(a,e,c,q,"triage:assess","ASSESSMENT_BEGIN",d->{d.require(TriageCase.Stage.CALLED);d.requireNotHeld();if(d.paused)throw new IllegalStateException("queue paused");d.stage=TriageCase.Stage.ASSESSING;d.assignee=a.actorId();});
  }
+ /** Adds one measurement to the case. A saved one is never changed; a correction is a new one. */
  public TriageCase recordObservation(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,TriageCase.Observation obs){
   // A repeat triage (reassessment in progress: started, not yet completed) appends its readings the same way, in stages
   // ASSESSED/PRIORITIZED/ASSIGNED. Readings stay append-only: replaces must be null and ids unique, so the signed

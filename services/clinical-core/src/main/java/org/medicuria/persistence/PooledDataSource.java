@@ -44,6 +44,7 @@ public final class PooledDataSource {
   if(raw==null||raw.isBlank())return defaultSize;
   try{return Math.max(1,Math.min(200,Integer.parseInt(raw.trim())));}catch(NumberFormatException e){return defaultSize;}
  }
+ /** One pool with bounded waits. */
  private static DataSource create(String name,String url,Properties connect,int size,int minIdle){
   HikariConfig c=new HikariConfig();
   c.setPoolName(name);

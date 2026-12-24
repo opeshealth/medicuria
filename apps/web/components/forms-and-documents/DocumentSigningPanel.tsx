@@ -1,4 +1,6 @@
 "use client";
+/** Signing and countersigning of a document (M31-S05). The person signs the stored bytes the document service hands over, after reading them here, and
+ * never a text made by the browser. */
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {FileSearch,PenLine} from "lucide-react";
@@ -66,6 +68,7 @@ export function DocumentSigningPanel(){
   if(mine!==epoch.current)return;
   setStored(d);setVerified(digest!==null&&digest===d.contentDigest);
  };
+ /** Opens the stored document for reading before it is signed. For a signed document it opens the amended content, and says so when there is none. */
  const review=async()=>{
   if(!detail)return;
   const mine=epoch.current;setBusy(true);setNotice("");clear();
@@ -80,6 +83,7 @@ export function DocumentSigningPanel(){
   }catch(e){if(mine===epoch.current)setNotice(t.notOpened+failure(e));}
   finally{setBusy(false);}
  };
+ /** Opens the document for the second signature. */
  const reviewCounter=async()=>{
   if(!detail)return;
   const mine=epoch.current;setBusy(true);setNotice("");clear();

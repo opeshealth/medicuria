@@ -1,3 +1,5 @@
+// Proves that any suitable server passes whatever its make, and that an unknown value is not reported as good. Needs only the Go tools.
+
 package sedm
 
 import "testing"

@@ -1,5 +1,9 @@
 package org.medicuria.facility;
 import java.util.*;import java.util.concurrent.*;import java.util.concurrent.atomic.AtomicInteger;
+/**
+ * A facility changes state only by an allowed, approved step on its current revision; it cannot be retired directly.
+ * Plain program with a main method; needs no database.
+ */
 public class FacilityLifecycleTest {
  static int n;static void ok(boolean b,String m){if(!b)throw new AssertionError(m);n++;}
  public static void main(String[] args) throws Exception {

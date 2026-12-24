@@ -10,6 +10,7 @@ import {DeceasedNote} from "../registry/DeathMark";
 import {uuid} from "../../lib/scheduling/client";
 
 type Who={patient:string;name:string|null;age:number|null;sex:string|null};
+/** Name and identity of the patient from the registry; null while unknown or refused. */
 function usePatientIdentity(patient:string):Who|null{
  const [who,setWho]=useState<Who|null>(null);
  useEffect(()=>{
@@ -34,6 +35,7 @@ function usePatientIdentity(patient:string):Who|null{
  return who?.patient===patient?who:null;
 }
 
+/** Who the appointment is for, on top of the form. */
 export function AppointmentPatientBanner({patient,lang,fallbackName,location,action}:{
  patient:string;lang:"en"|"fr";
  /** Name already known from the list, shown while the registry read is pending or when it is refused. */

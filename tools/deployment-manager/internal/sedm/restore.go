@@ -1,3 +1,5 @@
+// Decides whether a restore or a rollback may be planned. It plans only and touches no machine.
+
 package sedm
 
 import (

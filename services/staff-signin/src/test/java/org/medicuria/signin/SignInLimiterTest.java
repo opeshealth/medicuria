@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import org.medicuria.signin.SignInLimiter.State;
 
+/** Wrong tries make the answer slower but never lock the account; an administrator's lock stays. Needs no database. */
 class SignInLimiterTest {
   @Test void wrongTriesNeverLockHoweverMany() {
     State s = State.FRESH;

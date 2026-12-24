@@ -1,4 +1,6 @@
 "use client";
+/** The triage queue and priority names of the emergency workspace. A read without an answer ends as failed, so that staff never wait on a board that no
+ * longer moves. */
 import {notePriorityRight,usePriorityRight} from "../../../../lib/triage/priority-names";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {REFRESH_MS,SOURCES,SOURCE_KEYS,hasRows,mergeDepartment,parseAcuityLabels,readPhase,type AcuityLabel,type Phase,type Read,type SourceKey} from "../../../../lib/dashboards/triage.mjs";

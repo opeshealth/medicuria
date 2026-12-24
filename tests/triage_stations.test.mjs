@@ -1,3 +1,7 @@
+/**
+ * The hospital's list of triage stations: one bad entry rejects the list, and an empty one means not configured.
+ * Needs no database, browser or running service.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {DEFAULT_STATION,parseTriageStations,readTriageStations} from "../apps/web/lib/triage-stations.mjs";

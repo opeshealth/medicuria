@@ -1,3 +1,5 @@
+// File lock and safe directory write on Linux. Only one deployment operation runs at a time; a second one is refused, not queued.
+
 package sedm
 
 import (

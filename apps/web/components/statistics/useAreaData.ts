@@ -34,6 +34,10 @@ const DEADLINE_MS=45000;
 /** What an unanswered read becomes: a failure the screens show with "Try again", never an endless "Loading…". */
 const UNANSWERED:Failure={ok:false,kind:"unavailable",status:0,code:"statistics_unavailable",details:[]};
 
+/**
+ * Reads several areas at once. Each area settles by itself or fails after a time limit, so one slow service does not hold up the page. Answers to an
+ * earlier period are thrown away.
+ */
 export function useAreaData(areas:readonly StatArea[],period:{from:string;to:string}|null,zone?:string|null):AreaData{
  const list=areas.join(",");
  const key=period?list+"|"+period.from+"|"+period.to+"|"+(zone??""):"";

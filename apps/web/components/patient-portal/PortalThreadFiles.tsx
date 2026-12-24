@@ -19,6 +19,7 @@ const UUIDRE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 async function hex(buf:ArrayBuffer){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buf))).map(b=>b.toString(16).padStart(2,"0")).join("");}
 function b64(buf:ArrayBuffer){let s="";const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(s);}
 
+/** Files of one conversation. An upload without an answer is repeated under the same key, so the file is stored once. */
 export function PortalThreadFiles({thread,subject,lang,canAttach,offline}:{thread:string;subject?:string;lang:"en"|"fr";canAttach:boolean;offline?:boolean}){
  const t=T[lang];const id=useId();const input=useRef<HTMLInputElement>(null);const intent=useRef<{sig:string;key:string}|null>(null);
  const [list,setList]=useState<List|null>(null),[problem,setProblem]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);

@@ -18,6 +18,7 @@ const FR:[RegExp,string][]=[[/^lits?\b/i,"bed"],[/service|département/i,"ward"]
 const factIcon=(k:string)=>iconOf(FR.find(([w])=>w.test(k))?.[1]??k);
 export function countRows(s:Sheet):number{return s.sections.reduce((n,x)=>n+x.rows.length,0);}
 
+/** The paper of a list: letterhead, title, table and lines for signatures. */
 export function PrintSheet({sheet,title,lang,model,reference,printedAt,printedBy,landscape,signs,icon:Mark}:{/** The icon of the list, in front of each section. */icon?:LucideIcon;sheet:Sheet;title:string;lang:Lang;model:LetterheadModel;reference:string;printedAt:string;printedBy:string|null;landscape?:boolean;signs?:boolean}){
  const paper=landscape?"a4-landscape":"a4",fr=lang==="fr";
  const cls=(i:number)=>[sheet.cols[i]?.align==="right"?"r":sheet.cols[i]?.align==="center"?"c":"",sheet.cols[i]?.nowrap?"n":""].filter(Boolean).join(" ")||undefined;

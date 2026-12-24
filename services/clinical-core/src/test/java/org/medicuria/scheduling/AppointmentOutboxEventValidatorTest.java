@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.util.*;
+/**
+ * An appointment event needs exactly its technical headers; a patient name or an invalid revision is refused. Plain
+ * program with a main method; needs no database.
+ */
 public class AppointmentOutboxEventValidatorTest{
  public static void main(String[] args){int n=0;UUID u=UUID.randomUUID();Map<String,String> m=AppointmentOutboxHeaders.create(u,UUID.randomUUID(),UUID.randomUUID(),1);AppointmentOutboxEventValidator.require(m);n++;
   for(String key:new String[]{"event_id","tenant_id","facility_id","revision","schema_version"}){

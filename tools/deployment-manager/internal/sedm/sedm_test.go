@@ -1,3 +1,6 @@
+// Proves the core rules of the manager: configuration, plans, lock, approval, signed packages, sign-in and drafts. Needs only the Go
+// tools.
+
 package sedm
 
 import (

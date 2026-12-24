@@ -1,4 +1,6 @@
 "use client";
+/** Screen lock over the whole application, opened by the app shell and by /locked. The PIN goes to the same-origin route
+ * app/api/operations/auth/screen-lock and is checked by the staff sign-in service, never here. Only the right PIN or a sign-out ends it. */
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Lock,LockOpen,LogIn,LogOut,UserRound} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -93,11 +95,14 @@ export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,sessi
   const tick=window.setInterval(()=>setNow(new Date()),15000);
   return()=>window.clearInterval(tick);
  },[]);
+ /** Ends the sign-in from the lock. The cover goes to the sign-in page also when the server does not answer. */
  const signOut=async()=>{
   setBusy(true);
   try{await oneAtATime(()=>fetch(SCREEN_LOCK_ROUTE,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({action:"signout"})}));}catch{/* the cookies expire with the session anyway */}
   onSignedOut();
  };
+ /** Sends the PIN once and empties the field at once, whatever the answer. A refusal never says why. After too many refusals the server ends the sign-in
+  * and only signing in again remains. */
  const submit=async(event:FormEvent)=>{
   event.preventDefault();
   if(busy||ended)return;

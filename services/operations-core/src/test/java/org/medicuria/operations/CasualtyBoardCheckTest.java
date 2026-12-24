@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/**
+ * What the mass casualty board accepts: registration, times with their zone, male or female as the only sexes, and a
+ * replay that asks the same. Needs no database.
+ */
 class CasualtyBoardCheckTest {
  private static final UUID C=UUID.randomUUID();
  @Test void registrationRules(){

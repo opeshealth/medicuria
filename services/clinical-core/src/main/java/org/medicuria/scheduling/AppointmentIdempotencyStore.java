@@ -7,7 +7,10 @@ import java.sql.*;
 import java.util.HexFormat;
 import java.util.UUID;
 
-/** Draft transactional idempotency adapter for quarantined schema; no live database verification. */
+/**
+ * Draft transactional idempotency adapter for quarantined schema; no live database verification.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentIdempotencyStore {
     private AppointmentIdempotencyStore() {}
     public enum Kind { NEW, REPLAY }
@@ -22,12 +25,14 @@ public final class AppointmentIdempotencyStore {
         + "SET state='COMMITTED',result_revision=?,event_id=? "
         + "WHERE tenant_id=? AND facility_id=? AND actor_id=? AND patient_id=? AND key_digest=? "
         + "AND command_digest=? AND appointment_id=? AND state='PENDING'";
+    /** Only the digest of the client's key is stored. */
     public static String keyDigest(String key) {
         AppointmentIdempotencyKey.validate(key);
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
             .digest(("medicuria-idempotency-v1:" + key).getBytes(StandardCharsets.UTF_8))); }
         catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
+    /** Claims the key, or answers with the stored result when the same command was done before. The same key with another command is refused. */
     public static Receipt acquire(Connection c, AppointmentTenantContext scope, UUID appointmentId,
                                   String key, String commandDigest) throws SQLException {
         AppointmentWriteFence.require(c);
@@ -63,6 +68,7 @@ public final class AppointmentIdempotencyStore {
             }
         }
     }
+    /** Stores the result on the claimed key, so a later retry gets this answer. */
     public static void complete(Connection c, AppointmentTenantContext scope, UUID appointmentId,
                                 String key, String commandDigest, long revision, UUID eventId) throws SQLException {
         AppointmentWriteFence.require(c);

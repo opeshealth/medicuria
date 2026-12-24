@@ -1,3 +1,8 @@
+/**
+ * Registering an emergency arrival: an unknown patient is accepted without payment, only known fields are sent, and origin, session and
+ * right are checked first.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

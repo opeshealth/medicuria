@@ -1,3 +1,7 @@
+/**
+ * Check-in by QR code: only the point's token is remembered during sign-in, and a check-in that failed is never shown as done.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

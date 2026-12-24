@@ -67,7 +67,9 @@ public final class M14PeriopService {
  // ---------------------------------------------------------------- anaesthesia assessment
  private static final String ASSESS_COLS="t.assessment_id AS \"assessmentId\",t.asa_class AS \"asaClass\",t.emergency_suffix AS \"emergency\",t.airway,t.last_food_at AS \"lastFoodAt\","+
   "t.planned_anaesthesia AS \"plannedAnaesthesia\",t.blood_reserved AS \"bloodReserved\",t.results_seen AS \"resultsSeen\",t.corrects_assessment_id AS \"correctsId\",t.recorded_by AS \"recordedBy\",t.recorded_at AS \"recordedAt\"";
+ /** The anaesthesia assessments of a case, newest first. */
  public Map<String,Object> assessments(Actor a,UUID caseId){return list(a,caseId,"m14_preop_assessments",ASSESS_COLS,"t.recorded_at DESC,t.assessment_id");}
+ /** Records the assessment before anaesthesia, or a correction of an earlier one. Needs m14:anaesthesia, before or during the procedure. */
  public Map<String,Object> recordAssessment(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:anaesthesia");
   int asa=whole(b.get("asaClass"),"invalid_asa",1,6);boolean emergency=Boolean.TRUE.equals(b.get("emergency"));
@@ -92,7 +94,9 @@ public final class M14PeriopService {
   "t.counted_at_closing AS \"countedAtClosing\",t.corrects_note_id AS \"correctsId\",t.correction_reason AS \"correctionReason\",t.recorded_by AS \"recordedBy\",t.recorded_at AS \"recordedAt\","+
   "(SELECT g.signed_by FROM "+S+"m14_operative_note_signatures g WHERE g.cell_id=t.cell_id AND g.facility_id=t.facility_id AND g.note_id=t.note_id) AS \"signedBy\","+
   "(SELECT g.signed_at FROM "+S+"m14_operative_note_signatures g WHERE g.cell_id=t.cell_id AND g.facility_id=t.facility_id AND g.note_id=t.note_id) AS \"signedAt\"";
+ /** The operation records of a case, newest first. */
  public Map<String,Object> operativeNotes(Actor a,UUID caseId){return list(a,caseId,"m14_operative_notes",NOTE_COLS,"t.recorded_at DESC,t.note_id");}
+ /** Records the operation as the surgeon wrote it, or a correction with its reason. Needs m14:intraop, from the procedure onwards. */
  public Map<String,Object> recordOperativeNote(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:intraop");
   String done=text(b.get("procedureDone"),"invalid_procedure_done",3,500),findings=text(b.get("findings"),"invalid_findings",3,4000);
@@ -113,7 +117,12 @@ public final class M14PeriopService {
  // ---------------------------------------------------------------- medicines and fluids given
  private static final String MED_COLS="t.entry_id AS \"entryId\",t.kind,t.name,t.dose,t.route,t.given_at AS \"givenAt\",t.given_by AS \"givenBy\",t.corrects_entry_id AS \"correctsId\","+
   "t.correction_reason AS \"correctionReason\",t.recorded_by AS \"recordedBy\",t.recorded_at AS \"recordedAt\",t.allergies_checked AS \"allergiesChecked\"";
+ /** The medicines and fluids given in theatre, in the order they were given. */
  public Map<String,Object> medications(Actor a,UUID caseId){return list(a,caseId,"m14_medication_entries",MED_COLS,"t.given_at,t.entry_id");}
+ /**
+  * Records one medicine or fluid given, or a correction with its reason. Needs m14:anaesthesia or m14:recovery. A medicine without the allergy
+  * check is refused while the facility asks for it; a time in the future is refused.
+  */
  public Map<String,Object> recordMedication(Actor a,UUID caseId,Map<String,Object> b){
   if(!a.permissions().contains("m14:recovery"))a.require("m14:anaesthesia");
   String kind=oneOf(b.get("kind"),Set.of("MEDICINE","FLUID"),"invalid_kind"),name=text(b.get("name"),"invalid_name",2,200),dose=text(b.get("dose"),"invalid_dose",1,60);

@@ -1,3 +1,7 @@
+/**
+ * The sign-in page in both languages, with and without the demonstration job list, and when the sign-in service does not answer.
+ * Needs the installed web packages. The Chrome part runs only with MEDICURIA_LOGIN_UI_BROWSER=1.
+ */
 import test from "node:test";
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import {trackedStylesheets} from "./tracked_stylesheets.mjs";

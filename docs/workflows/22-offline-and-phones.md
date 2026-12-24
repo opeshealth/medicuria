@@ -26,7 +26,7 @@ On paper the system cannot check allergies, interactions or doses. Check them by
 1. The staff app opens the pages of the person's job.
 2. A change that can wait is kept on the phone under the name of the person who wrote it, and sent later.
 3. IT sees waiting changes on **Offline and pending changes**, `/workforce/offline/pending-changes-queue`, and decides conflicts on **Sync conflicts**, `/workforce/offline/synchronization-conflict-review`.
-4. Interruptions are listed on `/workforce/offline/reconciliation-history`.
+4. Interruptions are listed on **Service interruptions**, `/workforce/offline/reconciliation-history`.
 
 The patient app shows the patient's own appointments, results, documents and bills.
 

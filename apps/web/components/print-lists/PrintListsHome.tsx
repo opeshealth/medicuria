@@ -9,6 +9,7 @@ import "./print-lists.css";
 const T={en:{title:"Print lists",say:"Every list prints on the hospital's letterhead, with its reference, page numbers and QR code.",find:"Find a list",none:"No list matches."},
  fr:{title:"Listes à imprimer",say:"Chaque liste s’imprime sur le papier à en-tête de l’hôpital, avec sa référence, ses numéros de page et son code QR.",find:"Chercher une liste",none:"Aucune liste ne correspond."}};
 const plain=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+/** All printable lists by group. A list the viewer may not read is not shown. */
 export function PrintListsHome(){
  const [shell]=useShellLanguage(),lang=shell==="fr"?"fr":"en",i=lang==="fr"?1:0,t=T[lang];
  const access=useContext(ViewerAccess),[q,setQ]=useState("");

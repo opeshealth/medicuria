@@ -34,6 +34,7 @@ public class Indicators {
   Map.entry("PAID_AMOUNT",new Basis("FIN-F-P13",Kind.AMOUNT,null)));
  static final Set<String> APPLICATION_KINDS=Set.of("ENROLMENT","SUBSIDY","CONTRIBUTION","GRIEVANCE");
  static final Map<String,String> PROGRAMME=Map.of("MAL-F-P01","MAL","UHC-F-P12","UHC","FIN-F-P13","FIN");
+ /** The right that a page needs for reading, changing or approving. */
  private static String perm(String page,String kind){
   return switch(page){
    case "MAL-F-P01"->kind.equals("read")?Perm.SURVEILLANCE_READ:kind.equals("command")?Perm.SURVEILLANCE_COMMAND:Perm.SURVEILLANCE_APPROVE;
@@ -48,6 +49,7 @@ public class Indicators {
   String denominatorBasis,String denominatorFilter,Integer minCell,String approvalRef,String reason){}
  public record DefinitionDecision(Long expectedVersion,Boolean approve,String reason){}
 
+ /** The definitions of a page. "blockedBy" says why it shows no number: none is active yet. */
  public Map<String,Object> definitions(Actor a,String page){
   oneOf(page,"page","MAL-F-P01","UHC-F-P12","FIN-F-P13");a.require(perm(page,"read"));
   return db.scoped(a,()->{
@@ -95,6 +97,7 @@ public class Indicators {
   d.forEach((k,v)->{if(v!=null)c.put(k,v);});
   return Db.sha(canonical(c));
  }
+ /** Drafts a new version of an indicator. It is not calculated before it is approved. */
  public Reply propose(Actor a,UUID cmd,DefinitionRequest q){
   Map<String,Object> d=shape(q);
   a.require(perm(q.pageId(),"command"));
@@ -147,6 +150,7 @@ public class Indicators {
 
  // ================================================================== FIN-F-P13: M19 expenditure feed
  public record FeedRequest(String reason){}
+ /** The expenditure feeds with their account lines, newest first. */
  public Map<String,Object> feeds(Actor a){
   a.require(Perm.FINANCE_READ);
   return db.scoped(a,()->{

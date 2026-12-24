@@ -116,6 +116,7 @@ def contract_ops(f):
     return sorted(set(ops))
 
 
+# Joins requirements, source, tests, contracts and migrations per module. It reports what is declared; it does not judge acceptance.
 def build():
     files = tracked_files()
     fset = set(files)

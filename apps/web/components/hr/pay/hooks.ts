@@ -1,4 +1,6 @@
 "use client";
+/** Reads shared by the payroll screens (/workforce/hr/payroll): changes of the month, staff choices, the newest runs. Uses the payroll service through lib/hr/client. A
+ * list that is only partly read is a failure, because pay is counted from it. */
 import {useCallback,useEffect,useState} from "react";
 import {allPages} from "../../../lib/hr/all-pages";
 import {call} from "../../../lib/hr/client";

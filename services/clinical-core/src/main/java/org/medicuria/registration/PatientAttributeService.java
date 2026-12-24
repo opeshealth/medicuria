@@ -62,6 +62,7 @@ public final class PatientAttributeService {
  }
  private static PatientIdentityJdbc.Refused no(String c){return new PatientIdentityJdbc.Refused(c);}
  private interface Work<T>{T run(Connection c)throws SQLException;}
+ /** One transaction. Any refusal or failure rolls back, and a database error becomes a stable code, never its text. */
  private <T> T tx(Work<T> w){
   try(Connection c=connections.open()){
    if(c.getAutoCommit()||c.isReadOnly())throw no("unavailable");
@@ -233,6 +234,10 @@ public final class PatientAttributeService {
    return id;
  }
 
+ /**
+  * Retires one attribute with a reason; the sealed row is kept. Needs the attribute write permission.
+  * Writes the event and the outbox row; the same command id answers "replay".
+  */
  public boolean retire(TrustedAccessContext a,UUID command,UUID attribute,String reasonCode,Instant now){
   need(a,WRITE);String why=reason(reasonCode);if(command==null||attribute==null)throw no("invalid_value");
   return tx(c->{
@@ -329,6 +334,7 @@ public final class PatientAttributeService {
   });
  }
 
+ /** The codes a form may offer: the hospital's own rows, plus the standard ones it has neither replaced nor refused. */
  public List<Map<String,Object>> codes(TrustedAccessContext a){
   if(a==null||Set.of(READ,WRITE,CODE_PROPOSE,CODE_DECIDE).stream().noneMatch(a.capabilities()::contains))throw no("permission_denied");
   return tx(c->{
@@ -349,6 +355,7 @@ public final class PatientAttributeService {
    return out;
   });
  }
+ /** Proposes an identifier system or a contact use. It cannot be used before somebody else approves it. */
  public CodeResult propose(TrustedAccessContext a,UUID command,String kind,String code,String labelEn,String labelFr,boolean issuerRequired,String reasonCode,Instant now){
   need(a,CODE_PROPOSE);String why=reason(reasonCode);
   if(command==null||!Set.of("IDENTIFIER_SYSTEM","CONTACT_USE").contains(String.valueOf(kind)))throw no("invalid_value");
@@ -389,6 +396,7 @@ public final class PatientAttributeService {
    return out;
   });
  }
+ /** Approves or rejects a proposed code. The proposer may not decide. */
  public CodeResult decide(TrustedAccessContext a,UUID command,UUID codeId,boolean approve,String reasonCode,Instant now){
   need(a,CODE_DECIDE);String why=reason(reasonCode);if(command==null||codeId==null)throw no("invalid_value");
   return tx(c->{
@@ -402,6 +410,7 @@ public final class PatientAttributeService {
    return new CodeResult(codeId,next,false);
   });
  }
+ /** Retires an active code. The person who approved it may not retire it. */
  public CodeResult retireCode(TrustedAccessContext a,UUID command,UUID codeId,String reasonCode,Instant now){
   need(a,CODE_DECIDE);String why=reason(reasonCode);if(command==null||codeId==null)throw no("invalid_value");
   return tx(c->{
@@ -442,11 +451,16 @@ public final class PatientAttributeService {
  }
  /** Shared gate of every search mode: capability, configuration, per-actor rate limit and the append-only audit with the returned ids. */
  private interface SearchBody{List<Map<String,Object>> run(Connection c,List<UUID> ids)throws SQLException;}
+ /**
+  * The shared frame of every search: permission, readiness and rate limit, then the search, and always one audit row.
+  * A refused search is audited too, so the refusal is raised only after the commit.
+  */
  private List<Map<String,Object>> searched(TrustedAccessContext a,Instant now,SearchBody body){
   if(a==null)throw no("permission_denied");
   boolean cap=a.capabilities().contains(SEARCH),ready=PatientAttributeKeys.usable(keys)&&(fixedLimit==null||fixedLimit>0);
   String[] refusal={null};List<UUID> ids=new ArrayList<>();
   List<Map<String,Object>> out=tx(c->{
+   // One search at a time per person, so parallel requests cannot pass the rate limit together.
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){bind(s,a.tenantId()+"|"+a.facilityId()+"|"+a.actorId());s.execute();}
    if(!cap){audit(c,a,"DENIED",List.of(),now);refusal[0]="permission_denied";return List.of();}
    if(!ready){audit(c,a,"NOT_CONFIGURED",List.of(),now);refusal[0]="search_not_configured";return List.of();}

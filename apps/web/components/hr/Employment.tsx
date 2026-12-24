@@ -88,6 +88,7 @@ function Inner(){
  const accessFailure=recordFailure??expired;
  const denied=!!accessFailure;
  const accountHistory=acctChanges.phase==="ready"?acctChanges.data?.items.filter((item:any)=>item.staffId===staffId)??[]:[];
+ /** Empties all forms and renews all keys when another person is opened, so nothing typed for one person is sent for another. */
  function clearDrafts(){
   const fresh=emptyDrafts();
   original.current=fresh;
@@ -95,6 +96,7 @@ function Inner(){
   setRej(null);setRejNote("");setSwitchTo(null);
   key.current=newKey();contractKey.current=newKey();accountKey.current=newKey();decisionKeys.current.clear();
  }
+ /** Each edit renews the key of its own form: changed content is a new command, a retry the same one. */
  function editChange(next:typeof ch){key.current=newKey();setCh(next);}
  function editContract(next:typeof ct){contractKey.current=newKey();setCt(next);}
  function editAccount(next:typeof acct){accountKey.current=newKey();setAcct(next);}
@@ -135,6 +137,7 @@ function Inner(){
   if(accessFailure)setFailure(accessFailure);
  },[denied]);
 
+ /** Sends a decision with a key kept for this route and content, so a retry decides once. */
  async function decision(route:string,body:Record<string,unknown>){
   const identity=JSON.stringify([route,body]);
   activeDecision.current=identity;

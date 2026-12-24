@@ -1,3 +1,6 @@
+// Commands about backups, restore, rollback and certificates. They read and plan only and change nothing on a server.
+// A command that is not connected yet says so and says what is missing; it never does nothing in silence.
+
 package cli
 
 import (

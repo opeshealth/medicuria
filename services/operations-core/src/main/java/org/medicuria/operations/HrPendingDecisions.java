@@ -62,6 +62,7 @@ public class HrPendingDecisions {
   }catch(Exception e){return false;}
  }
 
+ /** The HR items waiting for the owner of this token. Empty when HR could not be read, which is not the same as an empty list. */
  public Optional<List<Map<String,Object>>> pending(String hrToken){
   return read("/api/v1/hr/pending-decisions",hrToken).map(items->{
    List<Map<String,Object>> out=new ArrayList<>();

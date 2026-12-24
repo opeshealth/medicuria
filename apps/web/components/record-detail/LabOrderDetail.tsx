@@ -34,6 +34,7 @@ const NEXT:Record<string,{screen:LabTask;label:"doCollect"|"doReceive"|"doEnter"
 };
 const lab=(route:string)=>"/api/lab/proxy/"+route;
 
+/** One laboratory order with samples, results and reports. Each part says for itself when it could not be read. */
 export function LabOrderDetail({orderId}:{orderId:string}){
  const {lang}=useDetailText();
  const t=LAB_TEXT[lang],x=TEXT[lang];

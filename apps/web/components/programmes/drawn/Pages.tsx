@@ -10,7 +10,7 @@ import {pick,showValue,stepsFor,type Lang} from "../../../lib/programmes/drawn/l
 import {canSetUp,hrefOf,menuOf,roleLabel,type RoleId} from "../../../lib/programmes/drawn/routes.ts";
 import {W} from "../../../lib/programmes/drawn/words";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
-import {showDate,showTime} from "../../../lib/facility-profile";
+import {showDate,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {iconOf} from "./icons";
@@ -29,7 +29,7 @@ const useLang=():Lang=>{const [l]=useShellLanguage();return l==="fr"?"fr":"en";}
 type Todo={id:string;item:Item};
 
 export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:string|null}){
- const lang=useLang(),w=W[lang];
+ const lang=useLang(),w=W[lang],zone=useFacilityProfile().timeZone??null;
  const SPEC=useSpec(),mayFollowUp=useMayRead("programmeFollowUp");
  const mine=menuOf(role),wired=mine.filter(id=>connectorOf(id));
  const {all,reload}=useMultiRead(wired);
@@ -51,7 +51,7 @@ export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:stri
   {/* The drawing has no visible page title: the one h1 names the page "My work", as on the other drawn homes. */}
   <h1 id="my-work" className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
   <div className="hero">
-   <div className="greet"><span>{w.welcome}</span><b>{user||roleLabel(role,lang)}</b><span>{roleLabel(role,lang)} · {showDate(new Date(),lang)}</span></div>
+   <div className="greet"><span>{w.welcome}</span><b>{user||roleLabel(role,lang)}</b><span>{roleLabel(role,lang)} · {showDate(new Date(),lang,zone)}</span></div>
    <Link className="button-primary b" href={first?hrefOf(first.id,first.item.id):hrefOf(start)}><Play aria-hidden="true"/><span>{first?w.next:label(start)}</span></Link>
    {quick.map(id=>{const I=iconOf(SPEC.screens[id].icon);return <Link key={id} className="button-secondary b" href={hrefOf(id)}><I aria-hidden="true"/><span>{label(id)}</span></Link>;})}
   </div>

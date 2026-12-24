@@ -1,3 +1,8 @@
+/**
+ * The mortuary screens: register fields, two-person checks and a sample record in both languages; no route to issue or sign from the
+ * browser.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

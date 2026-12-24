@@ -1,5 +1,9 @@
 package org.medicuria.reliability;
 import java.util.*;
+/**
+ * Events are applied in order for each consumer; duplicates are ignored and a gap asks for a replay. Plain program with
+ * a main method; needs no database.
+ */
 public final class InboxSequenceGuardTest{
  static int n=0;static void ok(boolean yes){if(!yes)throw new AssertionError("Inbox "+n);n++;}
  public static void main(String[] args){var s=new InboxSequenceGuard();var tenant=UUID.randomUUID();var aggregate=UUID.randomUUID();

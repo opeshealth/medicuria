@@ -5,7 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-/** P07-B0132: Broker topic, partition, consumer group and trusted principal route binding. Pure fail-closed policy only; caller supplies trusted context and transactional state. */
+/**
+ * Broker topic, partition, consumer group and trusted principal route binding. A pure check for reading events from a message broker: it throws when
+ * anything is missing or wrong, and the caller supplies trusted facts and the transaction. No broker is connected: only the unit test of this class
+ * calls it.
+ */
 public final class InboxBrokerRouteFence {
  private InboxBrokerRouteFence(){}
  private static void require(boolean condition){if(!condition)throw new SecurityException("clinical event unavailable");}

@@ -20,6 +20,7 @@ public final class StatisticsReport{
  /** Inclusive local dates in {@code zone}; the instants are the half-open range [from 00:00, (to+1 day) 00:00). */
  public record Period(LocalDate from,LocalDate to,String zone,Instant start,Instant end){}
 
+ /** The report period in the given time zone, UTC when none is given. The last day counts in full, and a period is at most 366 days. */
  public static Period period(String from,String to,String zone){
   String name=zone==null||zone.isBlank()?"UTC":zone.strip();
   if(!ZoneId.getAvailableZoneIds().contains(name))throw new Refused("invalid_zone",400);
@@ -54,6 +55,7 @@ public final class StatisticsReport{
   if(text==null||text.isBlank())throw new IllegalArgumentException("statistics_label_required");
   return text;
  }
+ /** Declares an indicator with its labels. A wrong unit or a repeated key is a programming error and stops the report. */
  public StatisticsReport indicator(String key,String en,String fr,String unit,String counts){
   if(!UNITS.contains(unit)||!COUNTS.contains(counts))throw new IllegalArgumentException("statistics_unit:"+key);
   Map<String,Object> m=new LinkedHashMap<>();
@@ -61,6 +63,7 @@ public final class StatisticsReport{
   if(indicators.putIfAbsent(key,m)!=null)throw new IllegalArgumentException("statistics_duplicate_indicator:"+key);
   return this;
  }
+ /** Adds one figure. Only declared indicators and known breakdowns are accepted, so a report never carries a figure without a label. */
  private void row(String indicator,Map<String,String> breakdown,String value,String numerator,String denominator,String status){
   if(!indicators.containsKey(indicator))throw new IllegalArgumentException("statistics_unknown_indicator:"+indicator);
   Map<String,String> b=new TreeMap<>();

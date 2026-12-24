@@ -43,6 +43,10 @@ final class M36BedsideVerification implements BedsideVerificationPort {
  @Override public Verdict verify(TrustedAccessContext a,UUID doseId,UUID patientId,String attestationRef,Coded medication){return Verdict.UNKNOWN;}
  @Override public Verdict verify(TrustedAccessContext a,DoseOrder order,String attestationRef){return attest(a,order,attestationRef).verdict();}
  private static final Attestation UNKNOWN=new Attestation(Verdict.UNKNOWN,null);
+ /**
+  * Accepts only a recent scan from an active device whose link to a patient was checked by a second person. Then it compares first the patient, then the
+  * product code. Any doubt or outage is UNKNOWN, never a match.
+  */
  @Override public Attestation attest(TrustedAccessContext a,DoseOrder order,String attestationRef){return attest(a,order,attestationRef,null);}
  @Override public Attestation attest(TrustedAccessContext a,DoseOrder order,String attestationRef,Duration facilityAge){
   Duration maxAge=facilityAge==null?this.maxAge:facilityAge;

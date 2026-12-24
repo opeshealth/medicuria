@@ -1,3 +1,8 @@
+/**
+ * The patient and visit handed from the queue to the consultation: read once, only for a short time, only by the same person, never kept
+ * in the browser.
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -1,3 +1,8 @@
+/**
+ * The patient card of the consultation: QR code and number carry only the patient reference, the phone number is partly hidden, and the
+ * blood group is shown only from verified groupings.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import {rememberPatientNumbers} from "../apps/web/lib/registry/patient-number.mjs";
 import assert from "node:assert/strict";

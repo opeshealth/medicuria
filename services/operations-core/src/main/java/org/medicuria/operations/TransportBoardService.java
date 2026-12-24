@@ -14,8 +14,10 @@ public final class TransportBoardService {
  private final OperationsStore store;private final JdbcTemplate jdbc;
  private final GpsProviderAdapter gps=GpsProviderAdapter.unconfigured();
  public TransportBoardService(OperationsStore store,JdbcTemplate jdbc){this.store=store;this.jdbc=jdbc;}
+ /** Whether a GPS provider is connected. */
  public String gpsProviderStatus(){return gps.status().name();}
 
+ /** The trips under way, oldest assignment first, with the driver's answer. Needs m25:read. */
  public List<Map<String,Object>> activeTrips(OperationWorkflow.Actor a,int limit){
   a.require("m25:read");
   if(limit<1||limit>100)throw new WorkflowViolation("invalid_limit");

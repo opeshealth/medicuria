@@ -1,3 +1,5 @@
+// Observation policies, readings held back for checking, critical limits and alerts.
+// Types only: the code and the reasons are in observation-governance.mjs; a change there is made here too.
 type Opt={env?:Record<string,string|undefined>;fetcher?:typeof fetch};
 export const POLICY_KINDS:readonly string[];
 export const POLICY_ACTIONS:Readonly<Record<string,{cap:string;optional:string[];required:string[]}>>;

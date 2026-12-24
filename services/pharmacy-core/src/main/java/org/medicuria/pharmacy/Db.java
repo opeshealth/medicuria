@@ -60,12 +60,17 @@ public class Db {
   return LocalDate.ofInstant(clock.instant(),z.orElseThrow(()->new Violation("facility_zone_not_configured")));
  }
 
+ /**
+  * Runs op in one transaction limited to the actor's hospital. Refused while the module is off. The time zone is read before the transaction opens,
+  * because that may be a network call.
+  */
  public <T> T scoped(Actor actor,Supplier<T> op){
   gate.require();
   Optional<ZoneId> outer=current.get();
   current.set(outer!=null?outer:zones.read(actor.cell(),actor.facility()));
   try{return inScope(actor,op);}finally{if(outer==null)current.remove();}
  }
+ /** Checks the database login and sets the scope for this transaction only, then runs op. A login that could bypass the row rules is refused. */
  private <T> T inScope(Actor actor,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(t->{
    // One round trip: the role check and the transaction-local scope together (they were 4 separate queries per transaction).
@@ -153,6 +158,7 @@ public class Db {
   if(r.size()>10_000)throw new Violation("list_too_long");
   return r;
  }
+ /** Exactly one row, or not_found. A row that the row rules hide counts as not found. */
  public Map<String,Object> one(String sql,Object...args){
   List<Map<String,Object>> r=rows(sql,args);
   if(r.size()!=1)throw new Violation("not_found");

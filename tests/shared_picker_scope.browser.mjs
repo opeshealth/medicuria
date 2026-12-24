@@ -1,3 +1,8 @@
+/**
+ * Choosing a patient and visit, in a real browser with slow and failing answers: details of the previous patient never show under the new
+ * one.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp, readFile, writeFile, rm} from "node:fs/promises";

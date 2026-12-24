@@ -108,6 +108,7 @@ function Outcomes({c}:{c:Ctx}){
  const [kase,setKase]=useState("");
  return <><section className={styles.panel}><CasePick c={c} value={kase} set={id=>setKase(id)}/></section>{kase&&<CaseOutcome key={kase} c={c} id={kase}/>}</>;
 }
+/** Outcomes of a malaria case, and the form to add one. */
 function CaseOutcome({c,id}:{c:Ctx;id:string}){
  const {r,reload}=useData<{items:Row[];current:Row}>(`mal/cases/${id}/outcomes`);
  const [f,setF]=useState<Record<string,string>>({outcome:"UNKNOWN",attribution:"UNKNOWN"});const cmd=useCommand(c,reload);
@@ -173,6 +174,7 @@ function Commodities({c}:{c:Ctx}){
      ["expiredOnHand","Expired on hand","Périmé en stock"],["storesUsable","Stores usable","Utilisable magasins"],["storesReorderPoint","Reorder point","Seuil de réapprovisionnement"]]}/>}
    <p><button type="button" className="button-primary" onClick={reload}><RefreshCw aria-hidden="true"/>{L(c,"Read again","Relire")}</button></p></>}</Loaded></section>;
 }
+/** The malaria pages. Where triage, laboratory or pharmacy already own the work, the page links to their screen. */
 export const MAL_CARE:Record<Exclude<MalSlug,"cases"|"case-review"|"report">,(p:{c:Ctx})=>ReactNode>={
  dashboard:Overview,
  screening:({c})=><><OwnerScreens c={c} ids={["M03-S03","M05-S03"]}/><CareLinks c={c} page="MAL-F-P02" kinds={["TRIAGE","DIAGNOSIS"]}/></>,

@@ -1,3 +1,8 @@
+/**
+ * The pharmacy routes and screens: module switch first, a token of its own for the service, exactly the documented addresses, both
+ * languages.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

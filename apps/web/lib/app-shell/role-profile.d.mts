@@ -1,3 +1,5 @@
+// Which menu the signed-in person sees, worked out from checked token claims.
+// Types only: the code and the reasons are in role-profile.mjs; a change there is made here too.
 export function profileFromRoleClaims(claims:unknown):string|null;
 export function profileFromPersona(claims:unknown):string|null;
 export function profileFromClaims(claims:unknown):string|null;

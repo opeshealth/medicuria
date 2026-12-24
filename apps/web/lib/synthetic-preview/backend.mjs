@@ -2037,6 +2037,7 @@ function handlePortal(path, url, method, parsedBody) {
   return jsonRes({items: []});
 }
 
+/** Demo only: answers a call to a backend service with invented data. Null means that the address is not one of the demo's. */
 export async function handleSyntheticFetch(input, init = {}) {
   const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url;
   if (!rawUrl || typeof rawUrl !== "string") return null;

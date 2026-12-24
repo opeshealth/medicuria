@@ -1,3 +1,7 @@
+/**
+ * The incident proxy: assigning and closing one incident reach the service, and nothing else beside them.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {policy,upstreamRoute,validSegments} from "./proxy-policy.ts";

@@ -67,6 +67,8 @@ function CivilForm({lang,death,label,onEdit,onSaved}:{lang:Lang;death:Registered
  const [form,setForm]=useState({declaredOn:c?.declaredOn??"",actNumber:c?.actNumber??"",registryOffice:c?.registryOffice??"",codeDirect:c?.codeDirect??"",codeDueTo:c?.codeDueTo??"",codeUnderlying:c?.codeUnderlying??""});
  const [busy,setBusy]=useState(false),[said,setSaid]=useState<{text:string;ok:boolean}|null>(null),intent=useRef<{key:string;id:string}|null>(null);
  const field=(k:keyof typeof form,word:string,props:React.InputHTMLAttributes<HTMLInputElement>)=><label>{word}<input {...props} value={form[k]} autoComplete="off" onChange={e=>{const v=e.target.value;setForm(f=>({...f,[k]:v}));setSaid(null);onEdit();}}/></label>;
+ /** Writes down the declaration at the civil registry and the cause codes for one death. The signed certificate itself is not changed; the revision read
+  * is sent. */
  const save=async()=>{
   if(busy)return;
   const built=civilBody(form,c?.revision??0);

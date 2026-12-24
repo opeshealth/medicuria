@@ -32,6 +32,7 @@ public class ProgrammeStatistics {
   a.require(Perm.STATISTICS_READ);
   return Db.m("areas",AREAS);
  }
+ /** The programme figures of a period: totals only, no patient. Needs STATISTICS_READ. */
  public Map<String,Object> area(Actor a,String area,String from,String to,String zone){
   a.require(Perm.STATISTICS_READ);
   if(!AREAS.contains(area))throw new StatisticsReport.Refused("unknown_area",404);
@@ -92,6 +93,7 @@ public class ProgrammeStatistics {
   return r;
  }
 
+ /** Counts the figures from the surveillance and report tables of this hospital. */
  private void fill(Actor a,StatisticsReport r,StatisticsReport.Period p,Instant cutoff){
   Timestamp start=Timestamp.from(p.start()),end=Timestamp.from(p.end()),now=Timestamp.from(cutoff);
   var jdbc=db.jdbc;

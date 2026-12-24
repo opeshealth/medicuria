@@ -1,3 +1,5 @@
+# The record of merged work items is complete, names its evidence files and claims no certification. Reads registers only.
+# Needs no database, browser or running service.
 from pathlib import Path
 import json
 root=Path(__file__).resolve().parents[1]

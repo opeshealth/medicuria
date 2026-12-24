@@ -66,6 +66,7 @@ function ApprovalNote({ lang }: { lang: Locale }) {
   );
 }
 
+/** Measurements of a specialty, put into the text as a summary. */
 function MeasurementTool({ setKey, stage, lang, disabled, onInsertSummary }: { setKey: string; stage: Stage; lang: Locale; disabled?: boolean; onInsertSummary: SpecialtyClinicalPanelProps["onInsertSummary"] }) {
   const t = T[lang];
   const set = MEASUREMENT_SETS[setKey];
@@ -115,6 +116,7 @@ function MeasurementTool({ setKey, stage, lang, disabled, onInsertSummary }: { s
 
 type Row = { id: number; category: string; finding: string; status: FindingStatus | ""; note: string };
 
+/** Findings as rows, put into the text as a summary. */
 function StructuredClinicalBuilder({ lang, disabled, onInsertSummary }: { lang: Locale; disabled?: boolean; onInsertSummary: SpecialtyClinicalPanelProps["onInsertSummary"] }) {
   const t = T[lang];
   const [rows, setRows] = useState<Row[]>([{ id: 1, category: "", finding: "", status: "", note: "" }]);

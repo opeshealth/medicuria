@@ -1,3 +1,5 @@
+# The check of the triage receipts migration: each protection removed from the SQL text makes it fail.
+# Needs no database, browser or running service.
 import unittest,tempfile,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))

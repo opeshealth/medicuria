@@ -79,6 +79,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  private static String quote(String s){return TriageReadHttpHandler.quoteJson(s);}
  private static String text(String s){return s==null?"null":quote(s);}
  private static String nullable(UUID u){return u==null?"null":quote(u.toString());}
+ /** One row as JSON. The live payment answer, when there is one, wins over the state saved on the case. */
  private static String render(Item i){
   var s=i.summary();
   return "{\"patientId\":"+quote(i.patient().toString())+",\"caseId\":"+quote(s.id().toString())+",\"stage\":"+quote(s.stage().name())+",\"revision\":"+s.revision()+",\"station\":"+nullable(s.station())+
@@ -89,6 +90,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    ",\"signedAt\":"+text(s.signedAt()==null?null:s.signedAt().toString())+",\"visitReason\":"+text(s.visitReason())+
    (i.standing()==null?"":",\"standing\":"+i.standing())+"}";
  }
+ /** Builds the answer patient by patient, each under its own evidence. Reaching a bound sets "truncated". */
  private String build(TrustedAccessContext actor,TriageAuthenticatedReadGateway.View kind,UUID station,Instant after,Instant now){
    var patients=new TreeSet<>(actor.permittedPatientIds());
    boolean truncated=false;
@@ -202,6 +204,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
   if(k.gen()==TriageJdbcPersistence.writes())return true;
   return age<SETTLE_NANOS&&!ownWriteSince(k,reader);
  }
+ /** One request: route, headers, bearer, view and filters, then the queue. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

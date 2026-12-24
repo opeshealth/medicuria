@@ -60,6 +60,7 @@ public class PayRegisters {
     "FROM medicuria_hr.bank_file_layouts"+w+" ORDER BY lower(bank_name),created_at DESC LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
+ /** One bank file layout with its history from the audit trail. */
  public Map<String,Object> getLayout(Actor a,UUID id){
   a.require(Perm.PAYROLL_READ);
   return db.scoped(a,()->{
@@ -73,6 +74,10 @@ public class PayRegisters {
   if(r.isEmpty())throw new Violation("not_found");
   return new LinkedHashMap<>(r.getFirst());
  }
+ /**
+  * Proposes the column order of a bank's payment file. One live layout per bank. Whether it must be tested with the bank first is a setting, stamped
+  * on the row.
+  */
  public Reply proposeLayout(Actor a,UUID cmd,LayoutRequest r){
   a.require(Perm.PAYROLL_PREPARE);
   if(r==null||r.bankName()==null||r.bankName().strip().length()<2||r.bankName().strip().length()>80)throw new Violation("invalid_field",List.of("bankName"));
@@ -109,6 +114,7 @@ public class PayRegisters {
    return new Reply(200,layout(id));
   });
  }
+ /** Takes a layout out of use with a reason. The row stays. */
  public Reply retireLayout(Actor a,UUID cmd,UUID id,RetireRequest r){
   a.require(Perm.PAYROLL_APPROVE);
   if(r==null)throw new Violation("malformed_request");
@@ -183,6 +189,7 @@ public class PayRegisters {
     "FROM medicuria_hr.pay_grades"+w+" ORDER BY code,created_at DESC LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
+ /** A grade with the salary of each step and its earlier versions. */
  public Map<String,Object> getGrade(Actor a,UUID id){
   a.require(Perm.PAYROLL_READ);
   return db.scoped(a,()->{
@@ -203,6 +210,7 @@ public class PayRegisters {
   if(r.isEmpty())throw new Violation("not_found");
   return new LinkedHashMap<>(r.getFirst());
  }
+ /** Proposes a new salary grade. Refused while the code has a waiting or approved grade: that one is changed by a new version. */
  public Reply proposeGrade(Actor a,UUID cmd,GradeRequest r){
   a.require(Perm.PAYROLL_PREPARE);
   if(r==null||r.code()==null||!r.code().matches("[A-Z0-9_-]{1,16}"))throw new Violation("invalid_field",List.of("code"));
@@ -231,6 +239,7 @@ public class PayRegisters {
    return insertGrade(a,cmd,(String)g.get("code"),(String)g.get("nameEn"),(String)g.get("nameFr"),base,step,id,why);
   });
  }
+ /** Writes a proposed grade, new or replacing another. The highest step is the hospital's setting at this moment. */
  private Reply insertGrade(Actor a,UUID cmd,String code,String en,String fr,BigDecimal base,BigDecimal step,UUID supersedes,String why){
   int maxStep=(int)FacilitySettings.number(FacilitySettings.current(db),"pay_grade_max_step");
   UUID id=UUID.randomUUID();
@@ -240,6 +249,10 @@ public class PayRegisters {
    m("code",code,"baseAmount",base.toPlainString(),"stepAmount",step.toPlainString(),"maxStep",maxStep,"supersedes",supersedes==null?"":supersedes.toString()));
   return new Reply(201,grade(id));
  }
+ /**
+  * Another person decides. Approval supersedes the earlier version in the same transaction, and is refused when that version is no longer the
+  * current one.
+  */
  public Reply decideGrade(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.PAYROLL_APPROVE);
   if(d==null)throw new Violation("malformed_request");
@@ -285,6 +298,7 @@ public class PayRegisters {
    return m("current",current,"proposed",open,"items",all);
   });
  }
+ /** Proposes a grade and step for a person. Refused for oneself, for somebody who has left and while another proposal waits. */
  public Reply proposeGradeAssignment(Actor a,UUID cmd,UUID staffId,GradeAssignmentRequest r){
   a.require(Perm.PAYROLL_PREPARE);
   if(r==null||r.gradeId()==null)throw new Violation("invalid_field",List.of("gradeId"));
@@ -309,6 +323,7 @@ public class PayRegisters {
    return new Reply(201,assignment(id));
   });
  }
+ /** Decided by neither the proposer nor the person concerned. Refused when the person's grade changed since the proposal. */
  public Reply decideGradeAssignment(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.PAYROLL_APPROVE);
   if(d==null)throw new Violation("malformed_request");

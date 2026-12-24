@@ -1,3 +1,8 @@
+/**
+ * The security audit of sign-ins stores a keyed mark instead of the person and never a token or patient data. Without its key or the
+ * database it refuses.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";

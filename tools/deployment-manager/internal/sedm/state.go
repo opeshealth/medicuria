@@ -1,3 +1,7 @@
+// Saved installation operations: their plan, steps and history. This is the only place that runs an installation.
+// Each save is atomic and chained by fingerprint. A change needs an independent approval, and one with an unknown outcome is never
+// repeated by itself.
+
 package sedm
 
 import (
@@ -55,6 +59,7 @@ type Operation struct {
 
 type Store struct{ Directory string }
 
+// NewStore opens the private state folder. It refuses a folder with other files in it instead of changing that folder's permissions.
 func NewStore(path string) (*Store, error) {
 	path, err := filepath.Abs(path)
 	if err != nil {
@@ -105,6 +110,7 @@ func identifier() string {
 	return hex.EncodeToString(data)
 }
 
+// Load reads one operation and refuses it when its audit chain, its plan or its last state was changed outside this program.
 func (s *Store) Load(id string) (Operation, error) {
 	var op Operation
 	if len(id) != 32 {
@@ -148,6 +154,7 @@ func (s *Store) Load(id string) (Operation, error) {
 
 func digestState(op Operation) string { op.Audit = nil; return Fingerprint(op) }
 
+// digestPlan covers what an approval is given for: the configuration, the actor and the steps, not their progress.
 func digestPlan(op Operation) string {
 	type plannedStep struct {
 		ID, Action string
@@ -164,6 +171,7 @@ func digestPlan(op Operation) string {
 	}{op.ID, op.Kind, op.Fingerprint, op.Actor, steps})
 }
 
+// save adds an audit entry and replaces the file in one step, so that a crash leaves either the old state or the new one.
 func (s *Store) save(op *Operation, actor, event string) error {
 	op.UpdatedAt = time.Now().UTC()
 	previous := ""
@@ -221,6 +229,7 @@ func (s *Store) List() ([]Operation, error) {
 	return operations, nil
 }
 
+// Plan validates the configuration and stores the fixed steps of an installation. It changes nothing on the server.
 func (s *Store) Plan(config Deployment, kind, actor string) (Operation, error) {
 	var op Operation
 	if err := config.Validate(); err != nil {
@@ -267,6 +276,8 @@ func (r ProcessRunner) Run(ctx context.Context, binary string, arguments []strin
 	return nil
 }
 
+// Execute runs the open steps of an approved operation from a private copy of the verified release. The approval is checked again before
+// the step that changes the server. When that step ends in doubt, the operation waits for a person and is never repeated by itself.
 func (s *Store) Execute(ctx context.Context, id, actor, root string, authorize bool, runner Runner) (Operation, error) {
 	unlock, err := lock(filepath.Join(s.Directory, ".lock"))
 	if err != nil {
@@ -438,6 +449,8 @@ func (s *Store) Resolve(id, actor, finding string) (Operation, error) {
 	return op, err
 }
 
+// executeStep runs one listed step. The approved values file is checked again each time, because it could have changed since the last
+// step.
 func executeStep(ctx context.Context, root, trustKey string, d Deployment, action string, runner Runner) error {
 	chart, err := Within(root, "deploy/production/chart/medicuria")
 	if err != nil {
@@ -479,6 +492,7 @@ func executeStep(ctx context.Context, root, trustKey string, d Deployment, actio
 	}
 }
 
+// verifyInstallation proves that the release, the chosen values and every chart file are covered by the trusted signature.
 func verifyInstallation(root, trustKey string, d Deployment) error {
 	resolvedRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {

@@ -138,6 +138,7 @@ export function NotificationBell({
  const wrapRef = useRef<HTMLDivElement>(null);
  const btnRef = useRef<HTMLButtonElement>(null);
 
+ /** Reads this person's inbox. A failed or refused read says so; it is never shown as "no notices". */
  const load = useCallback(async () => {
   if (!canRead) {
    setProblem(t.notForJob);
@@ -245,6 +246,8 @@ export function NotificationBell({
 
  // One Idempotency-Key per notification until the service answers definitely, so a retry after a lost answer is a replay.
  const ackKeys = useRef(new Map<string, string>());
+ /** Acknowledges one notice at the service. The key of a notice is kept until the service gives a definite answer, so a retry after a lost reply is the
+  * same command. */
  const ackRemote = async (id: string): Promise<boolean> => {
   if (!id) return false;
   let key = ackKeys.current.get(id);

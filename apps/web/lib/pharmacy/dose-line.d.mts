@@ -1,3 +1,5 @@
+// What the medicine label says: dose, way, how often, how long.
+// Types only: the code and the reasons are in dose-line.mjs; a change there is made here too.
 type Lang="en"|"fr";
 export type DoseParts={dose:string;route:string;frequency:string;duration:string;indication:string;weight:string};
 export function doseParts(rx:unknown,lang:Lang):DoseParts;

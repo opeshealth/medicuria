@@ -13,7 +13,7 @@ import {EXPIRY_FALLBACK_DAYS,isConnected,loadActivity,loadExpiring,loadStaffPage
 import {useFacilityNumber} from "../../../lib/settings/use-facility-codes";
 import {DwCard,DwChips,DwEmpty,DwHead,DwKv,DwTable,DwWho} from "../dw/Dw";
 import {activityLine,type Activity} from "../../../lib/hr/people/activity";
-import {homeTime,facilityToday} from "../../../lib/facility-profile";
+import {homeTime,facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
 import {M24} from "../ui";
 import {Bars,Btn,Kpi,Kpis,NotConnected,Pill,Timeline} from "./blocks";
 import {createSpec} from "./forms";
@@ -68,7 +68,7 @@ export function WorkHome(){
  const p=usePeople();const {t,lang,role,caps}=p;
  const router=useRouter();
  const w=useWaiting(role,caps.phase!=="loading");
- const org=useOrg();
+ const org=useOrg(),zone=useFacilityProfile().timeZone??null;
  const [me,setMe]=useState<{name?:string}|null>(null);
  const [staff,setStaff]=useState<{rows:StaffRow[];total:number}|null>(null);
  const [leave,setLeave]=useState<{leaveType:string;balance:string}[]|null>(null);
@@ -90,7 +90,7 @@ export function WorkHome(){
   for(const s of staff?.rows??[])if(s.status!=="TERMINATED")m.set(s.departmentCode,(m.get(s.departmentCode)??0)+1);
   return [...m].map(([k,v])=>[org?.departments.find(d=>d.code===k)?.name??k,v] as [string,number]).sort((a,b)=>b[1]-a[1]);
  },[staff,org]);
- const today=new Date(facilityToday()+"T12:00:00Z").toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
+ const today=new Date(facilityToday(zone)+"T12:00:00Z").toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
  const env={lang,t,role,openForm:p.openForm,say:p.say};
  const first=w.items[0];
  const clock=day?.attendance?.[0];

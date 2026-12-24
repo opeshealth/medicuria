@@ -1,3 +1,6 @@
+// Looks at the machine and the repository before an installation: hardware, tools, topology and the list of services.
+// What was not observed is reported as unverified, never as passed.
+
 package sedm
 
 import (
@@ -22,6 +25,7 @@ type Check struct {
 	Remediation string `json:"remediation,omitempty"`
 }
 
+// Discover reports what this machine is. A value that cannot be read is left out.
 func Discover() map[string]any {
 	result := map[string]any{"os": runtime.GOOS, "architecture": runtime.GOARCH, "logicalCPUs": runtime.NumCPU(), "observedAt": time.Now().UTC(), "capacityQualified": false}
 	if data, err := os.ReadFile("/proc/meminfo"); err == nil {
@@ -92,6 +96,7 @@ type Profile struct {
 	IndependentCoordinatorRequired bool `json:"independentCoordinatorRequired"`
 }
 
+// ValidateProfile compares the configured nodes with the reviewed minimum of the chosen profile.
 func ValidateProfile(root string, config Deployment) error {
 	data, err := os.ReadFile(filepath.Join(root, "deploy/profiles/profiles.json"))
 	if err != nil {
@@ -128,6 +133,7 @@ func ValidateProfile(root string, config Deployment) error {
 	return nil
 }
 
+// Preflight lists the checks before an installation. What only a live test can prove is always listed as UNVERIFIED.
 func Preflight(root string, config Deployment) []Check {
 	checks := []Check{}
 	if err := config.Validate(); err != nil {
@@ -158,6 +164,7 @@ func Preflight(root string, config Deployment) []Check {
 	return checks
 }
 
+// RepositoryInventory scans the checkout, or reads the stored inventory when this is an offline release without Git.
 func RepositoryInventory(ctx context.Context, root string) (json.RawMessage, error) {
 	if _, err := os.Stat(filepath.Join(root, ".git")); os.IsNotExist(err) {
 		data, readErr := boundedFile(filepath.Join(root, "medicuria-deployment-inventory.json"), 8<<20)

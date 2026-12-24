@@ -1,3 +1,7 @@
+/**
+ * The triage session of one person: loads only the chosen patient and is wiped when the app is hidden or the facility changes.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test'),a=require('node:assert/strict');
 const {TriageClinicalStaffSession}=require('../dist');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;

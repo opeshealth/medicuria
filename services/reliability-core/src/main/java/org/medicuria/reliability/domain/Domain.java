@@ -52,6 +52,7 @@ public final class Domain {
  public record Thresholds(long latencyWarn,long latencyCrit,long errorWarn,long errorCrit,long saturationWarn,long saturationCrit,long backlogWarn,long backlogCrit){
   public static final Thresholds DEFAULTS=new Thresholds(800,2000,1,5,80,95,1000,10000);
  }
+ /** OK, warning or critical for one measurement, from the hospital's limits. A service that is not ready is always critical. */
  public static String signalState(String kind,double v,Thresholds t){
   return switch(kind){
    case "READINESS"->v>=1?"OK":"CRIT";
@@ -70,6 +71,10 @@ public final class Domain {
  public static String serviceHealth(Collection<Signal> latestPerKind,Collection<String> hardDependencyStates,Instant now){
   return serviceHealth(latestPerKind,hardDependencyStates,now,SIGNAL_FRESHNESS);
  }
+ /**
+  * The health of a service from its recent measurements. Without a recent "ready" signal it is UNKNOWN, never healthy, and a service it needs that is
+  * down makes it DEGRADED.
+  */
  public static String serviceHealth(Collection<Signal> latestPerKind,Collection<String> hardDependencyStates,Instant now,Duration freshness){
   List<Signal> fresh=latestPerKind.stream().filter(s->!s.observedAt().plus(freshness).isBefore(now)).toList();
   Optional<Signal> ready=fresh.stream().filter(s->s.kind().equals("READINESS")).findFirst();
@@ -103,6 +108,7 @@ public final class Domain {
   String n=k.toLowerCase().replaceAll("[^a-z0-9]","");
   return SENSITIVE_KEYS.stream().anyMatch(n::contains);
  }
+ /** Masks personal details and secrets in log attributes, inside nested ones too. A shape it does not know is masked as a whole. */
  @SuppressWarnings("unchecked")
  public static Redacted<Map<String,Object>> redactAttributes(Map<String,Object> in){
   Map<String,Object> out=new TreeMap<>();int count=0;

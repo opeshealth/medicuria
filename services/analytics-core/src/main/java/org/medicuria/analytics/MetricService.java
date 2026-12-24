@@ -27,6 +27,7 @@ public class MetricService {
  public record PolicyDecision(long expectedVersion,boolean approve,String note){}
  /** Effective disclosure thresholds for a domain; source is APPROVED_POLICY or LEGACY_DEFAULT (no approved policy yet). */
  public record Thresholds(int minCellFloor,int minFacilities,String source){}
+ /** The smallest group and the smallest number of facilities that may be shown: the hospital's approved policy, or the shipped values. */
  Thresholds thresholds(String domain){
   List<Map<String,Object>> p=db.rows("SELECT min_cell_floor,min_facilities FROM medicuria_analytics.suppression_policies WHERE domain=? AND status='APPROVED'",domain);
   if(p.isEmpty())return new Thresholds(Domain.defaultMinCellFloor(domain),Domain.DEFAULT_MIN_FACILITIES,"LEGACY_DEFAULT");
@@ -34,6 +35,7 @@ public class MetricService {
  }
  private Map<String,Object> policy(UUID id){return db.one("SELECT * FROM medicuria_analytics.suppression_policies WHERE id=?",id);}
 
+ /** Drafts how small a group may be shown for one area. It is not used before another person approves it. */
  public Reply createPolicy(Actor a,UUID cmd,PolicyRequest r){
   a.require(Perm.POLICY_MANAGE);
   return db.command(a,cmd,"POLICY_CREATE",r,()->{
@@ -47,6 +49,7 @@ public class MetricService {
    return new Reply(201,policy(id));
   });
  }
+ /** Another person approves or refuses. Approval retires the policy in force in the same transaction. */
  public Reply decidePolicy(Actor a,UUID cmd,UUID id,PolicyDecision d){
   a.require(Perm.POLICY_APPROVE);
   return db.command(a,cmd,"POLICY_DECIDE|"+id,d,()->{
@@ -68,6 +71,7 @@ public class MetricService {
    return new Reply(200,policy(id));
   });
  }
+ /** The metric policies, page by page. An unknown domain is refused. */
  public Map<String,Object> listPolicies(Actor a,String domain,String status,int page,int size){
   a.require(Perm.REPORT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -82,6 +86,7 @@ public class MetricService {
   });
  }
 
+ /** The same content always gives the same text (keys sorted), so that its hash can be compared. */
  String canon(Object o){
   if(o instanceof Map<?,?> mp){StringBuilder b=new StringBuilder("{");boolean f=true;
    for(Object k:new TreeSet<>(mp.keySet().stream().map(String::valueOf).toList())){if(!f)b.append(',');f=false;b.append(db.encode(k)).append(':').append(canon(mp.get(k)));}return b.append('}').toString();}
@@ -90,6 +95,7 @@ public class MetricService {
  }
  private Map<String,Object> metric(UUID id){return db.one("SELECT * FROM medicuria_analytics.metric_definitions WHERE id=?",id);}
 
+ /** Drafts a new version of a figure. Its smallest group may not be below the policy, and its area must be that of its source. */
  public Reply create(Actor a,UUID cmd,MetricRequest r){
   a.require(Perm.METRIC_MANAGE);
   return db.command(a,cmd,"METRIC_CREATE",r,()->{
@@ -110,6 +116,7 @@ public class MetricService {
    return new Reply(201,metric(id));
   });
  }
+ /** Another person approves or refuses. Approval retires the version in force in the same transaction. */
  public Reply decide(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.METRIC_APPROVE);
   return db.command(a,cmd,"METRIC_DECIDE|"+id,d,()->{
@@ -133,6 +140,7 @@ public class MetricService {
  }
  /** Drawing 18 (Indicators, Retire): an approved indicator stops being calculated. Its values already stored stay; the reason is audited. */
  public record Retirement(long expectedVersion,String reason){}
+ /** Takes a figure out of use, with a reason. The published values stay. */
  public Reply retire(Actor a,UUID cmd,UUID id,Retirement r){
   a.require(Perm.METRIC_MANAGE);
   return db.command(a,cmd,"METRIC_RETIRE|"+id,r,()->{
@@ -147,6 +155,7 @@ public class MetricService {
    return new Reply(200,metric(id));
   });
  }
+ /** The metrics, page by page. An unknown domain is refused. */
  public Map<String,Object> list(Actor a,String domain,String status,int page,int size){
   a.require(Perm.REPORT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -214,6 +223,7 @@ public class MetricService {
   for(Map<String,Object> row:(List<Map<String,Object>>)response.get("values"))Db.redactSuppressed(row);
   return reply;
  }
+ /** A fingerprint of the published values without their ids and times, so that an equal recalculation is recognised. */
  private String publicationDigest(String definitionHash,List<Map<String,Object>> rows){
   List<Map<String,Object>> stable=rows.stream().map(row->{
    Map<String,Object> copy=new LinkedHashMap<>(row);

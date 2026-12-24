@@ -1,3 +1,8 @@
+/**
+ * Steps of a consultation: a step counts as saved only when a record of this visit exists, an unread list is unknown and not zero, and
+ * finishing asks once and names the patient.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -20,6 +20,10 @@ import {CHECKIN_RETURN_COOKIE,checkInPath} from "../../../../../lib/check-in/ret
 
 const FLOW_COOKIES=[OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.demoRole];
 
+/**
+ * Checks state and code, exchanges the code, then chooses where to land: the scanned check-in point, the page this same person left, the home of a
+ * demo role, or the staff home. A patient gets a portal token only and no staff cookie.
+ */
 export async function GET(request:NextRequest){
  const state=request.nextUrl.searchParams.get("state")||"";
  const code=request.nextUrl.searchParams.get("code")||"";

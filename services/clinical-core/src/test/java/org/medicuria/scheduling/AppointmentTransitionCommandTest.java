@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.util.*;
+/**
+ * The digest of a command changes with its content and scope, so a replay can be compared. Plain program with a main
+ * method; needs no database.
+ */
 public final class AppointmentTransitionCommandTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  public static void main(String[] args){

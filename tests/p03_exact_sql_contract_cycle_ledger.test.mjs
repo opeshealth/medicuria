@@ -1,3 +1,7 @@
+/**
+ * The engineering record of the identity SQL work is complete and claims no clinical release. Reads registers only.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";

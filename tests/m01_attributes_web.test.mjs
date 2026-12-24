@@ -1,3 +1,8 @@
+/**
+ * Patient attributes and duplicate search at registration: only known codes are sent, near names are offered as possible matches, and a
+ * child's record is linked to the parent's.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

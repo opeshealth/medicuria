@@ -1,3 +1,7 @@
+/**
+ * The procurement approval panels: each on its screen in both languages, no ranking of suppliers, and a print marked as not an original.
+ * Needs no database, browser or running service.
+ */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";

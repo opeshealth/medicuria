@@ -55,6 +55,7 @@ type PlanRow={planId:string;patientId:string;encounterId:string;where:string;sta
 const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const kindOf=(status:string)=>status==="ACTIVE"?"published":status==="REVISED"?"toReview":status==="DRAFT"?"draft":"other";
 
+/** Care plans of the patients in the ward, read together for the list. */
 export function InpatientCarePlans({lang,stays,nameOf,refOf,initials}:{lang:Lang;stays:Stay[];nameOf:(id:string)=>string;refOf:(id:string)=>string;initials:(name:string)=>string}){
  const t=INPATIENT_TEXT[lang];
  const [rows,setRows]=useState<PlanRow[]|null>(null),[failed,setFailed]=useState(false);

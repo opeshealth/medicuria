@@ -1,3 +1,8 @@
+/**
+ * Waiting list, recurring appointments and blocked slots: the web server forwards only these routes with checked questions, and the page
+ * has them in both languages.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

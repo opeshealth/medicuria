@@ -47,6 +47,10 @@ public class BackupService {
   b.put("expired",Instant.parse((String)b.get("retentionUntil")).isBefore(db.clock.instant()));
   return b;
  }
+ /**
+  * Records the result of every check of a backup. Needs the verify right and never the person who recorded it. For integrity the digest given must equal
+  * the recorded one; saying "passed" is not enough.
+  */
  public Reply verify(Actor a,UUID cmd,UUID id,Verification v){
   a.require(Perm.BACKUP_VERIFY);ObservabilityService.req(v);
   if(v.checks()==null||v.checks().size()!=Domain.BACKUP_CHECKS.size()||!new HashSet<>(v.checks().stream().map(c->c==null?"":c.checkKey()).toList()).equals(new HashSet<>(Domain.BACKUP_CHECKS)))throw new Violation("invalid_verification");
@@ -71,6 +75,7 @@ public class BackupService {
    return new Reply(200,view(id));
   });
  }
+ /** Backups by kind and status, newest first, each marked when its keeping time is over. */
  public Map<String,Object> list(Actor a,String kind,String status,int page,int size){
   a.require(Perm.BACKUP_READ);ObservabilityService.paging(page,size);
   if(kind!=null&&!Set.of("FULL","INCREMENTAL","WAL_ARCHIVE").contains(kind))throw new Violation("invalid_status");
@@ -97,6 +102,7 @@ public class BackupService {
   if(target<0)throw new Violation("invalid_query");
   return db.scoped(a,()->continuityIn(baseId,target));
  }
+ /** Can this full backup be brought forward to the wanted point without a gap? Only verified logs still within their keeping time count. */
  Map<String,Object> continuityIn(UUID baseId,long target){
   Map<String,Object> base=db.one("SELECT kind,status,wal_end FROM medicuria_reliability.backups WHERE id=?",baseId);
   if(!"FULL".equals(base.get("kind")))throw new Violation("invalid_query");

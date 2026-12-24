@@ -33,6 +33,7 @@ const T={
   reportsNo:"Un écran public ne garde aucun registre : il n'y a rien à rapporter ici.",noticesNo:"Les écrans publics ne reçoivent aucune notification.",nothing:"Rien ici.",notConnected:"Non connecté.",
   welcome:"Bienvenue",role:"Borne et écrans publics",screens:"Écrans publics"}
 };
+/** Public pages of the hospital. They never show a name; the queue pages need the code of a waiting point. */
 export function PortalPublic({initialLocale="en"}:{initialLocale?:Locale}){
  const lang=usePortalLocale(initialLocale),t=T[lang],q=useSearchParams();
  const asked=q.get("view") as Id|null,screen:Id=asked&&MENU.includes(asked)?asked:"home";

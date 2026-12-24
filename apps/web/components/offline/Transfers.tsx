@@ -12,6 +12,7 @@ type Tr={id:string;headId:string;recordType:string;recordKey:string;fromOwner:st
  proposedBy:string;approvedBy:string|null;completedEpoch:number|null;abortReason:string|null;version:number;currentHeadVersion:number;currentEpoch:number;frozen:boolean};
 type Head={id:string;recordType:string;recordKey:string;ownerRef:string;ownershipEpoch:number;headVersion:number};
 
+/** Moves the right to write a record from one place to another: propose, decide and complete, each step on the version that was read. */
 function Body(){
  const {t,lang,who}=useOf();
  const [page,setPage]=useState(0);

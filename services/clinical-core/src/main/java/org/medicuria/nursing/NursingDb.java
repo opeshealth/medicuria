@@ -24,6 +24,7 @@ public final class NursingDb {
  /** This module's own opener of an actor-scoped connection, so new nursing code does not lean on the beds module's type. */
  @FunctionalInterface public interface Open{Connection open() throws SQLException;}
  public static <T> T tx(BedOccupancyJdbc.Connections connections,Work<T> work){return inTx(connections::open,work);}
+ /** Runs work in one transaction. A refusal or an error rolls back everything; a database error becomes a refusal code. */
  public static <T> T inTx(Open connections,Work<T> work){
   try(Connection c=connections.open()){
    if(c.getAutoCommit()||c.isReadOnly())throw new Refused("unavailable");
@@ -32,6 +33,7 @@ public final class NursingDb {
    catch(SQLException e){try{c.rollback();}catch(SQLException ignored){}throw new Refused(map(e));}
   }catch(SQLException e){throw new Refused("unavailable");}
  }
+ /** Refusal code of a database error. The named unique indexes say what already exists, so the screen can explain it. */
  static String map(SQLException e){
   String state=e.getSQLState()==null?"":e.getSQLState();
   String m=String.valueOf(e.getMessage());
@@ -74,6 +76,7 @@ public final class NursingDb {
  static void ownPatient(TrustedAccessContext a,UUID patient){
   if(org.medicuria.security.PatientScopePolicy.outsideOwnPatients(a,patient))throw new Refused("permission_denied");
  }
+ /** The patient exists and was not merged. Does not check the caller's own patient list; {@link #checkPatient(Connection,TrustedAccessContext,UUID)} does. */
  public static void checkPatient(Connection c,UUID patient) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT identity_status FROM patient_master_index WHERE patient_id=?")){
    s.setQueryTimeout(5);s.setObject(1,patient);

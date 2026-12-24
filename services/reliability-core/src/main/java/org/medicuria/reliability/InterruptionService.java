@@ -41,6 +41,7 @@ public class InterruptionService {
   if(((Number)r.get("version")).longValue()!=expected)throw new Violation("stale_version");
   return r;
  }
+ /** Tells staff that something does not work: what is affected, what still works and what to do on paper. Needs the incident right. */
  public Reply declare(Actor a,UUID cmd,InterruptionDeclare d){
   a.require(Perm.INCIDENT_MANAGE);ObservabilityService.req(d);
   String affected=text(d.affected(),300,"invalid_interruption"),works=text(d.stillWorks(),1000,"invalid_interruption"),paper=text(d.downtimeProcedure(),2000,"invalid_interruption");
@@ -53,6 +54,7 @@ public class InterruptionService {
    return new Reply(201,db.one(SEL+" WHERE id=?",id));
   });
  }
+ /** Records when it worked again, not before it stopped. */
  public Reply restore(Actor a,UUID cmd,UUID id,InterruptionRestore r){
   a.require(Perm.INCIDENT_MANAGE);ObservabilityService.req(r);
   Instant at=time(r.restoredAt(),"invalid_time");
@@ -65,6 +67,7 @@ public class InterruptionService {
    return new Reply(200,db.one(SEL+" WHERE id=?",id));
   });
  }
+ /** Closes a restored interruption, once the work done on paper is dealt with. */
  public Reply close(Actor a,UUID cmd,UUID id,InterruptionClose c){
   a.require(Perm.INCIDENT_MANAGE);ObservabilityService.req(c);
   return db.command(a,cmd,"INTERRUPTION_CLOSE|"+id,c,()->{
@@ -75,6 +78,7 @@ public class InterruptionService {
    return new Reply(200,db.one(SEL+" WHERE id=?",id));
   });
  }
+ /** Interruptions by status, newest first. */
  public Map<String,Object> list(Actor a,String status,int page,int size){
   a.require(Perm.HEALTH_READ);ObservabilityService.paging(page,size);
   if(status!=null&&!Set.of("OPEN","RESTORED","CLOSED").contains(status))throw new Violation("invalid_status");

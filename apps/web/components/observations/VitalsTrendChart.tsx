@@ -1,4 +1,5 @@
 "use client";
+/** Chart of one vital sign over time, from rows the page has already read. It draws only; it reads nothing and judges no value. */
 import "./vitals-trend.css";
 import { buildTrend, layout, DEFAULT_GEOMETRY } from "../../lib/observations/vitals-trend";
 import type { TrendRow } from "../../lib/observations/vitals-trend";

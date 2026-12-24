@@ -12,6 +12,10 @@ public final class ClinicalAccessPolicy {
     private ClinicalAccessPolicy() {}
     public enum Decision { ALLOWED, NOT_AUTHORIZED }
 
+    /**
+     * The one check in front of every patient-level read and write: same tenant and facility, patient in the caller's care scope,
+     * permission held, and server evidence that is current and covers this operation. Any missing part is a refusal without a reason.
+     */
     public static Decision authorize(
             TrustedAccessContext caller, TrustedClinicalAccessEvidence proof,
             UUID recordTenant, UUID recordFacility, UUID patient, String operation, Instant serverNow) {

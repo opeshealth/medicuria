@@ -48,6 +48,10 @@ async function readBounded(request,max){
  try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));}catch{return null;}
 }
 
+/**
+ * Reads or writes the announcements of patients on their way. Reading needs triage:read, writing triage:intake, the right origin and
+ * CSRF.
+ */
 export async function preAlerts(request,segments,options={}){
  const env=options.env??process.env;
  const route=preAlertUpstream(request.method,segments,new URL(request.url).search.slice(1));

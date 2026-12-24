@@ -34,6 +34,10 @@ public class PortalStore {
   if(!"medicuria_portal_runtime".equals(role))throw new IllegalStateException("portal_requires_independent_nonowner_role");
   this.jdbc=jdbc;this.json=json;this.clock=clock;this.transaction=new TransactionTemplate(manager);this.expectedRole=role;
  }
+ /**
+  * Runs work in one transaction limited to the caller's installation and facility by row-level security. The connected role is checked every time: a
+  * role that could bypass row-level security is refused.
+  */
  public <T> T scoped(Actor actor,Supplier<T> op){
   return Objects.requireNonNull(transaction.execute(t->{
    String current=jdbc.queryForObject("SELECT current_user",String.class);
@@ -53,6 +57,10 @@ public class PortalStore {
  }
  String encode(Object body){return json.writeValueAsString(body);}
  Object decode(String text){return json.readValue(text,Object.class);}
+ /**
+  * Runs a write once per idempotency key, in one transaction. The command row is locked first, so two copies of the same request cannot both do the
+  * work; a repeat gets the stored answer and the same key with other content is refused.
+  */
  public Reply command(Actor actor,UUID key,String operation,Object input,Supplier<Reply> op){
   if(key==null)throw new Problem("idempotency_key_required");
   String digest=sha(operation+"|"+encode(input));
@@ -115,6 +123,7 @@ public class PortalStore {
   event(actor,key,type,id,action,expected+1);
   return new Reply(200,result(table,actor,id));
  }
+ /** As step, for tables that have no updated_at column. "table" and "set" are fixed text from the callers and never come from a request. */
  Reply stepNoUpdatedAt(Actor actor,UUID key,String table,String type,UUID id,long expected,
                                String action,String set,Object... args){
   var current=row(table,actor,id);
@@ -169,6 +178,7 @@ public class PortalStore {
    return new Reply(201,result("accounts",actor,id));
   });
  }
+ /** Records that the patient's identity was checked. Needs m18:account_verify and never the person who invited the patient. */
  public Reply verifyAccount(Actor actor,UUID key,UUID id,Verification v){
   actor.require("m18:account_verify");
   if(v==null)throw new Problem("invalid_evidence");
@@ -180,6 +190,7 @@ public class PortalStore {
     "status='VERIFIED',verified_by=?,identity_evidence_ref=?",actor.id(),v.evidenceRef());
   });
  }
+ /** Opens the account for use. Needs m18:account_activate and a person who neither invited nor verified the patient. */
  public Reply activateAccount(Actor actor,UUID key,UUID id,Version v){
   actor.require("m18:account_activate");
   if(v==null)throw new Problem("invalid_version");
@@ -192,6 +203,7 @@ public class PortalStore {
     "status='ACTIVE',activated_by=?",actor.id());
   });
  }
+ /** Blocks an account, with a reason. Needs m18:account_manage. */
  public Reply suspendAccount(Actor actor,UUID key,UUID id,Reasoned r){
   actor.require("m18:account_manage");
   if(r==null)throw new Problem("invalid_reason");
@@ -202,6 +214,7 @@ public class PortalStore {
     "status='SUSPENDED',suspended_by=?,suspend_reason=?",actor.id(),r.reason());
   });
  }
+ /** Opens a suspended account again. Needs m18:account_manage and never the person who suspended it. */
  public Reply reinstateAccount(Actor actor,UUID key,UUID id,Version v){
   actor.require("m18:account_manage");
   if(v==null)throw new Problem("invalid_version");
@@ -213,6 +226,7 @@ public class PortalStore {
     "status='ACTIVE',suspended_by=NULL,suspend_reason=NULL");
   });
  }
+ /** Closes an account for good, with a reason; the row is kept. Needs m18:account_manage. */
  public Reply closeAccount(Actor actor,UUID key,UUID id,Reasoned r){
   actor.require("m18:account_manage");
   if(r==null)throw new Problem("invalid_reason");
@@ -246,6 +260,7 @@ public class PortalStore {
    return new Reply(201,result("proxy_grants",actor,id));
   });
  }
+ /** Records that the proof for acting on a patient's behalf was checked. Needs m18:proxy_verify and never the person who created the grant. */
  public Reply verifyGrant(Actor actor,UUID key,UUID id,Verification v){
   actor.require("m18:proxy_verify");
   if(v==null)throw new Problem("invalid_evidence");
@@ -257,6 +272,10 @@ public class PortalStore {
     "status='VERIFIED',verified_by=?,verification_ref=?",actor.id(),v.evidenceRef());
   });
  }
+ /**
+  * Puts the grant in force. Needs m18:proxy_activate and a person who neither created nor verified it. Refused when the end date has passed or the
+  * account of the person acting is not active.
+  */
  public Reply activateGrant(Actor actor,UUID key,UUID id,Version v){
   actor.require("m18:proxy_activate");
   if(v==null)throw new Problem("invalid_version");
@@ -273,6 +292,7 @@ public class PortalStore {
     "status='ACTIVE',activated_by=?",actor.id());
   });
  }
+ /** Ends a grant at once, with a reason. Needs m18:proxy_revoke. */
  public Reply revokeGrant(Actor actor,UUID key,UUID id,Reasoned r){
   actor.require("m18:proxy_revoke");
   if(r==null)throw new Problem("invalid_reason");
@@ -305,6 +325,7 @@ public class PortalStore {
    return new Reply(201,result("result_releases",actor,id));
   });
  }
+ /** Shows a result to the patient. Needs m18:release_approve and never the person who asked for the release. */
  public Reply approveRelease(Actor actor,UUID key,UUID id,Version v){
   actor.require("m18:release_approve");
   if(v==null)throw new Problem("invalid_version");
@@ -316,6 +337,7 @@ public class PortalStore {
     "status='RELEASED',released_by=?",actor.id());
   });
  }
+ /** Hides a released result from the patient again, with a reason. Needs m18:release_withdraw. */
  public Reply withdrawRelease(Actor actor,UUID key,UUID id,Reasoned w){
   actor.require("m18:release_withdraw");
   if(w==null)throw new Problem("invalid_reason");
@@ -340,6 +362,10 @@ public class PortalStore {
    return new Reply(201,result("correction_requests",actor,id));
   });
  }
+ /**
+  * Accepts or declines a patient's correction request. Needs m18:correction_resolve. It records the decision only; the clinical record is corrected in
+  * its own service.
+  */
  public Reply resolveCorrection(Actor actor,UUID key,UUID id,Resolution r){
   actor.require("m18:correction_resolve");
   if(r==null)throw new Problem("invalid_resolution");
@@ -390,6 +416,10 @@ public class PortalStore {
   return jdbc.queryForList("SELECT deceased FROM medicuria_portal.subject_death_marks WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
    "ORDER BY revision DESC LIMIT 1",Boolean.class,actor.cell(),actor.facility(),subject).contains(Boolean.TRUE);
  }
+ /**
+  * The one access decision for the portal: may this account see this patient's data in this area? Everything not clearly allowed is refused: an account
+  * not active, a person who died, no grant in force, an area not granted, a result not released.
+  */
  String decide(Actor actor,UUID acting,UUID subject,String scope,String resourceRef){
   var accounts=jdbc.queryForList("SELECT subject_ref,status FROM medicuria_portal.accounts "+
    "WHERE cell_id=? AND facility_id=? AND id=?",actor.cell(),actor.facility(),acting);
@@ -423,6 +453,7 @@ public class PortalStore {
   return "ALLOWED";
  }
 
+ /** Common staff list. Needs m18:read. The table name must be in the fixed list, because it becomes part of the query. */
  public List<Object> listing(Actor actor,String table,int limit){
   actor.require("m18:read");
   if(!TABLES.contains(table))throw new IllegalArgumentException("table");

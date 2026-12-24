@@ -19,6 +19,7 @@ public final class TriagePatientGate implements TriageCommandCoordinator.Patient
   var caps=new HashSet<>(identity.capabilities());caps.add("patient:read");
   return new TrustedAccessContext(identity.tenantId(),identity.facilityId(),identity.actorId(),caps,identity.permittedPatientIds());
  }
+ /** Refuses a patient who is marked as having died, after the checks of {@link #requireActive}. */
  @Override public void requireLiving(TrustedAccessContext identity,UUID patient){
   requireActive(identity,patient);
   var probe=probe(identity);boolean dead;
@@ -26,6 +27,7 @@ public final class TriagePatientGate implements TriageCommandCoordinator.Patient
   catch(PatientIdentityJdbc.Refused r){throw new IllegalStateException("patient registry unavailable");}
   if(dead)throw new TriagePatientDeceased();
  }
+ /** Refuses a merged, unknown or foreign patient, all with the same answer. */
  @Override public void requireActive(TrustedAccessContext identity,UUID patient){
   var probe=probe(identity);
   PatientExistence.Check c;

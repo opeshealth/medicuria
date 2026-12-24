@@ -1,4 +1,6 @@
 "use client";
+/** Settings of an installation by version (hospital sites, module M39): propose, approve, refuse, go back to an earlier one. Calls the fleet service
+ * through lib/fleet/client. Never put a password or key in a setting: the service refuses it. */
 import {useState} from "react";
 import {Check,History,Send,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,styles,toneFor,useFl,useLoad} from "./ui";
@@ -35,6 +37,7 @@ function Body(){
  const parsed=parseSettings(text);
  const proposeWhy=!cell?t("disabled.select"):!parsed?t("cf.badJson"):reason.trim().length<5?t("disabled.input"):null;
  const propose=()=>act(call("POST",`cells/${cell}/configs`,{body:{config:parsed,reason:reason.trim()}}),t("cf.proposed"));
+ /** Sends the confirmed decision. Going back to an earlier version needs a reason, as a refusal does. */
  const confirm=()=>{
   if(!pending)return;const c=pending.cfg;
   if(pending.kind==="approve")return act(call("POST",`configs/${c.id}/decision`,{body:{expectedVersion:c.version,approve:true}}),t("cf.approved"));

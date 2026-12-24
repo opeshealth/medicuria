@@ -1,3 +1,4 @@
+/** Class names of the laboratory drawing (6-laboratory.html) used by all laboratory screens and the laboratory home. Style names only. */
 import over from "./lab-drawn-overrides.module.css";
 
 export const drawnOverrides=over;

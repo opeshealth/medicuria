@@ -1,3 +1,7 @@
+/**
+ * Patient names for lists whose service returns only patient numbers. Names are read together from the patient register.
+ * The register decides who may see a name: a refused read leaves a dash and the list keeps working.
+ */
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {uuid} from "../clinical-bff";

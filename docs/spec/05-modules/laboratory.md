@@ -1,20 +1,32 @@
 # Laboratory
 
-**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Normal ranges and critical limits are entered by the hospital. How the work goes, step by step: [workflow page](../../workflows/05-laboratory.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/05-laboratory.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Takes laboratory orders straight from the doctor, tracks specimens, records and validates results, and escalates critical values.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Doctor, Laboratory manager, Laboratory scientist.
-- Users named in the source architecture: Laboratory staff; verifier; ordering clinician.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Laboratory scientists and managers. Doctors order and read. Nurses may take samples.
+- Jobs with its pages in their menu: Doctor, Laboratory manager, Laboratory scientist, Nurse, Pharmacist, Specialist doctor, Ward manager.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- The doctor orders. The order reaches the laboratory at once.
+- An outpatient pays before the sample is taken (`workflowRules.lab.payment_before_collection`, on). Admitted and emergency patients never wait.
+- The sample is taken, labelled, received or rejected with a reason.
+- One person enters the result and another validates it. A setting for one-person validation exists and is off.
+- A critical value alerts at entry and is followed until acknowledged.
+- When the last value of an order is validated, the ordering doctor is told once, with a link. For a patient in a bed the ward is told too. A corrected or withdrawn result is told again.
+- A failed quality control blocks the analyser until it is solved.
+- Paper requests from outside doctors, sent-out tests, registers and stock have their own pages.
+- Printed here: specimen label; laboratory report.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -28,86 +40,58 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Critical result acknowledgement | `/workforce/laboratory/critical-result-acknowledgement` | Critical finding, recipient, notification attempts, acknowledgement and escalation | Record clinical acknowledgement |
 | Laboratory report and amendment | `/workforce/laboratory/laboratory-report-and-amendment` | Released report, signature, corrected results and amendment lineage | Create report amendment |
 
-## Main workflows
-
-- Life cycle: requested → accepted → collected → received → processed → verified; reject/recollect/amend branches.
-- Order, accept, collect, receive, process, verify and release; rejected specimens require explicit recollection; critical results require acknowledgement tracking.
-- Owner, 10 December: a laboratory order reaches the laboratory queue directly from the doctor's order.
-- Critical results are phoned with read-back and tracked until acknowledged.
-- Cross-module journey led from here: Laboratory.
-- Printed output owned here: specimen label; laboratory report.
+Other pages in the menus: Results, Analyser results, Sent out tests, Patients, Test Catalog, Quality Control, Equipment, Reagents & Inventory, Reports, Team & Tasks, Settings, Laboratory settings.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (27 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+27 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `lab.analyserSecondPerson` | Second person validates an accepted analyser result | On | Yes |
-| `lab.criticalEscalationMinutes` | Minutes before an unacknowledged critical result goes to the doctors on duty | `30` | Yes |
-| `lab.criticalPhoneAcknowledgement` | Laboratory may record a critical result read back by telephone | On | Yes |
-| `lab.emptyResultLinesAllowed` | Result lines may be left empty (at least one line filled) | `1` | Yes |
-| `lab.managerMayApproveOwnProposal` | The laboratory manager may approve their own proposal | `1` | Yes |
-| `lab.ownResultValidationAllowed` | One person may validate the result they entered | `0` | Yes |
-| `lab.paperRequestCallSecondPerson` | Another person must record the call to the doctor of a paper request | `0` | Yes |
-| `lab.qcStopOnFail` | Stop patient results when a control fails | On | Yes |
-| `lab.resultReleaseRoles` | Who may validate and release results | `SUPERVISOR_AND_TECHNICIANS` | Yes |
-| `lab.retireSecondPerson` | A second person approves the retirement of a test or limit | On | Yes |
-| `lab.samePersonMayReceive` | The person who collected a sample may receive it in the laboratory | `1` | Yes |
-| `lab.settingsVisibleTo` | Who sees the laboratory settings page | `SUPERVISOR_ONLY` | Yes |
-| `lab.showControlRunTable` | Show the table of control runs | Off | Yes |
-| `lab.showEquipmentAdministration` | Show Register analyzer, Maintenance done and Return to service | Off | Yes |
-| `lab.showSampleTypesTab` | Show the Sample types tab of the test catalogue | Off | Yes |
-| `lab.statTurnaroundMinutes` | Turnaround target for a STAT sample (minutes) | `60` | Yes |
-| `lab.stockRequestsPage` | Which stock request page the laboratory opens | `SHARED` | Yes |
-| `lab.urgentTurnaroundMinutes` | Turnaround target for an urgent sample (minutes) | `120` | Yes |
-| `m08.manager.mayValidate` | The laboratory manager may validate and release results | `1` | Yes |
-| `m11.config.CRITICAL_LIMIT` | Critical limits | none (entered by the hospital) | Yes |
-| `m11.config.ESCALATION_TIMER` | Critical result escalation time | none (entered by the hospital) | Yes |
-| `m11.config.REFERENCE_INTERVAL` | Reference intervals | none (entered by the hospital) | Yes |
-| `m11.config.REJECTION_REASON` | Specimen rejection reasons | none (entered by the hospital) | Yes |
-| `m11.config.TEST` | Laboratory tests and panels | none (entered by the hospital) | Yes |
-| `m11.reagent_store_categories` | Words that mark a stores item as the laboratory's | `["LAB", "REAGENT", "ANALYS", "TEST KIT", "STRIP", "TUBE",...` | Yes |
-| `orderFlow.labAutoAccept` | Laboratory orders accepted automatically | On | Yes |
-| `workflowRules.lab.payment_before_collection` | A laboratory test is paid before the sample is taken | On | Yes |
+| `lab.analyserSecondPerson` | Second person validates an accepted analyser result | on | on a page |
+| `lab.criticalEscalationMinutes` | Minutes before an unacknowledged critical result goes to the doctors on duty | `30` | on a page |
+| `lab.criticalPhoneAcknowledgement` | Laboratory may record a critical result read back by telephone | on | on a page |
+| `lab.emptyResultLinesAllowed` | Result lines may be left empty (at least one line filled) | `1` | on a page |
+| `lab.managerMayApproveOwnProposal` | The laboratory manager may approve their own proposal | `1` | on a page |
+| `lab.ownResultValidationAllowed` | One person may validate the result they entered | `0` | on a page |
+| `lab.paperRequestCallSecondPerson` | Another person must record the call to the doctor of a paper request | `0` | on a page |
+| `lab.qcStopOnFail` | Stop patient results when a control fails | on | on a page |
+| `lab.resultReleaseRoles` | Who may validate and release results | `SUPERVISOR_AND_TECHNICIANS` | on a page |
+| `lab.retireSecondPerson` | A second person approves the retirement of a test or limit | on | on a page |
+| `lab.samePersonMayReceive` | The person who collected a sample may receive it in the laboratory | `1` | on a page |
+| `lab.settingsVisibleTo` | Who sees the laboratory settings page | `SUPERVISOR_ONLY` | on a page |
+| `lab.showControlRunTable` | Show the table of control runs | off | on a page |
+| `lab.showEquipmentAdministration` | Show Register analyzer, Maintenance done and Return to service | off | on a page |
+| `lab.showSampleTypesTab` | Show the Sample types tab of the test catalogue | off | on a page |
+| `lab.statTurnaroundMinutes` | Turnaround target for a STAT sample (minutes) | `60` | on a page |
+| `lab.stockRequestsPage` | Which stock request page the laboratory opens | `SHARED` | on a page |
+| `lab.urgentTurnaroundMinutes` | Turnaround target for an urgent sample (minutes) | `120` | on a page |
+| `m08.manager.mayValidate` | The laboratory manager may validate and release results | `1` | on a page |
+| `m11.config.CRITICAL_LIMIT` | Critical limits | none (the hospital enters it) | on a page |
+| `m11.config.ESCALATION_TIMER` | Critical result escalation time | none (the hospital enters it) | on a page |
+| `m11.config.REFERENCE_INTERVAL` | Reference intervals | none (the hospital enters it) | on a page |
+| `m11.config.REJECTION_REASON` | Specimen rejection reasons | none (the hospital enters it) | on a page |
+| `m11.config.TEST` | Laboratory tests and panels | none (the hospital enters it) | on a page |
+| `m11.reagent_store_categories` | Words that mark a stores item as the laboratory's | `["LAB", "REAGENT", "ANALYS", "TEST KIT", "STRIP", "TUBE",...` | on a page |
+| `orderFlow.labAutoAccept` | Laboratory orders accepted automatically | on | on a page |
+| `workflowRules.lab.payment_before_collection` | A laboratory test is paid before the sample is taken | on | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| A laboratory result is validated before release | `workflowRules.lab.results_need_verification` | On | hardcoded | ISO 15189 practice. |
-| The validator differs from the person who entered the result | `workflowRules.lab.verifier_differs_from_enterer` | Off | hardcoded | Small laboratories; a qualified scientist may validate own results. |
-| The bench receiver differs from the specimen collector | `workflowRules.lab.receiver_differs_from_collector` | Off | hardcoded | Staff who collect and run tests are blocked otherwise. |
-| The validator needs a laboratory validator grant | `workflowRules.lab.verifier_needs_registry_grant` | On (installation grants it to the laboratory manager) | hardcoded | Qualification stays; an empty registry blocks every validation. |
-| Critical result phoned with read-back | `workflowRules.lab.critical_read_back` | On | hardcoded | Joint Commission critical-results practice. Protects patients. |
-| Laboratory orders accepted automatically | `orderFlow.labAutoAccept` | On | already a setting | Owner: orders reach the lab directly (10 Dec). |
+## Connections
 
-Refuses until configured (installation must supply a value):
+- Service: clinical-core. Contract: 1 file, 93 operations.
+- Orders come from the consultation (M05), triage (M03) and the ward.
+- Billing (M19) says whether a test is paid. Results go to the chart, the portal (M18) and, as evidence, to the health programmes.
+- Analysers would connect through devices (M36).
+- Leads this path across modules: laboratory.
 
-- No panel definitions; empty validator registry. The installation supplies: test catalogue loaded at installation; validator grant for the laboratory manager.
+## Not built or not proven
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
-
-## Safety
-
-- Hazards this module helps control (architecture hazard register): Missed critical result.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: clinical-core. Contract: 1 file, 93 operations, 0 with a described answer.
-- Acceptance: 0 of 57 items in `registers/acceptance/modules/laboratory.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Test catalogue and critical limits need laboratory manager approval (Issue #71 input).
-- Nobody validates a result they entered unless the hospital allows it (`lab.ownResultValidationAllowed`, off by default). A laboratory with one person on duty needs this setting.
-- The alert relay to notifications must be confirmed.
-
-## Open decisions for the owner
-
-None recorded.
+- The hospital must enter its normal ranges and critical limits.
+- No analyser is connected; results are typed.
+- The contract lists all operations but describes no answers.
+- None of the 57 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

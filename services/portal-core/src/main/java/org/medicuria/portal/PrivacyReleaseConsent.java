@@ -57,6 +57,7 @@ public final class PrivacyReleaseConsent implements PatientPorts.ReleaseConsentS
   URI u=URI.create(url);
   return u.getHost()!=null&&u.getRawUserInfo()==null&&("https".equals(u.getScheme())||"http".equals(u.getScheme())&&"127.0.0.1".equals(u.getHost()));
  }
+ /** Refuses unless the privacy service says that this use of the patient's data is allowed. No answer or a broken answer also refuses. */
  @Override public void require(UUID cell,UUID facility,UUID subject){
   if(cell==null||facility==null||subject==null)throw new Problem("consent_check_unavailable");
   boolean allowed;
@@ -65,6 +66,7 @@ public final class PrivacyReleaseConsent implements PatientPorts.ReleaseConsentS
   catch(IOException|RuntimeException e){throw new Problem("consent_check_unavailable");}
   if(!allowed)throw new Problem("consent_not_given");
  }
+ /** Asks the privacy service for the decision on this patient, purpose, recipient and operation. */
  private boolean read(Scope s,UUID subject)throws IOException,InterruptedException{
   Instant now=clock.instant();
   String url=connection.get("BASE_URL").replaceAll("/+$","")+"/api/v1/privacy/authorization/evaluate?subject="+subject
@@ -98,6 +100,7 @@ public final class PrivacyReleaseConsent implements PatientPorts.ReleaseConsentS
   return a.booleanValue();
  }
  private static String q(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+ /** The service token for this hospital, kept until one minute before it ends. */
  private String token(Scope s,Instant now)throws IOException,InterruptedException{
   Token t=tokens.get(s);
   if(t!=null&&now.isBefore(t.renewAt()))return t.value();

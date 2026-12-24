@@ -61,6 +61,8 @@ const TEXT={
 
 /** One command id per registration intent, kept across a retry or a reload; the same id is the receipt that reads the ticket back. */
 function receiptKey(token:string){return "medicuria.checkin."+token;}
+/** Today's registration of this device at this point, so that a reload shows the queue number again instead of registering twice. Only a command id is
+ * kept, no name or phone number. */
 function stored(token:string):{commandId:string;done:boolean}|null{
  try{const v=JSON.parse(window.localStorage.getItem(receiptKey(token))??"null") as {commandId?:unknown;done?:unknown;day?:unknown};
   return v&&typeof v.commandId==="string"&&v.day===new Date().toDateString()?{commandId:v.commandId,done:v.done===true}:null;}catch{return null;}
@@ -73,6 +75,8 @@ export function SelfRegistration({lang,token,staffSignIn,onUnavailable,patientVi
  const t=TEXT[lang];
  const [info,setInfo]=useState<PointInfo|"loading"|"invalid"|"off"|"failed">("loading");
  const [receipt,setReceipt]=useState<string|null>(null);
+ /** Reads the point and its questions, unless this device already registered here today. An invalid code, a switched-off service and a failed read each
+  * have their own message. */
  const load=useCallback(async()=>{
   setInfo("loading");
   const prior=stored(token);
@@ -102,6 +106,8 @@ function SelfForm({lang,token,point,patientView,onDone}:{lang:Lang;token:string;
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[bad,setBad]=useState<string|null>(null);
  // A change of what is sent is a new intent; a retry of the same inputs keeps the id.
  const changed=()=>{const prior=stored(token);if(!prior||prior.done)command.current=null;setError("");};
+ /** Sends the answers once per intent. The id is kept on the device before sending, so that a lost answer followed by a retry gives the same queue
+  * number. */
  async function submit(e:FormEvent){
   e.preventDefault();
   if(busy)return;

@@ -45,6 +45,10 @@ async function readAlerts(url:string):Promise<Alert[]|null>{
   const rows=listOf(j.items);return Array.isArray(rows)?rows:null;}catch{return null;}
 }
 
+/**
+ * Escalates the open alerts of a patient or of the readings just saved, then reads them again, so the nurse sees that the doctor was really told and
+ * when.
+ */
 export function NurseTellDoctor({patientId,observationIds,direct,className}:{patientId?:string|null;observationIds?:string[];/** Readings without a hospital alert: what to tell the doctor, and the stay. */direct?:{note:string;encounterId?:string|null};className?:string}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=TELL_DOCTOR_TEXT[L];
  const staff=useStaffDirectory();

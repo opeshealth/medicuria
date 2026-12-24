@@ -1,6 +1,10 @@
 package org.medicuria.facility;
 import org.medicuria.security.TrustedAccessContext;
 import java.net.URI;import java.util.*;
+/**
+ * A caller is routed only to the installation registered for the caller's own hospital; anything else has no route.
+ * Plain program with a main method; needs no database.
+ */
 public class CellRouteDirectoryTest {
  static int n;static void ok(boolean b,String m){if(!b)throw new AssertionError(m);n++;}
  public static void main(String[] args){

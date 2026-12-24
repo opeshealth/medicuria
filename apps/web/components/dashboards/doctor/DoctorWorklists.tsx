@@ -1,4 +1,6 @@
 "use client";
+/** The doctor's longer lists (patients, notes to sign) shown on their own clinical pages instead of the home. Uses the same reads as the home
+ * (useDoctorData). Patients are handed to the next screen in memory, never in the address. */
 import {patientNumber} from "../../../lib/registry/patient-number.mjs";
 import {useEffect,useState,type ReactNode} from "react";
 import {BedMark} from "../../ui/BedMark";

@@ -107,6 +107,7 @@ const FAILURE_TEXT:Record<Failure,[keyof DetailText,keyof DetailText,"error"|"de
  notfound:["notFoundTitle","notFound","error"],denied:["deniedTitle","denied","denied"],signin:["signinTitle","signin","login"],
  off:["offTitle","off","unavailable"],setup:["setupTitle","setup","unavailable"],offline:["offlineTitle","offline","unavailable"],unavailable:["unavailableTitle","unavailable","unavailable"],
 };
+/** Why a record cannot be shown. "Try again" appears only when a second try can help. */
 export function FailureMessage({failure,onRetry}:{failure:Failure;onRetry?:()=>void}){
  const {lang,t}=useDetailText();
  const [title,body,kind]=FAILURE_TEXT[failure];

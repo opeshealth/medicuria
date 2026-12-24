@@ -27,6 +27,7 @@ type Lang="en"|"fr";
 const pick=(lang:Lang)=>(en:string,fr:string)=>lang==="fr"?fr:en;
 const requiredLabels:Record<string,readonly [string,string]>={a4:["A4 form","Formulaire A4"],a5:["A5 intended (A4 sample)","Prévu en A5 (épreuve A4)"],receipt:["Thermal receipt intended (A4 sample)","Prévu en ticket thermique (épreuve A4)"],label:["Printer label intended (A4 sample)","Prévu en étiquette (épreuve A4)"],card:["Identity card intended (A4 sample)","Prévu en carte d'identité (épreuve A4)"]};
 
+/** An invented value that fits the kind of field, for the filled sample. No value comes from a real record. */
 function sampleValueFor(field:DocumentField,lang:Lang):string{
  const hay=(field.id+" "+field.label).toLowerCase();
  if(field.type==="date")return "2026-12-08";
@@ -59,6 +60,7 @@ function sampleValueFor(field:DocumentField,lang:Lang):string{
  return lang==="fr"?"Exemple vérifié (Spécimen clinique)":"Verified clinical specimen entry";
 }
 
+/** An invented value for one cell of a sample table, chosen by the words of the column. */
 function sampleCellFor(column:string,rowIndex:number,lang:Lang):string{
  const c=column.toLowerCase();
  if(c.includes("date")||c.includes("time"))return rowIndex===0?"2026-12-08 09:15":"2026-12-08 09:40";
@@ -71,6 +73,7 @@ function sampleCellFor(column:string,rowIndex:number,lang:Lang):string{
  return rowIndex===0?(lang==="fr"?"Ligne 1":"Entry 1"):(lang==="fr"?"Ligne 2":"Entry 2");
 }
 
+/** One field of the paper. A table of more than six columns is drawn as cards, because it would not fit the paper's width. */
 function DocumentCell({field,lang,sampleFilled}:{field:DocumentField;lang:Lang;sampleFilled:boolean}):ReactNode{
  const L=pick(lang),label=lang==="fr"?frenchText(field.label)??field.label:field.label;
  if(field.type==="table"){
@@ -97,6 +100,10 @@ function FormSections({template,lang,sampleFilled}:{template:DocumentTemplate;la
   <div className="syn-doc-field-grid">{section.fields.map(field=><div key={field.id} data-document-field={field.id} className={"syn-doc-field"+(field.type==="table"||field.type==="textarea"?" is-wide":"")}><div className="syn-doc-field-label"><PrintText text={field.label} locale={lang}/></div><DocumentCell field={field} lang={lang} sampleFilled={sampleFilled && section.id!=="labRequest" && section.id!=="imagingRequest"}/></div>)}</div>
  </section>)}</div>;
 }
+/**
+ * The notice that this sheet is a sample or a blank and not an issued document, with the extra lines its kind needs (consent, laboratory,
+ * prescription, billing).
+ */
 function SafetyNotice({template,lang,sampleFilled}:{template:DocumentTemplate;lang:Lang;sampleFilled:boolean}){
  const L=pick(lang);
  const consent=template.groupKeys.includes("consent");
@@ -114,6 +121,7 @@ function SafetyNotice({template,lang,sampleFilled}:{template:DocumentTemplate;la
   {billing&&<p><strong>{L("Financial safeguard:","Protection financière :")}</strong> {L("Prices, taxes, legal numbering, settlement status and currency must come from authorized finance services and locally reviewed fiscal rules. This specimen is not a receipt or tax invoice.","Prix, taxes, numérotation légale, état du règlement et devise doivent venir des services financiers autorisés et des règles fiscales revues localement. Ce spécimen n'est ni un reçu ni une facture.")}</p>}
  </div>;
 }
+/** The preview of one template, blank or filled with sample values, in English or French on the hospital's letterhead. It issues nothing. */
 export function DocumentRenderer({template}:{template:DocumentTemplate}){
  const [expanded,setExpanded]=useState(false);
  const [sampleFilled,setSampleFilled]=useState(true);

@@ -1,3 +1,7 @@
+/**
+ * The portal page opens only with a patient session. Its public documents are blank forms, marked as such, in correct French.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

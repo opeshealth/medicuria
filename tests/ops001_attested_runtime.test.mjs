@@ -1,3 +1,7 @@
+/**
+ * The shared sign-in and patient lookup work only with an identity runtime the server checked itself, and it cannot be exchanged later.
+ * Needs no database, browser or running service.
+ */
 import {installOps001VerifiedRuntime,ops001RuntimeStatus,ops001ServerAction,ops001PublicStatusResponse,Ops001RuntimeInstallationError} from "../apps/web/lib/ops001-runtime-bridge.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";

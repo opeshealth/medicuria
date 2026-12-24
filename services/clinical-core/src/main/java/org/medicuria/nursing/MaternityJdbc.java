@@ -58,6 +58,7 @@ public final class MaternityJdbc {
    return r.next()?r.getObject(1,UUID.class):null;
   }
  }
+ /** Rows as maps for the answer. The column label is the field name; times and dates become ISO text. */
  static List<Map<String,Object>> rows(Connection c,String sql,Object... binds) throws SQLException {
   List<Map<String,Object>> out=new ArrayList<>();
   try(PreparedStatement s=ps(c,sql,binds);ResultSet r=s.executeQuery()){
@@ -107,6 +108,7 @@ public final class MaternityJdbc {
  public Map<String,Object> readSettings(TrustedAccessContext a){
   read(a);return NursingDb.tx(connections.forActor(a),c->settingsBody(settings(c,a)));
  }
+ /** Changes the fetal heart and contraction limits of the partograph. Needs clinical:workflow_rules. Writes a new version; readings already taken keep the version they were judged by. */
  public Result changeSettings(TrustedAccessContext a,UUID command,Long expectedVersion,int low,int high,int maxC,String reasonCode,Instant now){
   NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);MaternityRules.settings(low,high,maxC);
   return NursingDb.tx(connections.forActor(a),c->{
@@ -143,6 +145,7 @@ public final class MaternityJdbc {
  public Map<String,Object> readPressureSettings(TrustedAccessContext a){
   read(a);return NursingDb.tx(connections.forActor(a),c->pressureBody(pressureSettings(c,a)));
  }
+ /** Changes the blood pressure limits. Needs clinical:workflow_rules. Writes a new version, like {@link #changeSettings}. */
  public Result changePressureSettings(TrustedAccessContext a,UUID command,Long expectedVersion,long systolicLow,long systolicHigh,long diastolicHigh,String reasonCode,Instant now){
   NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);MaternityRules.pressureSettings(systolicLow,systolicHigh,diastolicHigh);
   return NursingDb.tx(connections.forActor(a),c->{
@@ -179,6 +182,7 @@ public final class MaternityJdbc {
   // Not known at registration, added later (V1242): the latest version that names it.
   +"LEFT JOIN LATERAL (SELECT x.due_date FROM maternity_pregnancy_background x WHERE x.pregnancy_id=p.pregnancy_id AND x.due_date IS NOT NULL ORDER BY x.version DESC LIMIT 1) dd ON true "
   +"LEFT JOIN LATERAL (SELECT x.blood_group FROM maternity_pregnancy_background x WHERE x.pregnancy_id=p.pregnancy_id AND x.blood_group IS NOT NULL ORDER BY x.version DESC LIMIT 1) bg ON true ";
+ /** The latest 200 pregnancies, or those of one patient. Needs maternity:read. */
  public Map<String,Object> pregnancies(TrustedAccessContext a,UUID patient){
   read(a);
   NursingDb.ownPatient(a,patient);
@@ -186,6 +190,10 @@ public final class MaternityJdbc {
    ?rows(c,PREG+"ORDER BY p.registered_at DESC LIMIT 201")
    :rows(c,PREG+"WHERE p.patient_id=? ORDER BY p.registered_at DESC LIMIT 201",patient)));
  }
+ /**
+  * Opens a pregnancy record. Needs maternity:write. Refuses a patient recorded as male, a merged record, and more births than pregnancies.
+  * The due date and blood group may stay empty until they are known.
+  */
  public Result registerPregnancy(TrustedAccessContext a,UUID command,UUID patient,long gravida,long para,LocalDate due,String blood,Instant now){
   NursingDb.need(a,"maternity:write");
   int g=MaternityRules.range(gravida,1,30,"invalid_pregnancy"),p=MaternityRules.range(para,0,30,"invalid_pregnancy");
@@ -205,6 +213,7 @@ public final class MaternityJdbc {
    return new Result(one(c,PREG+"WHERE p.pregnancy_id=?",id),false);
   });
  }
+ /** Adds a new version of the background: HIV status, risks, due date, blood group. Needs maternity:write. Refuses a version the caller did not see. */
  public Result background(TrustedAccessContext a,UUID command,UUID pregnancy,long expectedVersion,String hiv,String risk,LocalDate due,String blood,Instant now){
   NursingDb.need(a,"maternity:write");
   String bg=blood==null?null:MaternityRules.oneOf(blood,MaternityRules.BLOOD_GROUPS,"invalid_blood_group");
@@ -231,6 +240,10 @@ public final class MaternityJdbc {
   return NursingDb.tx(connections.forActor(a),c->{one(c,PREG+"WHERE p.pregnancy_id=?",pregnancy);
    return page(rows(c,VISIT+"WHERE pregnancy_id=? ORDER BY visited_at DESC LIMIT 201",pregnancy));});
  }
+ /**
+  * Records an antenatal visit. Needs maternity:write. Weeks are computed from the due date.
+  * A pressure or fetal heart outside the hospital's limits marks the visit and tells the doctor in the same transaction.
+  */
  public Result recordVisit(TrustedAccessContext a,UUID command,UUID pregnancy,String bp,BigDecimal weightKg,Long fundal,Long fhr,String note,LocalDate next,Instant now){
   NursingDb.need(a,"maternity:write");
   int[] p=MaternityRules.bloodPressure(bp);
@@ -272,12 +285,14 @@ public final class MaternityJdbc {
   +"LEFT JOIN LATERAL (SELECT x.dilation_cm,x.fetal_heart_rate,x.alert,x.systolic,x.diastolic FROM maternity_labour_readings x WHERE x.labour_id=l.labour_id ORDER BY x.recorded_at DESC LIMIT 1) r ON true "
   +"LEFT JOIN LATERAL (SELECT y.call_id,y.called_at,y.indication FROM maternity_caesarean_calls y WHERE y.labour_id=l.labour_id AND NOT EXISTS (SELECT 1 FROM maternity_caesarean_withdrawals wd WHERE wd.call_id=y.call_id) ORDER BY y.called_at DESC LIMIT 1) cs ON true "
   +"LEFT JOIN maternity_theatre_requests tr ON tr.call_id=cs.call_id LEFT JOIN maternity_labour_closures cl ON cl.labour_id=l.labour_id ";
+ /** The latest 200 labours, or those in one state (ACTIVE, DELIVERED, CLOSED). Needs maternity:read. */
  public Map<String,Object> labours(TrustedAccessContext a,String state){
   read(a);
   if(state!=null&&!java.util.Set.of("ACTIVE","DELIVERED","CLOSED").contains(state))throw new Refused("invalid_filter");
   return NursingDb.tx(connections.forActor(a),c->page(state==null
    ?rows(c,LABOUR+"ORDER BY l.started_at DESC LIMIT 201"):rows(c,LABOUR+"WHERE l.state=? ORDER BY l.started_at DESC LIMIT 201",state)));
  }
+ /** Starts a labour for a registered pregnancy. Needs maternity:write. */
  public Result startLabour(TrustedAccessContext a,UUID command,UUID pregnancy,String bed,String membranes,Instant now){
   NursingDb.need(a,"maternity:write");
   String b=MaternityRules.note(bed,40);if(b==null||b.contains("\n"))throw new Refused("invalid_labour");
@@ -295,6 +310,7 @@ public final class MaternityJdbc {
  }
  private static final String READING="SELECT reading_id AS \"readingId\",recorded_at AS \"recordedAt\",dilation_cm AS \"dilationCm\",fetal_heart_rate AS \"fetalHeartRate\","
   +"contractions_per_10 AS \"contractionsPer10Min\",systolic||'/'||diastolic AS \"bloodPressure\",note,alert FROM maternity_labour_readings ";
+ /** The partograph of one labour: its readings, oldest first, and the limits in force now. Needs maternity:read. */
  public Map<String,Object> readings(TrustedAccessContext a,UUID labour){
   read(a);
   return NursingDb.tx(connections.forActor(a),c->{
@@ -303,6 +319,10 @@ public final class MaternityJdbc {
    m.put("settings",settingsBody(settings(c,a)));m.put("pressureSettings",pressureBody(pressureSettings(c,a)));return m;
   });
  }
+ /**
+  * Adds one partograph reading to an active labour. Needs maternity:write. The reading keeps the time it was taken and the time it was written.
+  * A reading outside the hospital's limits is marked and the doctor is told in the same transaction.
+  */
  public Result recordReading(TrustedAccessContext a,UUID command,UUID labour,BigDecimal dilation,long fhr,long contractions,String bp,String note,Instant taken,Instant now){
   NursingDb.need(a,"maternity:write");
   BigDecimal d=MaternityRules.dilation(dilation);
@@ -363,6 +383,11 @@ public final class MaternityJdbc {
  public Map<String,Object> births(TrustedAccessContext a,Period period){
   read(a);return NursingDb.tx(connections.forActor(a),c->page(withPatientNumber(c,rows(c,BIRTH+"WHERE b.born_at>=? AND b.born_at<? ORDER BY b.born_at DESC LIMIT 201",period.start(a),period.end(a)))));
  }
+ /**
+  * Records the birth of one baby. Needs maternity:write. The last baby closes the labour; a twin found later needs additionalBaby.
+  * A live birth also opens the newborn record and the baby's own patient record, linked to the mother.
+  * Too much blood lost over the whole labour, or an incomplete placenta, raises the mother alert. All of it is one transaction.
+  */
  public Result recordBirth(TrustedAccessContext a,UUID command,UUID labour,BirthInput in,Instant now){
   NursingDb.need(a,"maternity:write");
   String mode=MaternityRules.oneOf(in.mode(),MaternityRules.MODES,"invalid_birth");
@@ -394,6 +419,7 @@ public final class MaternityJdbc {
    if(open&&last)try(PreparedStatement s=ps(c,"UPDATE maternity_labours SET state='DELIVERED',closed_at=? WHERE labour_id=? AND state='ACTIVE'",now,labour)){if(s.executeUpdate()!=1)throw new Refused("conflict");}
    if("LIVE_BIRTH".equals(outcome)){
     int year=org.medicuria.safety.HospitalDay.of(a,bornAt).getYear();
+    // One record number at a time in a hospital and year, so two births never take the same number.
     try(PreparedStatement s=ps(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))","maternity_record_no:"+a.tenantId()+":"+a.facilityId()+":"+year)){s.execute();}
     long seq;
     try(PreparedStatement s=ps(c,"SELECT count(*)+1 FROM maternity_newborns WHERE record_no LIKE ?","MAT-"+year+"-%");ResultSet r=s.executeQuery()){r.next();seq=r.getLong(1);}
@@ -418,6 +444,7 @@ public final class MaternityJdbc {
    return new Result(birth(c,id),false);
   });
  }
+ /** Marks a birth as notified, once. Needs maternity:write. */
  public Result notifyBirth(TrustedAccessContext a,UUID command,UUID birth,Instant now){
   NursingDb.need(a,"maternity:write");
   return NursingDb.tx(connections.forActor(a),c->{
@@ -464,6 +491,7 @@ public final class MaternityJdbc {
  public Map<String,Object> newborns(TrustedAccessContext a,Period period){
   read(a);return NursingDb.tx(connections.forActor(a),c->page(withPatientNumber(c,rows(c,NEWBORN+"WHERE n.born_at>=? AND n.born_at<? ORDER BY n.born_at DESC LIMIT 201",period.start(a),period.end(a)))));
  }
+ /** Records the identity check of a newborn against the mother, and whether the tag is on. Needs maternity:write. Each check is a new row. */
  public Result tagCheck(TrustedAccessContext a,UUID command,UUID newborn,boolean motherChecked,boolean tagApplied,Instant now){
   NursingDb.need(a,"maternity:write");
   return NursingDb.tx(connections.forActor(a),c->{
@@ -606,6 +634,7 @@ public final class MaternityJdbc {
  public Map<String,Object> newbornCare(TrustedAccessContext a,UUID birth){
   read(a);return NursingDb.tx(connections.forActor(a),c->{birth(c,birth);return Map.of("items",rows(c,CARE+"WHERE birth_id=? ORDER BY done_at",birth));});
  }
+ /** Records one step of newborn care, once for each live birth. Needs maternity:write. */
  public Result recordNewbornCare(TrustedAccessContext a,UUID command,UUID birth,String care,Instant now){
   NursingDb.need(a,"maternity:write");
   String item=MaternityRules.oneOf(care,MaternityRules.NEWBORN_CARE,"invalid_care");
@@ -637,6 +666,7 @@ public final class MaternityJdbc {
  public Map<String,Object> readBirthAlertSettings(TrustedAccessContext a){
   read(a);return NursingDb.tx(connections.forActor(a),c->birthAlertBody(birthAlertSettings(c,a)));
  }
+ /** Changes the blood loss that raises the mother alert. Needs clinical:workflow_rules. Writes a new version. */
  public Result changeBirthAlertSettings(TrustedAccessContext a,UUID command,Long expectedVersion,long bloodLossAlertMl,String reasonCode,Instant now){
   NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);
   int ml=MaternityRules.range(bloodLossAlertMl,100,5000,"invalid_settings");
@@ -668,6 +698,7 @@ public final class MaternityJdbc {
  public Map<String,Object> readNewbornSettings(TrustedAccessContext a){
   read(a);return NursingDb.tx(connections.forActor(a),c->newbornSettingsBody(newbornSettings(c,a)));
  }
+ /** Changes whether the person who checked the tag may also confirm the newborn record. Needs clinical:workflow_rules. Writes a new version. */
  public Result changeNewbornSettings(TrustedAccessContext a,UUID command,Long expectedVersion,boolean singlePersonAllowed,String reasonCode,Instant now){
   NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);
   return NursingDb.tx(connections.forActor(a),c->{
@@ -685,6 +716,10 @@ public final class MaternityJdbc {
  }
  /** The clerk confirms the record number the service issued, with the details as recorded or corrected. Never a typed number. */
  public record ConfirmInput(Instant bornAt,String sex,long weightGrams,String babyName,String reasonCode){}
+ /**
+  * Confirms a newborn record, once. Needs maternity:write, a completed tag check and, unless the hospital allows one person, somebody else than the checker.
+  * Corrections stay beside the first entry; the original birth row does not change.
+  */
  public Result confirmNewborn(TrustedAccessContext a,UUID command,UUID newborn,ConfirmInput in,Instant now){
   NursingDb.need(a,"maternity:write");NursingDb.reason(in.reasonCode());
   String sex=MaternityRules.oneOf(in.sex(),MaternityRules.SEXES,"invalid_sex");

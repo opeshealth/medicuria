@@ -28,6 +28,8 @@ function Group({title,rows,loading,failure,onRetry}:{title:string;rows:Row[];loa
  </DwCard>;
 }
 
+/** Everything in payroll that waits for a second person, one read per kind. A kind that could not be read says so, because a hidden request would delay
+ * somebody's pay. */
 export function PayApprovals({embedded}:{embedded?:boolean}){
  const {t,lang,who}=usePay();
  const runs=useApi<Page<Run>>("runs",{status:"SUBMITTED",page:0,size:50},[],true);

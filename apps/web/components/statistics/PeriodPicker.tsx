@@ -14,6 +14,7 @@ export function chosenRange(choice:PeriodChoice,today:string):Range|null{
  return rangeError(r)?null:r;
 }
 
+/** Day, week, month or an own period, on the hospital's calendar. */
 export function PeriodPicker({id,value,onChange}:{id:string;value:PeriodChoice;onChange:(next:PeriodChoice)=>void}){
  const {t,today}=useStat();
  const range=chosenRange(value,today);

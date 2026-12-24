@@ -48,6 +48,7 @@ const WORDS:Record<Locale,Record<string,string>>={
   notReported:"Non rendu",samePerson:"saisi et validé par la même personne",range:"intervalle",received:"reçu",readBack:"relecture confirmée",noReadBack:"en attente d’accusé de réception",escalated:"escaladé",noCritical:"Aucun résultat critique pour cette demande"},
 };
 
+/** Turns the latest released report into the fields of the printed laboratory result. Tests without a result are named as not reported. */
 export function presentP04(records:Record<string,unknown>,locale:Locale,zone="UTC"):Presented{
  const w=WORDS[locale],fields:Record<string,Cell>={},facts:[string,Cell][]=[],texts:Presented["texts"]=[];
  const cell=(v:unknown,gap:Gap="notRecorded"):Cell=>s(v)?{value:s(v)}:{gap};

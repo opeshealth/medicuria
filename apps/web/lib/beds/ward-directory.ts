@@ -1,3 +1,8 @@
+/**
+ * The kind of each ward (medicine, surgery, maternity and others) with its icon and label, and the labels of bed equipment, for the bed
+ * board.
+ * A kind the hospital recorded is used as it is; without one it is worked out from the ward code and name, for display only.
+ */
 import {
  Activity,
  Baby,

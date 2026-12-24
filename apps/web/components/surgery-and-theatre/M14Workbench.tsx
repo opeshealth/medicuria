@@ -79,6 +79,7 @@ function csrf(){
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.slice("__Host-synq_ops_csrf=".length)):"";
 }
+/** One call to the theatre service. A refusal is thrown as an error with the service's code and status. */
 async function call<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>{
  const res=await fetch(base+path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",signal,
   headers:{Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json","x-synq-ops-csrf":csrf()})},
@@ -114,6 +115,10 @@ import {TheatreCareView} from "./TheatreCare";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {AssessmentCard,MedicationCard,OperativeNoteCard,VitalsChart} from "./PeriopCards";
 export {theatreViewerRole,type TheatreViewerRole};
+/**
+ * The theatre screens M14, from request to recovery. Every step carries a command id that a repeat uses again; details that belong to another case
+ * are not shown.
+ */
 export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:ScreenId;locale?:Locale;viewerRole?:TheatreViewerRole|null}){
  useFacilityProfile();
  const [locale,setLocale]=useShellLanguage(initial);const t=STRINGS[locale],x=WORDS[locale];

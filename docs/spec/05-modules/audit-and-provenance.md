@@ -1,20 +1,30 @@
 # Audit and provenance
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/21-privacy-and-activity-log.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/21-privacy-and-activity-log.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Captures who did what, to which record and why, keeps the evidence tamper-evident, and gives the privacy and audit officer an advanced audit log.
+Records who did what, to which record and why, keeps this evidence safe from change, and shows it in the activity log.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Privacy and audit officer.
-- Users named in the source architecture: Audit reviewer; security investigator; retention approver.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- The privacy and audit officer, IT administrator and directors see everything. Heads of department see their own department.
+- Jobs with its pages in their menu: IT administrator, Medical records officer, Privacy and audit officer.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Each service writes its audit record in the same transaction as the change. The relay sends it to the central log.
+- The **activity log** (`/workforce/activity-log`) shows the person's name, staff ID, action and time. It can be filtered and exported.
+- It answers "who opened this record?" and why they were allowed.
+- Two rights decide what is seen: `m34:activity_all` for the whole hospital and `m34:activity_department` for one department.
+- Opening a stored file or a bill is also logged.
+- Records are sealed in a chain, so a change can be found. Nobody can edit or delete them.
+- Printed here: audit export manifest.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -24,45 +34,29 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Audit evidence export | `/workforce/audit/audit-evidence-export` | Case, scope, redaction, integrity manifest, recipient and approval | Create controlled evidence export |
 | Retention hold and disposal review | `/workforce/audit/retention-hold-and-disposal-review` | Policy, eligible records, legal hold, scope, approvals and disposal evidence | Approve eligible retention action |
 
-## Main workflows
-
-- Life cycle: captured → sealed → archived → verified; retention/disposal authorized and evidenced.
-- Search within authorized purpose, inspect evidence and chain, export with control; application users cannot erase audit evidence.
-- Every state change writes its audit record in the same transaction.
-- Application users cannot erase audit evidence.
-- The advanced audit log (owner-approved 10 December) answers who opened a patient's record and why they were allowed.
-- Printed output owned here: audit export manifest.
-
 ## Settings
 
-Made from the settings register on 23 December 2026 (3 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+3 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m34.audit.deliveriesPerSecond` | Records sent to the central log per second, at most | `25` | No |
-| `m34.audit.departmentMaxAgeHours` | Hours after which an unconfirmed list of departments no longer opens the log to a head of department | `24` | No |
-| `m34.audit.localSealing` | The hospital seals its own audit records | On | No |
+| `m34.audit.deliveriesPerSecond` | Records sent to the central log per second, at most | `25` | at installation |
+| `m34.audit.departmentMaxAgeHours` | Hours after which an unconfirmed list of departments no longer opens the log to a head of department | `24` | at installation |
+| `m34.audit.localSealing` | The hospital seals its own audit records | on | at installation |
 
-No setting is registered for this module yet.
+How settings work: [configuration](../04-configuration.md).
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+## Connections
 
-## Safety
+- Service: audit-core, audit-relay. Contract: 1 file, 24 operations.
+- Every service sends here through the audit relay.
+- Privacy cases (M32) and access reviews (M33) read from here.
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
+## Not built or not proven
 
-## Current state
-
-- Service: audit-core, audit-relay. Contract: 1 file, 24 operations, 11 with a described answer.
-- Acceptance: 0 of 41 items in `registers/acceptance/modules/audit-and-provenance.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- audit-relay is not yet a Spring Boot application.
-
-## Open decisions for the owner
-
-None recorded.
+- The relay (audit-relay) does not run on Spring Boot yet.
+- The log has no legal approval as evidence.
+- None of the 41 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

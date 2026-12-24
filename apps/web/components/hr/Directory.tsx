@@ -1,4 +1,6 @@
 "use client";
+/** The staff list, and the form that adds a person. Pay and contract terms are never shown here; a job without the right to staff records is
+   told so and nothing is read. */
 import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {FolderOpen,Plus,UserPlus,Users} from "lucide-react";
@@ -46,6 +48,7 @@ function Inner(){
   if(!r.ok){setFailure(r);return;}
   ok?.((r as any).data);
  }
+ /** Every edit is a new intent with a new key; a retry keeps its key, so a person is added once. */
  const edit=(patch:Partial<typeof f>)=>{setF(x=>({...x,...patch}));key.current=newKey();setFailure(null);};
  const deptName=(code:string)=>(org.data?.departments??[]).find(d=>d.code===code)?.name||code;
  const positions=(org.data?.positions??[]).filter(p=>!f.dept||p.departmentId===f.dept);

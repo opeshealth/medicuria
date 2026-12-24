@@ -15,7 +15,8 @@ import org.medicuria.security.TrustedAccessContext;
  *     hospital rule admission.ward_grant_required is off (default, V1222), no such grant of theirs was revoked. The caller has checked bed:assign;</li>
  * <li>the latest admission-consent evidence for the encounter is GRANTED and recorded for the same patient (a later WITHDRAWN/REFUSED blocks);</li>
  * <li>the case aggregate (through {@link EncounterAdmissionGateway}) confirms the encounter exists for that patient in this tenant/facility, is
- *     not on leave and, for a first placement, that it is ACTIVE, the admission is approved and the target bed is exactly the bed proposed on the encounter.</li>
+ *     not on leave and, for a first placement, that it is ACTIVE, the admission is approved and the target bed is exactly the bed proposed on the encounter;</li>
+ * <li>the bed is not held for another visit ({@link WardBoardJdbc#HOLDS_BED}); a transfer onto such a bed is refused too.</li>
  * </ol>
  * Nothing here decides clinical eligibility; it only refuses when the recorded facts are missing. There is no emergency or override path.
  */
@@ -61,6 +62,15 @@ public final class GatedPlacementGuard implements BedOccupancyJdbc.PlacementGuar
   if(kind==Kind.ADMIT){
    if(!f.admissionApproved())throw new BedOccupancyJdbc.Refused("admission_not_approved");
    if(!bedId.equals(f.proposedBedId()))throw new BedOccupancyJdbc.Refused("bed_not_proposed");
+  }
+  requireNotHeld(c,a,bedId,encounter);
+ }
+ /** bed_reserved when the bed is held for another visit: the one the ward board names. Its reservation is released first, or another bed is chosen. */
+ private static void requireNotHeld(Connection c,TrustedAccessContext a,UUID bed,UUID encounter) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT i.encounter_id FROM encounter_worklist_index i WHERE i.tenant_id=? AND i.facility_id=? AND i.proposed_bed_id=? AND "+
+    WardBoardJdbc.HOLDS_BED+"ORDER BY i.updated_at,i.encounter_id LIMIT 1")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,bed);
+   try(ResultSet r=s.executeQuery()){if(r.next()&&!encounter.equals(r.getObject(1,UUID.class)))throw new BedOccupancyJdbc.Refused("bed_reserved");}
   }
  }
 }

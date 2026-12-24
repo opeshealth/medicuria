@@ -1,3 +1,8 @@
+/**
+ * The page frame and its language: chosen on the server, kept in the browser, one menu only, and a module that is unavailable cannot be
+ * opened.
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";

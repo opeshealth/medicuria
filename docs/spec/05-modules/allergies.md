@@ -1,20 +1,28 @@
 # Allergies
 
-**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/04-consultation.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/04-consultation.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Records allergies and intolerances, keeps "not assessed", "no known allergies" and real allergies apart, and feeds the medication safety checks.
+Records allergies and intolerances, keeps "not assessed", "no known allergies" and real allergies apart, and feeds the medicine safety checks.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Doctor, Nurse.
-- Users named in the source architecture: Clinician; authorized nurse; pharmacist reviewer.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Doctors and nurses record. Pharmacists and dietitians read and use them.
+- Jobs with its pages in their menu: Dietitian, Doctor, Nurse, Pharmacist, Specialist doctor, Ward manager.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Choose the state: not assessed, no known allergies, or a list. "Not assessed" is never read as "no allergy".
+- For each allergy enter the substance, the reaction and how serious it is.
+- Reconciling the list confirms it is right today. A second person is off by default (`workflowRules.allergy.reconciliation_second_person`).
+- After a merge, the allergies of both records are used.
+- A record marked as sensitive asks for a reason before it opens.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -24,47 +32,27 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Allergy detail and history | `/workforce/allergies/allergy-detail-and-history` | Clinical and verification status, prior revisions, author and reason | Request status correction |
 | Allergy status correction | `/workforce/allergies/allergy-status-correction` | Existing status, proposed status, entered-in-error reason and source | Submit correction |
 
-## Main workflows
-
-- Life cycle: unassessed → assessed; item statuses independently tracked; no unknown-to-negative inference.
-- Distinguish not assessed, patient reports none, and known allergies; review each entry and source; reconcile through authoritative commands.
-- An unknown allergy state is never read as "no allergy".
-
 ## Settings
 
-Made from the settings register on 23 December 2026 (2 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+2 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m07.safetyConfig` | Allergy safety configuration | none (entered by the hospital) | Yes |
-| `workflowRules.allergy.reconciliation_second_person` | Another person must confirm an allergy reconciliation | Off | Yes |
+| `m07.safetyConfig` | Allergy safety configuration | none (the hospital enters it) | on a page |
+| `workflowRules.allergy.reconciliation_second_person` | Another person must confirm an allergy reconciliation | off | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| Allergy reconciliation confirmed by a second person | `workflowRules.allergy.reconciliation_second_person` | Off | hardcoded | Single-clinician reconciliation is the norm. |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: clinical-core. Contract: 1 file, 15 operations.
+- Prescribing (M08), dispensing (M13) and giving medicines (M09) check against this list.
+- The kitchen (M26) checks trays against it. Theatre and the emergency room show it.
 
-## Safety
+## Not built or not proven
 
-- Hazards this module helps control (architecture hazard register): Stale allergy/order.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: clinical-core. Contract: 1 file, 15 operations, 2 with a described answer.
-- Acceptance: 0 of 42 items in `registers/acceptance/modules/allergies.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Needs allergy terminology and severity lists approved by the hospital's clinical governance (Issue #71 input).
-
-## Open decisions for the owner
-
-None recorded.
+- A new hospital must approve the list of safety inputs and the accepted allergy names on the first-day clinical set-up page. Until then an allergy cannot be recorded.
+- None of the 42 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

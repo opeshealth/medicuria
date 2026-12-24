@@ -16,6 +16,10 @@ import org.medicuria.operations.domain.WorkflowViolation;
  */
 public final class FacilityMembership {
  private FacilityMembership(){}
+ /**
+  * The person, cell and facility of a verified token, without any permission. Refuses a token whose grant has ended or claims to last longer
+  * than 15 minutes.
+  */
  public static OperationWorkflow.Actor fromVerifiedJwt(Jwt jwt){
   if(jwt==null)throw new WorkflowViolation("identity_denied");
   try{

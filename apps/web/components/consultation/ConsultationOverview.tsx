@@ -257,6 +257,8 @@ function listFrom(body:unknown,keys:string[]):Record<string,unknown>[]|null{
  return null;
 }
 
+/** Dose, route and rhythm of a medicine in one line, from the plain list, the FHIR instruction or the coded fields, in that order. Shows a dash when
+ * nothing is recorded, never a guess. */
 function formatDose(o:Record<string,unknown>,lang:"en"|"fr"):string{
  const parts:string[]=[];
  // The patient's list names the dose, route and rhythm itself; codes are shown in plain words.

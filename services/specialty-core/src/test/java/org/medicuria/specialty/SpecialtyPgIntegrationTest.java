@@ -13,6 +13,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.medicuria.specialty.SpecialtyApplication.*;
 import static org.medicuria.specialty.SpecialtyStore.*;
 
+/**
+ * Specialty care against a real database: restricted specialties, enrolment, links to referrals and what happens when
+ * the owner withdraws. Needs a PostgreSQL 18 admin login in the MEDICURIA_M17_TEST_* variables and
+ * MEDICURIA_M17_PG_TEST=1; skipped without them.
+ */
 class SpecialtyPgIntegrationTest{
  static final UUID CELL=UUID.fromString("17000000-0000-4000-8000-000000000001");
  static final UUID FAC=UUID.fromString("17000000-0000-4000-8000-000000000002");

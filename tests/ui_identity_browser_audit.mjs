@@ -1,3 +1,7 @@
+/**
+ * The previews of sign-in and patient registration in a real browser at three widths: filters, warnings and locked actions behave.
+ * Needs a running web app (MEDICURIA_UI_BASE_URL) and Chromium. Writes to MEDICURIA_UI_AUDIT_DIR.
+ */
 import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import assert from "node:assert/strict";
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs";

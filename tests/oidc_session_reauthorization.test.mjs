@@ -1,3 +1,7 @@
+/**
+ * Every request checks the session, the sign-in provider and the duty roster again. A withdrawn right or a database failure refuses.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";

@@ -1,3 +1,7 @@
+/**
+ * The status filters of the appointment list use only states the service has, and their counts add up.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

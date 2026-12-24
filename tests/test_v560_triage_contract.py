@@ -1,3 +1,5 @@
+# The triage contract names the same paths, rights and answers as the Java handlers, and nothing private.
+# Needs no database, browser or running service.
 from pathlib import Path
 import unittest,re,yaml,json
 ROOT=Path(__file__).resolve().parents[1]

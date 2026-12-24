@@ -8,6 +8,7 @@ public record PinPolicy(int length) {
     if (length < 6 || length > 8) throw new IllegalArgumentException("PIN length must be 6 to 8");
   }
 
+  /** Refuses a wrong length, anything but digits, one repeated digit, a run up or down, and a PIN that is part of the person's own staff ID. */
   public Result check(String pin, String staffId) {
     if (pin == null || pin.length() != length) return Result.WRONG_LENGTH;
     for (int i = 0; i < pin.length(); i++) {

@@ -5,7 +5,10 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 
-/** Scope-checked administrative status read; no PHI or appointment-existence disclosure to denied callers. */
+/**
+ * Scope-checked administrative status read; no PHI or appointment-existence disclosure to denied callers.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentStatusReadService {
     private AppointmentStatusReadService() {}
     public record Status(String lifecycle, long revision) {
@@ -13,6 +16,7 @@ public final class AppointmentStatusReadService {
     }
     public static final String SQL = "SELECT lifecycle,revision FROM medicuria_appointment_reservations_quarantine "
         + "WHERE appointment_id=? AND tenant_id=? AND facility_id=? AND patient_id=?";
+    /** State and revision of one appointment. Needs appointment:read and current evidence. Out of scope reads as empty. */
     public static Optional<Status> read(Connection c, TrustedAccessContext identity,
                                         TrustedClinicalAccessEvidence proof, UUID patient, Instant serverNow,
                                         String restrictedRole, UUID appointmentId) throws SQLException {

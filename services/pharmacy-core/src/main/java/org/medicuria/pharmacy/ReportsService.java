@@ -26,6 +26,7 @@ public class ReportsService {
   OffsetDateTime toTs(Db d){return d.ts(to);}
  }
 
+ /** The period in whole days of the hospital's time zone, with the period of the same length before it. Refused while no zone is known. */
  private Window window(Actor a,int days){
   if(days!=1&&days!=7&&days!=30)throw new Violation("invalid_period");
   ZoneId zone=db.zones.read(a.cell(),a.facility()).orElseThrow(()->new Violation("facility_zone_not_configured"));
@@ -34,6 +35,7 @@ public class ReportsService {
   return new Window(start.atStartOfDay(zone).toInstant(),today.plusDays(1).atStartOfDay(zone).toInstant(),start.minusDays(days).atStartOfDay(zone).toInstant(),today,zone,days);
  }
 
+ /** The pharmacy figures of 1, 7 or 30 days, with the figures of the period before for comparison. */
  public Map<String,Object> summary(Actor a,int days){
   a.require(Perm.READ);
   Window w=window(a,days);

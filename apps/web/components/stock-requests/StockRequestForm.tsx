@@ -28,6 +28,7 @@ function LeaveWarning({dirty,lang}:{dirty:boolean;lang:"en"|"fr"}){useUnsavedWar
 type Line={stockItemId:string;sku:string;title:string;unit:string|null;quantity:number};
 const addDay=(d:string,n:number)=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
 
+/** Writes a request for supplies, as a draft or sent at once. */
 export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:string}){
  const {lang,t}=useStockText();
  const router=useRouter();

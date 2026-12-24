@@ -1,3 +1,5 @@
+// Which orders are printed on a prescription and what each line says.
+// Types only: the code and the reasons are in prescription-paper.mjs; a change there is made here too.
 export type PaperLine={orderId:string;encounterId:string;medication:string;how:string;quantity:string;prescriberId:string;signedAt:string|null};
 export type PrescriptionPaper={visit:PaperLine[];others:PaperLine[];waiting:number;stopped:number};
 type Lang="en"|"fr";

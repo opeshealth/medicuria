@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.time.*;
+/**
+ * An appointment ends after it starts and is not longer than allowed. Plain program with a main method; needs no
+ * database.
+ */
 public class AppointmentTimeBoundsTest {
  static int assertions=0;static void denied(Runnable r){try{r.run();throw new AssertionError();}catch(IllegalArgumentException ok){assertions++;}}
  public static void main(String[]args){Instant now=Instant.parse("2026-01-01T10:00:00Z");Duration cap=Duration.ofHours(2);

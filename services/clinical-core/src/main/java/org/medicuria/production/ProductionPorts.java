@@ -6,6 +6,7 @@ import java.util.*;
 public record ProductionPorts(Map<String,ClinicalKmsProvider.Factory> kms,Map<String,ConsentEvidencePort.Factory> consent,Map<String,PatientCareScopePort.Factory> careScope){
  public ProductionPorts{kms=Map.copyOf(kms);consent=Map.copyOf(consent);careScope=Map.copyOf(careScope);}
 
+ /** Finds the adapters on the class path. */
  public static ProductionPorts discover(){
   Map<String,ClinicalKmsProvider.Factory> kms=new HashMap<>();
   Map<String,ConsentEvidencePort.Factory> consent=new HashMap<>();

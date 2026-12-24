@@ -4,6 +4,10 @@ import java.util.*;
 import static org.medicuria.longitudinal.ClinicalCaseCore.Scope;
 import static org.medicuria.longitudinal.LongitudinalInboxSafety.Envelope;
 import static org.medicuria.longitudinal.LongitudinalOutboxDelivery.EventRef;
+/**
+ * An inbox event must match the outbox event it comes from in scope, command, revision, hash and type. Plain program
+ * with a main method; needs no database.
+ */
 public final class LongitudinalInboxOutboxParityTest {
   static int count;
   static void yes(boolean x){count++;if(!x)throw new AssertionError("parity #"+count);}

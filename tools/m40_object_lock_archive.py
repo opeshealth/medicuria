@@ -97,6 +97,7 @@ def check_object_lock(client, bucket: str) -> None:
         raise Rejected("bucket_not_immutable")
 
 
+# Refuses to archive a file that is not encrypted, or that belongs to another hospital or backup.
 def check_cipher_file(source: Path, expected: dict[str, str]) -> None:
     verdict = verify_local(source, expected["sha256"], int(expected["size"]))
     if verdict.get("verified") is not True:
@@ -140,6 +141,7 @@ def check_locked_version(client, bucket: str, key: str, version: str,
     return until
 
 
+# Stores the encrypted backup with a lock against deletion, for 30 days to 10 years.
 def upload_locked(client, bucket: str, source: Path, cell: str, facility: str, backup: str,
                   digest: str, size: int, days: int, now: dt.datetime) -> dict[str, object]:
     check_bucket(bucket)
@@ -173,6 +175,7 @@ def upload_locked(client, bucket: str, source: Path, cell: str, facility: str, b
             "status": "ARCHIVED_UNVERIFIED"}
 
 
+# Reads the stored version back and proves its content and its lock. Needs its own credentials, not those of the upload.
 def verify_locked_version(client, bucket: str, version: str,
                           cell: str, facility: str, backup: str, digest: str, size: int,
                           min_retention: dt.datetime) -> dict[str, object]:

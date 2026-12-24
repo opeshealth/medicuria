@@ -1,3 +1,8 @@
+/**
+ * The doctor's home page: only allowed reads, critical results first, inpatients before others, and a failed read shown as unavailable
+ * and never as empty.
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";

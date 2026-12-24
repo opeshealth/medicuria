@@ -1,3 +1,8 @@
+/**
+ * Hospital settings on the web: a change carries its version, its reason and one command number, and dates, times and currency follow the
+ * hospital's own choice.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

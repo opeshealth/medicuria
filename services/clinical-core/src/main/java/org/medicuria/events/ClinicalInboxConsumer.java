@@ -18,6 +18,7 @@ public final class ClinicalInboxConsumer {
  private final Connections connections;
  public ClinicalInboxConsumer(Connections connections){this.connections=Objects.requireNonNull(connections);}
 
+ /** Runs the handler once for each event and consumer. The marker is written first: a parallel copy of the same event waits on it and is then a DUPLICATE. */
  public Outcome process(UUID tenant,UUID facility,String consumerId,UUID eventId,Instant now,Handler handler){
   if(tenant==null||facility==null||eventId==null||now==null||handler==null||consumerId==null||!CONSUMER.matcher(consumerId).matches())throw new IllegalArgumentException("inbox input");
   try(Connection c=connections.open()){

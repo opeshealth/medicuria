@@ -1,6 +1,9 @@
 package org.medicuria.scheduling;
 import java.util.*;
-/** In-memory reference only: production must use a unique database constraint. */
+/**
+ * In-memory reference only: production must use a unique database constraint.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentIdempotencyLedger {
  public enum Outcome { FIRST_SEEN, REPLAY_SAME_COMMAND, CONFLICT_DIFFERENT_COMMAND }
  private record Key(UUID tenant,UUID facility,UUID actor,String key){}

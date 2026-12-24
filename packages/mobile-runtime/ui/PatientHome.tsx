@@ -182,6 +182,7 @@ export function PatientHome({ controller, locale, activeTab = 'home', moreSlot }
 
 type Shared = { p: Portal; t: Words; locale: Locale; subject: string; zone: string | null; scopeLabel: string };
 
+/** The patient's appointments and the booking form. After an unknown answer the key stays, so a second press is not a second booking. */
 function Appointments({ p, t, locale, subject, zone, scopeLabel }: Shared) {
  const list = useLoad<Appointment[]>(p, 'appointments', subject);
  const services = useLoad<string[]>(p, 'appointments/services', subject);

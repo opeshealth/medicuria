@@ -18,6 +18,7 @@ public final class GatewayCellDestinationRegistry
     implements GatewayRouteAdmission.CellDestinations {
  private final Map<UUID,URI> targets;
 
+ /** Accepts only plain https addresses that end with the trusted name, so a request can never be sent outside. */
  public GatewayCellDestinationRegistry(Map<UUID,URI> configured, String trustedDnsSuffix) {
   Objects.requireNonNull(configured);
   if(configured.isEmpty() || configured.size()>10_000)

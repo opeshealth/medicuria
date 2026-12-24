@@ -1,6 +1,6 @@
 # 3. Emergency and mass casualty
 
-**Who:** triage nurse, nurse, doctor. Hospital director or medical director lowers or ends a mass casualty alert.
+**Who:** triage nurse, nurse, doctor, ward manager. Hospital director or medical director lowers or ends a mass casualty alert.
 
 ```mermaid
 flowchart TD
@@ -29,8 +29,8 @@ flowchart TD
 
 ### Mass casualty
 
-1. **Mass casualty**, `/workforce/emergency?view=mass`: the doctor on duty or the nurse in charge starts the alert, or raises its level, with the kind of event, the place and the number expected.
-2. Staff record each casualty with a colour: red, yellow, green, blue or black. No name is needed.
+1. **Mass casualty**, `/workforce/emergency?view=mass`: a doctor, a specialist doctor or the ward manager starts the alert, or raises its level, with the kind of event, the place and the number expected.
+2. Doctors, nurses and triage nurses record each casualty with a colour: red, yellow, green, blue or black. No name is needed.
 3. The hospital director or the medical director lowers the level and ends the alert.
 
 ## What the system does by itself

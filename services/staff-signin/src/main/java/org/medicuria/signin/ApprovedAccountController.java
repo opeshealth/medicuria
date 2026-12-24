@@ -44,6 +44,7 @@ class ApprovedAccountController {
         .body(EmergencyAccessOverviewController.json(body));
   }
 
+  /** Only the HR service may ask. It gets references and staff IDs of this hospital; a database fault answers 503 and logs the kind of fault only. */
   @GetMapping("/internal/workforce/approved-accounts")
   ResponseEntity<String> approved(@RequestHeader(value = "Authorization", required = false) String auth) {
     if (!LeavingAccessController.hrCaller(secret, auth)) return answer(401, Map.of("error", "unauthorized"));
@@ -60,6 +61,10 @@ class ApprovedAccountController {
     }
   }
 
+  /**
+   * Reads under the restricted screens role, in a read-only transaction that is always rolled back. A line whose staff ID fails its check digit is
+   * left out.
+   */
   private List<Map<String, Object>> read(UUID home) throws SQLException {
     List<Map<String, Object>> items = new ArrayList<>();
     try (var c = JdbcSource.open(url, user, password, 5)) {

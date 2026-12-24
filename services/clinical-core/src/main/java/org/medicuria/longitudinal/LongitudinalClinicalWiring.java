@@ -8,7 +8,10 @@ import org.medicuria.observation.ObservationAdmissionGuard;
 import org.medicuria.observation.ObservationPorts.AlertSink;
 import org.medicuria.observation.ObservationPorts.QuarantineSink;
 
-/** Restricted constructor wiring for an externally configured HTTP server; not a deployed service. */
+/**
+ * Puts the parts of the visit service together for a server that is set up elsewhere. The running service builds them in its own start-up classes; only
+ * a test uses this one.
+ */
 public final class LongitudinalClinicalWiring {
  private LongitudinalClinicalWiring(){}
  public static LongitudinalHttpHandler jdbcHandler(DataSource dataSource,

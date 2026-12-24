@@ -1,3 +1,7 @@
+/**
+ * Opens the screen catalogue in a real browser: every preview answers, and one of each layout is checked at three widths.
+ * Needs a running web app (MEDICURIA_UI_BASE_URL) and Chrome. Writes to MEDICURIA_UI_AUDIT_DIR.
+ */
 import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";

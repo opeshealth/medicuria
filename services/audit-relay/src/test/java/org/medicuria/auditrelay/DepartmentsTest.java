@@ -8,6 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.medicuria.auditrelay.Departments.*;
 import org.medicuria.auditrelay.Departments.Period; // java.time has a Period too
 
+/**
+ * Which department a member of staff belonged to at a given time, from transfers and assignments. The time before the
+ * first known transfer stays unknown. Needs no database.
+ */
 class DepartmentsTest{
  private static final Instant T1=Instant.parse("2026-03-01T08:00:00Z"),T2=Instant.parse("2026-06-01T08:00:00Z"),NOW=Instant.parse("2026-12-23T08:00:00Z");
  private static UUID id(){return UUID.randomUUID();}

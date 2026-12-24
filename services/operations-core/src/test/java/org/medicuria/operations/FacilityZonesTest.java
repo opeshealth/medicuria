@@ -9,6 +9,11 @@ import java.util.*;
 import java.util.concurrent.atomic.*;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Hospital time: without a connection the deployment's time zone applies; otherwise the hospital's own zone is followed
+ * within a minute and survives an outage. The scheduling service is a small HTTP server inside the test. Needs no
+ * database.
+ */
 class FacilityZonesTest {
  static final class Ticking extends Clock{
   Instant now=Instant.parse("2026-12-03T10:00:00Z");

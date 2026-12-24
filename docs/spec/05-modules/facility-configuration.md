@@ -1,20 +1,29 @@
 # Facility configuration
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/23-administrator-settings.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/23-administrator-settings.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Holds the hospital profile (name, seal, logo, address, currency, language, time zone), departments, wards and locations, and the settings dashboard.
+Holds the hospital profile (name, seal, logo, address, currency, language, time zone), departments, wards and locations, and the settings pages.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Hospital director, IT administrator.
-- Users named in the source architecture: Facility administrator; configuration approver.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- The IT administrator and hospital director. Heads of department read their part.
+- Jobs with its pages in their menu: Finance manager, Hospital director, IT administrator, Laboratory manager, Medical records officer, Statistician.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- The administrator enters the hospital's name, address, seal and logo. They appear on every print and on the sign-in page.
+- Departments, wards, rooms and consultation points are added here.
+- Settings are grouped by department. Each shows its value, its standard value and its history. Every change is recorded.
+- Most settings change on a page. A few are given at installation.
+- The first-day clinical set-up page shows which clinical rules are still missing, who proposes them and who approves them.
+- In a mass casualty the declaration opens the quick registration.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -23,57 +32,45 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Service catalogue | `/workforce/facility/service-catalogue` | Services, departments, eligible resources, status and effective version | Open service configuration |
 | Configuration impact and publication | `/workforce/facility/configuration-impact-and-publication` | Changed values, dependent workflows, effective time, approvals and rollback | Publish reviewed configuration |
 
-## Main workflows
-
-- Life cycle: draft → reviewed → published → superseded; versioned impact analysis.
-- Draft configuration, validate dependencies, review impact and publish version; cannot silently invalidate active care.
-- Hospital name, seal, fees, roles and time zone are settings; nothing hospital-specific is written in code.
-- The hospital uploads its own seal; two variants exist at Padre Pio Hospital (blue and white).
+Other pages in the menus: Settings.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (17 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+17 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m29.display.pageSize` | Size of the staff pages on a desktop screen (drawn = the size of the drawings, large = about 16% larger at 1440 px) | `drawn` | No |
-| `m29.facilityProfile.address` | Address on prints | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.authorisationNumber` | Authorisation (licence) number on prints | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.city` | City on the seal | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.confidentialityLine` | Confidentiality line on prints | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.dateFormat` | Date format | `DD/MM/YYYY` | Yes |
-| `m29.facilityProfile.defaultCurrency` | Default currency | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.defaultLanguage` | Default language | `en` | Yes |
-| `m29.facilityProfile.email` | Email on prints | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.hospitalName` | Hospital name on screens and prints | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.logoBase64` | Logo on prints | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.openingHours` | Opening hours on prints | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.phone` | Telephone on prints and in Help | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.sealBase64` | Hospital's own seal on prints | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.sealWatermark` | Faint seal behind printed sheets | On | Yes |
-| `m29.facilityProfile.taxNumber` | Tax number (NIU) on prints | none (entered by the hospital) | Yes |
-| `m29.facilityProfile.timeFormat` | Time format | `24H` | Yes |
+| `m29.display.pageSize` | Size of the staff pages on a desktop screen (drawn = the size of the drawings, large = about 16% larger at 1440 px) | `drawn` | at installation |
+| `m29.facilityProfile.address` | Address on prints | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.authorisationNumber` | Authorisation (licence) number on prints | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.city` | City on the seal | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.confidentialityLine` | Confidentiality line on prints | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.dateFormat` | Date format | `DD/MM/YYYY` | on a page |
+| `m29.facilityProfile.defaultCurrency` | Default currency | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.defaultLanguage` | Default language | `en` | on a page |
+| `m29.facilityProfile.email` | Email on prints | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.hospitalName` | Hospital name on screens and prints | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.logoBase64` | Logo on prints | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.openingHours` | Opening hours on prints | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.phone` | Telephone on prints and in Help | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.sealBase64` | Hospital's own seal on prints | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.sealWatermark` | Faint seal behind printed sheets | on | on a page |
+| `m29.facilityProfile.taxNumber` | Tax number (NIU) on prints | none (the hospital enters it) | on a page |
+| `m29.facilityProfile.timeFormat` | Time format | `24H` | on a page |
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+How settings work: [configuration](../04-configuration.md).
 
-## Safety
+## Connections
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
+- Service: operations-core. Contract: 5 files, 11 operations.
+- Every module reads its settings and the hospital profile from here.
+- The public pages read only the hospital's name, address and seal.
 
-## Current state
+## Not built or not proven
 
-- Service: operations-core. Contract: 5 files, 11 operations, 8 with a described answer.
-- Acceptance: 0 of 37 items in `registers/acceptance/modules/facility-configuration.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- The installer cannot apply settings yet (installation profile not built).
-- Only one seal is stored; a second (white) variant and an optional watermark are missing.
-- Roles without facility-profile access print no hospital name.
-
-## Open decisions for the owner
-
-None recorded.
+- The installer does not yet let the hospital choose its settings; this is done afterwards on the pages.
+- Exporting one hospital's settings to another was not checked.
+- None of the 37 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

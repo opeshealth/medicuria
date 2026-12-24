@@ -76,6 +76,10 @@ public final class CellEpochProof {
    this.secret=validatedSecret(secret);
    this.clock=Objects.requireNonNull(clock);
   }
+  /**
+   * Makes the short-lived signed proof the gateway sends along. It covers the route, the staff token and the exact request, so it cannot be used for
+   * another one.
+   */
   public String issue(Binding binding,String method,String path,String query,
     String bearerToken,byte[] body){
    Objects.requireNonNull(binding);
@@ -95,6 +99,7 @@ public final class CellEpochProof {
   private final Clock clock;
   private final DistributedReplayStore replay;
   private final FencedTransaction fence;
+  /** Needs at least one key, and at most six, so keys can be changed without a stop. */
   public Guard(Map<String,byte[]> trustedKeys,Clock clock,DistributedReplayStore replay,
    FencedTransaction fence){
    Objects.requireNonNull(trustedKeys);
@@ -146,6 +151,7 @@ public final class CellEpochProof {
    catch(Exception e){throw new Denied("cell_fence_unavailable");}
   }
 
+  /** Checks the form and the signature of a proof. Only one spelling of a proof is accepted, so a copy written differently cannot pass as new. */
   private Wire parseAndVerify(String proof) {
    if(proof==null||proof.length()<80||proof.length()>MAX_TOKEN_CHARS ||
      !proof.matches("e1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}"))
@@ -205,6 +211,7 @@ public final class CellEpochProof {
    throw new Denied("invalid_cell_proof_request");
  }
 
+ /** Writes the proof in one fixed form; the signature covers these bytes. */
  private static byte[] encode(Wire w){
   try{
    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -225,6 +232,7 @@ public final class CellEpochProof {
   }catch(Denied d){throw d;}
   catch(Exception e){throw new Denied("invalid_cell_proof_request");}
  }
+ /** Reads the bytes back and refuses any that the fixed form would not have written. */
  private static Wire decode(byte[] bytes) throws Exception{
   try(DataInputStream in=new DataInputStream(new ByteArrayInputStream(bytes))){
    if(in.readInt()!=1)throw new Denied("invalid_cell_proof");

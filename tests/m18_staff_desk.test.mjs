@@ -1,3 +1,8 @@
+/**
+ * The staff desk for patient messages, booking requests, corrections and portal accounts: only staff actions, risky steps confirmed, one
+ * key per command.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

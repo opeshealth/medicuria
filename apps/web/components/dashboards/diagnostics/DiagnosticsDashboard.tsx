@@ -380,6 +380,8 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
   return ()=>{live=false;};
  },[chosenRef2,noteTick]);
  const noteFor=useRef("");noteFor.current=chosenRef2;
+ /** Keeps a pharmacy note on the open prescription. The key of a note is dropped only after a definite answer, so a retry after a lost reply never
+  * writes it twice. */
  const saveNote=async()=>{
   const text=noteText.trim();if(!chosenRef2||!text||text.length>1000){setNoteErr(w("Write a note first","Écrire d’abord une note"));return;}
   const intent="notes/"+chosenRef2+" "+text;const key=noteIntents.current[intent]??(noteIntents.current[intent]=uuidV4());

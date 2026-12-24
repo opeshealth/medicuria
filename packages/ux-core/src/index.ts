@@ -1,3 +1,5 @@
+// Entry of the package shared by the web and phone apps: colours and sizes, menus, language, patient context and the triage client.
+// Everything the apps use from this package is exported here.
 export * from './tokens';
 export * from './navigation';
 export * from './patient-context';

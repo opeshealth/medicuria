@@ -56,6 +56,8 @@ export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOr
  const step=progressOf(kind,kind==="rx"&&order.status==="AUTHORIZED"&&order.dispense?order.dispense:order.status),words=STEP_WORDS[kind][lang];
  const finished=step.reached===3,rx=kind==="rx",open=CANCELLABLE[kind].includes(order.status)&&!(kind==="blood"&&!mine),/** The owner checks the version, so an order found only by the search has no change button. */canCancel=open&&typeof order.version==="number";
  const reasons=holdReasons(lang).filter(([code])=>rx||code!=="ADVERSE_REACTION");
+ /** Cancels or holds the order at the service that owns it. The time of the change is kept with the command id: a retry must send the very same command,
+  * or the service refuses it as another one. */
  const change=async(action:"CANCEL"|"HOLD")=>{
   if(kind!=="blood"&&!why){setErr(t.needReason);return;}
   const intent=order.key+action+why,commandId=ids.current.id(intent),version=order.version??undefined;

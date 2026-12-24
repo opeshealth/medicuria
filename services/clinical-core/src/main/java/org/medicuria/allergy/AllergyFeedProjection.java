@@ -46,6 +46,10 @@ public final class AllergyFeedProjection {
  public static UUID sourceEventId(UUID tenant,UUID patient,long listVersion){
   return UUID.nameUUIDFromBytes(("medicuria-m07-allergy-feed|"+tenant+"|"+patient+"|"+listVersion).getBytes(StandardCharsets.UTF_8));
  }
+ /**
+  * Turns one version of the list into the feed for the kitchen. No assessment: nothing is sent. One entry without an approved code withdraws the whole
+  * list, because a partial list looks safe and is not. Only NO_KNOWN gives a verified empty list.
+  */
  @SuppressWarnings("unchecked")
  public static Result project(UUID tenant,UUID patient,HeadView head,List<ItemView> items,Map<String,Object> policy,Map<String,Object> codeMap){
   if(head==null)return no("NOT_ASSESSED");

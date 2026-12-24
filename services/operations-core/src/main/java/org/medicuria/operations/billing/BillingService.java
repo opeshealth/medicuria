@@ -39,6 +39,10 @@ public class BillingService implements BillingLedgerPort {
   "FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id ";
 
  // ------------------------------------------------------------------ accounts
+ /**
+  * Opens the bill of one patient (optionally one admission or one visit) in one configured currency. Needs m19:capture; refuses a second
+  * open account for the same patient and visit. Writes m19_accounts and the audit row.
+  */
  public Map<String,Object> openAccount(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:capture");
   Body b=Body.of(raw,"patientRef","encounterRef","visitRef","currency");
@@ -55,6 +59,10 @@ public class BillingService implements BillingLedgerPort {
    return Map.of("accountId",id.toString(),"status","OPEN","currency",cur,"version",1);
   });
  }
+ /**
+  * Closes an OPEN account for good. Needs m19:invoice; refused while a charge or an invoice is still open, or (hospital setting) while the
+  * patient still has money on deposit.
+  */
  public Map<String,Object> closeAccount(Cmd c,UUID accountId){
   OperationWorkflow.Actor a=c.actor();a.require("m19:invoice");
   return core.command(c,BillingCore.fingerprint("account.close","id",accountId),()->{
@@ -76,6 +84,7 @@ public class BillingService implements BillingLedgerPort {
    return Map.of("accountId",accountId.toString(),"status","CLOSED");
   });
  }
+ /** Accounts, newest first, with what has been charged to each. Needs m19:read. */
  public List<Map<String,Object>> accounts(OperationWorkflow.Actor a,String status,int limit){
   a.require("m19:read");limit(limit);
   return core.scoped(a,()->core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\",a.visit_ref AS \"visitRef\",a.currency,a.status,a.version,a.created_at AS \"createdAt\","+
@@ -83,6 +92,7 @@ public class BillingService implements BillingLedgerPort {
    "FROM medicuria_operations.m19_accounts a WHERE a.cell_id=? AND a.facility_id=? AND (?::text IS NULL OR a.status=?) ORDER BY a.created_at DESC,a.account_id LIMIT ?",
    a.cell(),a.facility(),status,status,limit));
  }
+ /** One account with its charges and invoices, for m19:read. Used inside this service; a screen a person opens goes through {@link #openedAccount}. */
  public Map<String,Object> accountDetail(OperationWorkflow.Actor a,UUID accountId){
   a.require("m19:read");
   return core.scoped(a,()->{
@@ -97,6 +107,7 @@ public class BillingService implements BillingLedgerPort {
  }
 
  // ------------------------------------------------------------------ opened by a person: the same reads, with the line that says who opened the bill
+ /** The account detail as a person opens it: the line in m19_bill_reads is written in the same transaction, or nothing is shown. */
  public Map<String,Object> openedAccount(OperationWorkflow.Actor a,UUID accountId){
   return core.scoped(a,()->{var acc=accountDetail(a,accountId);core.opened(a,"ACCOUNT",accountId,acc.get("patientRef"));return acc;});
  }
@@ -131,6 +142,7 @@ public class BillingService implements BillingLedgerPort {
    long unit=((Number)price.get("unit_price_minor")).longValue(),net,tax;
    try{
     net=Math.multiplyExact((long)qty,unit);
+    // Whole minor units only: the rate is in basis points (1/10000), and +5000 rounds half up. No floating point near money.
     tax=Math.addExact(Math.multiplyExact(net,(long)(rate==null?0:rate)),5000L)/10000L;
    }catch(ArithmeticException e){throw BillingException.bad("amount_too_large");}
    if(net+tax<=0)throw BillingException.conflict("zero_value_charge");
@@ -184,6 +196,7 @@ public class BillingService implements BillingLedgerPort {
    expectVersion(ch,b);
    if(!"CALCULATED".equals(ch.get("status")))throw BillingException.conflict("invalid_state");
    if(!"PENDING".equals(ch.get("discount_request_status")))throw BillingException.conflict("no_discount_request");
+   // Two people: neither the one who captured the charge nor the one who asked for the discount may decide it.
    if(a.actor().equals(ch.get("created_by"))||a.actor().equals(ch.get("discount_requested_by")))throw BillingException.denied("maker_checker_violation");
    String note=b.optText("note",240);
    long version=((Number)ch.get("version")).longValue()+1;
@@ -198,6 +211,7 @@ public class BillingService implements BillingLedgerPort {
    long disc=((Number)ch.get("discount_requested_minor")).longValue();
    if(disc>=gross)throw BillingException.conflict("discount_exceeds_charge");
    long net=gross-disc;Number rate=(Number)ch.get("tax_rate_bp");
+   // Tax is worked out again on the discounted net, with the same half-up rounding as at capture.
    long tax=(net*(rate==null?0:rate.longValue())+5000L)/10000L;
    core.jdbc.update("UPDATE medicuria_operations.m19_charges SET discount_minor=?,discount_basis_ref=discount_request_basis,discount_approved_by=?,net_minor=?,tax_minor=?,"+
     "discount_request_status='APPROVED',discount_decided_by=?,discount_decided_at=clock_timestamp(),discount_decision_note=?,version=version+1 "+
@@ -275,6 +289,7 @@ public class BillingService implements BillingLedgerPort {
    return Map.of("chargeId",chargeId.toString(),"status","REVERSED");
   });
  }
+ /** Every charge of an account (at most 1000), with its discount request and whether the caller asked for it. Needs m19:read. */
  public List<Map<String,Object>> charges(OperationWorkflow.Actor a,UUID accountId){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT charge_id AS \"chargeId\",charge_code AS \"chargeCode\",description,quantity,currency,unit_price_minor AS \"unitPriceMinor\","+
@@ -288,6 +303,10 @@ public class BillingService implements BillingLedgerPort {
  // ------------------------------------------------------------------ invoices
  /** Collect every POSTED, uninvoiced charge of the account into a DRAFT invoice (charges become INVOICED). */
  public Map<String,Object> draftInvoice(Cmd c,UUID accountId){return draftInvoice(c,accountId,null,null);}
+ /**
+  * Puts every POSTED charge of an open account on one DRAFT invoice and marks the charges INVOICED. Needs m19:invoice; one draft per account
+  * at a time. The lines copy the price and the tax of the charge, so a later tariff change never alters this bill.
+  */
  public Map<String,Object> draftInvoice(Cmd c,UUID accountId,UUID billToPayerRef,java.sql.Date dueDate){
   OperationWorkflow.Actor a=c.actor();a.require("m19:invoice");
   return core.command(c,BillingCore.fingerprint("invoice.draft","id",accountId),()->{
@@ -439,11 +458,13 @@ public class BillingService implements BillingLedgerPort {
    core.event(c,"INVOICE",invoiceId,"REOPENED","SETTLED","ISSUED","m19.invoice.reopened",Map.of());
   }
  }
+ /** Invoices of the facility, newest first. Needs m19:read. */
  public List<Map<String,Object>> invoices(OperationWorkflow.Actor a,String status,int limit){
   a.require("m19:read");limit(limit);
   return core.scoped(a,()->core.jdbc.queryForList(INVOICE_SQL+"WHERE i.cell_id=? AND i.facility_id=? AND (?::text IS NULL OR i.status=?) ORDER BY i.drafted_at DESC,i.invoice_id LIMIT ?",
    a.cell(),a.facility(),status,status,limit));
  }
+ /** One invoice with its lines, payer shares and payments, for m19:read. A screen a person opens goes through {@link #openedInvoice}. */
  public Map<String,Object> invoiceDetail(OperationWorkflow.Actor a,UUID invoiceId){
   a.require("m19:read");
   return core.scoped(a,()->{
@@ -462,6 +483,10 @@ public class BillingService implements BillingLedgerPort {
  }
 
  // ------------------------------------------------------------------ disputes
+ /**
+  * Marks an issued or settled invoice as disputed, with a reason. Needs m19:dispute; one open dispute per invoice. While it is open the
+  * account is not cleared ({@link PaymentClearance}).
+  */
  public Map<String,Object> raiseDispute(Cmd c,UUID invoiceId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:dispute");
   Body b=Body.of(raw,"reason");
@@ -499,6 +524,7 @@ public class BillingService implements BillingLedgerPort {
    return Map.of("disputeId",disputeId.toString(),"status",outcome);
   });
  }
+ /** Disputes of one invoice, or of all when none is named, newest first. Needs m19:read. */
  public List<Map<String,Object>> disputes(OperationWorkflow.Actor a,UUID invoiceId){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT dispute_id AS \"disputeId\",invoice_id AS \"invoiceId\",reason,status,raised_at AS \"raisedAt\",resolved_at AS \"resolvedAt\",resolution_ref AS \"resolutionRef\" "+
@@ -709,6 +735,7 @@ public class BillingService implements BillingLedgerPort {
   }
   return wanted-left;
  }
+ /** The checks every claim request shares: claim and payer references, a positive amount and a currency code. */
  private static void claimBody(String claimRef,String payerRef,long amountMinor,String currency){
   if(claimRef==null||claimRef.isBlank()||claimRef.length()>120)throw BillingException.bad("invalid_claimRef");
   if(payerRef!=null&&(payerRef.isBlank()||payerRef.length()>120))throw BillingException.bad("invalid_payerRef");
@@ -764,6 +791,7 @@ public class BillingService implements BillingLedgerPort {
   });
   return new ClaimSettlementView(UUID.fromString((String)out.get("allocationId")),UUID.fromString((String)out.get("invoiceId")),(String)out.get("claimRef"),(String)out.get("postingRef"),(String)out.get("status"));
  }
+ /** A payer share as it is stored now, read again after a command so a replay gives the current state. */
  private AllocationView allocation(OperationWorkflow.Actor a,UUID id){
   return core.scoped(a,()->{
    Map<String,Object> r=row("SELECT * FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND allocation_id=?",a,id);
@@ -777,6 +805,10 @@ public class BillingService implements BillingLedgerPort {
   core.command(c,BillingCore.fingerprint("payer.settle","id",allocationId,"ref",settlementRef),()->settleInner(c,allocationId,settlementRef));
   return allocation(a,allocationId);
  }
+ /**
+  * Settles one payer share inside the caller's command: the insurer's debt moves to the clearing account (Dr PAYER_SETTLEMENT_CLEARING,
+  * Cr PAYER_RECEIVABLE) until the money is matched to a real tender account. Refuses a share that is not ALLOCATED.
+  */
  private Map<String,Object> settleInner(Cmd c,UUID allocationId,String settlementRef){
   OperationWorkflow.Actor a=c.actor();
 
@@ -1069,10 +1101,12 @@ public class BillingService implements BillingLedgerPort {
  }
 
  // ------------------------------------------------------------------ helpers shared with the cashier service
+ /** Money of payments started but not yet confirmed or failed. It stays reserved, so the same balance is never collected twice. */
  long pending(OperationWorkflow.Actor a,UUID invoiceId){
   return core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND invoice_id=? AND status IN('INITIATED','UNKNOWN_PENDING_LOOKUP')",
    Long.class,a.cell(),a.facility(),invoiceId);
  }
+ /** The invoice row, locked until the transaction ends. Everything that changes a balance takes this lock first. */
  Map<String,Object> lockInvoice(OperationWorkflow.Actor a,UUID id){
   try{return core.jdbc.queryForMap("SELECT * FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=? FOR UPDATE",a.cell(),a.facility(),id);}
   catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}

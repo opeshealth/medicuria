@@ -106,6 +106,7 @@ public class MedicineReferenceService {
   });
  }
 
+ /** Another person approves or refuses the facts of a medicine. Approval replaces the version in force. A refusal needs a reason. */
  public Reply decideReference(Actor a,UUID key,UUID id,Decide b){
   a.require(Perm.CONFIG_REVIEW);
   String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,400,"invalid_text").strip();
@@ -142,6 +143,7 @@ public class MedicineReferenceService {
   });
  }
 
+ /** Another person approves or refuses a relation between two medicines. A refusal needs a reason. */
  public Reply decideRelation(Actor a,UUID key,UUID id,Decide b){
   a.require(Perm.CONFIG_REVIEW);
   String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,400,"invalid_text").strip();

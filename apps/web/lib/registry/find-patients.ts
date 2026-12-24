@@ -33,6 +33,7 @@ const post:Post=async(body,signal)=>{
   headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},body:JSON.stringify(body)});
  return {status:res.status,body:await res.json().catch(()=>null)};
 };
+/** Finds patients by name, number or whole reference. The state tells a refusal, a limit and a failure apart from "nobody found". */
 export async function findPatients(raw:string,{signal,limit=20,ask=post,names=readNamesTogether}:{signal?:AbortSignal;limit?:number;ask?:Post;names?:typeof readNamesTogether}={}):Promise<PatientSearch>{
  const words=raw.trim().toLowerCase(),none=(state:PatientSearch["state"]):PatientSearch=>({state,patients:[]});
  let ids:string[];

@@ -146,6 +146,10 @@ export async function generateMetadata({params}:{params:Promise<{screenId:string
  if(screenId==="first-day-setup")return {title:(lang==="fr"?"Mise en service clinique":"First-day clinical set-up")+" · Medicuria"};
  return {title:screen||extendedScreens[screenId]?screenLabel(screenId,lang)+" · Medicuria":"Medicuria"};
 }
+/**
+ * Opens the screen that belongs to the address. A person without the right goes back to the home page; the service behind the screen checks the right
+ * again.
+ */
 export default async function OperationalScreen({params,searchParams}:{params:Promise<{screenId:string}>;searchParams?:Promise<Record<string,string|string[]|undefined>>}){
  const {screenId}=await params;
  // First-day clinical set-up: the rules the wards need, who proposes and who approves. It shows no patient data; each service decides what this person may read or do.

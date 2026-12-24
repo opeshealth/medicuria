@@ -1,3 +1,7 @@
+/**
+ * The web build keeps the PostgreSQL driver on the server side, and its workflow builds from the locked packages. Reads files only.
+ * Needs no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

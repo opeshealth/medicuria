@@ -53,6 +53,7 @@ public final class TriageCase {
     public Instant arrivedAt(){return arrivedAt;}public Instant lastReassessment(){return lastReassessment;}
     public Map<UUID,Observation> observations(){return observations;}public Map<String,String> metadata(){return metadata;}public List<Change> changes(){return changes;}
     public Change genesis(){return genesis;}
+    /** This new case with its arrival entry, the anchor of the audit chain. */
     public TriageCase withGenesis(Change entry){
         if(genesis!=null||revision!=1||!changes.isEmpty()||entry==null||entry.revision()!=1||!entry.operation().equals("ARRIVAL")||
            !entry.at().equals(arrivedAt)||!entry.previousDigest().equals("0".repeat(64))||
@@ -62,6 +63,7 @@ public final class TriageCase {
         return new TriageCase(id,tenant,facility,patient,appointment,station,assignee,stage,revision,clinicianPriority,escalationReason,handoverNote,
             paused,safetyHold,assessedSigned,arrivedAt,lastReassessment,observations,metadata,changes,entry);
     }
+    /** The case after one change. The old value stays as it was; the revision goes up by one. */
     public TriageCase next(Stage s,UUID station,UUID assignee,String priority,String escalation,String handover,
             boolean paused,boolean safetyHold,boolean signed,Instant assessedAt,Map<UUID,Observation> obs,Map<String,String> meta,Change entry){
         if(entry.revision()!=revision+1)throw new IllegalArgumentException("audit revision mismatch");

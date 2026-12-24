@@ -1,3 +1,6 @@
+# The contract of the patient record service has the same routes as its Java handler, takes no identity from the caller, and can be
+# generated again.
+# Needs no database, browser or running service.
 from pathlib import Path
 import json,re,unittest
 ROOT=Path(__file__).resolve().parent.parent

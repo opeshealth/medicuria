@@ -1,3 +1,5 @@
+// Verifies a backup set: signature, encryption, fingerprints and an unbroken chain of database logs. It reads only.
+
 package sedm
 
 import (

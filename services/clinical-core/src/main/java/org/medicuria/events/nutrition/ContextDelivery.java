@@ -28,6 +28,7 @@ public final class ContextDelivery {
 
     @FunctionalInterface private interface Work<T> { T run(Connection db) throws SQLException; }
 
+    /** Same proof of login, grants, row security and hospital as {@link AllergyDelivery}: any difference stops the delivery. */
     private <T> T transaction(Work<T> work) throws SQLException {
         try (Connection db=connections.open()) {
             db.setAutoCommit(false);
@@ -115,6 +116,7 @@ public final class ContextDelivery {
         if (e.diet()!=null) { m.put("wardDiet",e.diet()); m.put("wardDietAt",e.dietAt().toString()); }
         return m;
     }
+    /** Takes one receipt that is due, skips rows held by another worker, and moves the next attempt forward first so that a crash loses nothing. */
     private Event claim() throws SQLException {
         return transaction(db -> {
             Event event;
@@ -147,6 +149,7 @@ public final class ContextDelivery {
             return event;
         });
     }
+    /** Stores the outcome of one attempt. After a failure the next attempt waits longer each time, up to 300 seconds. */
     private void record(Event event,AllergyDelivery.Reason reason) throws SQLException {
         transaction(db -> {
             String disposition=reason==null ? "DELIVERED"

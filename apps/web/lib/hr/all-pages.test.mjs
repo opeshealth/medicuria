@@ -1,3 +1,7 @@
+/**
+ * Reading the whole staff list page by page: a failed page is a failure, never a short list, and nobody appears twice.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

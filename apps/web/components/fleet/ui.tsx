@@ -1,4 +1,6 @@
 "use client";
+/** Shared frame of the hospital sites screens (module M39): page head, language, loading, empty and refused states, buttons. Reads go through
+ * lib/fleet/client; a failed read is never shown as an empty list. */
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";

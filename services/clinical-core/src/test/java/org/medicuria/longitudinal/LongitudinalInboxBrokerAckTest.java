@@ -5,6 +5,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.medicuria.longitudinal.ClinicalCaseCore.Scope;
 import static org.medicuria.longitudinal.LongitudinalInboxSafety.*;
 import static org.medicuria.longitudinal.LongitudinalInboxBrokerAck.*;
+/**
+ * An event is acknowledged to the broker only when the store has handled it under a valid permit and lease. Plain
+ * program with a main method; needs no database.
+ */
 public final class LongitudinalInboxBrokerAckTest {
   static int cases;
   static void yes(boolean value){cases++;if(!value)throw new AssertionError("ack #"+cases);}

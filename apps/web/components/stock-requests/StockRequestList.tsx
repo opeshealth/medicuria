@@ -19,6 +19,7 @@ const EarlierRequests=dynamic(()=>import("../dashboards/office/ReceptionStock").
 const PER_PAGE=10;
 export const DEPT_BASE="/workforce/stock-requests";
 
+/** The requests of the person's own units. */
 export function StockRequestList(){
  const {lang,t}=useStockText();
  const {day,when}=useDates();

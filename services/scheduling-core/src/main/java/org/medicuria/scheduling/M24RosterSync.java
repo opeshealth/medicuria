@@ -67,6 +67,7 @@ public class M24RosterSync implements DisposableBean {
  SchedulingStore.RosterSync pass(UUID facility){
   return store.syncPublishedRoster(new Actor(actor,cell,facility,Set.of("m02:roster_ingest")),fetch(facility));
  }
+ /** Reads the published shifts of one facility from HR. Every fault gives the same refusal, and the shifts already known stay. */
  @SuppressWarnings("unchecked")
  private Map<String,Object> fetch(UUID facility){
   try{

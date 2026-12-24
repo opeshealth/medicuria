@@ -61,6 +61,7 @@ function LabTasks({t,onTasks}:{t:LabPageText;onTasks:(tasks:Row[])=>void}){
  useEffect(()=>{void load();},[load]);
  const list=rows(data?.tasks),task=form?.task??null;
  const nameOf=(r:Row)=>directory.find(s(r.assigneeId))?.displayName||s(r.assigneeName)||"—";
+ /** Creates a laboratory task, or gives an existing one to somebody else at the version read. */
  const save=async()=>{
   const due=v.due?fromLocal(v.due):"";
   if(!task&&!v.what.trim()){setErr(lt.checkFields);return;}
@@ -124,6 +125,7 @@ export function Team({t}:{t:LabPageText}){
  useEffect(()=>{if(!assigning)return;let live=true;
   void nursingCall("GET","policies").then(r=>{if(live)setPolicies(r.ok&&Array.isArray(r.data.policies)?(r.data.policies as Row[]).filter(p=>p.status==="ACTIVE"):[]);});
   return()=>{live=false;};},[assigning]);
+ /** Gives a task to a member of staff through the nursing task service; needs an active task rule of the hospital. */
  const submitAssign=async()=>{
   const policy=(policies??[]).find(p=>s(p.policyId)===policyId);
   const req=directedTaskRequest({scope:"ward",ward,encounter:"",patient:"",
@@ -214,6 +216,7 @@ export function Team({t}:{t:LabPageText}){
  const personName=(ref:unknown)=>directory.find(s(ref))?.displayName||"—";
  // Drawn "Assign" / "Change" on a task: give it to another person. The nursing service checks the right to assign and the version last read.
  const [changing,setChanging]=useState<Row|null>(null),[newPerson,setNewPerson]=useState(""),[changeErr,setChangeErr]=useState(""),[changeBusy,setChangeBusy]=useState(false);
+ /** Gives the task to another person. A task changed meanwhile is refused and read again. */
  const submitChange=async()=>{
   if(!changing||changeBusy)return;
   if(!canReassign(changing,newPerson)){setChangeErr(lt.checkFields);return;}
@@ -241,6 +244,7 @@ export function Team({t}:{t:LabPageText}){
   if(!r.ok){setShiftErr(lt.notSaved+" "+serverMessage(r.code,lang));return;}
   setShiftSaved(true);setSettingShift(false);void loadRoster();
  };
+ /** Sends the draft roster to the HR service for approval, after a confirmation. */
  const sendApproval=async()=>{
   if(!draft)return;
   if(!await confirm({title:t.sendApproval,message:`${t.title.team}: ${when(draft.periodStart)} – ${when(draft.periodEnd)}`,confirmLabel:t.sendApproval,tone:"primary"}))return;

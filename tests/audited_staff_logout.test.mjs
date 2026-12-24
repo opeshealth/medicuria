@@ -1,3 +1,8 @@
+/**
+ * Staff sign-out ends the session first and then records it, without naming the person. A request from another site cannot sign anyone
+ * out.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";

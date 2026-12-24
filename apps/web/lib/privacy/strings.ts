@@ -1,3 +1,7 @@
+/**
+ * English and French words of the privacy office screens: consent, privacy cases, retention, legal holds and erasure requests.
+ * A new text is added in both languages. The words describe the rules; the privacy service enforces them.
+ */
 import {serverMessage} from "../clinical/server-message.ts";
 export type Locale="en"|"fr";
 /** EN/FR strings for the retention, legal-hold, erasure and disclosure-accounting lists of the privacy screens. */

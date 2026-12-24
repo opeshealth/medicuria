@@ -15,6 +15,7 @@ const W={
  fr:{title:"Accès des proches demandés par les patients",none:"Aucune demande en attente.",person:"Proche",rel:"Lien",evidence:"Justificatif",see:"Peut voir",until:"Jusqu’au",state:"État",
   accept:"Approuver",refuse:"Refuser",checked:"J’ai vérifié",reason:"Motif (obligatoire pour refuser)",note:"Après approbation, créez l’accès ci-dessous : une personne vérifie le justificatif, une autre l’active."}
 };
+/** Requests to act for a patient, accepted or declined with a reason. */
 export function ProxyRequestsPanel({lang}:{lang:"en"|"fr"}){
  const t=W[lang];
  const [rows,setRows]=useState<Row[]|null>(null);const [err,setErr]=useState("");const [busy,setBusy]=useState(false);

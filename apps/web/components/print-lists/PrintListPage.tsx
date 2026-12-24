@@ -37,6 +37,7 @@ function narrowed(sheet:Sheet,part:string,find:string,only:string):Sheet{
  const sections=sheet.sections.filter(s=>!part||s.title===part).map(s=>({...s,rows:words.length?s.rows.filter(r=>{const line=plain(r.map(c=>cellText(c)).join(" "));return words.every(w=>line.includes(w));}):s.rows})).filter(s=>s.rows.length);
  return {...sheet,sections,facts:[...(sheet.facts??[]),[only,[part,find.trim()&&"“"+find.trim()+"”"].filter(Boolean).join(" · ")]]};
 }
+/** One printable list: its choices (day, month, ward and so on), the rows read for them, and print or download. */
 export function PrintListPage({id}:{id:string}){
  const [shell]=useShellLanguage(),lang:Lang=shell==="fr"?"fr":"en",t=T[lang],i=lang==="fr"?1:0;
  const def=findList(id);

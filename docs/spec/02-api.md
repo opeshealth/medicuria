@@ -30,19 +30,19 @@ In order, once contracts are complete: an API catalogue rendered from the contra
 
 ## 4. Checks in CI (backend plan, phase A and C)
 
-Existing: about 50 static tests compare contracts with source code; one workflow is checked against a running service. To add (tools need decision D3): an OpenAPI linter with house rules; a breaking-change diff against `main`; contract checks on every pull request instead of path filters; a failure when code and contract differ.
+Existing: static tests compare contracts with source code; one workflow is checked against a running service. To add (tools need decision D3): an OpenAPI linter with house rules; a breaking-change diff against `main`; contract checks on every pull request instead of path filters; a failure when code and contract differ.
 
-## 5. Current deviations (23 December 2026)
+## 5. Current deviations (24 December 2026)
 
-- The contracts describe about 2,400 operations. About 1,470 of them describe a successful answer. The others are lists of addresses: most of laboratory, imaging, pharmacy, insurance, stores and billing.
-- **No contract file:** devices and specialty packages. **Partly covered:** patient portal, blood bank, identity and access, and some clinical-core addresses.
+- The 128 contract files list 2,425 operations. 1,480 of them describe a successful answer. The other 945 are lists of addresses: most of laboratory, imaging, pharmacy, insurance, stores and billing.
+- **No contract file:** devices. **Partly covered:** specialty packages (planned sessions only), patient portal, blood bank, identity and access, and some clinical-core addresses.
 - Errors come in more than one shape. New work uses `application/problem+json`.
 - Retries use either `Idempotency-Key` or `commandId`. Pagination is mixed.
 - There is no linter, no check for breaking changes, no catalogue, no partner credentials and no FHIR server.
 
 ## 6. Contract list
 
-All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counts below are a rough reading on 23 December 2026: an operation counts as described when a success response has content or is a 204.
+All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counted by a script on 24 December 2026: one operation is one address with one method; it counts as described when a success response has content or is a 204. `medicuria-programmes-v1.overrides.yaml` is left out: it is an input for the programmes contract, not a contract.
 
 <!-- BEGIN GENERATED: contract-table -->
 | Contract | Modules | Operations | With a described answer |
@@ -56,7 +56,7 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counts below are a roug
 | `medicuria-clinical-staff-session-v1.json` | shared | 2 | 2 |
 | `medicuria-clinical-workflow-rules-v1.json` | Triage and emergency intake, Facility configuration | 2 | 2 |
 | `medicuria-consultation-point-places-v1.json` | Triage and emergency intake | 5 | 5 |
-| `medicuria-director-governance-v1.yaml` | Operations and analytics | 28 | 26 |
+| `medicuria-director-governance-v1.yaml` | Operations and analytics | 30 | 28 |
 | `medicuria-foundation.yaml` | shared | 2 | 2 |
 | `medicuria-incidents-v1.json` | Nursing care | 10 | 0 |
 | `medicuria-insurance-registers-v1.yaml` | Insurance and claims | 7 | 7 |
@@ -69,7 +69,7 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counts below are a roug
 | `medicuria-m03-acuity-policy-v1.yaml` | Triage and emergency intake | 4 | 1 |
 | `medicuria-m03-arrival-identify-v1.yaml` | Triage and emergency intake | 7 | 6 |
 | `medicuria-m03-doctor-home-v1.json` | Triage and emergency intake | 4 | 4 |
-| `medicuria-m03-emergency-case-events-v1.yaml` | Triage and emergency intake | 5 | 5 |
+| `medicuria-m03-emergency-case-events-v1.yaml` | Triage and emergency intake | 6 | 6 |
 | `medicuria-m03-emergency-intake-v1.yaml` | Triage and emergency intake | 1 | 1 |
 | `medicuria-m03-emergency-pre-alerts-v1.yaml` | Triage and emergency intake | 3 | 3 |
 | `medicuria-m03-emergency-resuscitation-v1.yaml` | Triage and emergency intake | 5 | 5 |
@@ -132,13 +132,13 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counts below are a roug
 | `medicuria-m32-privacy-v1.yaml` | Consent and privacy | 44 | 18 |
 | `medicuria-m34-audit-v1.yaml` | Audit and provenance | 24 | 11 |
 | `medicuria-m35-integrations-v1.yaml` | Interoperability | 22 | 8 |
-| `medicuria-m37-notification-delivery-v1.json` | Notifications | 43 | 43 |
+| `medicuria-m37-notification-delivery-v1.json` | Notifications | 45 | 45 |
 | `medicuria-m37-portal-consent-feed-v1.yaml` | Notifications, Patient portal | 1 | 1 |
 | `medicuria-m38-offline-v1.yaml` | Offline synchronization | 36 | 36 |
 | `medicuria-m39-fleet-v1.yaml` | Tenant and cell fleet | 40 | 40 |
 | `medicuria-m40-reliability-v1.yaml` | Reliability and recovery | 54 | 54 |
 | `medicuria-m40-support-requests-v1.json` | Reliability and recovery | 2 | 2 |
-| `medicuria-maternity-v1.json` | Nursing care | 42 | 42 |
+| `medicuria-maternity-v1.json` | Nursing care | 46 | 46 |
 | `medicuria-ohn-exchange-v1.yaml` | Interoperability, Health programmes | 5 | 4 |
 | `medicuria-operations-admin-records-v1.yaml` | Forms and documents | 6 | 6 |
 | `medicuria-operations-controller-routes-v1.json` | shared | 21 | 0 |
@@ -150,11 +150,11 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counts below are a roug
 | `medicuria-operations-m15-blood-requests-v1.yaml` | Blood bank | 5 | 5 |
 | `medicuria-operations-m15-blood-units-v1.yaml` | Blood bank | 3 | 3 |
 | `medicuria-operations-m19-batch-cost-v1.yaml` | Billing and cashier | 1 | 1 |
-| `medicuria-operations-m19-billing-v1.json` | Billing and cashier | 176 | 18 |
+| `medicuria-operations-m19-billing-v1.json` | Billing and cashier | 178 | 19 |
 | `medicuria-operations-m19-pharmacy-cover-v1.yaml` | Billing and cashier | 1 | 1 |
 | `medicuria-operations-m21-procurement-forms-v1.json` | Procurement and suppliers | 17 | 17 |
 | `medicuria-operations-m22-stock-requests-v1.json` | Stores | 29 | 29 |
-| `medicuria-operations-m22-stores-v1.json` | Stores | 112 | 3 |
+| `medicuria-operations-m22-stores-v1.json` | Stores | 114 | 3 |
 | `medicuria-operations-m22-transfers-returns-v1.yaml` | Stores | 4 | 2 |
 | `medicuria-operations-m25-fleet-v1.yaml` | Transport and ambulances | 8 | 8 |
 | `medicuria-operations-m25-registers-v1.yaml` | Transport and ambulances | 5 | 5 |
@@ -170,6 +170,7 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counts below are a roug
 | `medicuria-referrals-registers-v1.yaml` | Referrals and transitions | 10 | 10 |
 | `medicuria-registration-draft.yaml` | Patient registration | 0 | 0 |
 | `medicuria-registration-release-gate.yaml` | Patient registration | 0 | 0 |
+| `medicuria-specialty-planned-sessions-v1.json` | Specialty clinical packages | 4 | 4 |
 | `medicuria-staff-signin-leaving-v1.yaml` | Identity and access | 2 | 2 |
 | `medicuria-staff-signin-v1.yaml` | Identity and access | 36 | 36 |
 | `medicuria-statistics-v1.yaml` | Operations and analytics | 15 | 15 |

@@ -12,6 +12,7 @@ export function policy(method:"GET"|"POST",route:string){
  return method==="GET"?route==="page"||route==="merge-queue"||route==="counts"||route==="names"||route==="duplicate-pairs"||HISTORY.test(route)||LINEAGE.test(route)||PREVIEW.test(route)||route==="reversal-items"||route==="provisional-worklist"||route==="identity-proof-settings"||route==="reception-settings"||route==="reception-day-plan"||route==="attribute-codes"||READ.test(route)||CAND.test(route)||ATTR.test(route)||DEATH.test(route):
   route==="register"||route==="merge-request"||route==="unmerge-request"||UNMERGE_DECIDE.test(route)||POST_ID.test(route)||DEATH.test(route)||route==="identity-proof-settings"||route==="reception-settings"||route==="reception-day-plan"||route==="search"||route==="attribute-codes"||route==="attribute-code-defaults"||ATTR.test(route)||ATTR_RETIRE.test(route)||CODE_DECIDE.test(route)||CODE_RETIRE.test(route)||DEMO.test(route)||VERIFY.test(route)||DECIDE.test(route);
 }
+/** The address of a patient registry route in clinical-core, or null for a route it does not know. */
 export function upstreamRoute(route:string){
  const base="/api/v1/clinical/patients";
  if(route==="page"||route==="register")return base;

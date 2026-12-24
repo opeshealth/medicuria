@@ -1,3 +1,5 @@
+// What must be answered before a medicine is released.
+// Types only: the code and the reasons are in release-checks.mjs; a change there is made here too.
 export type SubstituteFinding={code:string;severity:string;action:string;with:{orderRef:string;productCode:string}[]};
 /** GET /substitutions/{id}/safety-check. */
 export type SubstituteCheck={substitutionId:string;productCode:string;allergyState:string;status:"NOT_CONFIGURED"|"NOT_COMPARABLE"|"CLEAR"|"FINDINGS";contentVersion:number|null;

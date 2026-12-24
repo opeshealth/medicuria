@@ -25,6 +25,7 @@ public class IncidentService {
 
  static final String INC="SELECT i.id,i.number,i.title,i.severity,i.status,s.service_key,i.impact,i.owner_id,i.escalation_level,i.created_by,i.declared_at,i.acknowledged_by,i.acknowledged_at,i.mitigated_at,"+
   "i.verified_by,i.verification_evidence,i.resolved_at,i.version FROM medicuria_reliability.incidents i LEFT JOIN medicuria_reliability.services s ON s.id=i.service_id";
+ /** One incident with its history and whether it was acknowledged too late. */
  Map<String,Object> view(UUID id,Instant now){
   Map<String,Object> r=new LinkedHashMap<>(db.one(INC+" WHERE i.id=?",id));
   long ack=FacilitySettings.ackMinutes(FacilitySettings.current(db),(String)r.get("severity"));
@@ -41,6 +42,7 @@ public class IncidentService {
   if(((Number)i.get("version")).longValue()!=expected)throw new Violation("stale_version");
   return i;
  }
+ /** Opens an incident with a severity and its impact. Needs the incident right. */
  public Reply declare(Actor a,UUID cmd,Declare d){
   a.require(Perm.INCIDENT_MANAGE);ObservabilityService.req(d);
   if(d.title()==null||d.title().isBlank()||d.title().length()>200||!Set.of("SEV1","SEV2","SEV3","SEV4").contains(d.severity())||d.impact()==null||d.impact().isBlank()||d.impact().length()>500)throw new Violation("invalid_incident");
@@ -56,6 +58,7 @@ public class IncidentService {
    return new Reply(201,view(id,now));
   });
  }
+ /** Takes charge of an open incident. Whoever acknowledges becomes its owner when it has none. */
  public Reply acknowledge(Actor a,UUID cmd,UUID id,Ack k){
   a.require(Perm.INCIDENT_MANAGE);ObservabilityService.req(k);
   return db.command(a,cmd,"INCIDENT_ACK|"+id,k,()->{
@@ -67,6 +70,7 @@ public class IncidentService {
    return new Reply(200,view(id,db.clock.instant()));
   });
  }
+ /** Gives an incident that is not resolved to an owner. */
  public Reply assign(Actor a,UUID cmd,UUID id,Assign s){
   a.require(Perm.INCIDENT_MANAGE);ObservabilityService.req(s);
   if(s.ownerId()==null)throw new Violation("invalid_incident");
@@ -79,6 +83,7 @@ public class IncidentService {
    return new Reply(200,view(id,db.clock.instant()));
   });
  }
+ /** Adds a note or an action to an open incident. E-mail addresses, access tokens and long numbers found in the text are masked before it is saved. */
  public Reply note(Actor a,UUID cmd,UUID id,Note n){
   a.require(Perm.INCIDENT_MANAGE);ObservabilityService.req(n);
   if(n.kind()==null||!Set.of("NOTE","ACTION").contains(n.kind())||n.text()==null||n.text().isBlank()||n.text().length()>500)throw new Violation("invalid_incident");
@@ -89,6 +94,7 @@ public class IncidentService {
    return new Reply(201,view(id,db.clock.instant()));
   });
  }
+ /** Raises an incident one level, with a reason. The highest level is 3. */
  public Reply escalate(Actor a,UUID cmd,UUID id,Escalate e){
   a.require(Perm.INCIDENT_MANAGE);ObservabilityService.req(e);
   if(e.reason()==null||e.reason().trim().length()<5)throw new Violation("reason_required");
@@ -102,6 +108,7 @@ public class IncidentService {
    return new Reply(200,view(id,db.clock.instant()));
   });
  }
+ /** Moves an acknowledged incident to "being fixed" or "fixed for now". */
  public Reply status(Actor a,UUID cmd,UUID id,StatusChange s){
   a.require(Perm.INCIDENT_MANAGE);ObservabilityService.req(s);
   if(s.to()==null||!Set.of("MITIGATING","MITIGATED").contains(s.to())||s.text()==null||s.text().trim().length()<5)throw new Violation("invalid_incident");
@@ -130,6 +137,7 @@ public class IncidentService {
    return new Reply(200,view(id,db.clock.instant()));
   });
  }
+ /** Incidents by status, newest first, each marked when it was acknowledged too late. */
  public Map<String,Object> list(Actor a,String status,int page,int size){
   a.require(Perm.HEALTH_READ);ObservabilityService.paging(page,size);
   if(status!=null&&!Set.of("OPEN","ACKNOWLEDGED","MITIGATING","MITIGATED","RESOLVED").contains(status))throw new Violation("invalid_status");

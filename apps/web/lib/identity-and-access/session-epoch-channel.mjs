@@ -7,6 +7,7 @@
  * @returns {{validAfter:(subject:string)=>Promise<number|null>}|null}
  */
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Asks the sign-in service from which moment a person's sessions count. Null when it is not configured; an unclear answer throws. */
 export function sessionEpochChannel(env=process.env,fetchImpl=fetch){
  const url=env.MEDICURIA_STAFF_SIGNIN_INTERNAL_URL?.replace(/\/$/,"");
  let secret=env.MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET??"";

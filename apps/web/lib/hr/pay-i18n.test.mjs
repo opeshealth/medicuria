@@ -1,4 +1,8 @@
-﻿import {test} from "node:test";
+﻿/**
+ * The payroll words exist in English and French with the same placeholders.
+ * Needs no database, browser or running service.
+ */
+import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PAY_WORDS,pt} from "./pay-i18n.ts";
 

@@ -117,6 +117,7 @@ public final class NursingHttpHandler implements HttpHandler {
   Set<String> all=new HashSet<>(required);all.addAll(optional);
   if(!all.containsAll(b.keySet()))throw new IllegalArgumentException("fields");
  }
+ /** HTTP status of a refusal code. An unknown code answers 503, so a new code never reads as success. */
  static int statusFor(String code){
   return switch(code){
    case "permission_denied","not_on_shift","handover_needs_shift","withheld_by_hr","assignee_not_on_shift","not_assignee","not_desk_task","not_department_lead","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
@@ -131,6 +132,10 @@ public final class NursingHttpHandler implements HttpHandler {
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
  private static String ok(Object o){return NursingJson.render(o);}
 
+ /**
+  * One request: gate, route, query, headers, bearer, body, then the service of the route's kind.
+  * A new route needs a line in ROUTES and a case here; a query is refused unless the kind is in the list below.
+  */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

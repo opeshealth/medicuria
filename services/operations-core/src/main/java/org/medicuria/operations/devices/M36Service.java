@@ -51,6 +51,10 @@ public class M36Service {
   this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;this.diagnosticSeconds=diagnosticSeconds;
  }
  // ---------- plumbing ----------
+ /**
+  * Checks the permission first, then runs {@code op} in one transaction bound to the caller's cell and facility (row-level security), refused
+  * under any database role other than the restricted runtime role.
+  */
  private <T> T scoped(OperationWorkflow.Actor actor,String permission,Supplier<T> op){
   actor.require(permission);
   return Objects.requireNonNull(tx.execute(s->{
@@ -104,11 +108,13 @@ public class M36Service {
   if(!hash.equals(row.get("request_sha256")))throw new WorkflowViolation("idempotency_collision");
   return (UUID)row.get("entity_id");
  }
+ /** Ties the command to what it produced, so a retry is answered by {@link #begin}. A second finish of the same command is refused. */
  private void finish(OperationWorkflow.Actor a,UUID command,UUID entity,long version){
   if(jdbc.update("UPDATE medicuria_operations.m36_commands SET entity_id=?,result_version=? WHERE cell_id=? AND facility_id=? "+
    "AND actor_id=? AND command_id=? AND entity_id IS NULL",entity,version,a.cell(),a.facility(),a.actor(),command)!=1)
    throw new WorkflowViolation("idempotency_collision");
  }
+ /** The audit row and the outbox event of one change, with the same event id, in the caller's transaction. */
  private void audit(OperationWorkflow.Actor a,UUID command,String type,UUID entity,String action,String from,String to,
                     String eventType,Map<String,Object> payload){
   UUID ev=UUID.randomUUID();
@@ -125,6 +131,10 @@ public class M36Service {
   return v;
  }
  // ---------- generic maker-checker decision ----------
+ /**
+  * Approve, reject or retire a proposal (model, policy, key, mapping). The proposer may not approve or reject it. Approving first retires the
+  * version in force, so there is never more than one. Table and column names come from this class only, never from a request.
+  */
  private Map<String,Object> decide(OperationWorkflow.Actor a,String permission,String table,String idCol,String type,
                                    UUID id,DecisionReq req,String retirePriorSql){
   if(req==null||req.decision()==null||!Set.of("APPROVE","REJECT","RETIRE").contains(req.decision()))
@@ -162,6 +172,7 @@ public class M36Service {
   return scoped(a,"m36:read",()->rows("SELECT * FROM medicuria_operations.m36_device_models WHERE cell_id=? AND facility_id=? "+
    "ORDER BY proposed_at DESC,model_id LIMIT ?",a.cell(),a.facility(),n));
  }
+ /** Proposes a device model for the hospital's catalogue. Needs m36:model_propose. A device can be enrolled only once its model is approved. */
  public Map<String,Object> proposeModel(OperationWorkflow.Actor a,ModelReq r){
   if(r==null)throw new WorkflowViolation("invalid_model");
   String v=code(r.vendorRef(),"invalid_model"),m=code(r.modelRef(),"invalid_model"),p=code(r.protocolRef(),"invalid_model");
@@ -188,6 +199,7 @@ public class M36Service {
   return scoped(a,"m36:read",()->rows("SELECT * FROM medicuria_operations.m36_facility_policy WHERE cell_id=? AND facility_id=? "+
    "ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
  }
+ /** Proposes how far a device clock may differ and after how long a silent device is stale. Without an approved policy every reading is quarantined. */
  public Map<String,Object> proposePolicy(OperationWorkflow.Actor a,PolicyReq r){
   if(r==null||r.maxClockSkewSeconds()==null||r.heartbeatStaleSeconds()==null||r.maxClockSkewSeconds()<1||
      r.maxClockSkewSeconds()>86400||r.heartbeatStaleSeconds()<1||r.heartbeatStaleSeconds()>604800)
@@ -215,12 +227,14 @@ public class M36Service {
    "WHERE cell_id=? AND facility_id=? AND decision='APPROVED'",a.cell(),a.facility());
   return f.isEmpty()?null:f.getFirst();
  }
+ /** UNKNOWN when nothing was heard or no policy is approved: a device is never shown as connected on a guess. */
  private static String connectivity(Instant seen,Map<String,Object> policy){
   if(seen==null||policy==null)return "UNKNOWN";
   long stale=((Number)policy.get("heartbeat_stale_seconds")).longValue();
   return Duration.between(seen,Instant.now()).getSeconds()<=stale?"CONNECTED":"STALE";
  }
  // ---------- gateways ----------
+ /** Registers a gateway, the box that passes device readings on. Needs m36:gateway. */
  public Map<String,Object> createGateway(OperationWorkflow.Actor a,GatewayReq r){
   if(r==null)throw new WorkflowViolation("invalid_gateway");
   String ref=code(r.gatewayRef(),"invalid_gateway"),loc=code(r.locationRef(),"invalid_gateway");
@@ -236,6 +250,10 @@ public class M36Service {
    return one(q,a.cell(),a.facility(),id);
   });
  }
+ /**
+  * Stores a gateway's own status report. Needs m36:gateway. A report that answers a diagnostic must be signed with the gateway's approved key
+  * and closes that diagnostic; the same signed answer sent twice gives the first report back.
+  */
  public Map<String,Object> reportGateway(OperationWorkflow.Actor a,UUID gatewayId,GatewayReportReq r){
   if(r==null||gatewayId==null||r.statusCode()==null||!Set.of("OK","DEGRADED","ERROR").contains(r.statusCode())||
      r.queueDepth()==null||r.queueDepth()<0||r.retryCount()==null||r.retryCount()<0)
@@ -282,6 +300,7 @@ public class M36Service {
   return scoped(a,"m36:read",()->rows("SELECT * FROM medicuria_operations.m36_gateway_keys WHERE cell_id=? AND facility_id=? "+
    "AND gateway_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility(),gatewayId));
  }
+ /** Proposes the public key a gateway signs with. Needs m36:gateway; another person approves it. A private key is never accepted. */
  public Map<String,Object> proposeGatewayKey(OperationWorkflow.Actor a,UUID gatewayId,GatewayKeyReq r){
   if(r==null||r.publicKey()==null)throw new WorkflowViolation("invalid_gateway_key");
   publicKey(r.publicKey());
@@ -332,6 +351,7 @@ public class M36Service {
    return Boolean.TRUE;
   });
  }
+ /** Asks a gateway to prove its state by signing a fresh random challenge. Needs m36:diagnose and an approved gateway key; one open request per gateway. */
  public Map<String,Object> requestDiagnostic(OperationWorkflow.Actor a,UUID gatewayId,DiagnosticReq r){
   if(r==null)throw new WorkflowViolation("invalid_diagnostic");
   need(r.commandId(),"idempotency_key_required");
@@ -462,6 +482,7 @@ public class M36Service {
   return scoped(a,"m36:read",()->one("SELECT * FROM medicuria_operations.m36_devices WHERE cell_id=? AND facility_id=? AND device_id=?",
    a.cell(),a.facility(),id));
  }
+ /** Adds a device of an approved model (ENROLLED: its readings are not used yet). Needs m36:enrol. */
  public Map<String,Object> enrol(OperationWorkflow.Actor a,EnrolReq r){
   if(r==null||r.modelId()==null)throw new WorkflowViolation("invalid_device");
   String serial=code(r.serialRef(),"invalid_device"),loc=optCode(r.locationRef(),"invalid_device"),
@@ -495,6 +516,10 @@ public class M36Service {
    default->throw new WorkflowViolation("invalid_device_action");
   };
  }
+ /**
+  * One step in the life of a device ({@link M36Workflow#deviceStep}). Activating needs an approved mapping, a location and another person than
+  * the one who enrolled it; releasing from quarantine another person than the last one who acted. A device still tied to a patient cannot be retired.
+  */
  public Map<String,Object> deviceAction(OperationWorkflow.Actor a,UUID id,DeviceActionReq r){
   if(r==null||id==null||r.expectedVersion()<1)throw new WorkflowViolation("invalid_device_action");
   String reason=optCode(r.reasonCode(),"invalid_device_action"),loc=optCode(r.locationRef(),"invalid_device_action");
@@ -540,6 +565,7 @@ public class M36Service {
   return scoped(a,"m36:read",()->rows("SELECT * FROM medicuria_operations.m36_mappings WHERE cell_id=? AND facility_id=? AND device_id=? "+
    "ORDER BY proposed_at DESC,mapping_id",a.cell(),a.facility(),deviceId));
  }
+ /** Proposes what a device's own code means here: which observation, in which unit. Needs m36:map_propose. Values are never converted. */
  public Map<String,Object> proposeMapping(OperationWorkflow.Actor a,UUID deviceId,MappingReq r){
   if(r==null||deviceId==null)throw new WorkflowViolation("invalid_mapping");
   String src=code(r.sourceCode(),"invalid_mapping"),obs=code(r.observationCode(),"invalid_mapping");
@@ -571,6 +597,10 @@ public class M36Service {
   return scoped(a,"m36:read",()->rows("SELECT * FROM medicuria_operations.m36_associations WHERE cell_id=? AND facility_id=? "+
    "AND (?::uuid IS NULL OR device_id=?) ORDER BY starts_at DESC,association_id LIMIT ?",a.cell(),a.facility(),deviceId,deviceId,n));
  }
+ /**
+  * Ties an ACTIVE device to one patient from a moment on. Needs m36:associate. It waits for a second person ({@link #associationAction}) and is
+  * refused when it overlaps another: a reading must never belong to two patients.
+  */
  public Map<String,Object> associate(OperationWorkflow.Actor a,AssociationReq r){
   if(r==null||r.deviceId()==null||r.patientRef()==null||r.startsAt()==null)throw new WorkflowViolation("invalid_association");
   String loc=code(r.locationRef(),"invalid_association");
@@ -594,6 +624,7 @@ public class M36Service {
    return one(q,a.cell(),a.facility(),id);
   });
  }
+ /** VERIFY or REJECT by another person than the one who made the tie (m36:verify), or END it (m36:associate). */
  public Map<String,Object> associationAction(OperationWorkflow.Actor a,UUID id,AssociationActionReq r){
   if(r==null||id==null||r.action()==null||!Set.of("VERIFY","REJECT","END").contains(r.action()))
    throw new WorkflowViolation("invalid_association_action");
@@ -624,6 +655,10 @@ public class M36Service {
   });
  }
  // ---------- readings: ingest and quarantine review ----------
+ /**
+  * Stores one reading. Needs m36:ingest. It is ACCEPTED for a patient only when every check of {@link M36Workflow#classify} passes; otherwise it
+  * is kept as QUARANTINED with the reason and names no patient. The value is stored as sent, never converted or corrected.
+  */
  public Map<String,Object> ingest(OperationWorkflow.Actor a,IngestReq r){
   if(r==null||r.deviceId()==null||r.value()==null||r.unit()==null||!r.unit().matches(UNIT)||r.deviceTime()==null||
      r.rawDigest()==null||!r.rawDigest().matches("[0-9a-f]{64}"))
@@ -685,6 +720,7 @@ public class M36Service {
    return one(q,a.cell(),a.facility(),id);
   });
  }
+ /** Readings, newest first, by status and device. Needs m36:read. */
  public List<Map<String,Object>> readings(OperationWorkflow.Actor a,String status,UUID deviceId,int limit){
   int n=limit(limit);
   if(status!=null&&!Set.of("ACCEPTED","QUARANTINED","RELEASED","REJECTED").contains(status))throw new WorkflowViolation("invalid_filter");
@@ -692,6 +728,10 @@ public class M36Service {
    "AND (?::text IS NULL OR status=?) AND (?::uuid IS NULL OR device_id=?) ORDER BY received_at DESC,reading_id LIMIT ?",
    a.cell(),a.facility(),status,status,deviceId,deviceId,n));
  }
+ /**
+  * Releases or rejects a quarantined reading. Needs m36:review, never the one who sent it. Releasing needs a verified tie between device and
+  * patient that covers the time of the reading; some reasons can never be released.
+  */
  public Map<String,Object> review(OperationWorkflow.Actor a,UUID id,ReviewReq r){
   if(r==null||id==null||r.decision()==null||!Set.of("RELEASE","REJECT").contains(r.decision()))throw new WorkflowViolation("invalid_review");
   String note=code(r.noteCode(),"invalid_review");

@@ -30,6 +30,10 @@ final class AdministrationSettingsSync {
     }));
   }
 
+  /**
+   * Starts the copy on its own background thread. Without the identity database nothing is copied and a warning is logged; a failed copy is tried
+   * again at the next turn.
+   */
   static void start(Supplier<UUID> cell, StaffAdminController identity, CredentialStore store) {
     if (!identity.configured()) { LOG.log(System.Logger.Level.WARNING, "the emergency access length and the access review are not copied: the identity database is not configured"); return; }
     var sync = new AdministrationSettingsSync(cell, identity, store);

@@ -47,6 +47,7 @@ function usePrices(lang:"en"|"fr"):Map<string,Amount>|null|"refused"|"failed"{
  return useMemo(()=>!may?"refused":Array.isArray(items)?dispensePrices(items,(m,c)=>amountOf(m,c,lang)):items,[may,items,lang]);
 }
 
+/** All medicines with quantity, price, control class and reference facts. A price or class that could not be read is not shown as "none". */
 export function MedicineList({med,open,dose,caution,classify,tick=0}:{med:MedicineNames;/** Opens the classification of a medicine; absent for a job that may not propose one. */classify?:(id:string)=>void;/** Grows after a saved classification, so the list is read again. */tick?:number;/** Opens the medicine's page by its code or entry id. */open:(ref:string)=>void;dose:(ref:string)=>ReactNode;caution:(ref:string)=>ReactNode}){
  const {lang,say}=useSay();const t=T[lang];
  const stockRead=useRead<Row[]>("stock"),refsRead=useRead<Row>("medicine-reference/active"),prices=usePrices(lang);

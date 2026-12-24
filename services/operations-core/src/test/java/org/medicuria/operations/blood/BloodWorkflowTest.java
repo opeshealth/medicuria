@@ -9,6 +9,10 @@ import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * The steps of a blood unit: each needs its permission and the current version, no stage is skipped, and a discarded
+ * unit stays discarded. Needs no database.
+ */
 final class BloodWorkflowTest {
  private OperationWorkflow.Actor actor(String...p){return new OperationWorkflow.Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),Set.of(p));}
  @Test void everyActionRequiresItsPermission(){

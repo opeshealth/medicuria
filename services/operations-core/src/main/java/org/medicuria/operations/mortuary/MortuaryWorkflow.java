@@ -6,7 +6,10 @@ import java.util.UUID;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 
-/** M27 canonical finite-state safety invariant. No client-claimed approvals. */
+/**
+ * The order of a mortuary case, pure and without database: RECEIVED, IDENTIFIED, STORED (moves stay STORED), RELEASE_REVIEWED, RELEASE_AUTHORIZED,
+ * RELEASED. MortuaryStore asks {@link #decide} before every step. The person who took the body in never takes part in its release.
+ */
 public final class MortuaryWorkflow {
  private MortuaryWorkflow(){}
  public enum State { RECEIVED, IDENTIFIED, STORED, RELEASE_REVIEWED, RELEASE_AUTHORIZED, RELEASED }
@@ -15,6 +18,10 @@ public final class MortuaryWorkflow {
    State state,long version,String currentStorage,UUID intakeActor,UUID lastActor) {}
  public record Decision(State next,String permission,boolean needsStorage,boolean needsReceiver,
                         boolean releaseSafetyCritical) {}
+ /**
+  * The next state for an action. Refuses another facility, a version changed by somebody else, a wrong state, a missing right, and a release step
+  * by the person who did the intake.
+  */
  public static Decision decide(Snapshot current,Action action,long version,
                                OperationWorkflow.Actor actor){
   Objects.requireNonNull(current);Objects.requireNonNull(action);Objects.requireNonNull(actor);
@@ -44,10 +51,12 @@ public final class MortuaryWorkflow {
   if(current.state()!=required)throw new WorkflowViolation("invalid_state_transition");
   return result;
  }
+ /** A transfer goes to another place and is received by another person than the one who moves the body. */
  public static void validateTransfer(String prior,String destination,UUID actor,UUID recipient){
   if(destination==null||destination.equals(prior) || recipient==null||recipient.equals(actor))
    throw new WorkflowViolation("custody_transfer_requires_independent_receiver");
  }
+ /** Reviewer, authorizer and intake person are three different people. */
  public static void requireIndependentApprovers(UUID reviewer,UUID authorizer,UUID intakeActor){
   if(reviewer==null||authorizer==null||reviewer.equals(authorizer)||
      reviewer.equals(intakeActor)||authorizer.equals(intakeActor))

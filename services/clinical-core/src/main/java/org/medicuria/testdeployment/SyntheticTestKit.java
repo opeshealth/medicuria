@@ -23,6 +23,7 @@ public final class SyntheticTestKit {
  public record KeyMaterial(KeyPair pair,String kid,String modulusB64Url,String thumbprint){}
  private static final Base64.Encoder B64=Base64.getUrlEncoder().withoutPadding();
 
+ /** A new key pair with the public values the server is configured with. */
  public static KeyMaterial generate(String kid){
   try{
    KeyPairGenerator g=KeyPairGenerator.getInstance("RSA");g.initialize(2048);KeyPair p=g.generateKeyPair();
@@ -51,6 +52,7 @@ public final class SyntheticTestKit {
   }catch(GeneralSecurityException ex){throw new IllegalStateException(ex);}
  }
 
+ /** The two commands of the tool. The private key is written to a new file only, never over an existing one. */
  public static void main(String[] args)throws Exception{
   SyntheticDeploymentConfig.requireTestSwitches(System.getenv());
   if(args.length>=3&&args[0].equals("generate-key")){

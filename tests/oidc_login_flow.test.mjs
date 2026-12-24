@@ -1,3 +1,7 @@
+/**
+ * The first half of a sign-in: a fixed redirect, a sealed cookie for a few minutes, and a changed or late answer refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash,randomBytes} from "node:crypto";

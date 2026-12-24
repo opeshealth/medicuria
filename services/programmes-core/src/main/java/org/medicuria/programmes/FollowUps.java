@@ -46,6 +46,7 @@ public class FollowUps {
     db.jdbc.queryForObject("SELECT count(*) FROM "+E+where,Long.class,args));
   });
  }
+ /** One programme enrolment with its last 200 entries. */
  public Map<String,Object> detail(Actor a,UUID id){
   a.require(Perm.FOLLOWUP_READ);
   return db.scoped(a,()->{
@@ -54,6 +55,7 @@ public class FollowUps {
    return row;
   });
  }
+ /** Enrols a patient in HIV, TB or exposed-infant follow-up. One active enrolment per patient and programme. */
  public Reply enrol(Actor a,UUID cmd,Enrol q){
   a.require(Perm.FOLLOWUP_COMMAND);
   LocalDate today=today(a);
@@ -87,6 +89,7 @@ public class FollowUps {
    return new Reply(200,db.one("SELECT * FROM "+E+" WHERE id=?",id));
   });
  }
+ /** Ends a follow-up with its outcome and a reason. NOT_INFECTED is for exposed infants only. */
  public Reply end(Actor a,UUID cmd,UUID id,End q){
   a.require(Perm.FOLLOWUP_COMMAND);
   oneOf(q.outcome(),"outcome","COMPLETED","TRANSFERRED","LOST","DIED","NOT_INFECTED","ENTERED_IN_ERROR");String why=reason(q.reason());
@@ -98,6 +101,7 @@ public class FollowUps {
    return new Reply(200,db.one("SELECT * FROM "+E+" WHERE id=?",id));
   });
  }
+ /** Locks an active enrolment and refuses a version that has moved on since the screen was opened. */
  private Map<String,Object> open(UUID id,Long expected){
   var row=db.one("SELECT * FROM "+E+" WHERE id=? FOR UPDATE",id);
   if(expected==null||expected!=((Number)row.get("version")).longValue())throw new Violation("stale_version");

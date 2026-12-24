@@ -88,6 +88,7 @@ public final class MortuaryStore {
   if(verdict==null)verdict=PatientIdentityGate.Verdict.UNAVAILABLE;
   return new IdentityObservation(ref,verdict,clock.instant());
  }
+ /** One transaction bound to the caller's cell and facility (row-level security), refused under any database role that is not the restricted one. */
  private <T> T scoped(OperationWorkflow.Actor actor,Supplier<T> operation){
   return Objects.requireNonNull(tx.execute(status->{
    String user=jdbc.queryForObject("SELECT current_user",String.class);
@@ -158,6 +159,7 @@ public final class MortuaryStore {
   if(found.size()!=1)throw new WorkflowViolation("not_found");
   return found.getFirst();
  }
+ /** Registers the command. Gives back the case it already produced (a retry), or null when it is new; the same id with another request is refused. */
  private UUID start(OperationWorkflow.Actor actor,UUID command,String hash){
   nonNull(command);
   jdbc.update("INSERT INTO medicuria_operations.mortuary_commands " +
@@ -172,6 +174,7 @@ public final class MortuaryStore {
   if(row.get("case_id")!=null)return (UUID)row.get("case_id");
   return null;
  }
+ /** Ties the command to its result, so a retry finds it. Called last, in the same transaction. */
  private void finish(OperationWorkflow.Actor actor,UUID cmd,UUID id,long version){
   if(jdbc.update("UPDATE medicuria_operations.mortuary_commands SET case_id=?,result_version=? " +
    "WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? AND result_version IS NULL",
@@ -240,6 +243,7 @@ public final class MortuaryStore {
   if(current==null||current<1)
    throw new WorkflowViolation("mortuary_identity_proof_revoked");
  }
+ /** Refuses every release step while a legal hold is active on the case. */
  private void noLegalHolds(OperationWorkflow.Actor actor,UUID id){
   Long active=jdbc.queryForObject(
    "SELECT count(*) FROM medicuria_operations.mortuary_legal_holds "+
@@ -269,6 +273,7 @@ public final class MortuaryStore {
    default -> throw new WorkflowViolation("patient_identity_unavailable");
   }
  }
+ /** Refuses a receiver or witness who is not on shift now with the right to take custody (m27:custody_receive). */
  private void receiverOnShift(OperationWorkflow.Actor actor,UUID id){
   nonNull(id);
   List<UUID> accepted=jdbc.query(
@@ -279,6 +284,7 @@ public final class MortuaryStore {
    (rs,i)->rs.getObject("actor_id",UUID.class),actor.cell(),actor.facility(),id);
   if(accepted.size()!=1)throw new WorkflowViolation("custody_receiver_not_on_shift");
  }
+ /** The audit row and the outbox event of one step, with the same event id. The outbox carries the case and its state, never the person's reference. */
  private void event(OperationWorkflow.Actor actor,UUID command,UUID id,long version,
                    String action,String previous,String next,String detailsHash){
   UUID evt=UUID.randomUUID();
@@ -294,6 +300,7 @@ public final class MortuaryStore {
    "VALUES(?,?,?,?,?,?,?::jsonb)",
    evt,actor.cell(),actor.facility(),id,version,action,payload);
  }
+ /** One line of the custody chain: who gave, who received, where, with which seal. Only ever added to. */
  private void custody(OperationWorkflow.Actor actor,UUID id,long version,String type,
                       String from,String to,UUID receiver,String ref,String seal,String condition,
                       UUID witness,String belongings){
@@ -304,6 +311,10 @@ public final class MortuaryStore {
    UUID.randomUUID(),actor.cell(),actor.facility(),id,version,type,from,to,
    actor.actor(),receiver,code(ref),seal,condition,witness,belongings);
  }
+ /**
+  * Takes a person into the mortuary. Needs m27:intake and four independent proofs (death confirmed, identity, authorization, belongings sealed);
+  * the receiver is another person, on shift. Writes the case, the first custody line, the audit and the outbox event.
+  */
  public CaseView receive(OperationWorkflow.Actor actor,Intake req){
   actor.require("m27:intake");
   if(req==null)throw new WorkflowViolation("invalid_mortuary_intake");
@@ -340,6 +351,11 @@ public final class MortuaryStore {
    return caseView(actor,id);
   });
  }
+ /**
+  * One step of a case (identify, store, transfer, review, authorize, hand over); {@link MortuaryWorkflow} names the right each needs. The three
+  * release steps also need no legal hold and a fresh identity answer from M01. Review, authorization and handover are done by three different
+  * people, none of them the one who took the person in, and a separate witness is present at handover.
+  */
  public CaseView change(OperationWorkflow.Actor actor,UUID caseId,Change req){
   nonNull(caseId);
   if(req==null||req.expectedVersion()<1)throw new WorkflowViolation("invalid_mortuary_action");
@@ -353,6 +369,7 @@ public final class MortuaryStore {
    req.recipientRef(),req.authorityRef(),req.sealRef(),req.conditionCode(),
    req.witnessStaffId()==null?null:req.witnessStaffId().toString(),
    req.belongingsReleaseRef());
+  // M01 is asked before the transaction starts, so no row stays locked while another service answers.
   final IdentityObservation seen=releaseCritical(action)?observeIdentity(actor,caseId,action,req):null;
   return scoped(actor,()->{
    UUID prior=start(actor,req.commandId(),hash);
@@ -405,6 +422,7 @@ public final class MortuaryStore {
       code(req.authorityRef()),code(req.recipientRef()),before.version()+1);
     }
     case AUTHORIZE_RELEASE -> {
+     // The authorization must name the same authority and recipient as the review, and the review's own proof must still be valid now.
      var reviews=jdbc.queryForList("SELECT actor_id,authority_ref,recipient_ref,case_version "+
       "FROM medicuria_operations.mortuary_release_reviews "+
       "WHERE cell_id=? AND facility_id=? AND case_id=? AND stage='REVIEW'",
@@ -430,6 +448,7 @@ public final class MortuaryStore {
       before.version()+1);
     }
     case HANDOVER -> {
+     // Both approvals and their proofs are checked again here: a proof revoked after the approval stops the handover.
      var approvals=jdbc.queryForList(
       "SELECT actor_id,stage,authority_ref,recipient_ref,case_version "+
       "FROM medicuria_operations.mortuary_release_reviews "+
@@ -488,6 +507,7 @@ public final class MortuaryStore {
    return caseView(actor,caseId);
   });
  }
+ /** Cases, last changed first, at most 100. Needs m27:read. */
  public List<CaseView> list(OperationWorkflow.Actor actor,int limit){
   actor.require("m27:read");
   if(limit<1||limit>100)throw new WorkflowViolation("invalid_limit");
@@ -562,6 +582,7 @@ public final class MortuaryStore {
    "ORDER BY proof_kind,valid_until DESC,external_ref LIMIT 100",
    (rs,i)->evidenceOption(rs),actor.cell(),actor.facility(),decedentRef,actor.actor(),actor.cell(),actor.facility(),decedentRef));
  }
+ /** The whole custody chain of a case, in order. Needs m27:read. */
  public List<CustodyView> custodyHistory(OperationWorkflow.Actor actor,UUID id){
   actor.require("m27:read");
   return scoped(actor,()->{
@@ -595,6 +616,7 @@ public final class MortuaryStore {
     },actor.cell(),actor.facility(),id);
   });
  }
+ /** Who reviewed and who authorized the release. Needs m27:review. */
  public List<ApprovalView> approvals(OperationWorkflow.Actor actor,UUID id){
   actor.require("m27:review");
   return scoped(actor,()->{
@@ -606,6 +628,7 @@ public final class MortuaryStore {
     actor.cell(),actor.facility(),id);
   });
  }
+ /** The audit trail of a case, in order. Needs m27:audit. */
  public List<AuditView> audit(OperationWorkflow.Actor actor,UUID id){
   actor.require("m27:audit");
   return scoped(actor,()->{
@@ -697,6 +720,7 @@ public final class MortuaryStore {
    return found.getFirst();
   });
  }
+ /** True while an intake proof with this reference is valid and not revoked. */
  private boolean currentProof(OperationWorkflow.Actor actor,UUID decedent,String kind,String ref){
   Long n=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.mortuary_authority_evidence "+
    "WHERE cell_id=? AND facility_id=? AND decedent_ref=? AND for_action='RECEIVE' "+

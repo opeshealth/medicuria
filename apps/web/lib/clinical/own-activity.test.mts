@@ -1,3 +1,7 @@
+/**
+ * "My activity": malformed rows are left out, words in both languages, and each patient is counted once.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {activityWords,parseOwnActivity,patientsActedOnToday} from "./own-activity.ts";

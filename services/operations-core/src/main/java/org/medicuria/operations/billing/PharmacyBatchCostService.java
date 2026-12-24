@@ -20,6 +20,7 @@ public final class PharmacyBatchCostService {
  private final BillingCore core;
  public PharmacyBatchCostService(BillingCore core){this.core=Objects.requireNonNull(core);}
 
+ /** Cost, price and margin of one batch, all in minor units. Deliveries at different costs that cannot be told apart give "ambiguous" and no cost. */
  public Map<String,Object> read(OperationWorkflow.Actor actor,String lot,String productCode){
   actor.require("m19:read");
   if(lot==null||!LOT.matcher(lot.strip()).matches())throw BillingException.bad("invalid_batch");

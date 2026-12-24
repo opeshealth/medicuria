@@ -1,3 +1,7 @@
+/**
+ * The administration and IT pages follow their drawing: five jobs, their menus and registers, form checks, and no sample data.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {SPEC} from "./spec.ts";

@@ -54,6 +54,8 @@ export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|
  const kinds=KINDS.map(k=>[k,t.kinds[k]] as [string,string]);
  const errText=(r:{status:number;code:string})=>r.status===0?tr("The service could not be reached. Nothing was saved; send it again.","Le service n’a pas pu être joint. Rien n’a été enregistré ; renvoyez la demande."):tr("The change was refused ("+r.code+"). Nothing was saved.","Le changement a été refusé ("+r.code+"). Rien n’a été enregistré.");
 
+ /** Changes the hospital's emergency status with a reason. The version read is sent, so two people cannot declare over each other; the operations
+  * service checks the right. */
  const declare=(level:Level)=>async(v:Record<string,string>)=>{
   if(!ok)return tr("The status was not read.","Le statut n’a pas été lu.");
   const body:Record<string,unknown>={level,expectedVersion:ok.version,reason:(v.reason??"").trim()};
@@ -64,6 +66,7 @@ export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|
  };
  const spec=(id:"declareAlert"|"declareMass"):FormSpec=>edForm(id,tr,{levels:[],kinds,run:boss?{[id]:declare(id==="declareAlert"?"ALERT":"MASS_CASUALTY")}:{}});
  const standDown=():FormSpec=>({title:tr("Stand down","Lever l’alerte"),submit:tr("Save","Enregistrer"),fields:[{k:"reason",label:tr("Reason","Motif"),type:"textarea",req:true}],run:declare("NORMAL")});
+ /** The form "Register casualty". The sex may stay empty here only because a casualty is recorded before anybody can examine them. */
  const registerSpec=():FormSpec=>({title:tr("Register casualty","Enregistrer une victime"),submit:tr("Save","Enregistrer"),
   fields:[{k:"tag",label:tr("Tag","Étiquette"),type:"select",req:true,options:TAGS.map(k=>[k,t.tags[k]] as [string,string])},{k:"description",label:tr("Short description","Description"),type:"text",req:true},
    {k:"sex",label:tr("Sex if known","Sexe si connu"),type:"select",options:[["MALE",t.mcMale],["FEMALE",t.mcFemale]]},{k:"age",label:tr("Estimated age","Âge estimé"),type:"number",min:0,max:130}],

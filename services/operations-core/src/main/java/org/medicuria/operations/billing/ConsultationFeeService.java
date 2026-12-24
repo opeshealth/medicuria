@@ -84,6 +84,7 @@ public class ConsultationFeeService {
   "LEFT JOIN "+T+"m19_patient_labels l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.patient_ref=b.patient_ref "+
   "WHERE b.cell_id=? AND b.facility_id=? AND b.source_kind='"+KIND+"'";
 
+ /** One arrival as the cashier's list shows it. The amount is empty while the fee is not configured or was cancelled, never zero. */
  private static Map<String,Object> view(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>();
   String state=(String)r.get("fee_state");

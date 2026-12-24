@@ -57,6 +57,8 @@ export function Approvals(){
  const cols:Col<Req>[]=[{t:w("Request"),f:r=><><b>{w(r.kind)}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></>,sort:r=>r.kind},
   {t:w("Patient"),f:r=>str(r.patientName)?<Who n={str(r.patientName)}/>:"—"},{t:w("Amount"),num:true,f:r=>r.amountMinor==null?"—":f.money(r.amountMinor,r.currency),sort:r=>numv(r.amountMinor)},
   {t:w("Reason"),f:r=>str(r.reason)||"—"},{t:w("Asked by"),f:r=>asker(r)},{t:w("State"),f:r=><Badge s={st(r)}/>,sort:r=>st(r)}];
+ /** The chosen request with its decision. Whoever asked cannot decide, a refusal needs a note, and the version read is sent except for refunds, where
+  * the service checks the state. An approved credit or exemption can be revoked with a reason. */
  const panel=(r:Req)=>{const mine=r.requestedByMe===true||r.capturedByMe===true;const perm=r.kind==="Discount"?"m19:discount_approve":r.kind==="Credit"||r.kind==="Exemption"?"m19:coverage_approve":"m19:refund_approve";
   const noPerm=r.kind==="Credit"||r.kind==="Exemption"?w("Your job does not decide credit or exemptions."):w("Your job does not decide refunds.");
   const dec:Act={id:"dec",label:w("Decide"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",// The billing permissions say nothing about insurance: for a write-off the insurance service answers when the job may not decide.

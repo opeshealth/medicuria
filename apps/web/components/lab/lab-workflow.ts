@@ -33,6 +33,7 @@ export function takeCriticalNotification(now=Date.now()){
 export type LabStep="accept"|"collect"|"awaitReceipt"|"receive"|"enter"|"awaitVerify"|"verify"|"release"|"closed";
 type Rec=Record<string,unknown>;
 const recs=(v:unknown):Rec[]=>Array.isArray(v)?v.filter((x):x is Rec=>!!x&&typeof x==="object"):[];
+/** The next step of a laboratory order for this reader. Display only: the service decides who may take it. */
 export function labStepFor(order:Rec|null|undefined,results:unknown,staffId:string|null|undefined):LabStep{
  if(!order)return "closed";
  const status=String(order.status??"");

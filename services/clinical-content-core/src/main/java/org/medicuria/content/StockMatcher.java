@@ -20,6 +20,7 @@ public final class StockMatcher {
  private final List<Ix> index=new ArrayList<>();
  private final Map<String,List<Ix>> byAmm=new HashMap<>();
 
+ /** Prepares every national line once: names without accents, brand, strengths and form. This keeps the matching of long lists fast. */
  public StockMatcher(Collection<Ref> refs){
   for(Ref r:refs){
    String brandText=r.brand()==null?"":r.brand();
@@ -42,6 +43,7 @@ public final class StockMatcher {
   String n=Normalizer.normalize(s,Normalizer.Form.NFD).replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT);
   return n.replaceAll("[^a-z0-9%.,/ ]+"," ").replaceAll("\\s+"," ").strip();
  }
+ /** Finds the strengths in a text in one common form (1 g becomes 1000 mg), so different spellings compare equal. */
  static Set<String> strengths(String s){
   Set<String> out=new TreeSet<>();
   if(s==null)return out;
@@ -57,6 +59,7 @@ public final class StockMatcher {
   }
   return out;
  }
+ /** The kind of form (tablet, injection and so on) from French or English words. The order of the list matters: the first hit wins. */
  static String formClass(String s){
   String f=fold(s);
   if(f.isEmpty())return "";
@@ -69,6 +72,10 @@ public final class StockMatcher {
   return "";
  }
 
+ /**
+  * Finds the national line for one line of the hospital's stock. An authorisation number decides first; otherwise name, strength and form give a score.
+  * "CONFIDENT" needs a high score well ahead of the next one; anything else is left to a person.
+  */
  public Result match(Line line){
   String amm=line.amm()==null?"":line.amm().strip();
   if(!amm.isEmpty()&&byAmm.containsKey(amm)){
@@ -100,6 +107,7 @@ public final class StockMatcher {
   List<Candidate> shown=top.stream().map(c->new Candidate(c.code(),Math.min(c.score(),100))).toList();
   return new Result(scored.get(0).score()>=CONFIDENT&&unique?"CONFIDENT":"AMBIGUOUS",shown);
  }
+ /** How well a name fits: an exact name first, then the brand, then the start of the name, then a part of it. */
  private static int nameScore(String n,Ix x){
   if(n.equals(x.inn())||(!x.innEn().isEmpty()&&n.equals(x.innEn())))return 55;
   if(!x.brand().isEmpty()&&x.brand().length()>=3&&(n.equals(x.brand())||n.startsWith(x.brand()+" ")))return 50;

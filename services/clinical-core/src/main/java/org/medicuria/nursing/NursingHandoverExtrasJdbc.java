@@ -63,6 +63,7 @@ public final class NursingHandoverExtrasJdbc {
   return NursingDb.tx(connections::open,c->{handover(c,handoverId,false);return many(c,"SELECT "+TODO_COLS+" FROM nursing_handover_todo_items WHERE handover_id=? ORDER BY added_at,todo_id",handoverId,NursingHandoverExtrasJdbc::todoRow);});
  }
  public record Written(Map<String,Object> row,boolean replayed){}
+ /** Adds a to-do to a handover that was not rejected or withdrawn. The sender or the receiver may. */
  public Written addTodo(TrustedAccessContext a,UUID command,UUID handoverId,String text,Instant now){
   needAny(a,"nursing_handover:submit","nursing_handover:acknowledge");
   String body=clean(text,500,"invalid_handover");
@@ -84,6 +85,7 @@ public final class NursingHandoverExtrasJdbc {
    return new Written(one(c,"SELECT "+TODO_COLS+" FROM nursing_handover_todo_items WHERE todo_id=?",id,NursingHandoverExtrasJdbc::todoRow),false);
   });
  }
+ /** Ticks a to-do as done, once. Only the designated receiver may. */
  public Written tickTodo(TrustedAccessContext a,UUID command,UUID handoverId,UUID todoId,Instant now){
   NursingDb.need(a,"nursing_handover:acknowledge");
   return NursingDb.tx(connections::open,c->{
@@ -120,6 +122,7 @@ public final class NursingHandoverExtrasJdbc {
   NursingDb.need(a,"nursing_handover:read");
   return NursingDb.tx(connections::open,c->{handover(c,handoverId,false);return many(c,"SELECT "+Q_COLS+" FROM nursing_handover_questions WHERE handover_id=? ORDER BY asked_at,question_id",handoverId,NursingHandoverExtrasJdbc::qRow);});
  }
+ /** Asks a question on a handover. Only the designated receiver may. */
  public Written ask(TrustedAccessContext a,UUID command,UUID handoverId,String question,Instant now){
   NursingDb.need(a,"nursing_handover:acknowledge");
   String text=clean(question,1000,"invalid_handover");
@@ -140,6 +143,7 @@ public final class NursingHandoverExtrasJdbc {
    return new Written(one(c,"SELECT "+Q_COLS+" FROM nursing_handover_questions WHERE question_id=?",id,NursingHandoverExtrasJdbc::qRow),false);
   });
  }
+ /** Answers a question, once. Only the sender of the handover may. */
  public Written answer(TrustedAccessContext a,UUID command,UUID handoverId,UUID questionId,String answer,Instant now){
   NursingDb.need(a,"nursing_handover:submit");
   String text=clean(answer,1000,"invalid_handover");
@@ -176,6 +180,7 @@ public final class NursingHandoverExtrasJdbc {
   NursingDb.need(a,"nursing_handover:read");
   return NursingDb.tx(connections::open,c->{handover(c,handoverId,false);return many(c,"SELECT "+S_COLS+" FROM nursing_handover_stability_marks WHERE handover_id=? ORDER BY recorded_at DESC,mark_id",handoverId,NursingHandoverExtrasJdbc::sRow);});
  }
+ /** Records how stable the patient is. The sender or the receiver may. Each judgement is a new row; the latest counts. */
  public Written recordStability(TrustedAccessContext a,UUID command,UUID handoverId,String stability,String shiftLabel,String note,Instant now){
   needAny(a,"nursing_handover:submit","nursing_handover:acknowledge");
   String st=stability==null?null:stability.strip().toUpperCase(Locale.ROOT);

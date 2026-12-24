@@ -524,6 +524,8 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
    const active=rows.find(x=>x.stage==="ACTIVE")??rows.find(x=>x.stage==="DISCHARGE_PLANNED")??[...rows].sort((a,b)=>String(b.startedAt??"").localeCompare(String(a.startedAt??"")))[0];
    if(active)setEncounter(active.encounterId);});
   return()=>{live=false;};},[patientId]);
+ /** One step of saving a note: create, title or body. Each step carries its own command id and the revision it was read at; `cmd.next` moves on only
+  * after a confirmed answer, so a retry continues at the step that failed. */
  const runStep=async(op:string,inputs:Record<string,string>,cmd:{ids:string[];next:number;revision:number|null},base:string):Promise<number|null>=>{
   const r=await fetch(base+"/commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},

@@ -1,3 +1,7 @@
+/**
+ * The work plan of missing screens names each one once and claims no finished clinical work. Reads registers only.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -41,6 +41,7 @@ public final class ProcurementOfficeService {
 
  /** Requisitions with their order (when placed) and recorded line estimate. */
  public List<Map<String,Object>> requisitions(OperationWorkflow.Actor a, int limit) { return requisitions(a, ListPage.first(limit)); }
+ /** Requisitions with their lines, estimate and order. Needs m21:read. */
  public List<Map<String, Object>> requisitions(OperationWorkflow.Actor a, ListPage page) {
   a.require("m21:read");
   return q(a, page.sql("title,purchaseRef,supplierRef,costCentre", "SELECT i.id::text AS \"itemId\",i.status,i.fields->>'title' AS title,i.fields->>'currency' AS currency,"
@@ -56,6 +57,7 @@ public final class ProcurementOfficeService {
  }
  /** Purchase orders joined to their requisition title and supplier name (when the supplier is a recorded supplier). */
  public List<Map<String,Object>> orders(OperationWorkflow.Actor a, int limit) { return orders(a, ListPage.first(limit)); }
+ /** Purchase orders with their supplier and latest decision. Needs m21:read. */
  public List<Map<String, Object>> orders(OperationWorkflow.Actor a, ListPage page) {
   a.require("m21:read");
   return q(a, page.sql("title,purchaseRef,supplierTitle,supplierRef", "SELECT o.item_id::text AS \"itemId\",i.status,i.fields->>'title' AS title,o.purchase_ref AS \"purchaseRef\","
@@ -138,6 +140,7 @@ public final class ProcurementOfficeService {
     + " WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY recorded_at DESC,delivery_date_id DESC", a.cell(), a.facility(), itemId));
   return out;
  }
+ /** The delivery dates agreed for one order. Needs m21:read. */
  public Map<String, Object> deliveryDates(OperationWorkflow.Actor a, UUID itemId) {
   a.require("m21:read");
   if (itemId == null) throw new WorkflowViolation("invalid_delivery_date");
@@ -180,6 +183,7 @@ public final class ProcurementOfficeService {
  }
  /** Goods receipts (GRN headers) with their order and supplier. */
  public List<Map<String,Object>> receipts(OperationWorkflow.Actor a, int limit) { return receipts(a, ListPage.first(limit)); }
+ /** Goods receipts with the quantities accepted and refused. Needs m21:read. */
  public List<Map<String, Object>> receipts(OperationWorkflow.Actor a, ListPage page) {
   a.require("m21:read");
   return q(a, page.sql("receiptRef,purchaseRef", "SELECT r.receipt_ref AS \"receiptRef\",r.item_id::text AS \"itemId\",i.fields->>'title' AS title,"
@@ -197,6 +201,7 @@ public final class ProcurementOfficeService {
  }
  /** Supplier invoices with the recorded three-way position of their order. */
  public List<Map<String,Object>> invoices(OperationWorkflow.Actor a, int limit) { return invoices(a, ListPage.first(limit)); }
+ /** Supplier invoices with their match state and the amount paid. Needs m21:read. */
  public List<Map<String, Object>> invoices(OperationWorkflow.Actor a, ListPage page) {
   a.require("m21:read");
   return q(a, page.sql("invoiceRef,purchaseRef,supplierTitle", "SELECT v.invoice_ref AS \"invoiceRef\",v.item_id::text AS \"itemId\",i.fields->>'title' AS title,"
@@ -219,6 +224,7 @@ public final class ProcurementOfficeService {
  }
  /** Suppliers with recorded position: documents (expired count), contracts, spend and returns. */
  public List<Map<String,Object>> suppliers(OperationWorkflow.Actor a, int limit) { return suppliers(a, ListPage.first(limit)); }
+ /** Suppliers with their documents, contracts, orders and spending. Needs m21:read. */
  public List<Map<String, Object>> suppliers(OperationWorkflow.Actor a, ListPage page) {
   a.require("m21:read");
   return store.scoped(a, () -> {
@@ -383,6 +389,7 @@ public final class ProcurementOfficeService {
 
  // ---------------------------------------------------------------- supplier categories
  public record SupplierCategoryRequest(String nameEn, String nameFr, String itemCategories, UUID commandId) {}
+ /** Creates a supplier category in both languages. Needs m21:configure. A repeated command returns the category already created. */
  public Map<String, Object> createSupplierCategory(OperationWorkflow.Actor a, SupplierCategoryRequest r) {
   a.require("m21:configure");
   if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_supplier_category");
@@ -426,6 +433,7 @@ public final class ProcurementOfficeService {
   if (v == null || v.isBlank()) { if (required) throw new WorkflowViolation(code); return null; }
   try { return java.time.LocalDate.parse(v.strip()); } catch (RuntimeException e) { throw new WorkflowViolation(code); }
  }
+ /** Audit row of a register change. Registers are not items of their own, so their audit hangs on one fixed item per facility. */
  private void registerAudit(OperationWorkflow.Actor a, String action, UUID commandId, String digest) {
   UUID subject = UUID.nameUUIDFromBytes((a.cell() + ":" + a.facility() + ":M21:stock-office-registers").getBytes(StandardCharsets.UTF_8));
   jdbc.update("INSERT INTO medicuria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,"
@@ -457,6 +465,7 @@ public final class ProcurementOfficeService {
    var prev = jdbc.queryForList("SELECT payment_id FROM medicuria_operations.procurement_supplier_payments WHERE recorded_by=? AND command_id=?",
      a.actor(), r.commandId());
    if (!prev.isEmpty()) return supplierPaymentView((UUID) prev.getFirst().get("payment_id"));
+   // One payment per invoice at a time: the balance still owed is read after this lock.
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext('m21-pay:'||?::text||':'||?))", a.facility().toString(), invoice);
    var inv = jdbc.queryForList("SELECT v.item_id,v.amount_minor,v.currency,v.recorded_by,o.supplier_ref FROM medicuria_operations.procurement_invoices v"
      + " LEFT JOIN medicuria_operations.procurement_orders o ON o.cell_id=v.cell_id AND o.facility_id=v.facility_id AND o.item_id=v.item_id"
@@ -473,6 +482,7 @@ public final class ProcurementOfficeService {
       Boolean.class, v.get("item_id"), a.actor(), a.cell(), a.facility(), v.get("item_id"), a.actor())))
     throw new WorkflowViolation("supplier_payment_same_person");
    long amount = StockOfficeService.num(v.get("amount_minor"));
+   // Reversals are negative, so this sum is what has really been paid.
    Long paid = jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.procurement_supplier_payments"
      + " WHERE cell_id=? AND facility_id=? AND invoice_ref=?", Long.class, a.cell(), a.facility(), invoice);
    if (!reversal && (paid == null ? 0 : paid) + r.amountMinor() > amount) throw new WorkflowViolation("supplier_payment_exceeds_balance");
@@ -495,6 +505,7 @@ public final class ProcurementOfficeService {
     + "reverses_payment_id::text AS \"reversesPaymentId\",recorded_at::text AS \"recordedAt\""
     + " FROM medicuria_operations.procurement_supplier_payments WHERE payment_id=?", id);
  }
+ /** Payments made to suppliers, or to one of them. Needs m21:read. A reversal is its own line and names the payment it reverses. */
  public List<Map<String, Object>> supplierPayments(OperationWorkflow.Actor a, String supplierRef, int limit) {
   a.require("m21:read"); bounded(limit);
   return q(a, "SELECT payment_id::text AS \"paymentId\",supplier_ref AS \"supplierRef\",invoice_ref AS \"invoiceRef\","
@@ -564,6 +575,7 @@ public final class ProcurementOfficeService {
  private Map<String, Object> supplierDocumentView(UUID id) {
   return jdbc.queryForMap("SELECT " + DOC_COLS + " FROM medicuria_operations.procurement_supplier_documents WHERE doc_id=?", id);
  }
+ /** The documents of all suppliers, or of one of them. Needs m21:read. */
  public List<Map<String, Object>> supplierDocuments(OperationWorkflow.Actor a, String supplierRef, int limit) {
   a.require("m21:read"); bounded(limit);
   return q(a, "SELECT " + DOC_COLS + " FROM medicuria_operations.procurement_supplier_documents WHERE cell_id=? AND facility_id=?"
@@ -576,6 +588,7 @@ public final class ProcurementOfficeService {
     + " AND i.module_id='M21' AND i.record_type='SUPPLIER' AND i.fields->>'supplierCategory'=c.category_id::text) AS suppliers"
     + " FROM medicuria_operations.procurement_supplier_categories c WHERE c.category_id=?", id);
  }
+ /** Supplier categories with the number of suppliers in each. Needs m21:read. */
  public List<Map<String, Object>> supplierCategories(OperationWorkflow.Actor a, int limit) {
   a.require("m21:read"); bounded(limit);
   return q(a, "SELECT c.category_id::text AS \"categoryId\",c.name_en AS \"nameEn\",c.name_fr AS \"nameFr\","

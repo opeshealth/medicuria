@@ -33,7 +33,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/observation-quarantine/{id}/reenter         {expectedRevision}  records a RELEASED item once under its original command id
  *                                                                     (only when an ObservationReentryService is configured; else 503 reentry_not_configured)
  *   GET  /api/v1/clinical/observation-alerts[?afterId=&limit=|?observationId=]   unresolved alerts of the facility, or the alert of one measurement
- *   POST /api/v1/clinical/observation-alerts/{id}/acknowledge         {commandId,version}   (a different person than the recorder)
+ *   POST /api/v1/clinical/observation-alerts/{id}/acknowledge         {commandId,version}   (a different person than the recorder only when the hospital's second-person rule is on)
  *   POST /api/v1/clinical/observation-alerts/{id}/action              {commandId,version,actionCode[,noteId]}
  *   POST /api/v1/clinical/observation-alerts/{id}/escalate            {commandId,version}   sends an open critical alert to the on-duty team
  *   GET  /api/v1/clinical/observation-settings                        the facility's operational alert and scan settings (version 0: defaults)
@@ -106,6 +106,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    default->503; // unavailable, seal_unavailable and anything unmapped fail closed
   };
  }
+ /** The query as a map. An unknown, repeated, empty or oddly written parameter is refused. */
  private static Map<String,String> query(String raw,Set<String> allowed){
   Map<String,String> out=new HashMap<>();
   if(raw==null)return out;
@@ -126,11 +127,13 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    +",\"escalatedAt\":"+when(r.escalatedAt())+",\"acknowledgedBy\":"+id(r.acknowledgedBy())+",\"acknowledgedAt\":"+when(r.acknowledgedAt())+",\"actionBy\":"+id(r.actionBy())+",\"actionAt\":"+when(r.actionAt())
    +",\"actionCode\":"+json(r.actionCode())+",\"actionNoteId\":"+id(r.actionNote())+",\"resolved\":"+r.resolved()+",\"version\":"+r.version()+"}";
  }
+ /** Lists the open alerts, or runs one of the three commands on an alert. */
  private void alerts(HttpExchange x,TrustedAccessContext a,Map<String,String> q,String id,String action,Map<String,Object> body,Instant now,UUID rid)throws IOException{
   if(alerts==null){send(x,503,ClinicalResponse.problem(503,"alerts_not_configured"),rid);return;}
   var svc=alerts.apply(a);
   if(action==null){
    if(q.containsKey("observationId")&&q.size()>1)throw new IllegalArgumentException("query");
+   // Times are kept to the microsecond, as PostgreSQL stores them, so a retry compares equal.
    var page=q.containsKey("observationId")?svc.forObservation(a,uuid(q.get("observationId")))
     :svc.open(a,q.get("afterId")==null?null:uuid(q.get("afterId")),q.get("limit")==null?25:Integer.parseInt(q.get("limit")));
    send(x,200,"{\"items\":["+String.join(",",page.rows().stream().map(ObservationGovernanceHttpHandler::alertJson).toList())+"],\"nextCursor\":"+id(page.nextCursor())+",\"criticalLimitsSet\":"+svc.criticalLimitsSet(a)+"}",rid);
@@ -149,6 +152,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
  }
 
  private static int whole(Map<String,Object> b,String k){Integer v=optInt(b,k);if(v==null)throw new IllegalArgumentException(k);return v;}
+ /** Reads or changes the alert and scan settings. */
  private void settings(HttpExchange x,TrustedAccessContext a,Map<String,Object> body,Instant now,UUID rid)throws IOException{
   if(alerts==null){send(x,503,ClinicalResponse.problem(503,"alerts_not_configured"),rid);return;}
   var svc=alerts.apply(a);FacilitySafetySettings.Current s;
@@ -163,6 +167,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    +",\"scanMaxAgeSeconds\":"+v.scanMaxAgeSeconds()+",\"changedBy\":"+id(s.changedBy())+",\"changedAt\":"+when(s.changedAt())+"}",rid);
  }
 
+ /** One request: route, headers, query, bearer, body, then the service. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

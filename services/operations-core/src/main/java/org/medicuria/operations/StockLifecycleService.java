@@ -36,6 +36,7 @@ public final class StockLifecycleService {
  private record Subject(String kind, UUID item, String ref) {
   String key() { return item != null ? item.toString() : ref; }
  }
+ /** Finds the item, store or bin named, in this facility only. A bin exists when stock was ever kept in it or a form created it. */
  private Subject subject(OperationWorkflow.Actor a, String kind, String ref) {
   if (ref == null || ref.isBlank()) throw new WorkflowViolation("invalid_reference");
   switch (kind == null ? "" : kind) {
@@ -89,6 +90,10 @@ public final class StockLifecycleService {
   a.require("m22:read");
   return store.scoped(a, () -> position(a, subject(a, kind, ref)));
  }
+ /**
+  * Whether the item, store or bin is out of use, and what still depends on it: stock left, open requests and purchases, par levels, kits and
+  * transfers on the way.
+  */
  private Map<String, Object> position(OperationWorkflow.Actor a, Subject s) {
   Map<String, Object> out = new LinkedHashMap<>();
   var past = history(a, s);
@@ -165,6 +170,10 @@ public final class StockLifecycleService {
    return position(a, s);
   });
  }
+ /**
+  * Brings an item, store or bin back into use, with a reason. Refused when it is not out of use. Writes audit and outbox in the same
+  * transaction.
+  */
  public Map<String, Object> bringBack(OperationWorkflow.Actor a, String kind, String ref, RestoreRequest r) {
   requireRight(a, kind);
   if (r == null || r.commandId() == null) throw new WorkflowViolation("idempotency_key_required");

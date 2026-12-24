@@ -18,6 +18,7 @@ def score(requirements,prefix,errors):
     verified=sum(validate_item(item,seen,errors,prefix) for item in requirements)
     return {"tracked":len(requirements),"verified":verified,"verifiedPercent":round(100*verified/len(requirements),2) if requirements else 0}
 
+# Counts the verified requirements of every module. All errors are collected first, so that one run shows them all.
 def build():
     status=read("registers/acceptance/status.json")
     modules=read("registers/canonical-modules.json")["module_register"]

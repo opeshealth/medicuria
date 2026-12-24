@@ -1,3 +1,8 @@
+/**
+ * The page a person sees when signing in fails: service unavailable, request declined or request expired, in both languages.
+ * Used by the sign-in start and callback routes when the browser opened them as a page; scripts get a JSON answer instead.
+ * The page never shows the technical reason and allows no script (strict content security policy).
+ */
 import {screenPath} from "../lib/app-shell/workforce-routes.mjs";
 import { createHash } from "node:crypto";
 

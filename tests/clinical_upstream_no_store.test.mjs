@@ -1,3 +1,8 @@
+/**
+ * A patient record is accepted from clinical-core only when it is marked as not to be stored and came from the exact address asked, so it
+ * never stays in a cache.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {safeFetch} from "../apps/web/lib/clinical-cell.mjs";

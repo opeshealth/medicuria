@@ -114,6 +114,8 @@ export function CashierDesk(){
 
 /** A payment sent to the operator that has no final answer yet: neither received nor refused. It takes the balance of the bill until it has one. */
 export const WAITING_FOR_OPERATOR=["INITIATED","UNKNOWN_PENDING_LOOKUP"];
+/** The chosen bill at the cashier desk with its steps, such as payment, discount, credit or exemption. No money is taken without an
+ * open shift or while the currency's decimal places are unknown. */
 function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;name:string;issued:(invoice:string)=>void;reload:()=>void;shift?:Row;open:string|null;setOpen:(x:string|null)=>void;done:(msg:string,paymentId?:string)=>void;digits:Record<string,number>}){
  const {lang}=useBilling();
  /** The coded discount reasons (M19 setting discount_reasons), with the drawn four shipped. */

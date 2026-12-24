@@ -268,6 +268,7 @@ export function resolveTemplate(template,library){
  });
  return {...template,sections};
 }
+/** Lists what is wrong in the template catalogue (double ids, unknown modules, media or field groups). An empty list means the catalogue is sound. */
 export function validateHospitalCatalog(catalog,library){
  const errors=[],ids=new Set(),canonical=new Map(),moduleCounts={};
  if(!catalog||!Array.isArray(catalog.templates))return ["missing template catalogue"];

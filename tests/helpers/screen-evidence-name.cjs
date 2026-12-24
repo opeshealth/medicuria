@@ -1,3 +1,4 @@
+/** Turns a screen code in a screenshot's file name into the screen's readable name. Used by the browser tests when they save evidence. */
 const { screen_register } = require("../../registers/canonical-screens.json");
 const filenames = new Map(screen_register.map(screen => [screen.id, screen.slug.replaceAll("/", "-")]));
 

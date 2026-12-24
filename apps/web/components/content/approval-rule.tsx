@@ -1,4 +1,6 @@
 "use client";
+/** Reads which jobs write and approve the prescribing rules in this hospital, for the package and approval pages. Calls the content service through
+ * lib/content/client. */
 import {call} from "../../lib/content/client";
 import {styles,useContent,useLoad} from "./ui";
 /** The hospital's choice of who writes and approves the prescribing rule package, and the steps this person may take now. The service decides every step again. */

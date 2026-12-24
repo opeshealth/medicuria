@@ -1,3 +1,7 @@
+/**
+ * Registering an emergency arrival for a patient who already has a record, beside the provisional one.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {knownHits,knownEmergencyBody} from "./emergency-known.mjs";

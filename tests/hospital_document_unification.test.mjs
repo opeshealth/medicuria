@@ -1,3 +1,7 @@
+/**
+ * The two catalogues of hospital documents are complete, share one numbering without conflicts and cannot issue a document by themselves.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -24,7 +24,7 @@ export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
  const data=useAdminData(regs);
  const router=useRouter();
  const {lang}=data,t=TEXT[lang];
- const fp=useFacilityProfile() as {values?:{sealBase64?:string|null;sealMediaType?:string|null}};
+ const fp=useFacilityProfile() as {timeZone?:string|null;values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
  const readable=regs.filter(p=>data.reads[p]?.phase==="ready");
  // A list the service refuses to this job is not a failed read: it is named with who holds it. Every other failure stays "could not be read".
@@ -48,7 +48,7 @@ export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
   <div className={css.seal} style={seal?({"--hospital-seal":seal} as CSSProperties):undefined}>
    <h1 className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
    <HomeUrgentAlerts lang={lang} href={pageHref("notices")}/>
-   <div className="hero"><div className="greet"><span>{t.welcome}</span><b>{user||roleWords(role,lang)}</b><span>{roleWords(role,lang)} · {showDate(new Date().toISOString(),lang)}</span></div>
+   <div className="hero"><div className="greet"><span>{t.welcome}</span><b>{user||roleWords(role,lang)}</b><span>{roleWords(role,lang)} · {showDate(new Date().toISOString(),lang,fp?.timeZone??null)}</span></div>
     {first?<Btn primary label={t.nextItem} icon="player-play" onClick={()=>go(first[0],first[1])}/>:mine[0]&&<Btn primary label={bi(SPEC.screens[mine[0]].n,lang)} icon="player-play" onClick={()=>go(mine[0])}/>}
     {/* Without a next item the first area is the main button already: the two beside it are the next two, never the same one twice. */}
     {(first?mine:regs.slice(1,3)).map(p=><Btn key={p} label={bi(SPEC.screens[p].n,lang)} icon={SPEC.screens[p].icon} onClick={()=>go(p)}/>)}

@@ -1,3 +1,7 @@
+/**
+ * A stored document is shown unchanged, not cached and without scripts. A wrong session, site or reference gets no page.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {storedView} from "../apps/web/lib/forms-and-documents/stored-view.mjs";

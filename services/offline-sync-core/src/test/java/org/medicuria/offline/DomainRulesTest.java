@@ -8,6 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.medicuria.offline.domain.Domain;
 import org.medicuria.offline.domain.Domain.*;
 
+/**
+ * The offline rules: a change on an old version is a conflict and never overwrites, and some actions can never run
+ * offline. Needs no database.
+ */
 class DomainRulesTest {
  static final Instant NOW=Instant.parse("2026-11-07T10:00:00Z");
  static final Contract OPEN=new Contract(true,true,false,false,60), MERGE=new Contract(true,true,false,true,60);

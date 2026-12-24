@@ -21,6 +21,10 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.bind.annotation.*;
 import static org.medicuria.privacy.Rules.*;
 
+/**
+ * Start-up of the consent and privacy service (M32), which other services ask before they use or share a patient's data. It reads the caller from the
+ * verified token, secures every address and turns refusal codes into answers. The rules themselves are in the stores.
+ */
 @SpringBootApplication
 public class PrivacyPlatform {
  public static void main(String[] args){SpringApplication.run(PrivacyPlatform.class,args);}
@@ -41,6 +45,10 @@ public class PrivacyPlatform {
   if(kept.isEmpty())throw new Problem("grant_denied");
   return Set.copyOf(kept);
  }
+ /**
+  * Reads the caller from the verified token: person, installation, facility and rights. The grant must end within the next 15 minutes; an expired or
+  * longer grant is refused.
+  */
  public static Actor actor(Jwt jwt,Instant now){
   if(jwt==null)throw new Problem("identity_denied");
   try {
@@ -66,6 +74,7 @@ public class PrivacyPlatform {
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }
+  /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
   @Bean JwtDecoder decoder(@Value("${medicuria.privacy.issuer}")String issuer,
                             @Value("${medicuria.privacy.audience}")String audience){
    if(!issuer.startsWith("https://")||issuer.length()>512||audience==null||
@@ -81,6 +90,7 @@ public class PrivacyPlatform {
  }
  @RestControllerAdvice
  public static class Errors {
+  /** Turns a refusal code into its HTTP status; the body carries the code only. A code not listed here answers 422. */
   @ExceptionHandler(Problem.class)
   ResponseEntity<Map<String,String>> problem(Problem x){
    HttpStatus status=switch(x.code()){

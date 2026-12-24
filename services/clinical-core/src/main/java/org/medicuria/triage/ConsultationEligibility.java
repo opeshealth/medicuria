@@ -99,6 +99,10 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
  static Decision decide(boolean declaredEmergency,TriageCase c,boolean highestAcuity,Supplier<TriagePaymentClearance.Answer> clearance){
   return decide(declaredEmergency,c,highestAcuity,clearance,Rules.ALL);
  }
+ /**
+  * The rule itself, without any I/O: may this patient join the queue now, or what are they waiting for?
+  * An emergency never waits for triage or payment.
+  */
  static Decision decide(boolean declaredEmergency,TriageCase c,boolean highestAcuity,Supplier<TriagePaymentClearance.Answer> clearance,Rules rules){
   if(declaredEmergency||highestAcuity||c!=null&&TriageQueueService.emergency(c))return new Decision(null,true,EMERGENCY_BYPASS);
   if(c==null){
@@ -126,6 +130,7 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   if(priority==null)return false;
   return acuity.active(a).flatMap(p->p.label(priority)).map(l->l.rank()==1).orElse(false);
  }
+ /** Collects what the rule needs. The hospital's three settings are read each time, and billing is asked only when it matters. */
  private Decision evaluate(TrustedAccessContext a,ConsultationJdbc.NewEntry e,TriageCase c){
   String priority=e.priorityCode()!=null?e.priorityCode():c==null?null:c.clinicianPriority();
   // The emergency answer is reached without asking M19 or the acuity store.

@@ -6,6 +6,10 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.medicuria.specialty.SpecialtyApplication.*;
 
+/**
+ * Who is admitted to the specialty service, and that it refuses any database role but the restricted one. Needs no
+ * database.
+ */
 class SpecialtyAdmissionTest{
  static final Instant NOW=Instant.parse("2026-11-08T10:00:00Z");
  static Jwt jwt(Map<String,Object> extra){

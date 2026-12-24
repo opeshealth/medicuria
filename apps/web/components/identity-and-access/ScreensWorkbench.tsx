@@ -1,4 +1,6 @@
 "use client";
+/** Staff accounts, clinical privileges, sign-in sessions and emergency access, one page for each. Every emergency access is recorded and
+   reviewed afterwards. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {Ban,Check,KeyRound,Send,ShieldAlert,X,type LucideIcon} from "lucide-react";

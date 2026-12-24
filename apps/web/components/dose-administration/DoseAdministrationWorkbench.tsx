@@ -1,4 +1,6 @@
 "use client";
+/** Giving medicines at the bedside (clinical area, M09-S01 to M09-S05). Calls the dose service through /api/dose-administration/proxy. A dose record is
+ * only added to, never edited, and nothing clinical is filled in beforehand. */
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {Activity,AlertTriangle,ClipboardList,FileText,ChevronRight,ClipboardCheck,List,Pill,Play,Printer,RefreshCw,Save,ScanBarcode,Send,UserCheck} from "lucide-react";
@@ -99,12 +101,13 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const pending=useRef<Record<string,string>>({});
  const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(t("denied")+errorText(lang,code));};
  const invalid=()=>{setNotice("");setError(t("invalid"));};
+ /** Sends one command about a dose. Its command id is kept until a definite answer, so a retry never records a dose twice. */
  async function send(verb:string,subject:string,body:Record<string,unknown>,ifMatch?:number,then?:(d:Record<string,unknown>)=>void){
   if(!uuid.test(subject))return invalid();
   setBusy(true);setError("");setNotice("");
   const key=JSON.stringify([verb,subject,body,ifMatch]);const commandId=pending.current[key]??(pending.current[key]=newCommand());
   const r=await medicationCall<Record<string,unknown>>("POST",verb+"/"+subject.toLowerCase(),{body:{commandId,...clean(body)},ifMatch});
-  if(r.ok||(r.status!==0&&r.status!==503))delete pending.current[key];
+  if(r.status>0&&r.status<500&&r.status!==401)delete pending.current[key];
   setBusy(false);
   if(r.ok){setNotice(t("ok"));if(typeof window!=="undefined")void import("../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged());then?.(r.data);}else fail(r.error);
  }

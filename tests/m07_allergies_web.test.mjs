@@ -1,3 +1,8 @@
+/**
+ * The allergy routes and screens: module switch first, the same routes and words as the API contract, checked bodies, and every refusal
+ * worded in both languages.
+ * Needs no database, browser or running service.
+ */
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";

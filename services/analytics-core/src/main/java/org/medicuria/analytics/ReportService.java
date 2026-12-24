@@ -39,6 +39,7 @@ public class ReportService {
 
  private Map<String,Object> report(UUID id){return db.one("SELECT * FROM medicuria_analytics.report_definitions WHERE id=?",id);}
 
+ /** Drafts a report from named figures. It names the right that its readers need. */
  public Reply createReport(Actor a,UUID cmd,ReportRequest r){
   a.require(Perm.REPORT_MANAGE);
   return db.command(a,cmd,"REPORT_CREATE",r,()->{
@@ -53,6 +54,7 @@ public class ReportService {
    return new Reply(201,report(id));
   });
  }
+ /** Another person approves or refuses. Approval retires the version in force in the same transaction. */
  public Reply decideReport(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.REPORT_APPROVE);
   return db.command(a,cmd,"REPORT_DECIDE|"+id,d,()->{
@@ -76,6 +78,7 @@ public class ReportService {
  }
  /** Drawing 18 (Report catalogue, Stop offering): an approved report is no longer offered; its schedule stops with it. Runs already made stay. */
  public record Retirement(long expectedVersion,String reason){}
+ /** Takes a report out of use, with a reason, and stops its schedules. */
  public Reply retireReport(Actor a,UUID cmd,UUID id,Retirement r){
   a.require(Perm.REPORT_MANAGE);
   return db.command(a,cmd,"REPORT_RETIRE|"+id,r,()->{
@@ -93,6 +96,7 @@ public class ReportService {
  }
  /** Drawing 18 (Report schedules, Stop / Start again). Stopping needs a reason; starting again runs one interval from now, on an approved report only. */
  public record ScheduleSwitch(boolean enabled,String reason){}
+ /** Stops or starts a schedule. Stopping needs a reason; starting needs a report that is still approved. */
  public Reply switchSchedule(Actor a,UUID cmd,UUID scheduleId,ScheduleSwitch r){
   a.require(Perm.SCHEDULE_MANAGE);
   return db.command(a,cmd,"SCHEDULE_SWITCH|"+scheduleId,r,()->{
@@ -114,6 +118,7 @@ public class ReportService {
    return new Reply(200,m("id",scheduleId.toString(),"enabled",r.enabled()));
   });
  }
+ /** The report definitions, page by page. */
  public Map<String,Object> listReports(Actor a,String status,int page,int size){
   a.require(Perm.REPORT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -139,6 +144,7 @@ public class ReportService {
    return new Reply(202,queued);
   });
  }
+ /** Queues a run and copies the present values into it, so later changes do not alter this run. */
  private UUID enqueue(Actor a,UUID reportId,LocalDate from,LocalDate to,String trigger){
   UUID id=UUID.randomUUID();
   db.jdbc.update("""
@@ -177,6 +183,7 @@ public class ReportService {
   db.audit(a,UUID.randomUUID(),"RUN",id,"QUEUE",null,"QUEUED",1,m("trigger",trigger));
   return id;
  }
+ /** One run with its result. The size of groups that are too small to show is removed again here. */
  @SuppressWarnings("unchecked")
  Map<String,Object> runView(UUID id){
   Map<String,Object> run=db.one("SELECT r.id,r.report_id,d.report_key,d.version_no AS report_version,d.name_en,d.name_fr,r.period_start,r.period_end,r.trigger,r.status,r.requested_by,r.result,r.error_code,r.created_at,r.started_at,r.finished_at,r.version,d.required_permission "+
@@ -214,6 +221,7 @@ public class ReportService {
    return new Reply(200,m("succeeded",ok,"failed",failed));
   });
  }
+ /** One report run. The reader also needs the right for the data in that run. */
  public Map<String,Object> getRun(Actor a,UUID id){
   a.require(Perm.REPORT_READ);
   return db.scoped(a,()->{
@@ -223,6 +231,7 @@ public class ReportService {
    return run;
   });
  }
+ /** The reader needs the report's own right and the right of every area in it. */
  private void requireRunAccess(Actor a,Map<String,Object> run){
   a.require((String)run.get("requiredPermission"));
   if(run.get("result") instanceof Map<?,?> result&&result.get("sections") instanceof List<?> sections)
@@ -230,6 +239,7 @@ public class ReportService {
     if(item instanceof Map<?,?> section&&section.get("domain") instanceof String domain)
      a.require(Perm.readFor(domain));
  }
+ /** The runs of the reports whose right the caller holds. */
  public Map<String,Object> listRuns(Actor a,String status,int page,int size){
   a.require(Perm.REPORT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -351,6 +361,7 @@ public class ReportService {
    return new Reply(200,exportView(id));
   });
  }
+ /** Adds a line; refuses a file above the size limit instead of cutting it. */
  private static void appendCsv(ByteArrayOutputStream csv,String line){
   byte[] bytes=(line+"\r\n").getBytes(StandardCharsets.UTF_8);
   if(bytes.length>MAX_EXPORT_BYTES-csv.size())throw new Violation("export_too_large");
@@ -390,6 +401,7 @@ public class ReportService {
    return new Reply(200,m("expired",n));
   });
  }
+ /** The caller's own exports; an approver sees all. */
  public Map<String,Object> listExports(Actor a,String status,int page,int size){
   a.require(Perm.REPORT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

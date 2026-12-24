@@ -26,6 +26,10 @@ function stamp(value:unknown,zone="UTC"):string{
 const live=(r:Json)=>r.status==="VERIFIED"&&!s(r.revokedAt);
 const byTime=(k:string)=>(x:Json,y:Json)=>Date.parse(s(x[k]))-Date.parse(s(y[k]));
 
+/**
+ * Reads what a blood document needs: the unit, then its crossmatch, issue or reaction. Without that record it gives the reason and no
+ * document. Only the patient's name may be missing; the document then says why.
+ */
 export async function loadBlood(code:BloodCode,reference:string|null,read:Read):Promise<Loaded>{
  if(!reference||!uuidRe.test(reference))return {reason:"badRef"};
  const ref=reference.toLowerCase();
@@ -76,6 +80,10 @@ const WORDS:Record<Locale,Record<string,string>>={
   review:"Revue médicale",imputability:"imputabilité",noReview:"En attente de la revue médicale",reportedBy:"Signalé par",note:"Note",action:"étape"},
 };
 
+/**
+ * Turns the records into the fields of the document. A value that is not recorded stays a named gap; nothing is filled in, signed or
+ * issued here.
+ */
 export function presentBlood(code:BloodCode,records:Record<string,unknown>,locale:Locale,zone="UTC"):Presented{
  const w=WORDS[locale],fields:Record<string,Cell>={},facts:[string,Cell][]=[],texts:Presented["texts"]=[];
  const cell=(v:unknown,gap:Gap="notRecorded"):Cell=>s(v)?{value:s(v)}:{gap};

@@ -1,3 +1,7 @@
+/**
+ * All words of the operations screens exist in English and French, with the same placeholders, and every key used is known.
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync, readFileSync} from "node:fs";

@@ -47,6 +47,7 @@ public final class EmergencyConsentRelay implements ClinicalOutboxDispatcher.Sin
   var p=ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8)));
   return Map.of("subjectRef",UUID.fromString(String.valueOf(p.get("patientId"))).toString(),"reason","EMERGENCY","source","EMERGENCY");
  }
+ /** Opens one follow-up. No answer keeps the event waiting; a refusal counts as a failed attempt. */
  @Override public void publish(Event e) throws Exception {
   var body=request(e);
   ServiceReader.Reply reply;

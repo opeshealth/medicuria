@@ -11,6 +11,10 @@ import org.medicuria.operations.statistics.StatResult.Reason;
 import org.medicuria.operations.statistics.StatResult.Unit;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * The shape of a statistics answer: money names its currency, a rate without a denominator is undefined, and an
+ * unavailable figure is not shown as zero. Needs no database.
+ */
 final class StatResultTest {
  private static StatResult result(String area){
   return new StatResult(area,StatPeriod.parse("2026-12-01","2026-12-08","Africa/Douala"),Instant.parse("2026-12-08T11:02:00Z"));

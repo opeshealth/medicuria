@@ -75,6 +75,10 @@ public class PayRegisterService {
  /** The contract running on the given day. A renewal approved ahead is ACTIVE before it begins, while the current one is already SUPERSEDED; without one that runs, the ACTIVE one. */
  static final String IN_FORCE=" AND (status='ACTIVE' OR status IN ('SUPERSEDED','ENDED') AND effective_from<=? AND effective_to>=?) ORDER BY (effective_from<=?) DESC,contract_version DESC LIMIT 1";
  private Date today(){return Date.valueOf(LocalDate.ofInstant(db.clock.instant(),db.zone()));}
+ /**
+  * Asks for an advance or a court deduction, paid back monthly. Refused above the hospital's number of months or share of the base salary; a court
+  * order needs its reference.
+  */
  public Reply requestAdvance(Actor a,UUID cmd,AdvanceRequest r){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"PAY_ADVANCE",r,()->{
@@ -101,6 +105,7 @@ public class PayRegisterService {
    return new Reply(201,advance(id));
   });
  }
+ /** Another person approves or refuses it; never the one who asked and never the person it is about. A refusal needs a reason. */
  public Reply decideAdvance(Actor a,UUID cmd,UUID id,RegisterDecision d){
   a.require(Perm.PAYROLL_APPROVE);
   return db.command(a,cmd,"PAY_ADVANCE_DECIDE|"+id,d,()->{
@@ -116,6 +121,7 @@ public class PayRegisterService {
    return new Reply(200,advance(id));
   });
  }
+ /** Stops an approved advance with a reason. What was already paid back stays recorded. */
  public Reply stopAdvance(Actor a,UUID cmd,UUID id,StopRequest s){
   a.require(Perm.PAYROLL_APPROVE);
   return db.command(a,cmd,"PAY_ADVANCE_STOP|"+id,s,()->{
@@ -153,6 +159,7 @@ public class PayRegisterService {
    return new Reply(201,getAdvanceBody(id));
   });
  }
+ /** The advance, what was paid back, and the schedule month by month. A month already taken shows the real amount, a coming month the planned one. */
  private Map<String,Object> getAdvanceBody(UUID id){
   Map<String,Object> out=advance(id);
   List<Map<String,Object>> paid=db.rows("SELECT repay_month,amount,left_after,recorded_by,created_at FROM medicuria_hr.pay_advance_repayments WHERE advance_id=? ORDER BY repay_month",id);
@@ -177,6 +184,7 @@ public class PayRegisterService {
   a.require(Perm.PAYROLL_READ);
   return db.scoped(a,()->mineOrDesk(a,getAdvanceBody(id)));
  }
+ /** The salary advances. A person without the right to read pay sees only their own. */
  public Map<String,Object> listAdvances(Actor a,UUID staffId,String status,int page,int size){
   a.require(Perm.PAYROLL_READ);
   page(page,size);
@@ -249,6 +257,7 @@ public class PayRegisterService {
   a.require(Perm.PAYROLL_READ);
   return db.scoped(a,()->mineOrDesk(a,partMonth(id)));
  }
+ /** The part-month pay records. A person without the right to read pay sees only their own. */
  public Map<String,Object> listPartMonth(Actor a,UUID staffId,String status,int page,int size){
   a.require(Perm.PAYROLL_READ);
   page(page,size);
@@ -283,6 +292,10 @@ public class PayRegisterService {
   BigDecimal pct=b1.multiply(BigDecimal.valueOf(p1)).add(b2.multiply(BigDecimal.valueOf(p2))).add(b3.multiply(BigDecimal.valueOf(p3)));
   return salary.multiply(pct).divide(BigDecimal.valueOf(100),scale,RoundingMode.HALF_UP);
  }
+ /**
+  * Calculates the final settlement of a person who leaves, from the hospital's settings, and stamps those values on the row. Severance is refused
+  * while the hospital has not set its percentages.
+  */
  public Reply enterSettlement(Actor a,UUID cmd,SettlementRequest r){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"FINAL_SETTLEMENT",r,()->{
@@ -372,6 +385,7 @@ public class PayRegisterService {
   a.require(Perm.PAYROLL_READ);
   return db.scoped(a,()->mineOrDesk(a,settlement(id)));
  }
+ /** The final settlements. A person without the right to read pay sees only their own. */
  public Map<String,Object> listSettlements(Actor a,UUID staffId,String status,int page,int size){
   a.require(Perm.PAYROLL_READ);
   page(page,size);
@@ -406,6 +420,7 @@ public class PayRegisterService {
   if(a.readsPay())return;
   w.append(" AND ").append(column).append("=?");args.add(self().orElse(new UUID(0,0)));
  }
+ /** The caller's own staff record, when exactly one is linked. */
  private Optional<UUID> self(){
   List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
   return own.size()==1?Optional.of((UUID)own.getFirst().get("id")):Optional.empty();
@@ -432,6 +447,7 @@ public class PayRegisterService {
    return new Reply(201,db.one("SELECT "+Q_COLS+Q_FROM+" WHERE q.id=?",id));
   });
  }
+ /** Payroll answers a pay question once. Nobody answers their own question or one about their own pay. */
  public Reply answerQuestion(Actor a,UUID cmd,UUID id,AnswerRequest r){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"PAY_QUESTION_ANSWER|"+id,r,()->{
@@ -462,6 +478,7 @@ public class PayRegisterService {
    return db.pageOf(db.rows("SELECT "+Q_COLS+Q_FROM+w+" ORDER BY q.created_at DESC,q.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
+ /** Readable by payroll and by the person it is about. Anybody else gets not_found, so the answer does not show that it exists. */
  public Map<String,Object> getQuestion(Actor a,UUID id){
   a.require(Perm.SELF_PROFILE);
   return db.scoped(a,()->{

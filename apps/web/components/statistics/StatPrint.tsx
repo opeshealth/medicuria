@@ -90,6 +90,7 @@ function setting(lang:string,identity:Identity|null,value:string|null|undefined)
  return value||rt(lang,identity?"facil.notConfigured":"facil.unread");
 }
 
+/** One page of a printed statistic: letterhead, period, figures and time of printing. */
 function DocPage({doc,generated,titleId,identity}:{doc:StatDoc;generated:string;titleId?:string;identity:Identity|null}){
  const {t,lang,facility,facilityCode}=useStat();
  const r=(key:Parameters<typeof rt>[1],vars?:Record<string,string|number>)=>rt(lang,key,vars);

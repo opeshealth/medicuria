@@ -1,3 +1,7 @@
+/**
+ * A failed sign-in answers 401, clears the one-time cookie and gives no session.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createStaffAuthHttpHandlers} from "../apps/web/lib/staff-auth-http-handlers.mjs";

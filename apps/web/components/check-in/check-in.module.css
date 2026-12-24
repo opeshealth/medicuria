@@ -1,3 +1,4 @@
+/* The patient's own check-in and self-registration pages: one narrow column, made for a phone or a tablet at the door. */
 .page{box-sizing:border-box;width:100%;max-width:40rem;min-width:0;margin:0 auto;padding:var(--space-4);overflow-wrap:anywhere}
 .page *{box-sizing:border-box;max-width:100%}
 .header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-4)}

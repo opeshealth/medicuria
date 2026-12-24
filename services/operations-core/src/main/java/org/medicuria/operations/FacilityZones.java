@@ -39,6 +39,10 @@ public final class FacilityZones {
  public static FacilityZones operations(String installDefault){return from(System.getenv(),"MEDICURIA_OPERATIONS_",installDefault,Clock.systemUTC());}
  /** The zone of the deployment only, or no zone at all when it is blank. */
  public static FacilityZones fixed(String zone){return new FacilityZones(Map.of(),zone==null||zone.isBlank()?null:ZoneId.of(zone),Clock.systemUTC());}
+ /**
+  * Builds the reader from the environment. No M02 setting at all: the deployment zone is used. Some settings but not all, or an address that is
+  * not https: the service does not start.
+  */
  public static FacilityZones from(Map<String,String> env,String prefix,String zone,Clock clock){
   Map<String,String> c=new HashMap<>();
   for(String k:KEYS){String v=env.get(prefix+"SCHEDULING_"+k);if(v!=null&&!v.isBlank())c.put(k,v.strip());}
@@ -73,6 +77,7 @@ public final class FacilityZones {
   return configured.asBoolean()?ZoneId.of(body.get("timeZone").asString()):null;
  }
  private static String q(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+ /** The service token of one facility, renewed one minute before it ends. */
  private String token(Scope s,Instant now)throws IOException,InterruptedException{
   Token t=tokens.get(s);
   if(t!=null&&now.isBefore(t.renewAt()))return t.value();

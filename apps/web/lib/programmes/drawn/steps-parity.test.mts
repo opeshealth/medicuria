@@ -1,3 +1,7 @@
+/**
+ * The steps drawn on the health programme pages are real commands, offered only in the state where they apply.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {CONNECTORS} from "./connectors.ts";

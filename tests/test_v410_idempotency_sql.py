@@ -1,3 +1,6 @@
+# The table that stops a repeated appointment command: unique per person and key, row security forced, no grants. Reads the SQL text
+# only.
+# Needs no database, browser or running service.
 from pathlib import Path
 p=Path(__file__).resolve().parents[1]/'services/clinical-core/db/migration/V014__appointment_idempotency_quarantine.sql'
 s=p.read_text()

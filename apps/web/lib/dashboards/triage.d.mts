@@ -1,3 +1,5 @@
+// The triage station's home page. The order of the queue is the server's.
+// Types only: the code and the reasons are in triage.mjs; a change there is made here too.
 export type Lang="en"|"fr";
 export type Phase="loading"|"ready"|"empty"|"denied"|"login"|"off"|"unavailable";
 export type SourceKey="queue"|"reassess"|"holds"|"handovers";

@@ -1,4 +1,5 @@
 "use client";
+/** Words, badges and states shared by the "My profile" pages and the profile that human resources sees. */
 import {StateMessage,Badge} from "../dashboards/kit";
 import type {Tone} from "../dashboards/kit";
 import type {Failure} from "../../lib/hr/client";
@@ -96,6 +97,7 @@ export function errorText(f:Failure,lang:Lang):string{
  if(f.kind==="forbidden")return COPY[lang].denied;
  return lang==="fr"?"L’action a échoué. Rien n’a été enregistré ou le résultat est inconnu : rechargez avant de recommencer.":"The action failed or its result is unknown. Reload before trying again.";
 }
+/** A failed read in words: not allowed, signed out, not set up, or try again. */
 export function LoadFailure({failure,lang,onRetry}:{failure:Failure;lang:Lang;onRetry:()=>void}){
  const t=COPY[lang];
  const denied=failure.kind==="forbidden"||failure.code==="permission_denied";

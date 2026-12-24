@@ -25,6 +25,9 @@ export type OutputLook={button:string;primary:string;label?:string;input:string;
 export type OutputChoice={key:string;label:string;count:number;/** What the paper says about the rows; empty for the whole list. */said?:string};
 export type OutputColumns={key:string;label:string;/** Added to the title of the paper. */title?:string};
 
+/**
+ * The "print or export" panel of a list: which rows, which columns, paper or file. What is missing from the list, and why, is said before printing.
+ */
 export function ListOutput({lang,title,ask,which,choices,first,columns,prefer,table,fileName,documentKind,noun,notes=[],problem,disabled,panel,look}:{lang:"en"|"fr";title:string;/** The panel's title. */ask:string;which?:string;
  choices:OutputChoice[];/** The choice the panel opens on. */first?:string;columns:OutputColumns[];prefer?:string;table:(choice:string,columns:string,file:boolean)=>ListTable;fileName:string;documentKind:string;/** "tests", "medicines": after the number of rows. */noun:string;
  /** What is not offered, and why. */notes?:string[];/** A read that failed and is missing from the list. */problem?:string;/** The reason nothing can be printed yet. */disabled?:string|false;panel:OutputPanel;look:OutputLook}){

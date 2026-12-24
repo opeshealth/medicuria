@@ -45,6 +45,7 @@ public class SupportRequestService {
   return "Support: "+(first.length()>80?first.substring(0,80):first);
  }
 
+ /** Files a problem reported by a member of staff. It opens an incident of the lowest severity, so the support team sees it in the same list. */
  public Reply file(Actor a,UUID cmd,File f){
   a.require(Perm.SUPPORT_REQUEST);ObservabilityService.req(f);
   String d=description(f.description()),p=page(f.page());

@@ -6,6 +6,7 @@
 export type Answer={ok:boolean;status:number;json:unknown};
 const now=new Map<string,Promise<Answer>>();
 
+/** Shares one request between panels that ask for the same address at the same moment. One panel that leaves does not stop the others. */
 export function readTogether(url:string,signal?:AbortSignal):Promise<Answer>{
  const stopped=()=>Object.assign(new Error("aborted"),{name:"AbortError"});
  if(signal?.aborted)return Promise.reject(stopped());

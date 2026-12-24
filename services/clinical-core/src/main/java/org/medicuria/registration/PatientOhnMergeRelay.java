@@ -54,6 +54,7 @@ public final class PatientOhnMergeRelay implements ClinicalOutboxDispatcher.Sink
   return body;
  }
 
+ /** Sends one notice. No answer keeps the event waiting; a refusal counts as a failed attempt. */
  @Override public void publish(ClinicalOutboxDispatcher.Event e) throws Exception {
   var body=request(e);
   ServiceReader.Reply reply;

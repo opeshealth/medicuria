@@ -17,6 +17,10 @@
  * `call(method,route,body)` is the medication client; `commandId` identifies this send, so a retry is the same command.
  */
 export const INTERACTION_ACK="SCREENING_NOT_CONFIGURED";
+/**
+ * Signs a saved prescription so that the pharmacy receives it. The order's version is read first, then its interaction screening. It
+ * stops with a reason when an answer of the prescriber is missing. An order that is already signed counts as sent, so a retry is safe.
+ */
 export async function sendToPharmacy(call,orderId,commandId,allergiesReadDigest,interactionTicked=false,{acceptedUnknown=[],newId,allergyMatchReason=""}={}){
  const detail=await call("GET","detail/"+orderId);
  if(!detail.ok)return {sent:false,reason:detail.error||"unavailable"};

@@ -43,6 +43,10 @@ public final class Registry {
  private static List<String> strings(JsonNode n,String f,JsonNode fallback){
   JsonNode v=n.has(f)?n.get(f):fallback.get(f);List<String> out=new ArrayList<>();v.forEach(x->out.add(x.asString()));return out;
  }
+ /**
+  * Reads the list of audit sources (which table and columns of which service) and those left out, with the reason. A source listed twice stops the
+  * start-up.
+  */
  public static Sources load(Path path){
   try{
    JsonNode root=JsonMapper.builder().build().readTree(Files.readString(path,StandardCharsets.UTF_8));

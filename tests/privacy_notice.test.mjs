@@ -1,3 +1,7 @@
+/**
+ * The privacy notice in both languages with the hospital's own name or text, and its links from sign-in, portal and profile.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

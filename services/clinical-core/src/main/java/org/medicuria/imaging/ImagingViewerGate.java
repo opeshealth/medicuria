@@ -97,6 +97,7 @@ public final class ImagingViewerGate implements HttpHandler {
   }
   return new Claims(launch.facility(),launch.actor(),launch.jti(),launch.study(),now.getEpochSecond(),until.getEpochSecond());
  }
+ /** The signed session kept in the browser: one person, one hospital, one study, until it expires. */
  private String sessionToken(Claims c)throws IOException,GeneralSecurityException{
   Map<String,Object> header=new LinkedHashMap<>(),claims=new LinkedHashMap<>();
   header.put("alg","RS256");header.put("typ","JWT");header.put("kid",c.facility().toString());
@@ -153,6 +154,10 @@ public final class ImagingViewerGate implements HttpHandler {
   return found.get(0);
  }
 
+ /**
+  * Two calls: "redeem" changes the launch address, once, into a session cookie; "check" is asked by the proxy before every request to the archive. Every
+  * doubt is a 403.
+  */
  @Override public void handle(HttpExchange x)throws IOException{
   if(!module.open()){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,ImagingModuleGate.REFUSAL));return;}
   if(!"GET".equals(x.getRequestMethod())){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"));return;}

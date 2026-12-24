@@ -1,4 +1,6 @@
 "use client";
+/** Reviews of the gated modules and the reviewers' competencies, shown inside the content approvals page. Calls the content service through
+ * lib/content/client. A record here never switches a module on. */
 import {Gavel,Save,Send,ShieldX,UserCheck} from "lucide-react";
 import {moduleLabel,specificationLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useState} from "react";

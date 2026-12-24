@@ -1,3 +1,5 @@
+// The doctor's home page: where each list is read and how it is ordered.
+// Types only: the code and the reasons are in doctor.mjs; a change there is made here too.
 export type Phase="ready"|"empty"|"denied"|"login"|"unavailable";
 export type Encounter={patientId:string;encounterId:string;stage:string;startedAt:string|null;updatedAt:string|null;responsibleIsMe?:boolean;onMyCareTeam?:boolean};
 export type Appointment={id:string;patientId:string|null;status:string;startsAt:string;endsAt:string|null;resource:string|null};

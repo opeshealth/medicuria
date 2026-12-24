@@ -1,3 +1,8 @@
+/**
+ * Specialty care in the browser: late answers for another record are dropped, and a repeated save sends the same bytes and key, never
+ * under another session.
+ * Needs no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {api,commandAttempt} from '../apps/web/lib/specialty/client.ts';

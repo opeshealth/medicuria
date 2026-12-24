@@ -37,11 +37,13 @@ import org.medicuria.security.TrustedAccessContext;
  /** The clinical service already has one identity at billing that may only read clearances (m19:clearance_read); this read uses it too. */
  String PREFIX="MEDICURIA_M03_CLEARANCE_";
 
+ /** Without an address for billing the answer is always SILENT. */
  static DischargePaymentClearance configured(Map<String,String> env,UUID cell,UUID tenant,Clock clock){
   String origin=env.get(PREFIX+"ORIGIN");
   if(origin==null||origin.isBlank())return UNCONFIGURED;
   return over(new ServiceReader.Https(env,PREFIX,Set.of("m19:clearance_read"),cell,tenant,clock));
  }
+ /** An answer about another visit, or one that cannot be read, is SILENT. */
  static DischargePaymentClearance over(ServiceReader m19){
   return (actor,patient,encounter)->{
    try{

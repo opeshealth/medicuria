@@ -1,3 +1,7 @@
+/**
+ * Ward pages have readable addresses made from the ward code, and the links to them exist.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {wardSlug,validWardSlug,wardPath,wardsForSlug} from "../apps/web/lib/beds/ward-slug.mjs";

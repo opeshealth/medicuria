@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.lang.reflect.*;import java.sql.*;
+/**
+ * A connection without the strictest transaction isolation is refused. Plain program with a main method; the database
+ * connection is a fake.
+ */
 public final class AppointmentTransactionBoundaryTest {
  public static void main(String[] args)throws Exception {
   Connection c=(Connection)Proxy.newProxyInstance(Connection.class.getClassLoader(),new Class[]{Connection.class},(p,m,a)->{

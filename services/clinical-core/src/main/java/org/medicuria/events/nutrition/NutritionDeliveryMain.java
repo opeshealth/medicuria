@@ -84,6 +84,7 @@ public final class NutritionDeliveryMain {
             Thread.sleep(10_000);
         }
     }
+    /** Exit code 0: everything is delivered. 2: something still waits. 1: the run failed. */
     public static void main(String[] args) {
         int code=1;
         try {

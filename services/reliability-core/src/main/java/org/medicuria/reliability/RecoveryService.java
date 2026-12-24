@@ -33,6 +33,7 @@ public class RecoveryService {
  /** A stored RPO counts only where a recovered transaction was evidenced; rows written before V004 came from the requested target time and read as unknown (null). */
  static final String MEASURED="m.source,m.rto_seconds,CASE WHEN r.last_recovered_transaction_at IS NOT NULL THEN m.rpo_seconds END AS rpo_seconds,r.outage_started_at,r.last_recovered_transaction_at,m.measured_at "+
   "FROM medicuria_reliability.rpo_rto_measurements m JOIN medicuria_reliability.recoveries r ON r.id=m.recovery_id";
+ /** One recovery with its steps, checks and measured times. */
  Map<String,Object> view(UUID id){
   Map<String,Object> r=new LinkedHashMap<>(db.one(REC+" WHERE r.id=?",id));
   r.put("steps",db.rows("SELECT step,evidence_ref,detail,actor_id,at FROM medicuria_reliability.recovery_steps WHERE recovery_id=? ORDER BY at,id",id));
@@ -40,6 +41,7 @@ public class RecoveryService {
   r.put("measurement",db.rows("SELECT "+MEASURED+" WHERE m.recovery_id=?",id).stream().findFirst().orElse(null));
   return r;
  }
+ /** The base must be a verified full backup within its keeping time, and the logs must reach the wanted point without a gap. */
  void ensureRecoverable(UUID baseId,long target){
   Map<String,Object> b=db.rows("SELECT kind,status,wal_end,retention_until FROM medicuria_reliability.backups WHERE id=?",baseId).stream().findFirst().orElseThrow(()->new Violation("not_found"));
   if(!"FULL".equals(b.get("kind"))||!"VERIFIED".equals(b.get("status"))||Instant.parse((String)b.get("retentionUntil")).isBefore(db.clock.instant()))throw new Violation("backup_not_verified");
@@ -47,6 +49,7 @@ public class RecoveryService {
   Map<String,Object> c=backups.continuityIn(baseId,target);
   if(!Boolean.TRUE.equals(c.get("continuous")))throw new Violation("wal_gap",List.of(String.valueOf(c.get("gapStart")),String.valueOf(c.get("gapEnd"))));
  }
+ /** Plans a recovery, real or as an exercise. Needs the plan right. Only one real recovery can be open at a time. */
  public Reply plan(Actor a,UUID cmd,Plan p){
   a.require(Perm.RECOVERY_PLAN);ObservabilityService.req(p);
   if(!Domain.SCENARIOS.contains(p.scenario())||p.baseBackupId()==null||p.targetLsn()<0||p.outageStartedAt()==null)throw new Violation("invalid_recovery");
@@ -65,11 +68,13 @@ public class RecoveryService {
   if(((Number)r.get("version")).longValue()!=expected)throw new Violation("stale_version");
   return r;
  }
+ /** Changes the state of a recovery and writes its audit row. */
  void move(Actor a,UUID cmd,UUID id,Map<String,Object> r,String to,String action,String set,Object... args){
   Object[] all=new Object[args.length+2];System.arraycopy(args,0,all,0,args.length);all[args.length]=to;all[args.length+1]=id;
   db.jdbc.update("UPDATE medicuria_reliability.recoveries SET "+set+(set.isEmpty()?"":",")+"state=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",all);
   db.audit(a,cmd,"RECOVERY",id,action,(String)r.get("state"),to,((Number)r.get("version")).longValue()+1,m());
  }
+ /** Allows a planned recovery to start. Needs the authorise right and never the planner. The backup is checked again, because it may have expired since. */
  public Reply authorize(Actor a,UUID cmd,UUID id,Authorize z){
   a.require(Perm.RECOVERY_AUTHORIZE);ObservabilityService.req(z);
   return db.command(a,cmd,"RECOVERY_AUTHORIZE|"+id,z,()->{
@@ -82,6 +87,10 @@ public class RecoveryService {
   });
  }
  static void need(String e){if(e==null||e.isBlank()||e.length()>160)throw new Violation("evidence_required");}
+ /**
+  * Records one step of a recovery, in the fixed order. Writers must be stopped first, the restored point must be the planned one, and no file or outside
+  * effect may be left open. Needs the operate right.
+  */
  public Reply step(Actor a,UUID cmd,UUID id,StepRequest s){
   a.require(Perm.RECOVERY_OPERATE);ObservabilityService.req(s);
   if(s.step()==null||!Domain.STEPS.contains(s.step()))throw new Violation("invalid_step");
@@ -120,6 +129,7 @@ public class RecoveryService {
    return new Reply(200,view(id));
   });
  }
+ /** Records one check of the recovered system, passed or failed, with its proof. Needs the validate right. */
  public Reply validate(Actor a,UUID cmd,UUID id,ValidationItem v){
   a.require(Perm.RECOVERY_VALIDATE);ObservabilityService.req(v);
   if(v.itemKey()==null||!Domain.VALIDATION_ITEMS.contains(v.itemKey())||!Set.of("PASS","FAIL").contains(v.result())||v.evidenceRef()==null||v.evidenceRef().isBlank()||v.evidenceRef().length()>160||(v.residualRisk()!=null&&v.residualRisk().length()>300))throw new Violation("invalid_validation");
@@ -158,6 +168,7 @@ public class RecoveryService {
    return new Reply(200,view(id));
   });
  }
+ /** Stops a recovery that is not finished, with a reason. */
  public Reply abort(Actor a,UUID cmd,UUID id,Abort x){
   a.require(Perm.RECOVERY_OPERATE);ObservabilityService.req(x);
   if(x.reason()==null||x.reason().trim().length()<5)throw new Violation("reason_required");

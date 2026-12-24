@@ -5,7 +5,10 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.time.*;
 import java.util.*;
-/** Server-only proof issuer/verifier for a verified reviewer event; production HSM/rotation not yet integrated. */
+/**
+ * Server-only proof issuer/verifier for a verified reviewer event; production HSM/rotation not yet integrated.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class ReviewDecisionAuthority {
  private final byte[] key; private final String keyId;
  public ReviewDecisionAuthority(String keyId,byte[] key){

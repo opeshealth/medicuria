@@ -3,7 +3,10 @@ import java.security.SecureRandom;
 import java.time.*;
 import java.util.*;
 import org.medicuria.security.TrustedAccessContext;
-/** Server-owned command issuance; never consume patient/command IDs or HMAC from client JSON. */
+/**
+ * Server-owned command issuance; never consume patient/command IDs or HMAC from client JSON.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class RegistrationCommandIssuer {
  private final SecureRandom random;private final byte[] secret;
  private static boolean allSame(byte[] key){for(int i=1;i<key.length;i++)if(key[i]!=key[0])return false;return true;}

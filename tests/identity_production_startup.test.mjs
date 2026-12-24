@@ -1,3 +1,8 @@
+/**
+ * The production identity service stays off until it is enabled with every safety setting; a forbidden setting stops it before any
+ * connection.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {initializeProductionStaffIdentity,IdentityStartupError}

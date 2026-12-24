@@ -6,6 +6,7 @@ import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** The mortuary steps: no verification or review is skipped, and release needs different people. Needs no database. */
 final class MortuaryWorkflowTest {
  private static final UUID A=UUID.randomUUID(),B=UUID.randomUUID(),C=UUID.randomUUID();
  private static final UUID CELL=UUID.randomUUID(),FAC=UUID.randomUUID();

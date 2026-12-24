@@ -1,3 +1,7 @@
+/**
+ * Screens, modules and addresses come from the registers: one address per screen, and other addresses only redirect.
+ * Needs no database, browser or running service.
+ */
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";

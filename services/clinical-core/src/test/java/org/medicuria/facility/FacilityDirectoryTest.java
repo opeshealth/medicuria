@@ -3,6 +3,10 @@ package org.medicuria.facility;
 import org.medicuria.security.TrustedAccessContext;
 import java.util.*;
 
+/**
+ * A caller may act only in an active facility of their own hospital and installation. Plain program with a main method;
+ * needs no database.
+ */
 public class FacilityDirectoryTest {
     private static int passed = 0;
     private static void check(boolean yes, String name) { if (!yes) throw new AssertionError(name); passed++; }

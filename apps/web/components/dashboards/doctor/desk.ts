@@ -49,6 +49,8 @@ export type ResultItem={key:string;source:Source;/** Critical notification, or t
 
 /** An internal message to a department's role. One command id per message until the service answers. ok:false carries the refusal code. */
 const messages=intentIds();
+/** Sends an internal message to a department's job (notifications service, never to a patient). The same words keep their key until a definite answer,
+ * so a retry does not send the message twice. */
 export async function askDepartment(role:string,title:string,body:string,lang:Lang):Promise<{ok:boolean;error:string}>{
  const intent=JSON.stringify([role,title,body]),key=messages.id(intent);
  try{

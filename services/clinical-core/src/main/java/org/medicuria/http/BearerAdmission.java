@@ -4,7 +4,10 @@ import org.medicuria.security.TrustedSessionAdmission;
 import org.medicuria.security.TrustedAccessContext;
 import java.time.Instant;
 import java.util.*;
-/** A bearer is accepted only after the injected cryptographic verifier admits it. */
+/**
+ * The sign-in check of every clinical request. It takes the one Authorization header, checks the shape and length of the token and hands it to the
+ * verifier, which checks the signature. Empty means not signed in: the handler answers 401.
+ */
 public final class BearerAdmission {
  private final java.util.function.BiFunction<String,Instant,Optional<TrustedAccessContext>> admitVerified;
  public BearerAdmission(TrustedSessionAdmission sessions){this.admitVerified=Objects.requireNonNull(sessions)::admit;}

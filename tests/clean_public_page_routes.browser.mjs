@@ -1,3 +1,8 @@
+/**
+ * Opens every readable public address and every old coded one in a real browser: the page renders, the old address redirects once, and no
+ * screen code is left in the address bar.
+ * Needs a running web app (MEDICURIA_UI_BASE_URL) and Chrome.
+ */
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';

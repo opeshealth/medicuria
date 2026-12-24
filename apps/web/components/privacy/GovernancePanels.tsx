@@ -1,4 +1,6 @@
 "use client";
+/** Parts of the privacy pages: retention rules, legal holds, erasure requests and the account of disclosures. The service checks each decision
+   and records each reading of a patient's disclosures. */
 import {DateInput} from "../ui/DateInput";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -59,6 +61,7 @@ function useCollection<T>(route:string){
  const setStatus=(value:string)=>{setStatusRaw(value);setPage(0);};
  return {rows,page,setPage,status,setStatus,more,state,refresh};
 }
+/** Sends one decision and reads the list again. While one is running no second one can start. */
 function useAction(lang:Locale,refresh:()=>Promise<void>){
  const call=usePrivacyRequest();
  const [busy,setBusy]=useState(false);
@@ -120,6 +123,7 @@ function StatusTabs({id,value,onChange,lang,states}:{id:string;value:string;onCh
 }
 const when=(value:string|null|undefined)=>value?showTime(value,{seconds:true}):"—";
 
+/** How long each kind of record is kept: draft, activate, retire. Each step is confirmed first. */
 export function RetentionPolicies({lang}:{lang:Locale}){
  const t=gov[lang];
  const list=useCollection<PolicyRow>("retention-policies");
@@ -189,6 +193,7 @@ export function RetentionPolicies({lang}:{lang:Locale}){
  </Panel>;
 }
 
+/** Holds that keep a patient's record from being erased, and their release. */
 export function LegalHolds({lang}:{lang:Locale}){
  const t=gov[lang];
  const list=useCollection<HoldRow>("legal-holds");
@@ -246,6 +251,7 @@ export function LegalHolds({lang}:{lang:Locale}){
  </Panel>;
 }
 
+/** Requests to erase personal data: approve, refuse with a reason, and record the proof that it was carried out. */
 export function ErasureRequests({lang}:{lang:Locale}){
  const t=gov[lang];
  const list=useCollection<ErasureRow>("erasure-requests");

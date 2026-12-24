@@ -1,4 +1,6 @@
 "use client";
+/** Notifications: the person's own inbox, the delivery queue and its failures, and the sending rules. A retry keeps its key until the server
+   gives a definite answer, so a lost reply does not send twice. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {clientIntents,requestIntent} from "../../lib/uuid";
@@ -66,6 +68,10 @@ function csrf(){
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
 type Res<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
+/**
+ * One call to the notification service through the operations proxy. Refusals come back as a result, never as an exception. A write keeps its
+ * idempotency key until a definite answer, so pressing again after a lost reply sends the same command.
+ */
 export async function api<T>(method:"GET"|"POST"|"PUT",path:string,body?:unknown,query?:Record<string,string|number>):Promise<Res<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();Object.entries(query||{}).forEach(([k,v])=>qs.set(k,String(v)));
@@ -87,6 +93,9 @@ export type NotificationApi=typeof api;
 function Field({id,label,value,onChange,lang,numeric}:{id:string;label:string;value:string;onChange:(v:string)=>void;lang:Locale;numeric?:boolean}){
  return <KitField label={label} lang={lang}><input id={id} value={value} inputMode={numeric?"numeric":undefined} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
 }
+/**
+ * The notification screens M37: own inbox, delivery queue, failures and delivery settings. A message is sent again only after the person confirms it.
+ */
 export function NotificationWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];

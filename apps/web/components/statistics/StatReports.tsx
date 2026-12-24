@@ -44,6 +44,7 @@ export function useReportParam():[string|null|undefined,(id:string|null)=>void]{
  return [id,open];
 }
 
+/** A list of reports, with its loading, failed and empty states. */
 function ReportRows({list,types,onOpen,empty}:{list:ReturnType<typeof useLoad<{items:StatReport[];total:number}>>;types:StatReportType[]|null|undefined;onOpen:(id:string)=>void;empty:Key}){
  const {t,lang}=useStat();
  if(list.phase==="failed")return <Fail failure={list.failure!} onRetry={list.reload}/>;
@@ -60,6 +61,7 @@ function ReportRows({list,types,onOpen,empty}:{list:ReturnType<typeof useLoad<{i
  </>;
 }
 
+/** Reports that are due, in work and submitted, and the start of a new one. */
 function Lists({onOpen}:{onOpen:(id:string)=>void}){
  const {t,lang,today}=useStat();
  const [tab,setTab]=useState<Tab>("due");

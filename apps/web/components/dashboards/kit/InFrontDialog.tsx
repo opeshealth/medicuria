@@ -1,4 +1,6 @@
 "use client";
+/** The one dialog for a task opened in front of a page. Its close rules are in in-front-dialog.ts: unsaved words are asked about first, and a dialog
+ * never closes while a command is being sent. */
 import React,{useCallback,useContext,useEffect,useId,useRef,useState,type ComponentType,type KeyboardEvent,type MouseEvent,type ReactNode,type RefObject} from "react";
 import {TriangleAlert,UserRound,X} from "lucide-react";
 import {containDialogFocus} from "../../../lib/ui/dialog";

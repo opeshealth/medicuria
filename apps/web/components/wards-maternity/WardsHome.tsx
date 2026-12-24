@@ -41,6 +41,9 @@ type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;pati
 type BedRequest={encounterId:string;patientId:string;state:"AWAITING_APPROVAL"|"WAITING_FOR_BED";wardAsked:string|null;reason:string|null;ownRequest:boolean};
 type Phase="loading"|"ready"|"denied"|"unavailable";
 
+/**
+ * Home of each ward job: beds, patients, alerts and discharges. The bed boards of the first 12 wards are read; one that could not be read is named.
+ */
 export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const profile=useFacilityProfile();
  const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w14(l,s);

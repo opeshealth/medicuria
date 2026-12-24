@@ -1,3 +1,7 @@
+/**
+ * The order of a staff sign-in: one-use check, signature, revocation, duty roster, session. A failure at any step gives no session.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes,generateKeyPairSync,sign} from "node:crypto";

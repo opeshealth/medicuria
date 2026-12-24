@@ -1,4 +1,6 @@
 "use client";
+/** Import of clock records from a file, on the attendance page. The file is read in the browser and checked against the staff list; the HR service
+ * (lib/hr/client) receives the matched records in one command. */
 import {FileUp,Upload} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey} from "../../lib/hr/client";
@@ -63,6 +65,7 @@ export function AttendanceImport(){
   setRows(all.length?null:parsed.rows.map(r=>({...r,staffId:found.get(r.staffNumber)!.id,name:found.get(r.staffNumber)!.name})));
   setPhase(all.length?"idle":"ready");
  }
+ /** Sends all matched records together. The same records keep their key while no answer came; the service skips those it already has. */
  async function send(){
   if(!rows||phase!=="ready")return;
   const records=rows.map(r=>({staffId:r.staffId,workDate:r.workDate,clockIn:r.clockIn,clockOut:r.clockOut,source:"IMPORT",importRef:r.importRef}));

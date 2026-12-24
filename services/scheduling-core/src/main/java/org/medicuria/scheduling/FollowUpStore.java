@@ -31,6 +31,10 @@ public class FollowUpStore {
  private final SchedulingStore store;private final JdbcTemplate jdbc;private final JsonMapper json;
  public FollowUpStore(SchedulingStore store,JdbcTemplate jdbc,JsonMapper json){this.store=store;this.jdbc=jdbc;this.json=json;}
 
+ /**
+  * Runs a change once per command id, in one transaction with its audit and outbox rows. A repeat gets the first answer; the same id with other
+  * content is refused.
+  */
  private SchedulingStore.Reply command(Actor a,UUID key,String name,Object req,java.util.function.Supplier<SchedulingStore.Reply> op){
   if(key==null)throw new Denied("idempotency_key_required");
   String hash=SchedulingStore.sha(name+"|"+json.writeValueAsString(req));
@@ -59,6 +63,7 @@ public class FollowUpStore {
   return tz.isEmpty()||tz.get(0)==null?java.time.ZoneOffset.UTC:java.time.ZoneId.of(tz.get(0));
  }
  private void audit(Actor a,UUID cmd,UUID id,String action,long version){audit(a,cmd,"follow_up",id,action,version);}
+ /** Writes the audit row and the outbox event together, in the caller's transaction. */
  private void audit(Actor a,UUID cmd,String type,UUID id,String action,long version){
   UUID evt=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_schedule.audit_events(id,cell_id,facility_id,aggregate_type,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -77,6 +82,7 @@ public class FollowUpStore {
   "ORDER BY e.recorded_at DESC,e.id LIMIT 1) c ON true ";
  private static boolean mayClose(Actor a,Object requestedBy){return a.id().equals(requestedBy)||a.grants().contains("m02:cancel");}
  private static boolean mayCall(Actor a,Object requestedBy){return a.grants().contains("m02:waitlist")&&(a.id().equals(requestedBy)||a.grants().contains("m02:read"));}
+ /** The follow-up as the screen shows it. "stands" is worked out from the status, the linked appointment and the due day. */
  private Map<String,Object> view(Actor a,Map<String,Object> r,LocalDate today){
   var m=new LinkedHashMap<String,Object>();
   m.put("followUpId",r.get("id"));m.put("patientRef",r.get("patient_ref"));m.put("dueOn",String.valueOf(r.get("due_on")));
@@ -104,6 +110,7 @@ public class FollowUpStore {
   if(l.isEmpty())throw new Denied("not_found");
   return view(a,l.get(0),today);
  }
+ /** Records that a patient should come back on a day. Refuses a day before yesterday and a waiting-list entry of another patient. Needs m02:waitlist. */
  public SchedulingStore.Reply create(Actor a,UUID key,NewFollowUp r,LocalDate today){
   a.require("m02:waitlist");
   if(r==null||r.patientRef()==null||r.dueOn()==null||r.reason()==null)throw new Denied("invalid_follow_up");
@@ -119,6 +126,7 @@ public class FollowUpStore {
    return new SchedulingStore.Reply(201,one(a,id,today));
   });
  }
+ /** Follow-ups by due day. A person without m02:read sees only the ones they asked for. */
  public List<Map<String,Object>> list(Actor a,LocalDate from,LocalDate to,int limit,LocalDate today){
   boolean all=a.grants().contains("m02:read");
   if(!all)a.require("m02:waitlist");

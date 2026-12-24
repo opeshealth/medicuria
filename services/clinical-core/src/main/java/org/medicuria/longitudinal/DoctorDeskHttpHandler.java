@@ -98,6 +98,7 @@ final class DoctorDeskHttpHandler {
    catch(IllegalArgumentException|NullPointerException e){problem(x,400,"invalid_request",rid);}
   }catch(RuntimeException e){problem(x,503,"unavailable",rid);}
  }
+ /** Records that the doctor has read a result. A module that is switched off gives no results, so its results cannot be marked either. */
  private void review(ClinicalExchange x,TrustedAccessContext a,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   only(b,Set.of("commandId","source","sourceId","patientId","resultName","critical"),Set.of("versionRef","actionCode"));
   if(!(b.get("critical") instanceof Boolean critical))throw new IllegalArgumentException("critical");

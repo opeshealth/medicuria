@@ -41,6 +41,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
 
  private static void problem(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
 
+ /** Lists only patients in the caller's care scope and hospital; an empty scope is an empty list. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

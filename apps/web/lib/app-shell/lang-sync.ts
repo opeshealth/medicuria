@@ -1,3 +1,8 @@
+/**
+ * The display language (English or French) of every screen, shared by all components of the page.
+ * Order of choice: the language in the address, the person's own choice, the hospital's default, the browser. All screens read it here,
+ * so the page never shows two languages at once.
+ */
 "use client";
 
 import {createContext, useContext, useEffect, useSyncExternalStore} from "react";

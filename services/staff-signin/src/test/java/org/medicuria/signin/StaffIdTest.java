@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.HashSet;
 import org.junit.jupiter.api.Test;
 
+/** The staff ID format and its check digit, which catches one wrong digit or two swapped neighbours. Needs no database. */
 class StaffIdTest {
   @Test void formatsPrefixSequenceAndCheckDigit() {
     String id = StaffId.format("PPH", 127);

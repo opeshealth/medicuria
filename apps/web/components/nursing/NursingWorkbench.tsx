@@ -1,4 +1,5 @@
 "use client";
+/** Nursing screens M10-S01 to S05 (drawings 3 and 14): tasks, plans, rounds and handover, through /api/nursing/proxy. */
 // The drawing's own sheet first, so this page's overrides come after it.
 import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
@@ -112,6 +113,7 @@ function csrf(){
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
+/** One call to the nursing service. Offline and refusals come back as a result, never as an exception. */
 async function call(method:"GET"|"POST",route:string,body?:unknown,query?:string):Promise<Res>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const headers:Record<string,string>={"Accept":"application/json"};
@@ -150,6 +152,7 @@ function useList(route:string|null,key:string,tick:number,onLock:(r:{error:strin
 
 /** Patients holding a bed on the chosen ward (M04 bed board): one choice gives the patient and the stay together. */
 type PickerText={ward:string;pickInpatient:string;select:string;chooseWard:string;noInpatient:string;bed:string;chosenPatient:string};
+/** Picks an admitted patient by ward and bed, so that no patient or stay reference is ever typed. */
 function InpatientPicker({lang,t,encounter,patientName,disabled,onPick,initialWard=""}:{lang:Locale;t:PickerText;encounter:string;patientName:string;disabled:boolean;onPick:(patient:string,encounter:string)=>void;
  /** The ward already chosen (nursing home, worklist or the ward handed over): the nurse is not asked for it again. */
  initialWard?:string}){
@@ -188,10 +191,12 @@ function InpatientPicker({lang,t,encounter,patientName,disabled,onPick,initialWa
 /** Colleague picker from the staff directory. If the directory cannot be read, staff are told so and can retry; a raw account reference is never typed. */
 type StaffText={colleague:string;staffDown:string;noStaff:string;retry:string;loading:string};
 type StaffProps={id:string;lang:Locale;label:string;required?:boolean;value:string;onChange:(v:string)=>void;text:StaffText};
+/** Colleague list with "Try again". */
 function StaffSelect(props:StaffProps){
  const [round,setRound]=useState(0);
  return <StaffSelectRead key={round} {...props} retry={()=>setRound(n=>n+1)}/>;
 }
+/** The colleague list itself. "Try again" replaces this whole component, which reads the directory afresh. */
 function StaffSelectRead({id,lang,label,required,value,onChange,text,retry}:StaffProps&{retry:()=>void}){
  const staff=useStaffDirectory();
  const people=staff.entries.filter(e=>e.userRef);

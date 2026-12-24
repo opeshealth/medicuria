@@ -31,6 +31,7 @@ public class InsuranceStore{
  private final JdbcTemplate jdbc;private final JsonMapper json;private final Clock clock;
  private final TransactionTemplate transaction;private final String expectedRole;
  private final BillingLedgerPort ledger;private final PayerGateway gateway;
+ /** Refuses to start with any database role other than the restricted runtime role. */
  public InsuranceStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,
    @Value("${medicuria.insurance.role}")String role,BillingLedgerPort ledger,PayerGateway gateway){
   if(!"medicuria_insurance_runtime".equals(role))throw new IllegalStateException("m20_restricted_role_required");
@@ -42,6 +43,10 @@ public class InsuranceStore{
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));}
   catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
+ /**
+  * Runs work in one transaction limited to the caller's installation and facility by row-level security. The connected role is checked every time: a
+  * role that could bypass row-level security is refused.
+  */
  <T>T scoped(Actor actor,Supplier<T> supplier){
   return Objects.requireNonNull(transaction.execute(t->{
    String current=jdbc.queryForObject("SELECT current_user",String.class);
@@ -55,6 +60,10 @@ public class InsuranceStore{
  }
  private String encode(Object x){return json.writeValueAsString(x);}
  private Object decode(String x){return json.readValue(x,Object.class);}
+ /**
+  * Runs a write once per idempotency key, in one transaction. The command row is locked first, so two copies of the same request cannot both do the
+  * work; a repeat gets the stored answer and the same key with other content is refused.
+  */
  private Reply command(Actor actor,UUID key,String name,Object payload,Supplier<Reply> work){
   if(key==null)throw new Problem("idempotency_key_required");
   String digest=sha(name+"|"+encode(payload));
@@ -71,6 +80,7 @@ public class InsuranceStore{
    return response;
   });
  }
+ /** Writes the status history, the audit row and the outbox row of one change. Always called inside the transaction of that change. */
  private UUID event(Actor a,UUID key,String kind,UUID id,String from,String to,long version,String action){
   UUID event=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_insurance.transition_events(id,cell_id,facility_id,aggregate_kind,aggregate_id,from_status,to_status,actor_id,version) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -148,6 +158,7 @@ public class InsuranceStore{
  private Map<String,Object> one(String sql,Object...args){
   var r=rows(sql,args);if(r.size()!=1)throw new Problem("not_found");return r.get(0);
  }
+ /** Common list query. The table, status column and order are fixed text from this class and never come from a request. */
  private List<Map<String,Object>> list(Actor a,String table,String statusColumn,String status,int lim,String orderBy){
   a.require("m20:read");
   return scoped(a,()->status==null
@@ -190,6 +201,7 @@ public class InsuranceStore{
   }
   return items;
  }
+ /** One request for the insurer's agreement, with its services. Needs m20:read. */
  public Map<String,Object> authorization(Actor a,UUID id){
   a.require("m20:read");
   return scoped(a,()->{
@@ -201,6 +213,7 @@ public class InsuranceStore{
   });
  }
  public List<Map<String,Object>> claims(Actor a,String status,int lim){return list(a,"claims","status",status,lim,"created_at DESC");}
+ /** One claim with every version, check, insurer's answer, appeal and its payment. Needs m20:read. */
  public Map<String,Object> claim(Actor a,UUID id){
   a.require("m20:read");
   return scoped(a,()->{
@@ -213,6 +226,7 @@ public class InsuranceStore{
    return m;
   });
  }
+ /** The status changes of one record, oldest first, each with the reason that was given for it. */
  public List<Map<String,Object>> history(Actor a,String kind,UUID id,int lim){
   a.require("m20:read");
   return scoped(a,()->rows("SELECT t.from_status,t.to_status,t.actor_id,t.version,t.occurred_at,(SELECT r.reason FROM medicuria_insurance.transition_reasons r JOIN medicuria_insurance.audit_events e ON e.id=r.audit_event_id "+
@@ -228,6 +242,7 @@ public class InsuranceStore{
   public static final PayerTerms NONE=new PayerTerms(null,null,null,null,null,null);
  }
  private static String optText(String v,int max){if(v==null||v.isBlank())return null;if(v.length()>max)throw new Problem("invalid_request");return v.trim();}
+ /** Proposes an insurer (status DRAFT). Needs m20:configure. It cannot be used for covers or claims until another person puts it in use. */
  public Reply createPayer(Actor a,UUID key,String name,PayerTerms t){
   a.require("m20:configure");String n=req(name,160,"invalid_name");
   PayerTerms x=t==null?PayerTerms.NONE:t;
@@ -263,6 +278,10 @@ public class InsuranceStore{
  }
  /** Activation is an independent second person (DB also enforces creator != activator) and needs at least one configured code. */
  public Reply setPayerStatus(Actor a,UUID key,UUID payer,long expected,String target){return setPayerStatus(a,key,payer,expected,target,null);}
+ /**
+  * Puts an insurer in use or suspends it. Needs m20:payer_activate. The person who added the insurer, or changed its rules since it was last in use,
+  * cannot put it in use. Doing so also approves the rules still proposed by others.
+  */
  public Reply setPayerStatus(Actor a,UUID key,UUID payer,long expected,String target,String reasonText){
   a.require("m20:payer_activate");String note=why(reasonText);
   if("REFUSED".equals(target))throw new Problem("reason_required"); // refusal goes through refusePayer, which needs a reason
@@ -290,6 +309,10 @@ public class InsuranceStore{
    UUID ev=event(a,key,"PAYER",payer,from,target,v,target.toLowerCase());reason(a,payer,ev,note);return ok(200,payer,target,v);
   });
  }
+ /**
+  * Adds a rule of an insurer: a code it accepts, whether a code needs its agreement first, or a ground for appeal. Needs m20:configure. An insurer in
+  * use must be suspended first, so its rules never change under running claims.
+  */
  public Reply addRule(Actor a,UUID key,UUID payer,String kind,String system,String code,String description,Boolean requiresAuthorization){
   a.require("m20:configure");
   if(kind==null||!List.of("CODE","AUTH_REQUIRED","APPEAL_GROUND").contains(kind))throw new Problem("invalid_rule_kind");
@@ -364,6 +387,7 @@ public class InsuranceStore{
    UUID ev=event(a,key,"PAYER",payer,null,"RULE",1,"rule_"+decision.toLowerCase());reason(a,payer,ev,note);return ok(200,rule,decision,1);
   });
  }
+ /** Takes a rule out of use without deleting it. Needs m20:configure, and the insurer must be suspended first. */
  public Reply retireRule(Actor a,UUID key,UUID rule){
   a.require("m20:configure");
   return command(a,key,"rule.retire",Map.of("id",id(rule)),()->{
@@ -378,6 +402,10 @@ public class InsuranceStore{
  public Reply createCoverage(Actor a,UUID key,UUID patient,UUID payer,String policy,String member,String holder,LocalDate from,LocalDate to){
   return createCoverage(a,key,patient,payer,policy,member,holder,from,to,null);
  }
+ /**
+  * Records that a patient is insured, with policy and member numbers. Needs m20:coverage and an active insurer. The card number joins the request
+  * fingerprint only when it is given, so earlier requests without it still match.
+  */
  public Reply createCoverage(Actor a,UUID key,UUID patient,UUID payer,String policy,String member,String holder,LocalDate from,LocalDate to,String card){
   a.require("m20:coverage");String cardRef=card==null||card.isBlank()?null:req(card.trim(),80,"invalid_card");
   id(patient);id(payer);req(policy,80,"invalid_policy");req(member,80,"invalid_member");
@@ -391,6 +419,7 @@ public class InsuranceStore{
   });
  }
  public Reply endCoverage(Actor a,UUID key,UUID coverage,long expected,LocalDate end){return endCoverage(a,key,coverage,expected,end,null);}
+ /** Ends a cover on a date not before its start; the record is kept. Needs m20:coverage. */
  public Reply endCoverage(Actor a,UUID key,UUID coverage,long expected,LocalDate end,String reasonText){
   a.require("m20:coverage");String note=why(reasonText);
   return command(a,key,"coverage.end",Map.of("id",id(coverage),"v",expected,"e",String.valueOf(end),"why",String.valueOf(note)),()->{
@@ -464,6 +493,7 @@ public class InsuranceStore{
   if(r.size()!=1)throw new Problem("currency_not_configured");
   return r.get(0);
  }
+ /** The insurer must have confirmed the patient, the confirmation must still be valid, and the whole care period must lie inside the confirmed dates. */
  private void requireUsableEligibility(Map<String,Object> e,LocalDate from,LocalDate to){
   if(!"ELIGIBLE".equals(e.get("decision")))throw new Problem("eligibility_not_confirmed");
   if(!((Timestamp)e.get("valid_until")).toInstant().isAfter(clock.instant()))throw new Problem("eligibility_expired");
@@ -471,12 +501,17 @@ public class InsuranceStore{
   LocalDate ct=e.get("confirmed_to")==null?null:((java.sql.Date)e.get("confirmed_to")).toLocalDate();
   if(from.isBefore(cf)||(ct!=null&&to.isAfter(ct)))throw new Problem("outside_confirmed_coverage");
  }
+ /** Fingerprint of what is sent to the insurer. The keys are sorted, so the same request always gives the same value. */
  private String authContent(Map<String,Object> auth,List<Map<String,Object>> services){
   Map<String,Object> m=new TreeMap<>();m.put("id",String.valueOf(auth.get("id")));m.put("payer",String.valueOf(auth.get("payer_id")));
   m.put("encounter",String.valueOf(auth.get("encounter_ref")));m.put("from",String.valueOf(auth.get("requested_from")));
   m.put("to",String.valueOf(auth.get("requested_to")));m.put("estimate",auth.get("estimate_minor"));m.put("support",auth.get("clinical_support_sha256"));
   m.put("services",services);return sha(encode(m));
  }
+ /**
+  * Sends a drafted request to the insurer. Needs m20:auth_request. The patient's confirmation is checked again at this moment. The status changes only
+  * after the gateway returns a receipt.
+  */
  public Reply submitAuthorization(Actor a,UUID key,UUID authId,long expected){
   a.require("m20:auth_request");
   return command(a,key,"authorization.submit",Map.of("id",id(authId),"v",expected),()->{
@@ -493,6 +528,10 @@ public class InsuranceStore{
    event(a,key,"AUTHORIZATION",authId,"DRAFT","SUBMITTED",v,"submit");return ok(200,authId,"SUBMITTED",v);
   });
  }
+ /**
+  * Records the insurer's answer with its reference and document fingerprint. Needs m20:auth_record. An approval needs an amount and an end date in the
+  * future; a refusal needs its reason code.
+  */
  public Reply recordAuthorizationDecision(Actor a,UUID key,UUID authId,long expected,String outcome,String decisionRef,String decisionSha,
    Long approvedMinor,Integer limitUnits,String denialReason,Instant validUntil){
   a.require("m20:auth_record");
@@ -533,6 +572,10 @@ public class InsuranceStore{
  }
  // ---------------------------------------------------------------- claims (M20-S04, S05, S06)
  private record Built(List<Map<String,Object>> lines,long total,String currency,String snapshot){}
+ /**
+  * Builds the claim lines from billing's charges, never from what a user typed. A charge that appears twice is refused, and the total is added with an
+  * overflow check.
+  */
  private Built buildLines(Actor a,UUID encounter){
   var charges=ledger.chargesForEncounter(a.cell(),a.facility(),encounter);
   if(charges==null||charges.charges()==null||charges.charges().isEmpty())throw new Problem("no_billable_charges");
@@ -550,6 +593,10 @@ public class InsuranceStore{
   Map<String,Object> m=new TreeMap<>();m.put("lines",b.lines());m.put("total",b.total());m.put("currency",b.currency());m.put("snapshot",b.snapshot());
   m.put("auths",auths.stream().map(UUID::toString).sorted().toList());m.put("evidence",ev);return sha(encode(m));
  }
+ /**
+  * Every agreement attached to a claim must belong to the same cover and the same visit. Returned sorted without repeats, so the version fingerprint is
+  * stable.
+  */
  private List<UUID> checkAuths(Actor a,UUID coverage,UUID encounter,List<UUID> authIds){
   List<UUID> out=authIds==null?List.of():authIds.stream().distinct().sorted().toList();
   for(UUID u:out){
@@ -564,6 +611,7 @@ public class InsuranceStore{
   for(Evidence e:out){if(e==null)throw new Problem("invalid_evidence");req(e.ref(),160,"invalid_evidence");hash(e.sha256());}
   return out;
  }
+ /** Saves one claim version with its fingerprint. Versions are only ever added. */
  private void insertVersion(Actor a,UUID claim,int version,Built b,List<UUID> auths,List<Evidence> ev){
   String uuidArray="{"+String.join(",",auths.stream().map(UUID::toString).toList())+"}";
   jdbc.update("INSERT INTO medicuria_insurance.claim_versions(claim_id,claim_version,cell_id,facility_id,lines,total_minor,currency,authorization_ids,ledger_snapshot_ref,evidence,content_sha256,created_by) VALUES(?,?,?,?,?::jsonb,?,?,?::uuid[],?,?::jsonb,?,?)",
@@ -669,6 +717,10 @@ public class InsuranceStore{
     UUID.nameUUIDFromBytes(("m20.share|"+a.cell()+"|"+a.facility()+"|"+claimId+"|"+insurer).getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
   catch(Problem e){org.slf4j.LoggerFactory.getLogger(InsuranceStore.class).warn("m20 insurer share not billed when the claim was sent, left to its settlement: {}",e.code);}
  }
+ /**
+  * Sends a checked claim to the insurer. Needs m20:claim_submit and a passed check of this exact version. Also queues the claim for the programmes relay
+  * and tells billing about the insurer's share, in the same transaction.
+  */
  public Reply submitClaim(Actor a,UUID key,UUID claimId,long expected){
   a.require("m20:claim_submit");
   return command(a,key,"claim.submit",Map.of("id",id(claimId),"v",expected),()->{
@@ -690,6 +742,7 @@ public class InsuranceStore{
   });
  }
  public Reply cancelClaim(Actor a,UUID key,UUID claimId,long expected){return cancelClaim(a,key,claimId,expected,null);}
+ /** Cancels a claim that has not been sent yet. Needs m20:cancel. A claim already sent cannot be cancelled here. */
  public Reply cancelClaim(Actor a,UUID key,UUID claimId,long expected,String reasonText){
   a.require("m20:cancel");String note=why(reasonText);
   return command(a,key,"claim.cancel",Map.of("id",id(claimId),"v",expected,"why",String.valueOf(note)),()->{
@@ -725,6 +778,10 @@ public class InsuranceStore{
    event(a,key,"ADJUDICATION",id,null,"RECORDED",1,"record");return ok(201,id,"RECORDED",1);
   });
  }
+ /**
+  * The second person confirms the insurer's answer; the approved amount then becomes the claim's amount. Needs m20:adjudicate_confirm and never the
+  * person who recorded the answer.
+  */
  public Reply confirmAdjudication(Actor a,UUID key,UUID adjId,UUID claimId,long expected){
   a.require("m20:adjudicate_confirm");
   return command(a,key,"adjudication.confirm",Map.of("a",id(adjId),"c",id(claimId),"v",expected),()->{
@@ -739,6 +796,7 @@ public class InsuranceStore{
    event(a,key,"CLAIM",claimId,"SUBMITTED","ADJUDICATED",v,"adjudicated");return ok(200,claimId,"ADJUDICATED",v);
   });
  }
+ /** Appeals an answer that did not pay in full. Needs m20:appeal, at least one piece of evidence and a ground configured for that insurer. */
  public Reply submitAppeal(Actor a,UUID key,UUID claimId,long expected,UUID adjId,String ground,List<Evidence> evidence){
   a.require("m20:appeal");
   id(adjId);if(evidence==null||evidence.isEmpty())throw new Problem("evidence_required");checkEvidence(evidence);
@@ -762,6 +820,10 @@ public class InsuranceStore{
    event(a,key,"CLAIM",claimId,"ADJUDICATED","APPEALED",v,"appealed");return ok(201,id,"SUBMITTED",v);
   });
  }
+ /**
+  * Records the insurer's answer to an appeal. Needs m20:appeal_record and never the person who sent the appeal. The amount must fit the outcome:
+  * unchanged when upheld, the full claim when overturned, in between when partial.
+  */
  public Reply recordAppealDecision(Actor a,UUID key,UUID appealId,UUID claimId,long expected,String outcome,Long approvedMinor,String decisionRef,String decisionSha){
   a.require("m20:appeal_record");
   if(outcome==null||!List.of("UPHELD","OVERTURNED","PARTIAL").contains(outcome))throw new Problem("invalid_decision");

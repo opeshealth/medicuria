@@ -24,6 +24,7 @@ public final class MaternityRules {
  public static final List<String> NEWBORN_CARE=List.of("VITAMIN_K","EYE_CARE","BREASTFEEDING","BCG","POLIO_0","HEPATITIS_B");
  private static final Pattern BP=Pattern.compile("^\\s*([0-9]{2,3})\\s*/\\s*([0-9]{2,3})\\s*$");
 
+ /** The value of a closed list, accepting the drawn words ("Live birth") as well as the code. Refuses with the given code. */
  public static String oneOf(String raw,List<String> allowed,String code){
   if(raw==null)throw new Refused(code);
   String v=raw.strip().toUpperCase(Locale.ROOT).replace(' ','_').replace(",","");
@@ -41,6 +42,7 @@ public final class MaternityRules {
   if(s<40||s>300||d<20||d>200||s<=d)throw new Refused("invalid_blood_pressure");
   return new int[]{s,d};
  }
+ /** Cervical dilation from 0 to 10 cm, at most one decimal. */
  public static BigDecimal dilation(Number n){
   if(n==null)throw new Refused("invalid_dilation");
   BigDecimal v=new BigDecimal(n.toString());
@@ -53,6 +55,7 @@ public final class MaternityRules {
   if(t==null)throw new Refused("invalid_note");
   return t;
  }
+ /** Free text without control characters; empty text becomes null. Refuses text that is too long and never cuts it. */
  public static String note(String raw,int max){
   if(raw==null)return null;
   String t=raw.strip();

@@ -21,6 +21,7 @@ public class HealthIds {
  public HealthIds(Db db,OhnClient ohn,Governance g){this.db=db;this.ohn=ohn;this.g=g;}
 
  private record On(Map<String,Object> connection,long timeout){}
+ /** The connection to use; refused while the hospital has Health ID linking off or no active connection. */
  private On on(Actor a){
   return db.scoped(a,()->{
    var set=FacilitySettings.current(db);
@@ -30,6 +31,7 @@ public class HealthIds {
    return new On(c,set.get("request_timeout_ms"));
   });
  }
+ /** Tells "OHN cannot be reached" apart from "OHN does not know it" and "OHN refused". */
  private static Violation failure(OhnClient.Result r){
   if(r.kind()==OhnClient.Kind.TRANSIENT||r.kind()==OhnClient.Kind.UNKNOWN)return new Violation("ohn_unavailable");
   return new Violation(r.status()==404?"health_id_not_found":"ohn_refused",r.code()==null?List.of():List.of(r.code()));
@@ -45,6 +47,7 @@ public class HealthIds {
 
  // ---- search by Health ID (OHN-02 resolve). The answer proves the identifier is active at its issuer.
  public record Lookup(String healthId){}
+ /** Asks OHN whether a Health ID exists. Nothing is linked. */
  public Map<String,Object> lookup(Actor a,Lookup q){
   a.require(Perm.IDENTITY_COMMAND);
   String hid=healthId(q.healthId());var o=on(a);
@@ -56,6 +59,7 @@ public class HealthIds {
 
  // ---- search by demographics (OHN-03 match). Candidates are uncertain by nature: a link needs the candidate's Health ID resolved and a second person.
  public record Demographics(String givenName,String familyName,LocalDate birthDate,String sexAtBirth,String localIdentifier){}
+ /** Asks OHN for people who may be this patient. It gives candidates only; a person decides. */
  @SuppressWarnings("unchecked")
  public Map<String,Object> match(Actor a,Demographics q){
   a.require(Perm.IDENTITY_COMMAND);
@@ -86,6 +90,7 @@ public class HealthIds {
  }
  // ---- link a Health ID to a local patient: OHN confirms it first, then the existing two-person identity link records it.
  public record LinkRequest(UUID patientRef,String healthId,String candidateRef,String reason){}
+ /** Proposes to link a Health ID that OHN has confirmed as active. Another person approves it. */
  public Reply link(Actor a,UUID cmd,LinkRequest q){
   a.require(Perm.IDENTITY_COMMAND);
   need(q.patientRef(),"patientRef");reason(q.reason());
@@ -99,6 +104,7 @@ public class HealthIds {
  // the state comes from the link itself: LINKED (also while its removal is only proposed) or PROPOSED. Inside the caller's cell and facility
  // (row-level security through db.scoped). Read-only like requests(): no audit. Refs arrive as one comma list of 1..100 UUIDs.
  static final int MAX_REFS=100;
+ /** The Health IDs linked to these patients, a link still waiting for approval included. */
  public Map<String,Object> issuedLinks(Actor a,String refs){
   a.require(Perm.IDENTITY_READ);
   var ids=refs(refs);
@@ -122,6 +128,7 @@ public class HealthIds {
   a.require(Perm.IDENTITY_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM "+S+"health_id_requests WHERE (?::uuid IS NULL OR patient_ref=?) ORDER BY created_at DESC LIMIT 100",patient,patient)));
  }
+ /** Asks OHN to issue a Health ID; the worker sends the request. Medicuria never makes one itself. Refused when the patient has one or a request is open. */
  public Reply request(Actor a,UUID cmd,IssueRequest q){
   a.require(Perm.IDENTITY_COMMAND);
   need(q.patientRef(),"patientRef");need(q.ohnIdentityRef(),"ohnIdentityRef");need(q.proofingCaseRef(),"proofingCaseRef");

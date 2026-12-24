@@ -116,6 +116,10 @@ export function verifiedHandoff(h){
  if(h.outcome==="HELD")return keys==="outcome,pointId,waitingReason"&&HELD_REASONS.includes(h.waitingReason)?{outcome:"HELD",pointId:h.pointId,waitingReason:h.waitingReason}:null;
  return null;
 }
+/**
+ * Sends one triage step to clinical-core. Needs triage:read and the right of that step; sending the patient on needs a right for that
+ * too.
+ */
 export async function writeTriageCommand(request,patientId,caseId,options={}){
  if(!validUuid(patientId)||!validUuid(caseId))return reject(400,"invalid_request");
  const bad=originOk(request,options);if(bad)return bad;

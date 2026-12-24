@@ -22,6 +22,7 @@ import {dash,getAllCases,useTheatreCases,type CaseRow} from "./theatre-data";
 import {useCssdPaged,type CssdCycle,type Programme} from "./cssd-data";
 import {kindWord,type Implant,type Incident} from "./CaseIncidentsImplants";
 
+/** Registers of the theatre: operations and steriliser cycles, to read and print. */
 export function TheatreRegisters(){
  const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w13(l,s);
  const {phase,open,cases,config}=useTheatreCases();

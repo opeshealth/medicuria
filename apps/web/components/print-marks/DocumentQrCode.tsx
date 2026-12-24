@@ -62,6 +62,7 @@ const LABELS = {
   },
 } as const;
 
+/** QR code of a document, drawn in the browser; nothing is sent to an outside service. A sample says that it is one. */
 export function DocumentQrCode({
   templateId,
   title,

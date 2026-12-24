@@ -19,6 +19,7 @@ public final class KmsKeyResolver implements LongitudinalEnvelopeCrypto.KeyResol
  }
  @Override public String activeId(){return activeId;}
  @Override public SecretKey activeKey(){return resolve(activeId);}
+ /** The key of an allowed id. Refuses any other id and anything but AES-256. Keys are kept in memory for the life of the process. */
  @Override public SecretKey resolve(String keyId){
   if(keyId==null||!allowed.contains(keyId))throw new SecurityException("key id not allowed");
   return cache.computeIfAbsent(keyId,id->{

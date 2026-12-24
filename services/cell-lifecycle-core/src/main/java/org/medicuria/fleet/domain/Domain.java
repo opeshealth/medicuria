@@ -55,6 +55,7 @@ public final class Domain {
   walkConfig(cfg,1,p);
   return List.copyOf(p);
  }
+ /** Checks a configuration level by level and collects what is wrong: bad names, secrets, values that are too long and unknown types. */
  private static void walkConfig(Map<?,?> m,int depth,Set<String> p){
   if(depth>3){p.add("TOO_DEEP");return;}
   for(var e:m.entrySet()){
@@ -87,6 +88,7 @@ public final class Domain {
  public record Decision(String routeKey,UUID cellId,long placementEpoch,long directoryVersion,Instant issuedAt,Instant expiresAt){
   public String canonical(){return "v1|"+routeKey+"|"+cellId+"|"+placementEpoch+"|"+directoryVersion+"|"+issuedAt.getEpochSecond()+"|"+expiresAt.getEpochSecond();}
  }
+ /** Signs a routing decision, so the gateway can tell that it was not changed. A missing or short key stops it. */
  public static String sign(String key,Decision d){
   if(key==null||key.length()<32)throw new IllegalStateException("routing_key_not_configured");
   try{

@@ -112,6 +112,8 @@ export function ResendForm({requestId,lang,t,onDone}:{requestId:string;lang:Lang
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Send aria-hidden="true"/>{t.resendBtn}</button>
  </form>;
 }
+/** Records the patient's arrival for an examination. Name, date of birth and examination must each be confirmed, so that the right patient is examined.
+ * Payment rules are the service's; an unpaid request says so. */
 export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{requestId:string;payment?:PaymentFacts&{paymentHolds?:boolean};expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[name,setName]=useState(false),[dob,setDob]=useState(false),[exam,setExam]=useState(false),[prep,setPrep]=useState("YES"),[receipt,setReceipt]=useState(""),[unpaidWhy,setUnpaidWhy]=useState(""),
   [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
@@ -145,6 +147,7 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
 export function NoShowForm({requestId,expectedVersion,lang,t,onDone}:{requestId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[code,setCode]=useState("DID_NOT_ATTEND"),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  const options:[string,string][]=[["DID_NOT_ATTEND",t.nsDid],["NO_CONTACT",t.nsContact],["PATIENT_UNWELL",t.nsUnwell],["COST_OR_PAYMENT",t.nsCost],["TRANSPORT_PROBLEM",t.nsTransport],["OTHER_REASON",t.nsOther]];
+ /** Records that the patient did not come, with a coded reason and the version read. */
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;setBusy(true);setNotice(null);
   const r=await post("requests/"+requestId+"/no-show",{expectedVersion,reasonCode:code});
@@ -160,6 +163,7 @@ export function NoShowForm({requestId,expectedVersion,lang,t,onDone}:{requestId:
   <button type="submit" className={cx("button-secondary",css.btn)} disabled={busy}><UserX aria-hidden="true"/>{t.noShowBtn}</button>
  </form>;
 }
+/** Hands over a verified report. The receiver's identity must be checked, and anybody other than the ordering doctor is named. */
 export function ReleaseForm({requestId,expectedVersion,lang,t,onDone}:{requestId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[to,setTo]=useState("ORDERING_DOCTOR"),[collector,setCollector]=useState(""),[idOk,setIdOk]=useState(false),
   [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
@@ -193,6 +197,7 @@ const METHOD_W:Record<Lang,Record<string,string>>={en:{PHONE:"Telephone",PAGER:"
  fr:{PHONE:"Téléphone",PAGER:"Bip",IN_PERSON:"En personne",SECURE_MESSAGE:"Message sécurisé"}};
 const OUTCOME_W:Record<Lang,Record<string,string>>={en:{REACHED:"Reached",NO_ANSWER:"No answer",LEFT_MESSAGE:"Message left",WRONG_CONTACT:"Wrong contact"},
  fr:{REACHED:"Joint",NO_ANSWER:"Pas de réponse",LEFT_MESSAGE:"Message laissé",WRONG_CONTACT:"Mauvais contact"}};
+/** A critical finding: each attempt to reach the doctor is recorded, and the finding stays open until it is acknowledged. */
 export function CriticalActions({alert,lang,t,onDone}:{alert:CriticalAlertLike;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),staff=useStaffNames();
  const [method,setMethod]=useState("PHONE"),[outcome,setOutcome]=useState(""),[reached,setReached]=useState(""),
@@ -306,6 +311,7 @@ export function MachineForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()=>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Save aria-hidden="true"/>{t.addMachine}</button>
  </form>;
 }
+/** Changes the state of a machine (in service, out of service) with a reason. */
 export function MachineStateForm({machineId,lang,t,onDone}:{machineId:string;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[state,setState]=useState("IN_SERVICE"),[words,setWords]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  const code=reasonCode(words);
@@ -331,6 +337,7 @@ export function MachineStateForm({machineId,lang,t,onDone}:{machineId:string;lan
 
 /** Maintenance and QC: report a work order or open a quality check, then update it. */
 export type MachineLike={machineId:string;name:string;code:string;room:string};
+/** Records maintenance or a quality check for a machine. */
 export function MaintenanceForm({machines,lang,t,onDone}:{machines:MachineLike[];lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[v,setV]=useState({machineId:"",kind:"WORK_ORDER",title:"",dueDate:"",resultValue:"",note:"",machineStateCode:""}),
   [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
@@ -368,6 +375,7 @@ export function MaintenanceForm({machines,lang,t,onDone}:{machines:MachineLike[]
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Save aria-hidden="true"/>{t.reportRecord}</button>
  </form>;
 }
+/** Records the next state of a maintenance record: progress of a work order, or the result of a check. */
 export function MaintenanceUpdateForm({recordId,kind,lang,t,onDone}:{recordId:string;kind:string;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),workOrder=kind==="WORK_ORDER",
   [state,setState]=useState(workOrder?"PLANNED":"PASSED"),[note,setNote]=useState(""),[resultValue,setResultValue]=useState(""),
@@ -461,6 +469,7 @@ export function StockItemForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Save aria-hidden="true"/>{t.addStockItem}</button>
  </form>;
 }
+/** Records one movement of contrast or a consumable, by default a use. */
 export function StockMovementForm({itemId,lang,t,onDone}:{itemId:string;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[kind,setKind]=useState("USED"),[qty,setQty]=useState("1"),[ref,setRef]=useState(""),
   [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
@@ -502,6 +511,7 @@ const WORKFLOW_RULE_WORDS:Record<keyof WorkflowRuleValues,[string,string]>={
  scanAfterArrival:["The scanning queue lists a patient only after check-in","La file d’examen n’affiche un patient qu’après son arrivée enregistrée"],
  arrivalQuestionsRequired:["No scan before the safety questions are asked at arrival (off: the screen warns)","Pas d’examen avant les questions de sécurité à l’arrivée (sinon l’écran avertit)"],
  machineRequired:["The machine used must be named when a scan is recorded","L’appareil utilisé doit être indiqué lors de l’enregistrement d’un examen"]};
+/** Imaging rules of the hospital, saved with a reason. Rules the service did not send are left out, so that nothing is reset by a save. */
 export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLike;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[ack,setAck]=useState(String(initial.ackMinutes)),[role,setRole]=useState(initial.escalateToRoleCode??""),
   [vetting,setVetting]=useState(initial.vettingRequired),[words,setWords]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
@@ -542,6 +552,7 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
 export const CONFIG_KINDS=[{route:"screening-protocols",kind:"SCREENING_PROTOCOL"},{route:"report-templates",kind:"REPORT_TEMPLATE"},
  {route:"critical-finding-definitions",kind:"CRITICAL_FINDING_DEFINITION"},{route:"scheduling-resources",kind:"SCHEDULING_RESOURCE"},
  {route:"pacs-connections",kind:"PACS_CONNECTION"}] as const;
+/** Writes a draft of an imaging setting; it waits on the approvals page. */
 export function ConfigDraftForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[kind,setKind]=useState<string>("SCREENING_PROTOCOL"),[key,setKey]=useState(""),[content,setContent]=useState(""),
   [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);

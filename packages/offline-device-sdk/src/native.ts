@@ -88,6 +88,10 @@ const err = (name: string, message: string) => { const e = new Error(message); e
 const bytes = (d: BufferSource): Uint8Array => d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array((d as ArrayBufferView).buffer.slice((d as ArrayBufferView).byteOffset, (d as ArrayBufferView).byteOffset + (d as ArrayBufferView).byteLength));
 const algName = (a: unknown) => typeof a === "string" ? a : (a as { name?: string } | null)?.name;
 
+/**
+ * The encryption the offline store needs, built from the phone's own primitives. Only 256-bit AES-GCM with a 12-byte start value is
+ * accepted.
+ */
 export function createAesGcmCrypto(p: CryptoPrimitives): CryptoLike {
  const mkKey = (raw: Uint8Array, extractable: boolean, usages: readonly string[]): CryptoKey => {
   const key = Object.freeze({ type: "secret", extractable, algorithm: Object.freeze({ name: "AES-GCM", length: 256 }), usages: Object.freeze([...usages]) });

@@ -49,6 +49,7 @@ export function Panel({title,description,icon:I,action,tone,span,headingLevel,id
 }
 
 const STATE_ICON:Record<StateProps["kind"],Icon>={loading:Clock,empty:CircleCheck,unavailable:CloudOff,error:AlertTriangle,denied:Lock,login:LogIn};
+/** The state message in the look of the drawing around it; outside a drawing, the shared one. */
 export function StateMessage(p:StateProps){
  const v=useVariant();
  if(!v)return <KitStateMessage {...p}/>;

@@ -1,3 +1,7 @@
+/**
+ * Set-up of consultation points: the QR address, the limits of each field, and a failed read that is never shown as an empty list.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {badField,checkInUrl,readPoints,request} from "../apps/web/lib/consultation/admin.ts";

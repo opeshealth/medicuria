@@ -1,3 +1,5 @@
+/** The forms of the emergency workspace (10-emergency.html) as data: title, fields and choices in English and French. Sending is done by the page that
+ * opens a form. Priority levels come from the hospital's own list. */
 import type {Field,FormSpec} from "../../dw/dw";
 
 type Tr=(en:string,fr:string)=>string;

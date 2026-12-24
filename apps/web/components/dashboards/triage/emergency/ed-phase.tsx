@@ -1,3 +1,5 @@
+/** Message shown in place of an emergency list that has no rows to show, so that "refused", "signed out" and "unreachable" are never mistaken for an
+ * empty department. */
 import type {StateProps} from "../../kit";
 import type {Read} from "../../../../lib/dashboards/triage.mjs";
 import type {EmText,Lang} from "./emergency-text";

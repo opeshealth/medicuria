@@ -10,6 +10,7 @@ import java.util.UUID;
  */
 public final class PatientScopePolicy {
     private PatientScopePolicy() {}
+    /** True when the record is in the caller's facility, the patient in their care scope and patient:read held. */
     public static boolean canReadPatient(
             TrustedAccessContext caller,
             UUID recordTenantId,

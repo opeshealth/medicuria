@@ -25,6 +25,7 @@ public final class LongitudinalInboxWire {
     if(raw.length>MAX_BYTES)throw new IllegalArgumentException("inbox metadata exceeds budget");
     return raw;
   }
+  /** Accepts only the exact text that encode writes, so one event has one form and one hash. */
   public static Envelope decode(byte[] raw) {
     if(raw==null||raw.length<1||raw.length>MAX_BYTES)throw new IllegalArgumentException("invalid inbox frame");
     final String text;

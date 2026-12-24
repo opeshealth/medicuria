@@ -67,6 +67,7 @@ public final class EmergencyCaseEventHttpHandler {
   return proof!=null&&proof.isPresent();
  }
  private static void need(TrustedAccessContext a,String cap){if(!a.capabilities().contains(cap))throw new ConsultationJdbc.Refused("permission_denied");}
+ /** The HTTP status of a refusal code. A code that is not listed is an outage (503). */
  static int status(String code){
   return switch(code){
    case "permission_denied","forbidden"->403;case "not_found"->404;
@@ -92,6 +93,7 @@ public final class EmergencyCaseEventHttpHandler {
   m.put("party",e.party());m.put("sealNumber",e.sealNumber());m.put("dueAt",text(e.dueAt()));
   return m;
  }
+ /** One case as JSON. The names are the contract's. */
  static Map<String,Object> view(EmergencyCaseEvents.CaseState s){
   var m=new LinkedHashMap<String,Object>();
   m.put("caseId",s.caseId().toString());m.put("patientId",s.patientId().toString());m.put("arrivalMode",s.arrivalMode());m.put("stage",s.stage());
@@ -136,6 +138,7 @@ public final class EmergencyCaseEventHttpHandler {
 
  private static Integer whole(Map<String,Object> b,String k){Object v=b.get(k);if(v==null)return null;if(!(v instanceof Number n)||n.doubleValue()!=n.intValue())throw new IllegalArgumentException(k);return n.intValue();}
 
+ /** One request: route, headers, bearer, then the board, the events, one new event or the settings. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

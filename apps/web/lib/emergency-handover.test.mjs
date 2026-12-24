@@ -1,3 +1,7 @@
+/**
+ * Emergency handover: only fixed addresses and known fields pass, and accepting carries only the command number.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {handoverUpstream,parseHandoverCommand} from "./emergency-handover.mjs";

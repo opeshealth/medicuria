@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Exchange with the national health information system: connection, policy, outbox and identity links, through /api/programmes/proxy. Also holds the
+ * small parts (data, commands, tables) that the other programme workspaces use.
+ */
 import {showTime} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {intentIds,requestIntent} from "../../lib/uuid";
@@ -44,6 +48,7 @@ export function useData<T>(path:string|null){
  useEffect(()=>{let live=true;setR(null);if(path)void call<T>("GET",path).then(x=>{if(live)setR(x);});return()=>{live=false;};},[path,tick]);
  return {r,reload:useCallback(()=>setTick(t=>t+1),[])};
 }
+/** A refused or failed call in words, with sign-in or "try again" where that helps. */
 export function Problem({c,f,onRetry}:{c:Ctx;f:Failure;onRetry?:()=>void}){
  return <div className={`${styles.banner} ${f.status===403||f.status===401?styles.bannerWarn:styles.bannerDanger}`} role="alert">
   <strong>{errorText(c.lang,f.code)}</strong>{f.details.length>0&&<p className={styles.mono}>{f.details.join(" · ")}</p>}
@@ -51,6 +56,7 @@ export function Problem({c,f,onRetry}:{c:Ctx;f:Failure;onRetry?:()=>void}){
   {onRetry&&<div className={styles.actions}><button type="button" className="button-secondary" onClick={onRetry}><RotateCw aria-hidden="true"/>{c.w("retry")}</button></div>}
  </div>;
 }
+/** Shows loading or the failure, and the content only with real data. */
 export function Loaded<T>({c,r,reload,children}:{c:Ctx;r:Result<T>|null;reload:()=>void;children:(d:T)=>ReactNode}){
  if(!r)return <StateMessage kind="loading" message={c.w("loading")}/>;
  if(!r.ok)return <Problem c={c} f={r} onRetry={reload}/>;
@@ -123,6 +129,7 @@ function CertificateLine({fr,cert}:{fr:boolean;cert?:Cert}){
   :(fr?`Certificat client valable jusqu'au ${day}.`:`Client certificate valid until ${day}.`);
  return cert.state==="VALID"?<p className={styles.hint}>{text}</p>:<p role="alert"><strong>{text}</strong></p>;
 }
+/** The connection to the national system: mode, profile, scope, and its changes with a reason. */
 function Connection({c}:{c:Ctx}){
  const {r,reload}=useData<Conn>("connection");
  const [f,setF]=useState<Record<string,string>>({mode:"SYNTHETIC",profile:"disabled",authorityEpoch:"1"});
@@ -169,6 +176,7 @@ function HandshakeButton({c,id,version,after}:{c:Ctx;id:string;version:unknown;a
 
 // ---- X-F-P02
 type Contracts={items:Row[];datasets:{dataset:string;direction:string;required:string[];optional:string[]}[]};
+/** Which fields of a dataset may leave the hospital, and on which legal basis. */
 function Policy({c}:{c:Ctx}){
  const {r,reload}=useData<Contracts>("policies");
  const [f,setF]=useState<Record<string,string>>({basis:"STATUTORY"});const [fields,setFields]=useState<string[]>([]);const cmd=useCommand(c,reload);
@@ -223,6 +231,7 @@ export function Pager({c,p,set}:{c:Ctx;p:Paged;set:(n:number)=>void}){
   <button type="button" className="button-secondary" disabled={p.page<=0} onClick={()=>set(p.page-1)}><ChevronLeft aria-hidden="true"/>{c.w("previous")}</button>
   <button type="button" className="button-secondary" disabled={p.page+1>=pages} onClick={()=>set(p.page+1)}>{c.w("next")}<ChevronRight aria-hidden="true"/></button></span></div>;
 }
+/** Messages to the national system with their state, by page, and one of them in detail. */
 function Outbox({c}:{c:Ctx}){
  const [page,setPage]=useState(0),[state,setState]=useState(""),[open,setOpen]=useState<string|null>(null);
  const {r,reload}=useData<Paged&{connection:string;counts:Row[];pausedUntil:string|null}>(`outbox?page=${page}&size=25${state?"&state="+state:""}`);
@@ -317,6 +326,7 @@ export function HealthIdPanel({c,patient,after}:{c:Ctx;patient:string;after:()=>
  </section>;
 }
 
+/** Links between a patient here and the national identity. */
 function Identity({c}:{c:Ctx}){
  const [patient,setPatient]=useState("");const {r,reload}=useData<{items:Row[]}>(patient?"identity-links?patient="+patient:"identity-links");
  const [f,setF]=useState<Record<string,string>>({assurance:"ISSUER_CONFIRMED"});const cmd=useCommand(c,reload);
@@ -338,6 +348,7 @@ function Identity({c}:{c:Ctx}){
 
 const BODY:Record<Slug,(p:{c:Ctx})=>ReactNode>={connection:Connection,policy:Policy,mapping:Mapping,outbox:Outbox,exceptions:Exceptions,inbox:Inbox,reconciliation:Reconciliation,identity:Identity};
 
+/** Frame of the exchange pages; the address chooses the page. */
 export function ExchangeWorkspace({slug}:{slug:Slug}){
  const [lang,setLang]=useShellLanguage();
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);

@@ -1,4 +1,6 @@
 "use client";
+/** Two administrator pages: requests for access rights with the job profiles behind them, and the rights in force with their history. The
+   server decides who may approve or withdraw. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {Ban,Check,Download,Pencil,Plus,Save,Send,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

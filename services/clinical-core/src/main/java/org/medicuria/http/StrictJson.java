@@ -7,7 +7,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Strict flat JSON object reader shared by the clinical handlers (moved from the patient registry handler, behaviour unchanged). */
+/**
+ * Reads the body of a clinical command: one flat JSON object, no double names, valid UTF-8. The clinical handlers share it. Malformed or cut-off input
+ * throws a RuntimeException of more than one kind, so a caller catches RuntimeException and answers 400.
+ */
 public final class StrictJson {
  private StrictJson(){}
  /** Strict flat JSON object: unique keys, string/integer/boolean/null values, bounded. Anything else is refused. */

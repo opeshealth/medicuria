@@ -24,6 +24,7 @@ export const DEFAULT_TTL_MS=30_000;
 
 const defaultFetch=(url,signal)=>fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal});
 
+/** Makes one cache. getJson never throws, invalidate forgets addresses after a write, and setScope empties it for another user or session. */
 export function createRequestCache({fetcher=defaultFetch,now=Date.now,maxEntries=500,online=()=>typeof navigator==="undefined"||navigator.onLine!==false}={}){
  let scope="";
  const stored=new Map(); // url -> {body,expiresAt}

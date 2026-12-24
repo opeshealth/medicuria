@@ -1,4 +1,6 @@
 "use client";
+/** Shared page parts of the dashboards: grid, panels, lists, badges and states. Presentation only. A failed read must be given its own state, never the
+ * empty one. */
 import {useEffect,useId,useRef,type ReactNode,type ComponentType,type MouseEventHandler} from "react";
 import Link from "next/link";
 import {ArrowRight,ChevronRight,TriangleAlert,CircleAlert,CircleCheck,CloudOff,LoaderCircle,Lock,LogIn,RefreshCw} from "lucide-react";

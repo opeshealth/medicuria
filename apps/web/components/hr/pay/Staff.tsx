@@ -66,6 +66,7 @@ export function StaffRecord({id}:{id:string}){
  // V737: approved grades for "Change grade or step"; the proposal is approved by another person (never the proposer or the person)
  const grades=useApi<Page<{id:string;code:string;nameEn:string;nameFr:string}>>(form==="stepChange"?"pay-grades":null,{status:"APPROVED",size:100},[form]);
  const gradeOptions=(grades.data?.items??[]).map(g=>[g.id,`${g.code} · ${lang==="fr"?g.nameFr:g.nameEn}`] as [string,string]);
+ /** Proposes a salary grade and step for this person; it counts only after a second person approves. */
  const proposeGrade=async(v:Record<string,string>)=>{const r=await call("POST",`staff/${id}/grade-assignments`,{body:{gradeId:v.grade,step:Number(v.step)}});
   if(r.ok){setForm(null);assign.reload();return null;}return r.code;};
  // the open grade proposal, decided by a second person (never the proposer or the person; refused by the service otherwise)

@@ -1,3 +1,5 @@
+/* Loaded by the root layout for every page: the font, the design tokens, dark mode and the shared controls. Other style sheets should take
+   their values from the tokens here, not add their own. */
 @import "../../../packages/ux-core/src/action-colors.css";
 
 /* Inter 4.1, unmodified SIL OFL 1.1 assets. Served locally, including offline hospital deployments. */

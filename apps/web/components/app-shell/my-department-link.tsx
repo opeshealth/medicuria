@@ -1,4 +1,6 @@
 "use client";
+/** Adds "My department" to the sidebar of a head or assistant head of a department. Reads the HR service at /api/hr/proxy/me/departments. A failed read
+ * simply leaves the item out. */
 import {useEffect,useState} from "react";
 import {Building2} from "lucide-react";
 import {ledDepartments,MY_DEPARTMENT_PATH,type MyDepartments} from "../../lib/hr/my-department";

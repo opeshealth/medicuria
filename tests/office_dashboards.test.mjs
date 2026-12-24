@@ -1,3 +1,8 @@
+/**
+ * Home pages of reception, finance, HR, stores, management and administration: only permitted lists are read, and a failed read is never
+ * zero or "nothing waiting".
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync,readdirSync} from "node:fs";

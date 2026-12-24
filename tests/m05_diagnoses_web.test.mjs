@@ -1,3 +1,7 @@
+/**
+ * Recording diagnoses: only the documented routes, only clinicians, corrections are added and nothing is overwritten.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

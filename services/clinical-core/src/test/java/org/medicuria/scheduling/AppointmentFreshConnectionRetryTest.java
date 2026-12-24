@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import javax.sql.DataSource;import java.sql.*;import java.lang.reflect.*;import java.util.*;import java.io.PrintWriter;import java.util.logging.Logger;
+/**
+ * A conflicting transaction is retried on a new connection, at most three times; other errors are not retried. Plain
+ * program with a main method; the database connection is a fake.
+ */
 public final class AppointmentFreshConnectionRetryTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  static Object zero(Class<?> t){if(t==boolean.class)return false;if(t==int.class)return 0;return null;}

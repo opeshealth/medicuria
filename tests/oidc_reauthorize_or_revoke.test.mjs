@@ -1,3 +1,7 @@
+/**
+ * When the identity source cannot confirm a session, the session is ended first and the request refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {reauthorizeOrRevokeStaff,RevokedStaffAuthorizationError} from "../apps/web/lib/oidc-reauthorize-or-revoke.mjs";

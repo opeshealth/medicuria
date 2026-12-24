@@ -1,3 +1,7 @@
+/**
+ * The delivery record of the seven operations modules matches the screen register, and its named sources exist.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";

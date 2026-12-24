@@ -17,6 +17,7 @@ const T={
 export type IssuedProof={proofId:string;patientRef:string;recipientFacility:string;validUntil:string};
 const text=(v:unknown)=>typeof v==="string"?v:"";
 
+/** Chooses one of the proofs issued for a referral, so nobody types a reference. */
 export function EvidenceProofPicker({label,lang,kind,referralId,value,onChange,error,required,version,patient}:{label:string;lang:Lang;kind:string;
  referralId?:string|null;value:string;onChange:(proofId:string,proof:IssuedProof|null)=>void;error?:string|null;required?:boolean;version?:unknown;
  /** When the patient is already chosen, only that patient's proofs are offered (wrong-patient check). */

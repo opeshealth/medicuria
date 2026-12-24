@@ -71,6 +71,10 @@ public final class RestrictedRecordsHttpHandler {
  private static UUID command(Map<String,Object> b){String s=text(b,"commandId");if(s==null||!s.matches(U))throw new IllegalArgumentException("commandId");return UUID.fromString(s);}
  private static void only(Map<String,Object> b,String...allowed){if(!Set.of(allowed).containsAll(b.keySet()))throw new IllegalArgumentException("field");}
 
+ /**
+  * Checks path, method, headers, sign-in and body in that order; who may mark, list or change is decided in {@link RestrictedRecords}. A read never
+  * takes a body, a change always needs a command id.
+  */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

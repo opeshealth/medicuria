@@ -30,6 +30,10 @@ public final class BackupAlerts {
 
  @Configuration(proxyBeanMethods=false)
  static class Wiring {
+  /**
+   * Sends the notices about failed backups as messages. Without the connection settings nothing is sent and the failure shows on the Backups screen
+   * only; the log says so.
+   */
   @Bean Sink backupAlertSink(@Value("${medicuria.reliability.notify.origin:}")String origin,@Value("${medicuria.reliability.notify.token-endpoint:}")String endpoint,
    @Value("${medicuria.reliability.notify.client-id:}")String client,@Value("${medicuria.reliability.notify.client-secret-file:}")String secret,
    @Value("${medicuria.reliability.notify.audience:}")String audience,@Value("${medicuria.reliability.notify.recipient:}")String recipient,JsonMapper json,Clock clock){
@@ -57,6 +61,7 @@ public final class BackupAlerts {
    return u;
   }
   private static String enc(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+  /** The service token for this hospital, kept until one minute before it ends. */
   private String token(UUID facility)throws IOException,InterruptedException{
    Held h=held.get(facility);
    if(h!=null&&clock.instant().isBefore(h.renewAt()))return h.token();
@@ -73,6 +78,7 @@ public final class BackupAlerts {
    held.put(facility,new Held(token,clock.instant().plusSeconds(life-60)));
    return token;
   }
+  /** Sends one notice. Answers false when it was not delivered; it never stops the backup itself. */
   @Override public boolean send(UUID facility,UUID commandId,String title,String reference){
    try{
     String body=json.writeValueAsString(Map.of("recordType","MESSAGE","commandId",commandId.toString(),

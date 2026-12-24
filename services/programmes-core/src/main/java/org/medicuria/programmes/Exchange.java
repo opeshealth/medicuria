@@ -126,10 +126,12 @@ public class Exchange {
   return null;
  }
  private LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),ZoneOffset.UTC);}
+ /** The sharing policy in force today for a dataset, or null: then nothing may leave. */
  private Map<String,Object> policy(String dataset){
   var l=db.rows("SELECT * FROM "+S+"sharing_policies WHERE dataset=? AND status='ACTIVE' AND effective_from<=? AND (effective_to IS NULL OR effective_to>?)",dataset,today(),today());
   return l.isEmpty()?null:l.getFirst();
  }
+ /** Builds the message for OHN. Only the fields the policy allows are kept, and codes are translated by the approved mapping. */
  private Map<String,Object> envelope(Map<String,Object> c,Map<String,Object> p,Map<String,Object> r){
   @SuppressWarnings("unchecked") Map<String,Object> source=new TreeMap<>((Map<String,Object>)r.get("payload"));
   source.keySet().retainAll((List<?>)p.get("fieldAllowlist"));
@@ -156,12 +158,14 @@ public class Exchange {
  private void setState(Actor a,UUID id,long version,String from,String to,String codeText,String action){
   db.audit(a,UUID.randomUUID(),"MESSAGE",id,action,from,to,version+1,m("code",codeText));
  }
+ /** Opens an exception. The same open one is not added twice. */
  private void raise(Actor a,String direction,UUID ref,String dataset,String failure,String digest){
   UUID id=UUID.randomUUID();
   if(db.jdbc.update("INSERT INTO "+S+"exchange_exceptions(id,cell_id,facility_id,direction,message_ref,dataset,failure_code,presented_digest,status) VALUES(?,?,?,?,?,?,?,?,'OPEN') "+
    "ON CONFLICT(cell_id,facility_id,direction,message_ref,failure_code) WHERE status<>'RESOLVED' DO NOTHING",id,a.cell(),a.facility(),direction,ref,dataset,failure,digest)==1)
    db.audit(a,UUID.randomUUID(),"EXCEPTION",id,"OPENED",null,"OPEN",1,m("failureCode",failure,"direction",direction));
  }
+ /** Takes a message out of sending until a person has looked at it, and opens its exception. */
  private void quarantine(Actor a,Map<String,Object> r,String why){
   db.jdbc.update("UPDATE "+S+"outbox_messages SET state='quarantined',last_code=?,hold_reason=NULL,lease_id=NULL,lease_until=NULL,next_attempt_at=NULL,version=version+1 WHERE event_id=?",why,r.get("eventId"));
   setState(a,(UUID)r.get("eventId"),n(r,"version"),(String)r.get("state"),"quarantined",why,"QUARANTINED");
@@ -233,6 +237,10 @@ public class Exchange {
   overdue(a);
   return sent;
  }
+ /**
+  * Records the answer to one message. Only the holder of the lease may do so, so a late answer of an earlier attempt changes nothing. A receipt that
+  * does not fit the message counts as unknown.
+  */
  private void finish(Actor a,Job j,OhnClient.Result x){
   db.scoped(a,()->{
    UUID id=(UUID)j.row().get("eventId");
@@ -283,6 +291,7 @@ public class Exchange {
   setState(a,(UUID)r.get("eventId"),n(r,"version"),from,to,why,to.toUpperCase(Locale.ROOT));
   if("rejected".equals(to))raise(a,"OUTBOUND",(UUID)r.get("eventId"),(String)r.get("dataset"),"receiver_rejected",null);
  }
+ /** Opens an exception for each message without a receipt after the hospital's time. */
  private void overdue(Actor a){
   db.scoped(a,()->{
    long min=FacilitySettings.current(db).get("receipt_overdue_minutes");
@@ -310,6 +319,7 @@ public class Exchange {
 
  // ================================================================== exceptions
  public record Resolution(Long expectedVersion,String action,String resolution,String correctedSourceRef,String reason){}
+ /** The exchange problems that people must look at, page by page. */
  public Map<String,Object> exceptions(Actor a,String status,int page,int size){
   a.require(Perm.EXCEPTIONS_READ);
   if(page<0||page>10000||size<1||size>100)throw new Violation("invalid_field",List.of("page"));
@@ -344,6 +354,7 @@ public class Exchange {
    return new Reply(200,db.one("SELECT * FROM "+S+"exchange_exceptions WHERE id=?",id));
   });
  }
+ /** May this message be sent again? Not when a newer version exists, the limit is reached, or it is a conflict of content. */
  void redriveable(Map<String,Object> x){
   if("INBOUND".equals(x.get("direction"))){
    if(db.rows("SELECT id FROM "+S+"inbox_messages WHERE id=? AND state='QUARANTINED'",x.get("messageRef")).isEmpty()||"event_digest_conflict".equals(x.get("failureCode")))throw new Violation("redrive_not_possible");
@@ -355,6 +366,7 @@ public class Exchange {
   if(db.jdbc.queryForObject("SELECT count(*) FROM "+S+"outbox_messages WHERE source_system=? AND aggregate_type=? AND aggregate_ref=? AND aggregate_version>?",Integer.class,r.get("sourceSystem"),r.get("aggregateType"),r.get("aggregateRef"),r.get("aggregateVersion"))>0)
    throw new Violation("newer_version_exists");
  }
+ /** Sends an outgoing message again, or checks an incoming one again. The reason for refusing it must be gone. */
  private void redrive(Actor a,Map<String,Object> x){
   UUID ref=(UUID)x.get("messageRef");
   if("OUTBOUND".equals(x.get("direction"))){
@@ -376,6 +388,7 @@ public class Exchange {
   "facility_ref","authority_epoch","purpose","legal_basis_ref","policy_version","observed_at","recorded_at","correlation_id","payload_digest","signature_ref","payload");
  private static final Set<String> KNOWN;
  static{var k=new HashSet<>(NEEDED);k.add("supersedes_event_id");k.add("causation_id");KNOWN=Set.copyOf(k);}
+ /** Has the incoming envelope exactly the known fields with usable values? */
  private static boolean readable(Map<String,Object> e){
   if(!e.keySet().containsAll(NEEDED)||!KNOWN.containsAll(e.keySet())||!(e.get("payload") instanceof Map)||!(e.get("aggregate_version") instanceof Integer v)||v<1||!(e.get("authority_epoch") instanceof Integer))return false;
   for(String k:KNOWN)if(!Set.of("payload","aggregate_version","authority_epoch").contains(k)&&e.containsKey(k)&&!(e.get(k) instanceof String s&&!s.isBlank()&&s.length()<=600))return false;
@@ -422,6 +435,7 @@ public class Exchange {
   }
   return n;
  }
+ /** Stores an incoming message once. The same id with other content opens an exception; the first one stays. */
  private void store(Actor a,Map<String,Object> c,OhnClient.Delivery d){
   var e=d.envelope();
   if(!readable(e)){raise(a,"INBOUND",UUID.nameUUIDFromBytes(d.ref().getBytes(java.nio.charset.StandardCharsets.UTF_8)),"-","invalid_envelope",null);return;}
@@ -444,6 +458,7 @@ public class Exchange {
   db.audit(a,UUID.randomUUID(),"FEEDBACK",id,why==null?"ROUTED":"QUARANTINED",null,why==null?"ROUTED":"QUARANTINED",1,m("code",why));
   if(why!=null)raise(a,"INBOUND",id,clip(e.get("event_type"),80),why,null);
  }
+ /** Tells OHN what was received or decided. Without an answer it is tried again later. */
  public void acknowledge(Actor a){
   record Work(Map<String,Object> c,List<Map<String,Object>> rows,Map<String,Long> set){}
   Work w=db.scoped(a,()->new Work(Governance.active(db),db.rows("SELECT * FROM "+S+"inbox_messages WHERE ack_state='PENDING' AND (next_ack_at IS NULL OR next_ack_at<=?) ORDER BY received_at LIMIT 100",in(0)),FacilitySettings.current(db)));
@@ -512,6 +527,7 @@ public class Exchange {
   a.require(Perm.RECONCILIATION_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM "+S+"reconciliation_runs WHERE (?::text IS NULL OR dataset=?) ORDER BY created_at DESC LIMIT 200",dataset,dataset)));
  }
+ /** Compares what was sent in a period with what OHN has. The call to OHN is made outside the transaction. A repeated command does not compare again. */
  public Reply reconcile(Actor a,UUID cmd,RunRequest q){
   a.require(Perm.RECONCILIATION_COMMAND);
   outbound(q.dataset());
@@ -524,6 +540,7 @@ public class Exchange {
   return new Reply(200,db.scoped(a,()->db.one("SELECT * FROM "+S+"reconciliation_runs WHERE id=?",id)));
  }
  private static final String PERIOD=" FROM "+S+"outbox_messages WHERE dataset=? AND recorded_at>=? AND recorded_at<? ";
+ /** Starts a comparison and notes the local count at this moment. */
  private UUID open(Actor a,UUID cmd,RunRequest q,boolean automatic){
   Timestamp s=Timestamp.from(q.periodStart()),e=Timestamp.from(q.periodEnd());
   var t=db.one("SELECT count(*)::int AS n,coalesce(max(seq),0) AS top"+PERIOD,q.dataset(),s,e);
@@ -586,6 +603,7 @@ public class Exchange {
   if(closed>0&&bad.isEmpty()){done(a,w.run(),"STORED_ONLY",seen.size(),mark,bad,"closed_exceptions_in_period",sent);return;}
   done(a,w.run(),bad.isEmpty()?"RECONCILED":"MISMATCH",seen.size(),mark,bad,null,bad.isEmpty()?sent:List.of());
  }
+ /** Writes the result: an exception for every difference, and "reconciled" for every message OHN has shown to hold. */
  private void done(Actor a,Map<String,Object> run,String status,Integer count,String mark,List<Map<String,Object>> bad,String why,List<Map<String,Object>> proven){
   db.scoped(a,()->{
    UUID id=(UUID)run.get("id");

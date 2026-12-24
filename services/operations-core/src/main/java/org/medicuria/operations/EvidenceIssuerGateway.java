@@ -28,6 +28,10 @@ public final class EvidenceIssuerGateway {
   tx=new TransactionTemplate(new DataSourceTransactionManager(source));
  }
  JdbcTemplate jdbc(){return jdbc;}
+ /**
+  * Runs the work in one transaction of the issuer login, for the actor's cell and facility. The login is checked first: one with more rights
+  * than it needs is refused.
+  */
  <T> T scoped(OperationWorkflow.Actor actor,Supplier<T> work){
   if(jdbc==null)throw new WorkflowViolation("evidence_issuer_not_configured");
   return Objects.requireNonNull(tx.execute(status->{

@@ -1,6 +1,9 @@
 package org.medicuria.security;
 import java.net.URI;import java.util.*;
-/** P03-B0020: issuer/client/audience pins for independently verified claims, no network discovery. */
+/**
+ * P03-B0020: issuer/client/audience pins for independently verified claims, no network discovery.
+ * Reference code: nothing in the running service calls it. Sign-in runs through TrustedSessionAdmission.
+ */
 public record OidcTrustPins(String issuer,String audience,String authorizedParty) {
  public OidcTrustPins {
   try{URI uri=URI.create(Objects.requireNonNull(issuer));

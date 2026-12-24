@@ -1,3 +1,5 @@
+// The patient card at the top of the consultation: number, initials, phone, blood group, waiting time.
+// Types only: the code and the reasons are in patient-card.mjs; a change there is made here too.
 export type BloodGroup={kind:"typed";group:string}|{kind:"none"}|{kind:"conflict"};
 export type QueueVisit={pointEn:string|null;pointFr:string|null;queuedAt:string|null;priorityEn:string|null;priorityFr:string|null;emergency:boolean;startedBy:string|null};
 export function patientQrPayload(patientId:string|null|undefined):string|null;

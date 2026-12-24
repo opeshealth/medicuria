@@ -142,12 +142,14 @@ const intake:Connector={
  },
  reasonAct:WHY_CODED,classic:base+"/blood-unit-intake-and-screening?classic=1",
 };
+/** A laboratory result of the blood bank as a register row, with who recorded, decided and checked it. */
 const labRow=(x:LabResult):RegRow=>({id:x.sampleRef,key:x.resultId,version:x.version,raw:x,patientRef:x.patientRef,at:x.recordedAt,
  st:x.status==="RECORDED"?"PENDING":x.status==="VERIFIED"?"OK":x.status==="REJECTED"?"REJECTED":"CLOSED",
  v:{f0:"",f1:x.sampleRef,f2:x.kind==="GROUPING"?str(x.groupCode):"",f3:str(x.unitRef),f4:str(x.resultCode),f5:day(x.validUntil)},
  log:[{at:x.recordedAt,by:x.recordedBy.slice(0,8).toUpperCase(),what:(x.kind==="GROUPING"?b("Blood group recorded","Groupe sanguin saisi"):b("Cross-match recorded","Épreuve de compatibilité saisie"))},
   ...(x.decidedAt?[{at:x.decidedAt,by:str(x.decidedBy).slice(0,8).toUpperCase(),what:(x.status==="VERIFIED"?x.singlePerson?b("Verified by the same person","Validé par la même personne"):b("Verified by a second person","Validé par une deuxième personne"):b("Decided","Décidé"))}]:[]),
   ...(x.secondCheckedAt?[{at:x.secondCheckedAt,by:str(x.secondCheckedBy).slice(0,8).toUpperCase(),what:b("Second check done afterwards","Second contrôle fait après")}]:[])]});
+/** Verifies a laboratory result at the version read; the service decides who may. */
 const verify=async(row:RegRow):Promise<ActResult>=>{
  const r=await api<unknown>("POST","lab-decision/"+row.key,{body:{expectedVersion:row.version,decision:"VERIFY"}});
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
@@ -279,6 +281,7 @@ const discards:Connector={
 type Donor={donorId:string;donorRef:string;name:string;sex:string;ageYears:number;telephone?:string|null;screeningAnswers:string;haemoglobinGdl:number;status:string;
  bagRef?:string|null;deferralReason?:string|null;version:number;createdAt?:string;updatedAt?:string;bagInUnits?:boolean};
 const DONOR_ST:Record<string,string>={REGISTERED:"NEW",ELIGIBLE:"PROGRESS",COLLECTED:"DONE",DEFERRED:"REJECTED"};
+/** One step of a donor's file, sent once per intent, with the reason when one was written. */
 const donorStep=(action:string)=>async(row:RegRow,input:Input):Promise<ActResult>=>{
  const r=await sendOnce("donor-step/"+row.key,{expectedVersion:row.version,action,reason:str(input.why).trim()||null});
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
@@ -321,6 +324,7 @@ const releaseLog=(x:BloodReq,names:Map<string,string>)=>[
 const lineOf=(text:string,label:string)=>text.split("\n").find(l=>l.startsWith(label+": "))?.slice(label.length+2).trim()??"";
 const indicationOf=(text:string)=>text.split("\n").filter(l=>!/^(Ward|Prescriber): /.test(l)).join("\n").trim();
 const REQ_ST:Record<string,string>={REQUESTED:"NEW",ACKNOWLEDGED:"PROGRESS",CROSSMATCHED:"PROGRESS",RESERVED:"PROGRESS",ISSUED:"PROGRESS",CLOSED:"DONE",CANCELLED:"REJECTED",REFUSED:"REJECTED"};
+/** Decides a blood request; only a refusal carries a reason. */
 const reqDecide=(action:string)=>async(row:RegRow,input?:Record<string,string|boolean>):Promise<ActResult>=>{
  const reason=action==="REFUSE"?str(input?.why).trim():undefined;
  const r=await sendOnce("request-decision/"+row.key,{expectedVersion:row.version,action,...(reason!==undefined?{reason}:{})});

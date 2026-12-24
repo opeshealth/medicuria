@@ -1,3 +1,8 @@
+/**
+ * A stored receipt is shown exactly as recorded, not cached and without scripts. Without a session, from another site or for another
+ * document it is refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {storedPrint,printDocumentSrc} from "../apps/web/lib/billing-and-cashier/stored-print.mjs";

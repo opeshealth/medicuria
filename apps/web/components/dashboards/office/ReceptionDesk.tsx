@@ -1,4 +1,6 @@
 "use client";
+/** Reception home and its Arrivals, Check-in points, Patient phone and Waiting room pages (4-reception.html, /workforce?desk=...). Uses the arrivals
+ * and consultation point services; the other reception pages are in ReceptionPages.tsx. */
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {SAVED_NOTICE_MS} from "../../../lib/saved-notice.mjs";
 import {Home} from "./reception-home";
@@ -430,6 +432,8 @@ function CashierConfirmed({a,entries,t}:{a:Arrival;entries:QEntry[]|null;t:T}){
 function AlertNurse({t,lang}:{t:T;lang:Lang}){
  const key=useRef<string|null>(null);
  const [st,setSt]=useState<"idle"|"busy"|"sent"|"held"|"unsure"|"failed"|"denied">("idle");
+ /** Calls the emergency nurse with a critical message. The key is kept until the message is accepted, and the screen then says whether somebody received
+  * it, so the desk knows when to phone. */
  const send=async()=>{
   if(st==="busy")return;
   key.current??=uuidV4();setSt("busy");
@@ -505,6 +509,7 @@ function PointsPage({points,load,lang,charts,waitingAt}:{points:PointsState;load
  const deptOf=(p:Point)=>departmentWord(p.department,lang,lists.departments);
  const manage=points.kind==="ready"&&points.canManage;
  const keys=useRef<Record<string,string>>({});
+ /** Opens or closes a consultation point, sent with the revision read. The list is read again whatever the answer. */
  async function toggle(p:Point){
   const body={expectedRevision:p.revision,nameEn:p.nameEn,nameFr:p.nameFr,department:p.department,active:!p.active};
   const intent=p.pointId+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());

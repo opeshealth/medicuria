@@ -1,4 +1,6 @@
 "use client";
+/** Shared frame of the statistics screens of this folder: page head, language, loading, empty and refused states, buttons, pages and date formats.
+ * Reads go through lib/analytics/client; a failed read is always shown as failed, never as an empty list. */
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";

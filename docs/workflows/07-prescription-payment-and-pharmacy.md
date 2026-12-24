@@ -27,7 +27,16 @@ flowchart TD
 6. "Hand over and print label". Name the person who collects when it is asked.
 7. **Counselling**, `/workforce/pharmacy/dispensing-handover`: record the advice given.
 8. Not supplied: choose the reason (bought outside, no money, refused, out of stock, not collected).
-9. A medicine brought back: **Returns & Waste**, `/workforce/pharmacy/medication-receipt-return-and-adjustment`.
+9. A batch is recalled: see [below](#recalled-batch).
+10. A medicine brought back: **Returns & Waste**, `/workforce/pharmacy/medication-receipt-return-and-adjustment`.
+
+### Recalled batch
+
+1. A pharmacist or pharmacy technician opens the batch in the pharmacy stock, writes the reason and presses "Recall". From then on nobody can hand it over, even when it was already prepared for a patient.
+2. A recall in the pharmacy cannot be undone. When you are not sure yet, press "Quarantine": it can be released later.
+3. Move the batch to a quarantine place, away from the shelves.
+4. Look for the patients who already received it, and tell the doctor. The system does not call them.
+5. The stock office has its own recall for gloves, syringes and dressings: see [Stock and purchasing](15-stock-and-purchasing.md). One does not start the other.
 
 ## What the system does by itself
 
@@ -41,9 +50,11 @@ flowchart TD
 
 | What you see | How to go on |
 | --- | --- |
-| Not paid | Send the patient to the cashier. An admitted or emergency patient goes on; another case needs a reason. |
+| "Waiting for payment: send the patient to the cashier." | The patient pays. An admitted or emergency patient goes on; another case needs a reason. |
 | Awaiting second check | Another person checks the controlled medicine. |
 | A witness is needed | The witness enters their own PIN. |
+| The doctor must reassess this prescription first | Ask the doctor to look at it again, then go on. |
+| "This batch was recalled. Do not hand it over." | Record it as not handed over under Exceptions, then prepare another batch. |
 | Not enough stock | Give a part with a reason, change the medicine, or mark it not supplied. |
 | Reserved but not collected | Release the reserved stock. |
 | Given in error | Record "Given in error" with the reason; nothing is erased. |

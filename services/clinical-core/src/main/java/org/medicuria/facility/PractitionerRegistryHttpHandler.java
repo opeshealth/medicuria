@@ -49,6 +49,7 @@ public final class PractitionerRegistryHttpHandler implements HttpHandler {
  }
  private static void refuse(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
 
+ /** The order of the checks matters: path, method, headers, sign-in, body, then the service. Rights are checked in {@link PractitionerRegistryJdbc}. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

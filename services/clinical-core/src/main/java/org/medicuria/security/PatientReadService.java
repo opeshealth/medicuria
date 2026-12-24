@@ -31,6 +31,7 @@ public final class PatientReadService {
         this.repository = Objects.requireNonNull(repository);
         this.proofResolver = Objects.requireNonNull(proofResolver);
     }
+    /** Reads one patient. "Not found", "not yours" and "no evidence" give the same answer, so nobody learns that a patient exists. */
     public Result read(TrustedAccessContext caller, UUID requestedPatientId, Instant trustedServerNow) {
         if (caller == null || requestedPatientId == null || trustedServerNow == null
                 || !caller.capabilities().contains("patient:read")

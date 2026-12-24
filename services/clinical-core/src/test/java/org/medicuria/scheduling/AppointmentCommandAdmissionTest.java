@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import org.medicuria.security.*;import java.time.*;import java.util.*;
+/**
+ * An appointment command needs matching identity and complete, fresh access evidence. Every refusal reads the same, so
+ * it reveals nothing. Plain program with a main method; needs no database.
+ */
 public final class AppointmentCommandAdmissionTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  static void deny(Runnable r){try{r.run();throw new AssertionError("expected denial");}catch(SecurityException ex){ok("appointment operation denied".equals(ex.getMessage()));}}

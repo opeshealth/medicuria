@@ -40,6 +40,7 @@ public final class BloodDonorStore {
   if(!ROLE.equals(role))throw new IllegalStateException("blood_non_owner_runtime_required");
   this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;
  }
+ /** One transaction bound to the caller's cell and facility (row-level security), refused under any other database role. */
  private <T> T scoped(OperationWorkflow.Actor a,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(s->{
    String user=jdbc.queryForObject("SELECT current_user",String.class);
@@ -80,6 +81,7 @@ public final class BloodDonorStore {
     f.containsKey("HAEMOGLOBIN")?new BigDecimal(f.get("HAEMOGLOBIN")):d.haemoglobinGdl(),d.status(),d.bagRef(),d.deferralReason(),d.minAgeYears(),d.maxAgeYears(),
     d.minHaemoglobinGdl(),d.version(),d.registeredBy(),d.createdAt(),d.updatedAt(),d.bagInUnits());}).toList();
  }
+ /** The append-only event of a step and its outbox row, in the transaction that changes the donor. */
  private void event(OperationWorkflow.Actor a,UUID id,long version,String action,UUID cmd){
   UUID evt=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_operations.blood_donor_events(event_id,cell_id,facility_id,donor_id,donor_version,action,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
@@ -95,6 +97,7 @@ public final class BloodDonorStore {
   return s;
  }
 
+ /** Registers a donor with the screening answers and the haemoglobin. Needs m15:intake. Records only: whether they may give is decided by {@link #step}. */
  public DonorView register(OperationWorkflow.Actor a,NewDonor r){
   a.require("m15:intake");
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
@@ -158,6 +161,7 @@ public final class BloodDonorStore {
    if(!ok)throw new WorkflowViolation("invalid_state_transition");
    long v=d.version()+1;
    switch(to){
+    // The limits used are stamped on the row, so the decision can still be explained after the hospital changes its settings.
     case "ELIGIBLE"->{
      long minAge=FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","donor_min_age_years");
      long maxAge=FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","donor_max_age_years");

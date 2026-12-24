@@ -103,6 +103,11 @@ public class ChargeCaptureService {
 
  private record Plan(UUID existingCharge,String chargeCode,String currency,UUID accountId){}
 
+ /**
+  * Prices one stored service: finds the mapped charge code and its active price, opens the patient's account when there is none, and captures
+  * the charge. Throws the reason (not mapped, no tariff, ...) and the item then stays UNPRICED with it. Command ids are derived from the
+  * service, so a second pass over the same service never charges twice.
+  */
  private void charge(OperationWorkflow.Actor a,Map<String,Object> item){
   String kind=(String)item.get("source_kind"),ref=item.get("source_ref").toString();
   UUID patient=(UUID)item.get("patient_ref"),encounter=(UUID)item.get("encounter_ref");
@@ -147,6 +152,7 @@ public class ChargeCaptureService {
  private static UUID id(String s){return UUID.nameUUIDFromBytes(("m19-capture|"+s).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
 
  // ------------------------------------------------------------------ display names, for patients with billing items only
+ /** Patients on an open account or an unpriced service whose copied name is missing or older than the hospital's refresh time. */
  public List<UUID> patientsNeedingNames(UUID cell,UUID facility,int max){
   OperationWorkflow.Actor a=principal(cell,facility);
   return core.scoped(a,()->{
@@ -261,6 +267,7 @@ public class ChargeCaptureService {
    "SELECT b.source_kind AS \"sourceKind\",b.source_ref AS \"sourceRef\",b.source_code AS \"sourceCode\",b.source_label AS \"sourceLabel\",b.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",b.quantity,b.reason,b.occurred_at AS \"occurredAt\" ",
    "ORDER BY b.occurred_at,b.source_ref");
  }
+ /** One page of a cashier list with its full count. Needs m19:read; the patient names shown are audited as a disclosure. */
  private Map<String,Object> page(OperationWorkflow.Actor a,int offset,int limit,String list,String from,String select,String order){
   a.require("m19:read");
   if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");

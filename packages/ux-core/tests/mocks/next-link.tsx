@@ -1,3 +1,4 @@
+/** Stand-in for the Next.js link in component tests: a plain link without routing. */
 import React from 'react';
 
 export default function Link({

@@ -1,3 +1,5 @@
+/** Shared server page of the four blood bank addresses drawn in 16-blood-bank-mortuary.html (blood requests, discard register, donors and collection,
+ * transfusion reactions). It checks that the session may open the blood bank before anything is drawn. */
 import {redirect} from "next/navigation";
 import {loadShellState} from "../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../lib/app-shell/request-language";

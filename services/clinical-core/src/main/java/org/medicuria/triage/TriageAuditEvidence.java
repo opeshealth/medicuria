@@ -17,6 +17,7 @@ public final class TriageAuditEvidence {
                 throw new IllegalArgumentException("invalid triage persisted evidence");
         }
     }
+    /** True when a stored receipt belongs to a change this case really holds. */
     public static boolean receiptMatchesCase(TriageCase c,TriagePersistencePort.Receipt receipt){
         if(c==null||receipt==null||receipt.revision()>c.revision()||!TriageAudit.verify(c))return false;
         if(receipt.revision()==1)return c.genesis()!=null&&c.genesis().commandId().equals(receipt.commandId())&&
@@ -24,6 +25,7 @@ public final class TriageAuditEvidence {
         return c.changes().stream().anyMatch(e->e.revision()==receipt.revision()&&e.commandId().equals(receipt.commandId())&&
             e.digest().equals(receipt.eventDigest())&&e.at().equals(receipt.committedAt()));
     }
+    /** Refuses unless the stored event rows and the decrypted case tell the same history, row by row. */
     public static void requireFullChain(TriageCase c,List<Event> rows){
         if(c==null||rows==null||c.genesis()==null||!TriageAudit.verify(c)||rows.size()!=c.revision())
             throw new SecurityException("triage ledger is missing or unanchored");

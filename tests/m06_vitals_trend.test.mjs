@@ -1,3 +1,7 @@
+/**
+ * The vital-signs chart plots only verified numbers of one unit in time order. It converts nothing and draws no normal range.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

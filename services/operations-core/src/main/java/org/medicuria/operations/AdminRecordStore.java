@@ -77,6 +77,7 @@ public final class AdminRecordStore {
    rs.getObject("actor_id",UUID.class),rs.getTimestamp("corrected_at").toInstant(),replayed);
  }
 
+ /** Reads the attachments and corrections of one register record. Needs m31:read. */
  public Trail trail(OperationWorkflow.Actor a,String register,String ref){return trail(a,register,ref,"m31:read");}
  /** The same trail for another module's record pages (for example the director's, gov:read); the caller names the permission and the register. */
  Trail trail(OperationWorkflow.Actor a,String register,String ref,String permission){
@@ -89,7 +90,13 @@ public final class AdminRecordStore {
    FacilitySettings.number(jdbc,a.cell(),a.facility(),"M31","admin_attachment_max_bytes")));
  }
 
+ /** Attaches one file to a register record. Needs m31:create. See the method below for the checks. */
  public AttachmentView attach(OperationWorkflow.Actor a,String register,String ref,NewAttachment r){return attach(a,register,ref,r,"m31:create");}
+ /**
+  * The same attachment, checked against the right the caller's page asks for. Refuses a path in the file name, a digest that does not match the
+  * bytes, a file above the facility limit, and a withdrawal of an attachment of another record. Writes the row and its outbox event in one
+  * transaction.
+  */
  AttachmentView attach(OperationWorkflow.Actor a,String register,String ref,NewAttachment r,String permission){
   a.require(permission);checkKey(register,ref);
   if(r==null||r.commandId()==null||r.contentBase64()==null)throw new WorkflowViolation("invalid_admin_record");
@@ -126,6 +133,7 @@ public final class AdminRecordStore {
   });
  }
 
+ /** The bytes of one attachment. Needs m31:read; an attachment of another record or facility answers not_found. */
  public FileContent file(OperationWorkflow.Actor a,String register,String ref,UUID attachment){return file(a,register,ref,attachment,"m31:read");}
  FileContent file(OperationWorkflow.Actor a,String register,String ref,UUID attachment,String permission){
   a.require(permission);checkKey(register,ref);
@@ -138,6 +146,10 @@ public final class AdminRecordStore {
   });
  }
 
+ /**
+  * Adds a correction (field names, new values, reason of at least 5 characters) to a register record. Needs m31:amend. The earlier values stay;
+  * writes the row and its outbox event in one transaction.
+  */
  public CorrectionView correct(OperationWorkflow.Actor a,String register,String ref,NewCorrection r){
   a.require("m31:amend");checkKey(register,ref);
   if(r==null||r.commandId()==null||r.corrected()==null||r.corrected().isEmpty()||r.corrected().size()>40)throw new WorkflowViolation("invalid_admin_record");

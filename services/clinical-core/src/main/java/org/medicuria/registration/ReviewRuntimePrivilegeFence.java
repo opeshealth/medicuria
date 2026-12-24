@@ -1,8 +1,12 @@
 package org.medicuria.registration;
 import java.sql.*;import java.util.*;
-/** Defense in depth for an UNDEPLOYED reviewer role. Never a clinical release gate alone. */
+/**
+ * Defense in depth for an UNDEPLOYED reviewer role. Never a clinical release gate alone.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 final class ReviewRuntimePrivilegeFence {
  private ReviewRuntimePrivilegeFence(){}
+ /** True when the role can read decisions but not write them, can add events, audit and outbox rows, and can change or delete none. */
  static boolean verify(Connection c,String role)throws SQLException {
   if(!ReviewDbRoleAttestation.verify(c,role))return false;
   String sql="SELECT c.relname, has_table_privilege(current_user,c.oid,'SELECT'), has_table_privilege(current_user,c.oid,'INSERT'), has_table_privilege(current_user,c.oid,'UPDATE'), has_table_privilege(current_user,c.oid,'DELETE') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname IN ('patient_registration_review_decisions','patient_registration_review_events','patient_registration_review_audit','clinical_outbox')";

@@ -29,6 +29,7 @@ const TEXT={
 const PEOPLE=/(technician|requestedBy|staff|actor|by)(Ref|Id)?$/i;
 const ISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
+/** One record of an operations module (purchase, stock item, equipment and so on), with stock balances for a stock item. */
 export function OperationsItemDetail({kind,itemId}:{kind:Kind;itemId:string}){
  const {lang,t:d}=useDetailText();
  const x=TEXT[lang],spec=SPEC[kind];

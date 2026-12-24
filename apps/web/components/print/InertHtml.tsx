@@ -22,6 +22,7 @@ function props(el:Element,key:number):Record<string,unknown>{
  return out;
 }
 
+/** Turns parsed HTML into React elements one by one, so that no script or handler in it can run. */
 function nodes(list:NodeListOf<ChildNode>):ReactNode[]{
  const out:ReactNode[]=[];
  list.forEach((node,i)=>{

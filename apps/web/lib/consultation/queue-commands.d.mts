@@ -1,3 +1,5 @@
+// The doctor's queue: call, start, finish, send on. A repeated send keeps its command number, so nothing happens twice.
+// Types only: the code and the reasons are in queue-commands.mjs; a change there is made here too.
 export type QueueAction="CALL"|"NO_ANSWER"|"START"|"COMPLETE"|"REMOVE"|"SENT_IN"|"TAKE_OVER"|"SEND_TO"|"RETURN";
 export type QueueCommand={entryId:string;body:{action:QueueAction;expectedRevision:number;commandId:string;reason?:string;pointId?:string;seenCriticalResults?:string[]}};
 export type QueueReceipt={entryId:string;state:string;revision:number;encounterId:string|null;replay:boolean};

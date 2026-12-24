@@ -65,6 +65,7 @@ public final class RegisterReminderRelay{
   }
   return delivered;
  }
+ /** Takes the due reminders for a limited time. Rows held by another worker are skipped, so two workers never send the same one together. */
  private List<Work> lease(Scope s){
   Instant now=clock.instant();
   return store.scoped(actor(s),()->{
@@ -122,6 +123,7 @@ public final class RegisterReminderRelay{
   }
  }
  private static final JsonMapper JSON=JsonMapper.builder().build();
+ /** Puts a reminder back for later, waiting longer after each attempt (up to ten times the base delay). Only the holder of the current lease may do it. */
  private void retry(Scope s,Work w,String code,boolean counts){
   int attempts=w.attempts()+(counts?1:0);
   Instant next=clock.instant().plus(settings.retry().multipliedBy(Math.max(1,Math.min(attempts,10))));
@@ -149,6 +151,7 @@ public final class RegisterReminderRelay{
    if(http.followRedirects()!=HttpClient.Redirect.NEVER)throw new IllegalStateException("m16_reminder_relay_redirects");
    this.origin=origin;this.token=token;this.http=http;this.json=json;this.timeout=timeout;
   }
+  /** Makes one call to the notification service. The answer, good or bad, is returned as it is; no answer at all is thrown. */
   @Override public Answer post(UUID facility,Map<String,Object> body,UUID key)throws IOException{return send(PATH,facility,body,key);}
   @Override public Answer transportRequest(UUID facility,Map<String,Object> body,UUID key)throws IOException{return send(TRANSPORT_PATH,facility,body,key);}
   private Answer send(String path,UUID facility,Map<String,Object> body,UUID key)throws IOException{

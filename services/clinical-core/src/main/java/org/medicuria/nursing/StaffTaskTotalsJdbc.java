@@ -18,6 +18,7 @@ public final class StaffTaskTotalsJdbc {
  private final TenantScopedPatientJdbc.Connections connections;
  public StaffTaskTotalsJdbc(TenantScopedPatientJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
 
+ /** The counts of one staff member. Given and finished count in the period; open and late count now. */
  public Map<String,Object> of(TrustedAccessContext a,UUID staffId,UUID accountRef,Instant from,Instant to,Instant now){
   NursingDb.need(a,READ);
   if(staffId==null)throw new Refused("invalid_filter");

@@ -14,6 +14,10 @@ public final class JdbcInstallationStore implements Store {
  private static final String TABLE="medicuria_specialty.compiled_definition_installations";
  private final DataSource source;
  public JdbcInstallationStore(DataSource source){this.source=Objects.requireNonNull(source);}
+ /**
+  * Runs one installation step in its own transaction, as the restricted installer role and with short time limits. If the end of the transaction cannot
+  * be confirmed the outcome is "unknown", never a success: the caller repeats the same command.
+  */
  @Override public <T>T inScope(Actor actor,Work<T> work){
   boolean committed=false;
   try(Connection c=source.getConnection()){
@@ -33,6 +37,7 @@ public final class JdbcInstallationStore implements Store {
   }catch(SQLException e){throw committed?reject("install_outcome_unknown"):dbError(e);}
  }
  private static void rollback(Connection c){try{c.rollback();}catch(SQLException ignored){/* do not turn unknown outcome into success */}}
+ /** Turns a database error into a refusal code that shows no database detail. */
  private static Refused dbError(SQLException e){String s=e.getSQLState();
   if("42501".equals(s))return reject("installer_db_permission_denied");
   if("23505".equals(s)||"23514".equals(s)||"23503".equals(s))return reject("install_integrity_conflict");
@@ -50,11 +55,13 @@ public final class JdbcInstallationStore implements Store {
   @Override public void lockPackage(String code){lock("m17install-package",code);}
   void scope(PreparedStatement s)throws SQLException{s.setObject(1,actor.scope().cell());s.setObject(2,actor.scope().facility());}
   Receipt receiptRow(ResultSet r)throws SQLException{return new Receipt(r.getObject("id",UUID.class),new Scope(r.getObject("cell_id",UUID.class),r.getObject("facility_id",UUID.class)),r.getObject("actor_id",UUID.class),r.getObject("command_id",UUID.class),r.getString("package_code"),r.getInt("definition_revision"),r.getString("definition_sha256"),r.getString("request_sha256"),r.getTimestamp("installed_at").toInstant());}
+  /** The receipt of an earlier run of this command, if there is one. */
   @Override public Optional<Receipt> receipt(UUID who,UUID command){
    try(var s=c.prepareStatement("SELECT id,cell_id,facility_id,actor_id,command_id,package_code,definition_revision,definition_sha256,request_sha256,installed_at FROM "+TABLE+" WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?")){
     scope(s);s.setObject(3,who);s.setObject(4,command);try(var r=s.executeQuery()){return r.next()?Optional.of(receiptRow(r)):Optional.empty();}
    }catch(SQLException e){throw dbError(e);}
   }
+  /** The newest installed revision of a package. When nothing is installed yet, the built-in first revision counts, and only if its content is unchanged. */
   @Override public Head head(String code){
    try(var s=c.prepareStatement("SELECT definition_revision,definition_sha256 FROM "+TABLE+" WHERE cell_id=? AND facility_id=? AND package_code=? ORDER BY definition_revision DESC LIMIT 1")){
     scope(s);s.setString(3,code);try(var r=s.executeQuery()){if(r.next())return new Head(r.getInt(1),r.getString(2));}
@@ -67,6 +74,10 @@ public final class JdbcInstallationStore implements Store {
     }
    }catch(SQLException e){throw dbError(e);}
   }
+  /**
+   * Adds the installed package to the register. It is not in use after this: switching it on is another step. The database sets the time and checks the
+   * rules again.
+   */
   @Override public Receipt appendInactive(Write w){
    if(!actor.equals(w.actor()))throw reject("installation_scope_denied");
    var r=w.request();var p=w.evidence();var g=p.clinical();var o=p.operation();var t=p.trust();var v=p.compilation();

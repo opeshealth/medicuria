@@ -1,4 +1,8 @@
 "use client";
+/**
+ * For work written on paper while the system was down: adds a line with the sheet number and the real time to a text typed in later. Used inside the
+ * forms for notes, orders and results; it sends nothing itself.
+ */
 import {useId,useState} from "react";
 import {Check,FileClock,X} from "lucide-react";
 import {FacilityDateTimeInput,facilityInputToIso,facilityNowInput} from "../dashboards/kit";

@@ -1,3 +1,7 @@
+/**
+ * Asking for the PIN before a sensitive step: the proof counts only for that person, purpose, request and time. Doubt refuses.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {breakGlassRequestHash,requireBreakGlassStepUp,verifyStepUpProof} from "./pin-step-up.mjs";

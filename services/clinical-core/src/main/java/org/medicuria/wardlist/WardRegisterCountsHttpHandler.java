@@ -30,6 +30,7 @@ public final class WardRegisterCountsHttpHandler {
   return Integer.parseInt(query.substring(5));
  }
  private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ /** One request: route, refused headers, days (1 to 90), bearer, then the counts. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

@@ -17,6 +17,7 @@ const T={
   number:"Numéro",door:"Porte",noDoor:"Porte non définie",none:"Personne n’est appelé pour le moment.",loading:"Chargement…"}
 };
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Public queue figures or notices of one waiting point, read again every 15 seconds. It shows ticket numbers and counts, never a name. */
 export function PublicQueueRegister({lang,point,mode}:{lang:"en"|"fr";point:string|null;mode:"reports"|"notices"}){
  const t=T[lang];
  const [state,setState]=useState<"loading"|"ready"|"signin"|"failed">("loading");const [b,setB]=useState<Board|null>(null);

@@ -1,3 +1,8 @@
+/**
+ * Vital signs when the user changes patient during a slow read or write, in a real browser with invented answers: nothing typed or shown
+ * for one patient reaches another.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp,readFile,writeFile,rm} from "node:fs/promises";

@@ -51,6 +51,7 @@ public interface ShiftAuthority {
   private static Instant instant(Object o){if(!(o instanceof String s)||s.length()>40)throw bad();try{return Instant.parse(s);}catch(RuntimeException e){throw bad();}}
   private static UUID uuid(Object o){if(!(o instanceof String s)||s.length()>40)throw bad();try{var id=UUID.fromString(s);if(!id.toString().equals(s))throw bad();return id;}catch(RuntimeException e){throw bad();}}
   private record Snapshot(List<Shift> published,List<Shift> withheld,Set<UUID> stopped){}
+  /** Shifts of the feed. A published shift approved by the person who works it is refused. */
   private static List<Shift> rows(Object value,boolean published,Instant generated){
    if(!(value instanceof List<?> list)||list.size()>MAX_SHIFTS)throw bad();
    List<Shift> shifts=new ArrayList<>(list.size());
@@ -77,6 +78,7 @@ public interface ShiftAuthority {
    }
    return out;
   }
+  /** Reads the feed text. An answer that is too old, from the future, too large or says it carries permissions is refused as a whole. */
   private static Snapshot snapshot(String text,Instant now,Duration maxAge){
    if(text==null||text.length()>MAX_BODY||maxAge==null||maxAge.isNegative()||maxAge.isZero())throw bad();
    Object root;
@@ -116,6 +118,7 @@ public interface ShiftAuthority {
    return same.standing(actor,at);
   }
   @Override public Optional<Shift> covering(UUID actor,Instant at){return covering(read(),actor,at);}
+  /** The shift that covers a person now, or empty. A shift HR withholds counts as no shift; two different shifts at once are refused. */
   private static Optional<Shift> covering(Snapshot snapshot,UUID actor,Instant at){
    if(snapshot.withheld().stream().anyMatch(shift->covers(shift,actor,at)))return Optional.empty();
    Shift covering=null;

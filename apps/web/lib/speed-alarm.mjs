@@ -32,6 +32,10 @@ function summary(values){
   return {count:s.length,p50:percentile(s,50),p95:percentile(s,95),p99:percentile(s,99),max:s.length?s[s.length-1]:null};
 }
 
+/**
+ * Collects answer times and warns when they are too slow. After a warning, also one that could not be sent, it stays silent until the
+ * repeat time has passed.
+ */
 export function createSpeedAlarm({now=()=>Date.now(),notify=async()=>false,log=(m)=>console.warn(m)}={}){
   /** minute -> Map(route -> number[]) */
   const buckets=new Map();
@@ -116,6 +120,7 @@ export function m37Notifier(env,baseFetch){
 
 /** Process-wide alarm and the timing fetch wrapper (Node runtime only). */
 export function speedAlarm(){return globalThis.__medicuriaSpeedAlarm??null;}
+/** Measures every backend call of this server by wrapping fetch, once per process. MEDICURIA_SPEED_ALARM_ENABLED=false leaves it out. */
 export function installSpeedAlarm(env=process.env){
   const g=globalThis;
   if(g.__medicuriaSpeedAlarm)return g.__medicuriaSpeedAlarm;

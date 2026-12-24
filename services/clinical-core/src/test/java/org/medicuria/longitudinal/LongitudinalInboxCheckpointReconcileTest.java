@@ -1,4 +1,8 @@
 package org.medicuria.longitudinal;
+/**
+ * Where reading resumes after a restart: the database position decides, and an unexplained gap pauses for review. Plain
+ * program with a main method; needs no database.
+ */
 public class LongitudinalInboxCheckpointReconcileTest {
  public static void main(String[] x){var c=LongitudinalInboxCheckpointReconcile.class;
  var a=LongitudinalInboxCheckpointReconcile.reconcile(12,12,0,20);

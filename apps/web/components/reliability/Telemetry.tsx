@@ -1,4 +1,6 @@
 "use client";
+/** Searches the technical logs of the services. Personal data is removed before a log is stored, and each search made here is itself listed
+   below the results. */
 import {Search} from "lucide-react";
 import {useState} from "react";
 import {Badge,Empty,Field,FailureView,Loading,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl,humanize} from "./ui";
@@ -12,6 +14,7 @@ type Acc={id:string;actorId:string;querySummary:Record<string,string>;returned:n
 type Board={services:{serviceKey:string;name:string}[]};
 const CORR=/^[A-Za-z0-9._-]{8,64}$/;
 
+/** Search in the technical log, and who has read it. */
 function Body(){
  const {t,lang,who}=useRl();
  const [corr,setCorr]=useState("");const [svc,setSvc]=useState("");const [level,setLevel]=useState("");const [from,setFrom]=useState("");const [to,setTo]=useState("");

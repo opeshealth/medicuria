@@ -25,6 +25,7 @@ function signinBackChannel():{url:string;secret:string}|null{
  return {url,secret};
 }
 
+/** The person's own recent sign-ins. Whose they are comes from the checked token only, so nobody can ask for a colleague's. */
 export async function GET(request:NextRequest){
  let config;
  try{config=opsConfig();}catch{return json({error:"sign_ins_unavailable"},503);}

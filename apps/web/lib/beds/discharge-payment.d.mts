@@ -1,3 +1,5 @@
+// Words for a discharge that waits for the cashier, the same on every screen.
+// Types only: the code and the reasons are in discharge-payment.mjs; a change there is made here too.
 export type DischargeWaitCode="waiting_for_cashier"|"billing_not_answering";
 export type StayPayment={state:"CLEARED"|"WAITING_FOR_CASHIER"|"BILLING_NOT_ANSWERING"|"NOT_NEEDED";billingState:string|null};
 export type WithoutPayment={basis:"URGENT_TRANSFER"|"BILLING_SILENT"|"NIGHT_RELEASE";reason:string};

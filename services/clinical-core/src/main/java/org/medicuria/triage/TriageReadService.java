@@ -68,6 +68,10 @@ public final class TriageReadService {
  }
  /** Additive queue annotation (M03-S01): wait duration, the recorded priority code with its governed labels, and reassessment due/overdue. Derived only from the audited case and the ACTIVE policy; nothing is assumed when either is absent. */
  public record Annotation(UUID id,TriageCase.Stage stage,int revision,Instant arrivedAt,Long waitSeconds,String priorityCode,Integer priorityRank,String labelEn,String labelFr,Instant reassessmentDueAt,boolean overdue){}
+ /**
+  * Waiting time, priority label and reassessment time of each case.
+  * Without an active policy there is no label and nothing is ever overdue.
+  */
  public List<Annotation> annotations(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now,TriageAcuityPolicy policyOrNull,boolean overdueOnly){
   if(rows==null||now==null||a==null||e==null)throw new SecurityException("triage worklist unavailable");
   return rows.stream().filter(c->allowed(a,e,c,now)).map(c->{

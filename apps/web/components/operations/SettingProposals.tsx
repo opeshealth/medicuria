@@ -43,6 +43,7 @@ export function settingValueText(value:unknown,lang:Lang,notSet:string):string{
  return String(value);
 }
 
+/** Proposed changes of settings that wait for a decision, for the module whose address is given. A decision keeps its key until it is confirmed. */
 export function SettingProposals({base,lang}:{base:string;lang:Lang}){
  useFacilityProfile();
  const t=TEXT[lang];

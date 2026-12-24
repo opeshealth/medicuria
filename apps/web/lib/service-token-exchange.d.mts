@@ -1,3 +1,5 @@
+// Exchanges the staff session for a token of one service.
+// Types only: the code and the reasons are in service-token-exchange.mjs; a change there is made here too.
 export declare const AUDIENCE_ENV: Readonly<Record<"analytics"|"audit"|"insurance"|"specialty"|"clinical"|"content"|"fleet"|"hr"|"integrations"|"nutrition"|"offline"|"operations"|"pharmacy"|"portal"|"privacy"|"programmes"|"referrals"|"reliability"|"scheduling",string>>;
 export declare function sharedServiceTokenExchanger():ReturnType<typeof createServiceTokenExchanger>;
 export declare function withSessionCheck(exchange:ReturnType<typeof createServiceTokenExchanger>,refused?:(token:string)=>Promise<boolean>):ReturnType<typeof createServiceTokenExchanger>;

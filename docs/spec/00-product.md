@@ -13,7 +13,7 @@ Medicuria is part of the wider OPES digital-health work: OHN (the national healt
 
 ## For whom
 
-- **First hospital:** Padre Pio Hospital, Akwa Nord, Douala, Littoral Region, Cameroon (open 24 hours). Its name, address, seal and every other hospital value are settings, never written in code.
+- **First hospital:** Padre Pio Hospital, Douala, Cameroon. Its name, address, seal and every other hospital value are settings, never written in code.
 - **One hospital, one installation**, on the hospital's own server. It is not one shared online service. The same product will be installed in more than 100 institutions. Each installation is configured at installation time and can be changed later by its administrators. Anything that differs between hospitals is a setting (see [04-configuration.md](04-configuration.md)).
 - **Users:** hospital staff, each in a job (doctor, nurse, triage nurse, pharmacist, cashier, receptionist and others; see [jobs and rights](07-jobs-and-rights.md)), and patients through the portal.
 
@@ -49,12 +49,14 @@ These override older documents.
 | The doctor has the final say: no second person and no missing consent stops a doctor, unless the hospital switches that on | 22 December |
 | Outpatients pay before laboratory, imaging and medicines. Emergency and admitted patients are treated first | 23 December |
 | Addresses of pages hold no long numbers; printed documents carry icons | 23 December |
+| Every patient has a hospital patient number such as SPH-0000123. The letters are a setting | 23 December |
+| The hospital director decides refunds, discounts, credit and exemptions, never on their own request. The administrator can switch this off | 24 December |
 
 ## Scope for go-live
 
 | Deliverable | Where specified |
 |---|---|
-| All 40 modules and all 273 screens of the registers | [05-modules/](05-modules/README.md), `registers/canonical-modules.json`, `registers/canonical-screens.json` |
+| All 40 modules and all 273 screens of the registers (counted in the two files named here) | [05-modules/](05-modules/README.md), `registers/canonical-modules.json`, `registers/canonical-screens.json` |
 | First: one complete tested workflow, triage, doctor's queue, consultation | [triage and emergency intake](05-modules/triage-and-emergency-intake.md) |
 | Check-in by QR code, no account | [patient registration](05-modules/patient-registration.md) |
 | Doctor's orders arrive directly in the laboratory, imaging and pharmacy queues | the laboratory, imaging and prescribing module files |
@@ -73,7 +75,7 @@ Delivery order: one workflow at a time, each with contract, handler, screen and 
 - Keycloak or another external identity provider (can be added later because the app speaks standard OIDC).
 - Kafka, Debezium, Redis, Kong, Kubernetes-first operation, service splits or CQRS without a measured need.
 - Autonomous AI clinical decisions.
-- The OHN network pages (61) and the OHN receiving side: a separate product and repository.
+- The OHN network pages and the OHN receiving side: a separate product and repository.
 - Importing the 200 GB legacy hospital history (later, optional).
 - The twelve proposed specialty packages beyond the eight in scope, until approved.
 - Importing staff and jobs from an HR file; automatic assignment from the duty roster; per-patient restricted-record flags (deferred in the job-roles specification).
@@ -94,7 +96,7 @@ From architecture v2.1 §2. They size the system; none is confirmed.
 
 ## Open decisions for the owner
 
-1. Engineering decisions of the backend plan: identity administration as a Java service (D2), an OpenAPI linter and a check for breaking changes (D3), one error format (D4), removing the demonstration-only backend from the web app (D5).
+1. Engineering decisions of the backend plan: an OpenAPI linter and a check for breaking changes (D3), one error format (D4), removing the demonstration-only backend from the web app (D5). See [02-api.md](02-api.md) and [01-architecture.md](01-architecture.md).
 2. Multi-factor sign-in for privileged administrators: required, optional setting, or not used.
 3. Dark theme: stays preview-only until reviewed; confirm whether it is wanted at all.
 4. Clinical starting templates (dose policy, rule packages, critical limits, blood compatibility): may the installer offer them as "not approved" templates for the hospital to approve, or must each hospital start empty? See [04-configuration.md](04-configuration.md).

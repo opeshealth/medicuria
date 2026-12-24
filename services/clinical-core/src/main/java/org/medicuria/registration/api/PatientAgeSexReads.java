@@ -20,6 +20,7 @@ public final class PatientAgeSexReads {
    return (int)java.time.temporal.ChronoUnit.DAYS.between(born,on);
   }
  }
+ /** The recorded sex, birth date or estimated age, and the day it was recorded. {@code UNKNOWN} when the patient cannot be read. */
  public static Basis of(Connection c,UUID patient) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT administrative_sex,date_of_birth,estimated_age_years,recorded_at::date FROM patient_registration_demographics WHERE patient_id=?")){
    s.setQueryTimeout(5);s.setObject(1,patient);

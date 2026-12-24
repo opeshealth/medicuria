@@ -1,3 +1,7 @@
+/**
+ * Totals of a person's own work: the day starts at midnight in the hospital's time zone, and an unknown figure stays unknown.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {periodBounds,myWorkTotalsUrl,parseMyWorkTotals,dayStart} from "./my-work-totals.ts";

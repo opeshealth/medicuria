@@ -1,3 +1,7 @@
+/**
+ * The general role home page: a job's own work first, only permitted modules, and "nothing waiting" only after a list was read.
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {dynamicSync} from "./fixtures/next_dynamic_sync.mjs";

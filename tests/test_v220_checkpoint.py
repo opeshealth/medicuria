@@ -1,3 +1,5 @@
+# The work record of version 0.22 is complete, with a log for each item, and claims no acceptance. Reads registers only.
+# Needs no database, browser or running service.
 import json
 from pathlib import Path
 import sys;sys.path.insert(0,str(__import__('pathlib').Path(__file__).parent))

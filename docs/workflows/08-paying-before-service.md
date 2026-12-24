@@ -38,7 +38,7 @@ An outpatient pays first. An admitted patient and an emergency patient are treat
 2. **Cashier desk**, `/workforce/billing/cashier-payment`: the cashier finds the patient and takes the payment.
 3. The service page shows that the patient has paid. The service is given.
 4. If the patient cannot pay, ask for a discount, credit or an exemption. See [Cashier, billing and insurance](14-cashier-billing-and-insurance.md).
-5. At discharge, the bed waits for the cashier. The hospital director or the finance manager can release a patient who cannot pay.
+5. At discharge, the bed waits for the cashier. By day the hospital director or the finance manager can release a patient who cannot pay: "Release without payment", with the reason. At night the ward does it. See [Inpatient stay](09-inpatient-stay.md#leaving-without-payment).
 
 ## What stops it, and how to go on
 
@@ -46,6 +46,7 @@ An outpatient pays first. An admitted patient and an emergency patient are treat
 | --- | --- |
 | Waiting for payment, but the patient paid | Refresh. If it stays, the cashier checks that the payment covers this service. |
 | The service has no price | Finance sets the price. A consultation without a fee does not hold the patient, by default. |
+| "Waiting for the bill, or no price yet" | Try again in a minute, or ask the cashier. |
 | Billing does not answer | The service goes on and is marked, so that it can be billed later. |
 | Real emergency without the mark | Record the exception with its reason. Care comes first. |
 
@@ -62,6 +63,8 @@ An outpatient pays first. An admitted patient and an emergency patient are treat
 | `specialty_sessions_wait_for_payment` | 0 (no) |
 | `workflowRules.discharge.payment_before_bed_release` | on |
 | `discharge_release_jobs` | hospital director, finance manager |
+| `discharge_night_release` | 1 (yes) |
+| `discharge_night_release_from_hour`, `discharge_night_release_until_hour` | 20, 7 |
 | `m03.emergency.paysLaterHours` | 72 |
 | `consultation_fee_charge_point` | triage |
 | `missing_consultation_fee_holds_patient` | 0 (no) |

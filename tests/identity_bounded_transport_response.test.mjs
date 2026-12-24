@@ -1,3 +1,7 @@
+/**
+ * Answers from the sign-in provider are read up to a limit and refused when they are redirected, compressed, malformed or carry a cookie.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {verifyBoundedIdentityResponse,IdentityBoundedResponseError}

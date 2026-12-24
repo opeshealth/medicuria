@@ -1,5 +1,9 @@
 package org.medicuria.security;
 import java.time.*;import java.util.*;
+/**
+ * A session is refused when it was revoked or when revocation cannot be checked. Plain program with a main method;
+ * needs no database.
+ */
 public final class SessionEpochFenceTest{
  static int n=0;static void ok(boolean x){if(!x)throw new AssertionError("fence "+n);n++;}
  public static void main(String[] args){

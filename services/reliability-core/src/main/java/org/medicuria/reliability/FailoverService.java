@@ -39,6 +39,7 @@ public class FailoverService {
   for(String u:apis)if(!u.matches("https?://[A-Za-z0-9.-]{1,120}(:[0-9]{1,5})?"))throw new IllegalStateException("failover_api_invalid");
   this.db=db;this.cfg=cfg;this.apis=List.copyOf(apis);
  }
+ /** Asks the cluster nodes one after the other and returns the first usable answer. Null when none answers. */
  private Object get(String path){
   for(String api:apis)try{
    HttpResponse<String> r=http.send(HttpRequest.newBuilder(URI.create(api+path)).timeout(Duration.ofSeconds(3)).GET().build(),HttpResponse.BodyHandlers.ofString());
@@ -51,6 +52,10 @@ public class FailoverService {
  private static String text(Object o){String s=o==null?"":String.valueOf(o);return s.length()>60?s.substring(0,60):s;}
 
  public Map<String,Object> status(Actor a){a.require(Perm.HEALTH_READ);return read();}
+ /**
+  * The state of the database cluster: the leader, the standbys, how far they lag and whether one is ready to take over. Read only; a takeover is never
+  * started here.
+  */
  Map<String,Object> read(){
   if(apis.isEmpty())return m("configured",false,"reachable",false,"members",List.of());
   List<Map<String,Object>> members=new ArrayList<>();String leader=null;boolean standbyReady=false;

@@ -71,6 +71,7 @@ public class ReferralStore{
  }
  private final TransactionTemplate transaction;private final String expectedRole;
  private final org.medicuria.privacyclient.PrivacyGate privacy;
+ /** Refuses to start with any database role other than the restricted runtime role, or without the privacy check. */
  public ReferralStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
    Clock clock,@Value("${medicuria.referrals.role}")String role,org.medicuria.privacyclient.PrivacyGate privacy){
   if(!"medicuria_referral_runtime".equals(role))throw new IllegalStateException("m16_restricted_role_required");
@@ -82,6 +83,10 @@ public class ReferralStore{
     .digest(text.getBytes(StandardCharsets.UTF_8)));}
   catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
+ /**
+  * Runs work in one transaction limited to the caller's installation and facility by row-level security. The connected role is checked every time: a
+  * role that could bypass row-level security is refused.
+  */
  public <T>T scoped(Actor actor,Supplier<T> supplier){
   return Objects.requireNonNull(transaction.execute(t->{
    String current=jdbc.queryForObject("SELECT current_user",String.class);
@@ -97,6 +102,10 @@ public class ReferralStore{
  }
  private String encode(Object x){return json.writeValueAsString(x);}
  private Object decode(String x){return json.readValue(x,Object.class);}
+ /**
+  * Runs a write once per idempotency key, in one transaction. The command row is locked first, so two copies of the same request cannot both do the
+  * work; a repeat gets the stored answer and the same key with other content is refused.
+  */
  private Reply command(Actor actor,UUID key,String name,Object payload,Supplier<Reply> work){
   if(key==null)throw new Problem("idempotency_key_required");
   String digest=sha(name+"|"+encode(payload));
@@ -149,6 +158,10 @@ public class ReferralStore{
   try{privacy.require(new org.medicuria.privacyclient.PrivacyGate.Evaluation(actor.cell(),actor.facility(),patient,"referral.disclose"));}
   catch(org.medicuria.privacyclient.PrivacyGate.Denied d){throw new Problem(d.code());}
  }
+ /**
+  * The proof must exist for exactly this patient, receiving hospital, referral and kind, be valid now, not revoked, and not come from the caller. The
+  * lock keeps it from being revoked while it is being used.
+  */
  private void proof(Actor actor,UUID proof,UUID patient,UUID recipient,UUID referral,String kind){
   if(proof==null||patient==null||recipient==null)throw new Problem("evidence_unavailable");
   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,16))",proof.toString());
@@ -166,6 +179,7 @@ public class ReferralStore{
   }catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
  }
  private void history(Actor actor,UUID key,UUID id,String before,String after,long version,UUID proof){history(actor,key,id,before,after,version,proof,null);}
+ /** Writes the status history, the audit row and the outbox row of one change, in the transaction of that change. */
  private void history(Actor actor,UUID key,UUID id,String before,String after,long version,UUID proof,String reason){
   UUID event=UUID.randomUUID(),transition=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_referral.transition_events(id,cell_id,facility_id,"+
@@ -196,6 +210,7 @@ public class ReferralStore{
    "AND n.referral_id=referrals.id AND "+kinds+" AND (n.referral_version=referrals.version OR referrals.status<>'SENT')) AS "+name;
  }
  public List<Map<String,Object>> list(Actor a,int limit){return list(a,limit,null);}
+ /** Referrals written at this hospital, newest first, all or of one status. Needs m16:read. */
  public List<Map<String,Object>> list(Actor a,int limit,String status){
   a.require("m16:read");
   if(status!=null&&!STATUSES.contains(status))throw new Problem("invalid_status");
@@ -283,6 +298,7 @@ public class ReferralStore{
    return out;
   });
  }
+ /** The status changes of one referral, newest first. Needs m16:read. */
  public List<Map<String,Object>> transitions(Actor a,UUID referral,int limit){
   a.require("m16:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
@@ -309,6 +325,10 @@ public class ReferralStore{
    return Map.of("outcome","recorded");
   });
  }
+ /**
+  * Writes a referral to another hospital as a draft. Needs m16:create. Urgency and a response deadline in the future are required; a consent proof is
+  * checked when the hospital requires one or when one is given. Attachments are references with fingerprints, not files.
+  */
  public Reply create(Actor a,UUID key,Request req){
   a.require("m16:create");
   if(req==null||req.patientRef()==null||req.recipientFacility()==null||
@@ -339,6 +359,11 @@ public class ReferralStore{
    return result(201,uuid,"DRAFT",1);
   });
  }
+ /**
+  * Moves a referral one step: authorise, send, accept, reject, transfer, attend, close, cancel, withdraw or reopen. Each step has its own right, an
+  * allowed earlier status and, where needed, a proof. Before authorising or sending, the patient's consent to share is checked. Some second-person rules
+  * always hold; the others follow the hospital's setting.
+  */
  public Reply act(Actor a,UUID key,UUID id,String operation,Action action){
   String permission=switch(operation){
    case "authorize"->"m16:authorize";case "send"->"m16:send";
@@ -459,6 +484,7 @@ public class ReferralStore{
    return new Reply(201,Map.of("id",id.toString(),"linked",true));
   });
  }
+ /** The visit and the appointment tied to a referral. Needs m16:read. */
  public Map<String,Object> links(Actor a,UUID id){
   a.require("m16:read");
   return scoped(a,()->{
@@ -494,6 +520,7 @@ public class ReferralStore{
    return new Reply(201,Map.of("escalationId",eid.toString(),"referralId",id.toString(),"level",req.level()));
   });
  }
+ /** Confirms that an escalation was seen. Needs m16:escalation_ack and never the person who raised it. An escalation is confirmed once. */
  public Reply acknowledgeEscalation(Actor a,UUID key,UUID escalationId){
   a.require("m16:escalation_ack");
   return command(a,key,"ESCALATION_ACK",escalationId,()->{
@@ -554,6 +581,10 @@ public class ReferralStore{
   if(text.isEmpty())throw new Problem("message_required");
   noticeInside(a,key,id,new NoticeRequest(accept?"ACCEPTED":"DECLINED",text.length()>1000?text.substring(0,1000):text,null,null,null),true);
  }
+ /**
+  * Records a notice between the two hospitals about a sent referral, by the sender or the receiver. The receiver answers once; a repeated receipt
+  * changes nothing.
+  */
  private Reply noticeInside(Actor a,UUID key,UUID id,NoticeRequest clean,boolean receiver){
    var rows=jdbc.queryForList("SELECT facility_id,recipient_facility,status,version FROM medicuria_referral.referrals WHERE cell_id=? AND id=? AND "+
     (receiver?"recipient_facility":"facility_id")+"=?",a.cell(),id,a.facility());
@@ -584,6 +615,7 @@ public class ReferralStore{
   jdbc.update("INSERT INTO medicuria_referral.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",
    event,a.cell(),a.facility(),id,"m16.referral.notice_recorded",encode(Map.of("id",id.toString(),"noticeId",nid.toString(),"kind",n.kind(),"version",version)));
  }
+ /** Saves one notice. It carries both hospitals, so each side can read it. */
  private UUID insertNotice(Actor a,UUID id,UUID sender,UUID recipient,long version,String kind,String level,NoticeRequest n){
   UUID nid=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_referral.referral_notices(id,cell_id,facility_id,sender_facility,recipient_facility,referral_id,referral_version,kind,message,level,capacity_code,reason_code,appointment_at,recorded_by) "+

@@ -94,6 +94,10 @@ export function clinicalObservationLineage(raw:unknown,selected:string):Clinical
  if(!contains||x.lineage.some((o:unknown)=>{const row=obj(o);return row.replaces!==null&&!seen.has(String(row.replaces));}))return fail();
  return x as unknown as ClinicalObservationLineage;
 }
+/**
+ * Client of the patient record. It never sends while offline, follows no redirect, and drops an answer when the patient changed
+ * meanwhile.
+ */
 export function longitudinalClient(origin:string,transport:ClinicalTransport){
  const u=new URL(origin);
  if((u.protocol!=='https:'&&!(u.protocol==='http:'&&u.hostname==='127.0.0.1'))||u.username||u.password||

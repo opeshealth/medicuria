@@ -1,3 +1,8 @@
+/**
+ * Before the identity service starts, its three database roles must be separate and restricted, with row security on. Uses a simulated
+ * database client.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {verifyIdentitySqlClients,IdentityRoleVerificationError,

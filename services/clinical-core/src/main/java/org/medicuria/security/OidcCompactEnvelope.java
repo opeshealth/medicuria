@@ -8,6 +8,10 @@ public final class OidcCompactEnvelope {
   @Override public byte[] signature(){return signature.clone();} @Override public byte[] signingInput(){return signingInput.clone();}
  }
  private OidcCompactEnvelope(){}
+ /**
+  * Splits a token into its three parts. Empty for a wrong size or for base64 that does not encode back to the same text,
+  * so one token has exactly one spelling.
+  */
  public static Optional<Parts> parse(String token){
   if(token==null||token.length()<30||token.length()>8192||!token.matches("[A-Za-z0-9_.-]+"))return Optional.empty();
   String[] s=token.split("\\.",-1);if(s.length!=3||s[0].isEmpty()||s[1].isEmpty()||s[2].isEmpty())return Optional.empty();

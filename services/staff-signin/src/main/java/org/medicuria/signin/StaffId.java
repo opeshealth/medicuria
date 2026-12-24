@@ -24,6 +24,7 @@ public final class StaffId {
     return prefix != null && PREFIX.matcher(prefix).matches();
   }
 
+  /** Builds an ID from the prefix and the number. It throws when the number does not fit in six digits. */
   public static String format(String prefix, long sequence) {
     if (!isValidPrefix(prefix)) throw new IllegalArgumentException("staff ID prefix must be 2 to 6 capital letters");
     if (sequence < 1 || sequence > 999_999) throw new IllegalArgumentException("staff ID sequence out of range");
@@ -45,6 +46,7 @@ public final class StaffId {
     return Optional.of(m.group(1) + "-" + m.group(2) + "-" + m.group(3));
   }
 
+  /** Damm check digit: each digit moves to another row of the table, and the last row is the check digit. */
   private static int damm(String digits) {
     int interim = 0;
     for (int i = 0; i < digits.length(); i++) interim = DAMM[interim][digits.charAt(i) - '0'];

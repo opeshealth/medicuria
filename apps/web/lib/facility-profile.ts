@@ -40,10 +40,11 @@ export function showTime(value:string|number|Date,style:DateStyle={}):string{ret
 export function homeTime(value:string|number|Date,style:DateStyle={}):string{return showTime(value,{...style,noZone:true});}
 /** The hospital's currency code from its profile, or null when the profile has none (never guessed). */
 export function facilityCurrencyCode():string|null{return current.values.defaultCurrency;}
-/** Today (YYYY-MM-DD) at the hospital: for "not after today" on a date field, and for an age. */
-export function facilityToday():string{return facilityDay(Date.now(),current.timeZone);}
+/** Today (YYYY-MM-DD) at the hospital: for "not after today" on a date field, and for an age. Text drawn with the page itself gives the zone of
+ * useFacilityProfile(): the server does not keep the profile, so without it the server writes its own day and the browser another one around midnight. */
+export function facilityToday(zone:string|null=current.timeZone??null):string{return facilityDay(Date.now(),zone);}
 /** The hospital's day of a moment in words, in the reader's language: for printed documents. */
-export function showDate(value:string|number|Date,lang:"en"|"fr"):string{return showLongDate(value,lang,current.timeZone);}
+export function showDate(value:string|number|Date,lang:"en"|"fr",zone:string|null=current.timeZone??null):string{return showLongDate(value,lang,zone);}
 /** The hospital time zone from the M29 profile (its default is chosen at installation); null until the profile is read. Never guessed. */
 export function facilityZone():string|null{return current.timeZone||null;}
 /** The hospital day (YYYY-MM-DD) of a moment, or null without the hospital time zone. */

@@ -5,6 +5,7 @@
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 import {csrfMatches} from "./clinical-csrf.mjs";
 
+/** Opens a new encounter for a patient. Needs encounter.provision and patient:view. An encounter that already exists answers 409. */
 export async function writeEncounterProvisioning(request,patientId,encounterId,options={}){
  const env=options.env??process.env;
  if(!validUuid(patientId)||!validUuid(encounterId)||patientId!==patientId.toLowerCase()||encounterId!==encounterId.toLowerCase())return reject(400,"invalid_request");

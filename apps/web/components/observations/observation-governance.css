@@ -1,3 +1,4 @@
+/* Forms and lists for entering, correcting and governing vital signs. Everything sits under .syn-m06, so other pages are not affected. */
 .syn-m06{max-width:70rem;margin:0 auto;padding:var(--space-4);display:grid;gap:var(--space-3)}
 .syn-m06 header{display:flex;justify-content:space-between;align-items:center;gap:var(--space-4);flex-wrap:wrap}
 .syn-m06 label{display:grid;gap:var(--space-2);font-size:var(--type-label);font-weight:600}

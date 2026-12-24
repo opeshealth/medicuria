@@ -1,3 +1,6 @@
+// Proves that every changed package, signature or key is refused, and that a receipt is written once even when two runs start together.
+// Needs only the Go tools.
+
 package main
 
 import (

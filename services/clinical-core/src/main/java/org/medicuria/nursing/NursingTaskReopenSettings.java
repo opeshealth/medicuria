@@ -34,6 +34,7 @@ public final class NursingTaskReopenSettings {
  /** The rule in force for the caller's facility (used inside the reopen transaction too). */
  static String rule(Connection c,TrustedAccessContext a)throws SQLException{return (String)view(c,a).get("allowedBy");}
 
+ /** The setting in force, or the installation default with version 0. */
  static Map<String,Object> view(Connection c,TrustedAccessContext a)throws SQLException{
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("allowedBy",DEFAULT);m.put("defaultAllowedBy",DEFAULT);m.put("allowedValues",VALUES);

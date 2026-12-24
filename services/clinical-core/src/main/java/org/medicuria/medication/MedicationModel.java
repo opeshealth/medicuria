@@ -38,6 +38,7 @@ public final class MedicationModel {
  }
  public record ReconLine(String sourceType,String sourceRef,UUID formularyEntryId,Long formularyVersion,String reportedText,String doseText,Instant lastDoseAt,boolean discrepancy,String discrepancyNote,String disposition){}
 
+ /** A positive quantity written as a plain decimal. Refuses anything else and never rounds. */
  public static BigDecimal decimal(String s){
   if(s==null||!DECIMAL.matcher(s).matches())throw new SafetyRefused("invalid_quantity");
   BigDecimal v=new BigDecimal(s);
@@ -58,6 +59,7 @@ public final class MedicationModel {
  }
  public static String reason(String code){if(code==null||!REASON.matcher(code).matches())throw new SafetyRefused("reason_required");return code;}
 
+ /** Checks the shape of an order: medicine, dose, route, frequency, priority, and a diagnosis or a written indication. Whether the dose is safe is decided by the rules, not here. */
  public static OrderInput validate(OrderInput o){
   if(o==null||o.patientId()==null||o.encounterId()==null||o.formularyEntryId()==null||o.formularyVersion()<1||o.dose()==null)throw new SafetyRefused("invalid_order");
   if(o.priority()==null||!PRIORITIES.contains(o.priority()))throw new SafetyRefused("invalid_order");
@@ -67,6 +69,7 @@ public final class MedicationModel {
   if(o.indicationDiagnosisId()==null&&indication==null)throw new SafetyRefused("invalid_order");
   return new OrderInput(o.patientId(),o.encounterId(),o.formularyEntryId(),o.formularyVersion(),o.priority(),o.dose(),o.route(),o.frequency(),o.asNeeded(),o.duration(),o.dispense(),o.indicationDiagnosisId(),indication,o.weight());
  }
+ /** Checks reconciliation lines. Each line names either a formulary entry with its version or the medicine in the patient's own words, never both; a discrepancy needs a note. */
  public static List<ReconLine> validateLines(List<ReconLine> in){
   if(in==null||in.isEmpty()||in.size()>50)throw new SafetyRefused("invalid_reconciliation");
   List<ReconLine> out=new ArrayList<>();

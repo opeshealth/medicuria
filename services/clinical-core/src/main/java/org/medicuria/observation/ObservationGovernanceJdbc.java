@@ -126,6 +126,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    return new Result(id,false);
   });
  }
+ /** The status of a policy version; fills in who proposed it and what it is about (kind, code, unit). */
  private String statusOf(Connection c,UUID policyId,UUID[] proposerOut,String[] keyOut) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT status,proposed_by,policy_kind,observation_code,unit FROM observation_policy_versions WHERE policy_id=?")){
    s.setQueryTimeout(5);s.setObject(1,policyId);
@@ -152,6 +153,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    return null;
   });
  }
+ /** Rejects a proposed policy with a note. Needs observation:policy_review; not the proposer when the hospital asks for a second person. */
  public void reject(TrustedAccessContext reviewer,UUID policyId,String note,Instant now){
   need(reviewer,"observation:policy_review");
   if(note==null||note.isBlank()||note.length()>300)throw new Refused("review_note_required");
@@ -352,6 +354,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
  /** secondPerson: whether a change needs another person (V1062, default off); pending: the open proposal, if any. */
  public record DeviceVerification(long version,boolean required,String reason,UUID changedBy,Instant changedAt,boolean secondPerson,long modeVersion,DeviceProposal pending){}
  private static final String DEVICE_AUTHORITY="medicuria:m06/device-reading-verification";
+ /** The device verification setting, its approval mode and the open proposal, read together. */
  private static DeviceVerification deviceSetting(Connection c,TrustedAccessContext a) throws SQLException {
   long version=0;boolean required=false;String reason=null;UUID by=null;Instant at=null;   // no row: observation_device_verification_default()
   try(PreparedStatement s=c.prepareStatement("SELECT version,required,reason,changed_by,changed_at FROM observation_device_verification_settings WHERE tenant_id=? AND facility_id=? ORDER BY version DESC LIMIT 1")){
@@ -483,6 +486,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
     +(after?" AND (quarantined_at,quarantine_id) > (SELECT quarantined_at,quarantine_id FROM observation_quarantine WHERE quarantine_id=?)":"")
     +" ORDER BY quarantined_at,quarantine_id LIMIT ?";
  }
+ /** One page of held measurements. One row more than asked is read, to know whether another page follows. */
  private QuarantinePage page(TrustedAccessContext a,String status,boolean awaitingReentry,UUID afterId,int limit){
   if(limit<1||limit>100)throw new Refused("invalid_page");
   return tx(c->{

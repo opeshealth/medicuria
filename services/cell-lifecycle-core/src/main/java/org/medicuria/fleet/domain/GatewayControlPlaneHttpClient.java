@@ -57,6 +57,7 @@ public final class GatewayControlPlaneHttpClient
   private final HttpClient client;
   private final WorkloadTokens tokens;
 
+  /** Both sides prove who they are, the host name is checked and redirects are never followed. */
   public MutualTlsExchange(SSLContext mutuallyAuthenticatedContext, WorkloadTokens tokens) {
    Objects.requireNonNull(mutuallyAuthenticatedContext,"gateway_mtls_required");
    this.tokens=Objects.requireNonNull(tokens);
@@ -67,6 +68,10 @@ public final class GatewayControlPlaneHttpClient
        .followRedirects(HttpClient.Redirect.NEVER).version(HttpClient.Version.HTTP_2).build();
   }
 
+  /**
+   * Reads one answer of the management service. Another address, another type, an answer that could come from a cache or one that is too large is
+   * refused.
+   */
   @Override public Reply get(URI url) throws Exception {
    String token=tokens.currentToken();
    if(token==null || token.length()<32 || token.length()>8192 ||
@@ -123,6 +128,7 @@ public final class GatewayControlPlaneHttpClient
    throw new IllegalArgumentException("invalid_control_plane_field");
   return s;
  }
+ /** A whole number, exactly as sent. */
  private static long integer(Map<?,?> o,String key){
   Object v=o.get(key);
   // Never coerce a fractional or scientific-notation number into a fence epoch.
@@ -140,6 +146,7 @@ public final class GatewayControlPlaneHttpClient
   return Instant.ofEpochSecond(integer(o,key));
  }
 
+ /** Asks for the routing decision or the fence of one route. The answer must be about the same route. */
  private Map<?,?> load(String routeKey, boolean fence) throws Exception {
   if(routeKey==null || !routeKey.matches("[a-z0-9][a-z0-9.-]{2,119}"))
    throw new IllegalArgumentException("route_binding_denied");
@@ -167,6 +174,7 @@ public final class GatewayControlPlaneHttpClient
   return fields;
  }
 
+ /** The signed routing decision of a route. The signature itself is checked by the caller. */
  @Override public RoutingDecisionGate.Envelope fetch(String routeKey) throws Exception {
   Map<?,?> d=load(routeKey,false);
   String signature=text(d,"signature");

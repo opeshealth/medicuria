@@ -2,6 +2,7 @@ package org.medicuria.longitudinal;
 import java.time.*;import java.util.*;
 import static org.medicuria.longitudinal.ClinicalCaseCore.Scope;
 import static org.medicuria.longitudinal.LongitudinalInboxSafety.Envelope;
+/** Events dated too far in the future or the past are refused. Plain program with a main method; needs no database. */
 public class LongitudinalInboxClockFenceTest {
  public static void main(String[] args){Instant now=Instant.parse("2026-11-01T12:00:00Z");
  Scope s=new Scope(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID());

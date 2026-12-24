@@ -113,6 +113,7 @@ public final class TriageAcuityPolicyJdbc implements TriageAcuityPolicy.Source {
    return null;
   });
  }
+ /** Rejects a proposed policy with a note. Needs triage:policy_review; the proposer may not reject their own. */
  public void reject(TrustedAccessContext reviewer,UUID policyId,String note,Instant now){
   need(reviewer,"triage:policy_review");
   if(note==null||note.isBlank()||note.length()>300)throw new Refused("review_note_required");

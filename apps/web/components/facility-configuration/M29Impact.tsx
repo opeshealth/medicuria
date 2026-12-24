@@ -1,4 +1,6 @@
 "use client";
+/** Review page for changes to departments and services: shows what a change affects before it is approved and published. Calls the facility service
+ * through lib/facility-configuration/api. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {Check,RefreshCw} from "lucide-react";

@@ -1,4 +1,5 @@
 "use client";
+/** Shows the panels of one clinical address (/workforce/clinical/<screen>) as keyboard-operable tabs instead of one long page. Layout only. */
 import {startTransition,useState,type ReactNode} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {TabList,TabPanel} from "../dashboards/kit/Controls";

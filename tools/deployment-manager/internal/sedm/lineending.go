@@ -1,3 +1,5 @@
+// Refuses Windows line endings in files that a server reads, before a release package is built.
+
 package sedm
 
 import (

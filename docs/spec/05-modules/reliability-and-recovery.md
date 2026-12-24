@@ -1,20 +1,28 @@
 # Reliability and recovery
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. Restore on a spare machine not done. How the work goes, step by step: [workflow page](../../workflows/24-backup-release-and-going-back.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/24-backup-release-and-going-back.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Monitors service health, runs backups, restores in isolation and records incidents.
+Watches the health of the services, runs backups, restores them safely and records incidents.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Hospital director, IT administrator.
-- Users named in the source architecture: SRE; incident commander; recovery approver.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- The IT administrator and hospital director.
+- Jobs with its pages in their menu: Hospital director, IT administrator.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- A backup runs every night at a time that is a setting. A copy goes to a second place when one is given (`m40.server.secondBackupPlace`).
+- Backups are encrypted and checked.
+- A restore is approved by a second person and done apart from the working system first.
+- The pages show health, space, late backups and warnings. A service that hangs is restarted.
+- An incident is recorded, followed and closed.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -26,73 +34,58 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Operational telemetry explorer | `/workforce/reliability/operational-telemetry-explorer` | Metrics, traces, redacted logs, correlation, time range and access scope | Inspect failure trace |
 | Backup rules and status | `/workforce/reliability/posture` | filters, records, actions | Open record |
 
-## Main workflows
-
-- Life cycle: protected → monitored → incident → recovered → verified; independent restore evidence.
-- Monitor, respond, restore in isolation, reconcile and verify before reopening writes or external effects.
-- A restore is approved by a second person (fixed).
-- Never run `docker compose down -v` on the demo or live.
-- Cross-module journey led from here: Platform recovery.
-
 ## Settings
 
-Made from the settings register on 23 December 2026 (27 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+32 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `ack_minutes_sev1` | Minutes to acknowledge a SEV1 incident | `5` | Yes |
-| `ack_minutes_sev2` | Minutes to acknowledge a SEV2 incident | `15` | Yes |
-| `ack_minutes_sev3` | Minutes to acknowledge a SEV3 incident | `60` | Yes |
-| `ack_minutes_sev4` | Minutes to acknowledge a SEV4 incident | `240` | Yes |
-| `backlog_crit` | Backlog critical level (items) | `10000` | Yes |
-| `backlog_warn` | Backlog warning level (items) | `1000` | Yes |
-| `backup_full_interval_hours` | Hours between full backups | `24` | Yes |
-| `backup_night_minute` | Start of the nightly backup (minutes after midnight, 120 = 02:00) | `120` | Yes |
-| `backup_retention_days` | Days a full backup is kept | `30` | Yes |
-| `certificate_warn_days` | Days before the server certificate ends to start warning | `30` | Yes |
-| `disk_warn_free_pct` | Disk warning when less than this share is free (%) | `20` | Yes |
-| `error_rate_crit_pct` | Error rate critical level (%) | `5` | Yes |
-| `error_rate_warn_pct` | Error rate warning level (%) | `1` | Yes |
-| `handOffs.lateAfterMinutes` | Minutes before something waiting between two services is shown as late | `15` | Yes |
-| `latency_crit_ms` | Response time critical level (ms) | `2000` | Yes |
-| `latency_warn_ms` | Response time warning level (ms) | `800` | Yes |
-| `m40.backupPolicies` | Backup policies | none (entered by the hospital) | Yes |
-| `m40.server.memoryLimits` | Memory limit for each service (1 = on, 0 = off) | `0` | No |
-| `m40.server.restartHungPerHour` | Restarts an hour of a service that no longer answers (0 = never) | `3` | No |
-| `m40.server.secondBackupPlace` | Second place for the nightly backup | empty | No |
-| `nightly_backup_max_age_hours` | Hours without a new nightly backup set before a warning (0 = not used) | `30` | Yes |
-| `saturation_crit_pct` | Saturation critical level (%) | `95` | Yes |
-| `saturation_warn_pct` | Saturation warning level (%) | `80` | Yes |
-| `server_watch_enabled` | Warn the administrator when the server needs attention (1 = on, 0 = off) | `1` | Yes |
-| `signal_freshness_seconds` | Seconds a health signal stays current | `300` | Yes |
-| `speed_alarm_p95_ms` | Speed alarm: 95% of requests within (ms) over 5 minutes | `1000` | Yes |
-| `speed_alarm_repeat_minutes` | Speed alarm: minutes before the same alarm is sent again | `30` | Yes |
+| `ack_minutes_sev1` | Minutes to acknowledge a SEV1 incident | `5` | on a page |
+| `ack_minutes_sev2` | Minutes to acknowledge a SEV2 incident | `15` | on a page |
+| `ack_minutes_sev3` | Minutes to acknowledge a SEV3 incident | `60` | on a page |
+| `ack_minutes_sev4` | Minutes to acknowledge a SEV4 incident | `240` | on a page |
+| `backlog_crit` | Backlog critical level (items) | `10000` | on a page |
+| `backlog_warn` | Backlog warning level (items) | `1000` | on a page |
+| `backup_auto_enabled` | Automatic backups (1 = on, 0 = off) | `1` | on a page |
+| `backup_auto_verify` | Automatic checking of each backup (1 = on, 0 = off) | `1` | on a page |
+| `backup_full_interval_hours` | Hours between full backups | `24` | on a page |
+| `backup_night_minute` | Start of the nightly backup (minutes after midnight, 120 = 02:00) | `120` | on a page |
+| `backup_retention_days` | Days a full backup is kept | `30` | on a page |
+| `certificate_warn_days` | Days before the server certificate ends to start warning | `30` | on a page |
+| `disk_warn_free_pct` | Disk warning when less than this share is free (%) | `20` | on a page |
+| `error_rate_crit_pct` | Error rate critical level (%) | `5` | on a page |
+| `error_rate_warn_pct` | Error rate warning level (%) | `1` | on a page |
+| `failover_max_lag_kb` | Most data (KB) the standby may be behind and still take over | `1024` | on a page |
+| `failover_synchronous` | Confirm every save on both database servers (1 = on, 0 = off) | `1` | on a page |
+| `failover_takeover_seconds` | Seconds without contact before the standby database takes over | `30` | on a page |
+| `handOffs.lateAfterMinutes` | Minutes before something waiting between two services is shown as late | `15` | at installation |
+| `latency_crit_ms` | Response time critical level (ms) | `2000` | on a page |
+| `latency_warn_ms` | Response time warning level (ms) | `800` | on a page |
+| `m40.backupPolicies` | Backup policies | none (the hospital enters it) | on a page |
+| `m40.server.memoryLimits` | Memory limit for each service (1 = on, 0 = off) | `0` | at installation |
+| `m40.server.restartHungPerHour` | Restarts an hour of a service that no longer answers (0 = never) | `3` | at installation |
+| `m40.server.secondBackupPlace` | Second place for the nightly backup | empty | at installation |
+| `nightly_backup_max_age_hours` | Hours without a new nightly backup set before a warning (0 = not used) | `30` | on a page |
+| `saturation_crit_pct` | Saturation critical level (%) | `95` | on a page |
+| `saturation_warn_pct` | Saturation warning level (%) | `80` | on a page |
+| `server_watch_enabled` | Warn the administrator when the server needs attention (1 = on, 0 = off) | `1` | on a page |
+| `signal_freshness_seconds` | Seconds a health signal stays current | `300` | on a page |
+| `speed_alarm_p95_ms` | Speed alarm: 95% of requests within (ms) over 5 minutes | `1000` | on a page |
+| `speed_alarm_repeat_minutes` | Speed alarm: minutes before the same alarm is sent again | `30` | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| A backup verification or incident resolution by a second person | `workflowRules.reliability.backup_incident_second_person` | Off | hardcoded | Restore approval stays fixed. |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: reliability-core. Contract: 2 files, 56 operations.
+- Watches every service. Warnings go to notifications (M37).
+- Leads this path across modules: platform recovery.
 
-## Safety
+## Not built or not proven
 
-- Hazards this module helps control (architecture hazard register): Loss/corruption after recovery; Post-restore repeated external action.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: reliability-core. Contract: 2 files, 56 operations, 56 with a described answer.
-- Acceptance: 0 of 49 items in `registers/acceptance/modules/reliability-and-recovery.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- A restore drill on the target topology has not been done.
-
-## Open decisions for the owner
-
-None recorded.
+- Losing and restoring a whole server is rehearsed on GitHub with fictional data. It has not been done on a real spare machine.
+- Take-over by a second server, heavy load and 72 hours of work are not proven.
+- None of the 49 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

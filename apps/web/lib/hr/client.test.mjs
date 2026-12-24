@@ -1,3 +1,8 @@
+/**
+ * Weeks, worked hours and licences on the HR pages: a night shift counts once, an open one adds no hours, and pay is hidden until asked
+ * for.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {buildPath,hasActiveLicence,HIDDEN_AMOUNT,shiftHours,showMoney,shownAmount,uniqueShifts,weekDates} from "./client.ts";

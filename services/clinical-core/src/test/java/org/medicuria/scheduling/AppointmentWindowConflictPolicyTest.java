@@ -1,5 +1,6 @@
 package org.medicuria.scheduling;
 import java.time.*;
+/** When two time windows overlap; back-to-back windows do not. Plain program with a main method; needs no database. */
 public class AppointmentWindowConflictPolicyTest {
  static int n=0;static void yes(boolean v){if(!v)throw new AssertionError();n++;}static void no(boolean v){if(v)throw new AssertionError();n++;}
  static void deny(Runnable r){try{r.run();throw new AssertionError();}catch(IllegalArgumentException e){n++;}}

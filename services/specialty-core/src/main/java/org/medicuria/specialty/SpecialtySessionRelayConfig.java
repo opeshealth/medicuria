@@ -30,6 +30,7 @@ public class SpecialtySessionRelayConfig{
   try{long n=Long.parseLong(required(v));if(n>=1)return n;}catch(NumberFormatException e){/* refused below */}
   throw new IllegalStateException("m17_session_relay_settings_invalid");
  }
+ /** Reads the "cell:facility" pairs this relay serves; a malformed pair stops the start-up. */
  static List<SpecialtySessionRelay.Scope> scopes(String raw){
   List<SpecialtySessionRelay.Scope> out=new ArrayList<>();
   for(String part:required(raw).split(",",-1)){
@@ -40,6 +41,10 @@ public class SpecialtySessionRelayConfig{
   }
   return out;
  }
+ /**
+  * Builds the relay from the deployment settings. A missing value stops the start-up. Redirects are never followed, so the service token stays with the
+  * configured host.
+  */
  @Bean SpecialtySessionRelay specialtySessionRelay(SpecialtyStore store,JdbcTemplate jdbc,JsonMapper json,Clock clock,
    @Value("${medicuria.specialty.billing.base-url}")String baseUrl,@Value("${medicuria.specialty.billing.token-endpoint:}")String tokenEndpoint,
    @Value("${medicuria.specialty.billing.client-id:}")String clientId,@Value("${medicuria.specialty.billing.client-secret-file:}")String secretFile,
@@ -81,6 +86,7 @@ public class SpecialtySessionRelayConfig{
  }
  /** The payment question of a session (V111), with the same service identity. A person waits for the answer, so it is short. Not a hospital choice. */
  private static final Duration PATIENCE=Duration.ofSeconds(2);
+ /** Builds the question to billing "is this session paid?", with a short waiting time because a person is waiting for the answer. */
  @Bean SpecialtyPlannedSessions.Payment specialtySessionPayment(JsonMapper json,Clock clock,@Value("${medicuria.specialty.billing.base-url}")String baseUrl,@Value("${medicuria.specialty.billing.token-endpoint:}")String tokenEndpoint,
    @Value("${medicuria.specialty.billing.client-id:}")String clientId,@Value("${medicuria.specialty.billing.client-secret-file:}")String secretFile,@Value("${medicuria.specialty.billing.audience:}")String audience)throws java.io.IOException{
   String secret=Files.readString(Path.of(required(secretFile))).strip();

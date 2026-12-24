@@ -1,3 +1,5 @@
+# The history of registration reviews is chained by fingerprints and read only inside its own scope. Reads SQL and Java text only.
+# Needs no database, browser or running service.
 from pathlib import Path
 r=Path(__file__).resolve().parents[1]
 s=(r/'services/clinical-core/db/migration/V009__review_event_digest_contract_quarantine.sql').read_text()

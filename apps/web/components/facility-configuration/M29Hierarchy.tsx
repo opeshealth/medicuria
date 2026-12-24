@@ -1,4 +1,5 @@
 "use client";
+/** Entry of the hospital settings page (clinical area, module M29): reads the hierarchy once, handles sign-in and refusal, and opens SettingsArea. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {useCallback,useEffect,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

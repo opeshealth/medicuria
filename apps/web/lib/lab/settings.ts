@@ -36,6 +36,10 @@ export function labSettingProblems(kind:LabSettingKind,form:Record<string,string
  }
  return {missing,wrong:[...wrong]};
 }
+/**
+ * Builds the value of a laboratory setting from the form, or null when a field is missing or out of range. No value is proposed by the
+ * page.
+ */
 export function labSettingBody(kind:LabSettingKind,form:Record<string,string>):Record<string,unknown>|null{
  const v=(k:string)=>(form[k]??"").trim();
  const take=(keys:string[])=>keys.every(k=>v(k))?Object.fromEntries(keys.map(k=>[k,v(k)])):null;

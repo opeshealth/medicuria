@@ -51,6 +51,7 @@ export function parseLifecycleCommand(v){
  if(out.priorId&&out.priorId===out.observationId)return null;
  return Object.freeze({commandId:v.commandId.toLowerCase(),expectedRevision:v.expectedRevision,operation:v.operation,inputs:Object.freeze(out)});
 }
+/** Sends a later step of an observation to clinical-core. Needs observation.write, patient:view and the extra right of that step. */
 export async function writeLifecycleCommand(request,patientId,encounterId,options={}){
  if(!validUuid(patientId)||!validUuid(encounterId))return reject(400,"invalid_request");
  const env=options.env??process.env;

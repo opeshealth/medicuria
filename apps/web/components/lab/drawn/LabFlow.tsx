@@ -324,6 +324,7 @@ function PaymentLine({order}:{order:Row}){
   uncharged:["not charged yet","pas encore facturé"],denied:["your account may not see it","votre compte ne peut pas le voir"],failed:["could not be read","n’a pas pu être lu"]};
  return <W tone="b" icon={<Info aria-hidden="true"/>}>{say("Payment: ","Paiement : ")}{say(...words[state]!)}{say(". Urgent and STAT are never held for payment.",". Les urgences et les STAT ne sont jamais retenues pour paiement.")}</W>;
 }
+/** Step 1: accept the request, or return it to the doctor with a coded reason. */
 function Accept({order,problem}:P){
  const {lang,post}=useLab();const say=L(lang);const {toast,close}=useSteps();const people=useStaffNames();
  const [returning,setReturning]=useState(false),[why,setWhy]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");
@@ -344,6 +345,8 @@ function Accept({order,problem}:P){
    <Act onClick={()=>returning?void giveBack():setReturning(true)}><RefreshCw aria-hidden="true"/>{say("Return to doctor","Renvoyer au médecin")}</Act></div></>;
 }
 
+/** Step 2: collect the sample. At least two identity checks and the number read from the label are required, so the sample belongs to the patient in
+ * front of the collector. */
 function Collect({order,problem}:P){
  const {lang,t,post,confirm}=useLab();const say=L(lang);const {toast,close}=useSteps();const testNames=useTestNames();const patient=usePatientLabel(order.patientId);
  const waiting=rows(order.specimens).filter(x=>x.status==="AWAITING_COLLECTION");
@@ -396,6 +399,7 @@ function Collect({order,problem}:P){
    <Act primary onClick={submit}><Check aria-hidden="true"/>{say("Collected","Prélevé")}</Act></div></>;
 }
 
+/** Step 3: receive the sample at the bench, or reject it with a reason so that it is collected again. The label number must match. */
 function Receive({order,problem,direct=false}:P&{direct?:boolean}){
  const {lang,post,get}=useLab();const say=L(lang);const {toast,close}=useSteps();
  // A sample found clotted or too small on the bench can still be rejected, until one of its values is validated.
@@ -439,6 +443,7 @@ function useLines(order:Row,results:Row[],specimen:string){
   const mine=results.filter(r=>s(r.specimenId)===specimen&&s(r.testCode)===test&&s(r.analyteCode)===analyte);
   return {key:test+"|"+analyte,test,analyte,current:[...mine].reverse().find(r=>r.status==="ENTERED"||r.status==="VERIFIED")};}));
 }
+/** Step 4: enter the results of one received sample. A saved value is sent again only when it was changed here. */
 function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
  const {lang,t,post,get}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();
  // Several samples can be on the bench for one order: the values belong to the one chosen here.
@@ -518,6 +523,8 @@ function MarkCritical({r}:{r:Row}){
   <div className={f.acts}><Act primary off={why.trim().length<2} onClick={()=>void post("results/"+s(r.resultId)+"/critical",{reason:why.trim()}).then(ok=>{if(ok){setDone(true);announceLabResults();toast(say("Marked critical. The doctor is told.","Marqué critique. Le médecin est prévenu."));}})}><AlertTriangle aria-hidden="true"/>{say("Tell the doctor","Prévenir le médecin")}</Act>
    <Act onClick={()=>setOpen(false)}><X aria-hidden="true"/>{say("Cancel","Annuler")}</Act></div></>;
 }
+/** Step 5: validate results, or send them back to the bench. Results the reader may not validate (mineToCheck) and analyser values nobody accepted yet
+ * are left out. */
 function Validate({order,results,problem}:P){
  const {lang,post,get}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const staff=useCurrentStaff();const names=useStaffNames();
  const entered=results.filter(r=>r.status==="ENTERED");

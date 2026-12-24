@@ -1,3 +1,8 @@
+/**
+ * Readable addresses of the public catalogue, the printable forms and the document pages (list in public-page-routes.json).
+ * An old address with a code is redirected to its words, so saved links and printed addresses keep working.
+ * Presentation only: an address grants no right to what the page shows.
+ */
 import {canonicalRedirect} from "./workforce-routes.mjs";
 import routes from "./public-page-routes.json" with {type:"json"};
 export const publicPagePrefixes=Object.freeze({catalog:"/ui/catalog/",printables:"/ui/printables/",documents:"/documents/",portalDocuments:"/portal/documents/",boundPrintables:"/workforce/printables/"});

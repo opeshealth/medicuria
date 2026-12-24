@@ -1,3 +1,7 @@
+/**
+ * What a triage screen may show: nothing before sign-in is checked, only permitted steps, and locked again when the app is hidden.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {triageWorkspaceModel,TriageNativePrivacySession,triageReceiptEvidence,TriageTransportError}=require('../dist');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;

@@ -15,7 +15,7 @@ import org.medicuria.pharmacy.Domain.*;
  * A count snapshots expected on-hand per batch/location at start; counting is blind (expected and counted values are
  * not returned while COUNTING). The server computes variance = counted - expected. A difference needs a reason;
  * approval by a different person applies each variance only through an approved maker-checker movement and the
- * immutable ledger (reason COUNT_VARIANCE in the hospital's MOVEMENT_REASONS lists, never assumed).
+ * immutable ledger (reason COUNT_VARIANCE, or COUNT_GAIN / COUNT_LOSS, in the hospital's MOVEMENT_REASONS lists, never assumed).
  * Counselling is a waiting/done record; it records that advice was given and never feeds a dispensing decision.
  */
 @Service
@@ -35,6 +35,8 @@ public class CountsCounsellingService {
 
  private static final Pattern QTY_OR_ZERO=Pattern.compile("^[0-9]{1,14}([.][0-9]{1,4})?$");
  private static final String COUNT_REASON="COUNT_VARIANCE";
+ /** The reason of a count difference in the lists a hospital starts with (first-day setup); used when its list does not name COUNT_VARIANCE. */
+ private static final Map<String,String> COUNT_REASON_BY_TYPE=Map.of("ADJUST_IN","COUNT_GAIN","ADJUST_OUT","COUNT_LOSS");
  private final Db db;
  public CountsCounsellingService(Db db){this.db=db;}
 
@@ -84,7 +86,8 @@ public class CountsCounsellingService {
     id,a.cell(),a.facility(),product,label,a.id());
    for(Map<String,Object> r:snap)
     db.jdbc.update("INSERT INTO "+S+"stock_count_lines(count_id,cell_id,facility_id,batch_id,location_code,product_code,batch_no,expiry_date,unit,expected_on_hand) VALUES (?,?,?,?,?,?,?,?,?,?)",
-     id,a.cell(),a.facility(),Db.uuid(r.get("batchId")),r.get("locationCode"),r.get("productCode"),r.get("batchNo"),r.get("expiryDate"),r.get("unit"),r.get("onHand"));
+     id,a.cell(),a.facility(),Db.uuid(r.get("batchId")),r.get("locationCode"),r.get("productCode"),r.get("batchNo"),
+     java.time.LocalDate.parse(r.get("expiryDate").toString()),r.get("unit"),new BigDecimal(r.get("onHand").toString())); // rows() gives dates and numbers as text; the columns do not take text
    db.audit(a,key,"COUNT",id,"STARTED",null,"COUNTING",m("scope",label,"lines",snap.size()));
    return new Reply(201,m("countId",id,"status","COUNTING","lines",snap.size()));
   });
@@ -195,13 +198,17 @@ public class CountsCounsellingService {
    String to=b.approve()?"APPROVED":"REJECTED";
    List<Map<String,Object>> diffs=db.rows("SELECT batch_id,location_code,unit,variance FROM "+S+"stock_count_lines WHERE count_id=? AND variance<>0 ORDER BY batch_id,location_code",id);
    Map<String,UUID> movementConfigs=new HashMap<>();
+   Map<String,String> movementReasons=new HashMap<>();
    if(b.approve()){
     // Validate every correction BEFORE any state change: configured reason, and enough unreserved stock for a downward variance.
     for(Map<String,Object> d:diffs){
      String type=new BigDecimal(d.get("variance").toString()).signum()>0?"ADJUST_IN":"ADJUST_OUT";
      UUID cfg=movementConfigs.computeIfAbsent(type,t->Db.uuid(db.activeConfig("MOVEMENT_REASONS",t,"movement_reasons_not_configured").get("configId")));
      Object codes=db.map(db.rows("SELECT body FROM "+S+"governed_config_versions WHERE config_id=?",cfg).getFirst().get("body")).get("codes");
-     if(!(codes instanceof List<?> l)||!l.contains(COUNT_REASON))throw new Violation("reason_not_configured");
+     if(!(codes instanceof List<?> l))throw new Violation("reason_not_configured");
+     String reason=l.contains(COUNT_REASON)?COUNT_REASON:COUNT_REASON_BY_TYPE.get(type);
+     if(!l.contains(reason))throw new Violation("reason_not_configured"); // always a reason of the hospital's own list, never an assumed one
+     movementReasons.put(type,reason);
      BigDecimal v=new BigDecimal(d.get("variance").toString());
      if(v.signum()<0){
       Map<String,Object> bal=db.one("SELECT on_hand,reserved FROM "+S+"stock_balances WHERE batch_id=? AND location_code=? FOR UPDATE",Db.uuid(d.get("batchId")),d.get("locationCode"));
@@ -218,7 +225,7 @@ public class CountsCounsellingService {
     UUID batch=Db.uuid(d.get("batchId"));String loc=(String)d.get("locationCode");
     UUID mv=UUID.randomUUID();
     db.jdbc.update("INSERT INTO "+S+"movement_requests(movement_id,cell_id,facility_id,movement_type,batch_id,location_code,quantity,source_ref,reason_code,reason_config_id,status,proposed_by) VALUES (?,?,?,?,?,?,?,?,?,?,'PROPOSED',?)",
-     mv,a.cell(),a.facility(),type,batch,loc,v.abs(),"COUNT "+id.toString().substring(0,8).toUpperCase(Locale.ROOT),COUNT_REASON,movementConfigs.get(type),starter);
+     mv,a.cell(),a.facility(),type,batch,loc,v.abs(),"COUNT "+id.toString().substring(0,8).toUpperCase(Locale.ROOT),movementReasons.get(type),movementConfigs.get(type),starter);
     db.jdbc.update("UPDATE "+S+"movement_requests SET status='APPROVED',decided_by=?,decided_at=?,row_version=row_version+1 WHERE movement_id=?",a.id(),db.ts(db.now()),mv);
     db.jdbc.update("INSERT INTO "+S+"stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,movement_id,actor_id) VALUES (?,?,?,?,?,?,?,0,?,?)",
      UUID.randomUUID(),a.cell(),a.facility(),batch,loc,type,type.equals("ADJUST_OUT")?v:v,mv,a.id());

@@ -3,6 +3,10 @@ package org.medicuria.security;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * A patient is readable only with the permission and inside the caller's hospital, facility and patient scope. Plain
+ * program with a main method; needs no database.
+ */
 public class PatientScopePolicyTest {
     private static int passed = 0;
     private static void check(boolean result, String label) {

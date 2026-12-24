@@ -1,3 +1,5 @@
+// The encrypted staff session cookie of the clinical routes. Its token never reaches the browser.
+// Types only: the code and the reasons are in clinical-session.mjs; a change there is made here too.
 export const STAFF_COOKIE:string;
 export interface VerifiedStaffClaims{
  issuer:"MEDICURIA_OIDC_VERIFIED_V1";

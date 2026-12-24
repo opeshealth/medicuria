@@ -22,6 +22,7 @@ public final class PatientIdentityProofService {
  /** Compares a presented identifier with the stored, encrypted ones. Returns the matching attribute id, or null when none matches. */
  public interface IdentifierCheck { UUID match(TrustedAccessContext a,UUID patient,String code,String value,Instant now); }
  public static final IdentifierCheck NO_IDENTIFIERS=(a,p,c,v,n)->{throw new Refused("identifier_check_unavailable");};
+ /** Checks a presented identifier against the patient's sealed attributes. Answers the attribute id, or null when nothing matches. */
  public static IdentifierCheck attributes(java.util.function.Function<TrustedAccessContext,PatientAttributeService> services){
   return (a,patient,code,value,now)->{
    for(Map<String,Object> m:services.apply(a).list(a,patient,now))
@@ -40,6 +41,11 @@ public final class PatientIdentityProofService {
  private static Refused no(String c){return new Refused(c);}
  static String plain(String v){return v==null?"":Normalizer.normalize(v,Normalizer.Form.NFKC).strip().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT);}
 
+ /**
+  * Issues one signed proof for one purpose, after checking the evidence against the record.
+  * Refuses a merged or deceased patient, evidence the hospital does not accept, and a proof by the registrar alone when the hospital forbids it.
+  * Writes the proof, its event and the outbox row in one transaction. A retry signs the stored proof again, unless it expired or was revoked.
+  */
  public Issued issue(TrustedAccessContext a,UUID command,UUID patient,String purpose,Evidence e,Instant clock){
   need(a,ISSUE);
   if(signer==null)throw no("proof_issuer_not_configured");
@@ -106,6 +112,7 @@ public final class PatientIdentityProofService {
   if(n>0)db.outbox(c,a,patient,revision,"patient.identity.proofs_revoked",command);
   return n;
  }
+ /** The proof's content as JSON. The scheduling service reads these names, so they are a contract. */
  private static String payload(TrustedAccessContext a,Proof p,int intakeMinutes){
   StringBuilder b=new StringBuilder("{\"v\":1");
   Map<String,Object> m=new LinkedHashMap<>();

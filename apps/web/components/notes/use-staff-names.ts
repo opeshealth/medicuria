@@ -1,4 +1,5 @@
 "use client";
+/** Names of the hospital's practitioners, for every screen that shows who did something. Read only. */
 import {useEffect,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {mayRead} from "../../lib/app-shell/viewer-access";

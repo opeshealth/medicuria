@@ -93,6 +93,7 @@ const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],ad
 
 // quick: setting stock_show_batch_quick_actions ("Use first" and "Dispose" on batch rows), shown as shipped.
 type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;createReq:(r:Row)=>void;busy:boolean;quick?:boolean};
+/** The cells of one row on each page. */
 function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNode[]{
  const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}><Eye aria-hidden="true"/>{w.open}</Link>;
  const item=<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}{str(r.venClass)&&<small className={css.sub}>{w.ven(str(r.venClass))}</small>}</span>;
@@ -116,6 +117,7 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
  }
 }
 
+/** The stock pages with live lists: items, batches and expiry, counts, movements, reorder. */
 export function StockLivePage({page}:{page:LivePage}){
  const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";const w=W[lang];
  const spec=STOCK_SPEC[page][lang];const existing=STOCK_EXISTING[page];
@@ -238,6 +240,7 @@ function FreezePanel({lang,hideIdle=false}:{lang:Lang;hideIdle?:boolean}){
     <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={busy||reason.trim().length<5} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes",{method:"POST",body:{reason:reason.trim(),commandId:uuidV4()}});})}><Snowflake aria-hidden="true"/>{L.start}</button></div></>}
  </section>;
 }
+/** Which items are due for a count, by value and importance. */
 function CountPlanPanel({lang}:{lang:Lang}){
  const fr=lang==="fr";
  const L=fr?{title:"Plan d’inventaire tournant (ABC/VEN)",item:"Article",ven:"VEN",abc:"ABC",bin:"Emplacement par défaut",last:"Dernier comptage",never:"Jamais compté",due:"À planifier"}:{title:"Cycle count plan (ABC/VEN)",item:"Item",ven:"VEN",abc:"ABC",bin:"Default bin",last:"Last counted",never:"Never counted",due:"To plan"};

@@ -19,6 +19,8 @@ flowchart TD
 
 ## Steps
 
+These pages are not in the side menu. Open them from "All my pages" in the account menu. The ward manager may read them; nurses and doctors write.
+
 1. **Antenatal care**, `/workforce/wards/maternity?view=anc`: register the pregnancy, then record each visit.
 2. **Labour ward**, `/workforce/wards/maternity?view=labour`: start the labour and record the readings. They draw the labour chart.
 3. A caesarean: ask for it on the labour page. The doctor and theatre see the request. Call theatre by telephone too.

@@ -1,3 +1,7 @@
+/**
+ * The screens for connections to other systems: protected routes, dangerous steps confirmed, no made-up records.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import org.medicuria.security.*;import java.sql.*;import java.lang.reflect.*;import java.time.*;import java.util.*;
+/**
+ * Reading an appointment's status: access is checked before the database is touched, and an unknown state is refused.
+ * Plain program with a main method; the database connection is a fake.
+ */
 public final class AppointmentStatusReadServiceTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  static Object zero(Class<?> t){if(t==boolean.class)return false;if(t==int.class)return 0;if(t==long.class)return 0L;return null;}

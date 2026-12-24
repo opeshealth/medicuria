@@ -1,3 +1,8 @@
+/**
+ * The switches of the gated clinical modules: which are on by default, which need both settings, and that each route checks its switch
+ * first.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

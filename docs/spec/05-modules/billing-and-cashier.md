@@ -1,20 +1,33 @@
 # Billing and cashier
 
-**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Prices are entered by the hospital. How the work goes, step by step: [workflow page](../../workflows/14-cashier-billing-and-insurance.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/14-cashier-billing-and-insurance.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Captures charges, issues invoices, takes payments at the cash desk, handles refunds and reconciles the ledger.
+Captures charges, issues invoices, takes payments at the cash desk, handles refunds and keeps the ledger.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Billing officer, Cashier, Finance manager.
-- Users named in the source architecture: Cashier; billing officer; finance approver.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Cashiers, billing officers and the finance manager. The hospital director decides refunds, discounts, credit and exemptions.
+- Jobs with its pages in their menu: Billing officer, Cashier, Finance manager, Hospital director, IT administrator, Insurance officer, Laboratory manager, Medical director, Medical records officer, Statistician.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Charges are made from the work of the other modules. A medicine is charged once, when the prescription reaches the pharmacy.
+- The cashier takes cash, mobile money, card or bank payment and gives a receipt. One transaction number belongs to one receipt.
+- **Outpatients pay before the service:** consultation, laboratory test, scan, medicine, planned operation, transfusion and planned trip. Admitted, emergency and urgent patients never wait. A newborn of an admitted mother does not wait either. A written reason can let a patient through; it is recorded.
+- If billing does not answer, the service goes on and this is recorded.
+- **The hospital director decides refunds, discounts, credit and exemptions** (owner, 24 December 2026). Nobody decides their own request. The administrator can take this right away on Roles and permissions; a later release does not give it back.
+- An insurer's share must be the agreed one (`insurer_share_follows_agreement`, on).
+- The cashier closes the day by payment way. A second person for the count is a setting (`shift_close_second_person`, off).
+- Payments and ledger entries are only ever added to. A correction is a reversal or a credit note.
+- The ledger gives SYSCOHADA statements.
+- Printed here: invoice; payment receipt.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -27,148 +40,120 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Cashier shift reconciliation | `/workforce/billing/cashier-shift-reconciliation` | Opening balance, tenders, receipts, counted cash, variance and approver | Close reconciled shift |
 | Prices and billing setup | `/workforce/billing/prices-and-billing-setup` | currencies, charge codes, tariff prices, tax rates, payment types, print templates | Propose a change |
 
-## Main workflows
-
-- Life cycle: calculated → posted → invoiced → settled; refund/reversal/dispute branches; balanced ledger.
-- Post charges, issue invoice, take payment and reconcile; refunds and reversals retain lineage and authorization.
-- Routine patients pay before the consultation when the hospital's payment rule is on; emergency patients never wait.
-- Payments and posted ledger entries are only ever added to; a correction is a reversal or credit note.
-- Currency at Padre Pio Hospital is XAF with no decimals; the currency is a setting.
-- Cross-module journey led from here: Patient payment.
-- Printed output owned here: invoice; payment receipt.
+Other pages in the menus: Price list, Reports, Check a document, Approvals, Ledger, Expenses, Bank reconciliation.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (83 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+88 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `account_close_requires_deposits_settled` | Refuse to close a patient account while a deposit still holds money (1 = yes, 0 = no) | `1` | Yes |
-| `automatic_charges_go_to_cashier` | Charges captured automatically at the approved price are on the cashier desk at once (1 = yes, 0 = no: a person posts them first) | `1` | Yes |
-| `bank_charges_account` | Ledger account number that takes bank and mobile-money fees on a transfer | `631` | Yes |
-| `bed_day_census_hour` | Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge | `0` | Yes |
-| `bed_day_minimum_one` | Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no) | `1` | Yes |
-| `billable_ward_round_types` | Ward round types that are charged as a visit | `["PHYSICIAN_ROUND"]` | Yes |
-| `billing.eventReceiverHosts` | Computers that may receive billing events (host names, comma separated) | empty | No |
-| `cash_bank_account_prefixes` | Ledger account prefixes counted as cash and bank | `[{"code": "52", "en": "Banks", "fr": "Banques"}, {"code":...` | Yes |
-| `cash_denominations` | Notes and coins counted at the cash desk, in the smallest currency unit | none (entered by the hospital) | Yes |
-| `cashier_collects_own_posted_charges` | A cashier may collect a bill holding a charge they posted themselves (1 = yes, 0 = no: another person collects it) | `1` | Yes |
-| `cashier_collects_posted_charges` | The cashier collects posted charges at once, without waiting for billing to issue the invoice (1 = yes, 0 = no) | `1` | Yes |
-| `charge_capture_idle_max_seconds` | Longest wait, in seconds, between charge capture runs when nothing new was recorded | `60` | Yes |
-| `charge_capture_interval_seconds` | Seconds between charge capture runs while new services are being recorded | `10` | Yes |
-| `charge_capture_overlap_minutes` | Minutes of earlier activity re-read by each charge capture run, so a service recorded late is still billed | `15` | Yes |
-| `charge_capture_unpriced_retry_minutes` | Minutes before a service that could not be priced is tried again | `5` | Yes |
-| `charge_reversal_needs_second_person` | Reversing a charge waits for a second person (1 = yes, 0 = no) | `0` | Yes |
-| `claim_refused_part_written_off` | The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it) | `0` | Yes |
-| `consultation_fee_charge_point` | Where the consultation fee is charged: at triage arrival or when reception confirms identity | `TRIAGE` | Yes |
-| `consultation_fee_worklist_hours` | Hours of patient arrivals shown on the cashier's consultation fee list | `24` | Yes |
-| `coverage_ask_limit_and_end_date` | Ask for a limit and an end date when credit or exemption is requested at the cashier desk (1 = yes, 0 = no) | `0` | Yes |
-| `coverage_default_days` | Days a credit or exemption asked at the cashier desk stays valid when no end date is asked | `30` | Yes |
-| `credit_note_needs_second_person` | A credit note waits for a second person (1 = yes, 0 = no) | `0` | Yes |
-| `currency_display_names` | Name shown for each currency code on screens and printouts | `[{"code": "XAF", "en": "FCFA", "fr": "FCFA"}, {"code": "X...` | Yes |
-| `director_account_second_person` | An entry of the director's own account waits for a second person's confirmation (1 = yes, 0 = no) | `0` | Yes |
-| `director_announcement_audiences` | Audiences an announcement to staff can be sent to | `[{"code": "ALL_STAFF", "en": "All staff", "fr": "Tout le ...` | Yes |
-| `director_fee_delivery` | Price-list charge code shown as the delivery fee | `[]` | Yes |
-| `director_fee_general_consultation` | Price-list charge code shown as the general consultation fee | `[]` | Yes |
-| `director_fee_specialist_consultation` | Price-list charge code shown as the specialist consultation fee | `[]` | Yes |
-| `director_info_request_days` | Days the requester has to answer the director's request for more information | `3` | Yes |
-| `discharge_accepts_unverified_transfer` | A transfer or mobile payment recorded by the cashier ends the wait at discharge before a second person has checked it (1 = yes, 0 = no) | `1` | Yes |
-| `discharge_night_release` | At night the ward may let an unpaid patient leave, with a written reason; the debt stays owed (1 = yes, 0 = no) | `1` | Yes |
-| `discharge_night_release_from_hour` | From this hour the ward may let an unpaid patient leave, with a written reason (facility time; the same hour in both settings = never) | `20` | Yes |
-| `discharge_night_release_until_hour` | Until this hour the ward may let an unpaid patient leave, with a written reason (facility time) | `7` | Yes |
-| `discharge_release_jobs` | Jobs that may let a patient who cannot pay leave | `["JOB_HOSPITAL_DIRECTOR", "JOB_FINANCE_MANAGER"]` | Yes |
-| `discharge_waits_for_unpriced_services` | The bed of a patient who leaves waits while services of the stay have no price yet (1 = yes, 0 = no) | `1` | Yes |
-| `discount_reasons` | Reasons offered for a discount | `["SOCIAL_CASE", "HOSPITAL_STAFF", "BILLING_ERROR", "OTHER"]` | Yes |
-| `emar_dose_billing` | Charge each medicine dose given on the ward (eMAR) (1 = yes, 0 = no: medicines are charged at pharmacy dispense) | `0` | Yes |
-| `expense_allow_custom_vat` | Allow a supplier bill to carry its own VAT (1 = yes, 0 = no) | `1` | Yes |
-| `expense_cashier_can_list` | Supplier bills a cashier can see: all, only their own, or none | `ALL` | Yes |
-| `expense_vat_rate_bp` | VAT rate of supplier bills, in hundredths of a percent (1925 = 19.25%) | `1925` | Yes |
-| `finance_lists_night_releases` | Finance and billing see the list of patients who left unpaid at night (1 = yes, 0 = no) | `1` | Yes |
-| `finance_manager_may_change_settings` | The finance manager may change the billing settings (Change settings) (1 = yes, 0 = no) | `1` | Yes |
-| `finance_manager_may_create_bill` | The finance manager may record a supplier bill (New bill) (1 = yes, 0 = no) | `1` | Yes |
-| `finance_manager_may_propose_price` | The finance manager may propose a new price-list or billing setup entry (Propose new) (1 = yes, 0 = no) | `1` | Yes |
-| `finance_manager_may_reconcile` | The finance manager may start and close a bank reconciliation (1 = yes, 0 = no) | `1` | Yes |
-| `insurance_checked_clears_queue` | A patient whose insurance card reception checked joins the queue without paying first (1 = yes, 0 = no) | `1` | Yes |
-| `insurance_code_systems` | Code systems offered for an insurer's rule | `["ICD_10", "TARIFF", "NONE"]` | Yes |
-| `insurance_not_connected_note` | The insurance pages say that the system is not connected to insurers (1 = yes, 0 = no) | `1` | Yes |
-| `invoice_cancellation_needs_request` | Cancelling an invoice is a request that a second person decides (1 = yes, 0 = no) | `0` | Yes |
-| `ledger_show_official_layout` | Ledger statements also show the official SYSCOHADA lines and the VAT position (1 = yes, 0 = no) | `1` | Yes |
-| `m19.charge-codes` | Charge codes | none (entered by the hospital) | Yes |
-| `m19.clearancePolicy.acceptCredit` | Accept approved credit as clearance | On | Yes |
-| `m19.clearancePolicy.acceptExemption` | Accept an approved exemption as clearance | On | Yes |
-| `m19.clearancePolicy.acceptInsurance` | Accept insurance cover as clearance | On | Yes |
-| `m19.clearancePolicy.creditCurrency` | Currency of the credit limit | none (entered by the hospital) | Yes |
-| `m19.clearancePolicy.maxCoverageDays` | Longest validity of a cover decision (days) | `366` | Yes |
-| `m19.clearancePolicy.maxCreditMinor` | Credit limit per decision (minor units) | none (entered by the hospital) | Yes |
-| `m19.clearancePolicy.routineCheck` | Check payment clearance before a routine triage call | On | Yes |
-| `m19.currencies` | Billing currencies | none (entered by the hospital) | Yes |
-| `m19.ledger-accounts` | Ledger accounts | none (entered by the hospital) | Yes |
-| `m19.printTemplates` | Billing document identity and wording | none (entered by the hospital) | Yes |
-| `m19.system-accounts` | System accounts | none (entered by the hospital) | Yes |
-| `m19.tariff-prices` | Tariffs and prices | none (entered by the hospital) | Yes |
-| `m19.tax-rates` | Tax rates | none (entered by the hospital) | Yes |
-| `m19.tender-types` | Payment methods | none (entered by the hospital) | Yes |
-| `medicine_charged_when_prepared` | When a medicine is on the bill (2 = when the prescription reaches the pharmacy, 1 = when the pharmacy has prepared it, 0 = when it is handed over) | `2` | Yes |
-| `missing_consultation_fee_holds_patient` | A routine patient waits when the hospital has set no consultation fee (1 = yes, 0 = no: the patient goes on without paying) | `0` | Yes |
-| `money_transfer_needs_second_person` | Moving money between accounts waits for a second person (1 = yes, 0 = no) | `0` | Yes |
-| `patient_name_refresh_minutes` | Minutes before a patient name shown on the cashier work lists is read again from registration | `15` | Yes |
-| `payer_share_needs_second_person` | A payer's share typed on the invoice waits for a second person (1 = yes, 0 = no) | `0` | Yes |
-| `print_a5_documents` | Billing documents printed on A5 | `["DOC_M19_06", "DOC_M19_08", "DOC_M19_15", "DOC_M19_21", ...` | Yes |
-| `print_receipt_paper_documents` | Billing documents printed on the 80 mm receipt roll | `["P11", "DOC_M19_05", "DOC_M19_10"]` | Yes |
-| `procedures_wait_for_payment` | A planned procedure waits until the patient has paid (1 = yes, 0 = no) | `1` | Yes |
-| `reconciliation_statement_at_start` | Ask for the statement balance when a reconciliation is started (1 = yes, 0 = when it is closed) | `0` | Yes |
-| `reports_show_print_shortcuts` | Reports shows a button for every document that is printed from a record (1 = yes, 0 = no) | `0` | Yes |
-| `shift_close_second_person` | Another person than the cashier counts and closes the shift (1 = yes, 0 = no: the cashier may close the own shift) | `0` | Yes |
-| `shift_show_move_money` | Show Move money on My shift as well as in the ledger (1 = yes, 0 = no) | `0` | Yes |
-| `statistics_ageing_days` | Upper limits, in days since issue, of the age bands of what is still owed | `[30, 60, 90]` | Yes |
-| `statistics_payer_categories` | Statistics category of each third-party payer | `[]` | Yes |
-| `stock_requests_menu` | Stock requests in the cashier, billing and finance menu | `HIDDEN` | Yes |
-| `syscohada_balance_sheet_lines` | SYSCOHADA balance sheet lines and their account prefixes | `["AD", "AI", "AQ", "BA", "BB", "BH", "BI", "BJ", "BQ", "B...` | Yes |
-| `syscohada_income_statement_lines` | SYSCOHADA income statement lines and their account prefixes | `["TA", "RA", "TB", "TC", "TD", "TG", "TF", "TH", "RC", "R...` | Yes |
-| `tariff_basis_reference_required` | A new price list item asks for the approved tariff reference (1 = yes, 0 = no) | `0` | Yes |
-| `transfusions_wait_for_payment` | Blood leaves the blood bank once the patient has paid (1 = yes, 0 = no) | `1` | Yes |
-| `trips_wait_for_payment` | A planned ambulance trip leaves once the patient has paid (1 = yes, 0 = no) | `1` | Yes |
+| `account_close_requires_deposits_settled` | Refuse to close a patient account while a deposit still holds money (1 = yes, 0 = no) | `1` | on a page |
+| `automatic_charges_go_to_cashier` | Charges captured automatically at the approved price are on the cashier desk at once (1 = yes, 0 = no: a person posts them first) | `1` | on a page |
+| `bank_charges_account` | Ledger account number that takes bank and mobile-money fees on a transfer | `631` | on a page |
+| `bed_day_census_hour` | Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge | `0` | on a page |
+| `bed_day_minimum_one` | Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no) | `1` | on a page |
+| `billable_ward_round_types` | Ward round types that are charged as a visit | `["PHYSICIAN_ROUND"]` | on a page |
+| `billing.eventReceiverHosts` | Computers that may receive billing events (host names, comma separated) | empty | at installation |
+| `cash_bank_account_prefixes` | Ledger account prefixes counted as cash and bank | `[{"code": "52", "en": "Banks", "fr": "Banques"}, {"code":...` | on a page |
+| `cash_denominations` | Notes and coins counted at the cash desk, in the smallest currency unit | none (the hospital enters it) | on a page |
+| `cashier_collects_own_posted_charges` | A cashier may collect a bill holding a charge they posted themselves (1 = yes, 0 = no: another person collects it) | `1` | on a page |
+| `cashier_collects_posted_charges` | The cashier collects posted charges at once, without waiting for billing to issue the invoice (1 = yes, 0 = no) | `1` | on a page |
+| `charge_capture_idle_max_seconds` | Longest wait, in seconds, between charge capture runs when nothing new was recorded | `60` | on a page |
+| `charge_capture_interval_seconds` | Seconds between charge capture runs while new services are being recorded | `10` | on a page |
+| `charge_capture_overlap_minutes` | Minutes of earlier activity re-read by each charge capture run, so a service recorded late is still billed | `15` | on a page |
+| `charge_capture_unpriced_retry_minutes` | Minutes before a service that could not be priced is tried again | `5` | on a page |
+| `charge_reversal_needs_second_person` | Reversing a charge waits for a second person (1 = yes, 0 = no) | `0` | on a page |
+| `claim_refused_part_written_off` | The part of a claim the insurer does not pay is written off with a credit note (1 = yes, 0 = no: the patient owes it) | `0` | on a page |
+| `consultation_fee_charge_point` | Where the consultation fee is charged: at triage arrival or when reception confirms identity | `TRIAGE` | on a page |
+| `consultation_fee_worklist_hours` | Hours of patient arrivals shown on the cashier's consultation fee list | `24` | on a page |
+| `coverage_ask_limit_and_end_date` | Ask for a limit and an end date when credit or exemption is requested at the cashier desk (1 = yes, 0 = no) | `0` | on a page |
+| `coverage_default_days` | Days a credit or exemption asked at the cashier desk stays valid when no end date is asked | `30` | on a page |
+| `credit_note_needs_second_person` | A credit note waits for a second person (1 = yes, 0 = no) | `0` | on a page |
+| `currency_display_names` | Name shown for each currency code on screens and printouts | `[{"code": "XAF", "en": "FCFA", "fr": "FCFA"}, {"code": "X...` | on a page |
+| `director_account_second_person` | An entry of the director's own account waits for a second person's confirmation (1 = yes, 0 = no) | `0` | on a page |
+| `director_announcement_audiences` | Audiences an announcement to staff can be sent to | `[{"code": "ALL_STAFF", "en": "All staff", "fr": "Tout le ...` | on a page |
+| `director_fee_delivery` | Price-list charge code shown as the delivery fee | `[]` | on a page |
+| `director_fee_general_consultation` | Price-list charge code shown as the general consultation fee | `[]` | on a page |
+| `director_fee_specialist_consultation` | Price-list charge code shown as the specialist consultation fee | `[]` | on a page |
+| `director_info_request_days` | Days the requester has to answer the director's request for more information | `3` | on a page |
+| `discharge_accepts_unverified_transfer` | A transfer or mobile payment recorded by the cashier ends the wait at discharge before a second person has checked it (1 = yes, 0 = no) | `1` | on a page |
+| `discharge_night_release` | At night the ward may let an unpaid patient leave, with a written reason; the debt stays owed (1 = yes, 0 = no) | `1` | on a page |
+| `discharge_night_release_from_hour` | From this hour the ward may let an unpaid patient leave, with a written reason (facility time; the same hour in both settings = never) | `20` | on a page |
+| `discharge_night_release_until_hour` | Until this hour the ward may let an unpaid patient leave, with a written reason (facility time) | `7` | on a page |
+| `discharge_release_jobs` | Jobs that may let a patient who cannot pay leave | `["JOB_HOSPITAL_DIRECTOR", "JOB_FINANCE_MANAGER"]` | on a page |
+| `discharge_waits_for_unpriced_services` | The bed of a patient who leaves waits while services of the stay have no price yet (1 = yes, 0 = no) | `1` | on a page |
+| `discount_reasons` | Reasons offered for a discount | `["SOCIAL_CASE", "HOSPITAL_STAFF", "BILLING_ERROR", "OTHER"]` | on a page |
+| `emar_dose_billing` | Charge each medicine dose given on the ward (eMAR) (1 = yes, 0 = no: medicines are charged at pharmacy dispense) | `0` | on a page |
+| `expense_accrual_on_approve` | Recognise a supplier bill in the books when it is approved, not only when paid (1 = yes, 0 = no) | `1` | on a page |
+| `expense_allow_custom_vat` | Allow a supplier bill to carry its own VAT (1 = yes, 0 = no) | `1` | on a page |
+| `expense_cashier_can_list` | Supplier bills a cashier can see: all, only their own, or none | `ALL` | on a page |
+| `expense_vat_rate_bp` | VAT rate of supplier bills, in hundredths of a percent (1925 = 19.25%) | `1925` | on a page |
+| `finance_lists_night_releases` | Finance and billing see the list of patients who left unpaid at night (1 = yes, 0 = no) | `1` | on a page |
+| `finance_manager_may_change_settings` | The finance manager may change the billing settings (Change settings) (1 = yes, 0 = no) | `1` | on a page |
+| `finance_manager_may_create_bill` | The finance manager may record a supplier bill (New bill) (1 = yes, 0 = no) | `1` | on a page |
+| `finance_manager_may_propose_price` | The finance manager may propose a new price-list or billing setup entry (Propose new) (1 = yes, 0 = no) | `1` | on a page |
+| `finance_manager_may_reconcile` | The finance manager may start and close a bank reconciliation (1 = yes, 0 = no) | `1` | on a page |
+| `insurance_checked_clears_queue` | A patient whose insurance card reception checked joins the queue without paying first (1 = yes, 0 = no) | `1` | on a page |
+| `insurance_code_systems` | Code systems offered for an insurer's rule | `["ICD_10", "TARIFF", "NONE"]` | on a page |
+| `insurance_not_connected_note` | The insurance pages say that the system is not connected to insurers (1 = yes, 0 = no) | `1` | on a page |
+| `insurer_share_follows_agreement` | An insurer's share must be the one agreed with the insurer; another one needs a written reason and the right to approve credit (1 = yes, 0 = no) | `1` | on a page |
+| `invoice_cancellation_needs_request` | Cancelling an invoice is a request that a second person decides (1 = yes, 0 = no) | `0` | on a page |
+| `ledger_show_official_layout` | Ledger statements also show the official SYSCOHADA lines and the VAT position (1 = yes, 0 = no) | `1` | on a page |
+| `m19.charge-codes` | Charge codes | none (the hospital enters it) | on a page |
+| `m19.clearancePolicy.acceptCredit` | Accept approved credit as clearance | on | on a page |
+| `m19.clearancePolicy.acceptExemption` | Accept an approved exemption as clearance | on | on a page |
+| `m19.clearancePolicy.acceptInsurance` | Accept insurance cover as clearance | on | on a page |
+| `m19.clearancePolicy.creditCurrency` | Currency of the credit limit | none (the hospital enters it) | on a page |
+| `m19.clearancePolicy.maxCoverageDays` | Longest validity of a cover decision (days) | `366` | on a page |
+| `m19.clearancePolicy.maxCreditMinor` | Credit limit per decision (minor units) | none (the hospital enters it) | on a page |
+| `m19.clearancePolicy.routineCheck` | Check payment clearance before a routine triage call | on | on a page |
+| `m19.currencies` | Billing currencies | none (the hospital enters it) | on a page |
+| `m19.ledger-accounts` | Ledger accounts | none (the hospital enters it) | on a page |
+| `m19.printTemplates` | Billing document identity and wording | none (the hospital enters it) | on a page |
+| `m19.system-accounts` | System accounts | none (the hospital enters it) | on a page |
+| `m19.tariff-prices` | Tariffs and prices | none (the hospital enters it) | on a page |
+| `m19.tax-rates` | Tax rates | none (the hospital enters it) | on a page |
+| `m19.tender-types` | Payment methods | none (the hospital enters it) | on a page |
+| `medicine_charged_when_prepared` | When a medicine is on the bill (2 = when the prescription reaches the pharmacy, 1 = when the pharmacy has prepared it, 0 = when it is handed over) | `2` | on a page |
+| `missing_consultation_fee_holds_patient` | A routine patient waits when the hospital has set no consultation fee (1 = yes, 0 = no: the patient goes on without paying) | `0` | on a page |
+| `money_transfer_needs_second_person` | Moving money between accounts waits for a second person (1 = yes, 0 = no) | `0` | on a page |
+| `patient_name_refresh_minutes` | Minutes before a patient name shown on the cashier work lists is read again from registration | `15` | on a page |
+| `payer_share_needs_second_person` | A payer's share typed on the invoice waits for a second person (1 = yes, 0 = no) | `0` | on a page |
+| `print_a5_documents` | Billing documents printed on A5 | `["DOC_M19_06", "DOC_M19_08", "DOC_M19_15", "DOC_M19_21", ...` | on a page |
+| `print_receipt_paper_documents` | Billing documents printed on the 80 mm receipt roll | `["P11", "DOC_M19_05", "DOC_M19_10"]` | on a page |
+| `procedures_wait_for_payment` | A planned procedure waits until the patient has paid (1 = yes, 0 = no) | `1` | on a page |
+| `reconciliation_statement_at_start` | Ask for the statement balance when a reconciliation is started (1 = yes, 0 = when it is closed) | `0` | on a page |
+| `reports_show_print_shortcuts` | Reports shows a button for every document that is printed from a record (1 = yes, 0 = no) | `0` | on a page |
+| `shift_close_second_person` | Another person than the cashier counts and closes the shift (1 = yes, 0 = no: the cashier may close the own shift) | `0` | on a page |
+| `shift_show_move_money` | Show Move money on My shift as well as in the ledger (1 = yes, 0 = no) | `0` | on a page |
+| `specialty_sessions_wait_for_payment` | A clinic session (dialysis, dental, physiotherapy and other specialties) waits until the patient has paid (1 = yes, 0 = no) | `0` | on a page |
+| `statistics_ageing_days` | Upper limits, in days since issue, of the age bands of what is still owed | `[30, 60, 90]` | on a page |
+| `statistics_payer_categories` | Statistics category of each third-party payer | `[]` | on a page |
+| `stock_requests_menu` | Stock requests in the cashier, billing and finance menu | `HIDDEN` | on a page |
+| `syscohada_balance_sheet_lines` | SYSCOHADA balance sheet lines and their account prefixes | `["AD", "AI", "AQ", "BA", "BB", "BH", "BI", "BJ", "BQ", "B...` | on a page |
+| `syscohada_income_statement_lines` | SYSCOHADA income statement lines and their account prefixes | `["TA", "RA", "TB", "TC", "TD", "TG", "TF", "TH", "RC", "R...` | on a page |
+| `tariff_basis_reference_required` | A new price list item asks for the approved tariff reference (1 = yes, 0 = no) | `0` | on a page |
+| `transfusions_wait_for_payment` | Blood leaves the blood bank once the patient has paid (1 = yes, 0 = no) | `1` | on a page |
+| `trips_wait_for_payment` | A planned ambulance trip leaves once the patient has paid (1 = yes, 0 = no) | `1` | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| An invoice issued by someone other than the drafter | `workflowRules.billing.invoice_second_person` | Off | hardcoded | The cashier issues directly. |
-| A discount approved by someone other than the requester | `workflowRules.billing.discount_approval` | On | hardcoded | Financial control. |
-| A refund approved by a second person | `workflowRules.billing.refund_approval` | On | hardcoded | Financial control. |
-| A cash shift closed by a supervisor | `workflowRules.billing.shift_close_by_supervisor` | On | hardcoded | Single-cashier sites switch off; the variance is still recorded. |
-| Credit, exemption or insurance cover decided by someone other than the requester | `workflowRules.billing.cover_approval` | On | hardcoded | Financial control. |
-| A billing dispute resolved by someone other than the raiser | `workflowRules.billing.dispute_second_person` | Off | hardcoded | Shortest real path. |
-| No payment without an open cash shift | `workflowRules.billing.payment_needs_open_shift` | On | hardcoded | Cash control. |
-| Check payment clearance before a routine triage call | `m19.clearancePolicy.routineCheck` | On | already a setting | Approved routine-payment rule. |
+## Connections
 
-Refuses until configured (installation must supply a value):
+- Service: operations-core. Contract: 3 files, 180 operations.
+- Reads services done in clinical-core, pharmacy, specialty clinics (M17), blood bank (M15) and mortuary (M27).
+- Answers "is it paid?" to triage (M03), laboratory (M11), imaging (M12), pharmacy (M13), theatre (M14), blood bank (M15) and transport (M25).
+- Insurers' shares go to insurance (M20).
+- Leads this path across modules: patient payment.
 
-- Billing has nothing configured. The installation supplies: currency (XAF, 0 decimals at Padre Pio), tariffs, charge codes, payment methods entered at installation.
+## Not built or not proven
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
-
-## Safety
-
-- Hazards this module helps control (architecture hazard register): Duplicate dose/dispense/payment.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: operations-core. Contract: 3 files, 178 operations, 20 with a described answer.
-- Acceptance: 0 of 53 items in `registers/acceptance/modules/billing-and-cashier.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Payment clearance is polled every 5 seconds; the plan moves it to an event.
-- Billing reads about 14 clinical tables directly from another database; the plan replaces this with billable-service events.
-- Manual (non-cash) payment: the owner's screen and the unmerged server disagree on what is sent (see Open decisions).
-- Financial statements print is refused on main (fixed on the unmerged branch); VAT accounts are assumed in the 445 range, a value that must become a setting.
-
-## Open decisions for the owner
-
-- Manual payment: build the server to the owner's walk-in screen (charge, invoice and payment in one, cash allowed), or approve the narrower version that pays an existing invoice?
+- The hospital must enter its currency, prices, charge codes, payment ways and accounts. Nothing can be charged until then.
+- The accounts for recoverable VAT are read by their number (445) in the code. This is not a setting yet.
+- No mobile-money or bank provider is connected: the cashier types the transaction number.
+- Most operations in the contract do not describe their answer.
+- None of the 53 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

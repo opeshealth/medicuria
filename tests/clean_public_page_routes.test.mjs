@@ -1,3 +1,8 @@
+/**
+ * Readable addresses of the public catalogue and documents: all different, every old bookmark redirects once, and the generated register
+ * can be rebuilt from its sources.
+ * Needs Python on the path; no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';

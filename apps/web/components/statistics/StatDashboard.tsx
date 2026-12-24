@@ -41,6 +41,7 @@ function AreaFailures({states,areas,onRetry}:{states:AreaState[];areas:readonly 
  return <>{failed.map(s=>s.phase==="failed"&&<Fail key={s.area} failure={s.failure} what={areaName(t,s.area)} onRetry={()=>onRetry(s.area)}/>)}</>;
 }
 
+/** Today's figures of all areas. An area that failed is named and can be asked again by itself. */
 function Body(){
  const {t,lang,today,zone,facility}=useStat();
  const [print,setPrint]=useState<StatDoc|null>(null);

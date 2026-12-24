@@ -90,6 +90,7 @@ public final class QueueCallHttpHandler implements HttpHandler {
   return Optional.of(s);
  }
 
+ /** One request: route, headers, bearer, then the read or the setting of that route. The display answer never holds a name. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

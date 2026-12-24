@@ -27,6 +27,7 @@ public final class NurseDeathReportJdbc {
   if(in.observations()==null||in.observations().isBlank()||in.observations().length()>2000)throw new Refused("invalid_report");
   if(in.colleaguePresent()==null||in.colleaguePresent().strip().length()<2||in.colleaguePresent().length()>160)throw new Refused("invalid_report");
  }
+ /** Saves what the nurse found and calls the doctor on duty, in one transaction. Needs nursing_task:perform. It does not record the death: a doctor does that. */
  public Result report(TrustedAccessContext a,UUID command,Report in,Instant now){
   NursingDb.need(a,"nursing_task:perform");
   validate(in,now);

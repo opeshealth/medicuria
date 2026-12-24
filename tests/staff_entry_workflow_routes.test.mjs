@@ -1,3 +1,7 @@
+/**
+ * The privacy, audit, device and reliability pages can still be reached and keep their safety explanations.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";

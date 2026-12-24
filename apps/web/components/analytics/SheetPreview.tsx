@@ -1,4 +1,6 @@
 "use client";
+/** Preview, print and export of a statistics sheet; used by the figures, dashboard and report screens of this folder. Every print or export is first
+ * recorded by the analytics service (lib/analytics/client); without that record nothing leaves the screen. */
 import {Download,Eye,Printer,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import type {MouseEvent} from "react";

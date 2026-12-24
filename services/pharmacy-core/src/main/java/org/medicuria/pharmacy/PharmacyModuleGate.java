@@ -26,6 +26,7 @@ public final class PharmacyModuleGate {
  public PharmacyModuleGate(Function<String,String> env){this.env=Objects.requireNonNull(env);}
  public static PharmacyModuleGate fromEnvironment(){return new PharmacyModuleGate(System::getenv);}
 
+ /** The authorisation reference, only when the module is switched on and the reference has the right form. Empty means the module is off. */
  public Optional<String> authorizationRef(){
   String enabled=env.apply(ENABLED_ENV),ref=env.apply(AUTHORIZATION_REF_ENV);
   if(!"true".equals(enabled)||ref==null||!REF.matcher(ref).matches())return Optional.empty();

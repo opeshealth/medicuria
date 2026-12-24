@@ -1,3 +1,5 @@
+// Home pages of the pharmacy, the laboratory, imaging and the blood bank.
+// Types only: the code and the reasons are in diagnostics.mjs; a change there is made here too.
 export type DiagnosticsRole="pharmacy"|"laboratory"|"imaging"|"bloodbank";
 export type Row=Record<string,any>;
 export type Source={id:string;module:string;api:string;list?:string;cap?:number};

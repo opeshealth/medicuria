@@ -1,4 +1,8 @@
 "use client";
+/**
+ * The staff sign-in form of /login: staff ID with PIN or password. It opens the ordinary sign-in at /api/operations/auth/start and posts the two
+ * fields to the staff sign-in service, which alone checks them. The PIN or password never goes into an address.
+ */
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Eye,EyeOff,Grid3x3,IdCard,KeyRound,Lock,LogIn} from "lucide-react";
 

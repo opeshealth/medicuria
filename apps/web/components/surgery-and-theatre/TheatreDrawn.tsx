@@ -67,6 +67,7 @@ const T={
 } as const;
 
 
+/** Theatre home: today's cases by room and the week ahead. */
 export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
  useFacilityProfile();
  const [locale]=useShellLanguage(); const t=T[locale];

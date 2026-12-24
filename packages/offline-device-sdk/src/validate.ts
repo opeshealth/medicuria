@@ -1,3 +1,4 @@
+/** Checks a command made without a connection before it is stored or sent. The rules are the same as on the server; change both together. */
 import { MAX_FIELDS, MAX_PAYLOAD_JSON, SERVER_STATUSES } from "./types.ts";
 import type { BatchResult, CommandIn, CommandResult } from "./types.ts";
 

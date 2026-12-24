@@ -34,6 +34,7 @@ public final class IdentityExtensionStubHttpHandler implements HttpHandler {
  private final BearerAdmission bearer;private final Clock clock;
  public IdentityExtensionStubHttpHandler(BearerAdmission bearer,Clock clock){this.bearer=Objects.requireNonNull(bearer);this.clock=Objects.requireNonNull(clock);}
 
+ /** Answers 404, 405, 401 and 403 like a built route, then always 501 with the gate that is still closed. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   var uri=x.getRequestURI();

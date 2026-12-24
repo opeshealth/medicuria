@@ -21,6 +21,7 @@ export class ClinicalIdentitySafetyError extends Error{
  constructor(){super("clinical_identity_safety_gate_denied");this.name="ClinicalIdentitySafetyError";}
 }
 const deny=()=>{throw new ClinicalIdentitySafetyError();};
+/** Throws unless every sign-in protection is on, no demo sign-in is set and the clinical address is a real https host. */
 export function requireClinicalIdentitySafety(env){
  if(!env||typeof env!=="object"||
     !["production","staging"].includes(env.MEDICURIA_RUNTIME_MODE)||

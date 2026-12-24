@@ -1,7 +1,7 @@
 package org.medicuria.http;
 import org.medicuria.security.PatientRecordEnvelope;
 import org.medicuria.facility.FacilityBinding;
-/** Serialize only validated safe application DTOs; no arbitrary string concatenation. */
+/** Writes the few answers of {@link ClinicalHttpGateway} from checked objects, so that text from a record can never break out of the JSON. */
 public final class ClinicalPayload {
  private ClinicalPayload(){}
  public static String patient(PatientRecordEnvelope p){

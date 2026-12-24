@@ -1,4 +1,6 @@
 "use client";
+/** Contexts through which the app shell tells a page what the frame already offers: the language switch, sign-out, the sidebar addresses and the drawn
+ * menu. A page uses them so that it never repeats an action of the shell. */
 import {createContext,useContext,type ReactNode} from "react";
 
 const ShellOwnsControls=createContext(false);

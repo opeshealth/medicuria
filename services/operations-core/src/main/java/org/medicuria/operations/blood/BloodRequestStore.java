@@ -63,6 +63,7 @@ public final class BloodRequestStore {
   this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;this.messages=messages;
   this.nested=new TransactionTemplate(manager);this.nested.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_NESTED);
  }
+ /** One transaction bound to the caller's cell and facility (row-level security), refused under any other database role. */
  private <T> T scoped(OperationWorkflow.Actor a,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(s->{
    String user=jdbc.queryForObject("SELECT current_user",String.class);
@@ -93,6 +94,10 @@ public final class BloodRequestStore {
   return "(SELECT er."+column+" FROM medicuria_operations.blood_emergency_releases er WHERE er.cell_id=blood_requests.cell_id AND er.facility_id=blood_requests.facility_id AND er.request_id=blood_requests.request_id) AS "+as;
  }
 
+ /**
+  * A doctor asks for blood for one patient. Needs m15:request; with an emergency reason also m15:reaction_review, which signs the emergency
+  * release at once. Refused without recorded consent when the hospital requires it. An urgent request also sends a message to the blood bank.
+  */
  public RequestView create(OperationWorkflow.Actor a,NewRequest r){
   a.require("m15:request");
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
@@ -141,6 +146,7 @@ public final class BloodRequestStore {
  // ---------- Emergency release (V1334): signed by a doctor, used by the blood bank for the units its own rules name, reviewed afterwards ----------
  /** The recipient code of the hospital's own compatibility rules that name the units given to a patient whose group is not known. None is shipped. */
  static final String GROUP_NOT_KNOWN="GROUP_NOT_KNOWN";
+ /** The reason of an emergency release, checked together with the right to sign one. */
  private static String emergencyReason(OperationWorkflow.Actor a,String raw){
   // The signature is a doctor's: the right to ask for blood and the right to review reactions, which only doctors hold together.
   a.require("m15:request");a.require("m15:reaction_review");
@@ -148,6 +154,7 @@ public final class BloodRequestStore {
   if(v.length()<3||v.length()>500)throw new WorkflowViolation("emergency_reason_required");
   return v;
  }
+ /** Writes the signed emergency release with its event and tells the blood bank, in the caller's transaction. It is reviewed afterwards. */
  private void sign(OperationWorkflow.Actor a,UUID request,UUID patient,String reason,UUID cmd){
   UUID release=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_operations.blood_emergency_releases(release_id,cell_id,facility_id,request_id,patient_ref,reason,signed_by,command_id) VALUES(?,?,?,?,?,?,?,?)",
@@ -202,6 +209,7 @@ public final class BloodRequestStore {
    return one(a,"request_id=?",id);
   });
  }
+ /** The request, locked, so two people cannot decide it at the same moment. */
  private RequestView lockRequest(OperationWorkflow.Actor a,UUID id){
   if(id==null)throw new WorkflowViolation("missing_required_identifier");
   var l=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? AND request_id=? FOR UPDATE",BloodRequestStore::row,a.cell(),a.facility(),id);
@@ -234,6 +242,7 @@ public final class BloodRequestStore {
  private void tell(OperationWorkflow.Actor a,UUID cmd,List<UUID> to,UUID request,String title,String body){
   if(messages!=null)for(UUID who:to)if(!who.equals(a.actor()))send(a,cmd,who,request,title,body);
  }
+ /** One message to one person. Written behind a savepoint: a message that fails is logged and the blood request is still saved. */
  private void send(OperationWorkflow.Actor a,UUID cmd,UUID who,UUID request,String title,String body){
   String ref=request.toString().substring(0,8).toUpperCase(Locale.ROOT);
   try{
@@ -246,6 +255,7 @@ public final class BloodRequestStore {
   if(l.isEmpty())throw new WorkflowViolation("not_found");
   return l.get(0);
  }
+ /** The append-only event of a step and its outbox row, in the transaction that changes the request. */
  private void event(OperationWorkflow.Actor a,UUID id,long version,String action,UUID cmd,String hash,String urgency){
   UUID evt=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_operations.blood_request_events(event_id,cell_id,facility_id,request_id,request_version,action,actor_id,command_id,evidence_hash) "+

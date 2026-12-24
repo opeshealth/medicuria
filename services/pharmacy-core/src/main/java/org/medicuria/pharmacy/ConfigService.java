@@ -23,6 +23,7 @@ public class ConfigService {
  private final Db db;
  public ConfigService(Db db){this.db=db;}
 
+ /** Refuses a body that does not have exactly the shape of its kind. A controlled medicine without a witness is refused here and by the database. */
  static void validate(String kind,Map<String,Object> body){
   if(body==null)throw new Violation("invalid_configuration");
   switch(kind){
@@ -73,6 +74,7 @@ public class ConfigService {
  /** The DISPENSING settings that carry exactly one of a few known words. */
  private static final Map<String,Set<String>> ONE_OF=Map.of(DispenseService.SUBSTITUTION_SECOND_PERSON,DispenseService.SUBSTITUTION_RULES,
   DispenseService.RECIPIENT_NAME_REQUIRED,DispenseService.RECIPIENT_NAME_RULES,StockService.RETURN_DEFAULT,StockService.RETURN_OUTCOMES);
+ /** Some settings take exactly one code out of a fixed list; any other setting passes. */
  private static boolean oneOf(String key,Object codes){
   Set<String> known=ONE_OF.get(key);
   return known==null||codes instanceof List<?> l&&l.size()==1&&known.contains(String.valueOf(l.getFirst()));
@@ -83,6 +85,7 @@ public class ConfigService {
  }
  private static String kind(String kind){if(!KINDS.contains(kind))throw new Violation("not_found");return kind;}
 
+ /** Proposes a new version of a pharmacy rule, with its source. It is not used before another person activates it. Needs CONFIG_PROPOSE. */
  public Reply propose(Actor a,UUID key,String kind,Propose b){
   a.require(Perm.CONFIG_PROPOSE);kind(kind);validate(kind,b.body());
   String ck=Domain.code(b.key(),"invalid_code");
@@ -105,6 +108,10 @@ public class ConfigService {
   });
  }
 
+ /**
+  * Another person activates or refuses a proposal. Activation retires the version in force in the same transaction, so one version is in force at a
+  * time.
+  */
  public Reply review(Actor a,UUID key,UUID id,Review b){
   a.require(Perm.CONFIG_REVIEW);
   return db.command(a,key,"config.review",b,()->{
@@ -123,6 +130,7 @@ public class ConfigService {
   });
  }
 
+ /** Takes the active version out of use. What depended on it is then not configured. Needs CONFIG_REVIEW. */
  public Reply retire(Actor a,UUID key,UUID id){
   a.require(Perm.CONFIG_REVIEW);
   return db.command(a,key,"config.retire",id,()->{

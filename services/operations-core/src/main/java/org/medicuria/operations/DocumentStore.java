@@ -89,6 +89,7 @@ public final class DocumentStore {
    rs.getString("note"),rs.getObject("uploaded_by",UUID.class),rs.getTimestamp("uploaded_at").toInstant(),replayed);
  }
 
+ /** The documents of one record, with the facility's size and type limits. Needs documents:read and the kind of the owner module. */
  public DocumentList list(OperationWorkflow.Actor a,String owner,String subject){
   a.require("documents:read");checkKey(owner,subject);requireKind(a,owner);
   return scoped(a.cell(),a.facility(),()->new DocumentList(
@@ -97,6 +98,11 @@ public final class DocumentStore {
    FacilitySettings.number(jdbc,a.cell(),a.facility(),"M31","document_store_max_bytes"),mediaTypes(a.cell(),a.facility()),files.ready()));
  }
 
+ /**
+  * Stores one file, or a retraction of an earlier one. Needs documents:attach and the kind of the owner module. Refuses a file above the limit,
+  * a type the facility does not accept, bytes that do not look like their type, and a retraction without a reason. Writes the row, its audit
+  * row and an outbox event.
+  */
  public DocumentView store(OperationWorkflow.Actor a,NewDocument r){
   a.require("documents:attach");
   if(r==null||r.commandId()==null)throw new WorkflowViolation("invalid_document");
@@ -157,6 +163,10 @@ public final class DocumentStore {
   });
  }
 
+ /**
+  * Opens one file and records who opened it. Needs documents:read; a document of a kind the person may not use answers not_found, so its
+  * existence is not told.
+  */
  public FileContent file(OperationWorkflow.Actor a,UUID document){
   a.require("documents:read");
   if(document==null)throw new WorkflowViolation("not_found");

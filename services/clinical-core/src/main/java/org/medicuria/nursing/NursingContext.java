@@ -18,6 +18,7 @@ public interface NursingContext {
  final class Placement implements NursingContext {
   private final BedOccupancyJdbc beds;
   public Placement(BedOccupancyJdbc beds){this.beds=Objects.requireNonNull(beds);}
+  /** Refuses unless this patient holds a bed, or waits for one, in this very stay. */
   @Override public void requireInpatient(TrustedAccessContext actor,UUID encounter,UUID patient){
    java.util.Map<String,Object> p;
    try{

@@ -10,7 +10,10 @@ import org.medicuria.operations.api.WorkforceGrantAdmission;
 import org.medicuria.operations.domain.WorkflowViolation;
 import static org.medicuria.operations.blood.BloodRequestStore.*;
 
-/** Doctor blood requests (contract medicuria-operations-m15-blood-requests-v1.yaml). */
+/**
+ * A doctor's request for blood and the blood bank's answer (M15). Contract: medicuria-operations-m15-blood-requests-v1.yaml. Every call is
+ * admitted against the caller's current grant; the rights and the rules are in {@link BloodRequestStore}. A commandId makes a retry safe.
+ */
 @RestController
 @RequestMapping("/api/v1/operations/M15/requests")
 public final class BloodRequestApi {

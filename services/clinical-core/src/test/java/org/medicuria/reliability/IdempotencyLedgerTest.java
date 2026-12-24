@@ -1,5 +1,9 @@
 package org.medicuria.reliability;
 import java.time.*;import java.util.*;
+/**
+ * One owner per command key; the same key with another payload is a conflict, and only the owner can complete it. Plain
+ * program with a main method; needs no database.
+ */
 public final class IdempotencyLedgerTest {
   static int n=0;static void ok(boolean x){if(!x)throw new AssertionError("Idempotency "+n);n++;}
   public static void main(String[] args){

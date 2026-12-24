@@ -1,3 +1,7 @@
+/**
+ * Giving access rights: identity never comes from the request, a profile is only a help to choose rights, and a retry keeps its key.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -42,6 +42,7 @@ public final class IssuedServiceToken {
  }
  private static String encode(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
 
+ /** The token of one facility, renewed when needed. Raises IOException when the issuer gives none; {@link Refused} says the issuer answered no. */
  public String forFacility(UUID facility)throws IOException{
   Held h=held.get(facility);
   if(h!=null&&clock.instant().isBefore(h.renewAt()))return h.token();

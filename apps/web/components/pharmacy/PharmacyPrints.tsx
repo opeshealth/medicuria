@@ -90,6 +90,7 @@ export function LabelSheet({d,lang,patient,medicine,onClose}:{d:Row;lang:Lang;pa
   <p className="pharmacy-sheet-note">{t.labelNote}</p>
  </article>}</Sheet>;
 }
+/** The stock or restock list on paper, with the same filter as the screen. */
 export function ManifestSheet({all,view,lang,filterText,med,expiryNote,statusText,onClose}:{all:Row[];view:Row[];lang:Lang;filterText:string;med:(code:unknown)=>string;expiryNote:(r:Row)=>string;statusText:(r:Row)=>string;onClose:()=>void}){
  const t=PRINT_TEXT[lang],h=usePrintLetterhead(lang);
  const {mode,rows}=restockRows(all,view);

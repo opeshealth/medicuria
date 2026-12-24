@@ -1,3 +1,4 @@
+/* Shared by the operations pages: stores, purchasing, documents, signing and the practitioner register. A change here shows on all of them. */
 .root{max-width:1440px;margin:0;font:inherit;overflow-wrap:anywhere}
 .skip{position:absolute;top:-500px;left:12px;background:var(--surface);padding:12px;z-index:var(--layer-skip)}
 .skip:focus-visible{top:12px}

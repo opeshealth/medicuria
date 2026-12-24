@@ -1,3 +1,7 @@
+/**
+ * Answers of the sign-in routes: no token in a body, redirects only to known addresses, secure cookies, and never stored in a cache.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {assertSafeStaffAuthResponse,IdentityHttpResponseError}

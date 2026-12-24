@@ -124,6 +124,10 @@ public final class LabProgrammeRelay implements ClinicalOutboxDispatcher.Sink {
   return Optional.of(body);
  }
 
+ /**
+  * Sends one verified result to the health programmes. A result without an approved code is held, not given up; a correction waits until its first
+  * result has arrived.
+  */
  @Override public void publish(Event e)throws Exception{
   var body=request(e);
   if(body.isEmpty())return;

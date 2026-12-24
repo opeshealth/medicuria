@@ -62,6 +62,7 @@ public final class HandoffHttpHandler {
  }
  private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** GET lists the links and what was not delivered, POST sends one given-up event again. The right is checked in {@link HandoffStatus}, inside the transaction. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

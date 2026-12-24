@@ -96,6 +96,8 @@ export function ArrivalDesk({lang,titled=true,hideWhenDenied=false}:{lang:Lang;t
  </section>;
 }
 
+/** Adds a person who came to the desk to a consultation point, as a known patient or by name only. The command id is dropped on every edit and kept on
+ * a retry, so one arrival gets one queue number. */
 function RegisterForm({lang,points,canPickPatient,onDone}:{lang:Lang;points:Point[];canPickPatient:boolean;onDone:()=>Promise<void>}){
  const t=TEXT[lang];
  const command=useRef<string|null>(null);
@@ -134,6 +136,8 @@ function RegisterForm({lang,points,canPickPatient,onDone}:{lang:Lang;points:Poin
  </form>;
 }
 
+/** One waiting arrival: say which registered patient it is, or cancel it with a reason. The revision read is sent, so two members of staff cannot
+ * decide the same arrival. */
 function ArrivalRow({lang,arrival:a,label,canIdentify,canCancel,onDone}:{lang:Lang;arrival:Arrival;label:string;canIdentify:boolean;canCancel:boolean;onDone:()=>Promise<void>}){
  const t=TEXT[lang];
  const stage=arrivalStage(a) as keyof T;

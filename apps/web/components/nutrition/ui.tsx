@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Shared parts of the nutrition screens (M26): frame, states, badges, pages and rights. Every nutrition screen uses these, so refused, failed and
+ * empty look different everywhere.
+ */
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -42,6 +46,7 @@ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function patientLink(path:string,ref:string):string{return UUID_RE.test(ref)?path+"?patient="+ref:path;}
 export function carriedPatient():string{const v=new URLSearchParams(fullAddress().search).get("patient")||"";return UUID_RE.test(v)?v:"";}
 
+/** Frame of every nutrition page: title, tabs, language and the notice shown while the browser is offline. */
 export function NutritionFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
  const [lang,setLang]=useShellLanguage();
  useFacilityProfile();
@@ -169,6 +174,7 @@ export function Field({label,hint,children,wide,id}:{label:string;hint?:string;c
   <label htmlFor={id}>{label}</label>{children}{hint&&<span className={styles.hint} id={id+"-hint"}>{hint}</span>}
  </div>;
 }
+/** Total and page number, with previous and next. */
 export function Pager({page,size,total,onPage}:{page:number;size:number;total:number;onPage:(p:number)=>void}){
  const {t}=useNutrition();
  const pages=Math.max(1,Math.ceil(total/size));

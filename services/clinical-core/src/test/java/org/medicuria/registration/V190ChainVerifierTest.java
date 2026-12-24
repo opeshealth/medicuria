@@ -1,5 +1,9 @@
 package org.medicuria.registration;
 import java.util.List;
+/**
+ * The audit chain of a registration review: missing, repeated, reordered or changed links are detected. Plain program
+ * with a main method; run it with -ea. Needs no database.
+ */
 public final class V190ChainVerifierTest {
  public static void main(String[] a){String zero=ReviewAuditChain.genesis(),binding="a".repeat(64);
   String first=ReviewAuditChain.append(zero,binding,1,"REVIEW_APPROVED");String second=ReviewAuditChain.append(first,binding,2,"REVIEW_REVOKED");

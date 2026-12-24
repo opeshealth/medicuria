@@ -1,4 +1,8 @@
 "use client";
+/**
+ * The pharmacy screens M13, used by pharmacists and technicians. All reads and commands go through /api/pharmacy/proxy; the pharmacy service decides
+ * every step and alone moves stock.
+ */
 import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
@@ -245,6 +249,10 @@ function Table({head,rows,pick,selected,idKey,empty,action=false}:{head:string[]
  return <div className={"list-rows-wrap "+styles.listWrap}><table className="list-rows"><thead><tr>{pick&&<th scope="col">{idKey}</th>}{head.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
   <tbody>{rows.map((r,i)=><tr key={i} data-handed={selected===i||undefined}>{pick&&<td data-action=""><button type="button" className="button-open" aria-pressed={selected===i} onClick={()=>pick(i)}><MousePointerClick {...I}/>{idKey}</button></td>}{r.map((c,j)=><td key={j} data-label={head[j]||undefined} data-primary={j===0?"":undefined} data-action={action&&j===r.length-1?"":undefined}>{c}</td>)}</tr>)}</tbody></table></div>;
 }
+/**
+ * The pharmacy screens M13. It picks the page from the address, sends every command under a key that is kept until a definite answer, and clears
+ * everything on screen when another person signs in.
+ */
 export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May register batches and record movements (pharmacy.stock.propose). */records?:boolean}){
  useFacilityProfile();
  // The drawing's two record pages open inside the screens the pharmacist already has: ?order= on the queue, ?medicine= on stock.
@@ -440,6 +448,7 @@ function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onD
   </form>
  </InFrontDialog>;
 }
+/** Prescriptions that wait. When a refresh fails the last list stays, with a warning that it is old. */
 function Queue({t,get,post,busy,setNotice,notice}:Props){
  const lang=langOfT(t);
  const [dispensing,setDispensing]=useState<Row|null>(null);
@@ -526,6 +535,7 @@ function DetailLink({href,children}:{href:string|undefined;children:ReactNode}){
 /** The name on the pharmacy order; orders fed before names were sent carry the reference, resolved as before. */
 const orderName=(row:Row,fallback:(id:unknown)=>string)=>{const label=s(row.patientLabel);return label&&!uuid.test(label)?label:fallback(row.patientRef);};
 const emptyOrderDraft=(order="")=>({order,product:"",quantity:"",unit:"",location:"",substitution:"",subProduct:"",subReason:"",subId:"",dispense:"",checks:""});
+/** Prepares a prescription: reserve, partial quantity, substitute, or give the reservation back. */
 function Workbench({t,get,post,busy,setNotice}:Props){
  const lang=langOfT(t);
  const {ask,dialog}=useConfirmDialog(lang);
@@ -650,6 +660,7 @@ function useDispense(get:Props["get"]){
  useEffect(()=>{void load();return()=>{epoch.current++;};},[load]);
  return {id:id.toLowerCase(),setId,d,load};
 }
+/** Second check of a prepared dispense: the tickets, the decision and the patient's allergy status before it is released. */
 function Release({t,get,post,busy,setNotice}:Props){
  const {id,setId,d,load}=useDispense(get);
  const [options,reload]=useDispenseOptions(t,get);
@@ -678,6 +689,7 @@ function WitnessFields({t,id,lang,required,error,value,onChange,pin}:{t:T;id:str
  return <><Input t={t} id={id} label={t.witness} required={required} error={error} value={value} onChange={onChange} hint={fr?"Identifiant du personnel : un second infirmier, pharmacien ou médecin.":"Staff ID: a second nurse, pharmacist or doctor."}/>
   <label htmlFor={id+"-pin"}>{fr?"PIN du témoin":"Witness PIN"}<input id={id+"-pin"} ref={pin} type="password" inputMode="numeric" autoComplete="off" data-lpignore="true" data-1p-ignore="" maxLength={256} defaultValue=""/></label></>;
 }
+/** Hands the medicine to the patient or the person who collects it: identity check, instructions, and a witness for a controlled medicine. */
 function HandoverScreen({t,get,post,busy,setNotice}:Props){
  const lang=langOfT(t);
  const {ask,dialog}=useConfirmDialog(lang);
@@ -738,6 +750,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
   {dialog}
  </>;
 }
+/** Releases without a clear outcome: one person proposes what happened with evidence, then it is resolved. */
 function Exceptions({t,get,post,busy,setNotice}:Props){
  const [rows,setRows]=useState<Row[]|null>(null);const [sel,setSel]=useState(-1);const [outcome,setOutcome]=useState("HANDED_OVER");const [evidence,setEvidence]=useState("");const [disp,setDisp]=useState("");const [errors,setErrors]=useState<Err>({});
  const [options]=useDispenseOptions(t,get);
@@ -777,6 +790,7 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
 }
 /** A batch whose expiry date has passed while it still holds stock (date-only compare, local day). */
 const isExpired=(r:Row)=>{const e=s(r.expiryDate);const d=new Date();const today=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return /^\d{4}-\d{2}-\d{2}$/.test(e)&&e<today&&Number(s(r.onHand)||s(r.available)||0)>0;};
+/** Stock by batch. Taking a batch out of use needs a reason and is confirmed first. */
 function Stock({t,get,post,busy,setNotice}:Props){
  // Asked inside the open batch dialog with its own bar (no stacked modal); on the page, the usual dialog.
  const {ask,dialog,bridge}=useInFrontAwareConfirm(langOfT(t));
@@ -844,6 +858,7 @@ function Stock({t,get,post,busy,setNotice}:Props){
   {dialog}
  </>;
 }
+/** Stock movements and new batches. A movement is a proposal; the stock changes when it is approved. */
 function Movements({t,get,post,busy,setNotice}:Props){
  const lang=langOfT(t);
  const [rows,setRows]=useState<Row[]|null>(null);const [sel,setSel]=useState(-1);const [note,setNote]=useState(""),[errors,setErrors]=useState<Err>({});

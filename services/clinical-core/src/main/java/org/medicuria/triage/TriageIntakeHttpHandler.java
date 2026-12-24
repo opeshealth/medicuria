@@ -21,6 +21,7 @@ public final class TriageIntakeHttpHandler implements HttpHandler {
     this.bearer=Objects.requireNonNull(bearer);this.evidence=Objects.requireNonNull(evidence);
     this.coordinator=Objects.requireNonNull(coordinator);this.clock=Objects.requireNonNull(clock);
   }
+  /** The patient and the new case id of the path, or null. */
   public static TriageCommandHttpHandler.Route route(URI uri){
     if(uri==null||uri.getRawQuery()!=null||uri.getRawFragment()!=null)return null;
     String path=uri.getRawPath();
@@ -34,6 +35,7 @@ public final class TriageIntakeHttpHandler implements HttpHandler {
   private static void reply(HttpExchange x,int status,String code,UUID requestId)throws IOException{
     ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),requestId);
   }
+  /** One request: route, headers, bearer, body, evidence for the patient, then the arrival. */
   @Override public void handle(HttpExchange x)throws IOException{
     UUID requestId=UUID.randomUUID();
     try{

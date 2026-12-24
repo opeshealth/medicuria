@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.time.*;
+/**
+ * Refuses an appointment that ends before it starts or lasts longer than the given maximum.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentTimeBounds {
  private AppointmentTimeBounds(){}
  public static void requireValid(Instant start,Instant end,Duration maximum){

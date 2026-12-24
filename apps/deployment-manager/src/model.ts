@@ -1,3 +1,6 @@
+// Data model of the installation wizard: its pages and steps, reading of a configuration, and what each status page shows from the local
+// manager's answers.
+// A configuration never holds a password or key, only references, and a figure that was not measured is shown as unknown, never as zero.
 export type Language = "en" | "fr";
 export type JsonRecord = Record<string, unknown>;
 export interface Operation {
@@ -107,6 +110,7 @@ function classifyCheckEntry(entry: unknown): "pass" | "warn" | "fail" | null {
   return null;
 }
 
+/** Counts passed, warned and failed checks in an answer of any known shape, with their messages. Null when there is no answer. */
 export function summarizeValidationResult(payload: unknown): ValidationSummary | null {
   if (payload === null || payload === undefined) return null;
   let passed = 0;
@@ -181,6 +185,7 @@ export interface ConfigTextMatch {
   preview: string;
 }
 
+/** Finds the searched text in the configuration, whatever its capitals, with the line of each match. */
 export function findConfigurationMatches(source: string, query: string): ConfigTextMatch[] {
   const needle = query.trim().toLocaleLowerCase();
   if (!needle || !source) return [];
@@ -251,6 +256,7 @@ const stateOf = (value: unknown): string | null => {
 const failing = (value: unknown) => typeof value === "string" && /^(FAIL|FAILED|ERROR|BLOCKED|DENIED|CRITICAL|REQUIRES_INTERVENTION)$/i.test(value);
 const gib = (bytes: unknown): string | null => typeof bytes === "number" && Number.isFinite(bytes) ? (bytes / 1073741824).toFixed(1) + " GiB" : null;
 
+/** The few figures at the top of a section. What the manager did not report is null and shown as unknown, never as zero. */
 export function sectionFacts(section: Section, status: ManagerStatus | null, inventory: JsonRecord | null, discovery: JsonRecord | null): SectionFact[] {
   const src: Record<string, unknown> = {...inventory, ...discovery, ...status};
   const deployables = (asArray(src.deployableServices) ?? []).map(asRecord).filter((x): x is JsonRecord => x !== null);

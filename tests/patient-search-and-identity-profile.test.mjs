@@ -1,3 +1,8 @@
+/**
+ * Patient search filters and the identity page: only permitted routes, corrections only for a record that was not merged, and possible
+ * duplicates shown honestly.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

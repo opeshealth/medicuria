@@ -64,6 +64,7 @@ export function CatalogueCard({kind,noPropose}:{kind:"allowance"|"overtime";noPr
  const d=useApi<Page<CatalogueRow>>(path,{page:0,size:100},[],true);
  const cmd=useCommand();
  const [form,setForm]=useState<null|"new"|{row:CatalogueRow;decision:"REJECT"|"RETIRE"}>(null);
+ /** Approves, refuses or retires one entry at the version read. The payroll service refuses the person who proposed it. */
  const decide=(x:CatalogueRow,decision:string,note?:string)=>post(`${path}/${x.id}/decision`,{expectedVersion:x.version,decision,...(note?{note}:{})});
  const stLabel=(s:string)=>({PROPOSED:l("Waiting for a second person","En attente d’une seconde personne"),APPROVED:l("In use","En service"),REJECTED:l("Refused","Refusé"),RETIRED:l("Stopped","Retiré")} as Record<string,string>)[s]??s;
  const when=(x:CatalogueRow)=>{const b=OVERTIME_BANDS.find(o=>o[0]===x.band);return b?l(b[1],b[2]):l("Not chosen: this rate pays nobody","Non choisi : ce taux ne paie personne");};

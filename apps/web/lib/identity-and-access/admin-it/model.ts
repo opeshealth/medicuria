@@ -1,3 +1,7 @@
+/**
+ * The pages of administration, security, content and IT as data: menus per role, list rows, steps and filters (labels in spec.ts).
+ * Display only. The menu grants nothing, and each step is refused or accepted by the service that owns the record.
+ */
 import {SPEC} from "./spec.ts";
 import type {ActDef,FieldDef,ScreenDef} from "./spec-types.ts";
 

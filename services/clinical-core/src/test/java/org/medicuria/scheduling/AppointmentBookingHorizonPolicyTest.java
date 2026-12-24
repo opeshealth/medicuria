@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.time.*;
+/**
+ * An appointment starts neither in the past nor beyond the booking horizon. Plain program with a main method; needs no
+ * database.
+ */
 public class AppointmentBookingHorizonPolicyTest {
  static int n=0;static void deny(Runnable r){try{r.run();throw new AssertionError();}catch(IllegalArgumentException e){n++;}}
  public static void main(String[]a){Instant now=Instant.EPOCH;Duration horizon=Duration.ofDays(30);

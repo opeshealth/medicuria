@@ -78,6 +78,7 @@ final class BillingQr {
   for(int i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x;}
   return z;
  }
+ /** Generator polynomial of the Reed-Solomon code for this many error-correction bytes (without its leading 1). */
  static byte[] divisor(int degree){
   byte[] r=new byte[degree];r[degree-1]=1;int root=1;
   for(int i=0;i<degree;i++){
@@ -89,6 +90,7 @@ final class BillingQr {
   }
   return r;
  }
+ /** The error-correction bytes of one block. */
  static byte[] remainder(byte[] data,byte[] divisor){
   byte[] r=new byte[divisor.length];
   for(byte b:data){

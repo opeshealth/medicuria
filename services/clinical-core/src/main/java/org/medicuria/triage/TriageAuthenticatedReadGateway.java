@@ -12,6 +12,10 @@ public final class TriageAuthenticatedReadGateway {
  private final TriagePersistencePort port;
  private final TriageReadService reader=new TriageReadService();
  public TriageAuthenticatedReadGateway(TriagePersistencePort port){this.port=Objects.requireNonNull(port);}
+ /**
+  * Reads up to 50 cases of one patient as one view. Needs triage:read and current evidence.
+  * A case whose audit chain does not verify fails the whole read.
+  */
  public Response read(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,
   UUID patient,List<UUID> caseIds,View view,Instant trustedNow,UUID stationOrClinician,Instant after){
   if(identity==null||patient==null||view==null||trustedNow==null||caseIds==null||caseIds.isEmpty()||caseIds.size()>50||caseIds.stream().anyMatch(Objects::isNull)||new HashSet<>(caseIds).size()!=caseIds.size())throw new SecurityException("triage projection unavailable");

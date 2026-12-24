@@ -93,6 +93,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
   try{runOnce(s);}catch(RuntimeException e){fail("m19 folio run failed: {}",e.getClass().getSimpleName());}
   faults.round(s.cell(),s.facility(),CaptureFaults.Link.STAYS,failed);
  }
+ /** One full pass, in the order of the class description. Each step fails alone and is retried by the next run; nothing runs while M19 is not authorized. */
  void runOnce(ChargeCaptureWorker.Settings s){
   if(!org.medicuria.operations.Issue71ModuleGateFilter.authorized("M19",System::getenv))return;
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
@@ -116,6 +117,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
   }catch(RuntimeException e){fail("m19 bed-day census failed: {}",e.getClass().getSimpleName());}
  }
 
+ /** A read-only clinical connection bound to this hospital for one transaction. The caller closes it. */
  private Connection clinicalSource(ChargeCaptureWorker.Settings s)throws SQLException{
   Connection c=SourcePools.borrow(s.clinicalUrl(),placements.connect(s.user(),s.password()),placements);
   try{
@@ -126,6 +128,10 @@ public class FolioCaptureWorker implements SmartLifecycle {
    return c;
   }catch(SQLException e){c.close();throw e;}
  }
+ /**
+  * Where a source is read from: its stored mark less the overlap, never before the day billing starts. The overlap finds rows committed late;
+  * a row read twice is stored once.
+  */
  private Instant since(ChargeCaptureWorker.Settings s,String kind){
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
   List<Timestamp> mark=core.scoped(actor,()->core.jdbc.queryForList("SELECT captured_until FROM medicuria_operations.m19_capture_cursors WHERE cell_id=? AND facility_id=? AND source_kind=?",Timestamp.class,s.cell(),s.facility(),kind));
@@ -158,6 +164,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
   if(n>0)LOG.debug("m19 folio stays copied={}",n);
  }
 
+ /** Copies which admissions have a signed discharge, for the cashier's "who may leave" list. */
  void signed(ChargeCaptureWorker.Settings s)throws SQLException{
   Map<UUID,Instant> out=new HashMap<>();
   try(Connection c=clinicalSource(s);PreparedStatement p=c.prepareStatement(SIGNED_SQL)){
@@ -231,6 +238,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
   new Local("PROCEDURE","PROCEDURE_CANCELLED",TheatreCaseReads::cancelled),
   new Local("TRANSFUSION","TRANSFUSION_NOT_USED",TransfusionReads::notUsed),
   new Local("AMBULANCE","AMBULANCE_GIVEN_UP",AmbulanceTripReads::givenUp));
+ /** Services of one local module cancelled since the last run: each is taken off or listed for correction by {@link CancelledServices}. */
  private void notGiven(ChargeCaptureWorker.Settings s,Local x){
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
   Instant after=since(s,x.cursor()),high=null;
@@ -240,6 +248,10 @@ public class FolioCaptureWorker implements SmartLifecycle {
   }
   if(high!=null)mark(s,x.cursor(),high);
  }
+ /**
+  * New billable services of one module of this database, stored once each on the admission the patient was in at that moment. The mark moves
+  * only after the whole page was stored.
+  */
  private void local(ChargeCaptureWorker.Settings s,Local x){
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
   Instant after=since(s,x.cursor()),high=null;

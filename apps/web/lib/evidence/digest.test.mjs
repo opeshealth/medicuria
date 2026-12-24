@@ -1,3 +1,7 @@
+/**
+ * Fingerprint of an evidence file: made by the server for three modules only, for permitted staff, up to a set size.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DIGEST_MAX_BYTES,digestModule,mayDigest} from "./digest.mjs";

@@ -36,6 +36,10 @@ function strict(source:URLSearchParams,rules:Record<string,RegExp>):URLSearchPar
 }
 /** A year of a busy hospital's log is long: only the printed and exported copy may be larger and slower than an ordinary answer. */
 export const limitsOf=(route:string):{bytes:number;ms:number}=>route==="activity/export"?{bytes:6291456,ms:30000}:{bytes:1048576,ms:9000};
+/**
+ * The question a browser may ask of one audit list, or null to refuse it. An unknown, repeated or out-of-range value refuses the whole
+ * request.
+ */
 export function query(route:string,source:URLSearchParams):URLSearchParams|null{
  if(route==="activity")return strict(source,{...activityFilters,...pageFilters});
  if(route==="activity/export")return strict(source,activityFilters);

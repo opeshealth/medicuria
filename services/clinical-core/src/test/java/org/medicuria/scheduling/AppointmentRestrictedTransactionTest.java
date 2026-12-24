@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.*;import java.lang.reflect.*;import java.util.*;
+/**
+ * Role check, table check, scope and time limits all come before the work; any failure rolls back. Plain program with a
+ * main method; the database connection is a fake.
+ */
 public final class AppointmentRestrictedTransactionTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  static Object zero(Class<?> t){if(t==boolean.class)return false;if(t==int.class)return 0;return null;}

@@ -1,3 +1,5 @@
+/** Shared server page of the drawn imaging addresses (8-imaging.html, /workforce/radiology/<words>). Checks that the session may open imaging before
+ * anything is drawn. */
 import {redirect} from "next/navigation";
 import {loadShellState} from "../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../lib/app-shell/request-language";

@@ -39,6 +39,10 @@ public final class NativeSigningService {
    id,a.cell(),a.facility(),subject,action,a.actor(),command,body);
   jdbc.update("INSERT INTO medicuria_operations.m31_signing_outbox(event_id,cell_id,facility_id,event_type,payload) VALUES(?,?,?,?,?::jsonb)",id,a.cell(),a.facility(),action,body);
  }
+ /**
+  * Runs one command exactly once: the first call stores its result, a retry gets the same result back, and the same command id with other
+  * details is refused.
+  */
  private Map<String,Object> command(OperationWorkflow.Actor a,UUID command,String kind,Map<String,Object> request,Supplier<Map<String,Object>> work){
   if(command==null)throw new WorkflowViolation("idempotency_key_required");
   String hash=store.sha(kind+"|"+store.encode(new TreeMap<>(request)));
@@ -113,6 +117,10 @@ public final class NativeSigningService {
   });
   return settings(a);
  }
+ /**
+  * Approves or rejects proposed signing settings. Needs m31:approve and a person other than the proposer. Only the latest version can be
+  * decided.
+  */
  public Map<String,Object> decideSettings(OperationWorkflow.Actor a,long version,SettingsDecisionRequest req){
   a.require("m31:approve");
   if(req==null||req.approve()==null)throw new WorkflowViolation("invalid_signing_settings");
@@ -146,6 +154,10 @@ public final class NativeSigningService {
   jdbc.update("UPDATE medicuria_operations.m31_signer_credentials SET status='REVOKED',revoked_by=?,revoked_at=clock_timestamp(),revoke_reason=? WHERE credential_id=?",a.actor(),reason,id);
   event(a,command,id,"SIGNER_KEY_REVOKED",Map.of("reason",reason));
  }
+ /**
+  * A signer asks for a key of their own. One open or active key per signer; a key past its validity is replaced. The key cannot sign before
+  * another person approves it.
+  */
  public Map<String,Object> request(OperationWorkflow.Actor a,CommandRequest req){
   requireSigner(a);
   if(req==null)throw new WorkflowViolation("invalid_signing_request");
@@ -161,6 +173,7 @@ public final class NativeSigningService {
    return keyView(a,key(a,id,false));
   });
  }
+ /** Activates or rejects a requested key. Needs m31:approve; nobody approves their own key. The validity may not exceed the facility's limit. */
  public Map<String,Object> decide(OperationWorkflow.Actor a,UUID id,DecisionRequest req){
   a.require("m31:approve");
   if(req==null||req.approve()==null||req.approve()!=(req.validDays()!=null)||req.approve()&&(req.validDays()<1||req.validDays()>365))throw new WorkflowViolation("invalid_signing_request");
@@ -263,6 +276,7 @@ public final class NativeSigningService {
   if(a.actor().equals(rows.getFirst().get("actor_id")))throw new WorkflowViolation("second_person_required");
   return rows.getFirst();
  }
+ /** Hands a countersigner the exact signed page and records that they received it. Needs m31:sign. */
  public Map<String,Object> reviewForCountersignature(OperationWorkflow.Actor a,UUID id,DocumentSigningService.ReviewRequest req){
   a.require("m31:sign");
   if(req==null||req.commandId()==null||req.expectedVersion()<1)throw new WorkflowViolation("invalid_signing_request");
@@ -313,6 +327,7 @@ public final class NativeSigningService {
    "WHERE s.cell_id=? AND s.facility_id=? AND s.subject_type=? AND s.subject_id=? ORDER BY s.subject_version DESC,s.signed_at",a.cell(),a.facility(),type,subject)){
    String text=(String)s.get("signed_payload"),digest=(String)s.get("content_digest");
    var bytes=jdbc.queryForList(content,String.class,a.cell(),a.facility(),subject,digest);
+   // Genuine means all three: the stored bytes still give the digest, the signed text still matches the record, and the signature fits the key.
    boolean genuine=!bytes.isEmpty()&&store.sha(bytes.getFirst()).equals(digest)
     &&payload(a,type,subject,s.get("subject_version"),s.get("signature_role"),digest,s.get("signer_id"),s.get("credential_id"),s.get("privilege_code"),
      ((Timestamp)s.get("signed_at")).toInstant()).equals(text)

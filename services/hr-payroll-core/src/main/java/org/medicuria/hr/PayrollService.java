@@ -64,6 +64,7 @@ public class PayrollService {
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.rule_sets WHERE id=?",id));
   });
  }
+ /** Another person approves or refuses a set of payroll rules. Refused when rules that start on the same day or later are already approved. */
  public Reply decideRuleSet(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.RULES_APPROVE);
   return db.command(a,cmd,"RULES_DECIDE|"+id,d,()->{
@@ -102,6 +103,7 @@ public class PayrollService {
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.pay_periods WHERE id=?",id));
   });
  }
+ /** Asks for a bonus, allowance, deduction or correction in an open pay period. It counts only after approval. */
  public Reply requestAdjustment(Actor a,UUID cmd,AdjustmentRequest r){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"ADJ",r,()->{
@@ -132,6 +134,7 @@ public class PayrollService {
    return m("items",db.rows("SELECT x.id,x.staff_id,s.staff_number,s.family_name,x.kind,x.amount,x.reason,x.status,x.requested_by,x.approved_by,x.version,x.corrects_run_id FROM medicuria_hr.pay_adjustments x JOIN medicuria_hr.staff s ON s.id=x.staff_id WHERE x.period_id=? ORDER BY x.created_at,x.id",periodId));
   });
  }
+ /** Decided by another person, never by the one it pays. Approval is refused while the period has a live run, which would not contain it. */
  public Reply decideAdjustment(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.PAYROLL_APPROVE);
   return db.command(a,cmd,"ADJ_DECIDE|"+id,d,()->{
@@ -158,6 +161,10 @@ public class PayrollService {
  // ---------------------------------------------------------------- calculation
  /** Somebody a run pays: the days of each contract, oldest first, and the contracts by id. */
  private record PaidPerson(UUID id,String number,List<PaidDays> days,Map<UUID,Map<String,Object>> contracts){}
+ /**
+  * Calculates the run of an open period from approved rules, contracts, attendance, leave and adjustments, and writes one line per person. One live
+  * run per period; any person whose pay cannot be worked out stops the whole run.
+  */
  public Reply calculate(Actor a,UUID cmd,UUID periodId){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"CALC|"+periodId,m("periodId",periodId.toString()),()->{
@@ -285,6 +292,7 @@ public class PayrollService {
   });
  }
 
+ /** Locks the run and refuses a version that has moved on since the screen was opened. */
  private Map<String,Object> lockRun(UUID id,long expected){
   List<Map<String,Object>> r=db.rows("SELECT * FROM medicuria_hr.payroll_runs WHERE id=? FOR UPDATE",id);
   if(r.isEmpty())throw new Violation("not_found");
@@ -296,6 +304,7 @@ public class PayrollService {
   if(withLines)r.put("lines",db.rows("SELECT l.id,l.staff_id,s.staff_number,s.family_name,s.given_name,l.currency,l.gross,l.total_deductions,l.net,l.employer_charges,l.breakdown FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.staff s ON s.id=l.staff_id WHERE l.run_id=? ORDER BY s.staff_number",id));
   return r;
  }
+ /** Hands a calculated run to the approvers. The calculated amounts can no longer be changed here. */
  public Reply submit(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"RUN_SUBMIT|"+id,t,()->{
@@ -341,6 +350,10 @@ public class PayrollService {
    return new Reply(200,runView(id,false));
   });
  }
+ /**
+  * Approves or refuses a submitted run. Never by the people who prepared, submitted or checked it. The amounts are compared with their stored
+  * fingerprint first, and an approver's own pay is held out for another approver.
+  */
  public Reply decide(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.PAYROLL_APPROVE);
   return db.command(a,cmd,"RUN_DECIDE|"+id,d,()->{
@@ -433,6 +446,7 @@ public class PayrollService {
   a.require(Perm.PAYROLL_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM medicuria_hr.pay_periods ORDER BY period_start DESC LIMIT 100")));
  }
+ /** One payroll run with its adjustments, variance and history, and what the reader may not decide because it is their own work or pay. */
  public Map<String,Object> getRun(Actor a,UUID id){
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->{
@@ -491,6 +505,7 @@ public class PayrollService {
   if(s.contains(",")||s.contains("\"")||s.contains("\n")||s.contains("\r"))s="\""+s.replace("\"","\"\"")+"\"";
   return s;
  }
+ /** The payment file of an approved run. Pay that still waits for another approver is left out. Every export is audited. */
  public Reply exportRun(Actor a,UUID cmd,UUID id){
   a.require(Perm.EXPORT);a.require(Perm.PAYROLL_READ);
   return db.command(a,cmd,"EXPORT|"+id,m("id",id.toString()),()->{
@@ -614,6 +629,7 @@ public class PayrollService {
   return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.run_id,i.staff_id,s.staff_number,s.given_name,s.family_name,i.reference,i.amount,i.currency,i.account_mask,i.status,i.failure_reason,i.version,i.created_at "+
    "FROM medicuria_hr.payment_instructions i JOIN medicuria_hr.staff s ON s.id=i.staff_id WHERE (?::text IS NULL OR i.status=?) ORDER BY i.created_at DESC,i.id LIMIT 200",status,status)));
  }
+ /** The payment instructions of a run. Accounts are shown as a mask only. */
  public Map<String,Object> listInstructions(Actor a,UUID runId){
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.staff_id,s.staff_number,i.reference,i.amount,i.currency,i.account_mask,i.status,i.instructed_by,i.provider_ref,i.confirmed_amount,i.confirmed_by,i.confirmed_at,i.failure_reason,i.version "+

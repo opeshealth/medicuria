@@ -1,6 +1,9 @@
 package org.medicuria.scheduling;
 import java.util.*;
-/** Scoped resource exclusivity; advisory until enforced by a DB exclusion constraint. */
+/**
+ * Scoped resource exclusivity; advisory until enforced by a DB exclusion constraint.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class ResourceConflictFence {
  public record Reservation(SchedulingScope scope,UUID resourceId,AppointmentWindow window,boolean active){
   public Reservation{if(scope==null||resourceId==null||window==null)throw new IllegalArgumentException("Invalid reservation");}

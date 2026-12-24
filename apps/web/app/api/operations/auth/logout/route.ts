@@ -10,6 +10,7 @@ import {reportSignOut} from "../../../../../lib/session-renewal.mjs";
 import {clearReturnPage} from "../../../../../lib/app-shell/return-page.mjs";
 import {clearScreenLock} from "../../../../../lib/app-shell/screen-lock-cookies";
 
+/** Signs out. The browser is signed out also when the end of the session could not be reported. */
 export async function POST(request:NextRequest){
  try{
   const config=opsConfig();

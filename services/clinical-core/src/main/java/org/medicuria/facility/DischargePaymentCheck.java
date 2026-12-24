@@ -51,6 +51,10 @@ final class DischargePaymentCheck {
   if(without==null)throw new BedOccupancyJdbc.Refused(SILENT);
   return new Decision(patient,encounter,"BILLING_SILENT",null,null,without.reason());
  }
+ /**
+  * Stores why the patient may leave: billing said cleared, or a person released the patient without payment and gave a reason. It is written before the
+  * bed is freed.
+  */
  static void record(Connection c,TrustedAccessContext a,UUID command,Decision d,Instant now) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("INSERT INTO discharge_payment_checks (tenant_id,facility_id,check_id,release_command_id,encounter_id,basis,billing_state,billing_ref,reason,decided_by,decided_at,night_hour,night_from_hour,night_until_hour) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
    s.setQueryTimeout(5);

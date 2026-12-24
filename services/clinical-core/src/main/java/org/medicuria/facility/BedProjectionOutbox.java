@@ -13,7 +13,10 @@ import org.medicuria.events.ClinicalOutboxDispatcher;
 import org.medicuria.events.ClinicalOutboxRunner;
 import org.medicuria.security.TrustedAccessContext;
 
-/** The dispatcher wiring both composition roots share. The bed-state projection is the only in-process consumer, so only bed events are claimed; no broker adapter exists for the rest. */
+/**
+ * Starts the delivery of bed events to the bed board's own table. Both start-up classes use it. This table is the only receiver inside the process, so
+ * only bed events are claimed here; the events of other modules have their own relays.
+ */
 public final class BedProjectionOutbox {
  private static final UUID CONSUMER=UUID.nameUUIDFromBytes("medicuria.system.bed-projection-consumer".getBytes(StandardCharsets.UTF_8));
  private BedProjectionOutbox(){}

@@ -1,4 +1,6 @@
 "use client";
+/** Staff search field of the access screens. Reads the workforce accounts through lib/identity-and-access/client, so that a right is given to a named
+ * person and not to a typed number. */
 import {useEffect,useState} from "react";
 import {call,uuid,SCREENS} from "../../lib/identity-and-access/client";
 import {Field} from "../dashboards/kit";

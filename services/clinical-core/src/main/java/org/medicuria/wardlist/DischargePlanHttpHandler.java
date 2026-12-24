@@ -30,6 +30,7 @@ public final class DischargePlanHttpHandler {
  public DischargePlanHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);
  }
+ /** The HTTP status of a refusal code. A code that is not listed is an outage (503). */
  static int statusFor(String code){
   return switch(code){
    case "permission_denied"->403;
@@ -56,6 +57,7 @@ public final class DischargePlanHttpHandler {
  }
  private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** One request: route, headers, bearer, then read or save. The patient comes from the bed, never from the request. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

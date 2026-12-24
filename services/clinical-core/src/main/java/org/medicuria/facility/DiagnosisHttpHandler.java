@@ -72,6 +72,7 @@ public final class DiagnosisHttpHandler implements HttpHandler {
  }
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** The order of the checks matters: path, method, headers, sign-in, body, then the service. Rights are checked in {@link DiagnosisJdbc}. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

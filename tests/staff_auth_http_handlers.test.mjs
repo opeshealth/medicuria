@@ -1,3 +1,8 @@
+/**
+ * The HTTP side of staff sign-in: start, callback and sign-out use the right method, cookies and redirects, and sign-out always clears
+ * the cookie.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createStaffAuthHttpHandlers,StaffAuthHttpError} from "../apps/web/lib/staff-auth-http-handlers.mjs";

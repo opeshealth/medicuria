@@ -1,3 +1,7 @@
+/**
+ * The five privacy office screens exist at their addresses, use real reads and offer sign-in again when the session ended.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

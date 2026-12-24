@@ -1,3 +1,6 @@
+// Builds, imports and verifies the signed release package used to install without internet.
+// Nothing is installed from bytes the trusted release key did not sign, and a private key can never be packed.
+
 package sedm
 
 import (
@@ -50,6 +53,7 @@ func hashFile(path string) (string, error) {
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
+// releaseExecutable finds programs and scripts by their first bytes too, because Windows does not keep the executable mark.
 func releaseExecutable(path string, mode os.FileMode) (bool, error) {
 	if mode.Perm()&0111 != 0 {
 		return true, nil
@@ -88,6 +92,7 @@ func readPublicKey(path string) (ed25519.PublicKey, error) {
 	return publicKey, nil
 }
 
+// VerifyRelease checks the signature of the manifest first, then the size and fingerprint of every file it names.
 func VerifyRelease(manifestPath, signaturePath, keyPath, root string) error {
 	file, err := os.Open(manifestPath)
 	if err != nil {
@@ -185,6 +190,7 @@ func boundedFile(path string, limit int64) ([]byte, error) {
 	return data, nil
 }
 
+// safeArchivePath refuses paths that leave the folder or that Windows reads as a device or another name.
 func safeArchivePath(path string) bool {
 	if path == "" || strings.Contains(path, "\\") || strings.Contains(path, ":") || strings.HasPrefix(path, "/") {
 		return false

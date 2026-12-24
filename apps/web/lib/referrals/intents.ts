@@ -10,6 +10,10 @@ async function digest(value:string){
  return Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,"0")).join("");
 }
 
+/**
+ * Remembers referral commands not yet answered, so that a retry after a lost answer uses the same key and makes no second referral. A
+ * changed form is refused while the earlier one for that patient and hospital is open. Holds fingerprints only, no patient data.
+ */
 export function referralIntents(scope:string, storage:IntentStorage, exclusive:Serialized){
  if(!/^[a-f0-9]{64}$/.test(scope))throw Error("referral_scope_unavailable");
  const root = "medicuria.referral.pending.v1."+scope;

@@ -1,4 +1,6 @@
 "use client";
+/** Attachments of a clinical note, shown in the note editor. Calls /api/attachments/proxy, and reads the patient's active consents from the privacy
+ * service. An attachment needs a consent and stays closed until its malware scan is clean. */
 import {uuidV4} from "../../lib/uuid";
 import {Ban,Eye,FilePlus2,RefreshCcw,ShieldCheck} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -91,6 +93,8 @@ export function NoteAttachments({patient,encounter,noteId,lang,patientName}:{pat
   setComputing(true);
   try{setFile({sha:await sha256Hex(await f.arrayBuffer()),size:f.size,type,name:f.name});}catch{setFileProblem(t.badFile);}finally{setComputing(false);}
  };
+ /** Records a document that is already in the hospital's document store: its place, fingerprint, size, type and the consent it rests on. Refuses to send
+  * while the file, the consent or the check box is missing. */
  const register=async()=>{
   setTried(true);
   if(!file||!validStorageRef(storage.trim())||!uuid.test(consent)||!checked||!uuid.test(encounter))return;

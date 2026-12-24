@@ -24,6 +24,7 @@ export const OIDC_REPLAY_RESERVE_SQL=
 export const OIDC_REPLAY_CONSUME_SQL=
  "DELETE FROM medicuria_identity.oidc_replay_state "+
  "WHERE state_key=$1 AND expires_at > clock_timestamp() RETURNING state_key";
+/** Gives reserve and consume for one sign-in attempt. True once only; false when it was used, unknown or expired. */
 export function postgresOidcReplayStore(client,{now=()=>Date.now()}={}){
  if(!client||typeof client.query!=="function"||typeof now!=="function")deny();
  const safeQuery=async(text,values)=>{

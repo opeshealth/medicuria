@@ -26,6 +26,7 @@ final class JdbcSource {
     return POOLS.computeIfAbsent(key, k -> create(url, user, password, timeoutSeconds)).getConnection();
   }
 
+  /** The pool size of the installation, kept between 1 and 20. An unreadable value means the default, so a typing mistake never stops sign-in. */
   static int size(Map<String, String> env) {
     String raw = env.get(SIZE_SETTING);
     if (raw == null || raw.isBlank()) return 4;

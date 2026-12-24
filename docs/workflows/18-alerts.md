@@ -18,7 +18,7 @@ flowchart TD
 
 | Event | Told first |
 | --- | --- |
-| Critical laboratory value | the doctor who asked, then the doctors on duty |
+| Critical laboratory value, as soon as it is entered | the doctor who asked; after 30 minutes, the doctors on duty |
 | Critical imaging finding | the doctor who asked |
 | Vital sign outside the critical limits | the doctor on duty |
 | Emergency arrival, ambulance announced | the doctor on duty and the emergency team |
@@ -31,6 +31,7 @@ flowchart TD
 1. The alert appears in **Notifications**, `/workforce/notifications/notification-inbox`, and on the pages of the patient.
 2. Open it, act, and confirm. A note is asked for a critical alert.
 3. IT chooses who is told on **Message templates and routing**, `/workforce/notifications/communication-template-and-routing`.
+   IT opens this page from "All my pages".
 4. IT follows what could not be delivered on **Delivery failures**, `/workforce/notifications/delivery-failures-and-escalation`, and sends it again.
 
 ## What the system does by itself
@@ -46,6 +47,7 @@ flowchart TD
 | --- | --- |
 | Nobody is on duty in the roster | The chosen jobs are told instead. Publish the roster on `/workforce/human-resources/staff-roster`. |
 | A role names nobody | Give the job to somebody, or choose another job on the routing page. |
+| A critical laboratory result stays open | A doctor acknowledges it on **Results inbox**, or the laboratory records the telephone call. See [Laboratory](05-laboratory.md#critical-value). |
 | The alert was not delivered | Telephone. Then IT sends it again. |
 
 An alert on the screen never replaces the telephone in an emergency.

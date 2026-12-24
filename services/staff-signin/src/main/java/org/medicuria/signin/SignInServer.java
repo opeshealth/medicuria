@@ -127,6 +127,7 @@ public final class SignInServer {
   StaffTokenVerifier staffTokens() { return staffTokens; }
   /** The credential store, for the staff account steps that end a suspended or closed person's sessions. */
   CredentialStore store() { return store; }
+  /** Is this the web server, by its own shared secret? Always false when no secret is configured. */
   boolean backChannelCaller(String authorization) {
     return !config.unlockSecret().isEmpty() && authorization != null && authorization.startsWith("Bearer ")
         && MessageDigest.isEqual(authorization.substring(7).getBytes(StandardCharsets.UTF_8), config.unlockSecret().getBytes(StandardCharsets.UTF_8));
@@ -170,6 +171,7 @@ public final class SignInServer {
 
   private interface Step { void run() throws Exception; }
 
+  /** Runs a step that checks a secret, unless this address used up its attempts of the minute (answer 429). */
   private void limited(Exchange x, Step step) throws Exception {
     if (!allow(address(x))) {
       Flow f = flow(x);
@@ -182,6 +184,10 @@ public final class SignInServer {
 
   // ---- steps -----------------------------------------------------------------------------------------------------------------
 
+  /**
+   * Opens a sign-in: refuses a state of the wrong shape, starts a flow that ends by itself, and sets the flow cookie and, once per browser, the
+   * device cookie.
+   */
   void start(Exchange x) throws Exception {
     Map<String, String> q = form(x.rawQuery());
     String state = q.get("state");
@@ -205,6 +211,10 @@ public final class SignInServer {
     return "PIN".equals(chosen) && secret.matches("[0-9]*") ? CredentialStore.Method.PIN : CredentialStore.Method.PASSWORD;
   }
 
+  /**
+   * Checks staff ID and secret. A granted sign-in goes back to the issuer; a person who must still set a password or PIN gets that page first. Every
+   * refusal shows the same words.
+   */
   void signIn(Exchange x) throws Exception {
     Map<String, String> p = body(x);
     Flow f = checked(x, p, Stage.START);
@@ -231,6 +241,7 @@ public final class SignInServer {
     }
   }
 
+  /** First sign-in: the person sets their own password and PIN. The sign-in is finished only when the store has accepted both. */
   void setFirst(Exchange x) throws Exception {
     Map<String, String> p = body(x);
     Flow f = checked(x, p, Stage.FIRST);
@@ -248,6 +259,7 @@ public final class SignInServer {
     html(x, 422, Pages.first(f.lang, f.csrf, pinLength(), errors));
   }
 
+  /** After a PIN reset: the person confirms with their password and sets a new PIN, then the sign-in is finished. */
   void setPin(Exchange x) throws Exception {
     Map<String, String> p = body(x);
     Flow f = checked(x, p, Stage.PIN);
@@ -274,6 +286,7 @@ public final class SignInServer {
     html(x, 200, Pages.changePin(f.lang, f.csrf, pinLength(), "", Map.of()));
   }
 
+  /** Changes the person's own PIN from the sign-in page. It asks for their password and signs nobody in. */
   void changePin(Exchange x) throws Exception {
     Map<String, String> p = body(x);
     Flow f = checked(x, p, Stage.CHANGE);
@@ -298,6 +311,7 @@ public final class SignInServer {
   // Step 1 takes the staff ID and how the person will confirm; it answers the same whether or not the ID exists. Step 2 takes the
   // one-time code a supervisor or the IT desk issued and the new PIN or password. No second factor: sign-in stays ID plus PIN or password.
 
+  /** Who may give a recovery code in this hospital: the supervisor, the IT desk, both or nobody (settings). */
   private java.util.List<String> recoveryMethods() throws Exception {
     var rs = store.recoverySettings(config.cell());
     var methods = new java.util.ArrayList<String>(2);
@@ -315,6 +329,7 @@ public final class SignInServer {
     html(x, 200, Pages.recoverStart(f.lang, f.csrf, recoveryMethods(), "", "", null));
   }
 
+  /** Takes the staff ID and the way of recovery, and always goes on to the code page, so the answer does not tell whether the ID exists. */
   void recoverStart(Exchange x) throws Exception {
     Map<String, String> p = body(x);
     Flow f = checked(x, p, Stage.RECOVER_ID);
@@ -331,6 +346,7 @@ public final class SignInServer {
     html(x, 200, Pages.recoverCode(f.lang, f.csrf, pinLength(), store.recoverySettings(config.cell()).codeMinutes(), Map.of()));
   }
 
+  /** Checks the recovery code and sets the new secret in one step of the store. It does not sign the person in: they sign in again with the new secret. */
   void recoverCode(Exchange x) throws Exception {
     Map<String, String> p = body(x);
     Flow f = checked(x, p, Stage.RECOVER_CODE);
@@ -387,6 +403,7 @@ public final class SignInServer {
     }
   }
 
+  /** The issuer exchanges the one-time code for the person. The code is removed before it is checked, so it works once only, and it has a short life. */
   void redeem(Exchange x) throws Exception {
     String auth = x.header("Authorization");
     if (auth == null || !auth.startsWith("Bearer ") || !MessageDigest.isEqual(auth.substring(7).getBytes(StandardCharsets.UTF_8), config.redeemSecret().getBytes(StandardCharsets.UTF_8))) {
@@ -584,6 +601,7 @@ public final class SignInServer {
     send(x, 200, "application/json", b.append("]}").toString());
   }
 
+  /** Ends a successful sign-in: the flow is closed and a one-time code goes to the return address of the configuration, never to one from the request. */
   private void finish(Exchange x, Flow f, String staffId, UUID userRef) throws IOException {
     event(x, userRef, staffId, true);
     flows.remove(f.id);
@@ -617,6 +635,7 @@ public final class SignInServer {
     html(x, status, Pages.message(lang, Text.t(lang, key + ".title"), Text.t(lang, key + ".body")));
   }
 
+  /** The flow this browser started, or null when there is none or it has run out. */
   private Flow flow(Exchange x) {
     String cookies = x.header("Cookie");
     if (cookies == null) return null;
@@ -640,6 +659,7 @@ public final class SignInServer {
     }
     return null;
   }
+  /** The device cookie is stored and compared as a hash only. */
   static String deviceHash(Exchange x) {
     String id = deviceId(x);
     if (id == null) return null;
@@ -649,6 +669,7 @@ public final class SignInServer {
 
   private boolean allow(String address) { return attempts.allow(address, clock.instant()); }
 
+  /** The caller's address for the attempt limit. Behind the hospital's proxy only the last entry counts, because the proxy itself wrote it. */
   private String address(Exchange x) {
     if (config.trustForwarded()) {
       String fwd = x.header("X-Forwarded-For");
@@ -659,6 +680,7 @@ public final class SignInServer {
 
   /** Most sign-ins under way at one time, far above a whole hospital at once; then the oldest page gives way, so nobody new is refused. */
   private static final int MOST_FLOWS = 20_000;
+  /** Keeps a flow in memory. When the table is full the oldest flow gives way, so memory stays bounded. */
   private void keep(Flow f) {
     while (flows.size() >= MOST_FLOWS) {
       var oldest = flows.values().stream().min(java.util.Comparator.comparing(v -> v.expires));
@@ -668,6 +690,7 @@ public final class SignInServer {
     flows.put(f.id, f);
   }
 
+  /** Forgets flows and codes that have run out. */
   private void sweep() {
     Instant now = clock.instant();
     flows.values().removeIf(f -> now.isAfter(f.expires));
@@ -699,6 +722,7 @@ public final class SignInServer {
     return form(new String(x.request().getInputStream().readNBytes(8192), StandardCharsets.UTF_8));
   }
 
+  /** Reads a form or query. When a name comes twice the first value counts. */
   private static Map<String, String> form(String raw) {
     Map<String, String> m = new HashMap<>();
     if (raw == null || raw.isEmpty()) return m;
@@ -719,6 +743,7 @@ public final class SignInServer {
     return "default-src 'none'; script-src '" + SCRIPT_HASH + "'; style-src 'unsafe-inline'; img-src data:; form-action 'self' " + config.returnOrigin() + "; base-uri 'none'; frame-ancestors 'none'";
   }
 
+  /** The one place that writes a response, so every page carries the no-store and content-policy headers. */
   private void send(Exchange x, int status, String type, String body) throws IOException {
     byte[] b = body.getBytes(StandardCharsets.UTF_8);
     HttpServletResponse h = x.response();

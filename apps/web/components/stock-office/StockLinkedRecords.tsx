@@ -18,6 +18,7 @@ const LABEL:Record<LinkKind,[string,string]>={REQUISITION:["Purchase requisition
 const T={en:{title:"Linked records",none:"No linked record",loading:"Loading…",failed:"Linked records could not be read. This does not mean there are none.",hidden:"Buying records are not shown: your job does not include purchasing."},
  fr:{title:"Enregistrements liés",none:"Aucun enregistrement lié",loading:"Chargement…",failed:"Les enregistrements liés n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas.",hidden:"Les achats ne sont pas affichés : votre fonction n’inclut pas les achats."}};
 
+/** The page of a linked record, or null when it has none. */
 export function hrefOf(l:Linked):string|null{
  const e=encodeURIComponent;
  switch(l.kind){
@@ -31,6 +32,7 @@ export function hrefOf(l:Linked):string|null{
  return null;
 }
 
+/** Everything connected with a record: request, order, receipt, invoice. */
 export function StockLinkedRecords({kind,refValue,lang}:{kind:LinkKind;refValue:string;lang:Lang}){
  const w=T[lang];
  const [st,setSt]=useState<{phase:"loading"}|{phase:"failed"}|{phase:"ready";data:Reply}>({phase:"loading"});

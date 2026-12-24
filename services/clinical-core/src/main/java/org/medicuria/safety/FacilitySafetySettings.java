@@ -40,6 +40,7 @@ public final class FacilitySafetySettings {
  }
  public static Current read(BedOccupancyJdbc.Connections connections,TrustedAccessContext a){return tx(connections,c->current(c,a));}
  public static void need(TrustedAccessContext a){if(!a.capabilities().contains(MANAGE))throw new SafetyRefused("permission_denied");}
+ /** Writes the next version of the settings and its audit record in one transaction. Refuses a version the caller did not see; a refusal is audited too. */
  public static Current change(BedOccupancyJdbc.Connections connections,TrustedAccessContext a,UUID command,long expected,Values v,Instant now){
   Objects.requireNonNull(command);Objects.requireNonNull(v);
   try{

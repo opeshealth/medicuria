@@ -1,3 +1,8 @@
+/**
+ * A doctor who opened a patient keeps that patient on every following screen without searching again, no patient number is put in a link,
+ * and the wrong-patient checks stay.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

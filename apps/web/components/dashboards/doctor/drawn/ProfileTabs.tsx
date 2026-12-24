@@ -157,6 +157,7 @@ export function DrawnLeave({lang,asking,onAsk}:{lang:Lang;asking:boolean;onAsk:(
  const [form,setForm]=useState({type:"",from:"",to:""}),[busy,setBusy]=useState(false),[msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);
  const key=useRef(newKey());
  const set=(k:"type"|"from"|"to")=>(e:{target:{value:string}})=>{setForm(f=>({...f,[k]:e.target.value}));key.current=newKey();};
+ /** Sends the leave request. Each edit gets a new key and a retry of the same request keeps it, so one request is recorded once. */
  async function send(){
   if(!form.type||!form.from||!form.to||form.to<form.from){setMsg({ok:false,text:t.needs});return;}
   setBusy(true);setMsg(null);
@@ -246,6 +247,7 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
  const needsNumber=draft.kind==="LICENCE"||draft.kind==="REGISTRATION",needsIssuer=draft.kind!=="SPECIALITY";
  const set=(k:keyof typeof EMPTY)=>(e:{target:{value:string}})=>setDraft(d=>({...d,[k]:e.target.value}));
  const err=(req:boolean,v:string)=>checked&&req&&!v.trim()?<span role="alert" className={p.small}>{t.required}</span>:null;
+ /** Adds a licence, registration or qualification to the person's own file. The number and the issuer are asked where that kind needs them. */
  const submit=()=>{setChecked(true);
   if(!draft.title.trim()||needsNumber&&!draft.number.trim()||needsIssuer&&!draft.issuer.trim())return;
   void add.send("me/credentials",{...draft,issuedOn:draft.issuedOn||null,expiresOn:draft.expiresOn||null},()=>{setDraft(EMPTY);setChecked(false);setAdding(false);onDone(T[lang].added)();});};

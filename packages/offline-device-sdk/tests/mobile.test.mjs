@@ -1,3 +1,7 @@
+/**
+ * The offline device from unlock to sync: locked without identity, sealed again at sign-out, and the same limits as the server.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {MobileOfflineDevice, BackendStore, SecureKeyVault, KeyManager, NO_IDENTITY, secureBase, cryptoSelfTest} from "../src/index.ts";

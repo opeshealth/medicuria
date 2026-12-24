@@ -1,5 +1,9 @@
 package org.medicuria.facility;
 import org.medicuria.security.TrustedAccessContext;import java.util.*;
+/**
+ * A location is usable only when it, its department and its facility are active and belong together. Plain program with
+ * a main method; needs no database.
+ */
 public final class LocationScopePolicyTest {
  static int n=0;static void ok(boolean yes){if(!yes)throw new AssertionError("Location "+n);n++;}
  public static void main(String[]args){var cell=UUID.randomUUID();var tenant=UUID.randomUUID();var facility=UUID.randomUUID();

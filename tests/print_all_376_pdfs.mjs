@@ -1,3 +1,7 @@
+/**
+ * Prints every blank structured document to PDF, to see that each one can be printed.
+ * Needs a running web app (MEDICURIA_UI_BASE_URL) and Chromium. Writes to MEDICURIA_STRUCTURED_PDF_DIR.
+ */
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs";

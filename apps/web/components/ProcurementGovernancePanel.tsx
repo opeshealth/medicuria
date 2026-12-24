@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Rules of purchasing (M21): quotation policy, code lists, comparison of quotations and contracts. Everything goes through /api/operations/proxy; the
+ * operations service checks who may draft and who may activate.
+ */
 import {DateInput} from "./ui/DateInput";
 import {uuidV4} from "../lib/uuid";
 import {stateLabel} from "../lib/clinical/server-message";
@@ -36,6 +40,7 @@ export function ProcurementCodeDatalists({call}:{call:Call}){
  </datalist>)}</>;
 }
 
+/** How many quotations a purchase needs. A change is drafted with a reason and counts only once it is activated. */
 function PolicySection({call:rawCall}:{call:Call}){
  const call=useIntentCall(rawCall);
  const {t,lang}=useT();
@@ -84,6 +89,7 @@ function PolicySection({call:rawCall}:{call:Call}){
  </section>;
 }
 
+/** The hospital's own code lists for purchasing. A new or retired code is a draft version until it is activated. */
 function CodeSetSection({call:rawCall}:{call:Call}){
  const call=useIntentCall(rawCall);
  const {t,lang}=useT();

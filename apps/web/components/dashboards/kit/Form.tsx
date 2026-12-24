@@ -1,4 +1,5 @@
 "use client";
+/** Shared form layout of the staff screens, used by most workbenches: titled groups of fields in one to three columns. Presentation only. */
 import {useId,type ReactNode,type ReactElement,cloneElement} from "react";
 import {CircleAlert} from "lucide-react";
 

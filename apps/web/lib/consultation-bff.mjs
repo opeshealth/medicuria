@@ -73,6 +73,7 @@ async function jsonBody(request){
  try{const v=JSON.parse(text);return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
 }
 
+/** Handles every consultation route: known path, origin and CSRF for a write, session, then clinical-core, which decides the right. */
 export async function consultation(request,segments,options={}){
  const method=request.method;
  if(method!=="GET"&&method!=="POST")return reject(405,"method_not_allowed");

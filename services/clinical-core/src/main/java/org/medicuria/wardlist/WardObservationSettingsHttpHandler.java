@@ -47,6 +47,7 @@ public final class WardObservationSettingsHttpHandler {
  }
  private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** One request: route, headers, bearer, then read, propose or decide. Unknown setting names are refused. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

@@ -45,6 +45,7 @@ public class DeliveryService {
   return "DIET_MISMATCH";
  }
 
+ /** Records a delivery incident; a serious one goes straight to the given role. */
  private UUID incident(Actor a,UUID cmd,UUID meal,UUID tray,String type,String severity,String status,String desc,String role){
   UUID id=UUID.randomUUID();
   db.jdbc.update("INSERT INTO medicuria_nutrition.delivery_incidents(id,cell_id,facility_id,meal_service_id,tray_id,incident_type,severity,status,"+
@@ -54,6 +55,7 @@ public class DeliveryService {
   db.audit(a,cmd,"INCIDENT",id,"ESCALATED".equals(status)?"AUTO_ESCALATE":"REPORT",null,status,1,m("type",type,"severity",severity));
   return id;
  }
+ /** Takes a tray out of the normal flow. Does nothing when its status no longer allows it. */
  private void toException(Actor a,UUID cmd,Map<String,Object> tray,String reason){
   if(tray==null)return;
   TrayStatus from=TrayStatus.valueOf((String)tray.get("status"));
@@ -61,6 +63,7 @@ public class DeliveryService {
   db.jdbc.update("UPDATE medicuria_nutrition.trays SET status='EXCEPTION',version=version+1,updated_at=clock_timestamp() WHERE id=?",tray.get("id"));
   db.audit(a,cmd,"TRAY",(UUID)tray.get("id"),"EXCEPTION",from.name(),"EXCEPTION",((Number)tray.get("version")).longValue()+1,m("reason",reason));
  }
+ /** Stops a meal. A meal already delivered, cancelled or stopped is left as it is. */
  private void holdMeal(Actor a,UUID cmd,Map<String,Object> meal,String reason){
   String st=(String)meal.get("status");
   if(List.of("HELD","CANCELLED","DELIVERED","ACKNOWLEDGED").contains(st))return;
@@ -79,6 +82,10 @@ public class DeliveryService {
   throw new CommittedRejection("diet_safety_block",block);
  }
 
+ /**
+  * Puts a meal on a tray. The diet order is locked before the meal, and the safety check runs again: the diet or an allergy may have changed since the
+  * meal was cooked.
+  */
  public Reply load(Actor a,UUID cmd,LoadRequest r){
   a.require(Perm.DELIVERY_RECORD);
   return db.command(a,cmd,"TRAY_LOAD",r,()->{
@@ -98,6 +105,7 @@ public class DeliveryService {
   });
  }
 
+ /** Sends the tray to the ward, after one more safety check. */
  public Reply dispatch(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.DELIVERY_RECORD);
   return db.command(a,cmd,"TRAY_DISPATCH|"+id,t,()->{
@@ -110,6 +118,10 @@ public class DeliveryService {
   });
  }
 
+ /**
+  * Gives the tray to the patient. The scanned patient must be the patient of the tray and still be in the same ward. On a wrong patient or a moved
+  * patient the meal is stopped and the incident is escalated; these records are saved even though the request is refused.
+  */
  public Reply deliver(Actor a,UUID cmd,UUID id,DeliverRequest r){
   a.require(Perm.DELIVERY_RECORD);
   return db.command(a,cmd,"TRAY_DELIVER|"+id,r,()->{
@@ -143,6 +155,7 @@ public class DeliveryService {
  }
  public enum IdentityMethod{WRISTBAND_SCAN,DUAL_VERBAL}
 
+ /** The ward confirms the delivery. Never the person who delivered the tray. */
  public Reply acknowledge(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.ACK_RECORD);
   return db.command(a,cmd,"TRAY_ACK|"+id,t,()->{
@@ -158,6 +171,7 @@ public class DeliveryService {
   });
  }
 
+ /** Records that a tray came back. */
  public Reply returnTray(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.DELIVERY_RECORD);
   return db.command(a,cmd,"TRAY_RETURN|"+id,t,()->{
@@ -170,6 +184,7 @@ public class DeliveryService {
   });
  }
 
+ /** Reports a problem with a tray. The meal is stopped; a high or critical one is escalated to the nurse in charge at once. */
  public Reply reportException(Actor a,UUID cmd,UUID id,ExceptionRequest r){
   a.require(Perm.DELIVERY_RECORD);
   return db.command(a,cmd,"TRAY_EXCEPTION|"+id,r,()->{
@@ -187,6 +202,7 @@ public class DeliveryService {
   });
  }
 
+ /** Passes an open incident to a role on the hospital's list. */
  public Reply escalate(Actor a,UUID cmd,UUID id,EscalateRequest r){
   a.require(Perm.INCIDENT_ESCALATE);
   return db.command(a,cmd,"INCIDENT_ESCALATE|"+id,r,()->{
@@ -199,6 +215,7 @@ public class DeliveryService {
    return new Reply(200,db.one("SELECT * FROM medicuria_nutrition.delivery_incidents WHERE id=?",id));
   });
  }
+ /** Closes an incident with a note. Never the person who reported it. */
  public Reply resolve(Actor a,UUID cmd,UUID id,ResolveRequest r){
   a.require(Perm.INCIDENT_RESOLVE);
   return db.command(a,cmd,"INCIDENT_RESOLVE|"+id,r,()->{
@@ -224,6 +241,7 @@ public class DeliveryService {
    "ms.status AS meal_status,ms.hold_reason FROM medicuria_nutrition.trays t JOIN medicuria_nutrition.meal_services ms ON ms.id=t.meal_service_id "+
    "JOIN medicuria_nutrition.patient_context pc ON pc.patient_ref=ms.patient_ref WHERE t.id=?",id);
  }
+ /** One tray with its incidents and its history. */
  public Map<String,Object> get(Actor a,UUID id){
   a.require(Perm.DELIVERY_READ);
   return db.scoped(a,()->{
@@ -234,6 +252,7 @@ public class DeliveryService {
    return t;
   });
  }
+ /** Trays by ward and status, in bed order. */
  public Map<String,Object> listTrays(Actor a,String ward,String status,int page,int size){
   a.require(Perm.DELIVERY_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -250,6 +269,7 @@ public class DeliveryService {
     "ms.meal_type,ms.diet_category,ms.texture,ms.status AS meal_status"+from+w+" ORDER BY ms.ward_code,ms.bed_code,t.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
+ /** Incidents, newest first, all or of one status. */
  public Map<String,Object> listIncidents(Actor a,String status,int page,int size){
   a.require(Perm.DELIVERY_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

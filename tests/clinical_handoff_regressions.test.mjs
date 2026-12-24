@@ -1,3 +1,8 @@
+/**
+ * Work handed from one screen to the next: vital signs are not recorded twice after a lost answer, a session change stops a pending
+ * series, and a critical result or a dispense is opened for the right record only.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {prepareBedsideCapture,sendBedsideCapture} from "../apps/web/lib/observations/bedside-capture.ts";

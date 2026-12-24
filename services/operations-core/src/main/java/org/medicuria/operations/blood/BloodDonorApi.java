@@ -7,7 +7,10 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.medicuria.operations.api.WorkforceGrantAdmission;
 
-/** Blood donors and collection (M15, V621). Contract: contracts/openapi/medicuria-operations-m15-blood-donors-v1.yaml. */
+/**
+ * Blood donors and collection (M15), called by the blood bank screens. Contract: contracts/openapi/medicuria-operations-m15-blood-donors-v1.yaml.
+ * Every call is admitted against the caller's current grant; the rights and the rules are in {@link BloodDonorStore}.
+ */
 @RestController
 @RequestMapping("/api/v1/operations/M15/donors")
 public final class BloodDonorApi {

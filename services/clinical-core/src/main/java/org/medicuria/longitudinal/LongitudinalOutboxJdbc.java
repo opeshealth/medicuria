@@ -18,6 +18,7 @@ import static org.medicuria.longitudinal.LongitudinalOutboxDelivery.*;
 public final class LongitudinalOutboxJdbc implements Store {
     private final DataSource source;
     public LongitudinalOutboxJdbc(DataSource source) { this.source=Objects.requireNonNull(source); }
+    /** One transaction for each step, bound to the visit, with short time limits. */
     @FunctionalInterface private interface Work<T> { T run(Connection db) throws SQLException; }
     private <T> T scoped(Scope scope, Work<T> operation) {
         Objects.requireNonNull(scope);
@@ -97,6 +98,10 @@ public final class LongitudinalOutboxJdbc implements Store {
       "WHERE tenant_id=? AND facility_id=? AND patient_id=? AND encounter_id=? AND command_id=? AND revision=? "+
       "AND event_hash=? AND lease_token=? AND lease_expires_at>clock_timestamp() "+
       "AND published_at IS NULL AND parked_at IS NULL";
+    /**
+     * Takes the oldest unsent event of the visit when it is due; a later event never overtakes it. First it adds receipts for new events and sets aside
+     * those that used up their attempts.
+     */
     @Override public Optional<Claimed> claim(Scope scope, UUID dispatcher, Instant now) {
         Objects.requireNonNull(dispatcher);Objects.requireNonNull(now);
         return scoped(scope,db->{
@@ -124,6 +129,7 @@ public final class LongitudinalOutboxJdbc implements Store {
             }
         });
     }
+    /** False when the claim was lost to another worker. */
     @Override public boolean acknowledge(Claimed claim, Instant now) {
         Objects.requireNonNull(claim);Objects.requireNonNull(now);
         return scoped(claim.event().scope(),db->{try(PreparedStatement p=db.prepareStatement(ACK)) {
@@ -133,6 +139,7 @@ public final class LongitudinalOutboxJdbc implements Store {
             int rows=p.executeUpdate();checked(rows);return rows==1;
         }});
     }
+    /** Gives the event back for a later attempt. False when the claim was lost to another worker. */
     @Override public boolean defer(Claimed claim, Instant now,Duration retryDelay) {
         Objects.requireNonNull(claim);Objects.requireNonNull(now);
         if(retryDelay==null||retryDelay.isNegative()||retryDelay.isZero()||retryDelay.compareTo(MAX_BACKOFF)>0)

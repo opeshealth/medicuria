@@ -18,7 +18,7 @@ flowchart TD
 1. **Arrivals**, `/workforce?desk=arrivals`: choose the visit type and how the patient pays: send to the cashier, insurance card checked, or emergency that pays later (with a reason).
 2. The row shows whether the patient is at the cashier or has paid. See [Paying before service](08-paying-before-service.md).
 3. **Today's queue**, `/workforce?desk=queue`: reception follows, corrects or removes a ticket, with a reason.
-4. **Triage queue**, `/workforce/triage/triage-queue`: the nurse takes a first look at each waiting patient, then calls the ticket.
+4. **Triage queue**, `/workforce/triage/triage-queue` (in the nurse's side menu; a triage nurse opens it from "All my pages"): the nurse takes a first look at each waiting patient, then calls the ticket.
 5. In the triage card, record the complaint, danger signs, allergies, vital signs, pregnancy, weight of a child, and the priority. A sign that cannot be measured is marked so, with the reason.
 6. Sign. The patient moves to the doctor's **Patient queue**, which is the same address as the triage queue.
 7. A patient who gets worse while waiting: use "Triage again" or "Escalate now".
@@ -38,9 +38,11 @@ The **Waiting room screen**, `/workforce?desk=screen`, shows ticket calls. Place
 
 | What you see | How to go on |
 | --- | --- |
-| Waiting for payment | The patient pays at the cashier. If the patient is an emergency, record that with the reason. |
+| Waiting for payment at the cashier | The patient pays the consultation fee at the cashier. If the patient is an emergency, record that with the reason. |
 | Billing does not answer | A routine patient goes on and the visit is marked, by default. |
-| No priority list | The medical director approves the hospital's priority list. Until then write the priority in the note. |
+| The hospital has not approved its list of priorities | A pharmacist proposes the list and the head pharmacist approves it, at the bottom of **Triage assessment**, `/workforce/triage/triage-assessment`. Until then the priority is only in the triage note and does not reach the doctor's queue: tell the doctor. |
+| The consultation fee is not set up | The finance manager sets the fee. Emergencies go on meanwhile. |
+| The patient is on hold | Do not call or move the patient until the hold is cleared. |
 | A value is not marked as critical | The hospital enters its own critical limits. None are supplied. |
 
 ## Settings

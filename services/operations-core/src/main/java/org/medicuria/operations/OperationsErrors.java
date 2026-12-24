@@ -22,6 +22,7 @@ public class OperationsErrors {
   for(var known:RETIRED.entrySet())if(cause.contains(known.getKey()))return known.getValue();
   return otherwise;
  }
+ /** Status of a refused rule. A code that is not listed answers 403, so a new code needs its line here when it means something else. */
  @ExceptionHandler(WorkflowViolation.class)
  public ResponseEntity<Map<String,String>> denied(WorkflowViolation ex){
   String code=ex.getMessage();
@@ -53,6 +54,7 @@ public class OperationsErrors {
   };
   return ResponseEntity.status(status).body(Map.of("error",code));
  }
+ /** A database constraint refused the write: 409 with a stable code. */
  @ExceptionHandler(DataIntegrityViolationException.class)
  public ResponseEntity<Map<String,String>> conflict(DataIntegrityViolationException ex){
   // The V1316 rules on items, stores and bins out of use answer with their own code; everything else keeps the general one.
@@ -72,6 +74,7 @@ public class OperationsErrors {
   System.getLogger(OperationsErrors.class.getName()).log(System.Logger.Level.ERROR,"unhandled_exception",e);
   return ResponseEntity.status(500).header("Cache-Control","no-store").body(Map.of("error","internal_error"));
  }
+ /** Any other database failure answers 503, without details. */
  @ExceptionHandler(DataAccessException.class)
  public ResponseEntity<Map<String,String>> databaseUnavailable(DataAccessException ex){
   return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","operations_unavailable"));

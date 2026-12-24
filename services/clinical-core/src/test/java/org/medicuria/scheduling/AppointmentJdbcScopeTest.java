@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.*;import java.lang.reflect.*;import java.util.*;
+/**
+ * The hospital, facility, actor and patient set on the connection must read back exactly, or the work is refused. Plain
+ * program with a main method; the database connection is a fake.
+ */
 public final class AppointmentJdbcScopeTest {
  static int checks;static void ok(boolean v){checks++;if(!v)throw new AssertionError("assertion "+checks);}
  static Object zero(Class<?> t){if(t==boolean.class)return false;if(t==int.class)return 0;return null;}

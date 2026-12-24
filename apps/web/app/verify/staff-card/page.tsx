@@ -21,6 +21,7 @@ const copy={
 };
 type Answer={valid?:boolean;name?:string;jobTitle?:string|null;department?:string|null;staffNumber?:string;issuedAt?:string};
 
+/** Asks the human resources service whether the card is valid. Null means it could not be asked; that is never shown as "not valid". */
 async function check(token:string):Promise<Answer|null>{
  const raw=process.env.MEDICURIA_HR_API_ORIGIN;
  if(!raw||!/^MCV1\.[A-Za-z0-9_-]{10,120}\.[A-Za-z0-9_-]{10,80}$/.test(token))return raw?{valid:false}:null;
@@ -34,6 +35,7 @@ async function check(token:string):Promise<Answer|null>{
  }catch{return null;}
 }
 
+/** Shows whether a staff card is valid: yes, no, or could not be checked. */
 export default async function StaffCardCheck({searchParams}:{searchParams:Promise<{token?:string;lang?:string}>}){
  const p=await searchParams;
  const t=copy[p.lang==="fr"?"fr":"en"];

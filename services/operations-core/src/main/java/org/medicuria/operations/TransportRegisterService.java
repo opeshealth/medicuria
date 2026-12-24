@@ -42,6 +42,7 @@ public final class TransportRegisterService {
   return request!=null&&!jdbc.queryForList("SELECT 1 FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND id=? AND screen='trequest' AND fields->>'"+EMERGENCY+"'=?",a.cell(),a.facility(),request,PLANNED).isEmpty();
  }
  private static String screen(String s){if(s==null||!s.matches("[a-z]{3,24}"))throw new WorkflowViolation("not_found");return s;}
+ /** Audit row and outbox event of a register case. Cases are not items of their own, so their audit hangs on one fixed item per facility. */
  private void audit(OperationWorkflow.Actor a,String action,UUID commandId,String digest){
   UUID subject=UUID.nameUUIDFromBytes((a.cell()+":"+a.facility()+":M25:transport-register-cases").getBytes(StandardCharsets.UTF_8));
   jdbc.update("INSERT INTO medicuria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
@@ -65,12 +66,14 @@ public final class TransportRegisterService {
   if(l.isEmpty())throw new WorkflowViolation("not_found");
   return shape(l.getFirst());
  }
+ /** The cases of one register, latest change first. Needs m25:read. */
  public List<Map<String,Object>> list(OperationWorkflow.Actor a,String screen,int limit){
   a.require("m25:read");String sc=screen(screen);
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
   return store.scoped(a,()->jdbc.queryForList("SELECT "+COLS+" FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND screen=? ORDER BY updated_at DESC LIMIT ?",
    a.cell(),a.facility(),sc,limit).stream().map(this::shape).toList());
  }
+ /** Every step of one case, in order. Needs m25:read. */
  public List<Map<String,Object>> steps(OperationWorkflow.Actor a,UUID id){
   a.require("m25:read");
   return store.scoped(a,()->jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,version,occurred_at::text AS occurred_at FROM "+S+
@@ -113,6 +116,10 @@ public final class TransportRegisterService {
  }
  /** Registration as compared everywhere: upper case, one space. A typed plate is matched, never changed. */
  static String plate(String sql){return "upper(regexp_replace(btrim("+sql+"),'\\s+',' ','g'))";}
+ /**
+  * Creates a case of a register. The right, the first state and the required fields come from the register's own table. An assignment is joined
+  * to its request and a trip to its assignment by the number typed; one assignment starts one trip.
+  */
  public Map<String,Object> create(OperationWorkflow.Actor a,CreateRequest r){
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   if(r.fields()==null)throw new WorkflowViolation("invalid_request");
@@ -144,6 +151,10 @@ public final class TransportRegisterService {
    return one(a,id);
   });
  }
+ /**
+  * Takes one step of a case. The table of transitions decides the right, the next state, the reason and the second person. Sending a vehicle
+  * also asks for the vehicle check and the payment when the facility wants them, and starts the trip.
+  */
  public Map<String,Object> step(OperationWorkflow.Actor a,UUID id,StepRequest r){
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   if(r.step()==null||!r.step().matches("a[0-9]"))throw new WorkflowViolation("invalid_transition");

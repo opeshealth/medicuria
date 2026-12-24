@@ -36,6 +36,10 @@ public final class TypedSubmissionValidator {
  public record Validation(String requestDigest,String schemaDigest,UUID commandId,UUID episode,int expectedContentRevision,int checkedAnswers,int authorityLookups,String status){}
  private final Authority authority;private final Clock clock;
  public TypedSubmissionValidator(Authority authority,Clock clock){this.authority=Objects.requireNonNull(authority);this.clock=Objects.requireNonNull(clock);}
+ /**
+  * Checks a filled form against its definition: known fields only, required ones present, a reason when a value is not known, and the right to fill each
+  * field. It saves nothing.
+  */
  public Validation validate(TypedDefinition.Compiled schema,Context ctx,byte[] input){
   Objects.requireNonNull(schema);if(input==null||input.length==0||input.length>MAX_BYTES)throw reject("typed_submission_size");byte[] bytes=input.clone();
   Request r=decode(bytes);
@@ -68,9 +72,11 @@ public final class TypedSubmissionValidator {
   if(supersedes!=null&&r.expectedContentRevision()==0)throw reject("typed_correction_revision");
   return r;
  }
+ /** The form must be for the patient, episode and package version the person is working on, and that context must still be valid. */
  private void checkContext(TypedDefinition.Compiled s,Context c,Request r,Instant now){
   if(c==null||c.scope()==null||c.actor()==null||c.patient()==null||c.episode()==null||c.assignment()==null||c.expiresAt()==null||!c.expiresAt().isAfter(now)||!c.patient().equals(r.patient())||!c.episode().equals(r.episode())||!s.code().equals(r.packageCode())||!s.code().equals(c.packageCode())||s.revision()!=r.definitionRevision()||s.revision()!=c.definitionRevision()||!s.digest().equals(r.definitionDigest())||!s.digest().equals(c.definitionDigest())||!Objects.equals(c.stage(),r.stage())||!s.stages().containsKey(r.stage())||c.currentContentRevision()!=r.expectedContentRevision()||r.occurredAt().isAfter(now)||!authority.context(c,r,s,now))throw reject("typed_context_denied");
  }
+ /** Checks one value against its type. Codes and references to other modules are confirmed with their owner; an observation in the future is refused. */
  private void value(Context c,TypedDefinition.Field f,Map<String,Object> n,Object v,int[] checks,List<ReferenceProof> proofs){
   if(v==null)throw reject("typed_known_value_missing");
   switch(TypedDefinition.kind(n)){

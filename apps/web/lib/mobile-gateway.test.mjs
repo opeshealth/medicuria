@@ -1,3 +1,8 @@
+/**
+ * The way of the phone apps to the services: the phone's own token is never passed on, and unknown services, tricky addresses and large
+ * bodies are refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createMobileGateway,GATEWAY_SERVICES} from "./mobile-gateway.mjs";

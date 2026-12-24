@@ -32,6 +32,7 @@ public final class M32HttpConsentEvidencePort implements ConsentEvidencePort {
   this.base=base;this.tokenEndpoint=tokenEndpoint;this.clientId=clientId;this.clientSecret=clientSecret;this.audience=audience;this.policy=Map.copyOf(policy);this.http=http;
  }
  private static String encode(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+ /** The service token of one facility, kept until shortly before it expires. */
  private String token(UUID facility,Instant now)throws IOException,InterruptedException{
   var c=tokens.get(facility);
   if(c!=null&&c.until().isAfter(now))return c.token();
@@ -47,6 +48,7 @@ public final class M32HttpConsentEvidencePort implements ConsentEvidencePort {
   tokens.put(facility,new Cached(t.group(1),now.plusSeconds(Math.min(lifetime-30,600))));
   return t.group(1);
  }
+ /** Asks M32. Every failure is an empty answer, which refuses; a positive answer holds for 60 seconds. */
  @Override public Optional<Decision> evaluate(TrustedAccessContext actor,UUID patient,String capability,Instant now){
   var lines=policy.get(capability);
   if(lines==null||actor==null||patient==null||now==null)return Optional.empty();
@@ -65,6 +67,7 @@ public final class M32HttpConsentEvidencePort implements ConsentEvidencePort {
   catch(IOException|RuntimeException e){return Optional.empty();}
  }
 
+ /** Reads the capability lines of the policy file. A wrong or repeated line refuses the whole file. */
  static Map<String,List<Policy>> loadPolicy(Path file)throws IOException{
   Map<String,List<Policy>> out=new HashMap<>();
   for(String raw:Files.readAllLines(file,StandardCharsets.UTF_8)){
@@ -87,6 +90,7 @@ public final class M32HttpConsentEvidencePort implements ConsentEvidencePort {
  /** Selected with MEDICURIA_M32_PROVIDER=m32-http. Every setting is required: a missing one refuses start-up rather than silently allowing or denying. */
  public static final class Factory implements ConsentEvidencePort.Factory {
   @Override public String name(){return "m32-http";}
+  /** Builds the port from the environment. Every value is required and redirects are never followed. */
   @Override public ConsentEvidencePort create(Map<String,String> env){
    try{
     var policy=loadPolicy(Path.of(req(env,"MEDICURIA_M32_POLICY_FILE")));

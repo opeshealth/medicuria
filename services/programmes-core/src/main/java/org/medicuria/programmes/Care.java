@@ -38,6 +38,7 @@ public class Care {
  static final Map<String,Set<String>> PURPOSES=Map.of("MAL",Set.of("TEST","PRODUCT","COMMODITY","TEST_SYSTEM","ORGANISM_MAP","POSITIVE_RESULT","VACCINE"),"UHC",Set.of(),"FIN",Set.of("SHA_CROSSWALK"));
  /** Lists whose entries are tuples: the first part is the local code, which maps once. TEST_SYSTEM is test|system|version, the others local|target. */
  static final Map<String,Integer> TUPLES=Map.of("SHA_CROSSWALK",2,"ORGANISM_MAP",2,"TEST_SYSTEM",3);
+ /** The right that a programme needs for reading, changing or approving. */
  private static String perm(String programme,String kind){
   return switch(programme){
    case "MAL"->kind.equals("read")?Perm.SURVEILLANCE_READ:kind.equals("command")?Perm.SURVEILLANCE_COMMAND:Perm.SURVEILLANCE_APPROVE;
@@ -49,6 +50,7 @@ public class Care {
   oneOf(programme,"programme","MAL","UHC","FIN");a.require(perm(programme,"read"));
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM "+S+"code_lists WHERE programme=? ORDER BY purpose,revision DESC LIMIT 200",programme)));
  }
+ /** Proposes a new revision of an approved code list. In a mapping list a local code may appear once only. It is not used before it is approved. */
  public Reply proposeCodeList(Actor a,UUID cmd,CodeListRequest q){
   oneOf(q.programme(),"programme","MAL","UHC","FIN");a.require(perm(q.programme(),"command"));
   if(q.purpose()==null||!PURPOSES.get(q.programme()).contains(q.purpose()))throw new Violation("invalid_field",List.of("purpose"));
@@ -112,6 +114,7 @@ public class Care {
   Map.entry("REFERRAL","M16"),Map.entry("ANC_EPISODE","M17"));
  public record CareLinkRequest(String pageId,UUID caseId,UUID patientRef,String kind,String targetRef,Integer targetVersion,String testCode,String reason){}
  public record Withdraw(Long expectedVersion,String reason){}
+ /** The records of other modules linked to a surveillance case or patient, at most 200. */
  public Map<String,Object> links(Actor a,UUID caseId,UUID patient,String pageId){
   a.require(Perm.SURVEILLANCE_READ);
   if(pageId!=null&&!PAGE_KINDS.containsKey(pageId)&&!"MAL-F-P04".equals(pageId))throw new Violation("invalid_field",List.of("page"));
@@ -126,6 +129,10 @@ public class Care {
   if(patient!=null&&k.get("patientRef")!=null&&!patient.equals(k.get("patientRef")))throw new Violation("patient_mismatch");
   return k;
  }
+ /**
+  * Links a malaria record to an order, result or other record of its owner module. The owner confirms the record first; if it cannot answer, the
+  * link is refused.
+  */
  public Reply link(Actor a,UUID cmd,CareLinkRequest q){
   a.require(Perm.SURVEILLANCE_COMMAND);
   if(q.pageId()==null||!PAGE_KINDS.containsKey(q.pageId())||!PAGE_KINDS.get(q.pageId()).contains(q.kind()))throw new Violation("invalid_field",List.of("kind"));
@@ -170,6 +177,10 @@ public class Care {
   */
  public record LabEvidence(String resultRef,Integer resultVersion,String orderRef,UUID patientRef,UUID caseId,String testCode,String testSystem,String testVersion,
   String method,String specimen,String organism,String interpretation,String status,Instant observedAt,Boolean synthetic){}
+ /**
+  * Takes a laboratory result from the relay as evidence. Test, code system and organism must be on the approved lists. A newer version replaces an
+  * older one, never the other way round.
+  */
  public Reply labEvidence(Actor a,UUID cmd,LabEvidence q){
   a.require(Perm.OUTBOX_COMMAND);
   code(q.resultRef(),"resultRef");code(q.orderRef(),"orderRef");need(q.patientRef(),"patientRef");code(q.testCode(),"testCode");code(q.testSystem(),"testSystem");code(q.testVersion(),"testVersion");
@@ -224,6 +235,7 @@ public class Care {
   return db.scoped(a,()->m("items",db.rows("SELECT o.*,c.episode_ref,c.patient_ref,c.condition_code FROM "+S+"episode_outcomes o JOIN "+S+"sur_cases c ON c.id=o.case_id "+
    "WHERE (?::text IS NULL OR o.status=?) ORDER BY o.created_at DESC LIMIT 200",status,status)));
  }
+ /** The outcomes recorded for a case. Only a reviewed one is the current one; without it the outcome is UNKNOWN. */
  public Map<String,Object> outcomes(Actor a,UUID caseId){
   a.require(Perm.SURVEILLANCE_READ);
   return db.scoped(a,()->{
@@ -232,6 +244,7 @@ public class Care {
    return m("items",l,"current",current.isPresent()?current.get():m("outcome","UNKNOWN","attribution","UNKNOWN","status","NONE"));
   });
  }
+ /** Proposes how an episode ended; another person reviews it. A known outcome needs its date and its source record. */
  public Reply proposeOutcome(Actor a,UUID cmd,UUID caseId,OutcomeRequest q){
   a.require(Perm.SURVEILLANCE_COMMAND);
   oneOf(q.outcome(),"outcome","UNKNOWN","RECOVERED","DIED","TRANSFERRED_OUT","LOST_TO_FOLLOW_UP","ON_TREATMENT");
@@ -282,6 +295,7 @@ public class Care {
  // ================================================================== MAL-F-P10 and P12: prevention and campaign deliveries
  public record InterventionRequest(String kind,UUID patientRef,String obstetricEpisodeRef,String campaignRound,String productCode,String quantity,String unit,
   String deliveryStatus,String notDeliveredReason,Instant deliveredAt,String policyVersion,Boolean synthetic,String reason){}
+ /** Antenatal, campaign and vaccination interventions, at most 200. */
  public Map<String,Object> interventions(Actor a,String kind,UUID patient){
   a.require(Perm.SURVEILLANCE_READ);
   if(kind!=null)oneOf(kind,"kind","ANTENATAL","CAMPAIGN","VACCINATION");

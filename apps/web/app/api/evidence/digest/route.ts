@@ -16,6 +16,7 @@ import {DIGEST_MAX_BYTES,digestModule,mayDigest} from "../../../../lib/evidence/
  */
 const headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff"};
 function fail(error:string,status:number){return NextResponse.json({error},{status,headers});}
+/** Checks module, session, origin, form token and right before the file is read, and counts its size while reading. */
 export async function POST(request:NextRequest){
  const spec=digestModule(request.nextUrl.searchParams.get("module"));
  if(!spec)return fail("invalid_module",400);

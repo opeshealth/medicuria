@@ -18,6 +18,7 @@ const copy={
  fr:{inbox:"Retour à la boîte de réception",heading:"Détail de la notification",loading:"Chargement de la notification…",missing:"Cette notification est indisponible dans votre boîte de réception.",failed:"La notification n’a pas pu être chargée.",retry:"Réessayer",status:"État de livraison",priority:"Priorité",received:"Création",due:"Acquitter avant",channel:"Canal",source:"Ouvrir l’espace du laboratoire",ack:"Acquitter le message",done:"Message acquitté.",refused:"Échec de l’acquittement. Vous pouvez réessayer.",note:"La revue clinique se fait dans le dossier source."}
 } as const;
 
+/** Reads one notice of the person's own inbox and records that it was seen. A notice of somebody else is answered as missing. */
 export function InboxNotificationDetail({id}:{id:string}){
  useFacilityProfile();
  const [lang]=useShellLanguage(),t=copy[lang];

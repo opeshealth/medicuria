@@ -1,3 +1,5 @@
+// Whether a module is available, switched off, not set up or not permitted for the signed-in person, for the menu.
+// Types only: the code and the reasons are in module-status.mjs; a change there is made here too.
 export type ModuleStatus="available"|"off"|"setup"|"role"|"unreachable"|"check"|"signin";
 export type RefusalKind="off"|"signin"|"role"|"shift"|"setup"|"unreachable";
 export type ExchangeResult={ok:true;permissions:string[]|null}|{ok:false;status?:number;error?:string};

@@ -5,7 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.*;
 
-/** Server-side canonical command envelope; digest binds scope, target, revision and appointment. */
+/**
+ * Server-side canonical command envelope; digest binds scope, target, revision and appointment.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public record AppointmentTransitionCommand(UUID appointmentId, String targetLifecycle,
                                            long expectedRevision, String idempotencyKey, UUID eventId) {
     public AppointmentTransitionCommand {
@@ -13,6 +16,7 @@ public record AppointmentTransitionCommand(UUID appointmentId, String targetLife
         AppointmentStateCodec.decode(targetLifecycle);
         AppointmentIdempotencyKey.validate(idempotencyKey);
     }
+    /** The digest that recognises a retry. Each part carries its length, so parts cannot run into each other. */
     public String digest(AppointmentTenantContext scope) {
         if(scope==null)throw new IllegalArgumentException("trusted scope required");
         try {

@@ -1,3 +1,7 @@
+/**
+ * Calls the medical-device service for the device and gateway screens, through the web server's own route.
+ * Every write carries a command number that is kept for a retry, so a device or mapping is never created twice.
+ */
 import {clientIntents,requestIntent} from "../uuid.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const ref=/^[A-Za-z0-9_.:/-]{1,80}$/;

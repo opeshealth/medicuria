@@ -1,3 +1,7 @@
+/**
+ * The bed proxy: details of a stay, observation settings of a ward, discharge plan and counts of the ward register.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import {describe,expect,it} from "vitest";
 import {policy,upstreamRoute} from "./proxy-policy";
 describe("beds proxy: stay details (V820)",()=>{

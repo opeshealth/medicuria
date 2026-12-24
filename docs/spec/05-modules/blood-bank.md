@@ -1,21 +1,29 @@
 # Blood bank
 
-**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Emergency blood rules are entered by the hospital. How the work goes, step by step: [workflow page](../../workflows/12-blood-bank.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/12-blood-bank.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Registers and screens blood units, keeps inventory, crossmatches, issues units and records bedside checks, transfusion and reactions.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Blood bank scientist, Doctor, Nurse.
-- The department-head tick adds this module's approval powers for: Blood bank scientist.
-- Users named in the source architecture: Blood bank staff; authorized transfusion clinician.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Blood bank scientists. Doctors ask for blood. Nurses and ward managers receive and give it.
+- Jobs with its pages in their menu: Blood bank scientist, Doctor, Nurse, Ward manager.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- A donor is registered and a unit collected or received. It is screened before it can be used.
+- The doctor asks for blood. The scientist crossmatches, reserves and issues.
+- Blood leaves the bank once the patient has paid (`transfusions_wait_for_payment`, on). Admitted and emergency patients never wait. Reserved units that are not paid are shown.
+- In an emergency blood can be released before the full tests. It is reviewed afterwards.
+- Two checks at the bedside come before the transfusion. A reaction stops it and is reported.
+- Printed here: transfusion record.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -26,72 +34,46 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Bedside transfusion verification | `/workforce/blood-bank/bedside-transfusion-verification` | Patient identifiers, unit ID, product, prescription, compatibility and witness | Confirm transfusion checks |
 | Transfusion monitoring and reaction | `/workforce/blood-bank/transfusion-monitoring-and-reaction` | Start and finish, observations, volume, suspected reaction and escalation | Record transfusion outcome |
 
-## Main workflows
-
-- Life cycle: collected/received → screened → available → reserved → issued → administered/returned/discarded; patient/unit traceability.
-- Register unit, screen, inventory, crossmatch, reserve and issue; bedside identity and unit checks precede administration; reactions trigger escalation.
-- In go-live scope, including offline or hybrid working (owner, 9 December).
-- Cross-module journey led from here: Transfusion.
-- Printed output owned here: transfusion record.
+Other pages in the menus: Donors and collection, Blood requests, Transfusion reactions, Discard register, Reports.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (16 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+16 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `blood_expiry_warning_days` | Days before expiry a unit is flagged | `7` | Yes |
-| `blood_lab_one_person_allowed` | One person may record and validate a blood group or a cross-match (1 = yes, 0 = no) | `0` | Yes |
-| `blood_request_consent_required` | Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no) | `0` | Yes |
-| `blood_reservation_hold_hours` | Hours a crossmatched reservation is kept | `24` | Yes |
-| `blood_screening_tests_required` | Screening tests every unit needs before release | `["HIV", "HBSAG", "HCV", "SYPHILIS"]` | Yes |
-| `blood_shelf_life_days_plasma` | Shelf life of frozen plasma, in days from collection | `365` | Yes |
-| `blood_shelf_life_days_platelets` | Shelf life of platelets, in days from collection | `5` | Yes |
-| `blood_shelf_life_days_red_cells` | Shelf life of red cells, in days from collection | `42` | Yes |
-| `blood_shelf_life_days_whole_blood` | Shelf life of whole blood, in days from collection | `35` | Yes |
-| `donor_max_age_years` | Oldest age at which a blood donor may give | `65` | Yes |
-| `donor_min_age_years` | Youngest age at which a blood donor may give | `18` | Yes |
-| `donor_min_haemoglobin_female_g_l` | Lowest haemoglobin (g/L) for a female donor | `120` | Yes |
-| `donor_min_haemoglobin_male_g_l` | Lowest haemoglobin (g/L) for a male donor | `130` | Yes |
-| `m15.compat` | Blood compatibility policy | none (entered by the hospital) | Yes |
-| `m15.screening` | Blood screening policy | none (entered by the hospital) | Yes |
-| `m15.storage` | Approved blood storage locations | none (entered by the hospital) | Yes |
+| `blood_expiry_warning_days` | Days before expiry a unit is flagged | `7` | on a page |
+| `blood_lab_one_person_allowed` | One person may record and validate a blood group or a cross-match (1 = yes, 0 = no) | `0` | on a page |
+| `blood_request_consent_required` | Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no) | `0` | on a page |
+| `blood_reservation_hold_hours` | Hours a crossmatched reservation is kept | `24` | on a page |
+| `blood_screening_tests_required` | Screening tests every unit needs before release | `["HIV", "HBSAG", "HCV", "SYPHILIS"]` | on a page |
+| `blood_shelf_life_days_plasma` | Shelf life of frozen plasma, in days from collection | `365` | on a page |
+| `blood_shelf_life_days_platelets` | Shelf life of platelets, in days from collection | `5` | on a page |
+| `blood_shelf_life_days_red_cells` | Shelf life of red cells, in days from collection | `42` | on a page |
+| `blood_shelf_life_days_whole_blood` | Shelf life of whole blood, in days from collection | `35` | on a page |
+| `donor_max_age_years` | Oldest age at which a blood donor may give | `65` | on a page |
+| `donor_min_age_years` | Youngest age at which a blood donor may give | `18` | on a page |
+| `donor_min_haemoglobin_female_g_l` | Lowest haemoglobin (g/L) for a female donor | `120` | on a page |
+| `donor_min_haemoglobin_male_g_l` | Lowest haemoglobin (g/L) for a male donor | `130` | on a page |
+| `m15.compat` | Blood compatibility policy | none (the hospital enters it) | on a page |
+| `m15.screening` | Blood screening policy | none (the hospital enters it) | on a page |
+| `m15.storage` | Approved blood storage locations | none (the hospital enters it) | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| Number of bedside checks before a transfusion | `workflowRules.blood.bedside_checks_required` | 2 (1 allowed) | hardcoded (count fixed at 2) | WHO/BSH standard is two; BSH 2017 allows one with electronic identification. |
-| Screening review independent of intake and result recorders | `workflowRules.blood.screening_review_independent` | On | hardcoded | Patient safety. |
-| A returned unit reviewed by a second person | `workflowRules.blood.return_review_second_person` | Off | hardcoded | Shortest real path. |
-| A transfusion reaction reviewed by someone other than the reporter | `workflowRules.blood.reaction_review_independent` | On | hardcoded | Haemovigilance practice. |
-| Grouping and crossmatch results checked by a second person | `workflowRules.blood.lab_result_second_check` | On | hardcoded | Grouping and crossmatch errors kill. |
+## Connections
 
-Refuses until configured (installation must supply a value):
+- Service: operations-core. Contract: 3 files, 12 operations.
+- Requests come from doctors on the wards.
+- Billing (M19) says whether it is paid.
+- Leads this path across modules: transfusion.
 
-- No screening, storage or compatibility policy: blood bank refuses. The installation supplies: clinical: starting template marked not approved; blood bank scientist approves.
+## Not built or not proven
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
-
-## Safety
-
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: operations-core. Contract: 3 files, 12 operations, 12 with a described answer.
-- Acceptance: 0 of 45 items in `registers/acceptance/modules/blood-bank.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- The contract covers donors, requests and units only.
-- Transfusion-reaction and bedside-mismatch events have no consumer.
-- Independent clinical review outstanding.
-
-## Open decisions for the owner
-
-None recorded.
+- The hospital must enter its emergency blood rules, screening and storage rules.
+- The contract covers donors, requests and the list of units only. Policies, unit actions, screening, transfusion, laboratory results and tracing have no contract yet.
+- Working offline is wanted here and is not proven.
+- None of the 45 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

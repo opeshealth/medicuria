@@ -115,6 +115,7 @@ public final class MaintenanceService {
   if(found.size()!=1)throw new WorkflowViolation("not_found");
   return found.getFirst();
  }
+ /** The policy in force for a safety class: the one the facility approved, else the safe default. */
  private MaintenanceRules.Policy effectivePolicy(OperationWorkflow.Actor a,String safetyClass){
   MaintenanceRules.Policy d=MaintenanceRules.defaults(safetyClass);
   List<MaintenanceRules.Policy> approved=jdbc.query("SELECT interval_days,calibration_interval_days,grace_hours,escalate_after_hours FROM medicuria_operations.pm_policy_versions "+
@@ -127,13 +128,17 @@ public final class MaintenanceService {
 
  // ---------------------------------------------------------------- policy (per facility and safety class)
  public record PolicyRequest(String safetyClass,Integer intervalDays,Integer calibrationIntervalDays,Integer graceHours,Integer escalateAfterHours,UUID commandId){}
+ /**
+  * Proposes how often equipment of one safety class is serviced and calibrated. Needs m23:pm_propose. Waits for another person; only one
+  * proposal per class may be open.
+  */
  public Map<String,Object> proposePolicy(OperationWorkflow.Actor a,PolicyRequest r){
   a.require("m23:pm_propose");
   String cls=MaintenanceRules.requireClass(r.safetyClass());
   int interval=bounded(r.intervalDays(),1,730,"invalid_interval"),grace=bounded(r.graceHours(),0,720,"invalid_grace"),esc=bounded(r.escalateAfterHours(),1,2160,"invalid_escalation");
   Integer cal=r.calibrationIntervalDays()==null?null:bounded(r.calibrationIntervalDays(),1,1095,"invalid_calibration_interval");
   MaintenanceRules.Policy d=MaintenanceRules.defaults(cls);
-  // A facility may tighten, but never loosen beyond the explicit safe default for the class.
+  // The intervals may be shorter than the safe default of the class, never longer; the grace period may be up to twice the default.
   if(interval>d.intervalDays()||(cal!=null&&cal>d.calibrationIntervalDays())||grace>d.graceHours()*2)throw new WorkflowViolation("policy_looser_than_safe_default");
   return store.scoped(a,()->command(a,r.commandId(),"POLICY|"+cls+"|"+interval+"|"+cal+"|"+grace+"|"+esc,()->{
    if(jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.pm_policy_versions WHERE cell_id=? AND facility_id=? AND safety_class=? AND decision='PENDING'",
@@ -147,6 +152,7 @@ public final class MaintenanceService {
   }));
  }
  public record Decision(boolean approve,UUID commandId){}
+ /** Approves or rejects a proposed policy. Needs m23:pm_approve and a person other than the proposer. An approval replaces the policy in force. */
  public Map<String,Object> decidePolicy(OperationWorkflow.Actor a,String safetyClass,int version,Decision d){
   a.require("m23:pm_approve");
   String cls=MaintenanceRules.requireClass(safetyClass);
@@ -163,6 +169,7 @@ public final class MaintenanceService {
    return Map.of("safetyClass",cls,"version",version,"decision",d.approve()?"APPROVED":"REJECTED");
   }));
  }
+ /** The policy in force for each safety class and the proposal that waits. Needs m23:read. */
  public List<Map<String,Object>> policies(OperationWorkflow.Actor a){
   a.require("m23:read");
   return store.scoped(a,()->{
@@ -189,6 +196,10 @@ public final class MaintenanceService {
  // ---------------------------------------------------------------- plans
  public record PlanRequest(UUID assetId,String serviceType,Integer intervalDays,Integer calibrationIntervalDays,String timezone,String anchorDate,String localTime,
                            String calendarRule,UUID commandId){}
+ /**
+  * Writes one version of a plan as PENDING. The intervals may not be longer than the policy of the asset's safety class; the version keeps the
+  * policy's grace and escalation hours as they are now.
+  */
  private Map<String,Object> insertVersion(OperationWorkflow.Actor a,UUID planId,int version,Asset asset,PlanRequest r){
   String type=r.serviceType();
   if(type==null||!MaintenanceRules.SERVICE_TYPES.contains(type))throw new WorkflowViolation("invalid_service_type");
@@ -206,6 +217,7 @@ public final class MaintenanceService {
   final LocalDate anchor;final LocalTime time;
   try{anchor=LocalDate.parse(r.anchorDate());time=LocalTime.parse(r.localTime());}
   catch(RuntimeException e){throw new WorkflowViolation("invalid_schedule");}
+  // Computes the first due date only to refuse a zone, time and calendar rule that do not work together.
   MaintenanceRules.dueAt(anchor,time,r.timezone(),rule,interval,0);
   String digest=sha(planId+"|"+version+"|"+type+"|"+asset.safetyClass()+"|"+interval+"|"+cal+"|"+r.timezone()+"|"+anchor+"|"+time+"|"+rule+"|"+policy.graceHours()+"|"+policy.escalateAfterHours());
   jdbc.update("INSERT INTO medicuria_operations.pm_plan_versions(plan_id,cell_id,facility_id,version,service_type,safety_class,interval_days,calibration_interval_days,timezone,anchor_date,local_time,calendar_rule,grace_hours,escalate_after_hours,content_digest,proposed_by) "+
@@ -213,6 +225,7 @@ public final class MaintenanceService {
    policy.graceHours(),policy.escalateAfterHours(),digest,a.actor());
   return Map.of("planId",planId.toString(),"version",version,"decision","PENDING","contentDigest",digest);
  }
+ /** Proposes the first maintenance plan of an asset. Needs m23:pm_propose. Refuses a retired asset and one that already has a plan. */
  public Map<String,Object> proposePlan(OperationWorkflow.Actor a,PlanRequest r){
   a.require("m23:pm_propose");
   need(r.assetId());
@@ -227,6 +240,10 @@ public final class MaintenanceService {
    return v;
   }));
  }
+ /**
+  * Proposes a new version of an existing plan. Needs m23:pm_propose. The approved version stays in force until another person approves this
+  * one.
+  */
  public Map<String,Object> proposeVersion(OperationWorkflow.Actor a,UUID planId,PlanRequest r){
   a.require("m23:pm_propose");
   need(planId);
@@ -243,6 +260,7 @@ public final class MaintenanceService {
    return v;
   }));
  }
+ /** Approves or rejects a plan version. Needs m23:pm_approve and a person other than the proposer. */
  public Map<String,Object> decidePlan(OperationWorkflow.Actor a,UUID planId,int version,Decision d){
   a.require("m23:pm_approve");
   need(planId);
@@ -264,6 +282,7 @@ public final class MaintenanceService {
    return Map.of("planId",planId.toString(),"version",version,"decision",d.approve()?"APPROVED":"REJECTED");
   }));
  }
+ /** The latest version of every plan in use. Needs m23:read. */
  public List<Map<String,Object>> plans(OperationWorkflow.Actor a,int limit){
   a.require("m23:read");limit(limit,100);
   return store.scoped(a,()->jdbc.queryForList("SELECT p.plan_id,p.asset_ref,v.version,v.service_type,v.safety_class,v.interval_days,v.calibration_interval_days,v.timezone,v.anchor_date,v.local_time,v.calendar_rule,"+
@@ -305,6 +324,10 @@ public final class MaintenanceService {
    if(releaseAfter)try{store.scoped(a,()->{release(a,fence,null);return null;});}catch(RuntimeException ignored){/* lease expires by itself */}
   }
  }
+ /**
+  * Creates the due services of every approved plan up to the horizon. Only the holder of a live lease may run it. Safe to repeat: the id of an
+  * occurrence comes from its plan, version and number, so none is created twice.
+  */
  private Map<String,Object> generate(OperationWorkflow.Actor a,long fence,int horizonDays){
   Map<String,Object> lease;
   try{lease=jdbc.queryForMap("SELECT holder_id,fence,lease_expires_at>clock_timestamp() AS live FROM medicuria_operations.pm_planner_state WHERE cell_id=? AND facility_id=? FOR UPDATE",a.cell(),a.facility());}
@@ -360,6 +383,7 @@ public final class MaintenanceService {
      int done=((Number)o.get("done")).intValue();
      if(level<=done)continue;
      Asset asset=asset(a,(UUID)o.get("asset_ref"),true);
+     // A late run raises every level it missed, in order.
      for(int l=done+1;l<=level;l++){
       UUID event=audit(a,asset,"PM_OVERDUE_ESCALATION",commandId,Map.of("occurrenceId",cursorId.toString(),"assetId",asset.id().toString(),"level",l,"dueAt",cursorDue.toInstant().toString()));
       jdbc.update("INSERT INTO medicuria_operations.pm_escalations(escalation_id,cell_id,facility_id,occurrence_id,level,raised_by,event_id) VALUES(?,?,?,?,?,?,?)",
@@ -400,6 +424,10 @@ public final class MaintenanceService {
 
  // ---------------------------------------------------------------- occurrence <-> existing work orders
  public record LinkRequest(UUID workOrderId,UUID commandId){}
+ /**
+  * Joins a due service to an open work order of the same asset. Needs m23:pm_link. The asset must be out of use for the work, and may be under
+  * one service at a time.
+  */
  public Map<String,Object> linkWorkOrder(OperationWorkflow.Actor a,UUID occurrenceId,LinkRequest r){
   a.require("m23:pm_link");need(occurrenceId);need(r.workOrderId());
   return store.scoped(a,()->command(a,r.commandId(),"LINK|"+occurrenceId+"|"+r.workOrderId(),()->{
@@ -534,6 +562,7 @@ public final class MaintenanceService {
    return Map.of("usageId",id.toString(),"stockDecremented",false);
   }));
  }
+ /** The parts used on a work order. Needs m23:read. */
  public List<Map<String,Object>> partsUsed(OperationWorkflow.Actor a,UUID workOrderId,int limit){
   a.require("m23:read");need(workOrderId);limit(limit,200);
   return store.scoped(a,()->{
@@ -551,6 +580,7 @@ public final class MaintenanceService {
  public List<Map<String,Object>> availability(OperationWorkflow.Actor a,Instant from,Instant to,int limit){
   a.require("m23:read");limit(limit,200);
   if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).toDays()>366)throw new WorkflowViolation("invalid_range");
+  // Time that has not passed yet counts neither as up nor as down.
   Instant end=to.isAfter(clock.instant())?clock.instant():to;
   if(!end.isAfter(from))throw new WorkflowViolation("invalid_range");
   java.sql.Timestamp f=java.sql.Timestamp.from(from),e=java.sql.Timestamp.from(end);

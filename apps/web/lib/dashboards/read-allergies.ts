@@ -1,3 +1,7 @@
+/**
+ * Reads the allergies of all patients of a ward for the nurse's bed board and the ward round.
+ * Safety rule: allergies are read anew each time and a failed read says so. It is never shown as "no allergies".
+ */
 import {allergiesOf,allergiesUrl,allergyUrl,parserFor,readPhase,type Allergy,type Read} from "./nurse.mjs";
 const ONE_BY_ONE=4;
 type Get=(url:string,signal:AbortSignal)=>Promise<{status:number;body:unknown}>;

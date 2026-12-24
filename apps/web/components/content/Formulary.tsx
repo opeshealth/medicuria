@@ -41,6 +41,7 @@ function Inner(){
  const list=useLoad<Page<Entry>>(s=>call("GET","formulary",{signal:s,query:{status:status||undefined,q:q.trim()||undefined,page,size:25}}),[status,q,page]);
  const detail=useLoad<Entry>(s=>sel?call("GET",`formulary/${sel}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[sel]);
  const e=sel?detail.data:undefined;
+ /** Every edit is a new proposal with a new command key; a retry of the same entry keeps its key. */
  const edit=(patch:Partial<typeof f>)=>{setF(x=>({...x,...patch}));key.current=newKey();setFailure(null);};
  const restr=f.restr.split("\n").map(x=>x.trim()).filter(Boolean);
  const formReason=mode==="new"&&(!/^[A-Za-z0-9._-]{1,64}$/.test(f.key)||!UUID.test(f.pv)||!/^[A-Za-z0-9._-]{1,64}$/.test(f.pc))?t("disabled.input")
@@ -57,6 +58,7 @@ function Inner(){
   :run<Entry>(()=>call("POST",`formulary/${e!.id}/update`,{key:key.current,body:{expectedVersion:e!.version,formulation:f.form.trim(),route:f.route,permittedUse:f.use.trim(),restrictions:restr}}),()=>{key.current=newKey();setMode("new");setF(blank);setDone(t("fm.save"));});
  const step=(path:string,body:object)=>run(()=>call("POST",`formulary/${e!.id}/${path}`,{body}),()=>{setRejecting(false);setNote("");setDone(t("common.updated"));});
  const why=(allowed:string[]):string|null=>!e?t("disabled.select"):allowed.includes(e.status)?null:t("disabled.status",{status:enumLabel(lang,"formulary",e.status)});
+ /** Fills the form from the entry shown. Saving makes a new proposal: the approved entry stays in use until another person approves the change. */
  function startEdit(){if(!e)return;setMode("edit");setF({key:e.entryKey,pv:e.productVersionId,pc:e.productCode,form:e.formulation,route:e.route,use:e.permittedUse,restr:e.restrictions.join("\n")});key.current=newKey();}
 
  return <div className={styles.cols}>

@@ -1,4 +1,6 @@
 "use client";
+/** Hospital settings, the questions a patient answers when registering at a consultation point (/check-in). Calls the arrivals service at
+ * /api/clinical/triage/arrivals. The list starts empty: the hospital writes its own questions, in both languages. */
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import {Ban,Check,ListChecks,Pencil,Plus,X} from "lucide-react";
 import {CheckField,Field,FormActions,FormError,FormSection,InFrontDialog,RequiredNote} from "../dashboards/kit";
@@ -70,6 +72,7 @@ export function ArrivalQuestions({locale:lang}:{locale:Lang}){
  </section>;
 }
 
+/** The question as the service expects it, with the revision read, so that a change by another administrator is refused. */
 function body(q:SelfQuestion,active:boolean){
  return {expectedRevision:q.revision,position:q.position,promptEn:q.promptEn,promptFr:q.promptFr,answerKind:q.answerKind,required:q.required,active,...(q.answerKind==="CHOICE"?{choices:q.choices}:{})};
 }
@@ -88,6 +91,7 @@ function Toggle({lang,question:q,onDone}:{lang:Lang;question:SelfQuestion;onDone
  </>;
 }
 
+/** Adds or edits one question. Every edit is a new intent with a new command id; a retry of the same text keeps the id. */
 function QuestionForm({lang,points,question,onDone}:{lang:Lang;points:Point[];question:SelfQuestion|null;onDone:()=>Promise<void>}){
  const t=TEXT[lang];
  const command=useRef<string|null>(null);

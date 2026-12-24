@@ -1,8 +1,12 @@
 package org.medicuria.registration;
 import java.sql.*;import java.util.*;
-/** P05-B0048: V2-only bounded history reader. Caller must supply vetted RLS role and scoped SERIALIZABLE transaction. */
+/**
+ * P05-B0048: V2-only bounded history reader. Caller must supply vetted RLS role and scoped SERIALIZABLE transaction.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 final class ReviewEventJdbcReadV2 {
  private ReviewEventJdbcReadV2(){}
+ /** The history of one review, verified with the V2 digest before it is returned. More than two rows are refused. */
  static List<ReviewScopedHistoryV2.Event> read(Connection c,UUID tenant,UUID facility,UUID review)throws SQLException {
   if(!ReviewTransactionFence.eligible(c)||tenant==null||facility==null||review==null)throw new SQLException("Review unavailable");
   String sql="SELECT tenant_id,facility_id,review_id,command_id,event_version,event_kind,audit_binding_sha256,previous_digest_sha256,event_digest_sha256 "

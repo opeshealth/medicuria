@@ -24,6 +24,7 @@ type View="record"|"approve"|"reject"|"pick"|"issue"|"undo";
 const STEPS:RequestStatus[]=["SUBMITTED","APPROVED","PICKED","ISSUED","RECEIVED"];
 const stepIndex=(s:RequestStatus)=>s==="PART_ISSUED"?3:s==="HEAD_APPROVAL"||s==="DRAFT"?-1:s==="REJECTED"||s==="CANCELLED"?0:STEPS.indexOf(s);
 
+/** One request as the store sees it: approve, pick, issue, or a new request for the rest. */
 export function StockRequestRecord({requestNo}:{requestNo:string}){
  const {lang,t}=useStockText();
  const {day,when}=useDates();

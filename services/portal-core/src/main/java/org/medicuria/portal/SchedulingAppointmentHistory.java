@@ -46,12 +46,14 @@ public final class SchedulingAppointmentHistory implements AppointmentHistorySou
   URI u=URI.create(url);
   return u.getHost()!=null&&u.getRawUserInfo()==null&&("https".equals(u.getScheme())||"http".equals(u.getScheme())&&"127.0.0.1".equals(u.getHost()));
  }
+ /** The patient's appointments known to scheduling. When scheduling cannot answer the call is refused, so a short list is never shown as complete. */
  @Override public List<Map<String,Object>> history(UUID cell,UUID facility,UUID subject){
   if(cell==null||facility==null||subject==null)throw new Problem("scheduling_history_unavailable");
   try{return read(new Scope(cell,facility),subject);}
   catch(InterruptedException e){Thread.currentThread().interrupt();throw new Problem("scheduling_history_unavailable");}
   catch(IOException|RuntimeException e){throw new Problem("scheduling_history_unavailable");}
  }
+ /** Asks scheduling for at most 100 appointments; the size of the answer is limited. */
  private List<Map<String,Object>> read(Scope s,UUID subject)throws IOException,InterruptedException{
   Instant now=clock.instant();
   HttpResponse<byte[]> r=http.send(HttpRequest.newBuilder(URI.create(connection.get("BASE_URL").replaceAll("/+$","")+
@@ -79,6 +81,7 @@ public final class SchedulingAppointmentHistory implements AppointmentHistorySou
   return out;
  }
  private static String q(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+ /** The service token for this hospital, kept until one minute before it ends. */
  private String token(Scope s,Instant now)throws IOException,InterruptedException{
   Token t=tokens.get(s);
   if(t!=null&&now.isBefore(t.renewAt()))return t.value();

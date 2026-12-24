@@ -8,6 +8,7 @@ public final class Body {
  private static final Pattern CODE=Pattern.compile("[A-Za-z0-9_.:-]{1,40}");
  private final Map<String,Object> m;
  private Body(Map<String,Object> m){this.m=m;}
+ /** Wraps a request body. Any key outside {@code allowed} is refused, so a client never believes that a field it sent was used. */
  public static Body of(Map<String,Object> raw,String... allowed){
   if(raw==null)throw BillingException.bad("invalid_body");
   Set<String> ok=new HashSet<>(Arrays.asList(allowed));
@@ -30,6 +31,7 @@ public final class Body {
   throw BillingException.bad("invalid_"+k);
  }
  public UUID optUuid(String k){return m.get(k)==null?null:uuid(k);}
+ /** An amount in whole minor units (no decimals, never negative). A number sent as text or with a fraction is refused, never rounded. */
  public long minor(String k){
   Object v=m.get(k);
   if(v instanceof Integer||v instanceof Long){long l=((Number)v).longValue();if(l>=0&&l<=1_000_000_000_000_000L)return l;}

@@ -1,3 +1,5 @@
+// Proves that a missing, blocked, extra or doubled audit stream is found. Needs only the Go tools.
+
 package sedm
 
 import (

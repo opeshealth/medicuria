@@ -1,3 +1,8 @@
+/**
+ * The check of the sign-in provider before start: exact issuer and addresses, the expected keys and sign-in method, and no redirects or
+ * oversized answers.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync} from "node:crypto";

@@ -63,6 +63,7 @@ def command(arguments: list[str], root: Path, *, timeout: int = 180) -> str:
     return result.stdout
 
 
+# Signs, packs and restores a release with throw-away keys, and checks that nothing changed and that no key was packed.
 def smoke(root: Path, go: Path, cli: Path, binary: Path, ui_dist: Path, package_inputs: list[str]) -> dict:
     temporary = Path(tempfile.mkdtemp(prefix="medicuria-sedm-signing-smoke-"))
     try:

@@ -39,6 +39,7 @@ public class Db {
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
  }
 
+ /** Checks the database login and sets the scope for this transaction only, then runs op. A login that could bypass the row rules is refused. */
  public <T> T scoped(Actor actor,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(t->{
    // One round trip: the role check and the transaction-local scope together (they were 4 separate queries per transaction).
@@ -141,6 +142,7 @@ public class Db {
   return b.toString();
  }
  public List<Map<String,Object>> rows(String sql,Object...args){return jdbc.query(sql,(rs,n)->row(rs),args);}
+ /** Exactly one row, or not_found. A row that the row rules hide counts as not found. */
  public Map<String,Object> one(String sql,Object...args){
   List<Map<String,Object>> r=rows(sql,args);
   if(r.size()!=1)throw new Violation("not_found");

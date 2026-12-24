@@ -47,6 +47,10 @@ public class PortalAdminStore {
  private final PortalStore store;
  private final JdbcTemplate jdbc;
  private final Map<String,Object> defaults;
+ /**
+  * Takes the values set at installation. They hold until an approved change replaces them. The delay before results are shown must be between 0 and 720
+  * hours.
+  */
  public PortalAdminStore(PortalStore store,JdbcTemplate jdbc,
    @Value("${medicuria.portal.settings.portal-open}")boolean portalOpen,
    @Value("${medicuria.portal.settings.results-release-hours}")long releaseHours,
@@ -89,6 +93,7 @@ public class PortalAdminStore {
   });
  }
 
+ /** Asks for another value of a portal setting. Needs m18:portal_settings. One open request per setting; nothing changes until someone else approves it. */
  public PortalStore.Reply requestChange(Actor actor,UUID key,ChangeRequest c){
   actor.require("m18:portal_settings");
   if(c==null)throw new Problem("invalid_setting_change");
@@ -108,6 +113,7 @@ public class PortalAdminStore {
   if(d==null||d.reason()==null||d.reason().length()<3)throw new Problem("invalid_reason");
   return decide(actor,key,id,d,false);
  }
+ /** Approves or rejects a setting change. Needs m18:portal_settings_approve, and never the person who asked for it. */
  private PortalStore.Reply decide(Actor actor,UUID key,UUID id,Decision d,boolean apply){
   actor.require("m18:portal_settings_approve");
   if(d==null)throw new Problem("invalid_version");
@@ -126,6 +132,7 @@ public class PortalAdminStore {
    return new PortalStore.Reply(200,change(actor,id));
   });
  }
+ /** A change request as the screen shows it. */
  private Map<String,Object> change(Actor actor,UUID id){
   var r=jdbc.queryForMap("SELECT setting_key,value_json::text AS v,status,version FROM medicuria_portal.setting_changes "+
    "WHERE cell_id=? AND facility_id=? AND id=?",actor.cell(),actor.facility(),id);
@@ -152,6 +159,7 @@ public class PortalAdminStore {
    return out;
   });
  }
+ /** Records one step of the installation check list. Needs m18:installer_record. Each record is a new row; earlier ones stay. */
  public PortalStore.Reply recordStep(Actor actor,UUID key,StepRecord s){
   actor.require("m18:installer_record");
   if(s==null)throw new Problem("invalid_step");

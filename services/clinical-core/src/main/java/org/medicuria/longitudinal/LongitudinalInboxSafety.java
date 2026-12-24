@@ -62,6 +62,7 @@ public final class LongitudinalInboxSafety {
   }
   /** P07-B0108: reject missing revisions and conflicting replays; no out-of-order apply. */
   public enum Sequence {APPLY, REPLAY}
+  /** The next revision is applied, the same revision with the same hash is a repeat, everything else is refused. */
   public static Sequence sequence(long committedRevision,String committedHash,Envelope incoming) {
     Objects.requireNonNull(incoming);
     if(committedRevision<0||committedRevision>20000)throw new IllegalArgumentException("revision");
@@ -123,6 +124,7 @@ public final class LongitudinalInboxSafety {
     /** Return true only when the complete existing receipt matches event and its digest. */
     boolean hasCommittedReplay(Envelope event) throws Exception;
   }
+  /** Checks right and claim, then stores the event once. Only a proven commit allows an acknowledgement. */
   public static ResultKind consume(AtomicStore store,Permit permit,Lease lease,
                                    Envelope event,UUID token,Instant now) {
     Objects.requireNonNull(store);Objects.requireNonNull(permit);Objects.requireNonNull(lease);

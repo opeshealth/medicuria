@@ -1,3 +1,5 @@
+/** "Pause and see next" and "Continue" of the consultation pages (2-doctor.html). Sends both to the consultation queue service, which decides and
+ * writes the audit record. */
 import {newIntentKey} from "../../lib/clinical-bff";
 import {parseQueue,type QueueTicket} from "../../lib/dashboards/doctor.mjs";
 import {OWN_CONSULTATIONS_API,postQueueAction} from "../../lib/consultation/queue-client";

@@ -125,6 +125,7 @@ public final class EmergencySettings {
  private static void lock(Connection c,TrustedAccessContext a) throws SQLException {
   SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"emergency-settings|"+a.tenantId()+"|"+a.facilityId());
  }
+ /** Writes one version with its audit row. The row also keeps whether the two-person rule was on, which the database checks. */
  private static Values insertVersion(Connection c,TrustedAccessContext a,UUID command,long next,List<String> b,List<String> m,List<String> k,int max,boolean two,int review,String reason,
    UUID author,UUID approver,boolean underTwo,Instant now) throws SQLException {
   Array ab=c.createArrayOf("text",b.toArray()),am=c.createArrayOf("text",m.toArray()),ak=c.createArrayOf("text",k.toArray());

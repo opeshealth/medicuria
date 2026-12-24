@@ -1,6 +1,9 @@
 package org.medicuria.scheduling;
 import java.nio.charset.StandardCharsets;import java.security.*;import java.util.*;
-/** Tamper-evident synthetic audit chain reference; production requires append-only protected storage. */
+/**
+ * Tamper-evident synthetic audit chain reference; production requires append-only protected storage.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentAuditChain {
  public record Entry(long sequence,String previousDigest,String commandDigest,String actorPseudonym,String digest){
   public Entry{if(sequence<1||!hex(previousDigest)||!hex(commandDigest)||!hex(digest)||actorPseudonym==null||!actorPseudonym.matches("[A-Za-z0-9_-]{8,64}"))throw new IllegalArgumentException("invalid audit entry");}

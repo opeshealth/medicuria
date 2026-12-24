@@ -74,6 +74,8 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   if(kind==="discharge"&&extra2.trim())parts.push(t.followUp+": "+extra2.trim());
   return parts.filter(Boolean).join("\n").slice(0,8000);
  };
+ /** One step of saving the draft: create, title or body. The ids are kept with the step reached, so pressing Save again after a lost answer continues
+  * there and never makes a second document. */
  async function runStep(op:string,inputs:Record<string,string>,cmd:{key:string;noteId:string;ids:string[];next:number;revision:number|null},base:string):Promise<number|null>{
   const r=await fetch(base+"/commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},

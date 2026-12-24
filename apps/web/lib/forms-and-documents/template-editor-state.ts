@@ -1,3 +1,7 @@
+/**
+ * Protects the template editor from late or wrong answers: an answer for another template or an earlier selection is dropped.
+ * "Saved" is shown only after the stored template was read back and matches the identity and version asked for.
+ */
 import type {Item,StoredDefinition} from "./template-designer";
 
 export type DefinitionRequest={id:string;generation:number};

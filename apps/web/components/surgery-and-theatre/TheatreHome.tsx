@@ -26,6 +26,7 @@ import {dash,screenForState,useTheatreCases,useTheatreSummary,URGENCY,type CaseR
 const roleWord:Record<TheatreRole,[string,string]>={nurse:["Theatre nurse","Infirmière de bloc"],surgeon:["Surgeon","Chirurgien"],anaesthetist:["Anaesthetist","Anesthésiste"],recovery:["Recovery nurse","Infirmière de réveil"],cssd:["Sterilisation technician","Technicien de stérilisation"],manager:["Ward manager","Responsable de service"]};
 const stateTone=(s:string):PillTone=>s==="PRE_OP_VERIFIED"?"done":s==="IN_PROCEDURE"?"info":s==="RECOVERY"||s==="BOOKED"?"waiting":"idle";
 
+/** Home of each theatre job, with only what that job works on. */
 export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}){
  const profile=useFacilityProfile();
  const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w13(l,s);

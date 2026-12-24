@@ -78,6 +78,7 @@ public final class IncidentHttpHandler {
  private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
  private static String ok(Object o){return NursingJson.render(o);}
 
+ /** The order of the checks matters: path, method, headers, sign-in, body, then the service. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

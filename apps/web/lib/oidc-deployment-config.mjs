@@ -27,6 +27,7 @@ function url(value,{originOnly=false}={}){
     (originOnly&&parsed.pathname!=="/"))deny();
  return parsed;
 }
+/** Reads the provider's public signing keys from the settings. A private part, a weak or repeated key refuses the whole set. */
 function keyset(json){
  if(typeof json!=="string"||json.length<20||json.length>24576)deny();
  let parsed;
@@ -54,6 +55,7 @@ function keyset(json){
  });
  return Object.freeze({keys:Object.freeze(keys)});
 }
+/** Builds the frozen sign-in configuration from the environment. One missing, malformed or foreign value throws and nothing starts. */
 export function loadTrustedStaffIdentityConfig(env){
  if(!env||typeof env!=="object")deny();
  const issuer=url(env.MEDICURIA_OIDC_ISSUER),

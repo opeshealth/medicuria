@@ -1,4 +1,5 @@
 "use client";
+/** Names of patients and staff for the privacy screens, and the code form of a typed reason. No reference number is shown in place of a name. */
 import {useCallback} from "react";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {useStaffNames} from "../notes/use-staff-names";

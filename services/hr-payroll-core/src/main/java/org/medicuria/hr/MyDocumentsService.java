@@ -37,6 +37,7 @@ public class MyDocumentsService {
  private final Db db;
  public MyDocumentsService(Db db){this.db=db;}
 
+ /** The caller's own documents. "linked" is false when no staff file belongs to the account. The read is audited with its count. */
  public Map<String,Object> listMine(Actor a){
   a.require(Perm.SELF_PROFILE);
   return db.scoped(a,()->{

@@ -77,6 +77,7 @@ function useCodeWords(codes:Code[],lang:"en"|"fr"){
  return useCallback((c:Code)=>{const w=found[c.system+"\u0000"+c.code];return (w&&(lang==="fr"?w.fr||w.en:w.en||w.fr))||c.code;},[found,lang]);
 }
 
+/** One prescription: medicine, dose, quantity, duration and state. Read only. */
 export function PrescriptionDetail({orderId}:{orderId:string}){
  const {lang,t:d}=useDetailText();
  const m=dict[lang],x=TEXT[lang];

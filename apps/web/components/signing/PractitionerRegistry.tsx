@@ -1,4 +1,6 @@
 "use client";
+/** The register of practitioners, with their licences and what each may do. A person is saved under their sign-in ID, which signatures and
+   consultation rooms compare with. */
 import {Ban,Check,Plus,UserPlus,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";

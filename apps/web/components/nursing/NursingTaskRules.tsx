@@ -47,6 +47,7 @@ function csrf(){
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
+/** One call to the nursing service. Offline and refusals come back as a result, never as an exception. */
 async function call(method:"GET"|"POST",route:string,body?:unknown):Promise<Res>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const headers:Record<string,string>={Accept:"application/json"};
@@ -62,6 +63,7 @@ async function call(method:"GET"|"POST",route:string,body?:unknown):Promise<Res>
 const minutes=(v:string)=>/^\d{1,5}$/.test(v.trim())&&Number(v)<=10080?Number(v):null;
 const EMPTY={system:"",code:"",grace:"",critical:false,escalate:"",verify:false,source:""};
 
+/** The hospital's rules for nursing tasks: proposed by one person, activated or rejected in a review, and retired. */
 export function NursingTaskRules({lang}:{lang:Lang}){
  const t=T[lang];
  const [rows,setRows]=useState<Json[]|null>(null),[failure,setFailure]=useState<"denied"|"failed"|null>(null);

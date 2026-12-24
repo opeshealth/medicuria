@@ -19,6 +19,7 @@ export const STAFF_SESSION_SWEEP_SQL=
  "WHERE s.session_digest=doomed.session_digest "+
  "RETURNING s.session_digest";
 
+/** Gives the sweep that removes expired sign-in sessions, at most 500 at a time. It reports how many, never which. */
 export function createExpiredStaffSessionJanitor(client){
  if(!client||typeof client.query!=="function")deny();
  return Object.freeze({

@@ -46,6 +46,7 @@ public final class WardRoundJdbc {
 
  // ---------------------------------------------------------------- settings
  record Settings(long version,Map<String,List<String>> diagnosisChecks,List<WardCheckRules.Rule> rules,String diagnosisJson,String rulesJson){}
+ /** The settings in force, or the installation defaults, as the database function decides. */
  static Settings settings(Connection c,TrustedAccessContext a) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT version,diagnosis_checks::text,worrying_rules::text FROM nursing_ward_round_settings_current(?,?)")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
@@ -64,6 +65,7 @@ public final class WardRoundJdbc {
   if(!a.capabilities().contains(READ)&&!a.capabilities().contains(SETTINGS))throw new Refused("permission_denied");
   return NursingDb.tx(connections,c->settingsBody(c,a));
  }
+ /** The settings for the administrator's page, with who changed them and why. */
  private static Map<String,Object> settingsBody(Connection c,TrustedAccessContext a) throws SQLException {
   Settings s=settings(c,a);
   Map<String,Object> m=new LinkedHashMap<>();
@@ -78,6 +80,7 @@ public final class WardRoundJdbc {
   return m;
  }
 
+ /** Writes the next version of the ward-round settings. Refuses a version the caller did not see. */
  public Result changeSettings(TrustedAccessContext a,UUID command,long expectedVersion,Object diagnosisChecks,Object worryingRules,String reasonCode,Instant now){
   NursingDb.need(a,SETTINGS);NursingDb.reason(reasonCode);
   if(command==null)throw new Refused("invalid_request");
@@ -125,6 +128,7 @@ public final class WardRoundJdbc {
  private static Map<String,Object> check(String kind,String source,String dueAt,String reason,String addedBy,String addedAt){
   Map<String,Object> m=new LinkedHashMap<>();m.put("kind",kind);m.put("source",source);m.put("dueAt",dueAt);m.put("reason",reason);m.put("addedBy",addedBy);m.put("addedAt",addedAt);return m;
  }
+ /** The checks of one stay today, from its four sources. The same check may appear once for each source. */
  private Map<String,Object> list(Connection c,TrustedAccessContext a,UUID encounter,Stay stay) throws SQLException {
   // one entry per (kind, source); the first found keeps its reason
   Map<String,Map<String,Object>> found=new LinkedHashMap<>();
@@ -169,6 +173,7 @@ public final class WardRoundJdbc {
   return out;
  }
 
+ /** Adds a check with its reason. Refuses a check that staff already added, and a list the caller did not see. */
  public Result addCheck(TrustedAccessContext a,UUID command,UUID encounter,long expectedVersion,String kind,String reason,Instant now){
   NursingDb.need(a,WRITE);
   if(command==null||encounter==null)throw new Refused("invalid_request");
@@ -227,6 +232,7 @@ public final class WardRoundJdbc {
    return new Result(out,false);
   });
  }
+ /** One saved entry by its id or by its command id, or null. */
  private static Map<String,Object> entry(Connection c,String column,UUID value) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT entry_id,recorded_at,recorded_by,worrying,reasons,answers_digest FROM nursing_ward_check_entries WHERE "+(column.equals("entry_id")?"entry_id":"command_id")+"=?")){
    s.setQueryTimeout(5);s.setObject(1,value);

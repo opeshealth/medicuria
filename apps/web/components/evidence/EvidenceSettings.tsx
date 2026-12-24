@@ -1,4 +1,6 @@
 "use client";
+/** Hospital rules for evidence documents, shown inside EvidencePanel: accepted issuers and longest validity. Calls the evidence service through
+ * lib/evidence/client; the proposer cannot approve. */
 import {uuidV4} from "../../lib/uuid";
 import {Check,RefreshCw,Send,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";

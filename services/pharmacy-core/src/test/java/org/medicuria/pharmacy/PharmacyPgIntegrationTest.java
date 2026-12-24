@@ -24,7 +24,7 @@ import org.medicuria.pharmacy.ReleaseAuthority.*;
  * M13 services against PostgreSQL as the restricted runtime role with FORCE RLS. SYNTHETIC data only. The M08 release authority here is a clearly labelled TEST DOUBLE:
  * it proves the M13 side of the protocol and is never production or clinical evidence.
  */
-@SpringBootTest(classes={Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,SupplyService.class,PharmacyPgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,SupplyService.class,CountsCounsellingService.class,PharmacyPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class PharmacyPgIntegrationTest {
  /** TEST DOUBLE of the M08 authority for M13-side protocol tests. ReleaseAuthorityRealM08PgIntegrationTest exercises the real one. */
@@ -84,7 +84,7 @@ class PharmacyPgIntegrationTest {
    java.util.Map<UUID,String> said=new java.util.HashMap<>();refs.forEach(r->said.put(r,state));return new MedicinePayments.Answer(said,Set.of());};}
  }
 
- @Autowired ConfigService config;@Autowired StockService stock;@Autowired DispenseService dispense;@Autowired ExceptionService exceptions;@Autowired SupplyService supply;@Autowired FakeM08 m08;@Autowired Db db;
+ @Autowired ConfigService config;@Autowired StockService stock;@Autowired DispenseService dispense;@Autowired ExceptionService exceptions;@Autowired SupplyService supply;@Autowired CountsCounsellingService counts;@Autowired FakeM08 m08;@Autowired Db db;
 
  static final String UNIT="SYN-UNIT",LOC="SYN-LOC",PROD="SYN-PROD-A";
  UUID cell,fac;Actor maker,checker,pharm,second,feed;
@@ -544,6 +544,41 @@ class PharmacyPgIntegrationTest {
   stock.decideTransfer(second,k(),t,new StockService.Decide(true,null));
   assertEquals("4",scalar("SELECT trim_scale(on_hand)::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code='SYN-LOC-B'",b));
   assertEquals("6",scalar("SELECT trim_scale(on_hand)::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=? AND location_code=?",b,LOC));
+ }
+ /** Starts, counts and explains one batch; returns the count waiting for the second person. */
+ private UUID counted(UUID batch,String found){
+  UUID c=id(counts.startCount(pharm,k(),new CountsCounsellingService.StartCount(PROD,LOC)),"countId");
+  var line=List.of(new CountsCounsellingService.CountLineInput(batch,LOC,found,null,null));
+  assertEquals("NEEDS_REASONS",body(counts.submitCount(pharm,k(),c,new CountsCounsellingService.SubmitCount(line))).get("status"));
+  var why=List.of(new CountsCounsellingService.CountLineInput(batch,LOC,null,"MISCOUNT","Counted twice, same figure"));
+  assertEquals("WAITING_APPROVAL",body(counts.countReasons(pharm,k(),c,new CountsCounsellingService.CountReasons(why))).get("status"));
+  return c;
+ }
+ @Test void aCountChangesTheStockOnceAndOnlyWhenASecondPersonAgrees(){
+  configure();
+  active("MOVEMENT_REASONS","ADJUST_OUT",Map.of("codes",List.of("COUNT_LOSS")));active("MOVEMENT_REASONS","ADJUST_IN",Map.of("codes",List.of("COUNT_GAIN")));
+  UUID b=batch(PROD,"SYN-C1",days(60),"10");
+  UUID key=k();var start=new CountsCounsellingService.StartCount(PROD,LOC);
+  UUID empty=id(counts.startCount(pharm,key,start),"countId");
+  assertEquals(empty,id(counts.startCount(pharm,key,start),"countId"),"a repeated request starts no second count");
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_pharmacy.stock_count_lines WHERE count_id=? AND expected_on_hand=10 AND expiry_date=?",empty,java.sql.Date.valueOf(days(60))));
+  UUID less=counted(b,"8");
+  same("10",bal(b,"on_hand"));
+  assertEquals("approver_must_be_independent",refused(()->counts.decideCount(pharm,k(),less,new CountsCounsellingService.DecideCount(true,null))));
+  UUID agree=k();
+  counts.decideCount(second,agree,less,new CountsCounsellingService.DecideCount(true,null));counts.decideCount(second,agree,less,new CountsCounsellingService.DecideCount(true,null));
+  same("8",bal(b,"on_hand"));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_pharmacy.movement_requests WHERE batch_id=? AND movement_type='ADJUST_OUT' AND reason_code='COUNT_LOSS'",b));
+  counts.decideCount(second,k(),counted(b,"9"),new CountsCounsellingService.DecideCount(true,null));
+  same("9",bal(b,"on_hand"));
+  counts.decideCount(second,k(),counted(b,"5"),new CountsCounsellingService.DecideCount(false,"count again"));
+  same("9",bal(b,"on_hand"));
+  same("9",scalar("SELECT sum(on_hand_delta)::text FROM medicuria_pharmacy.stock_ledger WHERE batch_id=?",b));
+ }
+ @Test void aCountDifferenceNeedsAReasonOfTheHospitalsOwnList(){
+  configure();UUID b=batch(PROD,"SYN-C2",days(60),"10"),c=counted(b,"7"); // configure() lists only SYN_ADJ for stock taken out
+  assertEquals("reason_not_configured",refused(()->counts.decideCount(second,k(),c,new CountsCounsellingService.DecideCount(true,null))));
+  same("10",bal(b,"on_hand"));
  }
  @Test void makerCheckerAndImmutabilityHoldInTheDatabase(){
   UUID c=id(config.propose(maker,k(),"PRODUCT_CONTROL",new ConfigService.Propose(PROD,Map.of("controlled",false,"witnessRequired",false,"maxDispenseQuantity","4","unit",UNIT),"synthetic citation")),"configId");

@@ -1,21 +1,29 @@
 # Appointments and scheduling
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/19-appointments-and-follow-ups.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/19-appointments-and-follow-ups.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Books appointments against clinics, staff and rooms, records arrival, and holds the hospital's time zone that other modules read.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Receptionist.
-- The department-head tick adds this module's approval powers for: Receptionist.
-- Users named in the source architecture: Scheduler; department coordinator.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Reception and the clinics book and move appointments. Doctors and nurses see their lists.
+- Jobs with its pages in their menu: Doctor, Medical records officer, Nurse, Pharmacist, Receptionist, Specialist doctor.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Choose the clinic, doctor or room, then a free time. A double booking is refused.
+- The identity proof made by the registrar is accepted for a booking.
+- The patient arrives, is seen, and the appointment is closed. A cancellation or a missed appointment keeps its reason.
+- Full clinics use the waiting list. The doctor's follow-up request becomes a booking.
+- Times follow the hospital's time zone; the default is Africa/Douala.
+- Printed here: appointment/preparation slip.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -25,45 +33,34 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Waitlist and rescheduling | `/workforce/appointments/waitlist-and-rescheduling` | Priority, preferred dates, offers, expiry, accepted offer | Offer replacement slot |
 | Resource availability | `/workforce/appointments/resource-availability` | Working hours, exceptions, capacity, approved overbooking policy | Publish availability |
 
-## Main workflows
-
-- Life cycle: requested → confirmed → arrived → fulfilled; cancellation/no-show branches; no conflicting reservation.
-- Search availability, book, confirm, arrive and fulfil; conflicting reservations return alternatives; cancellation and no-show retain reasons.
-- A conflicting booking is refused and alternatives are offered; cancellations and no-shows keep a reason.
-- The facility time zone is a setting; the default is Africa/Douala.
-- Cross-module journey led from here: Scheduled arrival.
-- Printed output owned here: appointment/preparation slip.
+Other pages in the menus: Doctor and room availability, Waiting list and moves.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (4 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+4 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m02.doctor.mayManageAppointments` | Doctors may confirm, cancel, mark not come and complete appointments | `1` | Yes |
-| `m02.facilityTimeZone` | Facility time zone | none (entered by the hospital) | Yes |
-| `m02.reception.mayPublishSlots` | Reception may also publish, block and reopen clinic slots | `ON` | Yes |
-| `m02.staffResourceMap` | Staff to bookable resource | `{}` | Yes |
+| `m02.doctor.mayManageAppointments` | Doctors may confirm, cancel, mark not come and complete appointments | `1` | on a page |
+| `m02.facilityTimeZone` | Facility time zone | none (the hospital enters it) | on a page |
+| `m02.reception.mayPublishSlots` | Reception may also publish, block and reopen clinic slots | `ON` | on a page |
+| `m02.staffResourceMap` | Staff to bookable resource | `{}` | on a page |
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+How settings work: [configuration](../04-configuration.md).
 
-## Safety
+## Connections
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
+- Service: scheduling-core. Contract: 3 files, 45 operations.
+- Registration (M01) gives the patient and the identity proof. A cancelled proof or a death reaches scheduling.
+- Arrivals go to the triage queue (M03).
+- Requests made in the patient portal (M18) are answered here.
+- Leads this path across modules: scheduled arrival.
 
-## Current state
+## Not built or not proven
 
-- Service: scheduling-core. Contract: 3 files, 45 operations, 10 with a described answer.
-- Acceptance: 0 of 42 items in `registers/acceptance/modules/appointments-and-scheduling.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- The facility time-zone reader is copied into seven services that poll scheduling; the plan replaces this with a "facility settings changed" event.
-- The dead scheduling copy in clinical-core is to be deleted once nothing reads it.
-
-## Open decisions for the owner
-
-None recorded.
+- Reminders by SMS cannot leave the hospital: no SMS provider is connected.
+- Old scheduling code is still present inside clinical-core. The working service is scheduling-core.
+- None of the 42 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

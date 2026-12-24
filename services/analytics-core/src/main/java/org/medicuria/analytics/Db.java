@@ -51,11 +51,13 @@ public class Db {
   return scoped(actor,false,op);
  }
 
+ /** Same as scoped, but may read the published totals of every facility of the cell. Needs CELL_AGGREGATE_READ. */
  <T> T aggregateScope(Actor actor,Supplier<T> op){
   actor.require(Perm.CELL_AGGREGATE_READ);
   return scoped(actor,true,op);
  }
 
+ /** Checks the database login and sets the scope for this transaction only, then runs op. A login that could bypass the row rules is refused. */
  private <T> T scoped(Actor actor,boolean aggregate,Supplier<T> op){
   // The zone is read before the transaction, so no database lock waits for M02.
   Optional<ZoneId> outer=ZONE.get();
@@ -143,6 +145,7 @@ public class Db {
   redactSuppressed(out);
   return out;
  }
+ /** Removes what could reveal the size of a group that is too small to show. */
  static void redactSuppressed(Map<String,Object> row){
   if("SUPPRESSED".equals(row.get("state"))&&row.containsKey("cohortSize")){
    row.put("cohortSize",null);
@@ -156,6 +159,7 @@ public class Db {
   return b.toString();
  }
  public List<Map<String,Object>> rows(String sql,Object...args){return jdbc.query(sql,(rs,n)->row(rs),args);}
+ /** Exactly one row, or not_found. A row that the row rules hide counts as not found. */
  public Map<String,Object> one(String sql,Object...args){
   List<Map<String,Object>> r=rows(sql,args);
   if(r.size()!=1)throw new Violation("not_found");

@@ -1,4 +1,6 @@
 "use client";
+/** Reception forms of 4-reception.html that change a record: appointments, waiting list, correct details, verify identity, consultation points. Each
+ * calls the scheduling, registry or triage service, which checks the right and the version. Booking uses a proof that the patient was identified. */
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useRef,useState,type ReactNode} from "react";
@@ -145,6 +147,7 @@ const PROOF_KINDS=["DOCUMENT","MRN","GUARDIAN","DEMOGRAPHICS"] as const;
 const RELATION_CODES=["MOTHER","FATHER","LEGAL_GUARDIAN","NEXT_OF_KIN"];
 export type ProofInput={proof:string;dob:string;code:string;value:string;ref:string;relation:string;document:string};
 export const NO_PROOF:ProofInput={proof:"",dob:"",code:"",value:"",ref:"",relation:"",document:""};
+/** Asks the registry for a proof of identity for booking or the waiting list. Gives words for the desk when the proof cannot be made. */
 async function proofFor(patientId:string,purpose:"BOOK"|"WAITLIST",input:ProofInput,t:WT):Promise<{ok:true;proofId:string}|{ok:false;message:string}>{
  const kind=PROOF_KINDS[Number(input.proof)];
  let name="";
@@ -237,6 +240,7 @@ export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;tim
  const cmd=useCommand(t);
  const [f,setF]=useState({ad:r.starts_at?facilityDay(new Date(r.starts_at),timeZone||facilityZone())??"":"",at:r.starts_at?facilityClockIn(r.starts_at,timeZone||facilityZone()):"",ar:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
+ /** Moves the appointment to a free time of the same doctor or room. The time is looked up at sending, so one taken meanwhile is refused. */
  async function run(){
   if(!f.ad||!f.at||!f.ar){setError(t.need+(!f.ad?t.newDate:!f.at?t.newTime:t.moveReason));return;}
   if(f.ad<todayIn(timeZone)){setError(t.past);return;}
@@ -255,6 +259,7 @@ const CANCEL_CODES=["PATIENT_REQUEST","CLINICIAN_UNAVAILABLE","BOOKED_IN_ERROR"]
 export function CancelForm({r,name,when,t,onDone}:{r:SRow;name:string;when:string;t:WT;onDone:(saved:boolean)=>void}){
  const cmd=useCommand(t);
  const [cr,setCr]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ /** Cancels the appointment with a coded reason, sent with the version read. */
  async function run(){
   if(!cr){setError(t.need+t.reason);return;}
   setBusy(true);setError("");
@@ -293,6 +298,7 @@ export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|
  const cmd=useCommand(t);
  const [f,setF]=useState({d:r.preferred_from?.slice(0,10)??"",at:"",exp:plusDays(todayIn(timeZone),2)}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
+ /** Offers a time to a patient on the waiting list, to be answered within 30 days. */
  async function run(){
   const miss=[["d",t.date],["at",t.time],["exp",t.answerBy]].find(([k])=>!f[k as keyof typeof f]);if(miss){setError(t.need+miss[1]);return;}
   const today=todayIn(timeZone),max=new Date(Date.parse(today+"T00:00:00Z")+30*86400000).toISOString().slice(0,10);
@@ -360,6 +366,7 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
  const [f,setF]=useState({cn:detail.legalName??"",cd:dmy(detail.dateOfBirth),ca:detail.dateOfBirth||detail.estimatedAgeYears==null?"":String(detail.estimatedAgeYears),cs:detail.administrativeSex==="female"||detail.administrativeSex==="male"?detail.administrativeSex:"",cl:detail.language==="en"?"en":"fr",cp:phone,cr:"",ck:false});
  const [busy,setBusy]=useState(false),[error,setError]=useState("");const key=useRef<{k:string;id:string}|null>(null);
  const set=(k:keyof typeof f)=>(v:string|boolean)=>{setF(s=>({...s,[k]:v}));setError("");};
+ /** Corrects a patient's details. The box must be ticked and a reason given; the governed reason code follows from the fields that changed. */
  async function run(){
   if(!f.cn.trim()){setError(t.need+t.fullName);return;}if(!f.cs){setError(t.need+t.sex);return;}if(!f.cr){setError(t.need+t.reason);return;}
   if(!f.ck){setError(t.tick);return;}
@@ -406,6 +413,7 @@ const EVIDENCE_CODES=["NATIONAL_ID","PASSPORT","BIRTH_CERTIFICATE","DRIVING_LICE
 /** Verify identity, as drawn: Evidence, Number on the evidence; Verify. */
 export function VerifyForm({patientId,detail,t,onDone}:{patientId:string;detail:Detail;t:WT;onDone:(saved:boolean)=>void}){
  const [ev,setEv]=useState(""),[no,setNo]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ /** Marks the identity as verified by a document. The kind and number of the document are required. */
  async function run(){
   if(!ev){setError(t.need+t.evidence);return;}
   if(!no.trim()){setError(t.need+t.evNo);return;}
@@ -441,6 +449,7 @@ export function Duplicates({patientId,t,who}:{patientId:string;t:WT;who:(id:stri
  if(asked)return <Note icon={Clock} tone="warn" role="status">{fill(t.merged,{a:recordNumber(patientId),b:recordNumber(asked)})}</Note>;
  if(c===null||c==="failed")return <p className="g">{c===null?"…":t.unknown}</p>;
  if(!c.length)return <p className="g">{t.none}</p>;
+ /** Asks for two records of one patient to be joined. Only the request is made here. */
  async function send(){
   if(!ev){setError(t.need+t.evidence);return;}
   const ref=evidenceRef(ev,no);if(!ref||!evidence.test(ref)){setError(t.badEvidence);return;}
@@ -539,11 +548,13 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
   // The person already at the point stays in the list when off duty today.
   return !kept||!staff||list.some(([id])=>id===kept)?list:[[kept,nameOf(kept)||"—"],...list];};
  const intents=useRef<Record<string,string>>({});
+ /** Sends one consultation point command with its kept key. */
  const send=async(path:string,body:unknown)=>{
   const intent=requestIntent("POST",POINTS_BASE+path,body),k=(intents.current[intent]??=clientIntents.id(intent));
   const r=await request<{pointId?:string}>(POINTS_BASE+path,{body,headers:{...csrfHeader(),"Idempotency-Key":k}});
   clientIntents.settle(intent,r.ok?200:r.status);return r;
  };
+ /** Saves the point first, then the steps that depend on it. The point is read again after the first step because the next ones need its new revision. */
  async function save(){
   for(let k=0;k<3;k++){const m=check(k);if(m){setStep(k);setError(m);return;}}
   setBusy(true);setError("");

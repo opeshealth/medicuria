@@ -94,6 +94,7 @@ public class Platform {
 
  @RestControllerAdvice
  public static class Errors {
+  /** The HTTP status of each refusal code. A code that is not named here is 422. */
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;

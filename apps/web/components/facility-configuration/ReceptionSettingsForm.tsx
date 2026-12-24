@@ -106,6 +106,8 @@ export function ReceptionSettingsForm({locale}:{locale:Locale}){
  if(problem)return <Panel title={t.title} description={t.sub}><StateMessage kind="error" message={t.loadFailed} lang={locale} onRetry={()=>void load()}/></Panel>;
  if(!v||version===null)return <Panel title={t.title} description={t.sub}><StateMessage kind="loading" message={t.loading} lang={locale}/></Panel>;
  const set=(k:keyof Values,x:string)=>setV(o=>o&&{...o,[k]:x});
+ /** Saves the reception settings with the version read and a coded reason. When somebody else saved first, the settings are read again and nothing is
+  * overwritten. */
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy||!v.reasonCode)return;
   const body={expectedVersion:version,...v};

@@ -63,6 +63,10 @@ public final class NoteActions {
  }
  private static Note draft(State s,UUID id){var n=note(s,id);require(n.status==Note.Status.DRAFT);return n;}
  private static Note editable(State s,UUID id){var n=note(s,id);require(!n.isImmutable()&&n.status!=Note.Status.READY);return n;}
+ /**
+  * The rules of a note. Only the author changes a draft. A signed note is never changed: a correction is an amendment that points to it, or the mark
+  * "entered in error".
+  */
  private static void apply(State s,Actor actor,Command cmd,String action,Map<String,String> in,boolean singleSignatureExempt){
   UUID id=requiredId(in,"noteId");
   switch(action){

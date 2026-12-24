@@ -46,6 +46,7 @@ public final class CaesareanTheatreRelay implements ClinicalOutboxDispatcher.Sin
   String why="Caesarean / Césarienne: "+indication;if(why.length()>1000)why=why.substring(0,999)+"…";
   return Map.of("commandId",event.toString(),"source","MATERNITY","sourceRef",call.toString(),"patientRef",patient.toString(),"reason",why);
  }
+ /** Sends one call to theatre and writes back when theatre has it. Skips a call that was withdrawn, already told or already born. */
  @Override public void publish(Event e) throws Exception {
   if(NOT_SENT.contains(e.eventType()))return;
   if(!CALLED.equals(e.eventType()))throw new IllegalStateException("unmapped caesarean event");

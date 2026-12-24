@@ -41,6 +41,7 @@ public final class WorkforceGrantRoster implements TrustedSessionAdmission.Privi
   }
  }
 
+ /** The grant of one person in one facility, or empty. A wildcard permission is never accepted. */
  private Optional<Grant> load(UUID actorTenant,UUID facility,UUID actor){
   if(!tenant.equals(actorTenant))return Optional.empty();
   try(Connection c=source.getConnection()){
@@ -56,6 +57,7 @@ public final class WorkforceGrantRoster implements TrustedSessionAdmission.Privi
       return Optional.of(new Grant(perms,r.getBoolean(2),r.getTimestamp(3).toInstant(),r.getTimestamp(4).toInstant(),r.getTimestamp(5).toInstant()));
      }
     }
+   // Read only: the rollback also drops the role and scope that were set for this transaction.
    }finally{c.rollback();}
   }catch(SQLException|RuntimeException e){return Optional.empty();}
  }
@@ -82,6 +84,10 @@ public final class WorkforceGrantRoster implements TrustedSessionAdmission.Privi
   }catch(SQLException|RuntimeException e){return Set.of();}
  }
 
+ /**
+  * The rights and patients of a verified person, or empty when the grant is missing, ended or stopped.
+  * Patients opened by emergency access are added to those in the person's care.
+  */
  @Override public Optional<TrustedSessionAdmission.Privileges> forVerifiedIdentity(TrustedSessionAdmission.VerifiedIdentity id){
   Instant now=clock.instant();
   var grant=load(id.tenant(),id.facility(),id.actor());

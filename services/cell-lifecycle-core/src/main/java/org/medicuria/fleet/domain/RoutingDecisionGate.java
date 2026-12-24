@@ -65,6 +65,10 @@ public final class RoutingDecisionGate {
    this.directory = Objects.requireNonNull(directory);
   }
 
+  /**
+   * Accepts a routing decision and returns the installation to use. It must be for this route, in time and correctly signed, and never older than the
+   * newest one known. When the directory cannot be asked, the request is refused.
+   */
   public UUID admit(String requestedRouteKey, Envelope envelope) {
    if (envelope == null || requestedRouteKey == null ||
        !requestedRouteKey.matches("[a-z0-9][a-z0-9.-]{2,119}") ||

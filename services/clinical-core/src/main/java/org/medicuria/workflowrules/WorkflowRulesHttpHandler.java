@@ -49,6 +49,7 @@ public final class WorkflowRulesHttpHandler implements HttpHandler {
  }
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** One request: route, headers, bearer, then the list of rules or one change. The service checks the permission. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

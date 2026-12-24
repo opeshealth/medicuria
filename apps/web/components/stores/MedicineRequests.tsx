@@ -22,6 +22,7 @@ const WORDS={
 };
 const TONE:Record<MedicineRequest["status"],PillTone>={WAITING:"waiting",APPROVED:"done",REJECTED:"urgent",RECEIVED:"done"};
 
+/** Medicines the pharmacy asks for: approve, or refuse with a reason. */
 export function MedicineRequests(){
  const {lang,t}=useStockText();const w=WORDS[lang];const {when}=useDates();const staff=useStaffDirectory();
  const {run,busy,problem}=useCommand();

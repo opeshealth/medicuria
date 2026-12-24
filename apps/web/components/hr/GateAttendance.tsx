@@ -1,4 +1,6 @@
 "use client";
+/** Arrival and departure at the gate by scanning the staff badge; used by the gate, reception and "My workday". Calls the HR service through
+ * lib/hr/client, which wants a proof from the hospital's own network. */
 import {LogIn,LogOut,RotateCw,ScanLine,X} from "lucide-react";
 import {InFrontDisclosure} from "../dashboards/kit";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -36,6 +38,8 @@ export function GateAttendance({lang,kind="BADGE",next,onRecorded,embedded=false
  const [camera,setCamera]=useState<Direction|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const pending=useRef<Pending|null>(null),locked=useRef(false),mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
+ /** Asks the HR service for a challenge, then records the scan with its proof. The scan is kept while the answer is uncertain and dropped after a
+  * definite refusal. */
  async function submit(action:Pending){
   if(locked.current)return;
   locked.current=true;pending.current=action;setBusy(true);setMessage(t.pending);
@@ -68,6 +72,7 @@ export function GateAttendance({lang,kind="BADGE",next,onRecorded,embedded=false
   }catch{if(mounted.current)setMessage(t.unknown);}
   finally{locked.current=false;if(mounted.current)setBusy(false);}
  }
+ /** Takes one code from the camera. A code of the wrong kind is refused before anything is sent. */
  function read(value:string){
   if(!camera||locked.current)return;
   setCamera(null);

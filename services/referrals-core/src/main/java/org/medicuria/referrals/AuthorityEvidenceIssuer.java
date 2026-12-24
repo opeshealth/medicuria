@@ -95,6 +95,7 @@ public final class AuthorityEvidenceIssuer {
    "ORDER BY version DESC LIMIT 1",String.class,key);
   return rows.isEmpty()?null:json.readValue(rows.getFirst(),Object.class);
  }
+ /** The allowed values: "issuers" is a list of different codes, "max_validity_days" a whole number. Both have an upper limit that no setting can pass. */
  static Object checkSetting(String key,Object value){
   switch(key){
    case "issuers"->{
@@ -126,6 +127,7 @@ public final class AuthorityEvidenceIssuer {
   return c;
  }
 
+ /** The rules for issuing proofs: the value in force and the open proposal of each. For people who may configure, request or issue. */
  public Map<String,Object> settings(Who who){
   if(!who.permissions().contains(permission("configure"))&&!who.permissions().contains(permission("request"))
      &&!who.permissions().contains(permission("issue")))throw refuse("permission_denied");
@@ -149,6 +151,10 @@ public final class AuthorityEvidenceIssuer {
  private Map<String,Object> withValue(Map<String,Object> row){
   Map<String,Object> m=new LinkedHashMap<>(row);m.put("value",json.readValue((String)row.get("value"),Object.class));return m;
  }
+ /**
+  * Proposes a new rule, with a reason. Needs the "configure" right. The lock lets one proposal through at a time, so there is never a second open one
+  * for the same rule.
+  */
  public Map<String,Object> propose(Who who,String key,Proposal p){
   require(who,"configure");
   if(p==null||p.commandId()==null)throw refuse("idempotency_key_required");
@@ -178,6 +184,10 @@ public final class AuthorityEvidenceIssuer {
  private UUID settingAggregate(Who who,String key){
   return UUID.nameUUIDFromBytes((spec.module()+"|"+who.cell()+"|"+who.facility()+"|"+key).getBytes(StandardCharsets.UTF_8));
  }
+ /**
+  * Approves or rejects a proposed rule. Needs the "configure" right and never the person who proposed it. The same decision sent again gets the same
+  * answer.
+  */
  public Map<String,Object> decideSetting(Who who,String key,long version,Decision d){
   require(who,"configure");
   if(d==null||d.commandId()==null)throw refuse("idempotency_key_required");
@@ -210,6 +220,7 @@ public final class AuthorityEvidenceIssuer {
   m.put("claim",decode((String)m.get("claim")));
   return m;
  }
+ /** The last 50 requests, all or of one state. For people who may request or issue. */
  public List<Map<String,Object>> list(Who who,String state){
   if(!who.permissions().contains(permission("request"))&&!who.permissions().contains(permission("issue")))throw refuse("permission_denied");
   if(state!=null&&!Set.of("PENDING","ISSUED","REJECTED","REVOKED").contains(state))throw refuse("invalid_evidence_request");
@@ -222,6 +233,7 @@ public final class AuthorityEvidenceIssuer {
    return out;
   });
  }
+ /** Asks for a proof. Needs the "request" right. The claim is checked and stored in a fixed form with its fingerprint; nothing is issued yet. */
  public Map<String,Object> request(Who who,Map<String,Object> claim,UUID command){
   require(who,"request");
   if(command==null)throw refuse("idempotency_key_required");
@@ -249,6 +261,10 @@ public final class AuthorityEvidenceIssuer {
   if(rows.size()!=1)throw refuse("not_found");
   return rows.getFirst();
  }
+ /**
+  * Issues or refuses a requested proof. Needs the "issue" right and never the person who asked. The claim is checked again and must still have the same
+  * fingerprint, then the proof is written, signed and audited in one transaction. Without a signing key nothing can be issued.
+  */
  public Map<String,Object> decide(Who who,UUID requestId,Decision d){
   require(who,"issue");
   if(d==null||d.commandId()==null)throw refuse("idempotency_key_required");

@@ -12,6 +12,7 @@ public record SigningSettings(Boolean nativeProvider,Boolean externalProvider,In
    List<String> keyRevocationReasons,List<String> signatureRevocationReasons){
   this(nativeProvider,externalProvider,keyDaysMax,operativePrivileges,documentRules,keyRevocationReasons,signatureRevocationReasons,null);
  }
+ /** Titles offered for a discharge summary; the shipped list when the facility chose none. */
  public List<String> summaryTitles(){return dischargeSummaryTitles==null?DISCHARGE_SUMMARY_TITLES:dischargeSummaryTitles;}
  private static List<String> titles(List<String> v){
   if(v==null)return null;
@@ -54,6 +55,10 @@ public record SigningSettings(Boolean nativeProvider,Boolean externalProvider,In
   if(v==null||v.length()>300||v.chars().anyMatch(c->c<32&&c!='\n'))throw invalid();
   return v.strip();
  }
+ /**
+  * Refuses settings that could never work, such as a countersignature nobody may give, and returns them in their stored form. The reason "key
+  * compromised" can never be removed from the list.
+  */
  SigningSettings checked(){
   if(nativeProvider==null||externalProvider==null||keyDaysMax==null||keyDaysMax<1||keyDaysMax>365||documentRules==null||documentRules.size()>100)throw invalid();
   var seen=new HashSet<UUID>();var rules=new ArrayList<Rule>();

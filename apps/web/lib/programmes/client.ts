@@ -1,3 +1,7 @@
+/**
+ * Calls the health-programmes service (malaria, surveillance, coverage and others) for its pages, through the web server's route.
+ * A form keeps one idempotency key until it gets an answer, so a retry never reports the same case twice.
+ */
 import {uuidV4} from "../uuid.ts";
 export type Failure={ok:false;status:number;code:string;details:string[]};
 export type Result<T>={ok:true;status:number;data:T}|Failure;

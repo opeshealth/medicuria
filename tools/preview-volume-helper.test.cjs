@@ -1,3 +1,8 @@
+/**
+ * Proves that the copy of a web build for the local preview is complete and unchanged, and that unsafe names, sizes or fingerprints are
+ * refused.
+ * Needs no database, browser or running service.
+ */
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const h=require('./preview-volume-helper.cjs');

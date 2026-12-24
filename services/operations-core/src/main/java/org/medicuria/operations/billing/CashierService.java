@@ -26,6 +26,10 @@ public class CashierService {
  private PaymentGateway gateway(){return gateways.getIfAvailable(UnconfiguredPaymentGateway::new);}
 
  // ------------------------------------------------------------------ shifts
+ /**
+  * Opens the caller's own drawer in one configured currency with its opening float. Needs m19:cashier; one open drawer per cashier.
+  * Cash can only be taken or paid out through an open drawer.
+  */
  public Map<String,Object> openShift(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
   Body b=Body.of(raw,"currency","openingFloatMinor");
@@ -121,6 +125,7 @@ public class CashierService {
   if(a.permissions().contains("m19:closings_read")&&"CLOSED".equals(status))return;
   throw new org.medicuria.operations.domain.WorkflowViolation("capability_denied");
  }
+ /** The last 100 shifts, with the shift number, what the drawer should hold now and what this person may do with each row. Reads only. */
  public List<Map<String,Object>> shifts(OperationWorkflow.Actor a,String status){
   requireShiftRead(a,status);
   return core.scoped(a,()->{
@@ -159,6 +164,11 @@ public class CashierService {
 
  // ------------------------------------------------------------------ payments
  private record Phase1(UUID paymentId,boolean callGateway,PaymentGateway.ChargeRequest request){}
+ /**
+  * Takes one payment on an ISSUED invoice. Needs m19:cashier. Refuses more than the balance still owed (payments in progress count), a tender
+  * that is not configured, cash without an open drawer, and a transaction number already used. Writes the payment and its audit; a
+  * confirmed one also writes the receipt, the journal and the outbox event.
+  */
  public Map<String,Object> pay(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
   Body b=Body.of(raw,"invoiceId","tenderCode","amountMinor","businessKey","externalRef","receivedMinor");
@@ -198,6 +208,7 @@ public class CashierService {
    }catch(DuplicateKeyException e){throw BillingException.conflict("idempotency_collision");}
    core.event(c,"PAYMENT",id,"INITIATED",null,"INITIATED",null,Map.of("invoiceId",invoiceId.toString(),"amountMinor",amount,"tender",tender));
    if(gw)billing.clearance.recalculateInvoice(c,invoiceId);
+   // The provider is called only after this transaction has committed: a lost answer then leaves a stored payment to look up, never an unknown charge.
    if(gw)return new Phase1(id,true,new PaymentGateway.ChargeRequest(key,tender,amount,inv.get("currency").toString(),ext));
    confirm(c,id,null);
    return new Phase1(id,false,null);
@@ -331,6 +342,7 @@ public class CashierService {
   }
   billing.clearance.recalculateInvoice(c,(UUID)p.get("invoice_id"));
  }
+ /** "Not found" from the provider ends a payment only on a later lookup and after the provider's own waiting time; before that it may still arrive. */
  private boolean notFoundIsFinal(String kind,Map<String,Object> p){
   var window=gateway().notFoundFinalAfter();
   if(window==null||!"LOOKUP".equals(kind))return false;
@@ -360,6 +372,7 @@ public class CashierService {
    Map.of("invoiceId",invoiceId.toString(),"amountMinor",amount,"currency",p.get("currency").toString(),"receiptNumber",receipt));
   billing.reconcile(c,invoiceId);billing.clearance.recalculateInvoice(c,invoiceId);
  }
+ /** One payment with its present state. Needs m19:read. */
  public Map<String,Object> payment(OperationWorkflow.Actor a,UUID paymentId){
   a.require("m19:read");
   return core.scoped(a,()->{
@@ -474,6 +487,10 @@ public class CashierService {
  }
 
  // ------------------------------------------------------------------ refunds / reversals
+ /**
+  * Asks to give back a part or all of a payment. Needs m19:refund_request. No money moves here: another person decides ({@link #decideRefund})
+  * and a cashier then pays it out ({@link #settleRefund}). The payment itself is never changed.
+  */
  public Map<String,Object> requestRefund(Cmd c,UUID paymentId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:refund_request");
   // correctBill: the service was cancelled or charged too much, so the bill falls by the same amount when the money is given back.
@@ -579,6 +596,7 @@ public class CashierService {
    return Map.of("refundId",refundId.toString(),"status","SETTLED");
   });
  }
+ /** Refund requests, newest first, at most 200. Needs m19:read. */
  public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT refund_id AS \"refundId\",payment_id AS \"paymentId\",invoice_id AS \"invoiceId\",amount_minor AS \"amountMinor\",currency,reason,status,requested_by AS \"requestedBy\",requested_at AS \"requestedAt\","+

@@ -15,6 +15,10 @@ function fail(error: string, status: number) {
   return NextResponse.json({error}, {status, headers: {"Cache-Control": "no-store"}});
 }
 
+/**
+ * The address of the appointments service. Only a plain https host is accepted, so a wrong setting is reported as "not configured" and never receives
+ * a token.
+ */
 function origin(): string {
   const value = process.env.MEDICURIA_SCHEDULING_API_ORIGIN;
   if (!value) throw new Error("missing_origin");
@@ -32,6 +36,11 @@ function origin(): string {
   return parsed.origin;
 }
 
+/**
+ * Carries one call to the service. The address must be on the fixed list; the session token is exchanged for one the service accepts ("scheduling");
+ * a change also needs origin and form token. A change without an idempotency key is refused, because a repeat could then write twice. A status the
+ * service is not expected to give becomes 503.
+ */
 async function proxy(request: NextRequest, context: Context, method: "GET" | "POST") {
   let config;
   let source;

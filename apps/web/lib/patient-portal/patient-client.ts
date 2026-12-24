@@ -1,3 +1,7 @@
+/**
+ * Calls the patient portal service for the patient's own pages, through the web server's route.
+ * A write keeps its idempotency key for a retry, so a request or message is never sent twice. Failures are returned, not thrown.
+ */
 import {clientIntents,requestIntent} from "../uuid.ts";
 export type Failure={ok:false;status:number;code:string};
 export type Success<T>={ok:true;status:number;data:T};

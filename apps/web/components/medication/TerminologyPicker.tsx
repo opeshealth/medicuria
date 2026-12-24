@@ -1,4 +1,6 @@
 "use client";
+/** Field for a coded unit, route or frequency, used by the prescribing screens and the consultation. Reads the published code lists of the content
+ * service (/api/content/proxy). */
 import {useEffect,useState} from "react";
 import {Field} from "../dashboards/kit";
 /** A coded value (unit, route, frequency) chosen from the published code systems of M30 instead of typed. Two lists: the code system by its name, then

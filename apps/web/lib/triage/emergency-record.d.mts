@@ -1,3 +1,5 @@
+// The next step and the orders shown for an emergency patient.
+// Types only: the code and the reasons are in emergency-record.mjs; a change there is made here too.
 export const BEING_TRIAGED:readonly string[];
 export const WAITS_DOCTOR:readonly string[];
 export type TriageStepName="firstLook"|"enqueue"|"call"|"start"|"continue"|"held"|"none";

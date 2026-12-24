@@ -1,3 +1,7 @@
+/**
+ * Reading several ward boards: a few at a time, in the order of the wards, and an unread board is never an empty ward.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readBoards} from "./read-boards.ts";

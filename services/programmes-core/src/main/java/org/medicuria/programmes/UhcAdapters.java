@@ -46,6 +46,7 @@ public class UhcAdapters {
   out.put("secretsSet",m("secretRef",secrets.isSet(a.facility(),(String)r.get("secretRef")),"certificateRef",secrets.isSet(a.facility(),(String)r.get("certificateRef"))));
   return out;
  }
+ /** The connections to payers and registries, with the switch of each kind. */
  public Map<String,Object> adapters(Actor a){
   a.require(Perm.CONNECTION_READ);
   return db.scoped(a,()->{
@@ -57,6 +58,7 @@ public class UhcAdapters {
     "items",db.rows("SELECT * FROM "+S+"uhc_adapters ORDER BY kind,source_ref,revision DESC LIMIT 200").stream().map(r->view(a,r)).toList());
   });
  }
+ /** Drafts a connection. The address is checked, secrets are given by name only, and real data needs a gate reference. */
  public Reply draftAdapter(Actor a,UUID cmd,AdapterRequest q){
   a.require(Perm.CONNECTION_COMMAND);
   oneOf(q.kind(),"kind","ELIGIBILITY","REGISTRY","AUTHORITY","TARIFF");code(q.sourceRef(),"sourceRef");oneOf(q.mode(),"mode","SYNTHETIC","REAL");
@@ -129,6 +131,7 @@ public class UhcAdapters {
   static Answer unknown(String code,Integer status){return new Answer("UNKNOWN",code,null,Map.of(),status,null);}
  }
  interface Parser{Answer parse(Map<String,Object> body,Instant now)throws Violation;}
+ /** The active connection of this kind and source; empty when the hospital has it switched off. */
  private Map<String,Object> ready(Actor a,String kind,String source){
   return db.scoped(a,()->{
    if(FacilitySettings.current(db).get(SWITCH.get(kind))!=1)return Map.<String,Object>of();
@@ -136,6 +139,7 @@ public class UhcAdapters {
    return l.isEmpty()?Map.<String,Object>of():l.getFirst();
   });
  }
+ /** A token for this connection, renewed 30 seconds before it ends and kept for an hour at most. */
  private String token(UUID facility,Map<String,Object> c,long timeout){
   String key=facility+"|"+c.get("id")+"|"+c.get("version");
   Token t=tokens.get(key);
@@ -191,6 +195,7 @@ public class UhcAdapters {
    return new Reply(200,callView(db.one("SELECT * FROM "+S+"uhc_adapter_calls WHERE id=?",id),now));
   });
  }
+ /** An earlier answer, marked as not binding. "current" says whether it is still valid. */
  private static Map<String,Object> callView(Map<String,Object> r,Instant now){
   Map<String,Object> out=new LinkedHashMap<>(r);
   out.remove("requestDigest");
@@ -199,6 +204,7 @@ public class UhcAdapters {
   out.put("current",until!=null&&Instant.parse((String)until).isAfter(now));
   return out;
  }
+ /** The last 100 calls to outside systems, with the time they are judged at. */
  public Map<String,Object> calls(Actor a,String kind,UUID subject){
   a.require(Perm.COVERAGE_READ);
   if(kind!=null)oneOf(kind,"kind","ELIGIBILITY","REGISTRY","AUTHORITY","TARIFF");
@@ -343,6 +349,7 @@ public class UhcAdapters {
    return new Answer(lines.isEmpty()?"NOT_FOUND":"PRICED","answered",version,m("source","PAYER","tariffVersion",version,"lines",lines,"missing",missing,"serviceDate",q.serviceDate().toString()),200,null);
   });
  }
+ /** The approved prices of these services on a given day. */
  private List<Map<String,Object>> approvedTariffs(Actor a,String payer,List<String> services,LocalDate day,String pkg){
   return db.scoped(a,()->db.rows("SELECT id,package_code,service_code,label_en,label_fr,currency,amount_minor,covered,effective_from,effective_to,publication_ref,version FROM "+S+"uhc_tariffs "+
    "WHERE status='ACTIVE' AND source_ref=? AND service_code=ANY(?::text[]) AND (?::text IS NULL OR package_code=?) AND effective_from<=? AND (effective_to IS NULL OR effective_to>?) ORDER BY service_code,package_code",
@@ -352,11 +359,13 @@ public class UhcAdapters {
  // ---- admin-approved packages and tariffs (shipped empty)
  public record TariffRequest(String sourceRef,String packageCode,String serviceCode,String labelEn,String labelFr,String currency,Long amountMinor,Boolean covered,
   LocalDate effectiveFrom,LocalDate effectiveTo,String publicationRef,String reason){}
+ /** The tariffs, every revision included. */
  public Map<String,Object> tariffs(Actor a,String source){
   a.require(Perm.FINANCE_READ);
   if(source!=null)code(source,"sourceRef");
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM "+S+"uhc_tariffs WHERE (?::text IS NULL OR source_ref=?) ORDER BY source_ref,package_code,service_code,revision DESC LIMIT 500",source,source)));
  }
+ /** Drafts a published price, in the smallest unit of its currency. It is not used before another person approves it. */
  public Reply draftTariff(Actor a,UUID cmd,TariffRequest q){
   a.require(Perm.FINANCE_COMMAND);
   code(q.sourceRef(),"sourceRef");code(q.packageCode(),"packageCode");code(q.serviceCode(),"serviceCode");
@@ -377,6 +386,7 @@ public class UhcAdapters {
    return new Reply(201,db.one("SELECT * FROM "+S+"uhc_tariffs WHERE id=?",id));
   });
  }
+ /** Another person approves or refuses. Approval retires the price in force in the same transaction. */
  public Reply decideTariff(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.FINANCE_APPROVE);boolean yes=need(d.approve(),"approve");String why=reason(d.reason());
   return db.command(a,cmd,"UHC_TARIFF_DECISION|"+id,d,()->{
@@ -393,6 +403,7 @@ public class UhcAdapters {
    return new Reply(200,db.one("SELECT * FROM "+S+"uhc_tariffs WHERE id=?",id));
   });
  }
+ /** Takes a price out of use, with a reason. */
  public Reply retireTariff(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.FINANCE_COMMAND);String why=reason(d.reason());
   return db.command(a,cmd,"UHC_TARIFF_RETIRE|"+id,d,()->{

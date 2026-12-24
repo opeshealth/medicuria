@@ -10,6 +10,10 @@ public final class FacilityLifecycle {
  private final AtomicReference<FacilityBinding> current;
  public FacilityLifecycle(FacilityBinding initial){current=new AtomicReference<>(Objects.requireNonNull(initial));}
  public FacilityBinding snapshot(){return current.get();}
+ /**
+  * ACTIVE may become SUSPENDED; SUSPENDED may become ACTIVE again or RETIRED, which is final. A change needs an approval and the revision the caller
+  * last saw; an older revision is a conflict and changes nothing.
+  */
  public Result transition(long expectedRevision,String nextStatus,boolean serverApproved) {
   if(!Set.of("ACTIVE","SUSPENDED","RETIRED").contains(nextStatus))return Result.TRANSITION_DENIED;
   while(true){

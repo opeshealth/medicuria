@@ -1,6 +1,8 @@
 # Medicuria specification
 
-**Version 1.1, checked against the code on 23 December 2026.** Still a draft for the owner's review.
+**Version 1.2, checked against the code on 24 December 2026.** For the owner's review.
+
+The specification says what the system is. What is running today, and what happens next, is in the [handover](../handover/HANDOVER-2026-12-13.md).
 
 This folder is the one current specification of Medicuria: what we build, how it is built, and what each module must do. It replaces the many older specification documents as the place where decisions are written down. The older documents stay available as reference (see [archive-map.md](archive-map.md)).
 
@@ -22,6 +24,7 @@ When two documents disagree, the higher one wins. When this folder is silent, th
 |---|---|
 | [00-product.md](00-product.md) | What Medicuria is, for whom, decisions of the owner, scope |
 | [01-architecture.md](01-architecture.md) | Services, databases, web app, phones, hand-offs, with diagrams |
+| [PLATFORM.md](../architecture/PLATFORM.md), [MODULE-MAP.md](../architecture/MODULE-MAP.md) | Beside this folder: which programs run and call each other, and where the code of each module is |
 | [02-api.md](02-api.md) | Contract rules and the list of all contracts |
 | [03-ui.md](03-ui.md) | The one design system |
 | [04-configuration.md](04-configuration.md) | Settings: where they are changed, the rules that can be switched, the fixed rules |
@@ -58,7 +61,7 @@ Approved feature specifications still live in `docs/specs/` (job roles, emergenc
 The extracted requirement ledger is kept, not retyped:
 
 - `registers/acceptance/specifications/*.json`: 1,112 module requirements quoted from architecture v2.1 and UI/UX v1.1, 72 platform items, and 8 process rules.
-- `registers/acceptance/modules/*.json`: 1,857 tracked acceptance items, all unverified on 23 December 2026.
+- `registers/acceptance/modules/*.json`: 1,857 tracked acceptance items, all unverified on 24 December 2026.
 - `registers/canonical-screens.json`: 273 screens.
 
 Every requirement ID and every screen appears in exactly one file under `05-modules/`, or in the "dropped, with reason" list in [archive-map.md](archive-map.md). A small check proves it; run it from the repository root:
@@ -66,3 +69,7 @@ Every requirement ID and every screen appears in exactly one file under `05-modu
 ```
 python tools/spec_coverage.py
 ```
+
+---
+
+*Medicuria is developed by Opes Health Systems. Lead developer: Jude Nshome, CEO. © 2026 Opes Health Systems.*

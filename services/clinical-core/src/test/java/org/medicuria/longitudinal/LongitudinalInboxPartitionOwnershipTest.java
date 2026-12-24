@@ -1,5 +1,9 @@
 package org.medicuria.longitudinal;
 import java.time.*;import java.util.*;
+/**
+ * Only the current owner of a partition may work on it, until the assignment expires. Plain program with a main method;
+ * needs no database.
+ */
 public class LongitudinalInboxPartitionOwnershipTest {
  public static void main(String[] args){UUID owner=UUID.randomUUID();Instant now=Instant.now();
  var a=new LongitudinalInboxPartitionOwnership.Assignment("medicuria.clinical.events.v1",4,owner,3,now.plusSeconds(20));

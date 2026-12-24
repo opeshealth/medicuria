@@ -1,3 +1,7 @@
+/**
+ * The staff page that manages portal access: only administration routes, protected writes, and a withdrawal asks first.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

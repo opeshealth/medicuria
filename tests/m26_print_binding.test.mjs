@@ -1,3 +1,8 @@
+/**
+ * Nutrition prints: every template exists, takes its values from the documented read, and stays unapproved until the hospital approves
+ * it.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

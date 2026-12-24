@@ -4,6 +4,10 @@ import java.sql.*;
 import java.lang.reflect.*;
 import java.util.*;
 
+/**
+ * Claiming an idempotency key in the database: new, replay with its first result, or conflict. Plain program with a
+ * main method; the database connection is a fake.
+ */
 public final class AppointmentIdempotencyStoreTest {
     static int checks;
     static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}

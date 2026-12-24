@@ -64,3 +64,14 @@ test("billing setup offers every posting account the database knows",()=>{
  const offered=i18n.match(/name: "role"[^\n]*options: \[([^\]]*)\]/)[1];
  for(const role of known){assert.ok(offered.includes('"'+role+'"'),role);assert.equal(i18n.split('"opt.'+role+'":').length,3,role+" in English and French");}
 });
+test("mortuary: one attendant may move a body and confirm it, unless the hospital asks for a second person; the database reads the same rule",()=>{
+ const java=read(JAVA+"FacilitySettings.java"),store=read(JAVA+"mortuary/MortuaryRegisterStore.java"),sql=read(MIG+"V1401__m27_second_person_for_a_move_is_a_setting.sql"),s=register("mortuary-registers.json").find(x=>x.key==="custody_move_second_person");
+ assert.match(java.slice(java.indexOf('"custody_move_second_person"')),/^[^;]*?",0,0,1\)/);assert.equal(s.default,0);assert.ok(s.labelEn&&s.labelFr&&s.labelEn!==s.labelFr);
+ assert.match(store,/case "MOVE:CONFIRM"->\{[^}]*"custody_move_second_person"\)==1\)throw new WorkflowViolation\("second_person_required"\)/);
+ assert.match(sql,/single_person_allowed:=medicuria_operations\.hospital_setting\(NEW\.cell_id,NEW\.facility_id,'M27','custody_move_second_person',0\)=0/);
+ assert.match(sql,/CHECK\(kind<>'MOVE' OR status<>'DONE' OR \(decided_by IS NOT NULL AND \(decided_by<>created_by OR single_person_allowed\)\)\)/);
+ // A release is still authorised by another person: that check is not touched.
+ assert.equal(store.match(/case "RELEASE:(?:AUTHORISE|REFUSE)"->\{[^}]*second_person_required/g).length,2);
+ const app=read("apps/web/components/drawn-support/register/RegisterApp.tsx"),link=read("apps/web/components/drawn-support/register/connect-mortuary.ts");
+ assert.match(app,/step\?\.second&&!row\?\.onePerson&&/);assert.match(link,/onePerson:r\.secondPersonRequired===false/);
+});

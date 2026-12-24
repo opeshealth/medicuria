@@ -13,6 +13,7 @@ export const FRAME_TEXT:Record<FormLocale,{back:string;print:string;blank:string
  fr:{back:"Tous les formulaires de l'hôpital",print:"Imprimer",blank:"Formulaire vierge, sans information personnelle",version:"version",page:"Formulaire"}
 };
 
+/** Frame of a printable portal form: tool bar on screen, letterhead, code and version on paper. */
 export function FormFrame({locale,code,version,title,subtitle,children}:{locale:FormLocale;code:string;version:string;title:string;subtitle?:string;children:ReactNode}){
  const t=FRAME_TEXT[locale];
  return <main lang={locale} className={styles.frame}>

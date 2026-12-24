@@ -18,6 +18,7 @@ function apiOrigin():string{
  if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||url.pathname!=="/")throw new Error("analytics_not_configured");
  return url.origin;
 }
+/** Reads a body in pieces and stops as soon as it passes the limit: null means too large, so an oversized body is never held in memory. */
 async function boundedText(stream:ReadableStream<Uint8Array>|null,limit:number):Promise<string|null>{
  if(!stream)return "";
  const reader=stream.getReader();
@@ -36,6 +37,11 @@ async function boundedText(stream:ReadableStream<Uint8Array>|null,limit:number):
   return chunks.join("");
  }finally{reader.releaseLock();}
 }
+/**
+ * Carries one call to the analytics service. The token comes from the staff session runtime when it is installed; a synthetic installation exchanges
+ * the session cookie instead, and then checks the page's origin and form token itself. A write without an idempotency key is refused, because a
+ * repeat could then run twice.
+ */
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"){
  let origin;
  try{origin=apiOrigin();}catch{return send("analytics_not_configured",503);}

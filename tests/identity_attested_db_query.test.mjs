@@ -1,3 +1,8 @@
+/**
+ * Each database query of the identity service runs on a checked TLS connection, under its own restricted role, and a doubtful connection
+ * is thrown away. Uses a simulated database client.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createConnectionAttestedSqlClient,IDENTITY_CONNECTION_ATTEST_SQL,

@@ -45,6 +45,7 @@ public final class NoteSignatureWorklistHttpHandler implements HttpHandler {
  private static void problem(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
  private static String page(StringBuilder items,int page,int size,long total){return "{\"items\":["+items+"],\"page\":"+page+",\"size\":"+size+",\"total\":"+total+"}";}
 
+ /** The order of the checks matters: address, method, headers, query, sign-in, right, then the read. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
@@ -130,6 +131,7 @@ public final class NoteSignatureWorklistHttpHandler implements HttpHandler {
   return q;
  }
 
+ /** The writer's own documents, or the document numbers of one patient. Needs note.read. */
  private void documents(HttpExchange x,com.sun.net.httpserver.Headers h,String raw,UUID rid)throws IOException,SQLException{
   Map<String,String> q=parameters(raw);
   if(q==null){problem(x,400,"invalid_request",rid);return;}

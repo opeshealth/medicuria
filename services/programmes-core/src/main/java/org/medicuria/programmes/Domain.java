@@ -57,6 +57,7 @@ public final class Domain {
  public record Dataset(String code,boolean outbound,String owner,String inboxPermission,Set<String> required,Set<String> optional){
   public boolean report(){return code.startsWith("report.snapshot.");}
   public Set<String> fields(){var s=new TreeSet<>(required);s.addAll(optional);return s;}
+  /** The payload must have every required field and no unknown one. */
   void check(Map<String,Object> payload){
    if(payload==null)throw new Violation("invalid_payload");
    var missing=new TreeSet<>(required);missing.removeAll(payload.keySet());
@@ -123,6 +124,10 @@ public final class Domain {
 
  // ---- canonical JSON: sorted keys, no white space, integers only. Decimals travel as text, so both sides hash the same bytes.
  public static String canonical(Object o){StringBuilder b=new StringBuilder();write(o,b,0);return b.toString();}
+ /**
+  * Writes the canonical form that is hashed and signed: keys sorted, no spaces. Decimals must be text, because their written form differs between
+  * systems.
+  */
  private static void write(Object o,StringBuilder b,int depth){
   if(depth>12)throw new Violation("invalid_payload",List.of("too_deep"));
   switch(o){

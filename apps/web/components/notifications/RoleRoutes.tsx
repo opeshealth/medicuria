@@ -1,4 +1,5 @@
 "use client";
+/** Delivery settings of M37: which job receives which kind of alert. A route is proposed here and checked again by the notification service. */
 import {serverMessage} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import {Check,PencilLine,Send} from "lucide-react";

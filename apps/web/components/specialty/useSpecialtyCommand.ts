@@ -6,6 +6,7 @@ import {api,commandAttempt,sessionMarker,type CommandAttempt,type Result} from "
 // A session change clears its payload. The marker is a CSRF/session boundary, never authorization.
 let outstanding:CommandAttempt|null=null;
 function current(){if(outstanding?.session!==sessionMarker())outstanding=null;return outstanding;}
+/** Sends one specialty command. A lost answer is kept as "pending" and can only be repeated as it was, with the same id and content. */
 export function useSpecialtyCommand(){
  const [pending,setPending]=useState<CommandAttempt|null>(()=>current());
  const [busy,setBusy]=useState(false);const running=useRef(false),mounted=useRef(true);

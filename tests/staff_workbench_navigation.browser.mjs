@@ -1,3 +1,8 @@
+/**
+ * Moving between staff workbenches in a real browser with invented answers: one heading, no repeated menu, no codes, and nothing is
+ * changed.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import {screenIdForHref} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";

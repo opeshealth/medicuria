@@ -49,6 +49,10 @@ public class FleetService {
  }
  static final String PROV="SELECT id,tenant_id,request_key,tenant_key,tenant_name,region,tier,capacity_units,service_profile,storage_isolation,residency_policy,rollback_metadata,status,failure_code,requested_by,approved_by,version,created_at FROM medicuria_fleet.provisioning_requests";
  Map<String,Object> provisioning(UUID id){return db.one(PROV+" WHERE id=?",id);}
+ /**
+  * Approves or rejects a request for a new installation. Needs the approve right for the whole platform and never the person who asked; a rejection
+  * needs a reason.
+  */
  public Reply decideProvisioning(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.TENANT_APPROVE);a.requirePlatformWide();req(d);
   if(!d.approve()&&(d.reason()==null||d.reason().trim().length()<5))throw new Violation("reason_required");
@@ -112,6 +116,7 @@ public class FleetService {
    return new Reply(200,provisioning(id));
   });
  }
+ /** The requests for new installations, newest first. */
  public Map<String,Object> provisioningList(Actor a,String status,int page,int size){
   a.require(Perm.FLEET_READ);a.requirePlatformWide();paging(page,size);
   return db.scoped(a,()->{
@@ -127,6 +132,7 @@ public class FleetService {
  static final String CELL="SELECT c.id,c.tenant_id,t.tenant_key,t.name AS tenant_name,c.cell_key,c.environment,c.region,c.tier,c.capacity_units,c.state,c.placement_epoch,c.release_key,c.schema_version,c.state_reason,c.version,c.created_at,"+
   "h.status AS health,h.observed_at AS health_observed_at FROM medicuria_fleet.cells c JOIN medicuria_fleet.tenants t ON t.id=c.tenant_id "+
   "LEFT JOIN LATERAL (SELECT status,observed_at FROM medicuria_fleet.cell_health x WHERE x.target_cell=c.id ORDER BY observed_at DESC LIMIT 1) h ON true";
+ /** The installations the caller may see, by state or tenant. */
  public Map<String,Object> cells(Actor a,String state,UUID tenantId,int page,int size){
   a.require(Perm.FLEET_READ);paging(page,size);
   if(state!=null&&!Domain.CELL_STATES.contains(state))throw new Violation("invalid_status");
@@ -140,6 +146,7 @@ public class FleetService {
   });
  }
  public Map<String,Object> cell(Actor a,UUID id){a.require(Perm.FLEET_READ);return db.scoped(a,()->db.one(CELL+" WHERE c.id=?",id));}
+ /** The tenants the caller may see, with their number of installations. */
  public Map<String,Object> tenants(Actor a,int page,int size){
   a.require(Perm.FLEET_READ);paging(page,size);
   return db.scoped(a,()->{
@@ -186,6 +193,7 @@ public class FleetService {
   q.put("checks",db.rows("SELECT check_key,result,evidence_ref,detail,recorded_by,recorded_at FROM medicuria_fleet.qualification_checks WHERE qualification_id=? ORDER BY check_key",id));
   return q;
  }
+ /** Records one check of a new installation, passed or failed, with its proof. */
  public Reply recordCheck(Actor a,UUID cmd,UUID qid,CheckRequest r){
   a.require(Perm.QUALIFY_RECORD);req(r);
   if(!Domain.QUALIFICATION_CHECKS.contains(r.checkKey())||!Set.of("PASS","FAIL").contains(r.result())||r.evidenceRef()==null||r.evidenceRef().isBlank()||r.evidenceRef().length()>160||(r.detail()!=null&&r.detail().length()>300))throw new Violation("invalid_check");
@@ -199,6 +207,10 @@ public class FleetService {
    return new Reply(200,qualification(qid));
   });
  }
+ /**
+  * Closes the checks of a new installation. Every check must be recorded, and the person who opened them cannot close them. One failed check fails the
+  * installation.
+  */
  public Reply completeQualification(Actor a,UUID cmd,UUID qid,Complete c){
   a.require(Perm.QUALIFY_COMPLETE);req(c);
   return db.command(a,cmd,"QUALIFY_COMPLETE|"+qid,c,()->{
@@ -257,6 +269,7 @@ public class FleetService {
   if(Set.of("FENCED","MIGRATING","DRAINING","RETIRED","FAILED").contains((String)c.get("state")))throw new Violation("cell_not_configurable");
   return c;
  }
+ /** Saves a configuration as a new draft version; earlier versions are kept. Going back to an old one also makes a new draft. */
  private Reply insertConfig(Actor a,UUID cmd,UUID cellRow,Map<String,Object> cfg,Integer basedOn,String reason){
   Map<String,Object> c=configurableCell(cellRow);
   int next=db.jdbc.queryForObject("SELECT coalesce(max(version_no),0)+1 FROM medicuria_fleet.cell_configs WHERE target_cell=?",Integer.class,cellRow);
@@ -270,6 +283,7 @@ public class FleetService {
   if(o instanceof Map<?,?> mp){TreeMap<String,Object> t=new TreeMap<>();for(var e:mp.entrySet())t.put(String.valueOf(e.getKey()),canonical(e.getValue()));return t;}
   return o;
  }
+ /** Drafts a configuration for an installation, with a reason. Secrets are refused in it. */
  public Reply createConfig(Actor a,UUID cmd,UUID cellRow,ConfigRequest r){
   a.require(Perm.CONFIG_MANAGE);req(r);
   List<String> problems=Domain.validateCellConfig(r.config());
@@ -288,6 +302,7 @@ public class FleetService {
    return insertConfig(a,cmd,cellRow,cfg,r.toVersionNo(),r.reason());
   });
  }
+ /** Approves or rejects a draft configuration. Never by its author. An approval replaces the one in force. */
  public Reply decideConfig(Actor a,UUID cmd,UUID id,ConfigDecision d){
   a.require(Perm.CONFIG_APPROVE);req(d);
   if(!d.approve()&&(d.reason()==null||d.reason().trim().length()<5))throw new Violation("reason_required");

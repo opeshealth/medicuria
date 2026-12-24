@@ -37,6 +37,8 @@ export type RegRow={
  patientRef?:string;
  /** A second tag beside the state, when something else holds the record (not paid yet). */
  mark?:Bi;
+ /** The hospital lets one person finish this row: the drawn "Another person must do this" is not said. */
+ onePerson?:boolean;
 };
 
 export type Phase="loading"|"ready"|"login"|"denied"|"off"|"unavailable";

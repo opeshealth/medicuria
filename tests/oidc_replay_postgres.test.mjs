@@ -1,3 +1,8 @@
+/**
+ * The database part of the one-use sign-in: checked values, no secrets stored, and any database error refuses. Uses a simulated database
+ * client.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {postgresOidcReplayStore,OidcReplayStoreError,OIDC_REPLAY_RESERVE_SQL,OIDC_REPLAY_CONSUME_SQL} from "../apps/web/lib/oidc-replay-postgres.mjs";

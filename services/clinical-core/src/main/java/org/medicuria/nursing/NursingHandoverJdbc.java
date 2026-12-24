@@ -73,6 +73,10 @@ public final class NursingHandoverJdbc {
  public Result submit(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,UUID receiver,Sbar sbar,List<UUID> outstandingTasks,List<UUID> dueDoses,Instant now){
   return submit(a,command,encounter,patient,receiver,sbar,outstandingTasks,dueDoses,Envelope.NONE,now);
  }
+ /**
+  * Hands one patient over to a named nurse. Needs nursing_handover:submit; nobody hands over to themselves.
+  * Refuses a patient without a bed or admission, and a task or dose of another patient.
+  */
  public Result submit(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,UUID receiver,Sbar sbar,List<UUID> outstandingTasks,List<UUID> dueDoses,Envelope env,Instant now){
   NursingDb.need(a,"nursing_handover:submit");
   if(receiver==null||sbar==null||outstandingTasks==null||outstandingTasks.size()>50||new HashSet<>(outstandingTasks).size()!=outstandingTasks.size())throw new Refused("invalid_handover");
@@ -145,6 +149,10 @@ public final class NursingHandoverJdbc {
   var shift=verifiedShift(a.actorId(),now);
   return decide(a,command,handoverId,"WITHDRAWN",reasonCode,shift,now);
  }
+ /**
+  * Accepts, rejects or withdraws one handover. The sender withdraws; the named receiver accepts or rejects.
+  * Accepting moves the sender's listed open tasks to the receiver in the same transaction.
+  */
  private Result decide(TrustedAccessContext a,UUID command,UUID id,String to,String reason,ShiftAuthority.Standing shift,Instant now){
   return NursingDb.tx(connections,c->{
    H h=lock(c,id);
@@ -173,6 +181,7 @@ public final class NursingHandoverJdbc {
   });
  }
 
+ /** One handover for the answer. The numbers follow the order of COLS: a new column goes at the end of both. */
  private static Map<String,Object> row(ResultSet r) throws SQLException {
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("handoverId",r.getString(1));m.put("encounterId",r.getString(2));m.put("patientId",r.getString(3));m.put("senderId",r.getString(4));m.put("receiverId",r.getString(5));
@@ -204,6 +213,7 @@ public final class NursingHandoverJdbc {
   // V1240: no published shift covered the person at that moment; the receiver is not known before the decision.
   +",sender_shift_id IS NOT NULL,CASE WHEN status='ACKNOWLEDGED' THEN decision_shift_id IS NOT NULL END";
 
+ /** One handover. Needs nursing_handover:read. */
  public Map<String,Object> get(TrustedAccessContext a,UUID id){
   NursingDb.need(a,"nursing_handover:read");
   return NursingDb.tx(connections,c->{
@@ -212,6 +222,7 @@ public final class NursingHandoverJdbc {
    }
   });
  }
+ /** The latest 100 handovers of one stay. Needs nursing_handover:read. */
  public List<Map<String,Object>> forEncounter(TrustedAccessContext a,UUID encounter){
   NursingDb.need(a,"nursing_handover:read");
   return NursingDb.tx(connections,c->{
@@ -249,6 +260,7 @@ public final class NursingHandoverJdbc {
   needAny(a,"nursing_handover:read","clinical:workflow_rules");
   return NursingDb.tx(connections,c->{SettingsNow cur=settingsNow(c,a);Map<String,Object> m=new LinkedHashMap<>();m.put("version",cur.version());m.put("unacceptedEscalationHours",cur.hours());return m;});
  }
+ /** Changes the hours after which an unaccepted handover is escalated (1 to 720). Needs clinical:workflow_rules. Writes a new version and refuses one the caller did not see. */
  public Map<String,Object> changeSettings(TrustedAccessContext a,UUID command,long expectedVersion,int hours,String reasonCode,Instant now){
   NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);
   if(hours<1||hours>720)throw new Refused("invalid_handover");
@@ -264,6 +276,11 @@ public final class NursingHandoverJdbc {
    Map<String,Object> m=new LinkedHashMap<>();m.put("version",expectedVersion+1);m.put("unacceptedEscalationHours",hours);return m;
   });
  }
+ /**
+  * Hands over every occupied bed of a ward at once. Needs nursing_handover:submit.
+  * A patient's own entry wins over the ward's text; a patient who already has an open handover is left out. Refuses when no patient remains.
+  * Writes one handover for each patient and one ward handover, in one transaction.
+  */
  public WardResult submitWard(TrustedAccessContext a,UUID command,UUID wardId,UUID receiver,String shiftLabel,String generalMessage,Sbar wardSbar,String stability,List<String> todos,String waitingFor,List<String> questions,List<WardPatient> patients,Instant now){
   NursingDb.need(a,"nursing_handover:submit");
   if(receiver==null||wardId==null||receiver.equals(a.actorId()))throw new Refused("maker_checker_violation");
@@ -280,6 +297,7 @@ public final class NursingHandoverJdbc {
   Map<UUID,WardPatient> byEncounter=new HashMap<>();
   for(WardPatient p:patients){if(p==null||p.encounterId()==null||p.patientId()==null)throw new Refused("invalid_handover");if(byEncounter.put(p.encounterId(),p)!=null)throw new Refused("invalid_handover");}
   record BedRow(UUID encounter,UUID patient){}
+  // The beds module answers through its own API, before this transaction opens.
   List<BedRow> bedsPreRead;
   try{var board=bedApi.bedsOfWard(a,wardId);bedsPreRead=new ArrayList<>();for(var m:board){Object e=m.get("encounterId"),p=m.get("patientId");if(e!=null&&p!=null)bedsPreRead.add(new BedRow(UUID.fromString(String.valueOf(e)),UUID.fromString(String.valueOf(p))));}}
   catch(BedOccupancyJdbc.Refused r){throw new Refused("not_found".equals(r.code())?"invalid_ward":r.code());}
@@ -334,6 +352,7 @@ public final class NursingHandoverJdbc {
    return new WardResult(batchId,"SUBMITTED",false,created);
   });
  }
+ /** Accepts a ward handover: every open patient handover in it, and the listed tasks of each. Only the named receiver may. */
  public WardResult ackWard(TrustedAccessContext a,UUID command,UUID batchId,Instant now){
   NursingDb.need(a,"nursing_handover:acknowledge");
   var shift=verifiedShift(a.actorId(),now);
@@ -367,6 +386,7 @@ public final class NursingHandoverJdbc {
    return new WardResult(batchId,"ACKNOWLEDGED",false,count);
   });
  }
+ /** A list of handovers: "mine" (sent by the caller), "myHistory" (sent or received, decided), "history" (all decided) or "unit" (all). Needs nursing_handover:read. */
  public List<Map<String,Object>> listScoped(TrustedAccessContext a,String scope,UUID wardId,Instant from,Instant to,int limit){
   NursingDb.need(a,"nursing_handover:read");
   int lim=Math.max(1,Math.min(100,limit<=0?50:limit));
@@ -390,6 +410,7 @@ public final class NursingHandoverJdbc {
    return out;
   });
  }
+ /** The roles whose notes the caller may read, taken from the caller's own permissions. */
  private static Set<String> noteRoles(TrustedAccessContext a){
   Set<String> roles=new HashSet<>();
   for(String cap:a.capabilities()){
@@ -418,6 +439,7 @@ public final class NursingHandoverJdbc {
   return m;
  }
  private static final String NOTE_COLS="note_id,to_role,to_user_id,ward_id,sender_id,body,status,created_at,acknowledged_by,acknowledged_at";
+ /** Leaves a note for a role, or for one person in that role. Needs nursing_handover:submit or nursing_handover_note:write. */
  public Map<String,Object> createNote(TrustedAccessContext a,UUID command,String toRole,UUID toUserId,UUID wardId,String body,Instant now){
   needAny(a,"nursing_handover:submit","nursing_handover_note:write");
   if(toRole==null||!toRole.strip().toUpperCase(Locale.ROOT).matches("[A-Z][A-Z0-9_]{2,31}"))throw new Refused("invalid_note");
@@ -442,6 +464,7 @@ public final class NursingHandoverJdbc {
    }
   });
  }
+ /** Notes: "mine" (written by the caller), "inbox" (open, to the caller or to a role of the caller) or "unit" (the same with the accepted ones). */
  public List<Map<String,Object>> listNotes(TrustedAccessContext a,String scope,int limit){
   needNoteRead(a);
   int lim=Math.max(1,Math.min(100,limit<=0?50:limit));
@@ -467,6 +490,7 @@ public final class NursingHandoverJdbc {
    return out;
   });
  }
+ /** Accepts a note, once. Only the person it names, or anyone in its role when it names nobody; never its author. */
  public Map<String,Object> ackNote(TrustedAccessContext a,UUID command,UUID noteId,Instant now){
   needNoteRead(a);
   return NursingDb.tx(connections,c->{

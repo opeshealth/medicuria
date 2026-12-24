@@ -1,4 +1,6 @@
 "use client";
+/** Equipment pages for one asset (module M23), opened by the operations workbench: details, maintenance work, return to service or retirement. Calls
+ * the operations service through its proxy. */
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -157,6 +159,7 @@ function Decision({item,steps,action,icon:Icon,label,specs,defaults,call:rawCall
 }
 
 type HoldsResult=Row[];
+/** Holds that keep an asset out of use: place one, or release it. Commands keep one id per intent (useIntentCall). */
 function Holds({assetId,call:rawCall,onChanged}:{assetId:string;call:Call;onChanged:()=>void}){
  const call=useIntentCall(rawCall);
  const {lang,t}=useT();const x=EXTRA[lang==="fr"?"fr":"en"];

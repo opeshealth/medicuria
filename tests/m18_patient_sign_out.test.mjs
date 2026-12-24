@@ -1,3 +1,7 @@
+/**
+ * Patient sign-out works only from our own site and removes only the patient's cookie.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

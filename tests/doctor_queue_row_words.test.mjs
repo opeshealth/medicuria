@@ -1,3 +1,7 @@
+/**
+ * Waiting time and the line under the patient's name in the doctor's queue, in English and French.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {waitParts,waitPhrase,rowFacts} from "../apps/web/lib/consultation/queue-row-words.mjs";

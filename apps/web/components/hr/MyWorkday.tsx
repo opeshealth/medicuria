@@ -35,6 +35,8 @@ const presence={
   entry:"Dernière entrée au poste de garde",exit:"Dernière sortie au poste de garde",onSite:"Entrée enregistrée"}
 };
 
+/** Says whether this device is on the hospital's network. It asks the hospital's own witness with a fresh random value, so an old answer cannot be
+ * replayed. */
 function NetworkState({origin,lang}:{origin?:string|null;lang:Lang}){
  const [verified,setVerified]=useState(false);
  useEffect(()=>{

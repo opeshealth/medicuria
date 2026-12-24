@@ -80,6 +80,10 @@ public final class IhePacsViewer implements ImagingPorts.PacsViewerPort {
   return key;
  }
 
+ /**
+  * Opens a study in the viewer: first the archive must confirm that the study is there and is the right one, then a signed address for one use is made.
+  * Every failure is an "unavailable" answer with a reason, never an error to the reader.
+  */
  @Override public Outcome launch(TrustedAccessContext actor,StudyReference study){
   if(actor==null||study==null||!tenant.equals(actor.tenantId()))return Outcome.unavailable("pacs_adapter_not_configured");
   String bearer;RSAPrivateKey key;

@@ -43,6 +43,8 @@ const failed=(r:{status:number})=>r.status===401||r.status===403?"denied" as con
 export const EVENTS_CHANGED="ed-case-events-changed";
 const announce=()=>{if(typeof window!=="undefined")window.dispatchEvent(new Event(EVENTS_CHANGED));};
 
+/** Reads one address now and again at the given interval. Values already shown stay when a later read fails, so a short network fault does not empty
+ * the board. */
 function useRead<T>(url:string|null,pick:(d:Record<string,unknown>)=>T|null,refreshMs=30000){
  const [v,setV]=useState<Loaded<T>>(undefined);const [tick,setTick]=useState(0);
  useEffect(()=>{
@@ -74,6 +76,7 @@ export function useEdSettings(enabled=true){
 export function useSettingsProposals(enabled=true){
  return useRead<EdProposal[]>(enabled?base+"settings/proposals":null,d=>Array.isArray(d.proposals)?d.proposals as EdProposal[]:null,60000);
 }
+/** Approves or refuses a proposed emergency setting; the service checks who may decide. The id is kept only while no answer came. */
 export function useDecideProposal(){
  const ids=useRef(new Map<string,string>());
  return useCallback(async(proposalId:string,decision:"APPROVED"|"REJECTED"):Promise<string|null>=>{
@@ -158,6 +161,8 @@ export function refusalText(code:string,fr:boolean):string{
  *  (setting m37.emergencyAlertRole). The server resolves the role; the key is kept per intent until it answers, so a retry sends once. */
 /** "told" only when the message was delivered; see lib/alert-outcome. */
 const alertKeys=new Map<string,string>();
+/** Sends a critical alert to the doctor on duty or the charge nurse and says whether somebody received it. "failed" means the caller must reach them
+ * another way. */
 export async function sendEscalationAlert(to:"DOCTOR"|"CHARGE",title:string,body:string,locale:string):Promise<AlertOutcome|"failed">{
  const intent=JSON.stringify([to,title,body]);
  let key=alertKeys.get(intent);if(!key){key=uuidV4();alertKeys.set(intent,key);}
@@ -180,6 +185,8 @@ export function usePreAlerts(enabled=true){
 /** Record or close a pre-alert; the command id is kept per intent until the service answers. Returns null when saved, else the refusal code. */
 export function usePreAlertCommands(){
  const ids=useRef(new Map<string,string>());
+ /** Records one event of an emergency case. The command id is dropped after an answer that settles it and kept after a lost one, so an event is recorded
+  * once. */
  const send=useCallback(async(path:string,intent:string,body:Record<string,unknown>):Promise<string|null>=>{
   let id=ids.current.get(intent);if(!id){id=uuidV4();ids.current.set(intent,id);}
   const r=await call<unknown>("POST",base+path,{commandId:id,...body});

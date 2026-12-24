@@ -1,3 +1,8 @@
+/**
+ * Messages and alerts on the web: only documented routes, honest delivery states, scheduling limits, and no patient content or recipient
+ * named.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";

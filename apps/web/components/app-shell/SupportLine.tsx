@@ -1,4 +1,6 @@
 "use client";
+/** The hospital's support contact on every Help page, from the hospital settings. Shown by the app shell and the doctor's Help. When no contact is set,
+ * only a person who may set it is told where. */
 import {LifeBuoy} from "lucide-react";
 import Link from "next/link";
 import {useFacilityProfile} from "../../lib/facility-profile";

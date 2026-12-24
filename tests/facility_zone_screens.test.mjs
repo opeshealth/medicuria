@@ -1,3 +1,7 @@
+/**
+ * Staff screens show times in the hospital's time zone, not in that of the browser.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

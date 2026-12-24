@@ -42,6 +42,7 @@ export function ReportDhis2({report,rma,subjects}:{report:StatReport;rma:RmaDocu
  return <Dhis2Body report={report} rma={rma} subjects={subjects}/>;
 }
 
+/** The report as data for the national health information system: what is mapped, what is left out, and what was sent. */
 function Dhis2Body({report,rma,subjects}:{report:StatReport;rma:RmaDocument|null;subjects:OutputSubject[]}){
  const {t,lang,who}=useStat();
  const r=(key:RKey,vars?:Record<string,string|number>)=>rt(lang,key,vars);

@@ -10,6 +10,10 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
 
+/**
+ * The feed renews its access token before it expires, keeps one token per facility, fails when the token endpoint
+ * refuses, and needs its configuration. Needs no database.
+ */
 class FeedTokensTest {
  private HttpServer server;private final AtomicInteger issued=new AtomicInteger();private final List<String> forms=Collections.synchronizedList(new ArrayList<>());
  private String endpoint;

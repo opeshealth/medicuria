@@ -52,6 +52,10 @@ public final class SyscohadaStatements {
   if(amount.containsKey("CJ"))amount.merge("CJ",netResult,Long::sum);else if(netResult!=0)unmapped.add("RESULT");
   return render(lines,amount,SyscohadaStatements::asset,"totalActifMinor","totalPassifMinor",unmapped);
  }
+ /**
+  * Income statement from the debit balances by account (classes 6, 7 and 8 only). An account without a line is named in unmappedAccounts, never
+  * dropped in silence.
+  */
  public static Map<String,Object> incomeStatement(List<Line> lines,Map<String,Long> debitBalance){
   Map<String,Long> amount=new LinkedHashMap<>();for(Line l:lines)amount.put(l.ref(),0L);
   List<String> unmapped=new ArrayList<>();
@@ -66,6 +70,7 @@ public final class SyscohadaStatements {
   m.put("netResultMinor",((Number)m.get("totalIncomeMinor")).longValue()-((Number)m.get("totalChargesMinor")).longValue());
   return m;
  }
+ /** Lays the amounts out in two columns, in the order of the setting, with a total for each. A line without movement is shown as zero. */
  private static Map<String,Object> render(List<Line> lines,Map<String,Long> amount,java.util.function.Predicate<Line> left,String leftKey,String rightKey,List<String> unmapped){
   List<Map<String,Object>> l1=new ArrayList<>(),l2=new ArrayList<>();long t1=0,t2=0;
   for(Line l:lines){

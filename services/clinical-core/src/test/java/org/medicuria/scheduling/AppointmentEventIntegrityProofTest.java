@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.*;import java.lang.reflect.*;import java.util.*;
+/**
+ * The audit row and the outbox event of one change must carry the same digests; any difference or missing row is
+ * refused. Plain program with a main method; the database connection is a fake.
+ */
 public final class AppointmentEventIntegrityProofTest {
  static int checks;static void ok(boolean v){checks++;if(!v)throw new AssertionError("assertion "+checks);}
  static Object zero(Class<?> t){if(t==boolean.class)return false;if(t==int.class)return 0;if(t==long.class)return 0L;return null;}

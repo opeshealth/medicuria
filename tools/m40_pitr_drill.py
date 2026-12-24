@@ -247,6 +247,7 @@ def expect_refused(action) -> bool:
     return False
 
 
+# Restore drill in throw-away containers: back up, damage the data, restore to a moment before, compare and measure the time.
 def run_drill(keys: KeyProvider, store: ObjectStore, rows: int, work: Path, stack: Stack | None = None) -> dict[str, object]:
     if stack is None:
         stack = Stack()

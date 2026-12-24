@@ -44,6 +44,7 @@ final class MedicationInteractions {
  }
  /** Shape validation only. Whether a pair is clinically right is the content owner's reviewed decision. */
  static void validate(Map<String,Object> p){parse(0,"0".repeat(64),p);}
+ /** Reads reviewed interaction content and refuses anything malformed. Content that cannot be read stops the screening; it never means "no interaction". */
  static Content parse(int version,String hash,Map<String,Object> p){
   refuseUnless(p!=null&&Set.of("pairs","overrideReasonCodes").equals(p.keySet()));
   refuseUnless(p.get("pairs") instanceof List<?> l&&!l.isEmpty()&&l.size()<=5000);

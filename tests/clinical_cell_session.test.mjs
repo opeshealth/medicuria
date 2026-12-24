@@ -1,3 +1,8 @@
+/**
+ * The clinical session: tenant, facility, person and rights come only from the service's answer, and opening a visit is refused without a
+ * session, the CSRF proof or the right.
+ * Needs no database, browser or running service.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createExchangedSessionResolver,exchangeSessionConfigured} from "../apps/web/lib/staff-session-resolver.mjs";

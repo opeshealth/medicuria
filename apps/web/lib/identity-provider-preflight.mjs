@@ -18,6 +18,7 @@ function endpoint(value){
     u.username||u.password||u.hash||u.search||u.href!==value)deny();
  return u;
 }
+/** Reads one small JSON object from the provider. Throws on a redirect, another content type or too many bytes. */
 async function json(response){
  if(response?.status!==200||response.redirected===true||!response.body||
     !response.headers?.get("content-type")?.toLowerCase().startsWith("application/json"))deny();
@@ -55,6 +56,7 @@ function exactPublicKey(remote,pinned){
   if(remote.crv!==pinned.crv||remote.x!==pinned.x||remote.y!==pinned.y)deny();
  }else deny();
 }
+/** Compares the live sign-in provider with the configuration before start: addresses, sign-in method and each expected signing key. */
 export async function verifyTrustedIdentityProvider(config,{fetcher=fetch}={}){
  if(!config?.oidc||!config?.token||!config?.introspection||
     !Array.isArray(config?.jwks?.keys)||config.jwks.keys.length<1||

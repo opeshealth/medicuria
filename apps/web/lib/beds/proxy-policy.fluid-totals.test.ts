@@ -1,3 +1,7 @@
+/**
+ * The bed proxy: fluid totals of the facility can only be read, for well-formed dates.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import {describe,expect,it} from "vitest";
 import {policy,upstreamRoute} from "./proxy-policy";
 describe("beds proxy: facility fluid totals (nurse Reports)",()=>{

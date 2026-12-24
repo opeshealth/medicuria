@@ -17,6 +17,7 @@ const UUID_RE=/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9
 const headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff"};
 const send=(body:unknown,status:number)=>NextResponse.json(body,{status,headers});
 
+/** Address and shared secret of the sign-in service's back channel, or null when one is missing or malformed. */
 function backChannel():{url:string;secret:string}|null{
  const url=process.env.MEDICURIA_STAFF_SIGNIN_INTERNAL_URL?.replace(/\/$/,"");
  let secret=process.env.MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET??"";
@@ -27,6 +28,10 @@ function backChannel():{url:string;secret:string}|null{
  return {url,secret};
 }
 
+/**
+ * Reads the overview over the sign-in service's back channel. The person's permission is checked here first, from the verified token, because the
+ * back channel itself does not know who is asking.
+ */
 export async function GET(request:NextRequest){
  let config;
  try{config=opsConfig();}catch{return send({error:"not_configured"},503);}

@@ -3,9 +3,13 @@ package org.medicuria.scheduling;
 import java.sql.*;
 import java.util.UUID;
 
-/** Restricted quarantined-schema CAS; does not grant clinical write access. */
+/**
+ * Restricted quarantined-schema CAS; does not grant clinical write access.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentRevisionUpdate {
     private AppointmentRevisionUpdate() {}
+    /** Sets the new state when the row still has the expected revision; refuses otherwise. */
     public static void requireUpdated(Connection c, AppointmentTenantContext ctx, UUID appointmentId,
                                       long expectedRevision, String newState) throws SQLException {
         AppointmentWriteFence.require(c);

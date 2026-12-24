@@ -1,3 +1,7 @@
+/**
+ * The nursing routes: module switch first, exactly the documented addresses and paging, signed in and protected against other sites.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -41,6 +41,7 @@ public final class TransportService {
   return v;
  }
  private record Trip(UUID id,String status,long version,String driver,boolean active){}
+ /** Loads a trip of this facility; it cannot change until the transaction ends. */
  private Trip trip(OperationWorkflow.Actor a,UUID id){
   if(id==null)throw new WorkflowViolation("invalid_reference");
   List<Trip> t=jdbc.query("SELECT i.id,i.status,i.version,ta.driver_ref,coalesce(ta.active,false) AS active FROM medicuria_operations.items i "+
@@ -114,6 +115,7 @@ public final class TransportService {
    return Map.of("eventId",id.toString(),"duplicate",false);
   });
  }
+ /** The event log of a trip, oldest first. Needs m25:read. */
  public List<Map<String,Object>> events(OperationWorkflow.Actor a,UUID tripId,int limit){
   a.require("m25:read");limit(limit,500);
   return store.scoped(a,()->{
@@ -148,6 +150,7 @@ public final class TransportService {
    if(!a.actor().toString().equals(t.driver())&&!a.permissions().contains("m25:dispatch"))throw new WorkflowViolation("not_assigned_driver");
    if("ESCALATION".equals(r.kind())&&!"ESCALATED".equals(t.status()))throw new WorkflowViolation("trip_not_escalated");
    if("CANCELLATION_REQUEST".equals(r.kind())&&!Set.of("DISPATCHED","ARRIVED","ESCALATED").contains(t.status()))throw new WorkflowViolation("trip_not_cancellable_by_exception");
+   // A retry is not refused because the hospital has taken the kind off its list in the meantime.
    if(jdbc.queryForList("SELECT 1 FROM medicuria_operations.transport_exceptions WHERE cell_id=? AND facility_id=? AND trip_ref=? AND idempotency_key=?",a.cell(),a.facility(),tripId,r.idempotencyKey()).isEmpty())
     FacilitySettings.requireCode(jdbc,a.cell(),a.facility(),"M25","exception_kinds",r.kind(),"invalid_exception");
    UUID id=UUID.randomUUID();
@@ -209,6 +212,7 @@ public final class TransportService {
   var drawn=jdbc.queryForList("SELECT 1 FROM medicuria_operations.transport_register_cases WHERE cell_id=? AND facility_id=? AND id=? AND screen='trips'",a.cell(),a.facility(),tripId);
   return drawn.isEmpty()?trip(a,tripId):new Trip(tripId,"REGISTERED",1,null,false);
  }
+ /** Records a cost of a trip as a reference. Needs m25:cost. Nothing is posted to finance here. */
  public Map<String,Object> addCost(OperationWorkflow.Actor a,UUID tripId,CostRequest r){
   a.require("m25:cost");
   if(r==null||r.amountMinor()==null||r.amountMinor()<0||r.amountMinor()>1_000_000_000_000L)throw new WorkflowViolation("invalid_amount");

@@ -64,6 +64,7 @@ public final class CellEdgeForwarder {
     .connectTimeout(Duration.ofSeconds(2)).followRedirects(HttpClient.Redirect.NEVER)
     .version(HttpClient.Version.HTTP_2).build();
   }
+  /** Sends the request to the installation. A redirect, an answer from another address, one that is too large or of an unexpected type is refused. */
   @Override public EdgeResponse send(URI uri,String method,Map<String,String> headers,byte[] body)
     throws Exception{
    HttpRequest.Builder request=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(8));
@@ -126,6 +127,10 @@ public final class CellEdgeForwarder {
   try{return UUID.fromString(v);}catch(RuntimeException e){throw new Denied("clinical_cell_scope_denied");}
  }
 
+ /**
+  * Checks the staff token against this hospital, takes the current routing decision, checks the fence once more just before sending, and passes on only
+  * the headers that are needed. Any doubt ends in a refusal; it never retries or tries another address.
+  */
  public EdgeResponse forward(EdgeRequest request){
   try{
    if(request==null || request.verifiedJwt()==null)

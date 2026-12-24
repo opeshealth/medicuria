@@ -25,6 +25,7 @@ public class PrivacyEvidenceApi {
  static final String CODE_PATTERN="[A-Z][A-Z0-9_]{1,63}";
  static final Set<String> KEYS=Set.of("subject_ref","purpose","recipient","operation","source_ref","issuer","valid_from","valid_until","digest_sha256");
 
+ /** Checks the fields of a requested proof. Unknown fields are refused, so nothing unexpected is ever signed. */
  static Claim claim(JdbcTemplate jdbc,Who who,Map<String,Object> m){
   onlyKeys(m,KEYS);
   UUID subject=uuid(m,"subject_ref");
@@ -37,6 +38,7 @@ public class PrivacyEvidenceApi {
   c.put("digest_sha256",digest);
   return new Claim(operation,subject,issuer,from,until,c);
  }
+ /** Writes the audit row and the outbox row of one step, in the transaction of that step. */
  static void audit(JdbcTemplate jdbc,Who who,UUID aggregate,String action,UUID command,String digest,Map<String,Object> claim){
   UUID event=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_privacy.audit_events(event_id,cell_id,facility_id,aggregate_type,aggregate_id,action,aggregate_version,"+
@@ -51,6 +53,7 @@ public class PrivacyEvidenceApi {
 
  @Configuration(proxyBeanMethods=false)
  static class Wiring {
+  /** Issuing uses its own database account, apart from the service's normal one. Without that account the service runs, but no proof can be issued. */
   @Bean(destroyMethod="")
   AuthorityEvidenceIssuer privacyEvidenceIssuer(
     @Value("${medicuria.privacy.evidence-issuer.jdbc-url:}") String url,

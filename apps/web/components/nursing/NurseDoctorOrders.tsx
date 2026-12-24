@@ -78,6 +78,7 @@ export const ORDERS_TEXT={
 type Row={key:string;kind:"task"|"med";patientId:string;order:string;by:string;at:string;state:"due"|"done"|"notDone";note:string;raw:Json};
 type OrdersRead={rows:Json[]|null;failed:boolean};
 
+/** Doctor's orders of the ward as tasks. "Carried out" accepts the task and then records it as performed; "cannot do" needs a reason. */
 export function NurseDoctorOrders(){
  useFacilityProfile();
  const router=useRouter();

@@ -1,3 +1,7 @@
+/**
+ * The patient pages show times in the hospital's time zone from the settings, never in the browser's.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

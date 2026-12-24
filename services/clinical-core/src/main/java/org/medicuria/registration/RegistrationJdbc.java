@@ -3,7 +3,7 @@ import org.medicuria.security.TrustedAccessContext;
 import org.medicuria.workflowrules.WorkflowRule;
 import org.medicuria.workflowrules.WorkflowRules;
 import java.sql.*;import java.time.*;import java.util.*;
-/** P05-B0005/P05-B0006. One explicit DB transaction: patient, demographics, audit, outbox and command claim. TEST seam, not deployed. */
+/** P05-B0005/P05-B0006. One explicit DB transaction: patient, demographics, audit, outbox and command claim. Called by PatientRegistryHttpHandler for the registration desk. */
 final class RegistrationJdbc {
  @FunctionalInterface public interface Connections { Connection open() throws SQLException; }
  /** SEX_REQUIRED: no administrative sex was given while the facility's workflowRules.registration.sex_required is on; nothing was written.

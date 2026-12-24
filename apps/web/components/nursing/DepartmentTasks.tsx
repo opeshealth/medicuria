@@ -25,6 +25,10 @@ const PAGE=50;
 type Counts={open:number;overdue:number;unassigned:number};
 type Asking={kind:"assign"|"complete"|"cancel";task:DepartmentTask;value:string};
 
+/**
+ * Tasks of a department (for its head) or of the signed-in person. Each step carries the task's version and a command id that is kept until the
+ * service confirms.
+ */
 export function DepartmentTasks({departmentId,heading=true,onChanged}:{
  /** The department the signed-in person heads or assists. Leave it out for their own tasks. */
  departmentId?:string;

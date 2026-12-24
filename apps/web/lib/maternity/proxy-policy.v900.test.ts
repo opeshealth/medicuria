@@ -1,3 +1,7 @@
+/**
+ * The maternity proxy: caesarean call, checks after birth, newborn care, birth alert limit and corrections, each with its method.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import {describe,expect,it} from "vitest";
 import {policy,scopedQuery,upstreamRoute} from "./proxy-policy";
 describe("maternity proxy: caesarean call, check after birth, newborn care (V900)",()=>{

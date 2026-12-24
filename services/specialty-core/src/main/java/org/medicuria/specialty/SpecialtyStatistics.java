@@ -32,6 +32,10 @@ public class SpecialtyStatistics{
   a.require(PERMISSION);
   return Map.of("areas",AREAS);
  }
+ /**
+  * Builds the specialty figures of a period. Needs the statistics right. Antenatal contacts appear only when the hospital has said which follow-up codes
+  * they are. Counts only, never a patient.
+  */
  public Map<String,Object> area(Actor a,String area,String from,String to,String zone){
   a.require(PERMISSION);
   if(!AREAS.contains(area))throw new StatisticsReport.Refused("unknown_area",404);
@@ -82,6 +86,7 @@ public class SpecialtyStatistics{
   return r;
  }
 
+ /** Computes the figures: what happened during the period, then the position at the moment of the report and the notes on data quality. */
  private void fill(Actor a,StatisticsReport r,StatisticsReport.Period p,Instant cutoff){
   Timestamp start=Timestamp.from(p.start()),end=Timestamp.from(p.end());
   // episode_start is a calendar date entered at enrolment, so it is compared with the local dates of the period, not with instants.

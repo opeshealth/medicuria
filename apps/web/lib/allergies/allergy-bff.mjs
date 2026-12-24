@@ -132,6 +132,10 @@ export function parseBody(verb,v){
 }
 
 const PASS=new Set([200,201,400,401,403,404,409,412,422,503]);
+/**
+ * One call to clinical-core with a time limit, no redirects and at most 1 MiB. A doubtful answer becomes 503, never an empty allergy
+ * list. Of a refusal only its code reaches the browser, and for a missing opening reason also the patient it concerns.
+ */
 export async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch}){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
  try{

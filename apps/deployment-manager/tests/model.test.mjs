@@ -1,3 +1,8 @@
+/**
+ * Rules of the installation wizard: words in both languages, no passwords in a configuration or a handover file, and unknown figures
+ * shown as unknown.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {containsInlineSecret, exampleDeployment, findConfigurationMatches, isActiveOperationState, navigation, operationLogsPayload, parseConfiguration, sectionFacts, sectionPayload, summarizeValidationResult, visiblePayload, wizardSteps} from "../src/model.ts";

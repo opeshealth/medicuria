@@ -22,6 +22,7 @@ public class PatientApi {
  public PatientApi(PatientStore patient,PatientSessionResolver sessions,PortalStore store,Clock clock,RecordCopyRequests copies){
   this.patient=patient;this.sessions=sessions;this.store=store;this.clock=clock;this.copies=copies;
  }
+ /** Resolves the signed-in patient for every call. Any failure counts as "not identified"; there is no guest access. */
  private PatientSession session(Jwt jwt){
   PatientSession s;
   try{s=sessions.resolve(jwt);}
@@ -95,6 +96,7 @@ public class PatientApi {
    @PathVariable UUID id,@RequestParam(required=false)UUID subject,
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody PatientStore.ThreadFile body){
   return reply(patient.attachToThread(session(jwt),key(key),subject,id,body));}
+ /** Always sent as a download with type sniffing off, so an uploaded file is never run by the browser. */
  @GetMapping("/me/threads/{id}/files/{document}") public ResponseEntity<byte[]> threadFile(@AuthenticationPrincipal Jwt jwt,
    @PathVariable UUID id,@PathVariable UUID document,@RequestParam(required=false)UUID subject){
   var f=patient.threadFile(session(jwt),subject,id,document);

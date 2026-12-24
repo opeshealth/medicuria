@@ -1,4 +1,6 @@
 "use client";
+/** Documents that prove a step was allowed (evidence), shown in the mortuary, privacy and referral workbenches. Calls the evidence service through
+ * lib/evidence/client. */
 import {showTime} from "../../lib/facility-profile";
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";

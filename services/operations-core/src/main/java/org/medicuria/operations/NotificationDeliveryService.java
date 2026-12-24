@@ -65,6 +65,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
 
  private record Job(UUID item,String state,int attempts,int max,String channel,String recipient,String template,
   String sensitivity,String locale,UUID lease){}
+ /** Locks the delivery job of a message, with an optional extra condition such as the lease. Null when no row fits. */
  private Job lockJob(OperationWorkflow.Actor a,UUID item,String extraWhere,Object...args){
   List<Object> p=new ArrayList<>(List.of(a.cell(),a.facility(),item));p.addAll(Arrays.asList(args));
   List<Job> rows=jdbc.query("SELECT item_id,state,delivery_attempts,max_attempts,channel,recipient_ref,template_ref,"+
@@ -290,6 +291,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   return r.isEmpty()?"DOCTOR":r.getFirst().trim();
  }
  public record EmergencyAlertRole(String roleKey,long revision){}
+ /** The role that receives the front desk's emergency alert, and the settings revision. Needs m37:deliver. */
  public EmergencyAlertRole getEmergencyAlertRole(OperationWorkflow.Actor a){
   a.require("m37:deliver");
   return store.scoped(a,()->new EmergencyAlertRole(emergencyAlertRole(a),settings(a).revision()));
@@ -310,6 +312,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return cur.revision()+1;
   });
  }
+ /** The role that stands for the doctor on duty, and the settings revision. Needs m37:deliver. */
  public EmergencyAlertRole getDoctorOnDutyRole(OperationWorkflow.Actor a){
   a.require("m37:deliver");
   return store.scoped(a,()->new EmergencyAlertRole(doctorOnDutyRole(a),settings(a).revision()));
@@ -336,6 +339,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   return r.isEmpty()?"FORM":r.getFirst();
  }
  public record CriticalNote(String rule,long revision){}
+ /** Whether a critical message needs a note when it is acknowledged, and the settings revision. Needs m37:deliver. */
  public CriticalNote getCriticalNote(OperationWorkflow.Actor a){
   a.require("m37:deliver");
   return store.scoped(a,()->new CriticalNote(criticalNoteRule(a),settings(a).revision()));
@@ -356,6 +360,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return cur.revision()+1;
   });
  }
+ /** The delivery settings of the facility: channels, language and waiting times. Needs m37:deliver. */
  public Settings getSettings(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->settings(a));}
  /** Optimistic revision check prevents lost updates between two administrators. */
  public long putSettings(OperationWorkflow.Actor a,boolean internal,boolean email,boolean sms,boolean push,String locale,
@@ -378,6 +383,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
 
  /** Share of the provider account for this facility. No row means the facility uses what no facility was promised. */
  public record ProviderAllocation(String provider,int accountPerMinute,int reservePercent,Integer perMinute,long allocatedElsewhere,long revision){}
+ /** The share of the provider account given to this facility. Needs m37:deliver. */
  public ProviderAllocation getAllocation(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->allocation(a));}
  private ProviderAllocation allocation(OperationWorkflow.Actor a){
   String p=dispatcher.provider();
@@ -407,6 +413,10 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
 
  /** Delivery limits of this facility. Revision 0 means the deployment defaults apply. */
  public NotificationRateLimiter.Limits getLimits(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->limiter.limits(a,tenantPerMinute,recipientPerMinute));}
+ /**
+  * Saves the sending limits of the facility as a new revision. Needs m37:approve. CRITICAL and EMERGENCY can never be listed as routine, so
+  * they always keep the reserved share.
+  */
  public long putLimits(OperationWorkflow.Actor a,int facilityPerMinute,int recipient,int reservePercent,List<String> routineSeverities,long expectedRevision){
   a.require("m37:approve");
   if(facilityPerMinute<1||facilityPerMinute>100000||recipient<1||recipient>60||reservePercent<5||reservePercent>50||routineSeverities==null||routineSeverities.size()>10)throw new WorkflowViolation("invalid_settings");
@@ -464,6 +474,10 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
 
  // ---------------------------------------------------------------- orchestrated worker batch
  public record BatchResult(int leased,int sent,int retried,int refused,int deferred){}
+ /**
+  * Takes up to max due messages and delivers each one. Needs m37:deliver. Internal messages go to inboxes, the others to the provider. Each
+  * message has its own transactions, and the provider is called outside any of them; one failure does not stop the batch.
+  */
  public BatchResult dispatchBatch(OperationWorkflow.Actor a,int max){
   a.require("m37:deliver");
   List<NotificationLease> leases=connector.leaseNotifications(a,max);
@@ -754,6 +768,10 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if(recipient==null||!recipient.startsWith("patient:"))return null;
   try{return UUID.fromString(recipient.substring(8));}catch(IllegalArgumentException e){return null;}
  }
+ /**
+  * Checks whether a leased message may leave and renders its text. A message for outside needs an authorised recipient, consent for the channel
+  * and permission for restricted content. A refusal is a code, never an exception.
+  */
  private Prepared prepare(OperationWorkflow.Actor a,NotificationLease l){
   Job j=lockJob(a,l.itemId(),"AND lease_id=?",l.leaseId());
   if(j==null)return new Prepared(null,"lease_lost");
@@ -933,6 +951,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return Boolean.TRUE;
   });
  }
+ /** The latest 200 messages that were passed on by other means. Needs m37:redrive. */
  public List<Map<String,Object>> toldAnotherWayList(OperationWorkflow.Actor a){
   a.require("m37:redrive");
   return store.scoped(a,()->jdbc.queryForList("SELECT item_id,how,actor_id,recorded_at FROM medicuria_operations.notification_told_another_way "+
@@ -1023,6 +1042,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    Job j=lockJob(a,l.itemId(),"AND lease_id=? AND lease_until>clock_timestamp() AND state IN('QUEUED','FAILED','RETRYING')",l.leaseId());
    if(j==null)throw new WorkflowViolation("lease_lost");
    String outcome=res.people().isEmpty()?"HELD":"ESCALATED";
+   // The same reason is recorded once, not at every new try.
    String before=jdbc.queryForObject("SELECT COALESCE(last_error_code,'') FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND item_id=?",
     String.class,a.cell(),a.facility(),j.item());
    if(res.reason()!=null&&!(res.people().isEmpty()&&res.reason().equals(before))){
@@ -1031,6 +1051,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
     audit(a,j.item(),"M37_ROLE_ESCALATION",j.state(),j.state(),res.reason(),trace);
    }
    if(res.people().isEmpty()){
+    // A hold is not a failed delivery: the attempt is given back below, so waiting for a person never uses up the retries.
     writeAttempt(a,j,l.leaseId(),"CONFIG",res.reason(),null,trace,LOCAL_INBOX);
     jdbc.update("UPDATE medicuria_operations.notification_jobs SET delivery_attempts=GREATEST(delivery_attempts-1,0),lease_id=NULL,lease_until=NULL,"+
      "next_attempt_at=?,last_error_code=?,last_error_class='CONFIG',updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND item_id=?",
@@ -1080,6 +1101,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    String trace=UUID.randomUUID().toString();
    boolean applied=false;
    Instant now=clock.instant();
+   // A receipt may come late or out of order: it moves only a message that still waits for it, and is kept in every case.
    if("DELIVERED".equals(type)&&Set.of("SENT","RETRYING","FAILED","QUEUED").contains(j.state())){
     jdbc.update("UPDATE medicuria_operations.notification_jobs SET delivered_at=clock_timestamp(),ack_deadline_at=? "+
      "WHERE cell_id=? AND facility_id=? AND item_id=?",ts(now.plus(Duration.ofMinutes(settings(a).ack()))),cell,facility,item);
@@ -1289,6 +1311,10 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  public List<Map<String,Object>> inbox(OperationWorkflow.Actor a,String beforeAt,UUID beforeId,int limit){
   return inbox(a,beforeAt,beforeId,limit,null);
  }
+ /**
+  * The viewer's inbox, newest first, one page at a time. Needs m37:acknowledge or m37:inbox. Date and id are given together so that no message
+  * is skipped.
+  */
  public List<Map<String,Object>> inbox(OperationWorkflow.Actor a,String beforeAt,UUID beforeId,int limit,UUID itemId){
   if(!a.permissions().contains("m37:acknowledge"))a.require("m37:inbox");
   bounded(limit);
@@ -1344,12 +1370,14 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    "ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
    String.join(",",allRoleJobs(a).keySet())+","+MANAGEMENT,a.cell(),a.facility(),a.actor(),before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
  }
+ /** The delivery attempts of one message, newest first. Needs m37:deliver. */
  public List<Map<String,Object>> attempts(OperationWorkflow.Actor a,UUID item,int limit){
   a.require("m37:deliver");bounded(limit);
   return store.scoped(a,()->jdbc.queryForList("SELECT attempt_id,attempt_no,provider,outcome,error_code,trace_id,created_at "+
    "FROM medicuria_operations.notification_attempts WHERE cell_id=? AND facility_id=? AND item_id=? "+
    "ORDER BY created_at DESC,attempt_id LIMIT ?",a.cell(),a.facility(),item,limit));
  }
+ /** The provider receipts of one message, newest first. Needs m37:deliver. */
  public List<Map<String,Object>> receipts(OperationWorkflow.Actor a,UUID item,int limit){
   a.require("m37:deliver");bounded(limit);
   return store.scoped(a,()->jdbc.queryForList("SELECT receipt_id,provider,provider_event_id,key_id,event_type,occurred_at,applied,received_at "+
@@ -1392,6 +1420,10 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");
   message(onBehalfOf,"module:"+fromModule,commandId,"role:"+MANAGEMENT,title,body,"HIGH","en",true);
  }
+ /**
+  * Creates an internal message. The alert addresses are replaced here by the role the hospital chose. The body stays in the message: the
+  * template only says that a message waits.
+  */
  private OperationWorkflow.Item message(OperationWorkflow.Actor a,String routing,UUID commandId,String recipientRef,
    String title,String body,String severity,String locale,boolean fromModule){
   if(commandId==null)throw new WorkflowViolation("idempotency_key_required");
@@ -1491,6 +1523,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if(ref.startsWith("staff:")){try{UUID.fromString(ref.substring(6));return true;}catch(IllegalArgumentException e){return false;}}
   return ref.startsWith("patient:")&&ref.length()>8&&!ref.substring(8).isBlank();
  }
+ /** Adds a new version of a message template. Needs m37:approve. The version is not in use until it is activated. */
  public int registerTemplate(OperationWorkflow.Actor a,String ref,String locale,String body){
   a.require("m37:approve");
   if(ref==null||ref.isBlank()||ref.length()>160||!Set.of("en","fr").contains(locale))throw new WorkflowViolation("template_invalid");

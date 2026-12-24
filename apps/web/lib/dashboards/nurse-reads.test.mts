@@ -1,3 +1,7 @@
+/**
+ * The nurse's home asks only for the lists it shows, reads patients together, and never shows an unread allergy list as "none".
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {SOURCES,allergiesOf,allergiesUrl,parserFor,readsForPage,sourcesFor} from "./nurse.mjs";

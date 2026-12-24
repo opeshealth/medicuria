@@ -145,6 +145,7 @@ function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void})
    {err&&<p role="alert">{err}</p>}</LiveDialog>}</>;
 }
 
+/** Results received from analysers that wait for a person to verify them. */
 export function AnalyserResults(){
  const {lang}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];
  const [log,setLog]=useState(false),[pv,setPv]=useState<PreviewContent|null>(null);
@@ -243,6 +244,7 @@ function OrderOption({o,lang}:{o:Row;lang:"en"|"fr"}){
  return <option value={str(o.orderId)}>{(who||shownPatientNumber(str(o.patientId)))+" · "+(Array.isArray(o.testCodes)?(o.testCodes as unknown[]).map(c=>plainCode(str(c),lang)).join(", "):"")+" · "+when(o.requestedAt)}</option>;
 }
 
+/** Samples sent to outside laboratories, and the list of those laboratories. */
 export function SentOutTests(){
  const {lang,post,busy,confirm,t:lt}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
  const [tab,setTab]=useState(0),[open,setOpen]=useState<""|"new"|"lab">(""),[dlg,setDlg]=useState(""),[cur,setCur]=useState<Row|null>(null),[pv,setPv]=useState<PreviewContent|null>(null);

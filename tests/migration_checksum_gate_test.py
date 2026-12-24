@@ -1,3 +1,5 @@
+# The lock of released migrations: a migration that was changed, deleted or never locked fails the check.
+# Needs no database, browser or running service.
 import importlib.util, tempfile,unittest,shutil,json
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]

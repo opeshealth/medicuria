@@ -9,6 +9,10 @@ public final class LongitudinalJdbcScope {
  private LongitudinalJdbcScope(){}
  public static final String SQL="SELECT set_config('app.tenant_id', ?, true), set_config('app.facility_id', ?, true), "+
   "set_config('app.patient_id', ?, true), set_config('app.encounter_id', ?, true)";
+ /**
+  * Sets tenant, facility, patient and visit for this transaction and reads them back: row-level security depends on all four, so a value that did not
+  * arrive stops the work.
+  */
  public static void install(Connection c,Scope scope)throws SQLException {
   if(c==null||scope==null||c.getAutoCommit())throw new SQLException("scoped transaction required","42501");
   UUID[] ids={scope.tenant(),scope.facility(),scope.patient(),scope.encounter()};

@@ -8,6 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.medicuria.portal.PatientPorts.PatientSession;
 import org.medicuria.portal.Rules.Problem;
 
+/**
+ * The portal gives the time zone of the session's facility, never guesses one, and refuses an unverified patient. Needs
+ * no database.
+ */
 class PortalTimeZoneApiTest {
  final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID();
  @Test void zoneOfTheSessionFacility(){

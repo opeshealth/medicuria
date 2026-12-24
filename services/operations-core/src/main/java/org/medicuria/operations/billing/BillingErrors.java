@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** Redacted M19 error mapping; database trigger codes (m19_*) become stable 409 codes, never SQL text. */
-@RestControllerAdvice(assignableTypes={BillingApi.class,PrintApi.class,RelayApi.class,ExpenseApi.class,InvoiceAdjustmentApi.class,LedgerReportApi.class,DepositApi.class,CorrectionRequestApi.class,ServicePaymentsApi.class})
+@RestControllerAdvice(assignableTypes={BillingApi.class,PrintApi.class,RelayApi.class,ExpenseApi.class,InvoiceAdjustmentApi.class,LedgerReportApi.class,DepositApi.class,CorrectionRequestApi.class,ServicePaymentsApi.class,PharmacyBatchCostApi.class,PharmacyCoverApi.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class BillingErrors {
  private static final Pattern CODE=Pattern.compile("(m19_[a-z_]+)");
@@ -21,6 +21,7 @@ public class BillingErrors {
  public ResponseEntity<Map<String,String>> billing(BillingException ex){
   return ResponseEntity.status(ex.status()).body(Map.of("error",ex.getMessage()));
  }
+ /** A rule the database refused: its own m19_* code when the message carries one, else a general conflict. Never the SQL text. */
  @ExceptionHandler(DataIntegrityViolationException.class)
  public ResponseEntity<Map<String,String>> integrity(DataIntegrityViolationException ex){
   for(Throwable t=ex;t!=null;t=t.getCause()){
@@ -29,6 +30,7 @@ public class BillingErrors {
   }
   return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error","billing_integrity_conflict"));
  }
+ /** Deferred rules (balanced journals) are checked at commit, so their refusal arrives here and not as an integrity error. */
  @ExceptionHandler(org.springframework.transaction.TransactionSystemException.class)
  public ResponseEntity<Map<String,String>> commitFailed(org.springframework.transaction.TransactionSystemException ex){
   for(Throwable t=ex;t!=null;t=t.getCause()){

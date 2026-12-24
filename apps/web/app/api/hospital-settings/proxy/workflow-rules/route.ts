@@ -19,6 +19,7 @@ function origin(){
  if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=="/")throw Error("invalid_origin");
  return parsed.origin;
 }
+/** Reads the rules or sends a new version of one. A change needs origin, form token and an idempotency key. */
 async function proxy(request:NextRequest,method:"GET"|"POST"){
  let config,source;
  try{config=opsConfig();source=origin();}catch{return fail("cell_not_integrated",503);}

@@ -105,6 +105,7 @@ class StaffAccountController {
       if (v == null) return null;
       try { return OffsetDateTime.parse(v).withOffsetSameInstant(ZoneOffset.UTC); } catch (java.time.DateTimeException e) { throw new Bad(422, "invalid_date"); }
     }
+    /** A text of at most max characters without control characters; anything else is refused with 422. */
     String limited(String key, int max) {
       String v = text(key);
       if (v != null && (v.length() > max || v.chars().anyMatch(ch -> ch < 32 || ch == 127))) throw new Bad(422, "invalid_request");
@@ -165,6 +166,7 @@ class StaffAccountController {
 
   // ---- reads -----------------------------------------------------------------------------------------------------------------
 
+  /** The jobs this administrator can give in the facility. */
   @GetMapping("/internal/workforce/staff-jobs")
   ResponseEntity<String> jobs(HttpServletRequest q) { return jobs(Form.of(q)); }
   ResponseEntity<String> jobs(Form f) {
@@ -172,6 +174,7 @@ class StaffAccountController {
         identity.inTx(fac, c -> one(c, "SELECT medicuria_identity.staff_jobs(?,?,?)::text", cell.get(), fac, actor))))));
   }
 
+  /** The staff accounts of the facility, waiting requests included, with the rule for who approves the next one. */
   @GetMapping("/internal/workforce/staff-accounts")
   ResponseEntity<String> accounts(HttpServletRequest q) { return accounts(Form.of(q)); }
   ResponseEntity<String> accounts(Form f) {
@@ -244,6 +247,7 @@ class StaffAccountController {
 
   /** One account as the identity database tells it, before the sign-in half is added. */
   private record Known(UUID person, String status, boolean running, boolean waiting, List<String> steps, String json) {}
+  /** Joins the two halves of an account: person, status and jobs from the identity database, password state from the sign-in database. No secret is read. */
   private List<Object> read(UUID actor, UUID fac, UUID account) throws Exception {
     List<Known> known = new ArrayList<>();
     identity.inTx(fac, c -> {
@@ -275,6 +279,7 @@ class StaffAccountController {
     }
     return out;
   }
+  /** The one word the screen shows for an account. */
   static String state(String account, boolean jobRunning, boolean jobWaiting, CredentialStore.FirstSignIn s) {
     return switch (account) {
       case "PENDING_VERIFICATION" -> "waiting_for_approval";
@@ -441,6 +446,7 @@ class StaffAccountController {
     });
   }
 
+  /** Approves or refuses a job that waits. The rules are in the database function decide_staff_job. */
   @PostMapping("/internal/workforce/staff-job-assignments/{assignmentId}/decision")
   ResponseEntity<String> decideJob(HttpServletRequest q, @PathVariable String assignmentId) { return decideJob(Form.of(q), assignmentId); }
   ResponseEntity<String> decideJob(Form f, String assignmentId) {

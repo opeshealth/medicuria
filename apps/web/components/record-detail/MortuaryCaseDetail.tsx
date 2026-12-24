@@ -23,6 +23,7 @@ const TEXT={
 };
 const mortuary=(route:string)=>"/api/operations/proxy/M27/"+route;
 
+/** One mortuary case with custody, holds, approvals and audit. Read only. */
 export function MortuaryCaseDetail({caseId}:{caseId:string}){
  const {lang,t:d}=useDetailText();
  const x=TEXT[lang];

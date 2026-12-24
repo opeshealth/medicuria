@@ -1,3 +1,7 @@
+/**
+ * The duty roster cannot give a person a right their job does not allow.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {resolveStaffWorkforceGrant,WorkforceAuthorizationError} from "../apps/web/lib/oidc-workforce-grants.mjs";

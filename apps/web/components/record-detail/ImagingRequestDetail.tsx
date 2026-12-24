@@ -25,6 +25,7 @@ const TEXT={
   latest:"Dernier compte rendu vérifié",findings:"Constatations",impression:"Conclusion",comparison:"Comparaison",amendReason:"Motif de la modification"},
 };
 
+/** One imaging request with its state and history. Read only. */
 export function ImagingRequestDetail({requestId}:{requestId:string}){
  const {lang,t:d}=useDetailText();
  const x=TEXT[lang];

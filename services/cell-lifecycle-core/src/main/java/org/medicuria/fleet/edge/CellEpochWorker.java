@@ -49,6 +49,7 @@ public final class CellEpochWorker {
   }
   return failed;
  }
+ /** Carries one order to one database and returns its receipt. The database does the work itself; time limits keep the worker from blocking it for long. */
  private Map<?,?> deliver(Database db,Map<?,?> o)throws SQLException{
   Properties p=new Properties();p.setProperty("user",LOGIN);p.setProperty("password",db.password());
   p.setProperty("connectTimeout","5");p.setProperty("socketTimeout","90");
@@ -104,6 +105,7 @@ public final class CellEpochWorker {
   if(!(m.get(k) instanceof String s)||s.isBlank())throw new IllegalStateException("epoch_worker_config_missing_"+k);
   return s;
  }
+ /** Builds the worker from its configuration file. A missing value, or the same database listed twice, stops it. */
  static CellEpochWorker configured(Map<?,?> cfg){
   Map<String,Database> databases=new HashMap<>();
   if(!(cfg.get("databases") instanceof List<?> list)||list.isEmpty())throw new IllegalStateException("epoch_worker_config_missing_databases");
@@ -114,6 +116,7 @@ public final class CellEpochWorker {
   SSLContext ssl=new EdgeGatewayApp().edgeTlsContext(need(cfg,"clientP12"),need(cfg,"clientPassFile"),need(cfg,"trustP12"),need(cfg,"trustPassFile"));
   return new CellEpochWorker(UUID.fromString(need(cfg,"cellId")),https(URI.create(need(cfg,"controlPlaneUrl")),need(cfg,"controlPlaneHost"),ssl,Path.of(need(cfg,"workloadTokenFile"))),databases);
  }
+ /** Runs for ever, one pass every five seconds. A wrong configuration ends the program; a failed pass is logged and tried again. */
  public static void launch(){
   CellEpochWorker worker;
   try{

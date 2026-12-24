@@ -489,6 +489,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const periodBar=showPeriod&&<div className="cx-card"><PeriodPicker id="dr-period" value={choice} onChange={setChoice}/></div>;
  const quality=day.states.reduce((n,s)=>s.phase==="ready"?n+s.data.quality.reduce((m,q)=>m+(q.count>0?q.count:0),0):n,0);
  const openForm=(spec:FormSpec)=>setForm(spec);
+ /** Sends one command to the governance service with the command id of the opened form, so that a retry of the same form is the same command. */
  const gov=(path:string,body:Record<string,unknown>)=>govPost(path,body,cmdRef.current||crypto.randomUUID());
  const F=(k:string,label:string,type:Field["type"]="text",req=false,options?:[string,string][]):Field=>({k,label,type,req,options});
 
@@ -519,6 +520,8 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   :tr("Not saved: ","Non enregistré : ")+code;
  const REG:Partial<Record<View,DirectorRegister>>={approvals:"director-approvals",supplies:"director-supplies",quality:"director-incidents",reports:"director-reports",account:"director-account"};
  const rpOne=()=>key&&Array.isArray(outReports)?outReports.find(x=>x.reportId===key)??null:null;
+ /** Approves or refuses the open governance report. The version read is sent; a refused step shows the service's words and the list is read again only
+  * after a success. */
  const rpStep=(step:"approve"|"refuse",note:string)=>{const o=rpOne();return o?gov("reports/"+String(o.reportId)+"/"+step,{expectedVersion:o.version,...(note?{note}:{})}).then(e=>e?refusal(e):reread()):tr("This report is not in the list read.","Ce rapport n’est pas dans la liste lue.");};
  /** The inbox item behind the open approval or supply page (matched by its id, or source+id). */
  const deciding=()=>key&&inbox&&typeof inbox==="object"?inbox.items.find(x=>String(x.id)===key||String(x.source??"")+String(x.id??"")===key)??null:null;
@@ -566,9 +569,12 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  /** Opens a form for the one record that was clicked. */
  const openFor=(spec:FormSpec)=>{cmdRef.current=crypto.randomUUID();openForm(spec);};
  const gone=tr("It changed meanwhile. Close this and look at the list again.","Changé entre-temps. Fermez et revoyez la liste.");
+ /** Closes an open action with a note of what was done. The action is looked up again at sending, so one that is no longer open is not closed twice. */
  const markDone=(a:DRow)=>openFor({title:tr("Mark done","Marquer fait"),intro:String(a.title??"")+" · "+personName(a.ownerId),submit:tr("Save","Enregistrer"),
   run:v=>{const x=sameRecord<DRow>(actions,"actionId",a.actionId,"OPEN");return x?gov("actions/"+String(x.actionId)+"/done",{expectedVersion:x.version,note:v.note}).then(e=>e?refusal(e):reread()):gone;},
   fields:[F("note",tr("What was done","Ce qui a été fait"),"textarea",true)]});
+ /** Confirms an account entry that waits for a second person. The box must be ticked, and the entry must still be waiting; the service decides who may
+  * confirm. */
  const confirmEntry=(e:DRow)=>openFor({title:tr("Confirm","Confirmer"),intro:[dmy(e.entryOn),kindOf(e.kind),amt(e.amountMinor,e.currency),String(e.note??"")].filter(Boolean).join(" · "),submit:tr("Confirm","Confirmer"),
   run:v=>{if(v.ok!=="1")return tr("Tick the box once you have checked.","Cochez la case après vérification.");const x=sameRecord<DRow>(entries,"entryId",e.entryId,"WAITING");return x?gov("account-entries/"+String(x.entryId)+"/confirm",{}).then(r=>r?refusal(r):reread()):gone;},
   fields:[F("ok",tr("I have checked this","J’ai vérifié"),"checkbox")]});
@@ -578,6 +584,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   fields:[F("why",tr("Reason","Motif"),"textarea",true)]});
  /** "New action" already filled in: for an item the stores are short of, or for the head of a department. */
  const giveAction=(text:string,owner="")=>{const spec=SPEC.action();openFor({...spec,fields:spec.fields.map(f=>f.k==="text"?{...f,value:text}:f.k==="owner"?{...f,value:owner}:f)});};
+ /** Names the person who answers a complaint. The governance service checks the right and the version. */
  const assignComplaint=(c:GovRow)=>openFor({title:tr("Assign","Confier"),intro:String(c.subject??""),submit:tr("Save","Enregistrer"),run:v=>gov("complaints/"+String(c.complaintId)+"/assign",{expectedVersion:c.version,assignedTo:v.owner}).then(e=>e?refusal(e):reread()),
   fields:[F("owner",tr("Who answers it","Qui répond"),"select",true,people instanceof Map?[...people].map(([id,n])=>[id,n] as [string,string]):[])]});
  /* One command id per opened form: a retry after a lost reply replays on the server, never duplicates. */

@@ -40,6 +40,7 @@ public class OhnClient {
 
  static String s(Map<String,Object> c,String k){Object v=c.get(k);return v==null?null:v.toString();}
 
+ /** Checks an address that an administrator typed: https, no user, query or fragment, not this computer. */
  URI address(String value,boolean privateApproved){
   URI u;
   try{u=URI.create(value);}catch(IllegalArgumentException|NullPointerException e){throw new Violation("invalid_endpoint");}
@@ -52,6 +53,7 @@ public class OhnClient {
   }
   return u;
  }
+ /** Refuses this computer and link-local addresses always, and private networks unless they were approved. */
  private void refuse(InetAddress a,boolean privateApproved){
   if(testPeer&&a.isLoopbackAddress())return;
   byte[] b=a.getAddress();
@@ -59,6 +61,7 @@ public class OhnClient {
   if(a.isLoopbackAddress()||a.isAnyLocalAddress()||a.isLinkLocalAddress()||a.isMulticastAddress()||((a.isSiteLocalAddress()||unique||shared)&&!privateApproved))throw new Violation("endpoint_not_allowed");
  }
 
+ /** A client that follows no redirects and shows the client certificate when one is set. */
  private HttpClient http(UUID facility,Map<String,Object> c,long timeout){
   var b=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofMillis(timeout));
   String cert=s(c,"certificateRef");
@@ -146,6 +149,7 @@ public class OhnClient {
  }
  private static String enc(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
 
+ /** One call with a token for this purpose. No token means try later, not refused. A 401 forgets the tokens. */
  private Result api(UUID facility,Map<String,Object> c,boolean feedback,String method,String path,String body,long timeout){
   String token;
   try{token=token(facility,c,s(c,feedback?"feedbackRole":"role"),s(c,feedback?"feedbackPurpose":"purpose"),timeout);}
@@ -196,6 +200,7 @@ public class OhnClient {
  }
  /** One received item: the delivery reference to acknowledge and the specification envelope. Any other shape is refused and nothing is acknowledged. */
  record Delivery(String ref,Map<String,Object> envelope){}
+ /** Reads the list of incoming messages; one unreadable entry refuses the list. */
  @SuppressWarnings("unchecked")
  List<Delivery> deliveries(Map<String,Object> c,Map<String,Object> body){
   Object list=body.get(ohnEvent(c)?"deliveries":"messages");

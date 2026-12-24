@@ -32,6 +32,7 @@ public final class EncounterProvisioningHttpHandler implements HttpHandler {
 
  private static void reply(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
 
+ /** Opens an empty visit for a patient. The body must be empty. A merged or deceased patient is refused; a patient outside the caller's scope answers 404. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

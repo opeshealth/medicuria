@@ -14,6 +14,7 @@ public final class ProcurementOrderPrices {
  private ProcurementOrderPrices(){}
  public record OrderLine(String purchaseRef,String supplierRef,String orderedAt,String description,long quantity,String unit,
   long unitPriceMinor,String currency,long acceptedQuantity,String invoiceRef,Long invoiceMinor){}
+ /** At most {@code limit} order lines of the item (between 1 and 200). */
  public static List<OrderLine> forStockItem(JdbcTemplate jdbc,UUID cell,UUID facility,UUID stockItemId,int limit){
   int n=Math.max(1,Math.min(limit,200));
   return jdbc.query(

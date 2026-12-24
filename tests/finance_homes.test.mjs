@@ -168,7 +168,9 @@ test("cashier, billing officer and finance manager sidebars are the drawn ones, 
   const menu=nav.drawn[key];assert.ok(menu&&typeof menu==="object",key);
   assert.equal(menu.home.en,"My work");assert.equal(menu.home.fr,"Mon travail");assert.equal(menu.help,false,key+": Help is a drawn item, not the foot");
   assert.deepEqual(menu.sections.map(s=>[s.en,s.items.map(i=>i.en)]),sections,key);
-  assert.deepEqual(menu.after.map(i=>[i.en,i.fr,i.href,i.area]),[["Stock requests","Demandes de stock",B+"stock-requests","M19"]],key);
+  assert.deepEqual(menu.after.map(i=>[i.en,i.fr,i.href,i.area]),[["Stock requests","Demandes de stock",B+"stock-requests","M19"],
+   // 24 December 2026: the finance manager is the only job that may close a stores recall.
+   ...(key==="JOB-FINANCEMANAGER"?[["Recall and quarantine","Rappel et quarantaine","/workforce/stores/recall-and-quarantine","M22"]]:[])],key);
   const by=Object.fromEntries(menu.sections.flatMap(s=>s.items).map(i=>[i.en,i]));
   assert.equal(by.Reports.href,B+"reports");assert.equal(by.Help.href,B+"help");assert.equal(by["Price list"].href,B+"prices");
   if(by["Billing setup"])assert.deepEqual(by["Billing setup"].ids,["M19-S08"]);

@@ -1,4 +1,6 @@
 "use client";
+/** Patient picker and banner shared by the clinical screens. Searches and reads through the registry proxy. The chosen patient stays in memory and
+ * never appears in a link, so an address can be shared safely. */
 import {rememberPatientNumbers,shortCode} from "../../lib/registry/patient-number.mjs";
 import {useEffect,useState,type ReactNode} from "react";
 import {CalendarSearch,UserRoundPen} from "lucide-react";

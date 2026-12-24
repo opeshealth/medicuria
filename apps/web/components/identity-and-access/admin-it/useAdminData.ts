@@ -1,4 +1,6 @@
 "use client";
+/** Reads the lists of the drawn administration registers from the services named in bindings.ts. A failed read stays a failure and is never shown as an
+ * empty register. */
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";

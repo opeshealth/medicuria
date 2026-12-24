@@ -1,3 +1,8 @@
+/**
+ * The referral screens and routes: only documented addresses, a refusal needs a reason, and a referral whose answer was lost is sent
+ * again under the same key.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

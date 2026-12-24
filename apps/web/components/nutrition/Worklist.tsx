@@ -17,6 +17,7 @@ type Filters={q:string;ward:string;mealStatus:string;orderStatus:string;allergy:
 const INITIAL:Filters={q:"",ward:"",mealStatus:"",orderStatus:"",allergy:false,fasting:false,exception:false,sort:"ward",dir:"asc",size:25};
 const SORTS:[string,Key][]=[["ward","wl.sort.ward"],["patient","wl.sort.patient"],["diet","wl.sort.diet"],["meal","wl.sort.meal"],["updated","wl.sort.updated"]];
 
+/** Every inpatient with diet, allergies, fasting, next meal and what is missing. The filters are sent to the service, so the pages stay right. */
 function Inner(){
  const {t,lang}=useNutrition();
  const [f,setF]=useState<Filters>(INITIAL);
@@ -143,6 +144,7 @@ function Inner(){
  </>;
 }
 
+/** One patient line, which opens the detail under itself. */
 function WorklistTableRow({r,open,toggle,cells}:{r:WorklistRow;open:boolean;toggle:()=>void;cells:{
  dietCell:(r:WorklistRow)=>React.ReactNode;allergyCell:(r:WorklistRow)=>React.ReactNode;fastingCell:(r:WorklistRow)=>React.ReactNode;
  mealCell:(r:WorklistRow)=>React.ReactNode;exceptionCell:(r:WorklistRow)=>React.ReactNode;openOrder:(r:WorklistRow)=>React.ReactNode}}){
@@ -158,6 +160,7 @@ function WorklistTableRow({r,open,toggle,cells}:{r:WorklistRow;open:boolean;togg
  </>;
 }
 
+/** The detail of one patient, read when the line is opened. */
 function PatientDetail({patientRef}:{patientRef:string}){
  const {t,lang}=useNutrition();
  const res=useLoad<any>(signal=>call("GET",`worklist/${patientRef}`,{signal}),[patientRef]);

@@ -30,6 +30,7 @@ public final class PatientLookupAutoIndex {
   try{executor.execute(()->{queued.remove(scope);pass(scope,system);});}
   catch(RejectedExecutionException e){queued.remove(scope);}
  }
+ /** One full pass over a facility, 500 patients at a time. A failure only takes the facility off the "current" list, so its next request tries again. */
  private void pass(String scope,TrustedAccessContext system){
   try{
    var runner=runners.forActor(system);UUID after=null;

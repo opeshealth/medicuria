@@ -122,6 +122,7 @@ public final class LabConfigService {
   }
  }
 
+ /** Proposes the next version of a test, range or limit. Needs lab:config_propose. It has no effect until it is approved. */
  public Result propose(TrustedAccessContext a, UUID command, String kind, Proposal p, Instant now) {
   String ref = k.guard(a, "lab:config_propose");
   if (p == null || kind == null) throw new Refused("invalid_config");

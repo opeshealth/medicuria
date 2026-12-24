@@ -1,4 +1,6 @@
 "use client";
+/** First-day clinical set-up: what each ward still needs before it can work, read from the content, clinical and other services. It uses their ordinary
+ * commands, so the second person and every other check still apply. */
 import {ArrowRight,Check,CheckCheck,Clock,Eye,RefreshCw,Send,TriangleAlert,X} from "lucide-react";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
@@ -10,6 +12,7 @@ import {clientIntents,requestIntent} from "../../lib/uuid";
 import {useOpsLang} from "../OpsLang";
 import {Badge,Field,InFrontDialog,StateMessage} from "../dashboards/kit";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {AcuityPolicyGovernance} from "../triage/AcuityPolicyGovernance";
 import styles from "./facility-configuration.module.css";
 /**
  * First-day clinical set-up: every rule the wards need before they can work, its true state as each service reports it, the content before it is sent, and
@@ -123,6 +126,8 @@ export function FirstDaySetup({pharmacyProposes,pharmacyReviews}:{pharmacyPropos
     {g.id==="pharmacy"&&<Medicines lang={lang} proposes={pharmacyProposes} reviews={pharmacyReviews} turn={turn} onReview={start}/>}
     {g.id==="laboratory"&&<div className={styles.row}><p className={styles.note}>{t.tests}</p><div className={styles.rowActions}><Link className="button-secondary" href="/workforce/laboratory/laboratory-orders?view=settings"><ArrowRight aria-hidden="true"/>{t.openLab}</Link></div></div>}
    </section>)}
+   {/* The triage priority list: a pharmacist proposes and the head pharmacist approves, and neither opens the triage pages. Hidden from a job that may not read it. */}
+   <AcuityPolicyGovernance lang={lang}/>
   </>}
   <InFrontDialog open={!!open} onClose={()=>setOpen(null)} title={open?say(open.item.title):""} lang={lang} busy={busy}
    footer={open&&<>{!open.version&&!plan?.waitsFor&&<button type="button" className="button" disabled={busy} onClick={propose}><Send aria-hidden="true"/>{t.send}</button>}
@@ -165,6 +170,7 @@ function Medicines({lang,proposes,reviews,turn,onReview}:{lang:Lang;proposes:boo
  // One after the other, so the service is never flooded and each answer is known; a failed one stays in the list.
  const each=async(calls:SetupCall[])=>{if(busy||!calls.length)return;setBusy(true);setNotice("");setError("");let n=0,why="";for(const c of calls){const r=await send(c);if(r.ok)n++;else why=r.code;}
   setBusy(false);setNotice(fill(t.sentCount,{n,f:calls.length-n}));if(why)setError(serverMessage(why,lang));setChosen({});setAgain(x=>x+1);};
+ /** Proposes a dispensing rule for each ticked medicine. Nothing is sent when one of them is incomplete. */
  const sendRules=()=>{const picked=shown.filter(e=>chosen[e.id]),calls=picked.map(e=>controlProposal(e,{controlled:controlled[e.id]===true,maxQty:qty}));
   if(!picked.length||calls.some(c=>!c)){setError(t.fill);return;}void each(calls as SetupCall[]);};
  const control:SetupItem={id:"medicine",group:"pharmacy",service:"pharmacy",kind:"PRODUCT_CONTROL",title:{en:"Dispensing rule",fr:"Règle de délivrance"},stops:{en:"",fr:""},proposer:{en:"Pharmacist",fr:"Pharmacien"},approver:{en:"Another pharmacist",fr:"Un autre pharmacien"},propose:"",approve:""};

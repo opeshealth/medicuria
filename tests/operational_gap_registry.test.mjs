@@ -1,3 +1,7 @@
+/**
+ * The register of open work has one entry per screen, with its data and actions, and does not count a read as a finished command.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

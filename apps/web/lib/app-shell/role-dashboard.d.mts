@@ -1,3 +1,5 @@
+// The cards and quick actions of the general role home page.
+// Types only: the code and the reasons are in role-dashboard.mjs; a change there is made here too.
 export type DashboardCard={id:string;module:string;api:string;target:string;en:string;fr:string;urgent?:boolean;list?:string;today?:boolean;zone?:string};
 export function cardUrl(card:DashboardCard,now?:Date,zone?:string|null):string|null;
 export function dayIn(zone:string,now?:Date):{start:Date;end:Date}|null;

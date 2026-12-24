@@ -132,6 +132,7 @@ public final class ConsultationJdbc {
  }
  public Optional<Point> byToken(String qrToken){return points().stream().filter(p->p.qrToken().equals(qrToken)).findFirst();}
  public Optional<Point> point(UUID id){return points().stream().filter(p->p.pointId().equals(id)).findFirst();}
+ /** Creates a point with its own QR token. A code already in use is refused; a retry answers the same point. */
  public Point create(TrustedAccessContext a,UUID command,String code,String nameEn,String nameFr,String department,Instant now){
   UUID id=tx(c->{
    var prior=SafetySql.one(c,"SELECT point_id,code FROM consultation_points WHERE command_id=?",r->Map.entry(r.getObject(1,UUID.class),r.getString(2)),command);
@@ -148,6 +149,7 @@ public final class ConsultationJdbc {
  private static int lock(Connection c,UUID point) throws SQLException {
   return SafetySql.one(c,"SELECT revision FROM consultation_points WHERE point_id=? FOR NO KEY UPDATE",r->r.getInt(1),point).orElseThrow(()->new Refused("not_found"));
  }
+ /** Changes the names or switches a point off, on the revision the caller saw. */
  public int update(TrustedAccessContext a,UUID point,int expected,String nameEn,String nameFr,String department,boolean active,Instant now){
   return tx(c->{
    if(lock(c,point)!=expected)throw new Refused("stale_revision");
@@ -156,6 +158,7 @@ public final class ConsultationJdbc {
    return expected+1;
   });
  }
+ /** Gives a point a new QR token. The printed code stops working at once. */
  public Point rotate(TrustedAccessContext a,UUID point,int expected,Instant now){
   tx(c->{
    if(lock(c,point)!=expected)throw new Refused("stale_revision");
@@ -165,6 +168,7 @@ public final class ConsultationJdbc {
   });
   return point(point).orElseThrow(()->new Refused("not_found"));
  }
+ /** Puts a staff member on a point. Already there is a success without a second row. */
  public int assign(TrustedAccessContext a,UUID point,Staff s,Instant now){
   return tx(c->{
    int revision=lock(c,point);
@@ -175,6 +179,7 @@ public final class ConsultationJdbc {
    return revision;
   });
  }
+ /** Takes a staff member off a point. The row is kept with its end; not there is a success too. */
  public int unassign(TrustedAccessContext a,UUID point,UUID staff,String role,Instant now){
   return tx(c->{
    int revision=lock(c,point);
@@ -442,6 +447,10 @@ public final class ConsultationJdbc {
  public LiveQueue liveQueue(Collection<UUID> points,Set<UUID> permittedPatients){
   return liveQueue(points,Optional.of(permittedPatients));
  }
+ /**
+  * The live tickets of these points for these patients, emergencies first, then by waiting time.
+  * {@code hidden} counts the tickets left out. Empty {@code permittedPatients} means no patient limit.
+  */
  private LiveQueue liveQueue(Collection<UUID> points,Optional<Set<UUID>> permittedPatients){
   if(points.isEmpty())return new LiveQueue(List.of(),0);
   return tx(c->{
@@ -501,6 +510,7 @@ public final class ConsultationJdbc {
    });
   }catch(Refused unavailable){return Map.of();}
  }
+ /** The arrival number each ticket's patient holds today. A ticket without an arrival has no entry. */
  public Map<UUID,Integer> arrivalNumbers(Collection<Entry> entries){
   if(entries.isEmpty())return Map.of();
   try{
@@ -638,6 +648,7 @@ public final class ConsultationJdbc {
  }
  /** What a queue row adds for a patient who came back or was sent on (V1238): the earlier consultation, the doctor expected, and when a paused patient was back. */
  public record Returning(UUID of,UUID to,Instant backAt){}
+ /** Which tickets are a return, of which earlier ticket and to which doctor. */
  public Map<UUID,Returning> returning(Collection<Entry> entries){
   if(entries.isEmpty())return Map.of();
   return tx(c->{

@@ -1,4 +1,6 @@
 "use client";
+/** Runs an approved report for a period and shows its past runs and results. The run happens in the background on the server; saved report
+   choices stay in this browser only. */
 import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {Bookmark,BookmarkPlus,Eye,Play,RefreshCw,Trash2} from "lucide-react";

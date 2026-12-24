@@ -2,6 +2,10 @@ package org.medicuria.scheduling;
 
 import java.sql.SQLException;
 
+/**
+ * Which steps an appointment may take; a finished one never changes again. Plain program with a main method; needs no
+ * database.
+ */
 public final class AppointmentTransitionPolicyTest {
     private static int assertions;
     private static void allow(String a, String b) throws Exception {AppointmentTransitionPolicy.requireAllowed(a,b); assertions++;}

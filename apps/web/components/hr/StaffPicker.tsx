@@ -1,4 +1,5 @@
 "use client";
+/** Search field for a member of staff on the HR pages. Reads the staff list of the HR service through lib/hr/client. */
 import {useState} from "react";
 import {call} from "../../lib/hr/client";
 import type {Page} from "../../lib/hr/client";

@@ -53,6 +53,7 @@ export function batchParts(v:string):{itemId:string;bin:string;lot:string}{
  const p=v.split("|");
  return p.length===3&&UUID.test(p[0])?{itemId:p[0],bin:p[1],lot:p[2]}:{itemId:"",bin:"",lot:v};
 }
+/** Wires a form that is kept as an entry in the stock office register and has no table of its own. */
 function reg(kind:string,page:string,o:RegOpts={}):Wire{
  return {key:null,path:()=>OFFICE+"forms",body:(v,row)=>{
   if(o.confirm&&!checked(v[o.confirm]))return "confirm_required";

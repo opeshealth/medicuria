@@ -1,3 +1,6 @@
+// Proves that expired, weak and unreadable certificates are named, and that finding none is not reported as healthy. Needs only the Go
+// tools.
+
 package sedm
 
 import (

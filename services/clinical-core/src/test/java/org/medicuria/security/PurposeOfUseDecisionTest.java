@@ -1,5 +1,9 @@
 package org.medicuria.security;
 import java.time.Instant;import java.util.*;
+/**
+ * Access is allowed only for the stated purpose, patient and action, with valid evidence, and must be audited. Plain
+ * program with a main method; needs no database.
+ */
 public class PurposeOfUseDecisionTest {
  static int n;static void yes(boolean b){if(!b)throw new AssertionError();n++;}
  public static void main(String[] args){

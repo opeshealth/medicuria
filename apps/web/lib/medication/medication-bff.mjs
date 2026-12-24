@@ -109,6 +109,10 @@ function line(l){
  if(ref!==ver||ref===reported||(c.discrepancy&&(c.discrepancyNote??null)===null))return null;
  return clean(c);
 }
+/**
+ * Checks the body of one prescribing command: only the known fields, each in its range. Null means refuse; nothing is corrected or filled
+ * in.
+ */
 export function parseBody(verb,v){
  switch(verb){
   case "draft":{const b=closed(v,ORDER_REQ,[...ORDER_OPT,"category"]);return b&&order(b)&&opt(b,"category",x=>["INPATIENT","OUTPATIENT","DISCHARGE"].includes(x))?Object.freeze(clean(b)):null;}
@@ -178,6 +182,10 @@ export function parseBody(verb,v){
 }
 
 const PASS=new Set([200,201,400,401,403,404,409,412,422,503]);
+/**
+ * One call to the medication service with a time limit, no redirects and at most 2 MiB. A doubtful answer becomes 503, never an empty
+ * list of medicines. Of a refusal only its code reaches the browser.
+ */
 async function upstream(origin,path,bearer,fetcher,{method,body}){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
  try{

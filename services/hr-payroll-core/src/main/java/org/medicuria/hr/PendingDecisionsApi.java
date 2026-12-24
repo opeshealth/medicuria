@@ -31,6 +31,7 @@ public class PendingDecisionsApi {
   return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("items",items(a)));
  }
 
+ /** Collects the waiting items the caller may decide, oldest first and at most LIMIT of each kind. The services check every rule again at the decision. */
  List<Map<String,Object>> items(Actor a){
   if(!a.has(Perm.LEAVE_DECIDE)&&!a.has(Perm.PAYROLL_APPROVE))return List.of();
   return db.scoped(a,()->{

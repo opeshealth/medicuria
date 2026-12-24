@@ -1,3 +1,5 @@
+// Readable addresses of the public catalogue, the printable forms and the document pages.
+// Types only: the code and the reasons are in public-page-routes.mjs; a change there is made here too.
 export type PublicPageKind="catalog"|"printables"|"documents"|"portalDocuments"|"boundPrintables";
 export const publicPagePrefixes:Readonly<Record<PublicPageKind,string>>;
 export const publicPageRoutes:Readonly<Record<PublicPageKind,Readonly<Record<string,string>>>>;

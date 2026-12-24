@@ -1,3 +1,7 @@
+/**
+ * Staff see names and reasons, not codes: services by name, an empty list explained, and a button that is off says why.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

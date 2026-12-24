@@ -98,6 +98,46 @@ final class AdtWorkflowPgIntegrationTest {
   assertEquals(1L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=? AND ward_grant_required",enc));
  }
 
+ /** A visit in progress that has this bed proposed, as its index row says it. */
+ private void holds(UUID enc,UUID p,UUID bed,int daysAgo)throws SQLException{
+  try(Connection c=admin()){
+   exec(c,"INSERT INTO medicuria_longitudinal_cases_quarantine(tenant_id,facility_id,patient_id,encounter_id,revision,key_id,encrypted_snapshot,audit_head) VALUES(?,?,?,?,1,'test',decode(repeat('00',29),'hex'),repeat('0',64))",tenant,fac,p,enc);
+   exec(c,"INSERT INTO encounter_worklist_index(tenant_id,facility_id,patient_id,encounter_id,stage,revision,updated_at,proposed_bed_id) VALUES(?,?,?,?,'ACTIVE',1,now()-make_interval(days=>?),?)",tenant,fac,p,enc,daysAgo,bed);
+  }
+ }
+ private void index(String change,UUID enc)throws SQLException{try(Connection c=admin()){exec(c,"UPDATE encounter_worklist_index SET "+change+" WHERE encounter_id=?",enc);}}
+ @Test void aBedHeldForAnotherVisitIsRefusedUntilTheReservationIsReleased()throws Exception{
+  ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);var g=new FakeGateway();
+  UUID first=patient(nurse),urgent=patient(nurse),e1=UUID.randomUUID(),e2=UUID.randomUUID();
+  g.set(e1,first,Stage.ACTIVE,true,w.b1(),false,false);g.set(e2,urgent,Stage.ACTIVE,true,w.b1(),false,false);
+  holds(e1,first,w.b1(),9);
+  var board=new WardBoardJdbc(scoped(nurse));
+  assertEquals(Map.of("encounterId",e1.toString(),"patientId",first.toString()),board.boardExtras(nurse,w.ward()).get(w.b1().toString()).get("reservation"));
+  refused("bed_reserved",()->guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b1(),e2,urgent,now));
+  assertEquals(0L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=?",e2));
+  // a patient already in a bed is not moved onto it either
+  g.set(e2,urgent,Stage.ACTIVE,true,w.b2(),false,false);guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b2(),e2,urgent,now);
+  refused("bed_reserved",()->guarded(nurse,g,now).transfer(nurse,UUID.randomUUID(),e2,w.b1(),"BED_CHANGE",now));
+  // the way out: released (encounter.release_bed_proposal), the bed goes to the urgent patient at once
+  index("proposed_bed_id=NULL",e1);
+  assertEquals(w.b1(),guarded(nurse,g,now).transfer(nurse,UUID.randomUUID(),e2,w.b1(),"BED_CHANGE",now).bedId());
+ }
+ @Test void theVisitTheBedIsHeldForIsPlacedAndAVisitThatEndedHoldsNoBed()throws Exception{
+  ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);var g=new FakeGateway();
+  UUID own=patient(nurse),e1=UUID.randomUUID();g.set(e1,own,Stage.ACTIVE,true,w.b1(),false,false);holds(e1,own,w.b1(),0);
+  assertFalse(guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b1(),e1,own,now).replayed());
+  UUID left=patient(nurse),e2=UUID.randomUUID();holds(e2,left,w.b2(),3);
+  UUID next=patient(nurse),e3=UUID.randomUUID();g.set(e3,next,Stage.ACTIVE,true,w.b2(),false,false);
+  refused("bed_reserved",()->guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b2(),e3,next,now));
+  index("stage='DISCHARGED'",e2);
+  assertNull(new WardBoardJdbc(scoped(nurse)).boardExtras(nurse,w.ward()).get(w.b2().toString()).get("reservation"));
+  assertFalse(guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b2(),e3,next,now).replayed());
+  // merged into another record: nobody can place that visit any more, so it holds nothing
+  UUID twin=patient(nurse),e4=UUID.randomUUID();holds(e4,twin,w.b3(),1);
+  try(Connection c=admin()){exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=?,revision=2 WHERE patient_id=?",next,twin);}
+  UUID last=patient(nurse),e5=UUID.randomUUID();g.set(e5,last,Stage.ACTIVE,true,w.b3(),false,false);
+  assertFalse(guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b3(),e5,last,now).replayed());
+ }
  @Test void guardedPlacementNeedsPrivilegeConsentAndTheApprovedAdmissionWithTheProposedBed()throws Exception{
   ready();fixtures();namedPerWard();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);UUID p=patient(nurse),enc=UUID.randomUUID();
   var g=new FakeGateway();var gated=guarded(nurse,g,now);var admin=adt(mgr,g);var nurseAdt=adt(nurse,g);

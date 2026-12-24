@@ -21,6 +21,7 @@ import org.medicuria.security.TrustedAccessContext;
  /** The bound of one {@link PatientAttributeService#primaryPhones} read. */
  int PAGE=100;
 
+ /** Reads through the attribute service, one page at a time. Without patient:attribute-read, or for a patient out of scope, there is simply no entry. */
  static PatientPhoneReads over(Function<TrustedAccessContext,PatientAttributeService> store){
   Objects.requireNonNull(store);
   return (caller,patients,now)->{

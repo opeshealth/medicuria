@@ -90,6 +90,7 @@ const OWNERS:[string,string,string][]=[["M05","Diagnoses","Diagnostics"],["M08",
  ["M11","Laboratory","Laboratoire"],["M12","Imaging","Imagerie"],["M13","Pharmacy","Pharmacie"],["M14","Theatre","Bloc opératoire"],["M15","Blood transfusion","Transfusion sanguine"],["M16","Referrals","Références"]];
 const LINK_KINDS:Record<string,[string,string]>={ORDER:["Order","Demande"],RESULT:["Result","Résultat"],REFERRAL:["Referral","Référence"]};
 export function SpecialtyWorkbench({screen}:{screen:Screen}){return <SpecialtyWorkbenchContent key={screen} screen={screen}/>;}
+/** Episodes of a specialty: enrol, treat, close or cancel, and the packages and pathways behind them. The specialty service decides every step. */
 function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];

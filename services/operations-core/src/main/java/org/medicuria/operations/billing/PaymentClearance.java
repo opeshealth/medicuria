@@ -26,6 +26,10 @@ public class PaymentClearance {
  record Decision(String state,long obligation,long confirmed,long unverified,long insured,String currency,UUID coverage){
   boolean cleared(){return CLEARED.contains(state);}
  }
+ /**
+  * The rule itself, pure and in order of priority. A dispute wins over everything; an insurer's share counts before credit; electronic money
+  * nobody has verified clears nothing.
+  */
  static String state(long obligation,long confirmed,long unverified,long insured,boolean disputed,boolean exempt,long credit){
   if(disputed)return "DISPUTED";
   if(exempt)return "EXEMPT";
@@ -174,6 +178,7 @@ public class PaymentClearance {
    long version=core.jdbc.queryForObject("SELECT COALESCE(max(version),0) FROM "+T+"m19_clearance_decisions WHERE cell_id=? AND facility_id=? AND account_id=?",Long.class,a.cell(),a.facility(),account);
    return Map.of("visitRef",visitRef.toString(),"state",d.state(),"cleared",d.cleared(),"decisionRef",account+":"+version);
  }
+ /** The clearance of one account with its figures, coverages, unverified money and past decisions. Needs m19:read; reads only. */
  public Map<String,Object> account(OperationWorkflow.Actor a,UUID account){
   a.require("m19:read");
   return core.scoped(a,()->{
@@ -211,6 +216,10 @@ public class PaymentClearance {
    return Map.of("accountId",account.toString(),"visitRef",visit.toString());
   });
  }
+ /**
+  * Asks for credit (with a ceiling) or an exemption on an open account. Needs m19:coverage_request and stays inside the hospital's policy
+  * (kinds accepted, longest period, highest credit). It counts for nothing until {@link #decideCoverage}.
+  */
  public Map<String,Object> requestCoverage(Cmd c,UUID account,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:coverage_request");
   Body b=Body.of(raw,"kind","limitMinor","basisRef","validUntil");
@@ -237,6 +246,7 @@ public class PaymentClearance {
    return Map.of("coverageId",id.toString(),"status","REQUESTED","version",1);
   });
  }
+ /** Approves or rejects a request. Needs m19:coverage_approve, never the person who asked. Audited, sent to the outbox, clearance worked out again. */
  public Map<String,Object> decideCoverage(Cmd c,UUID id,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:coverage_approve");
   Body b=Body.of(raw,"decision","note","expectedVersion");
@@ -254,6 +264,7 @@ public class PaymentClearance {
    return Map.of("coverageId",id.toString(),"status",next,"version",n(k,"version")+1);
   });
  }
+ /** Ends an approved coverage early, with a reason. Needs m19:coverage_approve. The patient may owe the bill again at once. */
  public Map<String,Object> revokeCoverage(Cmd c,UUID id,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:coverage_approve");
   Body b=Body.of(raw,"reason","expectedVersion");
@@ -270,6 +281,7 @@ public class PaymentClearance {
    c.actor().actor(),reason,c.actor().cell(),c.actor().facility(),id);
   core.event(c,"COVERAGE",id,"REVOKED","APPROVED","REVOKED","m19.coverage.revoked",Map.of());
  }
+ /** The coverage row, locked, refused when another person changed it since the screen was read. */
  private Map<String,Object> lock(OperationWorkflow.Actor a,UUID id,Body b){
   Map<String,Object> k;
   try{k=core.jdbc.queryForMap("SELECT * FROM "+T+"m19_coverages WHERE cell_id=? AND facility_id=? AND coverage_id=? FOR UPDATE",a.cell(),a.facility(),id);}

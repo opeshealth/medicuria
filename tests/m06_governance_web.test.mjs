@@ -1,3 +1,8 @@
+/**
+ * Rules and quarantine of observations: the same operations as clinical-core, no default limits, clear refusal reasons, and a missing
+ * answer is never shown as normal.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {HANDOFFS,INTERPRETATIONS,handoffText,interpretationText,OBSERVATION_REASONS,observationReason} from "../apps/web/lib/observations/source-reasons.mjs";

@@ -1,3 +1,4 @@
+/* Consultation rooms: the list of rooms with their staff, the door page and the printed QR posters. */
 .panel{min-width:0}
 .list{list-style:none;margin:var(--space-4) 0 0;padding:0;display:grid;gap:var(--space-4)}
 .card{min-width:0;border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--space-4);display:grid;gap:var(--space-3);overflow-wrap:anywhere}

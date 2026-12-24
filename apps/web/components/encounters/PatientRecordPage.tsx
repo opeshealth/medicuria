@@ -1,3 +1,5 @@
+/** Client part of /workforce/patients/record: takes the patient handed over by the previous screen, or lets the person choose one, and opens
+ * PatientRecord. */
 ﻿"use client";
 import {useEffect,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

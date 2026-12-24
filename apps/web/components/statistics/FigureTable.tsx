@@ -25,6 +25,7 @@ export function groupedRows(rows:FlatRow[]):FlatRow[]{
 }
 const dash=(text:string)=>text===""?"—":text;
 
+/** Figures in groups, each with its source; those with patient records behind them are links. */
 export function FigureTable({rows,caption,showArea}:{rows:FlatRow[];caption:string;showArea?:boolean}){
  const {t,lang}=useStat();
  const shown=useMemo(()=>groupedRows(rows),[rows]);

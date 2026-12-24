@@ -1,3 +1,8 @@
+/**
+ * The hospital settings pages: a secret shows only whether it is set, limits are respected, and a missing profile never becomes an
+ * invented name or currency.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";

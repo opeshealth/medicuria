@@ -1,3 +1,7 @@
+/**
+ * Sensitive triage steps need an exact confirmation that expires; searches and filters stay inside what the person may see.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test'),a=require('node:assert/strict');
 const {TriageSensitiveConfirmation,triageAuditSearch,triageStaffReadFilter}=require('../dist');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;

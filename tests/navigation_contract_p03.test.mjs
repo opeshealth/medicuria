@@ -1,3 +1,7 @@
+/**
+ * Links in the menu: one address per task, no patient data in it, and an unknown task never lights up the wrong entry.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

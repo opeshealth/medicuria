@@ -91,11 +91,16 @@ public class ActivationService {
   });
  }
 
+ /**
+  * Puts an approved package or list in use for the hospital. Needs the activation right and never the author. The caller names what they believe is
+  * active now; if that changed, the activation is refused. The one in use before is kept as superseded.
+  */
  public Reply activate(Actor a,UUID cmd,ActivateRequest r){
   a.require(Perm.ACT_MANAGE);
   return db.command(a,cmd,"ACTIVATE",r,()->{
    if(r==null||r.subjectType()==null||r.subjectId()==null)throw new Violation("invalid_activation");
    // lock the subject and the current activation first so concurrent activations serialize
+   // The first look only finds what to lock; the checks that count are made again after the lock.
    Candidate c=assess(a,r.subjectType(),r.subjectId());
    lockSubject(a,c.type(),c.key());
    c=assess(a,r.subjectType(),r.subjectId());
@@ -188,6 +193,7 @@ public class ActivationService {
   a.require(Perm.ACT_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM medicuria_content.activations WHERE status='ACTIVE' ORDER BY subject_type,subject_key")));
  }
+ /** Every activation, newest first, all or of one subject. */
  public Map<String,Object> history(Actor a,String subjectKey,int page,int size){
   a.require(Perm.ACT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

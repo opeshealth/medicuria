@@ -5,6 +5,10 @@ import java.util.Set;
 import java.util.UUID;
 import static org.medicuria.security.ClinicalAccessPolicy.Decision.*;
 
+/**
+ * Reading a patient's record needs every piece of access evidence; one missing piece refuses it. Plain program with a
+ * main method; needs no database.
+ */
 public class ClinicalAccessPolicyTest {
     private static int count = 0;
     private static void check(boolean condition, String message) {

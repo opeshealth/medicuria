@@ -1,3 +1,8 @@
+/**
+ * After an emergency arrival is saved: the next step opens that case, the form clears for another patient, and errors are shown at their
+ * field in both languages.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

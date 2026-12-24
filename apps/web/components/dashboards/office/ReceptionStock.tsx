@@ -1,4 +1,6 @@
 "use client";
+/** Reception's way to "Stock requests" (?desk=stock), which uses the shared department page in components/stock-requests. A hospital setting can hide
+ * the page for reception. */
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {Home} from "./reception-home";
 import {useEffect} from "react";

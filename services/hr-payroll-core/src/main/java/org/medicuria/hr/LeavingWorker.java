@@ -44,6 +44,10 @@ public class LeavingWorker implements SmartLifecycle {
  }
  LeavingWorker(LeavingService leaving,SignIn signIn,long pollMillis){this.leaving=leaving;this.signIn=signIn;this.pollMillis=Math.max(1000,pollMillis);}
 
+ /**
+  * Sends an order as a form to the sign-in service and returns its status word. Without a configured address every order fails with
+  * sign_in_not_configured and stays open.
+  */
  static SignIn over(String origin,String secret){
   if(origin.isBlank()||secret.isBlank())return o->{throw new Refused("sign_in_not_configured");};
   HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
@@ -78,6 +82,7 @@ public class LeavingWorker implements SmartLifecycle {
   }
   return done;
  }
+ /** Takes one order for one try. Only the answer that fits the action counts as done; any other result leaves the order open for the next try. */
  private void send(LeavingService.Work w){
   Optional<LeavingService.Order> o=leaving.claim(w);
   if(o.isEmpty())return;

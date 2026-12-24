@@ -20,6 +20,7 @@ const EXPIRY_WORDS:Record<string,[string,string]>={EXPIRED:["Expired","Périmé"
 const ABC_WORDS:Record<string,string>={A:"A (80%)",B:"B (15%)",C:"C (5%)"};
 const rowsOf=(v:unknown):ReportRow[]=>Array.isArray(v)?v as ReportRow[]:[];
 
+/** Stock reports in tabs. */
 export function StockReportTabs({lang}:{lang:Lang}){
  const fr=lang==="fr",t=(en:string,f:string)=>fr?f:en;
  const [tab,setTab]=useState<Tab>("stock");

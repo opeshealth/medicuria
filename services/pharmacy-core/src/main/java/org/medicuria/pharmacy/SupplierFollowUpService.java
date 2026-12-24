@@ -55,6 +55,7 @@ public class SupplierFollowUpService {
   });
  }
 
+ /** Another person approves or refuses a claim to the supplier. A refusal needs a reason. */
  public Reply decide(Actor a,UUID key,UUID id,DecideClaim b){
   a.require(Perm.STOCK_APPROVE);
   String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),3,400,"invalid_text").strip();

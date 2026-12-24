@@ -26,6 +26,7 @@ const FR:Record<string,string>={"Therapeutic diet order":"Prescription diététi
  "Date and ward":"Date et service","Prescribed diet":"Régime prescrit","Patient and tray matching":"Correspondance patient et plateau",Restrictions:"Restrictions",Time:"Heure","Staff and unserved tray":"Personnel et plateau non servi"};
 const STAFF_KEYS=/(By|Id)$/;
 
+/** The printed page of a diet order or a tray, read from the nutrition service only when it is opened. */
 export function NutritionPrintPreview({kind,id}:{kind:"orders"|"trays";id:string}){
  const {lang}=useNutrition();const t=TEXT[lang==="fr"?"fr":"en"];const staff=useStaffLabel();
  const [open,setOpen]=useState(false),[model,setModel]=useState<Model|null>(null),[failed,setFailed]=useState(false),[turn,setTurn]=useState(0);

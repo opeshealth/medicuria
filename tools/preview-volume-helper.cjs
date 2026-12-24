@@ -100,6 +100,7 @@ function verify(root, expected) {
   assert.deepEqual(actual.entries, expected.entries, 'Snapshot entry mismatch');
   return actual;
 }
+/** Copies a build into an empty place and verifies each file against the manifest. Neither folder may lie inside the other. */
 function copyVerified(source, destination, expected) {
   source = rootDirectory(source); destination = path.resolve(destination);
   const relation = path.relative(source, destination);

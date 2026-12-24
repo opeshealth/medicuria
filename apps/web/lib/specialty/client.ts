@@ -1,3 +1,7 @@
+/**
+ * Calls the specialty-care service (episodes, assessments, follow-ups, paid sessions) for its screens.
+ * The service decides the pathway steps and whether a session must be paid first; the screens show its answer.
+ */
 import {uuidV4} from "../uuid.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
@@ -33,6 +37,10 @@ export type CommandAttempt=Readonly<{key:string;route:string;body:string;session
 export function commandAttempt(route:string,body:unknown):CommandAttempt{
  return Object.freeze({key:uuidV4(),route,body:JSON.stringify(body),session:sessionMarker()});
 }
+/**
+ * One call of the specialty pages. A write must be the prepared attempt, unchanged and in the same session; an answer that arrives after
+ * a change of session is dropped.
+ */
 export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>;attempt?:CommandAttempt;signal?:AbortSignal}):Promise<Result<T>>{
  const readSession=sessionMarker();
  if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,error:"offline",status:0};

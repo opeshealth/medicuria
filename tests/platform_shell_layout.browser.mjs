@@ -1,3 +1,8 @@
+/**
+ * The page frame in a real browser at several widths and in both languages: one menu, no overlap, nothing offered to a visitor who is not
+ * signed in.
+ * Needs Chrome and a built web app (next build); it starts the server itself on a free port.
+ */
 import assert from "node:assert/strict";
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import {spawn} from "node:child_process";

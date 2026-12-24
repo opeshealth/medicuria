@@ -23,6 +23,7 @@ public final class NoteSigningPolicy {
  private final SigningAuthorityGate gate;
  private final Map<String,Set<String>> codes;
 
+ /** Refuses a code that is badly formed or belongs to an operation that signs nothing, so a mistake shows at start-up and not at the first signature. */
  public NoteSigningPolicy(SigningAuthorityGate gate,Map<String,Set<String>> acceptedPrivilegeCodesByOperation){
   this.gate=Objects.requireNonNull(gate);
   var copy=new HashMap<String,Set<String>>();

@@ -12,7 +12,11 @@ import org.medicuria.safety.IssuedServiceToken;
 import org.medicuria.safety.SafetyJson;
 import org.medicuria.security.*;
 
-/** Recipient transport. The M26 Spring resource server independently verifies the signature and grants. */
+/**
+ * The HTTPS side of the delivery to the nutrition service (M26). {@link AllergyDelivery} and {@link ContextDelivery} call it: it asks the consent
+ * service (M32) whether the data may leave, then sends it. It checks its own token before it sends; the receiving service checks signature and rights
+ * again. Tokens never go to the log.
+ */
 public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient, ContextDelivery.Recipient {
     private final AllergyDelivery.Scope scope;
     /** Either a stored token file or tokens this service asks from the issuer and renews itself. */
@@ -51,6 +55,10 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient, C
             (origin && !uri.getRawPath().isEmpty())) throw new IllegalArgumentException("invalid_https_authority");
         return uri;
     }
+    /**
+     * Builds the consent check from the settings. It refuses to start unless the addresses are those of this delivery and exactly one policy line names
+     * the allergy feed and this receiver.
+     */
     static ConsentEvidencePort consent(AllergyDelivery.Scope scope,Map<String,String> env) throws IOException {
         URI issuer=https(scope.issuer(),false);
         URI token=https(env.get("MEDICURIA_M32_TOKEN_ENDPOINT"),false);
@@ -69,6 +77,7 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient, C
         return new M32HttpConsentEvidencePort.Factory().create(env);
     }
 
+    /** Only a clear and still valid yes counts; every other answer keeps the data here. */
     public boolean permitted(UUID patient,Instant now) {
         // Only the existing hospital M32 adapter consumes this identity and release decision.
         TrustedAccessContext context=new TrustedAccessContext(scope.tenant(),scope.facility(),scope.writer(),
@@ -78,6 +87,7 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient, C
             decision.validUntil()!=null && decision.validUntil().isAfter(Instant.now())).isPresent();
     }
 
+    /** Checks the claims of the token here first, so that a wrong or expired token is never sent. */
     private String writer(Instant now) throws AllergyDelivery.Failure {
         try {
             String value=writerToken.current();
@@ -105,6 +115,10 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient, C
     @Override public void sendContext(UUID patient,UUID key,long version,Map<String,Object> context) throws AllergyDelivery.Failure {
         put(patient,"context","identityVersion",key,version,context);
     }
+    /**
+     * Sends one version. "Already applied" for the same key and version counts as delivered. A 401 throws the token away so that the next attempt reads
+     * a new one.
+     */
     private void put(UUID patient,String resource,String versionField,UUID key,long version,Map<String,Object> feed) throws AllergyDelivery.Failure {
         String credential=writer(Instant.now());
         URI endpoint=https(scope.origin(),true).resolve("/api/v1/nutrition/feed/patients/"+patient+"/"+resource);

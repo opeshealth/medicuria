@@ -3,7 +3,10 @@ package org.medicuria.scheduling;
 import java.sql.*;
 import java.util.UUID;
 
-/** Readback proof for a bounded appointment audit chain; independent tamper detection, not external attestation. */
+/**
+ * Readback proof for a bounded appointment audit chain; independent tamper detection, not external attestation.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentAuditIntegrityReader {
     private AppointmentAuditIntegrityReader() {}
     public static final String SQL = "SELECT a.appointment_revision,a.previous_digest,a.command_digest,a.actor_pseudonym,a.audit_digest,o.payload_digest "
@@ -14,6 +17,7 @@ public final class AppointmentAuditIntegrityReader {
         + "AND o.event_type='appointment.status_changed' "
         + "WHERE a.tenant_id=? AND a.facility_id=? AND a.appointment_id=? ORDER BY a.appointment_revision ASC";
     public record Result(long entries, String finalDigest) {}
+    /** Reads the whole audit chain of one appointment and recomputes it. Refuses a gap, a changed row or a missing outbox row. */
     public static Result verify(Connection c, AppointmentTenantContext scope, UUID appointmentId) throws SQLException {
         AppointmentWriteFence.require(c);
         if(scope==null||appointmentId==null)throw new SQLException("invalid audit scope");

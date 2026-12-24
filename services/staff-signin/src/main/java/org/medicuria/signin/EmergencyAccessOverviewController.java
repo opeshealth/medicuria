@@ -63,6 +63,7 @@ class EmergencyAccessOverviewController {
     return b.append('"').toString();
   }
 
+  /** Only the web server may ask. SQL state 42501 is the database refusing the viewer's own authority, so it is answered 403 and not 503. */
   @GetMapping("/internal/emergency-access-overview")
   ResponseEntity<String> overview(@RequestHeader(value = "Authorization", required = false) String auth,
       @RequestParam(value = "viewer_ref", required = false) String viewer, @RequestParam(value = "facility_id", required = false) String facility,
@@ -79,6 +80,7 @@ class EmergencyAccessOverviewController {
     }
   }
 
+  /** Sets cell and facility for the row rules before it reads. The database function decides whether this viewer may see the list. */
   Map<String, Object> read(UUID viewer, UUID facility, int limit) throws SQLException {
     try (Connection c = JdbcSource.open(url, user, password, 0)) {
       c.setReadOnly(true);

@@ -37,6 +37,7 @@ public class StockService {
  static final String QUARANTINE="QUARANTINE",SEALED_GOOD="SEALED_GOOD";
  static final Set<String> RETURN_CONDITIONS=Set.of(SEALED_GOOD,"DAMAGED","UNKNOWN");
  private List<String> quarantinePlaces(){return settingCodes(QUARANTINE_PLACES,List.of("QUARANTINE"));}
+ /** The hospital's list for one setting, or the shipped one while it has none. */
  private List<String> settingCodes(String key,List<String> otherwise){
   var found=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind=? AND config_key=? AND status='ACTIVE'",DispenseService.DISPENSING_KIND,key);
   return found.size()==1&&db.map(found.getFirst().get("body")).get("codes") instanceof List<?> l&&!l.isEmpty()?l.stream().map(String::valueOf).toList():otherwise;
@@ -89,6 +90,7 @@ public class StockService {
 
  /** Returns a batch to use: must be a different person from the one who quarantined it. The reason is kept on the batch and in the audit record. */
  public Reply releaseQuarantine(Actor a,UUID key,UUID batch){return releaseQuarantine(a,key,batch,null);}
+ /** Puts a batch back into use. Never by the person who quarantined it, and never a recalled batch. */
  public Reply releaseQuarantine(Actor a,UUID key,UUID batch,ReleaseQuarantine b){
   a.require(Perm.STOCK_APPROVE);
   String reason=b==null||b.reason()==null||b.reason().isBlank()?null:Domain.text(b.reason(),3,200,"invalid_text").strip();
@@ -104,6 +106,7 @@ public class StockService {
   });
  }
 
+ /** Recalls a batch at once, by one person: it can no longer be given. A recall is final. */
  public Reply recall(Actor a,UUID key,UUID batch,Hold b){
   a.require(Perm.STOCK_PROPOSE);Domain.text(b.reason(),3,200,"invalid_text");
   return db.command(a,key,"batch.recall",List.of(batch,b),()->{
@@ -116,6 +119,10 @@ public class StockService {
  }
  private String status(UUID batch){return (String)db.one("SELECT status FROM "+S+"batches WHERE batch_id=? FOR UPDATE",batch).get("status");}
 
+ /**
+  * Asks for a stock receipt, correction or return. The stock does not change before another person approves. A return in doubt cannot go back on the
+  * shelf.
+  */
  public Reply proposeMovement(Actor a,UUID key,NewMovement b){
   a.require(Perm.STOCK_PROPOSE);
   if(b.movementType()==null||!TYPES.contains(b.movementType()))throw new Violation("invalid_code");
@@ -154,6 +161,7 @@ public class StockService {
   });
  }
 
+ /** Another person approves or refuses; approval changes the stock and writes the ledger. A correction never takes stock that is reserved. */
  public Reply decideMovement(Actor a,UUID key,UUID id,Decide b){
   a.require(Perm.STOCK_APPROVE);
   return db.command(a,key,"movement.decide",List.of(id,b),()->{
@@ -230,6 +238,7 @@ public class StockService {
    return new Reply(201,m("transferId",id,"status","PROPOSED"));
   });
  }
+ /** Another person approves or refuses a move between two places. The batch and the free stock are checked again at this moment. */
  public Reply decideTransfer(Actor a,UUID key,UUID id,Decide b){
   a.require(Perm.STOCK_APPROVE);
   if(b.note()!=null&&b.note().length()>400)throw new Violation("invalid_text");
@@ -297,6 +306,7 @@ public class StockService {
    "ON u.cell_id=r.cell_id AND u.facility_id=r.facility_id AND u.product_code=r.product_code "+
    "WHERE r.status='ACTIVE' AND r.reorder_level IS NOT NULL AND coalesce(u.available,0)<=r.reorder_level ORDER BY coalesce(u.available,0),r.product_code",db.today()));
  }
+ /** One batch with its balances per location and its last 200 ledger entries. */
  public Map<String,Object> batch(Actor a,UUID id){
   a.require(Perm.READ);
   return db.scoped(a,()->{

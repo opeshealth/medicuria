@@ -95,6 +95,7 @@ public class Registers {
   return db.scoped(a,()->db.pageOf(db.rows("SELECT * FROM "+S+d.table()+" WHERE (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ? OFFSET ?",status,status,size,(long)page*size),page,size,
    db.jdbc.queryForObject("SELECT count(*) FROM "+S+d.table()+" WHERE (?::text IS NULL OR status=?)",Long.class,status,status)));
  }
+ /** One register entry with every step taken on it. */
  public Map<String,Object> history(Actor a,String register,UUID id){
   Def d=def(register);a.require(d.read()); // Perm.SURVEILLANCE_READ or Perm.COVERAGE_READ, by register
   return db.scoped(a,()->{
@@ -115,6 +116,7 @@ public class Registers {
   if(d.name().equals("contacts")&&((java.sql.Date)args.get(4)).before((java.sql.Date)args.get(3)))throw new Violation("invalid_field",List.of("followUntil"));
   return db.command(a,cmd,"REGISTER|"+d.name(),q,()->insert(a,cmd,d,cols,args,m()));
  }
+ /** Writes an entry with its first step and its audit row. Whether one person may verify it is stamped from the hospital's setting at this moment. */
  private Reply insert(Actor a,UUID cmd,Def d,List<String> cols,List<Object> args,Map<String,Object> details){
   boolean single=FacilitySettings.current(db).getOrDefault("register_single_person_verify",0L)==1L;
   UUID id=UUID.randomUUID();
@@ -148,6 +150,7 @@ public class Registers {
     List.of(patient,String.join(",",codes),db.encode(lines),currency,total,scheme,total-scheme,(int)percent,explained),m("services",codes.size()));
   });
  }
+ /** Records a service used. The price is taken from the approved tariff, never from the request. */
  private Reply createConsumption(Actor a,UUID cmd,Def d,Map<String,Object> v){
   UUID patient=(UUID)value(Field.patient(),v.get("patientRef"));
   String service=code(v.get("serviceCode") instanceof String s?s.strip():null,"serviceCode");

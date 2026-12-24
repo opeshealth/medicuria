@@ -75,6 +75,7 @@ const at=(d:DocData,v:unknown,part?:"date"|"time")=>s(v)?d.clock?.(v,part)||s(v)
 /** The state of a batch on paper: an active batch past its date is expired. */
 const batchState=(r:Row,today:string)=>{const days=daysUntil(r.expiryDate,today);return bilingual(s(r.status)==="ACTIVE"&&days!==null&&days<0?"EXPIRED":r.status);};
 
+/** The rows of each pharmacy paper, from the records that were read. */
 export function docTable(id:DocId,d:DocData):DocTable{
  switch(id){
   case "label":{

@@ -1,3 +1,8 @@
+/**
+ * Theatre screens: a retried command keeps its number, set-up kinds match the service, identity is confirmed, and an old answer never
+ * replaces the case on screen.
+ * Needs no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

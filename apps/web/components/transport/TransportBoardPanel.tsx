@@ -62,6 +62,7 @@ function kanbanBucket(status:unknown):typeof KANBAN_COLS[number]["id"]{
  }
  return "requested";
 }
+/** Loading, refused or failed, in words. An inactive shift has its own message. */
 function Gate({phase,failure,retry}:{phase:Phase;failure:{status?:number;code?:string}|null;retry:()=>void}){
  const {lang}=useT();const L=useLabels(L_K);
  if(phase==="loading")return <StateMessage kind="loading" message={L.loading} lang={lang}/>;
@@ -70,6 +71,7 @@ function Gate({phase,failure,retry}:{phase:Phase;failure:{status?:number;code?:s
  if(phase==="unavailable")return <StateMessage kind="error" message={L.unavailable} onRetry={retry} lang={lang}/>;
  return null;
 }
+/** Reads one address and keeps it fresh. A background refresh leaves the rows on screen. */
 function useRead<T>(path:string|null){
  const [phase,setPhase]=useState<Phase>("loading");
  const [data,setData]=useState<T|null>(null);
@@ -88,6 +90,7 @@ function useRead<T>(path:string|null){
  useAutoRefresh(()=>{setQuiet(true);setTick(n=>n+1);},path!==null&&phase==="ready");
  return {phase,data,failure,reload:useCallback(()=>{setQuiet(false);setTick(n=>n+1);},[])};
 }
+/** Active trips as columns by state or as a table. */
 function BoardView(){
  const {lang,t}=useT();const L=useLabels(L_K);const FRESH=useLabels(FRESH_K);
  const {phase,data,failure,reload}=useRead<Board>("board?limit=50");
@@ -151,6 +154,7 @@ function BoardView(){
   </>}
  </section>;
 }
+/** All events of one trip in order. */
 function TimelineView(){
  const {t}=useT();const L=useLabels(L_K);
  const [trip,setTrip]=useState<string|null>(null);

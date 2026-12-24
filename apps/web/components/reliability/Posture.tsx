@@ -13,6 +13,7 @@ type Alarm={id:string;condition:string;windowKey:string;outcome:string;incidentI
 type Pending={kind:"approve"|"retire"|"evaluate";policy?:Pol}|null;
 const posInt=(v:string)=>/^[0-9]{1,12}$/.test(v)&&Number(v)>0;
 
+/** The hospital's backup goals (how much data and how much time may be lost), their approval, and the alarms when they are not met. */
 function Body(){
  const {t,lang}=useRl();
  const [page,setPage]=useState(0);const [apage,setApage]=useState(0);

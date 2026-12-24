@@ -177,6 +177,7 @@ def ingest_npm_audit(path, exceptions=None, today=None):
     add("info", "vuln-coverage", "npm audit", f"ingested {len(v)} vulnerable packages from {path}")
 
 
+# Writes the dependency report and fails from the chosen severity on. An accepted exception counts only until its end date.
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="build/audit")

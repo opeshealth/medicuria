@@ -139,6 +139,7 @@ export interface TriageClinicalTransport {
 export class TriageTransportError extends Error{
  constructor(readonly category:'reauthenticate'|'denied'|'conflict'|'invalid'|'unavailable',readonly status:number){super(category);}
 }
+/** Client of the triage service. It never sends while offline, limits the size of each answer and refuses one that may be stored. */
 export function triageClient(origin:string,transport:TriageClinicalTransport){
  const url=new URL(origin);
  if((url.protocol!=='https:' && !(url.protocol==='http:'&&url.hostname==='127.0.0.1'))||url.username||url.password||url.search||url.hash||url.pathname!=='/')throw new Error('trusted clinical API origin required');

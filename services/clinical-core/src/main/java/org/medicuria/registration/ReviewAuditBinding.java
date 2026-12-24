@@ -3,9 +3,13 @@ import java.util.UUID;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
-/** P05-B0019. Domain-separated audit reference; not a substitute for an immutable persisted audit record. */
+/**
+ * P05-B0019. Domain-separated audit reference; not a substitute for an immutable persisted audit record.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class ReviewAuditBinding {
  private ReviewAuditBinding(){}
+ /** One digest over everything the decision is about. The version text at the start keeps it apart from every other digest. */
  public static String digest(UUID tenant,UUID facility,UUID reviewId,UUID reviewer,UUID commandId,
   UUID candidate, long candidateRevision, String eventKind){
   if(tenant==null||facility==null||reviewId==null||reviewer==null||commandId==null||candidate==null

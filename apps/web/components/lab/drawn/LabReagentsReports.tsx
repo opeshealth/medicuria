@@ -75,6 +75,7 @@ export function Reagents({t}:{t:LabPageText}){
  const picked=lots.find(l=>lotKey===l.itemId+"|"+l.lot+"|"+l.bin);
  const open=(kind:FormKind,key="")=>{setForm(kind);setLotKey(key);setErr("");setDone(false);setCounted("");setReason("");setWitness("");};
  const fail=(e:unknown)=>setErr(noAnswer(e)?t.rgNoReply:t.rgErrOps);
+ /** Records a counted quantity for one lot and place in the stock service. The same count keeps its id while no answer came. */
  const submitCount=async()=>{
   if(!picked||!/^\d+$/.test(counted.trim())){setErr(t.rgCounted);return;}
   setBusy(true);setErr("");
@@ -85,6 +86,7 @@ export function Reagents({t}:{t:LabPageText}){
    setDone(true);setForm(null);stock.reload();
   }catch(e){if(!noAnswer(e))cmds.done("count",intent);fail(e);}finally{setBusy(false);}
  };
+ /** Adds a received lot, with its number, expiry date and supplier reference. */
  const submitReceive=async()=>{
   if(!itemId||!lotNumber.trim()){setErr(t.rgLotNumber);return;}
   setBusy(true);setErr("");
@@ -93,6 +95,7 @@ export function Reagents({t}:{t:LabPageText}){
    setDone(true);setForm(null);stock.reload();
   }catch(e){fail(e);}finally{setBusy(false);}
  };
+ /** Discards a lot: a reason and a witness are required, and the stock service receives a zero count and a write-off made from it. */
  const submitDiscard=async()=>{
   if(!picked||!reason.trim()||!witness.trim()){setErr(t.rgReason+" · "+t.rgWitness);return;}
   setBusy(true);setErr("");
@@ -124,6 +127,7 @@ export function Reagents({t}:{t:LabPageText}){
   else if(!units.length)setRqErr(t.rgNoUnit);
   if(!item&&!requestItems.length)getCatalogue().then(list=>setExtra(list.map(x=>({id:x.stockItemId,title:x.title}))),e=>setRqErr(refusal(e)));
  };
+ /** Asks the stock office for reagents in a unit the item really has. */
  const submitRequest=async()=>{
   const quantity=Number(rq.quantity);
   if(!rq.item||!Number.isInteger(quantity)||quantity<1){setRqErr(t.rgRequestNeed);return;}

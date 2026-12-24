@@ -26,6 +26,7 @@ export function policy(method:"GET"|"POST",route:string){
    route==="create"||reconciliation.test(route)||route===evidenceList||evidenceAction.test(route)||evidenceSettingWrite.test(route)||action.test(route)||writes.test(route);
 }
 const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links",escalations:"/escalations",link:"/links",escalate:"/escalations",notices:"/notices",notice:"/notices"};
+/** The address of a referral route in the referral service, or null for a route it does not know. */
 export function upstreamRoute(route:string){
  const base="/api/v1/referrals";
  if(route==="list"||route==="create")return base;
@@ -56,6 +57,7 @@ export function upstreamRoute(route:string){
 }
 // patient: one patient's referrals, for the page read only.
 const ALLOWED_GET=new Set(["limit","status","after","patient"]);
+/** The question a browser may send with a referral route, or null to refuse it. A command carries none. */
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:string){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  if(route===evidenceSettings)return search.size===0?new URLSearchParams():null;

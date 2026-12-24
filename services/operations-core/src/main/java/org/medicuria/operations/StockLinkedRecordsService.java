@@ -21,6 +21,7 @@ public class StockLinkedRecordsService {
  private final JdbcTemplate jdbc;
  public StockLinkedRecordsService(OperationsStore store,JdbcTemplate jdbc){this.store=Objects.requireNonNull(store);this.jdbc=Objects.requireNonNull(jdbc);}
 
+ /** The records linked to one stock or buying record. Needs m22:read; without m21:read the buying part is left out and "buyingHidden" says so. */
  public Map<String,Object> linked(OperationWorkflow.Actor a,String kind,String ref){
   a.require("m22:read");
   String k=kind==null?"":kind.trim().toUpperCase(Locale.ROOT);

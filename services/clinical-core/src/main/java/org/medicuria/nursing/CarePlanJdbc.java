@@ -37,6 +37,7 @@ public final class CarePlanJdbc {
  private static void only(Map<?,?> m,Set<String> keys){if(!keys.containsAll(m.keySet().stream().map(String::valueOf).toList()))throw new Refused("invalid_content");}
  private static String date(Object o){String s=str(o,10,true);if(!NursingDb.DATE.matcher(s).matches())throw new Refused("invalid_content");try{java.time.LocalDate.parse(s);}catch(RuntimeException e){throw new Refused("invalid_content");}return s;}
  private static List<?> list(Object o,int max){if(o==null)return List.of();if(!(o instanceof List<?> l)||l.size()>max)throw new Refused("invalid_content");return l;}
+ /** Checks the content of a plan and returns a clean copy. Unknown fields are refused. An activity's responsible person and a problem's diagnosis are ids; codes are references only. */
  @SuppressWarnings("unchecked") public static Map<String,Object> validate(Object raw){
   if(!(raw instanceof Map<?,?> in))throw new Refused("invalid_content");
   only(in,Set.of("title","category","addresses","goals","activities","reviewDate"));
@@ -338,6 +339,7 @@ public final class CarePlanJdbc {
   });
  }
 
+ /** The plans of one stay, oldest first, without their content. Needs nursing_plan:read. */
  public List<Map<String,Object>> forEncounter(TrustedAccessContext a,UUID encounter){
   NursingDb.need(a,"nursing_plan:read");
   return NursingDb.tx(connections,c->{

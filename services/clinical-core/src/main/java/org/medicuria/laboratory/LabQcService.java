@@ -48,6 +48,10 @@ public final class LabQcService {
   return s;
  }
 
+ /**
+  * Stores one control run. Needs lab:result_enter. With value, target and tolerance the outcome is worked out here, and a different outcome from the
+  * caller is refused.
+  */
  public Result record(TrustedAccessContext a, UUID command, Run run, Instant now) {
   String ref = k.guard(a, "lab:result_enter");
   if (run == null || run.analyzerCode() == null || !CODE.matcher(run.analyzerCode()).matches()

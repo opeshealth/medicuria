@@ -29,6 +29,10 @@ export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
+/**
+ * Whether a browser may call this ward route with this method. Unknown routes are refused. The person's rights are checked by
+ * clinical-core.
+ */
 export function policy(method:"GET"|"POST",route:string){
  // V660 ward list settings (m04.wards.leftListDays): read with bed:read, changed by an administrator (clinical:workflow_rules) on the server.
  if(route==="ward-list-settings")return true;
@@ -69,6 +73,7 @@ export function policy(method:"GET"|"POST",route:string){
  // Deaths register (V518 GET, drawn 10-emergency "Deaths register"): read only; clinical-core lists only patients in the reader's care scope.
  return method==="GET"?route==="occupancy"||route==="death-confirmations"||route===GET_MY_ASSIGNMENTS||NURSE_ASSIGNMENTS.test(route)||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_CHART.test(route)||GET_WORKLIST_STAYS.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||route==="death-confirmations"||POST_ID.test(route)||NURSE_ASSIGNMENTS.test(route)||NURSE_ASSIGNMENT_END.test(route);
 }
+/** The clinical-core address of an allowed ward route, or null. A new route is added here and in policy(). */
 export function upstreamRoute(route:string){
  const base="/api/v1/clinical";
  if(route==="occupancy")return base+"/wards/occupancy";

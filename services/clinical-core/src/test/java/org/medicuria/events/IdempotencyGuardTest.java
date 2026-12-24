@@ -2,6 +2,10 @@ package org.medicuria.events;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+/**
+ * A repeated command is recognised, the same key with another body is a conflict, and a stored receipt is never
+ * rewritten. Plain program with a main method; needs no database.
+ */
 public class IdempotencyGuardTest {
  static int n;static void ok(boolean b,String m){if(!b)throw new AssertionError(m);n++;}
  public static void main(String[] args) throws Exception {

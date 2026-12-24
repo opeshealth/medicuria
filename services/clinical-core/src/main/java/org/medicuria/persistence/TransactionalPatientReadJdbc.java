@@ -15,6 +15,10 @@ public final class TransactionalPatientReadJdbc {
  static final String SQL="SELECT tenant_id, home_facility_id AS facility_id, patient_id, lower(identity_status) AS identity_status, revision FROM patient_master_index WHERE tenant_id = ? AND home_facility_id = ? AND patient_id = ?";
  private final Connections pool;private final ApprovedPolicy policy;
  public TransactionalPatientReadJdbc(Connections pool,ApprovedPolicy policy){this.pool=Objects.requireNonNull(pool);this.policy=Objects.requireNonNull(policy);}
+ /**
+  * Reads one patient and writes the audit entry in the same transaction. Nothing is returned unless the entry was saved.
+  * NOT_DISCLOSED covers both "no right" and "no such patient", so the answer does not reveal which.
+  */
  public Result read(TrustedAccessContext caller,UUID patientId,UUID correlationId,Instant now){
   if(caller==null||patientId==null||correlationId==null||now==null
     ||!PatientScopePolicy.canReadPatient(caller,caller.tenantId(),caller.facilityId(),patientId))return new Result(Status.NOT_DISCLOSED,null);

@@ -23,6 +23,7 @@ public final class M14OperativeSummaryService {
   return jdbc.queryForList("SELECT summary_version,language,amendment,body_text,content_digest,prepared_by,prepared_at FROM medicuria_operations.m14_operative_summaries "+
    "WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY summary_version",a.cell(),a.facility(),id);
  }
+ /** The current summary, its signatures and what the viewer may do with it. Needs m14:read. */
  public Map<String,Object> read(Actor a,UUID id){
   a.require("m14:read");
   return store.scoped(a,()->{
@@ -75,6 +76,7 @@ public final class M14OperativeSummaryService {
    b.append("- ").append(String.join(" | ",parts)).append('\n');
   }
  }
+ /** The text of one version, in French or English, built only from recorded rows. Refused while the outcome is not recorded. */
  private String text(Actor a,UUID id,long version,boolean fr,List<String> amendments){
   Object[] k={a.cell(),a.facility(),id};String w=" WHERE cell_id=? AND facility_id=? AND case_id=? ";
   var c=theatre.lockCase(a,id,false);
@@ -101,6 +103,10 @@ public final class M14OperativeSummaryService {
   for(int i=0;i<amendments.size();i++)b.append('\n').append(fr?"Modification, version ":"Amendment, version ").append(i+2).append('\n').append(amendments.get(i)).append('\n');
   return b.toString();
  }
+ /**
+  * Signs the current version. Needs m14:sign and the responsible surgeon of the case. Refuses an older version and a text whose digest differs
+  * from what the surgeon read. A repeated command returns the same signature.
+  */
  public Map<String,Object> sign(Actor a,UUID id,SignRequest req){
   a.require("m14:sign");
   if(req==null||req.commandId()==null||req.summaryVersion()<1||req.contentDigest()==null||!req.contentDigest().matches("[a-f0-9]{64}")||req.attestation()==null)throw new WorkflowViolation("invalid_signing_request");

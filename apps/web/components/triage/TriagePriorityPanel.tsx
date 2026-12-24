@@ -29,6 +29,7 @@ const TEXT={
 } as const;
 const get=(url:string)=>fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
 
+/** Cases whose priority a clinician must still set. It is shown only to people who may do so. */
 export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";refreshKey:number;onChanged?:()=>void}){
  const t=TEXT[lang];
  const [labels,setLabels]=useState<Label[]|null|undefined>(undefined);

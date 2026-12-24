@@ -1,3 +1,8 @@
+/**
+ * The Medicuria mark, logo and hospital seal: flat, transparent, safe with any hospital name, and the published files equal what the
+ * generator draws.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";

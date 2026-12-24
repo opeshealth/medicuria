@@ -168,6 +168,7 @@ public final class LabOrderService {
  }
 
  public Result cancel(TrustedAccessContext a, UUID command, UUID orderId, String reasonCode, Instant now) { return cancel(a, command, orderId, reasonCode, null, now); }
+ /** Cancels an order. Needs lab:order. Refused once a sample was collected. */
  public Result cancel(TrustedAccessContext a, UUID command, UUID orderId, String reasonCode, Integer expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:order");
   if (reasonCode == null || !REASON.matcher(reasonCode).matches()) throw new Refused("invalid_reason");
@@ -319,6 +320,7 @@ public final class LabOrderService {
  private static boolean mayReceiveOwn(Connection c, TrustedAccessContext a) throws SQLException { return facilityWide(a) && LabSettingsService.samePersonMayReceive(c); }
 
  public Result receive(TrustedAccessContext a, UUID command, UUID specimenId, String labelReadback, boolean conditionAcceptable, Instant now) { return receive(a, command, specimenId, labelReadback, conditionAcceptable, null, now); }
+ /** The laboratory accepts a collected sample after reading its label back. Needs lab:specimen. */
  public Result receive(TrustedAccessContext a, UUID command, UUID specimenId, String labelReadback, boolean conditionAcceptable, Integer expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:specimen");
   if (labelReadback == null || !ACCESSION.matcher(labelReadback).matches()) throw new Refused("invalid_receipt");
@@ -405,6 +407,7 @@ public final class LabOrderService {
    "FROM lab_orders WHERE tenant_id=? AND facility_id=? AND order_id=?", r -> true, a.tenantId(), a.facilityId(), orderId);
  }
 
+ /** Under the lock of the order. It walks through every step on the way to the new status, because each step has its own event. */
  static void recompute(Connection c, LabKernel k, TrustedAccessContext a, UUID orderId, UUID correlation, Instant now) throws SQLException {
   lockPanel(c, a, orderId);
   Object[] o = one(c, "SELECT status, version FROM lab_orders WHERE order_id = ?", r -> new Object[]{r.getString(1), r.getInt(2)}, orderId);
@@ -432,6 +435,7 @@ public final class LabOrderService {
   for (int i = path.indexOf(cur); i >= 0 && i + 1 < path.indexOf(target); i++) { version = step(c, k, a, orderId, cur, path.get(i + 1), version, correlation); cur = path.get(i + 1); }
   step(c, k, a, orderId, cur, target, version, correlation);
  }
+ /** One step of the status. It fails when another transaction was faster. */
  private static int step(Connection c, LabKernel k, TrustedAccessContext a, UUID orderId, String from, String to, int version, UUID correlation) throws SQLException {
   if (exec(c, "UPDATE lab_orders SET status=?, version=version+1 WHERE order_id=? AND status=?", to, orderId, from) != 1) throw new Refused("order_state");
   String event = switch (to) {
@@ -575,6 +579,7 @@ public final class LabOrderService {
   }
  }
 
+ /** One order with its tests, samples and results. Needs lab:read, and the caller ordered it or has the patient in scope; otherwise "not found". */
  public Map<String, Object> orderDetail(TrustedAccessContext a, UUID orderId) {
   k.guard(a, "lab:read");
   return k.tx(c -> {

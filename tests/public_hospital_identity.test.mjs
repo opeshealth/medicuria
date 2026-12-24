@@ -1,3 +1,7 @@
+/**
+ * The public name and address of the hospital: only letterhead fields leave the server, and nothing of the visitor is passed on.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

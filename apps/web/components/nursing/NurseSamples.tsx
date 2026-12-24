@@ -102,6 +102,7 @@ export function collectBody(f:{idc:boolean;lbl:boolean;readback:string;container
   ...(Number.isSafeInteger(specimen.version)?{expectedVersion:specimen.version as number}:{})}};
 }
 
+/** Samples waiting to be collected. Collecting needs the identity check and the label; a repeat after a lost reply sends the same command. */
 export function NurseSamples(){
  const profile=useFacilityProfile();
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t:T=SAMPLES_TEXT[L];

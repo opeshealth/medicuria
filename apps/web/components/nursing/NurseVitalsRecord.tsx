@@ -100,6 +100,10 @@ export {newsReadings};
 let flash="";
 export function takeVitalsFlash(){const m=flash;flash="";return m;}
 
+/**
+ * Saves one set of readings for a stay, one command per step. After a lost answer the same commands are sent again; after a refusal the refused ones
+ * and those behind it get new ids.
+ */
 export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patientId:string;encounterId:string;where?:string;/** readings: the saved values in one line, for the drawn "Done" row of the list. */onClose:(message:string,readings?:string)=>void}){
  useFacilityProfile();
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t:T=VITALS_RECORD_TEXT[L];

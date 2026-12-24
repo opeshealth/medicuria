@@ -1,4 +1,6 @@
 "use client";
+/** Shared controls of the staff screens, such as status tabs with counts, exported through kit/index.ts. Presentation and keyboard behaviour: the page
+ * that uses a control owns its data. */
 import {useCallback,useContext,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
 import {AlertTriangle,Check,CheckCircle2,ShieldAlert,User,X,type LucideIcon} from "lucide-react";
 import styles from "./kit.module.css";

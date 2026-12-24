@@ -77,6 +77,7 @@ import org.medicuria.security.TrustedAccessContext;
    if(raw.length>8194)throw unavailable();
    return new String(raw,StandardCharsets.US_ASCII).strip();
   }
+  /** A token that names this service, this cell, this facility and exactly the expected rights. A token with more rights than needed is refused too. */
   private String token(UUID facility,long now)throws IOException{
    String token=issued==null?stored(facility):issued.forFacility(facility);
    var claims=ContentJson.object(ContentJson.parse(OidcCompactEnvelope.parse(token).orElseThrow(Https::unavailable).payload()));
@@ -101,6 +102,7 @@ import org.medicuria.security.TrustedAccessContext;
    return send(actor,path,ContentJson.canonical(body),Set.of(200,201,202,400,409,422),java.util.Objects.requireNonNull(idempotencyKey));
   }
   private Reply send(TrustedAccessContext actor,String path,String body,Set<Integer> answers){return send(actor,path,body,answers,null);}
+  /** Sends one call. Only the listed answers are returned; anything else is a refusal. */
   private Reply send(TrustedAccessContext actor,String path,String body,Set<Integer> answers,UUID idempotencyKey){
    // Clinical admission already bound the tenant to this cell.
    if(actor==null||!tenant.equals(actor.tenantId())||!path.startsWith("/api/v1/"))throw unavailable();

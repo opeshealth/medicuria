@@ -1,4 +1,5 @@
 "use client";
+/** Shared parts of the offline screens (M38): frame, states, badges, pages and rights. Refused, failed and empty are three different messages. */
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -106,6 +107,7 @@ const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warni
 export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
  return <KitBadge tone={KIT_TONE[tone]}>{children}</KitBadge>;
 }
+/** Colour of a state. An unknown state gets the neutral colour and is never shown as good. */
 export function toneFor(status:string|null|undefined):Tone{
  switch(status){
   case "OK":case "SUCCEEDED":case "READY":case "APPROVED":case "VERIFIED":case "APPLIED":case "RESOLVED":case "ACTIVE":case "COMPLETED":return "ok";
@@ -150,6 +152,7 @@ export function Field({label,hint,children,wide,id}:{label:string;hint?:string;c
   <label htmlFor={id}>{label}</label>{children}{hint&&<span className={styles.hint} id={id+"-hint"}>{hint}</span>}
  </div>;
 }
+/** Total and page number, with previous and next. */
 export function Pager({page,size,total,onPage}:{page:number;size:number;total:number;onPage:(p:number)=>void}){
  const {t}=useOf();
  const pages=Math.max(1,Math.ceil(total/size));

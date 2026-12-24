@@ -1,7 +1,10 @@
 package org.medicuria.security;
 import java.time.Instant;import java.util.*;
-/** P03-B0007: verified purpose/operation evidence and auditable decision obligation.
- * Evidence must be sourced from an approved server-side grant provider, not a browser claim. */
+/**
+ * P03-B0007: verified purpose/operation evidence and auditable decision obligation.
+ * Evidence must be sourced from an approved server-side grant provider, not a browser claim.
+ * Reference code: nothing in the running service calls it. Sign-in runs through TrustedSessionAdmission.
+ */
 public final class PurposeOfUseDecision {
  private PurposeOfUseDecision(){}
  public record Evidence(UUID tenant,UUID actor,UUID patient,String purpose,Set<String> operations,
@@ -9,6 +12,7 @@ public final class PurposeOfUseDecision {
   public Evidence {Objects.requireNonNull(operations);operations=Set.copyOf(operations);}
  }
  public record Decision(boolean allowed,boolean auditRequired,String reason){}
+ /** Allows an operation only for the purpose its evidence was given for, for at most 15 minutes, and always with an audit duty. */
  public static Decision evaluate(TrustedAccessContext caller,UUID patient,String purpose,String operation,Evidence evidence,Instant now){
   var denied=new Decision(false,true,"NOT_AUTHORIZED");
   if(caller==null||patient==null||purpose==null||operation==null||evidence==null||now==null)return denied;

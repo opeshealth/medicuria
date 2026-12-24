@@ -29,6 +29,7 @@ function Body(){
  const cells=useLoad<Page<Cell>>(s=>call("GET","cells",{query:{state,page,size:15},signal:s}),[state,page]);
  const cell=cells.data?.items.find(c=>c.id===sel);
  const why=!cell?t("disabled.select"):!to?t("disabled.input"):reason.trim().length<5?t("disabled.input"):null;
+ /** Moves the installation to another state with a reason; the version read is sent, so a state changed meanwhile is refused. */
  const apply=async()=>{
   if(!cell)return;setBusy(true);setFail(null);setMsg(null);
   const r=await call("POST",`cells/${cell.id}/transition`,{body:{expectedVersion:cell.version,to,reason:reason.trim()}});

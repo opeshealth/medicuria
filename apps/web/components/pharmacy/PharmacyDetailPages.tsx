@@ -360,6 +360,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
 
 // ---------------- Drug detail ----------------
 type Entry=Row&{id?:string;productCode?:string;productDisplayEn?:string;productDisplayFr?:string;formulation?:string;status?:string;versionNo?:number};
+/** One medicine: formulary entry, stock by batch, movements and doses given. */
 export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{medicine:string;/** May register batches and record movements; the service decides again. */records?:boolean;lang:Lang;get:PharmacyGet;stateWord:(status:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang];const profile=useFacilityProfile();
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);

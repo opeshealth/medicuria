@@ -63,6 +63,10 @@ export function parseNoteCommand(v){
  }
  return Object.freeze({commandId:v.commandId.toLowerCase(),expectedRevision:v.expectedRevision,operation:v.operation,inputs:Object.freeze(out)});
 }
+/**
+ * Sends one note command (write, sign, correct) to clinical-core. Needs note.write and the command's own right. A 409 means that the note
+ * changed or the step is not allowed now, and the author must see it.
+ */
 export async function writeNoteCommand(request,patientId,encounterId,options={}){
  if(!validUuid(patientId)||!validUuid(encounterId))return reject(400,"invalid_request");
  const env=options.env??process.env;

@@ -32,6 +32,18 @@ export function intentIds(make:()=>string=()=>uuidV4()){
 }
 
 /**
+ * One whole command per user intent, for a body that holds a time (or another value) taken at the press. A retry must repeat the same body with the
+ * same id, or the service refuses it as another command. `of` makes the body once and gives it back until a definite answer settles it.
+ */
+export function keptCommands(){
+ const kept=new Map<string,object>();
+ return {
+  of<T extends object>(intent:string,make:()=>T):T{let v=kept.get(intent) as T|undefined;if(!v){v=make();kept.set(intent,v);}return v;},
+  settle(intent:string,status:number):void{if(status>0&&status<500&&status!==401)kept.delete(intent);},
+ };
+}
+
+/**
  * Per-intent keys for module clients whose caller passes no key (audit SY-12/SY-13). The same method, address and body is one intent:
  * a retry after a lost or 5xx answer sends the same key, and a definite answer settles it, so a later identical request is a new intent.
  */

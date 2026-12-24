@@ -78,6 +78,7 @@ public final class NursingHandoverDrafts {
   return write(a,command,expectedRevision,null,now);
  }
 
+ /** Saves the caller's draft, or empties it when content is null. Refuses a revision the window did not see. */
  private Saved write(TrustedAccessContext a,UUID command,long expected,Map<String,Object> content,Instant now){
   String json=content==null?null:NursingJson.canonical(content),digest=NursingJson.sha256(json==null?"cleared":json);
   return NursingDb.inTx(connections,c->{

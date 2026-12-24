@@ -1,3 +1,8 @@
+/**
+ * Clocking in with the gate and badge codes, in a real browser with invented answers: a lost answer or a slow gate never records a person
+ * twice or as the wrong person.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {createRequire} from "node:module";

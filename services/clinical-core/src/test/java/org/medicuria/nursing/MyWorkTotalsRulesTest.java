@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
+/**
+ * The totals of a nurse's own work: valid period and time zone, and every figure limited to the caller. Needs no
+ * database.
+ */
 class MyWorkTotalsRulesTest {
  private static final Instant T0=Instant.parse("2026-12-01T00:00:00Z");
 

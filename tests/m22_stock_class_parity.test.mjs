@@ -1,3 +1,7 @@
+/**
+ * The kinds of goods the store may hold are the same in the web app and the service, with the same refusals in both languages.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

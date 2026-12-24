@@ -30,6 +30,7 @@ export function StaffBadge({id,number,name,active,lang}:{id:string;number:string
  const [busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[message,setMessage]=useState("");
  const [image,setImage]=useState(""),frame=useRef<HTMLIFrameElement|null>(null);
  useEffect(()=>()=>{frame.current?.remove();},[]);
+ /** Starts one badge action (issue or revoke) with its own key; the person still confirms it. */
  function prepare(action:Action){setCommand({action,key:newKey()});setUncertain(false);setMessage("");}
  async function apply(){
   if(!command||lock.current)return;

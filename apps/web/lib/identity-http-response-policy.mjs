@@ -51,6 +51,7 @@ const PRIVACY=[
  ["x-content-type-options",value=>value==="nosniff"],
  ["content-security-policy",value=>value?.includes("default-src 'none'")]
 ];
+/** Last check before a sign-in answer leaves the server: status, redirect and cookies must be one of the known combinations, or it throws. */
 export function assertSafeStaffAuthResponse(response,{operation,issuer}={}){
  if(!(response instanceof Response)||!["start","callback","logout"].includes(operation)||
     response.body!==null||response.headers.has("access-control-allow-origin")||

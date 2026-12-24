@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
 
+/** Common passwords and the person's own staff ID are refused, with the reason in English and French. Needs no database. */
 class CommonPasswordsTest {
   private static final String ID = StaffId.format("PPH", 127);
   private static boolean refused(String s) { return CommonPasswords.refuses(s.toCharArray(), ID); }

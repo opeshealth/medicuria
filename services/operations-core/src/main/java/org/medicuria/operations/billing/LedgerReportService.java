@@ -218,6 +218,7 @@ public class LedgerReportService {
    String code=lb.code("accountCode");
    Long d=lb.optMinor("debitMinor"),cr=lb.optMinor("creditMinor");
    long dv=d==null?0:d,cv=cr==null?0:cr;
+   // Exactly one side: a line with both or neither is refused.
    if((dv>0)==(cv>0))throw BillingException.bad("invalid_line_amount");
    String ll=lb.optText("label",240);
    lines.add(new Line(code,dv,cv));labels.add(ll==null?"":ll);codes.add(code);
@@ -234,6 +235,7 @@ public class LedgerReportService {
    assertPeriodOpen(a,valueDate);
    Long sys=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_system_accounts WHERE cell_id=? AND facility_id=? AND status='ACTIVE' AND account_code=ANY(?::text[])",
     Long.class,a.cell(),a.facility(),arr(codes));
+   // Accounts the billing service posts to itself must keep agreeing with bills and payments, so nobody writes on them by hand.
    if(sys!=null&&sys>0)throw BillingException.conflict("system_account_not_postable");
    UUID source=UUID.randomUUID();
    UUID journal=core.post(a,"MANUAL_JOURNAL","MANUAL_JOURNAL",source,cur,null,lines);
@@ -311,6 +313,7 @@ public class LedgerReportService {
     a.cell(),a.facility())));
  }
 
+ /** Last day of a period label: a month (YYYY-MM) or one day (YYYY-MM-DD). Any other label is refused. */
  private static LocalDate periodEnd(String label){
   try{
    if(label.matches("[0-9]{4}-[0-9]{2}"))return YearMonth.parse(label).atEndOfMonth();
@@ -406,6 +409,7 @@ public class LedgerReportService {
  }
 
  // ------------------------------------------------------------------ locked months (V514)
+ /** Refuses a posting dated in a locked month. Call inside the command, before anything is written. */
  private void assertPeriodOpen(OperationWorkflow.Actor a,LocalDate day){
   String period=String.format("%04d-%02d",day.getYear(),day.getMonthValue());
   Long n=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_ledger_periods WHERE cell_id=? AND facility_id=? AND period=?",Long.class,a.cell(),a.facility(),period);

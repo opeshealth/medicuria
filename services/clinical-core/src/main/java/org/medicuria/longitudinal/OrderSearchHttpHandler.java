@@ -74,6 +74,7 @@ public final class OrderSearchHttpHandler {
   return b.append('"').toString();
  }
 
+ /** The order of the checks matters: address, method, headers, query, sign-in, right, then the reads. */
  public void handle(ClinicalExchange x)throws IOException{
   if(DoctorDeskHttpHandler.handles(x.getRequestURI().getRawPath())){desk.handle(x);return;}
   UUID rid=UUID.randomUUID();

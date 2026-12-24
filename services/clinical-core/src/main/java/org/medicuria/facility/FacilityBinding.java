@@ -2,7 +2,10 @@ package org.medicuria.facility;
 
 import java.util.UUID;
 
-/** Authoritative relationship snapshot only; never construct from caller-controlled tenant headers. */
+/**
+ * Which cell and tenant a hospital belongs to, its status and revision. Built only from the server's own records: a tenant or facility named in a
+ * request header must never end up here.
+ */
 public record FacilityBinding(UUID cellId, UUID tenantId, UUID facilityId, String status, long revision) {
     public FacilityBinding {
         if (cellId == null || tenantId == null || facilityId == null || revision < 1

@@ -1,21 +1,28 @@
 # Specialty clinical packages
 
-**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. No contract file. Dialysis, eye and mental health packages wait for clinical approval. All modules: [module table](README.md).
+**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Gives specialty clinics (maternity, paediatrics and others) their own workspaces, records and follow-up, using the shared orders of the other modules.
+Gives specialty clinics their own workspaces, records and follow-up, using the shared orders of the other modules.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Specialist doctor.
-- The department-head tick adds this module's approval powers for: Specialist doctor.
-- Users named in the source architecture: Specialty clinician; specialty nurse.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Doctors and specialist doctors.
+- Jobs with its pages in their menu: Doctor, Specialist doctor.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Eight clinics are installed: obstetrics and gynaecology, paediatrics and neonatology, cardiology, dentistry, dermatology, endocrinology and chronic disease, oncology, and rehabilitation.
+- The specialist enrols the patient, assesses, plans sessions and reviews.
+- Tests, scans and medicines are ordered in the normal modules. They are never copied here.
+- A session is planned, started or cancelled. A finished session is sent to billing once. Payment before a session is off by default (`specialty_sessions_wait_for_payment`).
+- A restricted specialty needs its own right. By default this is psychiatry (`m17.specialty.restrictedPackages`).
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -48,43 +55,32 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Rehabilitation treatment record | `/workforce/specialties/rehabilitation-treatment-record` | session plan, intervention, assistance, tolerance and therapist | Submit reviewed specialty record |
 | Rehabilitation follow-up | `/workforce/specialties/rehabilitation-follow-up` | functional change, goals, aids, home plan and discharge readiness | Record specialty follow-up |
 
-## Main workflows
-
-- Life cycle: registered → assessed → treatment/follow-up → closed; specialty-specific protocols and records.
-- Use specialty workspace to enrol, assess, document treatment and review; shared orders remain owned by prescribing, laboratory and imaging modules.
-- In go-live scope (owner, 9 December). The eight packages in scope are obstetrics and gynaecology, paediatrics and neonatology, cardiology, dentistry, dermatology, endocrinology and chronic disease, oncology, and rehabilitation.
-- Twelve further packages proposed in the specialty framework of 5 December are a backlog: they stay inactive until approved.
-- Orders placed from a specialty screen stay owned by prescribing, laboratory and imaging.
+Other pages in the menus: Obstetrics and gynaecology, Paediatrics and neonatology, Cardiology, Dentistry, Dermatology, Chronic disease and endocrinology, Oncology, Rehabilitation.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (2 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+2 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m17.packagesAndPathways` | Specialty packages, pathways and closure reasons | none (entered by the hospital) | Yes |
-| `m17.specialty.restrictedPackages` | Specialties kept apart (confidential) | `PSYCHIATRY` | No |
+| `m17.packagesAndPathways` | Specialty packages, pathways and closure reasons | none (the hospital enters it) | on a page |
+| `m17.specialty.restrictedPackages` | Specialties kept apart (confidential) | `PSYCHIATRY` | at installation |
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+How settings work: [configuration](../04-configuration.md).
 
-## Safety
+## Connections
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
+- Service: specialty-core. Contract: 1 file, 4 operations.
+- Orders belong to prescribing (M08), laboratory (M11) and imaging (M12).
+- Sessions are charged by billing (M19).
 
-## Current state
+## Not built or not proven
 
-- Service: specialty-core. No contract file.
-- Acceptance: 0 of 109 items in `registers/acceptance/modules/specialty-clinical-packages.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- No approved specialty clinical definitions, so the module stays off in production.
-- No OpenAPI contract.
-
-## Open decisions for the owner
-
-- Which of the twelve proposed packages, if any, enter scope.
+- No clinical definition of the eight clinics is clinically approved.
+- Twelve more packages (for example dialysis, eye and mental health) are proposals. They are not active.
+- Only planned sessions have a contract. The rest of the service has none.
+- Working offline is not proven.
+- None of the 109 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 
@@ -93,7 +89,7 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 | Module ID | M17 |
 | File stem | specialty-clinical-packages |
 | Issue #71 gate | `MEDICURIA_M17_ENABLED` and `MEDICURIA_M17_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | none |
+| Contracts (`contracts/openapi/`) | `medicuria-specialty-planned-sessions-v1.json` (planned sessions only) |
 | Screens | M17-S01, M17-S02, M17-S03, M17-S04, M17-P01-S01, M17-P01-S02, M17-P01-S03, M17-P02-S01, M17-P02-S02, M17-P02-S03, M17-P03-S01, M17-P03-S02, M17-P03-S03, M17-P04-S01, M17-P04-S02, M17-P04-S03, M17-P05-S01, M17-P05-S02, M17-P05-S03, M17-P06-S01, M17-P06-S02, M17-P06-S03, M17-P07-S01, M17-P07-S02, M17-P07-S03, M17-P08-S01, M17-P08-S02, M17-P08-S03 |
 | Requirement IDs (`registers/acceptance/specifications/specialty-clinical-packages.json`) | M17-SPEC-LIFECYCLE, M17-UX-PERSONAS, M17-UX-WORKFLOW, M17-S01-FIELDS, M17-S01-ACTION, M17-S02-FIELDS, M17-S02-ACTION, M17-S03-FIELDS, M17-S03-ACTION, M17-S04-FIELDS, M17-S04-ACTION, M17-UX01, M17-UX02, M17-UX03, M17-UX04, M17-UX05, M17-UX06, M17-UX07, M17-UX08, M17-UX09, M17-UX10, M17-P01-S01-FIELDS, M17-P01-S01-ACTION, M17-P01-S02-FIELDS, M17-P01-S02-ACTION, M17-P01-S03-FIELDS, M17-P01-S03-ACTION, M17-P02-S01-FIELDS, M17-P02-S01-ACTION, M17-P02-S02-FIELDS, M17-P02-S02-ACTION, M17-P02-S03-FIELDS, M17-P02-S03-ACTION, M17-P03-S01-FIELDS, M17-P03-S01-ACTION, M17-P03-S02-FIELDS, M17-P03-S02-ACTION, M17-P03-S03-FIELDS, M17-P03-S03-ACTION, M17-P04-S01-FIELDS, M17-P04-S01-ACTION, M17-P04-S02-FIELDS, M17-P04-S02-ACTION, M17-P04-S03-FIELDS, M17-P04-S03-ACTION, M17-P05-S01-FIELDS, M17-P05-S01-ACTION, M17-P05-S02-FIELDS, M17-P05-S02-ACTION, M17-P05-S03-FIELDS, M17-P05-S03-ACTION, M17-P06-S01-FIELDS, M17-P06-S01-ACTION, M17-P06-S02-FIELDS, M17-P06-S02-ACTION, M17-P06-S03-FIELDS, M17-P06-S03-ACTION, M17-P07-S01-FIELDS, M17-P07-S01-ACTION, M17-P07-S02-FIELDS, M17-P07-S02-ACTION, M17-P07-S03-FIELDS, M17-P07-S03-ACTION, M17-P08-S01-FIELDS, M17-P08-S01-ACTION, M17-P08-S02-FIELDS, M17-P08-S02-ACTION, M17-P08-S03-FIELDS, M17-P08-S03-ACTION |
 | Platform items (`registers/acceptance/specifications/platform.json`) | none |

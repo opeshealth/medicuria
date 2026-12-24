@@ -1,3 +1,8 @@
+/**
+ * The store of a device without a connection: everything encrypted, commands numbered without gaps, limits kept, and no patient data in
+ * diagnostics.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {KeyManager, MemoryKeyVault, EncryptedStore, MemoryStore, DurableQueue, EnqueueError, LockedError, ContractCache, admit, nextDelay, DEFAULT_BACKOFF,

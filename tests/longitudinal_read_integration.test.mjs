@@ -1,3 +1,8 @@
+/**
+ * Reads of a patient's record: each needs a session, the right facility, patient and permission, and an answer with extra fields, another
+ * visit or a wrong order is refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";

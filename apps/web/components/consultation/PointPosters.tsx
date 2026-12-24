@@ -1,4 +1,6 @@
 "use client";
+/** Wall poster and door card of a consultation point, with the QR code a patient scans to register. Used by the point settings and the reception desk;
+ * the words come from point-posters.ts. Only known facts are printed. */
 /* eslint-disable @next/next/no-img-element */
 import {Fragment,useEffect,useRef,useState,type ReactNode} from "react";
 import {Building2,DoorOpen,Layers,Printer,Stethoscope,UserRound} from "lucide-react";

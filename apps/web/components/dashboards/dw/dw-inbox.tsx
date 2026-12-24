@@ -1,3 +1,5 @@
+/** Notifications page of the emergency, director and theatre workspaces: the person's own inbox at the notifications service
+ * (/api/operations/proxy/connectors/M37). A notice is acknowledged one at a time, and a failed read is never shown as an empty inbox. */
 ﻿"use client";
 /**
  * The drawn "Notifications" screen (When, Message, Priority, Open; Settings, Mark all read), shared by the emergency and director workspaces.
@@ -73,6 +75,7 @@ export function NotificationsView({sub,openHref}:{sub?:string;/** Where Open lea
  const [one,setOne]=useState<Item|null>(null);
  const [busy,setBusy]=useState(false),[problem,setProblem]=useState("");
  const keys=useRef(new Map<string,string>());
+ /** Acknowledges one notice. Its key is dropped only after a definite answer, so a retry after a lost reply is the same command. */
  const ack=useCallback(async(id:string)=>{
   let key=keys.current.get(id);if(!key){key=uuidV4();keys.current.set(id,key);}
   try{

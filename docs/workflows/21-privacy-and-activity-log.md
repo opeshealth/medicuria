@@ -15,7 +15,7 @@ flowchart TD
 1. **Privacy requests and incidents**, `/workforce/privacy/privacy-requests-and-incidents`: open the case, note what was asked, decide, close.
 2. A request to give data to somebody else: **Disclosure requests**, `/workforce/privacy/disclosure-request-review`.
 3. **Consent directives**, `/workforce/privacy/consent-directive-capture`: what the patient allows or refuses beyond care.
-4. **Retention**, `/workforce/audit/retention-hold-and-disposal-review`: how long records are kept, and holds.
+4. **Retention, holds and disposal**, `/workforce/audit/retention-hold-and-disposal-review`: how long records are kept, and holds.
 5. **Activity log**, `/workforce/activity-log`, and **Audit search**, `/workforce/audit/audit-search`: who did what, when, with name, job and department.
 6. "Who opened this record" shows each opening of one patient's record.
 

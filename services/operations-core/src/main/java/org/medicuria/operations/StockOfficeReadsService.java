@@ -109,6 +109,7 @@ public class StockOfficeReadsService {
    + " (array_agg(r.reason ORDER BY r.created_at DESC))[1] AS reason FROM " + S + "stock_recall_holds rh JOIN " + S + "stock_recalls r ON r.recall_id=rh.recall_id"
    + " AND r.status='OPEN' WHERE rh.item_id=b.item_id AND rh.lot_code=b.lot_code AND rh.bin_code=b.bin_code) h ON true"
    + " WHERE b.cell_id=? AND b.facility_id=? AND b.on_hand>0";
+ /** Batches in stock by view, with the count of every view and the value at risk. Needs m22:read. The nearest expiry comes first. */
  public Map<String, Object> batches(OperationWorkflow.Actor a, String view, String q, int limit, int offset) {
   a.require("m22:read"); page(limit, offset);
   String where = BATCH_VIEWS.get(view == null ? "ALL" : view);
@@ -553,6 +554,7 @@ public class StockOfficeReadsService {
   YearMonth m = wanted;
   return store.scoped(a, () -> lossesIn(a, m, zone));
  }
+ /** Stock written off or disposed of in one month of the hospital's calendar. Movements without a cost are counted apart, never valued at zero. */
  private Map<String, Object> lossesIn(OperationWorkflow.Actor a, YearMonth m, String zone) {
   Map<String, Object> out = new LinkedHashMap<>();
   out.put("month", m.toString()); out.put("timeZone", zone);
@@ -590,6 +592,7 @@ public class StockOfficeReadsService {
    return out;
   });
  }
+ /** Report tab "Stock": value per category and store, low stock, the ABC classes and items never issued. */
  private void stockReport(OperationWorkflow.Actor a, Map<String, Object> out, Object[] scope) {
   String rows = "WITH v AS (SELECT b.item_id,i.fields->>'title' AS title," + CLASS + " AS cls,upper(b.bin_code) AS bin,trim(c.currency) AS cur,b.on_hand*" + COST + " AS worth FROM " + S + "stock_balances b"
     + " JOIN " + S + "items i ON i.cell_id=b.cell_id AND i.facility_id=b.facility_id AND i.id=b.item_id" + LOT_COST_JOINS + " WHERE b.cell_id=? AND b.facility_id=? AND b.on_hand>0) ";
@@ -614,6 +617,7 @@ public class StockOfficeReadsService {
   // As drawn: the six highest.
   out.put("highestValueNoIssue", list(rows + "SELECT v.title AS label,v.cur AS currency," + sum + " FROM v" + still + " AND v.worth IS NOT NULL AND v.cur IS NOT NULL GROUP BY v.item_id,1,2 ORDER BY 3 DESC,1 LIMIT 6", scope));
  }
+ /** Report tab "Usage": value issued to each department, less what came back, and the losses of the month. */
  private void usageReport(OperationWorkflow.Actor a, Map<String, Object> out, String zone) {
   // As drawn, since the first day of last month.
   LocalDate since = YearMonth.now(ZoneId.of(zone)).minusMonths(1).atDay(1);
@@ -625,6 +629,7 @@ public class StockOfficeReadsService {
     + " WHERE k.cell_id=? AND k.facility_id=? AND m.occurred_at>=(?::date::timestamp AT TIME ZONE ?) GROUP BY 1,2 ORDER BY 3 DESC NULLS LAST,1", a.cell(), a.facility(), since.toString(), zone));
   out.put("losses", lossesIn(a, YearMonth.now(ZoneId.of(zone)), zone));
  }
+ /** Report tab "Expiry": what is expired or soon will be, and what was destroyed this year. */
  private void expiryReport(OperationWorkflow.Actor a, Map<String, Object> out, String zone) {
   int warn = (int) FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "expiry_warning_days");
   Object[] p = {warn, zone, a.cell(), a.facility()};
@@ -640,6 +645,7 @@ public class StockOfficeReadsService {
     + " WHERE x.cell_id=? AND x.facility_id=? AND x.status='COMPLETED' AND EXISTS(SELECT 1 FROM " + S + "stock_movements m WHERE m.cell_id=x.cell_id AND m.facility_id=x.facility_id"
     + "  AND m.reference_code='DISPOSAL-'||x.disposal_id::text AND date_trunc('year',m.occurred_at AT TIME ZONE ?)=date_trunc('year',clock_timestamp() AT TIME ZONE ?)) GROUP BY 1 ORDER BY 1", a.cell(), a.facility(), zone, zone));
  }
+ /** Report tab "Requests": how many, how urgent, and how much of what was approved has been issued. */
  private void requestReport(Map<String, Object> out, Object[] scope) {
   // Drafts belong to their department until they are sent.
   String of = " FROM " + S + "stock_requests r WHERE r.cell_id=? AND r.facility_id=? AND r.status<>'DRAFT'";
@@ -651,6 +657,7 @@ public class StockOfficeReadsService {
   out.put("byStatus", list("SELECT r.status AS label,count(*) AS count" + of + " GROUP BY 1 ORDER BY 2 DESC,1", scope));
   out.put("byDepartment", list("SELECT r.unit_code AS label,count(*) AS count" + of + " GROUP BY 1 ORDER BY 2 DESC,1", scope));
  }
+ /** Report tab "Buying": orders, unmatched invoices, suppliers on time and budget used. Orders that were refused or cancelled do not count. */
  private void buyingReport(OperationWorkflow.Actor a, Map<String, Object> out, Object[] scope, String zone) {
   String of = " FROM " + S + "procurement_orders o WHERE o.cell_id=? AND o.facility_id=? AND " + ORDER_ALIVE;
   out.put("orders", count("SELECT count(*)" + of, scope));
@@ -703,6 +710,7 @@ public class StockOfficeReadsService {
   }
   return rows;
  }
+ /** Suppliers with their delivery scores. Needs m21:read. */
  public Map<String, Object> supplierScores(OperationWorkflow.Actor a, int limit, int offset) {
   a.require("m21:read"); page(limit, offset);
   String zone = zone(a);

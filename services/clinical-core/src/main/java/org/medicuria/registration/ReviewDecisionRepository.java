@@ -1,6 +1,9 @@
 package org.medicuria.registration;
 import java.sql.*;import java.util.*;import java.time.*;
-/** Restricted-role read of an already committed reviewer decision; no patient list or automatic match. */
+/**
+ * Restricted-role read of an already committed reviewer decision; no patient list or automatic match.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class ReviewDecisionRepository {
  private ReviewDecisionRepository(){}
  public record Binding(UUID tenant,UUID facility,UUID reviewId,UUID reviewer,UUID registrar,UUID candidate,UUID commandId,UUID patientId,byte[] fingerprint,byte[] mac,long revision){
@@ -8,6 +11,7 @@ public final class ReviewDecisionRepository {
  @Override public byte[] fingerprint(){return fingerprint.clone();}
  @Override public byte[] mac(){return mac.clone();}
  }
+ /** True when exactly this decision is stored, not revoked and not expired. */
  public static boolean committed(Connection c,Binding b) throws SQLException {
   if(c==null||b==null||b.tenant()==null||b.facility()==null||b.reviewId()==null||b.reviewer()==null||b.registrar()==null||b.candidate()==null||b.revision()<0||c.getAutoCommit()||c.isReadOnly())return false;
   final String sql="SELECT 1 FROM patient_registration_review_decisions WHERE tenant_id=? AND facility_id=? AND review_id=? AND reviewer_id=? AND registrar_id=? AND candidate_id=? AND candidate_revision=? AND command_id=? AND patient_id=? AND fingerprint_hmac=? AND mac=? AND outcome='NO_UNRESOLVED_MATCH' AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP LIMIT 1";

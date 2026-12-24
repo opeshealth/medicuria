@@ -1,21 +1,28 @@
 # Insurance and claims
 
-**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Insurers not connected. How the work goes, step by step: [workflow page](../../workflows/14-cashier-billing-and-insurance.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/14-cashier-billing-and-insurance.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Checks insurance eligibility, requests prior authorisation, prepares and submits claims, and reconciles payer decisions.
+Checks insurance cover, asks for prior authorisation, prepares and submits claims, and reconciles what the insurer pays.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Insurance officer, Finance manager.
-- The department-head tick adds this module's approval powers for: Insurance officer.
-- Users named in the source architecture: Claims officer; payer liaison.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Insurance officers and the finance manager. The medical director and records office read.
+- Jobs with its pages in their menu: Finance manager, IT administrator, Insurance officer, Medical director, Medical records officer, Statistician.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Payers, plans and agreements are entered on the insurance desk.
+- The officer checks the patient's cover and asks for authorisation when the plan needs it.
+- A claim is built from the invoice, checked and sent.
+- The insurer's answer is recorded: paid, part paid or refused. A refused claim can be corrected or appealed. Every version is kept.
+- Payments are matched to claims.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -27,48 +34,31 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Claim appeal and settlement | `/workforce/insurance/claim-appeal-and-settlement` | Denied items, grounds, supporting evidence, approved amounts and payments | Submit appeal or reconciliation |
 | Insurance payers and plans | `/workforce/insurance/payers-and-plans` | payers, plans, coverage rules, status | Add a payer |
 
-## Main workflows
-
-- Life cycle: eligibility checked → authorized/denied → submitted → adjudicated → settled/appealed; claim version retained.
-- Verify eligibility, seek authorization, assemble claim, submit and reconcile adjudication; denied and appealed cases retain versions.
-- Claim versions are kept through denial and appeal.
+Other pages in the menus: Payers and plans, Eligibility, Authorisation requests, Authorisation tracking, Submission and answers, Appeals and settlement, Reports, Settings.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (3 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+3 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m20.payerRules` | Payer rules | none (entered by the hospital) | Yes |
-| `m20_register_single_person_allowed` | Let one person take the second-person steps of the drawn insurance registers | Off | Yes |
-| `payer_chase_days` | Chase a payer after (days) | `30` | Yes |
+| `m20.payerRules` | Payer rules | none (the hospital enters it) | on a page |
+| `m20_register_single_person_allowed` | Let one person take the second-person steps of the drawn insurance registers | off | on a page |
+| `payer_chase_days` | Chase a payer after (days) | `30` | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| A claim validated by a second person | `workflowRules.insurance.claim_validation_second_person` | Off | hardcoded | Small billing offices. |
-| Prior authorisation, adjudication and appeal decided by a second person | `workflowRules.insurance.decision_second_person` | Off | hardcoded | Small billing offices. |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: insurance-core. Contract: 2 files, 47 operations.
+- Invoices and the insurer's share come from billing (M19).
+- Claims information goes to the health coverage pages of the [health programmes](health-programmes.md).
 
-## Safety
+## Not built or not proven
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: insurance-core. Contract: 2 files, 47 operations, 7 with a described answer.
-- Acceptance: 0 of 47 items in `registers/acceptance/modules/insurance-and-claims.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Payer set-up and the claims route are missing (Issue #71 inputs).
-
-## Open decisions for the owner
-
-None recorded.
+- No insurer is connected. Claims, papers and answers are handled by hand.
+- Drawn registers still ask for a second person unless `m20_register_single_person_allowed` is switched on.
+- None of the 47 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

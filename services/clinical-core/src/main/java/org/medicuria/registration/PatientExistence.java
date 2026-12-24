@@ -34,6 +34,7 @@ public final class PatientExistence {
   requireActive(a,patientId);
   if(deceased(a,patientId))throw new PatientIdentityJdbc.Refused(org.medicuria.registration.api.DeathMarks.REFUSAL);
  }
+ /** True when the patient is marked as having died. Needs patient:read. A failed read is a refusal, never "alive". */
  public boolean deceased(TrustedAccessContext a,UUID patientId){
   if(a==null||patientId==null||!a.capabilities().contains("patient:read"))throw new PatientIdentityJdbc.Refused("permission_denied");
   try(Connection c=connections.open()){
@@ -42,6 +43,7 @@ public final class PatientExistence {
   }catch(SQLException e){throw new PatientIdentityJdbc.Refused("unavailable");}
  }
 
+ /** Active, merged or absent. Needs patient:read. A failed read is a refusal, never "absent". */
  public Check check(TrustedAccessContext a,UUID patientId){
   if(a==null||patientId==null||!a.capabilities().contains("patient:read"))throw new PatientIdentityJdbc.Refused("permission_denied");
   try(Connection c=connections.open()){

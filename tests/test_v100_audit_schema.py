@@ -1,3 +1,6 @@
+# The audit of clinical reads: the table and the Java statement that writes it have the same columns, with row security forced. Reads
+# source text only.
+# Needs no database, browser or running service.
 from pathlib import Path
 import re
 root=Path(__file__).resolve().parents[1]

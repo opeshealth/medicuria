@@ -21,6 +21,7 @@ public class ReceivedReferralsApi{
  public ResponseEntity<List<Map<String,Object>>> received(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="50")int limit){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(receivedFor(store,jdbc,actor(jwt,clock.instant()),limit));
  }
+ /** Referrals other hospitals sent to this one, newest first. Needs m16:read. Row-level security shows them only once they were sent. */
  static List<Map<String,Object>> receivedFor(ReferralStore store,JdbcTemplate jdbc,Actor a,int limit){
   a.require("m16:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");

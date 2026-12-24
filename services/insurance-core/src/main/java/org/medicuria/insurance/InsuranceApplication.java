@@ -53,6 +53,10 @@ public class InsuranceApplication{
   * out and named in the log once: it gives nothing, and it does not take the person's other rights away. Without any known right the answer is grant_denied.
   */
  private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ /**
+  * Keeps the rights this service knows. An unknown right is ignored and logged once (at most 200 different ones), so a newly added right elsewhere does
+  * not lock staff out. No known right left means access is refused.
+  */
  static Set<String> known(List<?> grants,Set<String> known){
   if(grants==null||grants.isEmpty()||grants.size()>MAX_GRANTS)throw new Problem("grant_denied");
   Set<String> kept=new HashSet<>();
@@ -66,6 +70,10 @@ public class InsuranceApplication{
  }
  private static final int MAX_GRANTS=512;
 
+ /**
+  * Reads the caller from the verified token: person, installation, facility and rights. The grant must end within the next 15 minutes; an expired or
+  * longer grant is refused.
+  */
  public static Actor actor(Jwt jwt,Instant now){
   try{
    if(jwt==null)throw new Problem("identity_denied");
@@ -88,6 +96,7 @@ public class InsuranceApplication{
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }
+  /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
   @Bean JwtDecoder decoder(@Value("${medicuria.insurance.issuer}")String issuer,
       @Value("${medicuria.insurance.audience}")String audience){
    if(issuer==null||!issuer.startsWith("https://")||issuer.length()>512||
@@ -107,6 +116,7 @@ public class InsuranceApplication{
  }
  @RestControllerAdvice
  public static class Errors{
+  /** Turns a refusal code into its HTTP status; the body carries the code only. A code not listed here answers 422. */
   @ExceptionHandler(Problem.class)
   ResponseEntity<Map<String,String>> problem(Problem e){
    int status=switch(e.code){

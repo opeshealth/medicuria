@@ -26,6 +26,8 @@ const shiftNo=(x:R)=>str(x.shiftNumber)||"SH-"+str(x.shiftId).slice(0,8).toUpper
 /** The start of a hospital day; `plus` moves whole days, so the end of a day is the start of the next one. */
 const dayAt=(day:string,plus=0)=>{const [y,m,d]=day.split("-").map(Number);const x=new Date(Date.UTC(y,m-1,d+plus)).toISOString().slice(0,10);
  return facilityInstant(x,"00:00")??new Date(x+"T00:00:00").toISOString();};
+/** The cashier's own shift: open it with a start amount, hand it over, count it and close it. The billing service works out the expected cash; the
+ * count is entered by notes and coins so that a difference shows. */
 export function MyShift(){
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const toast=useToast();
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [doc,setDoc]=useState<{d:PrintedDoc;title:string}|null>(null);const [err,setErr]=useState("");

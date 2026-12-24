@@ -1,4 +1,6 @@
 "use client";
+/** Guides a restore from a verified backup: plan, authorise, isolate, restore, reconcile, validate. The steps run in a fixed order; this page
+   records them and does not run the restore itself. */
 import {Ban,KeyRound,MousePointerClick,Play,Plus,ClipboardList,ArchiveRestore,ListChecks,History} from "lucide-react";
 import {useState} from "react";
 import {facilityInputToIso,FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
@@ -15,6 +17,7 @@ const NEXT:Record<string,string>={AUTHORIZED:"FENCE",FENCED:"RESTORE_DB",DB_REST
 const HEX=/^[0-9a-f]{64}$/;
 const SCENARIOS=["DATABASE_FAILURE","APPLICATION_FAILURE","INFRASTRUCTURE_LOSS","CONNECTIVITY_INTERRUPTION","ISOLATED_CELL_FAILURE"];
 
+/** Recovery after a failure or as an exercise, step by step. Writers must be stopped and confirmed before a database is restored. */
 function Body(){
  const {t,lang}=useRl();
  const [page,setPage]=useState(0);const [sel,setSel]=useState("");

@@ -57,6 +57,7 @@ export function IdentityImport({onClose}:{onClose:()=>void}){
   }
   setBusy("");setRows(check(parsed.rows,find,held));
  };
+ /** Sends the ticked numbers one person at a time, and can be stopped between two people. A refusal is noted by name and the rest goes on. */
  const send=async()=>{
   const list=toSend(rows??[],ticked),refused:Told["refused"]=[],saved=new Map<string,Held>();
   let stopped=false;stop.current=false;setTold(null);

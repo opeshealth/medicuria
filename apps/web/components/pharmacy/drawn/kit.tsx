@@ -82,6 +82,7 @@ export function Tabs<K extends string>({tabs,active,onChange,label}:{tabs:{key:K
 
 /** list(): search, chips with counts, sortable columns and pages, in the drawing's own table. A null `rows` has not been read; "failed" could not be read. */
 export type Col<R>={head:string;cell:(r:R)=>ReactNode;sort?:(r:R)=>string|number};
+/** Table of the pharmacy pages with search, filter chips, sorting and pages. */
 export function List<R>({rows:given,cols,keyOf,chips,chipOf,search,per=8,empty,open,label,urgent,onShown}:{rows:Rows<R>;cols:Col<R>[];keyOf:(r:R)=>string;chips?:{key:string;text:string;off?:string}[];chipOf?:(r:R)=>string|string[];search:(r:R)=>string;per?:number;empty:string;open?:(r:R)=>void;label:string;urgent?:(r:R)=>boolean;/** Told which rows the search and the chip leave, with the search and the chip, for a print of just those. `rows` must keep its identity between draws. */onShown?:(rows:R[],search:string,chip:string)=>void}){
  const {say}=useSay();const io=useContext(IoContext);const rows=Array.isArray(given)?given:null;
  // The drawing says which way the list was sorted (a list outside the pharmacy frame has no message area and stays silent).
@@ -113,6 +114,7 @@ export function List<R>({rows:given,cols,keyOf,chips,chipOf,search,per=8,empty,o
 
 /** The drawing's drawer (#veil and #box): Close at the top right, the title, the body, the error line and one wide action button. */
 export type Modal={/** Read again at every draw: a patient's name may arrive after the drawer opened. */title:ReactNode;body:ReactNode;ok?:()=>void|Promise<void>;label?:string;icon?:LucideIcon;wide?:boolean;okOff?:string|false};
+/** Side panel. It keeps the keyboard focus inside, closes with Escape and gives the focus back. */
 export function Drawer({m,onClose,err}:{m:Modal|null;onClose:()=>void;err:string}){
  const {say}=useSay();const titleId=useId();const box=useRef<HTMLDivElement>(null);const back=useRef<Element|null>(null);
  useEffect(()=>{if(!m)return;back.current=document.activeElement;box.current?.querySelector<HTMLElement>("button,input,select,textarea")?.focus();

@@ -1,5 +1,9 @@
 package org.medicuria.facility;
 import org.medicuria.security.TrustedAccessContext;import java.time.Instant;import java.util.*;
+/**
+ * A facility grant counts only at its current revision, within its dates, for the granted facility and permission.
+ * Plain program with a main method; needs no database.
+ */
 public class FacilityGrantRevisionTest {
  static int n;static void yes(boolean b){if(!b)throw new AssertionError();n++;}
  public static void main(String[] args){

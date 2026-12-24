@@ -1,3 +1,7 @@
+/**
+ * Refusal codes of the operations services are shown as sentences in both languages, never as a bare code.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {operationsRefusal,operationsRefusalText} from "./refusals.mjs";

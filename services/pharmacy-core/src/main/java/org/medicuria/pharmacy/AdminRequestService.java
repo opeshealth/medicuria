@@ -20,6 +20,7 @@ public class AdminRequestService {
  private final Db db;
  public AdminRequestService(Db db){this.db=db;}
 
+ /** Pharmacy staff ask the administrator to change a colleague's access. This only files the request; it changes no right. */
  public Reply create(Actor a,UUID key,NewAdminRequest b){
   a.require(Perm.READ);
   if(b.staffRef()==null)throw new Violation("malformed_request");

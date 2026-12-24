@@ -1,3 +1,7 @@
+/**
+ * The triage record of a visit is read through one fixed address, read-only, and clinical-core still makes its own access checks.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

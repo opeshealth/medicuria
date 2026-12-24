@@ -28,6 +28,7 @@ public class ObservabilityService {
  static <T> T req(T v){if(v==null)throw new Violation("malformed_request");return v;}
  static void paging(int page,int size){if(page<0||size<1||size>200)throw new Violation("invalid_pagination");}
 
+ /** Registers a service that is watched, with its importance, owner and the services it depends on. Needs the service right. */
  public Reply registerService(Actor a,UUID cmd,ServiceRequest r){
   a.require(Perm.SERVICE_MANAGE);req(r);
   if(r.serviceKey()==null||!KEY.matcher(r.serviceKey()).matches()||r.name()==null||r.name().isBlank()||!Set.of("CRITICAL","IMPORTANT","SUPPORT").contains(r.tier())||r.ownerRef()==null||r.ownerRef().isBlank()||
@@ -45,6 +46,7 @@ public class ObservabilityService {
    return new Reply(201,db.one("SELECT id,service_key,name,tier,owner_ref,recovery_boundary,slo_target_pct,version FROM medicuria_reliability.services WHERE id=?",id));
   });
  }
+ /** Records one measurement of a service. Its state (OK, warning, critical) comes from the hospital's limits. A time in the future is refused. */
  public Reply reportSignal(Actor a,UUID cmd,UUID serviceId,SignalRequest s){
   a.require(Perm.SIGNAL_REPORT);req(s);
   if(s.kind()==null||!Domain.SIGNAL_KINDS.contains(s.kind())||s.observedAt()==null||s.value()<0||Double.isNaN(s.value())||(s.traceId()!=null&&!TRACE.matcher(s.traceId()).matches()))throw new Violation("invalid_signal");
@@ -134,6 +136,7 @@ public class ObservabilityService {
    return db.pageOf(rows,page,size,total);
   });
  }
+ /** Who searched the technical log, for what and when. Needs the telemetry right. */
  public Map<String,Object> accessLog(Actor a,int page,int size){
   a.require(Perm.TELEMETRY_READ);paging(page,size);
   return db.scoped(a,()->{

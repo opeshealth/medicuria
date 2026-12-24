@@ -22,6 +22,10 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import tools.jackson.databind.json.JsonMapper;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
+/**
+ * Not a test: a helper that starts M14Api behind the real security chain with tokens it signs itself. Needs no
+ * database.
+ */
 final class M14ReceiptHttpFixture implements AutoCloseable {
  private static final String ISSUER="https://synthetic-issuer.invalid";
  private final KeyPair keys;

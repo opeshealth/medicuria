@@ -1,3 +1,7 @@
+/**
+ * Tests loadSignedCases: the list of signed patients takes three reads however long it is, and a state that could not be read is not shown as "not
+ * sent".
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {clearRequestCache} from "../../lib/request-cache.mjs";

@@ -1,3 +1,7 @@
+/**
+ * Triage steps, case session and audit pages: no command before a case is open, and a refusal closes it.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import { describe, expect, it } from 'vitest';
 import {
   triageAction,

@@ -1,3 +1,5 @@
+/** Server page of the drawn registers of drawings 16 and 17 (blood bank, mortuary, insurance, referrals, transport). It checks that the session may
+ * open the area before the register is drawn; every read is authorised again by its service. */
 import {redirect} from "next/navigation";
 import {loadShellState} from "../../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../../lib/app-shell/request-language";

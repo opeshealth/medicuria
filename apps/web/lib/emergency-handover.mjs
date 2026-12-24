@@ -50,6 +50,7 @@ async function readBounded(request,max){
  try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));}catch{return null;}
 }
 
+/** Reads or writes the handover of an emergency case. Reading needs triage:read, writing triage:assess, the right origin and CSRF. */
 export async function handover(request,segments,options={}){
  const env=options.env??process.env;
  const route=handoverUpstream(request.method,segments,new URL(request.url).search.slice(1));

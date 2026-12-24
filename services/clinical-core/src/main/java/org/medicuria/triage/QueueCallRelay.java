@@ -83,6 +83,7 @@ public final class QueueCallRelay implements ClinicalOutboxDispatcher.Sink {
   return out;
  }
 
+ /** Sends the call on each configured channel. No answer keeps the event waiting; a message M37 already has counts as sent. */
  @Override public void publish(Event e) throws Exception {
   for(var body:requests(e)){
    ServiceReader.Reply reply;

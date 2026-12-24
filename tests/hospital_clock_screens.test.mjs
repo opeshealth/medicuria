@@ -37,3 +37,9 @@ test("a shift that starts after midnight belongs to the hospital's day",()=>{
  assert.ok(read("lib/hr/people/source.ts").includes("date:dayAt(x.startsAt)"));
  assert.ok(read("components/hr/people/StaffFile.tsx").includes("fmtDate(dayOf(x.startsAt),lang)"));
 });
+test("the day on a home page is written with the zone of the hospital profile, so the server and the browser write the same day",()=>{
+ for(const f of ["drawn-support/AreaHome.tsx","identity-and-access/admin-it/Pages.tsx","programmes/drawn/Pages.tsx"]){
+  const today=read("components/"+f).match(/showDate\(new Date\(\)[^\n]*?\)\}/g)??[];
+  assert.ok(today.length>0&&today.every(x=>/(timeZone\?\?null|zone)\)\}$/.test(x)),f+": "+today);
+ }
+});

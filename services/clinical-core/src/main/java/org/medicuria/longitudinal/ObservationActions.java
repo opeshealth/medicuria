@@ -97,6 +97,7 @@ public final class ObservationActions {
  public static String sourceType(Observation o){return sourceTypeOf(o.metadata.get("evidence-source"));}
  private static Observation mutable(State s,UUID id){var o=observation(s,id);
   require(o.status==Observation.Status.CAPTURED);return o;}
+ /** Adds one measurement. A correction must be of the same kind as the value it replaces; the old value stays and is marked as corrected. */
  private static void capture(State s,Actor a,UUID id,Map<String,String> in,String kind,UUID prior,SourceProof proof){
   require(takesMeasurements(s,instant(in,"measuredAt"))&&!s.observations.containsKey(id));
   String value=required(in,"value",256);
@@ -124,6 +125,7 @@ public final class ObservationActions {
   if(!o.author.equals(a.id()))return;
   require(alone);o.metadata.put("system:second-person","NOT_REQUIRED");
  }
+ /** The rules of a measurement. Only its author completes it; it counts as verified only after the verification step, and the source of a value is set once. */
  private static void apply(State s,Actor a,Command c,String op,Map<String,String> in,SourceProof proof,boolean alone){
   UUID id=op.equals("observation.create_set")||op.equals("observation.complete_set") ? null:requiredId(in,"observationId");
   switch(op){
@@ -209,6 +211,7 @@ public final class ObservationActions {
   var shown=ordered.subList(start,end).stream().map(Observation::new).toList();
   return new TimelinePage(shown,end<ordered.size()?shown.get(shown.size()-1).id:null);
  }
+ /** A value with every value it replaced and every value that replaced it, oldest first. Needs observation.read. */
  public static List<Observation> correctionLineage(State source,Scope scope,Actor actor,UUID selected){
   actor.require("observation.read");if(!scope.equals(source.scope))throw new SecurityException("clinical resource unavailable");
   var root=observation(source,selected);Set<UUID> ids=new LinkedHashSet<>();

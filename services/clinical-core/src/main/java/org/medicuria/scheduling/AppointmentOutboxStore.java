@@ -3,13 +3,17 @@ package org.medicuria.scheduling;
 import java.sql.*;
 import java.util.UUID;
 
-/** Transactional outbox draft: only an allowlisted event type and opaque digest. */
+/**
+ * Transactional outbox draft: only an allowlisted event type and opaque digest.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentOutboxStore {
     private AppointmentOutboxStore() {}
     public static final String EVENT_TYPE = "appointment.status_changed";
     public static final String INSERT = "INSERT INTO medicuria_appointment_outbox_quarantine "
         + "(event_id,tenant_id,facility_id,appointment_id,appointment_revision,event_type,payload_digest) "
         + "VALUES (?,?,?,?,?,?,?)";
+    /** Adds the outbox row of one status change in the caller's transaction. */
     public static void append(Connection c, AppointmentTenantContext scope, UUID appointmentId, UUID eventId,
                               long revision, String eventType, String payloadDigest) throws SQLException {
         AppointmentWriteFence.require(c);

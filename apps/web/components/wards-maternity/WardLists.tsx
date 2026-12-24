@@ -48,6 +48,7 @@ function WardChoice({l,id,wards,value,onChange}:{l:L;id:string;wards:Ward[];valu
 /** What the drawn patient table shows beside the name: bed, alerts of the bed, and the reason of the admission. Read from the ward boards and the stay details. */
 export type StayFacts={bed:string|null;alerts:string[];reason:string|null};
 const ISO:Record<string,Bi>={CONTACT:["Contact isolation","Isolement contact"],DROPLET:["Droplet isolation","Isolement gouttelettes"],AIRBORNE:["Airborne isolation","Isolement air"]};
+/** Bed and ward of many stays, from the boards of up to 50 wards. */
 export function useStayFacts(l:L,encounters:string[],withBeds=true):Record<string,StayFacts>{
  const [facts,setFacts]=useState<Record<string,StayFacts>>({});
  const key=[...new Set(encounters.map(e=>e.toLowerCase()))].sort().join(",");
@@ -149,6 +150,7 @@ const LEFT:Record<string,Bi>={ABSCONDED:["Left without telling anyone","Parti sa
 const BIRTH:Record<string,Bi>={LIVE_BIRTH:["Live birth","Naissance vivante"],STILLBIRTH:["Stillbirth","Mort-né"]};
 /** Rows name a patient as "@id"; the name is written when the identities are read. */
 const at=(id:string)=>"@"+id.toLowerCase();
+/** Rows of the printed admission, birth or census register. "failed" when a part could not be read, so half a register is not printed. */
 async function readDoc(kind:"admission"|"birth"|"census",l:L):Promise<Doc|"failed">{
  if(kind==="birth"){
   const r=await maternity<{items:Birth[]}>("GET","births");if(!r.ok||!Array.isArray(r.data?.items))return "failed";

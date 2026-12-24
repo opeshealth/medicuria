@@ -1,3 +1,7 @@
+/**
+ * The specialty screens and routes: 24 screens in both languages, only documented addresses, and prints only from recorded values.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

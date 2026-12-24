@@ -59,6 +59,10 @@ public class ServicePayments implements ServicePaymentGate {
  private record Found(UUID ref,String state,Asked open){}
  private record Asked(UUID patient,Timestamp ordered){}
  private static final Set<String> SETTLED=Set.of("PAID","INSURED","EXEMPT");
+ /**
+  * The payment state of each service, and which patients or services may be treated first and pay later. paysLaterKnown is false when the
+  * clinical database could not be asked: the caller must not read that as "nobody".
+  */
  private Map<String,Object> read(OperationWorkflow.Actor a,String kind,List<UUID> refs,List<UUID> patients){
   List<Found> found=core.scoped(a,()->find(a,kind,refs));
   List<Asked> questions=new ArrayList<>();
@@ -146,6 +150,10 @@ public class ServicePayments implements ServicePaymentGate {
   catch(InterruptedException e){Thread.currentThread().interrupt();return null;}
   catch(ExecutionException|TimeoutException e){LOG.warn("m19 who pays later is not known: {}",(e.getCause()==null?e:e.getCause()).getClass().getSimpleName());return null;}
  }
+ /**
+  * Positions of the questions whose patient pays later (emergency or admitted), answered by the clinical database. Two-second limits, because
+  * a person is waiting at a counter.
+  */
  private Set<Integer> rule(ChargeCaptureWorker.Settings s,List<Asked> questions,String zone)throws SQLException{
   try(Connection c=clinical.open();PreparedStatement day=c.prepareStatement("SELECT set_config('medicuria.zone',?,true)");PreparedStatement p=c.prepareStatement(LATER)){
    day.setQueryTimeout(2);day.setString(1,zone);day.execute();

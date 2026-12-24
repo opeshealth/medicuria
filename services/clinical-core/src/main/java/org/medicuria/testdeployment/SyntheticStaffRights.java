@@ -44,6 +44,7 @@ final class SyntheticStaffRights implements SyntheticRoster.StaffRights {
   }catch(SQLException|RuntimeException e){return Set.of();}
  }
 
+ /** The rights of one person now. Empty when they have none, and also when the database cannot be read. */
  @Override public Optional<SyntheticRoster.Held> of(UUID actor,UUID tenant,UUID facility){
   try(Connection c=source.getConnection()){
    c.setAutoCommit(false);

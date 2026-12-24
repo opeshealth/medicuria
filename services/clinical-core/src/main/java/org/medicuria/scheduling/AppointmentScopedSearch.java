@@ -1,8 +1,12 @@
 package org.medicuria.scheduling;
 import org.medicuria.security.TrustedAccessContext;import java.util.*;
-/** Privacy-safe in-memory projection reference; never return counts of inaccessible patients. */
+/**
+ * Privacy-safe in-memory projection reference; never return counts of inaccessible patients.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentScopedSearch {
  public record Page(List<AppointmentAggregate> items,boolean hasMore){public Page{items=List.copyOf(items);}}
+ /** One page of the caller's own appointments by start time. Without appointment:read the page is empty and says nothing more. */
  public Page page(TrustedAccessContext ctx,Collection<AppointmentAggregate> rows,int offset,int limit){
   if(offset<0||limit<1||limit>100)throw new IllegalArgumentException("invalid page bounds");
   if(ctx==null||!ctx.capabilities().contains("appointment:read")||rows==null)return new Page(List.of(),false);

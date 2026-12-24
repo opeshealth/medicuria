@@ -1,3 +1,5 @@
+// Patients who arrived and have no triage case yet.
+// Types only: the code and the reasons are in waiting-arrivals.mjs; a change there is made here too.
 export type WaitingArrival={arrivalId:string;caseId:string;patientId:string;queueNumber:number|null;arrivedAt:string;pointId:string|null;said:{en:string|null;fr:string|null}};
 export type OpenedArrival={kind:"opened";caseId:string}|{kind:"signIn"|"denied"|"missing"|"refused"|"failed"};
 export const ARRIVALS_URL:string;

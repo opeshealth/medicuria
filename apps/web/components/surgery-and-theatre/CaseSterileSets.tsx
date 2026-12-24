@@ -15,6 +15,7 @@ import {cssdError,newCommand,post,useCssd,type CssdSet} from "./cssd-data";
 
 type CaseSet={setId:string;code:string;name:string;state:string;sterileUntil:string|null;cycleId:string|null;cycleCode:string|null;cycleState:string|null};
 
+/** Sterile instrument sets used in a case, chosen from those that are sterile now. */
 export function CaseSterileSets({caseId,lang}:{caseId:string;lang:L}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<CaseSet[]>("cases/"+encodeURIComponent(caseId)+"/sets");

@@ -118,6 +118,7 @@ public final class AdtWorkflowJdbc {
    return id;
   });
  }
+ /** Ends a person's right to place patients in a ward. Needs bed:manage. The grant row stays with who ended it and when; the audit row is written with it. */
  public void revokeWardPrivilege(TrustedAccessContext a,UUID grant,Instant now){
   need(a,"bed:manage");
   tx(c->{
@@ -167,6 +168,7 @@ public final class AdtWorkflowJdbc {
    return false;
   });
  }
+ /** The newest consent evidence of the visit. Needs bed:read. */
  public Map<String,Object> consentStatus(TrustedAccessContext a,UUID encounter){
   need(a,"bed:read");
   return tx(c->{
@@ -435,6 +437,11 @@ public final class AdtWorkflowJdbc {
   m.put("state",!asks?"NOT_NEEDED":!x.answered()?"BILLING_NOT_ANSWERING":x.cleared()?"CLEARED":"WAITING_FOR_CASHIER");m.put("billingState",x.state());m.put("wardMayRelease",asks&&x.wardMayRelease());
   return m;
  }
+ /**
+  * Confirms how a stay ended. In one transaction it confirms the outcome, records the payment decision, frees the bed, writes outbox and audit, stops
+  * the medicines and closes the visit, so a bed is never free while the patient still counts as admitted. A death needs its own right. A cancelled
+  * admission leaves the visit open.
+  */
  private Outcome settle(Connection c,TrustedAccessContext a,UUID command,UUID outcomeId,UUID encounter,String outcome,UUID proposer,DischargePaymentCheck.Decision payment,UUID[] ended,Instant now) throws SQLException {
   {
    // V1219: the doctor who decided the outcome confirms it, unless the hospital wants a second person; the database reads and stamps the same rule.
@@ -740,6 +747,7 @@ public final class AdtWorkflowJdbc {
   if(r.getString(from+1)!=null)m.put("told",r.getString(from+1));
   if(r.getString(from+2)!=null)m.put("destination",r.getString(from+2));
  }
+ /** The outcome of a stay with billing's answer. Billing is asked after the transaction, so a slow answer holds no lock. */
  public Map<String,Object> outcomeOf(TrustedAccessContext a,UUID encounter){
   need(a,"bed:read");
   boolean[] asks={false};

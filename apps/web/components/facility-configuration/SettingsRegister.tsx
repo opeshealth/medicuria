@@ -1,4 +1,6 @@
 "use client";
+/** Shows and changes registered hospital settings from their description in facility-settings.json: where each is read, written and approved. Each
+ * value stays in the service that owns it, which checks the right and the version. */
 import {uuidV4} from "../../lib/uuid";
 import {ArrowRight,Pencil,RefreshCw,Send,X} from "lucide-react";
 import Link from "next/link";
@@ -38,6 +40,7 @@ export function useReads(urls:string[]){
  useEffect(()=>{reload();},[reload]);
  return {reads,load,reload};
 }
+/** Sends one setting change with its command key and gives back the status only; the page then reads the setting again. */
 export async function post(path:string,body:unknown,key:string,method:"POST"|"PUT"="POST",headers:Record<string,string>={}){
  const res=await fetch(path,{method,credentials:"same-origin",cache:"no-store",
   headers:{"Accept":"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf(),"Idempotency-Key":key,...headers},body:JSON.stringify(body)});
@@ -75,6 +78,7 @@ export function SettingGroups({settings,locale,headingLevel=3}:{settings:Setting
  })}</>;
 }
 
+/** One registered setting: its value in use, who owns it and the way to change it. */
 export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;reload:()=>void}){
  const t=AREA[locale],words=TEXT[locale];
  const [editing,setEditing]=useState(false);
@@ -145,6 +149,8 @@ export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read
  </article>;
 }
 
+/** The change form of one setting. Switching off a safety check is named in the confirmation, and whether a second person approves is said before
+ * sending. */
 function ProposalForm({s,locale,read,scope,secondPerson,onSent,onClose}:{s:Setting;locale:Locale;read?:unknown;scope?:string;secondPerson:boolean;onSent:(waits:boolean)=>void;onClose:()=>void}){
  const t=AREA[locale],words=TEXT[locale],write=s.web.write!;
  const [before]=useState(()=>presentInput(s.web,read));

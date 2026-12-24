@@ -1,3 +1,7 @@
+/**
+ * The patient passed from screen to screen: read once, for a short time, never with another patient's visit or triage case.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

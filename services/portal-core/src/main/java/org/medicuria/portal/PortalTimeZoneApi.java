@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 public class PortalTimeZoneApi {
  private final PatientSessionResolver sessions;private final FacilityZones zones;
  public PortalTimeZoneApi(PatientSessionResolver sessions,FacilityZones zones){this.sessions=sessions;this.zones=zones;}
+ /** The hospital's time zone for the patient's app. "configured" is false when it cannot be known, so the app never shows a guessed hospital time. */
  @GetMapping("/me/time-zone") public ResponseEntity<Map<String,Object>> zone(@AuthenticationPrincipal Jwt jwt){
   PatientSession s;
   try{s=sessions.resolve(jwt);}

@@ -1,9 +1,13 @@
 package org.medicuria.registration;
 import java.nio.charset.StandardCharsets;import java.security.*;import java.util.*;
-/** P05-B0040. Non-PHI integrity receipt, NOT an externally anchored audit log. */
+/**
+ * P05-B0040. Non-PHI integrity receipt, NOT an externally anchored audit log.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class ReviewAuditExport {
  public record Receipt(int events,String terminalState,String chainHead,String receiptDigest){}
  private ReviewAuditExport(){}
+ /** A receipt for a valid history, empty for any other. */
  public static Optional<Receipt> receipt(List<ReviewEventJournal.Entry> events,UUID tenant,UUID facility,UUID review){
   var verified=ReviewHistoryRebuilder.rebuild(events,tenant,facility,review);
   if(verified.isEmpty())return Optional.empty();

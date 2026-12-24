@@ -1,3 +1,8 @@
+/**
+ * The shared screens (sign-in, facility, session lock): each has its own flow, all use the same sign-in, and a failed sign-out is never
+ * shown as done.
+ * Needs the TypeScript package, installed here or globally; no database, browser or running service.
+ */
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");

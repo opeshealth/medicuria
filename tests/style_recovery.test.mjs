@@ -1,3 +1,7 @@
+/**
+ * A page whose style files were cut off asks for them again a few times, only from the hospital's own address.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

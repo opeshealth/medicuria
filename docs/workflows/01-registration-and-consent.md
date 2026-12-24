@@ -20,7 +20,7 @@ flowchart TD
 1. **Register patient**, `/workforce?desk=register`: search first, by name, telephone or patient number.
 2. If the patient is found, open the record and compare the details with the person or the document shown.
 3. If not, fill in the form. One of family name and given name is enough. If the date of birth is not known, give the age. Choose the identity document, or "No document presented".
-4. When the system shows a similar patient, choose "Use this record", or say that this is a different person.
+4. When the system shows a similar patient, ask the person. Choose "Use this record", or tick that none of them is the same person.
 5. For a child or a dependent person, link the record of the parent or relative. An old paper file number can be noted.
 6. Record the answer on consent for care: given, given by a relative, refused, or not possible now.
 7. Save, then record the arrival. See [Queue and triage](02-queue-and-triage.md).
@@ -38,10 +38,11 @@ flowchart TD
 | What you see | How to go on |
 | --- | --- |
 | Sex is missing | Choose male or female. Only an emergency registration may leave it empty; it then shows "Not recorded". |
-| Too many searches in a minute | Wait a minute, then search again. |
+| Too many searches in a minute | Wait a moment, then press save again. What you typed is still there. |
+| The identity is provisional | A second member of staff checks the document and verifies the identity. Care does not wait for it. |
 | Consent was refused | Care goes on by default. The doctor sees a notice. |
 | Consent is not possible now | Go on with care and collect it later from the tasks list. |
-| The same patient has two records | Medical records: **Possible duplicate patients**, `/workforce/records/possible-duplicate-patients`. One person asks for the merge and a second person decides on **Merge approval and history**, `/workforce/records/merge-approval-and-history`. Undoing a merge also takes two people. |
+| The same patient has two records | Medical records: **Possible duplicate patients**, `/workforce/records/possible-duplicate-patients`. One person asks for the merge and a second person decides on **Merge approval and history**, `/workforce/records/merge-approval-and-history`. Undoing a merge also takes two people. Both pages are in "All my pages". |
 
 ## Settings
 

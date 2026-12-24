@@ -1,3 +1,5 @@
+/** Chooses the page for an access screen (/workforce/access-admin and the clinical area, module M33): the page drawn in 15-administration-it.html for
+ * the administration and IT jobs, the older one for any other job. */
 import {notFound} from "next/navigation";
 import type {Screen} from "./GrantAdminWorkbench";
 import type {ScreensId} from "./ScreensWorkbench";

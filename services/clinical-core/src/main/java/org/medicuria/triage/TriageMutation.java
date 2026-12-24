@@ -16,6 +16,7 @@ public final class TriageMutation {
   public void requireNotHeld(){if(hold)throw new IllegalStateException("safety hold blocks progression");}
   public void metadata(String name,String value,int max){if(!TriageCase.safe(name,64)||!TriageCase.safe(value,max))throw new IllegalArgumentException("invalid triage field");metadata.put(name,value);}
  }
+ /** The one way to change a case. Checks permission, person, revision, audit chain and repeated command before the action runs. */
  public static TriageCase change(TrustedAccessContext identity,TrustedClinicalAccessEvidence evidence,TriageCase c,TriageCommand cmd,
      String capability,String operation,Consumer<Draft> action){
   if(c==null||cmd==null||action==null||identity==null)throw new SecurityException("triage resource unavailable");

@@ -75,6 +75,7 @@ public final class ResuscitationHttpHandler {
  private static void exactly(Map<String,Object> b,Set<String> keys){if(!b.keySet().equals(keys))throw new IllegalArgumentException("fields");}
  private static Map<String,Object> wrap(Map<String,Object> record){var m=new LinkedHashMap<String,Object>();m.put("record",record);return m;}
 
+ /** One request: route, headers, bearer, then the list, one record, or start, entry and end. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

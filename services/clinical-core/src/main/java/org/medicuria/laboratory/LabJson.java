@@ -6,7 +6,10 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** Strict closed-JSON reader for laboratory request bodies: one object, string / boolean / null / small integer / array-of-strings members, no duplicates, UTF-8 verified. */
+/**
+ * Reads the body of a laboratory command: one closed JSON object with texts, true or false, null, small whole numbers and lists of texts. Double names
+ * and invalid UTF-8 are refused. A cut-off body throws a RuntimeException; the caller answers 400.
+ */
 public final class LabJson {
  private LabJson() {}
 

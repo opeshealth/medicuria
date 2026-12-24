@@ -1,4 +1,6 @@
 "use client";
+/** Clinical and financial figures of the hospital over a period: chart, table, print and export. A figure that is not known breaks the line and
+   is never drawn as zero. */
 import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {Download,RefreshCw} from "lucide-react";

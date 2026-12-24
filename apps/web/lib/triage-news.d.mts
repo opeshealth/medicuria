@@ -1,3 +1,5 @@
+// The NEWS2 early-warning score from the triage readings. A guide: the clinician decides.
+// Types only: the code and the reasons are in triage-news.mjs; a change there is made here too.
 export type NewsResponse="emergency"|"urgent"|"ward"|"routine";
 export type TriageNews={total:number;band:"low"|"low-medium"|"medium"|"high";extreme:boolean;response:NewsResponse;points:Record<string,number>};
 export function newsPointsOf(code:string,value:unknown):number;

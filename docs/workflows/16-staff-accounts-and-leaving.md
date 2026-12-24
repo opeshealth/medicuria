@@ -1,6 +1,6 @@
 # 16. Staff account, jobs, approval and leaving
 
-**Who:** HR officer (staff file, approval, leaving), IT administrator (prepares the account), hospital director (some decisions).
+**Who:** HR officer (staff file, approval of the account), head of HR (staff file link, leaving), IT administrator (prepares the account), hospital director (some decisions).
 
 ```mermaid
 flowchart TD
@@ -22,10 +22,21 @@ flowchart TD
 6. Forgotten PIN or password, or a locked account: IT checks who is asking, then resets or unlocks on the same page.
 7. Rights are reviewed on **Access reviews**, `/workforce/access/access-reviews-and-revocation`.
 
+### Linking an existing account to the staff file
+
+A new account is linked to the staff file with the same staff ID by itself, soon after the approval. When **My profile** says that the account is not yet linked to a staff record:
+
+1. The person opens **My profile**, `/workforce/my-profile`, types the staff number in the box "Staff ID" and presses "Request the link". HR reads the number from the staff file. If the file shows an "Older staff number", use that one.
+2. The page shows a request code. The person gives it to HR.
+3. A second person, the head of HR, opens **Waiting for me**, `/workforce/hr/waiting`, compares the code and the person, and approves or refuses with a reason. Nobody approves their own request.
+4. The person opens My profile again: roster, leave and pay are there.
+
+A general doctor does not see the request form on My profile today. For a doctor, IT opens the person on **Staff accounts** and presses "Ask Human Resources to link it". The head of HR then decides as in step 3. IT can do the same for anyone who cannot ask.
+
 ### Leaving
 
 1. HR opens the staff file and records the leaving: reason and last working day.
-2. A second person approves.
+2. A second person, the head of HR, approves.
 3. The steps are confirmed: tasks, roster, head role, clinical work, final pay, equipment and documents.
 4. The access ends on the last day. An urgent removal closes it at once.
 
@@ -42,6 +53,8 @@ flowchart TD
 | --- | --- |
 | The person is not in the list | HR creates the staff file first. |
 | You prepared this account | Another person approves. Nobody gives rights to themselves. |
+| "Link request waiting for human resources" | Give the request code to HR. The head of HR decides. |
+| HR sees no name on a link request | The number typed is not in a staff file. HR refuses it with the reason, and the person asks again with the right number. |
 | The one-time password expired | IT makes a new one. |
 | Leaving cannot be completed | Finish the steps that are still open. |
 

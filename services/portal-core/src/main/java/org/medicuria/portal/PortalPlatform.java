@@ -21,6 +21,10 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.bind.annotation.*;
 import static org.medicuria.portal.Rules.*;
 
+/**
+ * Start-up of the patient portal service (M18): the portal for patients and their representatives. It reads the caller from the verified token, secures
+ * every address and turns refusal codes into answers. The rules themselves are in the stores.
+ */
 @SpringBootApplication
 public class PortalPlatform {
  public static void main(String[] args){SpringApplication.run(PortalPlatform.class,args);}
@@ -41,6 +45,10 @@ public class PortalPlatform {
   if(kept.isEmpty())throw new Problem("grant_denied");
   return Set.copyOf(kept);
  }
+ /**
+  * Reads the caller from the verified token: person, installation, facility and rights. The grant must end within the next 15 minutes; an expired or
+  * longer grant is refused.
+  */
  public static Actor actor(Jwt jwt,Instant now){
   if(jwt==null)throw new Problem("identity_denied");
   try {
@@ -66,6 +74,7 @@ public class PortalPlatform {
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }
+  /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
   @Bean JwtDecoder decoder(@Value("${medicuria.portal.issuer}")String issuer,
                             @Value("${medicuria.portal.audience}")String audience){
    if(!issuer.startsWith("https://")||issuer.length()>512||audience==null||
@@ -81,6 +90,7 @@ public class PortalPlatform {
  }
  @RestControllerAdvice
  public static class Errors {
+  /** Turns a refusal code into its HTTP status; the body carries the code only. A code not listed here answers 422. */
   @ExceptionHandler(Problem.class)
   ResponseEntity<Map<String,String>> problem(Problem x){
    HttpStatus status=switch(x.code()){

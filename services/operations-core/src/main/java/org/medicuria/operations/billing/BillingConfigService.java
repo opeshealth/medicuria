@@ -207,6 +207,7 @@ public class BillingConfigService {
   });
  }
 
+ /** Every entry of one kind of configuration, drafts and retired ones included, with whether the caller proposed it. Needs m19:read. */
  public List<Map<String,Object>> list(OperationWorkflow.Actor a,String kindName){
   Kind k=kind(kindName);a.require("m19:read");
   return core.scoped(a,()->whole(core.jdbc.queryForList("SELECT * FROM medicuria_operations."+k.table()+" WHERE cell_id=? AND facility_id=? ORDER BY "+k.keyCol()+" LIMIT "+(WHOLE_LIST+1),
@@ -220,6 +221,7 @@ public class BillingConfigService {
   if(!a.permissions().contains("m19:config_read"))a.require("m19:read");
   return core.scoped(a,()->tariffPricesIn(a));
  }
+ /** The price in force now for each active charge code: the newest one already started and not ended. */
  private List<Map<String,Object>> tariffPricesIn(OperationWorkflow.Actor a){
   return whole(core.jdbc.queryForList(
    "SELECT DISTINCT ON (cc.code) cc.code AS \"chargeCode\",cc.description,tp.unit_price_minor AS \"amountMinor\",tp.currency,tp.effective_from AS \"effectiveFrom\" "+

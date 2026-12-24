@@ -14,6 +14,11 @@ import {BILLING_FIELDS,plainFields} from "../../../../../lib/plain-label.mjs";
  */
 type RouteContext={params:Promise<{segments:string[]}>};
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
+/**
+ * Carries one call to the service. A module that is switched off refuses first, before anything else is read. The address must be on the fixed list;
+ * the session token is exchanged for one the service accepts ("operations"); a change also needs origin and form token. A change without an
+ * idempotency key is refused, because a repeat could then write twice. A status the service is not expected to give becomes 503.
+ */
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"){
  if(!moduleAuthorized("M19",process.env))return send("module_not_authorized",503);
  let config;

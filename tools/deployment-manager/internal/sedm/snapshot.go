@@ -1,3 +1,5 @@
+// Copies the verified release to a private folder, so that an installation never runs from files that can still change.
+
 package sedm
 
 import (

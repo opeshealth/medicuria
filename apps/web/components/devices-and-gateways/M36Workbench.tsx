@@ -1,4 +1,6 @@
 "use client";
+/** Medical devices and gateways (clinical area, module M36). Calls the devices service through lib/devices-and-gateways/client. Proposals are decided
+ * here, and an identifier is never shown in place of a device name. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
@@ -256,6 +258,7 @@ function Fleet({t,lang}:Shared){
  </>;
 }
 
+/** Registers device models and devices, and maps what a device sends to an observation and its unit. */
 function Enrolment({t,lang}:Shared){
  const models=useList("models",{limit:100});
  const devs=useList("devices",{limit:100});
@@ -319,6 +322,7 @@ function Enrolment({t,lang}:Shared){
  </>;
 }
 
+/** Links an active device to a patient and ends the link. */
 function Associations({t,lang}:Shared){
  const devs=useList("devices",{limit:100,state:"ACTIVE"});
  const as=useList("associations",{limit:100});
@@ -362,6 +366,7 @@ function Associations({t,lang}:Shared){
 }
 
 const READING_STATES=["QUARANTINED","ACCEPTED","RELEASED","REJECTED"];
+/** Readings held back (quarantine) and those already accepted, released or rejected. */
 function Review({t,lang}:Shared){
  const [status,setStatus]=useState("QUARANTINED");
  const held=useList("readings",{limit:100,status:"QUARANTINED"});
@@ -437,6 +442,7 @@ function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayI
   return ()=>{clearInterval(timer);onClosed();};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[open,reload]);
+ /** Asks a gateway to run a diagnostic. An unconfirmed request keeps its id and is sent again without a new question, so the gateway runs it once. */
  const request=async()=>{
   if(busy)return;
   if(!pending){

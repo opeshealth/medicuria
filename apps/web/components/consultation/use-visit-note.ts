@@ -1,4 +1,6 @@
 "use client";
+/** The unsaved and saved text of the visit note, shared by the consultation page, its drawers and the overview. Saves to the clinical service at
+ * /api/clinical/longitudinal/<patient>/<visit>/. Text of one person is never shown to, or sent for, another person. */
 import {useCallback,useEffect,useRef,useSyncExternalStore} from "react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {createVisitNote,type NoteAnswer,type VisitNote,type VisitNoteState} from "../../lib/consultation/visit-note.mjs";
@@ -32,6 +34,8 @@ function guardTab(){
  window.addEventListener("beforeunload",e=>{if([...open.values()].some(x=>x.note.get().dirty)){e.preventDefault();e.returnValue="";}});
  window.addEventListener(SESSION_RESET,e=>{if(!samePersonReset(e))dropAll();});
 }
+/** The one note of this visit for this person and facility, made at the first use. Notes held for another person or facility are dropped first, because
+ * a ward computer is shared. */
 function noteOf(patientId:string,encounterId:string,person:string,facility:string|null):VisitNote{
  const key=(patientId+"/"+encounterId).toLowerCase();
  for(const [k,x] of [...open])if(x.person!==person||x.facility!==facility)drop(k,x);

@@ -33,6 +33,7 @@ final class SourcePools {
   try{return Math.max(1,Math.min(10,Integer.parseInt(raw.trim())));}catch(NumberFormatException e){return 2;}
  }
 
+ /** A pool that opens no connection until it is needed, so a source database that is down never stops the start of this service. */
  private static HikariDataSource create(String url,Properties connect,org.medicuria.operations.CellPlacements placements){
   HikariConfig c=new HikariConfig();
   c.setPoolName("m19-source-"+POOLS.size());

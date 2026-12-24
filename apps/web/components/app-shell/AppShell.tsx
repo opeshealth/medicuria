@@ -1,4 +1,7 @@
 "use client";
+/** Frame around every signed-in page (/workforce and /platform): top bar, sidebar, account menu, notices, screen lock and sign-out. The sidebar comes
+ * from lib/app-shell/role-nav.json for the person's job. The menu grants nothing: it only hides what the session may not open, and the server decides
+ * again on every page and every call. */
 import {useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
 import {SupportLine,isHelpAddress} from "./SupportLine";
@@ -204,6 +207,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   window.addEventListener("storage",onStorage);
   return()=>window.removeEventListener("storage",onStorage);
  },[]);
+ /** Switches this browser between light and dark while the dark theme is only a preview; the choice joins the other display preferences of this browser. */
  const toggleThemePreview=()=>{
   if(!DARK_THEME_PREVIEW)return;
   const next=themePreview==="dark"?"light":"dark";
@@ -600,6 +604,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const tellTabs=(type:"locked"|"unlocked"|"signedOut")=>tabs.current?.tell({type,tag:signInTag});
  useEffect(()=>{
   let live=true,asking=false;
+  /** Follows a lock, an unlock or a sign-out made in another tab of the same browser. The cover is lifted only when the server names the same person; for
+   * anybody else the page is loaded afresh, so nobody sees the work of the person before. */
   const follow=(message?:{type?:string;tag?:string|null}|null)=>{
    const next=lockChange({marked:lockMarkerPresent(document.cookie),locked:lockedRef.current,message:message??null,tag:signInTag});
    if(next==="lock"){setLocked(true);try{setLockName(sessionStorage.getItem(LOCK_NAME_STORE));}catch{/* storage unavailable */}}
@@ -636,6 +642,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   read();
   return()=>{live=false;window.clearTimeout(again);};
  },[lockable,activeScope]);
+ /** Locks the screen, by the button or after the idle time. The page is covered before the server answers. If the server cannot hold the lock, the
+  * sign-in is ended instead: the screen is never left open. */
  const lockScreen=async()=>{
   setProfileOpen(false);
   if(lockedRef.current||lockingRef.current)return;
@@ -670,6 +678,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   const warning=warningLength(idleMs);
   // The clock belongs to this sign-in and starts when the page opens; use in another tab of the same sign-in counts too.
   let last=Date.now(),kept=0,timer=0;
+  /** Milliseconds left before the idle lock, counting use in the other tabs of the same sign-in. */
   const left=()=>{let stored:string|null=null;try{stored=localStorage.getItem(LAST_USED_STORE);}catch{/* storage unavailable */}return idleLeft(Date.now(),idleMs,last,stored,signInTag);};
   const check=()=>{window.clearTimeout(timer);const wait=left();if(wait<=0){setLocksAt(null);void lockRef.current();return;}
    // In the last minute the person is warned; it is looked at every second because use in another tab counts too.

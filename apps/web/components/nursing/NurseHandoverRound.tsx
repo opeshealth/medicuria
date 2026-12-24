@@ -49,6 +49,7 @@ const get=async(url:string,key:string,signal:AbortSignal):Promise<Read<any>>=>{
  catch{return {phase:"unavailable"};}
 };
 
+/** Hands the whole ward over to one nurse in a single command, with what is due and open for each bed. */
 export function NurseHandoverRound({lang}:{lang:Lang}){
  const t=ROUND_TEXT[lang],w=WARD_ROUND_TEXT[lang] as Record<string,string>;
  const [ward,setWard]=useState<Ward|null>(null),[phase,setPhase]=useState<"loading"|"ready"|"failed"|"none">("loading");

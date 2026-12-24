@@ -46,6 +46,7 @@ public final class StatResult {
   return this;
  }
 
+ /** Adds one figure. An undeclared indicator, an unknown breakdown key or the same row twice is a programming error and stops the answer. */
  private void row(String indicator,Map<String,String> breakdown,String value,String numerator,String denominator,String status){
   if(!indicators.containsKey(indicator))throw new IllegalArgumentException("statistics_indicator_not_declared");
   Map<String,String> b=new TreeMap<>();
@@ -110,6 +111,7 @@ public final class StatResult {
   return BigDecimal.valueOf(minor,minorDigits).toPlainString();
  }
 
+ /** The finished answer in the shape of the contract. */
  public Map<String,Object> toMap(){
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("area",area);m.put("from",period.from().toString());m.put("to",period.to().toString());m.put("zone",period.zone().getId());

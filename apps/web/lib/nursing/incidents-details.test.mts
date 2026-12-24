@@ -1,3 +1,7 @@
+/**
+ * Details of an incident report are sent only when filled in, within the limits of the service.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {incidentBody,INCIDENT_DETAIL_KEYS} from "./incidents.ts";

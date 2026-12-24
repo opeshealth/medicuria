@@ -1,3 +1,8 @@
+/**
+ * First set-up of clinical rules in a new hospital: the proposals pass the server's checks, dose limits stay empty until the hospital
+ * fills them in, and each item names who proposes and who approves.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -63,4 +68,11 @@ test("the page has a plain address; the drawn menus stay as drawn and each job's
  // hospital settings: facility administrator, IT administrator, approver, director; maternity and ward manager: ward settings; director: own settings page.
  for(const f of ["pharmacy/drawn/PharmacyDrawnPages","imaging-drawn/ImagingDrawnPages","facility-configuration/SettingsArea","wards-maternity/InpatientRecord","content/Packages","content/Approvals"])assert.match(read(`apps/web/components/${f}.tsx`),/<FirstDayLink lang=/,f);
  for(const f of ["pharmacy/PharmacySettings","pharmacy/drawn/PharmacyDrawnPages","analytics/director/DirectorWorkspace"])assert.ok(read(`apps/web/components/${f}.tsx`).includes("/workforce/clinical/first-day-setup"),f);
+});
+test("the triage priority list is proposed and approved here, by the pharmacists who hold those rights and cannot open triage",()=>{
+ const page=read("apps/web/components/facility-configuration/FirstDaySetup.tsx");
+ assert.match(page,/import \{AcuityPolicyGovernance\} from "\.\.\/triage\/AcuityPolicyGovernance"/);assert.match(page,/<AcuityPolicyGovernance lang=\{lang\}\/>/);
+ const roles=read("deploy/synthetic/init/pilot-roles.catalog"),job=read("deploy/synthetic/init/job-accounts.catalog").split(/\r?\n/).find(l=>l.startsWith("jobpharmacist|")).split("|")[2].split(";");
+ assert.match(roles,/^medconfigmaker\|clinical\|\|[^\n]*triage:policy_propose/m);assert.match(roles,/^medconfigchecker\|clinical\|\|[^\n]*triage:policy_review/m);
+ assert.ok(job[0].split(",").includes("medconfigmaker"),"every pharmacist proposes");assert.ok(job[1].split(",").includes("medconfigchecker"),"the head pharmacist approves");
 });

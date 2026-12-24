@@ -35,6 +35,7 @@ export type DirectedRequest={ok:true;route:string;body:Json}|{ok:false;missing:(
 /** The create-and-assign request for one directed task, or the list of fields still missing. Patient task or ward task, never both. */
 /** V519 daily/weekly and V600 rounds (every 2 / 4 / 8 hours, twice a day); the same list as NursingTaskJdbc.REPEAT_INTERVALS. */
 export const REPEAT_INTERVALS:readonly string[]=["EVERY_2H","EVERY_4H","EVERY_8H","TWICE_DAILY","DAILY","WEEKLY"];
+/** Builds the request to give a task to a nurse for a ward or a patient, or lists the fields that are missing or wrong. */
 export function directedTaskRequest(f:DirectedForm):DirectedRequest{
  const missing:(keyof DirectedForm)[]=[];
  if(f.scope==="ward"){if(!isId(f.ward))missing.push("ward");}

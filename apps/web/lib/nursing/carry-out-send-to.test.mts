@@ -1,3 +1,7 @@
+/**
+ * A repeated triage by the nurse: where the patient goes next is stored before the second look is completed.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {againSteps} from "./carry-out.mjs";

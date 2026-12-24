@@ -72,6 +72,7 @@ type ReadState={phase:"loading"|"ready"|"failed";rows:Json[];partial?:boolean};
 const LOADING:ReadState={phase:"loading",rows:[]};
 const FAIL:ReadState={phase:"failed",rows:[]};
 
+/** One inpatient as the nurse sees them: allergies, latest readings, triage, tasks and doses. It only reads; its forms have their own components. */
 export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:string;encounterId:string;backHref?:string}){
  useFacilityProfile();
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=PATIENT_RECORD_TEXT[L];

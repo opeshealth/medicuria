@@ -49,12 +49,14 @@ final class HospitalIdentity {
 
   private HospitalIdentity() {}
 
+  /** Answers at once with the last known identity and starts at most one refresh in the background. */
   static View current() {
     long now = System.nanoTime();
     if ((readAt == Long.MIN_VALUE || now - readAt > KEEP.toNanos()) && reading.compareAndSet(false, true)) Thread.ofVirtual().start(HospitalIdentity::refresh);
     return view;
   }
 
+  /** Reads the public identity once. On any fault the last known name stays, and the next page view tries again. */
   private static void refresh() {
     try (HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build()) {
       var answer = http.send(HttpRequest.newBuilder(URI.create(ADDRESS)).timeout(Duration.ofSeconds(5)).header("Accept", "application/json").build(),
@@ -73,6 +75,7 @@ final class HospitalIdentity {
     }
   }
 
+  /** Every text has a length limit, and the seal is taken only when it is a well-formed PNG: these values are put into a page. */
   static View parse(String json) {
     JsonNode v = new ObjectMapper().readTree(json);
     if (!v.path("configured").asBoolean(false)) return View.NONE;

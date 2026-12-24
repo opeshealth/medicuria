@@ -40,6 +40,7 @@ const text={
 /** The pharmacy rules of kind DISPENSING, in words. */
 const DISPENSING_WORDS:Record<string,[string,string]>={SECOND_CHECK_SCOPE:["Medicines that need a second person","Médicaments qui exigent une seconde personne"],PARTIAL_REASON_REQUIRED:["Giving less needs a reason","Remettre moins exige un motif"],PARTIAL_REASONS:["Reasons for giving less","Motifs de remise partielle"]};
 const s=(v:unknown)=>v==null?"":typeof v==="object"?JSON.stringify(v):String(v);
+/** The pharmacy's own rules, by kind: propose with a source, review, retire. A rule counts only once it is approved. */
 export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void}){
  const t=text[lang];const staff=useStaffNames();
  const [kind,setKind]=useState<Kind>("MOVEMENT_REASONS"),[rows,setRows]=useState<Row[]|null>(null);

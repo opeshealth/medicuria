@@ -1,9 +1,13 @@
 package org.medicuria.scheduling;
 import org.medicuria.security.TrustedAccessContext;import org.medicuria.reliability.OutboxIntent;import java.util.*;
-/** Auditable cancellation, no mutation; release of resources is DB-atomic responsibility. */
+/**
+ * Auditable cancellation, no mutation; release of resources is DB-atomic responsibility.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentCancellationPreflight {
  public enum Outcome { READY_FOR_RESTRICTED_TRANSACTION, DENIED_NOT_DISCLOSED, STALE, INVALID_STATE, INVALID_REASON }
  public record Decision(Outcome outcome,AppointmentAggregate proposed,OutboxIntent event){public Decision{if(outcome!=Outcome.READY_FOR_RESTRICTED_TRANSACTION&&(proposed!=null||event!=null))throw new IllegalArgumentException("leak");}}
+ /** Checks a cancellation and prepares its event. A reason is always needed; an arrived patient cannot be cancelled. */
  public Decision prepare(TrustedAccessContext ctx,AppointmentAggregate current,long expected,String reason){
   if(!new AppointmentAccessPolicy().permits(ctx,current,AppointmentAccessPolicy.Action.MANAGE))return deny(Outcome.DENIED_NOT_DISCLOSED);
   if(current.revision()!=expected)return deny(Outcome.STALE);

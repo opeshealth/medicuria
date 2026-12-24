@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.time.*;
+/**
+ * An appointment time around a clock change: the skipped hour is refused and the repeated hour needs its offset. Plain
+ * program with a main method; needs no database.
+ */
 public class AppointmentWindowTest {
  static int n=0;
  static void ok(boolean b){if(!b)throw new AssertionError();n++;}

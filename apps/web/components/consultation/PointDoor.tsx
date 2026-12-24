@@ -1,4 +1,6 @@
 "use client";
+/** Door, block and floor of a consultation point, as called on the waiting room screen. Read and saved through /api/clinical/triage/queue-calls/points;
+ * used by the point settings and by reception. */
 import {useEffect,useState,type FormEvent} from "react";
 import {DoorOpen,MonitorPlay,Save} from "lucide-react";
 import {Field} from "../dashboards/kit";
@@ -61,6 +63,8 @@ export function PointDoor({pointId,revision,lang,send}:{pointId:string;revision:
  const door=place===undefined?undefined:place.door;
  const edit=(key:keyof typeof draft)=>(e:{target:{value:string}})=>{setDraft(d=>({...d,[key]:e.target.value}));setError("");setNote("");};
  const value=(v:string)=>v.trim()===""?null:v.trim();
+ /** Saves the place with the revision read; an empty field clears it. The places are read again also after a refusal, so the form shows what is really
+  * stored. */
  async function save(e:FormEvent){
   e.preventDefault();
   if(busy)return;

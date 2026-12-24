@@ -31,6 +31,7 @@ public final class StayDetailsHttpHandler {
  public StayDetailsHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);
  }
+ /** The HTTP status of a refusal code. A code that is not listed is an outage (503). */
  static int statusFor(String code){
   return switch(code){
    case "permission_denied"->403;
@@ -51,6 +52,7 @@ public final class StayDetailsHttpHandler {
  private UUID patientOf(TrustedAccessContext a,UUID encounter){
   return placement(a,encounter)[0];
  }
+ /** The patient and the bed of a stay. */
  private UUID[] placement(TrustedAccessContext a,UUID encounter){
   try{var p=new BedOccupancyJdbc(connections.forActor(a)).placementOf(a,encounter);return new UUID[]{UUID.fromString(String.valueOf(p.get("patientId"))),UUID.fromString(String.valueOf(p.get("bedId")))};}
   catch(BedOccupancyJdbc.Refused r){
@@ -63,6 +65,7 @@ public final class StayDetailsHttpHandler {
  }
  private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** One request: route, headers, bearer, then read or save. The patient comes from the stay, never from the request. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

@@ -1,3 +1,7 @@
+/**
+ * The record of the runtime build work is complete and claims no clinical acceptance. Reads registers only.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";

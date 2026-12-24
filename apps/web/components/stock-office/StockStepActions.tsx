@@ -47,6 +47,7 @@ function useReasonCodes(key:string,fr:boolean):[string,string][]{
  return opts;
 }
 
+/** Requests everything a ward holds below its agreed level. */
 function BelowPar({lang,onClose}:{lang:Lang;onClose:()=>void}){
  const fr=lang==="fr";
  const fields:FieldSpec[]=[{name:"unitCode",label:fr?"Service":"Unit",required:true},{name:"neededBy",label:fr?"Requis pour le":"Needed by",type:"date",required:true},
@@ -57,6 +58,7 @@ function BelowPar({lang,onClose}:{lang:Lang;onClose:()=>void}){
    catch(e){return say(code(e),fr);}}}/>;
 }
 
+/** Makes purchase requests for all items at their reorder level, after showing which ones. */
 function ReorderAll({lang,onClose}:{lang:Lang;onClose:()=>void}){
  const fr=lang==="fr";
  const [plan,setPlan]=useState<Row|null|"failed">(null);const [busy,setBusy]=useState(false);const [done,setDone]=useState<string|null>(null);
@@ -73,6 +75,7 @@ function ReorderAll({lang,onClose}:{lang:Lang;onClose:()=>void}){
    .finally(()=>setBusy(false));}}/>;
 }
 
+/** A new purchase request. */
 function NewRequisition({lang,onClose}:{lang:Lang;onClose:()=>void}){
  const fr=lang==="fr";const currency=useCurrencyCode();
  const fields:FieldSpec[]=[{name:"title",label:fr?"Objet":"Title",required:true},{name:"costCentre",label:fr?"Centre de coût (catégorie de budget)":"Cost centre (budget category)",required:true},
@@ -84,6 +87,7 @@ function NewRequisition({lang,onClose}:{lang:Lang;onClose:()=>void}){
    try{await call("M21/items",{method:"POST",body:{recordType:"REQUISITION",fields:f,commandId:uuidV4()}});onClose();return null;}catch(e){return say(code(e),fr);}}}/>;
 }
 
+/** Records the reason for a count difference or for the use on a ward. */
 function RecordReason({kind,lang,onClose}:{kind:"COUNT"|"WARD_CONSUMPTION";lang:Lang;onClose:()=>void}){
  const fr=lang==="fr";const opts=useReasonCodes(kind==="COUNT"?"adjustment_reasons":"ward_consumption_reasons",fr);
  const fields:FieldSpec[]=[kind==="COUNT"?{name:"subjectRef",label:fr?"Comptage (référence)":"Count (reference)",required:true}:{name:"subjectRef",label:fr?"Service":"Unit",required:true},

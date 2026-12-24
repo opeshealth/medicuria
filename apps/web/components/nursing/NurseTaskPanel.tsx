@@ -73,6 +73,7 @@ export const TASK_PANEL_TEXT={
   cancelledEv:"{n} l’a annulée",verified:"{n} l’a vérifiée",escalated:"Elle a été escaladée",skippedEv:"{n} a sauté ce passage",someone:"Quelqu’un",close:"Fermer"},
 } as const;
 
+/** One task opened beside the list: do it, skip this round, stop repeating it, comment, or remind the colleague who holds it. */
 export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;mine:boolean;lang:Lang;onClose:()=>void;onChanged:(message:string)=>void}){
  const t=TASK_PANEL_TEXT[lang];
  const staff=useStaffDirectory();

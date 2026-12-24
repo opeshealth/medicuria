@@ -1,4 +1,6 @@
 "use client";
+/** Allergy screens of the clinical area (/workforce/clinical/M07-S01 to M07-S05): record, details, reconciliation and correction of a patient's
+ * allergies. Calls the allergy service through /api/allergies/proxy (lib/allergies/client). "Not assessed" is never shown as "no allergy". */
 import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -225,6 +227,8 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const run=async(fn:()=>Promise<void>)=>{if(busy)return;setBusy(true);setNotice("");try{await fn();}finally{setBusy(false);}};
  // One command id per intent (W3-08): a retry with the same values reuses it, so a lost reply cannot record an allergy twice.
  const intents=useRef(createCommandIntents()).current;
+ /** Sends one change and then reads again. The command id is kept until the service confirms, so a retry never records an allergy twice. When the entry
+  * moved on since it was read, nothing is sent again: the latest version is loaded and the person decides anew. */
  const postThen=async(route:string,body:Record<string,unknown>,after:()=>Promise<void>,ifMatch?:number)=>{
   const key=route+(ifMatch===undefined?"":"@"+ifMatch);
   const r=await allergyCall<Record<string,unknown>>("POST",route,{body:{commandId:intents.id(key,body),...body},ifMatch});

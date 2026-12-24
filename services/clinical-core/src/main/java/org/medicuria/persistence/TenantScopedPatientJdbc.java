@@ -9,6 +9,7 @@ public final class TenantScopedPatientJdbc implements PatientReadService.Patient
  private static final String SQL="SELECT tenant_id, home_facility_id AS facility_id, patient_id, lower(identity_status) AS identity_status, revision FROM patient_master_index WHERE tenant_id = ? AND home_facility_id = ? AND patient_id = ?";
  public TenantScopedPatientJdbc(Connections pool,UUID facility){this.pool=Objects.requireNonNull(pool);this.facility=Objects.requireNonNull(facility);}
  public static String parameterizedSql(){return SQL;}
+ /** The identity row of a patient in this facility, or empty. A database failure is raised, so an outage is not read as "no such patient". */
  @Override public Optional<PatientRecordEnvelope> getForTenant(UUID tenant,UUID patient){
   if(tenant==null||patient==null)return Optional.empty();
   try(Connection c=pool.open();PreparedStatement q=c.prepareStatement(SQL)){

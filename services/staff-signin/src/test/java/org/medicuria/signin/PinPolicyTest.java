@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
 
+/** Which PINs are accepted: length, digits only, no repeats or runs, and not the staff ID. Needs no database. */
 class PinPolicyTest {
   private final PinPolicy six = new PinPolicy(6);
   private final String staffId = "PPH-000127-4";

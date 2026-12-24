@@ -143,6 +143,8 @@ function usePatientVisits(patientRef:string,wanted:boolean){
   return()=>ctl.abort();},[patientRef,wanted]);
  return s;
 }
+/** The chosen patient account or invoice with its steps. Each button is shown with the reason when the job may not use it; the billing service checks
+ * the permission, the version and the second person again. */
 function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const tenders=useTenders();const opt=useOptionLabel();const pr=usePrint();
  const [tick,setTick]=useState(0);const id=str(a.accountId);
@@ -249,6 +251,8 @@ export function Charges(){
   {toast.node}
  </Page>;
 }
+/** One captured charge: post it, reverse it with a reason, or ask for a discount. A charge is never edited, and one with a discount still waiting is
+ * not posted. */
 function ChargePanel({r,name,open,setOpen,done}:{r:R;name:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const {digits}=useBilling();const flow=useBillingFlow();
  const acct=useGet<R>("accounts/"+str(r.accountId)).data;const ch=listOf(acct?.charges).find(x=>str(x.chargeId)===str(r.chargeId))??{};
@@ -299,6 +303,7 @@ export function Invoices(){
 }
 /** The drawn invoice words: a settled invoice is Paid, and one with an open dispute is Disputed. */
 function invoiceState(i:R){const s=str(i.status);return i.disputeOpen===true&&s!=="CANCELLED"?"Disputed":s==="SETTLED"?"Paid":stateWord(s);}
+/** One invoice with its disputes and credit notes, and the steps its state allows. */
 function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<typeof usePayers>;name:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const pr=usePrint();const dir=useStaffDirectory();const setting=useSetting();const [tick,setTick]=useState(0);const settles=flow.can("m19:payer");const [chosenAction,setAllocAction]=useState("SETTLE");const [splitPayer,setSplitPayer]=useState("");const allocAction=settles||chosenAction!=="SETTLE"?chosenAction:"RELEASE";
  const id=str(i.invoiceId);const d=useGet<R>("invoices/"+id,undefined,[tick]).data??i;const disputes=listOf(useGet<R[]>("disputes",{invoiceId:id},[tick]).data);

@@ -1,3 +1,7 @@
+/**
+ * An archived design page opened in a real browser cannot be made to insert foreign content through its address.
+ * Needs Chrome or Chromium; no running service.
+ */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';

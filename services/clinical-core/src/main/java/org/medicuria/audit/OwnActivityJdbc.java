@@ -15,6 +15,7 @@ public final class OwnActivityJdbc {
  @FunctionalInterface public interface Connections { Connection open() throws SQLException; }
  private final Connections connections;
  public OwnActivityJdbc(Connections connections){this.connections=Objects.requireNonNull(connections);}
+ /** The caller's own entries only, newest first, at most 100, older than "before" when it is given. */
  public Map<String,Object> mine(TrustedAccessContext a,Instant before,int limit){
   Objects.requireNonNull(a);
   if(limit<1||limit>100)throw new IllegalArgumentException("limit");

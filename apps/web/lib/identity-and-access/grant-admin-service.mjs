@@ -29,6 +29,10 @@ function assertIdentity(id){
  if(!id||!UUID.test(id.adminId||"")||!UUID.test(id.cell||"")||!UUID.test(id.facility||""))
   throw new GrantAdminError("identity_denied",401);
 }
+/**
+ * Access requests and grants in the identity database. Each call is one transaction under a restricted role, limited to the person's
+ * facility. The database functions decide who may request, approve or revoke, and refuse a person who decides for themselves.
+ */
 export function createGrantAdminService({pool}){
  if(!pool||typeof pool.connect!=="function")throw new GrantAdminError("grant_admin_not_configured",503);
  async function tx(identity,fn){

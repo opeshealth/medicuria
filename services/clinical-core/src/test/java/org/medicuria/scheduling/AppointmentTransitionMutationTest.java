@@ -2,6 +2,10 @@ package org.medicuria.scheduling;
 import java.sql.*;
 import java.lang.reflect.*;
 import java.util.*;
+/**
+ * The state change statement binds scope, revision and both states, and refuses a step that is not allowed. Plain
+ * program with a main method; the database connection is a fake.
+ */
 public final class AppointmentTransitionMutationTest {
  static int assertions=0;
  static void check(boolean v) { assertions++; if(!v) throw new AssertionError("assertion "+assertions); }

@@ -84,6 +84,7 @@ async function readVisit<T>(visit:PatientVisit,path:string,resource:string,signa
  return {phase:"ready",data:answer.data as T};
 }
 
+/** All versions of one corrected reading, so the first value stays visible. */
 function CorrectionHistory({history,lang,title,onClose,onRetry}:{history:CorrectionRead;lang:Lang;title:string;onClose:()=>void;onRetry:()=>void}){
  const t=copy[lang],staff=useStaffNames();
  const state:StateProps|undefined=history.phase==="loading"?{kind:"loading",message:t.historyLoading}:history.phase==="login"?{kind:"login",message:t.login}
@@ -104,6 +105,10 @@ function CorrectionHistory({history,lang,title,onClose,onRetry}:{history:Correct
  </Panel>;
 }
 
+/**
+ * Reads the recorded observations of one visit, page by page, for the trend, verification and correction screens. It writes nothing; the pane beside
+ * it sends the commands. Embedded in another page, that page is told of every change of patient and may refuse it.
+ */
 export default function LongitudinalReadWorkspace({screenId,contextLocked=false,refreshContext=0,onContextCleared,onReadBusy,onSelectedContextChange,beforeContextChange,onAccessDenied}:{screenId:LongitudinalScreenId}&ContextProps){
  useFacilityProfile();
  const [lang]=useShellLanguage(),t=copy[lang];

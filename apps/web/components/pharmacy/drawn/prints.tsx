@@ -29,6 +29,7 @@ function Table({head,rows}:{head:string[];rows:string[][]}){
   <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>):<tr><td colSpan={head.length}>Néant · None</td></tr>}</tbody></table>;
 }
 
+/** Preview and print of a pharmacy paper. Every print is recorded, and a second one is marked as a copy. */
 export function DocPreview({docId,lang,data:given,onClose}:{docId:DocId;lang:"en"|"fr";data:DocData;onClose:()=>void}){
  useFacilityProfile();const staff=useStaffNames();
  // Every paper: today at the hospital, moments on the hospital's clock, and staff by name (a short reference while the name cannot be read).

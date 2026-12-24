@@ -32,6 +32,10 @@ public class PrivacyStore {
   if(!"medicuria_privacy_runtime".equals(role))throw new IllegalStateException("privacy_requires_independent_nonowner_role");
   this.jdbc=jdbc;this.json=json;this.clock=clock;this.transaction=new TransactionTemplate(manager);this.expectedRole=role;
  }
+ /**
+  * Runs work in one transaction limited to the caller's installation and facility by row-level security. The connected role is checked every time: a
+  * role that could bypass row-level security is refused.
+  */
  public <T> T scoped(Actor actor,Supplier<T> op){
   return Objects.requireNonNull(transaction.execute(t->{
    String current=jdbc.queryForObject("SELECT current_user",String.class);
@@ -51,6 +55,10 @@ public class PrivacyStore {
  }
  String encode(Object body){return json.writeValueAsString(body);}
  Object decode(String text){return json.readValue(text,Object.class);}
+ /**
+  * Runs a write once per idempotency key, in one transaction. The command row is locked first, so two copies of the same request cannot both do the
+  * work; a repeat gets the stored answer and the same key with other content is refused.
+  */
  public Reply command(Actor actor,UUID key,String operation,Object input,Supplier<Reply> op){
   if(key==null)throw new Problem("idempotency_key_required");
   String digest=sha(operation+"|"+encode(input));
@@ -115,6 +123,10 @@ public class PrivacyStore {
    directive.get("purpose"),directive.get("recipient"),directive.get("operation"),actor.id());
   if(matches.size()!=1)throw new Problem("authority_evidence_required");
  }
+ /**
+  * Is this consent in force now? It must be active, inside its dates and, unless it was taken at the desk, still backed by a proof that is valid and not
+  * revoked.
+  */
  boolean active(Actor actor,Map<String,Object> d){
   if(!"ACTIVE".equals(d.get("status")))return false;
   java.time.Instant now=clock.instant();
@@ -138,6 +150,7 @@ public class PrivacyStore {
    d.get("purpose"),d.get("recipient"),d.get("operation"));
   return n!=null&&n==1;
  }
+ /** Records what the patient agreed to (status DRAFT). Needs m32:directive_create. It allows nothing until it is verified and activated. */
  public Reply create(Actor actor,UUID key,Directive request){
   actor.require("m32:directive_create");
   if(request==null)throw new Problem("invalid_directive");
@@ -156,6 +169,7 @@ public class PrivacyStore {
    return new Reply(201,result("directives",actor,id));
   });
  }
+ /** Confirms a draft against its proof. Needs m32:directive_verify and never the person who recorded it. */
  public Reply verify(Actor actor,UUID key,UUID id,Verification v){
   actor.require("m32:directive_verify");
   if(v==null)throw new Problem("invalid_evidence");
@@ -172,6 +186,10 @@ public class PrivacyStore {
    return new Reply(200,result("directives",actor,id));
   });
  }
+ /**
+  * Puts a verified consent in force. Needs m32:directive_activate and a person who neither recorded nor verified it. The proof is checked again, the
+  * earlier consent for the same use is replaced, and for a care consent the open follow-ups are closed.
+  */
  public Reply activate(Actor actor,UUID key,UUID id,Version v){
   actor.require("m32:directive_activate");
   if(v==null)throw new Problem("invalid_version");
@@ -194,6 +212,7 @@ public class PrivacyStore {
    return new Reply(200,result("directives",actor,id));
   });
  }
+ /** Ends a consent at once. Needs m32:directive_revoke. Disclosures that rested on it are looked at again in the same transaction. */
  public Reply revoke(Actor actor,UUID key,UUID id,Version v){
   actor.require("m32:directive_revoke");
   if(v==null)throw new Problem("invalid_version");
@@ -239,6 +258,7 @@ public class PrivacyStore {
   var since=limitedSince(actor,(UUID)d.get("subject_ref"));
   return since!=null&&!((java.sql.Timestamp)d.get("created_at")).after(since);
  }
+ /** The consent must be in force and match the disclosure exactly: patient, purpose, recipient and operation. */
  private Map<String,Object> scopedActive(Actor actor,UUID id,Disclosure request){
   var d=row("directives",actor,id);
   if(!d.get("subject_ref").equals(request.subjectRef())||
@@ -249,6 +269,7 @@ public class PrivacyStore {
   if(limited(actor,d))throw new Problem("use_limited");
   return d;
  }
+ /** Asks to share a patient's data. Needs m32:disclosure_request and a matching consent in force. Nothing is shared until another person approves. */
  public Reply requestDisclosure(Actor actor,UUID key,Disclosure req){
   actor.require("m32:disclosure_request");
   if(req==null)throw new Problem("invalid_disclosure");
@@ -315,6 +336,7 @@ public class PrivacyStore {
    return new Reply(200,Map.of("expired",due.size()));
   });
  }
+ /** Approves or refuses a request to share. Needs m32:disclosure_review and never the person who asked. The consent is checked again at this moment. */
  public Reply reviewDisclosure(Actor actor,UUID key,UUID id,Decision decision){
   actor.require("m32:disclosure_review");
   if(decision==null)throw new Problem("invalid_decision");
@@ -338,6 +360,7 @@ public class PrivacyStore {
    return new Reply(200,result("disclosures",actor,id));
   });
  }
+ /** Opens a privacy case for a patient (for example a complaint or a request for a copy). Needs m32:case_create. */
  public Reply openCase(Actor actor,UUID key,PrivacyCase request){
   actor.require("m32:case_create");
   if(request==null)throw new Problem("invalid_case");
@@ -430,6 +453,7 @@ public class PrivacyStore {
    return new Reply(201,Map.of("added",added));
   });
  }
+ /** Saves a retention rule as a draft, with its audit and outbox rows. */
  private UUID insertPolicy(Actor actor,UUID key,RetentionPolicy p){
   UUID id=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_privacy.retention_policies(id,cell_id,facility_id,record_class,"+
@@ -445,6 +469,7 @@ public class PrivacyStore {
    return new Reply(201,result("retention_policies",actor,insertPolicy(actor,key,p)));
   });
  }
+ /** Puts a retention rule in force. Needs m32:retention_review and never the person who wrote it. */
  public Reply activatePolicy(Actor actor,UUID key,UUID id,Version v){
   actor.require("m32:retention_review");
   if(v==null)throw new Problem("invalid_version");
@@ -460,6 +485,7 @@ public class PrivacyStore {
    return new Reply(200,result("retention_policies",actor,id));
   });
  }
+ /** Takes a retention rule out of use; the row is kept. Needs m32:retention_review. */
  public Reply retirePolicy(Actor actor,UUID key,UUID id,Version v){
   actor.require("m32:retention_review");
   if(v==null)throw new Problem("invalid_version");
@@ -487,6 +513,7 @@ public class PrivacyStore {
    return new Reply(201,result("legal_holds",actor,id));
   });
  }
+ /** Ends a hold that stops records from being erased. Needs m32:hold_manage and never the person who placed it. */
  public Reply releaseHold(Actor actor,UUID key,UUID id,Version v){
   actor.require("m32:hold_manage");
   if(v==null)throw new Problem("invalid_version");
@@ -528,6 +555,10 @@ public class PrivacyStore {
    return new Reply(201,result("erasure_requests",actor,id));
   });
  }
+ /**
+  * Approves or refuses an erasure request. Needs m32:erasure_review and never the person who asked. An approval is refused while a hold is active or the
+  * retention period still runs. This records the decision only.
+  */
  public Reply reviewErasure(Actor actor,UUID key,UUID id,Decision d){
   actor.require("m32:erasure_review");
   if(d==null)throw new Problem("invalid_decision");

@@ -1,4 +1,9 @@
 "use client";
+/**
+ * Shared workbench of the operations modules (procurement, stores, maintenance, transport, facility settings, documents, notifications). It lists the
+ * records of one module, creates them and moves them along the steps of lib/operations-screen-flows.json, through /api/operations/proxy. The
+ * operations service decides every step; an answer that does not match what was sent is never shown as success.
+ */
 import {facilityInputToIso} from "./dashboards/kit";
 import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../lib/ui/forget-on-new-person";
 import {useCurrentStaff} from "./app-shell/CurrentStaff";
@@ -115,6 +120,7 @@ const RECORD_REFS:Record<string,string>={
 const endpoint="/api/operations/proxy/";
 const RESP_INVALID="Response unavailable or invalid.";
 const ITEM_UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+/** True only when the answer is the record that was sent: same module, type and values, and the same hospital when it is known. */
 function confirmedCreatedItem(value:unknown,moduleId:string,recordType:string,submitted:Record<string,string|number>,scope?:{cell:string;facility:string}):value is Item{
  if(!value||typeof value!=="object"||Array.isArray(value))return false;
  const item=value as Item;
@@ -148,9 +154,14 @@ type RecordAttempt = {
  toStatus:string;
  uncertain:boolean;
 };
+/** One record at one version. A step started on an older version is another key and is not repeated on the newer one. */
 function recordKey(item:Item){
  return item.cell+"/"+item.facility+"/"+item.module+"/"+item.id+"/"+item.version;
 }
+/**
+ * True only when the answer is the same record one version later, in the expected status, with exactly the changed fields. Otherwise the step counts
+ * as not confirmed.
+ */
 function confirmedItem(value:unknown,before:Item,status:string,patch:Record<string,string|number>):value is Item{
  if(!value||typeof value!=="object"||Array.isArray(value))return false;
  const item=value as Item;
@@ -166,6 +177,7 @@ function confirmedItem(value:unknown,before:Item,status:string,patch:Record<stri
 function sameRecord(left:Item,right:Item){
  return left.cell===right.cell&&left.facility===right.facility&&left.module===right.module&&left.id===right.id;
 }
+/** True when a re-read record is the same one and not older than the version already on screen. */
 function confirmedRead(value:unknown,before:Item):value is Item{
  if(!value||typeof value!=="object"||Array.isArray(value))return false;
  const item=value as Item;
@@ -176,6 +188,7 @@ function confirmedRead(value:unknown,before:Item):value is Item{
   !!item.fields&&typeof item.fields==="object"&&!Array.isArray(item.fields)&&
   Object.values(item.fields).every(value=>typeof value==="string"||typeof value==="boolean"||typeof value==="number"&&Number.isFinite(value));
 }
+/** True when a stock balance adds up: available is on hand less reserved and held, and nothing is below zero. */
 function confirmedBalance(value:unknown,lot:string,bin:string):value is Balance{
  if(!value||typeof value!=="object"||Array.isArray(value))return false;
  const balance=value as Balance;
@@ -190,6 +203,7 @@ function csrf(){
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
+/** One call to the operations proxy. A refusal is thrown as an error whose message is the service's code and whose status is the HTTP status. */
 async function call<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise<T>{
  const res=await fetch(endpoint+path,{
   method:init?.method||"GET",credentials:"same-origin",cache:"no-store",
@@ -207,6 +221,10 @@ async function call<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise
  }
  return value as T;
 }
+/**
+ * The typed form as values for the service: whole numbers, times read in the hospital's time zone, empty fields left out. A value that cannot be read
+ * stops the form with the field's name.
+ */
 function readForm(values:Record<string,string>,fields:Field[],t:TFn){
  const typed:Record<string,string|number>={};
  for(const {key,kind} of fields){
@@ -237,6 +255,10 @@ function friendly(error:unknown,t:TFn,lang:Lang){
  return t("common.requestFailed");
 }
 type Props={moduleId:string;screenId:string;name:string;nameFr:string;action:string;inputGroups:string;children?:ReactNode};
+/**
+ * One operations screen. After a create without an answer, the same record is sent again with its first command id; a different one is refused until
+ * that is settled, so a lost reply cannot create two records.
+ */
 export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Props){
  useFacilityProfile();
  const definition=SHAPES[moduleId];

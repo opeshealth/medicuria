@@ -1,3 +1,7 @@
+/**
+ * Events and settings of an emergency case: only fixed addresses and known fields pass.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {caseEventsUpstream,parseCaseEventCommand,servesCaseEvents} from "./emergency-case-events.mjs";

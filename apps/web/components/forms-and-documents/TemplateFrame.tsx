@@ -1,4 +1,6 @@
 "use client";
+/** Shared frame and service call of the document pages (module M31), through /api/operations/proxy. `callOnce` keeps one command id per action; use it
+ * for every change. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {pageLang,serverMessage} from "../../lib/clinical/server-message";
 import {LogIn,RefreshCw} from "lucide-react";

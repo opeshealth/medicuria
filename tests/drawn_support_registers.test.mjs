@@ -1,3 +1,8 @@
+/**
+ * The registers of the support departments follow the approved drawings: all screens, words in both languages, own addresses, no sample
+ * data and no fixed currency.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {SPEC16} from "../apps/web/components/drawn-support/register/spec16.ts";

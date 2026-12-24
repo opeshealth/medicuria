@@ -1,3 +1,7 @@
+/**
+ * The web server prepares the identity runtime once at start. Without it, all sign-in routes answer "unavailable".
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

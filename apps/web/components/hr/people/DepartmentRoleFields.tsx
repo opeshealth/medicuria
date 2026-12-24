@@ -66,5 +66,6 @@ export function DepartmentRoleFields({lists,value,onChange,t,staffId,positionNee
  </>;
 }
 
+/** Sends the department and post of one person to the HR service. The caller keeps the key for a retry. */
 export const sendDepartmentRole=(staffId:string,choice:DepartmentChoice,key:string,expectedVersion?:number|null):Promise<Result<DepartmentRoleReply>>=>
  call<DepartmentRoleReply>("POST",`staff/${staffId}/department-role`,{key,body:departmentRoleBody(choice,expectedVersion)});

@@ -185,6 +185,8 @@ function FollowUpPanel({w,t,lang,name,due,word,today,done,who,onClose,onDone,onS
  onClose:()=>void;onDone:(m:string)=>void;onStale:()=>void}){
  const f=w.followUp;
  const [outcome,setOutcome]=useState(""),[date,setDate]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ /** Records a call, a new date or "done" for the open follow-up. A chosen call result is saved first and gives the next version, so a call already
+  * recorded is not repeated when only the second step failed. */
  const run=async(action:"CALL"|"MOVE"|"DONE")=>{
   if(!f||busy)return;
   setError("");

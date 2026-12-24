@@ -76,6 +76,10 @@ public interface PrivacyGate {
    this.base=baseUrl.replaceAll("/+$","");this.policy=Map.copyOf(policy);this.tokens=Objects.requireNonNull(tokens);
   }
   private static String q(String s){return URLEncoder.encode(s,StandardCharsets.UTF_8);}
+  /**
+   * Asks the privacy service whether this use of the patient's data is allowed. A path without a rule, no answer or an unclear answer counts as a
+   * refusal.
+   */
   @Override public void require(Evaluation e){
    PathPolicy p=policy.get(e.path());
    if(p==null)throw new Denied("consent_not_configured");
@@ -100,12 +104,14 @@ public interface PrivacyGate {
   private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).followRedirects(HttpClient.Redirect.NEVER).build();
   private final URI endpoint;private final String client,secret,audience;private final Clock clock;
   private final Map<String,Held> held=new ConcurrentHashMap<>();
+  /** Every value is required and the token address must be https; otherwise the calling service does not start. */
   public ClientCredentials(String endpoint,String client,String secret,String audience,Clock clock){
    if(endpoint==null||!endpoint.startsWith("https://")||client==null||client.isBlank()||secret==null||secret.isBlank()||audience==null||audience.isBlank())
     throw new IllegalStateException("privacy_token_endpoint_not_configured");
    this.endpoint=URI.create(endpoint);this.client=client;this.secret=secret;this.audience=audience;this.clock=clock;
   }
   private static String q(String s){return URLEncoder.encode(s,StandardCharsets.UTF_8);}
+  /** One token for each hospital, kept until one minute before it ends. */
   @Override public String token(UUID cell,UUID facility)throws Exception{
    String key=cell+"|"+facility;Held h=held.get(key);Instant now=clock.instant();
    if(h!=null&&now.isBefore(h.renewAt()))return h.token();

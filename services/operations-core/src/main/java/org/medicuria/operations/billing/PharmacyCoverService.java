@@ -15,6 +15,10 @@ public final class PharmacyCoverService {
  private final BillingCore core;
  public PharmacyCoverService(BillingCore core){this.core=Objects.requireNonNull(core);}
 
+ /**
+  * The cover on the patient's open account and one payment state for up to 20 dispenses or prescription lines. Partly paid when they differ
+  * and any of them is paid. Needs m19:read.
+  */
  public Map<String,Object> read(OperationWorkflow.Actor actor,UUID patient,List<UUID> dispenses){
   actor.require("m19:read");
   if(patient==null||dispenses==null||dispenses.size()>20)throw BillingException.bad("invalid_request");

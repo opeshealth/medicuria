@@ -1,3 +1,7 @@
+/**
+ * A hospital seal is drawn in white only when its image has a transparent background.
+ * Needs no database, browser or running service.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {transparentPng} from "../apps/web/lib/brand/transparent-png.mjs";

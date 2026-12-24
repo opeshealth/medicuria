@@ -28,6 +28,7 @@ final class ConsultationProgressReads {
  private static final String NOTES="SELECT encounter_id,bool_or(status IN ('SIGNED','AMENDED')) FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?) AND encounter_id=ANY(?) AND status IS DISTINCT FROM 'ENTERED_IN_ERROR' GROUP BY encounter_id";
  private static final String DIAGNOSES="SELECT encounter_id,true FROM encounter_diagnoses WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?) AND encounter_id=ANY(?) AND status='ACTIVE' AND certainty<>'RULED_OUT' GROUP BY encounter_id";
 
+ /** The progress of the caller's own open visits. A caller without patients gets an empty list. */
  static String list(ConsultationSummaryHttpHandler.Connections connections,TrustedAccessContext a,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,Instant now)throws SQLException{
   var visits=new ArrayList<Visit>();
   if(!a.permittedPatientIds().isEmpty())try(Connection c=connections.open(a)){

@@ -1,9 +1,10 @@
 package org.medicuria.http;
 import com.sun.net.httpserver.HttpExchange;
 import java.util.*;
-/** P01-B0017: read-only clinical endpoint rejects ambiguous request framing and browser cross-site requests. */
+/** A first check of the read-only entry {@link ClinicalHttpGateway}: only GET, a JSON answer, no body, no cookie and no request from another website. */
 public final class RequestEnvelopePolicy {
  private RequestEnvelopePolicy(){}
+ /** 0 means accepted; any other value is the HTTP status of the refusal. */
  public static int rejection(HttpExchange exchange){
   var h=exchange.getRequestHeaders();
   if(!"GET".equals(exchange.getRequestMethod()))return 405;

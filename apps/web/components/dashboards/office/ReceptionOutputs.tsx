@@ -1,4 +1,6 @@
 "use client";
+/** Printed lists, forms and exports of reception (4-reception.html), also used by the nurse pages. Built only from rows the page has read; nothing is
+ * filled in. */
 import {Fragment,cloneElement,isValidElement,useEffect,useRef,useState,type ReactElement,type ReactNode} from "react";
 import {Printer} from "lucide-react";
 import type {LucideIcon} from "lucide-react";

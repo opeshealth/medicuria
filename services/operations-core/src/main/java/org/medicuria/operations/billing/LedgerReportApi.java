@@ -27,6 +27,7 @@ public final class LedgerReportApi {
 
  // Redacted error mapping for this controller (BillingErrors is limited to its own controllers): stable codes, never SQL text.
  private static final java.util.regex.Pattern CODE=java.util.regex.Pattern.compile("(m19_[a-z_]+)");
+ /** The m19_* code of a database refusal as a 409, else the given status and code. */
  private static org.springframework.http.ResponseEntity<Map<String,String>> dbCode(Throwable ex,int fallback,String fallbackCode){
   for(Throwable t=ex;t!=null;t=t.getCause()){
    String m=t.getMessage();

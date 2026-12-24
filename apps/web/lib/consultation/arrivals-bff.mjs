@@ -89,6 +89,10 @@ function answer(result,method){
  return status===200?ok(result.body):new Response(JSON.stringify(result.body),{status,headers:{...privacyHeaders,"Content-Type":"application/json; charset=utf-8"}});
 }
 
+/**
+ * Handles the arrivals and desk queue routes of staff. A write needs the right origin and CSRF; clinical-core decides the right for each
+ * route.
+ */
 export async function arrivals(request,segments,options={}){
  const method=request.method;
  if(method!=="GET"&&method!=="POST")return reject(405,"method_not_allowed");
@@ -109,6 +113,7 @@ export async function arrivals(request,segments,options={}){
  return answer(result,method);
 }
 
+/** Handles the public self check-in. It has no session, so it sends no staff token and reaches the self-registration routes only. */
 export async function selfCheckIn(request,segments,options={}){
  const method=request.method,env=options.env??process.env;
  if(method!=="GET"&&method!=="POST")return reject(405,"method_not_allowed");

@@ -1,3 +1,7 @@
+/**
+ * Reading a visit: access is decided first, a refusal is written to the audit, and when the audit cannot be written nothing is shown.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";

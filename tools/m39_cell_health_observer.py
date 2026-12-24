@@ -71,6 +71,7 @@ def report_status(probe_urls: list[str], opener=None) -> str:
     return "HEALTHY" if all(results) else "UNHEALTHY"
 
 
+# Reports the state of one hospital server to the fleet service. Refuses an address without https and a malformed token before sending.
 def send_health(api_base: str, cell_id: str, token: str, status: str,
                 timestamp: datetime, opener=None) -> None:
     require_https(api_base)

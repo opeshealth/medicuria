@@ -15,6 +15,7 @@ public final class LongitudinalInboxBrokerAck {
     /** Broker callback must be bound to this delivery, not an unrelated received message. */
     void acknowledge(UUID eventId,String eventHash,long revision) throws Exception;
   }
+  /** Commits first, acknowledges second. When the acknowledgement fails the message comes again and is recognised as a repeat. */
   public static Disposition receive(AtomicStore store,Permit permit,Lease lease,Envelope event,
                                     UUID token,Instant now,BrokerAck broker) {
     Objects.requireNonNull(store);Objects.requireNonNull(permit);Objects.requireNonNull(lease);

@@ -84,6 +84,7 @@ final class StaffNoticeSender {
         "/workforce/access/access-reviews-and-revocation");
   }
   static Text text(Notice n, boolean fr, ZoneId zone) { return "EMERGENCY_REVIEW".equals(n.kind()) ? review(n, fr, zone) : "ACCESS_REVIEW".equals(n.kind()) ? accessReview(n, fr) : text(n, fr); }
+  /** Title, body and link of a notice in the reader's language. Several waiting requests become one message with their number. */
   static Text text(Notice n, boolean fr) {
     boolean many = n.count() > 1, job = "JOB".equals(n.request());
     String by = n.sender() == null ? (fr ? "Un administrateur" : "An administrator") : n.sender();
@@ -168,6 +169,7 @@ final class StaffNoticeSender {
       this.base = base; this.tokenEndpoint = tokenEndpoint; this.clientId = clientId; this.clientSecret = clientSecret; this.audience = audience; this.http = http;
     }
     private static String enc(String v) { return URLEncoder.encode(v, StandardCharsets.UTF_8); }
+    /** A service token for one facility, kept until shortly before it ends. Null when the issuer gives none. */
     private String bearer(UUID facility) throws IOException, InterruptedException {
       if (token != null && facility.equals(tokenFacility) && Instant.now().isBefore(tokenUntil)) return token;
       token = null;
@@ -179,6 +181,10 @@ final class StaffNoticeSender {
       token = t.group(1); tokenFacility = facility; tokenUntil = Instant.now().plusSeconds(Math.max(0, Math.min(Long.parseLong(e.group(1)) - 30, 600)));
       return token;
     }
+    /**
+     * DELIVERED also when the message id was taken before. REFUSED is for a message that would never be accepted. Everything else is UNREACHABLE and is
+     * tried again.
+     */
     public Answer send(Notice n, Text text, String locale) throws InterruptedException {
       try {
         String bearer = bearer(n.facility());

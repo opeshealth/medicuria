@@ -1,6 +1,6 @@
 # Architecture
 
-How Medicuria is built, checked against the code on 23 December 2026. Sections 2 and 2a say what runs today and where it is going. Rules that are a target and not yet reached everywhere are marked "target".
+How Medicuria is built, checked against the code on 24 December 2026. Section 2 says what runs today, section 2a where it is going. Rules that are a target and not yet reached everywhere are marked "target".
 
 The engineering plan behind the target is in `docs/engineering/backend-target-architecture-plan-2026-12-12.md`. Architecture v2.1 (frozen) is the reference for detail not repeated here, except where this file decides otherwise.
 
@@ -97,11 +97,12 @@ Each service has its own folder in `services/`, its own database, and a login th
 
 `content-client` and `privacy-client` are small shared libraries. `services/identity` holds the SQL of the identity database (jobs, rights, emergency access) and the grant sync; the web app reads and writes that database for the access pages.
 
-**Not at the target yet.** `registers/backend-runtimes-baseline.json` lists what does not run fully on Spring Boot. The list may only get shorter.
+**Not at the target yet.** `registers/backend-runtimes-baseline.json` lists 67 exceptions to the Spring Boot rule (`python tools/check_backend_runtimes.py` counts them). The list may only get shorter.
 
-- Most clinical-core endpoints still use an older request interface behind Spring Boot. New ones use Spring MVC ([decision](../architecture/decisions/ADR-clinical-core-spring-mvc-2026-12-19.md)).
+- 48 of the 67 are clinical-core files that still use an older request interface behind Spring Boot. New ones use Spring MVC ([decision](../architecture/decisions/ADR-clinical-core-spring-mvc-2026-12-19.md)).
 - analytics-feed and audit-relay start as plain Java programs.
-- The administration of jobs and rights still runs in the web app.
+- The administration of rights and the storage of sign-in sessions still run in the web app, with their own SQL (four files). Steps on staff accounts have moved to staff-signin, as the owner decided on 19 December.
+- The worker that copies approved jobs (m33-grant-sync) is written in JavaScript.
 - The token issuer used by the compose installation (`deploy/synthetic/oidc-issuer`) is plain Java.
 
 No new backend in another language, and no new business rule or SQL in the web app.
@@ -109,6 +110,13 @@ No new backend in another language, and no new business rule or SQL in the web a
 ## 2a. Target shape and enforcement (owner decision, 13 December 2026)
 
 Decision record: `docs/architecture/decisions/ADR-backend-shape-2026-12-13.md`. The services above are grouped into **six Spring Boot deployables**, each a modular monolith with one database and a schema per module:
+
+| | Today | Decided |
+|---|---|---|
+| Programs | 20 services and 5 workers, started one by one | 6 programs |
+| Databases | One for each service, and one for identity | One for each program, with a separate part (schema) for each module |
+| Calls between modules | Over the network, some directly into another service's tables (read-only) | Inside one program, only through a module's published interface or events |
+| State | Running | **Not started** |
 
 | Deployable | Contains |
 |---|---|
@@ -121,13 +129,14 @@ Decision record: `docs/architecture/decisions/ADR-backend-shape-2026-12-13.md`. 
 
 - Every module, package and table has exactly one owner, recorded in `registers/module-boundaries.d/<service>.json`. A module reaches another only through that module's `api` package (declared in `dependsOn`) or through outbox events; it never reads or writes another module's tables.
 - `tools/check_module_boundaries.py` and `tools/check_backend_runtimes.py` run in CI (`.github/workflows/architecture-boundaries.yml`). Today's breaches are frozen in `registers/module-boundaries-baseline.json` and `registers/backend-runtimes-baseline.json`. A new breach fails; a fixed breach must be removed from its baseline in the same change, so the lists only shrink.
-- ArchUnit may be used as a test-only dependency to enforce the same rules inside Java. Spring Modulith is not adopted.
+- 240 breaches of module boundaries are in the baseline (24 December).
+- ArchUnit is allowed as a test-only dependency; no service uses it yet. Spring Modulith is not adopted.
 - Merging deployables happens in the order of the decision record. **None has been merged yet:** the services run separately, as in section 2.
 
 ## 3. Data and integrity
 
 - Every tenant-owned record carries the tenant and facility and a stable opaque ID. Foreign keys and uniqueness are tenant-scoped so a record cannot point into another tenant.
-- **Row-level security is forced** on every table; services connect with a restricted runtime role that cannot bypass it. This is never a setting.
+- **Row-level security is forced** on tables with hospital records; services connect with a restricted runtime role that cannot bypass it. This is never a setting. A few technical tables without patient or staff data are not forced; each is named with its reason in `deploy/synthetic/init/force-rls-allowlist.txt`, and the installation refuses any other.
 - Versions are enforced by conditional writes; a stale version is refused.
 - Signed notes are never overwritten; amendments reference the preserved signed version. Clinical effective time is kept apart from recording time.
 - Dose records, payments, posted ledger entries, verified results and audit are only ever added to; corrections are reversals or linked amendments.
@@ -208,13 +217,32 @@ Rules for every hand-off:
 
 ## 7. Identity, privacy and access
 
-- Staff sign in with their staff ID and password or PIN (`docs/specs/SPEC-staff-id-and-pin.md`). Wrong tries slow the answer; limits are settings.
-- Access is role-based with context: 39 jobs define what a person can do; the assignment (facility, department, ward, shift, care team) defines where and for whom. Permissions are checked on the server; the web only hides what the server would refuse.
+Jobs, assignments and rights: [07-jobs-and-rights.md](07-jobs-and-rights.md). Protection of each part: [08-security-and-privacy.md](08-security-and-privacy.md). What matters for the architecture:
+
+```mermaid
+sequenceDiagram
+  participant P as Person
+  participant W as Web app
+  participant I as oidc-issuer
+  participant L as staff-signin
+  participant S as Any service
+  P->>W: Open the hospital address
+  W->>I: Ask for a sign-in
+  I->>L: Show the sign-in page
+  P->>L: Staff ID, password or PIN
+  L-->>I: Checked
+  I-->>W: Token with the person's rights, valid 15 minutes
+  W->>S: Request with the token
+  S->>S: Check the token and the right
+  W->>I: Renew while the person works (12 hours at most)
+```
+
+- The web app renews the token, and the account is checked again each time. The staff phone app cannot renew yet: the person signs in again after 15 minutes.
+- A person works in one or more jobs, and where and for whom is given by the assignment. Permissions are checked on the server; the web only hides what the server would refuse.
 - A dashboard never shows or fetches a panel, count or record its viewer may not see.
 - Consent and refusals are recorded in privacy-core. Whether a missing consent closes the record is a setting, off by default (owner, 22 December). The check itself is done on the server, never on the screen.
 - Emergency access: 30 minutes by default (a setting two people approve) for one patient, reason required, visible banner, use recorded, reviewed afterwards by a different person (`docs/specs/SPEC-emergency-access.md`).
 - Nobody approves or grants something for themselves. Separation-of-duties job combinations that are refused are a hospital setting, seeded by the job-roles specification.
-- No real credentials, keys or patient data in code or commits; the repository is public.
 
 ## 8. Offline and hybrid working
 
@@ -230,22 +258,39 @@ Offline or hybrid is the target from day one (owner, 9 December).
 ## 9. Deployment
 
 - **One installation per hospital**, on the hospital's own server, with docker compose. Files: `deploy/synthetic/`. The word "synthetic" is an old name; the same files install a real hospital.
-- Images are built by GitHub and only downloaded by servers.
+- Images are normally built once by GitHub and downloaded by the server. A server can also make them itself, one at a time, from the same commit (`deploy/live/build-images.sh`).
 - Optional parts: a second database copy with failover (`compose.ha.yaml`), two copies of the busiest services (`compose.scale.yaml`), a local picture archive (`deploy/pacs`).
 - A Helm chart exists (`deploy/production/chart`). It is checked in CI and has not run a hospital.
 - Managing several sites (tenant and cell fleet module) is an option, not the default.
 - How to install, update, go back, back up and restore: [09-operations.md](09-operations.md).
 
-## 10. Domain boundaries (target, backend plan phase E)
+## 10. Connections to partners and machines
+
+"In the code" means the program part exists. **None of these has been tried with the real partner or machine.**
+
+| Connection | Part that does it | In the code | Missing |
+|---|---|---|---|
+| OHN, the national health network | programmes-core | Sending, retry, feedback, Health ID requests | The partner's side, certificate, trial |
+| SMS and other outside messages | operations-core | Queue, templates, delivery log | A provider |
+| X-ray and scan pictures | clinical-core, `deploy/pacs` | Viewer link, optional local archive | The archive in use, the machines |
+| Laboratory analysers | clinical-core | Inbox for results, checked by a person | The machines |
+| Bedside monitors and other devices | operations-core | Register of devices, readings | The machines |
+| Insurers | insurance-core | Cover, authorisations, claims and settlements | Each insurer's side, a trial |
+| Other partners | integration-management-core | Register, mappings, message queue, HL7 sender | Partner keys, FHIR server |
+| Mobile money | operations-core | The cashier records and checks the payment by hand | An automatic answer from the operator |
+
+A new connection is off until its address and login are entered. Rules: [08-security-and-privacy.md](08-security-and-privacy.md).
+
+## 11. Domain boundaries (target, backend plan phase E)
 
 - clinical-core gets a small kernel package for shared helpers; its three package cycles are broken; dependency rules are checked in CI.
-- Patient merge: each module registers what it holds for a patient, instead of the merge code knowing about 40 tables.
-- One shared platform library for cell placement, facility settings and time zone, ending about 18 drifting copies.
-- Billing receives billable-service events instead of reading clinical tables in another database (today it reads about 14).
+- Patient merge: each module registers what it holds for a patient, instead of the merge code knowing the tables of all of them.
+- One shared platform library for cell placement, facility settings and time zone, in place of a copy in each service.
+- Billing receives billable-service events instead of reading clinical and pharmacy tables in another database, as it does today.
 
 ## Open decisions for the owner
 
-- D2: identity administration moves to a Java service; staff login and session cookie stay in the web app (recommended).
 - D3: approve the build and test tools springdoc, an OpenAPI linter and a breaking-change diff.
-- D5: delete the 8,000-line demo-only fake backend in the web app once the demo runs fully on real services.
+- D5: delete the demo-only fake backend in the web app (`apps/web/lib/synthetic-preview`, about 8,000 lines).
+- Which token issuer a real hospital uses in the long term.
 - Multi-factor sign-in for privileged administrators.

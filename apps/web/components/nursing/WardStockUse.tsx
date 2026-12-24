@@ -22,6 +22,7 @@ const T={
   none:"La pharmacie n’a aucun stock de ce médicament dans un emplacement du service : dites à la pharmacie ce que vous avez utilisé.",controlled:"Stupéfiant : demandez à la pharmacie de noter ce qui a été pris, avec un témoin.",failed:"Le stock du service n’a pas pu être lu. Dites à la pharmacie ce que vous avez utilisé.",
   need:"Choisissez l’emplacement et écrivez la quantité.",left:"restant",lost:"Le service n’a pas répondu. Appuyez de nouveau sur le bouton.",refused:"Non enregistré : ",short:"D’après le stock, il n’en reste pas assez à cet emplacement. Vérifiez l’emplacement ou prévenez la pharmacie."},
 } as const;
+/** Takes the medicine of one dose from the ward stock. A controlled medicine is left to the pharmacy. */
 export function WardStockUse({doseId,orderId,lang}:{doseId:string;orderId:string;lang:"en"|"fr"}){
  const t=T[lang],id=useId(),ids=useRef(intentIds()).current;
  const [stock,setStock]=useState<Stock|null|"failed">(null),[place,setPlace]=useState(""),[qty,setQty]=useState(""),[msg,setMsg]=useState(""),[err,setErr]=useState(""),[busy,setBusy]=useState(false);

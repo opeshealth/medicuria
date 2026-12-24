@@ -213,6 +213,8 @@ export function WrittenOff({r}:{r:R}){
 }
 /** A claim the insurer decided at nothing: the confirmed decision, or the appeal after it, leaves no approved amount. */
 const isDenied=(c:R)=>(c.status==="ADJUDICATED"||c.status==="APPEALED")&&c.approved_minor!=null&&numv(c.approved_minor)===0;
+/** Claims to insurers by state, with the steps of the chosen one. The insurance service decides each step and keeps its history; the version read is
+ * sent with every command. */
 export function Claims(){
  const w=useW();const f=useFmt();const {lang,digits}=useBilling();const toast=useToast();const post=usePost();
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);const [sha,setSha]=useState("");
@@ -341,6 +343,8 @@ export function InsurersRules(){
  const refuse:(p:R)=>Act=p=>({id:"rejectpayer",label:w("Refuse"),icon:<X aria-hidden="true"/>,form:{title:w("Refuse"),ok:w("Refuse"),icon:<X aria-hidden="true"/>,
   fields:[{k:"why",label:w("Why"),type:"area"}],
   run:async o=>{const why=o.why.trim();if(!why)return w("Fill in:")+" "+w("Why");const r=await post("payer-refuse/"+str(p.id),{expectedVersion:numv(p.version),reason:why});if(!r.ok)return r.msg;done(w("Refused"));return "";}}});
+ /** The chosen insurer: its terms, change of terms and suspension. New terms and an activation need a second person, which the insurance service
+  * enforces. */
  const panel=(p:R)=>{const status=(target:"ACTIVE"|"SUSPENDED")=>({form:{title:w(target==="ACTIVE"?"Second person: activate":"Suspend this insurer"),ok:w(target==="ACTIVE"?"Activate":"Suspend"),
    fields:target==="SUSPENDED"?[{k:"why",label:w("Why"),type:"area" as const,optional:true}]:[],
    run:async(o:Record<string,string>)=>{const r=await post("payer-status/"+str(p.id),{expectedVersion:numv(p.version),target,reason:str(o.why).trim()||null});if(!r.ok)return r.msg;done(w("Saved"));return "";}}});

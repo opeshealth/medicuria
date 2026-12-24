@@ -18,6 +18,7 @@ export type FormSpec={
 };
 const pickOpt=(o:readonly [string,string],lang:Lang)=>lang==="fr"?o[1]:o[0];
 
+/** The form of a register step. It checks the fields and gives the focus back when it closes. */
 export function FormDialog({form,lang,onClose}:{form:FormSpec;lang:Lang;onClose:()=>void}){
  const w=wordsFor(lang),box=useRef<HTMLDivElement>(null),errId=useId();
  const [error,setError]=useState(""),[busy,setBusy]=useState(false);

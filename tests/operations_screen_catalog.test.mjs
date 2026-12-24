@@ -1,3 +1,7 @@
+/**
+ * The 35 operations screens and their actions, and the fields each action must carry for the service to accept it.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {langText} from "./helpers/ops_lang_text.mjs";

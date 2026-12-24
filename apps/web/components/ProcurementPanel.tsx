@@ -1,4 +1,8 @@
 "use client";
+/**
+ * The purchasing part (M21) of one request or order: quotations, order, receipt and invoice, through /api/operations/proxy. Amounts are whole minor
+ * units and are only formatted here.
+ */
 import {uuidV4} from "../lib/uuid";
 import {serverMessage,stateLabel} from "../lib/clinical/server-message";
 import {useFacilityProfile} from "../lib/facility-profile";

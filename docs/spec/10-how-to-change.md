@@ -60,15 +60,16 @@ python tools/check_module_boundaries.py
 2. Let the service that uses the value store it, with every version, the person and the reason.
 3. When the value changes a rule that the database checks, stamp the value on the row, and let the check read the stamp.
 4. Add an entry to a file in `registers/facility-settings.d/`: key, both names, default, reason (`basis`), addresses to read and write, right, screen, state.
-5. Build and check:
+5. Say how it is changed, in `registers/facility-settings-forms.json`, unless the module's own settings form shows it: a form, the page that owns it, or "at installation". The build fails without one. A setting that switches off a safety check goes in its `safety` list.
+6. Build and check:
 
    ```sh
    python tools/build_facility_settings.py
    python tools/check_hardcoded_settings.py
    ```
 
-6. Test both values, not only the default.
-7. Add it to the module page.
+7. Test both values, not only the default.
+8. Add it to the module page.
 
 Not everything may be a setting: see the fixed rules in [04-configuration.md](04-configuration.md).
 

@@ -1,4 +1,6 @@
 "use client";
+/** Shared frame of the HR and payroll screens: page head, language, permissions, names of staff, states and buttons. Uses the HR service through
+ * lib/hr/client. A button the job may not use is shown disabled with the reason; the service checks again. */
 import {Field as KitField} from "../dashboards/kit/Form";
 import {Badge as KitBadge,StateMessage,useConfirmDialog} from "../dashboards/kit";
 import type {Tone as KitTone} from "../dashboards/kit";

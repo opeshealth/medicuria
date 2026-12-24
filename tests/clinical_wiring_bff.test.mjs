@@ -1,3 +1,8 @@
+/**
+ * Names of rights and commands match between the web server and clinical-core. Discharge and transfer need their own right, and a
+ * facility queue that was cut short says so.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {toBffCapabilities} from "../apps/web/lib/staff-session-resolver.mjs";

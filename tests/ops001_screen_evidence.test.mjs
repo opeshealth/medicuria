@@ -1,3 +1,7 @@
+/**
+ * The record of the first eight shared screens names exactly those and claims no clinical acceptance.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

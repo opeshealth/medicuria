@@ -115,6 +115,10 @@ public final class Resuscitations {
   if(command==null||caseId==null)throw new IllegalArgumentException("end");
   return append(a,command,caseId,"END",null,ResuscitationRecord.result(result),now);
  }
+ /**
+  * Adds an entry or the end to the running record, with its audit and outbox rows.
+  * Refused when nothing is running. The case is locked, so numbers run without a gap.
+  */
  private Result append(TrustedAccessContext a,UUID command,UUID caseId,String kind,String note,String result,Instant now){
   String digest=ResuscitationRecord.digest(caseId,kind,note!=null?note:result);
   return tx(c->{

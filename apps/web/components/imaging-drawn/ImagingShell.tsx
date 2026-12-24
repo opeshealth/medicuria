@@ -1,4 +1,5 @@
 "use client";
+/** Wrapper that gives every imaging screen the look of 8-imaging.html. The drawing's sheet must load before the overrides. */
 import type {ReactNode} from "react";
 import {Dw8} from "../drawn/Dw8";
 import {VariantProvider,cx,shellClass} from "../drawn-work/DrawnWork";
