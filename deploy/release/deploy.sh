@@ -54,7 +54,7 @@ if [ "$TARGET" = demo ]; then
          MEDICURIA_SYNTHETIC_PATIENT_SCOPE=facility-registered MEDICURIA_BACKUP_HOST_DIR=D:/MedicuriaBackups
   FILES=(compose.yaml compose.e2e.yaml compose.ha.yaml compose.staff-signin.yaml compose.identity.yaml compose.images.yaml)
   BACKUP_DIR=${MEDICURIA_BACKUP_HOST_DIR}
-  SIGNIN_URL=${MEDICURIA_SIGNIN_URL:-https://medicuria.hospital:13443/staff-signin/}
+  SIGNIN_URL=${MEDICURIA_SIGNIN_URL:-https://medicuria.hospital:13443/staff-signin/recover}
 else
   LIVE_ENV=${MEDICURIA_LIVE_ENV:-/opt/medicuria/live.env}
   [ -r "$LIVE_ENV" ] || die "cannot read $LIVE_ENV"
@@ -64,7 +64,7 @@ else
   BACKUP_DIR=${MEDICURIA_LIVE_BACKUP_DIR:-/opt/medicuria/backups}
   # Without it compose.yaml falls back to a folder of the demo, and nobody is told that the nightly backup failed.
   export MEDICURIA_BACKUP_HOST_DIR="${MEDICURIA_BACKUP_HOST_DIR:-$BACKUP_DIR}"
-  SIGNIN_URL=${MEDICURIA_SIGNIN_URL:-https://app.medicuria.com/staff-signin/}
+  SIGNIN_URL=${MEDICURIA_SIGNIN_URL:-https://${MEDICURIA_SYNTHETIC_WEB_HOST:-app.medicuria.com}/staff-signin/recover}
 fi
 # Live is one database and its own time zone setting: these two files belong to the demo.
 if [ "$TARGET" = live ]; then case " ${FILES[*]} ${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE:-} " in
@@ -473,6 +473,8 @@ fi
 bash "$HERE/release-files.sh" check "$REPO" || die "the release is not complete (see above)"
 # The check at the end takes the release back for the same finding, so it stops here, before anything is changed.
 [ "$REHEARSE" = 1 ] || stack_ready || die "the running stack is not ready (see above). Repair it first; nothing was changed"
+# The page that is asked after every swap must answer now: with a wrong address the first swap would take a good release back.
+[ "$REHEARSE" = 1 ] || [ "$(curl -ks -o /dev/null -w '%{http_code}' --max-time 20 "$SIGNIN_URL" || true)" = 200 ] || die "the sign-in page $SIGNIN_URL does not answer 200 now. Set MEDICURIA_SIGNIN_URL to the right address; nothing was changed"
 missing=()
 for img in "${IMAGES[@]}"; do
   if [ "${MEDICURIA_DEPLOY_OFFLINE:-0}" = 1 ]; then look=(docker image inspect); else look=(docker manifest inspect); fi

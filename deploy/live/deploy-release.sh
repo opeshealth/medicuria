@@ -61,7 +61,7 @@ for id in $(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --
   case "$(docker inspect -f '{{.Config.Image}}' "$id")" in postgres:*|*pg-ha*) continue ;; esac  # databases are never swapped
   # A second attempt with the same commit keeps the first tag: what ran before the FIRST attempt.
   if docker image inspect "${REG}${svc}:pre-$SHA" >/dev/null 2>&1; then echo "  $svc: kept from the first attempt"; continue; fi
-  docker tag "$img" "${REG}${svc}:pre-$SHA"
+  docker tag "$img" "${REG}${svc}:pre-$SHA" || { echo "FAILED: $svc runs from an image that is no longer on this server, so it has no way back. Recreate it from the release that runs now (docker compose up -d --no-deps --force-recreate $svc), then start again. Nothing was changed." >&2; exit 1; }
   echo "  $svc -> ${REG}${svc}:pre-$SHA"
 done
 

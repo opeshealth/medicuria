@@ -12,8 +12,8 @@ test("the demo and the live set read HR's published rota for alerts and for the 
 });
 test("an unanswered critical alert is passed on by the sweep, and the setting exists in the database and the contract",()=>{
  const sweep=service.slice(service.indexOf("public int escalateOverdue("),service.indexOf("public int expireUnconfirmed("));
- assert.match(sweep,/List<UUID> second=secondCallPeople\(a\);[\s\S]*for\(UUID id:due\)\{[\s\S]*secondCall\(a,id,second\);/,"every overdue message goes to the second call");
- assert.match(service,/private void secondCall\(OperationWorkflow\.Actor a,UUID item,List<UUID> people\)\{[\s\S]{0,400}'CRITICAL'[\s\S]{0,120}for\(UUID p:people\)\s*jdbc\.update\("INSERT INTO medicuria_operations\.notification_role_deliveries/,"a critical one reaches those people");
+ assert.match(sweep,/List<UUID> second=secondCallPeople\(a\);[\s\S]*for\(UUID id:due\)\{[\s\S]*secondCall\(a,id,without\(second,by\.person\(\)\),by\.named\(\)\);/,"every overdue message goes to the second call");
+ assert.match(service,/private void secondCall\(OperationWorkflow\.Actor a,UUID item,List<UUID> people,boolean called\)\{[\s\S]{0,400}'CRITICAL'[\s\S]{0,120}for\(UUID p:people\)\s*jdbc\.update\("INSERT INTO medicuria_operations\.notification_role_deliveries/,"a critical one reaches those people");
  assert.match(service,/var second=holdersOf\(a,escalationJobs\(a\)\);return second\.isEmpty\(\)\?management\(a\):second;/,"management, when nobody holds the second-call jobs");
  assert.match(read("services/operations-core/db/migration/V1333__m37_alert_roles_by_job_and_second_call.sql"),/escalation_jobs text\[\] NOT NULL DEFAULT ARRAY\['JOB_DOCTOR','JOB_MEDICAL_DIRECTOR'\]/);
  const contract=JSON.parse(read("contracts/openapi/medicuria-m37-notification-delivery-v1.json"));

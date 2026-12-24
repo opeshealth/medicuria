@@ -697,7 +697,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  // ---------------------------------------------------------------- the person who called for help
  /** routingRef of a message a service passes on for a person (a ward's call to the doctor): that person's id. */
  private static final String RAISED_BY="raised-by:";
- private static final Pattern RAISED=Pattern.compile("raised-by:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})");
+ private static final java.util.regex.Pattern RAISED=java.util.regex.Pattern.compile("raised-by:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})");
  /** person: who must not be the receiver of their own call. named: a service said so, and the person expects somebody to come. */
  private record Caller(UUID person,boolean named){}
  private Caller callerOf(OperationWorkflow.Actor a,UUID item){
