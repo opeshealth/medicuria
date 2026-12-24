@@ -1,10 +1,10 @@
 /**
  * M02 clinic day for the phone (scheduling-core SchedulingApi / SchedulingStore). The service decides permissions, the state machine
- * (CONFIRMED -> ARRIVED / NO_SHOW, ARRIVED -> FULFILLED), the patient identity proof and the version check; this file shapes requests.
+ * (CONFIRMED -> ARRIVED / NO_SHOW, ARRIVED -> FULFILLED, NO_SHOW -> ARRIVED the same day), the patient identity proof and the version check; this file shapes requests.
  * Gateway path `scheduling/<rest>` -> /api/v1/<rest>, so `scheduling/scheduling/appointments/day` -> /api/v1/scheduling/appointments/day.
  */
 import { addDays, dayBounds } from '../drawn/wire/reception/common';
-import { hospitalToday } from '../drawn/wire/util';
+import { hospitalToday, stepKey } from '../drawn/wire/util';
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
 
 export type ApptStatus = 'REQUESTED' | 'CONFIRMED' | 'ARRIVED' | 'FULFILLED' | 'CANCELLED' | 'NO_SHOW';
@@ -26,14 +26,22 @@ export async function appointmentsDay(offsetDays = 0): Promise<DayList> {
 
 export type ApptAction = 'arrive' | 'fulfil' | 'no-show';
 /** POST /scheduling/appointments/{id}/{action} {expectedVersion, reasonCode?}; reasonCode is accepted only for no-show (and cancel). */
-export function appointmentAction(id: string, action: ApptAction, expectedVersion: number, reasonCode?: string | null, key: string = idempotencyKey()) {
+export async function appointmentAction(id: string, action: ApptAction, expectedVersion: number, reasonCode?: string | null, key: string = idempotencyKey(), status?: string) {
+  // Every booking starts as "asked for", and the service moves only a confirmed one: it is confirmed first.
+  if (status === 'REQUESTED') { await mx.command('scheduling', 'POST', `scheduling/appointments/${seg(id)}/confirm`, { expectedVersion }, stepKey(key, 1)); expectedVersion += 1; }
   return mx.command<{ id: string; status: ApptStatus; version: number }>('scheduling', 'POST', `scheduling/appointments/${seg(id)}/${action}`,
     { expectedVersion, ...(action === 'no-show' && reasonCode ? { reasonCode } : {}) }, key);
 }
-export function allowedAppt(status: ApptStatus): ApptAction[] {
-  if (status === 'CONFIRMED') return ['arrive', 'no-show'];
+/**
+ * The steps an appointment allows now: the one rule of the clinic day and of reception's page (wire/reception/appointments.ts).
+ * A person arrives on the day itself, also after "did not come"; an absence is for today or earlier, never for an appointment still to come.
+ */
+export function allowedAppt(status: string, startsAt: string, now: number = Date.now()): ApptAction[] {
+  const start = Date.parse(startsAt), today = hospitalToday(new Date(start)) === hospitalToday(new Date(now));
   if (status === 'ARRIVED') return ['fulfil'];
-  return [];
+  if (status === 'NO_SHOW') return today ? ['arrive'] : [];
+  if (status !== 'REQUESTED' && status !== 'CONFIRMED') return [];
+  return today ? ['arrive', 'no-show'] : start < now ? ['no-show'] : [];
 }
 
 /** GET /scheduling/appointments/{id}: one appointment, including resourceId and slotId (needed to offer other slots of the same resource). */

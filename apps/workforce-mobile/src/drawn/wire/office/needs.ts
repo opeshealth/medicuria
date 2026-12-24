@@ -32,11 +32,11 @@ const TABLE: Record<string, Rights> = {
   'w-hr-safety': { page: [STAFF], rest: [AGREE], 'Record a work accident': [`${KEEP}+${STAFF}`], 'Fitness or vaccination': [`${KEEP}+${STAFF}+${SECRET}`], 'Record the result': [`${AGREE}+${SECRET}`] },
   'w-hr-exit': { page: [STAFF], 'Start an exit': [`${KEEP}+${STAFF}`], 'Approve or refuse': [AGREE], 'Clearance step': [KEEP, AGREE], 'Finish the exit': [KEEP, AGREE], 'The person stays': [AGREE] },
   'w-hr-access': { page: [STAFF], rest: [AGREE] },
-  'w-hr-pay': { page: [PAY], rest: [`${PREPARE}+${STAFF}`] },
+  'w-hr-pay': { page: [PAY], rest: [`${PREPARE}+${STAFF}`], 'Mark as checked': [AGREE], Approve: [AGREE], Refuse: [AGREE] },
   'w-attendance-all': { page: ['m24:attendance_read', HOURS] },
 
   'w-monthly-run': { page: [PAY], 'Preview payslip': [`${PAY}+${STAFF}`], Payslip: [`${PAY}+${STAFF}`], 'Add an adjustment': [PREPARE], 'Send for approval': [PREPARE], 'Mark as checked': [PASS], 'Approve or refuse': [PASS] },
-  'w-payroll-exceptions': { page: ['m24:attendance_read', HOURS], 'Accept or correct': [HOURS] },
+  'w-payroll-exceptions': { page: ['m24:attendance_read', HOURS], Payslip: [`${PAY}+${STAFF}`], 'Accept or correct': [HOURS] },
   'w-bank-files': { page: [PAY], 'Prepare file': ['m24:payment_instruct'] },
   'w-pay-approvals': { page: [PAY], 'Approve or refuse': [PASS, AGREE, 'm24:contract_approve', 'm24:overtime_authorize'] },
   'w-pay-changes': { page: [PAY], rest: [`${PREPARE}+${STAFF}`], 'Calculate a month': [PREPARE], 'Open a month': [PREPARE], 'Approve or refuse': [PASS], 'Check the part month': [PASS] },

@@ -20,6 +20,8 @@ const incident = (path1: string, body: (r: Rec, v: string) => unknown) => async 
 };
 
 const BACKUP: Words = { RECORDED: ['Made, to check|Faite, à vérifier', 'warn'], VERIFIED: ['Checked|Vérifiée', 'ok'], VERIFICATION_FAILED: ['Check failed|Vérification échouée', 'bad'] };
+/** A backup is named "<database>-<long code>": only the database is read, so that fifty lines of one night can be told apart. */
+const savedPart = (snapshot: unknown) => { const m = /^([a-z][a-z0-9_-]*)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.exec(t(snapshot)); return m ? m[1].replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase()) : ''; };
 const BACKUP_KIND: Record<string, Bi> = { FULL: 'Full backup|Sauvegarde complète', INCREMENTAL: 'Changes only|Changements seulement', WAL_ARCHIVE: 'Continuous copy|Copie continue' };
 /** Small backups are said in kilobytes, so none reads "0 MB". */
 const size = (v: unknown, ctx: Ctx) => {
@@ -66,7 +68,7 @@ export const ADMIN_SCREENS: ScreenMap = {
   'w-facility-setup': {
     list: {
       load: async (ctx) => ((await mx.get<{ settings?: Rec[]; canEdit?: boolean }>('reliability', 'reliability/facility-settings')).settings ?? []).filter((s) => s.type === 'INTEGER').map((s) => ({
-        id: t(s.key), title: t(ctx.lang === 'fr' ? s.labelFr : s.labelEn), sub: `${bi('Now|Actuellement', ctx.lang)}: ${t(s.value)}`, facts: [['Usual value|Valeur habituelle', t(s.default)], ['Lowest allowed|Minimum', t(s.min)], ['Highest allowed|Maximum', t(s.max)]] as [Bi, string][], raw: s,
+        id: t(s.key), title: t(ctx.lang === 'fr' ? s.labelFr : s.labelEn), sub: `${bi('Now:|Actuellement :', ctx.lang)} ${t(s.value)}`, facts: [['Usual value|Valeur habituelle', t(s.default)], ['Lowest allowed|Minimum', t(s.min)], ['Highest allowed|Maximum', t(s.max)]] as [Bi, string][], raw: s,
       })),
       empty: 'No setting can be read.|Aucun réglage lisible.',
     },
@@ -123,7 +125,7 @@ export const ADMIN_SCREENS: ScreenMap = {
   'w-backups': {
     list: {
       load: async (ctx) => (await items('reliability', 'reliability/backups', { size: 50 })).map((r) => ({
-        id: r.id, title: when(r.finishedAt, ctx.lang), sub: join(bi(word(BACKUP_KIND, r.kind), ctx.lang), size(r.sizeBytes, ctx)), status: status(BACKUP, r.status), facts: [['Started|Début', when(r.startedAt, ctx.lang)], ['Finished|Fin', when(r.finishedAt, ctx.lang)], ['Kept until|Gardée jusqu’au', when(r.retentionUntil, ctx.lang)]], raw: r,
+        id: r.id, title: when(r.finishedAt, ctx.lang), sub: join(savedPart(r.snapshotId), bi(word(BACKUP_KIND, r.kind), ctx.lang), size(r.sizeBytes, ctx)), status: status(BACKUP, r.status), facts: [['Started|Début', when(r.startedAt, ctx.lang)], ['Finished|Fin', when(r.finishedAt, ctx.lang)], ['Kept until|Gardée jusqu’au', when(r.retentionUntil, ctx.lang)]], raw: r,
       })),
       empty: 'No backup is recorded yet.|Aucune sauvegarde enregistrée.',
     },

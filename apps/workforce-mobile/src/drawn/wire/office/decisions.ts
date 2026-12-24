@@ -7,7 +7,7 @@ import { mx } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, FormWire, Option, Tone, WireRow } from '../types';
 import { join } from '../util';
-import { ask, day, every, field, fullName, items, maybe, money, n, once, opt, own, path, post, raw, refuse, sent, short, t, when, word, type Rec } from './base';
+import { ask, day, every, field, fullName, items, maybe, money, monthName, n, once, opt, own, path, post, raw, refuse, sent, short, t, when, word, type Rec } from './base';
 import { moveRecord, recordRow } from './records';
 
 export const LEAVE: Record<string, Bi> = {
@@ -48,7 +48,7 @@ export const waiting: Record<'leave' | 'changes' | 'contracts' | 'leavings' | 'a
       [['Reason|Motif', t(r.reason)], ['Pay month|Mois de paie', `${day(p.periodStart, ctx.lang)} – ${day(p.periodEnd, ctx.lang)}`]]));
   },
   advances: async (ctx) => (await items('hr', 'hr/advances', { status: 'REQUESTED', size: 100 })).map((r) => row('advance', r, fullName(r), join(b2(word(ADVANCE, r.kind), ctx), money(r.totalAmount, ctx.lang)), 'Allowances',
-    [['Each month|Par mois', money(r.monthlyAmount, ctx.lang)], ['First month|Premier mois', day(r.firstMonth, ctx.lang)], ['Reason|Motif', t(r.reason)]])),
+    [['Each month|Par mois', money(r.monthlyAmount, ctx.lang)], ['First month|Premier mois', monthName(r.firstMonth, ctx.lang)], ['Reason|Motif', t(r.reason)]])),
   accounts: async (ctx) => (await items('hr', 'hr/payment-account-changes', { status: 'REQUESTED', size: 100 })).map((r) => row('account', r, fullName(r), join(b2('New account for pay|Nouveau compte de paie', ctx), t(r.accountMask)), 'Accounts')),
   overtime: async (ctx) => (await items('hr', 'hr/overtime', { status: 'REQUESTED', size: 100 })).filter((r) => !r.rosterStatus || ['DRAFT', 'SUBMITTED'].includes(t(r.rosterStatus))).map((r) => row('overtime', r, fullName(r), join(b2('Overtime|Heures supplémentaires', ctx), when(r.startsAt, ctx.lang)), 'Overtime',
     [['Until|Jusqu’à', when(r.endsAt, ctx.lang)], ['Shift|Garde', own(SHIFT, r.templateCode)]])),
@@ -63,10 +63,10 @@ export const waiting: Record<'leave' | 'changes' | 'contracts' | 'leavings' | 'a
   settlements: async (ctx) => (await items('hr', 'hr/final-settlements', { size: 50 })).filter((r) => r.status === 'CHECKED').map((r) => row('settlement', r, fullName(r), join(b2('Final settlement|Solde de tout compte', ctx), money(r.totalBeforeTax, ctx.lang)), '',
     [['Last day|Dernier jour', day(r.lastDay, ctx.lang)], ['Leave owed|Congés dus', money(r.leavePay, ctx.lang)], ['Notice|Préavis', money(r.noticePay, ctx.lang)], ['Advances to repay|Avances à rembourser', money(r.advancesOwed, ctx.lang)]])),
   grades: async (ctx) => (await items('hr', 'hr/pay-grades', { size: 100 })).filter((r) => r.status === 'PROPOSED').map((r) => row('grade', r, t(ctx.lang === 'fr' ? r.nameFr : r.nameEn) || t(r.code), join(b2('Pay grade|Échelon de paie', ctx), t(r.code), money(r.baseAmount, ctx.lang)), '', [['Reason|Motif', t(r.reason)]])),
-  partMonths: async (ctx) => (await items('hr', 'hr/part-month-pay', { status: 'ENTERED', size: 50 })).map((r) => row('partMonth', r, fullName(r), join(b2('Part month|Mois partiel', ctx), money(r.payAmount, ctx.lang)), '', [['Days worked|Jours travaillés', `${n(r.daysWorked) ?? ''} / ${n(r.workingDays) ?? ''}`], ['Month|Mois', day(r.payMonth, ctx.lang)]])),
-  declarations: async (ctx) => (await items('hr', 'hr/declarations', { size: 50 })).filter((r) => r.status === 'PREPARED').map((r) => ({ ...row('declaration', r, r.kind === 'CNPS' ? b2('CNPS declaration|Déclaration CNPS', ctx) : b2('Tax declaration|Déclaration fiscale', ctx), join(day(r.payMonth, ctx.lang), money(r.amount, ctx.lang, r.currency)), ''), status: { label: 'To file|À déposer', tone: 'warn' } })),
+  partMonths: async (ctx) => (await items('hr', 'hr/part-month-pay', { status: 'ENTERED', size: 50 })).map((r) => row('partMonth', r, fullName(r), join(b2('Part month|Mois partiel', ctx), money(r.payAmount, ctx.lang)), '', [['Days worked|Jours travaillés', `${n(r.daysWorked) ?? ''} / ${n(r.workingDays) ?? ''}`], ['Month|Mois', monthName(r.payMonth, ctx.lang)]])),
+  declarations: async (ctx) => (await items('hr', 'hr/declarations', { size: 50 })).filter((r) => r.status === 'PREPARED').map((r) => ({ ...row('declaration', r, r.kind === 'CNPS' ? b2('CNPS declaration|Déclaration CNPS', ctx) : b2('Tax declaration|Déclaration fiscale', ctx), join(monthName(r.payMonth, ctx.lang), money(r.amount, ctx.lang, r.currency)), ''), status: { label: 'To file|À déposer', tone: 'warn' } })),
   rosters: async (ctx) => (await items('hr', 'hr/rosters', { status: 'SUBMITTED', size: 50 })).map((r) => row('roster', r, t(r.departmentName) || b2('Roster|Planning', ctx), join(b2('Roster to publish|Planning à publier', ctx), span(r, ctx)), '')),
-  runs: async (ctx) => (await items('hr', 'hr/runs', { status: 'SUBMITTED', size: 24 })).map((r) => row('run', r, `${b2('Pay|Paie', ctx)} ${span(r, ctx)}`, join(`${n(r.staffCount) ?? 0} ${b2('staff|agents', ctx)}`, `${b2('Net|Net', ctx)} ${money(r.totalNet, ctx.lang, r.currency)}`), '',
+  runs: async (ctx) => (await items('hr', 'hr/runs', { status: 'SUBMITTED', size: 24 })).map((r) => row('run', r, `${b2('Pay|Paie', ctx)} ${span(r, ctx)}`, join(`${n(r.staffCount) ?? 0} ${b2((n(r.staffCount) ?? 0) < 2 ? 'staff|agent' : 'staff|agents', ctx)}`, `${b2('Net|Net', ctx)} ${money(r.totalNet, ctx.lang, r.currency)}`), '',
     [['Gross|Brut', money(r.totalGross, ctx.lang, r.currency)], ['Net|Net', money(r.totalNet, ctx.lang, r.currency)], ['Hospital’s part|Part de l’établissement', money(r.totalEmployerCharges, ctx.lang, r.currency)]])),
   allowances: async (ctx) => (await every('hr/staff-records', { kind: 'premiums', status: 'PROPOSED' }, 1)).map((r) => ({ ...recordRow(r, ctx, null, ['kind', 'amount'], ['Allowances']), id: `record:${r.id}`, raw: { ...r, what: 'record' } })),
 };

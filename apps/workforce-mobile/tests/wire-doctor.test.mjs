@@ -541,3 +541,61 @@ test('a caesarean call shows on the labour list, and an older service that wants
   await assert.rejects(send('w-antenatal-anc-', 'Record visit', { values: v, row: { pregnancyId: X }, desk: mat }), /fundal height/);
   await assert.rejects(send('w-antenatal-anc-', 'Record visit', { values: { ...v, 1: '20', 3: '140' }, row: { pregnancyId: X }, desk: mat }), (e) => e.status === 400);
 });
+
+// ---- results: what the doctor reads before marking a result as read
+
+const inbox = SCREENS['w-results-inbox'];
+test('results: a critical value says when it is not validated yet or was corrected since, and is not offered to someone who may not answer it', async () => {
+  const n = (more) => ({ notificationId: X, orderId: 'o9', patientId: P1, analyteCode: 'POTASSIUM', value: '7.1', unit: 'mmol/L', createdAt: '2026-12-24T08:00:00Z', ...more });
+  hospital({ ...names, 'GET clinical/clinical/lab/critical/open': { notifications: [n({ interpretation: 'CRITICAL_HIGH', resultState: 'NOT_VALIDATED' }), n({ notificationId: 'n2', resultState: 'REPLACED', replacedByValue: '4.1', replacedByUnit: 'mmol/L', canAcknowledge: false })] } });
+  const [a, b] = await inbox.list.load(c), value = (r) => r.facts.find(([l]) => en(l) === 'Value')[1];
+  assert.match(value(a), /7.1 mmol\/L.*critically high.*not yet validated/); assert.match(value(b), /corrected to 4.1 mmol\/L/);
+  const mark = inbox.rowActions['Mark read and act'];
+  assert.equal(mark.when(a), true); assert.equal(mark.when(b), false);
+});
+test('results: the text of an imaging report can be read before it is marked as read', async () => {
+  const report = (versionId, findings) => ({ versionId, versionNo: 1, status: 'VERIFIED', findings, impression: 'Pneumonia', comparison: null, verifiedAt: '2026-12-24T08:00:00Z' });
+  hospital({ ...names, 'GET clinical/imaging/requests/r1': { reports: [report('v0', 'Old text'), report('v1', 'Right lower lobe opacity')] } });
+  const row = { id: 'r', title: 't', raw: { source: 'IMAGING', sourceId: 'r1', versionId: 'v1', patientId: P1, name: 'Chest X-ray' } }, b = inbox.rowActions['Imaging report|Compte rendu d’imagerie'];
+  assert.equal(b.when(row), true); assert.equal(b.when({ raw: { source: 'LAB' } }), false);
+  const d = await b.load(c, row);
+  assert.ok(d.text.some((x) => x.includes('Right lower lobe opacity')) && d.text.some((x) => x.includes('Pneumonia')) && !d.text.some((x) => x.includes('Old text')));
+  assert.ok(d.facts.some(([, v]) => v === 'TEST PATIENT ONE'));
+});
+test('laboratory report: a reference with one limit says which one', async () => {
+  const line = (analyteCode, more) => ({ analyteCode, status: 'VERIFIED', valueNumeric: '5', unit: 'g/L', verifiedAt: '2026-12-24T08:00:00Z', ...more });
+  hospital({ ...names, 'GET clinical/clinical/lab/orders/o1/results': { results: [line('A', { referenceLower: '1', referenceUpper: '4' }), line('B', { referenceUpper: '4' }), line('C', { referenceLower: '1' }), line('D', {})] } });
+  const d = await inbox.rowActions['Laboratory report'].load(c, { id: 'r', title: 't', raw: { source: 'LAB', sourceId: 'o1', patientId: P1 } });
+  assert.deepEqual(d.lines.map((l) => l[3]), ['1 – 4', '≤ 4', '≥ 1', '']);
+});
+
+// ---- words seen wrong in the pictures
+
+test('the pages say the same in both languages, and never name a page the desk calls otherwise', async () => {
+  const keys = Object.keys(SCREENS['w-blood-transfusion'].rowActions);
+  assert.ok(keys.includes('Complete|Terminer') && !keys.includes('Complete'));
+  // The paediatrician's page is called "Children in line".
+  assert.doesNotMatch(SCREENS.consult.list.empty, /Patients in line|Patients en file/);
+  hospital({ 'GET referrals/referrals/registers/hospitals': [] });
+  const to = SCREENS['w-referrals'].actions['New referral'].fields[1], last = async (lang) => (await to.options({ ...c, lang }, null)).at(-1);
+  assert.deepEqual([await last('en'), await last('fr')], [{ value: 'OTHER', label: 'Other hospital' }, { value: 'OTHER', label: 'Autre hôpital' }]);
+  hospital({ ...names, 'GET referrals/referrals/registers/rprep': [{ id: 'r1', status: 'REJECTED', version: 1, patient_ref: P1, fields: {} }], 'GET referrals/referrals/page': { items: [] }, 'GET referrals/referrals/registers/hospitals': [] });
+  assert.equal((await SCREENS['w-referrals'].list.load(c))[0].status.label, 'Refused|Refusée');
+});
+test('an operation whose room an emergency took needs a new time: neither the list nor the paper gives its old time and room', async () => {
+  const op = (more) => ({ caseId: X, patientRef: P1, procedureCode: 'HERNIA', laterality: 'LEFT', priority: 'ELECTIVE', roomCode: 'ROOM_1', scheduledStart: '2026-12-24T08:00:00Z', scheduledEnd: null, state: 'BOOKED', version: 2, ...more });
+  const at = '2026-12-24T07:00:00Z', load = async (...list) => { hospital({ ...names, 'GET operations/operations/M14/cases': list }); return SCREENS['w-theatre-today'].list.load(c); };
+  for (const more of [{}, { state: 'PRE_OP_VERIFIED' }, { priority: 'EMERGENCY' }]) {
+    const [r] = await load(op({ displacedAt: at, ...more }));
+    assert.equal(r.status.label, 'Needs a new time|À reprogrammer'); assert.equal(r.status.tone, 'bad');
+    assert.doesNotMatch(JSON.stringify([r.sub, r.facts]), /\d\d:\d\d|Room 1/);
+  }
+  // A case that keeps its room, or is already under way, reads as before.
+  for (const more of [{ displacedAt: null }, { displacedAt: at, state: 'IN_PROCEDURE' }]) {
+    const [r] = await load(op(more));
+    assert.notEqual(r.status.label, 'Needs a new time|À reprogrammer'); assert.match(r.sub, /\d\d:\d\d.*Room 1/);
+  }
+  hospital({ ...names, 'GET operations/operations/M14/cases': [op({ displacedAt: at })] });
+  const paper = await SCREENS['w-inpatients'].actions['Theatre list'].load(c, null);
+  assert.deepEqual([paper.lines[0][0], paper.lines[0][3]], ['', 'Needs a new time']);
+});

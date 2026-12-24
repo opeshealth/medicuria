@@ -104,7 +104,7 @@ const stopOrder: FormWire & { when: (r: WireRow) => boolean } = {
 
 const REF: Record<string, [Bi, Tone]> = {
   NEW: ['To sign and send|À signer et envoyer', 'warn'], DRAFT: ['To sign and send|À signer et envoyer', 'warn'], PENDING: ['Signed, to send|Signée, à envoyer', 'warn'], AUTHORIZED: ['Signed, to send|Signée, à envoyer', 'warn'],
-  SENT: ['Sent|Envoyée', 'info'], ACCEPTED: ['Accepted|Acceptée', 'ok'], REJECTED: ['Not going|Annulée', 'bad'], TRANSFERRED: ['Patient left|Patient parti', 'info'], ATTENDED: ['Patient seen there|Patient vu sur place', 'ok'], CLOSED: ['Finished|Terminée', 'plain'], CANCELLED: ['Cancelled|Annulée', 'plain'], WITHDRAWN: ['Withdrawn|Retirée', 'plain'],
+  SENT: ['Sent|Envoyée', 'info'], ACCEPTED: ['Accepted|Acceptée', 'ok'], REJECTED: ['Refused|Refusée', 'bad'], TRANSFERRED: ['Patient left|Patient parti', 'info'], ATTENDED: ['Patient seen there|Patient vu sur place', 'ok'], CLOSED: ['Finished|Terminée', 'plain'], CANCELLED: ['Cancelled|Annulée', 'plain'], WITHDRAWN: ['Withdrawn|Retirée', 'plain'],
 };
 const fieldsOf = (r: Raw): Raw => { if (typeof r.fields !== 'string') return (r.fields ?? {}) as Raw; try { return JSON.parse(r.fields) as Raw; } catch { return {}; } };
 export const hospitals = () => mx.get<Raw[]>('referrals', 'referrals/registers/hospitals').then(rows);
@@ -126,7 +126,7 @@ async function referralRows(ctx: Ctx): Promise<WireRow[]> {
 }
 const newReferral: FormWire = {
   fields: [
-    PATIENT, { l: 'Refer to|Orienter vers', ty: 'select', req: true, options: async (): Promise<Option[]> => [...(await hospitals()).filter((h) => h.active !== false).map((h) => ({ value: join(str(h.name), str(h.town)), label: join(str(h.name), str(h.town)) })), { value: 'OTHER', label: 'Other / Autre' }] },
+    PATIENT, { l: 'Refer to|Orienter vers', ty: 'select', req: true, options: async (ctx): Promise<Option[]> => [...(await hospitals()).filter((h) => h.active !== false).map((h) => ({ value: join(str(h.name), str(h.town)), label: join(str(h.name), str(h.town)) })), { value: 'OTHER', label: say('Other hospital|Autre hôpital', ctx) }] },
     { l: 'Name of the other hospital|Nom de l’autre hôpital', ty: 'text', req: true, when: (v) => v[1] === 'OTHER' }, { l: 'Reason|Motif', ty: 'textarea', req: true }, { l: 'Clinical summary|Résumé clinique', ty: 'textarea', req: true },
     { l: 'Current treatment|Traitement en cours', ty: 'textarea', req: true }, { l: 'Why the record may be shared|Pourquoi le dossier peut être partagé', ty: 'select', req: true, o: ['Patient consent|Accord du patient', 'Emergency|Urgence'] },
   ],

@@ -103,6 +103,8 @@ async function toConfirm(ctx: Ctx): Promise<WireRow[]> {
   }));
 }
 export const overviewDoc = { kind: 'doc' as const, load: report };
+/** What the director settles: an allowance of the staff register belongs to those who approve staff changes. */
+const forDirector = (r: WireRow) => isDecision(r) && !isWaiting('record')(r);
 export const DIRECTOR_SCREENS: ScreenMap = {
   overview: { list: list((ctx) => figures(TODAY, ctx), NONE), actions: { 'Print today’s summary': overviewDoc } },
   'w-hospital-today': {
@@ -114,7 +116,7 @@ export const DIRECTOR_SCREENS: ScreenMap = {
   // Rosters and pay that wait for the director come first, then the figures.
   'w-dir-staff': {
     list: { load: (ctx) => several([waiting.rosters(ctx), ...payWaiting(ctx), staffLines(ctx).then((x) => x.map(figureRow))]), empty: 'No staff figure.|Aucun chiffre du personnel.' },
-    rowActions: { 'Approve or refuse|Approuver ou refuser': { ...decideRow(), when: isDecision }, 'Record the filing|Enregistrer le dépôt': { ...recordFiling, when: isWaiting('declaration') }, 'Mark as checked|Marquer comme contrôlée': { ...checkRun, when: isWaiting('run') }, 'Duty roster|Planning de garde': { ...rosterPaper, when: isWaiting('roster') } },
+    rowActions: { 'Approve or refuse|Approuver ou refuser': { ...decideRow(), when: forDirector }, 'Record the filing|Enregistrer le dépôt': { ...recordFiling, when: isWaiting('declaration') }, 'Mark as checked|Marquer comme contrôlée': { ...checkRun, when: isWaiting('run') }, 'Duty roster|Planning de garde': { ...rosterPaper, when: isWaiting('roster') } },
     actions: { 'Print staff summary': { kind: 'doc', async load(ctx) { return { number: showDate(hospitalToday(), ctx.lang), lines: (await staffLines(ctx)).map((l) => [l.key.startsWith('d') && l.key !== 'days' ? `${l.area} · ${l.label}` : l.label, l.value]) }; } } } },
   'w-dir-actions': {
     list: {
@@ -129,8 +131,9 @@ export const DIRECTOR_SCREENS: ScreenMap = {
     },
     actions: {
       'New action': {
+        note: 'The person gets no alert from the system yet: tell them too.|La personne ne reçoit pas encore d’alerte du système : prévenez-la aussi.',
         fields: [field('What to do|À faire', 'textarea'), field('Who|Qui', 'select', { options: people }), field('By|Avant le', 'date')], check: (v) => (v[0].trim().length > 200 ? ['Shorten what has to be done (200 letters).|Raccourcissez la tâche (200 lettres).'] : v[0].trim().length < 3 ? ['Write what has to be done.|Indiquez ce qu’il faut faire.'] : []),
-        async submit({ values: v, key, ctx }) { await gov(ctx, 'actions', { title: v[0].replace(/\s*\n\s*/g, ' '), ownerId: v[1], dueOn: iso(v[2]) }, key); return sent('The action is given.|L’action est confiée.'); },
+        async submit({ values: v, key, ctx }) { await gov(ctx, 'actions', { title: v[0].replace(/\s*\n\s*/g, ' '), ownerId: v[1], dueOn: iso(v[2]) }, key); return sent('The action is recorded. The person gets no alert: tell them.|L’action est enregistrée. La personne ne reçoit pas d’alerte : prévenez-la.'); },
       },
     },
     rowActions: {
@@ -154,8 +157,9 @@ export const DIRECTOR_SCREENS: ScreenMap = {
     },
     actions: {
       'New announcement': {
+        note: 'The announcement is kept here for the management. Staff do not receive it on their phones yet: tell them too.|L’annonce est gardée ici pour la direction. Le personnel ne la reçoit pas encore sur son téléphone : prévenez-le aussi.',
         fields: [field('Title|Titre', 'text'), field('Message|Message', 'textarea'), field('To|À', 'select', { o: AUDIENCES })], check: (v) => (v[0].trim().length < 3 || v[1].trim().length < 3 ? ['Write a title and a message.|Écrivez un titre et un message.'] : [...short(v[0], 200), ...short(v[1], 4000)]),
-        async submit({ values: v, key, ctx }) { await gov(ctx, 'announcements', { title: v[0], body: v[1], audience: audienceCode(v[2]) }, key); return sent('The announcement is sent.|L’annonce est envoyée.'); },
+        async submit({ values: v, key, ctx }) { await gov(ctx, 'announcements', { title: v[0], body: v[1], audience: audienceCode(v[2]) }, key); return sent('The announcement is recorded. Staff get no alert: tell them too.|L’annonce est enregistrée. Le personnel ne reçoit pas d’alerte : prévenez-le aussi.'); },
       },
       'Name an acting director': {
         note: 'The hospital’s system does not limit what an acting director may approve yet: name only someone you trust with all of it.|Le système ne limite pas encore ce qu’un intérimaire peut approuver : ne désignez qu’une personne à qui vous confiez tout.',
@@ -198,9 +202,9 @@ export const DIRECTOR_SCREENS: ScreenMap = {
 };
 
 export const DIRECTOR_HOME: HomeMap = {
-  director: () => counts([
+  director: (ctx) => counts([
     { label: 'Rosters to publish|Plannings à publier', screen: 'w-dir-staff', tone: 'warn', count: () => total('hr', 'hr/rosters', { status: 'SUBMITTED' }) },
-    { label: 'Pay runs to approve|Paies à approuver', screen: 'w-dir-staff', tone: 'warn', count: () => total('hr', 'hr/runs', { status: 'SUBMITTED' }) },
+    { label: 'Pay decisions waiting|Décisions de paie en attente', screen: 'w-dir-staff', tone: 'warn', count: async () => (await several(payWaiting(ctx))).filter(forDirector).length },
     { label: 'Repairs to confirm|Réparations à confirmer', screen: 'w-dir-actions', tone: 'info', count: () => total('reliability', 'reliability/incidents', { status: 'MITIGATED' }) },
     { label: 'Actions that are late|Actions en retard', screen: 'w-dir-actions', tone: 'bad', count: async () => (await govList('actions')).filter((r) => r.late === true).length },
     { label: 'Account entries to confirm|Écritures à confirmer', screen: 'w-dir-account', tone: 'warn', count: async () => (await govList('account-entries')).filter((r) => r.state === 'WAITING').length },

@@ -10,6 +10,7 @@ import { errorText } from '../../src/consult/text';
 import { beds, wards, type Bed, type WardSummary } from '../../src/bedMove/api';
 import { BedMovePanel } from '../../src/bedMove/BedMovePanel';
 import { useBedMoveText } from '../../src/bedMove/text';
+import { usePatientLines } from '../../src/ward/names';
 
 export default function BedBoard() {
   const t = useBedMoveText();
@@ -20,6 +21,8 @@ export default function BedBoard() {
   const [bedList, setBedList] = useState<Bed[] | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+
+  const who = usePatientLines((bedList ?? []).map((b) => b.patientId));
 
   const loadWards = useCallback(() => { setErr(null); wards().then(setList, (e) => setErr(errorText(e, language))); }, [language]);
   const loadBeds = useCallback((w: WardSummary) => { setErr(null); setBedList(null); beds(w.wardId).then(setBedList, (e) => setErr(errorText(e, language))); }, [language]);
@@ -44,7 +47,7 @@ export default function BedBoard() {
               const state = b.status !== 'IN_SERVICE' ? t.outOfService : b.assignmentId ? t.occupied : t.free;
               return (
                 <React.Fragment key={b.bedId}>
-                  <ListRow title={`${t.bed} ${b.bed}`} subtitle={b.assignedAt ? `${t.since} ${showDateTime(b.assignedAt, language)}` : null}
+                  <ListRow title={`${t.bed} ${b.bed}`} subtitle={[who(b.patientId), b.assignedAt ? `${t.since} ${showDateTime(b.assignedAt, language)}` : ''].filter(Boolean).join('\n') || null}
                     leading={<Badge tone={b.status !== 'IN_SERVICE' ? 'warning' : b.assignmentId ? 'primary' : 'success'} label={state} />}
                     actions={canAssign && b.encounterId ? <RowAction label={t.move} icon="swap" onPress={() => setMoving(moving === b.encounterId ? null : b.encounterId)} accessibilityLabel={`${t.move}, ${t.bed} ${b.bed}`} /> : null} />
                   {moving && moving === b.encounterId ? <BedMovePanel encounterId={moving} /> : null}

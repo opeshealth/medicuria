@@ -2,7 +2,8 @@
 import type { Ctx, DocData, HomeWire, Option, ScreenMap, ScreenWire, Tone, WireField, WireRow } from '../types';
 import { join, num, showDate, showDateTime } from '../util';
 import { invoiceDoc } from './cashier';
-import { PATIENT, amount, bill, codeWords, currency, docNo, missing, money, n, nameOf, nameless, onePatient, people, rawOf, readable, refuse, rowsOf, s, say, seg, send, tenderName, type Money, type Person, type Rec } from './kit';
+import { PATIENT, amount, bill, codeWords, currency, docNo, missing, money, n, nameOf, nameless, onePatient, people, pick, rawOf, readable, refuse, rowsOf, s, say, seg, send, tenderName, type Money, type Person, type Rec } from './kit';
+import { unreadIn } from '../unread';
 
 const asked = (r: Rec, done: string) => ({ kind: 'sent' as const, message: r.status === 'REQUESTED' ? 'Asked. Another person decides.|Demandé. Une autre personne décide.' : done });
 
@@ -114,8 +115,13 @@ const disputable = async (ctx: Ctx): Promise<Option[]> => (await invoices(ctx)).
 // ---------------------------------------------------------------- price list
 
 const PRICE: Record<string, { label: string; tone: Tone }> = { ACTIVE: { label: 'In force|En vigueur', tone: 'ok' }, DRAFT: { label: 'Waiting for approval|En attente d’accord', tone: 'warn' }, RETIRED: { label: 'Retired|Retiré', tone: 'plain' } };
+/** The groups of the price list (Java PriceListSql.GROUPS). */
+const GROUP: Record<string, string> = {
+  CONSULTATION: 'Consultation', LABORATORY: 'Laboratory|Laboratoire', IMAGING: 'Imaging|Imagerie', PHARMACY: 'Pharmacy|Pharmacie', PROCEDURES: 'Procedures|Actes', WARD: 'Ward|Hospitalisation', THEATRE: 'Theatre|Bloc opératoire',
+  MATERNITY: 'Maternity|Maternité', OTHER: 'Other|Autre',
+};
 const priceRow = (p: Rec, m: Money, ctx: Ctx): WireRow => ({
-  id: s(p.priceId), title: itemName(p, ctx), sub: join(m.show(p.unitPriceMinor, p.currency), codeWords(p.group)), status: PRICE[s(p.status)] ?? { label: codeWords(p.status) },
+  id: s(p.priceId), title: itemName(p, ctx), sub: join(m.show(p.unitPriceMinor, p.currency), pick(GROUP[s(p.group)] ?? codeWords(p.group), ctx.lang)), status: PRICE[s(p.status)] ?? { label: codeWords(p.status) },
   facts: [['Code|Code', s(p.chargeCode)], ['Price|Tarif', m.show(p.unitPriceMinor, p.currency)], ['From|À partir du', showDate(s(p.effectiveFrom), ctx.lang)], ['Until|Jusqu’au', showDate(s(p.effectiveUntil), ctx.lang)], ['Reason|Motif', s(p.basisRef)]],
   raw: p,
 });
@@ -166,7 +172,7 @@ export const SCREENS: ScreenMap = {
       },
       'Charge ward days': {
         fields: [{ ...ACCOUNT, options: accountOptions('INPATIENTS') }],
-        note: 'The hospital’s system counts the days in bed from the ward and uses the approved rate.|Le système de l’hôpital compte les jours de lit depuis le service et applique le tarif approuvé.',
+        note: 'The hospital’s system counts the days in bed from the ward and uses the approved rate. Only patients in a bed who have an account are listed.|Le système de l’hôpital compte les jours de lit depuis le service et applique le tarif approuvé. Seuls les patients hospitalisés qui ont un compte sont proposés.',
         submit: async ({ values, key, ctx }) => {
           const r = await send(ctx, `folios/${seg(values[0])}/bed-accrual`, { quantity: 1 }, key);
           return { kind: 'sent', message: r.accruedCount === 0 ? 'Every ward day is already charged.|Tous les jours sont déjà facturés.' : 'Ward days charged.|Jours d’hospitalisation facturés.' };
@@ -231,11 +237,11 @@ export const SCREENS: ScreenMap = {
 };
 
 export const HOME: HomeWire = async () => {
-  const [open, drafts, disputes, owing] = await readable<unknown>([bill('worklists/uninvoiced', { limit: 200 }), bill('invoices', { status: 'DRAFT', limit: 200 }), bill('disputes'), debts('UNCLEARED')]);
-  return [
+  const got = await readable<unknown>([bill('worklists/uninvoiced', { limit: 200 }), bill('invoices', { status: 'DRAFT', limit: 200 }), bill('disputes'), debts('UNCLEARED')]); const [open, drafts, disputes, owing] = got;
+  return [...[
     { label: 'Charges to put on an invoice|Frais à facturer', count: n((open as Rec | null)?.total) || rowsOf(open).length, screen: 'w-charges', tone: 'warn' as Tone },
     { label: 'Draft invoices to issue|Factures en brouillon à émettre', count: rowsOf(drafts).length, screen: 'w-invoices', tone: 'info' as Tone },
     { label: 'Open disputes|Litiges ouverts', count: rowsOf(disputes).filter((d) => d.status === 'OPEN').length, screen: 'w-invoices', tone: 'bad' as Tone },
     { label: 'Accounts that still owe money|Comptes encore débiteurs', count: n((owing as Rec | null)?.total), screen: 'w-patient-accounts', tone: 'plain' as Tone },
-  ].filter((x) => x.count > 0);
+  ].filter((x) => x.count > 0), ...unreadIn(got)];
 };

@@ -14,7 +14,7 @@ import { Chips, Facts, Note, RecordRow, SearchBox } from '../../parts';
 import { ButtonGrid, Card, PageHead } from '../../ui';
 import { useLoad } from '../../useLoad';
 import type { Ctx } from '../../wire/types';
-import { hours, monthOf, personRow, readMonth, readWork, type Person } from '../../wire/office/attendance';
+import { hours, monthOf, monthRow, personRow, readMonth, readWork, type Person } from '../../wire/office/attendance';
 import { rememberRow } from '../../wire/rows';
 import { fold } from '../../wire/util';
 
@@ -60,6 +60,7 @@ export function AttendanceAll({ ctx, title }: { ctx: Ctx; title: string }) {
   const month = monthOf(back);
   const list = useLoad(`attendance:${month}`, () => readMonth(month), fr);
   const people = list.data?.people ?? [];
+  const printMonth = () => { const r = monthRow(month); rememberRow(r); router.push({ pathname: '/(staff)/desk/doc', params: { screen: 'w-attendance-all', a: 'Month attendance', of: 'record', row: r.id } } as never); };
   const toCheck = (p: Person) => p.open + p.disputed > 0;
   const hits = people.filter((p) => (filter === 'check' ? toCheck(p) : filter === 'waiting' ? p.waiting > 0 : true) && fold(`${p.name} ${p.number}`).includes(fold(q.trim())));
   const opened = people.find((p) => p.id === openId) ?? null;
@@ -94,8 +95,8 @@ export function AttendanceAll({ ctx, title }: { ctx: Ctx; title: string }) {
     <>
       {head}
       <ButtonGrid wide items={[
-        { label: back ? (fr ? 'Ce mois' : 'This month') : fr ? 'Mois précédent' : 'Last month', icon: 'refresh', onPress: () => { setBack(back ? 0 : 1); setOpenId(null); } },
-        { label: fr ? 'Imprimer le mois' : 'Print this month', icon: 'records', disabled: !!back || !people.length, onPress: () => router.push({ pathname: '/(staff)/desk/doc', params: { screen: 'w-attendance-all', a: 'Preview and print report', of: 'page' } } as never) },
+        { label: back ? (fr ? 'Ce mois' : 'This month') : fr ? 'Mois précédent' : 'Last month', icon: 'calendar', onPress: () => { setBack(back ? 0 : 1); setOpenId(null); } },
+        { label: fr ? 'Imprimer le mois' : 'Print the month', icon: 'records', disabled: !people.length, onPress: printMonth },
         { label: list.loading ? (fr ? 'Mise à jour…' : 'Updating…') : fr ? 'Actualiser' : 'Refresh', icon: 'refresh', disabled: list.loading, onPress: list.reload },
       ]} />
       <Note tone="info" text={fr ? 'Ouvrez une personne pour voir ses retards et ses gardes sans pointage. Le système ne calcule pas encore les heures dues pour tout l’hôpital.' : 'Open a person to see late arrivals and shifts without a clock record. The system does not work out hours owed for the whole hospital yet.'} />

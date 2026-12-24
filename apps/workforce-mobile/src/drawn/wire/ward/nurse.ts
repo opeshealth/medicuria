@@ -11,7 +11,7 @@ import { searchBody } from '../shared/registry';
 import type { Ctx, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireRow } from '../types';
 import { isoDate, join, num, showDateTime, showTime, stepKey } from '../util';
 import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
-import { alertRefused, asked, assess, NO_ALERT, orNone, post, queue, ranges, readingName, readingValue, readings, T, tellDoctor, YES_NO } from './common';
+import { alertRefused, arrivedAt, asked, assess, NO_ALERT, orNone, post, queue, ranges, readingName, readingValue, readings, T, tellDoctor, YES_NO } from './common';
 
 // ---------------------------------------------------------------- find a patient
 
@@ -63,17 +63,19 @@ export const STAGE: Record<string, [Bi, Tone]> = {
 };
 export const BEFORE = ['ARRIVED', 'WAITING', 'CALLED', 'ASSESSING'];
 export const statusOf = (stage: unknown) => { const s = STAGE[str(stage)]; return { label: s?.[0] ?? ('Open|Ouvert' as Bi), tone: s?.[1] ?? ('plain' as Tone) }; };
-export type Label = { code: string; en: string; fr: string };
+export type Label = { code: string; en: string; fr: string; first?: boolean };
 export const priorities = async (): Promise<Label[]> => {
   const a = (await mx.get<Raw>('clinical', `${T}/acuity-policy`)).active as Raw | null;
-  return rows(a?.labels).sort((x, y) => int(x.rank) - int(y.rank)).map((l) => ({ code: str(l.code), en: str(l.labelEn), fr: str(l.labelFr) }));
+  return rows(a?.labels).sort((x, y) => int(x.rank) - int(y.rank)).map((l) => ({ code: str(l.code), en: str(l.labelEn), fr: str(l.labelFr), first: int(l.rank) === 1 }));
 };
 export const priorityOptions = async (ctx: Ctx): Promise<Option[]> => (await priorities()).map((l) => ({ value: l.code, label: by(ctx, l.en, l.fr) }));
 export async function caseRows(items: Raw[], ctx: Ctx): Promise<WireRow[]> {
   const [who, names] = await Promise.all([people(items.map((x) => x.patientId), ctx), items.some((x) => x.priorityCode) ? orNone(priorities(), []) : []]);
   return items.map((x): WireRow => {
     const p = who(x.patientId), l = names.find((n) => n.code === str(x.priorityCode));
-    return { id: str(x.caseId), title: p.name, sub: join(p.line, `${say('arrived|arrivé à', ctx)} ${showTime(str(x.arrivedAt), ctx.lang)}`, str(x.visitReason)), raw: x,
+    return { id: str(x.caseId), title: p.name, sub: join(p.line, arrivedAt(str(x.arrivedAt), ctx), str(x.visitReason)), raw: x,
+      // The hospital's first priority (rank 1), a first look that found an emergency, and a case raised by hand stay red at every step.
+      urgent: x.emergency === true || x.manualEscalation === true || x.firstLook === 'EMERGENCY' || (l ? !!l.first : str(x.priorityCode).toLowerCase() === 'red'),
       status: x.emergency ? { label: 'Emergency|Urgence', tone: 'bad' } : statusOf(x.stage),
       facts: [['Record number|N° de dossier', recordNo(str(x.patientId).toLowerCase())], ['Age and sex|Âge et sexe', p.line], ['Arrived|Arrivée', showDateTime(str(x.arrivedAt), ctx.lang)], ['Reason for visit|Motif de la visite', str(x.visitReason)],
         ['Step|Étape', say(statusOf(x.stage).label, ctx)], ['Priority|Priorité', l && by(ctx, l.en, l.fr)]] };
@@ -214,11 +216,19 @@ export async function signedCases(): Promise<Raw[]> {
 /** Two lists of arrivals, each arrival once. */
 export const together = (...lists: Raw[][]): Raw[] => [...new Map(lists.flat().map((x) => [str(x.caseId), x])).values()];
 
+/** The service keeps one name for a department, in English. The usual ones are said in both languages; a name of the hospital's own stays as written. */
+const DEPARTMENTS: Record<string, Bi> = {
+  outpatients: 'Outpatients|Consultations externes', outpatient: 'Outpatients|Consultations externes', emergency: 'Emergency|Urgences', maternity: 'Maternity|Maternité',
+  paediatrics: 'Paediatrics|Pédiatrie', pediatrics: 'Paediatrics|Pédiatrie', surgery: 'Surgery|Chirurgie', medicine: 'Medicine|Médecine', theatre: 'Theatre|Bloc opératoire',
+  laboratory: 'Laboratory|Laboratoire', imaging: 'Imaging|Imagerie', pharmacy: 'Pharmacy|Pharmacie',
+};
+const department = (name: string, ctx: Ctx) => say(DEPARTMENTS[str(name).trim().toLowerCase()] ?? str(name), ctx);
+
 async function rooms(ctx: Ctx): Promise<WireRow[]> {
   const { points, wait } = await roomQueues();
   return points.map((p): WireRow => {
     const here = wait.filter((q) => q.pointId === p.pointId), n = here.filter((q) => q.state === 'WAITING' || q.state === 'CALLED').length;
-    return { id: p.pointId, title: by(ctx, p.nameEn, p.nameFr), sub: join(p.department, p.staff.map((s) => s.displayName).join(', ')), raw: p,
+    return { id: p.pointId, title: by(ctx, p.nameEn, p.nameFr), sub: join(department(p.department, ctx), p.staff.map((s) => s.displayName).join(', ')), raw: p,
       status: { label: `${n} waiting|${n} en attente`, tone: n > 5 ? 'warn' : n ? 'info' : 'ok' },
       facts: [['Waiting|En attente', n], ['In consultation|En consultation', here.filter((q) => q.state === 'IN_CONSULTATION').length], ['Staff|Personnel', p.staff.map((s) => s.displayName).join(', ')]] };
   });
@@ -283,7 +293,8 @@ export const NURSE: ScreenMap = {
         status: a.state === 'CANCELLED' ? { label: 'Cancelled|Annulé', tone: 'plain' } : a.identified ? { label: 'Registered|Enregistré', tone: 'ok' } : { label: 'To identify|À identifier', tone: 'warn' },
         facts: [['Queue number|Numéro', a.queueNumber], ['Where|Où', by(ctx, a.pointNameEn, a.pointNameFr)], ['Arrived|Arrivée', showTime(a.recordedAt, ctx.lang)]] }));
     } },
-    actions: { 'Send to cashier': walkIn, 'Register a walk-in|Enregistrer une arrivée': walkIn },
+    // The arrival is registered on the screen this opens; a second button for the same screen is not offered.
+    actions: { 'Send to cashier': walkIn },
   },
   vitals: {
     list: { empty: 'Nobody is waiting for vital signs.|Personne n’attend la prise des constantes.', load: async (ctx) => caseRows(await triageList(ctx, toAssess), ctx) },

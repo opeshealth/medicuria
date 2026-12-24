@@ -38,7 +38,7 @@ export const SUPPLY_NEEDS: NeedsMap = {
   'w-stores-and-bins': [READ, { 'New store': SETUP, 'New bin': SETUP, 'Allow requester': SETUP, 'Move stock': ADJUST }],
   'w-cold-chain': [READ, { 'Record temperature': RECEIVE, 'Report an excursion': ADJUST }],
   'w-kits': [READ],
-  'w-supplier-returns': [READ, { 'Supplier statement': BUY, 'Record supplier credit': ['m21:match'] }],
+  'w-supplier-returns': [READ, { 'Open supplier profile': BUY, 'Supplier statement': BUY, 'Record supplier credit': ['m21:match'] }],
   'w-donations': [READ, { 'Record donation': RECEIVE, 'Accept or refuse': ADJUST }],
   'w-adjustments': [READ, { 'Approve adjustment': ADJUST, 'Refuse adjustment': ADJUST }],
   'w-recall-and-quarantine': [READ, { 'Trace and block': ADJUST, 'Close recall': ADJUST }],

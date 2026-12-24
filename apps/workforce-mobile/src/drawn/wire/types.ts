@@ -19,10 +19,14 @@ export type WireRow = {
   title: string;
   sub?: string;
   status?: { label: Bi; tone?: Tone };
-  /** Shown when the record is opened. Empty values are left out. */
-  facts?: [Bi, string | number | null | undefined][];
+  /** The patient or the request goes first (triage priority 1, STAT, urgent): the line is red whatever its step. Set from the service's own field, never from words. */
+  urgent?: boolean;
+  /** Shown when the record is opened. Empty values are left out. A value that must be seen (an allergy) names its tone. */
+  facts?: [Bi, string | number | null | undefined, Tone?][];
   /** English labels of the page's tabs or filter buttons this row belongs to ("Waiting"). "All" is automatic. */
   tags?: string[];
+  /** A sentence about the list ("Not every department is shown"): it stands above the lines, is not counted and cannot be opened. */
+  notice?: boolean;
   /** The service's own record, for the forms (ids, revision). */
   raw?: unknown;
 };
@@ -31,6 +35,10 @@ export type WireList = {
   /** Asked for before the list is read, when the service needs a word to look for (patients). */
   search?: { label: Bi; min?: number; load(ctx: Ctx, text: string): Promise<WireRow[]> };
   empty?: Bi;
+  /** Drawn tabs (English) the hospital's system has nothing to fill with: left out, so an empty "Low · 0" is never read as "nothing is low". */
+  noTabs?: readonly string[];
+  /** The page is text, not a list of records: no number beside its name. */
+  uncounted?: boolean;
 };
 
 export type Option = { value: string; label: string };
@@ -85,7 +93,7 @@ export type OpenWire = { needs?: Needs; kind: 'open'; href: (row: WireRow | null
 export type DocData = {
   /** Reference shown under the title. */
   number?: string;
-  facts?: [Bi, string | number | null | undefined][];
+  facts?: [Bi, string | number | null | undefined, Tone?][];
   /** Column headings when they differ from the drawing's. */
   head?: Bi[];
   lines?: string[][];

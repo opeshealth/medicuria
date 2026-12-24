@@ -192,6 +192,7 @@ const SHORT: Record<string, string> = {
   'New final settlement': '|Nouveau solde final',
   'New payer or plan': 'Add payer|Ajouter un assureur',
   'New quotation for a patient': 'New patient quote|Nouveau devis',
+  'Attendance of the month': 'Month attendance|Présences du mois',
   'New quotation request': 'Ask for quotes|Demander des devis',
   'New requisition': '|Nouvelle demande',
   'New sick certificate': '|Arrêt de travail',
@@ -205,7 +206,7 @@ const SHORT: Record<string, string> = {
   'Open a record in an emergency': 'Emergency access|Accès d’urgence',
   'Open full profile': '|Ouvrir le profil',
   'Open supplier profile': 'Open supplier|Ouvrir le fournisseur',
-  'Open the casualty board': 'Casualty board|Tableau des victimes',
+  'Open the casualty board': 'Open the board|Ouvrir le tableau',
   'Open the emergency page': 'Emergency page|Page d’urgence',
   'Open the mother’s profile': 'Mother’s profile|Dossier mère',
   'Open the whole request': 'Open request|Ouvrir la demande',
@@ -424,4 +425,19 @@ const MENU: Record<string, Bi> = {
   'Facility setup': 'Facility setup|Configuration',
   'Verify a Staff ID': 'Verify a Staff ID|Vérifier un ID',
 };
+/** Lines under a page's name that hold an example of the drawing, or do not fit what the page does. Empty: the name of the desk stands there. */
+const SUB: Record<string, Bi> = {
+  'Show it to the gate scanner': 'Scan the code shown at the gate|Scannez le code affiché à l’entrée',
+  'December so far': 'This month so far|Ce mois à ce jour', 'Medical ward A': '', 'Main gate · offline ready': '',
+};
+/** The line under a page's name. The drawing's example figures ("12 doses due now", "Today 16/12 · 3 in") are never shown as if they were the hospital's. */
+export function pageSub(sub: Bi): Bi {
+  const en = sub.split('|')[0];
+  if (en in SUB) return SUB[en];
+  if (!/\d/.test(sub)) return sub;
+  const kept = sub.split('|').map((side) => side.split(' · ').filter((x) => !/\d/.test(x)).join(' · ')).map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+  return kept.every(Boolean) ? kept.join('|') : '';
+}
+/** The name of a drawn tab without the drawing's example count ("Available · 2", "Pills 5|Comprimés 5"): the real count is made from the list. */
+export const tabName = (tab: Bi): Bi => tab.split('|').map((x) => x.replace(/\s*(·\s*)?\d+$/, '')).join('|');
 export const menuLabel = (title: Bi): Bi => MENU[title.split('|')[0]] ?? title;

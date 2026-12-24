@@ -6,6 +6,7 @@ import { space } from '../../src/theme';
 import { Choices, Field } from '../../src/g5/ui';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { getMyTasks, NURSING_REASONS, performTask, taskNotDone, type NursingTask } from '../../src/ward/api';
+import { maybeRecorded } from '../../src/ward/answers';
 import { useWardT, wardError } from '../../src/ward/i18n';
 import { showDateTime } from '../../src/drawn/wire/util';
 import { PRIORITY } from '../../src/drawn/wire/shared/care';
@@ -34,7 +35,7 @@ export default function MyTasks() {
   const say = (text: string) => { setMsg(text); AccessibilityInfo.announceForAccessibility(text); speak(text); };
   async function act(k: string, fn: (key: string) => Promise<void>, done: string) {
     setBusy(true);
-    try { await fn(keyFor(k)); delete keys.current[k]; haptic('tap'); say(done); load(); } catch (e) { say(wardError(t, e)); } finally { setBusy(false); }
+    try { await fn(keyFor(k)); delete keys.current[k]; haptic('tap'); say(done); load(); } catch (e) { if (!maybeRecorded(e)) delete keys.current[k]; say(wardError(t, e)); } finally { setBusy(false); }
   }
 
   return (

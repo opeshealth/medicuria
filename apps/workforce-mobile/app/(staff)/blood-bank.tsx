@@ -4,9 +4,10 @@ import { useRouter } from 'expo-router';
 import { AppText, Badge, CriticalAlert, ListRow, RowAction, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { listLabResults, listUnits, getPolicyStatus, stockByGroup, type LabResult, type PolicyStatus, type Unit } from '../../src/bloodBank/api';
+import { listLabResults, listUnits, getPolicyStatus, shortRecord, stockByGroup, UUID, type LabResult, type PolicyStatus, type Unit } from '../../src/bloodBank/api';
 import { bbError, useBbT } from '../../src/bloodBank/i18n';
 import { usePatientNumbers } from '../../src/reception/numbers';
+import { productName } from '../../src/drawn/wire/lab/blood';
 import { showDate, showDateTime } from '../../src/drawn/wire/util';
 
 /**
@@ -40,8 +41,8 @@ export default function BloodBank() {
   const open = (u: Unit) => { haptic('tap'); router.push({ pathname: '/(staff)/blood-bank-unit', params: { id: u.unitId } } as never); };
   const openLab = () => { haptic('tap'); router.push('/(staff)/blood-bank-lab' as never); };
   const row = (u: Unit) => (
-    <ListRow key={u.unitId} title={`${t.unit} ${u.unitRef} · ${u.productCode} · ${u.groupCode}`}
-      subtitle={u.reservation ? `${t.reservedFor}: ${t.patient} ${no(u.reservation.patientRef)} · ${u.reservation.requestRef}` : null}
+    <ListRow key={u.unitId} title={`${t.unit} ${u.unitRef} · ${productName(u.productCode, language)} · ${u.groupCode}`}
+      subtitle={u.reservation ? `${t.reservedFor}: ${t.patient} ${no(u.reservation.patientRef)} · ${UUID.test(u.reservation.requestRef) ? shortRecord(u.reservation.requestRef) : u.reservation.requestRef}` : null}
       leading={u.expired ? <Badge tone="danger" label={t.expired} /> : null}
       values={[{ label: t.expires, value: showDateTime(u.expiresAt, language), tone: u.expired ? 'danger' : 'normal' }]}
       onPress={() => open(u)} actions={<RowAction label={t.open} icon="arrowRight" onPress={() => open(u)} />} />
@@ -67,11 +68,11 @@ export default function BloodBank() {
             <ListRow title={t.labWork} subtitle={waiting === 0 ? t.noLabWork : null}
               leading={waiting > 0 ? <Badge tone="warning" label={String(waiting)} /> : null}
               onPress={openLab} actions={<RowAction label={t.labWorkOpen} icon="flask" tone={waiting > 0 ? 'primary' : 'secondary'} onPress={openLab} />} />
-            <AppText variant="caption">{t.noRequestList}</AppText>
+            <AppText variant="caption">{language === 'fr' ? 'Les demandes des services sont à la page « Demandes de sang ».' : 'Requests from the wards are on the page “Blood requests”.'}</AppText>
 
             <AppText variant="headline" accessibilityRole="header">{t.stock}</AppText>
             {data.avail.length === 0 ? <StateView kind="empty" message={t.stockNone} /> : stockByGroup(data.avail).map((s) => (
-              <ListRow key={`${s.groupCode}|${s.productCode}`} title={`${s.groupCode} · ${s.productCode}`}
+              <ListRow key={`${s.groupCode}|${s.productCode}`} title={`${s.groupCode} · ${productName(s.productCode, language)}`}
                 leading={<Badge tone={s.usable === 0 ? 'danger' : 'neutral'} label={String(s.usable)} accessibilityLabel={`${t.usable} ${s.usable}`} />}
                 values={[
                   { label: t.usable, value: String(s.usable), tone: s.usable === 0 ? 'danger' : 'normal' },

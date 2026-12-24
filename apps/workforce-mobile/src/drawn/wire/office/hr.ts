@@ -2,7 +2,7 @@
 import { ApiError } from '../../../api/client';
 import { mx } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
-import type { Ctx, DocData, FormWire, HomeMap, Option, OpenWire, ScreenMap, ScreenWire, Wire, WireRow } from '../types';
+import type { Ctx, DocData, DocWire, FormWire, HomeMap, Option, OpenWire, ScreenMap, ScreenWire, Wire, WireRow } from '../types';
 import { hospitalToday, isoTime, join, stepKey, typedDate } from '../util';
 import {
   aboveZero, amount, bi, counts, day, departmentNames, departmentOptions, every, field, fullName, iso, items, maybe, missing, money, n, once, opt, own, path, payRules, positionOptions, post, raw, refuse, ruleParts, sent, several, short, staffField, status, t, total, when, word, type Rec, type Words,
@@ -20,10 +20,10 @@ const hired = (r: Rec) => (r.hireDateKnown === false ? null : r.hireDate);
 /* ------------------------------------------------------------ staff records (administration, human resources, payroll) */
 const staffRow = (r: Rec, ctx: Ctx): WireRow => ({
   id: r.id, title: fullName(r), sub: join(t(r.staffNumber), t(r.positionTitle)), status: status(STAFF, r.status),
-  facts: [['Staff number|Matricule', t(r.staffNumber)], ['Job|Fonction', t(r.positionTitle)], ['Start date|Date de début', day(hired(r), ctx.lang)]], raw: r,
+  facts: [['Staff number|Matricule', t(r.staffNumber)], ['Job|Fonction', t(r.positionTitle)], ['Start date|Date de début', day(hired(r), ctx.lang)]], tags: r.status === 'ACTIVE' ? ['Active'] : [], raw: r,
 });
 const staffList = {
-  load: async (ctx: Ctx) => (await items('hr', 'hr/staff', { page: 0, size: 100 })).map((r) => staffRow(r, ctx)),
+  load: async (ctx: Ctx) => (await every('hr/staff')).map((r) => staffRow(r, ctx)),
   search: { label: 'Name or staff number|Nom ou matricule' as Bi, min: 2, load: async (ctx: Ctx, q: string) => (await items('hr', 'hr/staff', { q, page: 0, size: 50 })).map((r) => staffRow(r, ctx)) },
   empty: 'No staff record found.|Aucun dossier du personnel.' as Bi,
 };
@@ -52,7 +52,7 @@ async function slipFromRuns(staffId: string): Promise<Rec | undefined> {
   }
   return undefined;
 }
-const payslip: Wire = {
+const payslip: DocWire = {
   kind: 'doc',
   async load(ctx, row): Promise<DocData> {
     const id = raw(row).id;
@@ -72,6 +72,11 @@ const payslip: Wire = {
   },
 };
 
+/** The payslip of the person a clock record belongs to. */
+export const payslipOfRecord: Wire = {
+  kind: 'doc',
+  load: (ctx, row) => payslip.load(ctx, row && { ...row, raw: { ...raw(row), id: t(raw(row).staffId) } }),
+};
 const newStaff: FormWire = {
   note: 'Another authorised person confirms the start of work.|Une autre personne autorisée confirme la prise de service.',
   fields: [

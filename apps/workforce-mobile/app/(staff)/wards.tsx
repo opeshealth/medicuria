@@ -14,6 +14,7 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { useT, type G8Strings } from '../../src/i18n/g8';
 import { ICON, Icon, T, useConsole } from '../../src/g8/console';
 import { getWardBoard, type BoardWard as Ward } from '../../src/ward/board';
+import { usePatientLines } from '../../src/ward/names';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { addBed, createWard, deleteBed, setBedStatus } from '../../src/g8/adminApi';
 import { errorText } from '../../src/consult/text';
@@ -95,6 +96,7 @@ export default function Wards() {
     await run(act);
   }
 
+  const who = usePatientLines((wards ?? []).flatMap((w) => w.beds.map((b) => b.patientId)));
   const tone = (s: string) => {
     if (c.highContrast) return { c: colors.white, border: colors.white };
     return ({
@@ -149,7 +151,7 @@ export default function Wards() {
                   <Pressable
                     key={b.id}
                     accessibilityRole={canHousekeep ? 'button' : 'text'}
-                    accessibilityLabel={`${t.dr.bedCard} ${b.label}, ${stateWord(b.status, t)}${b.patient ? `, ${b.patient.full_name}` : ''}${canHousekeep ? `, ${t.bedStatusHint}` : ''}`}
+                    accessibilityLabel={`${t.dr.bedCard} ${b.label}, ${stateWord(b.status, t)}${b.patientId ? `, ${who(b.patientId)}` : ''}${canHousekeep ? `, ${t.bedStatusHint}` : ''}`}
                     disabled={!canHousekeep || busy}
                     onPress={() => {
                       if (!canHousekeep || b.status === 'occupied') return;
@@ -164,7 +166,7 @@ export default function Wards() {
                       <T size={13} weight="bold" color={c.muted}>{t.dr.bedCard} {b.label}</T>
                       <Icon d={ICON.bed} size={20} color={c.sub} />
                     </View>
-                    <T size={15} weight="semibold" color={c.text} numberOfLines={2}>{b.patient?.full_name ?? '—'}</T>
+                    <T size={15} weight="semibold" color={c.text} numberOfLines={2}>{who(b.patientId) || '—'}</T>
                     <T size={13} weight="semibold" color={tn.c} style={{ marginTop: 'auto' }}>{stateWord(b.status, t)}</T>
                   </Pressable>
                 );

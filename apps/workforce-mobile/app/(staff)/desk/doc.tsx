@@ -40,7 +40,7 @@ export default function DrawnDocPage() {
   const home = () => router.dismissTo('/(staff)/desk' as never);
   const back = () => (router.canGoBack() ? router.back() : home());
   const d = load.data;
-  const words = (x: [string, string | number | null | undefined][] | undefined) => (x ?? []).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => [tr(k, language), tr(String(v), language)] as [string, string]);
+  const words = (x: readonly (readonly [string, string | number | null | undefined, ...unknown[]])[] | undefined) => (x ?? []).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => [tr(k, language), tr(String(v), language)] as [string, string]);
   const head = d ? (d.head ?? spec?.head ?? []).map((h) => tr(h, language)) : [];
   return (
     <Screen>

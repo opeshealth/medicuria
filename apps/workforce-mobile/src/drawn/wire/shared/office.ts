@@ -32,6 +32,8 @@ const compose = async (to: string, text: string, lang: string, key: string) => {
   await mx.command('operations', 'POST', `${M}/compose`, { recipientRef: to, title, body: text.trim(), severity: 'MEDIUM', locale: lang, commandId: key }, key);
   return { kind: 'sent' as const };
 };
+/** The hospital's own notices carry both languages in one title ("English / Français"): the reader's is shown. What a person wrote stays as written. */
+const oneLanguage = (m: Message, l: 'en' | 'fr') => { const two = personOf(m.sender_ref) ? [] : (m.title ?? '').split(' / '); return two.length === 2 ? two[l === 'fr' ? 1 : 0] : m.title; };
 const messages: ScreenWire = {
   needs: INBOX,
   list: {
@@ -42,7 +44,7 @@ const messages: ScreenWire = {
       return all.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((m): WireRow => {
         const other = staff(personOf(m.sent ? m.recipient_ref : m.sender_ref)), read = m.sent || !!m.read_at || m.state === 'ACKNOWLEDGED';
         return {
-          id: `${m.sent ? 'sent' : 'in'}:${m.item_id}`, title: m.title || say('Message|Message', l), sub: join(other || (!m.sent && !personOf(m.sender_ref) && say('Hospital system|Système de l’hôpital', l)), showDateTime(m.created_at, l)),
+          id: `${m.sent ? 'sent' : 'in'}:${m.item_id}`, title: oneLanguage(m, l) || say('Message|Message', l), sub: join(other || (!m.sent && !personOf(m.sender_ref) && say('Hospital system|Système de l’hôpital', l)), showDateTime(m.created_at, l)),
           status: m.sent ? (m.acknowledged_at || m.state === 'ACKNOWLEDGED' ? { label: 'Seen|Vu', tone: 'ok' } : { label: 'Sent|Envoyé', tone: 'plain' }) : read ? { label: 'Read|Lu', tone: 'plain' } : { label: 'Unread|Non lu', tone: 'info' },
           tags: [m.sent ? 'Sent' : read ? 'Read' : 'Unread'],
           facts: [[m.sent ? 'To|À' : 'From|De', other], ['Message|Message', m.body], ['Received|Reçu', showDateTime(m.created_at, l)], ['Confirmed|Confirmé', showDateTime(m.acknowledged_at, l)]], raw: { ...m, nameless: !m.sent && !other },
@@ -217,12 +219,13 @@ const help: ScreenWire = {
   rowActions: { 'Report a problem': { ...missing('Use the button at the top of the page.|Utilisez le bouton en haut de la page.'), when: () => false } },
 };
 /** The manual and the colour guide are for everybody; the problems below them only for a job that may report one. */
-const manual: ScreenWire = { ...help, needs: undefined, list: { load: async (ctx) => (can(...SUPPORT) ? (await ifAllowed(help.list!.load(ctx))) ?? [] : []), empty: 'No problem reported from this account.|Aucun problème signalé depuis ce compte.' }, actions: { ...help.actions, 'Open the manual|Ouvrir le manuel': { kind: 'open', href: () => '/(staff)/manual' }, 'Colour guide|Guide des couleurs': { kind: 'open', href: () => '/(staff)/desk/w-colours' } } };
+const manual: ScreenWire = { ...help, needs: undefined, list: { uncounted: true, load: async (ctx) => (can(...SUPPORT) ? (await ifAllowed(help.list!.load(ctx))) ?? [] : []), empty: 'No problem reported from this account.|Aucun problème signalé depuis ce compte.' }, actions: { ...help.actions, 'Open the manual|Ouvrir le manuel': { kind: 'open', href: () => '/(staff)/manual' }, 'Colour guide|Guide des couleurs': { kind: 'open', href: () => '/(staff)/desk/w-colours' } } };
 /** Only what this hospital really recorded about itself. */
 const about: ScreenWire = {
   ...help,
   needs: undefined,
   list: {
+    uncounted: true,
     async load(ctx) {
       const h = getHospitalIdentity();
       return h?.name ? [{ id: 'hospital', title: h.name, sub: say('This hospital|Cet hôpital', ctx.lang) }] : [];
@@ -238,6 +241,7 @@ const about: ScreenWire = {
 const DECLARE: Needs = ['m29:emergency_declare', 'm29:emergency_start'], CASUALTIES: Needs = [...DECLARE, 'm29:casualty_read', 'm29:casualty_record'];
 const emergency: ScreenWire = {
   list: {
+    uncounted: true,
     async load(ctx) {
       const l = ctx.lang, [now, history] = await Promise.all([statusGet(), can(...CASUALTIES, 'm29:read') ? ifAllowed(statusHistory()) : null]);
       const row = (id: string, s: typeof now, why?: string, at?: string): WireRow => ({

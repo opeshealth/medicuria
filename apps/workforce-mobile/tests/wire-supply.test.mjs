@@ -350,7 +350,7 @@ test('kitchen: a tray comes back only from the steps the service allows, and a t
   await w.list.load(ctx('kitchen'));
   assert.ok(calls.some((c) => (c.path + JSON.stringify(c.query)).includes('EXCEPTION')));
   const at = (status) => row({ tray: { ...TRAY, status } });
-  assert.deepEqual(['LOADED', 'IN_TRANSIT', 'EXCEPTION', 'DELIVERED', 'ACKNOWLEDGED', 'RETURNED'].filter((s) => back.when(at(s))), ['IN_TRANSIT', 'EXCEPTION']);
+  assert.deepEqual(['LOADED', 'IN_TRANSIT', 'EXCEPTION', 'DELIVERED', 'ACKNOWLEDGED', 'RETURNED'].filter((s) => back.when(at(s))), ['IN_TRANSIT', 'EXCEPTION', 'DELIVERED', 'ACKNOWLEDGED']);
 });
 test('maintenance: a second press after a lost answer is not told as a failure', async () => {
   const w = SCREENS['w-work-orders'].rowActions, to = `POST ${O}/M23/items/${ID}/transitions`, list = `GET ${O}/M23/items`, gone = [409, { error: 'idempotency_result_superseded' }];
@@ -369,4 +369,66 @@ test('maintenance: a step without independent proof says so in plain words', asy
   const raw = { id: ID, version: 1, status: 'WORK_ASSIGNED', recordType: 'WORK_ORDER', fields: {} };
   hospital({ [`POST ${O}/M23/items/${ID}/transitions`]: [403, { error: 'trusted_evidence_required' }] });
   await assert.rejects(SCREENS['w-work-orders'].rowActions['Close work order'].submit({ values: V('a', 'none', 'Passed', 'R-1'), row: row(raw), key: KEY, ctx: ctx('biomedical') }), (e) => e.status === 422 && /Nothing was saved\. .*another person/.test(e.message));
+});
+/* 24 December: a budget and a purchase request showed the short code of the department instead of its name. */
+test('a budget, its report and a purchase request name the department', async () => {
+  const PO = `${O}/M21/procurement/office`, routes = {
+    [`GET ${O}/M22/stores/office/forms/departments`]: [{ unitCode: 'PHARM', en: 'Pharmacy', fr: 'Pharmacie' }],
+    [`GET ${PO}/budgets`]: [{ costCentre: 'PHARM', currency: 'XAF', limitMinor: 1000, spentMinor: 0, onOrderMinor: 0, remainingMinor: 1000 }],
+    [`GET ${PO}/requisitions`]: [{ itemId: ID, title: 'Paper', estimateMinor: 500, currency: 'XAF', costCentre: 'PHARM', status: 'DRAFT', lines: 1 }],
+    [`GET ${O}/M21/items`]: [], [`GET ${PO}/suppliers`]: [],
+  };
+  hospital(routes);
+  const c = ctx('buyer', 'fr'), [b] = await SCREENS['w-budgets'].list.load(c), [p] = await SCREENS['w-purchase-requisitions'].list.load(c);
+  assert.equal(b.title, 'Pharmacie');
+  assert.equal((await SCREENS['w-budgets'].rowActions['Management report'].load(c, b)).facts[0][1], 'Pharmacie');
+  assert.match(p.sub, /Pharmacie$/);
+});
+test('a recalled or blocked batch is never offered first, and only stock that is free can be moved', async () => {
+  const batch = (lot, x) => ({ itemId: ID, title: 'Tape', lot, bin: 'A1', available: 5, onHand: 5, held: 0, expiryState: 'OK', ...x });
+  hospital({ [`GET ${O}/M22/stores/office/batches`]: [batch('L1'), batch('L2', { lotState: 'RECALLED', available: 0, held: 5 }), batch('L3', { lotState: 'QUARANTINE', available: 0, held: 5 })] });
+  const rows = await SCREENS['w-batches-and-expiry'].list.load(ctx('stock')), first = SCREENS['w-batches-and-expiry'].rowActions['Use first'];
+  assert.deepEqual(rows.map((r) => first.when(r)), [true, false, false]);
+  const from = await SCREENS['w-transfers'].actions['New transfer'].fields[0].options(ctx('stock'));
+  assert.deepEqual(from.map((o) => /L\d/.exec(o.label)[0]), ['L1']);
+});
+/* The drawn supplier buttons opened an empty page: each now shows what the hospital keeps about the supplier of the line. */
+test('every part of a supplier’s file opens with the lines of that supplier only', async () => {
+  const PO = `${O}/M21/procurement/office`, mine = { supplierRef: ID, supplierTitle: 'Supplier A' }, other = { supplierRef: ID2, supplierTitle: 'Supplier B' }, at = '2026-12-20T09:00:00Z';
+  const routes = {
+    [`GET ${PO}/suppliers`]: [{ supplierId: ID, title: 'Supplier A', phone: '699', status: 'SUPPLIER_QUALIFIED', orders: 1, spendMinor: 500, contractState: 'UNDER_CONTRACT' }, { supplierId: ID2, title: 'Supplier B', status: 'SUPPLIER_DRAFT' }],
+    [`GET ${PO}/orders`]: [{ ...mine, itemId: ID, purchaseRef: 'PO-A', title: 'Requisition: Paper', amountMinor: 500, currency: 'XAF', status: 'RECEIVED', orderedAt: at }, { ...other, itemId: ID2, purchaseRef: 'PO-B', status: 'ORDERED', orderedAt: at }],
+    [`GET ${PO}/receipts`]: [{ ...mine, receiptRef: 'GR-A', purchaseRef: 'PO-A', receivedAt: '2026-12-21T09:00:00Z', accepted: 5, refused: 1 }, { ...other, receiptRef: 'GR-B', receivedAt: at }],
+    [`GET ${PO}/invoices`]: [{ ...mine, invoiceRef: 'F-A', amountMinor: 500, currency: 'XAF', recordedAt: '2026-12-22T09:00:00Z' }, { ...other, invoiceRef: 'F-B', recordedAt: at }],
+    [`GET ${PO}/supplier-returns-credit`]: [{ ...mine, returnRef: 'RT-A', quantity: 1, reasonCode: 'DAMAGED', returnedAt: '2026-12-23T09:00:00Z' }, { ...other, returnRef: 'RT-B', returnedAt: at }],
+    [`GET ${PO}/contracts`]: [{ supplierId: ID, contractRef: 'C-A', state: 'RUNNING', ceilingMinor: 900, currency: 'XAF' }, { supplierId: ID2, contractRef: 'C-B' }],
+    [`GET ${PO}/supplier-performance`]: [{ ...mine, orders: 1, received: 6, accepted: 5, returns: 1, qualityIssues: 1 }, { ...other, orders: 9 }],
+    [`GET ${PO}/delivery-performance`]: { bySupplier: [{ ...mine, delivered: 1, onTime: 1 }] },
+    [`GET ${PO}/supplier-documents`]: [{ supplierRef: ID, kind: 'TAX', documentRef: 'T-1', validUntil: '2027-01-31', state: 'VALID' }],
+    [`GET ${O}/M21/procurement/${ID}/documents/purchase-order`]: { currency: 'XAF', orderedAt: at, lines: [{ description: 'Paper A4', quantity: 5, unitPriceMinor: 100 }] },
+    [`GET ${O}/M22/stores/office/supplier-balance`]: { balances: [], payments: [] },
+  };
+  hospital(routes);
+  const c = ctx('buyer'), w = SCREENS.suppliers, [a] = await w.list.load(c), open = (k) => w.rowActions[k].load(c, a);
+  for (const b of SPEC.screens['buyer:suppliers'].rowButtons.filter((x) => x.screen === 'w-supplier360')) {
+    const doc = await open(en(b.label));
+    assert.doesNotMatch(JSON.stringify(doc), /Supplier B|PO-B|GR-B|F-B|RT-B|C-B/, b.label);
+    for (const l of doc.lines ?? []) assert.equal(l.length, doc.head.length, b.label);
+  }
+  assert.match(JSON.stringify(await open('Orders')), /PO-A.*Paper/);
+  assert.deepEqual((await open('Products and prices')).lines[0].slice(0, 2), ['Paper A4', '100 FCFA']);
+  assert.deepEqual((await open('Timeline')).lines.map((l) => l[2]), ['RT-A', 'F-A', 'GR-A', 'PO-A']);
+  for (const [k, raw] of [['w-supplier-returns', mine], ['w-supplier-statements', { supplierId: ID, title: 'Supplier A' }]]) assert.equal((await SCREENS[k].rowActions['Open supplier profile'].load(c, row(raw))).facts[0][1], 'Supplier A');
+  assert.equal(SCREENS['w-supplier-categories'].rowActions['Open supplier profile'].kind, 'missing');
+});
+test('a purchase whose order was cancelled says so, and carries no English word of the service', async () => {
+  const PO = `${O}/M21/procurement/office`, r = { itemId: ID, title: 'Requisition: Paper', status: 'ORDERED', purchaseRef: 'PO-A', currency: 'XAF', quotations: 1 };
+  hospital({ [`GET ${PO}/requisitions`]: [r], [`GET ${PO}/three-way`]: [r], [`GET ${PO}/quotations-overview`]: [r], [`GET ${PO}/invoices`]: [], [`GET ${PO}/orders`]: [{ ...r, decision: 'ORDER_CANCEL' }], [`GET ${O}/M21/items`]: [], [`GET ${PO}/suppliers`]: [] });
+  for (const k of ['w-purchase-requisitions', 'w-three-way-match', 'w-quotations']) {
+    const [x] = await SCREENS[k].list.load(ctx('buyer', 'fr'));
+    assert.equal(x.title, 'Paper', k);
+    assert.match(x.status.label, /^Cancelled|^Order cancelled/, k);
+    if (k === 'w-quotations') assert.equal(x.sub, '1 devis');
+    if (k === 'w-quotations') assert.equal((await SCREENS[k].list.load(ctx('buyer')))[0].sub, '1 quotation');
+  }
 });

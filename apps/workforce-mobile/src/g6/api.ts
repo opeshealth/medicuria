@@ -399,7 +399,7 @@ async function stockRows(): Promise<MxStockRow[]> {
 /** `id`/`formulary_item_id` are list positions (Medicuria uses a batch UUID and a product code); they are display keys, not server ids. */
 const toBatch = (b: MxStockRow, id: number, itemId: number): Batch => ({
   id, formulary_item_id: itemId, batch_no: b.batchNo, expiry_date: b.expiryDate,
-  quantity: Number(b.available ?? b.onHand ?? 0) || 0, expired: b.expiryDate < today(), batch_id: b.batchId, batch_status: b.status,
+  quantity: Number(b.available ?? b.onHand ?? 0) || 0, expired: b.expiryDate <= today(), batch_id: b.batchId, batch_status: b.status,
 });
 /** Batches grouped by product code. Medicuria stock has no product name, form, strength or reorder level: the code is shown as the name. */
 function toItems(rows: MxStockRow[]): FormularyItem[] {

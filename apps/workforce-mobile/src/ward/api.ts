@@ -19,6 +19,16 @@ import { maybeRecorded } from './answers';
  */
 
 export type Coded = { system: string; code: string };
+/**
+ * The medicine service writes a code as "list | code" (DoseAdministrationJdbc.coded) and takes it back only as {system, code}. Without this the unit
+ * and the route were not shown, and every bedside check sent from the phone was refused.
+ */
+function coded(v: unknown): Coded | null {
+  if (v && typeof v === 'object') return v as Coded;
+  if (typeof v !== 'string' || !v) return null;
+  const i = v.indexOf(' | ');
+  return i > 0 ? { system: v.slice(0, i), code: v.slice(i + 3) } : { system: '', code: v };
+}
 
 // ---------------------------------------------------------------- beds
 
@@ -49,7 +59,7 @@ export async function getWardPatients(wardId?: string): Promise<WardAdmission[]>
 export async function getWardPatientsWithDoses(): Promise<{ rows: WardAdmission[]; doseError: unknown | null }> {
   const rows = await getWardPatients();
   try {
-    const items = await allWorklist();
+    const { items } = await getDueDoses();
     for (const r of rows) {
       const mine = items.filter((d) => d.patientId.toLowerCase() === r.patientId);
       r.dosesDue = mine.length; r.dosesOverdue = mine.filter((d) => d.overdue).length;
@@ -72,20 +82,29 @@ export interface Mar {
   safety: { revision: number; registryConfigured: boolean; complete: boolean; missingInputIds: string[]; staleInputIds: string[]; displayOnly: boolean };
 }
 /** GET clinical/patients/{id}/medication-administration-record (medication:read). */
-export const getMar = (patientId: string) => mx.get<Mar>('clinical', `clinical/patients/${seg(patientId)}/medication-administration-record`);
+export const getMar = (patientId: string) => mx.get<Mar>('clinical', `clinical/patients/${seg(patientId)}/medication-administration-record`)
+  .then((m): Mar => ({ ...m, doses: (m.doses ?? []).map((d) => ({ ...d, medication: coded(d.medication) ?? { system: '', code: '' }, unit: coded(d.unit), route: coded(d.route) })) }));
 
-export interface WorklistDose { doseId: string; patientId: string; orderId: string; medicationDisplay: string | null; scheduledAt: string | null; overdue: boolean }
+export interface WorklistDose {
+  doseId: string; patientId: string; orderId: string; medicationDisplay: string | null; scheduledAt: string | null; overdue: boolean;
+  encounterId?: string | null; doseValue?: string | null; unit?: Coded | null; route?: Coded | null;
+  /** True or false when the service could work it out, else empty: the bedside check decides in every case. */
+  witnessRequired?: boolean | null;
+}
 export interface Worklist { items: WorklistDose[]; page: number; size: number; total: number; overdue: number; truncated: boolean }
 /** GET clinical/medication-administration-worklist?page=&size= (medication:read): due and overdue doses in my care scope. */
-export const getWorklist = (page = 0, size = 100) => mx.get<Worklist>('clinical', 'clinical/medication-administration-worklist', { page, size });
-async function allWorklist(): Promise<WorklistDose[]> {
-  const out: WorklistDose[] = [];
-  for (let page = 0; page < 10; page++) {
-    const w = await getWorklist(page, 100);
-    out.push(...(w.items ?? []));
-    if (out.length >= w.total || (w.items ?? []).length === 0) break;
+export const getWorklist = (page = 0, size = 100) => mx.get<Worklist>('clinical', 'clinical/medication-administration-worklist', { page, size })
+  .then((w): Worklist => ({ ...w, items: (w.items ?? []).map((d) => ({ ...d, unit: coded(d.unit), route: coded(d.route) })) }));
+/** Every dose due, page after page: the service gives a hundred at a time and keeps at most a thousand (`truncated`). */
+export async function getDueDoses(): Promise<Worklist> {
+  const out = new Map<string, WorklistDose>();
+  let w = await getWorklist(0, 100), read = w.items.length;
+  for (const d of w.items) out.set(d.doseId, d);
+  for (let page = 1; page < 10 && w.items.length > 0 && read < w.total; page++) {
+    w = await getWorklist(page, 100); read += w.items.length;
+    for (const d of w.items) out.set(d.doseId, d);
   }
-  return out;
+  return { ...w, items: [...out.values()], truncated: w.truncated || read < w.total };
 }
 
 export interface PickLists {
@@ -126,7 +145,8 @@ export interface WitnessRequest {
   unit: Coded | null; route: Coded | null; scheduledAt: string | null; orderDescribed: boolean;
 }
 /** GET clinical/medication-witness-requests (medication:witness): other people's valid checks that need a second person. */
-export const getWitnessRequests = () => mx.get<{ items: WitnessRequest[]; total: number; more: boolean }>('clinical', 'clinical/medication-witness-requests');
+export const getWitnessRequests = () => mx.get<{ items: WitnessRequest[]; total: number; more: boolean }>('clinical', 'clinical/medication-witness-requests')
+  .then((r) => ({ ...r, items: (r.items ?? []).map((x): WitnessRequest => ({ ...x, unit: coded(x.unit), route: coded(x.route) })) }));
 
 /** POST clinical/medication-dose-witnesses (medication:witness, under the witness's own session) {commandId, doseId, patientId, purpose, checkId?}. */
 export async function witnessDose(r: WitnessRequest, commandId = idempotencyKey()): Promise<{ attestationId: string }> {

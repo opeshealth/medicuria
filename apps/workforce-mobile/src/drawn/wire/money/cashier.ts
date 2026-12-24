@@ -4,6 +4,7 @@ import type { Ctx, DocData, FormWire, HomeWire, Outcome, ScreenMap, Tone, WireRo
 import { hospitalToday, join, showDate, showDateTime, stepKey } from '../util';
 import { PAY_REF, bills, payBill } from './bills';
 import { METHOD, PATIENT, REFERENCE, amount, bill, codeWords, currency, docNo, endOfDay, missing, money, n, nameOf, nameless, onePatient, pick, rawOf, readable, reference, refusalCode, refuse, rowsOf, s, say, seg, send, short, tenderName, tenderOf, type Money, type Rec } from './kit';
+import { unreadIn } from '../unread';
 
 const NOT_PRINTED = 'Printed and signed copies are made on the hospital computer, which gives each its number.|Les copies imprimées et signées se font sur l’ordinateur de l’hôpital, qui leur donne un numéro.';
 
@@ -162,7 +163,7 @@ const BILL_ACTIONS = { 'Part-payment acknowledgement': RECEIPT_OF_BILL, 'Take pa
 
 const SHIFT: Record<string, { label: string; tone: Tone }> = { OPEN: { label: 'Open|Ouverte', tone: 'ok' }, SUBMITTED: { label: 'Handed over, to count|Remise, à compter', tone: 'warn' }, CLOSED: { label: 'Closed|Clôturée', tone: 'plain' } };
 export const shiftRow = (x: Rec, m: Money, ctx: Ctx, title: string): WireRow => ({
-  id: s(x.shiftId), title, sub: join(s(x.shiftNumber), showDateTime(s(x.openedAt), ctx.lang)), status: SHIFT[s(x.status)] ?? { label: codeWords(x.status) },
+  id: s(x.shiftId), title, sub: join(title !== s(x.shiftNumber) && s(x.shiftNumber), showDateTime(s(x.openedAt), ctx.lang)), status: SHIFT[s(x.status)] ?? { label: codeWords(x.status) },
   facts: [
     ['Opening float|Fond de caisse', m.show(x.openingFloatMinor, x.currency)],
     ...rowsOf(x.takenByTender).map((t) => [tenderName(t.tenderCode, ctx.lang), m.show(t.amountMinor, x.currency)] as [string, string]),
@@ -446,14 +447,13 @@ export const SCREENS: ScreenMap = {
 };
 
 export const HOME: HomeWire = async (ctx) => {
-  const [wait, shifts, refunds, given, owed] = await readable<unknown>([bill('worklists/unpaid', { limit: 1 }), bill('shifts', { status: 'OPEN' }), bill('refunds', { status: 'APPROVED' }), bill('deposit-refunds', { status: 'APPROVED' }), bill('expenses', { status: 'APPROVED', limit: 100 })]);
+  const got = await readable<unknown>([bill('worklists/unpaid', { limit: 1 }), bill('shifts', { status: 'OPEN' }), bill('refunds', { status: 'APPROVED' }), bill('deposit-refunds', { status: 'APPROVED' }), bill('expenses', { status: 'APPROVED', limit: 100 })]); const [wait, shifts, refunds, given, owed] = got;
   const open = shifts ? rowsOf(shifts).filter((x) => x.mine === true) : null;
-  return [
+  return [...[
     { label: 'Open your shift before taking money|Ouvrez votre caisse avant d’encaisser', count: open && !open.length ? 1 : 0, screen: 'w-my-shift', tone: 'warn' as Tone },
     { label: 'Emergencies waiting to pay|Urgences en attente de paiement', count: n((wait as Rec | null)?.emergencyTotal), screen: 'w-cash-queue', tone: 'bad' as Tone },
     { label: 'Bills to pay|Factures à payer', count: n((wait as Rec | null)?.total), screen: 'invoice', tone: 'info' as Tone },
     { label: 'Refunds to pay out|Remboursements à payer', count: rowsOf(refunds).length + rowsOf(given).length, screen: 'w-refunds', tone: 'info' as Tone },
     { label: 'Supplier bills to pay|Factures fournisseurs à payer', count: rowsOf(owed).filter((e) => e.canPay === true).length, screen: 'w-refunds', tone: 'info' as Tone },
-  ].filter((x) => x.count > 0);
+  ].filter((x) => x.count > 0), ...unreadIn(got)];
 };
-export { dailyDoc };

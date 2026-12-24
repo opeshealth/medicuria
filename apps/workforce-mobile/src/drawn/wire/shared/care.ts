@@ -60,7 +60,7 @@ async function places(ctx: Ctx): Promise<Option[]> {
   ]);
   const out = [
     ...(d?.items ?? []).filter(leads).map((x) => ({ value: `dept:${x.id}`, label: x.name })),
-    ...(w?.wards ?? []).map((x) => ({ value: `ward:${x.wardId}`, label: `${say('Ward|Unité', ctx.lang)} ${x.name ?? x.ward}` })),
+    ...(w?.wards ?? []).map((x) => ({ value: `ward:${x.wardId}`, label: /\b(ward|unit|unité|service)\b/i.test(x.name ?? x.ward) ? x.name ?? x.ward : `${say('Ward|Unité', ctx.lang)} ${x.name ?? x.ward}` })),
   ];
   return out.length ? out : refuse('You can give tasks when you lead a department or work with a ward. No department or ward is open to you for this.|Vous pouvez donner des tâches si vous dirigez un service ou travaillez avec une unité. Aucun service ni aucune unité ne vous est ouvert pour cela.', ctx.lang);
 }
@@ -199,9 +199,9 @@ async function handovers(ctx: Ctx): Promise<WireRow[]> {
       id: x.h.handoverId, title: patientLabel(names, x.h.patientId, l), sub: join(showDateTime(x.h.submittedAt, l), staff(x.h.senderId)), status: x.h.status === 'SUBMITTED' ? { label: 'Waiting for you|Vous attend', tone: 'warn' } : { label: 'Accepted|Acceptée', tone: 'ok' },
       facts: [['Situation|Situation', x.h.situation], ['Background|Contexte', x.h.background], ['Assessment|Évaluation', x.h.assessment], ['Recommendation|Recommandation', x.h.recommendation]], raw: x,
     };
-    const other = staff(x.mine ? x.n.toUserId : x.n.senderId);
+    const other = staff(x.mine ? x.n.toUserId : x.n.senderId), who = other || (x.mine && x.n.toRole !== TO_COLLEAGUE ? words(x.n.toRole) : '');
     return {
-      id: x.n.noteId, title: x.n.body.length > 90 ? `${x.n.body.slice(0, 90)}…` : x.n.body, sub: join(x.mine ? say('Sent to|Remise à', l) : say('From|De', l), other || (x.mine && x.n.toRole !== TO_COLLEAGUE && words(x.n.toRole)), showDateTime(x.n.createdAt, l)),
+      id: x.n.noteId, title: x.n.body.length > 90 ? `${x.n.body.slice(0, 90)}…` : x.n.body, sub: join(who && `${x.mine ? say('Sent to|Remise à', l) : say('From|De', l)} ${who}`, showDateTime(x.n.createdAt, l)),
       status: x.n.status !== 'OPEN' ? { label: 'Accepted|Acceptée', tone: 'ok' } : x.mine ? { label: 'Not accepted yet|Pas encore acceptée', tone: 'info' } : { label: 'Waiting for you|Vous attend', tone: 'warn' },
       facts: [['Situation and what is pending|Situation et points en attente', x.n.body], [x.mine ? 'Handed over to|Remise à' : 'From|De', other], ['Written|Rédigée', showDateTime(x.n.createdAt, l)], ['Accepted|Acceptée', showDateTime(x.n.acknowledgedAt, l)]], raw: x,
     };

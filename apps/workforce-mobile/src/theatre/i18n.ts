@@ -4,7 +4,7 @@ import { useA11y } from '../a11y/A11yProvider';
 /** Theatre (M14) words. Error codes are the server's (M14Service / database) with the web's wording (apps/web/lib/surgery-and-theatre/theatre-workflow.ts). */
 export const en = {
   title: 'Theatre today', loading: 'Loading…', retry: 'Retry', loadError: 'Could not load.', notYet: 'Not available yet',
-  today: 'Scheduled today', noneToday: 'No theatre case is scheduled today.', unbooked: 'Waiting for a room and time', noneUnbooked: 'No case is waiting to be booked.',
+  today: 'Scheduled today', noneToday: 'No theatre case is scheduled today.', unbooked: 'Waiting for a room and time', noneUnbooked: 'No case is waiting to be booked.', needsNewTime: 'Needs a new time',
   open: 'Open', patient: 'Patient', room: 'Room', time: 'Time', state: 'State', priority: 'Priority', laterality: 'Side', signIn: 'Sign in',
   readyShort: 'Ready', emergencyCase: 'Emergency case', caseTitle: 'Theatre case', procedure: 'Procedure',
   states: { PROPOSED: 'Proposed', BOOKED: 'Booked', PRE_OP_VERIFIED: 'Pre-op verified', IN_PROCEDURE: 'In procedure', RECOVERY: 'Recovery', COMPLETED: 'Completed', CANCELLED: 'Cancelled' } as Record<string, string>,
@@ -47,7 +47,7 @@ export type TheatreStrings = typeof en;
 
 export const fr: TheatreStrings = {
   title: 'Bloc opératoire aujourd’hui', loading: 'Chargement…', retry: 'Réessayer', loadError: 'Chargement impossible.', notYet: 'Pas encore disponible',
-  today: 'Programmé aujourd’hui', noneToday: 'Aucune intervention programmée aujourd’hui.', unbooked: 'En attente de salle et d’horaire', noneUnbooked: 'Aucun dossier en attente de programmation.',
+  today: 'Programmé aujourd’hui', noneToday: 'Aucune intervention programmée aujourd’hui.', unbooked: 'En attente de salle et d’horaire', noneUnbooked: 'Aucun dossier en attente de programmation.', needsNewTime: 'À reprogrammer',
   open: 'Ouvrir', patient: 'Patient', room: 'Salle', time: 'Heure', state: 'État', priority: 'Priorité', laterality: 'Côté', signIn: 'Accueil',
   readyShort: 'Prêt', emergencyCase: 'Cas urgent', caseTitle: 'Dossier opératoire', procedure: 'Intervention',
   states: { PROPOSED: 'Proposé', BOOKED: 'Programmé', PRE_OP_VERIFIED: 'Vérifié en préopératoire', IN_PROCEDURE: 'En cours', RECOVERY: 'Salle de réveil', COMPLETED: 'Terminé', CANCELLED: 'Annulé' },

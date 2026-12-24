@@ -190,6 +190,13 @@ for (const [how, key, status] of [['lost', KEY, 0], [[409, {}], KEY2, 422]]) tes
   assert.equal(s.obs.length, 2);
   assert.ok(s.obs.every((o) => o.status === 'VERIFICATION_REQUESTED'));
 });
+test('medicine round: each dose stands under the tab of its route, and a cream under All only', async () => {
+  const dose = (n, route) => ({ doseId: `d${n}`, patientId: P, encounterId: E, medicationDisplay: `M${n}`, doseValue: '1', unit: { system: '', code: 'mg' }, route: route && { system: '', code: route }, scheduledAt: '2026-12-23T07:00:00Z', overdue: false });
+  hospital({ ...WARDS, 'GET clinical/clinical/medication-administration-worklist': { items: ['IV', 'im', 'PO', 'TOPICAL', null].map((r, i) => dose(i, r)), total: 5, overdue: 0, truncated: false } });
+  const list = await SCREENS['w-medication-round'].list.load(ctx('ward_nurse'));
+  assert.deepEqual(list.map((r) => r.tags), [['Drips'], ['Injections'], ['Pills'], [], []]);
+});
+
 test('vital signs due: overdue first, only patients with a check due', async () => {
   hospital({ ...WARDS, 'GET clinical/clinical/nursing/ward-checks': { items: [{ encounterId: E, wardChecks: { checks: [{ kind: 'VITALS', source: 'DOCTOR', dueAt: '2020-01-01T00:00:00Z', reason: null }] }, code: null }] } });
   const [r] = await SCREENS['w-vitals-due'].list.load(ctx('ward_nurse'));
@@ -746,4 +753,92 @@ test('samples and orders: a step someone else already did is said as such, not a
   await assert.rejects(send(SCREENS['w-samples'].rowActions[label], {}, order, KEY, 'ward_nurse'), /already moved on/);
   await assert.rejects(send(SCREENS['w-doctor-s-orders'].rowActions['Acknowledge order'], { 0: 'Yes' }, task, KEY, 'ward_nurse'), /already moved on/);
   await assert.rejects(send(Object.entries(SCREENS[v].rowActions).find(([k]) => k.startsWith('Drip'))[1], { 0: 'Left hand', 1: 'Healthy', 2: 'Yes', 3: 'Nothing' }, { id: E, title: 'Awa', raw: { patientId: P, encounterId: E } }, KEY, 'ward_nurse'), /no longer in a bed/);
+});
+
+// ---------------------------------------------------------------- the medicine service writes a code as "list | code"
+
+const DOSE_TEXT = { doseId: X, patientId: P, encounterId: E, orderId: C, medicationDisplay: 'Morphine', doseValue: '5', unit: 'ucum | mg', route: 'route | IV', scheduledAt: '2026-12-23T08:00:00Z', overdue: false, witnessRequired: true };
+const WL = 'GET clinical/clinical/medication-administration-worklist';
+
+test('a dose read from the service goes back to it with the medicine, unit and route it asks for', async () => {
+  const calls = hospital({
+    [`GET clinical/clinical/patients/${P}/medication-administration-record`]: { patientId: P, doses: [{ doseId: X, orderId: C, orderVersion: 2, orderStatus: 'ACTIVE', medication: 'form | MORPH-5', medicationDisplay: 'Morphine', doseValue: '5', unit: 'ucum | mg', route: 'route | IV', status: 'DUE', late: false, record: null }], safety: {} },
+    'POST clinical/clinical/medication-dose-checks': CHECK,
+  });
+  const [d] = (await wardApi.getMar(P)).doses;
+  await wardApi.checkDose(P, d, 'WRISTBAND', { scanRef: 'abc' }, KEY);
+  const { medication, unit, route } = posts(calls)[0].body;
+  assert.deepEqual({ medication, unit, route }, { medication: { system: 'form', code: 'MORPH-5' }, unit: { system: 'ucum', code: 'mg' }, route: { system: 'route', code: 'IV' } });
+});
+test('medication round: the dose with its unit, the route in words, and the witness button only when a witness is needed', async () => {
+  hospital({ ...WARDS, [WL]: { items: [DOSE_TEXT, { ...DOSE_TEXT, doseId: C, witnessRequired: false }], total: 2, overdue: 0, truncated: false } });
+  const page = SCREENS['w-medication-round'], [a, b] = await page.list.load(ctx('ward_nurse', 'fr'));
+  assert.match(a.sub, /Morphine · 5 mg · par voie intraveineuse/);
+  const shown = (r) => ['Give dose', 'Give with witness', 'Not given'].filter((k) => page.rowActions[k].when?.(r) ?? true);
+  assert.deepEqual(shown(a), ['Give with witness', 'Not given']);
+  assert.deepEqual(shown(b), ['Give dose', 'Not given']);
+  assert.deepEqual(shown({ raw: {} }), ['Give dose', 'Give with witness', 'Not given']);
+});
+test('nursing round: a dose beyond the first hundred is never "nothing due"', async () => {
+  const other = Array.from({ length: 100 }, (_, i) => ({ ...DOSE_TEXT, doseId: `d${i}`, patientId: C }));
+  hospital({ ...WARDS, 'GET clinical/clinical/nursing/ward-checks': { items: [{ encounterId: E, wardChecks: { checks: [] } }] },
+    [WL]: ({ query }) => ({ items: query.page === '1' ? [{ ...DOSE_TEXT, overdue: true }] : other, total: 101, overdue: 1, truncated: false }) });
+  const [r] = await SCREENS['ward_nurse:px-nr'].list.load(ctx('ward_nurse'));
+  assert.match(r.status.label, /^Late/);
+  assert.equal((await SCREENS['w-medication-round'].list.load(ctx('ward_nurse'))).length, 101);
+});
+test('witness: the unit and route are shown, and a dose the service cannot describe is said so', async () => {
+  const item = { checkId: X, doseId: C, patientId: P, orderVersion: 1, checkedBy: W, checkedAt: '2026-12-23T08:00:00Z', validUntil: '2026-12-23T08:10:00Z', medicationDisplay: 'Morphine', doseValue: '5', unit: 'ucum | mg', route: 'route | IV', scheduledAt: null, orderDescribed: true, scanUnavailableReason: 'WRISTBAND_UNREADABLE' };
+  hospital({ ...WARDS, 'GET clinical/clinical/medication-witness-requests': { items: [item, { ...item, checkId: C, medicationDisplay: null, doseValue: null, unit: null, route: null, orderDescribed: false }], total: 2, more: false } });
+  const [a, b] = await SCREENS['w-awaiting-my-witness'].list.load(ctx('ward_nurse'));
+  assert.match(a.sub, /Morphine · 5 mg · into a vein/);
+  assert.ok(a.facts.some(([l, v]) => /^No scan/.test(l) && v === 'Wristband unreadable'));
+  assert.ok(!a.facts.some(([l, v]) => /^Attention/.test(l) && v));
+  assert.ok(b.facts.some(([l, v]) => /^Attention/.test(l) && /check it on the chart/.test(v)));
+});
+test('samples: every drawn tab filters, and the nurse can compare the record number', async () => {
+  const { buttonsOf } = await app('src/drawn/buttons.ts');
+  const page = buttonsOf('ward_nurse', 'w-samples', SPEC.screens['ward_nurse:w-samples'], 'page');
+  assert.deepEqual(page.filter((b) => b.target.kind === 'filter').map((b) => b.key), ['All', 'Requested', 'Collect again', 'Sent']);
+  const again = page.find((b) => b.key === 'Collect sample again');
+  assert.equal(again.target.kind, 'form');
+  assert.deepEqual(again.target.wire.needs, ['lab:specimen']);
+  const S = 'clinical/clinical/lab', o = { orderId: C, patientId: P, status: 'ACCEPTED', version: 1, requestedAt: '2026-12-23T07:00:00Z', testCodes: ['FBC'] };
+  hospital({ ...NAMES, [`GET ${S}/orders/${C}`]: { ...o, tests: ['FBC'], specimens: [{ specimenId: X, status: 'AWAITING_COLLECTION', version: 3 }] } });
+  const [opt] = await SCREENS['w-samples'].actions['Collect sample'].fields[0].options(ctx('ward_nurse'), { id: C, title: '', raw: o });
+  assert.match(opt.label, /Test Person · 11111111/);
+});
+
+test('triage: somebody who arrived another day is shown with the date, somebody of today with the hour', async () => {
+  const at = (arrivedAt, caseId) => ({ caseId, patientId: P, stage: 'WAITING', arrivedAt });
+  hospital(NAMES);
+  const { caseRows } = await app('src/drawn/wire/ward/nurse.ts');
+  const [old, now] = await caseRows([at('2026-01-05T08:20:00Z', C), at(new Date().toISOString(), X)], ctx('nurse', 'fr'));
+  assert.match(old.sub, /arrivé le 05\/01\/2026/);
+  assert.match(now.sub, /arrivé à \d\d:\d\d/);
+});
+test('rooms: the department is said in the language of the page; a name of the hospital’s own stays', async () => {
+  const room = (pointId, department) => ({ pointId, code: 'R', nameEn: 'Room', nameFr: 'Salle', department, active: true, revision: 1, mine: false, staff: [] });
+  const lines = roomLines([]), key = Object.keys(lines).find((k) => /points/.test(k));
+  hospital({ ...NAMES, ...lines, [key]: { ...(Array.isArray(lines[key]) ? {} : lines[key]), points: [room(R1, 'Outpatients'), room(R2, 'Pavillon Est')], items: [room(R1, 'Outpatients'), room(R2, 'Pavillon Est')] } });
+  const load = async (l) => (await SCREENS['nurse:w-room-balance'].list.load(ctx('nurse', l))).map((r) => r.sub);
+  assert.deepEqual(await load('fr'), ['Consultations externes', 'Pavillon Est']);
+  assert.deepEqual(await load('en'), ['Outpatients', 'Pavillon Est']);
+});
+test('walk-in: one button for one screen', async () => {
+  const { buttonsOf } = await app('src/drawn/buttons.ts');
+  const to = buttonsOf('nurse', 'walkin', SPEC.screens['nurse:walkin'], 'page').filter((b) => b.target.kind === 'open').map((b) => b.target.wire.href(null, ctx('nurse')));
+  assert.deepEqual(to, ['/(staff)/walk-in']);
+});
+
+test('transfusion page: the number is read from the bag again before the start, and the product is said in words', async () => {
+  const { readFileSync } = await import('node:fs'), src = (f) => readFileSync(new URL(`../app/(staff)/${f}.tsx`, import.meta.url), 'utf8');
+  const page = src('transfusion-unit'), start = page.slice(page.indexOf('const startTx'), page.indexOf('const observe'));
+  const guard = start.search(/readBackProblem\(startRef, unit\.unitRef\)/);
+  assert.ok(guard > 0 && guard < start.indexOf('confirm(') && guard < start.indexOf("action: 'ADMINISTER'"));
+  assert.match(start.slice(guard, start.indexOf('confirm(')), /if \(wrongBag\) \{.*return; \}/);
+  assert.match(page, /label=\{say\(READ_BACK, language\)\} value=\{startRef\}/);
+  for (const f of ['transfusion', 'transfusion-unit']) assert.ok(!/\$\{\w+\.productCode\}/.test(src(f)), f);
+  const { productName } = await app('src/drawn/wire/lab/blood.ts');
+  assert.deepEqual([productName('PACKED_RED_CELLS', 'en'), productName('PACKED_RED_CELLS', 'fr')], ['Red cells', 'Concentré globulaire']);
 });

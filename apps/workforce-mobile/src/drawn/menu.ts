@@ -53,7 +53,8 @@ export function sideMenu(who: Who): SideMenu {
   const link = (key: string, label: Bi, icon: IconName, href: string): Entry => ({ key, label: menuLabel(label), say: label, icon, href });
   const page = (id: string): Entry => {
     const say = ALWAYS[id] ?? (desk ? screenOf(desk, id)?.title : null) ?? id;
-    return { key: id, label: menuLabel(say), say, icon: ALWAYS[id] ? 'lock' : iconFor(say), page: id };
+    // The laboratory's own settings are not the person's, which stand under "Settings" at the foot of the menu.
+    return { key: id, label: id === 'w-settings' ? 'Desk settings|Réglages du poste' : menuLabel(say), say, icon: ALWAYS[id] ? 'lock' : iconFor(say), page: id };
   };
   const seen = (id: string) => (ALWAYS[id] ? true : id !== 'w-sign-out' && !!desk && !!screenOf(desk, id) && pageShown(desk, id, who) && !(OPEN[id] === PROFILE && allowed(PROFILE)));
 

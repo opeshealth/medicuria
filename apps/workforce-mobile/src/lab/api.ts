@@ -67,6 +67,10 @@ export interface CriticalNotice {
   testCode: string | null; analyteCode: string | null; value: string | null; unit: string | null;
   /** Whether the service will take this person's call entry. */
   canRecordCall?: boolean;
+  /** The value that replaced this one since, or nothing. */
+  resultState?: string | null; replacedByValue?: string | null; replacedByUnit?: string | null; replacedByKind?: string | null;
+  /** The doctor of a paper request, who has no account here. */
+  outsideDoctorName?: string | null; outsideDoctorPhone?: string | null; callNeedsColleague?: boolean;
 }
 export async function openCriticals(): Promise<CriticalNotice[]> {
   return (await mx.get<{ notifications?: CriticalNotice[] }>('clinical', `${L}/critical/open`)).notifications ?? [];

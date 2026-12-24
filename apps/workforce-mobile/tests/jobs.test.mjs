@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './bench.mjs';
 
-const { jobOf, jobInToken, desksOf } = await app('src/medicuria/jobs.ts');
+const { jobOf, jobInToken, desksOf, jobTitle } = await app('src/medicuria/jobs.ts');
 const { heldBy, P } = await app('src/medicuria/permissions.ts');
 const { SPEC } = await app('src/drawn/spec.ts');
 const raw = (await app('src/medicuria/jobRights.generated.json', { json: true }).catch(() => null)) ?? JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../src/medicuria/jobRights.generated.json', import.meta.url), 'utf8'));
@@ -42,4 +42,16 @@ test('the menu of a job holds the screens of its own desks, not of every desk wh
   assert.ok(nurse.includes('mar-worklist') && nurse.includes('wards'));
   setStaffSession('biomedical', null, 'p', 'jobbiomedicalandfacilitiestechnician');
   assert.ok(roleItems(null, jobOf('jobbiomedicalandfacilitiestechnician').rights).some((i) => i.key === 'maintenance'));
+});
+test('a job that works at another job\u2019s desk is called by its own name there', () => {
+  assert.equal(jobTitle('jobwardmanager', 'ward_nurse'), 'Ward manager|Responsable de service');
+  assert.equal(jobTitle('jobwardmanager2', 'ward_nurse'), 'Ward manager|Responsable de service');
+  assert.equal(jobTitle('jobmedicaldirector', 'director'), 'Medical director|Directeur médical');
+  assert.equal(jobTitle('jobradiologist', 'sonographer'), null);
+  assert.equal(jobTitle(null, 'doctor'), null);
+});
+test('the ward manager can give a waiting patient a bed; the ward nurse, who may not assign beds, is not offered it', async () => {
+  const { SCREENS } = await app('src/drawn/wire/doctor.ts');
+  assert.equal(SCREENS['ward_nurse:w-inpatients'].actions['Give a bed|Donner un lit'].fields.length, 2);
+  assert.ok(raw.jobwardmanager.rights.includes('bed:assign') && !raw.jobnurse.rights.includes('bed:assign'));
 });

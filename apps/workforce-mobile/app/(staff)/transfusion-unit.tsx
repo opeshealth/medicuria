@@ -13,8 +13,11 @@ import {
   act, compareIdentity, getEvents, getUnit, readWristband, REF, UUID, type Action, type TxEvent, type Unit,
 } from '../../src/transfusion/api';
 import { txError, txErrorCode, useTxT } from '../../src/transfusion/i18n';
+import { productName, READ_BACK, readBackProblem } from '../../src/drawn/wire/lab/blood';
+import { say } from '../../src/drawn/wire/lab/common';
 import { recordNo } from '../../src/drawn/wire/reception/common';
 import { usePatientNumberMap } from '../../src/reception/numbers';
+import { usePatientLines } from '../../src/ward/names';
 import { ScanField } from '../../src/transfusion/ScanField';
 
 /**
@@ -49,6 +52,8 @@ export default function TransfusionUnit() {
   const [wristband, setWristband] = useState('');
   const [pick, setPick] = useState(false);
   const [picked, setPicked] = useState('');
+  /** The bag's number, read again by the person who starts the transfusion. */
+  const [startRef, setStartRef] = useState('');
   // monitoring
   const [obsCode, setObsCode] = useState('');
   const [obsRef, setObsRef] = useState('');
@@ -115,7 +120,8 @@ export default function TransfusionUnit() {
   });
 
   // The reserved patient first, then the ward beds: the numbers shown, and the ones a wristband number may be compared with.
-  const numbers = usePatientNumberMap([unit?.reservation?.patientRef, ...beds.map((b) => b.patientId)]);
+  const near = [unit?.reservation?.patientRef, ...beds.map((b) => b.patientId)];
+  const numbers = usePatientNumberMap(near), named = usePatientLines(near);
   const no = (p: string) => recordNo(p, numbers.get(p.toLowerCase()));
 
   if (error) return <Screen><StateView kind="error" message={error} onRetry={load} retryLabel={t.retry} /></Screen>;
@@ -124,8 +130,8 @@ export default function TransfusionUnit() {
   const res = unit.reservation;
   const patient = res?.patientRef ?? null;
   const bedOf = (p: string) => beds.find((b) => b.patientId === p.toLowerCase());
-  const who = (p: string) => { const b = bedOf(p); return `${t.patient} ${no(p)}${b ? ` · ${b.ward?.name ?? ''} · ${t.bed} ${b.bed?.label ?? '—'}` : ''}`; };
-  const unitWords = `${t.unit} ${unit.unitRef} · ${unit.productCode} · ${unit.groupCode}`;
+  const who = (p: string) => { const b = bedOf(p); return `${named(p) || t.patient} · ${no(p)}${b ? ` · ${b.ward?.name ?? ''} · ${t.bed} ${b.bed?.label ?? '—'}` : ''}`; };
+  const unitWords = `${t.unit} ${unit.unitRef} · ${productName(unit.productCode, language)} · ${unit.groupCode}`;
 
   const wrist = readWristband(wristband, numbers);
   const bedsidePatient = pick ? (UUID.test(picked) ? picked.toLowerCase() : '') : (wrist.kind === 'patient' ? wrist.patientId : '');
@@ -176,8 +182,11 @@ export default function TransfusionUnit() {
     void send({ action: 'BEDSIDE_CHECK', scannedUnitRef: ref, scannedPatientRef: bedsidePatient }, t.checkSaved, () => { setScanUnit(''); setWristband(''); setPicked(''); });
   };
   const startTx = async () => {
+    // The two checks may be some minutes old: the bag in the hand is compared once more, and nothing is sent when it is another one.
+    const wrongBag = readBackProblem(startRef, unit.unitRef);
+    if (wrongBag) { haptic('called'); setNotice({ kind: 'problem', text: say(wrongBag, language) }); return; }
     if (!(await confirm(t.start, [t.confirmStart, unitWords, patient ? who(patient) : ''].filter(Boolean).join('\n')))) return;
-    void send({ action: 'ADMINISTER' }, t.started);
+    void send({ action: 'ADMINISTER' }, t.started, () => setStartRef(''));
   };
   const observe = () => {
     if (!REF.test(obsCode.trim()) || (obsRef.trim() && !REF.test(obsRef.trim()))) { setNotice({ kind: 'problem', text: t.invalid }); return; }
@@ -240,7 +249,7 @@ export default function TransfusionUnit() {
               <View style={{ gap: space(2) }}>
                 {bedsProblem ? <StateView kind="error" message={bedsProblem} onRetry={loadBeds} retryLabel={t.retry} /> : null}
                 {beds.map((b) => (
-                  <RowAction key={b.id} label={`${no(b.patientId)} · ${b.ward?.name ?? ''} · ${t.bed} ${b.bed?.label ?? '—'}`}
+                  <RowAction key={b.id} label={`${[named(b.patientId), no(b.patientId)].filter(Boolean).join(' · ')} · ${b.ward?.name ?? ''} · ${t.bed} ${b.bed?.label ?? '—'}`}
                     icon={picked === b.patientId ? 'tick' : 'profile'} tone={picked === b.patientId ? 'primary' : 'secondary'} onPress={() => setPicked(b.patientId)} />
                 ))}
               </View>
@@ -256,18 +265,19 @@ export default function TransfusionUnit() {
           </> : null}
           {canStart ? <>
             {passed < 2 ? <AppText variant="secondary">{t.needTwo}</AppText> : null}
-            <RowAction label={t.start} icon="drop" tone={passed >= 2 ? 'primary' : 'secondary'} disabled={busy || passed < 2 || unit.expired} onPress={startTx} />
+            {passed >= 2 && !unit.expired ? <ScanField label={say(READ_BACK, language)} value={startRef} onChange={setStartRef} /> : null}
+            <RowAction label={t.start} icon="drop" tone={passed >= 2 ? 'primary' : 'secondary'} disabled={busy || passed < 2 || unit.expired || !startRef.trim()} onPress={startTx} />
           </> : null}
         </>) : null}
 
         {/* M15-S06 monitoring, completion and reaction */}
         {unit.state === 'ADMINISTERED' ? <>
           {canMonitor ? section(t.observe, <>
-            <ListRow title={t.lastObs} subtitle={lastObs ? `${time(lastObs.recordedAt)} · ${lastObs.observationCode ?? ''}` : t.none} />
+            <ListRow title={t.lastObs} subtitle={lastObs ? `${time(lastObs.recordedAt)} · ${t.checkpoints[lastObs.observationCode ?? ''] ?? lastObs.observationCode ?? ''}` : t.none} />
             {due15 ? <Badge tone="warning" label={t.due15} /> : null}
             <AppText variant="caption" color={palette.slate}>{t.intervalNote}</AppText>
             {field(t.checkpoint, chips(t.checkpoints, obsCode, setObsCode))}
-            {field(t.obsCode, <TextInput value={obsCode} onChangeText={setObsCode} autoCapitalize="characters" autoCorrect={false} accessibilityLabel={t.obsCode} style={input} />)}
+            {field(t.obsCode, <TextInput value={t.checkpoints[obsCode] ? '' : obsCode} onChangeText={setObsCode} autoCapitalize="characters" autoCorrect={false} accessibilityLabel={t.obsCode} style={input} />)}
             {field(t.obsRef, <TextInput value={obsRef} onChangeText={setObsRef} autoCapitalize="none" autoCorrect={false} accessibilityLabel={t.obsRef} style={input} />)}
             <RowAction label={t.observe} icon="pulse" tone="primary" disabled={busy} onPress={observe} />
           </>) : null}

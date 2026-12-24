@@ -3,13 +3,16 @@
  * It decides which unit may go to which patient, and who may check whose work. The answers a person must give (group read again,
  * number read back) are typed by that person here and compared with the record; they are never filled in for them.
  */
+import { getToken } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
+import { heldBy, tokenPermissions } from '../../../medicuria/permissions';
+import { getSession } from '../../../shell/session';
 import { actOnUnit, decideLab, getPolicies, getReceivers, listLabResults, recordLab, type PolicyRow } from '../../../bloodBank/api';
 import type { Bi } from '../../spec';
-import type { Ctx, DocWire, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
+import type { Ctx, DocWire, FormWire, HomeWire, Lang, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
 import { hospitalInstant, join, num, showDate, showSex, stepKey } from '../util';
 import {
-  NO_PHONE, YES_NO, digits, home, instant, label, n, notFuture, nowTyped, only, pack, patientNames, rawOf, reasonCode, REASON_CHECK, s, say, sent, staffNames, status, stop, tick, unpack, when, whole, words, type R,
+  NO_PHONE, WAITS_PAYMENT, YES_NO, digits, home, instant, label, n, notFuture, nowTyped, only, pack, patientNames, payment, rawOf, reasonCode, REASON_CHECK, s, say, sent, staffNames, status, stop, tick, unpack, when, whole, words, type R,
 } from './common';
 
 const B = 'operations/M15';
@@ -21,6 +24,8 @@ const resv = (x: R) => (x.reservation ?? {}) as R;
 
 const PRODUCT: Record<string, Bi> = { WHOLE_BLOOD: 'Whole blood|Sang total', PACKED_RED_CELLS: 'Red cells|Concentré globulaire', PLASMA: 'Plasma', PLATELETS: 'Platelets|Plaquettes' };
 const PRODUCTS = Object.values(PRODUCT);
+/** The product of a unit in words, for the older blood bank pages too. */
+export const productName = (code: unknown, lang: Lang): string => say(label(PRODUCT, code), lang);
 const productCode = (v: string) => Object.keys(PRODUCT).find((k) => PRODUCT[k].split('|')[0] === v) ?? v;
 const UNIT: Record<string, [Bi, Tone]> = {
   RECEIVED: ['To test|À tester', 'warn'], QUARANTINED: ['Held|En attente', 'bad'], AVAILABLE: ['Available|Disponible', 'ok'], RESERVED: ['Set aside|Réservée', 'info'], ISSUED: ['Issued|Délivrée', 'info'],
@@ -34,13 +39,22 @@ const group = (v: unknown) => s(v).toUpperCase().replace(/[−–—]/g, '-').re
 const REF = /^[A-Za-z0-9_.:/-]{1,160}$/;
 const code = (v: string) => v.trim().replace(/\s+/g, '-');
 const refOk = (v: string): Bi[] => (REF.test(code(v ?? '')) ? [] : ['Use only letters, digits and dashes.|Utilisez seulement des lettres, des chiffres et des tirets.']);
-const sameRef = (a: string, b: string) => code(a).toUpperCase() === code(b).toUpperCase();
+/** An empty number is never the same as anything, not even as a record without a number. */
+const sameRef = (a: string, b: string) => code(a) !== '' && code(a).toUpperCase() === code(b).toUpperCase();
 const READ_AGAIN: Bi = 'The number you read is not the number of this unit. Check the bag.|Le numéro lu n’est pas celui de cette poche. Vérifiez la poche.';
+export const READ_BACK: Bi = 'Unit number read back|Numéro relu';
+/** The number read from the bag against the unit on the screen: null when it is that unit. Used by the drawn forms and by the older unit page. */
+export const readBackProblem = (typed: unknown, unitRef: unknown): Bi | null => (sameRef(s(typed), s(unitRef)) ? null : READ_AGAIN);
+/** The second person reads the group or the unit number again: null when it is what the first person recorded. Used here and by the older laboratory page. */
+export const checkedReadBack = (kind: unknown, typed: unknown, recorded: unknown): Bi | null =>
+  ((kind === 'GROUPING' ? group(typed) !== '' && group(typed) === group(recorded) : sameRef(s(typed), s(recorded))) ? null
+    : 'What you read is not what was recorded. Read it again; if it still differs, refuse the result.|Ce que vous lisez diffère de ce qui est enregistré. Relisez ; si l’écart demeure, refusez le résultat.');
 const isUnit = (r: WireRow) => !!rawOf(r).unitId;
 const inState = (...states: string[]) => (r: WireRow) => isUnit(r) && states.includes(s(rawOf(r).state));
 
+const toTest = (x: R) => s(x.state) === 'RECEIVED' && n(x.screeningResults) === 0;
 const unitTags = (x: R) => [
-  ...(s(x.state) === 'AVAILABLE' && x.expired !== true ? ['Available'] : []), ...(s(x.state) === 'RECEIVED' ? ['To test'] : []), ...(['QUARANTINED', 'RETURNED', 'RECEIVED'].includes(s(x.state)) ? ['Held'] : []), ...(x.expiringSoon === true || x.expired === true ? ['Expiring'] : []),
+  ...(s(x.state) === 'AVAILABLE' && x.expired !== true ? ['Available'] : []), ...(toTest(x) ? ['To test'] : []), ...(['QUARANTINED', 'RETURNED', 'RECEIVED'].includes(s(x.state)) ? ['Held'] : []), ...(x.expiringSoon === true || x.expired === true ? ['Expiring'] : []),
 ];
 async function unitRows(xs: R[], ctx: Ctx): Promise<WireRow[]> {
   const name = await patientNames(xs.map((x) => resv(x).patientRef), ctx.lang);
@@ -48,11 +62,12 @@ async function unitRows(xs: R[], ctx: Ctx): Promise<WireRow[]> {
     const st = s(x.state) === 'RECEIVED' && n(x.screeningResults) > 0 ? TESTED : UNIT[s(x.state)] ?? UNIT.RECEIVED, who = resv(x).patientRef ? name(resv(x).patientRef) : '', last = ['ADMINISTERED', 'DISCARDED'].includes(s(x.state));
     return {
       id: s(x.unitId), title: `${s(x.groupCode)} · ${say(label(PRODUCT, x.productCode), ctx.lang)}`, sub: join(s(x.unitRef), who, `${say('expires|périme', ctx.lang)} ${showDate(s(x.expiresAt), ctx.lang)}`),
-      status: resv(x).reactionOpen === true ? { label: 'Reaction reported|Réaction signalée', tone: 'bad' } : x.expired === true && !last ? { label: 'Expired|Périmée', tone: 'bad' } : x.expiringSoon === true && s(x.state) === 'AVAILABLE' ? { label: 'Expires soon|Bientôt périmée', tone: 'warn' } : { label: st[0], tone: st[1] },
+      status: resv(x).reactionOpen === true ? { label: 'Reaction reported|Réaction signalée', tone: 'bad' } : x.expired === true && !last ? { label: 'Expired|Périmée', tone: 'bad' } : x.expiringSoon === true && s(x.state) === 'AVAILABLE' ? { label: 'Expires soon|Bientôt périmée', tone: 'warn' } : x.paymentHolds === true && s(x.state) === 'RESERVED' ? WAITS_PAYMENT : { label: st[0], tone: st[1] },
       tags: unitTags(x),
       facts: [
         ['Unit number|Numéro de poche', s(x.unitRef)], ['Group|Groupe', s(x.groupCode)], ['Product|Produit', say(label(PRODUCT, x.productCode), ctx.lang)], ['Patient', who], ['State|État', say(st[0], ctx.lang)], ['Expires|Péremption', when(x.expiresAt, ctx.lang)],
         ['Stored in|Rangée dans', words(x.storageCode)], ['Came from|Provenance', s(x.originRef) === 'NOT_RECORDED' ? say('Not recorded|Non notée', ctx.lang) : s(x.originRef)], ['Received|Réceptionnée', when(x.receivedAt, ctx.lang)], ['Issued|Délivrée', when(resv(x).issuedAt, ctx.lang)],
+        ['Payment|Paiement', payment(x, ctx.lang)], ['Emergency release|Délivrance en urgence', resv(x).emergencyRelease === true ? say('Yes: the group or the crossmatch was not known|Oui : le groupe ou la compatibilité n’était pas connu', ctx.lang) : ''],
       ],
       raw: { ...x, patientId: resv(x).patientRef },
     };
@@ -82,6 +97,7 @@ async function requestRows(xs: R[], ctx: Ctx): Promise<WireRow[]> {
     const st = REQUEST[s(x.status)] ?? REQUEST.REQUESTED;
     return {
       id: s(x.requestId), title: name(x.patientRef), sub: join(`${n(x.units)} × ${say(label(PRODUCT, x.product), ctx.lang)}`, say(label(URGENCY, x.urgency), ctx.lang), when(x.requiredBy, ctx.lang)),
+      urgent: ['EMERGENCY', 'URGENT'].includes(s(x.urgency)) && OPEN.includes(s(x.status)),
       status: s(x.urgency) === 'EMERGENCY' && s(x.status) === 'REQUESTED' ? { label: 'Emergency|Urgence vitale', tone: 'bad' } : { label: st[0], tone: st[1] }, tags: st[2] ? [st[2]] : [],
       facts: [
         ['Product|Produit', say(label(PRODUCT, x.product), ctx.lang)], ['Units asked|Poches demandées', n(x.units)], ['Haemoglobin, g/dL|Hémoglobine, g/dL', s(x.haemoglobin)], ['Why|Motif', s(x.indication)], ['Needed by|Pour le', when(x.requiredBy, ctx.lang)],
@@ -144,7 +160,8 @@ const secondCheck: FormWire = { needs: ['m15:screen_review'],
   check: (v) => {
     const [, , want, kind] = unpack(v[0]);
     if (v[3] !== 'Agrees') return (v[4] ?? '').trim().length < 3 ? [REASON_CHECK] : [];
-    return (kind === 'GROUPING' ? group(v[1]) === group(want) : sameRef(v[2] ?? '', want ?? '')) ? [] : ['What you read is not what was recorded. Choose “Does not agree”.|Ce que vous lisez diffère de ce qui est enregistré. Choisissez « Discordant ».'];
+    const bad = checkedReadBack(kind, kind === 'GROUPING' ? v[1] : v[2], want);
+    return bad ? [bad] : [];
   },
   async submit({ values: v, key }) {
     const [resultId, version] = unpack(v[0]), ok = v[3] === 'Agrees';
@@ -160,8 +177,8 @@ const setAside: FormWire = { needs: ['m15:reserve'],
 // ---------------------------------------------------------------- issue, return, reaction
 const receivers = async (ctx: Ctx): Promise<Option[]> => { const [xs, name] = await Promise.all([getReceivers(), staffNames()]); return xs.filter((x) => x.receiverId !== ctx.userId).map((x) => ({ value: x.receiverId, label: join(name(x.receiverId) || say('Staff on duty|Agent de service', ctx.lang), `${say('on duty until|de service jusqu’à', ctx.lang)} ${when(x.shiftUntil, ctx.lang)}`) })); };
 const issue: FormWire = { needs: ['m15:issue'],
-  fields: [{ l: 'Unit number read back|Numéro relu', ty: 'text', req: true }, { l: 'Collected by|Retirée par', ty: 'select', req: true, options: receivers }, { l: 'Transport box number|Numéro de la caisse de transport', ty: 'text', req: true }],
-  check: (v, _, row) => [...(sameRef(v[0] ?? '', s(rawOf(row).unitRef)) ? [] : [READ_AGAIN]), ...refOk(v[2])],
+  fields: [{ l: READ_BACK, ty: 'text', req: true }, { l: 'Collected by|Retirée par', ty: 'select', req: true, options: receivers }, { l: 'Transport box number|Numéro de la caisse de transport', ty: 'text', req: true }],
+  check: (v, _, row) => [...[readBackProblem(v[0], rawOf(row).unitRef)].filter((x): x is Bi => !!x), ...refOk(v[2])],
   async submit({ values: v, row, key }) { await actOnUnit({ unitId: s(row?.id), version: n(rawOf(row).version) }, { action: 'ISSUE', receiverId: v[1], transportRef: code(v[2]) }, key); return sent('Unit issued.|Poche délivrée.'); },
 };
 const cameBack: FormWire = { needs: ['m15:return'],
@@ -243,13 +260,13 @@ const DESTROY: Record<string, string> = { Expired: 'EXPIRED', 'Broken or leaking
 const DISCARDABLE = ['RECEIVED', 'QUARANTINED', 'AVAILABLE', 'RETURNED'];
 const WITNESS = tick('A witness is here and signs the discard register|Un témoin est présent et signe le registre des destructions');
 const discardRow: FormWire = { needs: ['m15:discard'],
-  fields: [{ l: 'Reason|Motif', ty: 'select', req: true, o: ['Expired|Périmée', 'Broken or leaking|Cassée ou fuite', 'Cold chain broken|Chaîne du froid rompue'] }, { l: 'Unit number read back|Numéro relu', ty: 'text', req: true }, WITNESS],
-  check: (v, _, row) => (sameRef(v[1] ?? '', s(rawOf(row).unitRef)) ? [] : [READ_AGAIN]),
+  fields: [{ l: 'Reason|Motif', ty: 'select', req: true, o: ['Expired|Périmée', 'Broken or leaking|Cassée ou fuite', 'Cold chain broken|Chaîne du froid rompue'] }, { l: READ_BACK, ty: 'text', req: true }, WITNESS],
+  check: (v, _, row) => [readBackProblem(v[1], rawOf(row).unitRef)].filter((x): x is Bi => !!x),
   async submit({ values: v, row, key }) { await act(s(row?.id), n(rawOf(row).version), { action: 'DISCARD', reasonCode: DESTROY[v[0]] }, key); return sent('Unit destroyed.|Poche détruite.'); },
 };
 const discardPage: FormWire = { needs: ['m15:discard'],
-  fields: [unitPick('Unit number|Numéro de poche', ...DISCARDABLE), { l: 'Reason|Motif', ty: 'select', req: true, o: ['Expired|Périmée', 'Positive screening|Dépistage positif', 'Cold chain broken|Chaîne du froid rompue', 'Damaged|Endommagée'] }, { l: 'Unit number read back|Numéro relu', ty: 'text', req: true }, WITNESS],
-  check: (v) => (sameRef(v[2] ?? '', unpack(v[0])[2] ?? '') ? [] : [READ_AGAIN]),
+  fields: [unitPick('Unit number|Numéro de poche', ...DISCARDABLE), { l: 'Reason|Motif', ty: 'select', req: true, o: ['Expired|Périmée', 'Positive screening|Dépistage positif', 'Cold chain broken|Chaîne du froid rompue', 'Damaged|Endommagée'] }, { l: READ_BACK, ty: 'text', req: true }, WITNESS],
+  check: (v) => [readBackProblem(v[2], unpack(v[0])[2])].filter((x): x is Bi => !!x),
   async submit({ values: v, key }) { const [id, version] = unpack(v[0]); await act(id, Number(version), { action: 'DISCARD', reasonCode: DESTROY[v[1]] }, key); return sent('Unit destroyed.|Poche détruite.'); },
 };
 const hold = (title?: Bi): FormWire => ({
@@ -453,9 +470,12 @@ export const BLOOD: ScreenMap = {
   },
 };
 
-export const bloodHome: HomeWire = home([
+/** Only the second person approves units and checks results: nobody else is told that such work waits for them. */
+const mayCheck = async () => (tokenPermissions(await getToken().catch(() => null)) ?? heldBy(getSession())).includes('m15:screen_review');
+const lines: Parameters<typeof home>[0] = [
   async () => [{ label: 'Reactions to review|Réactions à examiner', count: (await get('open-reactions')).length, screen: 'w-bb-safety', tone: 'bad' }],
   async () => [{ label: 'New blood requests|Nouvelles demandes de sang', count: (await requests()).filter((x) => s(x.status) === 'REQUESTED').length, screen: 'w-bb-requests', tone: 'warn' }],
-  async () => { const xs = await unitsIn(); return [{ label: 'Units to test|Poches à tester', count: xs.filter((x) => s(x.state) === 'RECEIVED').length, screen: 'w-donors-and-units', tone: 'warn' }, { label: 'Units that expire soon|Poches bientôt périmées', count: xs.filter((x) => s(x.state) === 'AVAILABLE' && x.expiringSoon === true).length, screen: 'w-bb-units', tone: 'warn' }]; },
-  async () => [{ label: 'Results to check|Résultats à vérifier', count: (await listLabResults()).filter((x) => x.status === 'RECORDED').length, screen: 'w-bb-requests', tone: 'info' }],
-]);
+  async () => { const xs = await unitsIn(); return [{ label: 'Units to test|Poches à tester', count: xs.filter(toTest).length, screen: 'w-donors-and-units', tone: 'warn' }, { label: 'Units to approve|Poches à valider', count: await mayCheck() ? xs.filter((x) => s(x.state) === 'RECEIVED' && !toTest(x)).length : 0, screen: 'w-bb-units', tone: 'warn' }, { label: 'Units that expire soon|Poches bientôt périmées', count: xs.filter((x) => s(x.state) === 'AVAILABLE' && x.expiringSoon === true).length, screen: 'w-bb-units', tone: 'warn' }]; },
+];
+const toCheck: (typeof lines)[number] = async () => [{ label: 'Results to check|Résultats à vérifier', count: (await listLabResults()).filter((x) => x.status === 'RECORDED').length, screen: 'w-bb-requests', tone: 'info' }];
+export const bloodHome: HomeWire = async (ctx) => home(await mayCheck() ? [...lines, toCheck] : lines)(ctx);

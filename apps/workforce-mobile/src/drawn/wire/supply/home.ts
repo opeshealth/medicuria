@@ -5,12 +5,13 @@ import type { Bi } from '../../spec';
 import type { HomeMap, HomeWire, Tone } from '../types';
 import { hospitalToday } from '../util';
 import { PO, S, SO, amount, get, text, type Rec } from './common';
+import { unreadOf } from '../unread';
 
 type Line = [label: Bi, screen: string, tone: Tone, count: () => Promise<number>];
 const home = (lines: Line[]): HomeWire => async () => {
   const got = await Promise.allSettled(lines.map((l) => l[3]()));
   if (got.every((g) => g.status === 'rejected')) throw (got[got.length - 1] as PromiseRejectedResult).reason;
-  return lines.flatMap(([label, screen, tone], i) => { const g = got[i]; return g.status === 'fulfilled' && g.value > 0 ? [{ label, count: g.value, screen, tone }] : []; });
+  return [...lines.flatMap(([label, screen, tone], i) => { const g = got[i]; return g.status === 'fulfilled' && g.value > 0 ? [{ label, count: g.value, screen, tone }] : []; }), ...unreadOf(got)];
 };
 const requests = (status: string) => async () => (await get(`${S}/requests`, { scope: 'queue', status, limit: 200 })).length;
 

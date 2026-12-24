@@ -1,7 +1,7 @@
 /** Theatre: today's list, booking, anaesthesia chart, instrument sets, sterilisation. */
 import { ApiError } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
-import { activeOf, getConfig, listCases, type CaseRow, type ConfigRow } from '../../../theatre/api';
+import { activeOf, getConfig, listCases, needsNewTime, type CaseRow, type ConfigRow } from '../../../theatre/api';
 import { getStaffDirectory } from '../../../ward/api';
 import type { Bi } from '../../spec';
 import { by, doc, int, opens, findPatients, patientOptions, people, profile, rawOf, rows, say, sent, str, words, type Raw } from '../doctor/common';
@@ -30,21 +30,23 @@ async function cases(ctx: Ctx, states = OPEN, keep: (c: CaseRow) => boolean = ()
   const list = all.filter(keep).sort((a, b) => (a.scheduledStart ?? '9').localeCompare(b.scheduledStart ?? '9')), who = await people(list.map((c) => c.patientRef), ctx);
   const named = (kind: string, code: string | null) => { const c = config.find((x) => x.kind === kind && x.code === code); return c ? by(ctx, c.labelEn, c.labelFr) : words(code); };
   return list.map((c): WireRow => {
-    const s = STATE[c.state], surgeon = staff.find((x) => x.userRef?.toLowerCase() === c.surgeonId?.toLowerCase())?.displayName, ready = c.state === 'PRE_OP_VERIFIED' || !!c.readinessConfirmed;
-    return { id: c.caseId, title: who(c.patientRef).name, raw: { ...c, patientId: c.patientRef }, status: { label: s?.[0] ?? 'Open|Ouvert', tone: s?.[1] ?? 'plain' },
-      sub: join(named('PROCEDURE', c.procedureCode), SIDE[c.laterality] && say(SIDE[c.laterality], ctx), showDateTime(c.scheduledStart, ctx.lang), named('ROOM', c.roomCode)),
-      tags: [...(c.scheduledStart ? ['Booked'] : []), ready ? 'Ready' : 'Not ready'],
-      facts: [['Procedure|Intervention', named('PROCEDURE', c.procedureCode)], ['Side|Côté', SIDE[c.laterality] && say(SIDE[c.laterality], ctx)], ['Surgeon|Chirurgien', surgeon], ['Room|Salle', named('ROOM', c.roomCode)],
-        ['Time|Heure', join(showDateTime(c.scheduledStart, ctx.lang), showTime(c.scheduledEnd, ctx.lang))], ['Urgency|Urgence', URGENCY[c.priority] && say(URGENCY[c.priority], ctx)], ['Record number|N° de dossier', recordNo(str(c.patientRef).toLowerCase())], ['Age and sex|Âge et sexe', who(c.patientRef).line], ['Needs|Besoins', c.resourceNeeds]] };
+    // An emergency took the room: the old time and room no longer stand, whatever was already checked.
+    const waits = needsNewTime(c), start = waits ? null : c.scheduledStart, room = waits ? '' : named('ROOM', c.roomCode);
+    const s: [Bi, Tone] | undefined = waits ? ['Needs a new time|À reprogrammer', 'bad'] : STATE[c.state], surgeon = staff.find((x) => x.userRef?.toLowerCase() === c.surgeonId?.toLowerCase())?.displayName, ready = !['PROPOSED', 'BOOKED'].includes(c.state) || !!c.readinessConfirmed;
+    return { id: c.caseId, title: who(c.patientRef).name, raw: { ...c, patientId: c.patientRef }, urgent: c.priority === 'EMERGENCY' && !['COMPLETED', 'CANCELLED'].includes(c.state), status: { label: s?.[0] ?? 'Open|Ouvert', tone: s?.[1] ?? 'plain' },
+      sub: join(named('PROCEDURE', c.procedureCode), SIDE[c.laterality] && say(SIDE[c.laterality], ctx), showDateTime(start, ctx.lang), room),
+      tags: [...(start ? ['Booked'] : []), ready ? 'Ready' : 'Not ready'],
+      facts: [['Procedure|Intervention', named('PROCEDURE', c.procedureCode)], ['Side|Côté', SIDE[c.laterality] && say(SIDE[c.laterality], ctx)], ['Surgeon|Chirurgien', surgeon], ['Room|Salle', room],
+        ['Time|Heure', [showDateTime(start, ctx.lang), start && showTime(c.scheduledEnd, ctx.lang)].filter(Boolean).join(' – ')], ['Urgency|Urgence', URGENCY[c.priority] && say(URGENCY[c.priority], ctx)], ['Record number|N° de dossier', recordNo(str(c.patientRef).toLowerCase())], ['Age and sex|Âge et sexe', who(c.patientRef).line], ['Needs|Besoins', c.resourceNeeds]] };
   });
 }
 const today = (c: CaseRow) => !!c.scheduledStart && showDate(c.scheduledStart, 'en') === typedDate(hospitalToday());
 const checklist = opens((row) => (row ? `/(staff)/theatre/${encodeURIComponent(row.id)}` : '/(staff)/theatre'));
 const inState = (...s: string[]) => (row: WireRow) => s.includes(str(rawOf(row).state));
 const listPaper = doc(async (ctx) => {
-  const r = await cases(ctx, OPEN, today);
-  return { facts: [['Date', showDate(hospitalToday(), ctx.lang)], ['Operations|Interventions', r.length]], head: ['Time|Heure', 'Patient', 'Procedure and room|Intervention et salle', 'Step|Étape'],
-    lines: r.map((x) => [showTime(str(rawOf(x).scheduledStart), ctx.lang), x.title, x.sub ?? '', say(x.status!.label, ctx)]) };
+  const r = await cases(ctx, OPEN, today), fact = (x: WireRow, l: string) => str(x.facts?.find(([k]) => k.startsWith(`${l}|`))?.[1]);
+  return { facts: [['Date', showDate(hospitalToday(), ctx.lang)], ['Operations|Interventions', r.length]], head: ['Time|Heure', 'Patient', 'Procedure|Intervention', 'Surgeon|Chirurgien', 'Step|Étape'],
+    lines: r.map((x) => [needsNewTime(x.raw as CaseRow) ? '' : showTime(str(rawOf(x).scheduledStart), ctx.lang), x.title, join(fact(x, 'Procedure'), fact(x, 'Side'), fact(x, 'Room')), fact(x, 'Surgeon'), say(x.status!.label, ctx)]) };
 });
 
 /** An empty list says what the hospital must set up first. */
@@ -91,18 +93,26 @@ const chartEntry = (ctx: Ctx, id: string, note: string, at: string, key: string)
 const readingLine = (ctx: Ctx, pulse: string, bp: string, spo2: string) => join(pulse && `${say('Pulse|Pouls', ctx)} ${pulse} /min`, bp && `${say('BP|TA', ctx)} ${bp} mmHg`, spo2 && `SpO₂ ${spo2} %`);
 const TIME: WireField = { l: 'Time|Heure', ty: 'time', req: true };
 const nowTime = () => showTime(new Date().toISOString(), 'en');
+/** The typed hour on the hospital's clock: today, or yesterday evening when it is written just after midnight. Null when it is still to come. */
+export function chartTime(time: string, now = new Date()): string | null {
+  const at = hospitalInstant(typedDate(hospitalToday(now)), time), ahead = at ? Date.parse(at) - now.getTime() : 0, day = 24 * 3_600_000;
+  if (!at || ahead <= 5 * 60_000) return at;
+  return day - ahead <= 6 * 3_600_000 ? new Date(Date.parse(at) - day).toISOString() : null;
+}
+const notYet = (time: string): Bi[] => (time && !chartTime(time) ? ['This time is still to come. Check the time.|Cette heure n’est pas encore passée. Vérifiez l’heure.'] : []);
 const chartNote: FormWire = {
   fields: [{ l: 'Patient', ty: 'select', req: true, options: async (ctx) => (await cases(ctx, CHART)).map((r) => ({ value: r.id, label: join(r.title, r.sub) })) }, TIME,
     { l: 'Drug and dose|Produit et dose', ty: 'text' }, { l: 'Pulse (per minute)|Pouls (/min)', ty: 'number' }, { l: 'Blood pressure|Tension', ty: 'text', hint: 'For example 120/80|Par exemple 120/80' }, { l: 'SpO₂ (%)|SpO₂ (%)', ty: 'number' }],
   initial: (): Values => ({ 1: nowTime() }),
-  check: (v) => [...ranges(v, [[3, 'Pulse|Pouls', 20, 300], [5, 'SpO₂', 1, 100]]), ...pressureProblem(v[4]), ...([2, 3, 4, 5].some((i) => v[i]?.trim()) ? [] : ['Write a drug or a reading.|Saisissez un produit ou une mesure.' as Bi])],
-  submit: async ({ values: v, key, ctx }) => { await chartEntry(ctx, v[0], join(v[2], readingLine(ctx, v[3], pressure(v[4])?.join('/') ?? '', v[5])), todayAt(v[1])!, key); return sent('Added to the chart.|Ajouté à la fiche.'); },
+  check: (v) => [...ranges(v, [[3, 'Pulse|Pouls', 20, 300], [5, 'SpO₂', 1, 100]]), ...pressureProblem(v[4]), ...notYet(v[1]), ...([2, 3, 4, 5].some((i) => v[i]?.trim()) ? [] : ['Write a drug or a reading.|Saisissez un produit ou une mesure.' as Bi])],
+  submit: async ({ values: v, key, ctx }) => { await chartEntry(ctx, v[0], join(v[2], readingLine(ctx, v[3], pressure(v[4])?.join('/') ?? '', v[5])), chartTime(v[1]) ?? todayAt(v[1])!, key); return sent('Added to the chart.|Ajouté à la fiche.'); },
 };
 const observation: FormWire = {
   fields: [{ l: 'BP top (mmHg)|TA systolique (mmHg)', ty: 'number', req: true }, { l: 'BP bottom (mmHg)|TA diastolique (mmHg)', ty: 'number', req: true }, { l: 'Pulse (per minute)|Pouls (/min)', ty: 'number', req: true }, { l: 'SpO₂ (%)|SpO₂ (%)', ty: 'number', req: true }, { l: 'Drugs given or events|Produits donnés ou événements', ty: 'textarea' }, TIME],
   initial: (): Values => ({ 5: nowTime() }),
-  check: (v) => ranges(v, [[0, 'BP top|TA systolique', 20, 300], [1, 'BP bottom|TA diastolique', 10, 200], [2, 'Pulse|Pouls', 10, 300], [3, 'SpO₂', 1, 100]]),
-  submit: async ({ values: v, row, key, ctx }) => { await chartEntry(ctx, row!.id, join(readingLine(ctx, v[2], `${v[0]}/${v[1]}`, v[3]), v[4]), todayAt(v[5])!, key); return sent('Added to the chart.|Ajouté à la fiche.'); },
+  check: (v) => [...ranges(v, [[0, 'BP top|TA systolique', 20, 300], [1, 'BP bottom|TA diastolique', 10, 200], [2, 'Pulse|Pouls', 10, 300], [3, 'SpO₂', 1, 100]]),
+    ...((num(v[0] ?? '') ?? 999) <= (num(v[1] ?? '') ?? 0) ? ['The top blood pressure must be higher than the bottom one.|La systolique doit être plus haute que la diastolique.' as Bi] : []), ...notYet(v[5])],
+  submit: async ({ values: v, row, key, ctx }) => { await chartEntry(ctx, row!.id, join(readingLine(ctx, v[2], `${v[0]}/${v[1]}`, v[3]), v[4]), chartTime(v[5]) ?? todayAt(v[5])!, key); return sent('Added to the chart.|Ajouté à la fiche.'); },
 };
 
 /** The score alone, under the service's reserved entry ALDRETE. The person judges whether it is enough; the service checks it again at the handover. */
@@ -123,18 +133,21 @@ const SET: Record<string, [Bi, Tone, string?]> = {
   STERILE: ['Sterile|Stérile', 'ok', 'Sterile'], ISSUED: ['In theatre|Au bloc', 'plain', 'Issued'], QUARANTINE: ['Set aside|Mise de côté', 'bad'],
 };
 const sets = async () => rows((await get(`${C}/sets`)).items);
+/** A sterile set without a date, or past it, is refused by the service: it is never shown as sterile and goes back to cleaning. */
+const stale = (s: Raw) => str(s.state) === 'STERILE' && (!s.sterileUntil || str(s.sterileUntil).slice(0, 10) < hospitalToday());
+const setState = (s: Raw): [Bi, Tone, string?] | undefined => (!stale(s) ? SET[str(s.state)] : [s.sterileUntil ? 'Date passed|Date dépassée' : 'Not sterile|Non stérile', 'bad']);
 const setRows = async (ctx: Ctx): Promise<WireRow[]> => (await sets()).map((s): WireRow => {
-  const x = SET[str(s.state)];
+  const x = setState(s);
   return { id: str(s.setId), title: str(s.name), sub: join(str(s.code), say(`${int(s.pieces)} pieces|${int(s.pieces)} pièces`, ctx)), raw: s, status: { label: x?.[0] ?? 'Other|Autre', tone: x?.[1] ?? 'plain' }, tags: x?.[2] ? [x[2]] : [],
     facts: [['Number|Numéro', str(s.code)], ['Pieces|Pièces', int(s.pieces)], ['Sterile until|Stérile jusqu’au', showDate(str(s.sterileUntil), ctx.lang)]] };
 });
-const NEXT: Record<string, string> = { DIRTY: 'Cleaned', CLEAN: 'Packed', STERILE: 'Issued to theatre', ISSUED: 'Used' };
+const NEXT: Record<string, string> = { DIRTY: 'Cleaned', CLEAN: 'Packed', STERILE: 'Issued to theatre', ISSUED: 'Used', QUARANTINE: 'Used', STALE: 'Used' };
 /** Value "set~version~pieces~state": a repeat sends exactly what was read. */
-const setOptions = async (ctx: Ctx): Promise<Option[]> => (await sets()).filter((s) => NEXT[str(s.state)]).map((s) => ({ value: [s.setId, s.version, s.pieces, s.state, s.reservedCaseId ? 'reserved' : ''].join('~'), label: join(str(s.name), str(s.code), say(SET[str(s.state)][0], ctx)) }));
+const setOptions = async (ctx: Ctx): Promise<Option[]> => (await sets()).filter((s) => NEXT[str(s.state)]).map((s) => ({ value: [s.setId, s.version, s.pieces, stale(s) ? 'STALE' : s.state, s.reservedCaseId ? 'reserved' : ''].join('~'), label: join(str(s.name), str(s.code), say(setState(s)![0], ctx)) }));
 const stateOf = (v: Values) => (v[0] ?? '').split('~')[3] ?? '';
 const to = (name: string) => (v: Values) => v[1] === name;
 const move: FormWire = {
-  note: 'A set goes into the steriliser with “Start a cycle”, and becomes sterile when the cycle is accepted.|Une boîte entre au stérilisateur par « Lancer un cycle » et devient stérile quand le cycle est accepté.',
+  note: 'A set goes into the steriliser with “Start a cycle”, and becomes sterile when the cycle is accepted. A set that was set aside, or whose date has passed, goes to “Used” to be cleaned again.|Une boîte entre au stérilisateur par « Lancer un cycle » et devient stérile quand le cycle est accepté. Une boîte mise de côté ou dont la date est dépassée passe à « Utilisée » pour être nettoyée.',
   fields: [
     { l: 'Set|Boîte', ty: 'select', req: true, options: setOptions }, { l: 'To|Vers', ty: 'select', req: true, o: ['Cleaned|Nettoyée', 'Packed|Emballée', 'Issued to theatre|Sortie au bloc', 'Used|Utilisée'] },
     { l: 'How was it cleaned?|Comment a-t-elle été nettoyée ?', ty: 'select', req: true, o: ['By hand|À la main', 'Washer|Laveur-désinfecteur', 'Ultrasonic bath|Bac à ultrasons'], when: to('Cleaned') }, { l: 'It is clean and dry|Elle est propre et sèche', ty: 'checkbox', req: true, when: to('Cleaned') },
@@ -158,16 +171,21 @@ const move: FormWire = {
   },
 };
 const newSet: FormWire = {
-  fields: [{ l: 'Name|Nom', ty: 'text', req: true }, { l: 'Pieces|Pièces', ty: 'number', req: true }], check: (v) => (v[1] && !/^[1-9]\d{0,3}$/.test(v[1].trim()) ? ['Pieces: write a whole number.|Pièces : écrivez un nombre entier.'] : []),
+  fields: [{ l: 'Name|Nom', ty: 'text', req: true }, { l: 'Pieces|Pièces', ty: 'number', req: true }], check: (v) => (v[1] && !(/^[1-9]\d{0,2}$/.test(v[1].trim()) && Number(v[1]) <= 500) ? ['Pieces: write a whole number from 1 to 500.|Pièces : écrivez un nombre entier de 1 à 500.'] : []),
   submit: async ({ values: v, key, ctx }) => { await op(ctx, `${C}/sets`, { name: v[0], pieces: Number(v[1]) }, key); return sent('Set created.|Boîte créée.'); },
 };
-const sterilisers = async (ctx: Ctx): Promise<Option[]> => some(ctx, rows((await get(`${C}/sterilisers`)).items).map((s) => ({ value: str(s.sterilizerId), label: str(s.name) })), NONE_SET_UP.STERILISER);
+const outNow = (s: Raw) => str(s.state) === 'OUT_OF_SERVICE';
+const machines = async (ctx: Ctx, keep: (s: Raw) => boolean): Promise<Option[]> => {
+  const all = rows((await get(`${C}/sterilisers`)).items), list = all.filter(keep).map((s) => ({ value: str(s.sterilizerId), label: join(str(s.name), outNow(s) && say('out of service|hors service', ctx)) }));
+  return some(ctx, list, all.length ? 'Every steriliser is out of service. The theatre manager puts one back on the hospital computer.|Tous les stérilisateurs sont hors service. Le responsable du bloc en remet un en service sur l’ordinateur de l’hôpital.' : NONE_SET_UP.STERILISER);
+};
+const sterilisers = (ctx: Ctx) => machines(ctx, () => true), inService = (ctx: Ctx) => machines(ctx, (s) => !outNow(s));
 const PROGRAMME: Record<string, Bi> = { PREVAC_134: '134 °C, with vacuum|134 °C, avec vide', PREVAC_121: '121 °C, with vacuum|121 °C, avec vide', GRAVITY_121: '121 °C, gravity|121 °C, gravité' };
 const setField = (i: number): WireField => ({ l: `Set ${i}|Boîte ${i}`, ty: 'select', req: i === 1, options: async () => (await sets()).filter((s) => str(s.state) === 'PACKED').map((s) => ({ value: str(s.setId), label: join(str(s.name), str(s.code)) })), ...(i > 1 ? { when: (v: Values) => !!v[i] } : {}) });
 const startCycle: FormWire = {
   note: 'Only packed sets can be loaded.|Seules les boîtes emballées peuvent être chargées.',
   // Fields 2 to 7 are the sets: the next one appears once the one before is chosen.
-  fields: [{ l: 'Steriliser|Stérilisateur', ty: 'select', req: true, options: sterilisers }, { l: 'Programme', ty: 'select', req: true, options: async (ctx) => ((await get(`${C}/cycles`)).programmes as (string | { code: string; en: string; fr: string })[] ?? []).map((p) => (typeof p === 'string' ? { value: p, label: PROGRAMME[p] ? say(PROGRAMME[p], ctx) : words(p) } : { value: p.code, label: by(ctx, p.en, p.fr) })) },
+  fields: [{ l: 'Steriliser|Stérilisateur', ty: 'select', req: true, options: inService }, { l: 'Programme', ty: 'select', req: true, options: async (ctx) => ((await get(`${C}/cycles`)).programmes as (string | { code: string; en: string; fr: string })[] ?? []).map((p) => (typeof p === 'string' ? { value: p, label: PROGRAMME[p] ? say(PROGRAMME[p], ctx) : words(p) } : { value: p.code, label: by(ctx, p.en, p.fr) })) },
     ...[1, 2, 3, 4, 5, 6].map(setField)],
   submit: async ({ values: v, key, ctx }) => {
     await op(ctx, `${C}/cycles`, { sterilizerId: v[0], programmeCode: v[1], setIds: [...new Set([2, 3, 4, 5, 6, 7].map((i) => v[i]).filter(Boolean))] }, key);
@@ -183,7 +201,7 @@ const test: FormWire = {
   },
 };
 const outOfService: FormWire = {
-  fields: [{ l: 'Steriliser|Stérilisateur', ty: 'select', req: true, options: sterilisers }, { l: 'Why|Motif', ty: 'text', req: true }], check: (v) => ((v[1] ?? '').trim().length < 3 ? ['Say why in a few words.|Dites pourquoi en quelques mots.'] : []),
+  fields: [{ l: 'Steriliser|Stérilisateur', ty: 'select', req: true, options: inService }, { l: 'Why|Motif', ty: 'text', req: true }], check: (v) => ((v[1] ?? '').trim().length < 3 ? ['Say why in a few words.|Dites pourquoi en quelques mots.'] : []),
   submit: async ({ values: v, key, ctx }) => { await op(ctx, `${C}/sterilisers/${seg(v[0])}/service`, { inService: false, note: v[1] }, key); return sent('Out of service.|Mis hors service.'); },
 };
 
@@ -216,14 +234,14 @@ const result: FormWire = {
 };
 
 export const THEATRE: ScreenMap = {
-  'w-theatre-list': { list: { load: (ctx) => cases(ctx, OPEN, today), empty: 'No operation is planned today.|Aucune intervention prévue aujourd’hui.' }, rowActions: { 'Open full profile': profile, 'Sign in': checklist } },
+  'w-theatre-list': { list: { load: (ctx) => cases(ctx, OPEN, today), empty: 'No operation is planned today.|Aucune intervention prévue aujourd’hui.' }, rowActions: { 'Open full profile': profile, 'Sign in': { ...checklist, when: inState('BOOKED', 'PRE_OP_VERIFIED') } } },
   'w-sterilisation': { list: { load: cycles, empty: 'No cycle recorded.|Aucun cycle enregistré.' }, rowActions: { 'Record result': { ...result, when: inState('RUNNING', 'CHECK') } } },
   'w-anaesthesia-records': { list: { load: (ctx) => cases(ctx, CHART), empty: 'No operation is open.|Aucune intervention en cours.' }, actions: { 'Add a chart note': chartNote }, rowActions: { 'Open full profile': profile, 'Record observation': observation, 'Recovery score|Score de réveil': recoveryScore } },
   'w-th-booking': { list: { load: (ctx) => cases(ctx), empty: 'No operation is booked.|Aucune intervention programmée.' }, actions: { 'Book a procedure': book, 'Readiness check': checklist, 'Print theatre list': listPaper }, rowActions: { 'Readiness check|Vérifier la préparation': checklist, 'Open full profile|Ouvrir le dossier': profile } },
   'w-th-sets': { list: { load: setRows, empty: 'No instrument set yet.|Aucune boîte pour l’instant.' }, actions: { 'Move a set': move, 'New set': newSet, 'Start a cycle': startCycle, 'Record a test': test, 'Take out of service': outOfService } },
 };
 export const theatreHome: HomeWire = () => lines([
-  { label: 'In theatre now|Au bloc maintenant', screen: 'w-theatre-list', tone: 'info', count: async () => (await listCases({ state: 'IN_PROCEDURE' })).length },
+  { label: 'In theatre now|Au bloc maintenant', screen: 'w-in-theatre-now', tone: 'info', count: async () => (await listCases({ state: 'IN_PROCEDURE' })).length },
   { label: 'Loads to accept|Charges à accepter', screen: 'w-sterilisation', tone: 'warn', count: async () => rows((await get(`${C}/cycles`)).items).filter((c) => c.state === 'CHECK').length },
   { label: 'Sets to clean|Boîtes à nettoyer', screen: 'w-th-sets', tone: 'warn', count: async () => (await sets()).filter((s) => s.state === 'DIRTY').length },
 ]);

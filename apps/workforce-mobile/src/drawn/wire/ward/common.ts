@@ -5,7 +5,7 @@ import { getWardPatients, type WardAdmission } from '../../../ward/api';
 import type { Bi } from '../../spec';
 import { codeOf, int, people, rows, say, sent, str, told, type People, type Raw } from '../doctor/common';
 import type { Ctx, FormWire, Option, Values, WireField } from '../types';
-import { afterSend, hospitalInstant, hospitalToday, join, num, stepKey, typedDate } from '../util';
+import { afterSend, hospitalInstant, hospitalToday, join, num, showDate, showDateTime, showTime, stepKey, typedDate } from '../util';
 
 export const T = 'triage';
 export const YES_NO: Bi[] = ['Yes|Oui', 'No|Non'];
@@ -41,6 +41,10 @@ const REFUSED: Record<string, Bi> = {
   m14_cssd_set_not_packed: 'Only a packed set can be loaded. Refresh the list.|Seule une boîte emballée peut être chargée. Actualisez la liste.',
   m14_cssd_set_expired: 'This set is no longer sterile: its date has passed.|Cette boîte n’est plus stérile : sa date est dépassée.',
   m14_cssd_set_not_sterile: 'This set is not sterile.|Cette boîte n’est pas stérile.',
+  m14_cssd_invalid_set_transition: 'This set has already moved on. Refresh the list.|Cette boîte a déjà changé d’étape. Actualisez la liste.',
+  m14_cssd_invalid_cycle_transition: 'This cycle has already moved on. Refresh the list.|Ce cycle a déjà avancé. Actualisez la liste.',
+  m14_cssd_steriliser_already_out_of_service: 'This steriliser is already out of service.|Ce stérilisateur est déjà hors service.',
+  over_setting: 'This is more minutes than the hospital allows for a pre-alert. Write a shorter time.|Ce délai dépasse ce que l’hôpital autorise pour un préavis. Indiquez un délai plus court.',
   withheld_by_hr: 'Your work is on hold in the staff file. See human resources.|Votre activité est suspendue dans le dossier du personnel. Voyez les ressources humaines.',
 };
 /** Runs a call; a refusal keeps its status and gets plain words. */
@@ -79,6 +83,11 @@ export const pressureProblem = (v: string): Bi[] => {
 };
 /** Today at the typed hour, on the hospital's clock. */
 export const todayAt = (time: string) => hospitalInstant(typedDate(hospitalToday()), time);
+
+const isToday = (iso: string) => showDate(iso, 'en') === typedDate(hospitalToday());
+/** The hour alone only for today: "22:20" of another day would read as this evening. */
+export const hourOrDay = (iso: string, ctx: Ctx) => (isToday(iso) ? showTime(iso, ctx.lang) : showDateTime(iso, ctx.lang));
+export const arrivedAt = (iso: string, ctx: Ctx) => iso && `${say(isToday(iso) ? 'arrived|arrivé à' : 'arrived|arrivé le', ctx)} ${hourOrDay(iso, ctx)}`;
 
 // ---------------------------------------------------------------- readings
 

@@ -17,13 +17,13 @@ const inpatients: NeedsMap[string] = [['bed:read'], {
   ...profile, 'Admit or transfer': ADMIT, 'Theatre list': THEATRE, 'Ward round note': ['encounter.write+note.write+medication:prescribe'], Discharge: ['encounter.write+encounter.discharge.authorize+adt:outcome:propose'],
   'Confirm death': ['encounter.discharge.authorize'], 'Move to another bed': ASSIGN,
 }];
-const nurseInpatients: NeedsMap[string] = [['bed:read'], { ...profile, 'Tell the doctor': TASK, 'Ward round note': NOTE, 'Report a death to the doctor': TASK, 'Move to another bed': ASSIGN }];
+const nurseInpatients: NeedsMap[string] = [['bed:read'], { ...profile, 'Tell the doctor': TASK, 'Give a bed': ASSIGN, 'Ward round note': NOTE, 'Report a death to the doctor': TASK, 'Move to another bed': ASSIGN }];
 
 export const DOCTOR_NEEDS: NeedsMap = {
   'w-patient-queue': [QUEUE, { ...profile, 'Call patient': CALL, 'Start consultation': CALL, 'No answer': CALL, Resume: CALL }],
   consult: [QUEUE, { ...profile, 'Write note and diagnosis': NOTE, 'Order laboratory test': LAB, Prescribe: RX, 'Order imaging': IMAGING, 'Finish consultation': ['encounter.write'], Pause: CALL, Resume: CALL }],
   chart: [VISITS, { ...profile, 'Correct intake answers': ['observation.write'] }],
-  'w-results-inbox': [RESULTS, { ...profile, 'Laboratory report': ['lab:read'], 'Print result': ['lab:read'], 'Mark read and act': ['lab:order', 'lab:critical_ack', 'imaging:request'] }],
+  'w-results-inbox': [RESULTS, { ...profile, 'Laboratory report': ['lab:read'], 'Print result': ['lab:read'], 'Imaging report': ['imaging:read'], 'Mark read and act': ['lab:order', 'lab:critical_ack', 'imaging:request'] }],
   'w-follow-ups': [FOLLOW, { ...profile, 'Book follow-up': PLAN, 'Record follow-up': ['m02:waitlist+note.write'], 'Done, no note': PLAN, 'Move to another day': PLAN }],
   'programmes:w-follow-ups': [EPISODES, { 'Enrol a patient': ['m17:enrol'], 'Record the visit': ['m17:followup'], 'Finish the programme': ['m17:close'], 'Trace a missed patient': CALL }],
   'w-orders-prescriptions': [ORDERS, {
@@ -44,7 +44,7 @@ export const DOCTOR_NEEDS: NeedsMap = {
   'w-mat-newborns': [MOTHERS, { 'Newborn check': BIRTHS, 'Check mother and tags': BIRTHS, 'Open the mother’s profile': RECORD }],
   'w-obs-risk': [MOTHERS, { ...profile, 'Pregnancy risk review': BIRTHS, 'Labour decision': BIRTHS, 'Record visit': BIRTHS }],
   'w-obs-after': [MOTHERS, { ...profile, 'Postnatal review': BIRTHS, 'Family planning': IN_VISIT, 'Postnatal check': BIRTHS }],
-  'w-ped-growth': [IN_VISIT], 'w-ped-sick': [IN_VISIT],
+  'w-ped-growth': [IN_VISIT, { 'Record a vaccine': BIRTHS }], 'w-ped-sick': [IN_VISIT],
   'w-programme-reports': [SURVEY, { 'Submit report': ENTER }],
   'w-vaccination-sessions': [SURVEY, { ...profile, 'Record a malaria vaccine dose': ENTER_PATIENT }],
   'w-prg-malaria': [SURVEY, { ...profile, 'Fever screening and test': ENTER_PATIENT, 'Classify and treat': ENTER_PATIENT, 'Record the outcome': ENTER }],

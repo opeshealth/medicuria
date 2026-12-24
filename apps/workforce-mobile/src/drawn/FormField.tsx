@@ -48,7 +48,7 @@ export function FormField({ f, id, value, onChange, problem, options, find, disa
     <View pointerEvents={disabled ? 'none' : 'auto'} accessibilityElementsHidden={disabled} style={{ gap: 4, opacity: disabled ? 0.6 : 1 }}>
       {f.ty === 'checkbox' && !f.o ? null : (
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-          <Icon name={fieldIconFor(f.l)} size={16} color={palette.clinicalNavy} />
+          <Icon name={fieldIconFor(f.l, f.ty)} size={16} color={palette.clinicalNavy} />
           <AppText nativeID={id} weight="bold" style={{ fontSize: 13, flex: 1 }} color={palette.nightNavy}>{label}</AppText>
         </View>
       )}

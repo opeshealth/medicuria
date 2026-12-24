@@ -28,9 +28,18 @@ test('a service that is down is said in plain words', async () => {
 });
 test('the roll call says when only one department is shown', async () => {
   const { wireOf } = await app('src/drawn/wire/index.ts');
-  hospital({ 'GET hr/hr/staff-figures': [403, {}], 'GET hr/hr/rosters/shifts': { unit: { name: 'Gate' }, items: [] } });
-  const rows = await wireOf('security', 'w-gate-roll').list.load({ desk: 'security', lang: 'en', userId: 'u' });
-  assert.deepEqual(rows.map((r) => r.title), ['Only your own department is shown']);
+  const list = wireOf('security', 'w-gate-roll').list, guard = { desk: 'security', lang: 'en', userId: 'u' }, titles = async () => (await list.load(guard)).map((r) => r.title);
+  const shift = { staffId: 's', staffNumber: 'T-1', displayName: 'Test Person', role: 'Guard', shiftId: 'h', startsAt: '2026-12-24T06:00:00Z', endsAt: '2026-12-24T18:00:00Z', state: 'UPCOMING' };
+  const refused = { 'GET hr/hr/staff-figures': [403, {}], 'GET hr/hr/rosters': [403, {}] };
+  hospital({ ...refused, 'GET hr/hr/rosters/shifts': { unit: { name: 'Gate' }, items: [] } });
+  assert.deepEqual(await titles(), ['Only your own department is shown']);
+  // Said above the names too, and never counted as a person.
+  hospital({ ...refused, 'GET hr/hr/rosters/shifts': { unit: { name: 'Gate' }, items: [shift] } });
+  assert.deepEqual(await titles(), ['Only your own department is shown', 'Test Person']);
+  assert.equal(list.uncounted, true);
+  // One department of two refused.
+  hospital({ 'GET hr/hr/staff-figures': { byDepartment: [{ code: 'A', active: 1 }, { code: 'B', active: 1 }] }, 'GET hr/hr/rosters/shifts': (c) => (c.query.unit === 'A' ? { unit: { name: 'A' }, items: [shift] } : [403, {}]) });
+  assert.deepEqual(await titles(), ['Not every department is shown', 'Test Person']);
 });
 test('a pharmacy technician is not offered the release of a batch, a pharmacist is', async () => {
   const { wireOf } = await app('src/drawn/wire/index.ts'), { setStaffSession } = await app('src/shell/session.ts');

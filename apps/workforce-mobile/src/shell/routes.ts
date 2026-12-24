@@ -10,7 +10,7 @@ const item = (key: string, icon: IconName, href: string, en: string, fr: string,
 
 // Shared items with the permissions their screen's API calls need.
 const QUEUE = item('queue', 'stethoscope', '/(staff)/doctor-queue', 'My queue', 'Ma file', [P.triageRead]);
-const ANTENATAL = item('antenatal', 'heart', '/(staff)/antenatal', 'Antenatal (ANC)', 'Prénatal (CPN)', [P.triageRead], ['doctor', 'obstetrician']);
+const ANTENATAL = item('antenatal', 'heart', '/(staff)/antenatal', 'Antenatal (ANC)', 'Prénatal (CPN)', ['maternity:read', 'maternity:write'], ['doctor', 'obstetrician']);
 const MY_RESULTS = item('my-results', 'records', '/(staff)/my-results', 'My results', 'Mes résultats', [P.labRead, P.imagingRead]);
 const WARDS = item('wards', 'bed', '/(staff)/wards', 'Wards', 'Services', [P.bedRead]);
 const WARD_PATIENTS = item('ward-patients', 'users', '/(staff)/ward-patients', 'Ward patients', 'Patients hospitalisés', [P.bedRead]);
@@ -22,13 +22,13 @@ const BADGE = item('badge-scan', 'qr', '/(staff)/gate-attendance?mode=badge', 'S
 const TRANSFUSION = item('transfusion', 'drop', '/(staff)/transfusion', 'Blood transfusion', 'Transfusion sanguine', [P.bloodRead, P.bloodBedsideVerify, P.bloodMonitor, P.bloodReactionReview]);
 const REFERRALS = item('referrals', 'share', '/(staff)/referrals', 'Referrals', 'Références', [P.referralRead]);
 const CLINIC_DAY = item('clinic-day', 'calendar', '/(staff)/clinic-day', 'Clinic day', 'Journée de consultation', [P.apptRead]);
-const THEATRE = item('theatre', 'clipboard', '/(staff)/theatre', 'Theatre today', 'Bloc opératoire aujourd’hui', [P.theatreRead]);
+const THEATRE = item('theatre', 'scalpel', '/(staff)/theatre', 'Theatre today', 'Bloc opératoire aujourd’hui', [P.theatreRead]);
 const BED_BOARD = item('bed-board', 'bed', '/(staff)/bed-board', 'Bed board', 'Tableau des lits', [P.bedRead]);
 
 const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   doctor: [
     item('ward-round', 'bed', '/(staff)/ward-round', 'Ward round', 'Visite en service', [P.encounterWorklist]),
-    item('periop', 'clipboard', '/(staff)/periop', 'In theatre now', 'Au bloc maintenant', [P.theatreAnaesthesia, P.theatreIntraop]),
+    item('periop', 'scalpel', '/(staff)/periop', 'In theatre now', 'Au bloc maintenant', [P.theatreAnaesthesia, P.theatreIntraop]),
     QUEUE, CLINIC_DAY, MY_RESULTS, REFERRALS, THEATRE, ANTENATAL, WARDS, WARD_PATIENTS, TRANSFUSION,
   ],
   nurse: [
@@ -39,8 +39,8 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
   ],
   ward_nurse: [
     item('manager-approvals', 'tick', '/(staff)/manager-approvals', 'Approvals', 'Approbations', [P.leaveRead, P.rosterRead]),
-    item('diet', 'clipboard', '/(staff)/diet', 'Diet orders', 'Régimes', [P.nutritionWorklistRead]),
-    item('kitchen', 'box', '/(staff)/kitchen', 'Meal delivery', 'Distribution des repas', [P.nutritionDeliveryRead]),
+    item('diet', 'meal', '/(staff)/diet', 'Diet orders', 'Régimes', [P.nutritionWorklistRead]),
+    item('kitchen', 'meal', '/(staff)/kitchen', 'Meal delivery', 'Distribution des repas', [P.nutritionDeliveryRead]),
     item('mar-worklist', 'syringe', '/(staff)/mar-worklist', 'Doses due', 'Doses prévues', [P.medicationRead]),
     WARDS, WARD_PATIENTS, BED_BOARD, TRANSFUSION,
     item('witness-inbox', 'eye', '/(staff)/witness-inbox', 'Awaiting my witness', 'En attente de mon témoignage', [P.medicationWitness]),
@@ -59,7 +59,7 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     item('pharmacy', 'pill', '/(staff)/pharmacy', 'Pharmacy', 'Pharmacie', [P.pharmacyRead]),
     item('pharmacy-stock', 'box', '/(staff)/pharmacy-stock', 'Stock', 'Stock', [P.pharmacyRead, P.storesRead]),
   ],
-  cashier: [CASHIER, item('cashier-refunds', 'refresh', '/(staff)/cashier-refunds', 'Refunds', 'Remboursements', [P.billingRead]), item('cashier-cashup', 'cash', '/(staff)/cashier-cashup', 'Cash-up', 'Arrêté de caisse', [P.billingCashier, P.billingShiftApprove]), item('cashier-claims', 'card', '/(staff)/cashier-claims', 'Claims & shift report', 'Réclamations et rapport', [P.claimsRead])],
+  cashier: [CASHIER, item('cashier-refunds', 'undo', '/(staff)/cashier-refunds', 'Refunds', 'Remboursements', [P.billingRead]), item('cashier-cashup', 'cash', '/(staff)/cashier-cashup', 'Cash-up', 'Arrêté de caisse', [P.billingCashier, P.billingShiftApprove]), item('cashier-claims', 'card', '/(staff)/cashier-claims', 'Claims & shift report', 'Réclamations et rapport', [P.claimsRead])],
   security: [
     GATE, VISITORS, BADGE,
   ],
@@ -69,9 +69,9 @@ const ROLE_ITEMS: Record<StaffRole, MenuItem[]> = {
     item('director', 'dashboard', '/(staff)/director', 'Hospital today', 'L’hôpital aujourd’hui', [P.clinicalStatRead, P.opsStatRead]),
     item('billing-office', 'cash', '/(staff)/billing-office', 'Insurance claims', 'Demandes de remboursement', [P.claimsRead]),
     item('mortuary', 'archive', '/(staff)/mortuary', 'Mortuary', 'Morgue', [P.mortuaryRead]),
-    item('maintenance', 'settings', '/(staff)/maintenance', 'Maintenance', 'Maintenance', [P.maintRead]),
+    item('maintenance', 'wrench', '/(staff)/maintenance', 'Maintenance', 'Maintenance', [P.maintRead]),
     item('stores', 'box', '/(staff)/stores', 'Stores', 'Magasin', [P.storesRead, P.procReceive, P.procApprove, P.storesCount]),
-    item('transport', 'send', '/(staff)/transport', 'Transport', 'Transport', [P.transportRead]),
+    item('transport', 'amb', '/(staff)/transport', 'Transport', 'Transport', [P.transportRead]),
     item('admin', 'dashboard', '/(staff)/admin', 'Overview', 'Vue d’ensemble'),
     item('admin-staff', 'users', '/(staff)/admin-staff', 'Staff records', 'Dossiers du personnel', [P.staffRead]),
     item('admin-sessions', 'lock', '/(staff)/admin-sessions', 'Sessions and access', 'Sessions et accès', [P.accessRead]),
@@ -99,8 +99,8 @@ const COMMON: MenuItem[] = [
   item('shifts', 'calendar', '/(staff)/shifts', 'Shifts', 'Gardes'),
   item('my-leave', 'calendar', '/(staff)/my-leave', 'My leave', 'Mes congés'),
   item('directory', 'users', '/(staff)/directory', 'Staff directory', 'Annuaire du personnel'),
-  item('attendance', 'checkIn', '/(staff)/gate-attendance', 'Gate attendance', 'Pointage'),
-  item('offline', 'refresh', '/(staff)/offline-sync', 'Offline sync', 'Synchro hors ligne'),
+  item('attendance', 'clock', '/(staff)/gate-attendance', 'Gate attendance', 'Pointage'),
+  item('offline', 'swap', '/(staff)/offline-sync', 'Offline sync', 'Synchro hors ligne'),
 ];
 
 const allowed = (role: StaffRole | null, permissions?: readonly string[]) => (i: MenuItem) =>

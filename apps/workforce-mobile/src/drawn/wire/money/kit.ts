@@ -7,6 +7,7 @@ import { mx, seg } from '../../../medicuria/gateway';
 import type { Ctx, Lang, MissingWire, Option, WireField, WireRow } from '../types';
 import { afterSend, hospitalInstant, num, refusalWords, showDate } from '../util';
 import { searchBody } from '../shared/registry';
+import { withUnread } from '../unread';
 
 export type Rec = Record<string, unknown>;
 export const s = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
@@ -252,13 +253,14 @@ export const startOfDay = (typed: string) => hospitalInstant(typed, '00:00');
 
 /** Reads several lists at once. A list this job may not see is left out; when none could be read the last error is shown. */
 export async function readable<T>(reads: Promise<T>[]): Promise<(T | null)[]> {
-  let last: unknown = null, some = false;
+  let last: unknown = null, some = false; const failed: unknown[] = [];
   const out = await Promise.all(reads.map((p) => p.then((v) => { some = true; return v; }, (e: unknown) => {
     if (!(e instanceof ApiError && e.status === 403)) last = e; else last ??= e;
+    failed.push(e);
     return null;
   })));
   if (!some && last) throw last;
-  return out;
+  return withUnread(out, failed, reads.length);
 }
 /** An invoice, receipt or deposit number as it is printed. */
 export const docNo = (prefix: 'INV' | 'RC' | 'DEP', v: unknown) => (!s(v) ? '' : /^[A-Z]+-/.test(s(v)) ? s(v) : `${prefix}-${s(v)}`);

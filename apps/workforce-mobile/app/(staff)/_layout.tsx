@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 
-import { Alert } from 'react-native';
+import { Alert, Text, useWindowDimensions } from 'react-native';
 import { Stack } from 'expo-router';
 import { fonts } from '../../src/theme';
 import { useA11y } from '../../src/a11y/A11yProvider';
@@ -117,6 +117,7 @@ export default function StaffLayout() {
   const { language, palette } = useA11y();
   const fr = language === 'fr';
   const session = useSession();
+  const { width } = useWindowDimensions();
   // Every page, also one opened from a notification, shows the hospital's own time.
   useEffect(() => { if (session.kind === 'staff') void followHospitalZone(); }, [session.kind]);
   // Back after a lost answer: what became of a payment or an order is asked and said before anyone makes it again.
@@ -154,6 +155,8 @@ export default function StaffLayout() {
             headerShadowVisible: false,
             headerTitleStyle: { fontSize: IOS ? 17 : 20, fontFamily: IOS ? fonts.semibold : fonts.medium },
             headerTitleAlign: IOS ? 'center' : 'left',
+            // The bell and the profile keep their place: a long name ends in dots before them.
+            headerTitle: ({ children, tintColor }) => <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ maxWidth: Math.max(80, width - (navigation.canGoBack() ? 230 : 180)), color: tintColor, fontSize: IOS ? 17 : 20, fontFamily: IOS ? fonts.semibold : fonts.medium }}>{children}</Text>,
             headerTintColor: palette.white,
             headerBackVisible: false,
             headerLeft: route.name === 'sign-in' ? undefined : () => <HeaderLeft canGoBack={route.name !== 'desk/index' && navigation.canGoBack()} onBack={navigation.goBack} />,

@@ -5,6 +5,7 @@ import { CODES } from '../../../reception/codes';
 import type { Bi } from '../../spec';
 import type { Ctx, Lang, MissingWire, Needs, Option, Tone, Values, WireField, WireRow } from '../types';
 import { hospitalInstant, isoDate, join, serviceCode, showDate, showSex, typedDate } from '../util';
+import { unreadOf } from '../unread';
 
 export const pick = (ctx: Ctx | Lang, en: string, fr: string) => ((typeof ctx === 'string' ? ctx : ctx.lang) === 'fr' ? fr : en);
 export const missing = (why: Bi): MissingWire => ({ kind: 'missing', why });
@@ -146,5 +147,5 @@ export async function homeLines(reads: Promise<HomeLine[]>[]): Promise<HomeLine[
   if (!ok.length && got.length) throw (got[got.length - 1] as PromiseRejectedResult).reason;
   const broken = got.find((g): g is PromiseRejectedResult => g.status === 'rejected' && statusOf(g.reason) !== 403);
   if (broken && !ok.some((g) => g.value.length)) throw broken.reason;
-  return ok.flatMap((g) => g.value);
+  return [...ok.flatMap((g) => g.value), ...unreadOf(got)];
 }

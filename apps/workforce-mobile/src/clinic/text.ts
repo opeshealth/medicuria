@@ -9,7 +9,6 @@ const en = {
   noRead: 'You do not have permission to read the appointment list.', patient: 'Patient', patientHidden: 'Patient not shown (no grant)',
   time: 'Time', resource: 'Clinic / resource', status: 'Status', openChart: 'Open record', total: 'Appointments', more: 'More appointments exist than are shown (first 100).',
   arrive: 'Mark arrived', fulfil: 'Mark seen', 'no-show': 'Did not attend', confirm: 'Confirm', back: 'Back', done: 'Done.',
-  noShowReason: 'Reason code (optional, capital letters, for example NO_CONTACT)', badCode: 'Use capital letters, digits and _ only.',
   reschedule: 'Move', pickSlot: 'Choose a new time (next 7 days)', noSlots: 'No free time for this clinic in the next 7 days.', loadingSlots: 'Looking for free times…', moveTo: 'Move to', cancelMove: 'Close',
   REQUESTED: 'Requested', CONFIRMED: 'Booked', ARRIVED: 'Arrived', FULFILLED: 'Seen', CANCELLED: 'Cancelled', NO_SHOW: 'Did not attend',
 } as const;
@@ -19,7 +18,6 @@ const fr: Strings = {
   noRead: 'Vous n’avez pas l’autorisation de lire la liste des rendez-vous.', patient: 'Patient', patientHidden: 'Patient non affiché (pas d’autorisation)',
   time: 'Heure', resource: 'Consultation / ressource', status: 'Statut', openChart: 'Ouvrir le dossier', total: 'Rendez-vous', more: 'Il existe plus de rendez-vous qu’affichés (100 premiers).',
   arrive: 'Marquer arrivé', fulfil: 'Marquer vu', 'no-show': 'Absent', confirm: 'Confirmer', back: 'Retour', done: 'Fait.',
-  noShowReason: 'Code du motif (facultatif, majuscules, par exemple NO_CONTACT)', badCode: 'Utilisez seulement des majuscules, des chiffres et _.',
   reschedule: 'Déplacer', pickSlot: 'Choisissez une nouvelle heure (7 prochains jours)', noSlots: 'Aucune heure libre pour cette consultation dans les 7 prochains jours.', loadingSlots: 'Recherche des heures libres…', moveTo: 'Déplacer à', cancelMove: 'Fermer',
   REQUESTED: 'Demandé', CONFIRMED: 'Réservé', ARRIVED: 'Arrivé', FULFILLED: 'Vu', CANCELLED: 'Annulé', NO_SHOW: 'Absent',
 };

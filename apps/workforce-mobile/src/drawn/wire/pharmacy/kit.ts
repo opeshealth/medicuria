@@ -2,6 +2,7 @@
 import { mx, seg } from '../../../medicuria/gateway';
 import type { Ctx, Option, Outcome, WireRow } from '../types';
 import { join, num } from '../util';
+import { formWord, pharmacyWord, unitWord } from '../../../pharmacy/words';
 import { codeWords, explain, n, rawOf, refuse, rowsOf, s, say, type Rec } from '../money/kit';
 
 export { codeWords, n, rawOf, refuse, rowsOf, s, say, seg, type Rec };
@@ -55,7 +56,11 @@ export function medicines(): Promise<Book> {
   read.catch(() => { book = null; });
   return read;
 }
-export const nameOfMedicine = (m: Medicine, ctx: Ctx) => join(ctx.lang === 'fr' ? m.fr : m.en, m.form);
+export const nameOfMedicine = (m: Medicine, ctx: Ctx) => join(ctx.lang === 'fr' ? m.fr : m.en, formWord(m.form, ctx.lang));
+/** The service keeps four decimals (94.0000): people read 94, or 0.5 and 0,5. */
+export const qty = (q: unknown, ctx: Ctx) => { const t = s(q).trim(); if (!/^-?\d+(\.\d+)?$/.test(t)) return t; const v = String(Number(t)); return ctx.lang === 'fr' ? v.replace('.', ',') : v; };
+/** "21 gélule": a quantity with its unit in the reader's language. */
+export const amount = (q: unknown, unit: unknown, ctx: Ctx) => [qty(q, ctx), unitWord(unit, ctx.lang)].filter(Boolean).join(' ');
 export type Namer = (code: unknown) => string;
 /** Batches and prescriptions carry the list's entry or its product code. An unknown code is shown short, never as another medicine. */
 export async function namer(ctx: Ctx): Promise<Namer> {
@@ -66,7 +71,7 @@ const flat = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 /** The one medicine a typed name stands for. Two possible medicines are never guessed between. */
 export async function oneMedicine(ctx: Ctx, typed: string): Promise<Medicine> {
   const words = flat(typed).split(' ').filter(Boolean), { all } = await medicines();
-  const hits = all.filter((m) => { const t = ` ${flat(`${m.en} ${m.fr} ${m.form} ${m.code}`)}`; return words.length > 0 && words.every((w) => t.includes(` ${w}`)); });
+  const hits = all.filter((m) => { const t = ` ${flat(`${m.en} ${m.fr} ${m.form} ${formWord(m.form, 'en')} ${formWord(m.form, 'fr')} ${m.code}`)}`; return words.length > 0 && words.every((w) => t.includes(` ${w}`)); });
   const same = hits.filter((m) => [m.en, m.fr, m.code, nameOfMedicine(m, ctx)].some((x) => flat(x) === flat(typed))), pick = same.length === 1 ? same : hits;
   if (pick.length === 1) return pick[0];
   if (!pick.length) return refuse(ctx, `"${typed.trim()}" is not on the hospital’s medicine list.`, `« ${typed.trim()} » n’est pas sur la liste des médicaments de l’hôpital.`);
@@ -95,16 +100,23 @@ export function quantity(ctx: Ctx, typed: string, zero = false): string {
   const v = num(typed);
   return v === null || v < 0 || (!zero && v === 0) || !/^\d{1,14}(\.\d{1,4})?$/.test(String(v)) ? refuse(ctx, 'Check the quantity.', 'Vérifiez la quantité.') : String(v);
 }
-const PLACES: Record<string, string> = { MAIN_SHELVES: 'Main shelves|Rayons principaux', FRIDGE: 'Fridge|Réfrigérateur' };
+const PLACES: Record<string, string> = { MAIN_SHELVES: 'Main shelves|Rayons principaux', FRIDGE: 'Fridge|Réfrigérateur', QUARANTINE: 'Quarantine|Quarantaine' };
+/** Where a medicine that may be given is kept. */
+const SHELVES = ['MAIN_SHELVES', 'FRIDGE'];
 export const placeName = (code: unknown, ctx: Ctx) => (PLACES[s(code)] ?? `${codeWords(code)}|${codeWords(code)}`).split('|')[ctx.lang === 'fr' ? 1 : 0];
 export async function placeOptions(ctx: Ctx): Promise<Option[]> {
   const used = (await read('stock')).map((b) => s(b.locationCode)).filter(Boolean);
-  return [...new Set([...Object.keys(PLACES), ...used])].map((c) => ({ value: c, label: placeName(c, ctx) }));
+  return [...new Set([...SHELVES, ...used])].map((c) => ({ value: c, label: placeName(c, ctx) }));
+}
+/** The only places an expired, recalled or quarantined batch may go to: the hospital's setting, or the pharmacy's own default. */
+export async function quarantineOptions(ctx: Ctx): Promise<Option[]> {
+  const cfg = (await read('config/DISPENSING')).find((c) => c.status === 'ACTIVE' && c.configKey === 'QUARANTINE_PLACES'), codes = (cfg?.body as Rec | undefined)?.codes as string[] | undefined;
+  return (codes?.length ? codes : ['QUARANTINE']).map((c) => ({ value: c, label: placeName(c, ctx) }));
 }
 /** The hospital's own reasons for one kind of movement. */
-export const reasonOptions = (kind: 'RECEIPT' | 'RETURN' | 'ADJUST_IN' | 'ADJUST_OUT') => async (): Promise<Option[]> => {
+export const reasonOptions = (kind: 'RECEIPT' | 'RETURN' | 'ADJUST_IN' | 'ADJUST_OUT') => async (ctx: Ctx): Promise<Option[]> => {
   const cfg = (await read('config/MOVEMENT_REASONS')).find((c) => c.status === 'ACTIVE' && c.configKey === kind);
-  return (((cfg?.body as Rec | undefined)?.codes ?? []) as string[]).map((c) => ({ value: c, label: codeWords(c) }));
+  return (((cfg?.body as Rec | undefined)?.codes ?? []) as string[]).map((c) => ({ value: c, label: pharmacyWord(c, ctx.lang) }));
 };
 export const lotKey = (b: Rec) => `${s(b.batchId)}/${s(b.locationCode)}`;
 export const lotOf = (v: string) => ({ batchId: v.slice(0, v.indexOf('/')), locationCode: v.slice(v.indexOf('/') + 1) });

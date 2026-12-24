@@ -2,6 +2,7 @@
 import { ApiError } from '../../../api/client';
 import { takeCharge } from '../../../consult/charge';
 import { consultScope } from '../../../consult/orders';
+import { criticalValue, type CriticalResult } from '../../../consult/results';
 import { mx, seg } from '../../../medicuria/gateway';
 import { VITAL_CODES, type Reading } from '../../../vitalsFix/api';
 import type { Bi } from '../../spec';
@@ -22,6 +23,7 @@ export async function queueRows(entries: Raw[], ctx: Ctx): Promise<WireRow[]> {
   return entries.map((r) => ({
     id: str(r.entryId), title: who(r.patientId).name,
     sub: join(r.queueNumber ? `${ctx.lang === 'fr' ? 'N°' : 'No.'} ${str(r.queueNumber)}` : '', by(ctx, r.pointNameEn, r.pointNameFr), ageOf(r, ctx), r.administrativeSex ? showSex(str(r.administrativeSex), ctx.lang) : ''),
+    urgent: (r.emergency === true || int(r.priorityRank) === 1) && str(r.state) !== 'IN_CONSULTATION',
     status: r.emergency === true && str(r.state) !== 'IN_CONSULTATION' ? { label: 'Emergency|Urgence', tone: 'bad' } : paused(r) ? { label: 'Paused|En pause', tone: 'plain' } : status(QUEUE, r.state),
     facts: [
       ['Record number|Numéro de dossier', str(r.recordNumber)], ['Reason for visit|Motif de la visite', str(r.reasonForVisit)],
@@ -86,6 +88,8 @@ async function parts<T>(calls: Promise<T[]>[]): Promise<T[][]> {
   for (const x of r) if (x.status === 'rejected' && !(x.reason instanceof ApiError && [403, 404, 503].includes(x.reason.status))) throw x.reason;
   return r.map((x) => (x.status === 'fulfilled' ? x.value : []));
 }
+/** A critical value is said with how critical it is, and whether the laboratory has validated or corrected it since. */
+const valueOf = (r: Raw) => str(r.shown) || (r.value ? `${str(r.value)} ${str(r.unit)}`.trim() : '');
 async function results(ctx: Ctx): Promise<WireRow[]> {
   const [critical, imaging, labs, seen] = await parts<Raw>([
     openCritical(), imagingToRead(), orderSearch('lab', LOOK_BACK),
@@ -94,28 +98,41 @@ async function results(ctx: Ctx): Promise<WireRow[]> {
   const read = new Set(seen.filter((x) => str(x.source) === 'LAB').map((x) => str(x.sourceId).toLowerCase()));
   const urgent = new Set(critical.map((x) => str(x.orderId).toLowerCase()));
   const all: ResultRaw[] = [
-    ...critical.map((r): ResultRaw => ({ ...r, source: 'LAB_CRITICAL', sourceId: str(r.orderId), patientId: str(r.patientId), name: words(r.analyteCode) || words(r.testCode), critical: true, at: r.createdAt })),
+    ...critical.map((r): ResultRaw => ({ ...r, source: 'LAB_CRITICAL', sourceId: str(r.orderId), patientId: str(r.patientId), name: words(r.analyteCode) || words(r.testCode), critical: true, at: r.createdAt, shown: criticalValue(r as unknown as CriticalResult, ctx.lang) })),
     ...imaging.map((r): ResultRaw => ({ ...r, source: 'IMAGING', sourceId: str(r.requestId), patientId: str(r.patientId), name: str(r.procedureDisplay), critical: r.criticalFinding === true, at: r.verifiedAt })),
     ...labs.filter((r) => str(r.status) === 'VERIFIED' && str(r.orderedBy).toLowerCase() === ctx.userId.toLowerCase() && !read.has(str(r.orderId).toLowerCase()) && !urgent.has(str(r.orderId).toLowerCase()))
       .map((r): ResultRaw => ({ ...r, source: 'LAB', sourceId: str(r.orderId), patientId: str(r.patientId), name: str(r.display) || words(r.code), critical: false, at: r.orderedAt })),
   ];
   const who = await people(all.map((r) => r.patientId), ctx);
   return all.map((r) => ({
-    id: `${r.source}-${str(r.notificationId) || str(r.versionId) || r.sourceId}`, title: who(r.patientId).name, sub: join(r.name, r.value ? `${str(r.value)} ${str(r.unit)}` : '', who(r.patientId).line),
+    id: `${r.source}-${str(r.notificationId) || str(r.versionId) || r.sourceId}`, title: who(r.patientId).name, sub: join(r.name, valueOf(r), who(r.patientId).line),
     status: r.critical ? { label: 'Critical|Critique', tone: 'bad' } : { label: 'To read|À lire', tone: 'warn' },
-    facts: [['Result|Résultat', r.name], ['Value|Valeur', r.value ? `${str(r.value)} ${str(r.unit)}` : ''], [r.source === 'LAB' ? 'Ordered|Demandé le' : 'Ready|Prêt le', showDateTime(str(r.at), ctx.lang)]],
+    facts: [['Result|Résultat', r.name], ['Value|Valeur', valueOf(r)], [r.source === 'LAB' ? 'Ordered|Demandé le' : 'Ready|Prêt le', showDateTime(str(r.at), ctx.lang)]],
     tags: [r.source === 'IMAGING' ? 'Imaging' : 'Laboratory', ...(r.critical ? ['Critical'] : [])], raw: r,
   }));
 }
+/** Normal limits: "1 – 4", or "≤ 4" and "≥ 1" when there is only one. */
+const limits = (low: unknown, high: unknown) => { const a = str(low), b = str(high); return a && b ? `${a} – ${b}` : b ? `≤ ${b}` : a ? `≥ ${a}` : ''; };
 export const labLines = async (orderId: string) => rows((await mx.get<{ results?: Raw[] }>('clinical', `clinical/lab/orders/${seg(orderId)}/results`)).results).filter((x) => ['VERIFIED', 'AMENDED'].includes(str(x.status)));
 const labReport = doc(async (ctx, row) => {
   const r = rawOf(row) as ResultRaw, [found, who] = await Promise.all([labLines(r.sourceId), people([r.patientId], ctx)]);
   if (!found.length) refuse(ctx, 'The laboratory has not released any result for this order yet.|Le laboratoire n’a encore validé aucun résultat pour cette demande.');
   return {
     facts: [['Patient|Patient', who(r.patientId).name], ['Age and sex|Âge et sexe', who(r.patientId).line], ['Validated|Validé le', showDateTime(str(found[0].verifiedAt), ctx.lang)]],
-    lines: found.map((x) => [words(x.analyteCode) || words(x.testCode), str(x.valueNumeric) || str(x.valueText), str(x.unit), join(str(x.referenceLower), str(x.referenceUpper)).replace(' · ', ' – ')]),
+    lines: found.map((x) => [words(x.analyteCode) || words(x.testCode), str(x.valueNumeric) || str(x.valueText), str(x.unit), limits(x.referenceLower, x.referenceUpper)]),
   };
 });
+/** The report itself, read before it is marked as read: the version the inbox names. */
+const imagingReport = { ...doc(async (ctx, row) => {
+  const r = rawOf(row) as ResultRaw, [found, who] = await Promise.all([mx.get<{ reports?: Raw[] }>('clinical', `imaging/requests/${seg(r.sourceId)}`), people([r.patientId], ctx)]);
+  const x = rows(found.reports).find((v) => str(v.versionId) === str(r.versionId)) ?? refuse(ctx, 'This report has been replaced. Go back to the list and refresh.|Ce compte rendu a été remplacé. Revenez à la liste et actualisez.');
+  return {
+    facts: [['Patient|Patient', who(r.patientId).name], ['Age and sex|Âge et sexe', who(r.patientId).line], ['Examination|Examen', r.name], ['Validated|Validé le', showDateTime(str(x.verifiedAt), ctx.lang)]],
+    text: ([['Findings|Constatations', x.findings], ['Conclusion|Conclusion', x.impression], ['Compared with|Comparé avec', x.comparison]] as [Bi, unknown][]).filter(([, v]) => str(v).trim()).map(([l, v]) => `${say(l, ctx)}: ${str(v)}`),
+  };
+}), when: (row: WireRow) => rawOf(row).source === 'IMAGING' };
+/** An alert addressed to another doctor would only be refused. */
+const mayAnswer = (row: WireRow) => rawOf(row).canAcknowledge !== false;
 const isCritical = (row: WireRow | null) => rawOf(row).critical === true;
 async function reviewActions(ctx: Ctx) {
   const r = await mx.get<{ reviewActions?: Raw[] }>('clinical', 'clinical/orders/desk-settings');
@@ -344,7 +361,7 @@ export const CLINIC: ScreenMap = {
   },
   consult: {
     list: {
-      empty: 'You have no patient in consultation. Call the next one from “Patients in line”.|Vous n’avez pas de patient en consultation. Appelez le suivant depuis « Patients en file ».',
+      empty: 'You have no patient in consultation. Call the next one from the waiting line.|Vous n’avez pas de patient en consultation. Appelez le suivant depuis la file d’attente.',
       load: async (ctx) => queueRows(await queue({ scope: 'mine-in-consultation' }), ctx),
     },
     rowActions: { 'Write note and diagnosis': goTo(), 'Order laboratory test': goTo('lab'), Prescribe: goTo('rx'), 'Order imaging|Demander une imagerie': goTo('img'), 'Finish consultation': goTo(), 'Pause|Mettre en pause': pause, 'Resume|Reprendre': resume, 'Open full profile|Ouvrir le dossier complet': profile },
@@ -355,7 +372,7 @@ export const CLINIC: ScreenMap = {
   },
   'w-results-inbox': {
     list: { load: results, empty: 'No result is waiting for you.|Aucun résultat ne vous attend.' },
-    rowActions: { 'Laboratory report': { ...labReport, when: (row) => rawOf(row).source !== 'IMAGING' }, 'Print result': { ...labReport, when: (row) => rawOf(row).source !== 'IMAGING' }, 'Mark read and act': markRead, 'Open full profile|Ouvrir le dossier complet': profile },
+    rowActions: { 'Laboratory report': { ...labReport, when: (row) => rawOf(row).source !== 'IMAGING' }, 'Print result': { ...labReport, when: (row) => rawOf(row).source !== 'IMAGING' }, 'Imaging report|Compte rendu d’imagerie': imagingReport, 'Mark read and act': { ...markRead, when: mayAnswer }, 'Open full profile|Ouvrir le dossier complet': profile },
   },
   'w-follow-ups': followScreen,
   'programmes:w-follow-ups': enrolled,

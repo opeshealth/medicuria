@@ -6,6 +6,7 @@ import type { Ctx, DocWire, FormWire, ScreenWire, Tone, WireField, WireRow } fro
 import { afterSend, hospitalInstant, hospitalToday, join, showDate, showDateTime, showTime, stepKey, typedDate } from '../util';
 import { addDays, missing, once, optional, pick, refuse, RIGHT, statusOf, words } from './common';
 import { HARM, harmCode } from './points';
+import { unreadIn, withUnread } from '../unread';
 
 const V = 'hr/visitors';
 export type Pass = { id: string; code: string; visitorName: string; phone: string | null; patientRef: string | null; wardLabel: string | null; validUntil: string; status: string; gateStatus?: string; checkedInAt: string | null; checkedOutAt: string | null };
@@ -20,8 +21,9 @@ const pass = (r: WireRow | null) => r!.raw as Pass;
 const late = (p: Pass) => p.status === 'CHECKED_IN' && Date.parse(p.validUntil) < Date.now();
 /** Passes still valid, and everyone inside: the passes list leaves out a visitor whose time is over, who must still be seen and signed out. */
 export const openPasses = async () => {
-  const [open, inside] = await Promise.all([mx.get<{ items: Pass[] }>('hr', `${V}/passes`), optional(mx.get<{ items: Pass[] }>('hr', `${V}/on-site`), { items: [] })]);
-  return [...new Map([...open.items, ...inside.items].map((p) => [p.id, p])).values()];
+  const [open, inside] = await Promise.all([mx.get<{ items: Pass[] }>('hr', `${V}/passes`), mx.get<{ items: Pass[] }>('hr', `${V}/on-site`).catch((e: unknown) => ({ items: [] as Pass[], failed: e }))]), failed = 'failed' in inside ? [inside.failed] : [];
+  if (failed.length && ![403, 404, 503].includes(statusOf(failed[0]) ?? 0)) throw failed[0];
+  return withUnread([...new Map([...open.items, ...inside.items].map((p) => [p.id, p])).values()], failed, 2);
 };
 /** Why the gate refused a pass (blocked, out of date, already inside); undefined for any other failure. */
 export function passRefusal(e: unknown): Bi | undefined {
@@ -74,10 +76,10 @@ const passDoc: DocWire = {
   kind: 'doc',
   load: async (ctx, row) => { const p = pass(row); return { number: p.code, facts: [['Name|Nom', p.visitorName], ['Visiting|Visite à', visiting(p)], ['Date|Date', showDate(p.checkedInAt ?? new Date().toISOString(), ctx.lang)], ['Valid until|Valable jusqu’à', showDateTime(p.validUntil, ctx.lang)]] }; },
 };
-export const visitors: ScreenWire = {
+const visitorsPage = (signInForm: FormWire): ScreenWire => ({
   needs: RIGHT.visitors,
   list: { load: async (ctx) => (await openPasses()).sort((a, b) => Number(late(b)) - Number(late(a)) || Number(b.status === 'CHECKED_IN') - Number(a.status === 'CHECKED_IN')).map((p) => visitorRow(p, ctx)), empty: 'No visitor inside or expected.|Aucun visiteur présent ou attendu.' },
-  actions: { 'Sign a visitor in': signIn },
+  actions: { 'Sign a visitor in': signInForm },
   rowActions: {
     'Visitor pass': passDoc,
     'Let in|Faire entrer': { needs: RIGHT.gate, title: 'Let in|Faire entrer', submitLabel: 'Let in|Faire entrer', fields: [], when: (r) => pass(r).status === 'ISSUED', async submit({ row, key, ctx }) { await step(ctx, pass(row), 'check-in', key); return { kind: 'sent', message: 'Visitor is in.|Visiteur entré.' }; } },
@@ -88,7 +90,12 @@ export const visitors: ScreenWire = {
       async submit({ row, key, ctx }) { await step(ctx, pass(row), 'check-out', key); return { kind: 'sent', message: 'Visitor signed out.|Sortie du visiteur enregistrée.' }; },
     },
   },
-};
+});
+export const visitors = visitorsPage(signIn);
+/** At the gate the drawing also asks whether the identity card was seen. */
+export const gateVisitors = visitorsPage({ ...signIn, fields: [...signIn.fields!, {
+  l: 'Identity card seen|Pièce d’identité vue', ty: 'select', req: true, o: ['Yes|Oui', 'No|Non'], hint: 'Look before you answer. The hospital’s system does not keep the answer.|Regardez avant de répondre. Le système de l’hôpital ne garde pas la réponse.',
+}] });
 export const visitorCheck: ScreenWire = {
   needs: RIGHT.gate,
   noList: 'Visitors inside and expected are in Visitors.|Les visiteurs présents et attendus sont dans Visiteurs.',
@@ -116,19 +123,30 @@ const DUTY: Record<string, { label: Bi; tone: Tone; tag?: string }> = {
   CLOCKED_IN: { label: 'In|Présent', tone: 'ok', tag: 'In' }, UPCOMING: { label: 'Expected|Attendu', tone: 'info', tag: 'Expected' }, DUE: { label: 'Absent, shift has started|Absent, le service a commencé', tone: 'bad', tag: 'Absent' },
   ON_LEAVE: { label: 'On leave|En congé', tone: 'plain' }, FINISHED: { label: 'Shift ended|Service terminé', tone: 'plain' },
 };
+/** The departments with a published timetable for today; null when this job may not read every timetable. The guard may, but not the staff figures. */
+async function rosterUnits(date: string): Promise<string[] | null> {
+  const got = await optional(mx.get<{ items?: { departmentCode: string; periodStart: string; periodEnd: string }[] }>('hr', 'hr/rosters', { status: 'PUBLISHED', size: 100 }), null);
+  return got && [...new Set((got.items ?? []).filter((r) => r.periodStart <= date && r.periodEnd >= date).map((r) => r.departmentCode))];
+}
 /** Today's published timetable against the clock-ins: every department for those who may read them (at most 20), else the person's own. */
 async function rollCall(ctx: Ctx): Promise<WireRow[]> {
   const date = hospitalToday(), unit = (code?: string) => mx.get<{ unit: { name: string }; items: Shift[] }>('hr', 'hr/rosters/shifts', { date, unit: code });
-  const figures = await optional(mx.get<{ byDepartment?: { code: string; active: number }[] }>('hr', 'hr/staff-figures'), {}), codes = (figures.byDepartment ?? []).filter((d) => d.active > 0).slice(0, 20).map((d) => d.code);
-  const some = await Promise.all(codes.map((c) => optional(unit(c), null))), units = some.filter((x): x is NonNullable<typeof x> => x !== null);
+  const figures = await optional(mx.get<{ byDepartment?: { code: string; active: number }[] }>('hr', 'hr/staff-figures'), {}), staffed = (figures.byDepartment ?? []).filter((d) => d.active > 0).map((d) => d.code);
+  const planned = staffed.length ? null : await rosterUnits(date), codes = planned ?? staffed;
+  if (planned && !planned.length) return [];
+  const some = await Promise.all(codes.slice(0, 20).map((c) => optional(unit(c), null))), units = some.filter((x): x is NonNullable<typeof x> => x !== null);
   const all = units.length ? units : [await unit()], list = all.flatMap((u) => u.items.map((s): WireRow => ({
     id: s.shiftId + s.staffId, title: s.displayName, sub: join(u.unit.name, s.role, `${showTime(s.startsAt, ctx.lang)} – ${showTime(s.endsAt, ctx.lang)}`), status: DUTY[s.state] && { label: DUTY[s.state].label, tone: DUTY[s.state].tone }, tags: DUTY[s.state]?.tag ? [DUTY[s.state].tag!] : [],
     facts: [['Staff ID|Identifiant', s.staffNumber], ['Department|Service', u.unit.name], ['Job|Fonction', s.role], ['Shift|Horaire', `${showTime(s.startsAt, ctx.lang)} – ${showTime(s.endsAt, ctx.lang)}`]], raw: s,
   })));
-  // Someone who may not read every department must not take their own empty one for an empty hospital.
-  return list.length || units.length ? list : [{ id: 'own-unit-only', title: ctx.lang === 'fr' ? 'Seul votre service est visible ici' : 'Only your own department is shown', sub: ctx.lang === 'fr' ? 'Aucun service au planning publié du jour.' : 'It has no shift on today’s published timetable.', raw: {} }];
+  // A department that could not be read is said, so that nobody takes the names below for the whole hospital.
+  const [title, sub] = !units.length ? [pick(ctx, 'Only your own department is shown', 'Seul votre service est visible ici'), pick(ctx, 'Your job may not read the timetable of the others.', 'Votre fonction ne permet pas de lire le planning des autres.')]
+    : [pick(ctx, 'Not every department is shown', 'Tous les services ne sont pas affichés'), pick(ctx, `${units.length} of ${codes.length} departments could be read.`, `${units.length} services sur ${codes.length} ont pu être lus.`)];
+  return units.length && units.length === codes.length ? list : [{ id: 'not-all-departments', title, sub, notice: true }, ...list];
 }
-export const roll: ScreenWire = { needs: ['m24:roster_read', 'staff:self_profile'], list: { load: rollCall, empty: 'No shift on today’s published timetable.|Aucun service au planning publié du jour.' } };
+export const roll: ScreenWire = { needs: ['m24:roster_read', 'staff:self_profile'], list: { load: rollCall, empty: 'No shift on today’s published timetable in the departments you may see.|Aucun service au planning publié du jour dans les services que vous pouvez voir.' } };
+/** At the gate the notice above may be the first line: no number beside the page's name, which would count it as a person. */
+export const gateRoll: ScreenWire = { ...roll, list: { ...roll.list!, uncounted: true } };
 /** Someone without a badge: the times go to human resources as a hand-written entry (source MANUAL), which they review like any other. */
 const byHand: FormWire = {
   needs: ['m24:attendance_capture+staff:self_profile'],
@@ -202,7 +220,7 @@ export const rounds: ScreenWire = {
 };
 export const gateHome = async () => {
   const open = await openPasses();
-  return [{ label: 'Visitors inside past their time|Visiteurs dont l’heure est dépassée' as Bi, count: open.filter(late).length, screen: 'w-visitors', tone: 'bad' as Tone },
+  return [...[{ label: 'Visitors inside past their time|Visiteurs dont l’heure est dépassée' as Bi, count: open.filter(late).length, screen: 'w-visitors', tone: 'bad' as Tone },
     { label: 'Visitors inside|Visiteurs à l’intérieur' as Bi, count: open.filter((p) => p.status === 'CHECKED_IN' && !late(p)).length, screen: 'w-visitors', tone: 'info' as Tone },
-    { label: 'Visitors expected|Visiteurs attendus' as Bi, count: open.filter((p) => p.status === 'ISSUED').length, screen: 'w-visitors', tone: 'plain' as Tone }].filter((x) => x.count > 0);
+    { label: 'Visitors expected|Visiteurs attendus' as Bi, count: open.filter((p) => p.status === 'ISSUED').length, screen: 'w-visitors', tone: 'plain' as Tone }].filter((x) => x.count > 0), ...unreadIn(open)];
 };

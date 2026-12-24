@@ -12,11 +12,13 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { useSession } from '../../src/shell/session';
 import { minTarget, space, type, colors } from '../../src/theme';
 import { P, usePermissions } from '../../src/medicuria/permissions';
-import { hhmm, Pill } from '../../src/g6/ui';
+import { Pill } from '../../src/g6/ui';
 import { Icon, T, useConsole, useStatusText } from '../../src/g8/console';
 import { worklist, type ImagingRequestRow, type ResultRow, type VerificationRow, type Worklist, type WorklistRow } from '../../src/imaging/api';
 import { imagingError, useImagingT } from '../../src/imaging/i18n';
-import { payment, words } from '../../src/drawn/wire/lab/common';
+import { modalityName } from '../../src/imaging/words';
+import { showDateTime } from '../../src/drawn/wire/util';
+import { patientNames, payment, words, type People } from '../../src/drawn/wire/lab/common';
 
 type TabId = Worklist | 'report';
 const TABS: { id: TabId; source: Worklist; needs: string }[] = [
@@ -46,6 +48,7 @@ export default function ImagingBoard() {
   const [tab, setTab] = useState<TabId | null>(null);
   const active = tab && tabs.some((x) => x.id === tab) ? tab : tabs[0]?.id ?? null;
   const [lists, setLists] = useState<Partial<Record<Worklist, WorklistRow[]>>>({});
+  const [names, setNames] = useState<People | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [q, setQ] = useState('');
   const title = role === 'sonographer' ? t.titleEcho : t.title;
@@ -59,7 +62,10 @@ export default function ImagingBoard() {
     }));
     setLists((prev) => ({ ...prev, ...next }));
     setErrors(errs);
-  }, [tabs, t]);
+    // Whose examination it is: names are read after the lists, which are never held back for them.
+    const who = await patientNames(Object.values(next).flat().map((r) => r?.patientId), language === 'fr' ? 'fr' : 'en');
+    setNames(() => who);
+  }, [tabs, t, language]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); const i = setInterval(load, 30_000); return () => clearInterval(i); }, [load]);
 
@@ -71,7 +77,9 @@ export default function ImagingBoard() {
     return rows;
   };
   const term = q.trim().toLowerCase();
-  const match = (r: WorklistRow) => !term || [r.accessionNumber, r.procedureDisplay, (r as ImagingRequestRow).modalityCode, (r as ImagingRequestRow).indication]
+  const lang = language === 'fr' ? 'fr' as const : 'en' as const;
+  const modality = (r: WorklistRow) => { const m = (r as ImagingRequestRow).modalityCode; return m ? modalityName(m, lang) : ''; };
+  const match = (r: WorklistRow) => !term || [names?.(r.patientId), r.accessionNumber, r.procedureDisplay, modality(r), (r as ImagingRequestRow).indication]
     .some((x) => (x ?? '').toLowerCase().includes(term));
   const current = active ? (rowsFor(active) ?? []).filter(match) : [];
 
@@ -80,10 +88,10 @@ export default function ImagingBoard() {
   const renderRow = (r: WorklistRow) => {
     let state: string; let color: string = st.info; const pills: React.ReactNode[] = [];
     if (isVerification(r)) {
-      state = `${t.version} ${r.versionNo}${r.kind === 'AMENDMENT' ? ` · ${t.amendment}` : ''} · ${t.submitted} ${hhmm(r.submittedAt)}`; color = st.warning;
+      state = `${t.version} ${r.versionNo}${r.kind === 'AMENDMENT' ? ` · ${t.amendment}` : ''} · ${t.submitted} ${showDateTime(r.submittedAt, lang)}`; color = st.warning;
       if (r.criticalFinding) pills.push(<Pill key="c" label={t.critical} fg={palette.danger} bg={palette.dangerBg} />);
     } else if (isResult(r)) {
-      state = `${t.verifiedAt} ${hhmm(r.verifiedAt)}`; color = st.success;
+      state = `${t.verifiedAt} ${showDateTime(r.verifiedAt, lang)}`; color = st.success;
       if (r.criticalFinding) pills.push(<Pill key="c" label={t.critical} fg={palette.danger} bg={palette.dangerBg} />);
     } else {
       const x = r as ImagingRequestRow;
@@ -92,7 +100,7 @@ export default function ImagingBoard() {
       if (x.priority && x.priority !== 'ROUTINE') pills.push(<Pill key="p" label={t.priorities[x.priority] ?? words(x.priority)} fg={palette.danger} bg={palette.dangerBg} />);
       if (x.contrastRequired) pills.push(<Pill key="k" label={t.contrast} fg={palette.danger} bg={palette.dangerBg} />);
     }
-    const sub = [r.accessionNumber, (r as ImagingRequestRow).modalityCode, hhmm((r as ImagingRequestRow).createdAt ?? null)].filter(Boolean).join(' · ');
+    const sub = [names?.(r.patientId), r.accessionNumber, modality(r), showDateTime((r as ImagingRequestRow).createdAt ?? null, lang)].filter(Boolean).join(' · ');
     const key = isVerification(r) || isResult(r) ? r.versionId : r.requestId;
     const x = r as ImagingRequestRow;
     const pays = x.arrivedAt || x.cancelledAt ? '' : payment(x as unknown as Record<string, unknown>, language);
@@ -101,9 +109,10 @@ export default function ImagingBoard() {
       <ListRow key={key} onPress={() => open(r.requestId)} accessibilityLabel={`${r.procedureDisplay ?? ''}, ${sub}, ${state}${pays ? `, ${pays}` : ''}`}
         title={r.procedureDisplay ?? '—'}
         values={[
+          ...(names ? [{ label: t.patient, value: names(r.patientId) }] : []),
           ...(r.accessionNumber ? [{ label: t.accession, value: r.accessionNumber }] : []),
-          ...(x.modalityCode ? [{ label: t.modality, value: x.modalityCode }] : []),
-          ...(x.createdAt ? [{ label: t.requested, value: hhmm(x.createdAt) }] : []),
+          ...(x.modalityCode ? [{ label: t.modality, value: modality(r) }] : []),
+          ...(x.createdAt ? [{ label: t.requested, value: showDateTime(x.createdAt, lang) }] : []),
           { label: t.state, value: state, tone },
           ...(pays ? [{ label: t.payment, value: pays, tone: x.paymentHolds ? 'warning' as const : 'normal' as const }] : []),
         ]}>

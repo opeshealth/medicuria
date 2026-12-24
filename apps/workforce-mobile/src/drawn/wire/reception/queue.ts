@@ -278,8 +278,9 @@ export const sendAgain: FormWire & { when: (r: WireRow) => boolean } = {
 export const ticketDoc: DocWire = {
   needs: RIGHT.arrivals, kind: 'doc',
   load: async (ctx, row) => {
-    const a = live(row).arrival;
-    return { number: ticketNo(a.queueNumber), facts: [['Name|Nom', row!.title], ['Service|Service', pick(ctx, a.pointNameEn, a.pointNameFr)], ['Date|Date', showDate(a.recordedAt, ctx.lang)], ['Arrived|Arrivée', showTime(a.recordedAt, ctx.lang)]] };
+    const a = live(row).arrival, no = ticketNo(a.queueNumber);
+    // On the waiting-room list the title is the ticket itself: the paper then carries no name.
+    return { number: no, facts: [['Name|Nom', row!.title === no ? null : row!.title], ['Service|Service', pick(ctx, a.pointNameEn, a.pointNameFr)], ['Date|Date', showDate(a.recordedAt, ctx.lang)], ['Arrived|Arrivée', showTime(a.recordedAt, ctx.lang)]] };
   },
 };
 export const cardDoc: DocWire = { needs: RIGHT.card, kind: 'doc', load: (ctx, row) => patientCard(ctx, live(row).patientId) };

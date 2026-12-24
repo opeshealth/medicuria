@@ -6,7 +6,7 @@ import { useA11y } from '../a11y/A11yProvider';
 import { useCloseOnLock } from '../shell/locked';
 import { minTarget, space } from '../theme';
 import type { IconName } from '../components/Icon';
-import { flagOf } from './icons';
+import { rowTone } from './icons';
 import { FLAG } from './look';
 import { tr } from './spec';
 import { errorWords } from './useLoad';
@@ -31,10 +31,8 @@ export function Pill({ label, tone = 'plain', large }: { label: string; tone?: T
 export function RecordRow({ row, selected, go, icon, onPress }: { row: WireRow; selected?: boolean; go?: string; icon?: IconName; onPress: () => void }) {
   const { palette, language, highContrast } = useA11y();
   const status = row.status ? tr(row.status.label, language) : '';
-  // Coloured by its words, as drawn; a state the service marks as a danger is red whatever its words.
-  const tone = row.status?.tone === 'bad' ? 'bad' : flagOf([row.title, row.sub, status].filter(Boolean).join(' '));
+  const tone = rowTone(row);
   const [tint, line] = tone === 'bad' ? [FLAG.bad, palette.danger] : tone === 'warn' ? [FLAG.warn, palette.warning] : [palette.white, palette.silverMist];
-  const said = row.sub ? flagOf(row.sub) : null;
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selected }} accessibilityLabel={[row.title, row.sub, status, go].filter(Boolean).join(', ')} onPress={onPress}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 14, paddingVertical: 12, borderWidth: highContrast || selected ? 2 : 1, borderRadius: R.bar,
@@ -42,7 +40,7 @@ export function RecordRow({ row, selected, go, icon, onPress }: { row: WireRow; 
       {icon ? <Icon name={icon} size={22} color={palette.clinicalNavy} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <AppText weight="semibold" color={palette.nightNavy}>{row.title}</AppText>
-        {row.sub ? <AppText variant="secondary" weight={said ? 'bold' : 'regular'} color={said === 'bad' ? palette.danger : said === 'warn' ? palette.warning : palette.slate}>{row.sub}</AppText> : null}
+        {row.sub ? <AppText variant="secondary" color={palette.slate}>{row.sub}</AppText> : null}
       </View>
       <View style={{ maxWidth: '45%', alignItems: 'flex-end', gap: 6 }}>
         {status ? <Pill label={status} tone={row.status?.tone} /> : null}
@@ -58,7 +56,7 @@ export function RecordRow({ row, selected, go, icon, onPress }: { row: WireRow; 
 export function Chips({ items, value, onChange }: { items: { key: string; label: string; count?: number }[]; value: string; onChange: (k: string) => void }) {
   const { palette } = useA11y();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" style={{ flexGrow: 0, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.silverMist, borderRadius: R.bar }} contentContainerStyle={{ gap: 4, padding: 3 }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 3, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.silverMist, borderRadius: R.bar }}>
       {items.map((x) => {
         const on = x.key === value;
         const text = x.count == null ? x.label : `${x.label} · ${x.count}`;
@@ -69,7 +67,7 @@ export function Chips({ items, value, onChange }: { items: { key: string; label:
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -84,10 +82,9 @@ export function SearchBox({ value, onChange, label, onSubmit }: { value: string;
   );
 }
 
-/** The value of a fact, red or amber when its words tell of a danger or of care needed. */
-function FactValue({ value }: { value: string }) {
+/** The value of a fact, red or amber when the page marked it so. */
+function FactValue({ value, tone: said }: { value: string; tone?: Tone }) {
   const { palette } = useA11y();
-  const said = flagOf(value);
   return <AppText weight={said ? 'bold' : 'regular'} color={said === 'bad' ? palette.danger : said === 'warn' ? palette.warning : palette.slate} style={{ flex: 1, fontSize: 13, lineHeight: 20, textAlign: 'right' }}>{value}</AppText>;
 }
 
@@ -98,10 +95,10 @@ export function Facts({ facts }: { facts: NonNullable<WireRow['facts']> }) {
   if (!kept.length) return null;
   return (
     <View style={{ gap: space(2) }}>
-      {kept.map(([l, v], i) => (
+      {kept.map(([l, v, tone], i) => (
         <View key={i} accessible accessibilityLabel={`${tr(l, language)}: ${tr(String(v), language)}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(3), minHeight: 52, paddingHorizontal: 14, paddingVertical: space(2), backgroundColor: palette.white, borderWidth: 1, borderColor: palette.silverMist, borderRadius: R.bar }}>
           <AppText color={palette.nightNavy} style={{ fontSize: 15, flexBasis: '42%', flexShrink: 0 }}>{tr(l, language)}</AppText>
-          <FactValue value={tr(String(v), language)} />
+          <FactValue value={tr(String(v), language)} tone={tone} />
         </View>
       ))}
     </View>
@@ -170,7 +167,7 @@ export function Choice({ options, find, value, onChange, label, labelledBy, froz
           const on = value === o.value;
           return (
             <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={o.label} onPress={() => onChange(on ? '' : o.value)}
-              style={{ minHeight: minTarget, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space(3), borderRadius: R.field, borderWidth: 1, borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white }}>
+              style={{ minHeight: minTarget, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: R.field, borderWidth: 1, borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white }}>
               <AppText weight={on ? 'semibold' : 'regular'} style={{ fontSize: 15 }} color={on ? palette.techBlue : palette.nightNavy}>{o.label}</AppText>
             </Pressable>
           );
@@ -190,7 +187,7 @@ export function Choice({ options, find, value, onChange, label, labelledBy, froz
       <Modal visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
         <Screen scroll={false}>
           <PageHead icon="list" title={label} />
-          <SearchBox value={q} onChange={(v) => { setQ(v); setLast([]); setFar({ busy: false, said: null }); }} label={find ? (fr ? 'Nom, n° de dossier, téléphone ou date de naissance' : 'Name, record number, phone or date of birth') : fr ? 'Rechercher' : 'Search'} />
+          <SearchBox value={q} onChange={(v) => { setQ(v); setLast([]); setFar({ busy: false, said: null }); }} label={find ? (fr ? 'Nom, n°, téléphone ou naissance' : 'Name, number, phone or birth date') : fr ? 'Rechercher' : 'Search'} />
           {find && q.trim().length >= 2 ? <Vb label={far.busy ? (fr ? 'Recherche…' : 'Searching…') : fr ? 'Chercher partout' : 'Search everywhere'} say={fr ? 'Chercher dans tout le registre' : 'Search the whole registry'} icon="search" onPress={() => { void lookFurther(); }} /> : null}
           {far.said ? <Note tone="info" text={far.said} /> : null}
           <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ gap: space(2) }}>

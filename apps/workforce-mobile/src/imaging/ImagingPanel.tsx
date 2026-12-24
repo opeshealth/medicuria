@@ -8,20 +8,24 @@ import { AccessibilityInfo, Linking, View } from 'react-native';
 import { AppText, Badge, Button, Card } from '../components';
 import { space } from '../theme';
 import { Choices, Field } from '../g5/ui';
-import { hhmm } from '../g6/ui';
 import { idempotencyKey } from '../medicuria/gateway';
 import { P, usePermissions } from '../medicuria/permissions';
 import { useSession } from '../shell/session';
+import { appointmentsDay } from '../clinic/api';
+import { useA11y } from '../a11y/A11yProvider';
+import { showDateTime } from '../drawn/wire/util';
 import { useCommand as useKeptCommand, type Send } from '../lab/useCommand';
-import { digits, words } from '../drawn/wire/lab/common';
+import { digits, patientNames, words } from '../drawn/wire/lab/common';
 import {
   ACQUISITION_OUTCOMES, AMEND_REASONS, RETURN_REASONS, REVIEW_DECISIONS, REVIEW_REASONS, acquire, book, criticalDefinitions, draftReport, editReport, requestDetail,
   returnReport, safeViewerUrl, screeningReview, submitReport, verifyReport, viewerLaunch, type ConfigItem, type ImagingDetail, type ReportVersion,
 } from './api';
 import { imagingError, useImagingT, type ImagingStrings } from './i18n';
+import { answersOf, eventName, modalityName } from './words';
 
 type Msg = { ok: boolean; text: string } | null;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The language of the reader, for dates and coded words. */
+const useLang = () => (useA11y().language === 'fr' ? 'fr' as const : 'en' as const);
 
 /** Runs one command with a kept key and moment (lab/useCommand), and says what came of it. */
 function useCommand(t: ImagingStrings, onDone: () => void) {
@@ -44,6 +48,8 @@ function Message({ msg }: { msg: Msg }) {
 
 export function ImagingPanel({ requestId }: { requestId: string }) {
   const t = useImagingT();
+  const lang = useLang();
+  const [patient, setPatient] = useState('');
   const perms = usePermissions();
   const can = (p: string) => perms.includes(p);
   const [d, setD] = useState<ImagingDetail | null>(null);
@@ -53,6 +59,14 @@ export function ImagingPanel({ requestId }: { requestId: string }) {
   }, [requestId, t]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
+
+  const patientId = d?.patientId;
+  useEffect(() => {
+    if (!patientId) return;
+    let on = true;
+    void patientNames([patientId], lang).then((name) => { if (on) setPatient(name(patientId)); });
+    return () => { on = false; };
+  }, [patientId, lang]);
 
   if (!d) {
     return (
@@ -78,10 +92,18 @@ export function ImagingPanel({ requestId }: { requestId: string }) {
           {d.priority && d.priority !== 'ROUTINE' ? <Badge tone="danger" label={t.priorities[d.priority] ?? words(d.priority)} /> : null}
           {d.contrastRequired ? <Badge tone="warning" label={t.contrast} /> : null}
         </View>
-        <AppText variant="caption">{t.accession}: {d.accessionNumber ?? '—'} · {d.modalityCode ?? '—'} · {t.screen[d.screeningState ?? ''] ?? d.screeningState}</AppText>
+        {patient ? <AppText weight="semibold">{patient}</AppText> : null}
+        <AppText variant="caption">{t.accession}: {d.accessionNumber ?? '—'} · {d.modalityCode ? modalityName(d.modalityCode, lang) : '—'} · {t.screen[d.screeningState ?? ''] ?? d.screeningState}</AppText>
         {d.indication ? <AppText>{t.indication}: {d.indication}</AppText> : null}
-        {d.worklistStudyUid ? <AppText variant="caption">{t.worklistUid}: {d.worklistStudyUid}</AppText> : null}
       </Card>
+
+      {answersOf(d, lang).map((g) => (
+        <Card key={g.id} style={{ gap: space(1) }}>
+          <AppText variant="headline" accessibilityRole="header">{t.answers}</AppText>
+          <AppText variant="caption">{g.title}{g.at ? ` · ${showDateTime(g.at, lang)}` : ''}</AppText>
+          {g.lines.map(([k, v]) => <AppText key={k}>{k}: <AppText weight="semibold">{v}</AppText></AppText>)}
+        </Card>
+      ))}
 
       {live && d.screeningState === 'PENDING_REVIEW' && can(P.imagingScreeningReview) ? <ReviewForm t={t} d={d} onDone={load} /> : null}
       {live && screeningOk && (life === 'REQUESTED' || life === 'SCHEDULED') && can(P.imagingSchedule) ? <BookForm t={t} d={d} onDone={load} /> : null}
@@ -89,8 +111,7 @@ export function ImagingPanel({ requestId }: { requestId: string }) {
       {d.acquisition ? (
         <Card style={{ gap: space(1) }}>
           <AppText variant="headline" accessibilityRole="header">{t.acquire}</AppText>
-          <AppText>{t.outcomes[d.acquisition.outcome] ?? words(d.acquisition.outcome)} · {d.acquisition.numberOfSeries} / {d.acquisition.numberOfInstances} · {hhmm(d.acquisition.performedAt)}</AppText>
-          {d.acquisition.studyInstanceUid ? <AppText variant="caption">{d.acquisition.studyInstanceUid}</AppText> : null}
+          <AppText>{t.outcomes[d.acquisition.outcome] ?? words(d.acquisition.outcome)} · {d.acquisition.numberOfSeries} / {d.acquisition.numberOfInstances} · {showDateTime(d.acquisition.performedAt, lang)}</AppText>
         </Card>
       ) : null}
       {d.acquisition && can(P.imagingPacsLaunch) ? <ViewerButton t={t} requestId={d.requestId} /> : null}
@@ -105,7 +126,7 @@ export function ImagingPanel({ requestId }: { requestId: string }) {
       {d.events.length ? (
         <Card style={{ gap: space(1) }}>
           <AppText variant="headline" accessibilityRole="header">{t.history}</AppText>
-          {d.events.map((e) => <AppText key={e.seq} variant="caption">{hhmm(e.occurredAt)} · {words(e.eventType)}</AppText>)}
+          {d.events.map((e) => <AppText key={e.seq} variant="caption">{showDateTime(e.occurredAt, lang)} · {eventName(e.eventType, lang)}</AppText>)}
         </Card>
       ) : null}
     </View>
@@ -149,19 +170,33 @@ function ReviewForm({ t, d, onDone }: { t: ImagingStrings; d: ImagingDetail; onD
 
 function BookForm({ t, d, onDone }: { t: ImagingStrings; d: ImagingDetail; onDone: () => void }) {
   const cmd = useCommand(t, onDone);
+  const lang = useLang();
   const [ref, setRef] = useState('');
+  // The patient's own imaging appointments of the week: nobody types the number of an appointment.
+  const [slots, setSlots] = useState<{ value: string; label: string }[] | null>(null);
+  const [slotError, setSlotError] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    Promise.all([0, 1, 2, 3, 4, 5, 6].map((k) => appointmentsDay(k))).then((days) => {
+      if (on) setSlots(days.flatMap((x) => x.items).filter((a) => a.patientRef?.toLowerCase() === d.patientId.toLowerCase() && a.resourceType === 'IMAGING' && ['CONFIRMED', 'ARRIVED'].includes(a.status))
+        .map((a) => ({ value: a.appointmentId, label: showDateTime(a.startsAt, lang) })));
+    }, (e) => { if (on) setSlotError(imagingError(t, e)); });
+    return () => { on = false; };
+  }, [d.patientId, lang, t]);
   const active = d.bookings.find((b) => b.status === 'ACTIVE');
   const send = () => {
-    if (!UUID.test(ref.trim())) return cmd.fail(t.needAppointment);
+    if (!ref) return cmd.fail(t.needAppointment);
     void cmd.run((k) => book(d.requestId, ref, d.version, k), t.booked);
   };
   return (
     <Card style={{ gap: space(2) }}>
       <AppText variant="headline" accessibilityRole="header">{t.bookings}</AppText>
-      {active ? <AppText variant="caption">{hhmm(active.startsAt)} · {active.appointmentRef}</AppText> : null}
-      <Field label={t.appointmentRef} value={ref} onChange={setRef} />
+      {active ? <AppText variant="caption">{showDateTime(active.startsAt, lang)}</AppText> : null}
+      {slotError ? <AppText accessibilityRole="alert">{slotError}</AppText> : null}
+      {slots && !slots.length ? <AppText variant="caption">{t.noAppointment}</AppText> : null}
+      {slots?.length ? <Choices<string> label={t.appointmentRef} value={ref ? [ref] : []} onChange={(v) => setRef(v[0] ?? '')} options={slots} /> : null}
       <Message msg={cmd.msg} />
-      <Button label={cmd.pending ? t.resume : t.book} onPress={send} loading={cmd.busy} disabled={cmd.busy} />
+      <Button label={cmd.pending ? t.resume : t.book} onPress={send} loading={cmd.busy} disabled={cmd.busy || !slots?.length} />
     </Card>
   );
 }

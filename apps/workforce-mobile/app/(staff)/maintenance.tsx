@@ -80,7 +80,7 @@ export default function Maintenance() {
   const faults = (items ?? []).filter((x) => x.recordType === 'FACILITY_REQUEST');
   const work = (items ?? []).filter((x) => x.recordType === 'WORK_ORDER');
   const assets = (items ?? []).filter((x) => x.recordType === 'ASSET' && x.status !== 'RETIRED');
-  const assetName = (id: string) => { const a = assets.find((x) => x.id === id); return a ? `${fieldText(a, 'title')} ${fieldText(a, 'serial')}`.trim() : id; };
+  const assetName = (id: string) => { const a = (items ?? []).find((x) => x.id === id); return a ? `${fieldText(a, 'title')} ${fieldText(a, 'serial')}`.trim() : t.none; };
 
   const facilitySteps: StepDef[] = [
     { action: 'TRIAGE_REQUEST', from: ['FACILITY_REQUESTED'], label: t.triage, icon: 'filter', allowed: canWork, keep: ['requestCategory', 'locationRef'], ok: t.stepDone },

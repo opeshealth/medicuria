@@ -250,7 +250,7 @@ test('new record for someone waiting: a refused ticket never asks for the record
 });
 test('roll call: departments when allowed, otherwise the person’s own', async () => {
   const shift = { staffId: 's1', staffNumber: 'T-1', displayName: 'Test Nurse', role: 'Nurse', shiftId: 'h1', startsAt, endsAt: startsAt, state: 'DUE' }, unit = { unit: { code: 'A', name: 'Ward A' }, items: [shift] };
-  const [r] = await rows('w-gate-roll', { 'GET hr/hr/staff-figures': [403, {}], 'GET hr/hr/rosters/shifts': unit });
+  const [, r] = await rows('w-gate-roll', { 'GET hr/hr/staff-figures': [403, {}], 'GET hr/hr/rosters/shifts': unit });
   assert.deepEqual(r.tags, ['Absent']);
   assert.equal((await rows('w-gate-roll', { 'GET hr/hr/staff-figures': { byDepartment: [{ code: 'A', active: 3 }, { code: 'B', active: 1 }, { code: 'C', active: 0 }] }, 'GET hr/hr/rosters/shifts': (c) => (c.query.unit === 'A' ? unit : { ...unit, items: [] }) })).length, 1);
 });
@@ -465,4 +465,53 @@ test('merge request: the answer names both record numbers, since duplicates bear
   hospital({ [`POST ${PAT}/search`]: (c) => ({ items: [{ patientId: c.body.recordPrefix === 'a1b2c3d4' ? P1 : P2 }] }), [`GET ${PAT}/names`]: { items: [person(P1), person(P2)] }, [`POST ${PAT}/merge-requests`]: [201, {}] });
   const m = (await w.submit({ values: { 0: 'A1B2C3D4', 1: 'B1B2C3D4', 2: 'Passport', 3: 'X1234567' }, row: null, key: stepKey(KEY, 103), ctx: desk })).message;
   assert.match(m, /Test Person B1B2C3D4 → Test Person A1B2C3D4/);
+});
+
+/* ---- faults found page by page, 24 December ---- */
+test('roll call: the guard, who may read every timetable but not the staff figures, sees every department on duty today', async () => {
+  const shift = (id) => ({ staffId: `s-${id}`, staffNumber: `T-${id}`, displayName: `Test ${id}`, role: 'Nurse', shiftId: `h-${id}`, startsAt, endsAt: startsAt, state: 'UPCOMING' }), today = hospitalToday();
+  const roster = (departmentCode, periodStart = today, periodEnd = today) => ({ id: departmentCode + periodStart, departmentCode, periodStart, periodEnd, status: 'PUBLISHED' });
+  const read = { 'GET hr/hr/staff-figures': [403, {}], 'GET hr/hr/rosters': { items: [roster('A'), roster('A'), roster('B'), roster('OLD', '2020-01-01', '2020-01-31')] }, 'GET hr/hr/rosters/shifts': (c) => ({ unit: { name: c.query.unit }, items: [shift(c.query.unit)] }) };
+  assert.deepEqual((await rows('w-gate-roll', read, ctx('security'))).map((r) => r.title), ['Test A', 'Test B']);
+  // Every timetable could be read and none is for today: the list is empty, and no line pretends to be a person.
+  assert.deepEqual(await rows('w-gate-roll', { ...read, 'GET hr/hr/rosters': { items: [] } }, ctx('security')), []);
+});
+test('did not come: an appointment only asked for is confirmed first, and one still to come is never offered', async () => {
+  const w = SCREENS['w-appointments'].rowActions['Did not come|Patient absent'], asRow = (appt, tags) => ({ id: APPT, title: 'Test Person', tags, raw: { kind: 'appointment', appt } });
+  const row = asRow(appointment, ['Today', 'Calendar']);
+  assert.equal(w.when(row), true);
+  assert.equal(w.when(asRow({ ...appointment, status: 'CONFIRMED', startsAt: '2099-01-01T09:00:00Z' }, ['Calendar'])), false);
+  assert.equal(w.when(asRow({ ...appointment, status: 'ARRIVED' }, ['Today'])), false);
+  const ok = { [`POST ${S}/appointments/${APPT}/confirm`]: {}, [`POST ${S}/appointments/${APPT}/no-show`]: {} };
+  let calls = hospital(ok);
+  await w.submit({ values: {}, row, key: KEY, ctx: desk });
+  assert.deepEqual(calls.map((c) => [c.path.split('/').pop(), c.body, c.key]), [['confirm', { expectedVersion: 1 }, stepKey(KEY, 1)], ['no-show', { expectedVersion: 2, reasonCode: 'PATIENT_DID_NOT_ATTEND' }, KEY]]);
+  calls = hospital(ok);
+  await w.submit({ values: {}, row: asRow({ ...appointment, status: 'CONFIRMED', version: 4 }, ['Today']), key: KEY, ctx: desk });
+  assert.deepEqual(calls.map((c) => [c.path.split('/').pop(), c.body.expectedVersion]), [['no-show', 4]]);
+});
+test('check-in points: a door already written with its word is not named twice', async () => {
+  const PT = 'clinical/triage/consultation-points', D = 'clinical/triage/queue-calls/points', point = { pointId: POINT, code: 'OPD', nameEn: 'OPD', nameFr: 'OPD', department: 'Ward', active: true, revision: 4, staff: [] };
+  const sub = async (door, d) => (await rows('w-check-in-points', { [`GET ${PT}`]: { canManage: true, points: [point] }, [`GET ${D}`]: { points: [{ pointId: POINT, door, block: null, floor: null }] } }, d))[0].sub;
+  assert.equal(await sub('Porte 10', ctx('reception', 'fr')), 'Ward · Porte 10');
+  assert.equal(await sub('Room 4', desk), 'Ward · Room 4');
+  assert.equal(await sub('3B', desk), 'Ward · Door 3B');
+});
+test('waiting room: the ticket printed there does not give its number as the person’s name', async () => {
+  const [row] = await rows('w-waiting-room-screen'), doc = await SCREENS['w-waiting-room-screen'].rowActions['Queue ticket'].load(desk, row);
+  assert.equal(doc.number, 'G-007');
+  assert.equal(doc.facts.find(([l]) => l.startsWith('Name|'))?.[1] ?? null, null);
+  const [, named] = await rows('arrivals');
+  assert.equal((await SCREENS.arrivals.rowActions['Queue ticket'].load(desk, named)).facts[0][1], 'Test Person');
+});
+test('visitors at the gate: the drawn question about the identity card is asked, and only there', async () => {
+  const { wireOf: at } = await app('src/drawn/wire/index.ts');
+  const last = (d) => at(d, 'w-visitors').actions['Sign a visitor in'].fields.at(-1);
+  assert.match(last('security').l, /^Identity card seen\|/);
+  assert.equal(last('security').req, true);
+  assert.match(last('reception').l, /^Leaves before\|/);
+});
+test('records office: a tab the system can never fill is left out, and an empty page says why', () => {
+  assert.deepEqual(SCREENS['w-rec-documents'].list.noTabs, ['To file']);
+  assert.match(SCREENS['w-rec-release'].noList, /\w.*\|\w/);
 });

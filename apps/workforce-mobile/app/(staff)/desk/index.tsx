@@ -28,7 +28,7 @@ import { useLoad } from '../../../src/drawn/useLoad';
 import { HOME, wireOf } from '../../../src/drawn/wire';
 import type { Ctx } from '../../../src/drawn/wire/types';
 import { Icon } from '../../../src/components';
-import { jobOf } from '../../../src/medicuria/jobs';
+import { jobOf, jobTitle } from '../../../src/medicuria/jobs';
 import { readMyRecord } from '../../../src/medicuria/staffSession';
 import { askSignOut, setDesk } from '../../../src/shell/session';
 
@@ -45,7 +45,7 @@ export default function DeskHome() {
   const zone = useHospitalTimeZone();
   const menu = useDeskMenu(desk);
   const maySee = useMaySee(desk);
-  const attention = urgent.data?.filter((u) => maySee(u.screen));
+  const attention = urgent.data?.filter((u) => u.screen && maySee(u.screen)), notices = urgent.data?.filter((u) => !u.screen) ?? [];
   const { wide } = useLayout();
   useEffect(() => { void hydratePausedForm(session.id); }, [session.id]);
   // The desk comes from the person's job. A job the app does not know is read once from their staff record; nobody is asked.
@@ -85,7 +85,7 @@ export default function DeskHome() {
   const first = d.bar.map(sid).find(maySee);
   const titleOf = (id: string) => tr(screenOf(desk, id)?.title ?? id, language);
   const small = (['w-colours', 'w-gate-code'] as const).filter((id) => screenOf(desk, id) && maySee(id))
-    .map((id) => ({ label: titleOf(id), icon: id === 'w-colours' ? 'file' as const : 'scan' as const, onPress: () => open(id) }));
+    .map((id) => ({ label: titleOf(id), icon: iconFor(screenOf(desk, id)!.title), onPress: () => open(id) }));
 
   return (
     <Screen>
@@ -97,8 +97,8 @@ export default function DeskHome() {
             <Icon name={deskIcon(desk)} size={24} color={palette.white} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText variant="caption" color={palette.iceCyan}>{`${tr(d.name, language)} · ${today}`}</AppText>
-            <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 20, lineHeight: 26 }} color={palette.white}>{session.name || tr(d.name, language)}</AppText>
+            <AppText variant="caption" color={palette.iceCyan}>{`${tr(jobTitle(session.job, desk) ?? d.name, language)} · ${today}`}</AppText>
+            <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 20, lineHeight: 26 }} color={palette.white}>{session.name || tr(jobTitle(session.job, desk) ?? d.name, language)}</AppText>
           </View>
         </View>
       </View>
@@ -123,7 +123,8 @@ export default function DeskHome() {
           <SectionTitle>{fr ? 'À traiter maintenant' : 'Needs attention now'}</SectionTitle>
           {urgent.loading && !urgent.data ? <StateView kind="loading" /> : null}
           {urgent.error ? <Note tone="warn" text={urgent.error} /> : null}
-          {attention && !attention.length ? <Note tone="ok" text={fr ? 'Rien d’urgent pour l’instant.' : 'Nothing urgent right now.'} /> : null}
+          {notices.map((u) => <Note key={u.label} tone={u.tone === 'info' ? 'info' : 'warn'} text={tr(u.label, language)} />)}
+          {attention && !attention.length && !notices.length ? <Note tone="ok" text={fr ? 'Rien d’urgent pour l’instant.' : 'Nothing urgent right now.'} /> : null}
           {attention?.map((u) => <RecordRow key={u.screen + u.label} row={{ id: u.screen, title: tr(u.label, language), status: { label: String(u.count), tone: u.tone ?? 'warn' } }} icon={iconFor(screenOf(desk, u.screen)?.title ?? u.label)} go={fr ? 'Ouvrir' : 'Open'} onPress={() => open(u.screen)} />)}
         </View>
       ) : null}

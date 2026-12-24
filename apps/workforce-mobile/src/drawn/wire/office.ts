@@ -12,6 +12,6 @@ import { PAYROLL_HOME, PAYROLL_SCREENS } from './office/payroll';
 export const SCREENS: ScreenMap = guarded({
   ...HR_SCREENS, ...PAYROLL_SCREENS, ...ADMIN_SCREENS, ...DIRECTOR_SCREENS,
   // The drawn filter buttons hold example people, so this page never shows them: it has its own layout.
-  'w-attendance-all': { page: AttendanceAll, actions: { 'Preview and print report': { kind: 'doc', load: printAll } }, rowActions: { 'Print this person|Imprimer cette personne': { kind: 'doc', load: printPerson } } },
+  'w-attendance-all': { page: AttendanceAll, actions: { 'Preview and print report': { kind: 'doc', load: printAll } }, rowActions: { 'Month attendance|Présence du mois': { kind: 'doc', load: printAll }, 'Print this person|Imprimer cette personne': { kind: 'doc', load: printPerson } } },
 });
 export const HOME: HomeMap = { ...HR_HOME, ...PAYROLL_HOME, ...ADMIN_HOME, ...DIRECTOR_HOME };

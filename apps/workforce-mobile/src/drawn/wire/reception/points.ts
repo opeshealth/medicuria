@@ -12,6 +12,8 @@ type Place = { pointId: string; door: string | null; block: string | null; floor
 type Raw = { point: Point; place: Place | null; canManage: boolean };
 const raw = (r: WireRow | null) => r!.raw as Raw;
 
+/** "3B" is shown as "Door 3B"; a door already written with its word ("Porte 10", "Room 4") stays as it is. */
+const doorWords = (door: string, ctx: Ctx) => (/^(door|porte|room|salle|bureau|office)\b/i.test(door.trim()) ? door.trim() : `${pick(ctx, 'Door', 'Porte')} ${door.trim()}`);
 async function load(ctx: Ctx): Promise<WireRow[]> {
   const full = await optional(mx.get<{ canManage: boolean; points: Point[] }>('clinical', P), null);
   // A desk that may not manage points still sees the open ones, from its own arrivals list.
@@ -20,7 +22,7 @@ async function load(ctx: Ctx): Promise<WireRow[]> {
   return points.map((p) => {
     const place = places.find((x) => x.pointId === p.pointId) ?? null, other = pick(ctx, p.nameFr, p.nameEn), name = pick(ctx, p.nameEn, p.nameFr);
     return {
-      id: p.pointId, title: name, sub: join(p.department, place?.door && `${pick(ctx, 'Door', 'Porte')} ${place.door}`), status: p.active ? { label: 'Open|Ouvert', tone: 'ok' } : { label: 'Closed|Fermé', tone: 'plain' },
+      id: p.pointId, title: name, sub: join(p.department, place?.door && doorWords(place.door, ctx)), status: p.active ? { label: 'Open|Ouvert', tone: 'ok' } : { label: 'Closed|Fermé', tone: 'plain' },
       facts: [['Name in the other language|Nom dans l’autre langue', other === name ? null : other], ['Service|Service', p.department], ['Door|Porte', place?.door], ['Block|Bloc', place?.block], ['Floor|Étage', place?.floor],
         ['Staff|Personnel', (p.staff ?? []).map((s) => s.displayName).join(', ')]],
       raw: { point: p, place, canManage: !!full?.canManage } satisfies Raw,

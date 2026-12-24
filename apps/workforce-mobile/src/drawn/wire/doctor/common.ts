@@ -6,6 +6,7 @@ import type { Ctx, DocWire, MissingWire, OpenWire, Option, Outcome, Tone, WireFi
 import { join, showDate, showSex, stepKey } from '../util';
 import { keepNumbers, recordNo } from '../shared/common';
 import { registrySearch } from '../shared/registry';
+import { withUnread } from '../unread';
 
 export type Raw = Record<string, unknown>;
 export const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
@@ -238,7 +239,7 @@ export async function counted<T>(parts: (() => Promise<T>)[]): Promise<T[]> {
   const ok = r.filter((x): x is PromiseFulfilledResult<Awaited<T>> => x.status === 'fulfilled').map((x) => x.value as T);
   const bad = r.filter((x): x is PromiseRejectedResult => x.status === 'rejected');
   if (!ok.length && bad.length && !bad.every((x) => x.reason instanceof ApiError && x.reason.status === 403)) throw bad[bad.length - 1].reason;
-  return ok;
+  return withUnread(ok, bad.map((x) => x.reason as unknown), r.length);
 }
 /** A code such as "FULL_BLOOD_COUNT" as words, when the service gives no name. */
 export const words = (code: unknown) => { const s = str(code).replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : ''; };

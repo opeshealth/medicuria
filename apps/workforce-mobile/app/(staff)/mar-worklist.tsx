@@ -4,8 +4,10 @@ import { useRouter } from 'expo-router';
 import { AppText, Badge, ListRow, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { getWardPatients, getWorklist, type WardAdmission, type Worklist } from '../../src/ward/api';
+import { getDueDoses, getWardPatients, type WardAdmission, type Worklist } from '../../src/ward/api';
 import { useWardT, wardError } from '../../src/ward/i18n';
+import { usePatientLines } from '../../src/ward/names';
+import { doseText, routeWords } from '../../src/ward/routes';
 import { showTime } from '../../src/drawn/wire/util';
 
 /** Ward nurse home: doses due and overdue in my care scope (GET clinical/medication-administration-worklist). Tap opens the patient's MAR when the bed is known. */
@@ -19,7 +21,7 @@ export default function MarWorklist() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setList(await getWorklist(0, 100)); setError(null); } catch (e) { setError(wardError(t, e)); }
+    try { setList(await getDueDoses()); setError(null); } catch (e) { setError(wardError(t, e)); }
     // only used to link a row to its bed; the row stays listed without it, and the page says why it cannot be opened
     getWardPatients().then((b) => { setBeds(b); setBedsProblem(null); }, (e) => setBedsProblem(wardError(t, e)));
   }, [t]);
@@ -29,6 +31,8 @@ export default function MarWorklist() {
     const timer = setInterval(load, 60_000);
     return () => clearInterval(timer);
   }, [load]);
+
+  const who = usePatientLines((list?.items ?? []).map((d) => d.patientId));
 
   return (
     <Screen scroll={false}>
@@ -45,15 +49,16 @@ export default function MarWorklist() {
         {list?.items.map((d) => {
           const bed = beds.find((b) => b.patientId === d.patientId.toLowerCase());
           const when = showTime(d.scheduledAt, language);
+          const name = who(d.patientId), what = [d.medicationDisplay ?? '—', doseText(d), routeWords(d.route, language === 'fr' ? 'fr' : 'en')].filter(Boolean).join(' · ');
           const where = bed ? `${bed.ward?.name ?? ''} · ${t.bed} ${bed.bed?.label ?? '—'}` : '';
           return (
-            <ListRow key={d.doseId} title={d.medicationDisplay ?? '—'} subtitle={where || null}
-              accessibilityLabel={`${d.medicationDisplay ?? ''} ${when} ${d.overdue ? t.overdue : ''} ${where}`}
+            <ListRow key={d.doseId} title={name || what} subtitle={[name ? what : '', where].filter(Boolean).join('\n') || null}
+              accessibilityLabel={`${name} ${what} ${when} ${d.overdue ? t.overdue : ''} ${where}`}
               leading={<Badge tone={d.overdue ? 'danger' : 'neutral'} label={`${when}${d.overdue ? ` · ${t.overdue}` : ''}`} />}
               onPress={bed ? () => { haptic('tap'); router.push({ pathname: '/(staff)/ward/[id]', params: { id: bed.id, patient: bed.patientId } } as never); } : undefined} />
           );
         })}
-        {list && list.total > list.items.length ? <AppText variant="secondary">{t.worklistMore}</AppText> : null}
+        {list && (list.truncated || list.total > list.items.length) ? <AppText variant="secondary">{t.worklistMore}</AppText> : null}
       </ScrollView>
     </Screen>
   );

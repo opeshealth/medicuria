@@ -3,7 +3,8 @@ import { ApiError } from '../../../api/client';
 import { mx, seg, type Service } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, Lang, MissingWire, Option, Outcome, Tone, WireField, WireRow } from '../types';
-import { fcfa, isoDate, join, num, showDate, showDateTime } from '../util';
+import { fcfa, isoDate, join, num, showAs, showDate, showDateTime } from '../util';
+import { unreadOf } from '../unread';
 
 /** A record as the service sent it; every value is read through t() or n(). */
 export type Rec = { id: string; version: number; [k: string]: unknown };
@@ -14,6 +15,8 @@ export const n = (v: unknown): number | null => (v === null || v === undefined |
 export const raw = (row: WireRow | null): Rec => (row?.raw ?? {}) as Rec;
 export const bi = (s: Bi, lang: Lang) => { const [a, b] = s.split('|'); return lang === 'fr' ? b ?? a : a; };
 export const day = (v: unknown, lang: Lang) => showDate(t(v) || null, lang);
+/** A pay month is kept as its first day; people read "November 2026". */
+export const monthName = (v: unknown, lang: Lang) => showAs(t(v) || null, { month: 'long', year: 'numeric' }, lang);
 export const when = (v: unknown, lang: Lang) => showDateTime(t(v) || null, lang);
 export const fullName = (r: Rec) => join2(t(r.givenName), t(r.familyName)) || t(r.staffNumber);
 const join2 = (...x: string[]) => x.filter(Boolean).join(' ');
@@ -159,7 +162,7 @@ export async function counts(lines: { label: Bi; screen: string; tone?: Tone; co
   const bad = done.filter((x): x is PromiseRejectedResult => x.status === 'rejected');
   const other = bad.find((x) => !(x.reason instanceof ApiError && x.reason.status === 403));
   if (other && bad.length === lines.length) throw other.reason;
-  return lines.flatMap((l, i) => { const x = done[i]; return x.status === 'fulfilled' && x.value > 0 ? [{ label: l.label, count: x.value, screen: l.screen, tone: l.tone }] : []; });
+  return [...lines.flatMap((l, i) => { const x = done[i]; return x.status === 'fulfilled' && x.value > 0 ? [{ label: l.label, count: x.value, screen: l.screen, tone: l.tone }] : []; }), ...unreadOf(done)];
 }
 export const total = async (service: Service, path: string, params: Record<string, string | number | undefined>) => (await mx.get<PageOf>(service, path, { ...params, page: 0, size: 1 })).total ?? 0;
 

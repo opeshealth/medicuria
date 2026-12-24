@@ -6,8 +6,8 @@ import { AppText } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { KButton, KField, KMessage, KScreen, useKit, usePoll } from '../../src/g7/kit';
-import { oneSend } from '../../src/admin/api';
-import { failText } from '../../src/admin/ui';
+import { codeWord, oneSend } from '../../src/admin/api';
+import { failText, when } from '../../src/admin/ui';
 import { useSession } from '../../src/shell';
 import {
   LAB_DEPARTMENTS, PRICE_KINDS, PAYER_TYPES,
@@ -65,6 +65,13 @@ const S = {
     webOnly: 'Les nouvelles entrées demandent un second approbateur et s’ajoutent sur la page de configuration web de Medicuria.',
   },
 };
+
+/** Where an outbound message stands (programmes-core outbox_messages.state), in words. */
+const OUTBOX_STATE: Record<string, [string, string]> = {
+  committed_local: ['ready to send', 'à envoyer'], queued: ['waiting', 'en attente'], transmitting: ['being sent', 'en cours d’envoi'], retry_scheduled: ['will be sent again', 'à renvoyer'], unknown: ['no answer yet', 'sans réponse'],
+  received: ['received', 'reçu'], applied: ['accepted', 'accepté'], rejected: ['refused', 'refusé'], quarantined: ['set aside to check', 'mis de côté à vérifier'], reconciled: ['settled', 'régularisé'],
+};
+const outboxWord = (state: string, lang: 'en' | 'fr') => OUTBOX_STATE[state]?.[lang === 'fr' ? 1 : 0] ?? codeWord(state, lang);
 
 type TabKey = 'depts' | 'rooms' | 'types' | 'prices' | 'ins' | 'lab' | 'ops';
 
@@ -412,7 +419,7 @@ export default function AdminSetup() {
                   onPress={() => run('backup', async () => { const r = await runBackupNow(); return s.backupDone(r.file); })} /> : null}
                 <AppText variant="caption" weight="bold" color={k.muted} style={{ letterSpacing: 0.6, textTransform: 'uppercase', marginTop: space(1) }}>{s.lastBackups}</AppText>
                 {(backups ?? []).slice(0, 3).map((b) => (
-                  <AppText key={b.file} variant="caption" color={k.soft} style={{ fontVariant: ['tabular-nums'] }}>{b.file} · {(b.bytes / 1024).toFixed(0)} KB</AppText>
+                  <AppText key={b.file} variant="caption" color={k.soft} style={{ fontVariant: ['tabular-nums'] }}>{b.modified_at ? when(b.modified_at) : b.file} · {(b.bytes / 1024).toFixed(0)} {lang === 'fr' ? 'Ko' : 'KB'}</AppText>
                 ))}
                 {(backups ?? []).length === 0 ? <AppText variant="caption" color={k.muted}>{s.noBackups}</AppText> : null}
               </View>
@@ -424,12 +431,12 @@ export default function AdminSetup() {
               <AppText variant="caption" color={k.soft}>
                 {Object.entries(outbox?.counts ?? {}).length === 0
                   ? s.outboxEmpty
-                  : Object.entries(outbox!.counts).filter(([, n]) => n > 0).map(([st, n]) => `${n} ${st.toLowerCase()}`).join(' · ')}
+                  : Object.entries(outbox!.counts).filter(([, n]) => n > 0).map(([st, n]) => `${n} ${outboxWord(st, lang)}`).join(' · ')}
               </AppText>
               {(outbox?.recent ?? []).slice(0, 8).map((m) => (
                 <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-                  <AppText variant="caption" color={k.soft} style={{ fontVariant: ['tabular-nums'], flex: 1, flexShrink: 1 }} numberOfLines={1}>{m.event_type}</AppText>
-                  <AppText variant="caption" weight="bold" color={m.status === 'dead' ? k.p.danger : k.soft}>{m.status}</AppText>
+                  <AppText variant="caption" color={k.soft} style={{ fontVariant: ['tabular-nums'], flex: 1, flexShrink: 1 }} numberOfLines={1}>{codeWord(m.event_type, lang)}</AppText>
+                  <AppText variant="caption" weight="bold" color={m.status === 'dead' ? k.p.danger : k.soft}>{outboxWord(m.status, lang)}</AppText>
                   {USE_MOCKS && m.status === 'dead' ? (
                     <Pressable accessibilityRole="button" accessibilityLabel={`${s.outboxRetry} ${m.event_type}`} disabled={busy}
                       onPress={() => run(`outbox:${m.id}`, async () => { await retryOutbox(m.id); return s.outboxRetried; })}

@@ -178,7 +178,7 @@ export async function loadDocuments(ctx: Ctx, status?: string): Promise<WireRow[
 const copy = missing('A numbered copy is printed from the hospital computer, so each copy is counted.|Une copie numérotée s’imprime depuis l’ordinateur de l’hôpital, pour que chaque copie soit comptée.');
 export const recordDocuments: ScreenWire = {
   needs: RIGHT.documents,
-  list: { load: (ctx) => loadDocuments(ctx), empty: 'No document in the archive.|Aucun document dans les archives.' },
+  list: { noTabs: ['To file'], load: (ctx) => loadDocuments(ctx), empty: 'No document in the archive.|Aucun document dans les archives.' },
   actions: {
     'File a document': missing('The hospital’s system cannot take a scanned document from a phone yet.|Le système de l’hôpital ne peut pas encore recevoir un document numérisé depuis un téléphone.'),
     'Ask the author to sign': missing('The hospital’s system has no reminder to an author yet. Tell the author yourself.|Le système de l’hôpital n’a pas encore de rappel à l’auteur. Prévenez l’auteur vous-même.'),

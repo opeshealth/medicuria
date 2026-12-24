@@ -4,15 +4,18 @@ import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, Lang, ScreenMap, WireRow } from '../types';
 import { hospitalToday, isoDate, isoMonth, join, num, showDate, showDateTime } from '../util';
 import {
-  PO, S, SO, amount, batchOf, batchOptions, batches, binOptions, codeOptions, get, itemNames, itemOptions, missing, money, post, quantityAt, reasonAt, rec, refAt, refFrom, say, seg, sent, state, step,
+  PO, S, SO, amount, batchLabel, batchOf, batchOptions, batchValue, batches, binOptions, codeOptions, get, itemNames, itemOptions, missing, money, post, quantityAt, reasonAt, rec, refAt, refFrom, say, seg, sent, state, step,
   supplierStatement, text, tick, unitNames, unitOptions, whole, witnessOptions, type Rec, type Words,
 } from './common';
+import { OVERVIEW } from './buying';
 import { countRow, countSheet, issueNote, moveWord, sheetOfAll } from './stock';
 
 const is = (k: string, ...codes: string[]) => (row: WireRow) => codes.includes(text(rec(row), k));
 const lotBin = (r: Rec, lang: Lang) => join(text(r, 'lot') && `${say('Batch|Lot', lang)} ${text(r, 'lot')}`, text(r, 'bin') && `${say('Bin|Case', lang)} ${text(r, 'bin')}`);
 const list = (path: string, limit = 200) => get(`${SO}/${path}`, { limit });
 const storeOptions = async () => (await get(`${SO}/stores`)).filter((s) => s.retired !== true && !!text(s, 'name')).map((s) => ({ value: text(s, 'storeId'), label: text(s, 'name') }));
+/** Only stock that is free can leave its bin. */
+const freeBatches = async (ctx: Ctx) => (await batches()).filter((r) => (amount(r, 'available') ?? 0) > 0).map((r) => ({ value: batchValue(r), label: batchLabel(r, ctx.lang) }));
 const batchField = { l: 'Article and batch|Article et lot' as Bi, ty: 'select' as const, req: true, options: batchOptions };
 
 /** Moves stock from one bin to another; twoStep keeps it on the way until somebody receives it. */
@@ -164,7 +167,7 @@ export const STORES: ScreenMap = {
     },
     actions: {
       'New transfer': {
-        fields: [batchField, { l: 'Quantity|Quantité', ty: 'number', req: true }, { l: 'To|Vers', ty: 'select', req: true, options: binOptions }],
+        fields: [{ ...batchField, options: freeBatches }, { l: 'Quantity|Quantité', ty: 'number', req: true }, { l: 'To|Vers', ty: 'select', req: true, options: binOptions }],
         check: (v) => [...quantityAt(1)(v), ...(batchOf(v[0]).bin === v[2] ? ['The stock is already in this bin.|Le stock est déjà dans cette case.' as Bi] : [])], note: 'The stock leaves its bin now and waits to be received.|Le stock quitte sa case maintenant et attend sa réception.',
         submit: async ({ values: v, key }) => { await move(batchOf(v[0]), v[2], whole(v[1])!, true, key); return sent('Sent. The other side must receive it.|Envoyé. L’autre côté doit le réceptionner.'); },
       },
@@ -223,7 +226,7 @@ export const STORES: ScreenMap = {
     list: { load: batchList, empty: 'No batch is in stock.|Aucun lot n’est en stock.' },
     rowActions: {
       'Use first': {
-        when: (row) => rec(row).useFirst !== true && rec(row).expiryState !== 'EXPIRED', fields: [], note: 'This batch is then offered first when picking.|Ce lot est alors proposé en premier à la préparation.',
+        when: (row) => rec(row).useFirst !== true && rec(row).expiryState !== 'EXPIRED' && !['RECALLED', 'QUARANTINE'].includes(text(rec(row), 'lotState')), fields: [], note: 'This batch is then offered first when picking.|Ce lot est alors proposé en premier à la préparation.',
         submit: async ({ row, key }) => { const r = rec(row); await post(`${SO}/lots/use-first`, { itemId: text(r, 'itemId'), lot: text(r, 'lot') }, key); return sent('This batch is used first from now on.|Ce lot est utilisé en premier désormais.'); },
       },
     },
@@ -297,7 +300,7 @@ export const STORES: ScreenMap = {
       })), empty: 'Nothing has been sent back to a supplier.|Rien n’a été renvoyé à un fournisseur.',
     },
     rowActions: {
-      'Supplier statement': { kind: 'doc', load: (ctx, row) => supplierStatement(text(rec(row), 'supplierRef'), text(rec(row), 'supplierTitle'), ctx.lang) },
+      'Open supplier profile': OVERVIEW, 'Supplier statement': { kind: 'doc', load: (ctx, row) => supplierStatement(text(rec(row), 'supplierRef'), text(rec(row), 'supplierTitle'), ctx.lang) },
       'Record supplier credit': {
         when: (row) => ['', 'EXPECTED'].includes(text(rec(row), 'creditState')),
         fields: [{ l: 'Result|Résultat', ty: 'select', req: true, o: ['Credit note received|Avoir reçu', 'Goods replaced|Marchandise remplacée', 'No credit asked|Sans avoir'] }, { l: 'Credit note number|Numéro d’avoir', ty: 'text', req: true, when: (v) => v[0] !== 'No credit asked' }],

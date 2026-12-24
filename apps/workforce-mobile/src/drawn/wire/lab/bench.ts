@@ -10,7 +10,7 @@ import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, HomeWire, Lang, Option, ScreenMap, Tone, WireField, WireRow } from '../types';
 import { isoDate, join, showDate, showSex, stepKey } from '../util';
 import {
-  PRIORITY, REASON_CHECK, TUBE, YES_NO, analyte, digits, home, instant, label, list, missing, n, notFuture, nowTyped, only, pack, patientNames, priorityTone, rawOf, reasonCode,
+  PRIORITY, REASON_CHECK, TUBE, YES_NO, analyte, digits, home, instant, label, list, missing, n, notFuture, nowTyped, only, pack, patientNames, goesFirst, priorityTone, rawOf, reasonCode,
   payment, WAITS_PAYMENT, s, say, sent, saying, staffNames, staffOptions, status, stop, tick, unpack, when, words, type R,
 } from './common';
 
@@ -53,7 +53,7 @@ const collecting = (x: R) => ['ACCEPTED', 'RECOLLECT_REQUIRED'].includes(s(x.sta
 async function orderRows(xs: R[], ctx: Ctx, tags?: (x: R) => string[]): Promise<WireRow[]> {
   const name = await patientNames(xs.map((x) => x.patientId), ctx.lang);
   return xs.map((x) => ({
-    id: s(x.orderId), title: name(x.patientId), sub: join(testsOf(x), s(x.requestingUnit), say(label(PRIORITY, x.priority), ctx.lang)), status: x.paymentHolds === true && collecting(x) ? WAITS_PAYMENT : orderState(x.status), tags: tags?.(x),
+    id: s(x.orderId), title: name(x.patientId), sub: join(testsOf(x), s(x.requestingUnit), say(label(PRIORITY, x.priority), ctx.lang)), urgent: goesFirst(x.priority) && !reportOut(x) && !['VERIFIED', 'CANCELLED', 'REJECTED'].includes(s(x.status)), status: x.paymentHolds === true && collecting(x) ? WAITS_PAYMENT : orderState(x.status), tags: tags?.(x),
     facts: [
       ['Record number|Numéro de dossier', s(x.patientRecordNumber)], ['Sex and age|Sexe et âge', who(x, ctx.lang)], ['Tests|Examens', testsOf(x)],
       ['Priority|Priorité', say(label(PRIORITY, x.priority), ctx.lang)], ['Clinical question|Question clinique', s(x.indication)], ['Asked|Demandé', when(x.requestedAt, ctx.lang)], ['Payment|Paiement', payment(x, ctx.lang)],
@@ -184,7 +184,7 @@ async function benchRows(xs: R[], ctx: Ctx): Promise<WireRow[]> {
   const name = await patientNames(xs.map((x) => x.patientId), ctx.lang);
   return xs.map((x) => ({
     id: s(x.specimenId), title: name(x.patientId), sub: join(testsOf(x), say(label(TUBE, x.specimenTypeCode), ctx.lang), s(x.accessionNo)),
-    status: s(x.priority) !== 'ROUTINE' ? { label: label(PRIORITY, x.priority), tone: priorityTone(x.priority) } : { label: n(x.enteredResults) ? 'Results started|Résultats commencés' : 'On the bench|En cours', tone: 'info' },
+    urgent: goesFirst(x.priority), status: s(x.priority) !== 'ROUTINE' ? { label: label(PRIORITY, x.priority), tone: priorityTone(x.priority) } : { label: n(x.enteredResults) ? 'Results started|Résultats commencés' : 'On the bench|En cours', tone: 'info' },
     facts: [
       ['Sample number|Numéro d’échantillon', s(x.accessionNo)], ['Record number|Numéro de dossier', s(x.patientRecordNumber)], ['Sex and age|Sexe et âge', who(x, ctx.lang)],
       ['Tests|Examens', testsOf(x)], ['Received|Réceptionné', when(x.receivedAt, ctx.lang)], ['Results entered|Résultats saisis', n(x.enteredResults)], ['Results validated|Résultats validés', n(x.verifiedResults)],
@@ -375,8 +375,10 @@ const same = (a: string, b: string) => { const f = (t: string) => digits(t).toLo
 /** The value to hear read back; empty when it was withdrawn since, as there is no value left to compare. */
 const critValue = (x: R) => (s(x.replacedByValue) ? (s(x.replacedByKind) === 'NOT_PERFORMED' ? '' : s(x.replacedByValue)) : s(x.value));
 /** The value to announce with its own unit: the new one when the first was replaced since. */
-const critText = (x: R, lang: Lang) => valueOf(s(x.replacedByValue) ? { valueKind: x.replacedByKind, valueText: x.replacedByValue, unit: x.replacedByUnit } : { valueText: x.value, unit: x.unit }, lang);
+export const critText = (x: R, lang: Lang) => valueOf(s(x.replacedByValue) ? { valueKind: x.replacedByKind, valueText: x.replacedByValue, unit: x.replacedByUnit } : { valueText: x.value, unit: x.unit }, lang);
 const CRIT_STATE: Record<string, Bi> = { NOT_VALIDATED: 'Not yet|Pas encore', REPLACED: 'This value was replaced or withdrawn|Cette valeur a été remplacée ou retirée' };
+/** "This value was replaced or withdrawn", "Not yet" validated, or nothing to say. */
+export const critState = (x: R, lang: Lang) => say(CRIT_STATE[s(x.resultState)] ?? '', lang);
 async function criticalRows(ctx: Ctx): Promise<WireRow[]> {
   const xs = await criticals();
   const [name, test, staff] = await Promise.all([patientNames(xs.map((x) => x.patientId), ctx.lang), testNames(), staffNames()]);
@@ -406,7 +408,7 @@ const READ_WRONG: Bi = 'The value read back is not the value on the record. Ask 
  * A paper request comes from a doctor outside the hospital, who is kept under the person who entered it. That doctor is offered by name, unless
  * the hospital asks a colleague of that person to record the call.
  */
-const outsideDoctors = (xs: R[]): Option[] => xs.filter((x) => s(x.outsideDoctorName) && s(x.recipientId) && x.callNeedsColleague !== true).map((x) => ({ value: s(x.recipientId), label: join(s(x.outsideDoctorName), s(x.outsideDoctorPhone)) }));
+export const outsideDoctors = (xs: R[]): Option[] => xs.filter((x) => s(x.outsideDoctorName) && s(x.recipientId) && x.callNeedsColleague !== true).map((x) => ({ value: s(x.recipientId), label: join(s(x.outsideDoctorName), s(x.outsideDoctorPhone)) }));
 const toldOptions = async (ctx: Ctx, row: WireRow | null): Promise<Option[]> => {
   const out = outsideDoctors([rawOf(row)]);
   return [...out, ...(await staffOptions()(ctx)).filter((o) => !out.some((d) => d.value === o.value))];
@@ -421,20 +423,28 @@ const phone: FormWire = {
   check: (v, _, row) => (v[0] === 'Reached' && critValue(rawOf(row)) && !same(v[3] ?? '', critValue(rawOf(row))) ? [READ_WRONG] : []),
   async submit({ values: v, row, key }) { return sent(await tell(rawOf(row), { who: v[1], how: v[2], answer: v[0], back: v[3] }, key)); },
 };
+/** On the page the alert is not chosen yet: each outside doctor carries the alert they belong to, so the doctor of another patient is refused. */
+const calledOptions = async (ctx: Ctx): Promise<Option[]> => {
+  const [xs, staff] = await Promise.all([criticals(), staffOptions()(ctx)]);
+  return [...xs.filter((x) => x.canRecordCall !== false).flatMap((x) => outsideDoctors([x]).map((o) => ({ value: pack(o.value, x.notificationId), label: o.label }))), ...staff];
+};
+const OTHER_DOCTOR: Bi = 'This doctor did not ask for this result. Choose the right person.|Ce médecin n’a pas demandé ce résultat. Choisissez la bonne personne.';
 /** The page's own button: the alert is chosen first. The choice carries the value and whether the laboratory may close it. */
 const escalate: FormWire = {
   needs: ['lab:critical_call'],
   fields: [
     {
       l: 'Critical result|Résultat critique', ty: 'select', req: true,
-      options: async (ctx) => (await criticalRows(ctx)).map((r) => { const x = rawOf(r); return { value: pack(x.notificationId, critValue(x), x.canRecordPhoneAcknowledgement === true ? 'yes' : ''), label: join(r.title, r.sub) }; }),
+      options: async (ctx) => (await criticalRows(ctx)).filter((r) => rawOf(r).canRecordCall !== false).map((r) => { const x = rawOf(r); return { value: pack(x.notificationId, critValue(x), x.canRecordPhoneAcknowledgement === true ? 'yes' : ''), label: join(r.title, r.sub) }; }),
     },
-    { l: 'Answer|Réponse', ty: 'select', req: true, o: ANSWER }, { l: 'Who was called|Personne appelée', ty: 'select', req: true, options: staffOptions(), when: (v) => v[1] === 'Reached' },
+    { l: 'Answer|Réponse', ty: 'select', req: true, o: ANSWER }, { l: 'Who was called|Personne appelée', ty: 'select', req: true, options: calledOptions, when: (v) => v[1] === 'Reached' },
     { l: 'How|Moyen', ty: 'select', req: true, o: HOW }, { l: 'Value read back|Valeur relue', ty: 'text', req: true, when: (v) => v[1] === 'Reached' },
   ],
   initial: () => ({ 3: 'Telephone' }),
-  check: (v) => (v[1] === 'Reached' && unpack(v[0])[1] && !same(v[4] ?? '', unpack(v[0])[1]) ? [READ_WRONG] : []),
-  async submit({ values: v, key }) { const [id, , may] = unpack(v[0]); return sent(await tell({ notificationId: id, canRecordPhoneAcknowledgement: may === 'yes' }, { who: v[2], how: v[3], answer: v[1], back: v[4] }, key)); },
+  check: (v) => (v[1] !== 'Reached' ? [] : [
+    ...(unpack(v[2] ?? '')[1] && unpack(v[2])[1] !== unpack(v[0])[0] ? [OTHER_DOCTOR] : []), ...(unpack(v[0])[1] && !same(v[4] ?? '', unpack(v[0])[1]) ? [READ_WRONG] : []),
+  ]),
+  async submit({ values: v, key }) { const [id, , may] = unpack(v[0]); return sent(await tell({ notificationId: id, canRecordPhoneAcknowledgement: may === 'yes' }, { who: unpack(v[2] ?? '')[0] || v[2], how: v[3], answer: v[1], back: v[4] }, key)); },
 };
 
 // ---------------------------------------------------------------- results: release and correct
@@ -451,7 +461,7 @@ async function resultRows(ctx: Ctx): Promise<WireRow[]> {
     const x = rawOf(r), v = valueOf(main(x), ctx.lang), f = flag(mainFlag(x));
     return {
       ...r, sub: join(testsOf(x), v), facts: [...(r.facts ?? []), ['Main result|Résultat principal', v]],
-      status: isCritical(mainFlag(x)) && f ? f : reportOut(x) ? { label: 'Released|Publié', tone: 'ok' } : s(x.status) === 'VERIFIED' ? { label: 'To release|À publier', tone: 'warn' } : r.status,
+      status: isCritical(mainFlag(x)) && f ? f : reportOut(x) ? { label: 'Released|Libéré', tone: 'ok' } : s(x.status) === 'VERIFIED' ? { label: 'To release|À libérer', tone: 'warn' } : r.status,
     };
   });
 }
@@ -559,7 +569,7 @@ async function sendoutRows(ctx: Ctx): Promise<WireRow[]> {
     // The oldest comes first. An answer that did not match stays in the history and the sample is "sent" again: it is not the result.
     const got = ['RESULT_RECEIVED', 'REVIEWED'].includes(s(x.status)) ? ev.findLast((e) => s(e.resultText)) : undefined;
     return {
-      id: s(x.sendoutId), title: name(x.patientId), sub: join(s(x.testText), s(x.outsideLabName), s(x.resultDueOn) ? `${say('due|attendu', ctx.lang)} ${showDate(s(x.resultDueOn), ctx.lang)}` : ''),
+      id: s(x.sendoutId), title: name(x.patientId), sub: join(s(x.testText), s(x.outsideLabName), s(x.resultDueOn) && ['To send', 'Sent'].includes(st[2]) ? `${say('due|attendu', ctx.lang)} ${showDate(s(x.resultDueOn), ctx.lang)}` : ''),
       status: { label: st[0], tone: st[1] }, tags: st[2] ? [st[2]] : [],
       facts: [
         ['Number|Numéro', s(x.sendoutNo)], ['Test|Examen', s(x.testText)], ['Outside laboratory|Laboratoire extérieur', s(x.outsideLabName)], ['Result due|Résultat attendu', showDate(s(x.resultDueOn), ctx.lang)],
@@ -631,10 +641,13 @@ const sendoutSlip: DocWire = {
 const at = (state: string) => (row: WireRow) => s(rawOf(row).status) === state;
 const collectable = (row: WireRow) => collecting(rawOf(row));
 
+/** The lines of "Collect specimen": to collect again, to collect, to accept. The home page counts the same ones. */
+const toCollect = async (): Promise<R[]> => (await Promise.all([orders('RECOLLECT_REQUIRED'), orders('ACCEPTED'), orders('REQUESTED')])).flat();
+
 export const BENCH: ScreenMap = {
   collect: { needs: ['lab:read'],
     list: {
-      async load(ctx) { const [a, b, c] = await Promise.all([orders('RECOLLECT_REQUIRED'), orders('ACCEPTED'), orders('REQUESTED')]); return orderRows(urgentFirst([...a, ...b, ...c]), ctx); },
+      load: async (ctx) => orderRows(urgentFirst(await toCollect()), ctx),
       empty: 'No sample to collect.|Aucun prélèvement à faire.',
     },
     rowActions: {
@@ -701,6 +714,6 @@ export const BENCH: ScreenMap = {
 export const labHome: HomeWire = home([
   async () => [{ label: 'Critical results to tell|Résultats critiques à annoncer', count: (await criticals()).length, screen: 'w-critical-results', tone: 'bad' }],
   async () => [{ label: 'Results to validate|Résultats à valider', count: (await pending()).length, screen: 'w-results-to-validate', tone: 'warn' }],
-  async () => [{ label: 'Samples to collect|Prélèvements à faire', count: (await orders('ACCEPTED')).length, screen: 'collect', tone: 'info' }],
+  async () => [{ label: 'Samples to collect|Prélèvements à faire', count: (await toCollect()).length, screen: 'collect', tone: 'info' }],
   async () => [{ label: 'Samples on the bench|Échantillons en cours', count: (await bench()).length, screen: 'result', tone: 'info' }],
 ]);

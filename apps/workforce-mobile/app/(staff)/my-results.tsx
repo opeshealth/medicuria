@@ -18,9 +18,10 @@ import {
 } from '../../src/consult/results';
 import { errorText, useConsultText, type ConsultText } from '../../src/consult/text';
 import { showAs } from '../../src/drawn/wire/util';
+import { words } from '../../src/drawn/wire/reception/common';
+import { usePatientNumbers } from '../../src/reception/numbers';
 
 type Part<T> = { kind: 'loading' } | { kind: 'ok'; items: T[] } | { kind: 'fail'; message: string };
-const short = (id: string) => id.slice(0, 8).toUpperCase();
 const when = (iso?: string | null) => (iso ? showAs(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, currentRequestLanguage()) : '');
 
 function PartState<T>({ p, empty, loading, onRetry }: { p: Part<T>; empty: string; loading: string; onRetry: () => void }) {
@@ -29,7 +30,7 @@ function PartState<T>({ p, empty, loading, onRetry }: { p: Part<T>; empty: strin
   return p.items.length ? null : <StateView kind="empty" message={empty} />;
 }
 
-function CriticalRow({ n, t, onDone }: { n: CriticalResult; t: ConsultText; onDone: () => void }) {
+function CriticalRow({ n, no, t, onDone }: { n: CriticalResult; no: string; t: ConsultText; onDone: () => void }) {
   const announce = useAnnounce();
   const [readBack, setReadBack] = useState(false);
   const [note, setNote] = useState('');
@@ -41,8 +42,8 @@ function CriticalRow({ n, t, onDone }: { n: CriticalResult; t: ConsultText; onDo
   };
   return (
     <CriticalAlert
-      headline={`${[n.testCode, n.analyteCode].filter(Boolean).join(' · ')}: ${criticalValue(n, t.lang)}`}
-      detail={`${t.patient} ${short(n.patientId)} · ${when(n.createdAt)}${n.dueAt ? ` · ${t.due} ${when(n.dueAt)}` : ''}`}
+      headline={`${[words(n.testCode), words(n.analyteCode)].filter(Boolean).join(' · ')}: ${criticalValue(n, t.lang)}`}
+      detail={`${t.patient} ${no} · ${when(n.createdAt)}${n.dueAt ? ` · ${t.due} ${when(n.dueAt)}` : ''}`}
       actionLabel={t.ack} actionIcon="tick" onAction={() => void ack()} actionDisabled={busy || !readBack || n.canAcknowledge === false}>
       <Chip label={t.readBack} selected={readBack} onPress={() => setReadBack(!readBack)} />
       <Field label={t.note} value={note} onChangeText={setNote} maxLength={500} />
@@ -65,6 +66,8 @@ export default function MyResults() {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  const short = usePatientNumbers([critical, expected, imaging].flatMap((p) => (p.kind === 'ok' ? p.items.map((x: { patientId: string }) => x.patientId) : [])));
 
   const load = useCallback(async () => {
     const part = async <T,>(fn: () => Promise<T[]>, set: (p: Part<T>) => void) => {
@@ -95,7 +98,7 @@ export default function MyResults() {
           <Card>
             <SectionTitle>{t.critical}</SectionTitle>
             <PartState p={critical} empty={t.criticalNone} loading={t.loading} onRetry={() => void load()} />
-            {critical.kind === 'ok' ? critical.items.map((n) => <CriticalRow key={n.notificationId} n={n} t={t} onDone={() => void load()} />) : null}
+            {critical.kind === 'ok' ? critical.items.map((n) => <CriticalRow key={n.notificationId} n={n} no={short(n.patientId)} t={t} onDone={() => void load()} />) : null}
           </Card>
         ) : null}
         {canExpected ? (
@@ -103,7 +106,7 @@ export default function MyResults() {
             <SectionTitle>{t.expected}</SectionTitle>
             <PartState p={expected} empty={t.expectedNone} loading={t.loading} onRetry={() => void load()} />
             {expected.kind === 'ok' ? expected.items.map((x) => (
-              <ListRow key={x.itemId} title={x.testCode}
+              <ListRow key={x.itemId} title={words(x.testCode)}
                 values={[
                   { label: t.patient, value: short(x.patientId) },
                   ...(x.dueAt ? [{ label: t.due, value: when(x.dueAt), tone: x.timing === 'OVERDUE' ? 'danger' as const : 'normal' as const }] : []),

@@ -1,5 +1,6 @@
 /** What each drawn button does (which of them a person sees: access.ts): a form, a document, another page, a filter of the list, or nothing on the phone yet (with the reason). */
-import { screenOf, type DrawnButton, type DrawnScreen } from './spec';
+import { screenOf, SPEC, type DrawnButton, type DrawnScreen } from './spec';
+import { tabName } from './words';
 import { isDoc, isForm, isMissing, isOpen, wireOf } from './wire';
 import type { DocWire, FormWire, OpenWire, Wire, WireRow } from './wire/types';
 
@@ -25,6 +26,14 @@ function target(desk: string, b: DrawnButton | null, w: Wire | undefined): Targe
   return { kind: 'filter' };
 }
 
+/** The two-language name of a button this desk's drawing lacks but another desk's has: a wire is keyed by the English words alone. */
+let named: Map<string, string> | null = null;
+function bothLanguages(k: string): string {
+  if (k.includes('|')) return k;
+  named ??= new Map(Object.values(SPEC.screens).flatMap((s) => [...s.buttons, ...s.rowButtons]).filter((b) => b.label.includes('|')).map((b) => [en(b.label), b.label]));
+  return named.get(k) ?? k;
+}
+
 export function buttonsOf(desk: string, screen: string, s: DrawnScreen, of: 'page' | 'record', row?: WireRow | null): Button[] {
   const wire = wireOf(desk, screen);
   const map: Record<string, Wire & { when?: (r: WireRow) => boolean }> = (of === 'record' ? wire?.rowActions : wire?.actions) ?? {};
@@ -40,9 +49,15 @@ export function buttonsOf(desk: string, screen: string, s: DrawnScreen, of: 'pag
     if (fits(w)) out.push({ label: b.label, key, drawn: b, target: target(desk, b, w) });
   }
   // Steps the service needs that the drawing has no button for.
-  for (const [key, [k, w]] of byEn) if (!seen.has(key) && !isMissing(w) && fits(w)) out.push({ label: k, key, drawn: null, target: target(desk, null, w) });
+  for (const [key, [k, w]] of byEn) if (!seen.has(key) && !isMissing(w) && fits(w)) out.push({ label: bothLanguages(k), key, drawn: null, target: target(desk, null, w) });
   return out;
 }
+/** A sample line of the drawing ("Alice NgoMedical ward A · 1 late"), read there as a button: a name run into the next words. */
+const isSample = (label: string) => /\p{Ll}\p{Lu}/u.test(en(label));
+/** The tabs of a page: the drawn ones and the drawn buttons that only sort the list, by name, never with a figure of the drawing. */
+export const tabsOf = (desk: string, screen: string, s: DrawnScreen): string[] =>
+  [...s.tabs, ...buttonsOf(desk, screen, s, 'page').filter((b) => b.target.kind === 'filter' && !isSample(b.label)).map((b) => b.label)].map(tabName);
+
 /** The main (solid navy) button: the first page action, unless it is a danger or the report of an incident, which the drawing keeps white. */
 export function mainButton(list: Button[]): Button | null {
   const first = list.find((b) => b.drawn?.act != null);

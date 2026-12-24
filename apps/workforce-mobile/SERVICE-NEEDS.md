@@ -410,3 +410,121 @@ All services below are `operations`, path under `api/v1/operations/M19/billing/`
 | clinical | PATIENT SAFETY: the obstetrician's `POST nursing/doctor-reports` (WARD_CONCERN) is accepted but no doctor test account showed it after 8 minutes; the midwife is refused (403, `nursing_task:perform`) |
 | rights | PATIENT SAFETY: the midwife gets 403 on patient names and sees only "Patient, ref. ..." on her lists |
 | clinical | The demonstration build is older than the source: Record the birth, Postnatal check and Postnatal review answer 400; `noteIndex` is sorted by id, not by time |
+
+## Rights, offices
+
+Asked on the demonstration on 24 December at 02:28, reading only, every page opened even when the app hides it. "Right" is read in the source for hr and governance; with a * it is what the app's page is built on (not looked up in the service). HIDDEN = the app does not show the page to this job.
+
+| Job | Page | Request | Answer | Right |
+|---|---|---|---|---|
+| Medical director | home | GET hr/hr/advances | 403 permission_denied | m24 PAYROLL_READ |
+| Medical director | home | GET hr/hr/periods | 403 permission_denied | m24 PAYROLL_READ |
+| Medical director | home | GET hr/hr/runs | 403 permission_denied | m24 PAYROLL_READ |
+| Medical director | home | GET hr/hr/rosters | 403 permission_denied | see service |
+| Medical director | home | GET hr/hr/final-settlements | 403 permission_denied | m24 PAYROLL_READ |
+| Medical director | home | GET hr/hr/declarations | 403 permission_denied | m24 PAYROLL_READ |
+| Medical director | home | GET hr/hr/payment-account-changes | 403 permission_denied | m24 COMP_READ |
+| Medical director | home | GET reliability/reliability/incidents | 403 service_access_denied | account at the reliability service * |
+| Medical director | home | GET hr/hr/staff-records | 403 permission_denied | m24 STAFF_READ |
+| Medical director | home | GET hr/hr/part-month-pay | 403 permission_denied | m24 PAYROLL_READ |
+| Medical director | home | GET hr/hr/pay-grades | 403 permission_denied | m24 PAYROLL_READ |
+| Medical director | home | GET operations/operations/governance/account-entries | 403 capability_denied | gov:read |
+| Medical director | home | GET operations/operations/governance/actions | 403 capability_denied | gov:read |
+| Medical director | HIDDEN w-hospital-today | GET operations/operations/statistics/finance | 403 grant_denied | statistics:read, ops:statistics_read * |
+| Medical director | HIDDEN w-hospital-today | GET operations/operations/statistics/surgery | 403 grant_denied | statistics:read, ops:statistics_read * |
+| Medical director | HIDDEN w-hospital-today | GET clinical/clinical/statistics/triage | 403 permission_denied | statistics:read, ops:statistics_read * |
+| Medical director | HIDDEN w-hospital-today | GET clinical/clinical/statistics/outpatient | 403 permission_denied | statistics:read, ops:statistics_read * |
+| Medical director | HIDDEN w-hospital-today | GET clinical/clinical/statistics/inpatient | 403 permission_denied | statistics:read, ops:statistics_read * |
+| Medical director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/worklists/discount-requests | 403 grant_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Medical director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/deposit-refunds | 403 grant_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Medical director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/worklists/correction-requests | 404 Not Found | route missing on the demo build |
+| Medical director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/worklists/coverage-requests | 403 grant_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Medical director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/refunds | 403 grant_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Medical director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/worklists/cancellation-requests | 403 grant_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Medical director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/config/currencies | 403 grant_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Medical director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/expenses | 403 grant_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Medical director | HIDDEN w-reports | GET analytics/analytics/reports | 403 service_access_denied | account at the analytics service, m28:report_read * |
+| Medical director | HIDDEN w-budgets | GET analytics/analytics/runs | 403 service_access_denied | account at the analytics service, m28:report_read * |
+| Medical director | HIDDEN w-budgets | GET operations/operations/M22/stores/office/forms/departments | 403 capability_denied | m21:read * |
+| Medical director | HIDDEN w-budgets | GET operations/operations/M21/procurement/office/budgets | 403 capability_denied | m21:read * |
+| Medical director | HIDDEN w-incidents | GET clinical/clinical/incidents | 403 permission_denied | incident:read, incident:report, incident:read_unit * |
+| Medical director | HIDDEN w-messages | GET operations/operations/connectors/M37/inbox | 403 capability_denied | m37:inbox, m37:acknowledge * |
+| Medical director | w-my-shifts | GET hr/hr/staff/{id}/work | 404 Not Found | route missing on the demo build |
+| Medical director | w-gate-roll | GET hr/hr/staff-figures | 403 permission_denied | m24:on_duty_read |
+| Medical director | HIDDEN w-dir-money | GET operations/operations/governance/money-summary | 403 capability_denied | gov:read, m19:read, ops:statistics_read * |
+| Medical director | HIDDEN w-dir-activity | GET clinical/clinical/statistics/laboratory | 403 permission_denied | statistics:read, ops:statistics_read * |
+| Medical director | HIDDEN w-dir-activity | GET clinical/clinical/statistics/imaging | 403 permission_denied | statistics:read, ops:statistics_read * |
+| Medical director | HIDDEN w-dir-activity | GET clinical/clinical/statistics/mortality | 403 permission_denied | statistics:read, ops:statistics_read * |
+| Medical director | HIDDEN w-dir-activity | GET clinical/clinical/statistics/maternity | 403 permission_denied | statistics:read, ops:statistics_read * |
+| Medical director | HIDDEN w-dir-staff | GET hr/hr/on-duty/now | 403 permission_denied | m24:on_duty_read |
+| Medical director | HIDDEN w-dir-announce | GET operations/operations/governance/announcements | 403 capability_denied | gov:read |
+| Medical director | HIDDEN w-dir-announce | GET operations/operations/governance/delegations | 403 capability_denied | gov:read |
+| Medical director | HIDDEN w-attendance-all | GET hr/hr/attendance | 403 permission_denied | m24:attendance_read, m24:attendance_review * |
+| Hospital director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/worklists/discount-requests | 403 capability_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Hospital director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/worklists/coverage-requests | 403 capability_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Hospital director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/refunds | 403 capability_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Hospital director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/worklists/correction-requests | 404 Not Found | route missing on the demo build |
+| Hospital director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/deposit-refunds | 403 capability_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Hospital director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/worklists/cancellation-requests | 403 capability_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Hospital director | HIDDEN w-director-approvals | GET operations/operations/M19/billing/expenses | 403 capability_denied | m19:refund_approve, m19:discount_approve, m19:coverage_approve * |
+| Hospital director | w-reports | GET operations/operations/M19/billing/config/currencies | 403 capability_denied | m28:report_read+service:analytics * |
+| Hospital director | w-my-shifts | GET hr/hr/staff/{id}/work | 404 Not Found | route missing on the demo build |
+| Hospital director | HIDDEN w-patient360 | GET clinical/clinical/patients | 403 permission_denied | patient:read * |
+| Hospital director | HIDDEN w-attendance-all | GET hr/hr/attendance | 403 permission_denied | m24:attendance_read, m24:attendance_review * |
+| Payroll officer | home | GET hr/hr/attendance | 403 permission_denied | see service |
+| Payroll officer | w-staff-records | GET hr/hr/staff/{id}/pay-file | 404 Not Found | route missing on the demo build |
+| Payroll officer | HIDDEN w-reports | GET analytics/analytics/reports | 403 service_access_denied | account at the analytics service, m28:report_read * |
+| Payroll officer | HIDDEN w-help | GET analytics/analytics/runs | 403 service_access_denied | account at the analytics service, m28:report_read * |
+| Payroll officer | HIDDEN w-help | GET reliability/reliability/support-requests/mine | 403 service_access_denied | account at the reliability service * |
+| Payroll officer | HIDDEN w-tasks | GET clinical/clinical/nursing/my-department-tasks | 403 service_access_denied | service:clinical * |
+| Payroll officer | HIDDEN w-messages | GET operations/operations/connectors/M37/inbox | 403 grant_denied | m37:inbox, m37:acknowledge * |
+| Payroll officer | HIDDEN w-stock-requests | GET operations/operations/M22/stores/requests | 403 grant_denied | m22:request * |
+| Payroll officer | HIDDEN w-stock-requests | GET operations/operations/M22/stores/request-catalogue | 403 grant_denied | m22:request * |
+| Payroll officer | HIDDEN w-stock-requests | GET operations/operations/M22/stores/request-units | 403 grant_denied | m22:request * |
+| Payroll officer | HIDDEN w-casualty-board | GET operations/operations/M29/casualties | 403 grant_denied | m29:emergency_declare, m29:emergency_start, m29:casualty_read, m29:casualty_record * |
+| Payroll officer | w-my-shifts | GET hr/hr/staff/{id}/work | 404 Not Found | route missing on the demo build |
+| Payroll officer | HIDDEN w-patient360 | GET clinical/clinical/patients | 403 service_access_denied | patient:read * |
+
+What I would give (industry standard; pay stays with those who decide on pay):
+- Medical director: statistics:read, ops:statistics_read, incident:read, gov:read, m24:on_duty_read, m24:roster_read, m37:inbox. NOT the payroll, pay account and refund rights: the app then hides those pages and lines.
+- Hospital director: m19:refund_approve, m19:discount_approve, m19:coverage_approve (the drawn Approvals page), m24:attendance_read.
+- Payroll officer: m24:attendance_review or m24:attendance_read (the drawn Payroll exceptions page), m37:inbox, m22:request, an account at clinical for own tasks and at reliability for help.
+- No job held m24:attendance_read or m24:confidential_read on the demo.
+
+## From the look at every page, 24 December
+
+- [agent 1] demo: the receptionist is refused (403) on GET hr/visitors/passes; pilot-roles.catalog line 498 gives registrar m24:visitor_read, m24:visitor_issue, so the demo (and perhaps live) has not received these rights yet: apply the catalogue
+- M15 blood bank: a minimum number of units per blood group (setting) and a flag in the unit list, so the drawn tab "Low" of Donors and units can be filled.
+- [agent 2] M14 sterilisation: the steriliser test takes only a result; the drawn field "Note" of "Record a test" cannot be stored, so the phone does not show it.
+- [agent 9] hr attendance, rosters' shifts and adjustments lists send only family_name: add given_name, so that two people of one family can be told apart on the pay and attendance pages
+- [agent 9] rights: no job holds m24:attendance_read, m24:overtime_authorize or m24:confidential_read; the payroll officer has no m24:attendance_review. "Payroll exceptions" (drawn on the payroll bar), "Staff attendance", approval of overtime and "Fitness or vaccination" are therefore hidden from everybody or from the drawn job
+- [agent 9] rights: the medical director holds none of gov:read, statistics:read, hr rights, m24:roster_review: every page of the drawn director desk is refused; the hospital director holds no m19 approval right, so "Approvals" (refunds, discounts) is hidden
+- [agent 9] operations DirectorGovernance: announcements and actions are only stored; deliver them to the staff concerned (alerts), then the phone can say so
+- [agent 9] hr: no answer with hours owed, late and absent for the whole hospital: the drawn filters "Owe hours", "Late", "Absent" of Staff attendance cannot be offered
+- [agent 9] hr: no reminder for an expiring certificate, no manual change of a leave balance; reliability: no device enrolment or offline conflicts for phones
+- [agent 5] Midwife job has no nursing_task:perform, which POST clinical/nursing/doctor-reports asks: the drawn button "Call the doctor" in the labour ward stays hidden for the midwife. Give the midwife that right, or let maternity:write send a doctor report.
+- [agent 5] Birth record has no field for "Oxytocin given after birth", and birth notification none for "Father or second parent, or not declared": both are drawn and cannot be kept.
+- [agent 5] Nutrition tray delivery knows only WRISTBAND_SCAN and DUAL_VERBAL (two people). The drawn "Name and bed match" is one person's check and is sent as DUAL_VERBAL: add a NAME_AND_BED method.
+- [agent 5] Pregnancy background keeps words only for a risk: a low-risk review has no place for its findings and plan (the phone writes them as a note in the open visit).
+- [agent 5] Weekly surveillance line (register idsr) has no comment field, which is drawn. No vaccination sessions (open, record a child, close with waste and fridge temperature).
+- [agent 3] demo: no job may give a bed, so inpatients, nursing round, medication round, witness and transfusion lists stay empty for ward nurse and ward manager; give the bed right to one job.
+- [agent 3] transfusion observation takes only a code and a reference; the drawing records temperature and pulse at the start and during.
+- [agent 3] no message from the ward to the pharmacy: "Ask pharmacy" (medication round) is drawn, hidden on the phone.
+- [agent 4] nutrition-core OrderService.approve always refuses the prescriber (approver_must_be_independent): a doctor's own diet order waits for a second person; make it a hospital setting, default off.
+- [agent 4] clinical: a corrected intake observation waits for another person to verify it (observation.request_verification); make it a setting, default none for a doctor.
+- [agent 4] clinical death-confirmations always requires witnessName; make it a setting.
+- [agent 4] The text "Laboratory sample rejected, a new sample is needed" (Messages) arrives in English only and is shown in English to a French reader; send both languages or a code.
+- M19 billing (agent 8): list of reversed charges needed (GET billing/worklists/uninvoiced returns only CALCULATED and POSTED): the drawn tab "Reversed" on Charges can never have a row.
+- M19 billing (agent 8): GET ledger/journals does not return the label written on a manual entry: the list can only say "Entry written by finance".
+- M19 billing (agent 8): config ledger accounts have one name only (no French name): "Bank account" is shown in English in French.
+- M23 maintenance (agent 8): the maintenance calendar does not say who did the work: the drawn column "By" of the maintenance record prints empty.
+- [agent 3] demo: the ward nurse gets 403 on stock requests although job_roles_added_rights_v1.sql gives JOB_NURSE m22:request: apply that file on the demo. Correction to my first line: by the rights file the ward manager does hold bed:assign.
+- [agent 7] R1399__m11_analyser_block_and_m12_outbox_runtime_scope.sql (already in the branch) must be on the server BEFORE this phone app: without it every arrival safety questionnaire is refused; the button is shown again now
+- [agent 7] imaging worklists/requests: send paymentState and cover for VERIFIED examinations too (today only REQUESTED/SCHEDULED), so the drawn tabs Paid, Not paid, Insurance of "Release and payment" can be filled; the phone shows no such tab until then
+- [agent 7] imaging worklists/requests: send arrivalScreening, as worklists/acquisition does, so "Arrivals and scanning" needs one read instead of two
+- [agent 10] after the demo has the new rights: run deploy job-accounts, then apps/workforce-mobile/tools/job-rights.py with the generated personas.txt and roster.txt, so jobRights.generated.json follows (guard and ward manager incident:report/read, nurse nursing_task:write, patient:search). The two files hold secrets of the server: not read by an agent.
+- [agent 10] staff directory sends job and department in English only: a French reader sees "Clinical staff · Clinical services".
+- M21 purchasing (agent 8): the title of a purchase begins with the English word "Requisition: " (ProcurementFormsService line 621); the app takes it off, web and other readers still see it. A requisition whose order was cancelled stays ORDERED.
+- [agent 9] hr: "Waiting for me" lists what waits for anybody; a job without the right to decide (HR officer) sees lines without a button. An answer "may decide" on each line would allow a true list
+- [agent 9] reliability settings: the labels say "SEV1 incident" to "SEV4 incident"; the phone's words are "The hospital is stopped" to "Small problem"
+- [agent 6] demo (and perhaps live): the blood bank scientist is refused (403 service_access_denied) on GET clinical/patients/names, so every blood request says "Patient 39FA261B" instead of the name. The right is in pilot-roles.catalog line 479 (bloodtech|clinical|care|patient:read) since f95feacbf, 24 December 01:41: load the role catalogue on the demo and on live with the next release, then check one blood request by eye.

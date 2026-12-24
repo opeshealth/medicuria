@@ -1,4 +1,5 @@
 /** Appointments of the day, the waiting list and the free times (scheduling-core). Same steps as the web: identity proof, then the booking. */
+import { allowedAppt, appointmentAction, type ApptAction } from '../../../clinic/api';
 import { mx, seg } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, Option, ScreenWire, Tone, WireField, WireRow } from '../types';
@@ -59,13 +60,15 @@ async function load(ctx: Ctx): Promise<WireRow[]> {
       facts: [['Service|Service', named(w.resource_code, w.resource_id)], ['From|À partir du', showDate(w.preferred_from, ctx.lang)], ['Until|Jusqu’au', showDate(w.preferred_until, ctx.lang)]], raw: { kind: 'wait', wait: w, patientId: w.patient_ref ?? null },
     })),
     ...free.map(({ slot: x, r }): WireRow => ({
-      id: x.slotId, title: `${showTime(x.startsAt, ctx.lang)}${x.endsAt ? ` – ${showTime(x.endsAt, ctx.lang)}` : ''}`, sub: resourceName(r, ctx), status: { label: 'Open|Ouvert', tone: 'ok' }, tags: ['Clinic slots'],
+      id: x.slotId, title: `${showTime(x.startsAt, ctx.lang)}${x.endsAt ? ` – ${showTime(x.endsAt, ctx.lang)}` : ''}`, sub: resourceName(r, ctx), status: { label: 'Free|Libre', tone: 'ok' }, tags: ['Clinic slots'],
       facts: [['Service|Service', resourceName(r, ctx)], ['Date|Date', showDate(x.startsAt, ctx.lang)]], raw: { kind: 'slot' },
     })),
   ];
 }
 const raw = (r: WireRow | null) => r!.raw as Raw;
 const appt = (r: WireRow | null) => (raw(r) as { appt: Appt }).appt;
+/** Whether the step may be taken now: the same rule as the full page (clinic/api.ts). */
+const may = (step: ApptAction) => (r: WireRow) => { const x = raw(r); return x.kind === 'appointment' && allowedAppt(x.appt.status, x.appt.startsAt).includes(step); };
 const is = (...s: string[]) => (r: WireRow) => { const x = raw(r); return x.kind === 'appointment' && s.includes(x.appt.status); };
 
 /** A free time of one service that day: the one asked for, or the first. Kept with the key, or a second send would take another time. */
@@ -136,10 +139,8 @@ const pushed = new Set<string>();
 
 /** Marks the appointment arrived (confirming it first when it was only asked for), then asks for today's ticket. */
 export async function arrive(ctx: Ctx, a: Appt, pointId: string | undefined, key: string): Promise<{ queueNumber: number | null; deceased?: boolean }> {
-  const go = (step: string, version: number, k: string) => mx.command('scheduling', 'POST', `${S}/appointments/${seg(a.appointmentId)}/${step}`, { expectedVersion: version }, k);
   if (a.status !== 'ARRIVED') {
-    if (a.status === 'REQUESTED') await go('confirm', a.version, stepKey(key, 1));
-    await go('arrive', a.status === 'REQUESTED' ? a.version + 1 : a.version, key).catch((e: unknown) => {
+    await appointmentAction(a.appointmentId, 'arrive', a.version, null, key, a.status).catch((e: unknown) => {
       if (a.status !== 'NO_SHOW' || serviceCode(e) !== 'invalid_transition') throw e;
       throw refuse(ctx, 'This appointment was marked “did not come” and cannot be opened again. Add the person as a walk-in, or book a new time.', 'Ce rendez-vous a été noté « absent » et ne peut plus être rouvert. Ajoutez la personne sans rendez-vous, ou réservez une nouvelle heure.');
     });
@@ -187,7 +188,7 @@ export const appointments: ScreenWire = {
     'Appointment slip': { ...slip, when: (r) => raw(r).kind === 'appointment' },
     'Patient has arrived': {
       needs: ['m02:arrive'],
-      when: (r) => is('REQUESTED', 'CONFIRMED', 'NO_SHOW')(r) && !!r.tags?.includes('Today'),
+      when: may('arrive'),
       fields: [CHECKED_WITH, { l: 'Check-in point for the ticket|Point d’enregistrement pour le ticket', ty: 'select', options: (ctx) => optional(pointOptions(ctx), []), hint: 'Needed only when the hospital has not linked this service to a point.|Utile seulement si l’hôpital n’a pas lié ce service à un point.' }],
       async submit({ values: v, row, key, ctx }) {
         const { queueNumber: n, deceased } = await arrive(ctx, appt(row), v[1] || undefined, key);
@@ -209,10 +210,11 @@ export const appointments: ScreenWire = {
       },
     },
     'Did not come|Patient absent': {
-      needs: ['m02:no_show'], title: 'Did not come|Patient absent', submitLabel: 'Did not come|Patient absent', fields: [], when: is('CONFIRMED'),
+      needs: ['m02:no_show'], title: 'Did not come|Patient absent', submitLabel: 'Did not come|Patient absent', fields: [],
+      when: may('no-show'),
       async submit({ row, key }) {
         const a = appt(row);
-        await mx.command('scheduling', 'POST', `${S}/appointments/${seg(a.appointmentId)}/no-show`, { expectedVersion: a.version, reasonCode: 'PATIENT_DID_NOT_ATTEND' }, key);
+        await appointmentAction(a.appointmentId, 'no-show', a.version, 'PATIENT_DID_NOT_ATTEND', key, a.status);
         return { kind: 'sent', message: 'Recorded: the patient did not come.|Noté : le patient n’est pas venu.' };
       },
     },

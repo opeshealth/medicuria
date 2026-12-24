@@ -1,6 +1,7 @@
 /** Words of diets and meals in English and French. */
 import { answerWords } from '../ward/answers';
 import { useA11y } from '../a11y/A11yProvider';
+import { codeWords } from './api';
 
 export const en = {
   dietTitle: 'Diet orders', kitchenTitle: 'Meal delivery', loading: 'Loading…', retry: 'Retry', loadError: 'Could not load.',
@@ -33,6 +34,9 @@ export const en = {
     DISPATCHED: 'Dispatched', DELIVERED: 'Delivered', ACKNOWLEDGED: 'Acknowledged', HELD: 'Held', IN_TRANSIT: 'On the way', LOADED: 'Loaded',
     WRISTBAND_SCAN: 'Wristband scan', DUAL_VERBAL: 'Two-person verbal check', DIET_UNKNOWN: 'No diet order', FASTING_ACTIVE: 'Fasting',
     OPEN_INCIDENT: 'Open incident', ALLERGY_UNKNOWN: 'Allergies unknown', ALLERGY_OUTDATED: 'Allergy record out of date',
+    ALLERGY_CHANGED: 'Allergy changed after approval', ALLERGEN_CONFLICT: 'Allergy conflict', DIET_REVOKED: 'Diet stopped', DIET_OUTDATED: 'Diet replaced', DIET_EXPIRED: 'Diet expired or not started',
+    DIET_NIL_BY_MOUTH: 'Nil by mouth', DIET_CONTRADICTORY: 'Contradictory diet', MEAL_NOT_ORDERED: 'Meal not in the order', PATIENT_MOVED: 'Patient moved or gone home', WRONG_PATIENT_SCAN: 'Wrong patient',
+    DIET_MISMATCH: 'Wrong diet', ALLERGEN_RISK: 'Allergy risk', REFUSED: 'Not eaten', LATE: 'Late or cold', MISSING_TRAY: 'Tray missing', OTHER: 'Other problem', RETURNED: 'Returned', EXCEPTION: 'Problem',
   } as Record<string, string>,
 };
 type NutStrings = typeof en;
@@ -68,10 +72,15 @@ export const fr: NutStrings = {
     DISPATCHED: 'Expédié', DELIVERED: 'Livré', ACKNOWLEDGED: 'Confirmé', HELD: 'Retenu', IN_TRANSIT: 'En route', LOADED: 'Chargé',
     WRISTBAND_SCAN: 'Scan du bracelet', DUAL_VERBAL: 'Vérification verbale à deux', DIET_UNKNOWN: 'Aucun régime', FASTING_ACTIVE: 'À jeun',
     OPEN_INCIDENT: 'Incident ouvert', ALLERGY_UNKNOWN: 'Allergies inconnues', ALLERGY_OUTDATED: 'Dossier allergies périmé',
+    ALLERGY_CHANGED: 'Allergie modifiée après approbation', ALLERGEN_CONFLICT: 'Conflit d’allergie', DIET_REVOKED: 'Régime arrêté', DIET_OUTDATED: 'Régime remplacé', DIET_EXPIRED: 'Régime expiré ou pas commencé',
+    DIET_NIL_BY_MOUTH: 'À jeun strict', DIET_CONTRADICTORY: 'Régime contradictoire', MEAL_NOT_ORDERED: 'Repas non prescrit', PATIENT_MOVED: 'Patient déplacé ou sorti', WRONG_PATIENT_SCAN: 'Mauvais patient',
+    DIET_MISMATCH: 'Mauvais régime', ALLERGEN_RISK: 'Risque d’allergie', REFUSED: 'Non mangé', LATE: 'En retard ou froid', MISSING_TRAY: 'Plateau manquant', OTHER: 'Autre problème', RETURNED: 'Retourné', EXCEPTION: 'Problème',
   },
 };
 
 export function useNutT(): NutStrings { return useA11y().language === 'fr' ? fr : en; }
-export const word = (t: NutStrings, code?: string | null) => (code ? (t.words[code] ?? code) : '—');
+export const word = (t: NutStrings, code?: string | null) => (code ? (t.words[code] ?? codeWords(code, t === fr ? 'fr' : 'en')) : '—');
+/** Allergies, restrictions and fasting reasons, in the reader's words. */
+export const codeList = (t: NutStrings, codes: string[]) => codes.map((c) => codeWords(c, t === fr ? 'fr' : 'en')).join(', ');
 
 export function nutError(t: NutStrings, e: unknown): string { return answerWords(t, t === fr, e); }

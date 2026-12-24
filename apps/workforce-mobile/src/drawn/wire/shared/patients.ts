@@ -26,7 +26,7 @@ function patientRow(p: Patient, lang: Lang): WireRow {
 const list: NonNullable<ScreenWire['list']> = {
   load: async (ctx) => (await recentPatients()).map((p) => patientRow(p, ctx.lang)),
   search: {
-    label: 'Name, record number, phone or date of birth|Nom, n° de dossier, téléphone ou date de naissance', min: 2,
+    label: 'Name, number, phone or birth date|Nom, n°, téléphone ou naissance', min: 2,
     async load(ctx, text) {
       return (await registrySearch(ctx, text)).map((p) => patientRow(p, ctx.lang));
     },
@@ -75,6 +75,8 @@ const patients: ScreenWire = {
   rowActions: {
     'Patient card': card, 'Print patient card': card,
     'Start a visit today': {
+      // A merged record is closed: the visit belongs to the record it was joined to.
+      when: (r) => (r.raw as Patient).identityStatus !== 'MERGED',
       // Reading the services, then registering the arrival (ConsultationHttpHandler, ConsultationArrivalHttpHandler).
       needs: ['triage:intake+triage:read', 'triage:intake+consultation:manage', 'consultation:arrival+consultation:manage'],
       fields: [{

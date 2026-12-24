@@ -38,7 +38,7 @@ export function Ticket({ ctx, title }: { ctx: Ctx; title: string }) {
   return (
     <>
       <PageHead icon="card" title={title} sub={fr ? 'Bienvenue' : 'Welcome'} />
-      <Steps steps={fr ? ['1. Identifier', '2. Service', '3. Ticket'] : ['1. Identify', '2. Service', '3. Ticket']} />
+      <Steps steps={fr ? ['Identifier', 'Service', 'Ticket'] : ['Identify', 'Service', 'Ticket']} />
       {wide ? <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'flex-start' }}>{choices}{help}</View> : <>{choices}{help}</>}
     </>
   );

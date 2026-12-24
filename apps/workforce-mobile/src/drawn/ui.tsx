@@ -53,7 +53,7 @@ export function Steps({ steps, now = 0 }: { steps: string[]; now?: number }) {
     <View accessibilityRole="list" style={{ flexDirection: 'row', gap: 6 }}>
       {steps.map((s, i) => (
         <View key={i} style={{ flex: 1, borderTopWidth: 3, borderTopColor: i < now ? palette.success : i === now ? palette.clinicalNavy : palette.silverMist, paddingTop: 6 }}>
-          <AppText variant="caption" weight={i === now ? 'bold' : 'regular'} color={i === now ? palette.nightNavy : i < now ? palette.success : palette.slate}>{`${i + 1}. ${s}`}</AppText>
+          <AppText variant="caption" weight={i === now ? 'bold' : 'regular'} color={i === now ? palette.nightNavy : i < now ? palette.success : palette.slate}>{`${i + 1}. ${s.replace(/^\d+\.\s*/, '')}`}</AppText>
         </View>
       ))}
     </View>

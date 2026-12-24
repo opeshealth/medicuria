@@ -10,6 +10,7 @@ import { myRound, type RoundRow } from '../../src/round/api';
 import { usePatientNumbers } from '../../src/reception/numbers';
 import { useRoundT } from '../../src/round/i18n';
 import { useWardT, wardError } from '../../src/ward/i18n';
+import { usePatientLines } from '../../src/ward/names';
 
 /** Doctor's ward round: admitted visits where I am the responsible doctor or on the care team (server-filtered). */
 export default function WardRound() {
@@ -30,6 +31,7 @@ export default function WardRound() {
   }, [canRead, load]);
 
   const no = usePatientNumbers((rows ?? []).map((r) => r.patientId));
+  const who = usePatientLines((rows ?? []).map((r) => r.patientId));
   const when = (iso: string | null) => showDateTime(iso, currentRequestLanguage()) || '—';
 
   return (
@@ -44,8 +46,8 @@ export default function WardRound() {
         {rows?.map((r) => (
           <ListRow
             key={r.encounterId}
-            title={`${t.patient} ${no(r.patientId)}`}
-            subtitle={(t as Record<string, string>)[`stage_${r.stage}`] ?? r.stage}
+            title={who(r.patientId) || `${t.patient} ${no(r.patientId)}`}
+            subtitle={[`${t.patient} ${no(r.patientId)}`, (t as Record<string, string>)[`stage_${r.stage}`] ?? r.stage].join(' · ')}
             values={[
               { label: t.since, value: when(r.startedAt) },
               { label: t.role, value: r.responsibleIsMe ? t.responsible : t.team },

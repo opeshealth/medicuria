@@ -3,16 +3,16 @@ import { mx } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, FormWire, HomeMap, Option, ScreenMap, Wire, WireRow } from '../types';
 import { hospitalToday, isoMonth, join, num } from '../util';
-import { aboveZero, amount, bi, counts, day, field, fullName, iso, items, maybe, missing, money, n, notNegative, opt, own, path, payRules, post, raw, refuse, ruleParts, sent, several, short, staffField, status, t, total, word, yes, type Rec, type Words } from './base';
+import { aboveZero, amount, bi, counts, day, field, fullName, iso, items, maybe, missing, money, monthName, n, notNegative, opt, own, path, payRules, post, raw, refuse, ruleParts, sent, several, short, staffField, status, t, total, word, yes, type Rec, type Words } from './base';
 import { ADJUSTMENT, ADVANCE, LEAVING, checkRun, decideFrom, decideRow, recordFiling, waiting } from './decisions';
 import { decideHours } from './hours';
-import { PAYSLIPS, attendanceRow } from './hr';
-import { readRecords, recordRow } from './records';
+import { PAYSLIPS, attendanceRow, payslipOfRecord } from './hr';
+import { readRecords, recordRow, step } from './records';
 
 const RUN: Words = { CALCULATED: ['Calculated, to check|Calculée, à contrôler', 'info'], SUBMITTED: ['Waiting for approval|En attente d’approbation', 'warn'], APPROVED: ['Approved|Approuvée', 'ok'], REJECTED: ['Refused|Refusée', 'bad'], REVERSED: ['Cancelled|Annulée'], RECONCILED: ['Paid and matched|Payée et rapprochée', 'ok'] };
 const period = (r: Rec, ctx: Ctx) => `${day(r.periodStart, ctx.lang)} – ${day(r.periodEnd, ctx.lang)}`;
 const runRow = (r: Rec, ctx: Ctx): WireRow => ({
-  id: r.id, title: period(r, ctx), sub: join(`${n(r.staffCount) ?? 0} ${bi('staff|agents', ctx.lang)}`, `${bi('Net|Net', ctx.lang)} ${money(r.totalNet, ctx.lang, r.currency)}`), status: status(RUN, r.status),
+  id: r.id, title: period(r, ctx), sub: join(`${n(r.staffCount) ?? 0} ${bi((n(r.staffCount) ?? 0) < 2 ? 'staff|agent' : 'staff|agents', ctx.lang)}`, `${bi('Net|Net', ctx.lang)} ${money(r.totalNet, ctx.lang, r.currency)}`), status: status(RUN, r.status),
   facts: [['Gross|Brut', money(r.totalGross, ctx.lang, r.currency)], ['Net|Net', money(r.totalNet, ctx.lang, r.currency)], ['Hospital’s part|Part de l’établissement', money(r.totalEmployerCharges, ctx.lang, r.currency)], ['Calculation|Calcul', t(r.runNo)]], raw: r,
 });
 const runs = (state?: string, size = 24) => items('hr', 'hr/runs', { status: state, size });
@@ -42,14 +42,14 @@ const advance = (kinds: Bi[]): FormWire => ({
 const ADVANCE_STATE: Words = { REQUESTED: ['Waiting for approval|En attente d’approbation', 'warn'], APPROVED: ['Being repaid|En remboursement', 'ok'], REJECTED: ['Refused|Refusé', 'bad'], STOPPED: ['Stopped|Arrêté'], REPAID: ['Repaid|Remboursé', 'ok'] };
 const advanceRow = (r: Rec, ctx: Ctx): WireRow => ({
   id: r.id, title: fullName(r), sub: join(bi(word(ADVANCE, r.kind), ctx.lang), money(r.totalAmount, ctx.lang)), status: status(ADVANCE_STATE, r.status),
-  facts: [['Each month|Par mois', money(r.monthlyAmount, ctx.lang)], ['Left to repay|Reste à rembourser', money(r.leftAmount, ctx.lang)], ['First month|Premier mois', day(r.firstMonth, ctx.lang)], ['Reason|Motif', t(r.reason)]], raw: { ...r, what: 'advance' },
+  facts: [['Each month|Par mois', money(r.monthlyAmount, ctx.lang)], ['Left to repay|Reste à rembourser', money(r.leftAmount, ctx.lang)], ['First month|Premier mois', monthName(r.firstMonth, ctx.lang)], ['Reason|Motif', t(r.reason)]], raw: { ...r, what: 'advance' },
 });
 const ADJUST_STATE: Words = { REQUESTED: ['Waiting for approval|En attente d’approbation', 'warn'], APPROVED: ['Approved|Approuvé', 'ok'], REJECTED: ['Refused|Refusé', 'bad'] };
 const adjustments = async (ctx: Ctx) => (await Promise.all((await periods()).slice(0, 3).map(async (p) => (await items('hr', path('hr/periods', p.id, 'adjustments'))).map((r): WireRow => ({
   id: r.id, title: t(r.familyName) || t(r.staffNumber), sub: join(bi(word(ADJUSTMENT, r.kind), ctx.lang), money(r.amount, ctx.lang, p.currency)), status: status(ADJUST_STATE, r.status), facts: [['Reason|Motif', t(r.reason)], ['Pay month|Mois de paie', period(p, ctx)]], raw: { ...r, what: 'adjustment' },
 }))))).flat();
 const partMonths = async (ctx: Ctx) => (await items('hr', 'hr/part-month-pay', { status: 'ENTERED', size: 50 })).map((r): WireRow => ({
-  id: r.id, title: fullName(r), sub: join(bi('Part month|Mois partiel', ctx.lang), money(r.payAmount, ctx.lang)), status: { label: 'To check|À contrôler', tone: 'warn' }, facts: [['Days worked|Jours travaillés', `${n(r.daysWorked) ?? ''} / ${n(r.workingDays) ?? ''}`], ['Month|Mois', day(r.payMonth, ctx.lang)]], raw: { ...r, what: 'partMonth' },
+  id: r.id, title: fullName(r), sub: join(bi('Part month|Mois partiel', ctx.lang), money(r.payAmount, ctx.lang)), status: { label: 'To check|À contrôler', tone: 'warn' }, facts: [['Days worked|Jours travaillés', `${n(r.daysWorked) ?? ''} / ${n(r.workingDays) ?? ''}`], ['Month|Mois', monthName(r.payMonth, ctx.lang)]], raw: { ...r, what: 'partMonth' },
 }));
 
 type RunDetail = Rec & { lines?: Rec[] };
@@ -104,7 +104,7 @@ const settlementRow = (r: Rec, ctx: Ctx): WireRow => ({
   facts: [['Reason|Motif', word(LEAVING, r.endReason)], ['Last day|Dernier jour', day(r.lastDay, ctx.lang)], ['Unpaid days|Jours non payés', money(r.unpaidPay, ctx.lang)], ['Leave owed|Congés dus', money(r.leavePay, ctx.lang)], ['Notice|Préavis', money(r.noticePay, ctx.lang)], ['End of service pay|Indemnité de départ', money(r.endOfServicePay, ctx.lang)], ['Advances to repay|Avances à rembourser', money(r.advancesOwed, ctx.lang)], ['Note|Note', t(r.decisionNote)]], raw: { ...r, what: 'settlement' },
 });
 const questionRow = (r: Rec, ctx: Ctx): WireRow => ({
-  id: `question:${r.id}`, title: fullName(r), sub: t(r.question), status: { label: 'Question to answer|Question à répondre', tone: 'warn' }, facts: [['Question|Question', t(r.question)], ['Pay month|Mois de paie', day(r.payMonth, ctx.lang)]], raw: { ...r, what: 'question' },
+  id: `question:${r.id}`, title: fullName(r), sub: t(r.question), status: { label: 'Question to answer|Question à répondre', tone: 'warn' }, facts: [['Question|Question', t(r.question)], ['Pay month|Mois de paie', monthName(r.payMonth, ctx.lang)]], raw: { ...r, what: 'question' },
 });
 const questions = () => items('hr', 'hr/pay-questions', { status: 'OPEN', size: 50 });
 const answer = (ctx: Ctx, id: string, version: number, text: string, key: string) => post(ctx, 'hr', path('hr/pay-questions', id, 'answer'), { expectedVersion: version, answer: text }, key);
@@ -118,12 +118,15 @@ const verdict = (title: Bi, base: string, last: string, fit: (row: WireRow) => b
 
 const approvals = (ctx: Ctx) => several([waiting.adjustments(ctx), waiting.advances(ctx), waiting.allowances(ctx), waiting.overtime(ctx), waiting.accounts(ctx)]);
 
+/** Drawn twice on one line: "Payslip" beside it does the same, so only that one shows. */
+const SAME_AS_PAYSLIP = { ...PAYSLIPS, when: () => false };
+
 export const PAYROLL_SCREENS: ScreenMap = {
   'w-monthly-run': {
     list: { load: async (ctx) => (await runs()).map((r) => runRow(r, ctx)), empty: 'No pay run yet. Calculate a month from "Changes this month".|Aucune paie calculée. Calculez un mois depuis « Changements du mois ».' },
     actions: { 'Preview payslip': PAYSLIPS },
     rowActions: {
-      Payslip: PAYSLIPS, 'Preview payslip': PAYSLIPS,
+      Payslip: PAYSLIPS, 'Preview payslip': SAME_AS_PAYSLIP,
       'Add an adjustment': {
         when: is('CALCULATED', 'REJECTED'), note: 'It counts only after this calculation is refused, another person approves the adjustment and the month is calculated again.|Il compte seulement quand ce calcul est refusé, que l’ajustement est approuvé par une autre personne et que le mois est recalculé.',
         fields: [
@@ -147,7 +150,7 @@ export const PAYROLL_SCREENS: ScreenMap = {
     },
     actions: { 'Preview payslip': PAYSLIPS },
     rowActions: {
-      'Preview payslip': PAYSLIPS,
+      'Payslip|Bulletin de paie': payslipOfRecord, 'Preview payslip': SAME_AS_PAYSLIP,
       'Accept or correct': decideHours,
     },
   },
@@ -227,7 +230,7 @@ export const PAYROLL_SCREENS: ScreenMap = {
   },
   'w-pay-declare': {
     list: {
-      load: async (ctx) => (await items('hr', 'hr/declarations', { size: 50 })).map((r) => ({ id: r.id, title: bi(own(DECLARATION, r.kind), ctx.lang), sub: join(day(r.payMonth, ctx.lang), money(r.amount, ctx.lang, r.currency)), status: status({ PREPARED: ['To file|À déposer', 'warn'], FILED: ['Filed|Déposée', 'ok'], REJECTED: ['Sent back|Renvoyée', 'bad'] }, r.status), facts: [['Amount|Montant', money(r.amount, ctx.lang, r.currency)], ['Receipt|Récépissé', t(r.receiptRef)], ['Note|Note', t(r.decisionNote) || t(r.note)]], raw: r })),
+      load: async (ctx) => (await items('hr', 'hr/declarations', { size: 50 })).map((r) => ({ id: r.id, title: bi(own(DECLARATION, r.kind), ctx.lang), sub: join(monthName(r.payMonth, ctx.lang), money(r.amount, ctx.lang, r.currency)), status: status({ PREPARED: ['To file|À déposer', 'warn'], FILED: ['Filed|Déposée', 'ok'], REJECTED: ['Sent back|Renvoyée', 'bad'] }, r.status), facts: [['Amount|Montant', money(r.amount, ctx.lang, r.currency)], ['Receipt|Récépissé', t(r.receiptRef)], ['Note|Note', t(r.decisionNote) || t(r.note)]], raw: r })),
       empty: 'No declaration is prepared.|Aucune déclaration préparée.',
     },
     actions: {
@@ -285,14 +288,19 @@ export const PAYROLL_SCREENS: ScreenMap = {
       },
       'Advance or loan': advance(['Advance|Avance', 'Loan|Prêt']),
     },
+    // A grade change is checked by one person, then approved by another; the service refuses the one who asked and the one it is for.
+    rowActions: {
+      'Mark as checked|Marquer comme contrôlé': step('Mark as checked|Marquer comme contrôlé', 'check', { promotions: ['SUBMITTED'] }), 'Approve|Approuver': step('Approve|Approuver', 'approve', { promotions: ['CHECKED'] }),
+      'Refuse|Refuser': step('Refuse|Refuser', 'reject', { promotions: ['CHECKED'] }, { need: true }),
+    },
   },
 };
 
 export const PAYROLL_HOME: HomeMap = {
   payroll: (ctx) => counts([
     { label: 'Pay runs waiting for approval|Paies en attente d’approbation', screen: 'w-monthly-run', tone: 'warn', count: () => total('hr', 'hr/runs', { status: 'SUBMITTED' }) },
-    { label: 'Hours to check|Heures à contrôler', screen: 'w-payroll-exceptions', tone: 'warn', count: () => total('hr', 'hr/attendance', { status: 'DISPUTED' }) },
-    { label: 'Pay changes to approve|Changements de paie à approuver', screen: 'w-pay-approvals', tone: 'warn', count: async () => (await waiting.adjustments(ctx)).length },
+    { label: 'Hours to check|Heures à contrôler', screen: 'w-payroll-exceptions', tone: 'warn', count: async () => (await Promise.all(['DISPUTED', 'CAPTURED'].map((status) => total('hr', 'hr/attendance', { status })))).reduce((a, b) => a + b, 0) },
+    { label: 'Pay changes to approve|Changements de paie à approuver', screen: 'w-pay-approvals', tone: 'warn', count: async () => (await approvals(ctx)).length },
     { label: 'Pay questions to answer|Questions de paie à répondre', screen: 'w-pay-final', tone: 'info', count: () => total('hr', 'hr/pay-questions', { status: 'OPEN' }) },
   ]),
 };

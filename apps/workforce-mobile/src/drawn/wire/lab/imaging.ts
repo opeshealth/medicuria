@@ -5,12 +5,13 @@
 import { mx, seg } from '../../../medicuria/gateway';
 import { appointmentDetail, appointmentsDay, canReschedule, freeSlots } from '../../../clinic/api';
 import { criticalDefinitions, draftReport, editReport, requestDetail, submitReport, type ReportText, type ReportVersion } from '../../../imaging/api';
+import { MODALITY as MOD } from '../../../imaging/words';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
 import { hospitalToday, join, num, showDate, showTime, stepKey } from '../util';
 import { ANSWER, ANSWER_CODE, HOW, HOW_CODE } from './bench';
 import {
-  NO_PHONE, PRIORITY, REASON_CHECK, WHOLE, YES_NO, digits, home, instant, label, missing, n, notFuture, nowTyped, only, pack, patientNames, priorityTone, rawOf, reasonCode,
+  NO_PHONE, PRIORITY, REASON_CHECK, WHOLE, YES_NO, digits, home, instant, label, missing, n, notFuture, nowTyped, only, pack, patientNames, goesFirst, priorityTone, rawOf, reasonCode,
   payment, WAITS_PAYMENT, s, say, saying, sent, shortRef, staffNames, staffOptions, stop, tick, unpack, when, whole, words, type R,
 } from './common';
 
@@ -38,7 +39,6 @@ const stateOf = (x: R): { label: Bi; tone: Tone } => {
   const e = STATE[s(x.lifecycleState)] ?? STATE.REQUESTED;
   return { label: e[0], tone: e[1] };
 };
-const MOD: Record<string, Bi> = { US: 'Ultrasound|Échographie', CR: 'X-ray|Radiographie', DX: 'X-ray|Radiographie', CT: 'Scanner', MR: 'MRI|IRM', MG: 'Mammography|Mammographie', XA: 'Angiography|Angiographie', RF: 'Fluoroscopy|Radioscopie' };
 const examOf = (x: R, ctx: Ctx) => s(x.procedureDisplay) || say(label(MOD, x.modalityCode), ctx.lang);
 const facts = (x: R, ctx: Ctx): [Bi, unknown][] => [
   ['Examination|Examen', examOf(x, ctx)], ['Order number|Numéro de demande', s(x.accessionNumber)], ['Priority|Priorité', say(label(PRIORITY, x.priority), ctx.lang)], ['Clinical question|Question clinique', s(x.indication)],
@@ -47,15 +47,17 @@ const facts = (x: R, ctx: Ctx): [Bi, unknown][] => [
 async function rowsOf(xs: R[], ctx: Ctx, more?: (x: R) => Partial<WireRow>): Promise<WireRow[]> {
   const name = await patientNames(xs.map((x) => x.patientId), ctx.lang);
   return xs.map((x) => ({
-    id: s(x.requestId), title: name(x.patientId), sub: join(examOf(x, ctx), s(x.priority) && s(x.priority) !== 'ROUTINE' ? say(label(PRIORITY, x.priority), ctx.lang) : ''),
+    id: s(x.requestId), title: name(x.patientId), // An examination already handed over asks for nothing any more: its priority stays in the details.
+    sub: join(examOf(x, ctx), !x.releasedAt && s(x.priority) && s(x.priority) !== 'ROUTINE' ? say(label(PRIORITY, x.priority), ctx.lang) : ''),
+    urgent: goesFirst(x.priority) && !x.releasedAt && !['VERIFIED', 'CANCELLED', 'REJECTED'].includes(s(x.lifecycleState)),
     status: stateOf(x), facts: facts(x, ctx) as WireRow['facts'], raw: x, ...more?.(x),
   }));
 }
 /** Chooses the request on a page form: patient and examination, with the version read with it. From a line, only that line. */
-const pick = (keep: (x: R) => boolean, l: Bi = 'Patient and examination|Patient et examen'): WireField => ({
+const pick = (keep: (x: R) => boolean, l: Bi = 'Patient and examination|Patient et examen', more?: (ctx: Ctx, xs: R[]) => Promise<R[]>): WireField => ({
   l, ty: 'select', req: true,
   options: (ctx, row) => only(row, () => ({ value: pack(rawOf(row).requestId, rawOf(row).version), label: join(row!.title, examOf(rawOf(row), ctx)) }), async () => {
-    const xs = (await queue(ctx, 'requests')).filter((x) => live(x) && keep(x)), name = await patientNames(xs.map((x) => x.patientId), ctx.lang);
+    const all = await queue(ctx, 'requests'), xs = (more ? await more(ctx, all) : all).filter((x) => live(x) && keep(x)), name = await patientNames(xs.map((x) => x.patientId), ctx.lang);
     return xs.map((x) => ({ value: pack(x.requestId, x.version), label: join(name(x.patientId), examOf(x, ctx), s(x.accessionNumber)) }));
   }),
 });
@@ -136,9 +138,26 @@ const arrival: FormWire = { needs: ['imaging:schedule'],
     return sent('Arrival recorded.|Arrivée enregistrée.');
   },
 };
+/**
+ * How the safety questions asked on arrival stand: only the scanning list of the service says it. Where that cannot be read the lists stay
+ * as they are, and the service itself refuses to scan a patient who is held.
+ */
+async function withArrival(ctx: Ctx, xs: R[]): Promise<R[]> {
+  const state = new Map((await queue(ctx, 'acquisition').catch(() => [] as R[])).map((x) => [s(x.requestId), x.arrivalScreening]));
+  return xs.map((x) => ({ ...x, arrivalScreening: x.arrivalScreening ?? state.get(s(x.requestId)) ?? null }));
+}
+/** A safety answer waits for the radiologist, or the radiologist held the examination: only the radiologist's decision ends it. */
+const held = (x: R) => waiting(x) && ['REVIEW', 'DECLINED'].includes(s(x.arrivalScreening));
+const HELD: { label: Bi; tone: Tone } = { label: 'Held: safety answer needed|Suspendu : avis de sécurité', tone: 'bad' };
+const mayAsk = (x: R) => waiting(x) && !x.noShowAt && !held(x);
+/**
+ * False until the hospital runs migration R1399 (M12 outbox scope): before it the service refuses every arrival questionnaire, so the button would be
+ * a dead end on a safety form. Set to true with the first app update after that server release.
+ */
+export const ARRIVAL_ANSWERS_KEPT: boolean = false;
 const screening: FormWire = { needs: ['imaging:acquire'],
   fields: [
-    pick((x) => waiting(x) && !x.noShowAt),
+    pick(mayAsk, undefined, withArrival),
     { l: 'Could be pregnant|Grossesse possible', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui', 'Not applicable|Sans objet'] }, { l: 'Implant or metal|Implant ou métal', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui'] },
     { l: 'Allergy to contrast|Allergie au contraste', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui'] }, { l: 'Allergy to a medicine|Allergie à un médicament', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui'] },
     { l: 'Allergy to latex|Allergie au latex', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui'] }, { l: 'Kidney function checked|Fonction rénale vérifiée', ty: 'select', req: true, o: ['Yes|Oui', 'No|Non', 'Not needed|Non requise'] },
@@ -156,11 +175,6 @@ const screening: FormWire = { needs: ['imaging:acquire'],
     return sent(v[7] === 'Yes' ? 'Safety questions recorded.|Questionnaire enregistré.' : 'Sent to the radiologist. Do not scan before the answer.|Envoyé au radiologue. N’examinez pas avant la réponse.');
   },
 };
-/**
- * The service answers "forbidden" to every arrival questionnaire: the database has no rule for its message (imaging.arrival_screened). The questions
- * asked with the request are kept and reviewed as before. Set to true, with the page button below, when the rule exists.
- */
-const ARRIVAL_ANSWERS_KEPT: boolean = false;
 const machineRows = (ctx: Ctx) => queue(ctx, 'machines');
 const machineOptions = async (ctx: Ctx): Promise<Option[]> => (await machineRows(ctx)).filter((m) => s(m.stateCode) !== 'OUT_OF_SERVICE').map((m) => ({ value: s(m.machineId), label: join(s(m.room), s(m.name)) }));
 const CONTRAST = (v: Values) => v[5] === 'Yes';
@@ -168,7 +182,7 @@ const recordScan = (title?: Bi): FormWire => ({
   needs: ['imaging:acquire'],
   ...(title ? { title } : {}),
   fields: [
-    pick(scannable), tick('Right patient, right examination|Bon patient, bon examen'), { l: 'Room|Salle', ty: 'select', options: machineOptions }, { l: 'Images taken|Nombre d’images', ty: 'number', req: true },
+    pick((x) => scannable(x) && !held(x), undefined, withArrival), tick('Right patient, right examination|Bon patient, bon examen'), { l: 'Room|Salle', ty: 'select', options: machineOptions }, { l: 'Images taken|Nombre d’images', ty: 'number', req: true },
     { l: 'Dose mGy, 0 for echo|Dose mGy, 0 en écho', ty: 'number', req: true }, { l: 'Contrast given|Contraste injecté', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui'] },
     { l: 'Contrast product|Produit de contraste', ty: 'text', req: true, when: CONTRAST }, { l: 'Contrast mL|Contraste mL', ty: 'number', when: CONTRAST },
     { l: 'Finished|Terminé', ty: 'select', req: true, o: ['Yes|Oui', 'Only in part|En partie seulement'] }, { l: 'Done at|Fait à', ty: 'datetime', req: true },
@@ -380,12 +394,17 @@ const schedule: ScreenMap[string] = {
 const newestBooking = (b: { appointmentRef: string; bookedAt: string | null }[]) => [...b].sort((x, y) => s(y.bookedAt).localeCompare(s(x.bookedAt)))[0]?.appointmentRef;
 
 // ---------------------------------------------------------------- registers
-const byRequest = async (ctx: Ctx, keep: (x: R) => boolean, more?: (x: R) => Partial<WireRow>) => rowsOf((await queue(ctx, 'requests')).filter((x) => live(x) && keep(x)), ctx, more);
+const byRequest = async (ctx: Ctx, keep: (x: R) => boolean, more?: (x: R) => Partial<WireRow>, add?: (ctx: Ctx, xs: R[]) => Promise<R[]>) => {
+  const xs = (await queue(ctx, 'requests')).filter((x) => live(x) && keep(x));
+  return rowsOf(add ? await add(ctx, xs) : xs, ctx, more);
+};
 const table = (head: Bi[], load: (ctx: Ctx) => Promise<WireRow[]>, line: (r: WireRow, ctx: Ctx) => string[]): DocWire => ({ needs: ['imaging:read'], kind: 'doc', async load(ctx) { const rows = await load(ctx); return { head, lines: rows.map((r) => line(r, ctx)), totals: [['Lines|Lignes', String(rows.length)]] }; } });
-const doseText = (x: R) => [s(x.ctdiVolMgy) && `${s(x.ctdiVolMgy)} mGy`, s(x.dlpMgyCm) && `${s(x.dlpMgyCm)} mGy·cm`, s(x.dapGyCm2) && `${s(x.dapGyCm2)} Gy·cm²`].filter(Boolean).join(', ');
+/** A dose as people of that language write it: 0.300 in English, 0,300 in French. */
+const dose = (v: unknown, ctx: Ctx) => (ctx.lang === 'fr' ? s(v).replace('.', ',') : s(v));
+const doseText = (x: R, ctx: Ctx) => [s(x.ctdiVolMgy) && `${dose(x.ctdiVolMgy, ctx)} mGy`, s(x.dlpMgyCm) && `${dose(x.dlpMgyCm, ctx)} mGy·cm`, s(x.dapGyCm2) && `${dose(x.dapGyCm2, ctx)} Gy·cm²`].filter(Boolean).join(', ');
 const doseRows = async (ctx: Ctx) => rowsOf(await queue(ctx, 'dose-log'), ctx, (x) => ({
-  id: s(x.acquisitionId) || s(x.requestId), sub: join(examOf(x, ctx), when(x.performedAt, ctx.lang)), status: doseText(x) ? { label: doseText(x), tone: 'info' as Tone } : { label: 'Dose not written|Dose non notée', tone: 'warn' as Tone },
-  facts: [['Dose', doseText(x)], ['Images', n(x.numberOfInstances)], ['Contrast|Contraste', join(s(x.contrastAgent), s(x.contrastVolumeMl) ? `${s(x.contrastVolumeMl)} mL` : '')], ['Machine|Appareil', s(x.machineName)], ['Order number|Numéro de demande', s(x.accessionNumber)]],
+  id: s(x.acquisitionId) || s(x.requestId), sub: join(examOf(x, ctx), when(x.performedAt, ctx.lang)), status: doseText(x, ctx) ? { label: doseText(x, ctx), tone: 'info' as Tone } : { label: 'Dose not written|Dose non notée', tone: 'warn' as Tone },
+  facts: [['Dose', doseText(x, ctx)], ['Images', n(x.numberOfInstances)], ['Contrast|Contraste', join(s(x.contrastAgent), s(x.contrastVolumeMl) ? `${s(x.contrastVolumeMl)} mL` : '')], ['Machine|Appareil', s(x.machineName)], ['Order number|Numéro de demande', s(x.accessionNumber)]],
 }));
 const REPEAT: Record<string, Bi> = { MOVEMENT: 'Movement|Mouvement', POSITION: 'Position', EXPOSURE: 'Exposure|Exposition' };
 const repeats: ScreenMap[string] = {
@@ -466,9 +485,9 @@ const BADGE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
 async function badges(ctx: Ctx): Promise<WireRow[]> {
   const [xs, name] = await Promise.all([items('worklists/staff-badges'), staffNames()]);
   return xs.map((x) => ({
-    id: s(x.badgeId), title: name(x.wearerId) || `${say('Staff member|Agent', ctx.lang)} ${shortRef(x.wearerId)}`, sub: join(s(x.periodLabel), `${s(x.monthMsv)} mSv`, `${say('year|année', ctx.lang)} ${s(x.yearMsv)} mSv`),
+    id: s(x.badgeId), title: name(x.wearerId) || `${say('Staff member|Agent', ctx.lang)} ${shortRef(x.wearerId)}`, sub: join(s(x.periodLabel), `${dose(x.monthMsv, ctx)} mSv`, `${say('year|année', ctx.lang)} ${dose(x.yearMsv, ctx)} mSv`),
     status: s(x.stateCode) === 'WORN' ? { label: 'Worn|Porté', tone: 'ok' } : { label: 'Sent for reading|Envoyé en lecture', tone: 'info' },
-    facts: [['Badge number|Numéro du dosimètre', s(x.badgeCode)], ['Month|Mois', s(x.periodLabel)], ['Dose of the month, mSv|Dose du mois, mSv', s(x.monthMsv)], ['Dose of the year, mSv|Dose de l’année, mSv', s(x.yearMsv)], ['Recorded|Enregistré', when(x.recordedAt, ctx.lang)]], raw: x,
+    facts: [['Badge number|Numéro du dosimètre', s(x.badgeCode)], ['Month|Mois', s(x.periodLabel)], ['Dose of the month, mSv|Dose du mois, mSv', dose(x.monthMsv, ctx)], ['Dose of the year, mSv|Dose de l’année, mSv', dose(x.yearMsv, ctx)], ['Recorded|Enregistré', when(x.recordedAt, ctx.lang)]], raw: x,
   }));
 }
 const badgeForm = (own_: boolean): FormWire => {
@@ -498,7 +517,7 @@ async function stock(ctx: Ctx): Promise<WireRow[]> {
   return (await items('worklists/contrast-stock')).map((x) => {
     const gone = s(x.expiryDate) !== '' && s(x.expiryDate).slice(0, 10) < today;
     return {
-      id: s(x.itemId), title: s(x.name), sub: join(`Lot ${s(x.lot)}`, `${n(x.onHand)} ${say('in stock|en stock', ctx.lang)}`, s(x.expiryDate) ? `${say('expires|périme', ctx.lang)} ${showDate(s(x.expiryDate), ctx.lang)}` : ''),
+      id: s(x.itemId), title: s(x.name), sub: join(`Lot ${s(x.lot)}`, `${n(x.onHand)} ${say('in stock|en stock', ctx.lang)}`, s(x.expiryDate) ? `${say('expiry|péremption', ctx.lang)} ${showDate(s(x.expiryDate), ctx.lang)}` : ''),
       status: gone ? { label: 'Expired|Périmé', tone: 'bad' } : n(x.onHand) <= n(x.minimum) ? { label: 'Low|Bas', tone: 'warn' } : { label: 'In stock|En stock', tone: 'ok' },
       facts: [['Lot', s(x.lot)], ['In stock|En stock', n(x.onHand)], ['Minimum', n(x.minimum)], ['Expiry|Péremption', showDate(s(x.expiryDate), ctx.lang)]], raw: x,
     };
@@ -621,20 +640,20 @@ export const IMAGING: ScreenMap = {
     list: { load: doseRows, empty: 'No dose is recorded.|Aucune dose enregistrée.' },
     rowActions: {
       'Add a dose': missing('The dose is written with the examination and then never changed. Record it in “Arrivals and scanning”.|La dose est notée avec l’examen et ne change plus. Notez-la dans « Arrivées et examens ».'),
-      'Print dose log': table(['Date', 'Patient', 'Examination|Examen', 'Dose', 'Machine|Appareil'], doseRows, (r, ctx) => { const x = rawOf(r); return [when(x.performedAt, ctx.lang), r.title, examOf(x, ctx), doseText(x), s(x.machineName)]; }),
+      'Print dose log': table(['Date', 'Patient', 'Examination|Examen', 'Dose', 'Machine|Appareil'], doseRows, (r, ctx) => { const x = rawOf(r); return [when(x.performedAt, ctx.lang), r.title, examOf(x, ctx), doseText(x, ctx), s(x.machineName)]; }),
     },
   },
   'w-repeat-and-reject': repeats, 'radiologist:w-registers': registers, 'sonographer:w-registers': registers,
   'w-scanning': { needs: ['imaging:read'],
-    list: { load: (ctx) => byRequest(ctx, (x) => expected(x) || scannable(x) || missed(x) || s(x.lifecycleState) === 'ACQUIRED', (x) => ({ tags: scanTags(x) })), empty: 'No patient is expected.|Aucun patient attendu.' },
+    list: { load: (ctx) => byRequest(ctx, (x) => expected(x) || scannable(x) || missed(x) || s(x.lifecycleState) === 'ACQUIRED', (x) => ({ tags: scanTags(x), ...(held(x) ? { status: HELD } : {}) }), withArrival), empty: 'No patient is expected.|Aucun patient attendu.' },
     actions: {
       'Check in': checkIn(), 'Safety screening': ARRIVAL_ANSWERS_KEPT ? screening : NO_PHONE, 'Record the scan': recordScan(), 'Patient did not come': noShow, 'Vet and set protocol': vetPage,
       'Attach images': missing('Images come from the machine by themselves. They cannot be attached from a phone yet.|Les images viennent de l’appareil. Elles ne peuvent pas encore être jointes depuis un téléphone.'),
       'Register an order': missing('The doctor asks for the examination in the patient’s visit, and it arrives here.|Le médecin demande l’examen dans la visite du patient, et la demande arrive ici.'),
     },
     rowActions: {
-      'Check in|Arrivée': { ...checkIn('Check in|Arrivée'), when: (r) => expected(rawOf(r)) }, 'Safety screening|Questionnaire de sécurité': { ...screening, title: 'Safety screening|Questionnaire de sécurité', when: (r) => ARRIVAL_ANSWERS_KEPT && waiting(rawOf(r)) },
-      'Record the scan|Enregistrer l’examen': { ...recordScan('Record the scan|Enregistrer l’examen'), when: (r) => scannable(rawOf(r)) }, 'Repeat or reject an image|Reprise ou rejet': { ...repeat, title: 'Repeat or reject an image|Reprise ou rejet', when: (r) => scanned(rawOf(r)) },
+      'Check in|Arrivée': { ...checkIn('Check in|Arrivée'), when: (r) => expected(rawOf(r)) }, 'Safety screening|Questionnaire de sécurité': { ...screening, title: 'Safety screening|Questionnaire de sécurité', when: (r) => ARRIVAL_ANSWERS_KEPT && mayAsk(rawOf(r)) },
+      'Record the scan|Enregistrer l’examen': { ...recordScan('Record the scan|Enregistrer l’examen'), when: (r) => scannable(rawOf(r)) && !held(rawOf(r)) }, 'Repeat or reject an image|Reprise ou rejet': { ...repeat, title: 'Repeat or reject an image|Reprise ou rejet', when: (r) => scanned(rawOf(r)) },
     },
   },
   'w-results-release': { needs: ['imaging:read'],
@@ -655,9 +674,9 @@ export const IMAGING: ScreenMap = {
   },
   'w-contrast': stockPage, 'w-contrast-and-consumables': stockPage,
   'w-arrival-queue': { needs: ['imaging:read'],
-    list: { load: (ctx) => byRequest(ctx, (x) => waiting(x) && (expected(x) || !!x.arrivedAt)), empty: 'No patient is expected.|Aucun patient attendu.' },
+    list: { load: (ctx) => byRequest(ctx, (x) => waiting(x) && (expected(x) || !!x.arrivedAt), (x) => (held(x) ? { status: HELD } : {}), withArrival), empty: 'No patient is expected.|Aucun patient attendu.' },
     actions: { 'Preparation and identity check': checkIn() },
-    rowActions: { 'Record arrival': { ...arrival, when: (r) => expected(rawOf(r)) }, 'Safety questions|Questions de sécurité': { ...screening, title: 'Safety questions|Questions de sécurité', when: (r) => ARRIVAL_ANSWERS_KEPT && waiting(rawOf(r)) } },
+    rowActions: { 'Record arrival': { ...arrival, when: (r) => expected(rawOf(r)) }, 'Safety questions|Questions de sécurité': { ...screening, title: 'Safety questions|Questions de sécurité', when: (r) => ARRIVAL_ANSWERS_KEPT && mayAsk(rawOf(r)) } },
   },
   'w-scanning-queue': { needs: ['imaging:read'],
     list: {
@@ -665,7 +684,7 @@ export const IMAGING: ScreenMap = {
         const [ready, all] = await Promise.all([queue(ctx, 'acquisition'), queue(ctx, 'requests')]);
         const done = all.filter((x) => live(x) && s(x.lifecycleState) === 'ACQUIRED');
         return rowsOf([...ready, ...done.filter((x) => !ready.some((y) => s(y.requestId) === s(x.requestId)))], ctx, (x) => ({
-          status: s(x.lifecycleState) === 'ACQUIRED' ? { label: 'Done|Fait', tone: 'ok' } : ['REVIEW', 'DECLINED'].includes(s(x.arrivalScreening)) ? { label: 'Held: safety answer needed|Suspendu : avis de sécurité', tone: 'bad' } : heldForPayment(x) ? WAITS_PAYMENT : x.readyToScan === false ? { label: 'Not arrived|Pas arrivé', tone: 'plain' } : { label: 'Ready|Prêt', tone: 'ok' },
+          status: s(x.lifecycleState) === 'ACQUIRED' ? { label: 'Done|Fait', tone: 'ok' } : held(x) ? HELD : heldForPayment(x) ? WAITS_PAYMENT : x.readyToScan === false ? { label: 'Not arrived|Pas arrivé', tone: 'plain' } : { label: 'Ready|Prêt', tone: 'ok' },
         }));
       }, empty: 'No examination waits.|Aucun examen en attente.',
     },

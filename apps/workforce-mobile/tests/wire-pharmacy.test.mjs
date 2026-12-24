@@ -247,3 +247,68 @@ test('a review that asks the doctor says when the message did not leave', async 
   assert.match(await decide('Change', { doctorTold: true }), /^Decision recorded/);
   assert.match(await decide('No change', {}), /^Decision recorded/);
 });
+const FR = ctx('pharmacist', 'fr'), inFrench = (screen, routes) => { hospital(routes); return SCREENS[screen].list.load(FR); };
+const fact = (r, l) => r.facts.find(([k]) => k.startsWith(l))?.[1];
+test('in French the units, forms, places and reasons are French words, never codes or English', async () => {
+  const [o] = await inFrench('w-prescription-queue', { ...base, 'GET content/content/formulary': { items: [drug(MED, 'AMOX500', 'Amoxicillin', 'pack B/30')], total: 1 } });
+  assert.match(o.sub, /vendu par boîte de 30 · 21 gélule/);
+  assert.equal(fact(o, 'Quantity'), '21 gélule');
+  const [b] = await inFrench('w-inventory', base);
+  assert.match(b.sub, /40 gélule/);
+  const move = { movementId: DISP, movementType: 'ADJUST_OUT', batchNo: 'L-1', productCode: MED, locationCode: 'FRIDGE', quantity: '2', reasonCode: 'RETURN_TO_SUPPLIER', status: 'PROPOSED', proposedBy: P1 };
+  const [m] = await inFrench('w-returns-waste', { ...base, [`GET ${P}/movements`]: [move] });
+  assert.equal(fact(m, 'Reason'), 'Retourné au fournisseur');
+  assert.deepEqual(await SCREENS['w-inventory'].actions['Receive delivery'].fields[7].options(FR), [{ value: 'SUPPLIER_DELIVERY', label: 'Livraison du fournisseur' }]);
+});
+test('medicine information: a route in words, and no import note shown as the use of a medicine', async () => {
+  const item = { ...drug(MED, 'AMOX500', 'Amoxicillin', 'pack not stated'), route: 'ORAL', permittedUse: 'Stocked by this hospital. Category: INJECTIONS. Selling price 1500 FCFA.' };
+  const [r] = await inFrench('w-drug-information', { ...base, 'GET content/content/formulary': { items: [item], total: 1 }, [`GET ${P}/medicine-reference/active`]: {} });
+  assert.equal(r.title, 'Amoxicillin FR');
+  assert.equal(fact(r, 'Route'), 'par voie orale');
+  assert.equal(fact(r, 'Use at this hospital'), '');
+});
+test('stock by category: the drawn categories come from the hospital’s medicine groups; without groups no empty tab is shown', async () => {
+  const names = SPEC.screens['pharmacist:stock'].tabs.map((x) => x.split('|')[0].replace(/ · \d+$/, ''));
+  assert.deepEqual((await rows('stock')).map((r) => r.tags), [[]]);
+  const ref = { references: [{ productCode: 'AMOX500', medicineClass: 'Antibiotic' }, { productCode: MED2, medicineClass: 'Antidiabetic' }], interactions: [] };
+  const list = await rows('stock', { ...base, [`GET ${P}/stock`]: [lot(), lot({ batchId: BATCH2, productCode: MED2 })], [`GET ${P}/medicine-reference/active`]: ref });
+  assert.deepEqual(list.map((r) => r.tags), [['Antibiotics'], ['Diabetes']]);
+  for (const r of list) for (const t of r.tags) assert.ok(names.includes(t), t);
+});
+test('the person who asked for a stock change is not offered to decide it', async () => {
+  const x = { movementId: DISP, movementType: 'RECEIPT', batchNo: 'L-1', productCode: MED, locationCode: 'FRIDGE', quantity: '2', reasonCode: 'SUPPLIER_DELIVERY', status: 'PROPOSED' };
+  const list = await rows('w-returns-waste', { ...base, [`GET ${P}/movements`]: [{ ...x, proposedBy: desk.userId }, { ...x, movementId: HOLD, proposedBy: P1 }] }), a = SCREENS['w-returns-waste'].rowActions;
+  for (const k of ['Approve|Accorder', 'Refuse|Refuser']) assert.deepEqual(list.map((r) => a[k].when(r)), [false, true], k);
+});
+test('a batch that may not be given is moved only to quarantine; a good one to any place', async () => {
+  const to = SCREENS['w-stock-expiry'].rowActions['Transfer to another point'].fields[0].options;
+  const [bad] = await rows('w-stock-expiry', { ...base, [`GET ${P}/stock`]: [lot({ status: 'RECALLED' })], [`GET ${P}/config/DISPENSING`]: [] });
+  assert.deepEqual((await to(desk, bad)).map((o) => o.value), ['QUARANTINE']);
+  const [own] = await rows('w-stock-expiry', { ...base, [`GET ${P}/config/DISPENSING`]: [{ status: 'ACTIVE', configKey: 'QUARANTINE_PLACES', body: { codes: ['LOCKED_BOX'] } }], [`GET ${P}/stock`]: [lot({ expiryDate: '2020-01-31' })] });
+  assert.deepEqual((await to(desk, own)).map((o) => o.value), ['LOCKED_BOX']);
+  const [good] = await rows('w-stock-expiry');
+  assert.deepEqual((await to(desk, good)).map((o) => o.value), ['MAIN_SHELVES', 'FRIDGE']);
+});
+test('a prescription says that it waits for payment before the medicine is prepared', async () => {
+  const [r] = await rows('w-prescription-queue', { ...base, [`GET ${P}/queue`]: [order({ paymentState: 'NOT_PAID', paymentHolds: true, paysLater: false })] });
+  assert.match(fact(r, 'Payment'), /cashier/);
+});
+test('the working screens say the state of a batch and the danger of an allergy in words', async () => {
+  const { pharmacyWord, dangerWord } = await app('src/pharmacy/words.ts');
+  assert.deepEqual(['ACTIVE', 'QUARANTINED', 'RECALLED'].map((x) => pharmacyWord(x, 'fr')), ['Utilisable', 'Isolé', 'Rappelé']);
+  assert.equal(dangerWord('HIGH', 'fr'), 'risque élevé');
+  assert.equal(dangerWord('unable-to-assess', 'en'), 'risk not known');
+});
+test('a quantity is a plain number: 94, not 94.0000, on lists, forms, papers and movements', async () => {
+  const move = { movementId: DISP, movementType: 'ADJUST_OUT', batchNo: 'L-1', productCode: MED, locationCode: 'FRIDGE', quantity: '4.0000', reasonCode: 'DAMAGED', status: 'APPROVED', proposedBy: P1 };
+  const held = { ...base, [`GET ${P}/stock`]: [lot({ onHand: '94.0000', available: '90.5000' })], [`GET ${P}/movements`]: [move] };
+  const [b] = await rows('w-inventory', held), [m] = await rows('w-returns-waste', held);
+  assert.match(b.sub, / · 94 capsule/);
+  assert.doesNotMatch(JSON.stringify([b.sub, b.facts, m.sub, m.facts]), /\.\d*0\b/);
+  const [f] = await inFrench('w-inventory', held);
+  assert.ok(f.facts.some(([, v]) => String(v).includes('90,5')));
+});
+test('a recalled batch is not offered to be set aside, recalled or released: nothing brings it back', async () => {
+  hospital({ ...base, [`GET ${P}/stock`]: [lot(), lot({ batchId: BATCH2, status: 'RECALLED' })] });
+  assert.deepEqual((await SCREENS['w-inventory'].actions['Quarantine or recall'].fields[0].options(desk)).length, 1);
+});

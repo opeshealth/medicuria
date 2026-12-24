@@ -11,6 +11,7 @@ import { useA11y } from '../a11y/A11yProvider';
 import { fonts, minTarget, space } from '../theme';
 import type { Acuity } from '../staff/types';
 import type { ConsultPatient } from './api';
+import { vitalFlag } from './vitals';
 import type { G8Strings } from '../i18n/g8';
 
 export const ICON = {
@@ -191,10 +192,10 @@ const num = (v: Record<string, unknown> | null | undefined, ...keys: string[]) =
 };
 export const vitalNum = num;
 
-export type VitalTile = { key: string; short: string; long: string; value: string; unit: string; icon: string; high: boolean };
+export type VitalTile = { key: string; short: string; long: string; value: string; unit: string; icon: string; /** Outside the usual range, said in words. */ flag: 'high' | 'low' | null };
 
-/** Only vitals that were actually recorded. `high` = outside the usual adult range (shown in words too). */
-export function vitalTiles(v: Record<string, unknown> | null | undefined, t: G8Strings): VitalTile[] {
+/** Only vitals that were actually recorded. Outside the usual range they are said to be high or low (vitals.ts). */
+export function vitalTiles(v: Record<string, unknown> | null | undefined, t: G8Strings, age?: number | null): VitalTile[] {
   const sys = num(v, 'bp_sys', 'bp_systolic', 'systolic');
   const dia = num(v, 'bp_dia', 'bp_diastolic', 'diastolic');
   const temp = num(v, 'temp', 'temperature');
@@ -203,12 +204,12 @@ export function vitalTiles(v: Record<string, unknown> | null | undefined, t: G8S
   const rr = num(v, 'rr', 'resp_rate', 'respiratory_rate');
   const wt = num(v, 'weight', 'weight_kg');
   const list: (VitalTile | null)[] = [
-    temp ? { key: 'temp', short: t.dr.temp, long: t.temperature, value: temp, unit: '°C', icon: ICON.temp, high: Number(temp) >= 37.5 } : null,
-    hr ? { key: 'hr', short: t.dr.heart, long: t.pulse, value: hr, unit: 'bpm', icon: ICON.heart, high: Number(hr) > 100 } : null,
-    sys ? { key: 'bp', short: t.dr.bp, long: t.bp, value: `${sys}/${dia ?? '–'}`, unit: 'mmHg', icon: ICON.pulse, high: Number(sys) >= 140 } : null,
-    spo2 ? { key: 'spo2', short: t.dr.spo2, long: t.spo2, value: spo2, unit: '%', icon: ICON.drop, high: Number(spo2) < 94 } : null,
-    rr ? { key: 'rr', short: t.dr.resp, long: t.rr, value: rr, unit: '/min', icon: ICON.wind, high: Number(rr) > 20 } : null,
-    wt ? { key: 'wt', short: t.dr.weight, long: t.weight, value: wt, unit: 'kg', icon: ICON.weight, high: false } : null,
+    temp ? { key: 'temp', short: t.dr.temp, long: t.temperature, value: temp, unit: '°C', icon: ICON.temp, flag: vitalFlag('temp', temp, age) } : null,
+    hr ? { key: 'hr', short: t.dr.heart, long: t.pulse, value: hr, unit: 'bpm', icon: ICON.heart, flag: vitalFlag('hr', hr, age) } : null,
+    sys ? { key: 'bp', short: t.dr.bp, long: t.bp, value: `${sys}/${dia ?? '–'}`, unit: 'mmHg', icon: ICON.pulse, flag: vitalFlag('bp', sys, age) } : null,
+    spo2 ? { key: 'spo2', short: t.dr.spo2, long: t.spo2, value: spo2, unit: '%', icon: ICON.drop, flag: vitalFlag('spo2', spo2, age) } : null,
+    rr ? { key: 'rr', short: t.dr.resp, long: t.rr, value: rr, unit: '/min', icon: ICON.wind, flag: vitalFlag('rr', rr, age) } : null,
+    wt ? { key: 'wt', short: t.dr.weight, long: t.weight, value: wt, unit: 'kg', icon: ICON.weight, flag: null } : null,
   ];
   return list.filter((x): x is VitalTile => x !== null);
 }

@@ -7,6 +7,7 @@
  * Nothing is decided here: screening, separation of duties (no self-verification), templates and PACS launch are the service's checks.
  */
 import { idempotencyKey, mx, seg } from '../medicuria/gateway';
+import type { ArrivalScreening } from './words';
 
 const I = 'imaging';
 
@@ -53,6 +54,8 @@ export interface ImagingEvent { seq: number; eventType: string; actorId: string 
 export interface ImagingDetail extends ImagingRequestRow {
   bookings: Booking[]; acquisition: Acquisition | null; screeningReview: { decision: string; reasonCode: string; reviewedAt: string | null } | null;
   reports: ReportVersion[]; events: ImagingEvent[];
+  /** The safety answers given with the request, and those asked and decided on arrival. */
+  screeningAnswers?: Record<string, unknown> | null; arrivalScreenings?: ArrivalScreening[] | null;
 }
 
 /** GET imaging/requests/{id} (imaging:read). */

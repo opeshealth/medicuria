@@ -28,15 +28,17 @@ const REPORT: Record<string, [Bi, Tone]> = { SUBMITTED: ['Sent|Envoyé', 'ok'], 
 export const reports = () => mx.get<{ items?: Raw[] }>(P, `${P}/sur/reports`).then((r) => rows(r.items));
 const revision = (r: Raw) => rows(r.revisions)[0] ?? {};
 const waits = (r: Raw) => ['DRAFT', 'PENDING'].includes(str(revision(r).status));
+/** Sent, but a case changed afterwards: the corrected figures must be sent again. */
+const outdated = (r: Raw) => str(r.reportState) === 'SUBMITTED' && r.stale === true;
 async function reportRows(ctx: Ctx): Promise<WireRow[]> {
   return (await reports()).map((r) => ({
     id: str(r.id), title: words(r.reportCode), sub: join(showDate(str(r.periodStart), ctx.lang), showDate(str(r.periodEnd), ctx.lang)).replace(' · ', ' – '),
-    status: waits(r) && str(r.reportState) !== 'SUBMITTED' ? { label: 'Waiting for approval|En attente d’approbation', tone: 'info' } : status(REPORT, r.reportState),
+    status: waits(r) ? { label: 'Waiting for approval|En attente d’approbation', tone: 'info' } : outdated(r) ? { label: 'Figures changed: send again|Chiffres modifiés : à renvoyer', tone: 'warn' } : status(REPORT, r.reportState),
     facts: [['Due before|À envoyer avant', showDateTime(str(r.dueAt), ctx.lang)], ['Cases counted by the hospital|Cas comptés par l’hôpital', revision(r).total === undefined ? '' : str(revision(r).total)]], raw: r,
   }));
 }
 const submitReport: FormWire & { when: (r: WireRow) => boolean } = {
-  when: (row) => str(rawOf(row).reportState) !== 'SUBMITTED' && !waits(rawOf(row)),
+  when: (row) => (str(rawOf(row).reportState) !== 'SUBMITTED' || outdated(rawOf(row))) && !waits(rawOf(row)),
   note: 'The hospital’s system counts the cases itself from the registers.|Le système de l’hôpital compte lui-même les cas à partir des registres.',
   fields: [
     { l: 'Nothing to report|Rien à signaler', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui'], hint: 'Yes only when there was no case at all.|Oui seulement s’il n’y a eu aucun cas.' }, { l: 'Comment|Commentaire', ty: 'textarea', req: true },
@@ -57,9 +59,12 @@ const reportPaper = doc(async (ctx, row) => {
 const CLASS: Record<string, Bi> = { UNCOMPLICATED: 'Simple|Simple', SEVERE: 'Severe|Grave' };
 const OUTCOME: Record<string, Bi> = { CURED: 'Cured|Guéri', REFERRED: 'Referred|Référé', LOST: 'Not found|Perdu de vue', DIED: 'Died|Décédé' };
 const TEST: Record<string, string> = { 'Rapid test': 'RAPID_TEST', Microscopy: 'MICROSCOPY' };
-export const malaria = () => register('mcase');
+const malaria = () => register('mcase');
+const outcomes = () => quiet(register('outcome'), []);
+/** The register keeps a case OPEN after its outcome is recorded: a case with an outcome is finished. */
+export const malariaOpen = async () => { const [cases, ends] = await Promise.all([malaria(), outcomes()]), done = new Set(ends.map((x) => str(x.caseValue))); return cases.filter((r) => str(r.status) === 'OPEN' && !done.has(str(r.id))); };
 async function malariaRows(ctx: Ctx): Promise<WireRow[]> {
-  const [cases, ends] = await Promise.all([malaria(), quiet(register('outcome'), [])]), who = await people(cases.map((r) => r.patientRef), ctx);
+  const [cases, ends] = await Promise.all([malaria(), outcomes()]), who = await people(cases.map((r) => r.patientRef), ctx);
   return cases.map((r) => {
     const end = ends.find((x) => str(x.caseValue) === str(r.id));
     return {
@@ -211,7 +216,7 @@ export const PROGRAMMES: ScreenMap = {
     rowActions: { 'Programme report': reportPaper, 'Submit report': submitReport },
   },
   'w-vaccination-sessions': {
-    list: { load: doseRows, empty: 'No malaria vaccine dose recorded yet. Other vaccines are not in the system yet.|Aucune dose de vaccin antipaludique. Les autres vaccins ne sont pas encore dans le système.' },
+    list: { load: doseRows, empty: 'No malaria vaccine dose recorded yet. A child’s other vaccines are not in this list.|Aucune dose de vaccin antipaludique. Les autres vaccins de l’enfant ne sont pas dans cette liste.' },
     actions: { 'Record a malaria vaccine dose|Enregistrer une dose de vaccin antipaludique': malariaDose },
     rowActions: {
       'Vaccination card': doc(async (ctx, row) => {

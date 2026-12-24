@@ -231,7 +231,6 @@ export function Register20Page({ id }: { id: string }) {
   }, [id, lang, fr]);
   useEffect(() => { const h = setTimeout(reload, 0); return () => clearTimeout(h); }, [reload]);
   if (!r) return null;
-  const svc = fr ? r.svcFr : r.service;
   const chosen = rows?.find((x) => x.key === sel) ?? null;
   return (
     <>

@@ -4,7 +4,7 @@ import { codeOf } from './api';
 
 const en = {
   leaveTitle: 'My leave', balances: 'Balances', days: 'days', unpaid: 'Unpaid', hireDateToConfirm: 'Hire date to confirm', requestTitle: 'Request leave', type: 'Leave type',
-  from: 'First day (YYYY-MM-DD)', to: 'Last day (YYYY-MM-DD)', send: 'Request leave', sent: 'Leave request sent for approval.',
+  from: 'First day (DD/MM/YYYY)', to: 'Last day (DD/MM/YYYY)', send: 'Request leave', sent: 'Leave request sent for approval.',
   history: 'My requests', none: 'You have no leave requests.', loading: 'Loading your leave…', loadError: 'Your leave could not be loaded.',
   unlinked: 'Your account is not linked to a staff record yet. Ask HR to link it from your profile.',
   needs: 'Choose a leave type and both dates (last day not before the first).', failed: 'The leave request was not sent. Try again.',
@@ -23,7 +23,7 @@ const en = {
 };
 const fr: typeof en = {
   leaveTitle: 'Mes congés', balances: 'Soldes', days: 'jours', unpaid: 'Non payé', hireDateToConfirm: 'Date d’embauche à confirmer', requestTitle: 'Demander un congé', type: 'Type de congé',
-  from: 'Premier jour (AAAA-MM-JJ)', to: 'Dernier jour (AAAA-MM-JJ)', send: 'Demander un congé', sent: 'Demande de congé envoyée pour approbation.',
+  from: 'Premier jour (JJ/MM/AAAA)', to: 'Dernier jour (JJ/MM/AAAA)', send: 'Demander un congé', sent: 'Demande de congé envoyée pour approbation.',
   history: 'Mes demandes', none: 'Vous n’avez aucune demande de congé.', loading: 'Chargement de vos congés…', loadError: 'Vos congés n’ont pas pu être chargés.',
   unlinked: 'Votre compte n’est pas encore associé à un dossier du personnel. Demandez aux RH de l’associer depuis votre profil.',
   needs: 'Choisissez un type de congé et les deux dates (le dernier jour pas avant le premier).', failed: 'La demande de congé n’a pas été envoyée. Réessayez.',

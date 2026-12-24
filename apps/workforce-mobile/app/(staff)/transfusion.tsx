@@ -9,6 +9,8 @@ import { getWardPatients, type WardAdmission } from '../../src/ward/api';
 import { getOpenReactions, listUnits, type OpenReaction, type Unit } from '../../src/transfusion/api';
 import { txError, useTxT } from '../../src/transfusion/i18n';
 import { usePatientNumbers } from '../../src/reception/numbers';
+import { productName } from '../../src/drawn/wire/lab/blood';
+import { usePatientLines } from '../../src/ward/names';
 
 /**
  * Bedside transfusion worklist (M15-S05 / M15-S06): units issued and waiting for the two bedside checks, transfusions running, and open
@@ -17,7 +19,7 @@ import { usePatientNumbers } from '../../src/reception/numbers';
 export default function TransfusionList() {
   const t = useTxT();
   const router = useRouter();
-  const { haptic } = useA11y();
+  const { haptic, language } = useA11y();
   const canReview = useCan(P.bloodReactionReview);
   const [issued, setIssued] = useState<Unit[] | null>(null);
   const [running, setRunning] = useState<Unit[] | null>(null);
@@ -39,16 +41,17 @@ export default function TransfusionList() {
     return () => clearInterval(timer);
   }, [load]);
 
-  const no = usePatientNumbers([...(reactions ?? []).map((r) => r.patientRef), ...[...(issued ?? []), ...(running ?? [])].map((u) => u.reservation?.patientRef)]);
+  const patients = [...(reactions ?? []).map((r) => r.patientRef), ...[...(issued ?? []), ...(running ?? [])].map((u) => u.reservation?.patientRef)];
+  const no = usePatientNumbers(patients), who = usePatientLines(patients);
   const where = (patient?: string | null) => {
     if (!patient) return t.patientUnknown;
     const bed = beds.find((b) => b.patientId === patient.toLowerCase());
-    return `${t.patient} ${no(patient)}${bed ? ` · ${bed.ward?.name ?? ''} · ${t.bed} ${bed.bed?.label ?? '—'}` : ''}`;
+    return `${who(patient) || t.patient} · ${no(patient)}${bed ? ` · ${bed.ward?.name ?? ''} · ${t.bed} ${bed.bed?.label ?? '—'}` : ''}`;
   };
   const open = (u: { unitId: string }) => { haptic('tap'); router.push({ pathname: '/(staff)/transfusion-unit', params: { id: u.unitId } } as never); };
 
   const row = (u: Unit) => (
-    <ListRow key={u.unitId} title={`${t.unit} ${u.unitRef} · ${u.productCode} · ${u.groupCode}`} subtitle={where(u.reservation?.patientRef)}
+    <ListRow key={u.unitId} title={`${t.unit} ${u.unitRef} · ${productName(u.productCode, language)} · ${u.groupCode}`} subtitle={where(u.reservation?.patientRef)}
       leading={u.reservation?.reactionOpen ? <Badge tone="danger" label={t.reactionOpenShort} />
         : u.expired ? <Badge tone="danger" label={t.expired} />
         : u.state === 'ISSUED' ? <Badge tone="neutral" label={`${u.reservation?.bedsideChecksPassed ?? 0}/2`} accessibilityLabel={`${t.checks} ${u.reservation?.bedsideChecksPassed ?? 0}/2`} /> : null}
@@ -68,7 +71,7 @@ export default function TransfusionList() {
           <View style={{ gap: space(2) }}>
             <CriticalAlert headline={`${t.openReactions}: ${reactions.length}`} detail={canReview ? null : t.reactionOpen} />
             {reactions.map((r) => (
-              <ListRow key={r.unitId} title={`${t.unit} ${r.unitRef} · ${r.productCode} · ${r.groupCode}`} subtitle={where(r.patientRef)}
+              <ListRow key={r.unitId} title={`${t.unit} ${r.unitRef} · ${productName(r.productCode, language)} · ${r.groupCode}`} subtitle={where(r.patientRef)}
                 values={[
                   { label: t.category, value: r.category ? (t.categories[r.category] ?? r.category) : '—', tone: 'danger' },
                   { label: t.severity, value: r.severity ? (t.severities[r.severity] ?? r.severity) : '—', tone: 'danger' },

@@ -21,7 +21,7 @@ export function GateCode({ ctx, title }: { ctx: Ctx; title: string }) {
   const gate = day.data?.lastGate;
   return (
     <>
-      <PageHead icon="qr" title={title} sub={fr ? 'Scannez le code affiché à l’entrée' : 'Scan the code shown at the gate'} />
+      <PageHead icon="scan" title={title} sub={fr ? 'Scannez le code affiché à l’entrée' : 'Scan the code shown at the gate'} />
       <Card>
         <AppText weight="bold" color={palette.nightNavy}>{fr ? 'Pour pointer' : 'To check in or out'}</AppText>
         <AppText color={palette.slate}>{fr ? 'L’entrée affiche un code qui change souvent. Scannez-le avec ce téléphone : votre connexion dit qui vous êtes. Aucun code personnel n’est affiché ici, car une photo pourrait être copiée.' : 'The gate shows a code that changes often. Scan it with this phone: your sign-in says who you are. No personal code is shown here, because a picture of it could be copied.'}</AppText>

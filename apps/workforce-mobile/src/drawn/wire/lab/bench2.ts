@@ -6,7 +6,7 @@ import type { Ctx, DocWire, FormWire, Option, ScreenMap, Tone, WireField, WireRo
 import { hospitalInstant, isoDate, join, num, showDate, showTime, stepKey } from '../util';
 import { labGet, labPost } from './bench';
 import {
-  PRIORITY, WHOLE, digits, instant, label, list, missing, n, NO_PHONE, notFuture, nowTyped, only, pack, rawOf, s, say, sent, staffNames, staffOptions, status, unpack, when, whole, words, type R,
+  PRIORITY, TUBE, WHOLE, analyte, digits, instant, label, list, missing, n, NO_PHONE, notFuture, nowTyped, only, pack, rawOf, s, say, sent, staffNames, staffOptions, status, unpack, when, whole, words, type R,
 } from './common';
 
 // ---------------------------------------------------------------- quality control
@@ -125,7 +125,7 @@ const equipment: ScreenMap[string] = {
     async load(ctx) {
       return (await listItems('M23')).filter((x) => x.recordType === 'ASSET').map((x): WireRow => ({
         id: x.id, title: fieldText(x, 'title'), sub: join(fieldText(x, 'manufacturer'), fieldText(x, 'model'), fieldText(x, 'locationRef')),
-        status: { label: ASSET[x.status]?.[0] ?? words(x.status), tone: ASSET[x.status]?.[1] ?? 'info' },
+        status: { label: ASSET[x.status]?.[0] ?? words(x.status), tone: ASSET[x.status]?.[1] ?? 'info' }, tags: x.status === 'ACTIVE' ? ['Working'] : [],
         facts: [['Serial number|Numéro de série', fieldText(x, 'serial')], ['Place|Emplacement', fieldText(x, 'locationRef')], ['Supplier|Fournisseur', fieldText(x, 'supplierName')], ['Warranty until|Garantie jusqu’au', showDate(fieldText(x, 'warrantyExpiresOn'), ctx.lang)]], raw: x,
       }));
     },
@@ -149,7 +149,7 @@ const equipment: ScreenMap[string] = {
   },
 };
 const ASSET: Record<string, [Bi, Tone]> = {
-  REGISTERED: ['To put in service|À mettre en service', 'warn'], COMMISSIONED: ['Ready to use|Prêt à l’emploi', 'info'], ACTIVE: ['In service|En service', 'ok'], MAINTENANCE: ['Being repaired|En réparation', 'bad'], RETIRED: ['Retired|Retiré', 'plain'], DISPOSED: ['Disposed of|Éliminé', 'plain'],
+  REGISTERED: ['To put in service|À mettre en service', 'warn'], COMMISSIONED: ['Ready to use|Prêt à l’emploi', 'info'], ACTIVE: ['In service|En service', 'ok'], MAINTENANCE: ['Being repaired|En réparation', 'bad'], RETIRED: ['Retired|Retiré', 'plain'], COMMISSION_REJECTED: ['Refused at the test|Refusé au test', 'bad'], DISPOSED: ['Disposed of|Éliminé', 'plain'],
 };
 
 // ---------------------------------------------------------------- reagents (the laboratory's part of the hospital stores, M22)
@@ -201,6 +201,11 @@ const ask = (what: (row: WireRow | null) => string): FormWire => ({
   async submit({ values: v, row, key }) { await labPost('tasks', { what: what(row).slice(0, 200), taskKind: 'OTHER', priority: 'ROUTINE', note: v[0] }, key); return sent('Written in the team’s tasks for the manager.|Inscrit dans les tâches de l’équipe pour le responsable.'); },
 });
 
+/** Sections of a laboratory. A section the hospital named otherwise is read as it was written. */
+const SECTION: Record<string, Bi> = {
+  HAEMATOLOGY: 'Haematology|Hématologie', BIOCHEMISTRY: 'Biochemistry|Biochimie', CHEMISTRY: 'Chemistry|Chimie', MICROBIOLOGY: 'Microbiology|Microbiologie', PARASITOLOGY: 'Parasitology|Parasitologie',
+  SEROLOGY: 'Serology|Sérologie', IMMUNOLOGY: 'Immunology|Immunologie', COAGULATION: 'Coagulation|Coagulation',
+};
 const SETTING: Record<string, Bi> = {
   statTurnaroundMinutes: 'Emergency results ready within, minutes|Résultats urgents prêts en, minutes', urgentTurnaroundMinutes: 'Urgent results ready within, minutes|Résultats rapides prêts en, minutes',
   criticalEscalationMinutes: 'Critical result passed on after, minutes|Résultat critique relancé après, minutes', qcStopOnFail: 'A failed control stops the results|Un contrôle non conforme bloque les résultats',
@@ -312,10 +317,10 @@ export const BENCH2: ScreenMap = {
     list: {
       async load(ctx) {
         return ((await labGet<{ versions?: R[] }>('config/TEST')).versions ?? []).filter((x) => s(x.status) === 'ACTIVE').map((x): WireRow => ({
-          id: s(x.configId) || s(x.testCode), title: s(x.display) || words(x.testCode), sub: join(s(x.containerText) || words(x.specimenTypeCode), words(x.sectionCode), s(x.readyInMinutes) ? `${s(x.readyInMinutes)} min` : ''),
+          id: s(x.configId) || s(x.testCode), title: s(x.display) || words(x.testCode), sub: join(s(x.containerText) || say(label(TUBE, x.specimenTypeCode), ctx.lang), say(label(SECTION, x.sectionCode), ctx.lang), s(x.readyInMinutes) ? `${s(x.readyInMinutes)} min` : ''),
           facts: [
-            ['Sample|Échantillon', words(x.specimenTypeCode)], ['Tube', s(x.containerText)], ['Volume, mL', s(x.volumeMl)], ['Ready in, minutes|Prêt en, minutes', s(x.readyInMinutes)], ['Collection advice|Consigne de prélèvement', s(x.collectionNote)],
-            ['Measured|Mesuré', list(x.requiredAnalytes).map(words).join(', ')],
+            ['Sample|Échantillon', say(label(TUBE, x.specimenTypeCode), ctx.lang)], ['Tube', s(x.containerText)], ['Volume, mL', s(x.volumeMl)], ['Ready in, minutes|Prêt en, minutes', s(x.readyInMinutes)], ['Collection advice|Consigne de prélèvement', s(x.collectionNote)],
+            ['Measured|Mesuré', list(x.requiredAnalytes).map(analyte).join(', ')],
           ], raw: x,
         })).sort((a, b) => a.title.localeCompare(b.title, ctx.lang));
       },

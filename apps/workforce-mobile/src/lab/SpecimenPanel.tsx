@@ -16,7 +16,7 @@ import {
 } from './api';
 import { labError, sampleWord, useLabT, type LabStrings } from './i18n';
 import { useCommand } from './useCommand';
-import { digits, reasonCode, words } from '../drawn/wire/lab/common';
+import { analyte, digits, reasonCode, words } from '../drawn/wire/lab/common';
 import { AmendReportForm, AmendResultForm } from '../labAmend/Amend';
 
 type Msg = { ok: boolean; text: string } | null;
@@ -76,7 +76,7 @@ export function SpecimenPanel({ orderId }: { orderId: string }) {
           </View>
           <AppText variant="caption">{[s.specimenTypeCode ? sampleWord(t, s.specimenTypeCode) : null, s.containerCode ? `${t.container} ${s.containerCode}` : null, s.collectedByName].filter(Boolean).join(' · ')}</AppText>
           {s.replacesSpecimenId ? <AppText variant="caption">{t.replaces}</AppText> : null}
-          {s.status === 'REJECTED' && s.rejectReasonCode ? <AppText variant="caption">{t.reason}: {reasons?.find((r) => r.reasonCode === s.rejectReasonCode)?.display ?? s.rejectReasonCode}</AppText> : null}
+          {s.status === 'REJECTED' && s.rejectReasonCode ? <AppText variant="caption">{t.reason}: {reasons?.find((r) => r.reasonCode === s.rejectReasonCode)?.display || words(s.rejectReasonCode)}</AppText> : null}
           {canSpecimen && featureReady('labBenchSpecimens') && s.status === 'AWAITING_COLLECTION' ? <CollectForm t={t} s={s} onDone={() => done(t.collected)} onFail={fail} /> : null}
           {canSpecimen && featureReady('labBenchSpecimens') && s.status === 'COLLECTED' ? (
             <>
@@ -152,7 +152,7 @@ function RejectForm({ t, s, reasons, onDone, onFail }: FormProps & { reasons: Re
     <View style={{ gap: space(2) }}>
       <AppText variant="headline" accessibilityRole="header">{t.reject}</AppText>
       <Choices<string> label={t.reason} value={reason ? [reason] : []} onChange={(v) => setReason(v[0] ?? null)}
-        options={(reasons ?? []).map((r) => ({ value: r.reasonCode, label: r.display ?? r.reasonCode }))} />
+        options={(reasons ?? []).map((r) => ({ value: r.reasonCode, label: r.display || words(r.reasonCode) }))} />
       <Field label={t.note} value={note} onChange={setNote} multiline />
       <Button label={cmd.pending ? t.resume : t.reject} variant="danger" disabled={!reason} loading={cmd.busy}
         onPress={() => reason && cmd.run((k) => rejectSpecimen(s, reason, note, k)).then(onDone, onFail)} />
@@ -177,7 +177,7 @@ function ResultForm({ t, s, order, tests, results, onDone, onFail }: Omit<FormPr
         const current = mine.find((r) => r.status === 'ENTERED' || r.status === 'VERIFIED');
         return (
           <View key={`${l.test}|${l.analyte}`} style={{ gap: space(1) }}>
-            <AnalyteLine t={t} name={`${about(l.test)?.display || l.test} · ${words(l.analyte)}`} specimenId={s.specimenId} test={l.test} analyte={l.analyte} current={current} onDone={onDone} onFail={onFail} />
+            <AnalyteLine t={t} name={`${about(l.test)?.display || analyte(l.test)} · ${analyte(l.analyte)}`} specimenId={s.specimenId} test={l.test} analyte={l.analyte} current={current} onDone={onDone} onFail={onFail} />
             {current?.status === 'VERIFIED' ? <AmendResultForm result={current} all={results} onDone={onDone} /> : null}
           </View>
         );

@@ -13,8 +13,8 @@ import { P, useCan } from '../../src/medicuria/permissions';
 import { showDate } from '../../src/drawn/wire/util';
 
 const S = {
-  en: { eyebrow: 'Analytics', title: 'Reports', catalogue: 'Catalogue', runs: 'Results', loading: 'Loading…', empty: 'Nothing here yet.', back: 'Back to results', open: 'Opens the result', period: 'Period', noResult: 'No stored result for this run.', error: 'This report could not be made. Ask for it again on the hospital computer.', yes: 'Yes', no: 'No', noRights: 'You do not have permission to read reports.' },
-  fr: { eyebrow: 'Analytique', title: 'Rapports', catalogue: 'Catalogue', runs: 'Résultats', loading: 'Chargement…', empty: 'Rien pour le moment.', back: 'Retour aux résultats', open: 'Ouvre le résultat', period: 'Période', noResult: 'Aucun résultat enregistré.', error: 'Ce rapport n’a pas pu être produit. Redemandez-le sur l’ordinateur de l’hôpital.', yes: 'Oui', no: 'Non', noRights: 'Vous n’avez pas le droit de consulter les rapports.' },
+  en: { eyebrow: 'Analytics', title: 'Reports', catalogue: 'Catalogue', runs: 'Results', loading: 'Loading…', empty: 'Nothing here yet.', back: 'Back to results', open: 'Opens the result', period: 'Period', version: 'Version', figures: 'figure(s)', noResult: 'No stored result for this run.', error: 'This report could not be made. Ask for it again on the hospital computer.', yes: 'Yes', no: 'No', noRights: 'You do not have permission to read reports.' },
+  fr: { eyebrow: 'Analytique', title: 'Rapports', catalogue: 'Catalogue', runs: 'Résultats', loading: 'Chargement…', empty: 'Rien pour le moment.', back: 'Retour aux résultats', open: 'Ouvre le résultat', period: 'Période', version: 'Version', figures: 'chiffre(s)', noResult: 'Aucun résultat enregistré.', error: 'Ce rapport n’a pas pu être produit. Redemandez-le sur l’ordinateur de l’hôpital.', yes: 'Oui', no: 'Non', noRights: 'Vous n’avez pas le droit de consulter les rapports.' },
 };
 
 const day = (v: string | undefined, lang: 'en' | 'fr') => showDate(v, lang) || '—';
@@ -103,7 +103,7 @@ function Reports() {
           ) : (
             <LoadView k={k} state={defs} loading={s.loading} empty={s.empty} isEmpty={(p) => p.items.length === 0}>
               {(p) => <View style={{ gap: space(2) }}>{p.items.map((d) => (
-                <Row key={d.id} k={k} title={(lang === 'fr' ? d.nameFr : null) ?? d.nameEn} badge={codeWord(d.status, lang)} lines={[`${d.reportKey} v${d.versionNo}`, (d.metricKeys ?? []).join(', ')]} />
+                <Row key={d.id} k={k} title={(lang === 'fr' ? d.nameFr : null) ?? d.nameEn} badge={codeWord(d.status, lang)} lines={[`${s.version} ${d.versionNo}`, d.metricKeys?.length ? `${d.metricKeys.length} ${s.figures}` : null]} />
               ))}</View>}
             </LoadView>
           )}

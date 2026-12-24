@@ -13,6 +13,8 @@ import { useT } from '../../src/i18n/g6';
 import { listPrescriptions, type Prescription } from '../../src/g6/api';
 import { RxPanel } from '../../src/g6/RxPanel';
 import { pharmacyError } from '../../src/pharmacy/text';
+import { useSession } from '../../src/shell/session';
+import { namer } from '../../src/drawn/wire/pharmacy/kit';
 import { T, useConsole } from '../../src/g8/console';
 
 
@@ -24,6 +26,14 @@ export default function Pharmacy() {
   const { highContrast, palette, language } = useA11y();
   const [rx, setRx] = useState<Prescription[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // An order carries the code of its medicine; the name comes from the hospital's list.
+  const session = useSession();
+  const [nameOf, setNameOf] = useState<((code: unknown) => string) | null>(null);
+  useEffect(() => {
+    let live = true;
+    namer({ desk: session.role ?? '', lang: language === 'fr' ? 'fr' : 'en', userId: String(session.id ?? '') }).then((f) => { if (live) setNameOf(() => f); }, () => undefined);
+    return () => { live = false; };
+  }, [language, session.role, session.id]);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'pending' | 'dispensed'>('all');
 
@@ -62,6 +72,7 @@ export default function Pharmacy() {
           <ListRow key={r.number} onPress={() => open(r.number)} accessibilityLabel={rowLabel(r)} title={r.patient.name ?? r.number}
             values={[
               ...(r.ticket ? [{ label: t.ticket, value: r.ticket }] : []),
+              ...(nameOf && r.items[0]?.medicine ? [{ label: t.medicine, value: nameOf(r.items[0].medicine) }] : []),
               { label: t.items, value: String(n) },
               ...(r.prescriber ? [{ label: t.prescriber, value: r.prescriber }] : []),
             ]}>

@@ -2,7 +2,9 @@
 import { mx, seg } from '../../../medicuria/gateway';
 import { ApiError } from '../../../api/client';
 import { ACCESSION, orderDetail, rejectionReasons, testCatalogue, type LabOrderRow, type Specimen } from '../../../lab/api';
-import { getMyTasks, getStaffDirectory, getWardPatients, getWitnessRequests, getWorklist, NURSING_REASONS, witnessDose, type NursingTask, type WardAdmission, type WitnessRequest } from '../../../ward/api';
+import { getDueDoses, getMyTasks, getStaffDirectory, getWardPatients, getWitnessRequests, getWorklist, NURSING_REASONS, witnessDose, type NursingTask, type WardAdmission, type WitnessRequest } from '../../../ward/api';
+import { doseText, routeWords } from '../../../ward/routes';
+import { en as wardEn, fr as wardFr } from '../../../ward/i18n';
 import { freeBed, moveToBed, beds as bedsOfWard, wards as allWards, type Bed } from '../../../bedMove/api';
 import type { Bi } from '../../spec';
 import { recordNo } from '../shared/common';
@@ -11,6 +13,7 @@ import type { Ctx, FormWire, HomeWire, Option, ScreenMap, ScreenWire, Tone, Valu
 import { hospitalToday, join, showDateTime, showTime, stepKey } from '../util';
 import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
 import { asked, bedName, bedside, inpatientOptions, inpatients, orNone, pair, post, pressure, pressureProblem, ranges, readings, tellDoctor, todayAt, wardReadings, YES_NO } from './common';
+import { unreadOf } from '../unread';
 
 const now = () => Date.now();
 const late = (iso: unknown) => !!str(iso) && Date.parse(str(iso)) < now();
@@ -124,7 +127,7 @@ const incident = entry('INCIDENT', 'Something happened|Un incident', [
 
 async function round(ctx: Ctx): Promise<WireRow[]> {
   const { list, who } = await inpatients(ctx);
-  const [checks, doses] = await Promise.all([orNone(checksOf(list), null), orNone(getWorklist(0, 100), null)]);
+  const [checks, doses] = await Promise.all([orNone(checksOf(list), null), orNone(getDueDoses(), null)]);
   return list.map((a): WireRow => {
     const due = (checks?.get(a.id) ?? []).filter(isDue), over = due.filter((c) => late(c.dueAt)).length;
     const meds = (doses?.items ?? []).filter((d) => d.patientId.toLowerCase() === a.patientId), lateMeds = meds.filter((d) => d.overdue).length;
@@ -132,21 +135,26 @@ async function round(ctx: Ctx): Promise<WireRow[]> {
       sub: join(a.ward?.name, doses && say(`${meds.length} doses|${meds.length} doses`, ctx), checks && say(`${due.length} checks|${due.length} contrôles`, ctx)),
       status: over || lateMeds ? { label: 'Late|En retard', tone: 'bad' } : due.length || meds.length ? { label: 'To do|À faire', tone: 'warn' }
         : checks && doses && !doses.truncated ? { label: 'Nothing due|Rien à faire', tone: 'ok' } : { label: 'Not fully read|Lecture incomplète', tone: 'plain' },
-      facts: [['Record number|N° de dossier', recordNo(str(a.patientId).toLowerCase())], ['Age and sex|Âge et sexe', who(a.patientId).line], ['Medicines|Médicaments', meds.map((d) => join(d.medicationDisplay, showTime(d.scheduledAt, ctx.lang))).join('\n')],
+      facts: [['Record number|N° de dossier', recordNo(str(a.patientId).toLowerCase())], ['Age and sex|Âge et sexe', who(a.patientId).line], ['Medicines|Médicaments', meds.map((d) => join(d.medicationDisplay, doseText(d), showTime(d.scheduledAt, ctx.lang))).join('\n')],
         ['Checks|Contrôles', due.map((c) => join(say(checkName(c.kind), ctx), showTime(c.dueAt, ctx.lang), c.reason)).join('\n')]] };
   });
 }
 
 // ---------------------------------------------------------------- medicines
 
+/** The drawn tabs of the medicine round, by how the dose is given. A route outside the three (an inhaler, a cream) stands under "All" only. */
+const BY_ROUTE: Record<string, string> = { IV: 'Drips', INTRAVENOUS: 'Drips', IM: 'Injections', INTRAMUSCULAR: 'Injections', SC: 'Injections', SUBCUTANEOUS: 'Injections', INTRADERMAL: 'Injections', INTRAOSSEOUS: 'Injections', ORAL: 'Pills', PO: 'Pills' };
+const roundTab = (code?: string) => BY_ROUTE[(code ?? '').trim().toUpperCase()];
+
 async function doses(ctx: Ctx): Promise<WireRow[]> {
-  const [list, beds] = await Promise.all([getWorklist(0, 100), orNone(getWardPatients(), [])]);
+  const [list, beds] = await Promise.all([getDueDoses(), orNone(getWardPatients(), [])]);
   const who = await people(list.items.map((d) => d.patientId), ctx), at = new Map(beds.map((b) => [b.patientId, b]));
   return list.items.map((d): WireRow => {
     const b = at.get(d.patientId.toLowerCase());
-    return { id: d.doseId, title: who(d.patientId).name, sub: join(d.medicationDisplay, showTime(d.scheduledAt, ctx.lang), b && bedName(b, ctx)), raw: { ...d, encounterId: b?.id ?? '' },
+    return { id: d.doseId, title: who(d.patientId).name, sub: join(d.medicationDisplay, doseText(d), routeWords(d.route, ctx.lang), showTime(d.scheduledAt, ctx.lang), b && bedName(b, ctx)), raw: { ...d, encounterId: b?.id ?? str(d.encounterId).toLowerCase() }, tags: roundTab(d.route?.code) ? [roundTab(d.route?.code)] : [],
       status: d.overdue ? { label: 'Late|En retard', tone: 'bad' } : { label: 'To give|À donner', tone: 'warn' },
-      facts: [['Medicine|Médicament', d.medicationDisplay], ['Time|Heure', showDateTime(d.scheduledAt, ctx.lang)], ['Bed|Lit', b && bedName(b, ctx)]] };
+      facts: [['Record number|N° de dossier', recordNo(d.patientId.toLowerCase())], ['Medicine|Médicament', d.medicationDisplay], ['Dose', doseText(d)], ['Given|Voie', routeWords(d.route, ctx.lang)], ['Time|Heure', showDateTime(d.scheduledAt, ctx.lang)], ['Bed|Lit', b && bedName(b, ctx)],
+        ['Witness|Témoin', d.witnessRequired ? say('A second nurse must witness this dose.|Un second infirmier doit être témoin de cette dose.', ctx) : '']] };
   });
 }
 /** The bedside screen checks the patient, the dose and the allergies, and asks for the witness of a controlled medicine: nothing is given from the list itself. */
@@ -157,7 +165,8 @@ export const MEDICINES: ScreenWire = {
     'Tell the doctor': tellWard,
     'Ask pharmacy': missing('The hospital’s system has no message to the pharmacy yet. Call them.|Le système de l’hôpital n’a pas encore de message vers la pharmacie. Appelez-la.'),
   },
-  rowActions: { 'Give dose': give, 'Give with witness': give, 'Not given': give },
+  // One of the two, as the service says for this dose; both when it does not say. The bedside check asks for the witness in every case.
+  rowActions: { 'Give dose': { ...give, when: (r) => rawOf(r).witnessRequired !== true }, 'Give with witness': { ...give, when: (r) => rawOf(r).witnessRequired !== false }, 'Not given': give },
 };
 
 type OrderRaw = Raw & { task?: NursingTask & { acceptedAt?: string | null; assignedBy?: string | null } };
@@ -237,14 +246,14 @@ async function samples(ctx: Ctx): Promise<WireRow[]> {
     const s = SAMPLE[o.status], b = beds.find((x) => x.patientId === o.patientId.toLowerCase());
     return { id: o.orderId, title: who(o.patientId).name, sub: join(tests(o.testCodes), b && bedName(b, ctx)), raw: o, tags: s ? [s[2]] : [],
       status: o.priority && o.priority !== 'ROUTINE' && o.status !== 'COLLECTED' ? { label: 'Urgent', tone: 'bad' } : s && { label: s[0], tone: s[1] },
-      facts: [['Tests|Examens', tests(o.testCodes)], ['Step|Étape', s && say(s[0], ctx)], ['Requested|Demandé', showDateTime(o.requestedAt, ctx.lang)], ['Bed|Lit', b && bedName(b, ctx)]] };
+      facts: [['Record number|N° de dossier', recordNo(o.patientId.toLowerCase())], ['Tests|Examens', tests(o.testCodes)], ['Step|Étape', s && say(s[0], ctx)], ['Requested|Demandé', showDateTime(o.requestedAt, ctx.lang)], ['Bed|Lit', b && bedName(b, ctx)]] };
   });
 }
 /** Samples of one order, or of all the orders waiting. The value carries the version read, so a repeat sends the same thing. */
 const specimenOptions = (orderStates: string[], state: string) => async (ctx: Ctx, row: WireRow | null): Promise<Option[]> => {
   const list = row ? [row.raw as LabOrderRow] : (await Promise.all(orderStates.map(labOrders))).flat().slice(0, 25);
   const [full, who, tests] = await Promise.all([Promise.all(list.map((o) => orderDetail(o.orderId))), people(list.map((o) => o.patientId), ctx), testNames()]);
-  return full.flatMap((o, i) => o.specimens.filter((s: Specimen) => s.status === state).map((s) => ({ value: `${s.specimenId}~${s.version}`, label: join(who(list[i].patientId).name, tests(o.tests), s.specimenTypeCode && words(s.specimenTypeCode)) })));
+  return full.flatMap((o, i) => o.specimens.filter((s: Specimen) => s.status === state).map((s) => ({ value: `${s.specimenId}~${s.version}`, label: join(who(list[i].patientId).name, recordNo(list[i].patientId.toLowerCase()), tests(o.tests), s.specimenTypeCode && words(s.specimenTypeCode)) })));
 };
 const TUBES: Record<string, string> = { EDTA: 'EDTA', Heparin: 'HEPARIN', Citrate: 'CITRATE', Plain: 'PLAIN', Urine: 'URINE' };
 const collect: FormWire = {
@@ -268,6 +277,7 @@ const collect: FormWire = {
   },
 };
 const again: FormWire = {
+  title: 'Collect again|Prélever de nouveau', submitLabel: 'Collect again|Prélever de nouveau',
   fields: [{ l: 'Sample|Prélèvement', ty: 'select', req: true, options: specimenOptions(['COLLECTED'], 'COLLECTED') },
     { l: 'Why|Motif', ty: 'select', req: true, options: async () => (await rejectionReasons()).map((r) => ({ value: r.reasonCode, label: r.display || words(r.reasonCode) })) }, { l: 'Note', ty: 'textarea' }],
   submit: async ({ values: v, key, ctx }) => {
@@ -351,7 +361,8 @@ export const WARD: ScreenMap = {
     rowActions: { 'Medication chart': atBedside, 'Acknowledge order': { ...acknowledgeOrder, when: (r) => isTask(r) && !taskOf(r).acceptedAt }, 'Mark carried out': { ...carriedOut, when: isTask }, 'Cannot do|Impossible': { ...notDone, when: isTask },
       'Give dose|Donner la dose': { ...atBedside, when: (r) => !isTask(r) && hasVisit(r) } } },
   'w-samples': { list: { load: samples, empty: 'No sample is waiting.|Aucun prélèvement n’attend.' },
-    actions: { 'Collect sample': collect, 'Collect again': again, 'Print dispatch list': doc(async (ctx) => {
+    // The drawing has a tab and a button both named "Collect again": under one name the tab was lost, so the button says what is collected.
+    actions: { 'Collect sample': collect, 'Collect sample again|Prélever de nouveau': again, 'Print dispatch list': doc(async (ctx) => {
       const list = await labOrders('COLLECTED'), [who, tests] = await Promise.all([people(list.map((o) => o.patientId), ctx), testNames()]);
       return { facts: [['Date', hospitalToday().split('-').reverse().join('/')], ['Requests|Demandes', list.length]], head: ['Patient', 'Tests|Examens', 'Requested|Demandé'], lines: list.map((o) => [who(o.patientId).name, tests(o.testCodes), showDateTime(o.requestedAt, ctx.lang)]) };
     }) },
@@ -360,9 +371,10 @@ export const WARD: ScreenMap = {
     list: { empty: 'Nobody is waiting for your witness.|Personne n’attend votre témoignage.', load: async (ctx) => {
       const { items } = await getWitnessRequests(), [who, staff] = await Promise.all([people(items.map((x) => x.patientId), ctx), orNone(getStaffDirectory(), [])]);
       return items.map((x): WireRow => {
-        const nurse = staff.find((s) => s.userRef?.toLowerCase() === x.checkedBy.toLowerCase())?.displayName, dose = join(x.doseValue && `${x.doseValue} ${x.unit?.code ?? ''}`.trim());
-        return { id: x.checkId, title: who(x.patientId).name, sub: join(x.medicationDisplay, dose, nurse), raw: x, status: { label: `Before ${showTime(x.validUntil, 'en')}|Avant ${showTime(x.validUntil, 'fr')}`, tone: 'warn' },
-          facts: [['Medicine|Médicament', x.medicationDisplay], ['Dose', dose], ['Prepared by|Préparé par', nurse], ['Prepared at|Préparé à', showTime(x.checkedAt, ctx.lang)], ['Planned for|Prévu à', showTime(x.scheduledAt, ctx.lang)]] };
+        const nurse = staff.find((s) => s.userRef?.toLowerCase() === x.checkedBy.toLowerCase())?.displayName, dose = doseText(x), route = routeWords(x.route, ctx.lang), t = ctx.lang === 'fr' ? wardFr : wardEn;
+        return { id: x.checkId, title: who(x.patientId).name, sub: join(x.medicationDisplay, dose, route, nurse), raw: x, status: { label: `Before ${showTime(x.validUntil, 'en')}|Avant ${showTime(x.validUntil, 'fr')}`, tone: 'warn' },
+          facts: [['Attention', x.orderDescribed === false ? t.notDescribed : ''], ['Record number|N° de dossier', recordNo(x.patientId.toLowerCase())], ['Medicine|Médicament', x.medicationDisplay], ['Dose', dose], ['Given|Voie', route],
+            ['No scan because|Pas de scan car', x.scanUnavailableReason && (t.scanWords[x.scanUnavailableReason as keyof typeof t.scanWords] ?? words(x.scanUnavailableReason))], ['Prepared by|Préparé par', nurse], ['Prepared at|Préparé à', showTime(x.checkedAt, ctx.lang)], ['Planned for|Prévu à', showTime(x.scheduledAt, ctx.lang)]] };
       });
     } },
     rowActions: { 'Confirm as witness': confirmWitness },
@@ -376,7 +388,7 @@ export async function lines(parts: { label: Bi; screen: string; tone: Tone; coun
   const got = await Promise.allSettled(parts.map((p) => p.count()));
   const bad = got.filter((g): g is PromiseRejectedResult => g.status === 'rejected'), hard = bad.find((g) => !(g.reason instanceof ApiError) || g.reason.status !== 403);
   if (bad.length === got.length && bad.length) throw (hard ?? bad[bad.length - 1]).reason;
-  return parts.flatMap((p, i) => { const g = got[i]; return g.status === 'fulfilled' && g.value > 0 ? [{ label: p.label, count: g.value, screen: p.screen, tone: p.tone }] : []; });
+  return [...parts.flatMap((p, i) => { const g = got[i]; return g.status === 'fulfilled' && g.value > 0 ? [{ label: p.label, count: g.value, screen: p.screen, tone: p.tone }] : []; }), ...unreadOf(got)];
 }
 export const wardHome: HomeWire = () => lines([
   { label: 'Waiting for your witness|Attendent votre témoignage', screen: 'w-awaiting-my-witness', tone: 'bad', count: async () => (await getWitnessRequests()).total },

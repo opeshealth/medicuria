@@ -5,7 +5,7 @@ import { AppText, Badge, ListRow, RowAction, Screen, StateView } from '../../src
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { getWorklist, type WorkRow } from '../../src/nutrition/api';
-import { nutError, useNutT, word } from '../../src/nutrition/i18n';
+import { codeList, nutError, useNutT, word } from '../../src/nutrition/i18n';
 
 /** Dietitian worklist (M26-S01): admitted patients per ward with diet order, allergies, fasting and exceptions. GET nutrition/worklist. */
 export default function DietList() {
@@ -50,8 +50,8 @@ export default function DietList() {
               values={[
                 { label: t.diet, value: r.orderId ? `${word(t, r.dietCategory)} · ${word(t, r.texture)}` : t.noOrder, tone: r.orderId ? 'normal' : 'warning' },
                 { label: t.order, value: word(t, r.orderStatus) },
-                { label: t.allergies, value: allergies.length ? allergies.join(', ') : r.noKnownAllergies ? t.nka : t.allergyUnknown, tone: allergies.length ? 'danger' : r.noKnownAllergies ? 'normal' : 'warning' },
-                ...(r.fastingReason ? [{ label: t.fasting, value: r.fastingReason, tone: 'warning' as const }] : []),
+                { label: t.allergies, value: allergies.length ? codeList(t, allergies) : r.noKnownAllergies ? t.nka : t.allergyUnknown, tone: allergies.length ? 'danger' : r.noKnownAllergies ? 'normal' : 'warning' },
+                ...(r.fastingReason ? [{ label: t.fasting, value: codeList(t, [r.fastingReason]), tone: 'warning' as const }] : []),
               ]}
               onPress={() => open(r)}
               actions={<RowAction label={t.open} icon="arrowRight" onPress={() => open(r)} />}>

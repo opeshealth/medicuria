@@ -4,7 +4,8 @@ import { getSession } from '../../../shell/session';
 import type { Ctx, DocData, FormWire, Option, ScreenMap, Tone, WireField, WireRow } from '../types';
 import { hospitalToday, isoDate, join, showDate, showDateTime, stepKey } from '../util';
 import { nameOf, people, refusalCode } from '../money/kit';
-import { codeWords, done, lotKey, lotOf, isMedicine, namer, n, oneMedicine, placeName, placeOptions, quantity, rawOf, read, reasonOptions, refuse, readOne, rowsOf, s, say, seg, send, type Medicine, type Rec } from './kit';
+import { pharmacyWord, stockGroups, unitWord } from '../../../pharmacy/words';
+import { codeWords, done, lotKey, lotOf, isMedicine, medicines, namer, n, oneMedicine, placeName, placeOptions, qty, quantity, quarantineOptions, rawOf, read, reasonOptions, refuse, readOne, rowsOf, s, say, seg, send, type Medicine, type Rec } from './kit';
 
 /** The pharmacy gives a batch until the day before its expiry (batches.expiry_date > today). */
 const expiredOn = (day: string) => !!day && day <= hospitalToday();
@@ -25,18 +26,28 @@ function state(b: Rec, low: Set<string>): { label: string; tone: Tone; tags: str
 async function batches(ctx: Ctx, keep: (b: Rec) => boolean = () => true): Promise<WireRow[]> {
   const [all, low, med] = await Promise.all([read('stock'), read('low-stock').catch(() => []), namer(ctx)]), few = new Set(low.map((l) => s(l.productCode)));
   return all.filter(keep).map((b): WireRow => {
-    const st = state(b, few), unit = codeWords(b.unit).toLowerCase();
+    const st = state(b, few), unit = unitWord(b.unit, ctx.lang);
     return {
-      id: lotKey(b), title: med(b.productCode), sub: join(`${say(ctx, 'Batch', 'Lot')} ${s(b.batchNo)}`, showDate(s(b.expiryDate), ctx.lang), `${s(b.onHand) || '0'} ${unit}`, b.useFirst === true && say(ctx, 'use first', 'à utiliser en premier')), status: { label: st.label, tone: st.tone },
-      facts: [['Place|Endroit', b.locationCode ? placeName(b.locationCode, ctx) : ''], ['In stock|En stock', `${s(b.onHand) || '0'} ${unit}`], ['Reserved|Réservé', n(b.reserved) ? s(b.reserved) : ''], ['Free|Disponible', s(b.available)], ['Minimum|Minimum', s(b.reorderLevel)], ['Use first|À utiliser en premier', b.useFirst === true ? s(b.useFirstReason) || 'Yes|Oui' : '']],
+      id: lotKey(b), title: med(b.productCode), sub: join(`${say(ctx, 'Batch', 'Lot')} ${s(b.batchNo)}`, showDate(s(b.expiryDate), ctx.lang), `${qty(b.onHand, ctx) || '0'} ${unit}`, b.useFirst === true && say(ctx, 'use first', 'à utiliser en premier')), status: { label: st.label, tone: st.tone },
+      facts: [['Place|Endroit', b.locationCode ? placeName(b.locationCode, ctx) : ''], ['In stock|En stock', `${qty(b.onHand, ctx) || '0'} ${unit}`], ['Reserved|Réservé', n(b.reserved) ? qty(b.reserved, ctx) : ''], ['Free|Disponible', qty(b.available, ctx)], ['Minimum|Minimum', qty(b.reorderLevel, ctx)], ['Use first|À utiliser en premier', b.useFirst === true ? s(b.useFirstReason) || 'Yes|Oui' : '']],
       tags: st.tags, raw: { ...b, medicine: med(b.productCode) },
     };
   }).sort((a, b) => s(rawOf(a).expiryDate).localeCompare(s(rawOf(b).expiryDate)));
 }
+/** May still be given: only such a batch travels to a ward or a cupboard. */
+const usable = (b: Rec) => b.status === 'ACTIVE' && !expiredOn(s(b.expiryDate).slice(0, 10));
+/** Stock under the drawn categories. A group nobody entered, or that cannot be read, leaves the list whole, without empty tabs. */
+async function byCategory(ctx: Ctx): Promise<WireRow[]> {
+  const [list, ref] = await Promise.all([batches(ctx, (b) => n(b.onHand) > 0), readOne('medicine-reference/active').catch((): Rec => ({}))]);
+  const book = await medicines().catch(() => null), idOf = (code: unknown) => book?.by.get(s(code).toUpperCase())?.id ?? s(code).toUpperCase();
+  const group = new Map(((ref.references ?? []) as Rec[]).map((r) => [idOf(r.productCode), stockGroups(r.medicineClass)]));
+  return list.map((r) => ({ ...r, tags: group.get(idOf(rawOf(r).productCode)) ?? [] }));
+}
 const inPlace = (b: Rec) => !!s(b.locationCode) && n(b.onHand) > 0;
 const lots = (keep: (b: Rec) => boolean = inPlace) => async (ctx: Ctx): Promise<Option[]> => (await batches(ctx, keep)).map((b) => ({ value: b.id, label: join(b.title, b.sub, placeName(rawOf(b).locationCode, ctx)) }));
 /** One line per batch, whatever its places. */
-const wholeBatches = async (ctx: Ctx): Promise<Option[]> => { const seen = new Map<string, Option>(); for (const b of await batches(ctx)) { const id = s(rawOf(b).batchId); if (!seen.has(id)) seen.set(id, { value: id, label: join(b.title, b.sub?.split(' · ').slice(0, 2).join(' · '), b.status?.label.split('|')[ctx.lang === 'fr' ? 1 : 0]) }); } return [...seen.values()]; };
+/** A recalled batch stays recalled: the service takes no further step on it. */
+const wholeBatches = async (ctx: Ctx): Promise<Option[]> => { const seen = new Map<string, Option>(); for (const b of await batches(ctx, (x) => x.status !== 'RECALLED')) { const id = s(rawOf(b).batchId); if (!seen.has(id)) seen.set(id, { value: id, label: join(b.title, b.sub?.split(' · ').slice(0, 2).join(' · '), b.status?.label.split('|')[ctx.lang === 'fr' ? 1 : 0]) }); } return [...seen.values()]; };
 const LOT: WireField = { l: 'Batch|Lot', ty: 'select', req: true, options: lots() };
 const QTY: WireField = { l: 'Quantity|Quantité', ty: 'number', req: true };
 const TO: WireField = { l: 'To|Vers', ty: 'select', req: true, options: placeOptions };
@@ -78,7 +89,7 @@ const openCounts = (state: string, mine: boolean) => async (ctx: Ctx): Promise<O
 const COUNT_WHY = ['MISCOUNT|Miscount|Erreur de comptage', 'DAMAGED|Damaged|Abîmé', 'EXPIRED|Expired|Périmé', 'NOT_RECORDED|Movement not recorded|Mouvement non enregistré', 'MISSING|Missing|Manquant'];
 const countReasons = async (ctx: Ctx): Promise<Option[]> => {
   const cfg = (await read('config/COUNT_REASONS')).find((c) => c.status === 'ACTIVE'), codes = (cfg?.body as Rec | undefined)?.codes as string[] | undefined;
-  return codes ? codes.map((c) => ({ value: c, label: codeWords(c) })) : COUNT_WHY.map((w) => { const [value, en, fr] = w.split('|'); return { value, label: say(ctx, en, fr) }; });
+  return codes ? codes.map((c) => ({ value: c, label: pharmacyWord(c, ctx.lang) })) : COUNT_WHY.map((w) => { const [value, en, fr] = w.split('|'); return { value, label: say(ctx, en, fr) }; });
 };
 const DECISION: WireField[] = [{ l: 'Decision|Décision', ty: 'select', req: true, o: ['Approve|Accorder', 'Refuse|Refuser'] }, { ...WHY, when: (v) => v[1] === 'Refuse' }];
 const decision = (v: Record<string, string>): Rec => ({ approve: v[1] === 'Approve', note: v[1] === 'Refuse' ? v[2].trim() : undefined });
@@ -93,7 +104,7 @@ async function batchFor(ctx: Ctx, medicine: string, batchNo: string, expiry: str
   const there = (await read('stock')).find((b) => s(b.batchNo) === no && [b.productCode, ...((b.medicineCodes ?? []) as unknown[])].some((c) => isMedicine(c, m)));
   if (there) {
     const day0 = s(there.expiryDate).slice(0, 10), unit0 = s(there.unit);
-    if (day0 !== day || unit0.toLowerCase() !== unit.toLowerCase()) return refuse(ctx, `This batch is already on the list, in ${codeWords(unit0).toLowerCase()}, with the expiry ${showDate(day0, 'en')}. Check the box.`, `Ce lot est déjà sur la liste, en ${codeWords(unit0).toLowerCase()}, avec la péremption ${showDate(day0, 'fr')}. Vérifiez la boîte.`);
+    if (day0 !== day || unit0.toLowerCase() !== unit.toLowerCase()) return refuse(ctx, `This batch is already on the list, in ${unitWord(unit0, 'en')}, with the expiry ${showDate(day0, 'en')}. Check the box.`, `Ce lot est déjà sur la liste, en ${unitWord(unit0, 'fr')}, avec la péremption ${showDate(day0, 'fr')}. Vérifiez la boîte.`);
     return s(there.batchId);
   }
   const known = made.get(mark);
@@ -109,9 +120,9 @@ const notPast: FormWire['check'] = (v) => { const d = isoDate(v[2] ?? ''); retur
 
 const expiryDoc = async (ctx: Ctx): Promise<DocData> => ({
   head: ['Medicine|Médicament', 'Batch|Lot', 'Expiry|Péremption', 'In stock|En stock'],
-  lines: (await batches(ctx, (b) => n(b.onHand) > 0 && s(b.expiryDate).slice(0, 10) <= soon())).map((b) => { const r = rawOf(b); return [b.title, s(r.batchNo), showDate(s(r.expiryDate), ctx.lang), s(r.onHand)]; }),
+  lines: (await batches(ctx, (b) => n(b.onHand) > 0 && s(b.expiryDate).slice(0, 10) <= soon())).map((b) => { const r = rawOf(b); return [b.title, s(r.batchNo), showDate(s(r.expiryDate), ctx.lang), qty(r.onHand, ctx)]; }),
 });
-const restockDoc = async (ctx: Ctx): Promise<DocData> => { const [low, med] = await Promise.all([read('low-stock'), namer(ctx)]); return { lines: low.map((l) => [med(l.productCode), s(l.available), s(l.reorderLevel), String(Math.max(0, n(l.reorderLevel) - n(l.available)))]) }; };
+const restockDoc = async (ctx: Ctx): Promise<DocData> => { const [low, med] = await Promise.all([read('low-stock'), namer(ctx)]); return { lines: low.map((l) => [med(l.productCode), qty(l.available, ctx), qty(l.reorderLevel, ctx), String(Math.max(0, n(l.reorderLevel) - n(l.available)))]) }; };
 
 // ---------------------------------------------------------------- returns and waste
 
@@ -121,19 +132,19 @@ const MOVE: Record<string, string> = { RECEIPT: 'Delivery|Réception', RETURN: '
 async function returns(ctx: Ctx): Promise<WireRow[]> {
   const [bad, moves, med] = await Promise.all([batches(ctx, (b) => inPlace(b) && (b.status !== 'ACTIVE' || s(b.expiryDate).slice(0, 10) <= soon())), read('movements'), namer(ctx)]);
   return [...bad, ...moves.slice(0, 200).map((x): WireRow => ({
-    id: s(x.movementId), title: med(x.productCode), sub: join((MOVE[s(x.movementType)] ?? codeWords(x.movementType)).split('|')[ctx.lang === 'fr' ? 1 : 0], s(x.quantity), `${say(ctx, 'batch', 'lot')} ${s(x.batchNo)}`), status: DECIDED[s(x.status)] ?? { label: codeWords(x.status) },
-    facts: [['Reason|Motif', codeWords(x.reasonCode)], ['Note|Note', s(x.sourceRef)], ['Place|Endroit', placeName(x.locationCode, ctx)], ['After a return|Après un retour', x.returnOutcome === 'DESTROY' ? 'To destroy|À détruire' : x.returnOutcome === 'BACK_TO_STOCK' ? 'Back to stock|Retour au stock' : ''], ['Asked|Demandé le', showDateTime(s(x.proposedAt), ctx.lang)]], raw: { ...x, move: true },
+    id: s(x.movementId), title: med(x.productCode), sub: join((MOVE[s(x.movementType)] ?? codeWords(x.movementType)).split('|')[ctx.lang === 'fr' ? 1 : 0], qty(x.quantity, ctx), `${say(ctx, 'batch', 'lot')} ${s(x.batchNo)}`), status: DECIDED[s(x.status)] ?? { label: codeWords(x.status) },
+    facts: [['Reason|Motif', pharmacyWord(x.reasonCode, ctx.lang)], ['Note|Note', s(x.sourceRef)], ['Place|Endroit', placeName(x.locationCode, ctx)], ['After a return|Après un retour', x.returnOutcome === 'DESTROY' ? 'To destroy|À détruire' : x.returnOutcome === 'BACK_TO_STOCK' ? 'Back to stock|Retour au stock' : ''], ['Asked|Demandé le', showDateTime(s(x.proposedAt), ctx.lang)]], raw: { ...x, move: true, mine: s(x.proposedBy).toLowerCase() === (ctx.userId ?? '').toLowerCase() },
   }))];
 }
 const isLot = (r: WireRow) => rawOf(r).move !== true;
 const decideMove = (approve: boolean): FormWire & { when: (r: WireRow) => boolean } => ({
-  when: (r) => rawOf(r).move === true && rawOf(r).status === 'PROPOSED', fields: approve ? [] : [WHY], note: 'The person who asked cannot decide.|La personne qui a demandé ne peut pas décider.',
+  when: (r) => rawOf(r).move === true && rawOf(r).status === 'PROPOSED' && rawOf(r).mine !== true, fields: approve ? [] : [WHY], note: 'The person who asked cannot decide.|La personne qui a demandé ne peut pas décider.',
   submit: async ({ values, row, key, ctx }) => { await send(ctx, `movements/${seg(row!.id)}/decision`, { approve, note: values[0]?.trim() }, key); return done(approve ? 'Approved. The stock is up to date.|Accordé. Le stock est à jour.' : 'Refused.|Refusé.'); },
 });
 /** Medicines handed over, for a return: the service checks the batch and that no more comes back than was given. */
 async function given(ctx: Ctx): Promise<{ option: Option; d: Rec }[]> {
   const [all, med] = await Promise.all([read('dispenses'), namer(ctx)]), list = all.filter((d) => ['HANDED_OVER', 'RECONCILED'].includes(s(d.status))).slice(0, 200), who = await people(list.map((d) => d.patientRef));
-  return list.map((d) => ({ d, option: { value: s(d.dispenseId), label: join(nameOf(who, d.patientRef, ctx), med(d.productCode), `${say(ctx, 'batch', 'lot')} ${s(d.batchNo)}`, s(d.quantity)) } }));
+  return list.map((d) => ({ d, option: { value: s(d.dispenseId), label: join(nameOf(who, d.patientRef, ctx), med(d.productCode), `${say(ctx, 'batch', 'lot')} ${s(d.batchNo)}`, qty(d.quantity, ctx)) } }));
 }
 
 /** Release is a pharmacist's step (`pharmacy.stock.approve`): it is not offered to someone the service refuses. */
@@ -141,12 +152,12 @@ const batchSteps = ({ lang }: Ctx): Option[] => [['Quarantine', 'Isoler'], ['Rec
   .map(([value, fr]) => ({ value, label: lang === 'fr' ? fr : value }));
 
 export const SCREENS: ScreenMap = {
-  stock: { list: { load: (ctx) => batches(ctx, (b) => n(b.onHand) > 0), empty: 'No medicine in stock.|Aucun médicament en stock.' } },
+  stock: { list: { load: byCategory, empty: 'No medicine in stock.|Aucun médicament en stock.' } },
   'w-stock-expiry': {
     list: { load: (ctx) => batches(ctx, inPlace), empty: 'No batch in stock.|Aucun lot en stock.' },
     rowActions: {
       'Use first': { when: (r) => rawOf(r).status === 'ACTIVE' && rawOf(r).useFirst !== true, submit: async ({ values, row, key, ctx }) => { await send(ctx, `batches/${seg(s(rawOf(row).batchId))}/use-first`, { useFirst: true, reason: values[0].trim().slice(0, 200) }, key); return done('Marked to be used first.|Marqué à utiliser en premier.'); } },
-      'Transfer to another point': { fields: [TO, QTY, WHY], submit: ({ values: v, row, key, ctx }) => transfer(ctx, row!.id, v[0], v[1], v[2], key) },
+      'Transfer to another point': { fields: [{ ...TO, options: (ctx, row) => (row && !usable(rawOf(row)) ? quarantineOptions(ctx) : placeOptions(ctx)) }, QTY, WHY], submit: ({ values: v, row, key, ctx }) => transfer(ctx, row!.id, v[0], v[1], v[2], key) },
       'Count this batch': { submit: ({ values, row, key, ctx }) => count(ctx, row!.id, values[0], key) },
     },
   },
@@ -202,7 +213,7 @@ export const SCREENS: ScreenMap = {
       'Approve a transfer|Approuver transfert': {
         fields: [{ l: 'Transfer|Transfert', ty: 'select', req: true, options: async (ctx) => {
           const [all, med] = await Promise.all([read('transfers'), namer(ctx)]);
-          return all.filter((t) => t.status === 'PROPOSED' && s(t.proposedBy) !== ctx.userId).map((t) => ({ value: s(t.transferId), label: join(med(t.productCode), s(t.batchNo), s(t.quantity), `${placeName(t.sourceLocationCode, ctx)} → ${placeName(t.destinationLocationCode, ctx)}`) }));
+          return all.filter((t) => t.status === 'PROPOSED' && s(t.proposedBy) !== ctx.userId).map((t) => ({ value: s(t.transferId), label: join(med(t.productCode), s(t.batchNo), qty(t.quantity, ctx), `${placeName(t.sourceLocationCode, ctx)} → ${placeName(t.destinationLocationCode, ctx)}`) }));
         } }, ...DECISION], submit: async ({ values: v, key, ctx }) => { await send(ctx, `transfers/${seg(v[0])}/decision`, decision(v), key); return decided(v); },
       },
       'Quarantine or recall': {

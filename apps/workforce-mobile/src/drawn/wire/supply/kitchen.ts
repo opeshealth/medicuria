@@ -1,9 +1,9 @@
 /** Kitchen and diets (services/nutrition-core): trays, delivery and meal production. A tray leaves only after the diet and allergy check. */
 import { currentRequestLanguage } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
-import { deliverTray, getTrays, getWorklist, type Page, type Tray, type WorkRow } from '../../../nutrition/api';
+import { codeWords, deliverTray, getTrays, getWorklist, type Page, type Tray, type WorkRow } from '../../../nutrition/api';
 import type { Bi } from '../../spec';
-import type { Ctx, DocWire, FormWire, Lang, Option, ScreenMap, WireRow } from '../types';
+import type { Ctx, DocWire, FormWire, Lang, Option, ScreenMap, Tone, WireRow } from '../types';
 import { explain } from '../money/kit';
 import { hospitalInstant, hospitalToday, isoDate, join, showDate, showTime } from '../util';
 import { say, sent, state, type Words } from './common';
@@ -43,8 +43,9 @@ const patient = (r: { patientLabel: string | null }, lang: Lang) => r.patientLab
 /** Allergies are shown only as the ward recorded them; when unknown, that is said. */
 const allergy = (w: WorkRow | undefined, lang: Lang) => {
   const all = [...new Set([...(w?.allergenCodes ?? []), ...(w?.excludedAllergens ?? [])])];
-  return all.length ? all.map((a) => a.toLowerCase().replace(/_/g, ' ')).join(', ') : say(w?.noKnownAllergies ? 'None known|Aucune connue' : 'Not recorded: ask the ward|Non notée : demander au service', lang);
+  return all.length ? all.map((a) => codeWords(a, lang)).join(', ') : say(w?.noKnownAllergies ? 'None known|Aucune connue' : 'Not recorded: ask the ward|Non notée : demander au service', lang);
 };
+const allergyTone = (w: WorkRow | undefined): Tone => ((w?.allergenCodes ?? []).length || (w?.excludedAllergens ?? []).length ? 'bad' : w?.noKnownAllergies ? 'plain' : 'warn');
 const TRAY: Words = {
   AWAITING: { label: 'To put on a tray|À mettre sur plateau', tone: 'warn' }, LOADED: { label: 'To check|À vérifier', tone: 'warn' }, IN_TRANSIT: { label: 'On its way|En route', tone: 'info' }, DELIVERED: { label: 'Given|Remis', tone: 'ok' }, ACKNOWLEDGED: { label: 'Given|Remis', tone: 'ok' },
   EXCEPTION: { label: 'Problem|Problème', tone: 'bad' }, RETURNED: { label: 'Returned|Retourné', tone: 'plain' },
@@ -54,13 +55,13 @@ const careCards = async (): Promise<Map<string, WorkRow>> => new Map((await getW
 type Raw = { tray?: Tray; meal?: Awaiting; card?: WorkRow };
 const rowOf = (t: Tray, cards: Map<string, WorkRow>, lang: Lang): WireRow => ({
   id: t.id, title: patient(t, lang), sub: join(place(t, lang), word(MEAL, t.mealType, lang)), raw: { tray: t, card: cards.get(t.patientRef) } satisfies Raw, status: state(TRAY, t.status),
-  facts: [['Diet|Régime', diet(t, lang)], ['Allergy|Allergie', allergy(cards.get(t.patientRef), lang)], ['Tray|Plateau', t.trayCode]],
+  facts: [['Diet|Régime', diet(t, lang)], ['Allergy|Allergie', allergy(cards.get(t.patientRef), lang), allergyTone(cards.get(t.patientRef))], ['Tray|Plateau', t.trayCode]],
 });
 const trays = async (statuses: string[], ctx: Ctx, waiting = false): Promise<WireRow[]> => {
   const [cards, meals, ...pages] = await Promise.all([careCards(), waiting ? kget<Page<Awaiting> | Awaiting[]>('trays/awaiting') : Promise.resolve([] as Awaiting[]), ...statuses.map((s) => getTrays(s))]);
   return [...list(meals).map((m): WireRow => ({
     id: `m-${m.id}`, title: patient(m, ctx.lang), sub: join(place(m, ctx.lang), word(MEAL, m.mealType, ctx.lang)), raw: { meal: m, card: cards.get(m.patientRef) } satisfies Raw, status: state(TRAY, 'AWAITING'),
-    facts: [['Diet|Régime', diet(m, ctx.lang)], ['Allergy|Allergie', allergy(cards.get(m.patientRef), ctx.lang)]],
+    facts: [['Diet|Régime', diet(m, ctx.lang)], ['Allergy|Allergie', allergy(cards.get(m.patientRef), ctx.lang), allergyTone(cards.get(m.patientRef))]],
   })), ...pages.flatMap((p) => p.items).map((t) => rowOf(t, cards, ctx.lang))];
 };
 const raw = (row: WireRow | null) => (row?.raw ?? {}) as Raw;
@@ -153,12 +154,12 @@ export const KITCHEN: ScreenMap = {
     },
   },
   'w-meal-delivery': {
-    list: { load: (ctx) => trays(['IN_TRANSIT', 'DELIVERED', 'EXCEPTION'], ctx), empty: 'No tray is on its way.|Aucun plateau n’est en route.' },
+    list: { load: (ctx) => trays(['IN_TRANSIT', 'DELIVERED', 'ACKNOWLEDGED', 'EXCEPTION'], ctx), empty: 'No tray is on its way.|Aucun plateau n’est en route.' },
     rowActions: {
       'Diet sheet and tray label': dietSheet, 'Mark delivered': { ...give('This tray is given to the patient named on it: name and bed match|Ce plateau est remis au patient indiqué : nom et lit conformes'), when: at('IN_TRANSIT') },
       'Report a problem|Signaler un problème': { ...problem(false), when: at('IN_TRANSIT', 'DELIVERED') },
-      // The service takes a tray back when it was not given: still on its way, or with a problem (Domain.TrayStatus).
-      'Tray is back|Plateau de retour': { when: at('IN_TRANSIT', 'EXCEPTION'), fields: [], submit: async ({ row, key }) => { const t = raw(row).tray!; await kpost(`trays/${seg(t.id)}/return`, { expectedVersion: t.version }, key); return sent('The tray is back in the kitchen.|Le plateau est de retour en cuisine.'); } },
+      // The service takes a tray back when it was not given, has a problem, or after the meal, confirmed or not (Domain.TrayStatus).
+      'Tray is back|Plateau de retour': { when: at('IN_TRANSIT', 'EXCEPTION', 'DELIVERED', 'ACKNOWLEDGED'), fields: [], submit: async ({ row, key }) => { const t = raw(row).tray!; await kpost(`trays/${seg(t.id)}/return`, { expectedVersion: t.version }, key); return sent('The tray is back in the kitchen.|Le plateau est de retour en cuisine.'); } },
     },
   },
   'w-kit-production': {

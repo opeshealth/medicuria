@@ -1,13 +1,14 @@
 /** Supplier bills: recorded and approved by finance, paid by the cash desk. */
 import type { Ctx, Tone, WireField, WireRow } from '../types';
-import { join, showDate } from '../util';
+import { hospitalToday, join, showDate } from '../util';
 import { bill, codeWords, money, rowsOf, s, say, seg, send, tenderName } from './kit';
 
 const BILL: Record<string, { label: string; tone: Tone; tag: string }> = { DRAFT: { label: 'Draft|Brouillon', tone: 'info', tag: 'Draft' }, APPROVED: { label: 'Approved, to pay|Accordée, à payer', tone: 'warn', tag: 'Approved' }, PAID: { label: 'Paid|Payée', tone: 'ok', tag: 'Paid' } };
 export async function bills(ctx: Ctx, status?: string): Promise<WireRow[]> {
   const [list, m] = await Promise.all([bill('expenses', { status, limit: 100 }), money(ctx)]);
   return rowsOf(list).map((e) => {
-    const st = BILL[s(e.status)], late = e.status !== 'PAID' && !!s(e.dueDate) && s(e.dueDate) < new Date().toISOString();
+    // Late from the day after the due date: the hour kept with the date means nothing.
+    const st = BILL[s(e.status)], late = e.status !== 'PAID' && !!s(e.dueDate) && hospitalToday(new Date(s(e.dueDate))) < hospitalToday();
     return {
       id: s(e.expenseId), title: s(e.vendorName), sub: join(s(e.vendorBillNumber) || s(e.billNumber) || s(e.voucherNumber), m.show(e.totalMinor, e.currency), s(e.dueDate) && `${say(ctx, 'due', 'échéance')} ${showDate(s(e.dueDate), ctx.lang)}`),
       status: late ? { label: 'Overdue|En retard', tone: 'bad' } : st ?? { label: codeWords(e.status) },

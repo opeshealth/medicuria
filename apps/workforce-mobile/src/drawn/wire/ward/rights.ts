@@ -17,7 +17,7 @@ const MASS: Needs = ['m29:casualty_read', 'm29:casualty_record', 'm29:emergency_
 
 const TABLE: Record<string, Rights> = {
   'nurse:search': { page: ['patient:search', 'patient:read'] },
-  'nurse:walkin': { page: ['triage:intake', 'triage:queue'], 'Send to cashier': ['triage:intake'], 'Register a walk-in': ['triage:intake'] },
+  'nurse:walkin': { page: ['triage:intake', 'triage:queue'], 'Send to cashier': ['triage:intake'] },
   vitals: { page: SEE, 'Start triage': OPEN_CASE, 'Save readings': ['triage:assess+triage:queue'], 'Send to doctor': SEND },
   'nurse:flags': { page: SEE, 'Tell the doctor': [...REPORT, ...ASSESS], Acknowledge: RANK },
   'nurse:w-room-balance': { page: SEE, 'Move a patient here': SEND },
@@ -26,7 +26,7 @@ const TABLE: Record<string, Rights> = {
   'w-vitals-due': { page: ['bed:read'], 'Record readings': READ_IN, 'Tell the doctor': REPORT },
   'w-medication-round': { page: ['medication:read'], 'Tell the doctor': REPORT, 'Give dose': GIVE, 'Give with witness': GIVE, 'Not given': GIVE },
   'w-doctor-s-orders': { page: ['nursing_task:read'], 'Medication chart': ['medication:read'], 'Acknowledge order': TASK, 'Mark carried out': TASK, 'Cannot do': TASK, 'Give dose': GIVE },
-  'w-samples': { page: ['lab:read'], 'Collect sample': TUBE, 'Collect again': TUBE, 'Prepare the tubes': TUBE },
+  'w-samples': { page: ['lab:read'], 'Collect sample': TUBE, 'Collect again': TUBE, 'Collect sample again': TUBE, 'Prepare the tubes': TUBE },
   'w-awaiting-my-witness': { page: ['medication:witness'] },
   'w-ward-beds': { page: ['bed:read'], 'Admit or transfer': ['encounter.write', 'bed:assign'], 'Admit to this ward': ['bed:assign'] },
 

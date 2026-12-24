@@ -163,3 +163,54 @@ test('an admission from the consultation names the ward to the bed service, and 
   await requestAdmission({ patientId: P1, encounterId: E1 }, 6, 'Severe malaria', 'Medicine', W);
   assert.deepEqual(writes(calls).map((x) => x.body.operation ?? 'adt'), ['adt']);
 });
+
+// ---- what the doctor sees of the triage, and starting from the queue
+
+const { getVisit } = await app('src/g8/api.ts');
+const { fromObservations, vitalFlag } = await app('src/g8/vitals.ts');
+const { setRequestLanguage } = await app('src/api/client.ts');
+const TRIAGE = `GET clinical/triage/consultation-queue/${X}/triage`;
+const taken = (code, value, unit, takenAt = '2026-12-24T08:00:00Z') => ({ code, value, unit, takenAt });
+
+test('the vital signs taken at triage reach the consultation, as numbers under the names the page looks for', async () => {
+  hospital({ 'GET clinical/triage/consultation-queue': line, [TRIAGE]: { arrivalReason: 'Fever', observations: [
+    taken('BODY_TEMPERATURE', '37.0', '°C'), taken('BODY_TEMPERATURE', '39.2', '°C', '2026-12-24T09:00:00Z'), taken('HEART_RATE', '118', '/min'), taken('BP_SYSTOLIC', '90', 'mmHg'), taken('BP_DIASTOLIC', '60', 'mmHg'),
+    taken('SPO2_ON_OXYGEN', '88', '%'), taken('RESPIRATORY_RATE', '28', '/min'), taken('BODY_WEIGHT', '62.5', 'kg'), taken('AVPU', 'A', 'AVPU')] } });
+  const v = await getVisit(X);
+  assert.deepEqual(v.vitals, { temp: '39.2', pulse: '118', bp_sys: '90', bp_dia: '60', spo2: '88', rr: '28', weight: '62.5' });
+});
+test('no usable measure is no vital signs, never an empty panel', () => {
+  assert.equal(fromObservations([]), null); assert.equal(fromObservations(undefined), null); assert.equal(fromObservations([taken('AVPU', 'A', 'AVPU')]), null);
+});
+test('a low oxygen is called low, not high; the adult limits of pulse and breathing are not used for a small child', () => {
+  assert.equal(vitalFlag('spo2', '88', 40), 'low'); assert.equal(vitalFlag('spo2', '97', 40), null);
+  assert.equal(vitalFlag('temp', '39.2', 3), 'high'); assert.equal(vitalFlag('bp', '150', 40), 'high'); assert.equal(vitalFlag('temp', null, 3), null);
+  assert.equal(vitalFlag('hr', '130', 40), 'high'); assert.equal(vitalFlag('hr', '130', 1), null); assert.equal(vitalFlag('rr', '35', 1), null); assert.equal(vitalFlag('hr', '130', null), 'high');
+});
+test('the priority of the patient is in the language of the reader', async () => {
+  const q = { entries: [{ ...line.entries[0], priorityCode: 'RED', priorityLabelEn: 'Emergency', priorityLabelFr: 'Urgence vitale' }] };
+  hospital({ 'GET clinical/triage/consultation-queue': q });
+  try { setRequestLanguage('fr'); assert.equal((await getVisit(X)).acuity.label, 'Urgence vitale'); } finally { setRequestLanguage('en'); }
+  assert.match(source('src/g8/patientView.tsx'), /acuityInWords\(acuity\)/); assert.doesNotMatch(source('src/g8/patientView.tsx'), /acuity\.toUpperCase\(\)/);
+});
+
+const { beginOrContinue, startWords } = await app('src/g8/queueStart.ts');
+const { ApiError } = await app('src/api/client.ts');
+test('a patient already in consultation is opened again, not started a second time', async () => {
+  const calls = hospital({});
+  await beginOrContinue({ id: X, status: 'in_consultation' });
+  assert.deepEqual(calls, []);
+  const go = hospital({ 'GET clinical/triage/consultation-queue': { entries: [{ ...line.entries[0], state: 'WAITING' }] }, [`POST clinical/triage/consultation-queue/${X}`]: { entryId: X, state: 'IN_CONSULTATION', revision: 3 } });
+  await beginOrContinue({ id: X, status: 'waiting' });
+  assert.equal(writes(go)[0].body.action, 'START');
+});
+test('a refused start says why', () => {
+  const e = new ApiError(409, 'in_consultation', { code: 'in_consultation' });
+  assert.match(startWords(e, 'en'), /already have a patient/); assert.match(startWords(e, 'fr'), /déjà un patient/);
+  assert.doesNotMatch(startWords(new ApiError(503, 'x', {}), 'fr'), /_/);
+});
+test('the queue page offers no attendance button that the hospital cannot take, and my results name the patient', () => {
+  assert.match(source('app/(staff)/doctor-queue.tsx'), /USE_MOCKS && data/);
+  const s = source('app/(staff)/my-results.tsx');
+  assert.doesNotMatch(s, /id\.slice\(0, 8\)/); assert.match(s, /usePatientNumbers\(/);
+});

@@ -12,7 +12,6 @@ export const en = {
   noneToIssue: 'No reserved units.', noneIssued: 'No issued units.', noneToReview: 'No returned units.',
   labWork: 'Results to verify', labWorkOpen: 'Open grouping and crossmatch', noLabWork: 'No results waiting for a second check.',
   notConfigured: 'Blood bank rules are not set up', notConfiguredDetail: 'Reservation and issue stay blocked until approved compatibility and storage rules are loaded in the web settings.',
-  noRequestList: 'Blood requests from wards are not a separate list on the server: work from the laboratory results and the reserved units.',
   // lab
   record: 'Record a result', kind: 'Result type', grouping: 'Blood group', crossmatch: 'Crossmatch', patientRef: 'Patient (scan wristband or paste reference)',
   scanRefused: 'This does not name one patient here. Scan the full wristband code; a patient number is taken only for a patient already on this page.',
@@ -66,7 +65,6 @@ export const fr: BbStrings = {
   noneToIssue: 'Aucune unité réservée.', noneIssued: 'Aucune unité délivrée.', noneToReview: 'Aucune unité retournée.',
   labWork: 'Résultats à vérifier', labWorkOpen: 'Ouvrir groupage et compatibilité', noLabWork: 'Aucun résultat en attente de second contrôle.',
   notConfigured: 'Les règles de la banque de sang ne sont pas configurées', notConfiguredDetail: 'La réservation et la délivrance restent bloquées tant que les règles de compatibilité et de stockage approuvées ne sont pas chargées dans les paramètres web.',
-  noRequestList: 'Les demandes de sang des services ne forment pas une liste distincte sur le serveur : travaillez à partir des résultats et des unités réservées.',
   record: 'Saisir un résultat', kind: 'Type de résultat', grouping: 'Groupe sanguin', crossmatch: 'Épreuve de compatibilité', patientRef: 'Patient (scanner le bracelet ou coller la référence)',
   scanRefused: 'Ceci ne désigne pas un patient ici. Scannez le code complet du bracelet ; un numéro de patient n’est accepté que pour un patient déjà sur cette page.',
   patientRead: 'Patient lu', groupCode: 'Code du groupe sanguin', unitPick: 'Unité pour la compatibilité', resultCode: 'Code du résultat de compatibilité', acceptedCodes: 'Codes de résultat des règles de l’établissement',

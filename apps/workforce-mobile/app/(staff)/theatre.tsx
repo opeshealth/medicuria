@@ -9,7 +9,7 @@ import { P, useCan } from '../../src/medicuria/permissions';
 import { people, words, type People } from '../../src/drawn/wire/doctor/common';
 import type { Ctx } from '../../src/drawn/wire/types';
 import { patientLine } from '../../src/ward/i18n';
-import { getConfig, listCases, type CaseRow, type ConfigRow } from '../../src/theatre/api';
+import { getConfig, listCases, needsNewTime, type CaseRow, type ConfigRow } from '../../src/theatre/api';
 import { theatreError, useTheatreT } from '../../src/theatre/i18n';
 
 /**
@@ -52,21 +52,23 @@ export default function TheatreToday() {
   const label = (kind: string, code: string | null) => { const x = config.find((y) => y.kind === kind && y.code === code); return x ? (language === 'fr' ? x.labelFr : x.labelEn) : words(code); };
   const patient = (c: CaseRow) => patientLine(who, c.patientRef, ctx);
 
-  const row = (c: CaseRow) => (
+  // An emergency took the room: the old time and room no longer stand until the operation is booked again.
+  const row = (c: CaseRow) => { const waits = needsNewTime(c); return (
     <ListRow key={c.caseId} title={patient(c)} subtitle={label('PROCEDURE', c.procedureCode)}
       leading={c.priority === 'EMERGENCY' ? <Badge tone="danger" label={t.priorities.EMERGENCY} /> : c.readinessConfirmed ? <Badge tone="success" label={t.readyShort} /> : null}
       values={[
-        { label: t.time, value: c.scheduledStart ? `${hhmm(c.scheduledStart)}–${hhmm(c.scheduledEnd)}` : '—' },
-        { label: t.room, value: label('ROOM', c.roomCode) || '—' },
+        { label: t.time, value: waits ? t.needsNewTime : c.scheduledStart ? `${hhmm(c.scheduledStart)}–${hhmm(c.scheduledEnd)}` : '—' },
+        { label: t.room, value: waits ? '—' : label('ROOM', c.roomCode) || '—' },
         { label: t.state, value: t.states[c.state] ?? c.state },
         { label: t.signIn, value: c.signIn ? (t.phaseStatuses[c.signIn] ?? c.signIn) : '—', tone: c.signIn === 'COMPLETE' ? 'success' : 'normal' },
       ]}
       onPress={() => open(c)}
       actions={<RowAction label={t.open} icon="arrowRight" onPress={() => open(c)} />} />
-  );
+  ); };
 
   if (!canRead) return <Screen><StateView kind="error" message={t.codes.capability_denied} /></Screen>;
   const emergencies = [...(today ?? []), ...(unbooked ?? [])].filter((c) => c.priority === 'EMERGENCY' && !['COMPLETED', 'CANCELLED'].includes(c.state));
+  const planned = today?.filter((c) => !needsNewTime(c)), waiting = unbooked ? [...(today?.filter(needsNewTime) ?? []), ...unbooked] : null;
   const loading = !error && (!today || !unbooked);
   return (
     <Screen scroll={false}>
@@ -76,13 +78,13 @@ export default function TheatreToday() {
         {loading ? <StateView kind="loading" message={t.loading} /> : null}
         {emergencies.length > 0 ? <CriticalAlert headline={`${t.emergencyCase}: ${emergencies.length}`} detail={emergencies.map((c) => `${patient(c)} · ${label('PROCEDURE', c.procedureCode)}`).join('\n')} /> : null}
 
-        {today ? <AppText variant="headline" accessibilityRole="header">{t.today}</AppText> : null}
-        {today?.length === 0 ? <StateView kind="empty" message={t.noneToday} /> : null}
-        {today?.map(row)}
+        {planned ? <AppText variant="headline" accessibilityRole="header">{t.today}</AppText> : null}
+        {planned?.length === 0 ? <StateView kind="empty" message={t.noneToday} /> : null}
+        {planned?.map(row)}
 
-        {unbooked ? <AppText variant="headline" accessibilityRole="header">{t.unbooked}</AppText> : null}
-        {unbooked?.length === 0 ? <StateView kind="empty" message={t.noneUnbooked} /> : null}
-        {unbooked?.map(row)}
+        {waiting ? <AppText variant="headline" accessibilityRole="header">{t.unbooked}</AppText> : null}
+        {waiting?.length === 0 ? <StateView kind="empty" message={t.noneUnbooked} /> : null}
+        {waiting?.map(row)}
       </ScrollView>
     </Screen>
   );

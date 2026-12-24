@@ -2,7 +2,7 @@
 import type { Bi } from '../../spec';
 import type { Ctx, FormWire, Lang, Tone, WireField, WireRow } from '../types';
 import { join } from '../util';
-import { bi, day, every, field, fullName, maybe, money, opt, path, post, raw, sent, status, t, type Rec, type Words } from './base';
+import { bi, day, every, field, fullName, maybe, money, opt, path, post, raw, sent, short, status, t, type Rec, type Words } from './base';
 
 export const RECORD_STATES: Words = {
   SUBMITTED: ['Waiting for approval|En attente d’approbation', 'warn'], PROPOSED: ['Waiting for approval|En attente d’approbation', 'warn'], PENDING: ['Waiting for the committee|En attente du comité', 'warn'],
@@ -81,7 +81,7 @@ export const moveRecord = (ctx: Ctx, r: Rec, action: string, key: string, note?:
 export function step(title: Bi, action: string, from: Record<string, string[]>, o: { need?: boolean; tone?: Tone; extra?: WireField; name?: string; read?: (v: string) => string } = {}): FormWire & { when: (row: WireRow) => boolean } {
   const fields = [...(o.extra ? [o.extra] : []), o.need ? field('Reason|Motif', 'textarea') : maybe('Note|Note', 'textarea')];
   return {
-    title, submitLabel: title, fields,
+    title, submitLabel: title, fields, check: (v) => short(v[o.extra ? 1 : 0]),
     when: (row) => !!from[t(raw(row).kind)]?.includes(t(raw(row).status)),
     async submit({ values, row, key, ctx }) {
       const at = o.extra ? 1 : 0;

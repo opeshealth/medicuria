@@ -4,11 +4,20 @@ import { hospitalInstant, hospitalToday, isoDate, isoMonth, join, num, showDate,
 import { mx } from '../../../medicuria/gateway';
 import { invoices, priceOptions } from './billing';
 import { PAY_REF, bills, payBill } from './bills';
-import { dailyDoc, shiftRow, withPatients } from './cashier';
-import { METHOD, amount, bill, codeWords, currency, docNo, explain, minorOf, missing, money, n, nameOf, people, rawOf, readable, refuse, rowsOf, s, say, seg, send, type Money, type Rec } from './kit';
+import { shiftRow, withPatients } from './cashier';
+import { METHOD, amount, bill, codeWords, currency, docNo, explain, minorOf, missing, money, n, nameOf, people, pick, rawOf, readable, refuse, rowsOf, s, say, seg, send, type Money, type Rec } from './kit';
+import { carry, unreadIn, unreadRows } from '../unread';
 
 const done = (message: string): Outcome => ({ kind: 'sent', message });
 const CHECKED: FormWire['check'] = (v) => (v[0] === 'No' ? ['Check the document first, then answer Yes.|Vérifiez d’abord le document, puis répondez Oui.'] : []);
+
+/** Every till open today or closed today: what it should hold, what was counted, and the difference. */
+async function tillsDoc(ctx: Ctx): Promise<DocData> {
+  const [list, m] = await Promise.all([bill('shifts'), money(ctx)]), today = hospitalToday();
+  const now = rowsOf(list).filter((x) => x.status !== 'CLOSED' || (!!s(x.closedAt) && hospitalToday(new Date(s(x.closedAt))) === today));
+  const cash = (x: Rec, k: string) => (x[k] == null ? '' : m.show(x[k], x.currency));
+  return { facts: [['Day|Jour', showDate(today, ctx.lang)]], head: ['Till|Caisse', 'Expected|Attendu', 'Counted|Compté', 'Difference|Écart'], lines: now.map((x) => [s(x.shiftNumber), cash(x, 'expectedCashMinor'), cash(x, 'countedCashMinor'), cash(x, 'varianceMinor')]) };
+}
 
 // ---------------------------------------------------------------- decisions waiting (director and finance)
 
@@ -22,7 +31,7 @@ async function asks(ctx: Ctx): Promise<Ask[]> {
   ]), money(ctx)]);
   const [discounts, coverages, corrections, back, given, cancels, expenses] = reads.map(rowsOf);
   const named = await withPatients([...back, ...given]), refunds = named.filter((r) => !s(r.depositId)), deposits = named.filter((r) => s(r.depositId));
-  return [
+  return carry<Ask[]>([
     ...discounts.map((r): Ask => ({ kind: 'discount', id: s(r.chargeId), what: 'Discount|Remise', path: `charges/${seg(s(r.chargeId))}/discount/decision`, ref: r.patientRef, amount: m.show(r.discountRequestedMinor, r.currency), reason: join(s(r.description), s(r.discountRequestBasis)), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true || r.capturedByMe === true })),
     ...coverages.map((r): Ask => ({ kind: 'coverage', id: s(r.coverageId), what: r.kind === 'EXEMPTION' ? 'Exemption|Exonération' : 'Pay later|Paiement différé', path: `coverages/${seg(s(r.coverageId))}/decision`, ref: r.patientRef, amount: r.limitMinor == null ? '' : m.show(r.limitMinor, r.currency), reason: s(r.basisRef), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true, until: r.validUntil })),
     ...corrections.map((r): Ask => ({ kind: 'correction', id: s(r.requestId), what: CORRECTION[s(r.kind)] ?? codeWords(r.kind), path: `correction-requests/${seg(s(r.requestId))}/decision`, ref: r.patientRef, name: r.patientName, amount: m.show(r.amountMinor, r.currency), reason: s(r.reason), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true })),
@@ -30,18 +39,18 @@ async function asks(ctx: Ctx): Promise<Ask[]> {
     ...deposits.map((r): Ask => ({ kind: 'deposit', id: s(r.refundId), what: 'Refund of a deposit|Remboursement d’avance', path: `deposit-refunds/${seg(s(r.refundId))}/decision`, ref: r.patientRef, name: r.patientName, amount: m.show(r.amountMinor, r.currency), reason: join(docNo('DEP', r.depositReceiptNumber), s(r.reason)), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true })),
     ...cancels.map((r): Ask => ({ kind: 'cancel', id: s(r.requestId), what: 'Cancel an invoice|Annuler une facture', path: `cancellation-requests/${seg(s(r.requestId))}/decision`, ref: r.patientRef, reason: s(r.reason), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true })),
     ...expenses.map((r): Ask => ({ kind: 'expense', id: s(r.expenseId), what: 'Supplier bill|Facture fournisseur', path: `expenses/${seg(s(r.expenseId))}/approve`, ref: null, name: s(r.vendorName), amount: m.show(r.totalMinor, r.currency), reason: s(r.description), at: r.billDate, version: r.version, mine: r.canApprove !== true, approveOnly: true })),
-  ];
+  ], reads);
 }
 async function askRows(ctx: Ctx): Promise<WireRow[]> {
-  const all = (await asks(ctx)).slice(0, 200), who = await people(all.map((a) => a.ref));
-  return all.map((a) => {
+  const read = await asks(ctx), all = read.slice(0, 200), who = await people(all.map((a) => a.ref));
+  return [...unreadRows(read, ctx.lang), ...all.map((a): WireRow => {
     const name = s(a.name) || (a.ref ? nameOf(who, a.ref, ctx) : '');
     return {
       id: `${a.kind}:${a.id}`, title: join(ctx.lang === 'fr' ? a.what.split('|')[1] : a.what.split('|')[0], name), sub: join(a.amount, a.reason),
       status: a.mine ? { label: 'Another person decides|Une autre personne décide', tone: 'plain' } : { label: 'Waiting for you|En attente de vous', tone: 'warn' },
       facts: [['Amount|Montant', a.amount], ['Reason|Motif', a.reason], ['Asked|Demandé le', showDateTime(s(a.at), ctx.lang)], ['Valid until|Valable jusqu’au', showDate(s(a.until), ctx.lang)]], raw: a,
     };
-  });
+  })];
 }
 const askOf = (row: WireRow | null) => rawOf(row) as unknown as Ask;
 const DECIDE: ScreenMap[string] = {
@@ -59,7 +68,7 @@ const DECIDE: ScreenMap[string] = {
       when: (r) => !askOf(r).mine && !askOf(r).approveOnly,
       submit: async ({ values, row, key, ctx }) => { const a = askOf(row); await send(ctx, a.path, { decision: 'REJECT', note: values[0].trim().slice(0, 240), expectedVersion: a.version }, key); return done('Refused.|Refusé.'); },
     },
-    'Daily cash report': { kind: 'doc', load: (ctx) => dailyDoc(ctx) },
+    'Daily cash report': { kind: 'doc', load: tillsDoc },
     'Exemption certificate': missing('The certificate is numbered, signed and printed on the hospital computer after approval.|Le certificat est numéroté, signé et imprimé sur l’ordinateur de l’hôpital après accord.'),
     'Expense voucher': { kind: 'doc', when: (r) => askOf(r).kind === 'expense', load: async (_ctx, row) => ({ facts: [['Supplier|Fournisseur', s(askOf(row).name)], ...(row?.facts ?? [])] }) },
   },
@@ -71,13 +80,22 @@ type Account = { code: string; name: string; account_type: string; status: strin
 const ledgerAccounts = async (type?: string) => (rowsOf(await bill('config/ledger-accounts')) as unknown as Account[]).filter((a) => a.status === 'ACTIVE' && (!type || a.account_type === type));
 const accountOptions = (type?: string) => async (): Promise<Option[]> => (await ledgerAccounts(type)).map((a) => ({ value: a.code, label: `${a.code} ${a.name}` }));
 
+/** What the hospital's system wrote an entry for (journal kinds of the billing service): it gives no words of its own. */
+const ENTRY: Record<string, string> = {
+  CHARGE_POST: 'Charge|Prestation facturée', CHARGE_REVERSAL: 'Charge reversed|Prestation annulée', CREDIT_NOTE: 'Credit note|Avoir', DEPOSIT: 'Advance received|Avance reçue', DEPOSIT_APPLICATION: 'Advance used on a bill|Avance utilisée sur une facture',
+  DEPOSIT_REFUND: 'Advance paid back|Avance remboursée', EXPENSE_ACCRUAL: 'Supplier bill|Facture fournisseur', EXPENSE_PAYMENT: 'Supplier bill paid|Facture fournisseur payée', JOURNAL_REVERSAL: 'Entry reversed|Écriture annulée',
+  MANUAL_JOURNAL: 'Entry written by finance|Écriture saisie par les finances', PAYER_ALLOCATION: 'Insurer’s part|Part de l’assureur', PAYER_ALLOCATION_RELEASE: 'Insurer’s part removed|Part de l’assureur retirée',
+  PAYER_SETTLEMENT: 'Insurer’s payment|Règlement de l’assureur', PAYER_SETTLEMENT_CLEARING: 'Insurer’s payment matched|Règlement de l’assureur rapproché', PAYMENT: 'Payment|Paiement', REFUND: 'Refund|Remboursement',
+  TREASURY_TRANSFER: 'Transfer between accounts|Virement entre comptes', STORES_JOURNAL: 'Stock movements|Mouvements de stock',
+};
+const entryName = (j: Rec, ctx: Ctx) => s(j.label) || pick(ENTRY[s(j.kind)] ?? ENTRY[s(j.sourceType)] ?? codeWords(j.sourceType || j.kind), ctx.lang);
 async function journals(ctx: Ctx): Promise<WireRow[]> {
   const [list, accounts, m] = await Promise.all([bill('ledger/journals', { limit: 100 }), ledgerAccounts().catch(() => []), money(ctx)]);
   const names = new Map(accounts.map((a) => [a.code, a.name]));
   return rowsOf(list).map((j) => {
     const lines = rowsOf(j.lines), total = lines.reduce((t, l) => t + n(l.debitMinor), 0);
     return {
-      id: s(j.journalId), title: s(j.label) || codeWords(j.sourceType || j.kind), sub: join(m.show(total, j.currency), showDateTime(s(j.postedAt), ctx.lang)), status: { label: 'Posted|Comptabilisée', tone: 'ok' },
+      id: s(j.journalId), title: entryName(j, ctx), sub: join(m.show(total, j.currency), showDateTime(s(j.postedAt), ctx.lang)), status: { label: 'Posted|Comptabilisée', tone: 'ok' },
       facts: lines.map((l) => [`${s(l.accountCode)} ${names.get(s(l.accountCode)) ?? ''}`.trim(), n(l.debitMinor) ? `${say(ctx, 'Debit', 'Débit')} ${m.show(l.debitMinor, j.currency)}` : `${say(ctx, 'Credit', 'Crédit')} ${m.show(l.creditMinor, j.currency)}`]),
       raw: { ...j, names: Object.fromEntries(names) },
     };
@@ -104,7 +122,7 @@ const TRIAL: DocWire = {
 // ---------------------------------------------------------------- bank reconciliation
 
 const reconciled = (r: Rec, m: Money, ctx: Ctx): WireRow => ({
-  id: s(r.reconciliationId), title: s(r.accountName) || s(r.accountCode), sub: join(s(r.periodLabel), m.show(r.statementEndingMinor, r.currency)),
+  id: s(r.reconciliationId), title: s(r.accountName) || s(r.accountCode), sub: join(/^\d{4}-\d\d-\d\d$/.test(s(r.periodLabel)) ? showDate(s(r.periodLabel), ctx.lang) : s(r.periodLabel), m.show(r.statementEndingMinor, r.currency)),
   status: r.status === 'CLOSED' ? { label: 'Closed|Clôturé', tone: 'ok' } : { label: 'To finish|À terminer', tone: 'warn' },
   facts: [['Bank balance|Solde bancaire', m.show(r.statementEndingMinor, r.currency)], ['Book balance|Solde comptable', m.show(r.bookBalanceMinor, r.currency)], ['Difference|Écart', r.differenceMinor == null ? '' : m.show(r.differenceMinor, r.currency)], ['Lines ticked|Lignes pointées', s(r.clearedCount)], ['Closed|Clôturé le', showDateTime(s(r.closedAt), ctx.lang)], ['Explanation|Explication', s(r.closeNote)]], raw: r,
 });
@@ -116,12 +134,21 @@ async function office(ctx: Ctx): Promise<WireRow[]> {
   const [reads, m] = await Promise.all([readable<unknown>([bill('shifts', { status: 'SUBMITTED' }), bill('shifts', { status: 'OPEN' }), invoices(ctx, 'DRAFT'), bill('disputes'), priceOptions(ctx), mx.get('insurance', 'insurance/payers', { limit: 100 })]), money(ctx)]);
   // Finance decides what its own rights allow: a line it could only be refused on is not shown.
   const mayDo = await bill<Rec>('me').then((r) => (r.permissions as string[] | undefined) ?? null, () => null), may = (right: string) => !mayDo || mayDo.includes(right);
+  const disputes = rowsOf(reads[3]).filter((d) => d.status === 'OPEN');
+  // A dispute carries only the number of its invoice: who and how much come from the invoice itself.
+  const named = disputes.length ? await invoices(ctx).catch(() => [] as WireRow[]) : [], billed = new Map(named.map((i) => [i.id, i]));
   const shifts = [...rowsOf(reads[0]), ...rowsOf(reads[1])].filter((x) => x.canClose === true && x.mine !== true);
   const mark = (r: WireRow, kind: string, tag: string, what: string): WireRow => ({ ...r, id: `${kind}:${r.id}`, title: join(what, r.title), tags: tag ? [tag] : [], raw: { ...rawOf(r), kind } });
   return [
     ...shifts.map((x) => mark(shiftRow(x, m, ctx, s(x.shiftNumber)), 'shift', 'Shifts', say(ctx, 'Cashier shift', 'Caisse'))),
     ...((may('m19:issue') && (reads[2] as WireRow[] | null)) || []).map((i) => mark(i, 'invoice', 'Invoices', say(ctx, 'Draft invoice', 'Facture en brouillon'))),
-    ...rowsOf(reads[3]).filter((d) => d.status === 'OPEN').map((d) => mark({ id: s(d.disputeId), title: s(d.reason), sub: showDateTime(s(d.raisedAt), ctx.lang), status: { label: 'Disputed|En litige', tone: 'bad' }, raw: d }, 'dispute', 'Disputes', say(ctx, 'Dispute', 'Litige'))),
+    ...disputes.map((d) => {
+      const i = billed.get(s(d.invoiceId)), no = docNo('INV', rawOf(i ?? null).invoiceNumber);
+      return mark({
+        id: s(d.disputeId), title: s(d.reason), sub: join(no, i?.title, showDateTime(s(d.raisedAt), ctx.lang)), status: { label: 'Disputed|En litige', tone: 'bad' },
+        facts: i && [['Patient|Patient', i.title], ['Invoice|Facture', no], ...(i.facts ?? [])], raw: d,
+      }, 'dispute', 'Disputes', say(ctx, 'Dispute', 'Litige'));
+    }),
     ...((reads[4] as WireRow[] | null) ?? []).map((p) => mark(p, 'price', 'Prices', say(ctx, 'New price', 'Nouveau tarif'))),
     ...rowsOf(reads[5]).filter((p) => p.status === 'DRAFT').map((p) => mark({
       id: s(p.id), title: s(p.name), sub: join(s(p.plan_name), p.patient_share_percent != null && `${say(ctx, 'hospital is paid', 'hôpital payé')} ${100 - n(p.patient_share_percent)} %`), status: { label: 'Waiting for approval|En attente d’accord', tone: 'warn' },
@@ -163,7 +190,7 @@ async function closeShift(ctx: Ctx, id: string, typed: string, why: string, key:
 
 const SETUP: Record<string, string> = { 'charge-codes': 'Charge code|Code de frais', 'tender-types': 'Way of paying|Mode de paiement', 'tax-rates': 'Tax rate|Taux de taxe', 'ledger-accounts': 'Ledger account|Compte comptable', 'clearance-policies': 'Clearance rule|Règle de sortie' };
 const setupRow = (kind: string, r: Rec, ctx: Ctx): WireRow => ({
-  id: `${kind}:${s(r.code) || s(r.policy_id)}`, title: join(ctx.lang === 'fr' ? SETUP[kind].split('|')[1] : SETUP[kind].split('|')[0], s(r.name) || s(r.description) || s(r.code)), sub: join(s(r.code), s(r.basis_ref)),
+  id: `${kind}:${s(r.code) || s(r.policy_id)}`, title: join(ctx.lang === 'fr' ? SETUP[kind].split('|')[1] : SETUP[kind].split('|')[0], s(r.name) || s(r.description) || s(r.code)), sub: join((s(r.name) || s(r.description)) && s(r.code), s(r.basis_ref)),
   status: r.proposedByMe === true || r.proposed_by_me === true ? { label: 'Another person decides|Une autre personne décide', tone: 'plain' } : { label: 'Waiting for approval|En attente d’accord', tone: 'warn' },
   facts: [['Rate|Taux', r.rate_bp == null ? '' : `${n(r.rate_bp) / 100} %`], ['Income account|Compte de produits', s(r.revenue_account_code)], ['Account|Compte', s(r.ledger_account_code)], ['Longest cover, days|Couverture maximale, jours', s(r.max_coverage_days)]], raw: r,
 });
@@ -253,7 +280,7 @@ export const SCREENS: ScreenMap = {
       'Ledger entries': {
         kind: 'doc', load: async (ctx, row) => {
           const code = s(rawOf(row).accountCode), [list, m] = await Promise.all([bill('ledger/journals', { accountCode: code, limit: 100 }), money(ctx)]);
-          return { facts: [['Account|Compte', row?.title ?? '']], head: ['Date|Date', 'Entry|Écriture', 'Debit|Débit', 'Credit|Crédit'], lines: rowsOf(list).flatMap((j) => rowsOf(j.lines).filter((l) => s(l.accountCode) === code).map((l) => [showDate(s(j.postedAt), ctx.lang), s(j.label) || codeWords(j.sourceType || j.kind), n(l.debitMinor) ? m.show(l.debitMinor, j.currency) : '', n(l.creditMinor) ? m.show(l.creditMinor, j.currency) : ''])) };
+          return { facts: [['Account|Compte', row?.title ?? '']], head: ['Date|Date', 'Entry|Écriture', 'Debit|Débit', 'Credit|Crédit'], lines: rowsOf(list).flatMap((j) => rowsOf(j.lines).filter((l) => s(l.accountCode) === code).map((l) => [showDate(s(j.postedAt), ctx.lang), entryName(j, ctx), n(l.debitMinor) ? m.show(l.debitMinor, j.currency) : '', n(l.creditMinor) ? m.show(l.creditMinor, j.currency) : ''])) };
         },
       },
       'Bank or mobile money deposit slip': SLIP,
@@ -323,13 +350,13 @@ export const SCREENS: ScreenMap = {
   },
 };
 
-const decisions = async (ctx: Ctx) => (await asks(ctx)).filter((a) => !a.mine).length;
+const decisions = async (ctx: Ctx) => { const all = await asks(ctx); return carry(all.filter((a) => !a.mine), all); };
 export const HOME: HomeWire = async (ctx) => {
-  const [waiting, shifts, due, recon] = await readable<unknown>([decisions(ctx), bill('shifts', { status: 'SUBMITTED' }), bill('expenses', { status: 'APPROVED', limit: 100 }), bill('reconciliations', { status: 'OPEN' })]);
-  return [
-    { label: 'Decisions waiting for you|Décisions en attente de vous', count: n(waiting), screen: 'w-director-approvals', tone: 'warn' as Tone },
+  const got = await readable<unknown>([decisions(ctx), bill('shifts', { status: 'SUBMITTED' }), bill('expenses', { status: 'APPROVED', limit: 100 }), bill('reconciliations', { status: 'OPEN' })]); const [waiting, shifts, due, recon] = got;
+  return [...[
+    { label: 'Decisions waiting for you|Décisions en attente de vous', count: (waiting as Ask[] | null)?.length ?? 0, screen: 'w-director-approvals', tone: 'warn' as Tone },
     { label: 'Cashier shifts to close|Caisses à clôturer', count: rowsOf(shifts).length, screen: 'w-approvals', tone: 'warn' as Tone },
     { label: 'Supplier bills to pay|Factures fournisseurs à payer', count: rowsOf(due).length, screen: 'w-expenses', tone: 'info' as Tone },
     { label: 'Reconciliations to finish|Rapprochements à terminer', count: rowsOf(recon).length, screen: 'w-bank-reconciliation', tone: 'info' as Tone },
-  ].filter((x) => x.count > 0);
+  ].filter((x) => x.count > 0), ...new Set([...unreadIn(got), ...unreadIn((waiting as Ask[] | null) ?? [])])];
 };

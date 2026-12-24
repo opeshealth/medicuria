@@ -14,6 +14,7 @@ import {
   escalationRef, prepareObservations, previewFromObs, recordNotGiven, resumeObservations, reviewTime, SCAN_UNAVAILABLE, sendObservations, submitHandover,
   type Avpu, type DoseCheck, type InpatientRecord, type MarDose, type NotGiven, type ObsDraft, type PickLists, type ScanUnavailable, type StaffEntry,
 } from '../../../src/ward/api';
+import { doseText, routeWords } from '../../../src/ward/routes';
 import { answerCode, maybeRecorded } from '../../../src/ward/answers';
 import { patientLine, useWardT, wardError } from '../../../src/ward/i18n';
 import { people, type People } from '../../../src/drawn/wire/doctor/common';
@@ -149,7 +150,7 @@ export default function WardPatient() {
               {pending.map((d) => (
                 <View key={d.doseId} style={{ gap: space(1), paddingVertical: space(2), borderTopWidth: 1, borderColor: palette.silverMist }}>
                   <AppText weight="bold">{d.medicationDisplay ?? d.medication.code}</AppText>
-                  <AppText variant="secondary">{[d.doseValue, d.unit?.code, d.route?.code].filter(Boolean).join(' ')}</AppText>
+                  <AppText variant="secondary">{[doseText(d), routeWords(d.route, lang)].filter(Boolean).join(' · ')}</AppText>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                     <Badge tone={d.late ? 'danger' : 'neutral'} label={`${time(d.scheduledAt)} · ${d.late ? t.late : t.status[d.status] ?? d.status}`} />
                   </View>

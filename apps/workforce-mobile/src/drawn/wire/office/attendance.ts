@@ -35,9 +35,11 @@ export const readWork = (staffId: string, month: string) => { const s = monthSpa
 export const personRow = (p: Person, month: string): WireRow => ({ id: `attendance:${p.id}:${month}`, title: p.name, sub: p.number, raw: { id: p.id, version: 0, month } });
 const monthWords = (month: string, ctx: Ctx) => { const s = monthSpan(month); return `${showDate(s.from, ctx.lang)} – ${showDate(s.to, ctx.lang)}`; };
 
-/** Printed for the current month, everyone on one sheet. */
-export async function printAll(ctx: Ctx): Promise<DocData> {
-  const month = monthOf(), { people, all } = await readMonth(month);
+/** The month as a line, so that the printed sheet knows which month was on the screen. */
+export const monthRow = (month: string): WireRow => ({ id: `attendance:month:${month}`, title: month, raw: { id: month, version: 0, month } });
+/** Everyone on one sheet: the month chosen on the page, or the current one. */
+export async function printAll(ctx: Ctx, row: WireRow | null = null): Promise<DocData> {
+  const month = t(raw(row).month) || monthOf(), { people, all } = await readMonth(month);
   return { number: monthWords(month, ctx), head: ['Staff|Agent', 'Days present|Jours présents', 'Hours|Heures', 'To check|À vérifier'], lines: people.map((p) => [p.name, String(p.days), hours(p.minutes), String(p.open + p.disputed)]), text: all ? [] : [bi('Only the latest 1000 clock records are counted.|Seuls les 1000 derniers pointages sont comptés.', ctx.lang)] };
 }
 /** One person's statement, from the same figures human resources sees. */

@@ -42,6 +42,7 @@ export const WORK: Record<string, string> = {
   privacy: '/(staff)/admin-privacy', 'w-facility-setup': '/(staff)/admin-setup', 'w-staff-records': '/(staff)/admin-staff',
   'w-insurance-claims': '/(staff)/billing-office', 'w-sessions-and-access': '/(staff)/admin-sessions', 'w-it-incidents': '/(staff)/admin-incidents',
   'w-my-shifts': '/(staff)/shifts', 'w-my-leave': '/(staff)/my-leave', cert: '/(staff)/certifications',
+  'w-hospital-today': '/(staff)/director', 'w-reports': '/(staff)/admin-reports', 'w-meal-delivery': '/(staff)/kitchen',
   'w-backups': '/(staff)/admin-backups', 'w-audit-search': '/(staff)/admin-audit', badge: '/(staff)/staff-id-verify',
 };
 

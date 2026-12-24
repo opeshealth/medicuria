@@ -7,6 +7,7 @@ import type { Ctx, DocData, FormWire, HomeWire, Option, Outcome, ScreenMap, Tone
 import { hospitalToday, isoDate, join, num, showDate, showDateTime } from '../util';
 import { utcTime } from '../shared/office';
 import { PATIENT, amount, codeWords, currency, explain, missing, money, n, nameOf, onePatient, people, rawOf, readable, refuse, rowsOf, s, say, seg, short, type Rec } from './kit';
+import { unreadIn } from '../unread';
 
 const done = (message: string): Outcome => ({ kind: 'sent', message });
 type Screen = 'eligibility' | 'preauth' | 'tracking' | 'claims' | 'submissions' | 'appeals';
@@ -27,7 +28,6 @@ const day = (iso: string, ctx: Ctx) => showDate(iso, ctx.lang) || iso;
 const payers = async () => rowsOf(await mx.get('insurance', 'insurance/payers', { limit: 100 }));
 /** The register matches an insurer by its name, so the name is what is sent. */
 const INSURER: WireField = { l: 'Insurer|Assureur', ty: 'select', req: true, options: async () => (await payers()).filter((p) => p.status === 'ACTIVE').map((p) => ({ value: s(p.name), label: join(s(p.name), s(p.plan_name)) })) };
-const YES_NO = ['Yes|Oui', 'No|Non'];
 type Word = { label: string; tone: Tone };
 
 // ---------------------------------------------------------------- cover and permission
@@ -305,12 +305,12 @@ export const SCREENS: ScreenMap = {
 const TRIPS: Record<string, Word> = { ASSIGNED: { label: 'Ready to start|Prêt à partir', tone: 'info' }, DISPATCHED: { label: 'On the way|En route', tone: 'warn' }, ARRIVED: { label: 'Arrived|Arrivé', tone: 'ok' }, HANDED_OVER: { label: 'Patient handed over|Patient remis', tone: 'ok' }, ESCALATED: { label: 'Needs help|Besoin d’aide', tone: 'bad' } };
 
 export const HOME: HomeWire = async () => {
-  const [checks, asks, sent, todo] = await readable([register('eligibility'), register('preauth'), register('submissions'), register('claims')]);
+  const got = await readable([register('eligibility'), register('preauth'), register('submissions'), register('claims')]); const [checks, asks, sent, todo] = got;
   const count = (l: Rec[] | null, ...st: string[]) => (l ?? []).filter((c) => st.includes(s(c.status))).length;
-  return [
+  return [...[
     { label: 'Covers to confirm|Prises en charge à confirmer', count: count(checks, 'NEW'), screen: 'w-cover-checks', tone: 'warn' as Tone },
     { label: 'Permissions waiting for an answer|Accords en attente de réponse', count: count(asks, 'NEW', 'SENT'), screen: 'w-ins-auth', tone: 'info' as Tone },
     { label: 'Claims to check or approve|Demandes à vérifier ou approuver', count: count(todo, 'NEW', 'PENDING'), screen: 'w-claims-and-shift-report', tone: 'warn' as Tone },
     { label: 'Claims refused or partly paid|Demandes refusées ou payées en partie', count: count(sent, 'ALERT'), screen: 'w-ins-money', tone: 'bad' as Tone },
-  ].filter((x) => x.count > 0);
+  ].filter((x) => x.count > 0), ...unreadIn(got)];
 };

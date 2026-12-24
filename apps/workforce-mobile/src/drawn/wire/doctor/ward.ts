@@ -2,7 +2,7 @@
 import { takeCharge } from '../../../consult/charge';
 import { ApiError } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
-import { listCases, type CaseRow } from '../../../theatre/api';
+import { listCases, needsNewTime, type CaseRow } from '../../../theatre/api';
 import { act, listUnits, type Unit } from '../../../transfusion/api';
 import { getWardPatients, getWorklist, type WardAdmission } from '../../../ward/api';
 import type { Bi } from '../../spec';
@@ -154,6 +154,8 @@ const admitOrTransfer: FormWire = {
     return sent('Admission asked. The ward sees it and gives the bed.|Hospitalisation demandée. Le service la voit et donne le lit.');
   },
 };
+/** An emergency took the room: the old time and room are not shown as if they stood. */
+const NEW_TIME: Bi = 'Needs a new time|À reprogrammer';
 const theatreDay = (ctx: Ctx) => {
   const day = typedDate(hospitalToday()), from = hospitalInstant(day, '00:00') ?? '', to = new Date(Date.parse(from) + 86_400_000).toISOString();
   return listCases({ from, to, limit: 100 }).then(async (all) => ({ all: all.filter((c) => c.state !== 'CANCELLED'), who: await people(all.map((c) => c.patientRef), ctx) }));
@@ -162,7 +164,7 @@ const theatreList = doc(async (ctx) => {
   const { all, who } = await theatreDay(ctx);
   return {
     facts: [['Date|Date', showDate(hospitalToday(), ctx.lang)]], head: ['Time|Heure', 'Patient|Patient', 'Operation|Intervention', 'Room|Salle'],
-    lines: all.map((c) => [showTime(c.scheduledStart, ctx.lang), who(c.patientRef).name, words(c.procedureCode), words(c.roomCode)]),
+    lines: all.map((c) => needsNewTime(c) ? ['', who(c.patientRef).name, words(c.procedureCode), say(NEW_TIME, ctx)] : [showTime(c.scheduledStart, ctx.lang), who(c.patientRef).name, words(c.procedureCode), words(c.roomCode)]),
     ...(all.length ? {} : { text: [say('No operation is planned today.|Aucune intervention n’est prévue aujourd’hui.', ctx)] }),
   };
 });
@@ -219,6 +221,11 @@ const admitHere: FormWire & When = {
   fields: [{ ...VISIT, options: waitingForBed }, { l: 'Bed number|Numéro de lit', ty: 'select', req: true, options: (_ctx, row) => freeBedsOf(str(rawOf(row).wardId)) }],
   async submit({ values, key, ctx }) { await giveBed(ctx, values[0], values[1], key); return sent('Patient admitted to this bed.|Patient installé dans ce lit.'); },
 };
+/** From the list of a ward: a waiting patient and any free bed. Shown to those who may assign beds (needs.ts). */
+const giveABed = {
+  fields: [{ ...VISIT, options: waitingForBed }, { l: 'Bed|Lit', ty: 'select', req: true, options: freeBeds }],
+  async submit({ values, key, ctx }) { await giveBed(ctx, values[0], values[1], key); return sent('Bed given.|Lit attribué.'); },
+} satisfies FormWire;
 export const admissions = () => mx.get<{ items?: Raw[] }>('clinical', 'clinical/adt/admission-requests').then((r) => rows(r.items));
 /** Patients whose admission was asked, then my other open visits. */
 async function waitingForBed(ctx: Ctx): Promise<Option[]> {
@@ -227,11 +234,13 @@ async function waitingForBed(ctx: Ctx): Promise<Option[]> {
   return [...out.values()];
 }
 export const maternityWard = (name: unknown) => /matern|obst|labou?r|post.?nat|travail|accouch/i.test(str(name));
+/** Who waits for a maternity bed: asked for a maternity ward, or for none yet. The home, the page and the census all count these. */
+export const maternityRequests = async () => (await admissions()).filter((r) => !r.wardAsked || maternityWard(r.wardAsked));
 async function admissionRows(ctx: Ctx): Promise<WireRow[]> {
-  const [asked, stays, leaving] = await Promise.all([admissions(), getWardPatients(), quiet(mx.get<{ items?: Raw[] }>('clinical', 'clinical/encounters/worklist', { stage: 'DISCHARGE_PLANNED', limit: 200 }).then((r) => rows(r.items)), [])]);
+  const [asked, stays, leaving] = await Promise.all([maternityRequests(), getWardPatients(), quiet(mx.get<{ items?: Raw[] }>('clinical', 'clinical/encounters/worklist', { stage: 'DISCHARGE_PLANNED', limit: 200 }).then((r) => rows(r.items)), [])]);
   const out = new Set(leaving.map((x) => str(x.encounterId).toLowerCase())), here = stays.filter((a) => maternityWard(a.ward?.name)), who = await people([...asked, ...here].map((x) => x.patientId), ctx);
   return [
-    ...asked.filter((r) => !r.wardAsked || maternityWard(r.wardAsked)).map((r): WireRow => ({
+    ...asked.map((r): WireRow => ({
       id: `ask-${str(r.encounterId)}`, title: who(r.patientId).name, sub: join(str(r.wardAsked), str(r.reason)), status: { label: 'Waiting for a bed|En attente d’un lit', tone: 'warn' }, tags: ['Waiting'],
       facts: [['Ward asked|Service demandé', str(r.wardAsked)], ['Reason|Motif', str(r.reason)], ['Asked|Demandé le', showDateTime(str(r.requestedAt), ctx.lang)]], raw: r,
     })),
@@ -251,12 +260,12 @@ const CASE: Record<string, [Bi, Tone]> = {
 const SIDE: Record<string, Bi> = { LEFT: 'Left|Gauche', RIGHT: 'Right|Droite', BILATERAL: 'Both sides|Deux côtés', MIDLINE: 'Middle|Milieu' };
 async function caseRows(all: CaseRow[], ctx: Ctx): Promise<WireRow[]> {
   const who = await people(all.map((c) => c.patientRef), ctx);
-  return all.map((c) => ({
-    id: c.caseId, title: who(c.patientRef).name, sub: join(showTime(c.scheduledStart, ctx.lang), words(c.procedureCode), SIDE[c.laterality] && say(SIDE[c.laterality], ctx), words(c.roomCode)),
-    status: /EMERG/.test(c.priority) && !['COMPLETED', 'RECOVERY'].includes(c.state) ? { label: 'Emergency|Urgence', tone: 'bad' } : status(CASE, c.state),
-    facts: [['Operation|Intervention', words(c.procedureCode)], ['Side|Côté', SIDE[c.laterality] ? say(SIDE[c.laterality], ctx) : ''], ['Planned|Prévu', showDateTime(c.scheduledStart, ctx.lang)], ['Room|Salle', words(c.roomCode)], ['Stage|Étape', say(status(CASE, c.state).label, ctx)]],
+  return all.map((c) => { const waits = needsNewTime(c), start = waits ? null : c.scheduledStart, room = waits ? '' : words(c.roomCode); return {
+    id: c.caseId, title: who(c.patientRef).name, sub: join(showTime(start, ctx.lang), words(c.procedureCode), SIDE[c.laterality] && say(SIDE[c.laterality], ctx), room),
+    status: waits ? { label: NEW_TIME, tone: 'bad' as const } : /EMERG/.test(c.priority) && !['COMPLETED', 'RECOVERY'].includes(c.state) ? { label: 'Emergency|Urgence', tone: 'bad' as const } : status(CASE, c.state),
+    facts: [['Operation|Intervention', words(c.procedureCode)], ['Side|Côté', SIDE[c.laterality] ? say(SIDE[c.laterality], ctx) : ''], ['Planned|Prévu', showDateTime(start, ctx.lang)], ['Room|Salle', room], ['Stage|Étape', say(status(CASE, c.state).label, ctx)]],
     raw: c,
-  }));
+  }; });
 }
 const caseIn = (...s: string[]) => (row: WireRow) => s.includes(str(rawOf(row).state));
 const theCase = (...s: string[]) => ({ ...opens((row) => `/(staff)/theatre/${encodeURIComponent(str(rawOf(row).caseId))}`), when: caseIn(...s) });
@@ -325,7 +334,7 @@ async function dietRows(ctx: Ctx): Promise<WireRow[]> {
   return all.map((r) => ({
     id: r.orderId && r.orderStatus === 'PRESCRIBED' ? str(r.orderId) : str(r.patientRef), title: str(r.patientLabel) || who(r.patientRef).name, sub: join(words(r.wardCode), !!r.bedCode && `${say('Bed|Lit', ctx)} ${str(r.bedCode)}`, r.orderId ? dietName(r, ctx) : ''),
     status: r.orderId ? status(DIET_STATE, r.orderStatus) : { label: 'No diet order|Pas de régime', tone: 'warn' },
-    facts: [['Diet|Régime', r.orderId ? dietName(r, ctx) : ''], ['Food allergy|Allergie alimentaire', allergens(r).map(words).join(', ') || (r.noKnownAllergies === true ? say('None known|Aucune connue', ctx) : say('Not recorded|Non renseignée', ctx))]], raw: r,
+    facts: [['Diet|Régime', r.orderId ? dietName(r, ctx) : ''], ['Food allergy|Allergie alimentaire', allergens(r).map(words).join(', ') || (r.noKnownAllergies === true ? say('None known|Aucune connue', ctx) : say('Not recorded|Non renseignée', ctx)), allergens(r).length ? 'bad' : r.noKnownAllergies === true ? 'plain' : 'warn']], raw: r,
   }));
 }
 const DIETS: Record<string, [string, string]> = { Normal: ['REGULAR', 'NORMAL'], Soft: ['REGULAR', 'SOFT_BITE_SIZED'], Diabetic: ['DIABETIC', 'NORMAL'], 'Low salt': ['LOW_SODIUM', 'NORMAL'], 'Nil by mouth': ['NIL_BY_MOUTH', 'NONE'] };
@@ -391,7 +400,7 @@ export const theatreNow = () => listCases({ state: 'IN_PROCEDURE' });
 
 export const WARD: ScreenMap = {
   'w-inpatients': inpatientButtons,
-  'ward_nurse:w-inpatients': { ...inpatientButtons, actions: { 'Tell the doctor': tellDoctor }, rowActions: { 'Ward round note': nurseNote, 'Report a death to the doctor': reportDeath, 'Move to another bed': moveBed, 'Print ward round sheet': roundSheet, 'Open full profile|Ouvrir le dossier complet': profile } },
+  'ward_nurse:w-inpatients': { ...inpatientButtons, actions: { 'Tell the doctor': tellDoctor, 'Give a bed|Donner un lit': giveABed }, rowActions: { 'Ward round note': nurseNote, 'Report a death to the doctor': reportDeath, 'Move to another bed': moveBed, 'Print ward round sheet': roundSheet, 'Open full profile|Ouvrir le dossier complet': profile } },
   'w-ward-round': {
     list: { load: myRound, empty: 'You have no patient in a bed.|Vous n’avez pas de patient hospitalisé.' },
     rowActions: { 'Open full profile': profile, 'Discharge letter': paper, 'Ward round sheet': roundSheet, 'Record the round': recordRound, 'Write care plan': carePlan },
@@ -403,7 +412,7 @@ export const WARD: ScreenMap = {
   'w-mat-admissions': {
     list: { load: admissionRows, empty: 'Nobody is waiting for or in a maternity bed.|Personne n’attend ni n’occupe un lit de maternité.' },
     actions: {
-      'Admit or give a bed': { fields: [{ ...VISIT, l: 'Mother|Mère', options: waitingForBed }, { l: 'Bed|Lit', ty: 'select', req: true, options: freeBeds }], async submit({ values, key, ctx }) { await giveBed(ctx, values[0], values[1], key); return sent('Bed given.|Lit attribué.'); } } satisfies FormWire,
+      'Admit or give a bed': { ...giveABed, fields: [{ ...giveABed.fields[0], l: 'Mother|Mère' }, giveABed.fields[1]] } satisfies FormWire,
       Transfer: {
         fields: [
           { l: 'Mother|Mère', ty: 'select', req: true, options: async (ctx) => { const a = await getWardPatients(), here = a.filter((x) => maternityWard(x.ward?.name)), who = await people(here.map((x) => x.patientId), ctx); return here.map((x) => ({ value: x.id, label: join(who(x.patientId).name, x.ward?.name, x.bed?.label) })); } },
@@ -414,7 +423,7 @@ export const WARD: ScreenMap = {
       'Assign staff to beds': missing(),
       'Print admission register': paper,
       'Print daily census': doc(async (ctx) => {
-        const w = (await wards()).filter((x) => maternityWard(wardName(x))), asked = (await quiet(admissions(), [])).filter((r) => maternityWard(r.wardAsked)), sum = (k: string) => String(w.reduce((n, x) => n + int(x[k]), 0));
+        const w = (await wards()).filter((x) => maternityWard(wardName(x))), asked = await quiet(maternityRequests(), []), sum = (k: string) => String(w.reduce((n, x) => n + int(x[k]), 0));
         return { facts: [['Date|Date', showDate(hospitalToday(), ctx.lang)]], lines: [[say('Beds in use|Lits en service', ctx), sum('bedsInService')], [say('Taken|Occupés', ctx), sum('occupied')], [say('Free|Libres', ctx), sum('free')], [say('Waiting for a bed|En attente d’un lit', ctx), String(asked.length)]] };
       }),
     },
@@ -428,7 +437,7 @@ export const WARD: ScreenMap = {
   'w-blood-transfusion': {
     list: { load: unitRows, empty: 'No blood unit is at a bedside.|Aucune poche de sang n’est au chevet.' },
     rowActions: {
-      'Open full profile': profile, 'Report a reaction': reaction, 'Bedside check': unitScreen('ISSUED'), 'Start transfusion': unitScreen('ISSUED'), 'Record observations': unitScreen('ADMINISTERED'), Complete: unitScreen('ADMINISTERED'), 'Transfusion record': paper,
+      'Open full profile': profile, 'Report a reaction': reaction, 'Bedside check': unitScreen('ISSUED'), 'Start transfusion': unitScreen('ISSUED'), 'Record observations': unitScreen('ADMINISTERED'), 'Complete|Terminer': unitScreen('ADMINISTERED'), 'Transfusion record': paper,
     },
   },
   'w-diet-orders': {

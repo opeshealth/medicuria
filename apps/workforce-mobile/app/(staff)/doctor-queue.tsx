@@ -6,12 +6,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ListRow, PresencePill, RowAction, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
-import { getDoctorQueue, setSeat, startConsultation } from '../../src/staff/api';
+import { getDoctorQueue, setSeat } from '../../src/staff/api';
+import { beginOrContinue, startWords } from '../../src/g8/queueStart';
 import { usePresenceHeartbeat } from '../../src/staff/usePresenceHeartbeat';
 import { acuityWord } from '../../src/staff/AcuityBadge';
 import { useT } from '../../src/i18n/g8';
 import { useSession } from '../../src/shell';
-import { getVisit, type ConsultVisit } from '../../src/g8/api';
+import { getVisit, USE_MOCKS, type ConsultVisit } from '../../src/g8/api';
 import { errorText, useConsultText } from '../../src/consult/text';
 import { AcuityChip, ActionButton, ICON, T, useConsole } from '../../src/g8/console';
 import {
@@ -86,15 +87,22 @@ export default function DoctorQueue() {
     }
   }
 
+  /** Already in consultation: the same buttons bring the doctor back to the patient. */
+  const seen = (e: QueueEntry) => e.status === 'in_consultation';
+  const beginLabel = (e: QueueEntry) => (seen(e) ? (ct.lang === 'fr' ? 'Ouvrir la consultation' : 'Open consultation') : t.start);
+  const next = data?.entries.find((e) => !seen(e))?.id;
+
   async function start(entry: QueueEntry, focus?: Focus) {
     setBusy(true);
     try {
-      await startConsultation(entry.id);
+      await beginOrContinue(entry);
       router.push({ pathname: '/(staff)/consult/[id]', params: focus ? { id: String(entry.id), focus } : { id: String(entry.id) } } as never);
-      AccessibilityInfo.announceForAccessibility(`${t.started} ${entry.ticket}.`);
+      if (!seen(entry)) AccessibilityInfo.announceForAccessibility(`${t.started} ${entry.ticket}.`);
       await load();
-    } catch {
-      setError(t.startErr);
+    } catch (e) {
+      // The list is read first: a list that loads clears the last message.
+      await load();
+      setError(startWords(e, ct.lang));
     } finally {
       setBusy(false);
     }
@@ -112,14 +120,15 @@ export default function DoctorQueue() {
       values={[
         { label: t.ticket, value: e.ticket },
         ...(e.chief_complaint ? [{ label: t8.presenting_complaint, value: e.chief_complaint }] : []),
-        { label: t.waitingMin, value: `${e.wait_minutes} ${d.min}` },
+        seen(e) ? { label: ct.status, value: ct.lang === 'fr' ? 'En consultation' : 'In consultation' } : { label: t.waitingMin, value: `${e.wait_minutes} ${d.min}` },
       ]}
       actions={action} />
   );
 
   const errorLine = error ? <T size={14} weight="semibold" accessibilityRole="alert" color={tablet ? palette.danger : c.accent}>{t8.error}: {error}</T> : null;
 
-  const statusRow = data ? (
+  // The hospital's system keeps no presence of the doctor yet: a button that can only fail is not shown.
+  const statusRow = USE_MOCKS && data ? (
     <View style={styles.statusRow}>
       <PresencePill state={data.presence.state} label={data.presence.label} />
       <Pressable onPress={toggleSeat} disabled={busy} accessibilityRole="button" accessibilityLabel={onSeat ? t.stepOutA11y : t.atDeskA11y}
@@ -171,7 +180,7 @@ export default function DoctorQueue() {
                     <ActionButton label={d.openChart} d={ICON.note} a11yLabel={`${d.openChart}, ${visit.patient.full_name ?? ''}`}
                       onPress={() => router.push({ pathname: '/(staff)/chart/[patientId]', params: { patientId: String(visit.patient!.id) } } as never)} />
                   ) : null}
-                  <ActionButton label={t.start} kind="primary" disabled={busy} a11yLabel={`${t.startFor} ${entry.ticket}`} style={{ marginLeft: 'auto' }} onPress={() => start(entry)} />
+                  <ActionButton label={beginLabel(entry)} kind="primary" disabled={busy} a11yLabel={`${beginLabel(entry)}, ${t.ticket} ${entry.ticket}`} style={{ marginLeft: 'auto' }} onPress={() => start(entry)} />
                 </View>
               </>
             ) : entry && visitErr ? <StateView kind="error" message={visitErr} onRetry={() => setAgain((n) => n + 1)} retryLabel={t8.retry} />
@@ -204,7 +213,7 @@ export default function DoctorQueue() {
           <ActionButton kind="dark" label={d.orderLab} disabled={busy} style={styles.third} a11yLabel={`${d.orderLab}, ${t.startFor} ${entry.ticket}`} onPress={() => start(entry, 'lab')} />
           <ActionButton kind="dark" label={ct.orderImaging} disabled={busy} style={styles.third} a11yLabel={`${ct.orderImaging}, ${t.startFor} ${entry.ticket}`} onPress={() => start(entry, 'img')} />
           <ActionButton kind="dark" label={d.prescribe} disabled={busy} style={styles.third} a11yLabel={`${d.prescribe}, ${t.startFor} ${entry.ticket}`} onPress={() => start(entry, 'rx')} />
-          <ActionButton kind="primary" label={d.startConsult} disabled={busy} style={styles.third} a11yLabel={`${t.startFor} ${entry.ticket}`} onPress={() => start(entry)} />
+          <ActionButton kind="primary" label={seen(entry) ? ct.open : d.startConsult} disabled={busy} style={styles.third} a11yLabel={`${beginLabel(entry)}, ${t.ticket} ${entry.ticket}`} onPress={() => start(entry)} />
         </View>
       </SafeAreaView>
     );
@@ -224,7 +233,7 @@ export default function DoctorQueue() {
         <View style={{ paddingHorizontal: 16, gap: 8 }} accessibilityRole="list" accessibilityLabel={`${t.waitingPatients}, ${entries.length}`}>
           {!data && !error ? <StateView kind="loading" message={t8.loading} /> : null}
           {data && entries.length === 0 ? <StateView kind="empty" message={t.none} /> : null}
-          {entries.map((e, i) => queueRow(e, () => setSelected(e.id), i === 0
+          {entries.map((e) => queueRow(e, () => setSelected(e.id), e.id === next
             ? <RowAction label={d.callIn} icon="arrowRight" tone="primary" disabled={busy}
                 accessibilityLabel={`${d.callInFor} ${e.patient_name}, ${t.ticket} ${e.ticket}`} onPress={() => start(e)} />
             : undefined))}

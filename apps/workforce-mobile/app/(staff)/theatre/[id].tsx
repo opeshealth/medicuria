@@ -11,7 +11,7 @@ import { showDateTime } from '../../../src/drawn/wire/util';
 import { idempotencyKey } from '../../../src/medicuria/gateway';
 import { P, useCan } from '../../../src/medicuria/permissions';
 import {
-  activeOf, approveException, confirmReadiness, getCase, getConfig, getOperativeSummary, itemsForPhase, LATERALITY, liveProofs, PHASES, recordChecklist, recordException,
+  activeOf, approveException, confirmReadiness, getCase, getConfig, getOperativeSummary, itemsForPhase, LATERALITY, liveProofs, needsNewTime, PHASES, recordChecklist, recordException,
   type ConfigRow, type Details, type OperativeSummary, type Phase,
 } from '../../../src/theatre/api';
 import { theatreError, useTheatreT } from '../../../src/theatre/i18n';
@@ -93,6 +93,7 @@ export default function TheatreCase() {
   if (!d) return <Screen><StateView kind="loading" message={t.loading} /></Screen>;
 
   const c = d.case;
+  const waits = needsNewTime(c); // an emergency took the room: the old time and room no longer stand
   const patient = patientLine(who, c.patientRef, { desk: 'theatre', lang: language, userId: '' });
   const subject = `${patient} · ${label('PROCEDURE', c.procedureCode)}`;
   const open = !['COMPLETED', 'CANCELLED'].includes(c.state);
@@ -223,8 +224,8 @@ export default function TheatreCase() {
           values={[
             { label: t.state, value: t.states[c.state] ?? c.state },
             { label: t.laterality, value: t.lateralities[c.laterality] ?? c.laterality },
-            { label: t.room, value: c.roomCode ? label('ROOM', c.roomCode) : '—' },
-            { label: t.time, value: when(c.scheduledStart) },
+            { label: t.room, value: waits ? '—' : c.roomCode ? label('ROOM', c.roomCode) : '—' },
+            { label: t.time, value: waits ? t.needsNewTime : when(c.scheduledStart) },
             { label: t.priority, value: t.priorities[c.priority] ?? c.priority },
           ]}
           actions={<RowAction label={t.retry} icon="refresh" disabled={busy} onPress={load} />} />

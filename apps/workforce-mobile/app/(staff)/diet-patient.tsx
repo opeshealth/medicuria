@@ -8,7 +8,8 @@ import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { amendOrder, DIETS, getOrder, getPatientDetail, MEALS, nowIso, TEXTURES, type Order, type PatientDetail } from '../../src/nutrition/api';
 import { maybeRecorded } from '../../src/ward/answers';
-import { nutError, useNutT, word } from '../../src/nutrition/i18n';
+import { codeList, nutError, useNutT, word } from '../../src/nutrition/i18n';
+import { showDate } from '../../src/drawn/wire/util';
 
 /**
  * One patient's diet orders, allergies, fasting and recent meals (GET nutrition/worklist/{patient}); an approved order can be changed with
@@ -18,7 +19,7 @@ import { nutError, useNutT, word } from '../../src/nutrition/i18n';
 export default function DietPatient() {
   const t = useNutT();
   const { patient } = useLocalSearchParams<{ patient: string }>();
-  const { palette, highContrast, textScale } = useA11y();
+  const { palette, highContrast, textScale, language } = useA11y();
   const canAmend = useCan(P.nutritionOrderAmend);
   const [d, setD] = useState<PatientDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +74,7 @@ export default function DietPatient() {
         {!error && !d ? <StateView kind="loading" message={t.loading} /> : null}
         {d ? (
           <>
-            {codes.length ? <CriticalAlert headline={`${t.allergyAlert}: ${codes.join(', ')}`} detail={t.allergyDetail} />
+            {codes.length ? <CriticalAlert headline={`${t.allergyAlert}: ${codeList(t, codes)}`} detail={t.allergyDetail} />
               : <AppText variant="secondary">{allergy?.noKnownAllergies ? t.nka : t.allergyUnknown}</AppText>}
             {msg ? <AppText color={msg.ok ? palette.success : palette.danger} accessibilityLiveRegion="polite">{msg.text}</AppText> : null}
             {d.orders.length === 0 ? <StateView kind="empty" message={t.noOrder} /> : null}
@@ -112,7 +113,7 @@ export default function DietPatient() {
             ) : null}
             <AppText variant="headline" accessibilityRole="header">{t.meals}</AppText>
             {d.meals.slice(0, 10).map((m) => (
-              <ListRow key={m.id} title={`${m.mealDate} · ${word(t, m.mealType)}`} subtitle={word(t, m.status)}
+              <ListRow key={m.id} title={`${showDate(m.mealDate, language)} · ${word(t, m.mealType)}`} subtitle={word(t, m.status)}
                 values={m.holdReason ? [{ label: t.exceptions, value: word(t, m.holdReason), tone: 'warning' }] : undefined} />
             ))}
           </>

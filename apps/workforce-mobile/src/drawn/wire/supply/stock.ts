@@ -27,7 +27,7 @@ async function requests(ctx: Ctx, status: string[] | null, only?: (r: Rec) => bo
   return lists.flat().filter((r) => !only || only(r)).map((r) => {
     const lines = amount(r, 'lineCount') ?? 0;
     return {
-      id: text(r, 'requestNo'), title: unit(text(r, 'unitCode')), raw: r, status: state(REQUEST, text(r, 'status')),
+      id: text(r, 'requestNo'), title: unit(text(r, 'unitCode')), raw: r, urgent: !!URGENCY[text(r, 'priority')] && ['HEAD_APPROVAL', 'SUBMITTED', 'APPROVED', 'PICKED'].includes(text(r, 'status')), status: state(REQUEST, text(r, 'status')),
       sub: join(text(r, 'requestNo'), text(r, 'firstTitle') + (lines > 1 ? ` +${lines - 1}` : ''), say(URGENCY[text(r, 'priority')] ?? '', ctx.lang)),
       facts: [['Articles asked|Articles demandés', lines], ['Needed by|Pour le', showDate(text(r, 'neededBy'), ctx.lang)], ['Sent|Envoyée', showDateTime(text(r, 'submittedAt'), ctx.lang)],
         ['Still owed|Reste à servir', amount(r, 'backOrderQuantity') || null], ['Issue note|Bon de sortie', text(r, 'issueRef')]],

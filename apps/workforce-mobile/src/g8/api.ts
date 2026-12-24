@@ -1,7 +1,9 @@
 import { mx, notYet, seg } from '../medicuria/gateway';
 import { acuityOf, getRooms as staffRooms, mxFindEntry, mxPoints, rowLabel } from '../staff/api';
 import type { Acuity, PresenceState } from '../staff/types';
+import { currentRequestLanguage } from '../api/client';
 import * as consult from './consultEncounter';
+import { fromObservations, type Taken } from './vitals';
 import { getWardBoard } from '../ward/board';
 import * as labResults from '../consult/results';
 
@@ -63,7 +65,7 @@ export async function getVisit(id: Id): Promise<ConsultVisit> {
   if (USE_MOCKS) { await delay(); return mockVisit; }
   // Queue row (no name: see staff/api rowLabel) + GET triage/consultation-queue/{entryId}/triage for the triage summary.
   const row = await mxFindEntry(String(id));
-  const tri = await mx.get<{ arrivalReason?: string | null; narrative?: string | null; observations?: { code: string; value: string; unit?: string | null }[] }>(
+  const tri = await mx.get<{ arrivalReason?: string | null; narrative?: string | null; observations?: Taken[] }>(
     'clinical', `triage/consultation-queue/${seg(row.entryId)}/triage`).catch(() => null);
   // Opening the patient makes the one audited name read, as the web platform does (lists show number, age and sex only).
   const who = await mx.get<{ demographics?: { legalName?: string | null } }>('clinical', `triage/consultation-patients/${seg(row.entryId)}`).catch(() => null);
@@ -72,8 +74,8 @@ export async function getVisit(id: Id): Promise<ConsultVisit> {
     id: row.entryId, ticket: String(row.queueNumber ?? ''), status: row.state.toLowerCase(),
     chief_complaint: tri?.arrivalReason ?? tri?.narrative ?? null,
     patient: { id: row.patientId, full_name: who?.demographics?.legalName || rowLabel(row), age: row.ageYears ?? null, gender: row.administrativeSex ?? null },
-    acuity: acuity ? { colour: acuity, label: row.priorityLabelEn ?? acuity } : null,
-    vitals: tri?.observations?.length ? Object.fromEntries(tri.observations.map((o) => [o.code, o.unit ? `${o.value} ${o.unit}` : o.value])) : null,
+    acuity: acuity ? { colour: acuity, label: (currentRequestLanguage() === 'fr' && row.priorityLabelFr) || row.priorityLabelEn || acuity } : null,
+    vitals: fromObservations(tri?.observations),
     pre_consult: null,
   };
 }

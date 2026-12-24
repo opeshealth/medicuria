@@ -7,7 +7,7 @@ import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { deliverTray, getTrays, getWorklist, IDENTITY_METHODS, type Tray, type WorkRow } from '../../src/nutrition/api';
 import { maybeRecorded } from '../../src/ward/answers';
-import { nutError, useNutT, word } from '../../src/nutrition/i18n';
+import { codeList, nutError, useNutT, word } from '../../src/nutrition/i18n';
 import { ScanField } from '../../src/transfusion/ScanField';
 import { readWristband } from '../../src/transfusion/api';
 
@@ -80,14 +80,14 @@ export default function Kitchen() {
           const allergies = w?.allergenCodes ?? [];
           return (
             <View key={x.id} style={{ gap: space(2) }}>
-              {allergies.length ? <CriticalAlert headline={`${t.allergyFor} ${x.patientLabel ?? t.patient}: ${allergies.join(', ')}`} detail={t.allergyDetail} /> : null}
+              {allergies.length ? <CriticalAlert headline={`${t.allergyFor} ${x.patientLabel ?? t.patient}: ${codeList(t, allergies)}`} detail={t.allergyDetail} /> : null}
               <ListRow title={x.patientLabel ?? t.patient} subtitle={`${t.ward} ${x.wardCode ?? '—'} · ${t.bed} ${x.bedCode ?? '—'} · ${t.tray} ${x.trayCode}`}
                 leading={<Badge tone="primary" label={word(t, x.mealType)} />}
                 values={[
                   { label: t.diet, value: `${word(t, x.dietCategory)} · ${word(t, x.texture)}` },
-                  ...(w && (w.restrictions ?? []).length ? [{ label: t.instructions, value: (w.restrictions ?? []).join(', ') }] : []),
+                  ...(w && (w.restrictions ?? []).length ? [{ label: t.instructions, value: codeList(t, w.restrictions ?? []) }] : []),
                   ...(w?.specialInstructions ? [{ label: t.instructions, value: w.specialInstructions }] : []),
-                  { label: t.allergies, value: allergies.length ? allergies.join(', ') : w?.noKnownAllergies ? t.nka : t.allergyUnknown, tone: allergies.length ? 'danger' : w?.noKnownAllergies ? 'normal' : 'warning' },
+                  { label: t.allergies, value: allergies.length ? codeList(t, allergies) : w?.noKnownAllergies ? t.nka : t.allergyUnknown, tone: allergies.length ? 'danger' : w?.noKnownAllergies ? 'normal' : 'warning' },
                 ]}
                 actions={canDeliver ? <RowAction label={t.deliver} icon="tick" tone={open === x.id ? 'primary' : 'secondary'} onPress={() => choose(x.id)} /> : null} />
               {open === x.id ? (

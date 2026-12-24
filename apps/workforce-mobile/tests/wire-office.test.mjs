@@ -57,7 +57,7 @@ test('no example person of the drawing can show', async () => {
   assert.equal(SCREENS['w-attendance-all'].list, undefined);
   hospital({ 'GET hr/hr/staff': page([{ id: 'a', ...NAME, status: 'ACTIVE', version: 1 }]) });
   const [r] = await SCREENS['hr:w-staff-records'].list.load(ctx('hr'));
-  assert.equal(r.title, 'Test Person'); assert.equal(r.status.tone, 'ok'); assert.equal(r.tags, undefined);
+  assert.equal(r.title, 'Test Person'); assert.equal(r.status.tone, 'ok'); assert.deepEqual(r.tags, ['Active']);
 });
 test('leave: listed, approved and refused', async () => {
   const w = SCREENS['w-leave-requests'], leave = { id: 'l1', ...NAME, leaveType: 'ANNUAL', paid: true, fromDate: '2026-12-01', toDate: '2026-12-04', days: '4', status: 'SUBMITTED', version: 2 };
@@ -346,11 +346,11 @@ test('every office page and every button that sends, opens or prints names the r
   }
   assert.deepEqual(none, []); assert.deepEqual(odd, []);
 });
-test('a home where every line is refused by the rights is empty, not an error; a service that is down is still said', async () => {
-  const no = [403, { error: 'capability_denied' }];
-  hospital({ 'GET reliability/reliability/incidents': no, 'GET operations/operations/governance/actions': no, 'GET operations/operations/governance/account-entries': no, 'GET hr/hr/rosters': no, 'GET hr/hr/runs': no });
-  assert.deepEqual(await HOME.director(ctx('director')), []);
-  hospital({ 'GET reliability/reliability/incidents': no, 'GET operations/operations/governance/actions': [503, {}], 'GET operations/operations/governance/account-entries': no, 'GET hr/hr/rosters': no, 'GET hr/hr/runs': no });
+test('a home where every line is refused by the rights says so, not "nothing urgent"; a service that is down is still said', async () => {
+  const no = [403, { error: 'capability_denied' }], pay = Object.fromEntries(Object.keys(PAYQ).map((k) => [k, no]));
+  hospital({ ...pay, 'GET reliability/reliability/incidents': no, 'GET operations/operations/governance/actions': no, 'GET operations/operations/governance/account-entries': no, 'GET hr/hr/rosters': no, 'GET hr/hr/runs': no });
+  assert.deepEqual((await HOME.director(ctx('director'))).map((l) => [l.screen, l.label.split('|')[0]]), [['', 'Your job may not read the lists shown here. Ask your manager.']]);
+  hospital({ ...pay, 'GET reliability/reliability/incidents': no, 'GET operations/operations/governance/actions': [503, {}], 'GET operations/operations/governance/account-entries': no, 'GET hr/hr/rosters': no, 'GET hr/hr/runs': no });
   await assert.rejects(HOME.director(ctx('director')));
 });
 test('a roster can be opened, emptied of a wrong shift and corrected after it was sent back', async () => {
@@ -481,4 +481,65 @@ test('a refused date says what is wrong with it, not that another change exists'
   const say = (detail) => refusalFor(new ApiError(409, 'x', { error: 'effective_date_conflict', details: detail ? [detail] : [] }));
   assert.match(say('TOO_FAR_AHEAD'), /one year.*\|.*un an/); assert.match(say('BEFORE_HIRE'), /start.*\|.*début/); assert.match(say('BEFORE_LAST_CHANGE'), /earlier.*\|.*précède/);
   assert.match(say('REHIRE_NOT_AFTER_TERMINATION'), /after.*\|.*après/); assert.match(say(), /^Check the date/);
+});
+
+test('staff records: the Active button of the drawing filters, and the list does not stop at one hundred', async () => {
+  const all = [...Array(130)].map((_, i) => ({ id: `s${i}`, ...NAME, status: i ? 'ACTIVE' : 'TERMINATED', version: 1 }));
+  hospital({ 'GET hr/hr/staff': (c) => { const p = Number(c?.query?.page ?? 0); return { items: all.slice(p * 100, p * 100 + 100), page: p, size: 100, total: 130 }; } });
+  const rows = await SCREENS['hr:w-staff-records'].list.load(ctx('hr'));
+  assert.equal(rows.length, 130); assert.deepEqual(rows[0].tags, []); assert.deepEqual(rows[1].tags, ['Active']);
+});
+test('payroll: one payslip button a line, and from the hours of a person it opens that person’s payslip', async () => {
+  const run = row({ id: 'r1', version: 1, status: 'APPROVED' }), shown = (id, r) => Object.entries(SCREENS[id].rowActions).filter(([k, w]) => /payslip/i.test(k) && w.kind !== 'missing' && (!w.when || w.when(r))).map(([k]) => en(k));
+  assert.deepEqual(shown('w-monthly-run', run), ['Payslip']);
+  const line = { id: 'a1', title: 'Person', raw: { id: 'a1', version: 1, staffId: 's1', staffNumber: 'S-1', status: 'DISPUTED' } };
+  assert.deepEqual(shown('w-payroll-exceptions', line), ['Payslip']);
+  const calls = hospital({ 'GET hr/hr/staff/s1/pay-file': { payslipsShown: true, payslips: [{ periodStart: '2026-11-01', periodEnd: '2026-11-30', gross: '10', totalDeductions: '1', net: '9', currency: 'XAF', breakdown: [] }] } });
+  const d = await SCREENS['w-payroll-exceptions'].rowActions['Payslip|Bulletin de paie'].load(ctx('payroll'), line);
+  assert.match(calls[0].path, /staff\/s1\/pay-file/); assert.equal(d.facts[1][1], 'S-1');
+});
+test('payroll home counts what its pages list', async () => {
+  hospital({ ...PAYQ, 'GET hr/hr/runs': page([]), 'GET hr/hr/pay-questions': page([]), 'GET hr/hr/overtime': page([]), 'GET hr/hr/attendance': (c) => ({ items: [], total: c?.query?.status === 'CAPTURED' ? 4 : 1 }), 'GET hr/hr/advances': page([{ id: 'v1', ...NAME, kind: 'LOAN', status: 'REQUESTED', version: 1 }]) });
+  const lines = await HOME.payroll(ctx('payroll')), of = (s) => String(JSON.stringify(lines.find((l) => l.screen === s)) ?? '');
+  assert.match(of('w-payroll-exceptions'), /\b5\b/); assert.match(of('w-pay-approvals'), /\b1\b/);
+});
+test('a pay month is read as a month, not as its first day', async () => {
+  hospital({ 'GET hr/hr/declarations': page([{ id: 'd1', kind: 'CNPS', payMonth: '2026-11-01', amount: '10', currency: 'XAF', status: 'PREPARED', version: 1 }]) });
+  const [r] = await SCREENS['w-pay-declare'].list.load(ctx('payroll'));
+  assert.match(r.sub, /November 2026/); assert.doesNotMatch(r.sub, /01\/11/);
+});
+test('nobody is said to have been told when the hospital only keeps the text', async () => {
+  const both = async (w, v) => { hospital({ 'POST operations/operations/governance/announcements': {}, 'POST operations/operations/governance/actions': {} }); return (await send(w, v)).message; };
+  const a = await both(SCREENS['w-dir-announce'].actions['New announcement'], { 0: 'Water', 1: 'No water', 2: 'Wards' }), b = await both(SCREENS['w-dir-actions'].actions['New action'], { 0: 'Repair', 1: 'u9', 2: '31/12/2026' });
+  assert.match(a, /recorded.*\|.*enregistrée/); assert.doesNotMatch(a, /is sent|est envoyée/); assert.match(b, /recorded.*\|.*enregistrée/);
+});
+test('a grade change can be checked, then approved or refused, by those who approve staff changes', async () => {
+  const w = SCREENS['w-hr-pay'].rowActions ?? {}, at = (status) => row({ id: 'g1', kind: 'promotions', status, version: 2 });
+  const on = (r) => Object.entries(w).filter(([, x]) => x.when(r)).map(([k]) => en(k));
+  assert.deepEqual(on(at('SUBMITTED')), ['Mark as checked']); assert.deepEqual(on(at('CHECKED')), ['Approve', 'Refuse']); assert.deepEqual(on(at('APPROVED')), []);
+  assert.deepEqual(w['Approve|Approuver'].needs, ['m24:staff_approve']);
+  await command('grade', w['Approve|Approuver'], { 0: '' }, at('CHECKED'), 'POST', 'hr/hr/staff-records/g1/steps', { expectedVersion: 2, action: 'approve', note: null, fields: {} });
+});
+test('the director is not offered a decision that belongs to those who approve staff changes', () => {
+  const decide = SCREENS['w-dir-staff'].rowActions['Approve or refuse|Approuver ou refuser'];
+  assert.equal(decide.when(row({ id: 'x', what: 'record' })), false); assert.ok(decide.when(row({ id: 'x', what: 'run' })));
+});
+test('the attendance of an earlier month can be printed', async () => {
+  const w = SCREENS['w-attendance-all'].rowActions['Month attendance|Présence du mois'];
+  const calls = hospital({ 'GET hr/hr/attendance': page([{ id: 'a', staffId: 's1', familyName: 'Person', staffNumber: 'S-1', workDate: '2026-11-03', clockIn: '2026-11-03T07:00:00Z', clockOut: '2026-11-03T15:00:00Z', status: 'APPROVED' }]) });
+  const d = await w.load(ctx('hr'), row({ id: 'month', version: 0, month: '2026-11' }));
+  assert.equal(d.lines.length, 1); assert.match(d.number, /01\/11\/2026/); assert.match(JSON.stringify(calls[0]), /2026-11-01/);
+});
+test('the director’s home counts every pay decision that waits, not only the pay runs', async () => {
+  hospital({ ...PAYQ, 'GET reliability/reliability/incidents': page([]), 'GET operations/operations/governance/actions': { items: [] }, 'GET operations/operations/governance/account-entries': { items: [] }, 'GET hr/hr/rosters': page([]), 'GET hr/hr/runs': page([]),
+    'GET hr/hr/final-settlements': page([{ id: 'z', ...NAME, status: 'CHECKED', version: 2 }]) });
+  const lines = await HOME.director(ctx('director'));
+  assert.deepEqual(lines.map((l) => [l.screen, l.count]), [['w-dir-staff', 1]]);
+});
+test('a backup says which part of the system it holds, never its long code; French counts and colons read well', async () => {
+  hospital({ 'GET reliability/reliability/backups': page([{ id: 'b1', kind: 'FULL', snapshotId: 'human-resources-3b241101-e2bb-4255-8caf-4136c566a0f0', finishedAt: '2026-12-23T12:00:00Z', sizeBytes: 2048, status: 'VERIFIED', version: 1 }, { id: 'b2', kind: 'FULL', snapshotId: 'file-7', finishedAt: '2026-12-23T12:00:00Z', status: 'VERIFIED', version: 1 }]), 'GET hr/hr/runs': page([{ id: 'r', status: 'APPROVED', staffCount: 1, totalNet: '10', currency: 'XAF', version: 1 }]), 'GET reliability/reliability/facility-settings': { settings: [{ key: 'k', type: 'INTEGER', labelFr: 'Seuil', value: 3 }] } });
+  const [b, other] = await SCREENS['w-backups'].list.load(ctx('admin'));
+  assert.match(b.sub, /^Human resources · Full backup/); assert.doesNotMatch(b.sub, /3b241101/); assert.match(other.sub, /^Full backup/);
+  assert.match((await SCREENS['w-monthly-run'].list.load(ctx('payroll', 'fr')))[0].sub, /^1 agent ·/);
+  assert.match((await SCREENS['w-facility-setup'].list.load(ctx('admin', 'fr')))[0].sub, /^Actuellement : 3/);
 });

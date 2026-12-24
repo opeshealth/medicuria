@@ -367,3 +367,54 @@ test('a claim given back shows what must be corrected', async () => {
   hospital({ ...routes, [`GET ${at}/cases/${INV}/steps`]: [502, {}] });
   assert.equal((await SCREENS['w-claims-and-shift-report'].list.load(ctx('insurance'))).length, 2);
 });
+/* Found on the pictures of 24 December: English words in French, and lines that did not say what they were about. */
+test('the price list names its groups in the chosen language', async () => {
+  const routes = { ...base, [`GET ${B}/price-list`]: { items: [{ priceId: OTHER, description: 'Dressing', descriptionFr: 'Pansement', chargeCode: 'D1', unitPriceMinor: 1500, currency: 'XAF', status: 'ACTIVE', group: 'PHARMACY' }] } };
+  assert.match((await first('w-price-list', routes, ctx('cashier', 'fr'))).sub, /· Pharmacie$/);
+  forgetMoney();
+  assert.match((await first('w-price-list', routes)).sub, /· Pharmacy$/);
+});
+test('a ledger entry written by the hospital’s system says what it is in both languages', async () => {
+  const entry = (x) => ({ ...base, [`GET ${B}/ledger/journals`]: [{ journalId: OTHER, currency: 'XAF', postedAt: '2026-12-20T08:00:00Z', lines: [], ...x }], [`GET ${B}/config/ledger-accounts`]: [] });
+  for (const [x, en, fr] of [[{ kind: 'PAYMENT', sourceType: 'PAYMENT' }, 'Payment', 'Paiement'], [{ kind: 'CHARGE_POST', sourceType: 'CHARGE' }, 'Charge', 'Prestation facturée'], [{ kind: 'TREASURY_TRANSFER', sourceType: 'TREASURY' }, 'Transfer between accounts', 'Virement entre comptes']]) {
+    for (const [lang, words] of [['en', en], ['fr', fr]]) { forgetMoney(); assert.equal((await first('w-ledger-entries', entry(x), ctx('finance', lang))).title, words); }
+  }
+  forgetMoney();
+  assert.equal((await first('w-ledger-entries', entry({ kind: 'MANUAL_JOURNAL', label: 'Bank fee' }), ctx('finance', 'fr'))).title, 'Bank fee');
+});
+test('a supplier bill due today is not overdue; one due yesterday is', async () => {
+  const due = async (days) => { forgetMoney(); return first('w-expenses', { ...base, [`GET ${B}/expenses`]: [{ expenseId: OTHER, vendorName: 'Supplier', totalMinor: 100, currency: 'XAF', status: 'APPROVED', dueDate: new Date(Date.now() - days * 864e5 - 1).toISOString() }] }, ctx('finance')); };
+  assert.match((await due(0)).status.label, /^Approved/);
+  assert.match((await due(1)).status.label, /^Overdue/);
+});
+test('a dispute waiting for finance names the invoice, the patient and the amount', async () => {
+  const routes = { ...base, [`GET ${B}/disputes`]: [{ disputeId: OTHER, invoiceId: INV, reason: 'Billed twice', status: 'OPEN', raisedAt: '2026-12-20T08:00:00Z' }], [`GET ${B}/invoices`]: [{ invoiceId: INV, invoiceNumber: '310', patientRef: P1, totalMinor: 20000, currency: 'XAF', status: 'ISSUED', disputeOpen: true }] };
+  hospital(routes);
+  const r = (await SCREENS['w-approvals'].list.load(ctx('finance'))).find((x) => x.id.startsWith('dispute:'));
+  assert.match(r.title, /Billed twice/);
+  assert.match(r.sub, /INV-310/);
+  assert.deepEqual(r.facts.map(([k, v]) => [k.split('|')[0], v]).slice(0, 3), [['Patient', 'Test Person'], ['Invoice', 'INV-310'], ['Total', '20,000 FCFA']]);
+});
+test('a cashier shift, a reconciliation and a setup change do not repeat a number or show a bare computer date', async () => {
+  const f = ctx('finance');
+  hospital({ ...base, [`GET ${B}/shifts`]: (c) => (c.query.status === 'OPEN' ? [] : [{ shiftId: SHIFT, shiftNumber: 'SH-0010', currency: 'XAF', status: 'SUBMITTED', openedAt: '2026-12-20T08:00:00Z', canClose: true, mine: false }]) });
+  const [shift] = await SCREENS['w-approvals'].list.load(f);
+  assert.equal(`${shift.title} ${shift.sub}`.match(/SH-0010/g).length, 1);
+  forgetMoney();
+  const rec = await first('w-bank-reconciliation', { ...base, [`GET ${B}/reconciliations`]: [{ reconciliationId: OTHER, accountName: 'Bank', periodLabel: '2026-12-22', statementEndingMinor: 0, currency: 'XAF', status: 'CLOSED' }] }, f);
+  assert.match(rec.sub, /^22\/12\/2026 · /);
+  forgetMoney();
+  const change = await first('w-billing-setup', { ...base, [`GET ${B}/config/tax-rates/page`]: { items: [{ code: 'VAT19', status: 'DRAFT', rate_bp: 1925, basis_ref: 'New law' }] } }, f);
+  assert.equal(`${change.title} ${change.sub}`.match(/VAT19/g).length, 1);
+});
+test('the daily cash report on the decisions page lists each till of today under its own headings', async () => {
+  const today = new Date().toISOString(), d = ctx('finance');
+  hospital({ ...base, [`GET ${B}/shifts`]: [
+    { shiftId: SHIFT, shiftNumber: 'SH-0010', currency: 'XAF', status: 'CLOSED', openedAt: today, closedAt: today, expectedCashMinor: 5000, countedCashMinor: 4900, varianceMinor: -100 },
+    { shiftId: PAY, shiftNumber: 'SH-0011', currency: 'XAF', status: 'OPEN', openedAt: today, expectedCashMinor: 700 },
+    { shiftId: OTHER, shiftNumber: 'SH-0001', currency: 'XAF', status: 'CLOSED', openedAt: '2026-01-05T08:00:00Z', closedAt: '2026-01-05T18:00:00Z', expectedCashMinor: 1, countedCashMinor: 1, varianceMinor: 0 },
+  ] });
+  const doc = await SCREENS['w-director-approvals'].rowActions['Daily cash report'].load(d, null);
+  assert.deepEqual(doc.head.map((h) => h.split('|')[0]), ['Till', 'Expected', 'Counted', 'Difference']);
+  assert.deepEqual(doc.lines, [['SH-0010', '5,000 FCFA', '4,900 FCFA', '-100 FCFA'], ['SH-0011', '700 FCFA', '', '']]);
+});

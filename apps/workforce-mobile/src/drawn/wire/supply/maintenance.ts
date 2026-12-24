@@ -141,7 +141,7 @@ export const MAINTENANCE: ScreenMap = {
         }),
       'Wait for parts|Attendre des pièces': step('WORK_ASSIGNED', 'HOLD_FOR_PARTS', 'Marked as waiting for parts.|Noté en attente de pièces.', reason, (v) => ({ stepReason: v[0] })),
       'Parts have arrived|Pièces arrivées': step('WORK_HELD', 'PARTS_ARRIVED', 'The work can go on.|Le travail peut reprendre.'),
-      'Ask for help|Demander de l’aide': step('WORK_ASSIGNED', 'ESCALATE_WORK', 'Your supervisor sees that help is needed.|Votre responsable voit que de l’aide est demandée.', reason, (v) => ({ stepReason: v[0] })),
+      'Ask for help|Demander de l’aide': step('WORK_ASSIGNED', 'ESCALATE_WORK', 'It is recorded that you need help. Tell your supervisor yourself.|La demande d’aide est notée. Prévenez vous-même votre responsable.', reason, (v) => ({ stepReason: v[0] })),
       'Take this work back|Reprendre ce travail': step('WORK_ESCALATED', 'RESUME_WORK', 'This work is yours again.|Ce travail est de nouveau à vous.', [], (_v, ctx) => ({ technicianRef: ctx.userId ?? '' })),
     },
   },

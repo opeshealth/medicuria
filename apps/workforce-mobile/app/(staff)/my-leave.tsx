@@ -14,8 +14,10 @@ import { idempotencyKey } from '../../src/medicuria/gateway';
 import { myLeave, requestMyLeave, type MyLeave } from '../../src/self/api';
 import { selfError, useSelfText } from '../../src/self/text';
 import { leaveName } from '../../src/drawn/wire/shared/work';
+import { isoDate, showDate } from '../../src/drawn/wire/util';
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
+/** A day typed as 24/12/2026, as on every other form (2026-12-24 is still understood); empty when it is not a date. */
+const dayOf = (v: string) => isoDate(v) ?? isoDate(v.trim().split('-').reverse().join('/')) ?? '';
 type Load = { kind: 'loading' } | { kind: 'ok'; data: MyLeave } | { kind: 'fail'; message: string };
 
 export default function MyLeaveScreen() {
@@ -37,13 +39,13 @@ export default function MyLeaveScreen() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const edit = (set: (v: string) => void) => (v: string) => { set(v); key.current = idempotencyKey(); };
-  const ready = !!type && ISO.test(from) && ISO.test(to) && to >= from;
+  const ready = !!type && !!dayOf(from) && !!dayOf(to) && dayOf(to) >= dayOf(from);
 
   async function send() {
     if (!ready) { setNote({ ok: false, text: t.needs }); announce(t.needs); return; }
     setBusy(true); setNote(null);
     try {
-      await requestMyLeave({ leaveTypeId: type, fromDate: from, toDate: to }, key.current);
+      await requestMyLeave({ leaveTypeId: type, fromDate: dayOf(from), toDate: dayOf(to) }, key.current);
       key.current = idempotencyKey();
       setType(''); setFrom(''); setTo('');
       setNote({ ok: true, text: t.sent }); announce(t.sent);
@@ -73,15 +75,15 @@ export default function MyLeaveScreen() {
               <Chip key={lt.id} label={leaveName(lt.code, language)} selected={type === lt.id} onPress={() => edit(setType)(type === lt.id ? '' : lt.id)} />
             ))}
           </View>
-          <Field label={t.from} value={from} onChangeText={edit(setFrom)} placeholder="2026-12-24" autoCapitalize="none" maxLength={10} />
-          <Field label={t.to} value={to} onChangeText={edit(setTo)} placeholder="2026-12-31" autoCapitalize="none" maxLength={10} />
+          <Field label={t.from} value={from} onChangeText={edit(setFrom)} placeholder="24/12/2026" autoCapitalize="none" maxLength={10} />
+          <Field label={t.to} value={to} onChangeText={edit(setTo)} placeholder="31/12/2026" autoCapitalize="none" maxLength={10} />
           {note ? <AppText accessibilityRole={note.ok ? undefined : 'alert'} weight="semibold" color={note.ok ? palette.success : palette.danger}>{note.text}</AppText> : null}
           <Button label={t.send} onPress={() => void send()} loading={busy} disabled={busy} icon={<Icon name="send" size={18} color={palette.white} />} />
 
           <SectionTitle>{t.history}</SectionTitle>
           {(load.data.requests ?? []).length === 0 ? <StateView kind="empty" message={t.none} /> : null}
           {(load.data.requests ?? []).map((r) => (
-            <ListRow key={r.id} title={leaveName(r.leaveType, language)} subtitle={`${r.fromDate} – ${r.toDate}`}
+            <ListRow key={r.id} title={leaveName(r.leaveType, language)} subtitle={`${showDate(r.fromDate, language)} – ${showDate(r.toDate, language)}`}
               leading={<Badge tone={r.status === 'APPROVED' ? 'success' : r.status === 'REJECTED' ? 'danger' : 'primary'} label={t.status[r.status] ?? r.status} />}
               values={[{ label: t.days, value: String(r.days) }, ...(r.decisionNote ? [{ label: t.note, value: r.decisionNote }] : [])]} />
           ))}

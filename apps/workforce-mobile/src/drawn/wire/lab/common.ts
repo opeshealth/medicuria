@@ -5,6 +5,7 @@ import { staffDirectory } from '../../../self/api';
 import type { Bi } from '../../spec';
 import type { Ctx, HomeWire, Lang, MissingWire, Option, Outcome, Tone, WireField, WireRow } from '../types';
 import { hospitalDateTime, hospitalToday, join, showDateTime, showTime, typedDate, unclearNumber } from '../util';
+import { unreadOf } from '../unread';
 
 /** A record as the service gave it. */
 export type R = Record<string, unknown>;
@@ -38,6 +39,8 @@ export const label = (table: Record<string, Bi>, code: unknown): Bi => table[s(c
 export const PRIORITY: Record<string, Bi> = { ROUTINE: 'Routine|Courant', URGENT: 'Urgent|Urgent', ASAP: 'As soon as possible|Dès que possible', STAT: 'Emergency|Urgence vitale' };
 /** What a sample is. */
 export const TUBE: Record<string, Bi> = { BLOOD: 'Blood|Sang', URINE: 'Urine|Urines', STOOL: 'Stool|Selles', SERUM: 'Serum|Sérum', PLASMA: 'Plasma|Plasma', CSF: 'Spinal fluid|Liquide céphalorachidien', SPUTUM: 'Sputum|Crachat', SWAB: 'Swab|Écouvillon' };
+/** An order that goes first: its line is red until it is finished. */
+export const goesFirst = (p: unknown) => ['STAT', 'ASAP', 'URGENT', 'EMERGENCY'].includes(s(p));
 export const priorityTone = (p: unknown): Tone => (s(p) === 'STAT' ? 'bad' : s(p) === 'ROUTINE' ? 'plain' : 'warn');
 
 /** Free text → a reason code the services accept (capital letters, digits, underscores, 3 to 64). '' when too short. */
@@ -106,7 +109,7 @@ export const home = (parts: ((ctx: Ctx) => Promise<Awaited<ReturnType<HomeWire>>
   const r = await Promise.allSettled(parts.map((p) => p(ctx)));
   const bad = r.filter((x): x is PromiseRejectedResult => x.status === 'rejected');
   if (bad.length === r.length && bad.length) throw bad[bad.length - 1].reason;
-  return r.flatMap((x) => (x.status === 'fulfilled' ? x.value : [])).filter((x) => x.count > 0);
+  return [...r.flatMap((x) => (x.status === 'fulfilled' ? x.value : [])).filter((x) => x.count > 0), ...unreadOf(r)];
 };
 
 // ---------------------------------------------------------------- payment before the service

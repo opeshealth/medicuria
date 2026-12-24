@@ -1,8 +1,10 @@
 /** Prescriptions, dispensing steps, review, counselling and medicine advice. Preparing and handing over happen on the working dispensing screen. */
 import type { Ctx, DocData, DocWire, FormWire, ScreenMap, Tone, WireRow } from '../types';
 import { hospitalToday, join, showDate, showDateTime } from '../util';
+import { payment } from '../lab/common';
 import { missing, nameOf, people } from '../money/kit';
-import { codeWords, done, medicines, nameOfMedicine, namer, n, oneMedicine, orderOf, pairAdvice, rawOf, read, readOne, refuse, rowsOf, s, say, send, seg, SEVERITY, type Rec } from './kit';
+import { permittedUse, routeWord } from '../../../pharmacy/words';
+import { amount, codeWords, done, medicines, nameOfMedicine, namer, n, oneMedicine, orderOf, pairAdvice, qty, rawOf, read, readOne, refuse, rowsOf, s, say, send, seg, SEVERITY, type Rec } from './kit';
 
 const LABEL = missing('The label carries the directions of the doctor, which the pharmacy’s system does not give to a phone. Print it on the pharmacy computer.|L’étiquette porte la posologie du médecin, que le système de la pharmacie ne donne pas au téléphone. Imprimez-la sur l’ordinateur de la pharmacie.');
 
@@ -30,16 +32,16 @@ async function orders(ctx: Ctx, keep: (r: Rec) => boolean): Promise<WireRow[]> {
   return list.map((r) => {
     const urgent = ['STAT', 'URGENT', 'EMERGENCY'].includes(s(r.priority).toUpperCase());
     return {
-      id: `${s(r.orderRef)}:${s(r.productCode)}`, title: nameOf(who, r.patientRef, ctx, r.patientLabel), sub: join(med(r.productCode), `${s(r.quantity)} ${codeWords(r.unit).toLowerCase()}`, urgent && say(ctx, 'Urgent', 'Urgent')),
+      id: `${s(r.orderRef)}:${s(r.productCode)}`, title: nameOf(who, r.patientRef, ctx, r.patientLabel), sub: join(med(r.productCode), amount(r.quantity, r.unit, ctx), urgent && say(ctx, 'Urgent', 'Urgent')),
       status: urgent && r.waiting !== false && !r.stopRequested ? { ...stage(r), tone: 'bad' } : stage(r),
-      facts: [['Medicine|Médicament', med(r.productCode)], ['Quantity|Quantité', `${s(r.quantity)} ${codeWords(r.unit).toLowerCase()}`], ['Already given|Déjà remis', n(r.suppliedQuantity) ? s(r.suppliedQuantity) : ''], ['Prescription|Ordonnance', s(r.prescriptionNumber)], ['Allergies|Allergies', ALLERGY[s(r.allergyState)] ?? ALLERGY.UNKNOWN],
-        ['Allergy added after the prescription|Allergie ajoutée après l’ordonnance', r.allergyAfterOrder === true ? 'Yes|Oui' : ''], ['Reason for the hold|Motif de l’attente', r.holdStatus === 'ACTIVE' ? s(r.holdReason) : ''], ['Question to the doctor|Question au médecin', QUESTION[s(r.questionStatus)] ?? ''], ['Pharmacist’s decision|Décision du pharmacien', REVIEW[s(r.reviewDecision)] ?? ''], ['Received|Reçue le', showDateTime(s(r.receivedAt), ctx.lang)]],
+      facts: [['Medicine|Médicament', med(r.productCode)], ['Quantity|Quantité', amount(r.quantity, r.unit, ctx)], ['Already given|Déjà remis', n(r.suppliedQuantity) ? qty(r.suppliedQuantity, ctx) : ''], ['Prescription|Ordonnance', s(r.prescriptionNumber)], ['Allergies|Allergies', ALLERGY[s(r.allergyState)] ?? ALLERGY.UNKNOWN, s(r.allergyState) === 'HAS_ALLERGIES' ? 'bad' : s(r.allergyState) === 'NO_KNOWN_ALLERGIES' ? 'plain' : 'warn'],
+        ['Allergy added after the prescription|Allergie ajoutée après l’ordonnance', r.allergyAfterOrder === true ? 'Yes|Oui' : '', 'bad'], ['Reason for the hold|Motif de l’attente', r.holdStatus === 'ACTIVE' ? s(r.holdReason) : ''], ['Question to the doctor|Question au médecin', QUESTION[s(r.questionStatus)] ?? ''], ['Pharmacist’s decision|Décision du pharmacien', REVIEW[s(r.reviewDecision)] ?? ''], ['Payment|Paiement', waiting(r) ? payment(r, ctx.lang) : ''], ['Received|Reçue le', showDateTime(s(r.receivedAt), ctx.lang)]],
       raw: { ...r, medicine: med(r.productCode) },
     };
   });
 }
 const waiting = (r: Rec) => r.waiting !== false;
-const RX: DocWire = { kind: 'doc', load: async (ctx, row): Promise<DocData> => { const r = rawOf(row); return { number: s(r.prescriptionNumber), facts: [['Patient|Patient', row?.title ?? ''], ['Received|Reçue le', showDateTime(s(r.receivedAt), ctx.lang)]], head: ['Medicine|Médicament', 'Qty|Qté'], lines: [[s(r.medicine), `${s(r.quantity)} ${codeWords(r.unit).toLowerCase()}`]], text: [say(ctx, 'The directions are on the doctor’s signed prescription.', 'La posologie est sur l’ordonnance signée du médecin.')] }; } };
+const RX: DocWire = { kind: 'doc', load: async (ctx, row): Promise<DocData> => { const r = rawOf(row); return { number: s(r.prescriptionNumber), facts: [['Patient|Patient', row?.title ?? ''], ['Received|Reçue le', showDateTime(s(r.receivedAt), ctx.lang)]], head: ['Medicine|Médicament', 'Qty|Qté'], lines: [[s(r.medicine), amount(r.quantity, r.unit, ctx)]], text: [say(ctx, 'The directions are on the doctor’s signed prescription.', 'La posologie est sur l’ordonnance signée du médecin.')] }; } };
 /** The register of the last 31 days, as the stock ledger keeps it. A patient's page shows only that patient. */
 const controlled: DocWire = {
   kind: 'doc',
@@ -88,7 +90,7 @@ async function dispenses(ctx: Ctx): Promise<WireRow[]> {
   return list.map((d) => {
     const st = STEP[s(d.status)], bad = d.stopRequested === true || !!d.givenInErrorAt;
     return {
-      id: s(d.dispenseId), title: nameOf(who, d.patientRef, ctx), sub: join(med(d.productCode), `${s(d.quantity)} ${codeWords(d.unit).toLowerCase()}`, s(d.batchNo) && `${say(ctx, 'batch', 'lot')} ${s(d.batchNo)}`),
+      id: s(d.dispenseId), title: nameOf(who, d.patientRef, ctx), sub: join(med(d.productCode), amount(d.quantity, d.unit, ctx), s(d.batchNo) && `${say(ctx, 'batch', 'lot')} ${s(d.batchNo)}`),
       status: d.givenInErrorAt ? { label: 'Given in error|Remis par erreur', tone: 'bad' } : d.stopRequested === true ? { label: 'Stop requested|Arrêt demandé', tone: 'bad' } : st ?? { label: codeWords(d.status) },
       facts: [['Prescription|Ordonnance', s(d.prescriptionNumber)], ['Batch|Lot', s(d.batchNo)], ['Expiry|Péremption', showDate(s(d.expiryDate), ctx.lang)], ['Handed over|Remise le', showDateTime(s(d.handedOverAt), ctx.lang)]],
       tags: [...(st ? [st.tag] : []), ...(bad && st?.tag !== 'Exceptions' ? ['Exceptions'] : [])], raw: { ...d, medicine: med(d.productCode) },
@@ -133,7 +135,7 @@ export const SCREENS: ScreenMap = {
       empty: 'No counselling is waiting.|Aucun conseil à donner.',
       load: async (ctx) => {
         const [list, med] = await Promise.all([read('counselling'), namer(ctx)]), who = await people(list.map((c) => c.patientRef));
-        return list.map((c) => ({ id: s(c.recordId), title: nameOf(who, c.patientRef, ctx), sub: join(!!c.productCode && med(c.productCode), codeWords(c.topic)), status: c.status === 'DONE' ? { label: 'Done|Fait', tone: 'ok' as Tone } : { label: 'To do|À faire', tone: 'warn' as Tone }, facts: [['Note|Note', s(c.note)], ['Done|Fait le', showDateTime(s(c.doneAt), ctx.lang)], ['What was said|Ce qui a été dit', s(c.doneNote)]], raw: c }));
+        return list.map((c) => ({ id: s(c.recordId), title: nameOf(who, c.patientRef, ctx), sub: join(!!c.productCode && med(c.productCode), /^[A-Z][A-Z0-9_]+$/.test(s(c.topic)) ? codeWords(c.topic) : s(c.topic)), status: c.status === 'DONE' ? { label: 'Done|Fait', tone: 'ok' as Tone } : { label: 'To do|À faire', tone: 'warn' as Tone }, facts: [['Note|Note', s(c.note)], ['Done|Fait le', showDateTime(s(c.doneAt), ctx.lang)], ['What was said|Ce qui a été dit', s(c.doneNote)]], raw: c }));
       },
     },
     rowActions: {
@@ -155,7 +157,7 @@ export const SCREENS: ScreenMap = {
       empty: 'The hospital’s medicine list is empty.|La liste des médicaments de l’hôpital est vide.',
       load: async (ctx) => {
         const [{ all }, ref] = await Promise.all([medicines(), readOne('medicine-reference/active').catch((): Rec => ({}))]), notes = (ref.references ?? []) as Rec[], by = new Map(notes.map((r) => [s(r.productCode).toUpperCase(), r]));
-        return all.map((m) => { const r = by.get(m.id.toUpperCase()) ?? by.get(m.code.toUpperCase()); return { id: m.id, title: nameOfMedicine(m, ctx), sub: join(s(r?.strength), s(r?.medicineClass)), facts: [['Usual adult dose|Dose adulte usuelle', s(r?.usualAdultDose)], ['Caution|Précaution', s(r?.caution)], ['Route|Voie', codeWords(m.route)], ['Use at this hospital|Usage dans cet hôpital', m.use]], raw: m }; });
+        return all.map((m) => { const r = by.get(m.id.toUpperCase()) ?? by.get(m.code.toUpperCase()); return { id: m.id, title: nameOfMedicine(m, ctx), sub: join(s(r?.strength), s(r?.medicineClass)), facts: [['Usual adult dose|Dose adulte usuelle', s(r?.usualAdultDose)], ['Caution|Précaution', s(r?.caution)], ['Route|Voie', routeWord(m.route, ctx.lang)], ['Use at this hospital|Usage dans cet hôpital', permittedUse(m.use)]], raw: m }; });
       },
     },
     rowActions: { 'Check an interaction': { submit: async ({ values, row, ctx }) => { const { by } = await medicines(), own = by.get(row!.id.toUpperCase()) ?? refuse(ctx, 'This medicine is no longer on the list.', 'Ce médicament n’est plus sur la liste.'); return pairAdvice(ctx, own, await oneMedicine(ctx, values[0])); } } },
@@ -169,7 +171,7 @@ export const SCREENS: ScreenMap = {
     list: { load: dispenses, empty: 'No dispensing yet.|Aucune dispensation pour l’instant.' },
     actions: {
       Prepare: OPEN, 'Second check': OPEN, 'Hand over': OPEN, 'Report an exception': report,
-      'Print dispensing register': { kind: 'doc', load: async (ctx) => ({ lines: (await dispenses(ctx)).filter((d) => ['HANDED_OVER', 'RECONCILED'].includes(s(rawOf(d).status))).map((d) => { const r = rawOf(d); return [d.title, s(r.medicine), s(r.batchNo), s(r.quantity)]; }) }) },
+      'Print dispensing register': { kind: 'doc', load: async (ctx) => ({ lines: (await dispenses(ctx)).filter((d) => ['HANDED_OVER', 'RECONCILED'].includes(s(rawOf(d).status))).map((d) => { const r = rawOf(d); return [d.title, s(r.medicine), s(r.batchNo), qty(r.quantity, ctx)]; }) }) },
     },
     rowActions: { 'Open this dispensing|Ouvrir cette dispensation': OPEN },
   },

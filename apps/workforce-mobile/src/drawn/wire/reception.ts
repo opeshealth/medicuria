@@ -4,7 +4,7 @@ import type { FormWire, HomeMap, ScreenMap, WireRow } from './types';
 import { afterSend, hospitalToday, stepKey } from './util';
 import { appointments, appointmentsOn } from './reception/appointments';
 import { homeLines, missing, RIGHT, statusOf } from './reception/common';
-import { badges, gateHome, gatePasses, roll, rounds, visitorCheck, visitors } from './reception/gate';
+import { badges, gateHome, gatePasses, gateRoll, gateVisitors, roll, rounds, visitorCheck, visitors } from './reception/gate';
 import { kiosk } from './reception/kiosk';
 import { checkInPoints } from './reception/points';
 import {
@@ -75,12 +75,14 @@ export const SCREENS: ScreenMap = {
   'reception:w-patients': { ...PATIENT_SCREENS['w-patients'], rowActions: Object.fromEntries(Object.entries(PATIENT_SCREENS['w-patients'].rowActions ?? {}).filter(([, w]) => w.kind !== 'missing')), actions: { ...PATIENT_SCREENS['w-patients'].actions, 'Request merge|Demander une fusion': requestMerge.actions!['Request merge'], 'Correct details|Corriger les données': correctDetails } },
   'w-patient-documents': patientDocuments,
   'w-visitors': visitors,
+  'security:w-visitors': gateVisitors,
   'w-clinical-documents': clinicalDocuments,
   'records:w-clinical-documents': recordsClinicalDocuments,
   'kiosk:ticket': { ...kiosk, page: Ticket },
   'w-visitor-check': visitorCheck,
   'w-scan-staff-badges': badges,
   'w-gate-roll': roll,
+  'security:w-gate-roll': gateRoll,
   'w-sec-gate': gatePasses,
   'w-sec-rounds': rounds,
   'w-record-corrections': corrections,

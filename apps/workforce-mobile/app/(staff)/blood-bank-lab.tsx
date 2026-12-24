@@ -11,6 +11,8 @@ import {
 import { bbError, useBbT } from '../../src/bloodBank/i18n';
 import { usePatientNumberMap } from '../../src/reception/numbers';
 import { recordNo } from '../../src/drawn/wire/reception/common';
+import { checkedReadBack, productName } from '../../src/drawn/wire/lab/blood';
+import { say, words } from '../../src/drawn/wire/lab/common';
 import { showDateTime } from '../../src/drawn/wire/util';
 import { Chips, confirmBox, Field, NoticeView, useSender } from '../../src/bloodBank/ui';
 
@@ -74,7 +76,11 @@ export default function BloodBankLab() {
   // decisions
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [reads, setReads] = useState<Record<string, string>>({});
   const verify = async (r: LabResult) => {
+    // The second person types what they read themselves; the screen never fills it in.
+    const differs = checkedReadBack(r.kind, reads[r.resultId], r.kind === 'GROUPING' ? r.groupCode : r.unitRef);
+    if (differs) return setNotice({ kind: 'problem', text: say(differs, language) });
     if (!(await confirmBox(t, t.verify, describe(r)))) return;
     void send(JSON.stringify(['verify', r.resultId, r.version]), () => ({ decision: 'VERIFY' as const }), (b, k) => decideLab(r, b, k), t.verified);
   };
@@ -90,7 +96,7 @@ export default function BloodBankLab() {
     void send(JSON.stringify(['revoke', r.resultId, r.version, reasonCode, note]), () => ({ decision: 'REVOKE' as const, reasonCode, note }), (b, k) => decideLab(r, b, k), t.revoked);
   };
   const describe = (r: LabResult) => `${r.kind === 'GROUPING' ? t.grouping : t.crossmatch} · ${t.patient} ${no(r.patientRef)} · `
-    + (r.kind === 'GROUPING' ? (r.groupCode ?? '') : `${t.unit} ${r.unitRef ?? ''} · ${r.resultCode ?? ''}`);
+    + (r.kind === 'GROUPING' ? (r.groupCode ?? '') : `${t.unit} ${r.unitRef ?? ''} · ${words(r.resultCode)}`);
 
   return (
     <Screen scroll={false} avoidKeyboard>
@@ -110,7 +116,7 @@ export default function BloodBankLab() {
                 <>
                   <AppText variant="secondary" weight="medium">{t.unitPick}</AppText>
                   {unitsProblem ? <StateView kind="error" message={unitsProblem} onRetry={loadUnits} retryLabel={t.retry} /> : null}
-                  <Chips words={Object.fromEntries(units.map((u) => [u.unitId, `${u.unitRef} · ${u.productCode} · ${u.groupCode}`]))} value={unitId} onChange={setUnitId} />
+                  <Chips words={Object.fromEntries(units.map((u) => [u.unitId, `${u.unitRef} · ${productName(u.productCode, language)} · ${u.groupCode}`]))} value={unitId} onChange={setUnitId} />
                   <Field label={t.resultCode} value={resultCode} onChangeText={setResultCode} autoCapitalize="characters" maxLength={80} />
                   {accepted.length ? <AppText variant="caption">{`${t.acceptedCodes}: ${accepted.join(', ')}`}</AppText> : null}
                 </>
@@ -135,7 +141,7 @@ export default function BloodBankLab() {
             ]}
             actions={canDecide && (r.status === 'RECORDED' || r.status === 'VERIFIED') ? (
               <>
-                {r.status === 'RECORDED' ? <RowAction label={t.verify} icon="shieldCheck" tone="primary" disabled={busy} onPress={() => void verify(r)} /> : null}
+                {r.status === 'RECORDED' ? <RowAction label={t.verify} icon="shieldCheck" tone="primary" disabled={busy || !(reads[r.resultId] ?? '').trim()} onPress={() => void verify(r)} /> : null}
                 {r.status === 'RECORDED' ? <RowAction label={t.reject} icon="close" tone="danger" disabled={busy} onPress={() => reject(r)} /> : null}
                 {r.status === 'VERIFIED' ? <RowAction label={t.revoke} icon="noEntry" tone="danger" disabled={busy} onPress={() => void revoke(r)} /> : null}
               </>
@@ -144,6 +150,10 @@ export default function BloodBankLab() {
             {r.revokeReason ? <AppText variant="caption">{`${t.reason}: ${r.revokeReason}`}</AppText> : null}
             {canDecide && (r.status === 'RECORDED' || r.status === 'VERIFIED') ? (
               <View style={{ gap: space(2) }}>
+                {r.status === 'RECORDED' ? (
+                  <Field label={say(r.kind === 'GROUPING' ? 'Group you read|Groupe relu' : 'Unit number read back|Numéro relu', language)} value={reads[r.resultId] ?? ''}
+                    onChangeText={(v) => setReads((n) => ({ ...n, [r.resultId]: v }))} autoCapitalize="characters" autoComplete="off" maxLength={160} />
+                ) : null}
                 <Field label={t.note} value={notes[r.resultId] ?? ''} onChangeText={(v) => setNotes((n) => ({ ...n, [r.resultId]: v }))} maxLength={300} />
                 {r.status === 'VERIFIED' ? (
                   <Field label={t.reason} value={reasons[r.resultId] ?? ''} onChangeText={(v) => setReasons((n) => ({ ...n, [r.resultId]: v }))} autoCapitalize="characters" maxLength={160} />

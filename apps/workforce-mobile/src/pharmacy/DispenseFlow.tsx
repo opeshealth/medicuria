@@ -7,6 +7,8 @@ import { P, useCan } from '../medicuria/permissions';
 import { allergies, allergyName, type AllergySummary } from '../consult/orders';
 import * as rx from './api';
 import { codeWord, pharmacyError, usePharmacyText } from './text';
+import { dangerWord, unitWord } from './words';
+import { mmYYYY } from '../g6/ui';
 
 const n = (v: number | string | null | undefined) => Number(v ?? 0) || 0;
 const LIVE: rx.DispenseStatus[] = ['RESERVED', 'RELEASE_REQUESTED', 'PREPARED', 'CONSUME_PENDING', 'AUTHORIZED'];
@@ -36,7 +38,7 @@ export function AllergyPanel({ patientRef }: { patientRef: string }) {
     return () => { live = false; };
   }, [can, patientRef, language]);
   const body = !can ? t.allergyNoGrant : err ? err : !s ? t.allergyLoading
-    : s.entries.length ? s.entries.map((e) => `${allergyName(e)}${e.criticality ? ` (${e.criticality})` : ''}`).join(' · ')
+    : s.entries.length ? s.entries.map((e) => `${allergyName(e)}${e.criticality ? ` (${dangerWord(e.criticality, language === 'fr' ? 'fr' : 'en')})` : ''}`).join(' · ')
       : (t as Record<string, string>)[s.assessmentState] ?? s.assessmentState;
   const danger = !!s && (s.entries.length > 0 || s.assessmentState === 'NOT_ASSESSED');
   return (
@@ -139,7 +141,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
       {notSet.length ? <AppText accessibilityRole="alert" color={palette.danger}>{t.notSetUp} {notSet.join(', ')}</AppText> : null}
       {list.map((d) => (
         <AppText key={d.dispenseId} variant="secondary">
-          {(t as Record<string, string>)[d.status] ?? d.status} · {n(d.quantity)} {d.unit} · {t.batch} <AppText variant="secondary" style={{ fontVariant: ['tabular-nums'] }}>{d.batchNo}</AppText> ({t.expires} {d.expiryDate}) · {d.locationCode}
+          {(t as Record<string, string>)[d.status] ?? d.status} · {n(d.quantity)} {unitWord(d.unit, lang)} · {t.batch} <AppText variant="secondary" style={{ fontVariant: ['tabular-nums'] }}>{d.batchNo}</AppText> ({t.expires} {mmYYYY(d.expiryDate)}) · {codeWord(d.locationCode ?? '', lang)}
         </AppText>
       ))}
       {!list.length ? <AppText variant="secondary">{t.noDispense}</AppText> : null}
@@ -148,7 +150,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
       {(!current || !LIVE.includes(current.status)) && remaining > 0 ? (
         canReserve ? (
           <View style={{ gap: space(2) }}>
-            <AppText variant="caption">{t.remaining}: {remaining} {row.unit ?? ''}</AppText>
+            <AppText variant="caption">{t.remaining}: {remaining} {unitWord(row.unit, lang)}</AppText>
             <TextInput value={qty} onChangeText={setQty} placeholder={`${t.quantity} (≤ ${remaining})`} keyboardType="decimal-pad" accessibilityLabel={t.quantity}
               style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} />
             {places.length ? (
@@ -189,7 +191,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
       {st === 'AUTHORIZED' && current && !current.stopRequested ? (
         canDispense ? (
           <View style={{ gap: space(2) }}>
-            <AppText variant="caption">{t.quantity}: {n(current.quantity)} {current.unit}</AppText>
+            <AppText variant="caption">{t.quantity}: {n(current.quantity)} {unitWord(current.unit, lang)}</AppText>
             <TextInput value={recipient} onChangeText={setRecipient} placeholder={t.recipient} accessibilityLabel={t.recipient}
               style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} />
             <AppText variant="caption" weight="bold">{t.recipientCheck}</AppText>

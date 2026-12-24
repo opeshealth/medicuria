@@ -19,7 +19,7 @@ import { ButtonGrid, Card, PageBar, PageHead, Vb } from './ui';
 import { errorWords, useLoad } from './useLoad';
 import type { Ctx, FormWire, Option, Values, WireField, WireRow } from './wire/types';
 import { afterSend, checkFields, keyAfter, shown } from './wire/util';
-import { iconFor } from './icons';
+import { formIcon } from './icons';
 
 type Props = { wire: FormWire; fields: WireField[]; title: Bi; submitLabel: Bi; sub: string; ctx: Ctx; row: WireRow | null; href: string; kept: PausedForm | null; onBack: () => void; onHome: () => void };
 
@@ -114,7 +114,7 @@ export function DrawnForm({ wire, fields, title, submitLabel, sub, ctx, row, hre
       {guard.dialog}
       <PageBar onBack={() => guard.ask(onBack)} onHome={() => guard.ask(onHome)}
         onPause={done ? undefined : async () => { await keep(); guard.release(); onHome(); }} onClose={() => guard.ask(onBack)} />
-      <PageHead icon={iconFor(title)} title={tr(title, ctx.lang)} sub={[row?.title, sub].filter(Boolean).join(' · ')} />
+      <PageHead icon={formIcon(title)} title={tr(title, ctx.lang)} sub={[row?.title, sub].filter(Boolean).join(' · ')} />
       {done ? (
         <Note tone={done.queued ? 'warn' : 'ok'} text={done.text}>
           <ButtonGrid items={[

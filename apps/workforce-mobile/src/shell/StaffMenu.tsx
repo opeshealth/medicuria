@@ -22,6 +22,7 @@ import { mx } from '../medicuria/gateway';
 import { askSignOut, useSession } from './session';
 import { useCloseOnLock } from './locked';
 import { useUnread } from './unread';
+import { jobTitle } from '../medicuria/jobs';
 
 function HeaderButton({ icon, label, count, onPress }: { icon: IconName; label: string; count?: number; onPress: () => void }) {
   const { palette, highContrast, haptic } = useA11y();
@@ -114,7 +115,7 @@ function Drawer({ close }: { close: () => void }) {
             <HospitalSeal size={56} white />
             <Pressable accessibilityRole="button" accessibilityLabel={t.closeMenu} onPress={close} style={{ minWidth: minTarget, minHeight: minTarget, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={20} color={palette.white} /></Pressable>
           </View>
-          <AppText accessibilityRole="header" weight="bold" color={palette.white} style={{ fontSize: 18, lineHeight: 26 }}>{desk ? tr(SPEC.desks[desk].name, language) : session.name || t.menuTitle}</AppText>
+          <AppText accessibilityRole="header" weight="bold" color={palette.white} style={{ fontSize: 18, lineHeight: 26 }}>{desk ? tr(jobTitle(session.job, desk) ?? SPEC.desks[desk].name, language) : session.name || t.menuTitle}</AppText>
           {hospital.name ? <AppText color={palette.softSteel} style={{ fontSize: 13, lineHeight: 19 }}>{[hospital.name, hospital.city].filter(Boolean).join(', ')}</AppText> : null}
           {day ? (
             <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: palette.imperial }}>

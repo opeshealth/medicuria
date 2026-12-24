@@ -5,6 +5,7 @@ import { deskFor, SPEC, tr } from '../drawn/spec';
 import { hospitalToday } from '../drawn/wire/util';
 
 import { USE_MOCKS } from '../medicuria/flags';
+import { jobTitle } from '../medicuria/jobs';
 export { USE_MOCKS };
 
 export type StaffAlert = {
@@ -134,7 +135,7 @@ async function myWeek(): Promise<WeekShift[]> {
 }
 
 /** The desk the person works at, in words: never the code of the role. */
-export const jobName = (lang: 'en' | 'fr') => { const id = deskFor(getSession()); return id ? tr(SPEC.desks[id].name, lang) : ''; };
+export const jobName = (lang: 'en' | 'fr') => { const s = getSession(), id = deskFor(s); return id ? tr(jobTitle(s?.job, id) ?? SPEC.desks[id].name, lang) : ''; };
 
 /** The account is not linked to an HR staff record (HR links it: Staff record -> sign-in account). */
 export class NotLinkedToHr extends Error {

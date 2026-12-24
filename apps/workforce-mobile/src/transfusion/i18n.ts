@@ -63,7 +63,7 @@ export const en = {
   review: 'Review the reaction', imputability: 'Imputability', finalCategory: 'Final category (optional)', finalSeverity: 'Final severity (optional)',
   reviewSaved: 'Reaction reviewed.', notOwnReview: 'The person who reported the reaction cannot review it.',
   timeline: 'Transfusion record', kinds: { START: 'Started', OBSERVATION: 'Observation', REACTION: 'Reaction', REACTION_REVIEW: 'Reaction review', COMPLETE: 'Completed' } as W,
-  invalid: 'Check the highlighted entries.', cancel: 'Cancel', confirm: 'Confirm', resend: 'Not confirmed: send again (same command, no duplicate).',
+  invalid: 'Check what you entered.', cancel: 'Cancel', confirm: 'Confirm', resend: 'Not confirmed: send again (same command, no duplicate).',
   notYet: 'Not yet available in Medicuria',
   codes: {
     stale_version: 'Someone changed this unit before you. It has been reloaded: check and try again.',
@@ -117,7 +117,7 @@ export const fr: TxStrings = {
   review: 'Revoir la réaction', imputability: 'Imputabilité', finalCategory: 'Catégorie finale (facultatif)', finalSeverity: 'Gravité finale (facultatif)',
   reviewSaved: 'Réaction revue.', notOwnReview: 'La personne qui a signalé la réaction ne peut pas la revoir.',
   timeline: 'Dossier transfusionnel', kinds: { START: 'Début', OBSERVATION: 'Surveillance', REACTION: 'Réaction', REACTION_REVIEW: 'Revue de la réaction', COMPLETE: 'Terminée' },
-  invalid: 'Vérifiez les champs signalés.', cancel: 'Annuler', confirm: 'Confirmer', resend: 'Non confirmé : renvoyer (même commande, sans doublon).',
+  invalid: 'Vérifiez votre saisie.', cancel: 'Annuler', confirm: 'Confirmer', resend: 'Non confirmé : renvoyer (même commande, sans doublon).',
   notYet: 'Pas encore disponible dans Medicuria',
   codes: {
     stale_version: 'Quelqu’un a modifié cette unité avant vous. Elle a été rechargée : vérifiez et réessayez.',

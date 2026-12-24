@@ -9,7 +9,7 @@ import { recordNo } from '../shared/common';
 import type { Ctx, Figure, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
 import { join, num, showDateTime, showTime, stepKey } from '../util';
 import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
-import { asked, assess, orNone, pair, post, pressure, pressureProblem, queue, ranges, readingName, readings, readingValue, refused, T, YES_NO } from './common';
+import { arrivedAt, asked, assess, hourOrDay, orNone, pair, post, pressure, pressureProblem, queue, ranges, readingName, readings, readingValue, refused, T, YES_NO } from './common';
 import { BEFORE, caseOf, caseRows, priorityOptions, sendToDoctor, signedOnes, startTriage, statusOf, triageList, VITALS_PAGE } from './nurse';
 import { lines } from './ward';
 
@@ -27,7 +27,8 @@ type Here = Raw & { board?: Raw };
 /** Emergency arrivals from the triage queue, with what the emergency board knows of them. */
 async function here(): Promise<Here[]> {
   const [q, b, signed] = await Promise.all([queue(), orNone(board(), []), signedOnes()]), of = new Map(b.map((x) => [str(x.caseId), x]));
-  const open: Here[] = q.filter((x) => x.emergency || of.has(str(x.caseId))).map((x) => ({ ...x, board: of.get(str(x.caseId)) }));
+  // A departure somebody has confirmed is over, even while its triage case stays open.
+  const open: Here[] = q.filter((x) => (x.emergency || of.has(str(x.caseId))) && !of.get(str(x.caseId))?.outcomeConfirmedAt).map((x) => ({ ...x, board: of.get(str(x.caseId)) }));
   const seen = new Set(open.map((x) => str(x.caseId)));
   return [...open, ...b.filter((x) => !seen.has(str(x.caseId)) && !x.outcomeConfirmedAt).map((x): Here => ({ ...signed.find((s) => str(s.caseId) === str(x.caseId)), caseId: x.caseId, patientId: x.patientId, board: x }))];
 }
@@ -54,10 +55,15 @@ async function patients(ctx: Ctx): Promise<WireRow[]> {
   return list.map((x): WireRow => {
     const s = stateOf(x), b = x.board, due = str(b?.reviewDueAt);
     return { id: str(x.caseId), title: who(x.patientId).name, raw: x, tags: [s.tag], status: { label: s.label, tone: s.tone },
-      sub: join(who(x.patientId).line, str(x.arrivedAt) && `${say('arrived|arrivé à', ctx)} ${showTime(str(x.arrivedAt), ctx.lang)}`, str(b?.observationBed) && words(b?.observationBed), str(x.visitReason)),
+      sub: join(who(x.patientId).line, arrivedAt(str(x.arrivedAt), ctx), str(b?.observationBed) && words(b?.observationBed), str(x.visitReason)),
       facts: [['Record number|N° de dossier', recordNo(str(x.patientId).toLowerCase())], ['Age and sex|Âge et sexe', who(x.patientId).line], ['Arrived|Arrivée', showDateTime(str(x.arrivedAt), ctx.lang)], ['Reason for visit|Motif', str(x.visitReason)], ['Bed|Lit', words(b?.observationBed)], ['Next review|Prochaine revue', showDateTime(due, ctx.lang)]] };
   });
 }
+/** Announced by phone and not here yet: no patient, so nothing but the announcement can be opened. */
+const expected = async (ctx: Ctx): Promise<WireRow[]> => (await orNone(preAlerts(), [])).filter((x) => !x.outcome).map((x): WireRow => ({
+  id: str(x.alertId), title: str(x.what).length > 90 ? `${str(x.what).slice(0, 89)}…` : str(x.what), sub: join(str(x.from), `${say('expected|attendu', ctx)} ${hourOrDay(str(x.expectedAt), ctx)}`), raw: { expected: true }, status: { label: 'Expected|Attendu', tone: 'warn' },
+  facts: [['What is coming|Ce qui arrive', str(x.what)], ['Who called|Qui a appelé', str(x.from)], ['Expected|Attendu', showDateTime(str(x.expectedAt), ctx.lang)]],
+}));
 /** Value "patient~case". */
 const inDepartment = async (ctx: Ctx): Promise<Option[]> => (await patients(ctx)).filter((r) => !(rawOf(r) as Here).board?.outcome).map((r) => ({ value: `${str(rawOf(r).patientId)}~${r.id}`, label: join(r.title, r.sub) }));
 const picked = (v: string) => { const [patientId, caseId] = pair(v); return { patientId, caseId }; };
@@ -170,13 +176,13 @@ async function resus(ctx: Ctx): Promise<WireRow[]> {
   const list = await resuscitations(), [who, staff] = await Promise.all([people(list.map((x) => x.patientId), ctx), orNone(getStaffDirectory(), [])]);
   return list.map((x): WireRow => {
     const leader = staff.find((s) => s.userRef?.toLowerCase() === str(x.leaderStaffId).toLowerCase())?.displayName;
-    return { id: str(x.episodeId), title: who(x.patientId).name, sub: join(who(x.patientId).line, `${say('since|depuis', ctx)} ${showTime(str(x.startedAt), ctx.lang)}`, leader), raw: x,
+    return { id: str(x.episodeId), title: who(x.patientId).name, sub: join(who(x.patientId).line, `${say('since|depuis', ctx)} ${hourOrDay(str(x.startedAt), ctx)}`, leader), raw: x,
       status: x.running ? { label: 'In progress|En cours', tone: 'bad' } : { label: RESULT[str(x.result)] ?? 'Ended|Terminée', tone: 'plain' },
       facts: [['Record number|N° de dossier', recordNo(str(x.patientId).toLowerCase())], ['Started|Début', showDateTime(str(x.startedAt), ctx.lang)], ['Led by|Dirigée par', leader], ['Ended|Fin', showDateTime(str(x.endedAt), ctx.lang)], ['What was done|Ce qui a été fait', rows(x.entries).map((e) => join(showTime(str(e.at), ctx.lang), str(e.note))).join('\n')]] };
   });
 }
 const DONE: Record<string, string> = { 'Airway opened': 'AIRWAY', Oxygen: 'BREATHING', 'IV line': 'CIRCULATION', Fluids: 'CIRCULATION', CPR: 'CIRCULATION', Defibrillation: 'CIRCULATION', Medicine: 'MEDICINE_GIVEN', 'Bleeding controlled': 'CIRCULATION' };
-const DID: Bi[] = ['Airway opened|Voies aériennes libérées', 'Oxygen|Oxygène', 'IV line|Voie veineuse', 'Fluids|Remplissage', 'CPR|RCP', 'Defibrillation|Défibrillation', 'Medicine|Médicament', 'Bleeding controlled|Hémorragie contrôlée'];
+const DID: Bi[] = ['Airway opened|Voies aériennes libérées', 'Oxygen|Oxygène', 'IV line|Voie veineuse', 'Fluids|Remplissage', 'CPR|Massage cardiaque', 'Defibrillation|Défibrillation', 'Medicine|Médicament', 'Bleeding controlled|Hémorragie contrôlée'];
 const intervention: FormWire = {
   fields: [{ l: 'What was done|Ce qui a été fait', ty: 'select', req: true, o: DID }, { l: 'Detail and dose|Détail et dose', ty: 'text', req: true }, { l: 'Time|Heure', ty: 'time', req: true }],
   initial: (): Values => ({ 2: showTime(new Date().toISOString(), 'en') }),
@@ -246,7 +252,7 @@ const kindOptions = async (ctx: Ctx): Promise<Option[]> => KINDS.map((k) => ({ v
 async function declare(ctx: Ctx, key: string, level: EmergencyLevel, b: { kind: string; incident: string; location?: string; casualties?: string; reason: string }) {
   const now = await statusGet(), n = b.casualties ? num(b.casualties) : null;
   await asked(ctx, () => statusChange({ level, kind: b.kind as EmergencyKind, incident: b.incident.slice(0, 120), ...(b.location ? { location: b.location.slice(0, 120) } : {}), ...(n !== null ? { expectedCasualties: Math.round(n) } : {}), expectedVersion: now.version, reason: b.reason.slice(0, 300) }, key));
-  return sent('Declared. Everyone sees it now.|Déclaré. Tout le monde le voit maintenant.');
+  return sent('Declared. It shows on the emergency status page. Call the people you need.|Déclaré. C’est affiché sur la page État d’urgence. Appelez les personnes nécessaires.');
 }
 const longEnough = (s: string): Bi[] => ((s ?? '').trim().length < 5 ? ['Say it in a few words (5 letters or more).|Dites-le en quelques mots (5 lettres ou plus).'] : []);
 const KIND: WireField = { l: 'Kind|Type', ty: 'select', req: true, options: kindOptions };
@@ -290,7 +296,7 @@ export const EMERGENCY: ScreenMap = {
     rowActions: { 'Start triage|Commencer le triage': startTriage, 'Set priority': { ...setPriority, when: stageIn('ASSESSED', 'PRIORITIZED', 'ASSIGNED') }, 'Triage again': { ...triageAgain, when: stageIn('ASSESSED', 'PRIORITIZED', 'ASSIGNED') }, 'Vital signs and triage|Constantes et triage': VITALS_PAGE, 'Send to doctor|Envoyer au médecin': sendToDoctor },
   },
   'w-er-patients': {
-    list: { load: patients, empty: 'No patient is in the emergency department.|Aucun patient aux urgences.' },
+    list: { load: async (ctx) => { const [a, b] = await Promise.all([expected(ctx), patients(ctx)]); return [...a, ...b]; }, empty: 'No patient is in the emergency department.|Aucun patient aux urgences.' },
     actions: { 'Register arrival': registerArrival, 'Record a pre-alert': preAlert, 'Leaving the department': leaving }, rowActions: { 'Open full profile|Ouvrir le dossier': profile },
   },
   'w-er-observation': {
@@ -303,7 +309,8 @@ export const EMERGENCY: ScreenMap = {
   'w-er-mass': {
     list: { load: casualties, empty: 'No casualty is tagged for this incident.|Aucune victime étiquetée pour cet événement.' }, figures: massFigures,
     actions: { 'Declare incident alert': alertForm, 'Declare mass casualty': massForm,
-      'Print casualty list': doc(async (ctx) => { const r = await casualties(ctx); return { facts: [['Casualties|Victimes', r.length]], head: ['Tag|Étiquette', 'Category|Catégorie', 'Description'], lines: r.map((x) => [x.title, say(x.status!.label, ctx), x.sub ?? '']) }; }) },
+      'Print casualty list': doc(async (ctx) => { const r = await casualties(ctx); return { facts: [['Casualties|Victimes', r.length]], head: ['Tag|Étiquette', 'Sex|Sexe', 'Priority|Priorité', 'Place|Lieu', 'Description'],
+        lines: r.map((x) => { const c = x.raw as Awaited<ReturnType<typeof casualtyBoard>>['casualties'][number]; return [c.tag, sexText(c.sex, ctx.lang), say(x.status!.label, ctx), DISPOSITION_TEXT[ctx.lang][c.disposition], c.description ?? '']; }) }; }) },
   },
 };
 export const emergencyHome: HomeWire = () => lines([

@@ -1,6 +1,7 @@
 /** Laboratory, imaging and blood bank pages against pretend answers shaped like the services' own records. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { app, ctx, hospital, KEY } from './bench.mjs';
 
 const { SCREENS, HOME } = await app('src/drawn/wire/lab.ts');
@@ -545,4 +546,95 @@ test('an imaging patient who did not come stays on the page until booked again',
   const rows = await SCREENS['w-scanning'].list.load(rad);
   assert.equal(rows.length, 1);
   assert.match(rows[0].status.label, /^Did not come/);
+});
+
+// ---------------------------------------------------------------- pages looked at one by one, 24 December 2026
+test('home: samples to collect counts every line of its page, the ones to collect again too', async () => {
+  const o = (id) => ({ orderId: id, patientId: P1, status: 'x' });
+  hospital({ [`GET ${C}/orders/status/RECOLLECT_REQUIRED`]: { orders: [o('a')] }, [`GET ${C}/orders/status/ACCEPTED`]: { orders: [o('b')] }, [`GET ${C}/orders/status/REQUESTED`]: { orders: [o('c')] } });
+  assert.equal((await HOME.lab(lab)).find((l) => l.screen === 'collect').count, 3);
+});
+
+test('test catalogue: the sample and the section are read in French, a short code keeps its capitals', async () => {
+  hospital({ [`GET ${C}/config/TEST`]: { versions: [{ configId: 'c', status: 'ACTIVE', testCode: 'FBC', display: 'Numération', specimenTypeCode: 'BLOOD', sectionCode: 'HAEMATOLOGY', requiredAnalytes: ['HB', 'WHITE_CELLS'] }] } });
+  const [r] = await SCREENS['w-test-catalog'].list.load(ctx('lab', 'fr')), fact = (k) => r.facts.find(([l]) => l.startsWith(k))[1];
+  assert.equal(r.sub, 'Sang · Hématologie'); assert.equal(fact('Sample'), 'Sang'); assert.equal(fact('Measured'), 'HB, White cells');
+});
+
+test('overdue critical from the page: only alerts that take a call, and the outside doctor of that same alert', async () => {
+  const x = { patientId: P1, testCode: 'K', analyteCode: 'K', value: '7.1', unit: 'mmol/L', recipientId: U1 }, f = SCREENS['w-lab-results'].actions['Escalate overdue critical'];
+  hospital({ ...names, 'GET hr/hr/staff-directory': { items: [{ userRef: S1, displayName: 'Dr Inside' }] }, [`GET ${C}/critical/open`]: { notifications: [{ ...x, notificationId: X1, canRecordCall: true, outsideDoctorName: 'Dr Outside', outsideDoctorPhone: '600' }, { ...x, notificationId: 'closed', canRecordCall: false }, { ...x, notificationId: 'colleague', canRecordCall: true, callNeedsColleague: true, outsideDoctorName: 'Dr Own' }] }, [`GET ${C}/config/TEST`]: { versions: [] } });
+  const alerts = await f.fields[0].options(lab, null); assert.equal(alerts.length, 2);
+  const people = await f.fields[2].options(lab, null), doctor = people.find((o) => /Dr Outside/.test(o.label));
+  assert.ok(doctor); assert.ok(!people.some((o) => /Dr Own/.test(o.label)));
+  const v = { 0: alerts[0].value, 1: 'Reached', 2: doctor.value, 3: 'Telephone', 4: '7.1' };
+  assert.deepEqual(f.check(v, lab, null), []); assert.equal(f.check({ ...v, 0: alerts[1].value }, lab, null).length, 1);
+  const calls = hospital({ [`POST ${C}/critical/${X1}/attempts`]: {} });
+  await f.submit({ values: v, row: null, key: KEY, ctx: lab });
+  assert.equal(posts(calls)[0].body.reachedStaffId, U1);
+});
+
+test('blood unit: waiting for payment and an emergency release are said on the unit, never hidden', async () => {
+  const u = { unitId: U1, unitRef: 'B1', state: 'RESERVED', groupCode: 'O-', productCode: 'PACKED_RED_CELLS', version: 2, paymentHolds: true, paymentState: 'NOT_PAID', reservation: { patientRef: P1, emergencyRelease: false } };
+  hospital({ ...names, [`GET ${B}/units`]: [u, { ...u, unitId: 'e', paymentHolds: false, paymentState: null, reservation: { patientRef: P1, emergencyRelease: true } }] });
+  const [a, b] = await SCREENS['w-bb-units'].list.load(blood), fact = (r, k) => r.facts.find(([l]) => l.startsWith(k))[1];
+  assert.match(a.status.label, /^Waits for payment/); assert.match(fact(a, 'Payment'), /cashier/); assert.equal(fact(a, 'Emergency release'), '');
+  assert.equal(b.status.label, 'Set aside|Réservée'); assert.match(fact(b, 'Emergency release'), /not known/);
+});
+
+test('blood home: a tested unit is counted as one to approve, not as one to test', async () => {
+  (await app('src/shell/session.ts')).setStaffSession('bloodbank', 'Test', 'staff-1', 'jobbloodbankscientist2');
+  const u = { state: 'RECEIVED', groupCode: 'O+', productCode: 'PLASMA' };
+  hospital({ [`GET ${B}/units`]: [{ ...u, unitId: 'a', screeningResults: 0 }, { ...u, unitId: 'b', screeningResults: 4 }, { ...u, unitId: 'c', screeningResults: 4 }] });
+  assert.deepEqual((await HOME.bloodbank(blood)).map((l) => [l.label.split('|')[0], l.count]), [['Units to test', 1], ['Units to approve', 2]]);
+});
+
+test('sent out tests and equipment, as seen on the pictures: a finished send-out is no longer due; working equipment fills its tab', async () => {
+  const o = { patientId: P1, testText: 'CRP', outsideLabName: 'Lab X', resultDueOn: '2026-12-30' };
+  hospital({ ...names, [`GET ${C}/sendouts`]: { sendouts: [{ ...o, sendoutId: 'a', status: 'REVIEWED' }, { ...o, sendoutId: 'b', status: 'SENT' }] }, 'GET operations/operations/M23/items': [{ id: X1, recordType: 'ASSET', status: 'ACTIVE', fields: {} }, { id: U1, recordType: 'ASSET', status: 'MAINTENANCE', fields: {} }] });
+  const [a, b] = await SCREENS['w-sendouts'].list.load(lab);
+  assert.equal(a.sub, 'CRP · Lab X'); assert.match(b.sub, /due 30\/12\/2026/); assert.equal(a.facts.find(([l]) => l.startsWith('Result due'))[1], '30/12/2026');
+  const [on, off] = await SCREENS['biomedical:w-equipment'].list.load(ctx('biomedical', 'en'));
+  assert.deepEqual(on.tags, ['Working']); assert.deepEqual(off.tags ?? [], []);
+});
+
+test('blood unit number read back: one check for the drawn page and the older one, and it never passes an empty or different number', async () => {
+  const { readBackProblem } = await app('src/drawn/wire/lab/blood.ts'), issue = SCREENS['w-grouping-and-crossmatch'].rowActions['Issue the unit|Délivrer la poche'], unit = row({ unitRef: 'BAG-1', version: 1 }, U1);
+  for (const good of ['BAG-1', ' bag-1 ', 'BAG 1']) { assert.equal(readBackProblem(good, 'BAG-1'), null, good); assert.deepEqual(issue.check({ 0: good, 1: S1, 2: 'BOX-1' }, blood, unit), []); }
+  for (const wrong of ['', '  ', 'BAG-2', 'BAG-11', 'BAG', undefined]) { const p = readBackProblem(wrong, 'BAG-1'); assert.match(p, /not the number of this unit.*\|.*poche/, String(wrong)); assert.deepEqual(issue.check({ 0: wrong, 1: S1, 2: 'BOX-1' }, blood, unit), [p]); }
+  for (const none of ['', undefined, null]) assert.ok(readBackProblem('', none), 'a unit without a number is never confirmed by an empty field');
+  // The older page asks for the number and stops before the unit is sent.
+  const page = readFileSync(new URL('../app/(staff)/blood-bank-unit.tsx', import.meta.url), 'utf8'), step = page.slice(page.indexOf('const issue = async'), page.indexOf('const ret = async'));
+  assert.ok(step.indexOf('readBackProblem(readBack, u.unitRef)') > 0 && step.indexOf('readBackProblem(') < step.indexOf("action: 'ISSUE'"));
+});
+
+test('blood home: results to check and units to approve only for somebody who may do it; reactions for everybody; a refusal is still said', async () => {
+  const { setStaffSession } = await app('src/shell/session.ts');
+  const u = { state: 'RECEIVED', groupCode: 'O+', productCode: 'PLASMA', unitId: 'a', screeningResults: 4 };
+  const answers = { [`GET ${B}/units`]: [u], [`GET ${B}/requests`]: [], [`GET ${B}/open-reactions`]: [{ unitId: 'r' }], [`GET ${B}/lab-results`]: [{ status: 'RECORDED' }] };
+  const linesFor = async (job) => { setStaffSession('bloodbank', 'Test', 'staff-1', job); const calls = hospital(answers), lines = (await HOME.bloodbank(blood)).map((l) => l.label.split('|')[0]); return [lines, calls.some((c) => c.path.endsWith('/lab-results'))]; };
+  assert.deepEqual(await linesFor('jobbloodbankscientist'), [['Reactions to review'], false]);
+  assert.deepEqual(await linesFor('jobbloodbankscientist2'), [['Reactions to review', 'Units to approve', 'Results to check'], true]);
+  setStaffSession('bloodbank', 'Test', 'staff-1', 'jobbloodbankscientist');
+  hospital({ [`GET ${B}/units`]: [403, {}], [`GET ${B}/requests`]: [403, {}], [`GET ${B}/open-reactions`]: [403, {}] });
+  await assert.rejects(() => HOME.bloodbank(blood), (e) => e.status === 403);
+});
+
+test('second check of a group or crossmatch: what is read must be what was recorded, on the drawn page and on the older one', async () => {
+  const { checkedReadBack } = await app('src/drawn/wire/lab/blood.ts');
+  assert.equal(checkedReadBack('GROUPING', 'o +', 'O+'), null); assert.equal(checkedReadBack('CROSSMATCH', 'bag-1', 'BAG-1'), null);
+  for (const [kind, read, want] of [['GROUPING', 'A+', 'O+'], ['GROUPING', '', 'O+'], ['GROUPING', '', ''], ['CROSSMATCH', 'BAG-2', 'BAG-1'], ['CROSSMATCH', '', 'BAG-1'], ['CROSSMATCH', '', null]]) assert.match(checkedReadBack(kind, read, want), /not what was recorded.*\|/);
+  const page = readFileSync(new URL('../app/(staff)/blood-bank-lab.tsx', import.meta.url), 'utf8'), step = page.slice(page.indexOf('const verify = async'), page.indexOf('const reject = '));
+  assert.ok(step.indexOf('checkedReadBack(') > 0 && step.indexOf('checkedReadBack(') < step.indexOf("decision: 'VERIFY'"));
+});
+test('an urgent or emergency blood request stays marked until the blood is handed over; a routine one never is', async () => {
+  const load = async (urgency, status) => {
+    hospital({ ...names, [`GET ${B}/requests`]: [{ requestId: O1, patientRef: P1, product: 'PACKED_RED_CELLS', units: 1, urgency, status }] });
+    return (await SCREENS['w-bb-requests'].list.load(blood))[0].urgent;
+  };
+  for (const u of ['URGENT', 'EMERGENCY']) {
+    for (const st of ['REQUESTED', 'ACKNOWLEDGED', 'CROSSMATCHED', 'RESERVED']) assert.equal(await load(u, st), true, `${u} ${st}`);
+    assert.equal(await load(u, 'ISSUED'), false);
+  }
+  assert.equal(await load('ROUTINE', 'ACKNOWLEDGED'), false);
 });
