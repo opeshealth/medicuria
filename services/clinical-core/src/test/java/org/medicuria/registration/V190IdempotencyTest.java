@@ -1,5 +1,9 @@
 package org.medicuria.registration;
 import java.util.UUID;
+/**
+ * A repeated review command is a replay; the same command with other content is a conflict. Plain program with a main
+ * method; run it with -ea. Needs no database.
+ */
 public final class V190IdempotencyTest {
  public static void main(String[] a){UUID tenant=UUID.randomUUID(),facility=UUID.randomUUID(),command=UUID.randomUUID(),candidate=UUID.randomUUID();String hash="a".repeat(64);
   var k=new ReviewIdempotencyFence.Key(tenant,facility,command,candidate,1,hash);

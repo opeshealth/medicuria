@@ -54,6 +54,7 @@ public class ActivityStore{
   Instant t=at.truncatedTo(ChronoUnit.MICROS);
   return Base64.getUrlEncoder().withoutPadding().encodeToString((t+"|"+id).getBytes(StandardCharsets.UTF_8));
  }
+ /** Reads the position to go on from, as given by the page before. Anything unreadable is refused. */
  private static Cursor parse(String cursor){
   if(cursor==null||cursor.isBlank())return null;
   try{
@@ -66,6 +67,10 @@ public class ActivityStore{
  private static void mayRead(Actor actor){
   if(!actor.permissions().contains(ALL)&&!actor.permissions().contains(DEPARTMENT))throw new Problem("permission_denied");
  }
+ /**
+  * What this person may see: everyone's activity with the "all" right, otherwise only the departments they head. The list of heads comes from the latest
+  * staff report.
+  */
  private View view(Actor actor,Query q){
   var snapshots=jdbc.queryForList("SELECT id,confirmed_at>clock_timestamp()-make_interval(hours=>?) AS current FROM medicuria_audit.department_snapshots "+
    "WHERE cell_id=? AND facility_id=? ORDER BY received_at DESC,id DESC LIMIT 1",maxAgeHours,actor.cell(),actor.facility());
@@ -88,6 +93,10 @@ public class ActivityStore{
   "e.source_event_id","");
  private static final Place OWN=new Place("medicuria_audit.audit_actions","created_at","event_id","actor_id","(upper(e.aggregate_type)||'_'||e.action)","'SUCCESS'","NULL::uuid",
   "'"+OWN_SOURCE+"'","e.event_id"," AND e.action<>'INGEST'");
+ /**
+  * Builds the query for one of the two sources (events of all modules, and the audit service's own). With departments, a record counts only for the time
+  * its author belonged to that department.
+  */
  private String part(Place p,Actor actor,View v,Query q,Cursor after,int rows,List<Object> args){
   String at="e."+p.at(),id="e."+p.id(),by="e."+p.actor();
   StringBuilder w=new StringBuilder(" WHERE e.cell_id=? AND e.facility_id=?").append(p.only());
@@ -118,6 +127,7 @@ public class ActivityStore{
    "AND department_code=ANY(string_to_array(?,','))) d CROSS JOIN LATERAL (SELECT "+columns+" FROM "+p.table()+" e"+w+" AND "+by+"=d.staff_ref AND (d.valid_from IS NULL OR "+at+">=d.valid_from) "+
    "AND (d.valid_to IS NULL OR "+at+"<d.valid_to)"+order+") x ORDER BY x.at DESC,x.event_id DESC LIMIT "+rows+")";
  }
+ /** Reads both sources as one list, newest first. The audit service's own records name no patient, so they are left out when a patient is searched. */
  private List<Map<String,Object>> rows(Actor actor,View v,Query q,Cursor after,int rows){
   if(v.codes()!=null&&(v.codes().isEmpty()||v.snapshot()==null))return List.of();
   List<Object> args=new ArrayList<>();List<String> parts=new ArrayList<>();
@@ -266,6 +276,10 @@ public class ActivityStore{
    return Map.of("changed",true);
   });
  }
+ /**
+  * Takes the relay's report on each source: last event, how many wait, blocked or not. Needs the ingest right. Shown on the activity screen, so a silent
+  * source is seen.
+  */
  public Map<String,Object> sources(Actor actor,UUID key,SourceReport report){
   actor.require(INGEST);
   if(key==null)throw new Problem("idempotency_key_required");

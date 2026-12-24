@@ -60,6 +60,7 @@ public class FacilitySettings {
  }
  static long ackMinutes(Map<String,Object> c,String severity){return number(c,"ack_minutes_"+severity.toLowerCase(Locale.ROOT));}
  public Map<String,Object> view(Actor a){a.require(Perm.HEALTH_READ);return db.scoped(a,()->viewOf(a));}
+ /** Every setting with its value, default and version. */
  private Map<String,Object> viewOf(Actor a){
   Map<String,Map<String,Object>> rows=new HashMap<>();
   for(var r:db.rows("SELECT setting_key,value::text AS value,version FROM medicuria_reliability.facility_settings"))rows.put((String)r.get("settingKey"),r);
@@ -70,6 +71,10 @@ public class FacilitySettings {
   }
   return m("settings",out,"canEdit",a.has(Perm.POLICY_MANAGE));
  }
+ /**
+  * Saves one setting, with a reason. Needs the policy right. A warning limit may never be above its critical limit, and a screen that shows an older
+  * version is refused.
+  */
  public Reply change(Actor a,UUID cmd,String key,Change c){
   a.require(Perm.POLICY_MANAGE);
   SettingSpec s=spec(key);

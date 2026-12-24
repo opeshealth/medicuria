@@ -13,6 +13,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.medicuria.referrals.ReferralApplication.*;
 import static org.medicuria.referrals.ReferralStore.*;
 
+/**
+ * Referrals against a real database: evidence, consent, the right recipient, late answers and hospital isolation. Needs
+ * a PostgreSQL 18 admin login in the MEDICURIA_M16_TEST_* variables and MEDICURIA_M16_PG_TEST=1; skipped without them.
+ */
 class ReferralPgIntegrationTest{
  private static final UUID CELL=UUID.fromString("16000000-0000-4000-8000-000000000001");
  private static final UUID FAC=UUID.fromString("16000000-0000-4000-8000-000000000002");

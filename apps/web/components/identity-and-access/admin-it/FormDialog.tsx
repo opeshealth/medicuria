@@ -1,4 +1,6 @@
 "use client";
+/** Form dialog of the drawn administration registers (15-administration-it.html), opened by Register.tsx. A form with no service behind it can be read
+ * but not sent, and says why. */
 import {useId,useState,type FormEvent} from "react";
 import {Btn,Dialog,Field,Ico,type FormValues} from "./ui";
 import css from "./admin-it.module.css";

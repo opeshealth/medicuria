@@ -27,6 +27,7 @@ export function safeSegments(parts:unknown):parts is string[]{
 // Consent follow-ups (M32): list/raise, read/propose the due-hours setting, and close one by hand.
 const followupClose=new RegExp("^consent-followups/"+id+"/close$");
 const breachRead=new RegExp("^cases/"+id+"/breach$");
+/** Whether a browser may call this privacy route with this method. A route that is not listed is refused. */
 export function isAllowed(method:"GET"|"POST",path:string){
  if(method==="GET"&&breachRead.test(path))return true;
  if(path==="consent-followups"||path==="consent-followups/settings")return true;
@@ -43,6 +44,7 @@ export function isAllowed(method:"GET"|"POST",path:string){
  if(parts.length!==3||!UUID.test(parts[1]))return false;
  return (transitions[parts[0]]||[]).includes(parts[2]);
 }
+/** The question a browser may send with a privacy route, or null to refuse it. Each route has its own list of fields. */
 export function safeQuery(path:string,search:URLSearchParams):URLSearchParams|null{
  const copy=new URLSearchParams();
  const keys=[...search.keys()];

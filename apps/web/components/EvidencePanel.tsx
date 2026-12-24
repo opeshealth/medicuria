@@ -52,6 +52,10 @@ const TEXT={
 const REF=/^[A-Za-z0-9_.:\/-]{1,160}$/;
 const iso=(value:string)=>{const d=new Date(facilityInputToIso(value));return Number.isNaN(d.getTime())?null:d.toISOString();};
 
+/**
+ * The evidence requests of one record, with the form to ask for one and the decision of a second person. The maker of the request cannot decide it;
+ * the service refuses that.
+ */
 export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:Call;moduleId:string;itemId:string;status:string;version:number;steps:Step[]}){
  const {lang,t}=useT();
  const L=TEXT[lang];

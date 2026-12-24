@@ -23,6 +23,10 @@ public final class BillingAdmission {
  private final TransactionTemplate tx;
  public BillingAdmission(JdbcTemplate jdbc,PlatformTransactionManager manager){this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);}
 
+ /**
+  * What the token claims: person, cell, facility and the rights this path owns. A token without an expiry, expired, or valid for more than
+  * 15 minutes is refused. Not yet an admission: {@link #requireAuthoritativeGrant} compares it with the current grant.
+  */
  static OperationWorkflow.Actor candidate(Jwt jwt){
   if(jwt==null)throw new WorkflowViolation("identity_denied");
   try{
@@ -37,6 +41,10 @@ public final class BillingAdmission {
   }catch(IllegalArgumentException|NullPointerException e){throw new WorkflowViolation("identity_denied");}
  }
 
+ /**
+  * Admits the caller or refuses. The stored grant must be active, inside its shift and validity, of the same revision as the token, and must
+  * still hold every right the token carries: a right taken away stops working at once, not when the token ends.
+  */
  public OperationWorkflow.Actor requireAuthoritativeGrant(Jwt jwt){
   OperationWorkflow.Actor candidate=candidate(jwt);
   Number revision=jwt.getClaim("medicuria_grant_revision");

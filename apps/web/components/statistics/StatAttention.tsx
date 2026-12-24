@@ -49,6 +49,7 @@ function AreaIndicator({id,states,area,indicator,onArea,onIndicator}:{id:string;
  </>;
 }
 
+/** Wrong figures reported to the service that owns them, until they are solved or withdrawn. */
 function Corrections({states,rows,list}:{states:AreaState[];rows:FlatRow[];list:ReturnType<typeof useLoad<{items:Correction[];total:number}>>}){
  const {t,lang,who}=useStat();
  const {ask,dialog}=useConfirmDialog(lang);
@@ -143,6 +144,7 @@ function NotSubmitted({items,range,onEnter}:{items:Outstanding[];range:{from:str
  </>;
 }
 
+/** Figures taken from paper registers. Each names its register and counts only once it is approved. */
 function PaperRegisters({states,rows,list,range,prefill,onChanged}:{states:AreaState[];rows:FlatRow[];list:ReturnType<typeof useLoad<{items:ManualEntry[];total:number}>>;range:{from:string;to:string};
  prefill:Prefill|null;onChanged:()=>void}){
  const {t,lang,who}=useStat();
@@ -245,6 +247,7 @@ function PaperRegisters({states,rows,list,range,prefill,onChanged}:{states:AreaS
  </>;
 }
 
+/** What needs attention: checks, corrections and paper registers. */
 function Body(){
  const {t,lang,today,zone,facility}=useStat();
  const [tab,setTab]=useState<Tab>("checks");

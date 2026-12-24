@@ -2,6 +2,10 @@ package org.medicuria.audit;
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
+/**
+ * The file journal of patient reads: a changed file no longer verifies and accepts no further entry. Writes to a
+ * temporary folder. Plain program with a main method; needs no database.
+ */
 public final class BoundedAuditJournalTest {
  static int n=0;static void ok(boolean v){if(!v)throw new AssertionError("audit test "+n);n++;}
  public static void main(String[] args)throws Exception{

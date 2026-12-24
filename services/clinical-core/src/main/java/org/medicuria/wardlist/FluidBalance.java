@@ -32,6 +32,10 @@ public final class FluidBalance {
  public record Outcome(boolean replayed,UUID entryId){}
 
  public static void checkRead(TrustedAccessContext a){if(!a.capabilities().contains(READ)&&!a.capabilities().contains(RECORD))throw new Refused("permission_denied");}
+ /**
+  * Refuses an entry before any SQL: permission, text, volume and times. A time may be at most five minutes ahead of the server.
+  * Start and end times belong to fluid given (IN) only.
+  */
  public static void checkRecord(TrustedAccessContext a,Entry e,Instant now){
   if(!a.capabilities().contains(RECORD))throw new Refused("permission_denied");
   if(e.command()==null||e.measuredAt()==null||e.description()==null)throw new Refused("invalid_entry");

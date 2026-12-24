@@ -5,7 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-/** P07-B0151: Single-use incident redrive reservation guarded by holder and generation. Pure fail-closed policy only; caller supplies trusted context and transactional state. */
+/**
+ * Single-use incident redrive reservation guarded by holder and generation. A pure check for reading events from a message broker: it throws when
+ * anything is missing or wrong, and the caller supplies trusted facts and the transaction. No broker is connected: only the unit test of this class
+ * calls it.
+ */
 public final class InboxRedriveReservationCAS {
  private InboxRedriveReservationCAS(){}
  private static void require(boolean condition){if(!condition)throw new SecurityException("clinical event unavailable");}

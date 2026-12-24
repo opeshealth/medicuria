@@ -6,6 +6,10 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Appointments from the scheduling service become history rows; an incomplete answer or configuration is refused. Needs
+ * no database.
+ */
 class SchedulingAppointmentHistoryTest {
  @Test void mapsSchedulingItemsToHistoryRows(){
   var rows=SchedulingAppointmentHistory.parse(("{\"patientRef\":\"x\",\"items\":[{\"appointmentId\":\"a1\",\"status\":\"FULFILLED\",\"version\":3,"+

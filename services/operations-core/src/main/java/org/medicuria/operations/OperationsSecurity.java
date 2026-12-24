@@ -19,6 +19,10 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 @Configuration(proxyBeanMethods=false)
 @EnableWebSecurity
 public class OperationsSecurity {
+ /**
+  * Every address needs a valid token except the ones listed here. Provider callbacks prove themselves with a signature over the body, and the
+  * public addresses give no patient data.
+  */
  @Bean
  SecurityFilterChain operationsChain(HttpSecurity http)throws Exception{
   http.csrf(AbstractHttpConfigurer::disable)
@@ -35,6 +39,7 @@ public class OperationsSecurity {
       .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
   return http.build();
  }
+ /** Reads tokens of the configured issuer only, and only those made for this service. The service does not start without a valid https issuer. */
  @Bean
  JwtDecoder operationsJwtDecoder(@Value("${medicuria.ops.issuer}")String issuer,
                                  @Value("${medicuria.ops.audience}")String audience){

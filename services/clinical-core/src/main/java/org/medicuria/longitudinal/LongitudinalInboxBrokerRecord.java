@@ -20,6 +20,7 @@ public final class LongitudinalInboxBrokerRecord {
     byte[] body=LongitudinalInboxWire.encode(event);
     return new Record(topic,partitionKey(event),Map.of("schema","medicuria.inbox.v1", "event-sha256",digest(body)),body);
   }
+  /** Refuses a message whose topic, headers, content hash or partition do not fit together. */
   public static Envelope verify(Record record){
     if(!"medicuria.clinical.events.v1".equals(record.topic())||record.headers().size()!=2||
       !"medicuria.inbox.v1".equals(record.headers().get("schema"))||

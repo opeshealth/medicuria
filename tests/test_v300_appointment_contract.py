@@ -1,3 +1,5 @@
+# The first appointment contract is marked as switched off, needs sign-in and a revision number, and allows no unknown fields.
+# Needs no database, browser or running service.
 from pathlib import Path
 p=Path(__file__).resolve().parents[1]/'contracts/openapi/medicuria-appointments-quarantine.yaml'
 s=p.read_text()

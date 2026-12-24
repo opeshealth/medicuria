@@ -1,3 +1,5 @@
+// Proves that a package with Windows line endings in a script is refused and binary files are left alone. Needs only the Go tools.
+
 package sedm
 
 import (

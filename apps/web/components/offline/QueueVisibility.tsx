@@ -1,4 +1,5 @@
 "use client";
+/** The offline queue of this device: what waits, what failed, what clashes. Nothing is thrown away without a confirmation. */
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {GitCompare,RotateCcw,Trash2} from "lucide-react";

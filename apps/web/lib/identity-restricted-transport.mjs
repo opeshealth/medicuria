@@ -35,6 +35,7 @@ function exactHeaders(options){
     headers.get("accept")!=="application/json")deny();
  return headers;
 }
+/** Gives a fetch that reaches only the configured identity addresses, each with its own request form and credential. All else throws. */
 export function createRestrictedIdentityTransport(config,{fetcher=fetch}={}){
  if(!config?.oidc||!config?.token||!config?.introspection||
     !config?.workforce||typeof fetcher!=="function")deny();

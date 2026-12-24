@@ -1,6 +1,9 @@
 package org.medicuria.security;
 import java.time.Instant;
-/** P03-B0013. No silent refresh or expiry grace for protected operations. */
+/**
+ * P03-B0013. No silent refresh or expiry grace for protected operations.
+ * Reference code: nothing in the running service calls it. Sign-in runs through TrustedSessionAdmission.
+ */
 public final class SessionLifetimeFence {
  private SessionLifetimeFence(){}
  public static boolean active(Instant now,Instant issuedAt,Instant expiresAt,Instant revocationCheckedAt,long maxRevocationLagSeconds){

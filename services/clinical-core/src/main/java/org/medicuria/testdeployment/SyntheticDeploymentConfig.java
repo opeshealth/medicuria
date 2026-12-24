@@ -69,6 +69,7 @@ public final class SyntheticDeploymentConfig {
  }
  public static void requireSyntheticIssuer(SyntheticDeploymentConfig cfg){requireSyntheticIssuer(cfg.issuer,cfg.webHost);}
 
+ /** Reads and checks the whole configuration once, at start. The first missing or doubtful value stops the start with its code. */
  public static SyntheticDeploymentConfig fromEnvironment(Map<String,String> env){
   requireTestSwitches(env);
   String issuer=need(env,"MEDICURIA_TEST_ISSUER","issuer_missing");String webHost=get(env,"MEDICURIA_SYNTHETIC_WEB_HOST");

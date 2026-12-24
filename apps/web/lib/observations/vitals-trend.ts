@@ -15,6 +15,7 @@ export type Trend =
 
 const NUMBER = /^-?(0|[1-9][0-9]{0,14})(\.[0-9]{1,12})?$/;
 
+/** Builds the points of a trend from verified numbers only and counts what is left out. Values in different units give no trend. */
 export function buildTrend(rows: readonly TrendRow[]): Trend {
   const points: TrendPoint[] = [];
   const units = new Set<string>();

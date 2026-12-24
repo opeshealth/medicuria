@@ -33,6 +33,7 @@ function useSend(done:()=>void){
  return {send,busy,err,setErr};
 }
 
+/** The pharmacy asks for a medicine, also one that is not yet in the list. */
 function RequestForm({done}:{done:()=>void}){
  const {lang,say}=useSay();const med=useMedicineNames(lang);const {send,busy,err,setErr}=useSend(done);
  const [name,setName]=useState(""),[quantity,setQuantity]=useState("");
@@ -49,6 +50,7 @@ function RequestForm({done}:{done:()=>void}){
   <Note icon={Info}>{say("The stores approve and deliver. The pharmacy records the delivery under Inventory.","Le magasin approuve et livre. La pharmacie enregistre la livraison dans l’inventaire.")}</Note>
   <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={submit}>{say("Send to stores","Envoyer au magasin")}</Ok></>;
 }
+/** The pharmacy confirms how much arrived. */
 function ReceiveForm({r,done}:{r:MedicineRequest;done:()=>void}){
  const {say}=useSay();const {send,busy,err,setErr}=useSend(done);
  const [quantity,setQuantity]=useState(String(r.quantity)),[note,setNote]=useState("");
@@ -65,6 +67,7 @@ function ReceiveForm({r,done}:{r:MedicineRequest;done:()=>void}){
   <Ok err={err} icon={PackageCheck} off={busy&&say("Working…","En cours…")} onClick={submit}>{say("Confirm receipt","Confirmer la réception")}</Ok></>;
 }
 
+/** The pharmacy's own requests, and whether what was received is already in its stock. */
 export function PharmacyMedicineRequests(){
  const {lang,say}=useSay();const {toast}=useIo();const {date}=useClock();const drawer=useDrawer();const moves=useRead<Move[]>("movements");
  const [rows,setRows]=useState<MedicineRequest[]|null>(null),[fail,setFail]=useState("");

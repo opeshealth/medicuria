@@ -1,11 +1,15 @@
 package org.medicuria.security;
 import java.util.UUID;
-/** Allowlisted client-safe API failure mapping; never copy raw exception or PHI. */
+/**
+ * Allowlisted client-safe API failure mapping; never copy raw exception or PHI.
+ * Reference code: nothing in the running service calls it. Sign-in runs through TrustedSessionAdmission.
+ */
 public record SafeApiProblem(int httpStatus, String code, String title, UUID correlationId) {
  public enum Failure { NOT_DISCLOSED, STALE_VERSION, BUSINESS_CONFLICT, INVALID_SEMANTICS, UNAVAILABLE, RATE_LIMIT }
  public SafeApiProblem {
   if (correlationId==null || httpStatus<400 || httpStatus>599 || code==null || title==null)throw new IllegalArgumentException("Invalid problem");
  }
+ /** The one client answer for each kind of failure. "Not allowed" and "not there" are both 404 on purpose. */
  public static SafeApiProblem of(Failure failure, UUID correlationId) {
   if(failure==null || correlationId==null)throw new IllegalArgumentException("Invalid failure");
   return switch(failure) {

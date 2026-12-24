@@ -3,6 +3,10 @@ import org.medicuria.security.*;
 import java.time.*;
 import java.util.*;
 import java.util.function.*;
+/**
+ * The triage steps and lists, one scenario each: arrival, queue, call, assessment, priority and handover. An argument
+ * runs a single scenario. Plain program with a main method; run it with -ea. Needs no database.
+ */
 public final class TriageWorkflowBatchesTest {
  static final UUID T=UUID.fromString("00000000-0000-0000-0000-000000000001"),F=UUID.fromString("00000000-0000-0000-0000-000000000002"),
   P=UUID.fromString("00000000-0000-0000-0000-000000000003"), A=UUID.fromString("00000000-0000-0000-0000-000000000004"),

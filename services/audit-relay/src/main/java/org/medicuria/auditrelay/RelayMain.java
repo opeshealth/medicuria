@@ -23,6 +23,7 @@ public final class RelayMain {
   try{return Files.readString(Path.of(need(n,f)),StandardCharsets.UTF_8).strip();}
   catch(java.io.IOException e){throw new IllegalStateException("relay_secret_unreadable_"+f);}
  }
+ /** Opens a small pool of connections to one database, on the server this installation declares for it. */
  private static Relay.Connections db(String url,String user,String password){
   CellPlacements placements=CellPlacements.from(System::getenv);
   // Without a login timeout a connection attempt made while the database leader changes can wait for ever.
@@ -55,6 +56,10 @@ public final class RelayMain {
   try{System.exit(execute(args));}
   catch(IllegalStateException e){System.err.println("{\"level\":\"ERROR\",\"event\":\"audit_relay\",\"code\":\""+e.getMessage()+"\"}");System.exit(78);}
  }
+ /**
+  * Runs one mode of the relay: print the rights a source needs, one pass, endless running, or a health status (exit code 2 when not healthy). An
+  * incomplete configuration stops the start-up.
+  */
  static int execute(String[] args)throws Exception{
   String mode=args.length==0?"":args[0];
   String registry=System.getenv("MEDICURIA_AUDIT_RELAY_SOURCES");

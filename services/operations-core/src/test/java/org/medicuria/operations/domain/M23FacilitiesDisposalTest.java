@@ -4,6 +4,10 @@ import org.junit.jupiter.api.Test;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Retiring an asset needs evidence, a method and a second person; also the steps of a facility request. Needs no
+ * database.
+ */
 final class M23FacilitiesDisposalTest {
  private static final UUID A=UUID.fromString("11111111-1111-4111-8111-111111111111");
  private static final UUID B=UUID.fromString("22222222-2222-4222-8222-222222222222");

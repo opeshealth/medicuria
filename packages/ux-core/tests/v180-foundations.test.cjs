@@ -1,3 +1,7 @@
+/**
+ * Menus without patient numbers, a fresh check when the app returns, and notifications without patient data.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const test=require('node:test');const assert=require('node:assert/strict');
 const {safeStaffRouteIntent,safeStaffReturnPath,ForegroundReauthorization,privacyNotification,lockedRegistrationJourney,lockedNavigationAccessibility}=require('../dist');
 test('P02-B0048 staff navigation allows only static roots and never patient identifiers',()=>{

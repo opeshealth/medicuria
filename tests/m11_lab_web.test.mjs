@@ -1,3 +1,8 @@
+/**
+ * The laboratory routes and screens: module switch first, exactly the documented addresses, both languages, and no clinical value built
+ * into the page.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -111,6 +111,7 @@ export function deriveProgress(events:Event[]){
   lastAssessed:last("ASSESSMENT_ATTEST")?.occurredAt??null,lastReassessed:completed?.occurredAt??null,
   handover:{requested:hReq?.occurredAt??null,accepted:hAcc?.occurredAt??null,acknowledged:hAck?.occurredAt??null,finalized:hFin?.occurredAt??null}};
 }
+/** Steps on one triage case: notes, reassessment and handover to the next nurse. Every command carries the revision that was read. */
 export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const [patient,setPatient]=useState(""),[kase,setKase]=useState("");

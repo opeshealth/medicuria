@@ -33,6 +33,7 @@ import org.medicuria.security.TrustedAccessContext;
   Instant midnight=LocalDate.ofInstant(now,zone).plusDays(1).atStartOfDay(zone).toInstant();
   return Math.max(1,Math.min(1440,Duration.between(now,midnight).toMinutes()));
  }
+ /** Reads who is on duty until midnight, hospital time. Any failure is empty, so the list is then not filtered. */
  static PointDutyRoster over(ServiceReader m24,Function<TrustedAccessContext,ZoneId> zone,Clock clock){
   return actor->{
    try{

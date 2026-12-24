@@ -14,9 +14,12 @@ export function triageAllergyStep(answer,known,commandId,child=false){
  return present?"nothing":"todo";
 }
 
-/** Saves the answer. "todo" when it is not on the record afterwards, whatever the reason: the card then asks for it. */
+/** Saves the answer. After a lost or 5xx reply the same command is sent once more, so an answer that was saved is not asked for again. "todo" when it is not on the record afterwards, whatever the reason: the card then asks for it. */
 export async function saveTriageAllergy({patientId,answer,known,commandId,child,call}){
  const step=triageAllergyStep(answer,known,commandId,child);
  if(typeof step==="string")return step;
- try{const r=await call("POST",step.verb+"/"+patientId.toLowerCase(),{body:step.body});return r.ok?"saved":"todo";}catch{return "todo";}
+ for(let i=0;i<2;i++){
+  try{const r=await call("POST",step.verb+"/"+patientId.toLowerCase(),{body:step.body});if(r.ok)return "saved";if(r.status>0&&r.status<500)return "todo";}catch{/* no reply: once more */}
+ }
+ return "todo";
 }

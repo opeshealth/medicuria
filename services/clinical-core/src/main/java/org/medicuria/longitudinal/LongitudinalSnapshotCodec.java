@@ -7,7 +7,10 @@ import java.nio.charset.*;
 import java.time.Instant;
 import java.util.*;
 
-/** Lossless, deterministic, bounded binary clinical aggregate snapshot. Never Java native serialization. */
+/**
+ * Turns a visit into bytes and back, always the same bytes for the same visit. {@link LongitudinalJdbcPersistence} encrypts the result. The order of the
+ * fields is the stored format: encode and decode change together, and a new field needs a new version that still reads the older ones.
+ */
 public final class LongitudinalSnapshotCodec {
  private LongitudinalSnapshotCodec() {}
  private static final int MAGIC=0x53594e4c, VERSION=2, MAX_BYTES=4_194_304, MAX_COLLECTION=20_000;
@@ -25,6 +28,7 @@ public final class LongitudinalSnapshotCodec {
  private static <E extends Enum<E>> E enumValue(DataInputStream d,Class<E> type)throws IOException {try{return Enum.valueOf(type,Objects.requireNonNull(string(d)));}catch(RuntimeException e){throw new IOException("invalid status",e);}}
  private static void event(DataOutputStream d,Event e)throws IOException {d.writeLong(e.revision());string(d,e.action());id(d,e.actor());id(d,e.commandId());time(d,e.at());string(d,e.previousHash());string(d,e.stateDigest());string(d,e.hash());}
  private static Event event(DataInputStream d)throws IOException {return new Event(d.readLong(),string(d),id(d),id(d),time(d),string(d),string(d),string(d));}
+ /** Refuses a visit whose chain of events is not intact, so a damaged state is never stored. */
  public static byte[] encode(State s){
   if(s==null||!auditValid(s))throw new SecurityException("clinical aggregate integrity unavailable");
   try(var bytes=new ByteArrayOutputStream();var d=new DataOutputStream(bytes)){
@@ -58,6 +62,7 @@ public final class LongitudinalSnapshotCodec {
    d.flush();byte[] encoded=bytes.toByteArray();if(encoded.length>MAX_BYTES)throw new IOException("snapshot limit");return encoded;
   }catch(IOException e){throw new IllegalArgumentException("snapshot encoding unavailable",e);}
  }
+ /** Every double entry, leftover byte or broken chain refuses the whole picture; nothing is repaired. */
  public static State decode(byte[] bytes){
   if(bytes==null||bytes.length<8||bytes.length>MAX_BYTES)throw new SecurityException("clinical snapshot unavailable");
   try(var d=new DataInputStream(new ByteArrayInputStream(bytes))){

@@ -230,10 +230,12 @@ public final class Issuer {
   /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint.
    * medicuria_persona (and medicuria_role, the chosen demo card) let the web pick the role menu; they grant nothing. Only this token carries them:
    * service tokens keep each service's exact claim contract. A renewed token keeps the sign-in's own sid and auth_time and never runs past end. */
-  private static String session(Persona p, String client, String role, String sid, long signedIn, long end, String how) throws Exception {
+  private static String session(Persona p, String client, String role, String sid, long signedIn, long end, String how) throws Exception { return session(p, client, role, sid, signedIn, end, how, null); }
+  /** openedBy: the reviewer who opened this job account on a phone; the session is then good only while that person's own account is (sessionRefused). */
+  private static String session(Persona p, String client, String role, String sid, long signedIn, long end, String how, String openedBy) throws Exception {
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(client) + ",\"sub\":" + q(p.sub) + ",\"name\":" + q(p.label)
-        + ",\"medicuria_persona\":" + q(p.key) + (role == null ? "" : ",\"medicuria_role\":" + q(role)) + (how == null ? "" : ",\"medicuria_sign_in\":" + q(how)) + ",\"jti\":" + q(jti()) + ",\"sid\":" + q(sid)
+        + ",\"medicuria_persona\":" + q(p.key) + (role == null ? "" : ",\"medicuria_role\":" + q(role)) + (how == null ? "" : ",\"medicuria_sign_in\":" + q(how)) + (openedBy == null ? "" : ",\"opened_by\":" + q(openedBy)) + ",\"jti\":" + q(jti()) + ",\"sid\":" + q(sid)
         + (end == Long.MAX_VALUE ? "" : ",\"session_end\":" + end) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, Math.min(p.until, end)) + ",\"auth_time\":" + signedIn + ",\"synthetic\":true}");
   }
   private static String session(Persona p, String client, String role, String sid, long signedIn, long end) throws Exception { return session(p, client, role, sid, signedIn, end, null); }
@@ -423,6 +425,11 @@ public final class Issuer {
   }
   /** The claims of a running session token this issuer minted for this client, or null. */
   private static String sessionClaims(String token, String client) throws Exception {
+    String body = signedClaims(token, client);
+    return body == null || number(body, "exp") <= Instant.now().getEpochSecond() ? null : body;
+  }
+  /** The same whether it has ended or not: only for ending a sign-in, never for opening or giving anything. */
+  private static String signedClaims(String token, String client) throws Exception {
     String[] part = token == null ? new String[0] : token.split("\\.");
     if (part.length != 3) return null;
     Signature v = Signature.getInstance("SHA256withRSA");
@@ -430,7 +437,7 @@ public final class Issuer {
     v.update((part[0] + "." + part[1]).getBytes(StandardCharsets.US_ASCII));
     if (!v.verify(Base64.getUrlDecoder().decode(part[2]))) return null;
     String body = new String(Base64.getUrlDecoder().decode(part[1]), StandardCharsets.UTF_8);
-    if (!issuer.equals(claim(body, "iss")) || !client.equals(claim(body, "aud")) || number(body, "exp") <= Instant.now().getEpochSecond()) return null;
+    if (!issuer.equals(claim(body, "iss")) || !client.equals(claim(body, "aud"))) return null;
     return body;
   }
 
@@ -448,6 +455,17 @@ public final class Issuer {
           .POST(java.net.http.HttpRequest.BodyPublishers.ofString(form)).build();
       return BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
     } catch (Exception e) { return false; }
+  }
+  /** Tells the sign-in service that a reviewer opened a job; its JSON answer, or null when it does not answer 200. Replaced in tests. */
+  private static java.util.function.UnaryOperator<String> openingRecord = Issuer::openingOverBackChannel;
+  private static String openingOverBackChannel(String form) {
+    try {
+      var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/session-start"))
+          .timeout(java.time.Duration.ofSeconds(5)).header("Authorization", "Bearer " + staffSigninSecret).header("Content-Type", "application/x-www-form-urlencoded")
+          .POST(java.net.http.HttpRequest.BodyPublishers.ofString(form)).build();
+      var res = BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      return res.statusCode() == 200 ? res.body() : null;
+    } catch (Exception e) { return null; }
   }
   /**
    * A job account opened with one click never passes the sign-in pages, which write every other sign-in to the sign-in audit; it is told to the same
@@ -523,14 +541,23 @@ public final class Issuer {
     String sub = claim(body, "sub"), sid = claim(body, "sid") == null ? claim(body, "jti") : claim(body, "sid");
     long signedIn = number(body, "auth_time"), now = System.currentTimeMillis();
     if (sub == null || sid == null || signedIn == 0) return false;
-    String form = "user_ref=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8) + "&signed_in_at=" + signedIn;
+    if (ENDED.containsKey(sid)) return true;
+    String rest = "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8) + "&signed_in_at=" + signedIn, by = claim(body, "opened_by");
     ASKED.values().removeIf(a -> a.until < now);
+    // Both questions leave at once; a job opened by a reviewer goes on only while the reviewer may.
+    Asked own = ask("user_ref=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + rest, now), opener = by == null ? null : ask("user_ref=" + URLEncoder.encode(by, StandardCharsets.UTF_8) + rest, now);
+    return refused(own) || opener != null && refused(opener);
+  }
+  private static Asked ask(String form, long now) {
     Asked fresh = new Asked(now + ASKED_MILLIS, new java.util.concurrent.FutureTask<>(() -> {
       String answer = sessionCheck.apply(form);
       return answer != null && answer.contains("\"allowed\":false");
     }));
     Asked kept = ASKED.putIfAbsent(form, fresh);
     if (kept == null) { kept = fresh; Thread.startVirtualThread(fresh.refused); }
+    return kept;
+  }
+  private static boolean refused(Asked kept) throws InterruptedException {
     try { return kept.refused.get(ASK_WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS); }
     catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) { return false; }
   }
@@ -547,6 +574,108 @@ public final class Issuer {
     if (next.indexOf('.') < 0) { json(x, next.equals("access_denied") ? 403 : next.equals("invalid_grant") ? 400 : 503, "{\"error\":" + q(next) + "}"); return; }
     long left = number(new String(Base64.getUrlDecoder().decode(next.split("\\.")[1]), StandardCharsets.UTF_8), "exp") - Instant.now().getEpochSecond();
     json(x, 200, "{\"access_token\":" + q(next) + ",\"token_type\":\"Bearer\",\"expires_in\":" + Math.max(0, left) + "}");
+  }
+
+  // ---- a reviewer's change of job on a phone ---------------------------------------------------------------------------------
+  /**
+   * The five reviewer accounts (deploy/synthetic/init/job-accounts.sh) may open the job accounts on the staff phone app, as on the web page. A phone
+   * keeps no cookie and has no secret, so the issuer itself gives it a pass: a signed paper that says "this reviewer signed in with their own
+   * password", for this app only, for half an hour at most, and only once: each answer brings the next pass. It is no session: no service exchange accepts
+   * it. Each use asks the sign-in service about the reviewer's own account again, and nothing is opened before the sign-in audit has answered that it wrote
+   * down which reviewer opened which job. After a restart of the issuer the passes given before are worth nothing: the reviewer types the PIN again.
+   * One sign-in gives one first pass, and only a pass opens a job: a copied session token starts no second row of passes. Signing out on the phone (`end`)
+   * ends every pass and every open job of that sign-in here; if this issuer restarts just then, a job session given before still ends within 15 minutes.
+   * When the reviewer is blocked, no pass and no exchange is answered any more. A service token given just before goes on to its own end: 15 minutes at
+   * most, and the 15 seconds one answer of the sign-in service is used again. Only while that service gives no answer in time does an exchange go on
+   * without it, until the job session's own end: together at most 30 minutes.
+   */
+  private static final String JOB_SWITCH = "urn:medicuria:params:oauth:grant-type:job-switch";
+  private static final java.util.regex.Pattern REVIEWER = java.util.regex.Pattern.compile("hospitalreviewer[2-5]?");
+  /** The accounts made one for each job (init/job-accounts.sh); no other account can be opened, whatever rights it holds. */
+  private static final java.util.regex.Pattern JOB_ACCOUNT = java.util.regex.Pattern.compile("job[a-z0-9]+");
+  private static final int PASS_SECONDS = 1800;
+  private static final String THIS_RUN = jti();
+  /** The sign-ins (sid) ended from a phone, and those that had their first pass, each with the second after which the hospital lets no sign-in go on. */
+  private static final Map<String, Long> ENDED = new java.util.concurrent.ConcurrentHashMap<>(), FIRST_PASS = new java.util.concurrent.ConcurrentHashMap<>();
+  /** An hour longer than the longest sign-in a hospital can choose (m33.session.maxHours: 24 at most). */
+  private static final long SIGN_IN_OVER = 25 * 3600;
+  /** A used pass is remembered a minute past its end: a question still under way when it ended must find it used. */
+  private static final int USED_LONGER = 60;
+  /** Passes already used, with the second they are forgotten. */
+  private static final Map<String, Long> USED_PASSES = new java.util.concurrent.ConcurrentHashMap<>();
+  private static String switchAudience(String client) { return issuer + "/job-switch/" + THIS_RUN + "/" + client; }
+  /** `open` is the job the pass was given with: asking for the same one again only makes its short session longer. */
+  private static String pass(MobileClient app, Persona reviewer, String sid, long signedIn, long end, String open) throws Exception {
+    long now = Instant.now().getEpochSecond();
+    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(switchAudience(app.id)) + ",\"sub\":" + q(reviewer.sub) + ",\"medicuria_persona\":" + q(reviewer.key)
+        + ",\"open\":" + q(open) + ",\"jti\":" + q(jti()) + ",\"sid\":" + q(sid) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(end, now + PASS_SECONDS) + ",\"auth_time\":" + signedIn + ",\"synthetic\":true}");
+  }
+  /**
+   * Without `job`: the pass, for the reviewer's own running session. With `job`: a session of that job account for the pass, or of the reviewer's own
+   * account, then a space and the next pass. With `end`: the sign-in of this pass, also a used or ended one, or of the reviewer's own session is over;
+   * the word "ended". Otherwise a refusal word.
+   */
+  private static String jobSwitch(Map<String, String> f) throws Exception {
+    MobileClient app = f.get("client_id") == null ? null : mobileClients.get(f.get("client_id"));
+    if (app == null) return "invalid_client";
+    if (f.get("end") != null) return endSignIn(f.get("subject_token"), app);
+    String job = f.get("job"), body = job == null ? sessionClaims(f.get("subject_token"), app.id) : sessionClaims(f.get("subject_token"), switchAudience(app.id));
+    if (body == null) return "invalid_grant";
+    String sub = claim(body, "sub"), sid = claim(body, "sid"), key = claim(body, "medicuria_persona");
+    Persona reviewer = key == null || !REVIEWER.matcher(key).matches() ? null : personas.get(key);
+    if (!demoPersonas || reviewer == null || !reviewer.sub.equals(sub) || sid == null || job == null && !BY_PASSWORD.equals(claim(body, "medicuria_sign_in"))) return "access_denied";
+    long signedIn = number(body, "auth_time"), hours = DEFAULT_SESSION_HOURS, now = Instant.now().getEpochSecond();
+    if (staffSigninUrl != null) {
+      String answer = sessionCheck.apply("user_ref=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8) + "&signed_in_at=" + signedIn);
+      if (answer == null) return "temporarily_unavailable";
+      hours = number(answer, "maxHours");
+      if (!answer.contains("\"allowed\":true") || !answer.contains("\"known\":true") || hours < 1) return "access_denied";
+    }
+    long end = signedIn + hours * 3600;
+    if (signedIn == 0 || end <= now) return "access_denied";
+    if (ENDED.containsKey(sid)) return "invalid_grant";
+    if (job == null) {
+      FIRST_PASS.values().removeIf(until -> until <= now);
+      return FIRST_PASS.putIfAbsent(sid, signedIn + SIGN_IN_OVER) != null ? "invalid_grant" : pass(app, reviewer, sid, signedIn, end, key);
+    }
+    boolean own = job.equals(key);
+    Persona p = own ? reviewer : personas.get(job);
+    // Only job accounts that may use this app: never another reviewer or an older account, and never a patient (init/mobile-gateway.sh gives no patient this right).
+    if (p == null || !own && !JOB_ACCOUNT.matcher(job).matches() || app.audiences.stream().noneMatch(a -> p.entitlements.getOrDefault(a, List.of()).contains("mobile:gateway"))) return "invalid_target";
+    USED_PASSES.values().removeIf(until -> until <= Instant.now().getEpochSecond());
+    if (USED_PASSES.putIfAbsent(claim(body, "jti"), number(body, "exp") + USED_LONGER) != null) return "invalid_grant";
+    if (staffSigninUrl != null && !own && !job.equals(claim(body, "open"))) {
+      String written = openingRecord.apply("opened_account=" + URLEncoder.encode(p.sub, StandardCharsets.UTF_8) + "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8)
+          + "&opened_by=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + "&opening_id=" + jti());
+      // A sign-in service from before this change would write the job account as the one who came in, and that record can never be corrected. It knows no
+      // opened_account, so it refuses and writes nothing. Whatever is answered, nothing opens without the word that the record names the reviewer.
+      if (written == null || !written.contains("\"opened_by\":true")) {
+        USED_PASSES.remove(claim(body, "jti"));
+        return "temporarily_unavailable";
+      }
+    }
+    String opened = session(p, app.id, null, sid, signedIn, end, own ? BY_PASSWORD : BY_REVIEWER, own ? null : sub), next = pass(app, reviewer, sid, signedIn, end, job);
+    // Signed out while this was asked: the answer belongs to nobody.
+    return ENDED.containsKey(sid) ? "invalid_grant" : opened + " " + next;
+  }
+  /** Asks nobody and works for a blocked account too: it only takes away. */
+  private static String endSignIn(String token, MobileClient app) throws Exception {
+    String body = signedClaims(token, switchAudience(app.id));
+    if (body == null) body = signedClaims(token, app.id);
+    String sid = body == null ? null : claim(body, "sid"), key = body == null ? null : claim(body, "medicuria_persona");
+    if (sid == null || key == null || !REVIEWER.matcher(key).matches()) return "invalid_grant";
+    long now = Instant.now().getEpochSecond();
+    ENDED.values().removeIf(until -> until <= now);
+    ENDED.put(sid, number(body, "auth_time") + SIGN_IN_OVER);
+    return "ended";
+  }
+  private static void jobSwitch(HttpExchange x, Map<String, String> f) throws Exception {
+    String next = jobSwitch(f);
+    if (next.equals("ended")) { json(x, 200, "{\"ended\":true}"); return; }
+    if (next.indexOf('.') < 0) { json(x, next.equals("invalid_client") ? 401 : next.equals("access_denied") ? 403 : next.equals("temporarily_unavailable") ? 503 : 400, "{\"error\":" + q(next) + "}"); return; }
+    String[] both = next.split(" ");
+    long left = number(new String(Base64.getUrlDecoder().decode(both[0].split("\\.")[1]), StandardCharsets.UTF_8), "exp") - Instant.now().getEpochSecond();
+    json(x, 200, "{\"access_token\":" + q(both[0]) + (both.length < 2 ? "" : ",\"next_pass\":" + q(both[1])) + ",\"token_type\":" + (f.get("job") == null ? "\"N_A\"" : "\"Bearer\"") + ",\"expires_in\":" + Math.max(0, left) + "}");
   }
 
   /** The persona behind a service token this issuer minted for exactly the given audience (the subject token of a service-to-service exchange), or null. */
@@ -615,6 +744,7 @@ public final class Issuer {
       String grant = f.get("grant_type");
       if ("urn:ietf:params:oauth:grant-type:token-exchange".equals(grant)) { exchange(x, f); return; }
       if (RENEWAL.equals(grant)) { renewal(x, f); return; }
+      if (JOB_SWITCH.equals(grant)) { jobSwitch(x, f); return; }
       if ("client_credentials".equals(grant)) { clientCredentials(x, f); return; }
       Grant g = f.get("code") == null ? null : CODES.remove(f.get("code"));
       if (g == null || g.expiresAt < System.currentTimeMillis() || !"authorization_code".equals(grant) || !g.client.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
@@ -680,7 +810,7 @@ public final class Issuer {
 
     String discovery = "{\"issuer\":" + q(issuer) + ",\"jwks_uri\":" + q(issuer + "/jwks") + ",\"subject_types_supported\":[\"public\"],"
         + "\"id_token_signing_alg_values_supported\":[\"RS256\"],\"response_types_supported\":[\"code\"],\"code_challenge_methods_supported\":[\"S256\"],"
-        + "\"grant_types_supported\":[\"authorization_code\",\"urn:ietf:params:oauth:grant-type:token-exchange\",\"client_credentials\"," + q(RENEWAL) + "],\"authorization_endpoint\":" + q(issuer + "/authorize") + ",\"token_endpoint\":" + q(issuer + "/token") + "}";
+        + "\"grant_types_supported\":[\"authorization_code\",\"urn:ietf:params:oauth:grant-type:token-exchange\",\"client_credentials\"," + q(RENEWAL) + "," + q(JOB_SWITCH) + "],\"authorization_endpoint\":" + q(issuer + "/authorize") + ",\"token_endpoint\":" + q(issuer + "/token") + "}";
     String jwks = "{\"keys\":[{\"kty\":\"RSA\",\"use\":\"sig\",\"alg\":\"RS256\",\"kid\":" + q(kid) + ",\"e\":\"AQAB\",\"n\":" + q(read(dir + "jwk_n")) + "}]}";
 
     HttpsServer server = listen(443, tls);

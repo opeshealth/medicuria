@@ -1,20 +1,31 @@
 # Identity and access
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. Administration of jobs still runs in the web app. How the work goes, step by step: [workflow page](../../workflows/16-staff-accounts-and-leaving.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/16-staff-accounts-and-leaving.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Signs staff in with their staff ID and password or PIN, assigns jobs, grants and revokes access, handles emergency (break-glass) access, and provides the shared workspace screens.
+Signs staff in with their staff ID and password or PIN, gives jobs and rights, handles emergency access, and provides the shared pages of the workspace.
 
 ## Who uses it
 
-- Jobs (owner, 22 December 2026; replaces the Access administrator of 10 December): the IT administrator prepares staff accounts and jobs; the HR officer approves or refuses them.
-- Users named in the source architecture: Security administrator; credentialing approver.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Everyone signs in. The IT administrator prepares accounts; human resources approves them.
+- Jobs with its pages in their menu: HR officer, IT administrator, Medical records officer.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- A person signs in with the staff ID and a password or PIN. Keycloak is not used.
+- A job gives a menu and rights. A person may also have a department, a ward and a shift. The server checks every right again.
+- A new account or an added job is prepared by the administrator and approved by human resources (`m33.staff.accountApprover`). Nobody approves an account they prepared, or their own.
+- The first sign-in uses a one-time password that works for 72 hours.
+- Roles and permissions shows each job. The administrator adds a right to a job, but not to a job they hold.
+- In an emergency a doctor can open a record outside their rights for 30 minutes (`m33.adminSettings.emergencyAccessMinutes`) with the PIN and a reason. It is always reviewed afterwards. Changing the length needs two people.
+- The screen locks after 5 minutes without use (`m33.screenLock.idleMinutes`). The lock is kept by the server.
+- Access ends by itself on the last working day of a person who leaves.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -36,73 +47,51 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Help and support | `/workforce/workspace/help-and-support` | Contextual guide, accessible help, support contact and redacted incident reference | Open support request |
 | Not found or retired feature | `/workforce/workspace/not-found-or-retired-feature` | Safe navigation context, replacement route where authorized and support reference | Return to permitted workspace |
 
-## Main workflows
-
-- Life cycle: invited → verified → credentialed → active → revoked; role/privilege approval and expiry.
-- Verify workforce, grant scoped and expiring access, review and revoke; privileged access is independently approved.
-- Sign-in is the existing staff ID with password or PIN, through the staff sign-in service and the platform's own issuer. No Keycloak (owner, 12 December).
-- 39 approved jobs plus an assignment (facility, department, ward, shift) replace the 191 demo accounts; one merged home per job; nobody sees or fetches what they may not access (owner, 10 December).
-- New staff account or added job: the administrator prepares it, Human Resources is notified and approves, then the administrator gives a one-time password. Who approves is a setting. Nobody approves an account they prepared, or their own (owner, 22 December).
-- Emergency access: 30 minutes by default (a setting two people approve), reason required, visible banner, reviewed afterwards by a different person; must exist before go-live (owner, 9 December).
-- This file also holds the shared workspace screens (sign-in, role home, session lock, access denied, emergency access request, help, not found).
+Other pages in the menus: Module competency, Access requests.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (21 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+21 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `authority.workByJobAllowed` | Staff may work by their approved job before their registration is recorded | `0` | Yes |
-| `identity.settings_second_person_required` | A settings change needs a second person | On | No |
-| `m33.adminSettings.accessReviewMonths` | Review all access every (months) | `6` | Yes |
-| `m33.adminSettings.defaultLanguage` | Default language | `fr` | Yes |
-| `m33.adminSettings.emergencyAccessMinutes` | How long an emergency access lasts (minutes) | `30` | Yes |
-| `m33.adminSettings.timeZone` | Hospital time zone | `Africa/Douala` | Yes |
-| `m33.emergencyAccess.pinRecheck` | Ask for the PIN again before emergency access | On | No |
-| `m33.emergencyAccess.requestJobs` | Jobs that may ask for emergency access | `JOB_DOCTOR,JOB_SPECIALIST_DOCTOR,JOB_SURGEON,JOB_ANAESTHE...` | No |
-| `m33.emergencyAccess.reviewHours` | Hours to review an emergency access after it ended | `24` | No |
-| `m33.recovery.codeMinutes` | Minutes an account-recovery code works | `10` | No |
-| `m33.recovery.itDeskIssues` | The IT desk may issue an account-recovery code | On | No |
-| `m33.recovery.supervisorIssues` | A supervisor may issue an account-recovery code | On | No |
-| `m33.roleProfiles` | Hospital role profiles | none (entered by the hospital) | Yes |
-| `m33.screenLock.idleMinutes` | Minutes without use before the screen locks itself | `5` | No |
-| `m33.screenLock.unlockTries` | Wrong PINs at the lock screen before signing in again | `3` | No |
-| `m33.session.maxHours` | Hours after a sign-in when the person must sign in again | `12` | Yes |
-| `m33.signin.oneClickFor` | Who may use the one-click job sign-in | `reviewers` | No |
-| `m33.signin.triesPerMinutePerAddress` | Sign-in tries a minute from one network address | `120` | No |
-| `m33.staff.accountApprover` | Who approves staff accounts | `HUMAN_RESOURCES` | Yes |
-| `m33.staff.accountIdPrefix` | Letters before the staff IDs given by the sign-in service | `ACC` | Yes |
-| `m33.staff.oneTimePasswordHours` | Hours a one-time password for the first sign-in works | `72` | Yes |
+| `authority.workByJobAllowed` | Staff may work by their approved job before their registration is recorded | `0` | on a page |
+| `identity.settings_second_person_required` | A settings change needs a second person | on | on a page |
+| `m33.adminSettings.accessReviewMonths` | Review all access every (months) | `6` | on a page |
+| `m33.adminSettings.defaultLanguage` | Default language | `fr` | on a page |
+| `m33.adminSettings.emergencyAccessMinutes` | How long an emergency access lasts (minutes) | `30` | on a page |
+| `m33.adminSettings.timeZone` | Hospital time zone | `Africa/Douala` | on a page |
+| `m33.emergencyAccess.pinRecheck` | Ask for the PIN again before emergency access | on | on a page |
+| `m33.emergencyAccess.requestJobs` | Jobs that may ask for emergency access | `JOB_DOCTOR,JOB_SPECIALIST_DOCTOR,JOB_SURGEON,JOB_ANAESTHE...` | at installation |
+| `m33.emergencyAccess.reviewHours` | Hours to review an emergency access after it ended | `24` | at installation |
+| `m33.recovery.codeMinutes` | Minutes an account-recovery code works | `10` | on a page |
+| `m33.recovery.itDeskIssues` | The IT desk may issue an account-recovery code | on | on a page |
+| `m33.recovery.supervisorIssues` | A supervisor may issue an account-recovery code | on | on a page |
+| `m33.roleProfiles` | Hospital role profiles | none (the hospital enters it) | on a page |
+| `m33.screenLock.idleMinutes` | Minutes without use before the screen locks itself | `5` | on a page |
+| `m33.screenLock.unlockTries` | Wrong PINs at the lock screen before signing in again | `3` | on a page |
+| `m33.session.maxHours` | Hours after a sign-in when the person must sign in again | `12` | on a page |
+| `m33.signin.oneClickFor` | Who may use the one-click job sign-in | `reviewers` | at installation |
+| `m33.signin.triesPerMinutePerAddress` | Sign-in tries a minute from one network address | `120` | at installation |
+| `m33.staff.accountApprover` | Who approves staff accounts | `HUMAN_RESOURCES` | on a page |
+| `m33.staff.accountIdPrefix` | Letters before the staff IDs given by the sign-in service | `ACC` | on a page |
+| `m33.staff.oneTimePasswordHours` | Hours a one-time password for the first sign-in works | `72` | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| A new staff account or job approved by another person | `m33.staff.accountApprover` (replaces the proposed `workflowRules.access.assignment_second_admin`) | Human Resources | setting, working | Owner, 22 December 2026: the administrator adds, HR approves. Always another person; always audited. |
-| A change to a job definition approved by a second administrator | `workflowRules.access.job_change_second_admin` | On | hardcoded | Approved job-roles specification (10 Dec). |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: staff-signin, identity database, web app. Contract: 2 files, 38 operations.
+- Every service asks here who the person is and what they may do.
+- Staff and leaving come from human resources (M24).
+- Sign-ins and emergency access are written to the activity log (M34).
 
-## Safety
+## Not built or not proven
 
-- Hazards this module helps control (architecture hazard register): Unauthorized disclosure.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: staff-signin, identity database, web app. Contract: 2 files, 38 operations, 38 with a described answer.
-- Acceptance: 0 of 47 items in `registers/acceptance/modules/identity-and-access.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Identity administration lives in the web app and reads PostgreSQL directly; the plan moves it to a Java service.
-- The OpenAPI contract covers staff sign-in and staff accounts only (`contracts/openapi/medicuria-staff-signin-v1.yaml`).
-- Multi-factor sign-in for administrators is not decided.
-
-## Open decisions for the owner
-
-- Multi-factor sign-in for privileged administrators: required, optional setting, or not used?
-- Where PIN-only sign-in is allowed (staff sign-in decision D6) should be confirmed against the job list.
+- The administration of jobs and rights still runs in the web app, not in a service.
+- A second sign-in factor for administrators is not decided and not built.
+- The staff sign-in service still starts outside Spring Boot's own start class (listed in `registers/backend-runtimes-baseline.json`).
+- None of the 47 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

@@ -1,3 +1,7 @@
+/**
+ * The bed board says when its figures are late or not known, and never shows old figures as the present.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

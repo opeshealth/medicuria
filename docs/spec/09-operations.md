@@ -23,7 +23,7 @@ For the hospital's IT person. This page is the map; the commands are in the link
 
 **After the installation.** Enter the hospital's name and seal, departments, wards, beds, prices, tests, normal ranges and critical limits. Give each person a named account. Lock the accounts that came with the installation.
 
-**Release.** GitHub builds each version once. The server downloads it. The script then works in this order:
+**Release.** One version is one commit. GitHub builds it once and the server downloads it; a server can also build it itself, or receive it on a disk where there is no internet. First comes a rehearsal on a copy of the data (`--rehearse`) and a dry run (`--dry-run`), which change nothing. The script then works in this order:
 
 ```mermaid
 flowchart LR
@@ -34,11 +34,13 @@ flowchart LR
   F -->|failure| H
 ```
 
-**Going back.** The earlier programs return. **The database does not go back**, so nothing that staff typed is lost. Database changes only add things, so that the earlier programs can still work with them. Restoring a backup loses everything typed after it: that is a last resort and a decision of the hospital's management.
+**Going back.** The earlier programs return. **The database does not go back**, so nothing that staff typed is lost. Database changes only add things, so that the earlier programs can still work with them. The payment checks may be switched off after going back, because the earlier programs cannot answer them; the cash desk then checks by hand. Restoring a backup loses everything typed after it: that is a last resort and a decision of the hospital's management.
 
-**Backup.** Every night, all databases, the keys, the documents and the settings, encrypted. It is copied to a second place when one is set. A set is complete only when its `.sha256` file exists. **A set cannot be opened without the passphrase.** Two people keep it away from the server.
+**Backup.** Every night, and before each release: all databases, the keys, the documents and the settings, encrypted. It is copied to a second place when one is set. A set is complete only when its `.sha256` file exists. **A set cannot be opened without the passphrase.** Two people keep it away from the server.
 
-**Restore.** One database: from the Backups screen; one person asks, another approves. The whole server: `restore-server.sh`, first with `--check`.
+**Restore.** One database: from the Backups screen; one person asks, another approves. The whole server: `restore-server.sh`, first with `--check`. Work done after the backup is entered again from paper.
+
+**When the system is down.** Staff write on the paper sheets printed beforehand and enter them later: [offline work](../workflows/22-offline-and-phones.md).
 
 ## Never
 
@@ -49,6 +51,6 @@ flowchart LR
 
 ## Not proven yet
 
-Installing on an empty machine, restoring a whole server on a spare machine, and going back after a finished release have not been done for real. Rehearse them before relying on them. See [not built, not proven](12-not-built-not-proven.md).
+Releases with rehearsal have been done. Installing on an empty machine, restoring a whole server on a spare machine, and going back after a finished release have not been done for real. Rehearse them before relying on them. See [not built, not proven](12-not-built-not-proven.md).
 
 Step by step for the people involved: [backup, release and going back](../workflows/24-backup-release-and-going-back.md).

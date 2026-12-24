@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.*;import java.lang.reflect.*;import java.util.*;
+/**
+ * Writing an appointment event: only the allowed type and a valid digest, and exactly one row. Plain program with a
+ * main method; the database connection is a fake.
+ */
 public final class AppointmentOutboxStoreTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  static Object zero(Class<?> t){if(t==int.class)return 0;if(t==boolean.class)return false;return null;}

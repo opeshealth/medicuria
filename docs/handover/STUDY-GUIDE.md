@@ -1,448 +1,372 @@
-# Study guide: get to know what has been built
+# Study guide for hospital staff
 
-For the owner. Ten sittings of about 30 minutes. You need no knowledge of programming.
+What each department does in Medicuria, in the order of a patient's visit. Page names and addresses were checked in the program on 24 December 2026.
+Nobody has walked through this guide on the screens yet: if a name is different, report it on the [bug sheet](BUG-SHEET.md).
 
-This guide was written on 23 December 2026 by reading the code. **Nobody has walked these steps on a screen for this guide.** If a page differs from what is written here, note it on a [bug sheet](BUG-SHEET.md). That is a useful result, not your mistake.
+This guide teaches the pages. It does not teach medicine, and it is not a clinical, legal or production approval. The hospital's own procedures come first.
 
-## What we have built
+- One kind of work, step by step: [workflows](../workflows/README.md).
+- Testing with boxes to tick: [testing guide](TESTING-GUIDE-2026-12-26.md).
+- How the program is built: [learn the code](LEARN-THE-CODE.md).
 
-Medicuria runs a whole hospital, from the front desk to the mortuary, in English and French. Each member of staff signs in and sees the pages of their own job.
+## 1. Before you start
 
-| What | Number | How it was counted |
+1. Ask the person in charge **which system to practise on** and how to sign in. Never practise with a real patient.
+2. Invented patients have the family name **TEST** and **no telephone number**.
+3. Use your own staff ID. Never share a password or a PIN.
+4. If a real patient needs you, stop practising.
+
+| Invented patient | Story |
+|---|---|
+| TEST Amina | Outpatient. Pays, is seen, has a blood test and an X-ray, goes home with a medicine |
+| TEST Paul | Emergency. Arrives without a name |
+| TEST Joseph | Admitted. Has an operation and goes home |
+| TEST Marie | Pregnant. Gives birth |
+
+**Bold** words are names on the screen. An address such as `/workforce/print-lists` comes after the hospital's own web address. Your menu shows only what your job
+may do, so you will not see every page here. Read parts 1 and 2, then your own department, then the one before and the one after you.
+
+### On every page
+
+- Your name at the top opens **My profile**, **Print lists**, **Preferences**, **Help**, **Lock screen** and **All my pages**.
+- Every page is in English and French.
+- **Print lists** (`/workforce/print-lists`) prints a day's list, and empty sheets for when the network is down.
+- Any department asks the store for supplies at `/workforce/stock-requests`.
+- Wait until the page says your work is saved. If it says it could not save, it is **not** saved.
+
+**Exercise 1.** Sign in. Change the language and change it back. Lock the screen and open it again. Print one empty sheet and find out where your department keeps them.
+
+## 2. Five rules for everyone
+
+1. **Who pays first.** An outpatient pays before triage or consultation, a sample, a scan, medicines, a planned operation or a planned trip. An admitted patient, an
+   emergency and an urgent request do not wait. Sometimes a person with the right may go on without payment by writing a reason.
+2. **Check the patient.** Name and patient number, before every action.
+3. **A second person** is needed for some steps, for example a controlled medicine. The hospital can change some of these rules; others never change.
+4. **Nothing important is erased.** A mistake is corrected with a new entry. The first one stays in the history.
+5. **For anything urgent, telephone too.** A phone with the staff app closed does not ring. Alerts for vital signs and laboratory values need limits that the hospital has entered.
+
+Read: [paying before service](../workflows/08-paying-before-service.md), [alerts](../workflows/18-alerts.md).
+
+## 3. Reception and appointments
+
+| Page | What it does | Address |
 |---|---|---|
-| Jobs a person can be given | 37 | Lines in the job list, `deploy/synthetic/init/job-accounts.catalog` |
-| Menu lines over all job menus | 505 | Lines in the drawn menus, `role-nav.json`. The same page in two menus counts twice |
-| Drawn workspaces (the approved dashboards) | 22 | Drawings numbered 1 to 22 in `docs/drawings` |
-| Web page files | 286, of which 261 for staff | Files named `page.tsx` in `apps/web/app`. One file can show several pages |
-| Services (programs behind the screens) | 20, plus 2 helper programs | Folders in `services` built on Spring Boot. The helpers are `audit-relay` and `analytics-feed`. The plan is to join them into 6 larger programs; that is not done |
-| Settings a hospital can choose | 673 | Entries in the built settings list. 30 of them have no form on a screen yet |
-| Hospital workflows written down | 24 | Pages in [docs/workflows](../workflows/README.md) |
-| Phone apps | 2, plus 1 older small one | Folders in `apps` ending in `-mobile`: staff, patients, and the older staff app |
-| Tests of the services | 2,470 test cases, plus 226 test programs of an older style | `@Test` marks, and test files that run by themselves, in the Java test folders |
-| Tests of the screens and tools | 706 files | Files ending in `.test` or `.spec` |
-| Tests of the installation and checking tools | 190 files | Python files named `test_...` |
-| Automatic checks on GitHub | 170 | Files in `.github/workflows` |
+| **Arrivals** | Who has come today; add a person without an appointment; send to the cashier | `/workforce?desk=arrivals` |
+| **Register patient** | A new patient file, with a search for the same person first | `/workforce?desk=register` |
+| **Appointments** | Book and change visits | `/workforce?desk=appointments` |
+| **Today's queue** | Who waits, and where | `/workforce?desk=queue` |
+| **Waiting room screen** | The screen that patients look at | `/workforce?desk=screen` |
+| **Patients**, **Patient documents** | Find a file; its papers | `/workforce?desk=patients`, `/workforce?desk=documents` |
 
-The work was still going on when these were counted, so a number may have moved a little.
+**Exercise 2.** Register TEST Amina, without a telephone number. In **Arrivals**, press **Add walk-in**, choose her and send her to the cashier. Find her in **Today's queue**.
+Then start to register her a second time. *You should see* her first file offered. Use that one; never make two files.
 
-**What these numbers do not say.** They show size, not quality. The tests were counted for this guide, not run. A page that exists is not a page proven in a hospital. No number here is a clinical, legal or production approval.
+Read: [registration](../workflows/01-registration-and-consent.md), [appointments](../workflows/19-appointments-and-follow-ups.md).
 
-## Before you start
+## 4. Cashier, billing and insurance
 
-- Use the **demo** only. Never practise with a real patient.
-- Invent one patient, for example family name `TEST`, given name `Amina`. Leave the telephone empty. Use the same patient in sittings 1 to 7.
-- Ask the person in charge of the demo to let you sign in with each job.
-- The menu is on the left. Your own name, top right, holds **My profile**, **Print lists**, **Preferences**, **Help** and **Lock screen**. **Activity log** is there only for jobs that may read it.
-- A missing menu line may be a right, a setting or a fault. Write it down and go on.
-- A refusal is often the system doing its work. Read the sentence before you call it a fault.
-- For each sitting write three lines: what worked, what surprised you, what to ask.
+| Page | Who | What it does | Address |
+|---|---|---|---|
+| **Cashier desk** | Cashier | Take a payment and print the receipt | `/workforce/billing/cashier-payment` |
+| **Receipts & refunds** | Cashier | Find a receipt, ask for a refund | `/workforce/billing/payment-receipt` |
+| **My shift** | Cashier | Open the shift; count the money and close it | `/workforce/billing/cashier-shift-reconciliation` |
+| **Patient accounts** | Billing officer | Everything one patient owes and has paid | `/workforce/billing/billing-account` |
+| **Charges**, **Invoices** | Billing officer | Check what is charged, make the invoice | `/workforce/billing/charge-capture`, `/workforce/billing/invoice-review-and-issue` |
+| **Approvals** | Finance manager | Requests about money that wait for a decision | `/workforce/billing/billing-account?tab=approvals` |
+| **Eligibility** | Insurance officer | Is this patient covered? | `/workforce/insurance/desk/eligibility` |
+| **Authorisation requests** | Insurance officer | Ask the insurer for permission | `/workforce/insurance/desk/authorisation-requests` |
+| **Claim preparation** | Insurance officer | Put the claim together | `/workforce/insurance/desk/claim-preparation` |
 
-| Sitting | Part | Sign in as |
+The hospital director decides on refunds, discounts, credit and exemptions, unless the hospital has changed this. Nobody decides on their own request. Prices are entered by
+the hospital. No insurer is connected by computer: send claims and record answers by hand.
+
+**Exercise 3.** Open a shift with **Open shift**. Take TEST Amina's consultation fee and print the receipt. Open **Patient accounts** with a billing officer. *You should see* the
+payment once. At the end, count the money and press **Close shift**. If the count differs, write why.
+
+Read: [cashier, billing and insurance](../workflows/14-cashier-billing-and-insurance.md).
+
+## 5. Triage and emergency
+
+| Page | What it does | Address |
 |---|---|---|
-| 1 | The front desk | Receptionist |
-| 2 | Money | Cashier, Billing officer, Finance manager, Insurance officer |
-| 3 | Triage and emergency | Nurse, Triage nurse |
-| 4 | The doctor | Doctor |
-| 5 | Laboratory and imaging | Laboratory scientist, Radiographer, Radiologist |
-| 6 | Pharmacy and stock | Pharmacist, Storekeeper, Procurement officer |
-| 7 | The wards | Doctor, Ward manager, Nurse |
-| 8 | Birth, theatre, blood, death | Nurse, Surgeon, Theatre nurse, Blood bank scientist, Mortuary attendant |
-| 9 | The staff | IT administrator, HR officer, Payroll officer |
-| 10 | Who decides and who watches | Hospital director, IT administrator, Privacy and audit officer |
+| **Triage queue** | Patients to assess; vital signs, allergies, priority | `/workforce/triage/triage-queue` |
+| **New arrival** | An emergency, with or without a name | `/workforce/emergency?view=arrival` |
+| **Emergency patients** | Everyone in the department | `/workforce/emergency?view=patients` |
+| **Resuscitation**, **Observation beds**, **Leaving the department** | For the emergency team | `/workforce/emergency?view=resus`, `?view=obs`, `?view=leaving` |
+| **Mass casualty** | Many injured people at once | `/workforce/emergency?view=mass` |
 
-If time runs out, stop and continue next time. Sittings 7 and 8 are the fullest.
+**Exercise 4.** Take TEST Amina from the triage queue, record readings, an allergy and a priority, and press **Sign triage**. *You should see* her in the doctor's **Patient queue**.
+
+**Exercise 5.** Register an emergency without a name in **New arrival**. *You should see* that nobody asks for money. Record a dangerous reading, press **Escalate now**, and telephone
+the doctor. Later, reception adds the name TEST Paul. *You should see* the same file, with everything done before.
+
+Read: [queue and triage](../workflows/02-queue-and-triage.md), [emergency](../workflows/03-emergency-and-mass-casualty.md).
+
+## 6. The doctor
+
+| Page | What it does | Address |
+|---|---|---|
+| **Patient queue** | Patients ready for you | `/workforce/triage/triage-queue` |
+| **Consultations** | Notes, problems, requests, prescriptions, admission | `/workforce/clinical-notes/clinical-workspace` |
+| **Results inbox** | New and critical results to read | `/workforce/laboratory/critical-result-acknowledgement` |
+| **Follow-ups** | Who must come back | `/workforce/appointments/waitlist-and-rescheduling` |
+| **Ward & beds** | Beds and admitted patients | `/workforce/admissions/bed-board` |
+| **Referrals** | Send a patient to another service or hospital | `/workforce/referrals/referral-worklist` |
+
+A specialist doctor also has pages for eight specialties, for example `/workforce/specialties/cardiology`.
+
+**Exercise 6.** Open TEST Amina. Read the triage first. Write a note, add a problem, ask for one blood test and one X-ray, and prescribe a medicine to take home. Press **Sign and
+finish**. *You should see* the requests at the laboratory, imaging, the pharmacy and the cashier.
+
+**Exercise 7.** When the result is back, open **Results inbox**, read it and press **Mark reviewed, then next**.
+
+Read: [consultation](../workflows/04-consultation.md).
+
+## 7. Laboratory
+
+| Page | What it does | Address |
+|---|---|---|
+| **Samples** | Requests; take, label, receive or reject a sample | `/workforce/laboratory/laboratory-orders` |
+| **Worklist** | Enter results | `/workforce/laboratory/laboratory-bench-worklist` |
+| **Results** | Validate, release, call critical values, correct a report | `/workforce/laboratory/results` |
+| **Sent out tests** | Tests done by another laboratory | `/workforce/laboratory/sent-out-tests` |
+| **Test Catalog** | Tests, normal ranges and critical limits | `/workforce/laboratory/test-catalog` |
+| **Quality Control**, **Equipment**, **Reagents & Inventory** | Daily controls, machines, supplies | `/workforce/laboratory/quality-control`, `/workforce/laboratory/equipment`, `/workforce/laboratory/reagents-and-inventory` |
+
+By default another person validates a result. The hospital can change this. Analysers are not connected: type the results and check them.
+
+**Exercise 8.** Before TEST Amina pays, try to take her sample. *You should see* that she must pay first. After payment, take and receive it, enter a result and send it for validation.
+A second person validates it. *You should see* it in the doctor's **Results inbox**.
+
+Read: [laboratory](../workflows/05-laboratory.md).
+
+## 8. Imaging
+
+| Page | Who | What it does | Address |
+|---|---|---|---|
+| **Request queue** | Radiologist | Check new requests | `/workforce/radiology/request-queue` |
+| **Arrival queue** | Radiographer | Check the patient in | `/workforce/radiology/arrival-queue` |
+| **Scanning queue** | Radiographer | Do the examination and record the dose | `/workforce/radiology/scanning-queue` |
+| **Reporting queue** | Radiologist | Write the report | `/workforce/radiology/reporting-queue` |
+| **Verification queue** | Radiologist | Verify and release it | `/workforce/radiology/verification-queue` |
+| **Critical findings** | Radiologist | Findings that a doctor must know now | `/workforce/radiology/critical-findings` |
+
+The X-ray machines and the picture archive are not connected. Follow the hospital's way of keeping the pictures.
+
+**Exercise 9.** Check TEST Amina in, before and after payment. Do the safety questions, record the examination and write a report. *You should see* the report reach the doctor only
+after it is verified.
+
+Read: [imaging](../workflows/06-imaging.md).
+
+## 9. Pharmacy
+
+| Page | What it does | Address |
+|---|---|---|
+| **Prescription Queue** | Prescriptions that wait | `/workforce/pharmacy/dispensing-queue` |
+| **Dispensing** | Check, prepare, choose the batch | `/workforce/pharmacy/dispensing-workbench` |
+| **Counselling** | Explain the medicine and hand it over | `/workforce/pharmacy/dispensing-handover` |
+| **Stock & Expiry** | What is left, and until when | `/workforce/pharmacy/medication-stock-and-expiry` |
+| **Returns & Waste** | Medicine that came back or was destroyed | `/workforce/pharmacy/medication-receipt-return-and-adjustment` |
+
+Warnings about allergy, interaction and dose support you. They do not replace your own check.
+
+**Exercise 10.** Open TEST Amina's prescription. Practise **Ask the doctor** with a question. Then press **Reserve stock and mark ready**, and after payment **Hand over and print
+label**. Look at **Stock & Expiry** before and after. *You should see* the stock go down once.
+
+Read: [prescription, payment and pharmacy](../workflows/07-prescription-payment-and-pharmacy.md).
+
+## 10. Wards and nursing
+
+| Page | Who | What it does | Address |
+|---|---|---|---|
+| **Admissions** | Ward manager | Patients who need a bed | `/workforce/admissions/admission-assessment` |
+| **Bed board** | Ward manager | Free, used and closed beds | `/workforce/admissions/bed-board` |
+| **Nurse assignments** | Ward manager | Which nurse cares for whom | `/workforce/nursing/ward-nursing-worklist` |
+| **Vital signs**, **Doctor's orders** | Nurse | Record readings; see what to do | `/workforce/nurse?view=vitals`, `/workforce/nurse?view=orders` |
+| **Medication round** | Nurse | Give each dose and record it | `/workforce/medication-administration/medication-administration-record` |
+| **Handover** | Nurse | Tell the next shift | `/workforce/nursing/shift-handover` |
+| **Transfers**, **Discharges** | Ward manager | Move or send home | `/workforce/wards/views/transfers`, `/workforce/wards/views/discharges` |
+
+If the medicine cannot be scanned, a second person confirms it. A controlled medicine always needs a witness. A dose that was recorded cannot be erased.
+
+**Exercise 11.** The doctor presses **Request admission** for TEST Joseph. Place him in a bed, assign a nurse and record vital signs. Give one dose. Record another as **Not given**, with
+the reason. *You should see* both on the chart. Hand him over to the next shift.
+
+**Exercise 12.** Discharge him. *You should see* that the discharge waits for the cashier. The director or the finance manager can release it with a written reason.
+
+Read: [inpatient stay](../workflows/09-inpatient-stay.md).
+
+### Diets and kitchen
+
+The dietitian uses **Patients and diets** (`/workforce/nutrition/patients-and-diets`) and **Diet orders** (`/workforce/nutrition/diet-orders`). The kitchen uses **Meal production**
+(`/workforce/nutrition/meal-production`) and **Meal delivery** (`/workforce/nutrition/meal-delivery`). By default the person who writes a diet order may put it in force alone.
+
+**Exercise 13.** Order a diet for TEST Joseph with one restriction. *You should see* the restriction in the kitchen. Record one meal as delivered.
+
+## 11. Maternity and newborn
+
+The usual nurse menu has no line for maternity. Open these pages by their address:
+
+| Page | Address |
+|---|---|
+| Antenatal care | `/workforce/wards/maternity?view=anc` |
+| Labour | `/workforce/wards/maternity?view=labour` |
+| Births | `/workforce/wards/maternity?view=births` |
+| **Newborn records** (in the ward manager's menu) | `/workforce/wards/views/newborn` |
+
+**Exercise 14.** For TEST Marie, press **Register a pregnancy** and record one visit. Then record readings in labour and a birth. *You should see* that the baby has its own file, linked
+to the mother.
+
+Read: [maternity and newborn](../workflows/10-maternity-and-newborn.md).
+
+## 12. Operating theatre
+
+| Page | What it does | Address |
+|---|---|---|
+| **Theatre schedule** | Operations of the day, by room | `/workforce/surgery/theatre-schedule` |
+| **Book a procedure** | Ask for a date, room and team | `/workforce/surgery/surgical-booking` |
+| **Readiness** | Consent, tests and checks before the operation | `/workforce/surgery/preoperative-readiness` |
+| **Anaesthesia chart** | The anaesthetic record | `/workforce/surgery/anesthesia-assessment-and-record` |
+| **Recovery** | After the operation, and back to the ward | `/workforce/surgery/recovery-and-handover` |
+| **Instrument sets**, **Steriliser cycles** | For the theatre nurse | `/workforce/surgery/instrument-sets`, `/workforce/surgery/steriliser-cycles` |
+
+**Exercise 15.** The surgeon books an operation for TEST Joseph. The theatre nurse opens **Readiness** and says what is still missing. *You should see* the operation on the schedule.
+
+Read: [theatre](../workflows/11-theatre.md).
+
+## 13. Blood bank
+
+| Page | What it does | Address |
+|---|---|---|
+| **Donors and collection** | Donors and donations | `/workforce/blood-bank/donors-and-collection` |
+| **Unit intake and screening** | A new unit and its tests | `/workforce/blood-bank/blood-unit-intake-and-screening` |
+| **Blood requests** | What doctors ask for | `/workforce/blood-bank/blood-requests` |
+| **Compatibility and reservation** | Test and keep a unit for a patient | `/workforce/blood-bank/compatibility-and-reservation` |
+| **Issue and return** | The unit leaves or comes back | `/workforce/blood-bank/blood-unit-issue-and-return` |
+| **Transfusion reactions** | Report and follow a reaction | `/workforce/blood-bank/transfusion-reactions` |
+
+**Exercise 16.** Follow one invented unit from intake to issue for TEST Joseph. Say aloud at each step what is checked. *You should see* that a new unit waits for its tests before it is released to stock.
+
+Read: [blood bank](../workflows/12-blood-bank.md).
+
+## 14. Referral, transport and death
+
+| Page | What it does | Address |
+|---|---|---|
+| Referral list | Referrals sent and received | `/workforce/referrals/referral-worklist` |
+| **Transport requests** | Who must go where | `/workforce/transport/transport-requests` |
+| **Dispatch board** | Vehicles, crews and trips | `/workforce/transport/dispatch-board` |
+| **Trips and handover** | The trip, and who received the patient | `/workforce/transport/trips-and-handover` |
+| **Mortuary intake** | A deceased person arrives | `/workforce/mortuary/mortuary-intake` |
+| **Release review**, **Handover record** | Check the papers; give the body to the family | `/workforce/mortuary/decedent-release-review`, `/workforce/mortuary/decedent-handover-record` |
+
+**Exercise 17.** Refer an invented patient to another hospital, ask for an ambulance, and record who received the patient.
+
+**Exercise 18.** Only with your department head, and only on a system for practice: read the mortuary pages in order, and say which papers are needed before a release.
+
+Read: [death and mortuary](../workflows/13-death-and-mortuary.md).
+
+## 15. Stores, purchasing and equipment
+
+| Page | Who | What it does | Address |
+|---|---|---|---|
+| **Request queue** | Storekeeper | What departments ask for | `/workforce/stores/request-queue` |
+| **Picking queue**, **Issue notes** | Storekeeper | Prepare and give out | `/workforce/stores/picking-queue`, `/workforce/stores/issue-notes` |
+| **Receiving queue** | Storekeeper | Deliveries from suppliers | `/workforce/stores/receiving-queue` |
+| **Batches and expiry**, **Stock counts** | Storekeeper | Dates; counting | `/workforce/stores/batches-and-expiry`, `/workforce/stores/stock-counts` |
+| **Purchase requisitions**, **Purchase orders** | Purchasing | Ask to buy; order | `/workforce/procurement/purchase-requisitions`, `/workforce/procurement/purchase-orders` |
+| **Three-way match** | Purchasing | Order, delivery and invoice must agree | `/workforce/procurement/three-way-match` |
+| **Equipment register**, **Work orders** | Biomedical technician | Machines; repairs | `/workforce/maintenance/equipment-register`, `/workforce/maintenance/work-orders` |
+
+**Exercise 19.** A ward asks for gloves. The storekeeper prepares and issues them. The ward confirms them. *You should see* the stock of the store go down once.
+
+**Exercise 20.** Record a broken machine as a work order. Then find where its return to service is decided.
+
+Read: [stock and purchasing](../workflows/15-stock-and-purchasing.md).
+
+## 16. Staff office and pay
+
+| Page | What it does | Address |
+|---|---|---|
+| **Waiting for me** | Requests to decide, new accounts too | `/workforce/hr/waiting` |
+| **Staff** | Staff files | `/workforce/hr/area/people` |
+| **Time and rosters**, **Leave** | Who works when; absences | `/workforce/hr/area/time`, `/workforce/hr/area/leave` |
+| **Monthly payroll** | Prepare the month | `/workforce/hr/payroll/runs` |
+| **Approvals** (pay) | A person other than the preparer decides | `/workforce/hr/payroll/approvals` |
+| **Payslips** | The slips | `/workforce/hr/payroll/payslips` |
+
+By default the administrator prepares a new account and the staff office approves it. The person then gets a one-time password and chooses their own.
+
+**Exercise 21.** Ask for one day of leave as an invented member of staff. The staff office decides. Check that nobody can approve their own leave.
+
+Read: [staff accounts](../workflows/16-staff-accounts-and-leaving.md), [payroll](../workflows/17-payroll.md).
+
+## 17. Records, privacy and statistics
+
+| Page | Who | What it does | Address |
+|---|---|---|---|
+| **Possible duplicate patients** | Records officer | Two files that may be one person | `/workforce/records/possible-duplicate-patients` |
+| **Merge approval and history** | Records officer | Join them, and see earlier merges | `/workforce/records/merge-approval-and-history` |
+| **Audit search** | Privacy officer | Who did what, and when | `/workforce/audit/audit-search` |
+| **Emergency access review** | Privacy officer | Files opened in an emergency | `/workforce/access/emergency-access-review` |
+| **Prepare and submit reports** | Statistician | The hospital's reports | `/workforce/support-clinics/prepare-and-submit-reports` |
+| Activity log | Jobs that have the right | What happened in the hospital | `/workforce/activity-log` |
+
+The health programme pages, for example malaria (`/workforce/programmes/malaria/dashboard`), are missing from some menus. Open them by their address. You still need the right.
+
+**Exercise 22.** Find who opened TEST Amina's file today. Then say why opening a colleague's file out of curiosity is not allowed, and will be seen.
+
+Read: [privacy and activity log](../workflows/21-privacy-and-activity-log.md).
+
+## 18. Management and administration
+
+| Page | Who | What it does | Address |
+|---|---|---|---|
+| **Approvals** | Director | Decisions that wait | `/workforce/analytics/director?view=approvals` |
+| **Hospital activity**, **Money** | Director | The hospital's figures | `/workforce/analytics/director?view=activity`, `/workforce/analytics/director?view=money` |
+| **Staff accounts** | Administrator | Prepare, block or close an account | `/workforce/access/workforce-accounts` |
+| **Settings** | Administrator | The hospital's own choices | `/workforce/facility/facility-hierarchy?view=settings` |
+| **Service health** | Administrator | Is each part running? | `/workforce/reliability/service-health-and-capacity` |
+| **Backups** | Administrator | Backups, and whether they were checked | `/workforce/reliability/backup-catalogue-and-verification` |
+
+**Exercise 23.** The director opens a request in **Approvals**, reads who asked and why, and decides. Then try with a request of your own. *You should see* that you cannot decide it.
+
+**Exercise 24.** The administrator opens **Settings**, types "Emergency mark" in **Find a setting**, and reads its meaning and **Change history**. Do not change it on the working system.
+A setting that protects patients is changed only after a decision of the hospital.
+
+Read: [settings](../workflows/23-administrator-settings.md), [backup, release and going back](../workflows/24-backup-release-and-going-back.md).
+
+## 19. When the network or the system stops
+
+1. Use the empty sheets from **Print lists**. Web pages do not save while you are offline.
+2. Write the time, the patient's name and number, and your name on every sheet.
+3. Telephone urgent requests and results.
+4. When the system is back, enter each sheet once, and mark it as entered.
+
+**Exercise 25.** With your team, work for ten minutes on paper with an invented patient. Then enter it. Compare the paper and the page.
+
+Read: [offline and phones](../workflows/22-offline-and-phones.md), [printing](../workflows/20-printing.md).
+
+## 20. The whole visit, together
+
+Do this last, with one person at each desk. Use the five journeys of the [testing guide](TESTING-GUIDE-2026-12-26.md): write down where a journey stops.
+
+```text
+Outpatient   Reception -> cashier -> triage -> doctor -> cashier -> laboratory and imaging -> doctor -> cashier -> pharmacy
+Emergency    New arrival -> triage and doctor -> tests and medicines at once -> name -> cashier later
+Admitted     Doctor -> bed -> ward care -> theatre if needed -> discharge -> cashier
+```
+
+You are ready when you can say, without looking:
+
+- [ ] which page I open first, and which I look at before I go home
+- [ ] who works before me and after me, and how they know that it is their turn
+- [ ] who pays first and who does not
+- [ ] what I do with a dangerous value
+- [ ] what I do when a page says it could not save
+- [ ] where our paper sheets are
+- [ ] how I report a fault
 
 ---
 
-## Sitting 1. The front desk
-
-**What it does.** Finds or registers the patient, records why they came and how they pay, and gives a queue ticket.
-
-**Sign in as** Receptionist.
-
-**Open in this order:** Arrivals → Register patient → Patients → Appointments → Today's queue → Waiting room screen.
-
-**Try**
-1. In **Register patient**, search for your invented patient. Nobody is found, so fill in the form and press **Save patient**.
-2. Register the same person again with the same name.
-3. In **Arrivals**, press **Add walk-in**. Choose **New problem** and **Send to cashier**.
-
-**What should happen.** The patient gets a number. The second time, the system shows the similar record and offers **Use this record**. The arrival says it is waiting for the cashier.
-
-**What it refuses, and why**
-- A normal registration without male or female. Only an emergency may leave it empty.
-- A second record for a similar person, until you say it is a different person. Two records split one history.
-- **Pay later** without an emergency visit and a reason.
-
-**Ask the staff**
-- How long does one registration take? Which field do you never know?
-- What do you do now when a patient has no paper?
-
-**Not built or not proven**
-- The national Health ID comes from OHN. Medicuria never invents one.
-- The web pages do not save when the network is down. There are paper sheets for that (sitting 10).
-
-**Read more:** [Registration](../workflows/01-registration-and-consent.md), [Queue](../workflows/02-queue-and-triage.md), [Appointments](../workflows/19-appointments-and-follow-ups.md).
-
----
-
-## Sitting 2. Money
-
-**What it does.** Takes payments, prints receipts, follows bills, and prepares insurance claims.
-
-**Sign in as** Cashier first. Then look at Billing officer, Finance manager and Insurance officer.
-
-**Open in this order**
-- Cashier: My shift → Cashier desk → Receipts & refunds → Check a document → Price list.
-- Billing officer: Patient accounts → Charges → Invoices.
-- Finance manager: Approvals → Expenses → Bank reconciliation → Ledger.
-- Insurance officer: Eligibility → Claim preparation → Submission and answers.
-
-**Try**
-1. In **Cashier desk**, try to take cash before opening a shift.
-2. In **My shift**, open the shift with an invented starting amount.
-3. Find your patient, take the consultation fee and print the receipt.
-4. Ask for a discount. Then look for it as Finance manager.
-5. Close the shift with a wrong count.
-
-**What should happen.** The receipt has a number. Reception and the nurse see that the patient has paid. The count difference is written down, not hidden.
-
-**What it refuses, and why**
-- Cash without an open shift. Otherwise nobody can say whose money it is.
-- A discount decided by the person who asked for it.
-- Changing a payment already taken. A mistake is corrected with a new line.
-
-**Ask the staff**
-- Are the prices the real ones? Who may change them?
-- What do you do when a patient can pay only half?
-
-**Not built or not proven**
-- No link to mobile money, banks or insurers. Staff check and send by hand.
-- No instalment plan with dates.
-- The hospital must enter and approve its own prices.
-
-**Read more:** [Paying before service](../workflows/08-paying-before-service.md), [Cashier, billing and insurance](../workflows/14-cashier-billing-and-insurance.md).
-
----
-
-## Sitting 3. Triage and emergency
-
-**What it does.** The nurse decides who is seen first. In an emergency, care starts before the name and before the money.
-
-**Sign in as** Nurse for ordinary triage, then Triage nurse for emergencies. They have different menus.
-
-**Open in this order**
-- Nurse: Triage queue → Vital signs.
-- Triage nurse: New arrival → Emergency patients → Shift handover → Mass casualty (look only).
-
-**Try**
-1. As Nurse, open **Triage queue** and press **Triage** for your patient.
-2. Type an impossible temperature. Then correct it.
-3. Finish and press **Sign triage**.
-4. As Triage nurse, open **New arrival** and register a person without a name, with an estimated age.
-
-**What should happen.** The signed patient moves to the doctor's queue. The unnamed person appears in **Emergency patients** at once.
-
-**What it refuses, and why**
-- A value that cannot be right: it asks you to check and type again.
-- A low priority when a danger sign is ticked. A danger sign means emergency.
-- Going on with an ordinary patient who has not paid. An emergency is never held for payment.
-
-**Ask the staff**
-- Which priority list do you use today, and who approved it?
-- In a real rush, which boxes would you skip?
-
-**Not built or not proven**
-- The hospital must approve its own priority list and enter its own critical limits. None are supplied.
-- A mass casualty has not been practised with staff. Do not declare one on the demo without warning the others who use it.
-
-**Read more:** [Queue and triage](../workflows/02-queue-and-triage.md), [Emergency and mass casualty](../workflows/03-emergency-and-mass-casualty.md).
-
----
-
-## Sitting 4. The doctor
-
-**What it does.** One page for the visit: history, tests, diagnosis, prescription, signature.
-
-**Sign in as** Doctor.
-
-**Open in this order:** Patient queue → the patient → Consultations → Results inbox → Follow-ups → Referrals.
-
-**Try**
-1. Call your patient from **Patient queue**.
-2. Follow the five steps: history and examination, tests, diagnosis and plan, prescription, **Sign and finish**.
-3. Record an allergy to a medicine, then prescribe that medicine.
-4. Order one laboratory test and one image. Prescribe one other medicine.
-5. Leave the visit open. You need it in sitting 5.
-
-**What should happen.** The note saves while you type. The orders reach the laboratory, imaging and the pharmacy without another approval. The allergy gives a warning.
-
-**What it refuses, and why**
-- Prescribing before the allergies have been read.
-- Prescribing against a known allergy without a written reason. The doctor has the final say, but the reason stays on file.
-- Changing a signed note. A correction is added beside it.
-
-**Ask the staff**
-- Does the page follow the order in which you really work?
-- Which warning would you stop reading after a week?
-
-**Not built or not proven**
-- No video consultation. No growth curves for children.
-- The medicine warnings are only as good as the medicine list and rules the hospital has approved.
-
-**Read more:** [Consultation](../workflows/04-consultation.md).
-
----
-
-## Sitting 5. Laboratory and imaging
-
-**What it does.** Takes the sample or the image, records the result, has it checked, and sends it back to the doctor.
-
-**Sign in as** Laboratory scientist, then Radiographer, then Radiologist.
-
-**Open in this order**
-- Laboratory scientist: Samples → Worklist → Results → Quality Control.
-- Radiographer: Arrival queue → Scanning queue → Radiation dose log.
-- Radiologist: Request queue → Reporting queue → Verification queue → Critical findings.
-
-**Try**
-1. In **Samples**, open your patient's test before it is paid. Pay it as Cashier and look again.
-2. Collect and receive the sample. Reject one sample with a reason.
-3. In **Worklist**, enter a result and submit it for verification. Try to validate your own result.
-4. Take the image order through arrival, scan and report.
-5. As Doctor, open **Results inbox**.
-
-**What should happen.** The screen says when payment is missing. Another qualified person validates the laboratory result. The doctor then finds it in **Results inbox**.
-
-**What it refuses, and why**
-- Taking an unpaid sample, unless the case is exempt or somebody writes a reason.
-- Validating your own laboratory result, at the starting setting. Two pairs of eyes find more mistakes. For imaging, the starting setting allows a radiologist to verify their own report.
-- Using a test whose quality control failed.
-
-**Ask the staff**
-- At night there is often one person in the laboratory. Should one person be allowed to validate?
-- Are your tests, units and normal values in the list?
-
-**Not built or not proven**
-- No laboratory machine and no scanner is connected. Results are typed.
-- There is no connection to an image archive.
-- The last automatic test of a whole visit passed 29 of 32 steps on 22 December. It stopped at receiving the laboratory sample. A repair followed; its result was not known when this was written. **Watch this step closely.**
-
-**Read more:** [Laboratory](../workflows/05-laboratory.md), [Imaging](../workflows/06-imaging.md).
-
----
-
-## Sitting 6. Pharmacy and stock
-
-**What it does.** The pharmacy gives out medicines and keeps its own stock. The stock office keeps other goods. Purchasing buys.
-
-**Sign in as** Pharmacist, then Storekeeper, then Procurement officer.
-
-**Open in this order**
-- Pharmacist: Prescription Queue → Dispensing → Counselling → Stock & Expiry → Returns & Waste.
-- Storekeeper: Items → Request queue → Picking queue → Receiving queue → Stock counts.
-- Procurement officer: Reorder → Purchase requisitions → Quotations → Purchase orders → Three-way match.
-
-**Try**
-1. Open your patient's prescription. Press **Reserve stock and mark ready**.
-2. Try to hand it over unpaid. Pay as Cashier, then press **Hand over and print label**.
-3. Use **Ask the doctor** on another prescription.
-4. As Pharmacist, open **Stock requests** and ask the stock office for gloves. Follow the request as Storekeeper.
-
-**What should happen.** Stock goes down when the medicine is handed over. The request moves from the department to the stock office and back.
-
-**What it refuses, and why**
-- Expired or recalled stock.
-- A controlled medicine without a second person as witness. This is never a setting.
-- An unpaid medicine, unless the patient is admitted, an emergency, or a reason is written.
-- Medicines in the stock office. They belong to the pharmacy.
-
-**Ask the staff**
-- Does the stock on the screen match the shelf? When was the last count?
-- What do you do when only half the medicine is in stock?
-
-**Not built or not proven**
-- No link to outside pharmacies or to suppliers.
-- Real stock, lots and expiry dates must be entered before the numbers mean anything.
-
-**Read more:** [Prescription and pharmacy](../workflows/07-prescription-payment-and-pharmacy.md), [Stock and purchasing](../workflows/15-stock-and-purchasing.md).
-
----
-
-## Sitting 7. The wards
-
-**What it does.** Follows an admitted patient from the bed to the way home.
-
-**Sign in as** Doctor, then Ward manager, then Nurse.
-
-**Open in this order**
-- Doctor: Inpatients → Ward & beds.
-- Ward manager: Admissions → Bed board → Nurse assignments → Discharges.
-- Nurse: Inpatients → Doctor's orders → Vital signs → Medication round → Handover.
-
-**Try**
-1. As Doctor, open **Inpatients**, press **Admit a patient** and request the admission.
-2. As Ward manager, find the patient in **Admissions**. Give a bed from **Bed board**.
-3. As Doctor, prescribe a medicine for the stay. The pharmacy must dispense it before the nurse can give it.
-4. As Nurse, open **Medication round** and record the dose as given. Record another as **Not given**, with a reason.
-5. Write a **Handover** to a named colleague.
-6. As Doctor, sign the discharge. Then look at **Discharges** as Ward manager.
-
-**What should happen.** The bed board changes at once. Each dose shows its time and who gave it. The discharge waits for the cashier, then the bed must be cleaned before the next patient.
-
-**What it refuses, and why**
-- A dose too early, or for a patient whose identity was not checked.
-- Changing a recorded dose. A correction is added beside it.
-- Freeing the bed before the bill is settled. The hospital director or the finance manager can let a patient leave who cannot pay.
-
-**Ask the staff**
-- Are the wards and beds on the board the real ones?
-- How do two teams hand over today, and what gets lost?
-
-**Not built or not proven**
-- No bedside monitor is connected. Vital signs are typed.
-- Admission, ward doses and discharge are not covered by the automatic test of a whole visit.
-- A night shift and a power cut have not been tried with staff.
-
-**Read more:** [Inpatient stay](../workflows/09-inpatient-stay.md).
-
----
-
-## Sitting 8. Birth, theatre, blood, death
-
-**What it does.** Four departments where a mistake costs most. Walk slowly and read more than you type.
-
-**Sign in as** Nurse, Surgeon, Theatre nurse, Blood bank scientist, then Mortuary attendant.
-
-**Open in this order**
-- Nurse, for maternity. There is no menu line for these pages. Type the end of the address yourself: `/workforce/wards/maternity?view=anc`, then the same with `labour`, `births` and `newborn` in place of `anc`.
-- Surgeon: Book a procedure → Theatre schedule → Readiness.
-- Theatre nurse: Recovery → Instrument sets → Steriliser cycles.
-- Blood bank scientist: Donors and collection → Unit intake and screening → Blood unit inventory → Compatibility and reservation → Issue and return.
-- Mortuary attendant: Mortuary intake → Storage and custody transfer → Release review → Handover record.
-
-**Try**
-1. Register a pregnancy for a new invented woman and add one visit.
-2. As Surgeon, book two procedures in the same room at the same time.
-3. In **Readiness**, see what is still missing for the first one.
-4. As Blood bank scientist, record an invented donor and bag. Try to use the bag before its tests are done.
-5. Read the mortuary pages. Do not invent a death on the demo unless the others who use it know.
-
-**What should happen.** The pregnancy appears in the list with its due date. The second booking is refused. The bag stays out of use until its tests are recorded and it is released.
-
-**What it refuses, and why**
-- Two cases in one room at the same time. An emergency may take the room with a reason.
-- Blood that has not passed its tests or its match.
-- Recording a death by anyone but a doctor.
-- Giving a body to a person without the documents.
-
-**Ask the staff**
-- Midwives: is the labour chart the one you were trained on?
-- Theatre: who says "stop" when something is missing?
-- Mortuary: which papers do families really bring?
-
-**Not built or not proven**
-- No monitor for the baby's heart or for anaesthesia is connected.
-- No link to the civil registry.
-- Birth and theatre are not covered by the automatic test of a whole visit.
-- The starting limits for maternity need confirmation by the hospital's own clinicians.
-
-**Read more:** [Maternity](../workflows/10-maternity-and-newborn.md), [Theatre](../workflows/11-theatre.md), [Blood bank](../workflows/12-blood-bank.md), [Death and mortuary](../workflows/13-death-and-mortuary.md).
-
----
-
-## Sitting 9. The staff
-
-**What it does.** Keeps the staff files, gives access, plans leave and prepares the pay.
-
-**Sign in as** IT administrator, then HR officer, then Payroll officer.
-
-**Open in this order**
-- HR officer: Staff → Time and rosters → Leave → Waiting for me.
-- IT administrator: Onboarding and verification → Staff accounts → Roles and permissions.
-- Payroll officer: Staff pay files → Monthly payroll → Approvals → Payslips.
-
-**Try**
-1. As HR officer, create a file for an invented colleague.
-2. As IT administrator, prepare an account with one job and send it for approval.
-3. As HR officer, open **Waiting for me** and refuse it with a reason. Send it again and approve.
-4. As IT administrator, give the one-time password.
-5. As Payroll officer, read one month. **Do not approve anything.**
-
-**What should happen.** The new person cannot sign in before HR approves. The one-time password is shown once only. The person then chooses their own password and PIN.
-
-**What it refuses, and why**
-- Approving your own access, pay or leave. This is never a setting.
-- Showing the one-time password again. A new one must be made.
-- Sign-in after several wrong PINs, until the account is unlocked.
-
-**Ask the staff**
-- HR: who approves when you are away?
-- Payroll: are the tax and social rates right for this year? Who confirmed them?
-
-**Not built or not proven**
-- No link to the bank. The payment file is made here and sent by hand.
-- Tax and social rates are starting values. An accountant must confirm them.
-- Professional licences are checked by hand.
-
-**Read more:** [Staff accounts and leaving](../workflows/16-staff-accounts-and-leaving.md), [Payroll](../workflows/17-payroll.md).
-
----
-
-## Sitting 10. Who decides and who watches
-
-**What it does.** Lets the director decide, the administrator set up the hospital, and the auditor see who did what.
-
-**Sign in as** Hospital director, then IT administrator, then Privacy and audit officer.
-
-**Open in this order**
-- Hospital director: Approvals → Money → Departments → Quality and safety → Delegation → Hospital settings.
-- IT administrator: Settings → Service health → Backups → Offline and pending changes.
-- Privacy and audit officer: Audit search → Clinical record history → Emergency access review.
-- Any job: your name → **Print lists**.
-
-**Try**
-1. As director, read **Approvals**. Open one line and see who asked and why.
-2. As IT administrator, open **Settings** and use **Find a setting**. Search for "Emergency mark". Change it, give the reason "practice", save, then put it back.
-3. Open **Change history** and find both changes.
-4. As IT administrator, open your name → **Activity log**. Find what you did in sitting 1.
-5. In **Print lists**, look at the paper sheets for a computer failure.
-
-**What should happen.** Every change shows who, when and why. The printed list carries the hospital's letterhead.
-
-**What it refuses, and why**
-- Approving your own request, even as director.
-- Changing or deleting a line in the log.
-- A setting without a reason. Some settings also wait for a second person.
-- Showing a head of department the log of another department.
-
-**Ask the staff**
-- Director: which five numbers do you want to see each morning?
-- IT: when was a backup last restored as a test, and by whom?
-
-**Not built or not proven**
-- The phone app does not ring when it is closed. For something urgent, telephone.
-- Text messages and calls are not sent.
-- Not every web page is in the phone apps. Nobody has recorded a proof of the patient app on a real phone.
-- An approved request to erase data does not erase it by itself.
-- Failure of power or network needs a drill with staff and paper.
-
-**Read more:** [Alerts](../workflows/18-alerts.md), [Printing](../workflows/20-printing.md), [Privacy and activity log](../workflows/21-privacy-and-activity-log.md), [Offline and phones](../workflows/22-offline-and-phones.md), [Settings](../workflows/23-administrator-settings.md), [Backup and release](../workflows/24-backup-release-and-going-back.md).
-
----
-
-## After the ten sittings
-
-**Not visited on this tour:** the eight specialties, dietitian and kitchen, transport and ambulance, equipment repair, the gate, statistics, the health programmes (malaria, surveillance and others) and the patient portal. Most have their own job, so sign in as that job and read its menu from top to bottom. The health programme pages are in no job's menu that we found; their address ends in `/workforce/programmes`.
-
-**Your decisions, in this order**
-1. Which three things from your notes would stop a department from working?
-2. Which hospital values are still missing: prices, priority list, critical limits, tax rates, real stock?
-3. Which clinician checks each clinical part and signs for it?
-4. Which settings should be stricter or easier than they are now?
-
-**Next**
-- To test with staff: [HUMAN-TEST-SHEETS.md](HUMAN-TEST-SHEETS.md) and [TESTING-GUIDE-2026-12-26.md](TESTING-GUIDE-2026-12-26.md).
-- To report a fault: [BUG-SHEET.md](BUG-SHEET.md).
-- To see how it is made: [LEARN-THE-CODE.md](LEARN-THE-CODE.md).
-- To read what each part should do: [the specification](../spec/README.md).
+*Medicuria is developed by Opes Health Systems. Lead developer: Jude Nshome, CEO. © 2026 Opes Health Systems.*

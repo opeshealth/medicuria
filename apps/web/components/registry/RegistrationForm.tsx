@@ -58,6 +58,10 @@ type Match={patientId:string;name:string|null;dob:string|null;sex:string|null};
 /** null: not run for the values on screen. A changed name or birth date always sets it back to null. */
 type DupCheck=null|"checking"|"failed"|"noName"|Match[];
 
+/**
+ * Registers a new patient. Possible doubles are shown first. The same values keep the same command id, so a repeat after a lost answer does not
+ * register the person twice.
+ */
 export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;register:(body:RegistrationBody)=>Promise<Answer>;guard:(proceed:()=>void)=>void;onRegistered:(patientId:string)=>void}){
  const t=dict[lang];
  const [v,setV]=useState<Values>(EMPTY),[errors,setErrors]=useState<Errors>({}),[failure,setFailure]=useState(""),[done,setDone]=useState<{id:string;name:string}|null>(null),[dup,setDup]=useState<DupCheck>(null);

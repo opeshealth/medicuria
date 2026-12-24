@@ -1,4 +1,5 @@
 "use client";
+/** List of signed documents whose time to be reviewed has come, inside the archive page. Reading only: nothing is deleted from here. */
 import {RefreshCw} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";

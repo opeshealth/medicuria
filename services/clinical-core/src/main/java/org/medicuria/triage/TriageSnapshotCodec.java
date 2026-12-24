@@ -15,6 +15,7 @@ public final class TriageSnapshotCodec {
     private static void string(DataOutputStream o,String s)throws IOException {o.writeBoolean(s!=null);if(s!=null){byte[] b=s.getBytes(java.nio.charset.StandardCharsets.UTF_8);if(b.length>32768)throw new IOException("string limit");o.writeInt(b.length);o.write(b);}}
     private static String string(DataInputStream i)throws IOException {if(!i.readBoolean())return null;int n=i.readInt();if(n<0||n>32768)throw new IOException("invalid string length");byte[] b=i.readNBytes(n);if(b.length!=n)throw new EOFException();return java.nio.charset.StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(b)).toString();}
     private static int count(DataInputStream i,int max)throws IOException{int n=i.readInt();if(n<0||n>max)throw new IOException("invalid aggregate count");return n;}
+    /** The case as bytes, in a fixed order: the same case always gives the same bytes. Refuses a case whose audit chain does not verify. */
     public static byte[] encode(TriageCase c) {
         if(c==null||!TriageAudit.verify(c))throw new SecurityException("triage aggregate integrity invalid");
         try(var bytes=new ByteArrayOutputStream();var o=new DataOutputStream(bytes)) {
@@ -37,6 +38,7 @@ public final class TriageSnapshotCodec {
     private static TriageCase.Change readChange(DataInputStream i)throws IOException{
         return new TriageCase.Change(i.readLong(),string(i),uuid(i),uuid(i),time(i),string(i),string(i),string(i));
     }
+    /** The case from its bytes. Older versions stay readable; unknown or oversized data is refused. */
     public static TriageCase decode(byte[] bytes){
         if(bytes==null||bytes.length==0||bytes.length>MAX_BYTES)throw new SecurityException("triage snapshot unavailable");
         try(var i=new DataInputStream(new ByteArrayInputStream(bytes))){

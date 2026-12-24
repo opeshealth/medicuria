@@ -1,3 +1,7 @@
+/**
+ * The form designer: which mistakes it names, that approval needs a saved template and all previews, and the same steps as the service.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

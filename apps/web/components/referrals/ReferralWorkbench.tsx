@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Referral screens M16-S01 to S05 (drawings 16 and 17), through /api/referrals/proxy. A referral moves only by commands with an id that is kept until
+ * the service has given a definite answer.
+ */
 // The drawing's own sheet first, so this page's overrides come after it.
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import "../drawn/Dw16";
@@ -160,6 +164,10 @@ const takeCarried=()=>{const value=carried;carried=null;return value&&value.expi
 export function ReferralWorkbench({screen}:{screen:Screen}){
  return <DrawnOrClassic id={CATALOGUE_REGISTER[screen]}><ClassicReferralWorkbench screen={screen}/></DrawnOrClassic>;
 }
+/**
+ * Referrals: list, detail, history and every step. A command is written to a small ledger before it is sent; when the answer is lost, "reconcile"
+ * asks the service what became of it.
+ */
 function ClassicReferralWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];

@@ -1,3 +1,5 @@
+// The person's display choices: language, theme, text size, start page.
+// Types only: the code and the reasons are in workforce-preferences.mjs; a change there is made here too.
 export type UiPreferences = {
   language: "en" | "fr";
   timeFormat: "12h" | "24h";

@@ -56,6 +56,7 @@ function LayoutPreview({layout,heading}:{layout:RmaTemplate;heading:string}){
  </div>;
 }
 
+/** Forms of the official reports: load a version, check it, preview it and put it in force. */
 function Body(){
  const {t,lang,today,who}=useStat();
  const r=(key:RKey,vars?:Record<string,string|number>)=>rt(lang,key,vars);

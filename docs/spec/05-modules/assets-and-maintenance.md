@@ -1,21 +1,28 @@
 # Assets and maintenance
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Registers equipment and buildings, plans preventive maintenance, records repairs and blocks unsafe equipment.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Biomedical and facilities technician, Finance manager.
-- The department-head tick adds this module's approval powers for: Biomedical and facilities technician.
-- Users named in the source architecture: Biomedical engineer; facilities officer.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Biomedical and facilities technicians. Departments report faults. Directors and finance read.
+- Jobs with its pages in their menu: Biomedical and facilities technician, Driver / ambulance crew, Finance manager, Hospital director, Radiographer, Radiologist, Receptionist, Statistician, Transport officer.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Equipment is registered, checked and put into service.
+- A department reports a fault. A work order is made, done and closed.
+- The technician confirms the inspection that ends a repair. The records office can do it instead (`repair_proof_by_records_office`, off).
+- Unsafe equipment cannot be used until it is returned to service.
+- Preventive work and calibration follow a plan, and late work is shown.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -25,50 +32,36 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Maintenance execution | `/workforce/maintenance/maintenance-execution` | Findings, work, parts, calibration, tests and technician | Submit maintenance record |
 | Asset return to service or retirement | `/workforce/maintenance/asset-return-to-service-or-retirement` | Safety tests, reviewer, restrictions, disposal evidence and status | Approve asset disposition |
 
-## Main workflows
-
-- Life cycle: registered → commissioned → active → maintenance → returned/retired; unsafe devices unavailable.
-- Register, commission, maintain and release asset; unsafe equipment is blocked from allocation.
-- Unsafe equipment cannot be allocated.
+Other pages in the menus: Equipment register, Commissioning, Work orders, Maintenance records, Return to service or retirement.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (7 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+8 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `disposal_methods` | Asset disposal methods | `[{"code": "SCRAP", "en": "Scrap", "fr": "Mise au rebut"},...` | Yes |
-| `facility_categories` | Facility request categories | `[{"code": "ELECTRICAL", "en": "Electrical", "fr": "Électr...` | Yes |
-| `hold_reasons` | Reasons for an equipment hold | `[{"code": "MANUFACTURER_RECALL", "en": "Manufacturer reca...` | Yes |
-| `m23.maintenancePolicy` | Preventive maintenance intervals | `Safe default per safety class` | Yes |
-| `planner_horizon_days` | Days ahead that maintenance is planned | `30` | Yes |
-| `planner_stale_minutes` | Minutes without a planner run before it is shown as stale | `120` | Yes |
-| `service_document_kinds` | Service document types | `[{"code": "SUPPLIER_REPORT", "en": "Supplier report", "fr...` | Yes |
+| `disposal_methods` | Asset disposal methods | `[{"code": "SCRAP", "en": "Scrap", "fr": "Mise au rebut"},...` | on a page |
+| `facility_categories` | Facility request categories | `[{"code": "ELECTRICAL", "en": "Electrical", "fr": "Électr...` | on a page |
+| `hold_reasons` | Reasons for an equipment hold | `[{"code": "MANUFACTURER_RECALL", "en": "Manufacturer reca...` | on a page |
+| `m23.maintenancePolicy` | Preventive maintenance intervals | `Safe default per safety class` | on a page |
+| `planner_horizon_days` | Days ahead that maintenance is planned | `30` | on a page |
+| `planner_stale_minutes` | Minutes without a planner run before it is shown as stale | `120` | on a page |
+| `repair_proof_by_records_office` | The records office confirms the inspection before a repair is finished, verified or the equipment returns to service (1 = yes, 0 = no: the person who does the step does) | `0` | on a page |
+| `service_document_kinds` | Service document types | `[{"code": "SUPPLIER_REPORT", "en": "Supplier report", "fr...` | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| Maintenance work verified by someone other than the technician | `workflowRules.maintenance.verification_second_person` | Off | hardcoded | Small technical teams. |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: operations-core. Contract: 1 file, 25 operations.
+- Shares one service with stores (M22), procurement (M21) and devices (M36).
+- The records office can confirm an inspection when that setting is on.
 
-## Safety
+## Not built or not proven
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: operations-core. Contract: 1 file, 25 operations, 25 with a described answer.
-- Acceptance: 0 of 40 items in `registers/acceptance/modules/assets-and-maintenance.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Maintenance verification needs a second technician and a roster shift today (see Settings).
-
-## Open decisions for the owner
-
-None recorded.
+- The hospital must enter its equipment and maintenance plans.
+- An automatic request for spare parts to the stores was not found or checked.
+- None of the 40 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

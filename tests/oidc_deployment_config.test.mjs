@@ -1,3 +1,7 @@
+/**
+ * The identity settings of an installation: issuer, addresses and secrets must be complete and safe, or the service does not start.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync} from "node:crypto";

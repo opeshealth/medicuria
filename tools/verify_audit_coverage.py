@@ -33,6 +33,7 @@ def views(root):
             found[name(m[1])] = m[2]
     return found
 
+# Every audit table must feed the central log or have a written reason why not.
 def check(found, sources, register, feeds=None):
     problems = []
     feeds = feeds or {}

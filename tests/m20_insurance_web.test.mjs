@@ -1,3 +1,8 @@
+/**
+ * The insurance screens and routes: every step of the service, malformed lines refused, evidence fingerprints made by the server, one key
+ * per command.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";

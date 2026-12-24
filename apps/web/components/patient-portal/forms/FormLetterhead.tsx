@@ -10,6 +10,7 @@ import type {PublicIdentity} from "../../../lib/patient-portal/public-identity";
 import styles from "./form-frame.module.css";
 
 const LABEL={en:"Hospital",fr:"Hôpital"} as const;
+/** Hospital name and address on a form. Without a staff session they come from the public identity of the hospital. */
 export function FormLetterhead({locale}:{locale:"en"|"fr"}){
  const signedIn=usePrintLetterhead(locale);
  const [pub,setPub]=useState<PublicIdentity|null>(null);

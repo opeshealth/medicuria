@@ -6,6 +6,7 @@ import {useEffect,useId,useRef,type ReactNode} from "react";
 import {X} from "lucide-react";
 import styles from "./detail-panel.module.css";
 
+/** Panel over a page for one record; Escape closes it. */
 export function DetailPanel({open,onClose,title,closeLabel,children,actions,wide=false}:{
  open:boolean;onClose:()=>void;title:ReactNode;closeLabel:string;children:ReactNode;actions?:ReactNode;wide?:boolean;
 }){

@@ -22,6 +22,7 @@ final class EncounterWorklistIndex {
  /** A transfer requested and not yet accepted, on a visit in progress. */
  static boolean transferAwaitingAcceptance(State s){return s.stage==ClinicalCaseCore.Stage.ACTIVE&&s.transferRequested&&!s.transferAccepted;}
 
+ /** Called by the store in the transaction of the case. An older revision never replaces a newer one. */
  static void write(Connection db,State state,Instant at)throws SQLException{
   try(PreparedStatement p=db.prepareStatement(SQL)){
    p.setQueryTimeout(10);

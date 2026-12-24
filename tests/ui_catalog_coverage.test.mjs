@@ -1,3 +1,7 @@
+/**
+ * The screen catalogue shows every registered screen, layout, state and shared component, in the flat style.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

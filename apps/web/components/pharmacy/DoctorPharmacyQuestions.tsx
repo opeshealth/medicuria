@@ -39,6 +39,7 @@ const TEXT={
 /** The reason codes of the pharmacist's question form, in words. */
 const REASONS:Record<string,readonly [string,string]>={ALLERGY:["Allergy","Allergie"],INTERACTION:["Interaction","Interaction"],DOSE:["Dose","Dose"],QUANTITY:["Quantity","Quantité"],OTHER:["Other","Autre"]};
 
+/** The pharmacy's questions about a prescription, shown to the doctor, who may answer when that is allowed. */
 export function DoctorPharmacyQuestions({orderId,lang,canReply=false}:{orderId:string;lang:Lang;canReply?:boolean}){
  const t=TEXT[lang],valid=validOrderRef(orderId);
  const [care,setCare]=useState<Care|"reading"|"none"|"denied"|"failed">("reading"),[refused,setRefused]=useState<{reason:string;at:string}|null>(null),[again,setAgain]=useState(0),[done,setDone]=useState(false);

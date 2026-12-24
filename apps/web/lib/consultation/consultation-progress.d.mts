@@ -1,3 +1,5 @@
+// Which steps of a consultation are saved, and whether it can be finished.
+// Types only: the code and the reasons are in consultation-progress.mjs; a change there is made here too.
 export type CountedStep="vitals"|"note"|"dx"|"rx"|"lab"|"img";
 export type StepState="saved"|"todo"|null;
 export const COUNTED_STEPS:readonly CountedStep[];

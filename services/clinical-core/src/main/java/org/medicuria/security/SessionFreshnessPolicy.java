@@ -1,7 +1,10 @@
 package org.medicuria.security;
 import java.time.*;import java.util.*;
-/** Validates timestamps and scope of ALREADY cryptographically verified server-side session evidence.
- * Does not parse tokens or establish JWT/OIDC trust. Never construct evidence from HTTP body/headers. */
+/**
+ * Validates timestamps and scope of ALREADY cryptographically verified server-side session evidence.
+ * Does not parse tokens or establish JWT/OIDC trust. Never construct evidence from HTTP body/headers.
+ * Reference code: nothing in the running service calls it. Sign-in runs through TrustedSessionAdmission.
+ */
 public final class SessionFreshnessPolicy {
  private SessionFreshnessPolicy(){}
  public record VerifiedSessionEvidence(UUID tenant,UUID facility,UUID actor,Instant authenticatedAt,Instant expiresAt,
@@ -11,6 +14,7 @@ public final class SessionFreshnessPolicy {
        ||revocationCheckedAt==null||policyRevision<1||!expiresAt.isAfter(authenticatedAt))throw new IllegalArgumentException("Invalid session evidence");
   }
  }
+ /** True when the session belongs to this person and its second factor and revocation check are recent enough. */
  public static boolean allows(TrustedAccessContext context, VerifiedSessionEvidence session,Instant serverNow,
       Duration maxMfaAge,Duration maxRevocationAge,long minimumPolicyRevision) {
    if(context==null||session==null||serverNow==null||maxMfaAge==null||maxRevocationAge==null

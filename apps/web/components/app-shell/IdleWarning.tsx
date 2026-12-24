@@ -1,4 +1,6 @@
 "use client";
+/** Message shown by the app shell in the last minute before the screen locks itself. It only informs: the shell measures the idle time and locks the
+ * screen. */
 import {useEffect,useRef,useState} from "react";
 import {Clock,MousePointerClick} from "lucide-react";
 import styles from "./app-shell.module.css";

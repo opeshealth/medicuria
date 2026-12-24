@@ -1,3 +1,7 @@
+/**
+ * The scheduling screens open at their own addresses, call the real service through a protected route and make up no records.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

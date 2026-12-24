@@ -13,6 +13,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.medicuria.integrationmanagement.IntegrationApplication.*;
 import static org.medicuria.integrationmanagement.IntegrationStore.*;
 
+/**
+ * Integrations against a real database: partners, mappings and event types need a second person, scope is enforced, and
+ * a replay never sends twice. Needs a PostgreSQL 18 admin login in the MEDICURIA_M35_TEST_* variables and
+ * MEDICURIA_M35_PG_TEST=1; skipped without them.
+ */
 class IntegrationPgTest{
  private static final UUID CELL=UUID.fromString("35000000-0000-4000-8000-000000000001");
  private static final UUID FAC=UUID.fromString("35000000-0000-4000-8000-000000000002");

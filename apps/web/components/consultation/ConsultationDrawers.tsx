@@ -1,4 +1,7 @@
 "use client";
+/** Side panels of the consultation page: vital signs, note, diagnosis, prescription, laboratory and imaging orders, printed summary. Opened by
+ * ConsultationOnePage and ConsultationOverview; each panel sends to the service that owns the order. "Saved" is shown only for a confirmed answer
+ * (drawer-commands.ts), and a retry keeps its command id. */
 import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {orderReason,withPaperLine} from "../../lib/clinical/paper-sheet";
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
@@ -379,6 +382,8 @@ export function ConsultationDrawers({
  /** The quantity shape of the prescribing contract; undefined when empty, null when invalid. */
  const quantity=(value:string,system:string,code:string)=>{const v=value.trim();if(!v&&!system&&!code)return undefined;
   return /^[0-9]{1,6}([.][0-9]{1,4})?$/.test(v)&&system.trim()&&code.trim()?{value:v,unitSystem:system.trim(),unitCode:code.trim()}:null;};
+ /** Sends the prescription. Dose, route and frequency must be coded, and a quantity with its dispensing unit must be given, or the pharmacy could not
+  * dispense it. The medicine service runs the allergy, interaction and dose checks. */
  async function submitRx(e:React.FormEvent){
   e.preventDefault();
   if(busy)return;
@@ -461,6 +466,8 @@ export function ConsultationDrawers({
   }finally{setBusy(false);}
  }
 
+ /** Sends the imaging request. The examination must be one the hospital offers, and every safety screening question of its protocol must be answered
+  * before it leaves. */
  async function submitImg(e:React.FormEvent){
   e.preventDefault();
   if(busy)return;

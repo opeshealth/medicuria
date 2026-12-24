@@ -103,6 +103,7 @@ export function dispenseStage(latest){
   default:return "other";
  }
 }
+/** Sorts the pharmacy's lists into the groups of its home page: to release, to verify, to hand over, exceptions and stock warnings. */
 export function pharmacyView(reads,now=Date.now()){
  const today=localDay(now);
  const queue=byPriority(rowsOf(reads.queue)).map(r=>({...r,stage:r.waiting===false?"other":r.waiting===true&&(r.latestDispenseStatus==="HANDED_OVER"||r.latestDispenseStatus==="RECONCILED")?"verify":dispenseStage(r.latestDispenseStatus)}))

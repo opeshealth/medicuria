@@ -1,4 +1,6 @@
 "use client";
+/** The shared "you cannot use this here" message of the work screens: not permitted, signed out, switched off or unreachable, each with what to do
+ * next. It explains an answer of the server; it decides nothing. */
 import {type ReactNode} from "react";
 import {LogIn} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/** What may be declared as the hospital's emergency status, and who may read its history. Needs no database. */
 class EmergencyStatusCheckTest {
  private static final UUID ME=UUID.randomUUID();
  private static EmergencyStatus.Change c(String level,String kind,String incident,Integer n){return new EmergencyStatus.Change(level,kind,incident,n,"Main road",0L,"Bus crash reported",UUID.randomUUID());}

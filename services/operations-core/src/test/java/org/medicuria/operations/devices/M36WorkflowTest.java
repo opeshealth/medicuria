@@ -4,6 +4,10 @@ import org.junit.jupiter.api.Test;
 import org.medicuria.operations.domain.WorkflowViolation;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * The life of a medical device connection, from enrolled to retired, and the rules for quarantine and release. Needs no
+ * database.
+ */
 final class M36WorkflowTest {
  @Test void lifecycleFollowsEnrolledMappedActiveQuarantinedRetired(){
   assertEquals("MAPPED",M36Workflow.deviceStep("ENROLLED","MARK_MAPPED").next());

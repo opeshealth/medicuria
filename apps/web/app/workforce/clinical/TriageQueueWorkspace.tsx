@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Triage queue of the facility (M03): who waits, for how long, with priority and overdue reassessment, and the steps a nurse may take on a case.
+ * Reads and sends through /api/clinical/triage; the clinical service decides every step.
+ */
 import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
 import {clientIntents,requestIntent,uuidV4} from "../../../lib/uuid";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -91,6 +95,7 @@ const text={
 };
 const actionIcons:Record<string,typeof Check>={start:Play,call:PhoneCall,look:UserRoundCheck,lookN:UserRoundCheck,lookE:Siren,enq:ListPlus,pay:CreditCard};
 const fetchOpts={credentials:"same-origin" as const,cache:"no-store" as const,redirect:"error" as const};
+/** The queue page. Nothing on it is taken as done before the clinical service has answered. */
 export default function TriageQueueWorkspace(){
  const [locale]=useShellLanguage();
  useFacilityProfile();

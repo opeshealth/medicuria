@@ -1,4 +1,6 @@
 "use client";
+/** Appointments: free times, booking, the day's list, the waiting list and resources. The patient's reference is never kept in the page
+   address, and a retried booking does not book twice. */
 import {facilityToday} from "../../lib/facility-profile";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
@@ -201,6 +203,7 @@ type RememberedProof={proofId:string;patientRef:string;purpose:"BOOK"|"WAITLIST"
 const rememberedProofs:RememberedProof[]=[];
 function rememberProof(p:RememberedProof){const i=rememberedProofs.findIndex(x=>x.patientRef===p.patientRef&&x.purpose===p.purpose);if(i>=0)rememberedProofs.splice(i,1);rememberedProofs.unshift(p);rememberedProofs.splice(20);}
 export function forgetProof(proofId:string){const i=rememberedProofs.findIndex(x=>x.proofId===proofId);if(i>=0)rememberedProofs.splice(i,1);}
+/** The identity proof a booking needs: issue one, or take one issued earlier on this page. */
 function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:string;lang:Locale;purpose:"BOOK"|"WAITLIST";
  proofId:string;patientRef:string;onChange:(proof:string,patient:string)=>void}){
  const [, setTick]=useState(0);
@@ -227,6 +230,10 @@ export function readHandoff():Handoff{
  return out;
 }
 export function writeHandoff(h:Handoff){carriedOver.keep(h);}
+/**
+ * The appointment screens M02: day, booking, change, waiting list, check-in and settings, through /api/scheduling/proxy. The appointments service
+ * decides about times and double bookings.
+ */
 export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage(),t=dict[lang];
  const [form,setForm]=useState<Form>(initial);

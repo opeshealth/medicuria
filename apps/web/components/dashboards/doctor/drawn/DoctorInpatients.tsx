@@ -30,7 +30,8 @@ import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/ta
 import {serverMessage} from "../../../../lib/clinical/server-message";
 import {confirmAccessible,facilityInputToIso,SameNameNote} from "../../kit";
 import {sameNames} from "../../../../lib/registry/same-name";
-import {uuidV4} from "../../../../lib/uuid";
+import {intentIds,uuidV4} from "../../../../lib/uuid";
+import {heldForAnother,placeInBed} from "../../../../lib/beds/place-in-bed.mjs";
 import {EncounterPicker,PatientPicker} from "../../../shared-pickers/pickers";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords} from "./encounter-commands";
 import {isDischargeWait,type DischargeWaitCode,type WithoutPayment} from "../../../../lib/beds/discharge-payment.mjs";
@@ -113,7 +114,7 @@ const TEXT={
   acceptTransfer:"Accept transfer",recordTransfer:"Record transfer",cancelTransfer:"Cancel transfer",transferSent:"Transfer requested.",transferDone:"Transfer recorded.",
   authority:"Authorised by (name and title)",needAuthority:"Enter who authorises the discharge.",confirmDischarge:"Sign this discharge? Signing ends the visit.",
   dischargeSummaryFirst:"Write the summary for the patient first.",dischargedDone:"Discharge signed and confirmed.",bedNotFreed:"Discharge signed, but not confirmed yet, so the bed is not free. Press Sign discharge again. ",discharged:"Discharge signed. The ward sees it under Discharges, To authorise.",dischargedFollow:"Follow-up booked.",wardNotTold:"Discharge signed, but the ward was not told. Press Sign discharge again. ",followNotBooked:"Discharge signed and sent to the ward, but the follow-up was not booked. Press Sign discharge again. ",followPast:"The follow-up date cannot be in the past.",afterDischarge:"After discharge",admissionRequested:"Admission requested. The ward and the admissions desk see it under Waiting for a bed.",detailsNotSent:"Admission requested, but the ward asked and the reason were not sent. Press Request admission again. ",needWard:"Choose the ward.",planFold:"Summary for the patient",routine:"Routine",urgent:"Urgent",
-  bedAssigned:"Patient admitted to this bed.",bedReserved:"Bed reserved for this admission.",bedReleased:"Bed released.",bedCleanMarked:"Bed marked: needs cleaning.",cleaningFinished:"Cleaning finished",bedCleanDone:"Cleaning finished: the bed is ready for a patient.",transferPatient:"Transfer a patient",needPatientStay:"Choose the patient and the visit first.",releaseReason:"Release reason",
+  bedAssigned:"Patient admitted to this bed.",bedReserved:"Bed reserved for this admission.",heldOther:"This bed is reserved for another patient. Choose another free bed, or release the reservation first.",placeReleased:"The reservation made for this patient was released again.",placeKept:"The bed stays reserved for this patient. Check the bed on the board, then press again or release it.",bedReleased:"Bed released.",bedCleanMarked:"Bed marked: needs cleaning.",cleaningFinished:"Cleaning finished",bedCleanDone:"Cleaning finished: the bed is ready for a patient.",transferPatient:"Transfer a patient",needPatientStay:"Choose the patient and the visit first.",releaseReason:"Release reason",
   relDischarge:"Discharged",relError:"Assigned in error",relDeceased:"Deceased",
   reservationEnded:"Reservation ended. The bed is free.",letter:"Discharge letter",previewLetter:"Preview letter",openLetter:"Open letter",close:"Close",
   deathTitle:"Death record",deathPatient:"Patient",deathVisit:"Visit",tickId:"Identity checked against the wristband or identity card",tickExamined:"I examined the body myself",tickNoLife:"No signs of life",idWitness:"Identity and witness",confirmation:"Confirmation",signHeart:"No heart sounds or pulse",signBreath:"No breathing",signPupils:"Pupils fixed",signObserved:"Observed for 5 minutes",toMortuary:"Body transferred to mortuary",belongings:"Belongings listed and handed over",previewDeath:"Preview death confirmation",paperCopy:"Paper copy",closePreview:"Close preview",
@@ -139,7 +140,7 @@ const TEXT={
   acceptTransfer:"Accepter le transfert",recordTransfer:"Enregistrer le transfert",cancelTransfer:"Annuler le transfert",transferSent:"Transfert demandé.",transferDone:"Transfert enregistré.",
   authority:"Autorisée par (nom et fonction)",needAuthority:"Indiquez qui autorise la sortie.",confirmDischarge:"Signer cette sortie ? La signature termine la visite.",
   dischargeSummaryFirst:"Écrivez d’abord le résumé pour le patient.",dischargedDone:"Sortie signée et confirmée.",bedNotFreed:"Sortie signée, mais pas encore confirmée : le lit n’est pas libre. Appuyez de nouveau sur Signer la sortie. ",discharged:"Sortie signée. Le service la voit dans Sorties, À autoriser.",dischargedFollow:"Suivi programmé.",wardNotTold:"Sortie signée, mais le service n’a pas été prévenu. Appuyez de nouveau sur Signer la sortie. ",followNotBooked:"Sortie signée et envoyée au service, mais le suivi n’a pas été programmé. Appuyez de nouveau sur Signer la sortie. ",followPast:"La date de suivi ne peut pas être passée.",afterDischarge:"Après la sortie",admissionRequested:"Admission demandée. Le service et le bureau des admissions la voient dans Attendent un lit.",detailsNotSent:"Admission demandée, mais le service demandé et le motif n’ont pas été envoyés. Appuyez de nouveau sur Demander l’admission. ",needWard:"Choisissez le service.",planFold:"Résumé pour le patient",routine:"Normal",urgent:"Urgente",
-  bedAssigned:"Patient admis dans ce lit.",bedReserved:"Lit réservé pour cette admission.",bedReleased:"Lit libéré.",bedCleanMarked:"Lit marqué : à nettoyer.",cleaningFinished:"Nettoyage terminé",bedCleanDone:"Nettoyage terminé : le lit est prêt pour un patient.",transferPatient:"Transférer un patient",needPatientStay:"Choisissez d’abord le patient et la consultation.",releaseReason:"Motif de sortie du lit",
+  bedAssigned:"Patient admis dans ce lit.",bedReserved:"Lit réservé pour cette admission.",heldOther:"Ce lit est réservé pour un autre patient. Choisissez un autre lit libre, ou libérez d’abord la réservation.",placeReleased:"La réservation faite pour ce patient a été libérée.",placeKept:"Le lit reste réservé pour ce patient. Vérifiez le lit sur le tableau, puis appuyez de nouveau ou libérez-le.",bedReleased:"Lit libéré.",bedCleanMarked:"Lit marqué : à nettoyer.",cleaningFinished:"Nettoyage terminé",bedCleanDone:"Nettoyage terminé : le lit est prêt pour un patient.",transferPatient:"Transférer un patient",needPatientStay:"Choisissez d’abord le patient et la consultation.",releaseReason:"Motif de sortie du lit",
   relDischarge:"Sortie",relError:"Attribué par erreur",relDeceased:"Décès",
   reservationEnded:"Réservation levée. Le lit est libre.",letter:"Lettre de sortie",previewLetter:"Aperçu de la lettre",openLetter:"Ouvrir la lettre",close:"Fermer",
   deathTitle:"Constat de décès",deathPatient:"Patient",deathVisit:"Consultation",tickId:"Identité vérifiée avec le bracelet ou la carte d’identité",tickExamined:"J’ai examiné moi-même le corps",tickNoLife:"Aucun signe de vie",idWitness:"Identité et témoin",confirmation:"Constat",signHeart:"Pas de bruits du cœur ni de pouls",signBreath:"Pas de respiration",signPupils:"Pupilles fixes",signObserved:"Observé pendant 5 minutes",toMortuary:"Corps transféré à la morgue",belongings:"Effets personnels listés et remis",previewDeath:"Aperçu du constat de décès",paperCopy:"Copie papier",closePreview:"Fermer l’aperçu",
@@ -303,24 +304,52 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   setDrawerBusy(false);
   setDrawerMsg((end.ok?t.dischargedDone:t.discharged)+(!end.ok&&isDischargeWait(end.code)?" "+serverMessage(end.code,lang):"")+(disFollow?" "+t.dischargedFollow:""));};
  const bedBusyRef=useRef(false);
+ /** Whether the service holds the bed for another visit now: it may have been reserved since the page was read. Without an answer, as shown. */
+ const heldNow=async(b:BedRow,encounter:string)=>{
+  const ward=Object.keys(boards).find(id=>{const list=boards[id];return list!=="unread"&&list.some(x=>x.bedId===b.bedId);});
+  const r=ward?await bff<{beds:{bedId:string;reservation?:{encounterId:string}|null}[]}>("beds","GET","board/"+ward):null;
+  const now=r?.ok?r.data.beds.find(x=>x.bedId===b.bedId):undefined;
+  return heldForAnother(now??{reservation:b.heldEncounter?{encounterId:b.heldEncounter}:null},encounter);
+ };
+ /** Admit to this bed: reserved first when needed, in the same press. The rules are those of the bed board (lib/beds/place-in-bed.mjs):
+  *  a reservation made here is released when the placing is refused, never after a lost reply; one command id until the service answers. */
  const bedAssign=async(b:BedRow)=>{
   if(!bedPatient||!bedEncounter){setDrawerError(t.needPatientStay);return;}
   if(bedBusyRef.current)return;bedBusyRef.current=true;setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
-  const assign=()=>bff("beds","POST","assign/"+b.bedId,{body:{commandId:uuidV4(),encounterId:bedEncounter.toLowerCase(),patientId:bedPatient.toLowerCase()}});
-  let r=await assign();
-  // A bed is given only to the visit it is reserved for: the doctor's one press reserves it, then gives it.
-  if(!r.ok&&r.error==="bed_not_proposed"){
-   const kept=await adtCommand(bedPatient,bedEncounter,"encounter.propose_bed",{bedId:b.bedId},encounters);
-   if(kept.ok)r=await assign();
-  }
-  bedBusyRef.current=false;setDrawerBusy(false);
-  if(!r.ok){setDrawerError(t.refused+refusedWords(r.error,lang));return;}
-  setDrawerMsg(t.bedAssigned);};
+  const patient=bedPatient.toLowerCase(),encounter=bedEncounter.toLowerCase(),key=["assign",b.bedId,encounter,patient].join("|");
+  try{
+   const r=await placeInBed({
+    held:()=>heldNow(b,encounter),
+    place:async()=>{
+     const p=await bff("beds","POST","assign/"+b.bedId,{body:{commandId:encounters.id(key),encounterId:encounter,patientId:patient}});
+     if(p.ok||(p.status>=400&&p.status<500&&p.status!==401))encounters.done(key);
+     return {ok:p.ok,status:p.status,code:p.ok?"":p.error};
+    },
+    reserve:async()=>{
+     const kept=await adtCommand(patient,encounter,"encounter.propose_bed",{bedId:b.bedId},encounters);
+     return kept.ok?{why:"",revision:kept.revision}:{why:t.refused+refusedWords(kept.code,lang)};
+    },
+    release:async revision=>{
+     if(revision===undefined)return "unavailable";
+     const freed=await adtCommand(patient,encounter,"encounter.release_bed_proposal",{},encounters,revision);
+     return freed.ok?"":freed.code;
+    }});
+   if(r.ok){freshBoards();setDrawerMsg(t.bedAssigned);return;}
+   const kept=r.reservation==="released"?t.placeReleased:r.reservation==="kept"?t.placeKept:"";
+   setDrawerError([r.why||(r.code==="bed_reserved"?t.heldOther:t.refused+serverMessage(r.code,lang)),kept].filter(Boolean).join(" "));
+   if(kept||r.code==="bed_reserved")freshBoards();
+  }finally{bedBusyRef.current=false;setDrawerBusy(false);}
+ };
  const bedReserve=async(b:BedRow)=>{
   if(!bedPatient||!bedEncounter){setDrawerError(t.needPatientStay);return;}
-  const r=await adtCommand(bedPatient,bedEncounter,"encounter.propose_bed",{bedId:b.bedId},encounters);
-  if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
-  freshBoards();setDrawer(null);say(t.bedReserved);};
+  if(bedBusyRef.current)return;bedBusyRef.current=true;setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
+  try{
+   if(await heldNow(b,bedEncounter)){setDrawerError(t.heldOther);freshBoards();return;}
+   const r=await adtCommand(bedPatient,bedEncounter,"encounter.propose_bed",{bedId:b.bedId},encounters);
+   if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
+   freshBoards();setDrawer(null);say(t.bedReserved);
+  }finally{bedBusyRef.current=false;setDrawerBusy(false);}
+ };
  const freshBoards=()=>{invalidateRequests("/api/beds/proxy/board/");setBoardTick(n=>n+1);};
  /** Release of a reserved bed: ends the reservation on the visit it is held for. The service checks the right, the stage and the revision. */
  const bedUnreserve=async(b:BedRow)=>{
@@ -332,11 +361,15 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
   freshBoards();setDrawer(null);say(t.reservationEnded);};
  const [bedWait,setBedWait]=useState<{assignment:string;code:DischargeWaitCode}|null>(null);
+ /** One command id per release: pressing again after a lost reply replays it. */
+ const releaseIds=useRef(intentIds()).current;
  const bedRelease=async(b:BedRow,ground?:WithoutPayment)=>{
   if(!b.assignmentId){setDrawerError(t.unknown);return;}
   if(!(await confirmAccessible(t.release+": "+t.bedWord.replace("{b}",b.bed)+"?",lang,{title:t.release,tone:"danger"})))return;
   if(bedBusyRef.current)return;bedBusyRef.current=true;setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
-  const r=await bff("beds","POST","release/"+b.assignmentId,{body:{commandId:uuidV4(),reason:bedReleaseReason,...(ground?{withoutPayment:ground}:{})}});
+  const body={reason:bedReleaseReason,...(ground?{withoutPayment:ground}:{})},intent=JSON.stringify([b.assignmentId,body]);
+  const r=await bff("beds","POST","release/"+b.assignmentId,{body:{commandId:releaseIds.id(intent),...body}});
+  releaseIds.settle(intent,r.status);
   bedBusyRef.current=false;setDrawerBusy(false);setBedWait(!r.ok&&isDischargeWait(r.error)?{assignment:b.assignmentId,code:r.error}:null);
   if(!r.ok){setDrawerError(t.refused+refusedWords(r.error,lang));return;}
   setDrawerMsg(t.bedReleased);setDrawer({kind:"bed",ward:drawer?.kind==="bed"?(drawer as {ward:string}).ward:"",b});};

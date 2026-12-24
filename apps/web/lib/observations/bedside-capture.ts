@@ -1,8 +1,17 @@
+/**
+ * Turns the vital signs a nurse types at the bedside into commands for clinical-core and sends them one after another.
+ * Each reading is recorded, linked to its source and put up for verification, in that order. The list is prepared once and kept, so a
+ * retry after a lost answer sends the same commands and no reading is recorded twice.
+ */
 import {uuidV4} from "../uuid.ts";
 export type VitalEntry=[code:string,value:string,unit:string];
 type Command={operation:string;inputs:Record<string,string>;expectedRevision:number;commandId:string};
 export type BedsideCapture={commands:Command[];next:number;boundary:string|null};
 
+/**
+ * Turns the vital signs of one round into commands: record, name the source, ask for verification. The revisions count up from the one
+ * shown, and the command numbers are made once, so that a retry sends the same commands.
+ */
 export function prepareBedsideCapture(entries:VitalEntry[],revision:number,source:string,boundary:string|null):BedsideCapture{
  const commands:Command[]=[];
  const measuredAt=new Date().toISOString();

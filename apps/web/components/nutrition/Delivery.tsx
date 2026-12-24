@@ -14,6 +14,10 @@ import {ActionButton,M26,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loadi
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Tab="trays"|"load"|"incidents";
 
+/**
+ * Trays from loading to the patient, meals not yet on a tray, and incidents. A delivery needs the scanned patient identity. Each command keeps its
+ * key until the service answers, so a repeat after a lost answer is not counted twice.
+ */
 function Inner(){
  const {t,lang}=useNutrition(),staff=useStaffLabel();
  const [tab,setTab]=useState<Tab>("trays");

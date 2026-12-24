@@ -35,6 +35,7 @@ public class InvoiceAdjustmentService {
  /** Allocate a percentage of the invoice total to one payer (drawn "Payers" split): floor(total x percentBp / 10000),
   *  then the ordinary allocation rules apply (balance, idempotency, journal). */
  public AllocationView allocatePercent(Cmd c,UUID invoiceId,Map<String,Object> raw){return allocatePercent(c,invoiceId,raw,AgreedShare.Answer.UNREAD);}
+ /** Gives a payer a share of the invoice total in basis points (10000 = all). Cut down to whole minor units: the remainder stays with the patient. */
  public AllocationView allocatePercent(Cmd c,UUID invoiceId,Map<String,Object> raw,AgreedShare.Answer agreed){
   BillingService.requireShare(c.actor());
   Body b=Body.of(raw,"payerRef","percentBp","claimRef","reason");

@@ -1,3 +1,8 @@
+/**
+ * A triage command counts as done only with its stored fingerprint and a fresh read. Otherwise it is uncertain and is not repeated by
+ * itself.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {TriageMutationRecovery,TriageTransportError}=require('../dist');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;

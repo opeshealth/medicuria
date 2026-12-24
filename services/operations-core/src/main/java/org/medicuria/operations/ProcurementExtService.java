@@ -31,10 +31,12 @@ public final class ProcurementExtService {
  }
  private ProcurementService.Req req(OperationWorkflow.Actor a,UUID id){return base.requisition(a,id);}
 
+ /** Records a supplier's quotation for a requisition. Two people saving at the same time get a clean refusal, not a database error. */
  public List<Map<String,Object>> recordQuotation(OperationWorkflow.Actor actor,UUID itemId,QuotationRequest r){
   try{return quotation(actor,itemId,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
+ /** Needs m21:create. Accepted until the order is placed; one quotation per supplier and requisition. The same quotation again returns the list. */
  private List<Map<String,Object>> quotation(OperationWorkflow.Actor actor,UUID itemId,QuotationRequest r){
   actor.require("m21:create");
   if(r==null||r.supplierRef()==null||r.amountMinor()<0||r.amountMinor()>1_000_000_000_000L||r.currency()==null||
@@ -72,15 +74,18 @@ public final class ProcurementExtService {
    "(valid_until<medicuria_operations.hospital_today()) AS expired FROM medicuria_operations.procurement_quotations "+
    "WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY amount_minor,quote_ref",a.cell(),a.facility(),itemId);
  }
+ /** The quotations of a requisition. Needs m21:read. */
  public List<Map<String,Object>> listQuotations(OperationWorkflow.Actor actor,UUID itemId){
   actor.require("m21:read");
   return store.scoped(actor,()->{req(actor,itemId);return quotations(actor,itemId);});
  }
 
+ /** Records whether an approver has a conflict of interest on a requisition. */
  public List<Map<String,Object>> declareConflict(OperationWorkflow.Actor actor,UUID itemId,ConflictRequest r){
   try{return conflict(actor,itemId,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
+ /** Needs m21:approve, while the requisition waits for approval. One answer per person, never changed; a declared conflict needs a note. */
  private List<Map<String,Object>> conflict(OperationWorkflow.Actor actor,UUID itemId,ConflictRequest r){
   actor.require("m21:approve");
   String note=r==null||r.note()==null?"":r.note().trim();
@@ -107,15 +112,21 @@ public final class ProcurementExtService {
   return jdbc.queryForList("SELECT declarant,conflict,note,declared_at FROM medicuria_operations.procurement_conflict_declarations "+
    "WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY declared_at",a.cell(),a.facility(),itemId);
  }
+ /** The conflict declarations of a requisition. Needs m21:read. */
  public List<Map<String,Object>> listDeclarations(OperationWorkflow.Actor actor,UUID itemId){
   actor.require("m21:read");
   return store.scoped(actor,()->{req(actor,itemId);return declarations(actor,itemId);});
  }
 
+ /** Records goods sent back to the supplier. */
  public Map<String,Object> recordReturn(OperationWorkflow.Actor actor,UUID itemId,ReturnRequest r){
   try{return ret(actor,itemId,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
+ /**
+  * Needs m21:receive. Never more than was accepted on that line, counting earlier returns. This is the buying record only: it does not move
+  * stock.
+  */
  private Map<String,Object> ret(OperationWorkflow.Actor actor,UUID itemId,ReturnRequest r){
   actor.require("m21:receive");
   if(r==null||r.lineNo()<1||r.quantity()<1||r.quantity()>1_000_000||r.reason()==null)
@@ -155,6 +166,7 @@ public final class ProcurementExtService {
   out.put("creditNote","NOT_CONNECTED_FAIL_CLOSED");
   return out;
  }
+ /** The returns of a requisition. Needs m21:read. */
  public Map<String,Object> listReturns(OperationWorkflow.Actor actor,UUID itemId){
   actor.require("m21:read");
   return store.scoped(actor,()->{req(actor,itemId);return returns(actor,itemId);});
@@ -165,10 +177,12 @@ public final class ProcurementExtService {
    "AND id=? AND module_id='M21' AND record_type='SUPPLIER'",Long.class,a.cell(),a.facility(),id);
   if(n==null||n!=1)throw new WorkflowViolation("not_found");
  }
+ /** Records a supplier's document (licence, tax certificate and the like) with its end date. */
  public List<Map<String,Object>> recordSupplierDocument(OperationWorkflow.Actor actor,UUID supplierId,SupplierDocRequest r){
   try{return supplierDoc(actor,supplierId,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
+ /** Needs m21:qualify. The kinds are a facility setting; the same reference with other details is refused. */
  private List<Map<String,Object>> supplierDoc(OperationWorkflow.Actor actor,UUID supplierId,SupplierDocRequest r){
   actor.require("m21:qualify");
   if(r==null||r.kind()==null)throw new WorkflowViolation("invalid_document");
@@ -201,6 +215,7 @@ public final class ProcurementExtService {
    "medicuria_operations.procurement_supplier_documents WHERE cell_id=? AND facility_id=? AND supplier_id=? ORDER BY doc_kind,doc_ref",
    a.cell(),a.facility(),supplierId);
  }
+ /** The documents of a supplier. Needs m21:read. */
  public List<Map<String,Object>> listSupplierDocuments(OperationWorkflow.Actor actor,UUID supplierId){
   actor.require("m21:read");
   return store.scoped(actor,()->{requireSupplier(actor,supplierId);return supplierDocs(actor,supplierId);});

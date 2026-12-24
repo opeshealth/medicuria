@@ -1,11 +1,15 @@
 package org.medicuria.security;
 import java.time.Instant;import java.util.*;
-/** P03-B0008 synthetic emergency-access reference. No actual break-glass grant is issued. */
+/**
+ * P03-B0008 synthetic emergency-access reference. No actual break-glass grant is issued.
+ * Reference code: nothing in the running service calls it. Sign-in runs through TrustedSessionAdmission.
+ */
 public final class EmergencyAccessPolicy {
  private EmergencyAccessPolicy(){}
  public enum Result { REVIEWABLE_REQUEST, DENIED }
  public record Request(UUID tenant,UUID facility,UUID actor,UUID patient,String reasonCode,String incidentId,
                        Instant requestedAt,Instant expiresAt,boolean identityMfaVerified,boolean witnessedOrApproved){}
+ /** A valid request names one of two reasons and an incident, and lasts at most ten minutes. The answer is only "may be reviewed". */
  public static Result review(TrustedAccessContext context,Request request,Instant now){
   if(context==null||request==null||now==null)return Result.DENIED;
   if(!context.tenantId().equals(request.tenant())||!context.facilityId().equals(request.facility())

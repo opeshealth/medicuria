@@ -23,6 +23,7 @@ final class M30RuleEngine {
  }
  private static int compare(Object a,Object b){return new BigDecimal(a.toString()).compareTo(new BigDecimal(b.toString()));}
  private static boolean same(Object a,Object b){return a instanceof Number&&b instanceof Number?compare(a,b)==0:Objects.equals(a,b);}
+ /** One condition: true, false, or null when the fact is not known. */
  private static Boolean leaf(Map<?,?> c,Map<String,Object> facts){
   need(c.get("field") instanceof String f&&FIELD.matcher(f).matches()&&c.get("op") instanceof String o&&OPS.contains(o)&&("exists".equals(o)||c.containsKey("value")));
   Object actual=lookup(facts,(String)c.get("field")),expected=c.get("value");String op=(String)c.get("op");
@@ -60,6 +61,10 @@ final class M30RuleEngine {
   if(v instanceof List<?> l)return l.stream().map(M30RuleEngine::plain).sorted().toList().toString();
   return String.valueOf(v);
  }
+ /**
+  * Runs every rule of a package, sorted by rule id. "all" fires only when every condition holds; "any" fires on the first. An unknown fact gives INDETERMINATE unless the known ones already decide.
+  * A malformed package throws IllegalArgumentException: it is never read as "no rule fired".
+  */
  static List<Result> evaluate(Map<String,Object> def,Map<String,Object> facts){
   need(def!=null&&def.get("schemaVersion") instanceof Number v&&v.intValue()==1&&def.get("rules") instanceof List<?> l&&!l.isEmpty()&&l.size()<=500);
   List<Result> out=new ArrayList<>();Set<String> ids=new HashSet<>();

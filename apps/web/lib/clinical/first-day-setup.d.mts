@@ -1,3 +1,5 @@
+// The clinical content a new hospital must approve before allergies, prescriptions, doses and imaging work.
+// Types only: the code and the reasons are in first-day-setup.mjs; a change there is made here too.
 export type Words={en:string;fr:string};
 export type SetupField={name:string;label:Words;hint:Words;value?:string;least?:number;code?:boolean};
 export type SetupContext={units:string|null;routes:string|null;rulesKey:string|null};

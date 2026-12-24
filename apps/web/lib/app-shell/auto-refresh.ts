@@ -1,3 +1,7 @@
+/**
+ * Keeps lists and cards fresh: one shared timer for the whole page asks every visible list to read again.
+ * Only for reads. Nothing runs while the page is hidden, offline or locked, so an unattended screen does not load the services.
+ */
 "use client";
 import {useEffect,useRef} from "react";
 import {READS_BACK} from "../steady-reads.mjs";

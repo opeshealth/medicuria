@@ -21,6 +21,10 @@ type Json=Record<string,unknown>;
 const str=(v:unknown)=>typeof v==="string"?v:"";
 export type CarryOverSelection={outstandingTaskIds:string[];dueDoseIds:string[]};
 
+/**
+ * Open tasks and due doses of one stay, ticked to go into the handover. A list that could not be read is said, so a missing dose is never taken for
+ * "nothing due".
+ */
 export function HandoverCarryOver({encounterId,patientId,onChange}:{encounterId:string;patientId:string;onChange:(selection:CarryOverSelection)=>void}){
  useFacilityProfile();
  const [lang]=useShellLanguage();const t=TEXT[lang];

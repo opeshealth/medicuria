@@ -1,3 +1,7 @@
+/**
+ * Limits on answer size, clearing of data before another patient, and the gate of clinical tasks on the phone.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {ClinicalApiClient,createSensitiveStateClear,PatientSwitchCoordinator,mobileTaskDecision,clinicalSidebar,safeClinicalDeepLink}=require('../dist');
 const ID='123e4567-e89b-42d3-a456-426614174000',TOKEN='MEDICURIA_MOCK_BEARER_TOKEN';

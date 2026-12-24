@@ -41,10 +41,12 @@ public final class ProcurementCodeService {
  }
  private static void set(String codeSet){if(codeSet==null||!SETS.containsKey(codeSet))throw new WorkflowViolation("not_found");}
 
+ /** The code sets, their versions and their history. Needs m21:read. */
  public Map<String,Object> view(OperationWorkflow.Actor actor){
   actor.require("m21:read");
   return store.scoped(actor,()->viewOf(actor));
  }
+ /** The same view inside a running transaction, returned after every change. */
  private Map<String,Object> viewOf(OperationWorkflow.Actor a){
   List<Map<String,Object>> sets=new ArrayList<>();
   for(var e:SETS.entrySet()){
@@ -70,6 +72,7 @@ public final class ProcurementCodeService {
   try{return proposeOnce(actor,codeSet,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
  }
+ /** Proposes a code, or the retirement of an active one. Needs m21:configure. The same proposal sent again by the same person changes nothing. */
  private Map<String,Object> proposeOnce(OperationWorkflow.Actor actor,String codeSet,ProposalRequest r){
   actor.require("m21:configure");
   set(codeSet);
@@ -98,6 +101,10 @@ public final class ProcurementCodeService {
   try{return activateOnce(actor,codeSet,code,version,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
  }
+ /**
+  * Puts a proposed version in force. Needs m21:configure and a person other than the proposer. A version older than one already activated is
+  * refused.
+  */
  private Map<String,Object> activateOnce(OperationWorkflow.Actor actor,String codeSet,String code,int version,ActivationRequest r){
   actor.require("m21:configure");
   set(codeSet);

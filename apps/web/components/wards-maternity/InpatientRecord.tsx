@@ -46,6 +46,10 @@ import {DualPreview,type PreviewContent} from "../drawn-support/DualPreview";
 
 const useL=():L=>{const [lang]=useShellLanguage();return lang==="fr"?"fr":"en";};
 
+/**
+ * Record of an inpatient with its drawn tabs and forms: fluids, care plan, discharge. Each open form has one command id, so a repeat after a lost
+ * answer is not recorded twice.
+ */
 export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:string;bed?:string;patientId?:string;encounter?:string}){
  const l=useL();
  const [tab,setTab]=useState("summary");
@@ -495,6 +499,7 @@ const OBS_KEY:Record<string,string>={round:"roundHours",late:"taskLateMinutes",t
 type ObsVals=Record<string,number|boolean>;
 type ObsView={values:ObsVals;defaults:ObsVals;bounds:{name:string;min:number;max:number}[];version:number;approvedAt:string|null;pending:{version:number;values:ObsVals;reasonCode:string;proposedBy:string;proposedAt:string}|null};
 const showObs=(k:string,v:number|boolean|undefined,l:L)=>v===undefined?"—":typeof v==="boolean"?tr(l,v?["On","Activé"]:["Off","Désactivé"]):k==="temp"?(v/10).toFixed(1):String(v);
+/** How often readings are due on the wards. A change waits for a second decision. */
 export function WardSettings(){
  const l=useL();
  const [v,setV]=useState<ObsView|"denied"|"unavailable"|null>(null);const [n,setN]=useState(0);const [open,setOpen]=useState(false);const [cmd,setCmd]=useState("");const [msg,setMsg]=useState<string|null>(null);
@@ -753,6 +758,7 @@ async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
    }
  return {connected:false,loading:false,cards:{}};
 }
+/** Reads the cards of one tab when it is opened. */
 function useRecordTab(tab:string,patientId?:string,encounter?:string,n=0,l:L="en"):TabRead{
  const ids=!!patientId&&!!encounter&&uuid.test(patientId)&&uuid.test(encounter);
  const [st,setSt]=useState<TabRead>({connected:false,loading:false,cards:{}});

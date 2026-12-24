@@ -387,6 +387,7 @@ public final class StockRequestService {
   jdbc.update("UPDATE medicuria_operations.stock_request_lines SET quantity_approved=quantity_requested "
     + "WHERE request_id=? AND quantity_approved IS NULL", requestId);
  }
+ /** The next request number of the facility. The counter row stays locked until the transaction ends, so numbers are never given twice. */
  private String nextRequestNo(OperationWorkflow.Actor a) {
   jdbc.update("INSERT INTO medicuria_operations.stock_request_counters (cell_id,facility_id,next_number) VALUES (?,?,1) "
     + "ON CONFLICT (cell_id,facility_id) DO NOTHING", a.cell(), a.facility());
@@ -455,6 +456,7 @@ public final class StockRequestService {
      + "VALUES (?,?,?,?,?,'DEPARTMENT') ON CONFLICT DO NOTHING", a.cell(), a.facility(), w.getKey(), a.actor(), w.getValue()) == 1)
     audit(a, "STOCK_UNIT_MEMBER_FROM_DEPARTMENT", null, null, UUID.randomUUID(), null, w.getKey() + "|" + w.getValue());
  }
+ /** The same list when the staff register was not asked. */
  public List<Map<String, Object>> requestUnits(OperationWorkflow.Actor a) { return requestUnits(a, null); }
  /** The person's own request units. {@code departments}: what the staff register says about them, null when it could not be read. */
  public List<Map<String, Object>> requestUnits(OperationWorkflow.Actor a, List<Department> departments) {
@@ -495,6 +497,7 @@ public final class StockRequestService {
    return out;
   });
  }
+ /** The members of one unit. Stock office only. */
  public List<Map<String, Object>> members(OperationWorkflow.Actor a, String unitCode) {
   requireOffice(a);
   String unit = unitCode(unitCode);
@@ -518,6 +521,7 @@ public final class StockRequestService {
   }
   return out;
  }
+ /** Gives a person a role in a unit: requester or head. Needs m22:configure. A second call changes the role. */
  public List<Map<String, Object>> assignMember(OperationWorkflow.Actor a, String unitCode, MemberRequest req) {
   a.require("m22:configure");
   String unit = unitCode(unitCode);
@@ -591,6 +595,10 @@ public final class StockRequestService {
   });
  }
  public List<Map<String, Object>> catalogue(OperationWorkflow.Actor a, String q, int limit) { return catalogue(a, q, limit, 0); }
+ /**
+  * Items a department may ask for, with the quantity free to give. Needs m22:request. Medicines are left out: they are asked for through the
+  * pharmacy.
+  */
  public List<Map<String, Object>> catalogue(OperationWorkflow.Actor a, String q, int limit, int offset) {
   a.require("m22:request");
   paged(limit, offset);
@@ -612,6 +620,10 @@ public final class StockRequestService {
     a.cell(), a.facility(), pattern, pattern, pattern, limit, offset));
  }
  public List<Map<String, Object>> listRequests(OperationWorkflow.Actor a, String scope, String unit, String status, String q, int limit) { return listRequests(a, scope, unit, status, q, limit, 0); }
+ /**
+  * Requests of the caller's own units ("mine", m22:request) or of every unit ("queue", stock office only). Costs are shown to the stock office
+  * only.
+  */
  public List<Map<String, Object>> listRequests(OperationWorkflow.Actor a, String scope, String unit, String status, String q, int limit, int offset) {
   if (!"mine".equals(scope) && !"queue".equals(scope)) throw new WorkflowViolation("invalid_stock_request");
   if ("queue".equals(scope)) requireOffice(a); else a.require("m22:request");
@@ -695,6 +707,7 @@ public final class StockRequestService {
     + " WHERE r.cell_id=? AND r.facility_id=? AND r.issue_ref IS NOT NULL AND r.status IN('ISSUED','PART_ISSUED','RECEIVED')"
     + " ORDER BY r.created_at DESC,r.request_no DESC,l.line_no"), page.args(a.cell(), a.facility())));
  }
+ /** One request. The stock office sees picks and available stock; a department sees only its own requests, and any other answers not_found. */
  public Map<String, Object> getRequest(OperationWorkflow.Actor a, String requestNo) {
   String no = requestNo(requestNo);
   boolean office = officeCaller(a);
@@ -720,6 +733,10 @@ public final class StockRequestService {
   a.require("m22:reorder");
   return create(a, req, true);
  }
+ /**
+  * Creates a request, as a draft or sent at once. byOffice: the stock office raises it for a unit, without being a member. The approval
+  * settings are stamped on the request, so a later change of setting does not move it.
+  */
  private Map<String, Object> create(OperationWorkflow.Actor a, CreateRequest req, boolean byOffice) {
   if (req == null) throw new WorkflowViolation("invalid_stock_request");
   String unit = unitCode(req.unitCode());
@@ -762,6 +779,7 @@ public final class StockRequestService {
    return view(a, no, officeCaller(a));
   });
  }
+ /** Replaces the content of a draft. Needs m22:request; only its author may do it. */
  public Map<String, Object> saveDraft(OperationWorkflow.Actor a, String requestNo, DraftRequest req) {
   a.require("m22:request");
   String no = requestNo(requestNo);
@@ -797,6 +815,7 @@ public final class StockRequestService {
    return view(a, no, officeCaller(a));
   });
  }
+ /** Sends a draft. Needs m22:request; only its author may do it. The items are checked again, and the settings of today decide who approves. */
  public Map<String, Object> submitRequest(OperationWorkflow.Actor a, String requestNo, VersionedCommand req) {
   a.require("m22:request");
   String no = requestNo(requestNo);
@@ -834,6 +853,7 @@ public final class StockRequestService {
    return view(a, no, officeCaller(a));
   });
  }
+ /** Cancels a request with a reason. Needs m22:request and membership of the unit. Refused once stock has been picked. */
  public Map<String, Object> cancelRequest(OperationWorkflow.Actor a, String requestNo, CancelRequest req) {
   a.require("m22:request");
   String no = requestNo(requestNo);
@@ -863,6 +883,10 @@ public final class StockRequestService {
    return view(a, no, officeCaller(a));
   });
  }
+ /**
+  * The unit head approves or rejects. Needs m22:request and the role of head; never on their own request. An approval goes to the stock office,
+  * or straight to picking when the office need not approve.
+  */
  public Map<String, Object> headDecision(OperationWorkflow.Actor a, String requestNo, HeadDecisionRequest req) {
   a.require("m22:request");
   String no = requestNo(requestNo);
@@ -902,6 +926,10 @@ public final class StockRequestService {
    return view(a, no, officeCaller(a));
   });
  }
+ /**
+  * The department confirms what arrived. Needs m22:request and membership of the unit. A line left out counts as nothing received; less than
+  * was issued needs a reason and opens an enquiry. Can be done once.
+  */
  public Map<String, Object> confirmReceipt(OperationWorkflow.Actor a, String requestNo, ReceiptRequest req) {
   a.require("m22:request");
   String no = requestNo(requestNo);
@@ -1070,6 +1098,10 @@ public final class StockRequestService {
   });
  }
 
+ /**
+  * The stock office approves, whole or in part. Needs m22:approve; never on their own request. A line left out is approved as asked, a line
+  * cannot be raised, and at least one unit must be approved.
+  */
  public Map<String, Object> approveRequest(OperationWorkflow.Actor a, String requestNo, ApproveRequest req) {
   a.require("m22:approve");
   String no = requestNo(requestNo);
@@ -1117,6 +1149,7 @@ public final class StockRequestService {
    return view(a, no, true);
   });
  }
+ /** The stock office rejects a request with a reason. Needs m22:approve; never on their own request. */
  public Map<String, Object> rejectRequest(OperationWorkflow.Actor a, String requestNo, RejectRequest req) {
   a.require("m22:approve");
   String no = requestNo(requestNo);
@@ -1145,6 +1178,7 @@ public final class StockRequestService {
 
  private record PickWork(long lineNo, UUID itemId, String lot, String bin, long quantity) {}
 
+ /** Proposes which batches to pick: those marked "use first", then the nearest expiry. Needs m22:reserve. Reserves nothing. */
  public List<Map<String, Object>> pickSuggestion(OperationWorkflow.Actor a, String requestNo) {
   a.require("m22:reserve");
   String no = requestNo(requestNo);
@@ -1187,6 +1221,10 @@ public final class StockRequestService {
   });
  }
 
+ /**
+  * Reserves the chosen batches for a request. Needs m22:reserve. Refuses expired batches, more than was approved, more than is free, and any
+  * pick while the stores are frozen. The stock stays on the shelf until it is issued.
+  */
  public Map<String, Object> pickRequest(OperationWorkflow.Actor a, String requestNo, PickRequest req) {
   a.require("m22:reserve");
   String no = requestNo(requestNo);
@@ -1231,6 +1269,7 @@ public final class StockRequestService {
     if (total > remaining) throw new WorkflowViolation("invalid_stock_request");
     work.add(new PickWork(p.lineNo(), (UUID) line.get("stock_item_id"), p.lot(), p.bin(), p.quantity()));
    }
+   // Balances are always locked in this order, so two picks of the same batches wait for each other instead of blocking each other for good.
    work.sort(Comparator.comparing(PickWork::itemId).thenComparing(PickWork::lot).thenComparing(PickWork::bin));
    Set<UUID> items = new TreeSet<>();
    for (PickWork w : work) items.add(w.itemId());
@@ -1273,6 +1312,10 @@ public final class StockRequestService {
   });
  }
 
+ /**
+  * Gives back everything picked and not yet issued. Needs m22:reserve. A batch recalled in the meantime goes to held stock, not back to free
+  * stock.
+  */
  public Map<String, Object> undoPick(OperationWorkflow.Actor a, String requestNo, VersionedCommand req) {
   a.require("m22:reserve");
   String no = requestNo(requestNo);
@@ -1328,6 +1371,10 @@ public final class StockRequestService {
   });
  }
 
+ /**
+  * Hands the picked stock to the department. Needs m22:issue and the name of the carrier. Writes the ledger movements and the custody of the
+  * unit. Less than was approved leaves the request PART_ISSUED.
+  */
  public Map<String, Object> issueRequest(OperationWorkflow.Actor a, String requestNo, IssueRequest req) {
   a.require("m22:issue");
   String no = requestNo(requestNo);

@@ -50,9 +50,11 @@ public final class DocumentPrintService {
   return new Template(id,(String)r.get("title"),(String)r.get("schema_version"),number(r.get("definition_version")),
    store.decode((String)r.get("body")),(String)r.get("render_version"),(String)r.get("field_schema_digest"));
  }
+ /** Writing document content is for authors (m31:create) or correctors (m31:amend). */
  private static void requireAuthor(OperationWorkflow.Actor a){
   if(!a.permissions().contains("m31:create"))a.require("m31:amend");
  }
+ /** Loads a document whose content may still be edited: a draft needs m31:create, a signed one m31:amend. Any other state is frozen. */
  private OperationWorkflow.Item openDocument(OperationWorkflow.Actor a,UUID id,boolean lock){
   var item=store.getLocked("M31",id,lock);
   if(!"DOCUMENT".equals(item.recordType()))throw new WorkflowViolation("record_type_denied");
@@ -63,6 +65,7 @@ public final class DocumentPrintService {
   }
   return item;
  }
+ /** The template definition with the stored values, digest and page of the document; atVersion null means the latest stored version. */
  private Map<String,Object> contentView(OperationWorkflow.Actor a,OperationWorkflow.Item item,Long atVersion){
   var t=template(a,item);
   var rows=jdbc.queryForList("SELECT item_version,language,field_values::text v,body_html,content_digest FROM medicuria_operations.document_renditions "+
@@ -78,6 +81,7 @@ public final class DocumentPrintService {
   out.put("html",r.get("body_html"));
   return out;
  }
+ /** The content of an editable document, for its author. Needs m31:create or m31:amend. */
  public Map<String,Object> content(OperationWorkflow.Actor actor,UUID id){
   requireAuthor(actor);
   return store.scoped(actor,()->contentView(actor,openDocument(actor,id,false),null));
@@ -179,6 +183,7 @@ public final class DocumentPrintService {
   if(number(r.get("given"))<number(r.get("needed")))return "document_countersignature_missing";
   return r.get("rendition_version")==null?"document_rendition_not_stored":null;
  }
+ /** One archive line: the document, who may print it, its retention code and, when printing is refused, why. */
  private static Map<String,Object> view(OperationWorkflow.Actor a,Map<String,Object> r){
   var out=new LinkedHashMap<String,Object>();
   out.put("itemId",r.get("id").toString());out.put("title",r.get("title"));out.put("status",r.get("status"));
@@ -202,6 +207,7 @@ public final class DocumentPrintService {
   if(rows.isEmpty())throw new WorkflowViolation("not_found");
   return rows.getFirst();
  }
+ /** The document archive, newest first, optionally of one status. Needs m31:read. */
  public List<Map<String,Object>> archive(OperationWorkflow.Actor actor,String status,int limit,int offset){
   actor.require("m31:read");
   if(limit<1||limit>100||offset<0||offset>1_000_000)throw new WorkflowViolation("invalid_limit");
@@ -237,6 +243,7 @@ public final class DocumentPrintService {
    return out;
   });
  }
+ /** One archived document with its last 50 versions and last 50 prints. Needs m31:read. */
  public Map<String,Object> document(OperationWorkflow.Actor actor,UUID id){
   actor.require("m31:read");
   return store.scoped(actor,()->{
@@ -275,6 +282,7 @@ public final class DocumentPrintService {
     if(!hash.equals(prior.getFirst().get("request_hash")))throw new WorkflowViolation("idempotency_collision");
     return released(actor,id,(UUID)prior.getFirst().get("print_id"),true);
    }
+   // The document is locked above, so two prints never get the same copy number.
    long copy=1+Objects.requireNonNull(jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.document_print_releases "+
     "WHERE cell_id=? AND facility_id=? AND item_id=? AND document_version=?",Long.class,actor.cell(),actor.facility(),id,req.documentVersion()));
    if(req.printKind().equals("ORIGINAL")!=(copy==1))throw new WorkflowViolation("document_print_kind_invalid");
@@ -301,6 +309,7 @@ public final class DocumentPrintService {
    return released(actor,id,printId,true);
   });
  }
+ /** Builds the page of a recorded print release from the stored body; also used to answer a repeated command. */
  private Map<String,Object> released(OperationWorkflow.Actor actor,UUID id,UUID printId,boolean replayed){
   var r=jdbc.queryForMap("SELECT l.print_kind,l.copy_number,l.document_version,l.content_digest,e.print_sequence,e.purpose,e.actor_id,e.printed_at,"+
    "v.language,v.signature_ref,v.actor_id signed_by,v.occurred_at signed_at,v.retention_code,d.body_html,i.version item_version "+

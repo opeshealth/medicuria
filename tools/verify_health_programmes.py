@@ -54,6 +54,7 @@ def tables(reg: dict) -> str:
     return '\n'.join(out)
 
 
+# Compares the register of the health programme pages with their specification and lists every difference.
 def problems(reg: dict) -> list[str]:
     bad: list[str] = []
     spec = json.loads(read(SPEC))

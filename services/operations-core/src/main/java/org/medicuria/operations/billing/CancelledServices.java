@@ -143,6 +143,10 @@ public class CancelledServices {
     "WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND y.invoice_id=i.invoice_id AND z.cancel_outcome='TO_CORRECT'))"+
   "<(SELECT sum("+part("z","y")+") FROM "+T+"m19_billable_items z JOIN "+T+"m19_charges y ON y.cell_id=z.cell_id AND y.facility_id=z.facility_id AND y.charge_id=z.charge_id "+
    "WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND y.invoice_id=i.invoice_id AND z.cancel_outcome='TO_CORRECT')";
+ /**
+  * The cashier's list of cancelled services whose bill a person must still correct, oldest first, with a payment large enough to refund
+  * from when there is one. Needs m19:read; reading the patient names is audited.
+  */
  public Map<String,Object> toCorrect(OperationWorkflow.Actor a,int offset,int limit){
   a.require("m19:read");
   if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");

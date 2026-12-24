@@ -86,6 +86,7 @@ public final class ConsultationArrivals {
    ?SafetySql.query(c,QUESTION+"WHERE active AND (point_id IS NULL OR point_id=?::uuid) ORDER BY position,prompt_en,question_id",ConsultationArrivals::question,point==null?null:point.toString())
    :SafetySql.query(c,QUESTION+"ORDER BY active DESC,position,prompt_en,question_id",ConsultationArrivals::question));
  }
+ /** Adds an intake question, with its audit row. Only a choice question has choices, and it must have some. */
  public Question createQuestion(TrustedAccessContext a,UUID command,UUID point,int position,String en,String fr,String kind,List<Choice> choices,boolean required,Instant now){
   if(!KINDS.contains(kind)||kind.equals("CHOICE")==choices.isEmpty())throw new ConsultationJdbc.Refused("invalid_request");
   return tx(c->{
@@ -102,6 +103,7 @@ public final class ConsultationArrivals {
    return SafetySql.one(c,QUESTION+"WHERE question_id=?",ConsultationArrivals::question,id).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
   });
  }
+ /** Changes a question or switches it off. Questions are never deleted, because old answers point to them. */
  public int updateQuestion(TrustedAccessContext a,UUID id,int expected,int position,String en,String fr,String kind,List<Choice> choices,boolean required,boolean active,Instant now){
   if(!KINDS.contains(kind)||kind.equals("CHOICE")==choices.isEmpty())throw new ConsultationJdbc.Refused("invalid_request");
   return tx(c->{
@@ -288,6 +290,10 @@ public final class ConsultationArrivals {
   Objects.requireNonNull(option);
   return changeSettings(a,command,seenVersion,null,null,option,option.checked(value),reasonCode,now);
  }
+ /**
+  * Saves one new version of the arrival settings; exactly one setting may change at a time.
+  * A retry answers the stored version. A version changed by somebody else in between is refused.
+  */
  private ArrivalSettings changeSettings(TrustedAccessContext a,UUID command,long seenVersion,Map<String,String> points,Boolean onDutyOnly,ArrivalOption option,Object value,String reasonCode,Instant now){
   if(command==null||seenVersion<0||(points==null?0:1)+(onDutyOnly==null?0:1)+(option==null?0:1)!=1||reasonCode==null||!REASON.matcher(reasonCode).matches()
      ||points!=null&&(points.size()>MAX_MAPPED||points.entrySet().stream().anyMatch(e->!RESOURCE.matcher(e.getKey()).matches()||!POINT_CODE.matcher(e.getValue()).matches())))throw new IllegalArgumentException("settings");
@@ -571,6 +577,7 @@ public final class ConsultationArrivals {
    audit(c,a,(UUID)v[0],patient,"arrival.departed",why,now);
   }
  }
+ /** Cancels an arrival with its reason and audit row, and closes the queue request it was holding. */
  public int cancel(TrustedAccessContext a,UUID arrivalId,int expected,String reason,Instant now){
   return tx(c->{
    var row=SafetySql.one(c,"SELECT state,revision,patient_id,point_id,recorded_at FROM consultation_arrivals WHERE arrival_id=? FOR NO KEY UPDATE",

@@ -24,6 +24,7 @@ final class OpenOrders {
  /** A result the signed-in doctor reviewed on the Results page counts as read, for the version reviewed (row-level security shows only their own reviews). */
  private static final String REVIEWED="SELECT source_id::text||'|'||coalesce(version_ref::text,'') FROM doctor_result_reviews WHERE tenant_id=? AND facility_id=? AND patient_id=? AND source=?";
 
+ /** Needs the right to at least one of the three kinds. The orders of this visit come first, then the newest. */
  static Map<String,Object> list(Connection c,TrustedAccessContext a,OrderSearchHttpHandler.Gates gates,UUID patient,UUID encounter)throws SQLException{
   List<String> kinds=List.of("lab","imaging","medication");
   if(kinds.stream().noneMatch(k->may(a,k)))throw new DoctorDeskRefused("permission_denied");

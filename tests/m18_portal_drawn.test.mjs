@@ -1,3 +1,7 @@
+/**
+ * The patient portal follows its drawing: menus in order, English and French word for word, no sample rows, no invented Health ID.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

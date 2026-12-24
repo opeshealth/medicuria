@@ -1,3 +1,7 @@
+/**
+ * Opens the clinical screens in a real browser without a session: each has one address and shows no patient data.
+ * Needs a running web app (MEDICURIA_UI_BASE_URL) and Chromium.
+ */
 import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import assert from "node:assert/strict";

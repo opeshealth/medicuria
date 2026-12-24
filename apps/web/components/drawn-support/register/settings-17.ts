@@ -54,6 +54,7 @@ const refWrite=async(route:string,body:object):Promise<Answer>=>{
  }catch(e){return {ok:false,error:e instanceof Error?e.message:"referral_storage_unavailable"};}
 };
 type OpsView={settings:{key:string;value:unknown;version:number}[];canEdit:boolean;proposals?:{proposalId:string;key:string;value:unknown;reason:string|null;proposedBy:string;status:string}[]};
+/** Reads, proposes and decides one setting of an operations module. A setting that cannot be read gives null, so the page never shows a guessed value. */
 function opsIO(module:string,key:string):DrawnSettingIO{
  return {
   read:async()=>{

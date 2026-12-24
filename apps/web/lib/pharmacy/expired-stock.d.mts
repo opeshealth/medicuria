@@ -1,3 +1,5 @@
+// Takes expired batches out of stock, one recorded movement for each.
+// Types only: the code and the reasons are in expired-stock.mjs; a change there is made here too.
 type Row=Record<string,unknown>;
 export type Command=[route:string,body:Record<string,unknown>];
 export type SentAll={done:number;failed:{item:Row;error:string}[];/** The rest was not sent. */stopped:boolean};

@@ -33,6 +33,7 @@ export function DeceasedNote({patient,lang,known}:{patient:string;lang:Lang;/** 
  return known??(dead===patient&&patient!=="")?<div data-patient-deceased=""><StateMessage kind="denied" lang={lang} title={lang==="fr"?"Décédé":"Deceased"} message={text[lang].note}/></div>:null;
 }
 
+/** Marks a patient record as deceased, or takes the mark away, always with a reason. The command id is kept until the registry confirms. */
 export function DeathMarkPanel({patient,lang,editable}:{patient:string;lang:Lang;editable:boolean}){
  const t=text[lang],id=useId();
  const [mark,setMark]=useState<Mark|"failed"|null>(null),[open,setOpen]=useState(false),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState(false);

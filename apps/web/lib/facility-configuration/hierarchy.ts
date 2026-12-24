@@ -1,3 +1,5 @@
+// The tree of hospital departments and units on the settings pages: which rows are visible, and what a change would affect.
+// The operations service holds the tree and decides who may publish a change; this file only arranges its answer.
 export type Locale="en"|"fr";
 export type TreeNode={id:string;key:string;recordType:string;status:string;version:number;title:string;parentRef:string;parentKey:string|null;
  departmentRef:string;effectiveAt:string;versions:number;parentMissing:boolean;inCycle:boolean;children:string[]};

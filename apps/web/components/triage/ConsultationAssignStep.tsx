@@ -75,6 +75,7 @@ const TONE:Record<Sentence,"ok"|"warning"|"error">={queued:"ok",moved:"ok",alrea
 /** The answer to one press, kept as the name of its sentence with the patient and the point it speaks of. */
 type Notice={key:Sentence;patientId:string;point:{nameEn:string;nameFr:string}};
 
+/** Sends an assessed patient to a consultation point. */
 export function ConsultationAssignStep({lang,refreshKey,preselect=null}:{lang:"en"|"fr";refreshKey:number;
  /**
   * A signed case to bring into this form; a new token asks again. With `focus` false (the screen brings the patient in by itself after

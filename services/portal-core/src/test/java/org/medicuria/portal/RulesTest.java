@@ -6,6 +6,10 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.medicuria.portal.Rules.*;
 
+/**
+ * The portal rules: no skipped steps, a grant counts only inside its dates, and free text is refused where a code is
+ * expected. Needs no database.
+ */
 class RulesTest {
  @Test void transitionsRejectSkipsAndTerminalStates(){
   accountTransition("INVITED","VERIFIED");accountTransition("SUSPENDED","ACTIVE");

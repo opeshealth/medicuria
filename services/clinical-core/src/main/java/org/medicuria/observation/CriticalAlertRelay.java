@@ -56,6 +56,10 @@ public final class CriticalAlertRelay implements ClinicalOutboxDispatcher.Sink {
    "fields",Map.of("title","Critical observation awaiting acknowledgement","recipientRef",recipient,"templateRef",settings.alertTemplate(),"channel","internal","severity","CRITICAL",
     "escalationRef","m06:"+p.get("patientId")+"/"+p.get("encounterId")+"/"+p.get("observationId"))));
  }
+ /**
+  * Hands over one alert, or checks whether an open one needs its next reminder.
+  * The wait between tries doubles up to the hospital's longest interval. The event is never given up.
+  */
  @Override public void publish(Event e) throws Exception {
   var sender=new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of());
   if(ObservationAlertJdbc.REMINDER.equals(e.aggregateType())){

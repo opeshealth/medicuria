@@ -1,4 +1,8 @@
 "use client";
+/**
+ * The screen in the waiting room: which number is called to which door (drawing 4, "Waiting room screen"). It reads the calls of one point from the
+ * triage service, speaks them, and never shows a name.
+ */
 import {useCallback,useEffect,useRef,useState} from "react";
 import {DoorOpen,History,LogIn,RefreshCw,Users,Volume2,VolumeX} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";

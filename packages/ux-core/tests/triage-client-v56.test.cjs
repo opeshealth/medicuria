@@ -1,3 +1,7 @@
+/**
+ * The triage client: the same commands as the Java service, never sent without a connection, and strange answers refused.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');

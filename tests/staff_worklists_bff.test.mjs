@@ -1,3 +1,7 @@
+/**
+ * Notes waiting for a signature and doses to give: only the page number goes to the service, and an answer of another shape is refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

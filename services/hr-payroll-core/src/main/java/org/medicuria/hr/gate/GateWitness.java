@@ -58,6 +58,7 @@ public final class GateWitness {
   x.sendResponseHeaders(status,bytes.length==0?-1:bytes.length);
   if(bytes.length>0)x.getResponseBody().write(bytes);
  }
+ /** Signs a challenge for a known gate: an enrolled scanning station (its client certificate) or a known gate poster. "T_" marks a station. */
  private static void attest(HttpsExchange x,String body,Set<String> posters,Map<String,String> stations,PrivateKey signing)throws IOException{
   int delimiter=body.indexOf('.');
   String challenge=delimiter<0?body:body.substring(0,delimiter);

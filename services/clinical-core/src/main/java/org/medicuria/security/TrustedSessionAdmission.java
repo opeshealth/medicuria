@@ -3,7 +3,7 @@ import java.time.Instant;import java.util.*;
 /**
  * P03-B0004 adapter admission boundary. IdentityVerifier MUST perform real
  * cryptographic OIDC validation (issuer, audience, algorithm, signature, key
- * rotation, nonce/session, exp/nbf, revocation). NO such verifier ships here.
+ * rotation, nonce/session, exp/nbf, revocation). Implementations: PinnedJwksVerifier (production) and a test-only verifier that lives with the tests.
  * Claims from an HTTP body/header MUST NOT be passed as a verified identity.
  */
 public final class TrustedSessionAdmission {
@@ -33,6 +33,10 @@ public final class TrustedSessionAdmission {
   if(issuer==null||issuer.isBlank()||audience==null||audience.isBlank())throw new IllegalArgumentException("Missing trust pins");
   this.issuer=issuer;this.audience=audience;
  }
+ /**
+  * Turns a bearer into the caller's context. Refuses another issuer or audience, a revoked or expired token, one that lives over an hour,
+  * a changed session epoch, and a person without a running grant. Every failure is the same empty answer (HTTP 401).
+  */
  public Optional<TrustedAccessContext> admit(String opaqueBearer,Instant serverNow) {
   if(opaqueBearer==null||opaqueBearer.length()<16||opaqueBearer.length()>8192||serverNow==null)return Optional.empty();
   try {

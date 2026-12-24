@@ -55,6 +55,7 @@ export function useSourceOptions(sources:string[],withRetired=false):Record<stri
  },[key,withRetired]);
  return opts;
 }
+/** One drawn form of the stock office, sent as stock-form-wiring.ts says. The version of the record is read just before a step is sent. */
 function Dialog({form,page,lang,refText,row,onClose,onSaved,title}:{title?:string;form:DrawnForm;page:string;lang:Lang;refText:string;row?:WireRow;onClose:()=>void;onSaved?:()=>void}){
  const currency=useCurrencyCode();
  /** One command id per opened dialog: a retry after a lost reply is recognised by the service, never recorded twice. */

@@ -212,6 +212,7 @@ public class ClinicalCoreApplication {
  /** Gives every request its {@link LegacyHandlerServlet.Connection}. An engine valve, so it is in place before, and acts after, Tomcat's own error reporting. */
  static final class ConnectionValve extends ValveBase {
   ConnectionValve(){super(true);}
+  /** Gives the request a way to drop its connection, as the JDK server does, so that a failed answer is never mistaken for a complete one. */
   @Override public void invoke(Request request,Response response)throws IOException,ServletException{
    TomcatConnection connection=new TomcatConnection(response);
    request.setAttribute(LegacyHandlerServlet.CONNECTION,connection);

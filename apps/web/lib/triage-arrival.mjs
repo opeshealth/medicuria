@@ -9,6 +9,7 @@ export function parseArrival(v){
  if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).sort().join(",")!=="caseId,commandId,patientId")return null;
  return [v.caseId,v.commandId,v.patientId].every(x=>validUuid(x)&&x===x.toLowerCase())?v:null;
 }
+/** Puts a registered patient in the triage queue. Needs triage:intake. The command number makes a retry the same arrival. */
 export async function writeArrival(request,options={}){
  const env=options.env??process.env;
  let web;

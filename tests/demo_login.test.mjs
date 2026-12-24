@@ -1,3 +1,8 @@
+/**
+ * The demonstration sign-in is off by default and refused with production settings. Each job card stands for one seeded account with
+ * limited rights, and the patient account gets no staff session.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync,statSync} from "node:fs";
@@ -140,7 +145,8 @@ test("issuer honours login_hint only for a known persona, on the same code path,
  assert.match(issuer,/if \(hint != null && !demoPersonas\) \{ send\(x, 400/,"persona sign-in can be switched off");
  assert.match(issuer,/if \(!demoPersonas\) \{ send\(x, 400/,"the persona form too");
  // The web session token names the persona (and the chosen demo card) so the web picks the menu; service tokens keep their exact claim sets.
- const fn=name=>{const at=issuer.indexOf("private static String "+name+"(");return issuer.slice(at,issuer.indexOf("private static ",at+1));};
+ // Every method of that name, so a short form that only passes its values on does not hide the one that writes the claims.
+ const fn=name=>issuer.split("private static ").filter(part=>part.startsWith("String "+name+"(")).join("\n");
  assert.match(fn("session"),/\\"medicuria_persona\\":" \+ q\(p\.key\)/);
  assert.match(fn("session"),/role == null \? "" : ",\\"medicuria_role\\":" \+ q\(role\)/);
  for(const name of ["mint","platform"])assert.doesNotMatch(fn(name),/medicuria_persona|medicuria_role/,name);

@@ -1,4 +1,6 @@
 "use client";
+/** Reads for the emergency workspace from the bed service and the patient registry: outcomes waiting, length of stay, provisional identities. Reads
+ * only; "refused" and "unavailable" are kept apart from an empty list. */
 import {useEffect,useState} from "react";
 import {bff,uuid} from "../../../../lib/clinical-bff";
 

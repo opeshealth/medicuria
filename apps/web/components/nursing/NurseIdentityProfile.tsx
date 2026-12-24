@@ -59,6 +59,7 @@ export const IDENTITY_TEXT={
   historyTitle:"Versions antérieures de ces données",noHistory:"Aucune version antérieure.",none:"Aucun détail ne correspond à cette recherche."},
 } as const;
 
+/** Patient search and identity page for the nurse: name, record number, contacts and history. */
 export function NurseIdentityProfile({lang:asked}:{lang?:Lang}){
  const lang=usePageLang(asked),t=IDENTITY_TEXT[lang],links=usePageItems(NURSE_TOP,lang);
  const [sel,setSel]=useState<Detail|null>(null),[state,setState]=useState<StateProps|null>(null);

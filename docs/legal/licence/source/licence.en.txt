@@ -1,0 +1,51 @@
+title: Medicuria software licence
+kicker: Opes Health Systems · Licence notice
+lead: Who owns Medicuria, what this notice allows, and the four licences you can ask for.
+foot: Medicuria software licence · © 2026 Opes Health Systems. All rights reserved.
+
+@ Who owns Medicuria
+Medicuria is a hospital information system developed and owned by Opes Health Systems (www.opeshealthsystems.com). Its lead developer is Jude Nshome, Chief Executive Officer of Opes Health Systems.
+“Medicuria” in this notice means the software and its source code, databases, screens, texts, manuals, drawings, name, logo and seal.
+© 2026 Opes Health Systems. All rights reserved.
+
+@ Nothing is allowed without a signed agreement
+This notice gives no licence. The right to use Medicuria exists only in a written agreement signed by Opes Health Systems and by you.
+Without that agreement you may not:
+- install or use Medicuria in a hospital or for any other work;
+- copy, change, translate or build on it;
+- sell, rent, share, publish or pass it on, in whole or in part;
+- use the name, the logo or the seal of Medicuria or of Opes Health Systems;
+- remove a notice that says who owns or who developed Medicuria.
+You may read the files that Opes Health Systems has made public. Being able to read them, or to see a demonstration, gives you no other right, except those that the law or the terms of the site hosting the files give you in any case.
+
+@ The four licences
+Opes Health Systems offers four licences, from one hospital to full ownership of the product. Every one is perpetual: the right to use Medicuria has no end date. The table below is a summary. The exact rights, the scope and the price are written in the contract.
+With the source code licence you may change the code for your own facilities. You may not sell it or pass it on.
+An ownership transfer is made in writing, for the scope agreed: the territory, whether it is exclusive, and what Opes Health Systems keeps.
+Updates and support after go-live are covered by a separate maintenance agreement, which you can renew or stop.
+|+ What each licence gives you
+| Subject | Hospital | Group | Source code | Ownership transfer |
+| Right to use, with no end date | Yes | Yes | Yes | Yes |
+| Facilities covered | One | Several, as agreed | As agreed | No limit within the scope |
+| Runs on your own server | Yes | Yes | Yes | Yes |
+| Your data stays yours | Yes | Yes | Yes | Yes |
+| Source code delivered | No | No | Yes | Yes |
+| Right to change the code | No | No | Yes | Yes |
+| Right to supply it to others | No | No | No | Yes |
+| Owner of the intellectual property | Opes Health Systems | Opes Health Systems | Opes Health Systems | You, within the scope |
+
+@ Hospital data belongs to the hospital
+Patient data and the hospital’s other records belong to the hospital. They are never part of a licence, and they stay on the hospital’s server.
+The hospital’s own name, logo and seal also remain the hospital’s.
+
+@ Third-party parts keep their own licences
+Medicuria uses open-source components and other parts made by third parties, such as its typeface. They keep their own licences, whichever Medicuria licence you choose. Nothing in this notice limits the rights those licences give you.
+
+@ No warranty and no approval in this notice
+This notice gives no warranty of any kind. Any warranty, and any limit of liability, is written in the signed agreement.
+This notice is not a clinical, regulatory or legal approval of Medicuria, and does not claim that one exists. The logos and seals in this document show who made the product. They do not certify it.
+Medicuria supports health professionals. It does not replace their judgement.
+
+@ How to ask for a licence
+Read about the licences and ask for a quotation at www.medicuria.com/licensing/. There is no published price list: the price depends on the licence, the number of facilities and the work to install it.
+If this notice and a signed agreement differ, the signed agreement applies. This notice exists in English and in French.

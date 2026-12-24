@@ -12,6 +12,7 @@ const cache:Record<string,Promise<Figure>>={};
 
 function make(cw:number,ch:number):[HTMLCanvasElement,CanvasRenderingContext2D]{const c=document.createElement("canvas");c.width=cw;c.height=ch;const g=c.getContext("2d",{willReadFrequently:true})!;g.imageSmoothingQuality="high";return[c,g]}
 
+/** Turns one body picture into the points and outline the canvas draws. The result is kept per picture and size, because the work is heavy. */
 function makeFigure(k:string,W:number,H:number):Promise<Figure>{
  const key=k+W+"x"+H;
  return cache[key]||(cache[key]=new Promise(done=>{const img=new Image();img.onload=()=>{
@@ -38,6 +39,7 @@ function makeFigure(k:string,W:number,H:number):Promise<Figure>{
   done({base,floor:B-h*.08,heart:hn>8?[hx/hn,hy/hn]:[W*.53,top+h*.24]})};img.src=`/login/figure-${k}.webp`}));
 }
 
+/** The moving figure of the sign-in page. Decoration only: its heart rate and oxygen numbers are made up and belong to nobody. */
 export function LoginAnatomy({locale,labels}:{locale:"en"|"fr";labels:{hr:string;bp:string;temp:string;breath:string;only:string}}){
  const ref=useRef<HTMLCanvasElement>(null);
  const [who,setWho]=useState(0),[hr,setHr]=useState(72),[ox,setOx]=useState(98);

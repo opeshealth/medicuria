@@ -1,3 +1,7 @@
+/**
+ * The browser's short memory of reads: equal reads are joined, failures are not kept, and it is emptied when the person changes.
+ * Needs no database, browser or running service.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createRequestCache} from "../apps/web/lib/request-cache.mjs";

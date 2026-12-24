@@ -1,3 +1,6 @@
+// The configuration of one hospital installation: its fields, its checks and its fingerprint. Every plan starts from it.
+// It cannot switch on a gated clinical module or grant a clinical release.
+
 package sedm
 
 import (
@@ -87,6 +90,7 @@ type Node struct {
 	Roles   []string `json:"roles"`
 }
 
+// Decode reads one YAML or JSON configuration, checks it against the local schema and then against Validate. It never uses the network.
 func Decode(data []byte, schemaPath string) (Deployment, error) {
 	var config Deployment
 	if len(data) > 1024*1024 {
@@ -134,6 +138,7 @@ func Decode(data []byte, schemaPath string) (Deployment, error) {
 
 var safeName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,61}$`)
 
+// Validate checks the rules a schema cannot express: distinct nodes, enough nodes for the profile, and every protection switched on.
 func (d Deployment) Validate() error {
 	if _, err := time.LoadLocation(d.Spec.Hospital.Timezone); err != nil {
 		return errors.New("hospital timezone must be an installed IANA timezone")
@@ -196,12 +201,14 @@ func (d Deployment) Validate() error {
 	return nil
 }
 
+// Fingerprint is the SHA-256 of a value's JSON. Plans, approvals and the audit chain are bound to it.
 func Fingerprint(v any) string {
 	data, _ := json.Marshal(v)
 	hash := sha256.Sum256(data)
 	return hex.EncodeToString(hash[:])
 }
 
+// checkHelmGovernance refuses values that switch on a gated clinical module.
 func checkHelmGovernance(data []byte) error {
 	var values struct {
 		GatedModules map[string]struct {
@@ -219,6 +226,7 @@ func checkHelmGovernance(data []byte) error {
 	return nil
 }
 
+// Within resolves a path and refuses one that leaves the root, also through a symbolic link.
 func Within(root, path string) (string, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {

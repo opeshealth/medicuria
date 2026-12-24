@@ -1,3 +1,10 @@
+/**
+ * Connection settings and an administrator query for the identity tests that need a real PostgreSQL with TLS. Used by the identity_pg_tls
+ * and identity_production tests.
+ * Only for the throw-away database container of the continuous integration run: the passwords are fixed test values. It refuses to load
+ * anywhere else.
+ * Needs MEDICURIA_POSTGRES_TLS_TEST=1, MEDICURIA_TEST_CA_PATH and the running container.
+ */
 import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 

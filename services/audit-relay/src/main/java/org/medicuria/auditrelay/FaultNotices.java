@@ -82,6 +82,7 @@ public final class FaultNotices {
    return Map.of("recordType","MESSAGE","commandId",command.toString(),"fields",Map.of("title",TITLE,"recipientRef","role:HOSPITAL_MANAGEMENT","templateRef","HAND_OFF_UNDELIVERED",
     "channel","internal","severity","HIGH","escalationRef","activity-log:late"));
   }
+  /** Tells a person about a fault that lasts, as a message with a fixed id, so a repeat makes no second message. */
   @Override public boolean send(Evidence.Scope scope,UUID command)throws Exception{
    int status=http.send(HttpRequest.newBuilder(items).timeout(Duration.ofSeconds(10)).header("Authorization","Bearer "+tokens.token(scope)).header("Content-Type","application/json").header("Accept","application/json")
     .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(message(command)))).build(),HttpResponse.BodyHandlers.discarding()).statusCode();

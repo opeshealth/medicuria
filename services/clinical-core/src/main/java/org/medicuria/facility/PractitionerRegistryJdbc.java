@@ -85,6 +85,7 @@ public final class PractitionerRegistryJdbc {
    return new Result(p.practitionerId(),false);
   });
  }
+ /** Records a diploma or licence. Needs authority:record, and nobody records their own. The record and its event are one transaction. */
  public Result credential(TrustedAccessContext a,UUID command,Credential n){
   need(a,"authority:record");
   if(command==null||n==null||n.practitionerId()==null||no(CODE,n.credentialCode())||no(NAME,n.issuingBody())||no(NUMBER,n.number())||no(EVIDENCE,n.evidenceRef())||n.validFrom()==null
@@ -127,6 +128,10 @@ public final class PractitionerRegistryJdbc {
    return new Result(id,false);
   });
  }
+ /**
+  * Withdraws a verified credential. Needs authority:verify. The database closes every privilege that depended on it, and each closed privilege gets its
+  * own event.
+  */
  public Result revoke(TrustedAccessContext a,UUID id,String reason){
   need(a,"authority:verify");
   if(no(CODE,reason))throw new Refused("invalid_reason");
@@ -150,6 +155,7 @@ public final class PractitionerRegistryJdbc {
   need(a,"authority:read");
   return tx(c->rows(c,"SELECT practitioner_id AS \"practitionerId\","+PractitionerReads.withoutMarker("display_name")+" AS \"displayName\",profession_code AS \"professionCode\",recorded_at AS \"recordedAt\" FROM practitioner_registry ORDER BY display_name,practitioner_id LIMIT 500"));
  }
+ /** The full entry of one person. Needs authority:read. */
  public Map<String,Object> details(TrustedAccessContext a,UUID practitioner){
   need(a,"authority:read");
   return tx(c->{
@@ -214,6 +220,7 @@ public final class PractitionerRegistryJdbc {
  }
  /** The caller's own current privilege codes in the caller's facility, read with the database clock, and that clock. */
  public record Current(Instant databaseTime,List<String> codes){}
+ /** The caller's own privileges in force, by the clock of the database. The signature of a document rests on this list. */
  public Current current(TrustedAccessContext a){
   return tx(c->{
    var now=rows(c,"SELECT clock_timestamp() AS t").getFirst();

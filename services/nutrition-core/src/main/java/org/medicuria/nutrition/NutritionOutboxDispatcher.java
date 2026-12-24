@@ -34,6 +34,10 @@ public final class NutritionOutboxDispatcher {
  }
  private static Timestamp ts(Instant t){return Timestamp.from(t);}
 
+ /**
+  * Takes the events due for sending, for a limited time. Rows held by another worker are skipped, and the fence number stops a worker that comes back
+  * late from changing a row someone else now holds.
+  */
  public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds){
   if(worker==null||now==null||limit<1||limit>100||leaseSeconds<1||leaseSeconds>300)throw new IllegalArgumentException("claim policy");
   Instant until=now.plusSeconds(leaseSeconds);

@@ -33,6 +33,7 @@ function current<T extends {correctsId:string|null}>(rows:T[],id:(r:T)=>string):
  return rows.find(r=>!corrected.has(id(r)));
 }
 
+/** Assessment before anaesthesia. A correction is a new entry that names the earlier one. */
 export function AssessmentCard({caseId,lang}:{caseId:string;lang:L}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:Assessment[]}>(path(caseId,"preop-assessments"));
@@ -70,6 +71,7 @@ export function AssessmentCard({caseId,lang}:{caseId:string;lang:L}){
  </>;
 }
 
+/** Operation note: write, sign, correct. A correction is a new entry that names the earlier one. */
 export function OperativeNoteCard({caseId,lang}:{caseId:string;lang:L}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:OpNote[]}>(path(caseId,"operative-notes"));
@@ -114,6 +116,7 @@ export function OperativeNoteCard({caseId,lang}:{caseId:string;lang:L}){
  </>;
 }
 
+/** Medicines given during the operation, with dose, route, time and who gave them. A correction is a new entry. */
 export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;canRecord:boolean}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:Medication[]}>(path(caseId,"medications"));

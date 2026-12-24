@@ -1,3 +1,7 @@
+/**
+ * Pay amounts are compared and added exactly, a missing amount gives no total, and an exported cell cannot run as a formula.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {compareAmounts,csvCell,sumAmounts,toCsv} from "./pay-money.ts";

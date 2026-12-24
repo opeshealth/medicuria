@@ -51,6 +51,7 @@ public final class PatientSafetyState {
  public static Locked lock(Connection c,TrustedAccessContext a,UUID patient){
   try{return lock0(c,a,patient);}catch(SQLException e){throw new SafetyRefused(SafetySql.map(e));}
  }
+ /** Locks the patient's safety row until the transaction ends. Refuses a merged record. */
  private static Locked lock0(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
   Objects.requireNonNull(a);Objects.requireNonNull(patient);requireTx(c);
   SafetySql.one(c,"SELECT set_config('lock_timeout', ?, true)",r->r.getString(1),LOCK_TIMEOUT_MS+"ms");
@@ -88,6 +89,7 @@ public final class PatientSafetyState {
  public static Advance advance(Connection c,TrustedAccessContext a,Locked lock,SafetyInputChange ch,Long ifMatchRevision,Instant now){
   try{return advance0(c,a,lock,ch,ifMatchRevision,now);}catch(SQLException e){throw new SafetyRefused(SafetySql.map(e));}
  }
+ /** Raises the revision by one and writes the log, the input state and the outbox event, in the caller's transaction. */
  private static Advance advance0(Connection c,TrustedAccessContext a,Locked lock,SafetyInputChange ch,Long ifMatchRevision,Instant now) throws SQLException {
   requireTx(c);validate(ch);
   if(lock==null||!lock.tenantId().equals(a.tenantId())||!lock.facilityId().equals(a.facilityId()))throw new SafetyRefused("forbidden");
@@ -136,6 +138,7 @@ public final class PatientSafetyState {
   return read(c,a,patient,revision,requiredInputIds,now,true);
  }
 
+ /** Reads the inputs and sorts out what is missing and what is too old. Only a display may read while the registry is not configured. */
  @SuppressWarnings("unchecked")
  private static Snapshot read(Connection c,TrustedAccessContext a,UUID patient,long revision,Collection<String> required,Instant now,boolean display) throws SQLException {
   var registry=SafetyGovernedConfig.active(c,a.tenantId(),SafetyGovernedConfig.REGISTRY);

@@ -233,6 +233,10 @@ public class PatientStore {
     "AND kind=? AND active ORDER BY code LIMIT 200",String.class,a.cell(),a.facility(),kind);
   });
  }
+ /**
+  * The patient asks for an appointment in a time window. Refused for a service the hospital has not opened to the portal, or a window already past.
+  * Staff confirm or decline it later.
+  */
  public Reply requestAppointment(PatientSession s,UUID key,Appointment r){
   Actor a=actor(s);
   if(r==null)throw new Problem("invalid_appointment");
@@ -256,6 +260,7 @@ public class PatientStore {
     "AND subject_ref=? ORDER BY created_at DESC,id LIMIT 100",a.cell(),a.facility(),sub);
   });
  }
+ /** One request of this patient, with whether check-in is open now. Another person's request answers "not found". */
  public Map<String,Object> appointment(PatientSession s,UUID requested,UUID id){
   Actor a=actor(s);
   return store.scoped(a,()->{
@@ -275,6 +280,7 @@ public class PatientStore {
   Instant close=java.time.OffsetDateTime.parse(String.valueOf(m.get("checkinClosesAt"))).toInstant();
   return !now.isBefore(open)&&now.isBefore(close);
  }
+ /** The patient cancels a request or a confirmed appointment, with a reason. */
  public Reply cancelAppointment(PatientSession s,UUID key,UUID requested,UUID id,Cancel c){
   Actor a=actor(s);
   if(c==null)throw new Problem("invalid_reason");
@@ -288,6 +294,7 @@ public class PatientStore {
     "status='CANCELLED',cancelled_by=?,cancel_reason=?",s.accountId(),c.reason());
   });
  }
+ /** The patient says they have arrived. Only for a confirmed appointment and only inside the check-in window, read from the server's clock. */
  public Reply checkIn(PatientSession s,UUID key,UUID requested,UUID id,Version v){
   Actor a=actor(s);
   if(v==null)throw new Problem("invalid_version");
@@ -340,6 +347,7 @@ public class PatientStore {
     "ORDER BY t.last_message_at DESC,t.id LIMIT 100",a.cell(),a.facility(),sub);
   });
  }
+ /** One conversation with a care team and its messages, oldest first. */
  public Map<String,Object> thread(PatientSession s,UUID requested,UUID id){
   Actor a=actor(s);
   return store.scoped(a,()->{
@@ -354,6 +362,7 @@ public class PatientStore {
    return out;
   });
  }
+ /** Starts a conversation with a care team that the hospital has opened to the portal; the first message is saved with it. */
  public Reply openThread(PatientSession s,UUID key,NewThread n){
   Actor a=actor(s);
   if(n==null)throw new Problem("invalid_thread");
@@ -368,11 +377,16 @@ public class PatientStore {
    return new Reply(201,store.result("message_threads",a,id));
   });
  }
+ /** Adds a message. The list of attachment references is escaped by hand because it is written as a PostgreSQL array. */
  private void insertMessage(Actor a,UUID thread,String kind,UUID sender,String body,List<String> refs){
   jdbc.update("INSERT INTO medicuria_portal.messages(id,cell_id,facility_id,thread_id,sender_kind,sender_id,body,attachment_refs) "+
    "VALUES(?,?,?,?,?,?,?,?::text[])",UUID.randomUUID(),a.cell(),a.facility(),thread,kind,sender,body,
    "{"+String.join(",",refs.stream().map(x->"\""+x.replace("\\","\\\\").replace("\"","\\\"")+"\"").toList())+"}");
  }
+ /**
+  * The patient answers in an open conversation. The team named by the screen must be the conversation's own team, so a message never goes to the wrong
+  * team.
+  */
  public Reply post(PatientSession s,UUID key,UUID requested,UUID thread,PatientPost p){
   Actor a=actor(s);
   if(p==null)throw new Problem("invalid_message");
@@ -386,6 +400,7 @@ public class PatientStore {
    return store.stepNoUpdatedAt(a,key,"message_threads","thread",thread,v,"POST","last_message_at=clock_timestamp()");
   });
  }
+ /** Marks the staff's messages in this conversation as read. */
  public Reply markRead(PatientSession s,UUID key,UUID requested,UUID thread){
   Actor a=actor(s);
   return store.command(a,key,"PATIENT_READ",thread,()->{
@@ -502,6 +517,7 @@ public class PatientStore {
    return Map.<String,Object>of("currencyDisplayNames",cleanCurrencyNames(raw));
   });
  }
+ /** Keeps the usable currency names from the settings: a three-letter code once, at most 64 of them, with short names in English and French. */
  static List<Map<String,String>> cleanCurrencyNames(List<Map<String,String>> raw){
   List<Map<String,String>> out=new ArrayList<>();Set<String> seen=new HashSet<>();
   if(raw==null)return out;
@@ -515,6 +531,7 @@ public class PatientStore {
   }
   return out;
  }
+ /** Starts a phone payment of an invoice through billing. The payment key makes a retry the same payment, never a second one. */
  public Map<String,Object> startPayment(PatientSession s,UUID paymentKey,UUID requested,String invoiceRef){
   if(paymentKey==null)throw new Problem("idempotency_key_required");
   Actor a=actor(s);ref(invoiceRef);
@@ -539,6 +556,10 @@ public class PatientStore {
    return out;
   });
  }
+ /**
+  * Saves language, contact channels and privacy choices. Expected version 0 means "none saved yet"; the row is locked, so an older screen never
+  * overwrites a newer choice.
+  */
  public Reply savePreferences(PatientSession s,UUID key,Preferences p){
   Actor a=actor(s);
   if(p==null)throw new Problem("invalid_preferences");
@@ -562,6 +583,7 @@ public class PatientStore {
   });
  }
  private static String pgArray(List<String> v){return "{"+String.join(",",v)+"}";}
+ /** The patient says that something in their record is wrong. Nothing in the record changes; staff decide on the request. */
  public Reply requestCorrection(PatientSession s,UUID key,Correction c){
   Actor a=actor(s);
   if(c==null)throw new Problem("invalid_correction");
@@ -596,6 +618,7 @@ public class PatientStore {
    return new Reply(201,store.result("record_copy_requests",a,id));
   });
  }
+ /** The patient's requests for a copy of their record, newest first. */
  List<Object> recordCopies(PatientSession s,UUID requested){
   Actor a=actor(s);
   return store.scoped(a,()->{
@@ -604,6 +627,7 @@ public class PatientStore {
     "FROM medicuria_portal.record_copy_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? ORDER BY created_at DESC,id LIMIT 100",a.cell(),a.facility(),sub);
   });
  }
+ /** The patient's correction requests and what was decided. */
  public List<Object> corrections(PatientSession s,UUID requested){
   Actor a=actor(s);
   return store.scoped(a,()->{
@@ -618,6 +642,10 @@ public class PatientStore {
  // Each section passes the same account, grant, scope and consent check as its own screen; a section the
  // caller may not see is left out, never estimated. No new tables: nothing here is stored twice.
  private interface Section{List<Object> rows(UUID subject);}
+ /**
+  * Joins the parts of a combined list. A part the caller has no right to see is left out silently, so one missing right does not hide the whole list.
+  * Newest first, at most 100.
+  */
  private List<Object> sections(PatientSession s,Actor a,UUID requested,Map<String,Section> parts){
   List<Object> out=new ArrayList<>();
   for(var e:parts.entrySet()){
@@ -628,6 +656,7 @@ public class PatientStore {
   out.sort(Comparator.comparing((Object o)->String.valueOf(((Map<?,?>)o).get("at"))).reversed());
   return out.size()>100?new ArrayList<>(out.subList(0,100)):out;
  }
+ /** What is new for the patient: replies, appointment answers, released results and decided corrections. */
  public List<Object> notices(PatientSession s,UUID requested){
   Actor a=actor(s);
   return store.scoped(a,()->{
@@ -649,6 +678,7 @@ public class PatientStore {
    return sections(s,a,requested,parts);
   });
  }
+ /** What the patient still has to do or wait for. Items already marked as seen are left out, except unread replies. */
  public List<Object> care(PatientSession s,UUID requested){
   Actor a=actor(s);
   Timestamp now=Timestamp.from(clock.instant());
@@ -699,6 +729,7 @@ public class PatientStore {
    if(itemId==null)throw new Problem("invalid_reference");
   }
  }
+ /** Hides an appointment or a correction from the "to do" list of this account. Marking the same item again changes nothing. */
  public Reply markSeen(PatientSession s,UUID key,CareSeen c){
   Actor a=actor(s);
   if(c==null)throw new Problem("invalid_kind");
@@ -730,6 +761,10 @@ public class PatientStore {
    if(until==null)throw new Problem("invalid_date");
   }
  }
+ /**
+  * The patient this account belongs to. Used where only the patient may act, never a person acting for them. Refused for an account that is not active,
+  * has no patient linked, or whose holder has died.
+  */
  private UUID ownSubject(PatientSession s,Actor a){
   var rows=jdbc.queryForList("SELECT subject_ref FROM medicuria_portal.accounts WHERE cell_id=? AND facility_id=? AND id=? AND status='ACTIVE'",
    a.cell(),a.facility(),s.accountId());
@@ -739,6 +774,7 @@ public class PatientStore {
   if(store.closedByDeath(a,(UUID)sub))throw new Problem("subject_deceased");
   return (UUID)sub;
  }
+ /** The patient asks that another person may act for them until a date. This gives no access: staff must check it and create the grant. */
  public Reply requestProxy(PatientSession s,UUID key,ProxyRequest r){
   Actor a=actor(s);
   if(r==null)throw new Problem("invalid_text");
@@ -753,6 +789,7 @@ public class PatientStore {
    return new Reply(201,store.result("proxy_requests",a,id));
   });
  }
+ /** The patient's own requests to let another person act for them. */
  public List<Object> proxyRequests(PatientSession s){
   Actor a=actor(s);
   return store.scoped(a,()->{
@@ -762,6 +799,7 @@ public class PatientStore {
     "WHERE cell_id=? AND facility_id=? AND subject_ref=? ORDER BY created_at DESC,id LIMIT 100",a.cell(),a.facility(),own);
   });
  }
+ /** Takes back a request that staff have not decided yet. */
  public Reply withdrawProxy(PatientSession s,UUID key,UUID id,long expectedVersion){
   Actor a=actor(s);
   return store.command(a,key,"PATIENT_PROXY_WITHDRAW",List.of(id,expectedVersion),()->{
@@ -806,6 +844,10 @@ public class PatientStore {
   ownThread(s,a,requested,thread,false);
   return documents.list(a.cell(),a.facility(),thread);
  }
+ /**
+  * Adds a file to a conversation. The file goes to the document store first and is linked here afterwards; the fingerprint sent by the phone must match
+  * the bytes received.
+  */
  public Reply attachToThread(PatientSession s,UUID key,UUID requested,UUID thread,ThreadFile f){
   Actor a=actor(s);
   if(key==null)throw new Problem("idempotency_key_required");
@@ -875,6 +917,7 @@ public class PatientStore {
   out.sort((x,y)->String.valueOf(y.get("at")).compareTo(String.valueOf(x.get("at"))));
   return new ArrayList<>(out.subList(0,Math.min(out.size(),100)));
  }
+ /** Past appointments known to the portal. Also hands back the patient it resolved, which the caller needs to ask scheduling. */
  private List<Object> portalHistory(PatientSession s,Actor a,UUID requested,UUID[] subject){
   Timestamp now=Timestamp.from(clock.instant());
   return store.scoped(a,()->{
@@ -927,6 +970,7 @@ public class PatientStore {
    if(reason!=null){reason=reason.strip();if(reason.length()>500)throw new Problem("invalid_text");if(reason.isEmpty())reason=null;}
   }
  }
+ /** The patient asks to change a detail of their file. Only staff change the file itself. */
  public Reply requestProfileChange(PatientSession s,UUID key,ProfileChange c){
   Actor a=actor(s);
   if(c==null)throw new Problem("invalid_text");
@@ -944,6 +988,7 @@ public class PatientStore {
  public record ConsentChoice(String consentCode,Boolean given){
   public ConsentChoice{if(consentCode==null||!CONSENTS.contains(consentCode)||given==null)throw new Problem("invalid_code");}
  }
+ /** The patient's latest answer for each consent question; a question never answered counts as "not given". */
  public List<Object> consents(PatientSession s){
   Actor a=actor(s);
   return store.scoped(a,()->{
@@ -954,6 +999,7 @@ public class PatientStore {
     "{"+String.join(",",CONSENTS)+"}",a.cell(),a.facility(),own);
   });
  }
+ /** Records one answer to a consent question. Each answer is a new row, so the history stays; the outbox tells the clinical record and the SMS sender. */
  public Reply chooseConsent(PatientSession s,UUID key,ConsentChoice c){
   Actor a=actor(s);
   if(c==null)throw new Problem("invalid_code");
@@ -998,6 +1044,7 @@ public class PatientStore {
    return Boolean.TRUE;
   });
  }
+ /** Where this account is signed in now, with the caller's own session marked. */
  public List<Object> sessions(PatientSession s,String currentHash){
   Actor a=actor(s);
   return store.scoped(a,()->jsonRows("SELECT jsonb_build_object('id',id,'device',device,'firstSeen',first_seen,'lastSeen',last_seen,'current',session_hash=?)::text "+
@@ -1018,6 +1065,7 @@ public class PatientStore {
    return new Reply(200,out);
   });
  }
+ /** The patient's own requests to change their details, with the decision. */
  public List<Object> profileRequests(PatientSession s){
   Actor a=actor(s);
   return store.scoped(a,()->{
@@ -1027,6 +1075,7 @@ public class PatientStore {
     "WHERE cell_id=? AND facility_id=? AND account_id=? ORDER BY created_at DESC,id LIMIT 100",a.cell(),a.facility(),s.accountId());
   });
  }
+ /** Takes back a change request that staff have not decided yet. */
  public Reply cancelProfileChange(PatientSession s,UUID key,UUID id,long expectedVersion){
   Actor a=actor(s);
   return store.command(a,key,"PATIENT_PROFILE_CANCEL",List.of(id,expectedVersion),()->{

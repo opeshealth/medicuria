@@ -40,6 +40,7 @@ public class AccountLinkWorker implements SmartLifecycle {
  /** signIn null: not configured, nothing is asked. */
  AccountLinkWorker(ProfileService profiles,SignIn signIn,long pollMillis){this.profiles=profiles;this.signIn=signIn;this.pollMillis=Math.max(1000,pollMillis);}
 
+ /** Asks the sign-in service over HTTP. Any answer but 200 stops this pass; the next one starts again from the beginning. */
  static SignIn over(String origin,String secret,JsonMapper json){
   HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
   URI at=URI.create((origin.endsWith("/")?origin.substring(0,origin.length()-1):origin)+"/internal/workforce/approved-accounts");

@@ -67,6 +67,8 @@ export function HospitalAreasEditor({locale}:{locale:Lang}){
  if(loaded.phase==="failed")return <section className={styles.editor} aria-labelledby="areas-editor"><h3 id="areas-editor">{t.editorTitle}</h3>
   {loaded.denied?<StateMessage kind="denied" lang={locale} message={t.cannotEdit}/>:<StateMessage kind="unavailable" lang={locale} message={t.failed} onRetry={()=>void load()} retryLabel={t.retry}/>}</section>;
  const canEdit=loaded.canEdit,busy=status.kind==="saving";
+ /** Saves the whole list of areas with a reason and the version read. The first problem is shown on its own area, and nothing is sent until all are
+  * right. */
  const save=async()=>{
   const problem=firstProblem(draft);
   if(problem){setStatus({kind:"refused",problem:"problem_"+problem.field,index:problem.index});if(problem.index!==undefined&&problem.index<draft.length)setOpenIndex(problem.index);return;}

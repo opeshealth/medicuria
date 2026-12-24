@@ -21,6 +21,7 @@ import org.medicuria.programmes.Domain.Violation;
 public class SecretStore {
  private final Path dir;
  public SecretStore(@Value("${medicuria.programmes.secrets-dir}")String dir){this.dir=Path.of(dir).toAbsolutePath().normalize();}
+ /** The file of one secret of one facility. The name must have the fixed form, so it cannot leave the folder. */
  private Path file(UUID facility,String ref){
   if(ref==null||!Domain.SECRET_REF.matcher(ref).matches())throw new Violation("secret_not_set");
   return dir.resolve(facility+"."+ref);
@@ -81,6 +82,7 @@ public class SecretStore {
    return head+"."+body+"."+b64.encodeToString(s.sign());
   }catch(GeneralSecurityException|IllegalArgumentException e){throw new Violation("signing_key_invalid");}
  }
+ /** Checks the signature of the other side. Any fault is false. */
  boolean verify(UUID facility,String ref,String canonical,String signature){
   try{
    String[] p=signature==null?new String[0]:signature.split(";",-1);

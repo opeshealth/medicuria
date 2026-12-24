@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * Staff screen for people who act for a patient in the portal (drawing 20). Access is given only after the evidence was checked, and it can be
+ * revoked at any time.
+ */
 // The drawing's own sheet first, so this page's overrides come after it.
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import "../drawn/Dw20";
@@ -78,6 +82,7 @@ type Config={kind:string;code:string;active:boolean};
 const TODO=["DRAFT","VERIFIED"];
 const tabOf=(status:string):Exclude<Tab,"ALL">=>TODO.includes(status)?"TODO":status==="ACTIVE"?"ACTIVE":"ENDED";
 const toneOf=(status:string):Tone|undefined=>status==="ACTIVE"?"good":status==="VERIFIED"?"info":status==="DRAFT"?"warning":undefined;
+/** People who act for a patient in the portal: grant, check the evidence, activate, revoke. The portal service decides every step. */
 export function ProxyAccessWorkbench(){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();

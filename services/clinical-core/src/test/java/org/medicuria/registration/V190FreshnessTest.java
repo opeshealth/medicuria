@@ -1,5 +1,9 @@
 package org.medicuria.registration;
 import java.time.Instant;
+/**
+ * Review evidence counts only inside its dates and when checked recently enough. Plain program with a main method; run
+ * it with -ea. Needs no database.
+ */
 public final class V190FreshnessTest {
  public static void main(String[] a){Instant issued=Instant.parse("2026-10-30T00:00:00Z"),exp=issued.plusSeconds(60),now=issued.plusSeconds(20);
   assert ReviewFreshnessWindow.fresh(issued,exp,now.minusSeconds(15),now);

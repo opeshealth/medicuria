@@ -35,6 +35,7 @@ public class SupplyService {
 
  /** The reasons a person can choose, in the hospital's order. */
  public List<String> reasons(Actor a){a.require(Perm.READ);return db.scoped(a,this::reasonCodes);}
+ /** The reasons for not supplying: the hospital's list, or the shipped default. */
  private List<String> reasonCodes(){
   var found=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind=? AND config_key=? AND status='ACTIVE'",DispenseService.DISPENSING_KIND,NOT_SUPPLIED_REASONS);
   return found.size()==1&&db.map(found.getFirst().get("body")).get("codes") instanceof List<?> l&&!l.isEmpty()?l.stream().map(String::valueOf).toList():DEFAULT_REASONS;
@@ -91,6 +92,10 @@ public class SupplyService {
 
  // ------------------------------------------------------------------- ward stock and the night cupboard
  private static String marks(int n){return String.join(",",Collections.nCopies(n,"?"));}
+ /**
+  * Places that hold usable stock of these medicines: active, not expired, not reserved, not in quarantine. First the batches marked for first use,
+  * then the earliest expiry date. With a location the balances are locked.
+  */
  private List<Map<String,Object>> places(UUID order,List<String> codes,String location){
   List<Object> args=new ArrayList<>(List.of(order));args.addAll(codes);args.add(db.today());
   if(location!=null)args.add(location);
@@ -98,6 +103,7 @@ public class SupplyService {
    "JOIN "+S+"stock_balances s ON s.cell_id=x.cell_id AND s.facility_id=x.facility_id AND s.batch_id=x.batch_id WHERE o.order_ref=? AND x.product_code IN ("+marks(codes.size())+") AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved AND NOT "+S+"is_quarantine_place(s.cell_id,s.facility_id,s.location_code)"+
    (location==null?"":" AND s.location_code=?")+" ORDER BY s.location_code,x.use_first DESC,x.expiry_date,x.batch_id"+(location==null?"":" FOR UPDATE OF s"),args.toArray());
  }
+ /** Every product code that names the ordered medicine. */
  private List<String> codesOf(Actor a,UUID order){
   String product=(String)db.scoped(a,()->db.one("SELECT product_code FROM "+S+"order_feed WHERE order_ref=?",order)).get("productCode");
   return MedicineCodes.match(medicines.entries(a),product).codes();

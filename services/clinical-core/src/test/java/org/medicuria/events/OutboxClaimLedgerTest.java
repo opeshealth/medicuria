@@ -1,5 +1,9 @@
 package org.medicuria.events;
 import java.time.Instant;import java.util.*;
+/**
+ * Only one worker holds an outbox event at a time. An expired lease can be taken over, and the former holder can no
+ * longer confirm delivery. Plain program with a main method; needs no database.
+ */
 public class OutboxClaimLedgerTest {
  static int n;static void ok(boolean b,String m){if(!b)throw new AssertionError(m);n++;}
  public static void main(String[] args){

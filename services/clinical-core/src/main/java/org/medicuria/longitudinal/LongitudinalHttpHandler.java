@@ -54,6 +54,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
   private static UUID canonicalUuid(String text){
     UUID v=UUID.fromString(text);if(!v.toString().equals(text))throw new IllegalArgumentException("noncanonical id");return v;
   }
+  /** Reads the address in one strict shape. Null means 404: an unknown or repeated parameter is refused, never ignored. */
   public static Route route(URI uri){
     if(uri==null||uri.getRawFragment()!=null||uri.getRawPath()==null)return null;
     var match=ROOT.matcher(uri.getRawPath());if(!match.matches())return null;
@@ -93,6 +94,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
     if(!value.matches("(0|[1-9][0-9]{0,17})"))throw new IllegalArgumentException("invalid page");
     long n=Long.parseLong(value);if(n>max)throw new IllegalArgumentException("invalid page");return n;
   }
+  /** 0 means accepted; any other value is the HTTP status of the refusal. A header that names a person, role or place is always refused. */
   private static int envelope(HttpExchange exchange,Route route){
     boolean write=route.resource.equals("commands");
     if(!exchange.getRequestMethod().equals(write?"POST":"GET"))return 405;
@@ -131,6 +133,10 @@ public final class LongitudinalHttpHandler implements HttpHandler {
   private static void reject(HttpExchange x,int status,String reason,UUID requestId)throws IOException{
     ClinicalResponse.send(x,status,ClinicalResponse.problem(status,reason),requestId);
   }
+  /**
+   * The order of the checks matters: address, envelope, sign-in, body, evidence of the right, then the gateway. A missing right and an unknown visit
+   * both answer 404, so nothing is learnt about a patient.
+   */
   @Override public void handle(HttpExchange x)throws IOException{
     UUID requestId=UUID.randomUUID();
     try{

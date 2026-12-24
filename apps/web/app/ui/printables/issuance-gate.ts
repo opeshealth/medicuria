@@ -30,6 +30,10 @@ const required:readonly (keyof PrintEligibilityInput)[]=[
  "retentionPolicyResolved","auditOutboxCommitted","serverIssueReceiptVerified",
  "nonceReplayProtected"
 ];
+/**
+ * Lists what still stands between a template and an issued document. The answer is always "not allowed": a screen cannot issue, whatever flags it is
+ * given.
+ */
 export function checkPrintGate(
  template:Pick<PrintTemplate,"kind"|"context"|"status">,
  flags:PrintEligibilityInput

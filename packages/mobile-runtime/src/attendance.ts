@@ -1,3 +1,8 @@
+/**
+ * Clocking in and out from the staff app with the gate or badge code, sent to the HR service.
+ * A crossing keeps its key: after a lost answer the same command is sent again, so nobody is recorded twice. Only a receipt for that
+ * command counts as done.
+ */
 import { apiCall } from "./enrollment.ts";
 import type { Api } from "./enrollment.ts";
 

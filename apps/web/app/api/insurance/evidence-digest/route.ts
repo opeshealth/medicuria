@@ -13,6 +13,7 @@ import {EVIDENCE_MAX_BYTES} from "../../../../lib/insurance/evidence";
  * Same session, Origin and CSRF checks as the insurance proxy; the M20 release gate applies.
  */
 function fail(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
+/** Checks module, session, origin and form token before the file is read, and counts its size while reading. */
 export async function POST(request:NextRequest){
  if(!moduleAuthorized("M20",process.env))return fail("module_not_authorized",503);
  let config;

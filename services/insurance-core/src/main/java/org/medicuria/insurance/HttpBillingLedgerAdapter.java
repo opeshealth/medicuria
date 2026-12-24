@@ -42,6 +42,10 @@ public final class HttpBillingLedgerAdapter implements BillingLedgerPort {
 
  private void requireConfigured(){if(baseUrl==null||bearerToken==null)throw unavailable();}
 
+ /**
+  * One request to billing. 401, 403, 5xx, a lost connection or a missing token become "billing_ledger_unavailable" (may be tried again); any other
+  * refusal carries billing's own error code to the caller.
+  */
  private JsonNode call(HttpRequest.Builder b){
   requireConfigured();
   String token;
@@ -63,6 +67,7 @@ public final class HttpBillingLedgerAdapter implements BillingLedgerPort {
   }
  }
 
+ /** Reads the charges of one visit. An answer with a missing or malformed field is refused whole, never used in part. */
  @Override public EncounterCharges chargesForEncounter(UUID cell,UUID facility,UUID encounterRef){
   if(encounterRef==null)throw new InsuranceApplication.Problem("billing_ledger_invalid_charge");
   requireConfigured();
@@ -81,10 +86,15 @@ public final class HttpBillingLedgerAdapter implements BillingLedgerPort {
   if(claimId==null||commandId==null||currency==null||paymentRef==null)throw new InsuranceApplication.Problem("billing_ledger_rejected:invalid_request");
   return settle(claimId,Map.of("amountMinor",amountMinor,"currency",currency,"paymentRef",paymentRef),commandId);
  }
+ /**
+  * Posts the insurer's payment of a claim to billing and returns the posting reference. The command id is the idempotency key, so a repeat gives back
+  * the same posting.
+  */
  @Override public String settleClaim(UUID cell,UUID facility,UUID claimId,UUID encounterRef,String payerRef,long amountMinor,String currency,String paymentRef,UUID commandId){
   if(claimId==null||commandId==null||currency==null||paymentRef==null||encounterRef==null||payerRef==null)throw new InsuranceApplication.Problem("billing_ledger_rejected:invalid_request");
   return settle(claimId,Map.of("amountMinor",amountMinor,"currency",currency,"paymentRef",paymentRef,"encounterRef",encounterRef.toString(),"payerRef",payerRef),commandId);
  }
+ /** Tells billing which part of the visit the insurer is asked to pay. Returns the amount billing really allocated, in minor units. */
  @Override public long shareClaim(UUID cell,UUID facility,UUID claimId,UUID encounterRef,String payerRef,long amountMinor,String currency,UUID commandId){
   if(claimId==null||commandId==null||currency==null||encounterRef==null||payerRef==null)throw new InsuranceApplication.Problem("billing_ledger_rejected:invalid_request");
   requireConfigured();

@@ -1,3 +1,8 @@
+/**
+ * The staff menu: every module and screen is in it once, every entry opens a real page, and a module without a right or switched off is
+ * never shown as available. The browser receives statuses only, never tokens or rights.
+ * Needs no database, browser or running service.
+ */
 import {screenPath,canonicalRedirect} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";

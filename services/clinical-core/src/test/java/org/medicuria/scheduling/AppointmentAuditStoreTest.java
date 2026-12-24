@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.*;import java.lang.reflect.*;import java.util.*;
+/**
+ * An audit entry is linked to the previous one under a lock, and refused when the previous one was changed or the
+ * revision does not follow. Plain program with a main method; the database connection is a fake.
+ */
 public final class AppointmentAuditStoreTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  static Object zero(Class<?> t){if(t==int.class)return 0;if(t==long.class)return 0L;if(t==boolean.class)return false;return null;}

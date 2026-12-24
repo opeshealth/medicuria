@@ -63,6 +63,7 @@ public class FacilitySettings {
   if(!a.has(Perm.REPORT_READ)&&!a.has(Perm.STAT_READ))throw new Violation("permission_denied");
   return db.scoped(a,()->viewOf(a));
  }
+ /** Every setting with its value, version and default. */
  private Map<String,Object> viewOf(Actor a){
   Map<String,Map<String,Object>> rows=new HashMap<>();
   for(var r:db.rows("SELECT setting_key,value::text AS value,version FROM medicuria_analytics.facility_settings"))rows.put((String)r.get("settingKey"),r);
@@ -73,6 +74,10 @@ public class FacilitySettings {
   }
   return m("settings",out,"canEdit",a.has(Perm.SOURCE_MANAGE));
  }
+ /**
+  * Changes one setting with a reason, its history row and its audit row. The lock lets one change of this hospital's settings run at a time. Refuses
+  * a stale version.
+  */
  public Reply change(Actor a,UUID cmd,String key,Change c){
   a.require(Perm.SOURCE_MANAGE);
   SettingSpec s=spec(key);

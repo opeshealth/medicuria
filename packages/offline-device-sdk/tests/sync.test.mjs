@@ -1,3 +1,7 @@
+/**
+ * Sending stored work to the server through cuts, crashes and repeats: in order, never applied twice and never lost.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {SyncEngine, MemoryStore, KeyManager, MemoryKeyVault, verifyBinding} from "../src/index.ts";

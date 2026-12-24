@@ -63,6 +63,7 @@ export function useBatchCosts(batchNos:string[],productCode:string):BatchCost[]{
   return()=>{live=false;};},[key,productCode]);
  return rows;
 }
+/** Sale price and stock value of a medicine, only when a price is really known. */
 function Price({lang,batchNos=[],productCode="",onHand=""}:{lang:Lang;batchNos?:string[];productCode?:string;onHand?:string}){
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  const costs=useBatchCosts(batchNos,productCode);
@@ -119,6 +120,10 @@ const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","
 type SupplyRead={sup:Row|null;orders:Row[];receipts:Row[];invoices:Row[];returns:Row[];payments:Row[];docs:Row[];contracts:Row[]}|"denied"|"failed"|null;
 const money=(minor:unknown,cur:unknown,lang:Lang,fallback:string|null)=>{const n=Number(minor);const c=s(cur)||fallback||"";if(minor===null||minor===undefined||!Number.isFinite(n)||!c)return "—";
  try{const f=new Intl.NumberFormat(lang,{style:"currency",currency:c});const d=f.resolvedOptions().maximumFractionDigits??0;return f.format(n/Math.pow(10,d));}catch{return String(n);}};
+/**
+ * One supplier: orders, deliveries, invoices, returns, documents and contracts from procurement. Payments are read only for people who may see the
+ * accounts.
+ */
 export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:string;lang:Lang;accounts?:boolean}){
  const [t,setT]=useState<SK>("info");const say=(en:string,fr:string)=>lang==="fr"?fr:en;const p=(x:Pair)=>lang==="fr"?x[1]:x[0];
  const [read,setRead]=useState<SupplyRead>(null);const cur=useCurrencyCode();useFacilityProfile();

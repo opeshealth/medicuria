@@ -33,12 +33,12 @@ export const docMeta=(id:DocId):DocMeta=>DOCLIST.find(d=>d.id===id)??DOCLIST[0];
 export type DocData={
  dispenses?:Row[];stock?:Row[];moves?:Row[];exceptions?:Row[];summary?:Row|null;
  count?:Row|null;batch?:Row|null;dispense?:Row|null;
- rx?:{patientLine:string;prescriber:string;allergy:string;items:{medicine:string;dose:string;route:string;frequency:string;duration:string;quantity:string;how?:string}[]}|null;
+ rx?:{/** The prescription this paper belongs to. */orderRef:string;patientLine:string;prescriber:string;allergy:string;items:{medicine:string;dose:string;route:string;frequency:string;duration:string;quantity:string;how?:string}[]}|null;
  /** The instructions of the prescription for the label, in French and English; null when they could not be read. */
  how?:{fr:string;en:string}|null;
  /** The controlled medicines register between two dates, with its balances. */
  register?:Row|null;
- drug?:{name:string;formulation:string;route:string;permittedUse:string;caution:string}|null;
+ drug?:{code:string;name:string;formulation:string;route:string;permittedUse:string;caution:string}|null;
  med:(code:unknown)=>string;person:(id:unknown)=>string;today:string;
  /** Filled in by the preview: a staff member's name from the directory, and a moment on the hospital's own clock. */
  staff?:(id:unknown)=>string;clock?:(at:unknown,part?:"date"|"time")=>string;
@@ -75,6 +75,23 @@ const at=(d:DocData,v:unknown,part?:"date"|"time")=>s(v)?d.clock?.(v,part)||s(v)
 /** The state of a batch on paper: an active batch past its date is expired. */
 const batchState=(r:Row,today:string)=>{const days=daysUntil(r.expiryDate,today);return bilingual(s(r.status)==="ACTIVE"&&days!==null&&days<0?"EXPIRED":r.status);};
 
+/** The reference printed on a paper: the batch number, or the reference of a count. A list or a report has none, and none is invented. */
+export function docReference(id:DocId,d:DocData):string{
+ if(id==="shelf"||id==="calllist")return s(d.batch?.batchNo);
+ return id==="countsheet"||id==="variance"?short(d.count?.countId):"";
+}
+/**
+ * Which paper this is, for the print record and the DUPLICATA mark: the id of its record (dispense, prescription, batch, count, medicine), or for a
+ * list its code, the day and the period. It is stored, so it never holds a patient's name. Not printed.
+ */
+export function docRecord(id:DocId,d:DocData):string{
+ const own=id==="shelf"||id==="calllist"?d.batch?.batchId:id==="countsheet"||id==="variance"?d.count?.countId:id==="label"?(d.dispense??handed(d)[0])?.dispenseId
+  :id==="slip"||id==="rxsheet"?d.rx?.orderRef:id==="drugsheet"?d.drug?.code:"";
+ const period=id==="controlled"&&d.register?[d.register.from,d.register.to]:id==="daily"||id==="partial"||id==="controlled"?[d.summary?.from]:[];
+ return s(own)||[docMeta(id).code,d.today.replaceAll("-",""),...period.map(x=>s(x).slice(0,10)),s(d.drug?.code)].filter(Boolean).join("-");
+}
+
+/** The rows of each pharmacy paper, from the records that were read. */
 export function docTable(id:DocId,d:DocData):DocTable{
  switch(id){
   case "label":{

@@ -7,6 +7,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * The values of a state change are bound in the right order. Plain program with a main method; the database connection
+ * is a fake.
+ */
 public final class AppointmentTransitionMutationHistoricalTest {
     public static void main(String[] args) throws Exception {
         List<String> binds = new ArrayList<>();

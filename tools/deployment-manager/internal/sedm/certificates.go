@@ -1,3 +1,6 @@
+// Reads the certificates of an installation and says which expire soon, are weak, or lie beside a private key.
+// It reads only and never copies key material into its report.
+
 package sedm
 
 import (
@@ -71,6 +74,7 @@ func AuditCertificates(directory string, now time.Time) ([]CertificateFinding, e
 	return findings, nil
 }
 
+// auditCertificateFile judges every certificate in one file. The worst finding names the state; a private key beside it outranks all.
 func auditCertificateFile(name string, data []byte, now time.Time) []CertificateFinding {
 	var certificates []*x509.Certificate
 	privateKey := false

@@ -6736,6 +6736,13 @@
       "hideWhen": "HIDDEN",
       "read": "/api/billing-and-cashier/proxy/settings"
      }
+    },
+    {
+     "en": "Recall and quarantine",
+     "fr": "Rappel et quarantaine",
+     "icon": "OctagonAlert",
+     "href": "/workforce/stores/recall-and-quarantine",
+     "area": "M22"
     }
    ],
    "phone": "top"

@@ -1,3 +1,7 @@
+/**
+ * Announced emergency arrivals: only the documented addresses and known fields pass.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import {describe,expect,it} from "vitest";
 import {parsePreAlertCommand,preAlertUpstream} from "./emergency-pre-alerts.mjs";
 const id="0b8f2c1e-4a6d-4c1b-9e2f-3a4b5c6d7e8f";

@@ -1,3 +1,7 @@
+/**
+ * The public entry of the patient portal leads only to patient pages, keeps the language and never to staff sign-in.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

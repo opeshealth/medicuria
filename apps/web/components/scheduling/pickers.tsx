@@ -14,6 +14,7 @@ export const kindName=(kind:string|undefined,lang:Lang)=>kind&&Object.hasOwn(KIN
 export const resourceName=(r:Row|undefined,lang:Lang)=>r?.resource_code?serviceName(r,lang)+" · "+kindName(r.resource_type,lang):"—";
 export type ResourceList={rows:Row[];ready:boolean;failure:ReadFailure|null};
 
+/** Chooses a doctor, room or device. A chosen value that is not in the list stays visible. */
 export function ResourceSelect({label,lang,list,value,onChange,required,error}:{label:string;lang:Lang;list:ResourceList;value:string;onChange:(v:string)=>void;required?:boolean;error?:string|null}){
  const known=!value||list.rows.some(r=>r.id===value);
  return <div>

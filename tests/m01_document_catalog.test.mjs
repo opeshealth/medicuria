@@ -1,3 +1,8 @@
+/**
+ * The printed documents of patient registration are the seven in the catalogue, blank samples only, without an invented code or issue
+ * number.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

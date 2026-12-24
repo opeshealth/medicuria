@@ -1,3 +1,6 @@
+// Proves that the database check uses fixed read-only commands and reports an unsafe role or missing row security.
+// Two tests use a real PostgreSQL and run only when it is supplied; the others need only the Go tools.
+
 package sedm
 
 import (

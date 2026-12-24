@@ -43,6 +43,7 @@ public interface DepartmentLeads {
    @Override public Person byStaff(TrustedAccessContext caller,UUID staff){return ask(m24,caller,"staffId",staff);}
   };
  }
+ /** Asks HR about one person. Anything unexpected in the answer is a refusal. */
  private static Person ask(ServiceReader m24,TrustedAccessContext caller,String key,UUID who){
   try{
    // the answer must be the department list and must be about the person asked for

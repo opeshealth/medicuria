@@ -148,6 +148,10 @@ final class ProcurementGuards {
    item.cell(),item.facility(),item.id(),text(item,"receiptRef"));
   if(found==null||found!=1)throw new WorkflowViolation("goods_receipt_not_recorded");
  }
+ /**
+  * The three-way match: the invoice must equal the value of the goods accepted, which may not exceed the order. The person who matches must
+  * have recorded neither the invoice nor a receipt.
+  */
  static void onMatch(JdbcTemplate jdbc,OperationWorkflow.Item item){
   var invoices=jdbc.queryForList(
    "SELECT invoice_ref,amount_minor,currency,recorded_by FROM medicuria_operations.procurement_invoices "+

@@ -53,6 +53,7 @@ const NAMED_BY_PLACE:ReadonlySet<ReadKind>=new Set<ReadKind>(["ADJUSTMENT","COUN
 /** The decision address of the kinds decided in the row (both POST {accept, commandId}; the server refuses one's own record). */
 const decisionPath=(kind:ReadKind,id:string)=>kind==="ADJUSTMENT"?"M22/stores/adjustments/"+id+"/decision":kind==="DISPOSAL"?"M22/stores/office/disposals/"+id+"/decision":null;
 
+/** Everything in the stores that waits for an approval, in one list. */
 export function StockApprovalQueue(){
  const {lang,t}=useStockText();const w=WORDS[lang];const {when}=useDates();const staff=useStaffNames();
  const [rows,setRows]=useState<{state:"loading"}|{state:"failed"}|{state:"ok";value:Row[]}>({state:"loading"});

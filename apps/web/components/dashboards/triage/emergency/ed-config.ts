@@ -1,3 +1,5 @@
+/** Jobs of the drawn emergency workspace (10-emergency.html, /workforce/emergency) and what each one sees. Display only; the services decide what may
+ * be read or done. */
 import {Activity,BedDouble,Bell,ClipboardList,CircleHelp,DoorOpen,FileText,FolderOpen,HeartPulse,History,IdCard,LayoutDashboard,MessagesSquare,PackageOpen,Pill,Settings,Siren,UserPlus,Users,type LucideIcon} from "lucide-react";
 
 /** The six jobs of the drawing (10-emergency.html, "choose a role"). The shell's role profile picks one; ?role= previews another. */

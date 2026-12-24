@@ -1,3 +1,4 @@
+/** Printed labels in English and French. A label without a French text is printed in English and marked as such. */
 import french from "./print-fr.json";
 import "./print-marks.css";
 import {formReference} from "../../lib/app-shell/workforce-routes.mjs";

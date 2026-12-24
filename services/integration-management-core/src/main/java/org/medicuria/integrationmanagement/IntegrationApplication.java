@@ -20,6 +20,10 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Start-up of the integration service (M35): partners, published interfaces and the messages exchanged with them. It holds the list of rights, reads the
+ * caller from the verified token and turns refusal codes into answers. The rules themselves are in the store.
+ */
 @SpringBootApplication
 public class IntegrationApplication{
  public static void main(String[] args){SpringApplication.run(IntegrationApplication.class,args);}
@@ -58,6 +62,10 @@ public class IntegrationApplication{
   if(kept.isEmpty())throw new Problem("grant_denied");
   return Set.copyOf(kept);
  }
+ /**
+  * Reads the caller from the verified token: person, installation, facility and rights. The grant must end within the next 15 minutes; an expired or
+  * longer grant is refused.
+  */
  public static Actor actor(Jwt jwt,Instant now){
   try{
    if(jwt==null)throw new Problem("identity_denied");
@@ -80,6 +88,7 @@ public class IntegrationApplication{
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }
+  /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
   @Bean JwtDecoder decoder(@Value("${medicuria.integrations.issuer}")String issuer,
     @Value("${medicuria.integrations.audience}")String audience){
    if(issuer==null||!issuer.startsWith("https://")||issuer.length()>512||
@@ -95,6 +104,7 @@ public class IntegrationApplication{
  }
  @RestControllerAdvice
  public static class Errors{
+  /** Turns a refusal code into its HTTP status; the body carries the code only. A code not listed here answers 422. */
   @ExceptionHandler(Problem.class)
   ResponseEntity<Map<String,String>> error(Problem x){
    int status=switch(x.code){

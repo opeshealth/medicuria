@@ -1,5 +1,9 @@
 package org.medicuria.registration;
 import java.util.UUID;
+/**
+ * A review stays in its hospital, facility and command, and the registrar never reviews their own registration. Plain
+ * program with a main method; run it with -ea. Needs no database.
+ */
 public final class V190ReviewScopeTest {
  public static void main(String[] a){UUID tenant=UUID.randomUUID(),facility=UUID.randomUUID(),candidate=UUID.randomUUID(),cmd=UUID.randomUUID(),registrar=UUID.randomUUID(),reviewer=UUID.randomUUID();
   var s=new ReviewScopeFence.Scope(tenant,facility,candidate,cmd,registrar,reviewer,4,4);

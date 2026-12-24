@@ -1,3 +1,4 @@
+/** Stand-in for the Next.js router in component tests: it goes nowhere and records the calls. */
 import { vi } from 'vitest';
 
 export const useRouter = () => ({

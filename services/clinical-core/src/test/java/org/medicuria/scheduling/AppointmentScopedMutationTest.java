@@ -3,6 +3,10 @@ import java.lang.reflect.Proxy;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.*;
+/**
+ * The values of a scoped update are bound completely, and invalid input is refused. Plain program with a main method;
+ * the database connection is a fake.
+ */
 public final class AppointmentScopedMutationTest {
  static int assertions=0;
  static void check(boolean value){if(!value)throw new AssertionError();assertions++;}

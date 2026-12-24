@@ -35,6 +35,7 @@ function Failover(){
  </section>;
 }
 
+/** State of every service, and the number of open incidents. */
 function Body(){
  const {t,lang}=useRl();
  const b=useLoad<Board>(s=>call<Board>("GET","health-board",{signal:s}),[]);

@@ -1,4 +1,6 @@
 "use client";
+/** Note at the foot of every page (app/layout.tsx) while lists that failed are being read again (lib/steady-reads-browser). Information only; it covers
+ * nothing and needs no action. */
 import {useEffect,useState} from "react";
 import {RotateCw} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

@@ -46,6 +46,7 @@ public final class AuthorityEvidenceIssuer {
  public AuthorityEvidenceIssuer(Spec spec,Database db,EvidenceSigner signer,JsonMapper json){
   this.spec=Objects.requireNonNull(spec);this.db=Objects.requireNonNull(db);this.signer=signer;this.json=Objects.requireNonNull(json);
  }
+ /** The refusal every rule of this class throws; the code is what the screen explains. */
  public static RuntimeException refuse(String code){return new org.medicuria.operations.domain.WorkflowViolation(code);}
 
  /** A transaction on the dedicated issuer login, with the role checked and the cell and facility set. No source: every call is refused. */
@@ -95,6 +96,7 @@ public final class AuthorityEvidenceIssuer {
    "ORDER BY version DESC LIMIT 1",String.class,key);
   return rows.isEmpty()?null:json.readValue(rows.getFirst(),Object.class);
  }
+ /** Checks one setting value against the fixed ceilings and returns the form that is stored. */
  static Object checkSetting(String key,Object value){
   switch(key){
    case "issuers"->{
@@ -126,6 +128,7 @@ public final class AuthorityEvidenceIssuer {
   return c;
  }
 
+ /** The approved value and the open proposal of each issuer setting. Needs the configure, request or issue right. */
  public Map<String,Object> settings(Who who){
   if(!who.permissions().contains(permission("configure"))&&!who.permissions().contains(permission("request"))
      &&!who.permissions().contains(permission("issue")))throw refuse("permission_denied");
@@ -149,6 +152,10 @@ public final class AuthorityEvidenceIssuer {
  private Map<String,Object> withValue(Map<String,Object> row){
   Map<String,Object> m=new LinkedHashMap<>(row);m.put("value",json.readValue((String)row.get("value"),Object.class));return m;
  }
+ /**
+  * Proposes a new value for one issuer setting, with a reason. Needs the configure right. Nothing changes until another person decides; only
+  * one proposal per setting may be open.
+  */
  public Map<String,Object> propose(Who who,String key,Proposal p){
   require(who,"configure");
   if(p==null||p.commandId()==null)throw refuse("idempotency_key_required");
@@ -178,6 +185,10 @@ public final class AuthorityEvidenceIssuer {
  private UUID settingAggregate(Who who,String key){
   return UUID.nameUUIDFromBytes((spec.module()+"|"+who.cell()+"|"+who.facility()+"|"+key).getBytes(StandardCharsets.UTF_8));
  }
+ /**
+  * Approves or rejects a proposed setting. Needs the configure right and a person other than the proposer. A decided proposal is never decided
+  * again; the same command returns the same answer.
+  */
  public Map<String,Object> decideSetting(Who who,String key,long version,Decision d){
   require(who,"configure");
   if(d==null||d.commandId()==null)throw refuse("idempotency_key_required");
@@ -189,6 +200,7 @@ public final class AuthorityEvidenceIssuer {
     " WHERE setting_key=? AND version=? FOR UPDATE",key,version);
    if(rows.size()!=1)throw refuse("not_found");
    var r=rows.getFirst();
+   // Checked before the state, so the proposer is always refused, even on a retry.
    if(who.id().equals(r.get("proposed_by")))throw refuse("independent_checker_required");
    if(!"PROPOSED".equals(r.get("state"))){
     if(d.commandId().equals(r.get("decide_command"))&&who.id().equals(r.get("decided_by"))&&(approve?"APPROVED":"REJECTED").equals(r.get("state")))
@@ -210,6 +222,7 @@ public final class AuthorityEvidenceIssuer {
   m.put("claim",decode((String)m.get("claim")));
   return m;
  }
+ /** The latest 50 evidence requests, optionally of one state. Needs the request or issue right. */
  public List<Map<String,Object>> list(Who who,String state){
   if(!who.permissions().contains(permission("request"))&&!who.permissions().contains(permission("issue")))throw refuse("permission_denied");
   if(state!=null&&!Set.of("PENDING","ISSUED","REJECTED","REVOKED").contains(state))throw refuse("invalid_evidence_request");
@@ -222,6 +235,7 @@ public final class AuthorityEvidenceIssuer {
    return out;
   });
  }
+ /** Records a claim about an external reference. Needs the request right. The claim only waits: evidence exists after another person issues it. */
  public Map<String,Object> request(Who who,Map<String,Object> claim,UUID command){
   require(who,"request");
   if(command==null)throw refuse("idempotency_key_required");
@@ -249,6 +263,10 @@ public final class AuthorityEvidenceIssuer {
   if(rows.size()!=1)throw refuse("not_found");
   return rows.getFirst();
  }
+ /**
+  * Issues or rejects a pending claim. Needs the issue right and a person other than the requester. Issuing writes the evidence row, its
+  * signature, the audit row and the request state in one transaction; a rejection needs a reason.
+  */
  public Map<String,Object> decide(Who who,UUID requestId,Decision d){
   require(who,"issue");
   if(d==null||d.commandId()==null)throw refuse("idempotency_key_required");
@@ -270,6 +288,7 @@ public final class AuthorityEvidenceIssuer {
     spec.audit().write(db.jdbc(),who,requestId,"EVIDENCE_REJECTED",d.commandId(),sha(requestId+"|REJECTED|"+why),decode((String)r.get("claim")));
     return row(requestId);
    }
+   // The claim is checked again now: the record it is about may have changed since it was requested.
    Claim c=checked(who,decode((String)r.get("claim")));
    String digest=(String)r.get("claim_sha256");
    if(!sha(canonical(c.columns())).equals(digest))throw refuse("evidence_claim_changed");
@@ -279,6 +298,7 @@ public final class AuthorityEvidenceIssuer {
    full.put(spec.approverColumn(),who.id().toString());
    for(String column:full.keySet())if(!column.matches("[a-z][a-z0-9_]{1,40}"))throw new IllegalStateException("evidence_column_invalid");
    String columns=String.join(",",full.keySet());
+   // Names the request for the database, which refuses an evidence row without a matching pending request of another person.
    db.jdbc().queryForObject("SELECT set_config('medicuria.evidence_request',?,true)",String.class,requestId.toString());
    db.jdbc().update("INSERT INTO "+table(spec.evidenceTable())+"("+columns+") SELECT "+columns+" FROM jsonb_populate_record(NULL::"+
     table(spec.evidenceTable())+",?::jsonb)",json.writeValueAsString(full));

@@ -31,6 +31,10 @@ public class ProductionService {
  }
  private static String joinCodes(List<String> c){return String.join(",",c);}
 
+ /**
+  * Plans the meals of one ward for one mealtime. A patient whose diet, allergies or fasting do not allow a meal gets none and is listed as an exception
+  * with the reasons. One plan for each ward, day and mealtime.
+  */
  public Reply create(Actor a,UUID cmd,BatchRequest r){
   a.require(Perm.PLAN_MANAGE);
   return db.command(a,cmd,"BATCH_CREATE",r,()->{
@@ -64,6 +68,7 @@ public class ProductionService {
   });
  }
 
+ /** Counts again how many portions of each diet and texture to cook; stopped and cancelled meals are left out. */
  private void refreshPortions(UUID batch,List<Map<String,Object>> exceptions){
   List<String[]> live=db.jdbc.query("SELECT diet_category,texture FROM medicuria_nutrition.meal_services WHERE batch_id=? AND status NOT IN ('HELD','CANCELLED')",
    (rs,n)->new String[]{rs.getString(1),rs.getString(2)},batch);
@@ -94,6 +99,10 @@ public class ProductionService {
   return new ArrayList<>((List<Map<String,Object>>)b.get("exceptions"));
  }
 
+ /**
+  * Common part of a step: every meal is checked again for safety and an unsafe one is stopped. A plan with no meal left cannot go on. The caller writes
+  * the plan's own status.
+  */
  private Reply advance(Actor a,UUID cmd,UUID id,Transition t,BatchStatus target,String action,List<String> lineStatuses,String lineTarget){
   Map<String,Object> b=batchLock(id,t.expectedVersion());
   BatchStatus from=BatchStatus.valueOf((String)b.get("status"));
@@ -111,6 +120,7 @@ public class ProductionService {
   return null;
  }
 
+ /** Sends the plan to the kitchen, before its closing time only. */
  public Reply release(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.PLAN_RELEASE);
   return db.command(a,cmd,"BATCH_RELEASE|"+id,t,()->{
@@ -124,6 +134,7 @@ public class ProductionService {
   });
  }
 
+ /** The kitchen reports the meals as cooked. Refused while a proposed substitution is not decided. */
  public Reply prepared(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.PREP_RECORD);
   return db.command(a,cmd,"BATCH_PREPARED|"+id,t,()->{
@@ -137,6 +148,7 @@ public class ProductionService {
   });
  }
 
+ /** Allows the meals to leave the kitchen. Never the person who planned or cooked them. */
  public Reply approveDispatch(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.DISPATCH_APPROVE);
   return db.command(a,cmd,"BATCH_DISPATCH|"+id,t,()->{
@@ -150,6 +162,7 @@ public class ProductionService {
   });
  }
 
+ /** Cancels the plan and its meals that have not left the kitchen. */
  public Reply cancel(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.PLAN_MANAGE);
   return db.command(a,cmd,"BATCH_CANCEL|"+id,t,()->{
@@ -185,6 +198,10 @@ public class ProductionService {
   });
  }
 
+ /**
+  * Approves or rejects a substitute food. Never by the person who proposed it. An approval is refused when the allergies are unknown or the substitute
+  * contains one of them.
+  */
  public Reply decide(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.SUBST_DECIDE);
   return db.command(a,cmd,"SUBST_DECIDE|"+id,d,()->{
@@ -226,6 +243,7 @@ public class ProductionService {
   a.require(Perm.WORKLIST_READ);
   return db.scoped(a,()->detail(id));
  }
+ /** Meal plans by ward and status, newest day first. */
  public Map<String,Object> list(Actor a,String ward,String status,int page,int size){
   a.require(Perm.WORKLIST_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

@@ -1,6 +1,9 @@
 package org.medicuria.registration;
 import java.time.*;import java.util.*;
-/** Strict, fail-closed freshness for reviewer event evidence. Not clinical authority. */
+/**
+ * Strict, fail-closed freshness for reviewer event evidence. Not clinical authority.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 final class ReviewCommandFreshnessFence {
  private ReviewCommandFreshnessFence(){}
  static boolean valid(ReviewAtomicAppend.Request q,Instant now){

@@ -53,6 +53,7 @@ public final class MaternityHttpHandler {
  public MaternityHttpHandler withServicePayment(org.medicuria.workflowrules.ServicePayment.Billing source){billing=Objects.requireNonNull(source);return this;}
  /** A parsed route: name and optional id. Null when the path is not a maternity route. Package-visible for MaternityHttpHandlerTest. */
  record Route(String name,UUID id){}
+ /** The route of a path, or null. Ids are accepted only as canonical UUIDs. */
  static Route route(String path){
   if(path==null||!path.startsWith(B+"/"))return null;
   String[] p=path.substring(B.length()+1).split("/",-1);
@@ -73,6 +74,7 @@ public final class MaternityHttpHandler {
    default->!read;
   };
  }
+ /** HTTP status of a refusal code. Anything not listed is a content error (422). */
  static int statusFor(String code){
   return switch(code){
    case "permission_denied","forbidden","second_person_required"->403;
@@ -113,6 +115,7 @@ public final class MaternityHttpHandler {
  }
  private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** One request: gate, route, headers, bearer, body, then the service. Nothing is parsed before the module is on and the caller is known. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

@@ -25,6 +25,7 @@ public final class NursingPolicyJdbc {
   if(p.critical()!=(p.escalateAfterSeconds()!=null)||(p.escalateAfterSeconds()!=null&&(p.escalateAfterSeconds()<0||p.escalateAfterSeconds()>604800)))throw new Refused("invalid_policy");
  }
 
+ /** Proposes the next version of a task category's policy. Needs nursing_policy:propose. It has no effect until it is activated. */
  public Result propose(TrustedAccessContext a,UUID command,Proposal p,Instant now){
   NursingDb.need(a,"nursing_policy:propose");validate(p);
   return NursingDb.tx(connections,c->{
@@ -71,6 +72,7 @@ public final class NursingPolicyJdbc {
   });
  }
 
+ /** Retires the policy in force. Needs nursing_policy:review. No new task of the category can be made until another one is active. */
  public void retire(TrustedAccessContext a,UUID policyId,Instant now){
   NursingDb.need(a,"nursing_policy:review");
   NursingDb.tx(connections,c->{
@@ -85,6 +87,7 @@ public final class NursingPolicyJdbc {
   });
  }
 
+ /** The policies, every version. Needs nursing_policy:read; the reception desk may read them with its own right. */
  public List<Map<String,Object>> list(TrustedAccessContext a){
   // V1159: the reception desk picks the kind of a task it adds from this list (codes and rules only, no patient data)
   if(!a.capabilities().contains(NursingTaskJdbc.DESK))NursingDb.need(a,"nursing_policy:read");

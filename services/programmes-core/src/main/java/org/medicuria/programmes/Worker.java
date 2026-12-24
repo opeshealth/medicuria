@@ -24,6 +24,7 @@ public class Worker {
  private final Map<String,Instant> last=new ConcurrentHashMap<>();
  public Worker(Db db,Exchange exchange,HealthIds healthIds,IdentityMerges merges,CertificateAlerts certificates,@Value("${medicuria.programmes.worker-enabled}")boolean enabled){this.certificates=certificates;this.db=db;this.exchange=exchange;this.healthIds=healthIds;this.merges=merges;this.enabled=enabled;}
 
+ /** One pass over every facility. Each job has its own rhythm, and a fault in one facility does not stop the others. */
  @Scheduled(fixedDelay=5000,initialDelay=15000)
  public void tick(){
   if(!enabled)return;
@@ -42,6 +43,7 @@ public class Worker {
    }catch(RuntimeException e){LOG.warn("programmes worker: facility {} pass failed ({})",s[1],e instanceof Violation v?v.code():e.getClass().getSimpleName());}
   }
  }
+ /** Runs a job when its time has come. The time is noted before the job runs, so a failing job also waits for its next turn. */
  private void step(UUID facility,String name,long seconds,Runnable work){
   String key=facility+name;Instant now=db.clock.instant(),before=last.get(key);
   if(before!=null&&before.plusSeconds(seconds).isAfter(now))return;

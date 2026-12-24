@@ -26,6 +26,7 @@ public final class LabTaskService {
    a.tenantId(), a.facilityId(), UUID.randomUUID(), command, task, version, status, assignee, due, a.actorId(), now);
  }
 
+ /** Creates a task of the laboratory. Needs lab:config_propose. Task, first event, outbox and audit are one transaction. */
  public Result create(TrustedAccessContext a, UUID command, String what, String kind, String priority, String note, Instant due, UUID assignee, Instant now) {
   String ref = k.guard(a, "lab:config_propose");
   if (what == null || what.isBlank() || what.strip().length() > 200 || !KINDS.contains(String.valueOf(kind)) || !PRIORITIES.contains(String.valueOf(priority))

@@ -1,6 +1,9 @@
 package org.medicuria.scheduling;
 import java.util.*;
-/** M02 lifecycle. All transitions are uncommitted domain operations, not patient writes. */
+/**
+ * M02 lifecycle. All transitions are uncommitted domain operations, not patient writes.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public record AppointmentAggregate(UUID id, UUID tenant, UUID facility, UUID patient, UUID resource,
                                    AppointmentWindow window, State state, long revision, String reason) {
  public enum State { REQUESTED, CONFIRMED, ARRIVED, FULFILLED, CANCELLED, NO_SHOW }
@@ -10,6 +13,7 @@ public record AppointmentAggregate(UUID id, UUID tenant, UUID facility, UUID pat
   if(revision<1)throw new IllegalArgumentException("revision");
   if(reason!=null && (reason.isBlank() || reason.length()>500))throw new IllegalArgumentException("invalid reason");
  }
+ /** The next state as a new value; the stored row is untouched. Refuses a stale revision and a step the lifecycle does not have. */
  public AppointmentAggregate transition(State next,long expectedRevision,String rationale){
   Objects.requireNonNull(next);
   if(revision!=expectedRevision)throw new IllegalStateException("stale revision");

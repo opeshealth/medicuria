@@ -22,6 +22,7 @@ export type MedicineEntry={id:string;code:string;name:string};
 type MedicineRead={names:Record<string,string>;details:Record<string,MedicineDetailInfo>;/** The entries in force, one line for each medicine: two medicines may share a product code. */entries:MedicineEntry[];state:MedicineListState};
 const NOTHING_READ:MedicineRead={names:{},details:{},entries:[],state:"reading"};
 let medicineRead:Promise<MedicineRead>|null=null;
+/** Reads the whole formulary once for all pages. It keeps apart "refused", "incomplete" and "read". */
 function readMedicines(){
  if(!medicineRead)medicineRead=(async():Promise<MedicineRead>=>{let refused=false;try{
   type Page={items?:{id:string;status?:string;productCode?:string;productDisplayEn?:string;formulation?:string;route?:string;permittedUse?:string;restrictions?:string[]}[];total?:number};
@@ -65,6 +66,7 @@ export function useMedicineNames(lang:Lang):MedicineNames{
 
 /** Where a prescription stands, in the drawing's status words (r.st), from the pharmacy service's dispense state. */
 export type Stage="To verify"|"To prepare"|"Awaiting second check"|"Ready to hand over"|"Handed over"|"Not supplied"|"Exception";
+/** Where a prescription stands for the pharmacist. A stop request or an unclear release always comes first, so it is never worked on as normal. */
 export function stageOf(r:Row):Stage{
  const st=s(r.latestDispenseStatus);
  if(Boolean(r.stopRequested)||st==="CONSUME_PENDING"||st==="DENIED")return "Exception";

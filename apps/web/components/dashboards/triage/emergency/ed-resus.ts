@@ -63,6 +63,8 @@ const RESULT:Record<string,string>={stabilised:"STABILISED",transferred:"TRANSFE
 /** The three drawn commands; each returns an error text for the form, or nothing when saved. */
 export function useResusCommands(caseId:string,patientId:string,done:(r:ResusRecord)=>void,words:(code:string)=>string){
  const pending=useRef<Record<string,{key:string;id:string}>>({});
+ /** Sends one step of the resuscitation record. The same step keeps its command id until a definite answer, so a timed entry is written once even on a
+  * bad connection. */
  const send=useCallback(async(action:"start"|"entries"|"end",payload:Record<string,string>)=>{
   const key=JSON.stringify([caseId,action,payload]);
   const held=pending.current[action];

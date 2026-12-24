@@ -1,3 +1,7 @@
+/**
+ * The card that shows sign-in and device state on the phone, with the next step. Used by both phone apps; the state comes from the
+ * controller.
+ */
 import React, { useSyncExternalStore } from 'react';
 import { MobileController } from '../src/controller.ts';
 import { dict } from '../src/i18n.ts';

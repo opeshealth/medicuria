@@ -24,6 +24,7 @@ public final class StayVisits implements StayEnding {
    s.onLeave=false;s.dischargeAt=micros(now);s.stage=Stage.DISCHARGED;
   },Set.of(Stage.DISCHARGED));
  }
+ /** Takes back the end of a visit when the discharge was taken back. The plan the doctor wrote stays. */
  @Override public void reopenVisit(Connection c,TrustedAccessContext a,UUID command,UUID patient,UUID encounter,String reason,Instant now)throws SQLException{
   step(c,a,command,patient,encounter,CANCEL,reason,now,s->{
    ClinicalActionInput.require(s.stage==Stage.DISCHARGED||s.stage==Stage.DISCHARGE_PLANNED);
@@ -31,6 +32,10 @@ public final class StayVisits implements StayEnding {
   },Set.of(Stage.ACTIVE));
  }
  private static Instant micros(Instant t){return t.truncatedTo(ChronoUnit.MICROS);}
+ /**
+  * Runs one step on the caller's connection. A visit already in the wanted stage is left alone. The id of the step is made from the bed command, so a
+  * repeat is recognised.
+  */
  private void step(Connection c,TrustedAccessContext a,UUID command,UUID patient,UUID encounter,String action,String reason,Instant now,
    java.util.function.Consumer<State> change,Set<Stage> done)throws SQLException{
   Scope scope=new Scope(a.tenantId(),a.facilityId(),patient,encounter);

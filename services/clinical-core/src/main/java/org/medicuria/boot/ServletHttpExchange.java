@@ -87,6 +87,7 @@ public final class ServletHttpExchange extends HttpExchange {
  /** Nothing authenticates in front of the handlers: each handler admits the bearer itself. */
  @Override public HttpPrincipal getPrincipal(){return null;}
 
+ /** Follows the length rules of the JDK server: above 0 is a fixed length, 0 is an unknown length, -1 is no body. A second call is refused. */
  @Override public void sendResponseHeaders(int rCode,long responseLength)throws IOException{
   if(status!=-1)throw new IOException("headers already sent");
   long length=responseLength;

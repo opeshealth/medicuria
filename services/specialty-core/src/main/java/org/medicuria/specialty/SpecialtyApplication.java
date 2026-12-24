@@ -65,6 +65,10 @@ public class SpecialtyApplication{
   if(kept.isEmpty())throw new Problem("grant_denied");
   return Set.copyOf(kept);
  }
+ /**
+  * Reads the caller from the verified token: person, installation, facility and rights. The grant must end within the next 15 minutes; an expired or
+  * longer grant is refused.
+  */
  public static Actor actor(Jwt jwt,Instant now){
   try{
    if(jwt==null)throw new Problem("identity_denied");
@@ -88,6 +92,7 @@ public class SpecialtyApplication{
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }
+  /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
   @Bean JwtDecoder decoder(@Value("${medicuria.specialty.issuer}")String issuer,
       @Value("${medicuria.specialty.audience}")String audience){
    if(issuer==null||!issuer.startsWith("https://")||issuer.length()>512||
@@ -106,6 +111,7 @@ public class SpecialtyApplication{
  }
  @RestControllerAdvice
  public static class Errors{
+  /** Turns a refusal code into its HTTP status; the body carries the code only. A code not listed here answers 422. */
   @ExceptionHandler(Problem.class)
   ResponseEntity<Map<String,String>> problem(Problem e){
    int status=switch(e.code){

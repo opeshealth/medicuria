@@ -1,3 +1,7 @@
+/**
+ * Files attached to clinical notes: only the documented routes, the same limits as the server, and removal asks first.
+ * Needs no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

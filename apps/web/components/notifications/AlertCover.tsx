@@ -27,6 +27,10 @@ const dict={
   gap:"Personne de garde",gapDetail:(r:string,at:string)=>r+" : le planning publié n’a personne à partir de "+at+". Complétez le planning.",unread:"Le planning publié par les RH n’a pas pu être lu : les prochaines 24 heures ne sont pas vérifiées. Tous les titulaires du poste sont prévenus.",
   need:"Choisissez entre 1 et 10 postes pour chaque alerte.",save:"Enregistrer qui répond",ok:"Enregistré.",refused:"Action refusée : "}
 } as const;
+/**
+ * Which jobs receive each kind of alert, and which are told when nobody answers. It shares the revision of the delivery settings, so the new revision
+ * goes back to the screen.
+ */
 export function AlertCover({api,lang,revision,onRevision}:{api:NotificationApi;lang:"en"|"fr";revision:number;onRevision:(revision:number)=>void}){
  const t=dict[lang],i=lang==="fr"?1:0,[data,setData]=useState<Cover|null>(null),[chosen,setChosen]=useState<Record<string,string[]>>({}),[all,setAll]=useState<StaffJob[]>([]);
  const [failed,setFailed]=useState<ReadFailure|null>(null),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);

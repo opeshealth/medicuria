@@ -1,4 +1,6 @@
 "use client";
+/** Small figures of the dashboards: ring, trend line, stacked bar and action strip. Presentation only; each value is also written as text, and an
+ * unknown value is never drawn as zero. */
 import Link from "next/link";
 import {ArrowRight} from "lucide-react";
 import type {ComponentType,ReactNode} from "react";

@@ -1,3 +1,5 @@
+# The work record of version 0.16 is complete, with source and log for each item. Reads registers only.
+# Needs no database, browser or running service.
 from pathlib import Path
 import json,hashlib
 r=Path(__file__).resolve().parents[1]

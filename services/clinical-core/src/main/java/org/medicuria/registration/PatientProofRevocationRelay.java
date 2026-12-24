@@ -59,6 +59,10 @@ public final class PatientProofRevocationRelay implements ClinicalOutboxDispatch
    new PatientProofRevocationRelay(scheduling,portal),clock,null,()->{},portal==null?Set.of(EVENT,DEATH):Set.of(EVENT,DEATH,DEATH_CORRECTED));
  }
 
+ /**
+  * Tells scheduling to revoke its copies, and the portal when a death is marked or corrected.
+  * No answer keeps the event waiting. Every retry carries the same event id.
+  */
  @Override public void publish(ClinicalOutboxDispatcher.Event e) throws Exception {
   if(portal!=null&&DEATH_CORRECTED.equals(e.eventType())&&"patient_death".equals(e.aggregateType())){tellPortal(e,false);return;}
   boolean death=DEATH.equals(e.eventType())&&"patient_death".equals(e.aggregateType());

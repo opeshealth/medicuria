@@ -15,6 +15,7 @@ const W={
  fr:{title:"Modifications de profil demandées par les patients",none:"Aucune demande en attente.",what:"Demande",value:"Nouvelle valeur",why:"Motif",state:"État",
   done:"Marquer fait",refuse:"Refuser",reason:"Motif (obligatoire pour refuser)",note:"Faites la modification là où l’hôpital la garde (accueil, facturation), puis marquez-la faite."}
 };
+/** Changes patients asked for in their own profile, accepted or declined with a reason. */
 export function ProfileRequestsPanel({lang}:{lang:"en"|"fr"}){
  const t=W[lang];
  const [rows,setRows]=useState<Row[]|null>(null);const [err,setErr]=useState("");const [busy,setBusy]=useState(false);

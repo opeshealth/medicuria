@@ -1,3 +1,5 @@
+# The check of the first triage migration: a grant, a policy, or missing row security or patient scope makes it fail.
+# Needs no database, browser or running service.
 import sys, pathlib, tempfile, unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))

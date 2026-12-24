@@ -1,5 +1,9 @@
 package org.medicuria.registration;
 import java.util.*;import java.sql.*;import java.lang.reflect.*;import java.time.*;
+/**
+ * The registration review: scope, replay, allowed decisions, transaction state and the event written. The first
+ * argument names the batch to run; the database connection is a fake. Plain program with a main method.
+ */
 public final class V210ReviewIntegrityTest {
  static int assertions=0;
  static void check(boolean b){assertions++;if(!b)throw new AssertionError("Assertion "+assertions);}

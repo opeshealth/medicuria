@@ -79,6 +79,7 @@ public final class ReceptionQueueHttpHandler {
   };
  }
 
+ /** One request: route, headers, bearer, then today's queue or one action on a ticket. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
@@ -151,6 +152,7 @@ public final class ReceptionQueueHttpHandler {
   send(x,200,map("serviceDay",day.toString(),"entries",rows,"truncated",truncated),rid);
  }
 
+ /** One desk action on a ticket. Removing needs a reason. The queue store applies the same rules as for a doctor. */
  private void act(ClinicalExchange x,TrustedAccessContext a,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   var allowed=Set.of("commandId","action","expectedRevision","reasonCode");
   if(!b.keySet().containsAll(Set.of("commandId","action","expectedRevision"))||!allowed.containsAll(b.keySet()))throw new IllegalArgumentException("fields");

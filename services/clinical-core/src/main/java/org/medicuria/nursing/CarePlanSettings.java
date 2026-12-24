@@ -18,6 +18,7 @@ public final class CarePlanSettings {
  public CarePlanSettings(org.medicuria.facility.BedOccupancyJdbc.Connections connections,String authorizationRef){this.connections=Objects.requireNonNull(connections);this.authRef=NursingDb.authRef(authorizationRef);}
  public record Outcome(boolean replayed,long version){}
 
+ /** The setting in force, or the installation default with version 0. Needs nursing_plan:read or the right to change it. */
  public Map<String,Object> settings(TrustedAccessContext a){
   if(!a.capabilities().contains("nursing_plan:read")&&!a.capabilities().contains(CHANGE))throw new Refused("permission_denied");
   return NursingDb.tx(connections,c->{
@@ -41,11 +42,13 @@ public final class CarePlanSettings {
   }
  }
 
+ /** Writes the next version of the setting. Refuses a caller who did not see the version in force; the same command id answers its first result again. */
  public Outcome change(TrustedAccessContext a,UUID command,long seenVersion,boolean secondPerson,String reasonCode,Instant now){
   NursingDb.need(a,CHANGE);
   if(command==null||seenVersion<0)throw new Refused("invalid_settings");
   NursingDb.reason(reasonCode);
   return NursingDb.tx(connections,c->{
+   // One change at a time in a hospital, so two administrators cannot both write the same next version.
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){s.setQueryTimeout(5);s.setString(1,"care-plan-settings|"+a.tenantId()+"|"+a.facilityId());s.executeQuery().close();}
    try(PreparedStatement s=c.prepareStatement("SELECT version,second_person,changed_by,reason_code FROM nursing_care_plan_settings WHERE tenant_id=? AND facility_id=? AND command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,command);

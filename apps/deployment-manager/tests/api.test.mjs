@@ -1,3 +1,8 @@
+/**
+ * Calls from the installation wizard to the local manager: protected commands, no redirects or caching, and a refusal is never read as
+ * success.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {api, ApiError} from "../src/api.ts";

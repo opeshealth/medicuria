@@ -1,3 +1,7 @@
+/**
+ * Sign-in and device registration of the phone apps: a false answer, an expired token or a device not yet approved keeps the app locked.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";

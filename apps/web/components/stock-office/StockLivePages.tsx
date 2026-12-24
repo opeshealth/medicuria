@@ -12,6 +12,7 @@ import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {ArrowRight,Check,ClipboardList,Eye,FilePlus,Flag,Printer,Snowflake,Trash2,X} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
+import {commandOnce} from "../../lib/operations/command-once";
 import {uuidV4} from "../../lib/uuid";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -93,6 +94,7 @@ const KNOWN:Record<LivePage,number[]>={reorder:[0],"batches-and-expiry":[1,2],ad
 
 // quick: setting stock_show_batch_quick_actions ("Use first" and "Dispose" on batch rows), shown as shipped.
 type RowActions={useFirst:(r:Row)=>void;decide:(r:Row,accept:boolean)=>void;createReq:(r:Row)=>void;busy:boolean;quick?:boolean};
+/** The cells of one row on each page. */
 function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNode[]{
  const open=<Link key="o" className={cx("button-secondary",css.rowBtn)} href={href}><Eye aria-hidden="true"/>{w.open}</Link>;
  const item=<span key="i"><b>{str(r.title)||"—"}</b>{str(r.sku)&&<small className={css.sub}>{str(r.sku)}</small>}{str(r.venClass)&&<small className={css.sub}>{w.ven(str(r.venClass))}</small>}</span>;
@@ -116,6 +118,7 @@ function cells(page:LivePage,r:Row,w:Words,href:string,acts:RowActions):ReactNod
  }
 }
 
+/** The stock pages with live lists: items, batches and expiry, counts, movements, reorder. */
 export function StockLivePage({page}:{page:LivePage}){
  const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";const w=W[lang];
  const spec=STOCK_SPEC[page][lang];const existing=STOCK_EXISTING[page];
@@ -144,12 +147,12 @@ export function StockLivePage({page}:{page:LivePage}){
   try{await fn();load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}},[load]);
  const rowActs:RowActions={
   quick:display("stock_show_batch_quick_actions"),
-  useFirst:r=>void act(async()=>{await call(OFFICE+"lots/use-first",{method:"POST",body:{itemId:str(r.itemId),lot:str(r.lot),commandId:uuidV4()}});}),
+  useFirst:r=>void act(async()=>{await commandOnce(OFFICE+"lots/use-first",{itemId:str(r.itemId),lot:str(r.lot),commandId:uuidV4()});}),
   decide:(r,accept)=>void act(async()=>{await call("M22/stores/adjustments/"+str(r.adjustmentId)+"/decision",{method:"POST",body:{accept}});}),
   createReq:r=>void act(async()=>{
    const suggested=num(r.suggestedQuantity)??num(r.reorderQuantity)??((num(r.maxLevel)??0)-(num(r.usableAvailable)??0));
-   const created=await call<{id:string;number?:string;reference?:string}>("M21/items",{method:"POST",body:{recordType:"REQUISITION",commandId:uuidV4(),
-    fields:{title:`Reorder ${str(r.sku)} ${str(r.title)}${suggested>0?` × ${suggested}`:""} `,description:lang==="fr"?`Réapprovisionnement depuis le seuil : ${str(r.title)}`:`Reorder point suggestion: ${str(r.title)}`}}});
+   const created=await commandOnce<{id:string;number?:string;reference?:string}>("M21/items",{recordType:"REQUISITION",commandId:uuidV4(),
+    fields:{title:`Reorder ${str(r.sku)} ${str(r.title)}${suggested>0?` × ${suggested}`:""} `,description:lang==="fr"?`Réapprovisionnement depuis le seuil : ${str(r.title)}`:`Reorder point suggestion: ${str(r.title)}`}});
    setDone(`${w.reqCreated} ${created.number??created.reference??created.id}`);
   }),
   busy};
@@ -232,12 +235,13 @@ function FreezePanel({lang,hideIdle=false}:{lang:Lang;hideIdle?:boolean}){
   {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {rows===null?<StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>
    :active?<><p className={css.line} role="status">{L.active} {L.by} {staff.people.find(p=>p.practitionerId.toLowerCase()===str(active.startedBy).toLowerCase())?.displayName??(fr?"un membre du personnel":"a member of staff")} {L.at} {showTime(str(active.startedAt))} — {str(active.reason)}</p>
-    <div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{method:"POST",body:{commandId:uuidV4()}});})}><Check aria-hidden="true"/>{L.end}</button></div></>
+    <div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await commandOnce(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{commandId:uuidV4()});})}><Check aria-hidden="true"/>{L.end}</button></div></>
    :<><div className={css.bar}><p className={css.line} role="status">{L.none}</p></div>
     <div className={css.bar}><label className={css.filter}>{L.reason}<input className={css.select} value={reason} onChange={e=>setReason(e.target.value)}/></label>
-    <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={busy||reason.trim().length<5} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes",{method:"POST",body:{reason:reason.trim(),commandId:uuidV4()}});})}><Snowflake aria-hidden="true"/>{L.start}</button></div></>}
+    <button type="button" className={cx("button-secondary",css.rowBtn)} disabled={busy||reason.trim().length<5} onClick={()=>void run(async()=>{await commandOnce(OFFICE+"count-freezes",{reason:reason.trim(),commandId:uuidV4()});})}><Snowflake aria-hidden="true"/>{L.start}</button></div></>}
  </section>;
 }
+/** Which items are due for a count, by value and importance. */
 function CountPlanPanel({lang}:{lang:Lang}){
  const fr=lang==="fr";
  const L=fr?{title:"Plan d’inventaire tournant (ABC/VEN)",item:"Article",ven:"VEN",abc:"ABC",bin:"Emplacement par défaut",last:"Dernier comptage",never:"Jamais compté",due:"À planifier"}:{title:"Cycle count plan (ABC/VEN)",item:"Item",ven:"VEN",abc:"ABC",bin:"Default bin",last:"Last counted",never:"Never counted",due:"To plan"};

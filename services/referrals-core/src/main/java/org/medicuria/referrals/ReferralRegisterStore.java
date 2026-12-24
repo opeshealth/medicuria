@@ -33,6 +33,10 @@ public class ReferralRegisterStore{
   try{return jdbc.queryForMap("SELECT start_status,create_permission,required_fields::text AS required,amount_field,patient_field FROM "+S+"register_screens WHERE screen=?",screen);}
   catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
  }
+ /**
+  * Runs a write once per idempotency key, in one transaction. A repeat of the same request gets the stored answer; the same key with other content is
+  * refused.
+  */
  private Reply command(Actor a,UUID key,String name,Object payload,Supplier<Reply> work){
   if(key==null)throw new Problem("idempotency_key_required");
   String digest=sha(name+"|"+encode(payload));
@@ -48,6 +52,10 @@ public class ReferralRegisterStore{
    return r;
   });
  }
+ /**
+  * Writes the audit row and the outbox row of one step. A step that would send a message outside the hospital is only marked as held; nothing is
+  * transmitted.
+  */
  private void event(Actor a,UUID key,UUID id,String screen,String action,String status,long version,boolean outward){
   UUID ev=UUID.randomUUID();
   jdbc.update("INSERT INTO "+S+"audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
@@ -109,6 +117,10 @@ public class ReferralRegisterStore{
   Map<String,Object> p=new LinkedHashMap<>();p.put("screen","trequest");p.put("fields",t);p.put("patientRef",patient==null?null:patient.toString());
   jdbc.update("INSERT INTO "+S+"register_handoffs(id,cell_id,facility_id,case_id,target,payload) VALUES(?,?,?,?,'TRANSPORT_REQUEST',?::jsonb)",UUID.randomUUID(),a.cell(),a.facility(),id,encode(p));
  }
+ /**
+  * Opens a record on one of the drawn registers. The register's definition in the database decides the right needed, the required fields and the first
+  * status. A handover record may also ask for transport.
+  */
  public Reply create(Actor a,UUID key,CreateRequest r){
   if(r==null||r.fields()==null)throw new Problem("invalid_request");
   String sc=screen(r.screen());
@@ -146,6 +158,10 @@ public class ReferralRegisterStore{
    return new Reply(201,shape(jdbc.queryForMap("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id)));
   });
  }
+ /**
+  * Moves a record to its next status. The transition table decides what is allowed, the right needed, whether a reason is needed and whether a second
+  * person must act. The single-person setting in force is stamped on the step row, so the database can check the same rule.
+  */
  public Reply step(Actor a,UUID key,UUID id,StepRequest r){
   if(r==null||r.step()==null||!r.step().matches("a[0-9]"))throw new Problem("invalid_transition");
   String note=r.note()==null||r.note().isBlank()?null:r.note().strip();
@@ -210,6 +226,7 @@ public class ReferralRegisterStore{
    "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility(),settingKey);
   return r.isEmpty()?seed:Boolean.TRUE.equals(r.getFirst().get("value"));
  }
+ /** The register settings in force, the last 20 change proposals and whether the caller may change them. Needs m16:read. */
  public Map<String,Object> settings(Actor a){
   a.require("m16:read");
   return store.scoped(a,()->{
@@ -222,6 +239,7 @@ public class ReferralRegisterStore{
    return m;
   });
  }
+ /** Proposes a new value for a register setting, with a reason. Needs m16:evidence_configure. Nothing changes until another person approves it. */
  public Reply proposeSetting(Actor a,UUID key,SettingProposal p){
   boolean num=p!=null&&NUMBER_KEY.equals(p.key());
   if(p==null||(p.key()!=null&&!num&&!YES_NO_KEYS.contains(p.key())))throw new Problem("invalid_request");
@@ -237,6 +255,7 @@ public class ReferralRegisterStore{
    return new Reply(201,Map.of("proposalId",id.toString(),"status","PROPOSED"));
   });
  }
+ /** Approves or rejects a proposed setting. Needs m16:evidence_configure and never the person who proposed it; a rejection needs a reason. */
  public Reply decideSetting(Actor a,UUID key,UUID proposal,SettingDecision d){
   if(d==null||d.approve()==null)throw new Problem("invalid_request");
   String note=d.note()==null||d.note().isBlank()?null:d.note().strip();

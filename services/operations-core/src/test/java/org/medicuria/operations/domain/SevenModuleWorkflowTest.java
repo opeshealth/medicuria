@@ -4,6 +4,10 @@ import org.junit.jupiter.api.Test;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * The rules shared by the operations modules: permissions, second person, invoice match, stock quarantine, equipment
+ * return and ambulance handover. Needs no database.
+ */
 final class SevenModuleWorkflowTest {
  private static final UUID A=UUID.fromString("11111111-1111-4111-8111-111111111111");
  private static final UUID B=UUID.fromString("22222222-2222-4222-8222-222222222222");

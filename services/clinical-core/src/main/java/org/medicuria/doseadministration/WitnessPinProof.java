@@ -54,6 +54,10 @@ final class WitnessPinProof implements WitnessPinPort {
   try{Mac m=Mac.getInstance("HmacSHA256");m.init(new SecretKeySpec(key,"HmacSHA256"));return m.doFinal(data);}
   catch(GeneralSecurityException e){throw new SafetyRefused("unavailable");}
  }
+ /**
+  * Accepts the proof only when the signature is right (compared in constant time) and it names this witness, purpose and request and has not expired.
+  * Returns the hash that is stored with the dose; the PIN itself never comes here.
+  */
  @Override public String verify(String proof,UUID witness,String requestHash,Instant now){
   var m=PROOF.matcher(proof==null?"":proof);
   if(!m.matches())throw refused();

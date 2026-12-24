@@ -23,6 +23,10 @@ export const IDENTITY_AUDIT_INSERT_SQL=
  "INSERT INTO medicuria_identity.staff_security_audit("+
  "event_id,actor_digest,tenant_digest,kind,outcome,correlation_id,occurred_at) "+
  "VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7/1000.0))";
+/**
+ * Gives the writer of sign-in audit records. It stores a keyed mark instead of the person; a failed write throws, so the sign-in stops
+ * too.
+ */
 export function createIdentitySecurityAuditWriter(client,{pepper,now=Date.now}={}){
  if(!client||typeof client.query!=="function"||typeof now!=="function"||
    typeof pepper!=="string"||!/^[0-9a-f]{64}$/i.test(pepper))deny();

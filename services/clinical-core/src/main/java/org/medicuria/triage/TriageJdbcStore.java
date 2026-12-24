@@ -7,7 +7,10 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 
-/** Restricted M03 transactional adapter. No application grants or live DB attestation are implied. */
+/**
+ * Restricted M03 transactional adapter. No application grants or live DB attestation are implied.
+ * Reference code: nothing in the running service calls it. Triage cases are stored by TriageJdbcPersistence.
+ */
 public final class TriageJdbcStore {
  private TriageJdbcStore(){}
  public static final String LOCK="SELECT revision,stage,station_id,assignee_id,priority_code,safety_hold,paused,signed_assessment,snapshot_ciphertext,snapshot_key_id,snapshot_digest FROM medicuria_triage_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? AND id=? FOR UPDATE";
@@ -17,6 +20,7 @@ public final class TriageJdbcStore {
  public static final String EVENT="INSERT INTO medicuria_triage_events_quarantine (tenant_id,facility_id,patient_id,case_id,command_id,actor_id,revision,event_type,previous_digest,state_digest,event_digest,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)";
  public static final String OUTBOX="INSERT INTO medicuria_triage_outbox_quarantine (event_id,tenant_id,facility_id,patient_id,case_id,command_id,event_digest,occurred_at) VALUES (?,?,?,?,?,?,?,?)";
  @FunctionalInterface public interface Mutation {TriageCase apply(TriageCase current);}
+ /** Changes one case in the caller's transaction. Needs triage:manage and the permission of the action. */
  public static TriageCase mutate(Connection c,TrustedAccessContext identity,TrustedClinicalAccessEvidence evidence,
      String capability,TriageJdbcScope.Scope scope,String role,UUID caseId,TriageCommand command,
      String keyId,SecretKey key,Mutation mutation)throws SQLException{
@@ -44,6 +48,7 @@ public final class TriageJdbcStore {
    return after;
   }catch(SQLException|RuntimeException failure){try{c.rollback();}catch(SQLException suppressed){failure.addSuppressed(suppressed);}throw failure;}
  }
+ /** Locks, decrypts and checks one case. A row that does not match its scope, revision or digest is refused. */
  private static TriageCase lock(Connection c,TriageJdbcScope.Scope scope,UUID id,SecretKey key)throws SQLException{
   try(PreparedStatement s=c.prepareStatement(LOCK)){
    bindScope(s,scope,id,1);
@@ -59,6 +64,7 @@ public final class TriageJdbcStore {
    }
   }
  }
+ /** Refuses when the last stored event is not the last change of the decrypted case. */
  private static void verifyPersistedTip(Connection c,TriageJdbcScope.Scope scope,UUID id,TriageCase aggregate)throws SQLException{
   if(aggregate.changes().isEmpty())return;
   TriageCase.Change tip=aggregate.changes().get(aggregate.changes().size()-1);

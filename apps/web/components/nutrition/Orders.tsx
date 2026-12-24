@@ -1,4 +1,6 @@
 "use client";
+/** Diet orders: prescribe, approve, amend, cancel or revoke, next to the patient's recorded allergies. A retried decision keeps its key, so it
+   is recorded once. */
 import {stateLabel} from "../../lib/clinical/server-message";
 import {useEffect,useRef,useState} from "react";
 import {call,dietProblem,keyFor,newKey,parseCodes,settle,validCodes} from "../../lib/nutrition/client";
@@ -26,6 +28,7 @@ function blank(patient=""):Form{
 }
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** Diet orders: list, new order, change, decision and history. The patient's allergies and earlier orders are read before a new one is written. */
 function Inner(){
  const {t,lang,online}=useNutrition(),staff=useStaffLabel();
  const [status,setStatus]=useState("");

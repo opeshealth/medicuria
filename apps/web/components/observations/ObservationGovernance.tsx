@@ -64,6 +64,7 @@ const SHOWN:readonly Phase[]=["idle","loading","ready","login","denied","unavail
 const when=(v:string|null|undefined)=>v?showTime(v):"";
 function phaseFor(status:number):Phase{return status===401?"login":status===403||status===404?"denied":status===409?"conflict":status===422?"refused":"unavailable";}
 
+/** Readings held back for a decision: release or reject with a reason, and the released ones that can be entered again into the visit. */
 export function QuarantineQueue(){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
  const [items,setItems]=useState<Held[]>([]),[cursor,setCursor]=useState<string|null>(null);
@@ -146,6 +147,7 @@ export function QuarantineQueue(){
  </section>;
 }
 
+/** Reference limits for each kind of reading: propose a version, then approve, reject or retire it. The service decides who may approve. */
 export function PolicyReview(){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
  const [lookup,setLookup]=useState(""),[rows,setRows]=useState<Policy[]>([]);
@@ -260,6 +262,7 @@ const at={
 };
 const ACTIONS=["PATIENT_ASSESSED","MEASUREMENT_REPEATED","CARE_CHANGED","SENIOR_REVIEW_REQUESTED","MEASUREMENT_ENTERED_IN_ERROR"] as const;
 const REFUSED=["acknowledger_is_recorder","already_acknowledged","action_already_recorded","alert_resolved","alert_not_critical","stale_version"] as const;
+/** Open critical values: take over, record what was done, escalate. Without a clear answer the screen says "not confirmed", never "done". */
 export function AlertWorklist(){
  const [lang,setLang]=useShellLanguage(),x=t[lang],y=at[lang];
  const [items,setItems]=useState<Alert[]>([]),[cursor,setCursor]=useState<string|null>(null),[phase,setPhase]=useState<Phase>("idle"),[msg,setMsg]=useState("");
@@ -335,6 +338,7 @@ const st={
 };
 const SETTINGS=["onDutyRole","alertTemplate","reminderMinutes","retryMaxSeconds","scanMaxAgeSeconds"] as const;
 type Settings={version:number;onDutyRole:string;alertTemplate:string;reminderMinutes:number;retryMaxSeconds:number;scanMaxAgeSeconds:number|null;changedBy:string|null;changedAt:string|null};
+/** The hospital's alert settings: who is on duty for alerts, reminder time and age limit of a scan. A save carries the version that was read. */
 export function FacilityAlertSettings(){
  const [lang,setLang]=useShellLanguage(),x=t[lang],y=st[lang];
  const [current,setCurrent]=useState<Settings|null>(null),[draft,setDraft]=useState<Record<string,string>>({}),[phase,setPhase]=useState<Phase>("idle"),[msg,setMsg]=useState("");

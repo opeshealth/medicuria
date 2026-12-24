@@ -1,3 +1,8 @@
+/**
+ * One token per backend service: the session token is never forwarded, tokens are kept no longer than the rights in them, and a failure
+ * refuses.
+ * Needs no database, browser or running service.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createServiceTokenExchanger} from "../apps/web/lib/service-token-exchange.mjs";

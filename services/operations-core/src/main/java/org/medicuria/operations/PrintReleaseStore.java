@@ -92,6 +92,7 @@ public final class PrintReleaseStore {
  private static final String COLS="release_id,document_kind,document_ref,document_version,document_title,copy_number,print_kind,purpose,"
   +"verification_code,actor_id,printed_at,request_hash,language,paper";
 
+ /** Records one print of any document and gives its copy number and verification code. Open to every admitted member of staff. */
  public ReleaseView release(OperationWorkflow.Actor a,NewRelease r){
   if(r==null||r.commandId()==null)throw new WorkflowViolation("invalid_print_release");
   String kind=r.documentKind()==null?"":r.documentKind().strip();

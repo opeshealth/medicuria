@@ -1,3 +1,7 @@
+/**
+ * The shared sizes, colours and form fields stay the same in the web, phone and deployment apps, with enough contrast.
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

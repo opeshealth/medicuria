@@ -21,6 +21,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
  private final KeyResolver keys;
  public TriageJdbcPersistence(DataSource source,KeyResolver keys){this.source=Objects.requireNonNull(source);this.keys=Objects.requireNonNull(keys);}
  @Override public <T> T transaction(Function<Unit,T> work){return transactionWithConnection((connection,unit)->work.apply(unit));}
+ /** Runs the work in one transaction and commits it. A failure rolls back. The role is checked before the first read. */
  @Override public <T> T transactionWithConnection(java.util.function.BiFunction<Connection,Unit,T> work){
   try(Connection c=source.getConnection()){
    if(!c.getAutoCommit())throw new SQLException("connection must not have an active unmanaged transaction");
@@ -153,6 +154,10 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
    ps.setQueryTimeout(10);ps.setObject(1,tenant);ps.setObject(2,facility);ps.setObject(3,patient);ps.executeUpdate();
   }catch(SQLException e){if(!"42P01".equals(e.getSQLState()))throw e;db.rollback(sp);}
  }
+ /**
+  * Takes finished cases off the open list, each only when it still has the revision that was read.
+  * This is housekeeping of the list: it changes no case.
+  */
  @Override public void settleOpenWork(Collection<TriageCase> finished){
   try(Connection c=source.getConnection()){
    c.setAutoCommit(false);
@@ -240,6 +245,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
     TriageAuditEvidence.requireFullChain(c,events);
    }catch(SQLException|IllegalArgumentException ex){throw new SecurityException("triage ledger verification unavailable",ex);}
   }
+  /** The stored answer of an earlier command, or null. */
   @Override public Receipt receipt(TriagePersistencePort.Scope sc,UUID command){
    bind(sc);
    String sql="SELECT request_digest,revision,event_digest,committed_at FROM medicuria_triage_secure_receipts_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? AND command_id=?";
@@ -247,12 +253,14 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
     try(var rs=ps.executeQuery()){if(!rs.next())return null;var r=new Receipt(command,rs.getString(1),rs.getInt(2),rs.getString(3),rs.getTimestamp(4).toInstant());if(rs.next())throw new SecurityException("ambiguous receipt");return r;}
    }catch(SQLException e){throw new IllegalStateException("idempotency read unavailable",e);}
   }
+  /** Saves a new case, encrypted. The open-work flag is the only thing about the visit that can be read without the key. */
   @Override public void create(TriageCase c){
    bind(of(c));
    String sql="INSERT INTO medicuria_triage_secure_cases_quarantine (tenant_id,facility_id,patient_id,case_id,revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at,open_work) VALUES (?,?,?,?,?,?,?,?,?,?)";
    try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(c),1);ps.setInt(5,c.revision());updated(ps,c,encrypt(c),6);ps.setBoolean(10,TriageReadService.openWork(c));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage intake was not persisted");if(TriageReadService.openWork(c))markOpen(db,c);emergencyChange(null,c);wrote(c);}
    catch(SQLException e){throw new IllegalStateException("triage creation unavailable",e);}
   }
+  /** Saves the next revision, only over the one that was read. A concurrent change is refused. */
   @Override public void update(TriageCase before,TriageCase after){
    if(!of(before).equals(of(after))||before.revision()+1!=after.revision())throw new SecurityException("invalid persisted triage transition");
    bind(of(before));
@@ -283,6 +291,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
     if(ps.executeUpdate()!=1)throw new IllegalStateException("triage audit not appended");
    }catch(SQLException e){throw new IllegalStateException("triage audit write unavailable",e);}
   }
+  /** Writes the event and its outbox row after checking that the event is really the last one of the case. */
   @Override public void appendAuditAndOutbox(TriageCase updated,TriageCase.Change event){
    if(event==null||event.revision()!=updated.revision()||!TriageAudit.verify(updated))throw new SecurityException("triage event unavailable");
    if(updated.revision()==1){
@@ -301,6 +310,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
    try(var ps=db.prepareStatement(outbox)){ps.setQueryTimeout(10);ps.setObject(1,UUID.randomUUID());scope(ps,of(updated),2);ps.setObject(6,event.commandId());ps.setString(7,event.digest());ps.setString(8,event.operation());ps.setTimestamp(9,Timestamp.from(event.at()));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage outbox not appended");}
    catch(SQLException e){throw new IllegalStateException("triage outbox unavailable",e);}
   }
+  /** Keeps the answer of a command, so a retry gets it again instead of a second change. */
   @Override public void saveReceipt(TriagePersistencePort.Scope sc,Receipt receipt){
    bind(sc);
    String sql="INSERT INTO medicuria_triage_secure_receipts_quarantine (tenant_id,facility_id,patient_id,case_id,command_id,request_digest,revision,event_digest,committed_at) VALUES (?,?,?,?,?,?,?,?,?)";

@@ -13,6 +13,11 @@ type Context={params:Promise<{segments:string[]}>};
 function error(code:string,status:number){
  return NextResponse.json({error:code},{status,headers:{"Cache-Control":"no-store"}});
 }
+/**
+ * Carries one call to the service. A module that is switched off refuses first, before anything else is read. The address must be on the fixed list;
+ * the session token is exchanged for one the service accepts ("operations"); a change also needs origin and form token. A change without a command id
+ * is refused, because a repeat could then write twice. A status the service is not expected to give becomes 503.
+ */
 async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!moduleAuthorized("M36",process.env))return error("module_not_authorized",503);
  let config;

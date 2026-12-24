@@ -22,6 +22,7 @@ public final class DeathMarks {
  public static String diedAt(String o){
   return "(SELECT CASE WHEN m.state='DECEASED' THEN m.occurred_at END FROM patient_death_marks m WHERE m.tenant_id="+o+".tenant_id AND m.patient_id="+o+".patient_id ORDER BY m.revision DESC LIMIT 1)";
  }
+ /** True while the patient is marked as having died. The caller's transaction must already be scoped to the tenant. */
  public static boolean deceased(Connection c,UUID tenant,UUID patient)throws SQLException{
   try(PreparedStatement s=c.prepareStatement("SELECT patient_is_deceased(?,?)")){
    s.setQueryTimeout(5);s.setObject(1,tenant);s.setObject(2,patient);

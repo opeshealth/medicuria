@@ -1,4 +1,6 @@
 "use client";
+/** Controlled print of one signed document, inside the archive page. Every copy is first recorded and numbered by the document service; nothing prints
+ * without that record. */
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {Check,Printer,RotateCcw,X} from "lucide-react";
@@ -59,6 +61,8 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
    view.focus();view.print();
   }catch{setNotice(t.renderFailed);}
  };
+ /** Records one print. With an uncertain answer the very same command is kept for the retry, so a copy is never counted twice; a definite refusal drops
+  * it. */
  const send=async(body:PrintBody)=>{
   setBusy(true);setNotice("");setRelease(null);attempts.set(itemId,body);
   try{

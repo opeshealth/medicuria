@@ -1,3 +1,8 @@
+/**
+ * The appointment window offers only the steps the scheduling service accepts, and asks before it cancels or moves, naming patient, time
+ * and action.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

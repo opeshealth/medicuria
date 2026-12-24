@@ -11,6 +11,7 @@ export class ClinicalRequestProvenanceError extends Error{
 }
 const deny=()=>{throw new ClinicalRequestProvenanceError();};
 const allowedMethods=new Set(["GET","HEAD","POST","PUT","PATCH","DELETE"]);
+/** Throws unless the request came from this installation's own https pages. A write must always name that origin. */
 export function requireClinicalRequestProvenance(request,publicOrigin){
  if(!request||typeof request.url!=="string"||!request.headers||
     typeof request.headers.get!=="function"||typeof publicOrigin!=="string")deny();

@@ -19,6 +19,9 @@ function origin(){
  if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=="/")throw Error("invalid_origin");
  return parsed.origin;
 }
+/**
+ * Reads the hand-offs or sends one command about them. Only the command id is taken from the body and sent on; anything else typed there is dropped.
+ */
 async function proxy(request:NextRequest,method:"GET"|"POST"){
  let config,source;
  try{config=opsConfig();source=origin();}catch{return fail("cell_not_integrated",503);}

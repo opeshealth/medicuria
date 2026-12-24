@@ -1,3 +1,7 @@
+/**
+ * Permission to read a patient is bound to person, patient and facility; without a valid one the record is not asked for.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readPatient} from "../apps/web/lib/clinical-cell.mjs";

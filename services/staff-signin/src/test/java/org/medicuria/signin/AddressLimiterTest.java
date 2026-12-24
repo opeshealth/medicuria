@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
+/**
+ * The sign-in limit for each network address: other traffic never lifts it, and it opens again after a minute. Needs no
+ * database.
+ */
 class AddressLimiterTest {
   private final Instant t0 = Instant.parse("2026-12-10T08:00:00Z");
 

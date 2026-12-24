@@ -59,6 +59,7 @@ public final class EvidenceIssuanceService {
    s->s.from().equals(item.status())&&s.action().equals(action)&&s.evidence().equals(kind));
   if(!step)throw new WorkflowViolation("evidence_not_applicable");
  }
+ /** Audit row and outbox event of one evidence step, written through the issuer login in the same transaction. */
  private void audit(OperationWorkflow.Actor actor,UUID item,String module,String action,String from,String to,
                     long version,UUID command,UUID request){
   UUID event=UUID.randomUUID();
@@ -74,6 +75,10 @@ public final class EvidenceIssuanceService {
    actor.cell(),actor.facility(),id);
  }
 
+ /**
+  * Records a claim that an external reference supports one action on one version of a record. Needs the module's evidence request right. The
+  * creator of the record is refused, and so is a record that has moved on.
+  */
  public Map<String,Object> request(OperationWorkflow.Actor actor,String module,UUID itemId,EvidenceRequest req){
   ModuleCatalog.require(module);
   actor.require(permission(module,"request"));
@@ -110,6 +115,7 @@ public final class EvidenceIssuanceService {
   });
  }
 
+ /** The latest 50 evidence requests of one record. Needs the module's evidence request or issue right. */
  public List<Map<String,Object>> list(OperationWorkflow.Actor actor,String module,UUID itemId){
   ModuleCatalog.require(module);
   if(!actor.permissions().contains(permission(module,"request"))&&!actor.permissions().contains(permission(module,"issue")))
@@ -121,6 +127,10 @@ public final class EvidenceIssuanceService {
   });
  }
 
+ /**
+  * Issues or rejects a pending claim. Needs the module's evidence issue right. The decider must be neither the requester nor the creator of the
+  * record. Issuing refuses a record that changed since the request, and an expired claim.
+  */
  public Map<String,Object> decide(OperationWorkflow.Actor actor,String module,UUID itemId,UUID requestId,EvidenceDecision d){
   ModuleCatalog.require(module);
   actor.require(permission(module,"issue"));

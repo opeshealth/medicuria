@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Patient registry screens M01-S02 and S04 to S06 (drawing 21): register, correct, find doubles, merge. Goes through the registry proxy; the registry
+ * service decides, and a merge needs its own decision.
+ */
 // The drawing's own sheet first, so this page's overrides come after it.
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
@@ -71,6 +75,10 @@ type Sex=typeof SEX[number]|"";
 function Field({label,value,onChange,id,type="text"}:{label:string;value:string;onChange:(v:string)=>void;id:string;type?:string}){
  return <label className={styles.field} htmlFor={id}>{label}<DateInput id={id} type={type} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
+/**
+ * The patient registry screens M01: search, register, correct, verify and merge. Each action keeps its command id until it succeeds or its input
+ * changes.
+ */
 export function RegistryWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];

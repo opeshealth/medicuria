@@ -15,6 +15,7 @@ public final class ConsentBackedEvidenceSource implements LongitudinalHttpHandle
  private final ConsentEvidencePort port;
  public ConsentBackedEvidenceSource(ConsentEvidencePort port){this.port=Objects.requireNonNull(port);}
 
+ /** Evidence for one patient and one right, or empty. The care scope and the right are checked first, so M32 is asked only about patients the actor may reach. */
  @Override public Optional<TrustedClinicalAccessEvidence> resolve(TrustedAccessContext actor,UUID patient,String capability,Instant now){
   if(actor==null||patient==null||capability==null||now==null)return Optional.empty();
   if(!actor.permittedPatientIds().contains(patient)||!actor.capabilities().contains(capability))return Optional.empty();

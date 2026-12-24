@@ -1,4 +1,6 @@
 "use client";
+/** "My consultations in progress", used by the Consultations page, the open chart and the queue. Reads the consultation queue service, which decides
+ * what belongs to this doctor; nothing is remembered in the browser. */
 import {useCallback,useEffect,useState} from "react";
 import {Stethoscope} from "lucide-react";
 import {OWN_CONSULTATIONS_API} from "../../lib/consultation/queue-client";

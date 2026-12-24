@@ -1,4 +1,6 @@
 "use client";
+/** A person's own leave, for "My workday", the nurse home and the profile. Reads and asks through the HR service (/me/leave). It never shows or changes
+ * anybody else's leave. */
 
 import {DateInput} from "../ui/DateInput";
 import {useEffect,useRef,useState} from "react";

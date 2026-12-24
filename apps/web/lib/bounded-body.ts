@@ -4,6 +4,10 @@
  * as soon as the limit is crossed, and malformed UTF-8 is refused instead of being replaced.
  */
 export type BoundedBody={ok:true;text:string}|{ok:false;status:400|413};
+/**
+ * Reads a request body as UTF-8 text and stops as soon as it passes the limit (413), whatever length the request states. Unreadable is
+ * 400.
+ */
 export async function readBoundedBody(request:Request,maxBytes:number):Promise<BoundedBody>{
  const stream=request.body;
  if(!stream)return {ok:true,text:""};

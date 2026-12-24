@@ -6,6 +6,10 @@ import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 
+/**
+ * When the server watch warns: silent services, a full disk, the certificate and the nightly backup; one notice per
+ * subject and day. Needs no database.
+ */
 class ServerWatchTest {
  private static final Instant NOW=Instant.parse("2026-12-22T20:00:00Z");
  private static ServerWatch watch(BackupAlerts.Sink sink){return new ServerWatch(null,null,null,null,sink);}

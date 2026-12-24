@@ -46,7 +46,8 @@ Never remove the data volumes of the installation (`docker compose down -v`).
 
 | Setting | Default |
 | --- | --- |
-| `backup_night_minute`, `backup_retention_days` | see the setting |
+| `backup_night_minute` | 120, minutes after midnight: 02:00 |
+| `backup_retention_days` | 30 |
 | `nightly_backup_max_age_hours` | 30 |
 | `disk_warn_free_pct` | 20 |
 | `certificate_warn_days` | 30 |

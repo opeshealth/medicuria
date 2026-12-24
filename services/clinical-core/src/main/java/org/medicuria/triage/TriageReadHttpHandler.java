@@ -32,6 +32,7 @@ public final class TriageReadHttpHandler implements HttpHandler {
     this.admission=Objects.requireNonNull(admission);this.evidence=Objects.requireNonNull(evidence);
     this.reader=Objects.requireNonNull(reader);this.clock=Objects.requireNonNull(clock);
   }
+  /** The patient, the case and the part of the path, or null. */
   public static Route route(URI uri){
     if(uri==null||uri.getRawFragment()!=null)return null;
     String path=uri.getRawPath();if(path==null)return null;
@@ -49,6 +50,7 @@ public final class TriageReadHttpHandler implements HttpHandler {
       return new Route(patient,caseId,history,afterRevision,part);
     }catch(IllegalArgumentException ex){return null;}
   }
+  /** The status to refuse this request with, or 0. A read carries no body and no scope header. */
   private static int validate(HttpExchange x){
     if(!"GET".equals(x.getRequestMethod()))return 405;
     var h=x.getRequestHeaders();
@@ -62,6 +64,7 @@ public final class TriageReadHttpHandler implements HttpHandler {
     if(accept!=null && (accept.size()!=1||!Set.of("application/json","*/*").contains(accept.get(0).trim().toLowerCase(Locale.ROOT))))return 406;
     return 0;
   }
+  /** The value as a JSON string with every control character escaped; null as null. */
   static String quoteJson(String value){
     if(value==null)return "null";
     StringBuilder out=new StringBuilder("\"");
@@ -89,6 +92,7 @@ public final class TriageReadHttpHandler implements HttpHandler {
     return "{\"revision\":"+change.revision()+",\"operation\":"+quoteJson(change.operation())+
        ",\"occurredAt\":"+quoteJson(change.at().toString())+",\"digest\":"+quoteJson(change.digest())+"}";
   }
+  /** One request: route, headers, bearer, evidence for the patient, then the part that was asked for. */
   @Override public void handle(HttpExchange x)throws IOException{
     UUID requestId=UUID.randomUUID();
     try{

@@ -61,6 +61,7 @@ public final class PreAlertHttpHandler {
  private static String text(Map<String,Object> b,String k){Object v=b.get(k);if(!(v instanceof String s))throw new IllegalArgumentException(k);return s;}
  private static void exactly(Map<String,Object> b,Set<String> keys){if(!b.keySet().equals(keys))throw new IllegalArgumentException("fields");}
 
+ /** One request: route, headers, bearer, then list, record or close. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

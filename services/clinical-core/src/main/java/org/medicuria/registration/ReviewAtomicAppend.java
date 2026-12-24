@@ -1,11 +1,18 @@
 package org.medicuria.registration;
 import java.sql.*;import java.time.*;import java.util.*;
-/** P05-B0056: same-connection event+outbox+audit adapter, no commit and NO HTTP/clinical route. */
+/**
+ * P05-B0056: same-connection event+outbox+audit adapter, no commit and NO HTTP/clinical route.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 final class ReviewAtomicAppend {
  record Request(UUID tenant,UUID facility,UUID review,UUID event,UUID audit,UUID outbox,
                 UUID actor,UUID command,UUID candidate,long candidateRevision,long eventVersion,
                 ReviewEventTransition.Kind kind,String binding,String previous,Instant at){}
  private ReviewAtomicAppend(){}
+ /**
+  * Writes the review event, its outbox row and its audit row, and returns the event digest. The caller commits.
+  * On any failure the whole transaction is rolled back.
+  */
  static String append(Connection c,Request q)throws SQLException {
   if(!ReviewTransactionFence.eligible(c)||q==null||q.event()==null||q.audit()==null||q.outbox()==null
     ||q.event().equals(q.audit())||q.event().equals(q.outbox())||q.audit().equals(q.outbox()))throw new SQLException("Review append unavailable");

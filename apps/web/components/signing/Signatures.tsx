@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Electronic signatures on documents (M31): sign, revoke, list the signatures, and the signing keys. The clinical service makes and checks every
+ * signature; no key ever reaches the browser.
+ */
 import {Ban,Check,KeyRound,X} from "lucide-react";
 import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -11,6 +15,7 @@ import {mayRead} from "../../lib/app-shell/viewer-access";
 import actions from "../shared-pickers/actions.module.css";
 import {Field,InFrontDisclosure} from "../dashboards/kit";
 
+/** Runs one signing action under a command id that is kept until it is confirmed. */
 export function useSigning(){
  const [locale]=useShellLanguage();
  const t=STRINGS[locale];

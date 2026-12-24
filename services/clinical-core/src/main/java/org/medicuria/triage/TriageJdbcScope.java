@@ -3,13 +3,17 @@ package org.medicuria.triage;
 import java.sql.*;
 import java.util.*;
 
-/** Installs and verifies backend-derived patient scope inside the caller's SQL transaction. */
+/**
+ * Installs and verifies backend-derived patient scope inside the caller's SQL transaction.
+ * Reference code: nothing in the running service calls it. Triage cases are stored by TriageJdbcPersistence.
+ */
 public final class TriageJdbcScope {
  private TriageJdbcScope(){}
  public record Scope(UUID tenant,UUID facility,UUID patient,UUID actor){
   public Scope{if(tenant==null||facility==null||patient==null||actor==null)throw new IllegalArgumentException("missing triage scope");}
  }
  public static final String SQL="SELECT set_config('app.tenant_id', ?, true), set_config('app.facility_id', ?, true), set_config('app.patient_id', ?, true), set_config('app.actor_id', ?, true)";
+ /** Sets tenant, facility, patient and person for this transaction and checks that the database took them. */
  public static void install(Connection c,Scope scope)throws SQLException {
   if(c==null||scope==null||c.getAutoCommit())throw new SQLException("transactional scope required","42501");
   UUID[] ids={scope.tenant(),scope.facility(),scope.patient(),scope.actor()};

@@ -3,7 +3,11 @@ package org.medicuria.operations.domain;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/** Canonical M21/M22/M23/M25/M29/M31/M37 workflows; never a generic SQL dispatcher. */
+/**
+ * The list of record types, fields and steps of modules M21, M22, M23, M25, M29, M31 and M37, in one place. OperationsStore asks it before it
+ * changes a record: a step that is not listed here does not exist. {@code makerChecker} means the person who created the record may not do the
+ * step; {@code evidence} names the trusted proof it needs. To add a step, add it here and its required fields in {@link OperationalRules}.
+ */
 public final class ModuleCatalog {
  private ModuleCatalog() {}
  public record Step(String from,String action,String to,String permission,boolean makerChecker,String evidence) {
@@ -18,6 +22,7 @@ public final class ModuleCatalog {
    return steps.stream().filter(s->s.from.equals(state)&&s.action.equals(action)).findFirst()
     .orElseThrow(()->new WorkflowViolation("transition_denied"));
   }
+  /** The first state of a new record: the module's own, except for the record types with their own life. */
   public String initial(String recordType) {
    if(!recordTypes.contains(recordType))throw new WorkflowViolation("record_type_denied");
    
@@ -34,6 +39,7 @@ public final class ModuleCatalog {
    };
   }
  }
+ /** A plain step. The three below add a second person (check), a trusted proof (proof), or both (checkedProof). */
  private static Step s(String from,String action,String to,String permission) {
   return new Step(from,action,to,permission,false,"");
  }

@@ -1,4 +1,6 @@
 "use client";
+/** Shared frame of the clinical content pages of this folder: page head, language, loading, empty and refused states, buttons and names of staff. Reads
+ * go through lib/content/client; a failed read is never shown as an empty list. */
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

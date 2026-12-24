@@ -25,6 +25,7 @@ public final class EncounterActions {
                              String operation,Map<String,String> input){
         return run(engine,scope,actor,command,operation,input,Alone.NONE);
     }
+    /** Each action takes exactly the fields named here; a missing or extra field is refused. */
     static Result run(ClinicalCaseCore engine,Scope scope,Actor actor,Command command,
                              String operation,Map<String,String> input,Alone alone){
         if(!OPERATIONS.contains(operation))throw new IllegalArgumentException("unknown encounter action");
@@ -53,6 +54,10 @@ public final class EncounterActions {
         };
         return engine.execute(scope,actor,command,"encounter.write",operation,canonical(in),s->apply(s,actor,command,operation,in,alone));
     }
+    /**
+     * The rules of the visit. Each action is allowed only in certain stages. The person who approves or accepts is not the one who asked, unless the
+     * hospital switched that rule off.
+     */
     private static void apply(State s,Actor a,Command c,String op,Map<String,String> in,Alone alone){
         switch(op){
             case "encounter.checkin" -> {require(s.stage==Stage.PLANNED&&s.checkedInAt==null);

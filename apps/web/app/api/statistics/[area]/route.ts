@@ -12,6 +12,7 @@ type Context={params:Promise<{area:string}>};
 function fail(error:string,status:number){
  return NextResponse.json({error,details:[]},{status,headers:{"Cache-Control":"no-store"}});
 }
+/** Reads a body in pieces and stops as soon as it passes the limit: null means too large, so an oversized answer is never held in memory. */
 async function boundedText(stream:ReadableStream<Uint8Array>|null,limit:number):Promise<string|null>{
  if(!stream)return "";
  const reader=stream.getReader();
@@ -30,6 +31,7 @@ async function boundedText(stream:ReadableStream<Uint8Array>|null,limit:number):
   return chunks.join("");
  }finally{reader.releaseLock();}
 }
+/** Reads the figures of one area for a period. An unknown area or filter is refused before any service is asked. */
 export async function GET(request:NextRequest,context:Context){
  const area=(await context.params).area;
  const service=statServiceName(area);

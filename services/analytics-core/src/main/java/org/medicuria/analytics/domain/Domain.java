@@ -94,6 +94,7 @@ public final class Domain {
  /** Conservative fallback used only while no approved suppression policy exists for the domain. Not a regulatory value. */
  public static int defaultMinCellFloor(String domain){return "FINANCIAL".equals(domain)?1:5;}
  public static final int DEFAULT_MIN_FACILITIES=3;
+ /** Everything that is wrong with a figure's definition; empty when it can be used. Amounts always need a currency. */
  public static List<String> validateMetric(Map<String,Object> def,String domain,String unit,int minCell,int floor){
   TreeSet<String> e=new TreeSet<>();
   if(def==null)return List.of("MISSING_DEFINITION");
@@ -113,6 +114,7 @@ public final class Domain {
   if(!(def.get("source") instanceof String s)||!validKey(s))e.add("INVALID_SOURCE");
   return List.copyOf(e);
  }
+ /** Checks the numerator or the denominator: a count, or the sum of a field, with simple conditions. */
  @SuppressWarnings("unchecked")
  private static void checkTerm(Map<String,Object> t,String label,Set<String> e){
   String agg=String.valueOf(t.get("agg"));
@@ -139,6 +141,7 @@ public final class Domain {
   if(o instanceof String s&&s.matches("-?\\d{1,15}(\\.\\d{1,6})?"))return new BigDecimal(s);
   return null;                                  // doubles and junk are unknown, never silently coerced
  }
+ /** One condition on one fact. Null means the field is missing: unknown, not false. */
  private static Boolean cond(Map<String,Object> c,Map<String,Object> data){
   Object actual=data.get((String)c.get("field"));String op=(String)c.get("op");
   if(op.equals("exists"))return actual!=null;
@@ -156,6 +159,7 @@ public final class Domain {
   if(x!=null&&y!=null)return x.compareTo(y);
   return String.valueOf(a).equals(String.valueOf(b))?0:1;
  }
+ /** Does the fact meet every condition? A missing field does not. */
  @SuppressWarnings("unchecked")
  private static boolean matches(Map<String,Object> term,Map<String,Object> data){
   if(term==null||term.get("where")==null)return true;
@@ -166,6 +170,7 @@ public final class Domain {
   try{return Currency.getInstance(currency).getDefaultFractionDigits();}
   catch(IllegalArgumentException e){return -1;}
  }
+ /** An amount with more decimals than its currency has cannot be used. */
  private static boolean usableContribution(Map<String,Object> term,Map<String,Object> data,int scale){
   if(term==null||!"SUM".equals(term.get("agg"))||!matches(term,data))return true;
   BigDecimal amount=toDecimal(data.get((String)term.get("field")));
@@ -230,6 +235,7 @@ public final class Domain {
   }
   return out;
  }
+ /** The figure of one group. A group below the smallest size gives no numbers. Dividing by zero gives no value, not zero. */
  private static GroupResult result(Map<String,Object> num,Map<String,Object> den,List<Fact> fs,String dim,String cur,int unknown,int minCell){
   int cohort=fs.size();
   if(cohort<minCell)return new GroupResult(dim,cur,"SUPPRESSED",null,null,null,cohort,unknown);
@@ -244,6 +250,7 @@ public final class Domain {
 
  /** Cross-facility aggregate inside ONE cell: needs at least minFacilities contributing, otherwise nothing is published. */
  public record Part(UUID facility,BigDecimal numerator,BigDecimal denominator){}
+ /** Adds the parts of several facilities. Gives nothing when too few facilities take part, so that one of them cannot be recognised. */
  public static Optional<GroupResult> combine(Collection<Part> parts,int minFacilities,boolean rate){
   Set<UUID> fac=new HashSet<>();BigDecimal n=BigDecimal.ZERO,d=BigDecimal.ZERO;
   for(Part p:parts){if(p.numerator()==null)continue;fac.add(p.facility());n=n.add(p.numerator());if(p.denominator()!=null)d=d.add(p.denominator());}

@@ -1,3 +1,5 @@
+# Style and phone app sources keep the flat look and the shared colours, and the apps say when they are not connected.
+# Needs no database, browser or running service.
 from pathlib import Path
 import re
 root=Path(__file__).resolve().parents[1]

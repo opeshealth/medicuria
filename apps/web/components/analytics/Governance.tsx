@@ -1,4 +1,6 @@
 "use client";
+/** Definitions of indicators and reports, shown inside the Reports page: written by one person, approved by another. Calls the analytics service
+ * through lib/analytics/client, which refuses the author as approver. */
 import {DateInput} from "../ui/DateInput";
 import {Check,Save,Send,X} from "lucide-react";
 import {useState} from "react";
@@ -43,6 +45,8 @@ export default function Governance(){
  const createReport=()=>act(call("POST","reports",{body:{reportKey:rKey,nameEn:rEn.trim(),nameFr:rFr.trim(),metricKeys:keyList,maxPeriodDays:Number(maxDays),requiredPermission:perm.trim()}}),t("gv.drafted"));
  const scheduleWhy=!schedule?t("disabled.select"):!num(every,15,44640)||!num(lookback,1,800)?t("gv.scheduleBounds"):null;
  const saveSchedule=()=>act(call("POST",`reports/${schedule}/schedule`,{body:{everyMinutes:Number(every),lookbackDays:Number(lookback)}}),t("gv.scheduled"));
+ /** Approves or refuses the chosen definition; a refusal carries its note. The version read is sent, so a definition changed since is not approved
+  * unseen. */
  const decide=()=>{
   if(!pending)return;
   const path=pending.kind==="metric"?`metrics/${pending.id}/decision`:`reports/${pending.id}/decision`;

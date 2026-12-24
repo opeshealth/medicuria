@@ -31,6 +31,10 @@ public class StockListService {
  public record SelectionRequest(List<Pick> add,List<String> remove){}
  public record DraftRequest(int limit){}
 
+ /**
+  * The national medicine list, read once and kept in memory with its search text and matcher. It is loaded again only when the service restarts, and so
+  * is the "authorisation ended" mark.
+  */
  private List<Map<String,Object>> reference(Actor a){
   List<Map<String,Object>> r=reference;
   if(r==null){
@@ -67,6 +71,7 @@ public class StockListService {
 
  /** Browse/search the national list with this facility's selection state. */
  public Map<String,Object> browse(Actor a,String q,String kind,String tier,String selected,int page,int size){return browse(a,q,kind,tier,selected,null,page,size);}
+ /** Searches the national medicine list and marks what the hospital keeps. Every word typed must be found; accents and capitals do not matter. */
  public Map<String,Object> browse(Actor a,String q,String kind,String tier,String selected,String category,int page,int size){
   a.require(Perm.STOCK_MANAGE);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -242,6 +247,7 @@ public class StockListService {
 
  // ---------------------------------------------------------------- imaging examinations the facility offers
  public record ImagingSelection(List<String> add,List<String> remove){}
+ /** Searches the national list of imaging examinations and marks what the hospital offers. */
  public Map<String,Object> imaging(Actor a,String q,String modality,String selected,int page,int size){
   a.require(Perm.STOCK_MANAGE);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -269,6 +275,7 @@ public class StockListService {
    return p;
   });
  }
+ /** Adds or removes examinations on the hospital's list, at most 500 at a time. An item is never deleted, only marked as removed. */
  public Reply selectImaging(Actor a,UUID cmd,ImagingSelection r){
   a.require(Perm.STOCK_MANAGE);
   return db.command(a,cmd,"IMAGING_SELECT",r,()->{
@@ -314,6 +321,10 @@ public class StockListService {
 
  // ---------------------------------------------------------------- laboratory tests the facility offers
  public Map<String,Object> lab(Actor a,String q,String discipline,String selected,int page,int size){return lab(a,q,discipline,selected,null,page,size);}
+ /**
+  * Searches the national list of laboratory tests and marks what the hospital offers. The international codes shown are candidates to be reviewed, not
+  * confirmed mappings.
+  */
  public Map<String,Object> lab(Actor a,String q,String discipline,String selected,String category,int page,int size){
   a.require(Perm.STOCK_MANAGE);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -353,6 +364,7 @@ public class StockListService {
    return p;
   });
  }
+ /** Adds or removes tests on the hospital's list, at most 500 at a time. An item is never deleted, only marked as removed. */
  public Reply selectLab(Actor a,UUID cmd,ImagingSelection r){
   a.require(Perm.STOCK_MANAGE);
   return db.command(a,cmd,"LAB_SELECT",r,()->{
@@ -386,6 +398,7 @@ public class StockListService {
 
  // ---------------------------------------------------------------- hospital operations references (fees, services, staff titles)
  private static final String OPS_KINDS="FEE_LABEL|SERVICE|STAFF_TITLE|HISTORICAL_KEY";
+ /** Searches one kind of the national reference lists for operations and marks what the hospital uses. */
  public Map<String,Object> operations(Actor a,String kind,String q,String category,String selected,int page,int size){
   a.require(Perm.STOCK_MANAGE);
   if(kind==null||!kind.matches(OPS_KINDS))throw new Violation("invalid_kind");
@@ -414,6 +427,7 @@ public class StockListService {
    return p;
   });
  }
+ /** Adds or removes items on the hospital's list, at most 500 at a time. An item is never deleted, only marked as removed. */
  public Reply selectOperations(Actor a,UUID cmd,ImagingSelection r){
   a.require(Perm.STOCK_MANAGE);
   return db.command(a,cmd,"OPERATIONS_SELECT",r,()->{

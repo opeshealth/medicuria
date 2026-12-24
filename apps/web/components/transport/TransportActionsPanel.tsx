@@ -71,6 +71,7 @@ function csrf(){
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
+/** One call to the transport service. A refusal is thrown as an error with the service's code and status. */
 async function call<T>(path:string,body?:unknown):Promise<T>{
  const res=await fetch(base+path,{
   method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",
@@ -89,6 +90,7 @@ function message(e:unknown,t:TFn){
  const code=e instanceof Error?e.message:"operations_unavailable";
  return ERRORS_K[code]?t(ERRORS_K[code]):(code==="operations_unavailable"?t(L_K.unavailable):serverMessage(code,langOf(t)));
 }
+/** A new key for one action of this page. */
 function newKey(){
  const c=uuidV4();
  return "ui-"+c;
@@ -116,6 +118,7 @@ function Message({notice}:{notice:Notice}){
  if(notice===null)return null;
  return notice.kind==="error"?<p role="alert">{notice.text}</p>:<p role="status">{notice.text}</p>;
 }
+/** Chooses an active trip from the board. */
 function TripField({id,value,onChange}:{id:string;value:string;onChange:(v:string)=>void}){
  const {t,lang}=useT();const L=useLabels(L_K);
  const [trips,setTrips]=useState<{id:string;label:string}[]|null>(null),[failed,setFailed]=useState(false),[turn,setTurn]=useState(0);
@@ -140,6 +143,7 @@ function TripField({id,value,onChange}:{id:string;value:string;onChange:(v:strin
  </>;
 }
 
+/** Accepts a dispatched trip, or refuses it with a reason. */
 function DispatchResponse(){
  const {t}=useT();const L=useLabels(L_K);
  const [trip,setTrip]=useState("");
@@ -176,6 +180,7 @@ function DispatchResponse(){
  </section>;
 }
 
+/** Records an event of a trip (pick-up, arrival and so on). */
 function TripEvent(){
  const {t,lang}=useT();const L=useLabels(L_K);const EVENTS=useLabels(EVENTS_K);
  const [trip,setTrip]=useState("");
@@ -223,6 +228,7 @@ function TripEvent(){
  </section>;
 }
 
+/** Delays and problems of a trip: report and solve. */
 function Exceptions(){
  const {lang,t}=useT();const L=useLabels(L_K);const shipped=useLabels(KINDS_K);
  const kinds=useFacilityCodes("/api/operations/proxy/M25/facility-settings","exception_kinds",Object.keys(KINDS_K),lang,c=>shipped[c]||stateLabel(c,lang));
@@ -334,6 +340,7 @@ const COST_TEXT={
   report:"Utilisation des véhicules",from:"Du",to:"Au",show:"Afficher le rapport",print:"Imprimer le rapport",vehicle:"Véhicule",trips:"Trajets",completed:"Terminés",cancelled:"Annulés",inProgress:"En cours",minutes:"Minutes actives",none:"Aucun trajet sur cette période.",
   badRange:"Choisissez un début avant la fin, au plus 366 jours d'écart.",title:"Rapport d'utilisation des véhicules"}
 } as const;
+/** Records the cost of a trip in the hospital's currency. */
 function TripCosts(){
  const {t,lang}=useT();const C=COST_TEXT[lang==="fr"?"fr":"en"];
  const profile=useFacilityProfile();const currency=profile.values.defaultCurrency&&/^[A-Z]{3}$/.test(profile.values.defaultCurrency)?profile.values.defaultCurrency:null;
@@ -369,6 +376,7 @@ function TripCosts(){
   <Message notice={notice}/>
  </section>;
 }
+/** Use of the vehicles in a period. */
 function Utilisation(){
  const {t,lang}=useT();const C=COST_TEXT[lang==="fr"?"fr":"en"];
  const [from,setFrom]=useState(""),[to,setTo]=useState("");

@@ -1,4 +1,6 @@
 "use client";
+/** Prescribing rules, interaction list and release policy, inside the prescribing workbench. Calls the medicine service through lib/medication/client,
+ * which refuses the proposer as approver. */
 import {Archive,Check,Send} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";

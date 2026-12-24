@@ -1,3 +1,8 @@
+/**
+ * Patients arriving at a consultation point: which addresses staff and the public may use, what a patient may send about themselves, and
+ * the row-level security of the arrival tables.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -27,6 +27,10 @@ const copy={
    denied:"Votre rôle ne permet pas de vérifier le système de l’hôpital. Adressez-vous à l’administrateur si nécessaire.",unavailable:"Le système de l’hôpital ne répond pas. Les actions cliniques sont suspendues jusqu’à son retour. Réessayez dans un instant."}}
 } as const;
 
+/**
+ * Checks the person's hospital assignment (G-S03) or whether the clinical service answers (G-S10). An answer of an unexpected form counts as "not
+ * available".
+ */
 export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}){
  const profile=useFacilityProfile();
  const [lang]=useShellLanguage(),t=copy[lang],s=t[screenId];

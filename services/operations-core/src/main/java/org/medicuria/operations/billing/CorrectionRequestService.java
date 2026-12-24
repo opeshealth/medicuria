@@ -105,6 +105,7 @@ public class CorrectionRequestService {
  }
 
  // ------------------------------------------------------------------ worklist and decision
+ /** Correction requests, newest first, at most 200, with whether the caller asked for each. Needs m19:read. */
  public List<Map<String,Object>> list(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
   if(status!=null&&!status.matches("REQUESTED|APPROVED|REJECTED"))throw BillingException.bad("invalid_status");

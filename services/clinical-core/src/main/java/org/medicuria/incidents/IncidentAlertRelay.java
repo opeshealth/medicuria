@@ -43,6 +43,7 @@ public final class IncidentAlertRelay implements ClinicalOutboxDispatcher.Sink {
    "title","A serious incident was reported / Un incident grave a été signalé",
    "body","Open the Incidents page to read the report and decide who follows it up. / Ouvrez la page Incidents pour lire le rapport et décider qui en assure le suivi.","severity","CRITICAL","locale","en");
  }
+ /** Tells the people who follow up incidents. An event that does not ask for a message is done without one. */
  @Override public void publish(Event e) throws Exception {
   if(!EVENT.equals(e.eventType()))throw new ClinicalOutboxDispatcher.Unavailable("INCIDENT_ALERT_UNMAPPED_EVENT");
   if(!Boolean.TRUE.equals(ContentJson.object(ContentJson.parse(e.payload().getBytes(java.nio.charset.StandardCharsets.UTF_8))).get(TELL)))return;

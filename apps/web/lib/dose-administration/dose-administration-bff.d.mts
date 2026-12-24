@@ -1,3 +1,5 @@
+// The routes for giving medicines: due doses, bedside check, witness, given or not given, correction.
+// Types only: the code and the reasons are in dose-administration-bff.mjs; a change there is made here too.
 export type MedicationVerb="mar"|"history"|"fhir"|"check"|"witness"|"witnessPin"|"administer"|"outcome"|"correct"|"worklist"|"witnessRequests"|"checkWitness"|"correctionWitnesses"|"pickLists"|"countersignQueue"|"countersign"|"daySummary";
 export interface VerbSpec{method:"GET"|"POST";upstreamMethod?:"POST";subject:"patient"|"dose"|"check"|"correction"|"none";paged?:boolean;cap:string;ifMatch?:boolean;bindDose?:boolean;pinProof?:boolean;path:(id:string)=>string}
 export const VERBS:Readonly<Record<MedicationVerb,VerbSpec>>;

@@ -50,6 +50,7 @@ async function staffChoices(signal?:AbortSignal):Promise<(readonly [string,strin
 }
 /** The facility's patients as the registry lists them (the same list the shared patient picker shows), by the label shown in a choice. */
 const patientPick=new Map<string,string>();
+/** Up to 25 patients of the registry to choose from, without merged records. Null when they cannot be read. */
 async function registryPatients():Promise<(readonly [string,string])[]|null>{
  const r=await bff<{items:{patientId:string;identityStatus:string}[]}>("registry","GET","page",{query:{limit:25}});
  if(!r.ok||!Array.isArray(r.data?.items))return null;
@@ -259,6 +260,7 @@ const code=(t:string)=>t.trim().toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace
 type MealChoice={id:string;patient:string;label:string;item:string};
 /** The meals still planned or prepared in the open batches (the same choice the production screen gives), by their shown label. */
 const mealChoice=new Map<string,MealChoice>();
+/** Meals of the open kitchen batches, to choose from. */
 async function plannedMeals(signal?:AbortSignal):Promise<MealChoice[]|null>{
  const r=await nutrition<Page<Batch>>("GET","batches",{query:{page:0,size:25},signal});
  if(!r.ok)return null;
@@ -537,6 +539,7 @@ const returns:Conn={
 /* ---------- specialty clinics (M17) ---------- */
 const CLINICS:Record<string,string>={obg:"OBGYN",ped:"PEDIATRICS_NEONATOLOGY",car:"CARDIOLOGY",den:"DENTISTRY",der:"DERMATOLOGY",end:"ENDOCRINOLOGY_CHRONIC",onc:"ONCOLOGY",reh:"REHABILITATION"};
 const SPEC_STATE:Record<string,string>={REGISTERED:"NEW",ASSESSED:"PROGRESS",TREATMENT_FOLLOWUP:"PROGRESS",CLOSED:"DONE",CANCELLED:"REJECTED"};
+/** Connects the drawn page of a clinic to the specialty service, for one package. */
 function clinic(code:string,screen:string):Conn{
  return {
   why:b("The specialty service did not give the episodes of this clinic.","Le service des spécialités n'a pas fourni les épisodes de cette clinique."),
@@ -625,6 +628,7 @@ async function closeEpisode(row:Row,v:Record<string,string>,key:string,transfer:
 const STAT_WHY=b("The statistics service did not give these figures.","Le service de statistiques n'a pas fourni ces chiffres.");
 function periodOf(){const to=facilityToday();const d=new Date(to+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-30);return {from:d.toISOString().slice(0,10),to};}
 const noMore=b("The figures are read only; a figure is changed where it comes from.","Les chiffres sont en lecture seule ; un chiffre se corrige là où il naît.");
+/** Connects a drawn figures page to the statistics of its areas. */
 function statConn(areas:string[],kind:"ops"|"clinical"|"finance"):Conn{
  return {why:STAT_WHY,actWhy:noMore,
   list:async({signal})=>{

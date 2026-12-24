@@ -1,4 +1,6 @@
 "use client";
+/** Controls where a slip can hurt a patient or a record, such as entry of a hospital date and time. Times are read in the hospital's time zone, not the
+ * computer's, once the hospital profile is known. */
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useId,useMemo,useState,useSyncExternalStore,type ReactNode} from "react";
 import {ChevronLeft,ChevronRight,Clock,RefreshCw,Search,X} from "lucide-react";
@@ -24,6 +26,7 @@ function hospitalZone(): string {
  return facilityZone() ?? DEFAULT_FACILITY_TIMEZONE;
 }
 
+/** Minutes between UTC and the given zone at that moment, daylight saving included. Falls back to the computer's own offset for an unknown zone. */
 function getOffsetMinutesForZone(date: Date, timeZone: string): number {
  try {
   const parts = new Intl.DateTimeFormat("en-US", {

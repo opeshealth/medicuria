@@ -54,6 +54,10 @@ const t={
   diagnoses:"Diagnostics actifs de cette consultation",dxLoading:"Chargement des diagnostics.",dxNone:"Aucun diagnostic actif n’est enregistré pour cette consultation.",dxSignin:"Reconnectez-vous pour voir les diagnostics. Cela ne signifie pas qu’il n’y en a aucun.",dxDenied:"Votre rôle ne permet pas de voir les diagnostics. Cela ne signifie pas qu’il n’y en a aucun.",dxUnavailable:"Les diagnostics n’ont pas pu être chargés. Cela ne signifie pas qu’il n’y en a aucun.",dxCode:"Code",dxDisplay:"Diagnostic",dxCertainty:"Certitude",dxRole:"Rôle",
   done:"Enregistré.",confirmFor:"Patient",confirmFinal:"Cette action est définitive.",unsavedTitle:"Modifications non enregistrées",lang:"English"}
 };
+/**
+ * Writing, signing, correcting and co-signing of clinical notes for one visit. A note is read between two reads of the visit's revision, so an edit
+ * never rests on a mixed state; a save whose answer was lost is sent again as the same command.
+ */
 export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
  const {ask,dialog}=useConfirmDialog(lang);

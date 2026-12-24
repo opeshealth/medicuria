@@ -1,4 +1,6 @@
 "use client";
+/** Document archive page (clinical area, M31-S06): search a document, see its print history, the retention periods and what is due for review. Calls
+ * the document service through the operations proxy. */
 import {stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {ChevronLeft,ChevronRight} from "lucide-react";

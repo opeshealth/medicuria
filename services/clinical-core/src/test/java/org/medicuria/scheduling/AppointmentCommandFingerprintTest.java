@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.time.*;import java.util.*;
+/**
+ * The fingerprint of a command changes with its action, revision or patient, and does not contain the patient id. Plain
+ * program with a main method; needs no database.
+ */
 public class AppointmentCommandFingerprintTest {
  static int n=0;static void ok(boolean b){if(!b)throw new AssertionError();n++;}
  public static void main(String[] args){

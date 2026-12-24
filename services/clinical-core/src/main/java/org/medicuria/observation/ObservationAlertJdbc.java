@@ -13,7 +13,7 @@ import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M06 local alerts on PostgreSQL (V160 + R160, decision 22). record() runs on the connection that writes the measurement. After that the alert is a facility work item:
- *  - it stays open until somebody other than the recorder acknowledges it AND somebody documents an action; the two steps can come in either order;
+ *  - it stays open until somebody acknowledges it AND somebody documents an action; the two steps can come in either order. The recorder may not acknowledge it when the hospital asks for a second person (rule OBSERVATION_ALERT_SECOND_PERSON);
  *  - an alert with no responsible clinician belongs to the on-duty team from the start, and any open critical alert can be sent to that team again;
  *  - handoff ACCEPTED means M37 took the message. It says nothing about a person having read it.
  */
@@ -97,6 +97,7 @@ public final class ObservationAlertJdbc {
   if(!a.capabilities().contains(READ))need(a,"observation.read");
   return tx(c->SafetySql.one(c,"SELECT 1 FROM observation_policy_versions WHERE tenant_id=? AND facility_id=? AND policy_kind='CRITICAL' AND status='ACTIVE' LIMIT 1",r->1,a.tenantId(),a.facilityId()).isPresent());
  }
+ /** Marks an alert as seen. Refuses the recorder when the hospital asks for a second person, and an alert that was acknowledged before. */
  public Alert acknowledge(TrustedAccessContext a,UUID alert,UUID command,long expected,Instant now){
   return change(a,ACK,"observation.alert.acknowledge",alert,command,expected,(c,x)->{
    if(x.raisedBy().equals(a.actorId())&&WorkflowRules.on(c,a,WorkflowRule.OBSERVATION_ALERT_SECOND_PERSON))throw new Refused("acknowledger_is_recorder");
@@ -142,6 +143,7 @@ public final class ObservationAlertJdbc {
   event(c,a,command,x.alertId(),x.version()+1,"observation.alert.escalated",command,x.patient(),x.encounter(),x.observation(),null);
  }
  private interface Change { void apply(Connection c,Alert current) throws SQLException; }
+ /** Shared path of the three commands on an alert: row lock, replay, version check, change, audit. A refusal is audited too. */
  private Alert change(TrustedAccessContext a,String capability,String operation,UUID alert,UUID command,long expected,Change change){
   Objects.requireNonNull(command);
   need(a,capability);

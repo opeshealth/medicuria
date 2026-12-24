@@ -27,6 +27,7 @@ export function LifecycleButton({kind,refId,name,retired,lang,onDone}:{kind:Life
   {open&&<LifecycleDialog kind={kind} refId={refId} name={name} retired={retired} lang={lang} onClose={()=>setOpen(false)} onDone={onDone}/>}</>;
 }
 
+/** Retires an item, supplier or store with a reason, or brings it back. Open work on it is shown and must be confirmed. */
 function LifecycleDialog({kind,refId,name,retired,lang,onClose,onDone}:{kind:LifecycleKind;refId:string;name:string;retired:boolean;lang:Lang;onClose:()=>void;onDone?:()=>void}){
  const fr=lang==="fr";const [commandId]=useState(uuidV4);
  const [at,setAt]=useState<Position|null>(null);const [problem,setProblem]=useState("");

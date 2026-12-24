@@ -13,6 +13,7 @@ public final class LongitudinalJdbcProvisioning {
  public LongitudinalJdbcProvisioning(DataSource source,LongitudinalEnvelopeCrypto.KeyResolver keys){
   this.source=Objects.requireNonNull(source);this.keys=Objects.requireNonNull(keys);
  }
+ /** Creates the empty visit at revision 0 and its worklist row. Needs encounter.provision with fresh evidence. A visit that exists already is refused. */
  public void initialize(TrustedAccessContext identity,TrustedClinicalAccessEvidence evidence,Scope scope,Instant serverNow){
   if(scope==null||identity==null||evidence==null||serverNow==null||
     ClinicalAccessPolicy.authorize(identity,evidence,scope.tenant(),scope.facility(),scope.patient(),

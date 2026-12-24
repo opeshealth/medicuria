@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.time.*;import java.util.*;
+/**
+ * The steps an appointment may take, the reason some need, and the revision each must name. Plain program with a main
+ * method; needs no database.
+ */
 public class AppointmentAggregateTest {
  static int n=0;static void ok(boolean b){if(!b)throw new AssertionError();n++;}
  static void deny(Runnable r){try{r.run();throw new AssertionError();}catch(IllegalStateException|IllegalArgumentException e){n++;}}

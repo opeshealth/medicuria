@@ -50,6 +50,7 @@ export function proofBody(purpose:ProofPurpose,kind:Kind,f:{name:string;dob:stri
  }
 }
 const blank={name:"",dob:"",code:"",value:"",ref:"",relation:"",document:""};
+/** Records how a patient's identity was checked and issues the proof that booking and referral ask for. */
 export function IdentityProofIssue({id,lang,purpose,initialPatient,onProof}:{id:string;lang:Locale;purpose:ProofPurpose;initialPatient?:string;onProof:(proofId:string,patientRef:string)=>void}){
  const t=dict[lang];
  const [patient,setPatient]=useState(()=>initialPatient&&uuid.test(initialPatient)?initialPatient:""),[kind,setKind]=useState<Kind>("DEMOGRAPHICS"),[f,setF]=useState(blank),[busy,setBusy]=useState(false),[note,setNote]=useState("");

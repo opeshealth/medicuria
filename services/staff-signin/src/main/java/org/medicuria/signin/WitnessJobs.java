@@ -28,6 +28,7 @@ final class WitnessJobs {
     this.sources = List.copyOf(sources);
   }
 
+  /** Looks first in the identity database, then in the installation's own list of job accounts. */
   static WitnessJobs fromEnvironment(StaffAdminController identity, java.util.function.Supplier<UUID> cell) {
     Path personas = Path.of(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PERSONAS_FILE", "/run/medicuria/personas.txt"));
     List<Lines> sources = new ArrayList<>();
@@ -69,6 +70,7 @@ final class WitnessJobs {
     return false;
   }
 
+  /** True for a job on the hospital's witness list (a number at the end of its name does not count) or a job that holds one of the RIGHTS. */
   boolean eligible(String line) {
     String[] f = line.split("\\|", -1);
     return jobs.contains(f[0].replaceFirst("[0-9]+$", "")) || holds(line, RIGHTS);

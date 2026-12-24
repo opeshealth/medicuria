@@ -1,3 +1,8 @@
+/**
+ * The patient's own portal pages: they need the patient's session, reach only the patient's own routes and never a staff one, and ask
+ * before cancelling.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

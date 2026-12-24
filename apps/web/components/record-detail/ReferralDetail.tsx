@@ -23,6 +23,7 @@ const TEXT={
 const words=(v:unknown)=>{const text=s(v).replaceAll("_"," ").replaceAll(","," · ").toLowerCase();return text?text[0].toUpperCase()+text.slice(1):"";};
 const tone=(level:unknown)=>level==="EMERGENCY"||level==="CRITICAL"||level==="HIGH"?"urgent" as const:level==="URGENT"?"warning" as const:undefined;
 
+/** One referral with its history and escalations. Read only. */
 export function ReferralDetail({referralId}:{referralId:string}){
  const {lang,t:d}=useDetailText();
  const x=TEXT[lang];

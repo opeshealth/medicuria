@@ -70,6 +70,7 @@ public final class NurseDoctorReportRelay implements ClinicalOutboxDispatcher.Si
   return Map.of("commandId",event.toString(),"recipientRef",to.recipient()==null?"alert:doctor-on-duty":to.recipient().toString(),"title",title,
    "body","Open this message to read the nurse’s report. / Ouvrez ce message pour lire le signalement de l’infirmière.","severity",severity,"locale","en","raisedBy",to.reportedBy().toString());
  }
+ /** Handles one event. A dose event becomes a report; a report becomes one message at M37. Any failure leaves the event waiting for the next try. */
  @Override public void publish(Event e) throws Exception {
   var sender=new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of());
   String ref=gate.authorizationRef().orElse(null);

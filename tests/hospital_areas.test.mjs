@@ -1,3 +1,8 @@
+/**
+ * Hospital areas: kinds and labels, readable addresses, the checks before saving, which area is mine and who is on duty now. A malformed
+ * answer is a failed read, never an empty list.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

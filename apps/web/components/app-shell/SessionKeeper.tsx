@@ -1,4 +1,6 @@
 "use client";
+/** Keeps the sign-in alive while the person works and covers the page when it ends or when somebody else signs in in this browser. Mounted by the app
+ * shell and /locked. It asks the server for each renewal and grants nothing itself. */
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {LogIn,RotateCw} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -52,6 +54,7 @@ export function SessionKeeper({lang,person,tag,idleMs,locked,onTag}:{lang:"en"|"
    covered=on;document.documentElement.toggleAttribute("data-who-unknown",on);
    const page=document.getElementById("app-content");if(page)page.style.visibility=on?"hidden":"";
   };
+  /** Whether the person is working, in this tab or another of the same sign-in. Only a session in use is renewed, so an abandoned computer runs out. */
   const inUse=()=>{
    if(covered||at.current.locked)return true;
    let stored:string|null=null;try{stored=localStorage.getItem(LAST_USED_STORE);}catch{/* storage unavailable */}

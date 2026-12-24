@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.SQLException;import java.util.concurrent.atomic.AtomicInteger;
+/**
+ * Database conflicts are retried a limited number of times; other errors are not retried. Plain program with a main
+ * method; needs no database.
+ */
 public class AppointmentRetryExecutorTest{
  public static void main(String[] a)throws Exception {int n=0;AtomicInteger c=new AtomicInteger();
   String v=AppointmentRetryExecutor.execute(()->{if(c.incrementAndGet()<3)throw new SQLException("serialization","40001");return "ok";});

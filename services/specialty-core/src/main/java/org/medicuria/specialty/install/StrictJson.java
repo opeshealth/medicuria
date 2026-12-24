@@ -18,6 +18,7 @@ final class StrictJson {
  private void ws(){while(pos<input.length()&&" \t\r\n".indexOf(input.charAt(pos))>=0)pos++;}
  private boolean eat(char c){ws();if(pos<input.length()&&input.charAt(pos)==c){pos++;return true;}return false;}
  private void need(char c){if(!eat(c))throw bad();}
+ /** Reads one value. Depth and size are limited, a repeated key is refused, and decimals keep exactly the digits written. */
  private Object value(int depth){
   ws();if(depth>MAX_DEPTH||++nodes>MAX_NODES||pos>=input.length())throw bad();char c=input.charAt(pos);
   if(c=='{'){
@@ -33,6 +34,7 @@ final class StrictJson {
  }
  private void digits(){while(pos<input.length()&&input.charAt(pos)>='0'&&input.charAt(pos)<='9'){if(++pos>input.length())throw bad();}}
  private void literal(String s){if(!input.startsWith(s,pos))throw bad();pos+=s.length();}
+ /** Reads one text, with its escapes. A broken character pair or a control character is refused. */
  private String string(){
   if(input.charAt(pos++)!='"')throw bad();StringBuilder out=new StringBuilder();
   while(pos<input.length()){

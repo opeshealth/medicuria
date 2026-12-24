@@ -34,6 +34,10 @@ public class IsolationReportService {
   return p;
  }
 
+ /**
+  * Reads from the database itself whether every table is protected: row-level security on and forced, not owned by the runtime role, and no dangerous
+  * right given. It reports, it changes nothing.
+  */
  public Map<String,Object> report(Actor a){
   a.require(Perm.FLEET_READ);a.requirePlatformWide();
   return db.scoped(a,()->{

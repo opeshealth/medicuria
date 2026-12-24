@@ -47,6 +47,10 @@ public class PostureService {
   return Long.toString(Math.floorDiv(now.getEpochSecond(),windowSeconds)*windowSeconds);
  }
 
+ /**
+  * Compares the backups with the rules in force and opens an incident for each thing that is wrong. A condition is recorded once in each time window,
+  * and while its incident is open a new alarm joins it instead of opening another.
+  */
  public Reply evaluate(Actor a,UUID cmd,EvaluationRequest r){
   a.require(Perm.POSTURE_EVALUATE);ObservabilityService.req(r);
   if(r.severity()==null||!SEVERITIES.contains(r.severity())||r.windowSeconds()<60||r.windowSeconds()>31_536_000L)throw new Violation("invalid_evaluation");
@@ -79,6 +83,7 @@ public class PostureService {
    return new Reply(200,m("evaluatedAt",now.toString(),"overall",posture.get("overall"),"windowKey",window,"conditions",results,"posture",posture));
   });
  }
+ /** The sentence written in the incident for each condition. */
  static String impactOf(String c){
   return switch(c){
    case "NO_ACTIVE_POLICY"->"No approved backup/recovery policy is active for this cell, so backup posture cannot be assessed.";

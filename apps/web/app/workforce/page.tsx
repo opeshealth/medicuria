@@ -1,3 +1,4 @@
+/** /workforce: the home page after sign-in. It shows the home of the person's own job. */
 import {redirect} from "next/navigation";
 import {ModuleHome} from "../../components/app-shell/ModuleHome";
 import {ownHomePage} from "../../lib/app-shell/own-home";

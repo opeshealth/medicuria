@@ -1,3 +1,6 @@
+// Reads the state of the hospital's PostgreSQL for the manager: version, TLS, row security, role and replication.
+// Fixed read-only queries through psql and a connection the administrator set up. No password, SQL text or patient row passes here.
+
 package sedm
 
 import (
@@ -93,6 +96,7 @@ func (psqlDatabaseReader) Read(ctx context.Context, arguments []string) ([]byte,
 	return output.Bytes(), nil
 }
 
+// databaseArguments gives the only psql command line that is ever run: read only, fixed query, no password.
 func databaseArguments(service string) []string {
 	connection := "service=" + service + " sslmode=verify-full connect_timeout=5 application_name=medicuria-sedm-observer options='-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=1000'"
 	return []string{"-X", "-A", "-t", "-w", "--set=ON_ERROR_STOP=1", "--pset=pager=off", "--dbname", connection, "--command", databaseObservationSQL}
@@ -123,6 +127,7 @@ type databaseObservation struct {
 	ReplayLagSeconds            *float64 `json:"replayLagSeconds"`
 }
 
+// decodeDatabaseObservation accepts only a complete and consistent answer. A missing figure is an error, never zero.
 func decodeDatabaseObservation(data []byte) (databaseObservation, error) {
 	var observation databaseObservation
 	if len(data) > databaseOutputLimit {
@@ -171,6 +176,7 @@ func ObserveDatabase(ctx context.Context, service, kind string) (map[string]any,
 	return observeDatabase(ctx, service, kind, psqlDatabaseReader{})
 }
 
+// observeDatabase judges the answer. BLOCKED means that a protection is missing, NO_DATA that there are no tables yet.
 func observeDatabase(ctx context.Context, service, kind string, reader databaseReader) (map[string]any, error) {
 	if !databaseServiceName.MatchString(service) {
 		return nil, errors.New("database observation requires an approved local service name")

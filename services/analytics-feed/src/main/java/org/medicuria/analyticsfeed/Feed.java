@@ -37,6 +37,7 @@ public final class Feed {
  private record Target(UUID id,String credential,String error){}
  private record Held(UUID source,String secret,Instant renewAt){}
 
+ /** Reads the list of event sources: which table and columns of which service. */
  public static List<Source> loadSources(Path path){
   try{
    JsonNode root=JSON.readTree(Files.readString(path,StandardCharsets.UTF_8));
@@ -87,6 +88,7 @@ public final class Feed {
    p.setString(1,settings.get(0));p.setString(2,s.cell().toString());p.setString(3,settings.get(1));p.setString(4,s.facility().toString());p.executeQuery();
   }
  }
+ /** One pass over every hospital and source. A source that fails is counted and does not stop the others. */
  public Summary runOnce(){
   int sent=0,quarantined=0,failed=0;
   for(Scope scope:scopes){Map<String,Target> registry=registry(scope);for(Source s:sources){
@@ -204,6 +206,7 @@ public final class Feed {
    return new int[]{sent,(int)quarantined,error==null?0:1};
   }
  }
+ /** Saves how far a source was read, its last error and how many events were put aside. */
  private void record(Connection c,Scope scope,Source s,Cursor cursor,String error,long quarantined,Instant head)throws SQLException{
   String sql="UPDATE medicuria_analytics_feed.cursors SET source_head_at=COALESCE(?,source_head_at),watermark=?,scan_after_at=?,scan_after_id=?,scan_end_at=?,scan_end_id=?,last_error=?,"+
    "quarantined_total=quarantined_total+?,last_success_at=CASE WHEN ? THEN clock_timestamp() ELSE last_success_at END WHERE cell_id=? AND facility_id=? AND source_key=?";
@@ -222,6 +225,7 @@ public final class Feed {
  private static String fromScope(Source s){
   return " FROM "+s.table()+" t WHERE t."+s.scopeColumns().get(0)+"=? AND t."+s.scopeColumns().get(1)+"=?";
  }
+ /** The newest event of a source now. A scan ends there, so events that arrive meanwhile wait for the next one. */
  private Position upperBound(Connections db,Source s,Scope scope)throws SQLException{
   try(Connection c=db.open()){
    c.setAutoCommit(false);scope(c,s.scopeSettings(),scope);
@@ -234,6 +238,7 @@ public final class Feed {
    }
   }
  }
+ /** Reads the next events after the saved position, oldest first. A new scan starts a little before the last mark, so an event saved late is not missed. */
  private List<Event> read(Connections db,Source s,Scope scope,Cursor cursor,Tuning use)throws SQLException{
   try(Connection c=db.open()){
    c.setAutoCommit(false);scope(c,s.scopeSettings(),scope);
@@ -253,6 +258,10 @@ public final class Feed {
    return out;
   }
  }
+ /**
+  * Sends a group of events. The key is made from the events themselves, so a repeat is not counted twice. A refused credential is dropped and a new one
+  * is asked for in the next pass.
+  */
  private boolean send(Scope scope,Source s,Target target,List<Event> events,String[] error,long[] quarantined){
   List<Map<String,Object>> items=new ArrayList<>();StringBuilder digest=new StringBuilder(target.id().toString());
   for(Event e:events){
@@ -264,6 +273,7 @@ public final class Feed {
   if("FEED_CREDENTIAL_DENIED".equals(error[0]))credentials.remove(scope+"|"+s.key());   // the next pass asks for a new one
   return false;
  }
+ /** For each source, how far it was read, its last error and how many seconds it is behind. */
  public List<CursorStatus> status()throws SQLException{
   List<CursorStatus> out=new ArrayList<>();
   for(Scope scope:scopes)try(Connection c=feedDb.open()){

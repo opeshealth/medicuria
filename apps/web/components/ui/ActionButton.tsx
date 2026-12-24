@@ -14,6 +14,7 @@ type Lang="en"|"fr";
 export type Capabilities={phase:"loading"|"known"|"unknown";can:(permission:string|null|undefined)=>boolean|null};
 
 const cache=new Map<string,Promise<string[]|null>>();
+/** Asks a service which of these rights the person has. The answer is shared by all buttons for a minute. */
 function ask(service:CapabilityService,names:string[]):Promise<string[]|null>{
  const key=service+"|"+names.join(",");
  let hit=cache.get(key);
@@ -28,6 +29,7 @@ function ask(service:CapabilityService,names:string[]):Promise<string[]|null>{
  return hit;
 }
 
+/** The rights a page needs for its buttons. They only decide what is shown; the service checks again at every action. */
 export function useCapabilities(service:CapabilityService,permissions:readonly (string|null|undefined)[]):Capabilities{
  const names=useMemo(()=>[...new Set(permissions.filter((p):p is string=>!!p))].sort(),[permissions.join(",")]);// eslint-disable-line react-hooks/exhaustive-deps
  const [granted,setGranted]=useState<{key:string;value:string[]|null}|null>(null);

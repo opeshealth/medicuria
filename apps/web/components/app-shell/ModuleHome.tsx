@@ -1,4 +1,6 @@
 "use client";
+/** Home page after sign-in (/workforce "My work" and /platform). It chooses the drawn home of the person's job from the role the server confirmed, and
+ * loads only that home. It grants nothing: a home whose lists are refused shows the refusal. */
 import {useEffect} from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";

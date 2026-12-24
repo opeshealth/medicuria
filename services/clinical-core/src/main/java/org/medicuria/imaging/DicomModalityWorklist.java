@@ -71,6 +71,10 @@ public final class DicomModalityWorklist implements ImagingPorts.ModalityWorklis
   value.strip().codePoints().map(ch->Character.isISOControl(ch)||ch=='\\'||ch=='^'||ch=='='?' ':ch).limit(max).forEach(out::appendCodePoint);
   return out.toString().strip();
  }
+ /**
+  * The entry a scanner reads. Dates and times are in the hospital's own time zone. The patient number is the external one with its issuer when there is
+  * one, else the internal one.
+  */
  Map<String,Object> tags(WorklistEntry e){
   var at=e.scheduledAt().atZone(zone);
   Map<String,Object> step=new LinkedHashMap<>(),out=new LinkedHashMap<>();
@@ -107,6 +111,7 @@ public final class DicomModalityWorklist implements ImagingPorts.ModalityWorklis
   int status=send(actor,requestId,HttpRequest.newBuilder().DELETE());
   if(status!=200&&status!=404)throw new ImagingRefusal("worklist_unavailable");
  }
+ /** The token is read again at every call, so a replaced token works at once. The address of the server never goes to the log. */
  private int send(TrustedAccessContext actor,UUID id,HttpRequest.Builder request){
   if(actor==null||!tenant.equals(actor.tenantId()))throw new ImagingRefusal("worklist_adapter_not_configured");
   String bearer;

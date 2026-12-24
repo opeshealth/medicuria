@@ -157,7 +157,9 @@ test("when the server could not read the profile the browser reads it itself, on
 test("printing: Ctrl+P reads the branding once, before the paper is printed, and a second print does not ask again",async()=>{
  const p=await page({profile:served});
  try{
-  const press=()=>p.React.act(async()=>{p.w.dispatchEvent(new p.w.KeyboardEvent("keydown",{key:"p",ctrlKey:true,cancelable:true}));await tick(120);});
+  const press=()=>p.React.act(async()=>{p.w.dispatchEvent(new p.w.KeyboardEvent("keydown",{key:"p",ctrlKey:true,cancelable:true}));
+   // The print waits for two reads and two drawn frames: wait for the paper itself, not for a fixed time, then a moment for a paper too many.
+   const papers=p.printed.length;for(let i=0;i<500&&p.printed.length===papers;i++)await tick(20);await tick(60);});
   await press();
   assert.equal(p.printed.length,1);assert.equal(p.count("/print-branding"),1);
   assert.match(p.printed[0],/Synthetic footer/,"the footer is on the paper");assert.match(p.printed[0],/Synthetic Hospital/);

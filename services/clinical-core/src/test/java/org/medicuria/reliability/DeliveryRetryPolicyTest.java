@@ -1,4 +1,8 @@
 package org.medicuria.reliability;
+/**
+ * What follows a delivery attempt: done, retry after a delay, reconcile first when the outcome is unknown, or give up.
+ * Plain program with a main method; needs no database.
+ */
 public final class DeliveryRetryPolicyTest{
  static int n;static void yes(boolean b){if(!b)throw new AssertionError();n++;}
  public static void main(String[] args){

@@ -26,6 +26,7 @@ public final class TriageCommandHttpHandler implements HttpHandler {
   this.gateway=Objects.requireNonNull(gateway);this.clock=Objects.requireNonNull(clock);
  }
  public record Route(UUID patient,UUID caseId) {}
+ /** The patient and the case of the path, or null. Ids must be in their canonical lower-case form. */
  public static Route route(URI uri){
   if(uri==null||uri.getRawQuery()!=null||uri.getRawFragment()!=null)return null;
   String path=uri.getRawPath();
@@ -37,6 +38,7 @@ public final class TriageCommandHttpHandler implements HttpHandler {
    return new Route(patient,id);
   }catch(IllegalArgumentException ex){return null;}
  }
+ /** The status to refuse this request with, or 0. A caller may not name the scope, the person or the evidence in a header. */
  private static int envelope(HttpExchange x){
   if(!"POST".equals(x.getRequestMethod()))return 405;
   var h=x.getRequestHeaders();
@@ -57,6 +59,7 @@ public final class TriageCommandHttpHandler implements HttpHandler {
   UUID id=UUID.fromString(s);if(!id.toString().equals(s))throw new IllegalArgumentException("noncanonical UUID");return id;
  }
  private static String requireText(Object input){if(!(input instanceof String v))throw new IllegalArgumentException("invalid text field");return v;}
+ /** The command of the body. The person who acts comes from the bearer. */
  private static TriageAuthenticatedCommandGateway.Input input(Map<String,Object> data,UUID verifiedActor){
   if(!(data.get("action") instanceof String action))throw new IllegalArgumentException("missing action");
   String text=data.containsKey("text")?requireText(data.get("text")):null;
@@ -72,6 +75,7 @@ public final class TriageCommandHttpHandler implements HttpHandler {
   }
   return new TriageAuthenticatedCommandGateway.Input(action,text,reference,observation);
  }
+ /** One request: route, headers, bearer, body, evidence for the patient, then the command. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID requestId=UUID.randomUUID();
   try{

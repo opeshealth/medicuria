@@ -56,6 +56,10 @@ async function readBounded(request,max){
  try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));}catch{return null;}
 }
 
+/**
+ * Reads or writes the resuscitation record. Reading needs triage:read, writing triage:assess, the right origin and CSRF. The leader
+ * "self" is replaced by the signed-in person.
+ */
 export async function resuscitation(request,segments,options={}){
  const env=options.env??process.env;
  const route=resuscitationUpstream(request.method,segments,new URL(request.url).search.slice(1));

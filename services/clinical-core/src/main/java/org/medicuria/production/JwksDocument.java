@@ -11,6 +11,7 @@ final class JwksDocument {
 
  record RsaKey(String kid,String modulus,String exponent){}
 
+ /** The RSA signing keys of a key document. Keys of another type or use are skipped; a malformed document is refused as a whole. */
  static List<RsaKey> parse(byte[] raw){
   String text;
   try{text=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();}
@@ -30,6 +31,7 @@ final class JwksDocument {
  }
 
  private void ws(){while(i<s.length()&&" \t\r\n".indexOf(s.charAt(i))>=0)i++;}
+ /** One JSON value. Numbers stay text, because no number of this document is used. */
  private Object value(int depth){
   if(depth>4)throw new IllegalArgumentException("depth");
   ws();
@@ -68,6 +70,7 @@ final class JwksDocument {
  }
  private boolean peek(char c){if(i<s.length()&&s.charAt(i)==c){i++;return true;}return false;}
  private void expect(char c){if(!peek(c))throw new IllegalArgumentException("expected "+c);}
+ /** One JSON string, with every standard escape. */
  private String string(){
   i++;var b=new StringBuilder();
   while(true){

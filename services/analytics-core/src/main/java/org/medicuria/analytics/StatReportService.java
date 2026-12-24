@@ -77,6 +77,7 @@ public class StatReportService {
  public record Retirement(String reason){}
 
  private static Type typeOf(String key){return TYPES.stream().filter(t->t.key().equals(key)).findFirst().orElseThrow(()->new Violation("invalid_report_type"));}
+ /** Is this exactly one day, ISO week, month, quarter or year? */
  private static boolean fits(Freq f,LocalDate s,LocalDate e){
   return switch(f){
    case DAILY->s.equals(e);
@@ -90,6 +91,7 @@ public class StatReportService {
   if(s==null||e==null||e.isBefore(s)||e.toEpochDay()-s.toEpochDay()>365)return false;
   return t.frequencies().isEmpty()||t.frequencies().stream().anyMatch(f->fits(f,s,e));
  }
+ /** The statistical reports the hospital can make, with their frequency. */
  public List<Map<String,Object>> types(Actor a){
   a.require(Perm.STAT_READ);
   List<Map<String,Object>> out=new ArrayList<>();
@@ -107,6 +109,7 @@ public class StatReportService {
   return t;
  }
  private static long ver(Map<String,Object> x){return ((Number)x.get("version")).longValue();}
+ /** Sorts the keys, so that the same content always gives the same text and the same hash. */
  private static Object canon(Object o){
   if(o instanceof Map<?,?> map){TreeMap<String,Object> t=new TreeMap<>();for(var e:map.entrySet())t.put(String.valueOf(e.getKey()),canon(e.getValue()));return t;}
   if(o instanceof List<?> l){List<Object> out=new ArrayList<>(l.size());for(Object x:l)out.add(canon(x));return out;}
@@ -120,6 +123,7 @@ public class StatReportService {
   if(text.getBytes(StandardCharsets.UTF_8).length>MAX_CONTENT_BYTES)throw new Violation("content_too_large");
   return text;
  }
+ /** The moment the figures were read: now when nothing is given, and at most five minutes ahead because clocks differ. */
  private Instant cutoff(String s){
   Instant now=db.clock.instant();
   if(s==null||s.isBlank())return now;
@@ -136,6 +140,7 @@ public class StatReportService {
 
  /** The figures that differ between two snapshots of the shape {"rows":[{"indicator","breakdown","value"}]}, matched by indicator and breakdown. */
  private record Diff(String json,Integer total){}
+ /** The figures of a report under a key made of indicator and breakdown. Null when the content does not have the expected form. */
  private Map<String,Object[]> figures(Object content){
   if(!(content instanceof Map<?,?> c)||!(c.get("rows") instanceof List<?> rows))return null;
   Map<String,Object[]> out=new LinkedHashMap<>();
@@ -148,6 +153,7 @@ public class StatReportService {
   }
   return out;
  }
+ /** What changed between two versions of a report. The total counts every change, the list stops at MAX_CHANGES. */
  private Diff diff(Object before,Object after){
   Map<String,Object[]> b=figures(before),a=figures(after);
   if(b==null||a==null)return new Diff(null,null);
@@ -168,6 +174,7 @@ public class StatReportService {
   "prepared_by,ready_at,approved_by,approved_at,approval_note,submitted_by,submitted_at,submission_route,recipient,receipt_ref,acknowledged_at,reopen_reason,created_by,created_at,version";
  /** The row without its figures: what lists and command replies carry. */
  private Map<String,Object> summary(UUID id){return db.one("SELECT "+COLS+" FROM "+T+"stat_reports WHERE id=?",id);}
+ /** Locks a report and refuses a version that has moved on since the screen was opened. */
  private Map<String,Object> locked(UUID id,Long expectedVersion){
   if(expectedVersion==null)throw new Violation("malformed_request");
   List<Map<String,Object>> rows=db.rows("SELECT "+COLS+" FROM "+T+"stat_reports WHERE id=? FOR UPDATE",id);
@@ -180,6 +187,7 @@ public class StatReportService {
   return m("reportType",x.get("reportType"),"periodStart",x.get("periodStart"),"periodEnd",x.get("periodEnd"),"revisionNo",x.get("revisionNo"),"sha256",sha);
  }
 
+ /** Starts a report draft for a period. An official form is accepted only in the version that is in force for that period. */
  public Reply create(Actor a,UUID cmd,CreateRequest r){
   a.require(Perm.STAT_PREPARE);
   return db.command(a,cmd,"STAT_REPORT_CREATE",r,()->{
@@ -227,6 +235,7 @@ public class StatReportService {
    return new Reply(200,summary(id));
   });
  }
+ /** Marks a draft as ready to be signed. */
  public Reply ready(Actor a,UUID cmd,UUID id,ReadyRequest r){
   a.require(Perm.STAT_PREPARE);
   return db.command(a,cmd,"STAT_REPORT_READY|"+id,r,()->{
@@ -282,6 +291,7 @@ public class StatReportService {
    return new Reply(200,summary(id));
   });
  }
+ /** Records that the authority confirmed receipt of a submitted report. */
  public Reply acknowledge(Actor a,UUID cmd,UUID id,Acknowledgement r){
   a.require(Perm.STAT_SUBMIT);
   return db.command(a,cmd,"STAT_REPORT_ACKNOWLEDGE|"+id,r,()->{
@@ -323,6 +333,7 @@ public class StatReportService {
    return new Reply(201,created);
   });
  }
+ /** The statistical reports, by type, state and period. */
  public Map<String,Object> list(Actor a,String type,String status,LocalDate from,LocalDate to,int page,int size){
   a.require(Perm.STAT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -432,6 +443,7 @@ public class StatReportService {
   if(o instanceof String s&&s.strip().matches("\\d{1,15}(\\.\\d{1,6})?"))return new BigDecimal(s.strip());
   return null;
  }
+ /** Enters a figure counted by hand in a paper register. A partial count needs a note. It is only a proposal until another person reviews it. */
  public Reply enterManual(Actor a,UUID cmd,ManualEntryRequest r){
   a.require(Perm.STAT_MANUAL_ENTRY);
   return db.command(a,cmd,"STAT_MANUAL_ENTER",r,()->{
@@ -448,6 +460,7 @@ public class StatReportService {
    return new Reply(201,manual(id));
   });
  }
+ /** Another person accepts or refuses a figure counted by hand. A refusal needs a note. */
  public Reply reviewManual(Actor a,UUID cmd,UUID id,Review r){
   a.require(Perm.STAT_MANUAL_REVIEW);
   return db.command(a,cmd,"STAT_MANUAL_REVIEW|"+id,r,()->{
@@ -464,6 +477,7 @@ public class StatReportService {
    return new Reply(200,manual(id));
   });
  }
+ /** The figures entered by hand, by area, period and state. */
  public Map<String,Object> listManual(Actor a,String area,LocalDate from,LocalDate to,String status){
   a.require(Perm.STAT_READ);
   String ar=nb(area),s=nb(status);
@@ -502,6 +516,7 @@ public class StatReportService {
    return new Reply(201,correction(id));
   });
  }
+ /** Closes a request to correct data, as resolved or withdrawn, and says how. */
  public Reply resolveCorrection(Actor a,UUID cmd,UUID id,Resolution r){
   a.require(Perm.STAT_CORRECTION);
   return db.command(a,cmd,"STAT_CORRECTION_RESOLVE|"+id,r,()->{
@@ -535,6 +550,7 @@ public class StatReportService {
    return new Reply(200,correction(id));
   });
  }
+ /** The requests to correct a figure at its source. */
  public Map<String,Object> listCorrections(Actor a,String status,String area){
   a.require(Perm.STAT_READ);
   String ar=nb(area),s=nb(status);
@@ -672,6 +688,7 @@ public class StatReportService {
    type,Date.valueOf(month.withDayOfMonth(1)));
   return r.isEmpty()?null:r.getFirst();
  }
+ /** A form with its state, worked out from its activations and the present month in the hospital's time zone. */
  private Map<String,Object> template(UUID id,boolean withLayout){
   Map<String,Object> x=db.one("SELECT "+TEMPLATE+(withLayout?",layout":"")+" FROM "+T+"stat_templates WHERE id=?",id);
   Object layout=x.remove("layout");
@@ -687,6 +704,7 @@ public class StatReportService {
   if(withLayout)x.put("layout",layout);
   return x;
  }
+ /** Reads "yyyy-MM" or a day, and gives the first day of that month. */
  private static LocalDate monthOf(String p,String code){
   String s=nb(p);
   if(s!=null)try{
@@ -700,6 +718,7 @@ public class StatReportService {
   if(t==null)throw new Violation("invalid_report_type");
   return typeOf(t).key();
  }
+ /** The report templates of one report type. */
  public Map<String,Object> listTemplates(Actor a,String reportType){
   a.require(Perm.STAT_READ);
   String type=requiredType(reportType);
@@ -890,6 +909,7 @@ public class StatReportService {
   return new Payload(m("reportId",x.get("id").toString(),"reportType",type,"revisionNo",x.get("revisionNo"),"status",status,"contentSha256",x.get("contentSha256"),
    "templateId",templateId.toString(),"templateRevision",tpl.get("revision"),"dataValueSet",set,"payloadSha256",sha,"sent",values.size(),"unmapped",unmapped,"omitted",omitted),sha,values.size());
  }
+ /** The report as it would be sent to DHIS2. Nothing is sent here. */
  public Map<String,Object> dhis2(Actor a,UUID id){
   a.require(Perm.STAT_READ);
   return db.scoped(a,()->payload(db.one("SELECT "+COLS+",content FROM "+T+"stat_reports WHERE id=?",id)).view());
@@ -897,6 +917,7 @@ public class StatReportService {
 
  // ---------------------------------------------------------------- transmissions: append-only events about one payload
  private static final String TRANSMISSION="id,report_id,attempt_id,seq,revision_no,payload_sha256,channel,status,data_values,response_summary,imported,updated,ignored,deleted,actor_id,occurred_at";
+ /** One attempt to send, put together from its events: who began it and how it stands now. */
  private static Map<String,Object> transmissionOf(List<Map<String,Object>> events){
   Map<String,Object> first=events.getFirst(),last=events.getLast();
   List<Map<String,Object>> list=new ArrayList<>();
@@ -958,6 +979,7 @@ public class StatReportService {
    return new Reply(200,transmissionOf(events(id,tid)));
   });
  }
+ /** The attempts to send a report, newest first. */
  public Map<String,Object> listTransmissions(Actor a,UUID id){
   a.require(Perm.STAT_READ);
   return db.scoped(a,()->{

@@ -1,4 +1,6 @@
 "use client";
+/** Small display parts of the statistics screens: one figure with its state, the bar chart and the "data up to" line. Presentation only. A hidden or
+ * missing figure is written in words and never drawn as zero. */
 import {Badge,fmtTime,styles,toneFor,useAn} from "./ui";
 import {enumLabel} from "../../lib/analytics/i18n";
 import {showValue} from "../../lib/analytics/client";

@@ -29,6 +29,10 @@ public class RoutingService {
   List<Long> v=db.jdbc.queryForList("SELECT directory_version FROM medicuria_fleet.directory_state WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility());
   return v.isEmpty()?0:v.getFirst();
  }
+ /**
+  * Creates the address of a hospital and points it at an active installation. Needs the route right. The directory version goes up, so older routing
+  * decisions stop being accepted.
+  */
  public Reply createRoute(Actor a,UUID cmd,RouteRequest r){
   a.require(Perm.ROUTE_MANAGE);FleetService.req(r);
   if(r.routeKey()==null||!r.routeKey().matches("[a-z0-9][a-z0-9.-]{2,119}")||r.cellId()==null)throw new Violation("invalid_route");

@@ -1,11 +1,15 @@
 package org.medicuria.registration;
 import java.util.*;
-/** P05-B0044. Independent bounded V2 event verifier, not a durable authority. */
+/**
+ * P05-B0044. Independent bounded V2 event verifier, not a durable authority.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class ReviewScopedHistoryV2 {
  public record Event(UUID tenant,UUID facility,UUID review,UUID command,long version,
     ReviewEventTransition.Kind kind,String binding,String previous,String digest){}
  public record Verified(ReviewEventTransition.Snapshot state,String head){}
  private ReviewScopedHistoryV2(){}
+ /** Recomputes the chain from the first event on. Empty when a single row does not fit. */
  public static Optional<Verified> verify(List<Event> rows,UUID tenant,UUID facility,UUID review){
   if(rows==null||rows.isEmpty()||rows.size()>2||tenant==null||facility==null||review==null)return Optional.empty();
   var state=new ReviewEventTransition.Snapshot(ReviewEventTransition.State.NONE,0);

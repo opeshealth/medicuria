@@ -23,6 +23,10 @@ const any=(q:Record<string,number>)=>Object.values(q).some(x=>x>0);
 export const genericOf=(name:string)=>name.replace(/ \d.*$/,"");
 const strengthIn=(name:string)=>/ (\d.*)$/.exec(name)?.[1]??"";
 
+/**
+ * Joins the medicine list, its batches, references and prices into one row per medicine. Amounts stay apart by unit and are never
+ * converted. A batch is expired on its expiry day.
+ */
 export function medicineRows({entries,batches,references,prices,today,expiresSoon,nameOf,rules=null}:{entries:Entry[];batches:Row[];/** The approved reference of a medicine: strength, class, reorder level. */references:Row[];
  prices:Map<string,Amount>|null;/** YYYY-MM-DD at the hospital. */today:string;/** The pharmacy's rule for a day that is near. */expiresSoon:(day:string)=>boolean;/** The words for a batch whose medicine is not on the list. */nameOf:(code:string)=>string;/** The PRODUCT_CONTROL rules; null when they are not read. */rules?:Row[]|null}):MedicineRow[]{
  const times=new Map<string,number>();for(const e of entries)if(e.code)times.set(up(e.code),(times.get(up(e.code))??0)+1);

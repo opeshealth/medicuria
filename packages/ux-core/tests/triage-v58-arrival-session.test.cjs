@@ -1,3 +1,7 @@
+/**
+ * Recording an arrival at triage: it counts only after the case was read back, and a retry makes no second case.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');const assert=require('node:assert/strict');const {TriageArrivalSession}=require('../dist');
 const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const scope={tenantId:U(1),facilityId:U(2),actorId:U(3),shiftId:U(4),epoch:'synthetic-trusted-1'};

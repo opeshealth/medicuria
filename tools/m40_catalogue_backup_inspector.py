@@ -49,6 +49,7 @@ def safe_api_url(base: str, backup_id: str) -> str:
     return urllib.parse.urlunsplit((url.scheme, url.netloc, url.path.rstrip("/") + "/backups/" + uid, "", ""))
 
 
+# Reads one backup record from the catalogue: https only, no redirects, limited size. Errors name no address and no secret.
 def get_backup(url: str, token: str) -> dict[str, Any]:
     if not token or "\n" in token or "\r" in token or len(token) > 8192:
         raise ValueError("invalid_access_token")

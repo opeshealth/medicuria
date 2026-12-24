@@ -1,3 +1,5 @@
+# The numbering of migrations: a number used twice or a gap fails, unless the gap is declared.
+# Needs no database, browser or running service.
 import importlib.util, shutil, tempfile, unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]

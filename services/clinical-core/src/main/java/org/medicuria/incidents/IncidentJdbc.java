@@ -191,6 +191,7 @@ public final class IncidentJdbc {
   +"(SELECT e.note FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1),"
   +"(SELECT e.recorded_at FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1),"
   +"(SELECT e.recorded_by FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1)";
+ /** One report as the caller may see it. The id of a reporter who asked to stay hidden never leaves; the closing note needs incident:read_unit. */
  private static Map<String,Object> row(ResultSet r,TrustedAccessContext a) throws SQLException {
   boolean hidden=r.getBoolean(14);
   java.util.UUID reporter=r.getObject(13,java.util.UUID.class);

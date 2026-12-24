@@ -1,3 +1,7 @@
+/**
+ * Keeps an unfinished form in this browser tab, so that a reload or a page change does not lose what was typed.
+ * Drafts belong to one person: they are kept under that person's key and removed when somebody else signs in on the same computer.
+ */
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {samePersonReset} from "./forget-on-new-person";

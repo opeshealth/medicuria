@@ -30,6 +30,7 @@ public final class NursingTaskReminders {
   if(!a.capabilities().contains(READ)&&!a.capabilities().contains(CHANGE)&&!a.capabilities().contains(SWEEP))throw new Refused("permission_denied");
   return NursingDb.tx(connections::open,c->view(c,a));
  }
+ /** The setting in force, or the installation default with version 0. */
  static Map<String,Object> view(Connection c,TrustedAccessContext a)throws SQLException{
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("leadMinutes",DEFAULT_LEAD_MINUTES);m.put("defaultLeadMinutes",DEFAULT_LEAD_MINUTES);m.put("min",MIN_LEAD);m.put("max",MAX_LEAD);

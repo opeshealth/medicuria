@@ -56,6 +56,9 @@ function useCaseHistory(id:string,item:Item|null){
  return rows;
 }
 
+/**
+ * One drawn register: list, record and steps. A step that no service can carry out is shown with the reason and cannot be pressed as if it worked.
+ */
 export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;role:RoleId;known:boolean;recordKey?:string|null;detailedHref?:string|null}){
  const lang=useLang(),w=W[lang],s=localiseDeep(SPEC.screens[id],useCurrencyCode());
  const allowed=!known||canOpen(role,id);

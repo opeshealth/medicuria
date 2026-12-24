@@ -64,6 +64,7 @@ function StockDialog({open,title,onClose,lang,children}:{open:boolean;title:stri
 /** Drawn Scan page: head button "Enter a barcode" opens a pop-up; one typed/scanned code is matched against SKU or lot (M22 office barcode read).
  * S354 (round 3): the always-open box became the drawn pop-up, and the sample codes a table Item, Barcode, Open (the item's code is its barcode). */
 type ScanRow=Record<string,unknown>;
+/** Finds an item or batch by its bar code. */
 export function StockScan(){
  const lang=useLang();const fr=lang==="fr";
  const [code,setCode]=useState("");const [rows,setRows]=useState<ScanRow[]|null>(null);const [failed,setFailed]=useState(false);const [busy,setBusy]=useState(false);
@@ -154,6 +155,7 @@ const HOME={
 };
 const KPI_ICONS:Record<HomeRole,Icon[]>={manager:[],auditor:[],requester:[],storekeeper:[ShoppingBasket,FileOutput,Truck,Box,CalendarClock],procurement:[ShoppingCart,ReceiptText,ReceiptText,PiggyBank]};
 
+/** Home of each stock and purchasing job. Amounts in different currencies are never added together. */
 export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"|"M22";profile?:string|null}){
  const lang=useLang();const w=HOME[lang];const role:HomeRole=area==="M21"?"procurement":profile==="R29M"?"manager":profile==="R29A"?"auditor":profile==="R29D"?"requester":"storekeeper";const seal=useHomeSeal();
  const staff=useStaffNames();

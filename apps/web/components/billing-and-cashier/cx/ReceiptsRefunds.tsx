@@ -178,6 +178,7 @@ function WaitingPanel({p,name,done}:{p:R;name:string;done:(m:string)=>void}){
  </>;
 }
 
+/** One receipt with the bill it paid and its journal entry in the ledger. */
 function ReceiptPanel({p,name,refund,state,open,setOpen,done}:{p:R;name:string;refund?:R;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const tenders=useTenders();
  const rec=useGet<R>("payments/"+str(p.paymentId)+"/receipt");const r=rec.data??{};const dir=useStaffDirectory();

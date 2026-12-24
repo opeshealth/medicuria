@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Changes that staff asked for in their own profile, for human resources to decide, through the staff service. Nobody decides about their own
+ * request.
+ */
 import {Check,X} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {Panel,StateMessage} from "../dashboards/kit";
@@ -55,6 +59,7 @@ export function ProfileReviews({lang}:{lang:Lang}){
  </Panel>;
 }
 
+/** Approve or refuse one request with a note. A person's own request is shown without the buttons, because nobody decides for themselves. */
 function Decision({lang,path,version,own,cannotApprove,onDone,children}:{lang:Lang;path:string;version:number;own:boolean;cannotApprove?:boolean;onDone:()=>void;children:React.ReactNode}){
  const t=copy[lang];
  const [note,setNote]=useState("");

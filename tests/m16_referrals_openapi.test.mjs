@@ -1,3 +1,7 @@
+/**
+ * The referral API contract: versioned, each operation named once, and changes of state answer 200.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

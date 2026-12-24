@@ -1,4 +1,6 @@
 "use client";
+/** Preview of a saved template on desktop, phone and paper, with its approval (M31-S03). It shows the stored definition, so what is approved is what
+ * will be used. */
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {Check,Monitor,Printer,Smartphone,X} from "lucide-react";
@@ -49,6 +51,7 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
  const show=(m:PreviewMode)=>{setMode(m);setSeen(old=>new Set([...old,m]));};
  const action=selected?nextAction(selected.status):null;
  const ready=action==="APPROVE"?canApprove(stored,seen):!!action;
+ /** Sends the approval step for the version shown; `callOnce` keeps the command id for a retry. */
  const decide=async()=>{
   if(!selected||!action)return;
   setBusy(true);setNotice("");

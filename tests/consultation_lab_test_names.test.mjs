@@ -1,3 +1,8 @@
+/**
+ * Laboratory test names on the consultation page come from the order or the active test list. Otherwise the code is shown; nothing is
+ * guessed.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {testNameMap,orderTests,testLabel} from "../apps/web/lib/consultation/lab-test-names.mjs";

@@ -1,3 +1,5 @@
+// Worklists of the clinician: notes to sign, notes signed today, consultations.
+// Types only: the code and the reasons are in staff-worklists.mjs; a change there is made here too.
 export function pageQuery(url:string):string|null;
 export function validSignaturePage(body:unknown):boolean;
 export function readNoteSignatureWorklist(request:Request,options?:Record<string,unknown>):Promise<Response>;

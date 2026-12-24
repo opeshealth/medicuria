@@ -35,6 +35,7 @@ public class Coverage {
  public record ApplicationStep(Long expectedVersion,String reason){}
  public record ApplicationDecision(Long expectedVersion,Boolean approve,String authorityRef,String reason){}
  public record OwnerRecord(Long expectedVersion,String ownerRecordRef,String reason){}
+ /** Applications for enrolment, subsidy, contribution or grievance, with their history and the authority's answer. */
  public Map<String,Object> applications(Actor a,String kind,UUID patient,String status){
   a.require(Perm.COVERAGE_READ);
   if(kind!=null)oneOf(kind,"kind","ENROLMENT","SUBSIDY","CONTRIBUTION","GRIEVANCE");
@@ -113,6 +114,7 @@ public class Coverage {
    return new Reply(200,db.one("SELECT * FROM "+S+"applications WHERE id=?",id));
   });
  }
+ /** Withdraws an application that is not decided yet, with a reason. */
  public Reply withdraw(Actor a,UUID cmd,UUID id,ApplicationStep q){
   a.require(Perm.COVERAGE_COMMAND);String why=reason(q.reason());
   return db.command(a,cmd,"APPLICATION_WITHDRAW|"+id,q,()->{
@@ -154,6 +156,7 @@ public class Coverage {
  public record RemittanceRequest(String payerRef,String remittanceRef,LocalDate valueDate,String currency,List<RemittanceLine> lines,String reason){}
  public record LineProposal(Long expectedVersion,String resolution,String ownerRecordRef,String reason){}
  public record LineDecision(Long expectedVersion,Boolean approve,String reason){}
+ /** Payments of the payers with their lines. "differences" counts the lines that still need work. */
  public Map<String,Object> remittances(Actor a,String status){
   a.require(Perm.FINANCE_READ);
   if(status!=null)oneOf(status,"status","MATCHED","DIFFERENCE","PROPOSED","RESOLVED");
@@ -209,6 +212,7 @@ public class Coverage {
  private void lineUnlocked(Actor a,Map<String,Object> line){
   LocalDate d=db.jdbc.queryForObject("SELECT value_date FROM "+S+"remittances WHERE id=?",LocalDate.class,line.get("remittanceId"));unlocked(a,d,d);
  }
+ /** Another person accepts or returns the proposed solution of a payment difference. Refused in a closed month. */
  public Reply decideLine(Actor a,UUID cmd,UUID id,LineDecision q){
   a.require(Perm.FINANCE_APPROVE);boolean yes=need(q.approve(),"approve");String why=reason(q.reason());
   return db.command(a,cmd,"REMITTANCE_LINE_DECISION|"+id,q,()->{
@@ -228,6 +232,7 @@ public class Coverage {
  public record SnapshotRequest(UUID costCentreId,LocalDate periodStart,LocalDate periodEnd,String currency,Long directMinor,Long allocatedMinor,String allocationBasis,
   String financeApprovalRef,List<String> sourceRefs,String reason){}
  public record SnapshotDecision(Long expectedVersion,Boolean approve,String reason){}
+ /** The cost centres with their last 24 cost snapshots. */
  public Map<String,Object> costCentres(Actor a){
   a.require(Perm.FINANCE_READ);
   return db.scoped(a,()->{
@@ -236,6 +241,7 @@ public class Coverage {
    return m("items",l);
   });
  }
+ /** Adds a cost centre, with its audit record. Needs the finance command right and a reason. A code already in use is refused. */
  public Reply addCostCentre(Actor a,UUID cmd,CostCentreRequest q){
   a.require(Perm.FINANCE_COMMAND);
   code(q.code(),"code");text(q.labelEn(),"labelEn",2,160);text(q.labelFr(),"labelFr",2,160);String why=reason(q.reason());
@@ -271,6 +277,7 @@ public class Coverage {
    return new Reply(201,db.one("SELECT * FROM "+S+"cost_snapshots WHERE id=?",id));
   });
  }
+ /** Another person approves or refuses the costs of a period. Approval replaces the earlier revision. Refused in a closed month. */
  public Reply decideSnapshot(Actor a,UUID cmd,UUID id,SnapshotDecision q){
   a.require(Perm.FINANCE_APPROVE);boolean yes=need(q.approve(),"approve");String why=reason(q.reason());
   return db.command(a,cmd,"COST_SNAPSHOT_DECISION|"+id,q,()->{
@@ -353,6 +360,7 @@ public class Coverage {
    return new Reply(201,db.one("SELECT * FROM "+S+"financial_closes WHERE id=?",id));
   });
  }
+ /** Another person closes the month or refuses. Refused while the month has open items. */
  public Reply decideClose(Actor a,UUID cmd,UUID id,CloseDecision q){
   a.require(Perm.FINANCE_APPROVE);boolean yes=need(q.approve(),"approve");String why=reason(q.reason());
   return db.command(a,cmd,"FINANCIAL_CLOSE_DECISION|"+id,q,()->{

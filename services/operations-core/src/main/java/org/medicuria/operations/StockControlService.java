@@ -77,6 +77,7 @@ public final class StockControlService {
   org.medicuria.operations.domain.StockClassGuard.checkStored((String)rows.getFirst().get("med"),(String)rows.getFirst().get("cls"));
   return rows.getFirst();
  }
+ /** Audit row and outbox event of one stores action on a stock item, in the caller's transaction. */
  private void audit(OperationWorkflow.Actor actor,UUID item,String action,UUID command,String digestSource){
   var it=jdbc.queryForMap("SELECT status,version FROM medicuria_operations.items WHERE id=?",item);
   UUID id=UUID.randomUUID();
@@ -128,6 +129,10 @@ public final class StockControlService {
 
  // ---------------------------------------------------------------- reorder levels and reports
  public record ReorderRequest(long reorderPoint,long reorderQuantity,Long maxLevel,Long expectedVersion){}
+ /**
+  * Sets when an item is reordered and how much. Needs m22:reorder. expectedVersion 0 creates the level; any other value must be the present
+  * version.
+  */
  public Map<String,Object> setReorderLevel(OperationWorkflow.Actor actor,UUID itemId,ReorderRequest req){
   actor.require("m22:reorder");
   if(req==null||req.reorderPoint()<0||req.reorderPoint()>1_000_000_000||req.reorderQuantity()<1||
@@ -155,6 +160,7 @@ public final class StockControlService {
  }
  /** Usable stock excludes expired lots, reserved quantity and quarantined returns; items at or below the reorder point sort first. */
  public List<Map<String,Object>> reorderReport(OperationWorkflow.Actor actor,int limit) { return reorderReport(actor, ListPage.first(limit)); }
+ /** Every item with a reorder level, the ones to reorder first. Needs m22:read. Expired, reserved and held stock does not count as usable. */
  public List<Map<String,Object>> reorderReport(OperationWorkflow.Actor actor,ListPage page){
   actor.require("m22:read");
   return store.scoped(actor,()->jdbc.queryForList(
@@ -175,6 +181,7 @@ public final class StockControlService {
  }
  /** Non-medication expiry handling: lots already expired (still holding stock) and lots expiring within N days. */
  public List<Map<String,Object>> expiryReport(OperationWorkflow.Actor actor,int withinDays,int limit) { return expiryReport(actor, withinDays, ListPage.first(limit)); }
+ /** Batches in stock that are expired or expire within the given days, by the hospital's date. Needs m22:read. */
  public List<Map<String,Object>> expiryReport(OperationWorkflow.Actor actor,int withinDays,ListPage page){
   actor.require("m22:read");
   if(withinDays<0||withinDays>3650)throw new WorkflowViolation("invalid_range");
@@ -209,6 +216,7 @@ public final class StockControlService {
   if(n==null||n.strip().length()<5||n.length()>500)throw new WorkflowViolation("adjustment_narrative_required");
   return n.strip();
  }
+ /** The adjustment this command already recorded, or null. The same command with other details is refused. */
  private Map<String,Object> replayOrNull(OperationWorkflow.Actor actor,UUID command,UUID item,String lot,String bin,
    String direction,long qty,String reason,UUID count){
   var prev=jdbc.queryForList("SELECT adjustment_id,item_id,lot_code,bin_code,direction,quantity,reason_code,count_id "+
@@ -269,6 +277,7 @@ public final class StockControlService {
    if(!"REVIEWED".equals(c.get("state")))throw new WorkflowViolation("count_review_required");
    if(variance==0)throw new WorkflowViolation("no_variance_to_adjust");
    var bal=balanceRow(itemId,lot,bin,true);
+   // Stock moved after the count, so the difference found is no longer true: the shelf must be counted again.
    if(num(bal.get("version"))!=num(c.get("stock_version")))throw new WorkflowViolation("stock_changed_since_count");
    if(jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_adjustments WHERE count_id=?",Long.class,countId)>0)
     throw new WorkflowViolation("count_already_adjusted");
@@ -294,6 +303,7 @@ public final class StockControlService {
    if(actor.actor().equals(a.get("requested_by")))throw new WorkflowViolation("maker_checker_denied");
    UUID itemId=(UUID)a.get("item_id");
    if(a.get("count_id")!=null){
+    // The person who counted may not approve the correction of their own count either.
     UUID counter=jdbc.queryForObject("SELECT requested_by FROM medicuria_operations.stock_counts WHERE count_id=?",
      UUID.class,a.get("count_id"));
     if(actor.actor().equals(counter))throw new WorkflowViolation("maker_checker_denied");
@@ -302,6 +312,7 @@ public final class StockControlService {
     String lot=(String)a.get("lot_code"),bin=(String)a.get("bin_code");
     long qty=num(a.get("quantity"));boolean up="INCREASE".equals(a.get("direction"));
     var bal=balanceRow(itemId,lot,bin,true);
+    // Stock moved after the request, so the quantity asked for may be wrong now: a new request is needed.
     if(num(bal.get("version"))!=num(a.get("stock_version")))throw new WorkflowViolation("stock_changed_since_adjustment_request");
     long on=num(bal.get("on_hand")),res=num(bal.get("reserved"));
     long next;
@@ -326,6 +337,7 @@ public final class StockControlService {
   });
  }
  public List<Map<String,Object>> adjustments(OperationWorkflow.Actor actor,String state,int limit) { return adjustments(actor, state, ListPage.first(limit)); }
+ /** Stock adjustments, newest first, optionally of one state. Needs m22:read. */
  public List<Map<String,Object>> adjustments(OperationWorkflow.Actor actor,String state,ListPage page){
   actor.require("m22:read");
   if(state!=null&&!Set.of("PENDING","APPROVED","REJECTED").contains(state))throw new WorkflowViolation("invalid_state");
@@ -372,6 +384,7 @@ public final class StockControlService {
     "WHERE actor_id=? AND command_id=?",actor.actor(),req.commandId());
    if(!prev.isEmpty()){
     String stored=String.valueOf(prev.getFirst().get("request_hash")).strip();
+    // Transfers stored without the two-step field carry this shorter digest; a retry of one of them must still be recognised.
     String legacyHash=sha("transfer|"+itemId+"|"+lot+"|"+from+"|"+to+"|"+req.quantity()+"|"+ref);
     if(!hash.equals(stored)&&!legacyHash.equals(stored))throw new WorkflowViolation("idempotency_collision");
     return transferView((UUID)prev.getFirst().get("transfer_id"));
@@ -454,6 +467,7 @@ public final class StockControlService {
    return transferView(transferId);
   });
  }
+ /** One transfer with the present balances of the bin it left and the bin it goes to. */
  private Map<String,Object> transferView(UUID id){
   var t=jdbc.queryForMap("SELECT transfer_id::text AS \"transferId\",item_id::text AS \"itemId\",lot_code AS lot,"
    +"from_bin AS \"fromBin\",to_bin AS \"toBin\",quantity,reference_code AS \"referenceCode\",transferred_at::text AS \"transferredAt\","
@@ -559,6 +573,7 @@ public final class StockControlService {
     actor.actor(),req.commandId());
    if(!prev.isEmpty()){
     String stored=String.valueOf(prev.getFirst().get("request_hash")).strip();
+    // Records stored without the voucher fields carry this shorter digest; a retry of one of them must still be recognised.
     String legacyHash=sha("custody|"+movementId+"|"+unit+"|"+cond+"|"+note);
     if(!hash.equals(stored)&&!legacyHash.equals(stored))throw new WorkflowViolation("idempotency_collision");
     return custodyView((UUID)prev.getFirst().get("movement_id"));
@@ -575,6 +590,7 @@ public final class StockControlService {
    return custodyView(movementId);
   });
  }
+ /** The custody record of an issue or return. Returned goods that are not serviceable show REVIEW_REQUIRED until somebody decides. */
  private Map<String,Object> custodyView(UUID movementId){
   Map<String,Object> v=new LinkedHashMap<>(jdbc.queryForMap(
    "SELECT c.custody_id::text AS \"custodyId\",c.movement_id::text AS \"movementId\",c.kind,c.reference_code AS \"referenceCode\","+

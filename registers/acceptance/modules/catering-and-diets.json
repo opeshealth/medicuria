@@ -467,7 +467,8 @@
     "Engineering only, 23 December 2026 (V1355): the kitchen feed asks for the care consent like the other readers. Test: tests/care_consent_at_desk.test.mjs run. No requirement status changed; Java not compiled, SQL and PostgreSQL tests written but not run, no browser, not deployed.",
     "Engineering only, 23 December 2026 (hospital clock): days, months and typed times are read on the hospital's clock, not on UTC or the computer's. No requirement status changed; node tests only, no PostgreSQL or browser run, not deployed. Test: hospital_clock_screens.test.mjs, print_lists_stores.test.mjs.",
     "Engineering only, 24 December 2026 (V011): a tray given to the patient can be recorded as returned, confirmed or not; its delivery record stays and the print no longer calls it unserved. Tests: DomainRulesTest, NutritionPgIntegrationTest. No requirement status changed; Java not compiled, PostgreSQL tests written and not run, not seen in a browser; not a clinical, legal or production approval.",
-    "Engineering only, 24 December 2026 (V012): how many people a diet order needs is the hospital setting diet_order_people, 1 by default; the database check reads the setting stamped on the order. The allergy check before approval is unchanged. Tested in NutritionPgIntegrationTest; not a clinical approval."
+    "Engineering only, 24 December 2026 (V012): how many people a diet order needs is the hospital setting diet_order_people, 1 by default; the database check reads the setting stamped on the order. The allergy check before approval is unchanged. Tested in NutritionPgIntegrationTest; not a clinical approval.",
+    "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed."
   ],
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/catering-and-diets.json",

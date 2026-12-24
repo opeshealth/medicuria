@@ -19,6 +19,7 @@ const WORDS={
   close:"Clore l’enquête",found:"Ce qui a été constaté",save:"Enregistrer",cancel:"Annuler",unknown:"Nom indisponible",state:{OPEN:"Ouverte",CLOSED:"Close"}},
 };
 
+/** Deliveries with less than was issued, each closed with what was found. */
 export function ShortDeliveries(){
  const {lang,t}=useStockText();const w=WORDS[lang];const {when}=useDates();const staff=useStaffDirectory();
  const {run,busy,problem}=useCommand();

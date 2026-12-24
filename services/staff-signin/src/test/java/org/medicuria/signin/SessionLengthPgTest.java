@@ -98,6 +98,18 @@ class SessionLengthPgTest {
     }
   }
 
+  @Test void aJobOpenedByAReviewerStandsUnderTheReviewerOnceForEachOpening() throws Exception {
+    UUID reviewer = UUID.randomUUID();
+    store.oneClickSignIn(cell, person, SESSION, reviewer, "opening-number-0001", t0);
+    store.oneClickSignIn(cell, person, SESSION, reviewer, "opening-number-0001", t0.plusSeconds(5));
+    store.oneClickSignIn(cell, person, SESSION, reviewer, "opening-number-0002", t0.plusSeconds(9));
+    try (var c = CredentialStore.scoped(this::connect, cell).open(); var s = c.createStatement();
+         var r = s.executeQuery("SELECT actor_id,staff_id,reason FROM medicuria_signin.audit WHERE kind='SIGNIN_GRANTED' AND reason LIKE 'one click %' ORDER BY occurred_at")) {
+      for (int i = 0; i < 2; i++) { assertTrue(r.next()); assertEquals(reviewer, r.getObject(1, UUID.class)); assertEquals(staffId, r.getString(2)); assertTrue(r.getString(3).contains(person.toString())); }
+      assertFalse(r.next(), "a repeated call adds nothing");
+    }
+  }
+
   @Test void somebodyWithoutASignInHereIsNamedAsUnknown() throws Exception {
     assertEquals(new CredentialStore.SessionCheck(true, false, 12), store.sessionCheck(cell, UUID.randomUUID(), SESSION, t0, t0.plusSeconds(60)));
   }
@@ -113,6 +125,10 @@ class SessionLengthPgTest {
       assertEquals("401", post(port, "session-start", UNLOCK, form).split(" ")[0]);
       assertEquals("400", post(port, "session-start", REDEEM, "user_ref=" + person).split(" ")[0]);
       assertEquals("200 {\"recorded\":true}", post(port, "session-start", REDEEM, form));
+      assertEquals("400", post(port, "session-start", REDEEM, form.replace("user_ref", "opened_account") + "&opened_by=" + person).split(" ")[0], "an opening without its number");
+      assertEquals("400", post(port, "session-start", REDEEM, form.replace("user_ref", "opened_account")).split(" ")[0], "an opening without the reviewer: what a service from before openings answers too");
+      assertEquals("400", post(port, "session-start", REDEEM, form + "&opened_by=" + person + "&opening_id=opening-number-0001").split(" ")[0], "two ways of naming the account");
+      assertEquals("200 {\"recorded\":true,\"opened_by\":true}", post(port, "session-start", REDEEM, form.replace("user_ref", "opened_account") + "&opened_by=" + person + "&opening_id=opening-number-0001"));
       assertEquals("200 {\"allowed\":true,\"known\":true,\"maxHours\":12}", post(port, "session-check", REDEEM, check));
       assertEquals("401", post(port, "session-state", REDEEM, check).split(" ")[0]);
       assertEquals("400", post(port, "session-state", UNLOCK, form).split(" ")[0]);

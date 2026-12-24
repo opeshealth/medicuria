@@ -40,6 +40,10 @@ public class Platform {
   * out and named in the log once: it gives nothing, and it does not take the person's other rights away. Without any known right the answer is grant_denied.
   */
  private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ /**
+  * Keeps the rights this service knows and logs each unknown one once, so a newer sign-in service does not lock people out. No known right at all is
+  * refused.
+  */
  static Set<String> known(List<?> grants,Set<String> known){
   if(grants==null||grants.isEmpty()||grants.size()>MAX_GRANTS)throw new Violation("grant_denied");
   Set<String> kept=new HashSet<>();
@@ -99,6 +103,7 @@ public class Platform {
 
  @RestControllerAdvice
  public static class Errors {
+  /** The HTTP status of each refusal code. A code that is not named here is 422. */
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;

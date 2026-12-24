@@ -10,6 +10,7 @@ public final class LongitudinalInboxFailureClass {
   public Plan{Objects.requireNonNull(decision);Objects.requireNonNull(delay);
    if(safeCode==null||!safeCode.matches("INBOX_[A-Z_]{2,40}"))throw new IllegalArgumentException("code");}
  }
+ /** Only outages and conflicts are tried again, with a growing wait up to 300 seconds and 12 attempts. Everything else is set aside or stops. */
  public static Plan plan(Code code,int attempt){
   Objects.requireNonNull(code);if(attempt<1||attempt>12)throw new IllegalArgumentException("attempt");
   return switch(code){

@@ -25,6 +25,10 @@ public final class MedicationDoses extends MedicationSupport {
  /** status is the M08 lifecycle state of the order now, and orderVersion its current version. alertFlags is never null: an empty set says that the drug is neither high-alert nor controlled. A closed dose has the status REPLACED. assessedPost is the safety revision the order was last assessed at; null when never assessed. prescribedAt is the first signature. */
  public record DoseView(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String status,UUID formularyEntryId,long formularyVersion,String display,BigDecimal doseValue,String unitSystem,String unitCode,String routeSystem,String routeCode,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPost,Instant prescribedAt){}
 
+ /**
+  * Issues doses of a signed order: at the times given, or at the hospital's round times when scheduledTimes is null. Needs medication:dose:issue.
+  * Refuses an order that is not AUTHORIZED, that changed since it was read, or whose patient's safety data changed since it was assessed. A time that already has its dose is skipped.
+  */
  public Map<String,Object> issue(TrustedAccessContext a,UUID command,UUID order,int ifVersion,List<Instant> scheduledTimes,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:dose:issue");
   if(scheduledTimes==null)return issueRounds(a,command,order,ifVersion,auth,now);

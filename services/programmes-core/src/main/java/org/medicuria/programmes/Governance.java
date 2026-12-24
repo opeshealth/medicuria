@@ -28,6 +28,7 @@ public class Governance {
   if(v==null||v.isEmpty()||v.size()>max||new HashSet<>(v).size()!=v.size())throw new Violation("invalid_field",List.of(field));
   return v;
  }
+ /** The next revision number. The lock keeps two drafts from getting the same one. */
  private int revision(String table,String where,Object... args){
   db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,40))::text",table+"|"+db.jdbc.queryForObject("SELECT current_setting('medicuria.facility')",String.class));
   return db.jdbc.queryForObject("SELECT coalesce(max(revision),0)+1 FROM "+S+table+" WHERE "+where,Integer.class,args);
@@ -52,6 +53,7 @@ public class Governance {
   db.audit(a,cmd,aggregate,id,yes?"ACTIVATED":"REJECTED","DRAFT",yes?"ACTIVE":"REJECTED",version(row)+1,m("reason",why));
   return db.one("SELECT * FROM "+S+table+" WHERE id=?",id);
  }
+ /** Takes an active record out of use, with a reason. */
  private Reply retire(Actor a,UUID cmd,String table,String aggregate,UUID id,Decision d){
   return db.command(a,cmd,table+"_RETIRE|"+id,d,()->{
    Map<String,Object> row=db.one("SELECT * FROM "+S+table+" WHERE id=? FOR UPDATE",id);
@@ -69,6 +71,7 @@ public class Governance {
   String certificateRef,String authorityRef,Integer authorityEpoch,String gateEvidenceRef,List<String> datasetScope,String reason){}
  public record Step(Long expectedVersion){}
 
+ /** A connection as the page shows it: whether each secret is set, never the secret. */
  private Map<String,Object> connectionView(Actor a,Map<String,Object> c){
   Map<String,Object> out=new LinkedHashMap<>(c);
   Map<String,Object> set=new LinkedHashMap<>();
@@ -87,6 +90,7 @@ public class Governance {
   return m("state",expired?"EXPIRED":days<=FacilitySettings.current(db).get("certificate_warning_days")?"EXPIRING":"VALID","expiresAt",end.toString(),"daysLeft",expired?0:days);
  }
  static Map<String,Object> active(Db db){var l=db.rows("SELECT * FROM "+S+"connections WHERE status='ACTIVE'");return l.isEmpty()?null:l.getFirst();}
+ /** The connections to OHN and the state of each dataset. */
  public Map<String,Object> connections(Actor a){
   a.require(Perm.CONNECTION_READ);
   return db.scoped(a,()->{
@@ -104,6 +108,7 @@ public class Governance {
    return m("state",active.isPresent()?"CONFIGURED":"NOT_CONFIGURED","realDataAuthorized",!realAuthorization.isBlank(),"revisions",all,"datasets",datasets);
   });
  }
+ /** Drafts a connection to OHN. The addresses are checked, and secrets are given by name only. */
  public Reply createConnection(Actor a,UUID cmd,ConnectionRequest q){
   a.require(Perm.CONNECTION_COMMAND);
   oneOf(q.mode(),"mode","SYNTHETIC","REAL");oneOf(q.profile(),"profile","disabled","ohn_event","health_exchange_v1");
@@ -155,6 +160,10 @@ public class Governance {
    return new Reply(200,connectionView(a,db.one("SELECT * FROM "+S+"connections WHERE id=?",id)));
   });
  }
+ /**
+  * Another person activates or refuses a connection. It needs a passed test; real data also needs the authorisation of the installation and, unless
+  * the hospital switched that off, a client certificate.
+  */
  public Reply decideConnection(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.CONNECTION_APPROVE);
   return db.command(a,cmd,"CONNECTION_DECISION|"+id,d,()->new Reply(200,connectionView(a,decide(a,cmd,"connections","CONNECTION",id,d,c->{
@@ -206,11 +215,13 @@ public class Governance {
  // ---- X-F-P02 sharing policy
  public record PolicyRequest(String dataset,String purpose,String basis,String legalBasis,String recipient,String dataClassification,List<String> fieldAllowlist,String retentionRef,String approvalRef,
   LocalDate effectiveFrom,LocalDate effectiveTo,String reason){}
+ /** The data-sharing policies, and for each dataset which fields may or must be sent. */
  public Map<String,Object> policies(Actor a){
   a.require(Perm.POLICY_READ);
   List<Map<String,Object>> contracts=DATASETS.values().stream().map(d->m("dataset",d.code(),"direction",d.outbound()?"OUTBOUND":"INBOUND","required",new TreeSet<>(d.required()),"optional",new TreeSet<>(d.optional()))).toList();
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM "+S+"sharing_policies ORDER BY dataset,revision DESC LIMIT 300"),"datasets",contracts));
  }
+ /** Drafts which fields of a dataset may be shared, with whom and on what legal basis. All required fields must be in it and no unknown one. */
  public Reply createPolicy(Actor a,UUID cmd,PolicyRequest q){
   a.require(Perm.POLICY_COMMAND);
   Dataset d=dataset(q.dataset());
@@ -282,6 +293,7 @@ public class Governance {
    return new Reply(201,db.one("SELECT * FROM "+S+"mapping_versions WHERE id=?",nid));
   });
  }
+ /** Drafts a translation of local codes for one field. A local code may appear once only. */
  public Reply createMapping(Actor a,UUID cmd,MappingRequest q){
   a.require(Perm.MAPPING_COMMAND);
   if(!outbound(q.dataset()).fields().contains(need(q.field(),"field")))throw new Violation("invalid_field",List.of("field"));
@@ -320,6 +332,7 @@ public class Governance {
   var l=db.jdbc.queryForList("SELECT target_code FROM "+S+"mapping_lines WHERE mapping_id=? AND source_code=?",String.class,mapping,source);
   return l.isEmpty()?null:l.getFirst();
  }
+ /** Another person activates or refuses it. Activation needs a passed test and an approval reference. */
  public Reply decideMapping(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.MAPPING_APPROVE);
   return db.command(a,cmd,"MAPPING_DECISION|"+id,d,()->new Reply(200,decide(a,cmd,"mapping_versions","MAPPING",id,d,r->{
@@ -344,6 +357,7 @@ public class Governance {
  // ---- X-F-P07 report route ownership
  public record RouteRequest(String dataset,String recipient,String orgUnit,LocalDate periodStart,LocalDate periodEnd,String publisher,UUID replaces,String approvalRef,String reason){}
  public List<Map<String,Object>> routes(Actor a){a.require(Perm.RECONCILIATION_READ);return db.scoped(a,()->db.rows("SELECT * FROM "+S+"report_routes ORDER BY created_at DESC LIMIT 200"));}
+ /** Proposes who sends a report to its recipient. A report is sent only while its route is active and still has the same epoch number. */
  public Reply proposeRoute(Actor a,UUID cmd,RouteRequest q){
   a.require(Perm.RECONCILIATION_COMMAND);
   if(!dataset(q.dataset()).report())throw new Violation("invalid_field",List.of("dataset"));
@@ -385,6 +399,7 @@ public class Governance {
  // ---- X-F-P08 identity links
  public record LinkRequest(UUID patientRef,String issuer,String externalIdentifier,String assurance,String candidateRef,List<String> evidenceRefs,String reason){}
  public record LinkDecision(Long expectedVersion,String decision,String reason){}
+ /** Hides the external number from readers who may not work on identity links. */
  private Map<String,Object> linkView(Actor a,Map<String,Object> r){
   if(!a.has(Perm.IDENTITY_COMMAND)&&!a.has(Perm.IDENTITY_APPROVE)){String x=(String)r.get("externalIdentifier");r.put("externalIdentifier","*".repeat(Math.min(8,x.length()))+(x.length()>8?x.substring(x.length()-2):""));}
   return r;
@@ -417,6 +432,10 @@ public class Governance {
    return new Reply(201,linkView(a,db.one("SELECT * FROM "+S+"identity_links WHERE id=?",id)));
   });
  }
+ /**
+  * Approves, refuses or proposes to undo a link to an external identity. The proposer never decides. A match on name and birth date alone is too
+  * weak to be linked.
+  */
  public Reply decideLink(Actor a,UUID cmd,UUID id,LinkDecision d){
   oneOf(d.decision(),"decision","APPROVE","REJECT","PROPOSE_UNLINK");
   boolean propose="PROPOSE_UNLINK".equals(d.decision()),yes="APPROVE".equals(d.decision());

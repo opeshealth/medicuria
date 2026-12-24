@@ -33,12 +33,14 @@ public final class Http {
 
  public static final class AuditClient{
   private final HttpClient http;private final URI ingest,relay;private final Tokens tokens;
+  /** Calls the audit service. Redirects are never followed, so the service token stays with the configured host. */
   public AuditClient(String baseUrl,Tokens tokens){
    if(baseUrl==null||!baseUrl.matches("https?://.+"))throw new IllegalStateException("relay_audit_endpoint_not_configured");
    this.http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
    this.ingest=URI.create(baseUrl.replaceAll("/+$","")+"/api/v1/audit/ingest");
    this.relay=URI.create(baseUrl.replaceAll("/+$","")+"/api/v1/audit/relay/");this.tokens=Objects.requireNonNull(tokens);
   }
+  /** Sends one signed event with an idempotency key made from its proof, so a repeat is not recorded twice. No answer means "try again". */
   public Outcome send(Evidence.Scope scope,Evidence.Envelope e,String signatureKeyId,String signature){
    String bearer;
    try{bearer=tokens.token(scope);}catch(InterruptedException x){Thread.currentThread().interrupt();return new Outcome(Result.RETRY,"TOKEN_UNAVAILABLE");}
@@ -81,11 +83,13 @@ public final class Http {
   private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
   private final URI endpoint;private final String clientId,secret,audience;private final Clock clock;
   private final Map<Evidence.Scope,Held> held=new ConcurrentHashMap<>();
+  /** Every value is required and the token address must be https; otherwise the relay does not start. */
   public ClientCredentials(String endpoint,String clientId,String secret,String audience,Clock clock){
    if(endpoint==null||!endpoint.startsWith("https://")||clientId==null||clientId.isBlank()||secret==null||secret.isBlank()||audience==null||audience.isBlank())
     throw new IllegalStateException("relay_token_endpoint_not_configured");
    this.endpoint=URI.create(endpoint);this.clientId=clientId;this.secret=secret;this.audience=audience;this.clock=clock;
   }
+  /** One token for each hospital, kept until one minute before it ends. */
   @Override public String token(Evidence.Scope scope)throws Exception{
    Held h=held.get(scope);Instant now=clock.instant();
    if(h!=null&&now.isBefore(h.renewAt()))return h.token();

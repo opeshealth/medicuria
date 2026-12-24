@@ -40,6 +40,7 @@ public final class StaffIds {
     return letters.length() < 2 ? hospitalLetters : letters.substring(0, Math.min(3, letters.length()));
   }
 
+  /** Must give the same ID as StaffId.format in the sign-in service, check digit included. */
   public static String format(String prefix, long sequence) {
     if (prefix == null || !PREFIX.matcher(prefix).matches()) throw new IllegalArgumentException("staff ID prefix must be 2 to 6 capital letters");
     if (sequence < 1 || sequence > 999_999) throw new IllegalArgumentException("staff ID sequence out of range");

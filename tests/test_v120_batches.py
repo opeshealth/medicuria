@@ -1,3 +1,5 @@
+# The work record of version 0.12 is complete, with evidence, and claims no clinical acceptance. Reads registers only.
+# Needs no database, browser or running service.
 from pathlib import Path
 import json
 r=Path(__file__).resolve().parents[1]

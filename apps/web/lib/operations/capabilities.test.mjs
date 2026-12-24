@@ -1,3 +1,7 @@
+/**
+ * Asking which rights a person holds in an operations service: only asked names come back, and an unknown list is not a refusal.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {answerFor,askedPermissions} from "./capabilities.mjs";

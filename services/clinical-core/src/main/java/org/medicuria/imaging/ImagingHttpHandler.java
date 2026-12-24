@@ -112,6 +112,7 @@ public final class ImagingHttpHandler implements HttpHandler {
  private static java.time.LocalDate optDate(Map<String,Object> b,String k){return b.get(k)==null?null:dateOf(b,k);}
  private static ImagingJdbc.ReportInput report(Map<String,Object> b){return new ImagingJdbc.ReportInput(text(b,"findings"),text(b,"impression"),text(b,"comparison"),bool(b,"criticalFinding"),optUuid(b,"criticalDefinitionId"));}
 
+ /** The HTTP status of each refusal; an unknown code is 503. */
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied","forbidden","separation_of_duties","not_recipient"->403;
@@ -127,6 +128,7 @@ public final class ImagingHttpHandler implements HttpHandler {
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
  private static String problem(int st,String code){return ClinicalResponse.problem(st,code);}
 
+ /** The order of the checks matters: module gate, path, method, headers, sign-in, body, then the service. Rights are checked in {@link ImagingJdbc}. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
@@ -276,6 +278,7 @@ public final class ImagingHttpHandler implements HttpHandler {
  private static void reply(HttpExchange x,ImagingJdbc.Result r,String idName,UUID rid)throws IOException{
   send(x,r.replayed()?200:201,"{\""+idName+"\":\""+r.id()+"\",\"replay\":"+r.replayed()+"}",rid);
  }
+ /** The commands on one imaging request. Each names exactly the fields it takes; any other field is refused. */
  private void requestCommand(HttpExchange x,ImagingJdbc svc,TrustedAccessContext a,UUID id,String action,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   switch(action){
    case "screening-review"->{
@@ -340,6 +343,7 @@ public final class ImagingHttpHandler implements HttpHandler {
     send(x,200,ImagingJson.render(svc.launchViewer(a,uuid(b.get("commandId")),id,now)),rid);}
   }
  }
+ /** The commands on one report. Each names exactly the fields it takes; any other field is refused. */
  private void reportCommand(HttpExchange x,ImagingJdbc svc,TrustedAccessContext a,UUID id,String action,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   switch(action){
    case "edit"->{

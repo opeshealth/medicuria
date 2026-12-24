@@ -1,3 +1,8 @@
+/**
+ * Rights at sign-in come from the staff service for one person, facility and shift. An inactive person, another facility or an unknown
+ * right is refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {resolveStaffWorkforceGrant,WorkforceAuthorizationError} from "../apps/web/lib/oidc-workforce-grants.mjs";

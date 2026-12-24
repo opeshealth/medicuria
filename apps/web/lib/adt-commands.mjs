@@ -13,8 +13,10 @@ import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization
 const MAX_BODY=16384;
 const canonical=v=>validUuid(v)&&v===v.toLowerCase();
 const printable=(v,max=1000)=>typeof v==="string"&&v.trim().length>0&&v.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)&&(max>1000||!/[\n\r\t]/.test(v));
+// A clinical reason is written in a box of several lines, and the doctor's page puts the condition, vital signs and plan on lines of their own.
+const reasonText=v=>typeof v==="string"&&printable(v.replaceAll("\n"," "));
 const OPERATIONS=new Map([
- ["encounter.request_admission",{keys:["reason"],valid:i=>printable(i.reason),capabilities:[]}],
+ ["encounter.request_admission",{keys:["reason"],valid:i=>reasonText(i.reason),capabilities:[]}],
  ["encounter.approve_admission",{keys:[],valid:()=>true,capabilities:["encounter.admission.approve"]}],
  ["encounter.assign_clinician",{keys:["clinicianId"],valid:i=>canonical(i.clinicianId),capabilities:["encounter.assign"]}],
  ["encounter.propose_bed",{keys:["bedId"],valid:i=>canonical(i.bedId),capabilities:[]}],
@@ -56,6 +58,10 @@ function upstreamRefusal(r,code){
  return reject(r.status===401?401:r.status===404?404:503,code);
 }
 
+/**
+ * Sends one admission, transfer or discharge command to clinical-core. Needs encounter.write, patient:view and the command's own rights.
+ * A 409 or 422 is passed on, because staff must see why the step was refused.
+ */
 export async function writeAdtEncounterCommand(request,patientId,encounterId,options={}){
  const env=options.env??process.env;
  if(!canonical(patientId)||!canonical(encounterId))return reject(400,"invalid_request");
@@ -95,6 +101,7 @@ export async function readWardPrivilegeGrants(request,wardId,options={}){
  return ok({wardId,facilityId:scope.staff.facilityId,canManage,grants});
 }
 
+/** Gives a staff member a right on one ward, with an end date if one is set. Needs bed:manage. */
 export async function writeWardPrivilegeGrant(request,wardId,options={}){
  const env=options.env??process.env;
  if(!canonical(wardId))return reject(400,"invalid_request");
@@ -120,6 +127,7 @@ export async function writeWardPrivilegeGrant(request,wardId,options={}){
  return ok({wardId,grantId:r.body.grantId,facilityId:scope.staff.facilityId});
 }
 
+/** Takes a ward right back. Needs bed:manage. */
 export async function revokeWardPrivilegeGrant(request,wardId,options={}){
  const env=options.env??process.env;
  if(!canonical(wardId))return reject(400,"invalid_request");

@@ -36,6 +36,7 @@ public final class TransportFleetService {
  private static LocalDate date(String v){
   try{return LocalDate.parse(v==null?"":v.strip());}catch(RuntimeException e){throw new WorkflowViolation("invalid_date");}
  }
+ /** Audit row and outbox event of a register change. Registers are not items of their own, so their audit hangs on one fixed item per facility. */
  private void audit(OperationWorkflow.Actor a,String action,UUID commandId,String digest){
   UUID subject=UUID.nameUUIDFromBytes((a.cell()+":"+a.facility()+":M25:transport-registers").getBytes(StandardCharsets.UTF_8));
   jdbc.update("INSERT INTO medicuria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
@@ -52,11 +53,13 @@ public final class TransportFleetService {
  // ---------------------------------------------------------------- fleet
  private static final String VCOLS="vehicle_id::text AS \"vehicleId\",registration,kind,insurance_until::text AS \"insuranceUntil\","
   +"next_service_on::text AS \"nextServiceOn\",status,status_note AS \"statusNote\",version,created_at::text AS \"createdAt\"";
+ /** The vehicles of the facility. Needs m25:read. */
  public List<Map<String,Object>> vehicles(OperationWorkflow.Actor a,int limit){
   a.require("m25:read");limit(limit);
   return store.scoped(a,()->jdbc.queryForList("SELECT "+VCOLS+" FROM medicuria_operations.transport_vehicles WHERE cell_id=? AND facility_id=? ORDER BY registration LIMIT ?",
    a.cell(),a.facility(),limit));
  }
+ /** Registers an ambulance or utility vehicle. Needs m25:dispatch. A registration number exists once per facility. */
  public Map<String,Object> addVehicle(OperationWorkflow.Actor a,VehicleRequest r){
   a.require("m25:dispatch");
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
@@ -107,10 +110,12 @@ public final class TransportFleetService {
   +"c.faults,c.status,c.status_note AS \"statusNote\",c.version,c.recorded_by::text AS \"recordedBy\",c.created_at::text AS \"createdAt\"";
  private static final String CFROM=" FROM medicuria_operations.transport_vehicle_checks c JOIN medicuria_operations.transport_vehicles v"
   +" ON v.cell_id=c.cell_id AND v.facility_id=c.facility_id AND v.vehicle_id=c.vehicle_id";
+ /** The vehicle checks, newest first. Needs m25:read. */
  public List<Map<String,Object>> checks(OperationWorkflow.Actor a,int limit){
   a.require("m25:read");limit(limit);
   return store.scoped(a,()->jdbc.queryForList("SELECT "+CCOLS+CFROM+" WHERE c.cell_id=? AND c.facility_id=? ORDER BY c.created_at DESC LIMIT ?",a.cell(),a.facility(),limit));
  }
+ /** Records the check before a shift: fuel, oxygen, kit and faults. Needs m25:respond. */
  public Map<String,Object> recordCheck(OperationWorkflow.Actor a,CheckRequest r){
   a.require("m25:respond");
   if(r==null||r.commandId()==null||r.vehicleId()==null||r.kitComplete()==null)throw new WorkflowViolation("invalid_check");
@@ -167,10 +172,12 @@ public final class TransportFleetService {
   +"k.cost_centre_ref AS \"costCentreRef\",k.note_ref AS \"noteRef\",k.recorded_by::text AS \"recordedBy\",k.recorded_at::text AS \"recordedAt\","
   +"COALESCE(d.decision,'PENDING') AS decision,d.note AS \"decisionNote\",d.decided_at::text AS \"decidedAt\"";
  private static final String KFROM=" FROM medicuria_operations.transport_cost_references k LEFT JOIN medicuria_operations.transport_cost_decisions d ON d.cost_id=k.cost_id";
+ /** The trip costs with their decisions, newest first. Needs m25:read. */
  public List<Map<String,Object>> costs(OperationWorkflow.Actor a,int limit){
   a.require("m25:read");limit(limit);
   return store.scoped(a,()->jdbc.queryForList("SELECT "+KCOLS+KFROM+" WHERE k.cell_id=? AND k.facility_id=? ORDER BY k.recorded_at DESC LIMIT ?",a.cell(),a.facility(),limit));
  }
+ /** Approves or refuses a trip cost. Needs m25:cost and a person other than the one who recorded it. Decided once; a refusal needs a note. */
  public Map<String,Object> decideCost(OperationWorkflow.Actor a,UUID costId,CostDecision r){
   a.require("m25:cost");
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");

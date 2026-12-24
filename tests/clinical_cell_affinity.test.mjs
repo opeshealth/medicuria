@@ -1,3 +1,7 @@
+/**
+ * A clinical server belongs to one hospital: staff of another tenant or facility are refused before that server is contacted.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {requireClinicalCellAffinity,ClinicalCellAffinityError} from "../apps/web/lib/clinical-cell-affinity.mjs";

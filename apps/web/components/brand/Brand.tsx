@@ -1,3 +1,5 @@
+/** Medicuria mark, wordmark and the hospital's round seal, for the sign-in page, the public pages and the shell. The seal shown is the one the hospital
+ * uploaded in its settings; without it a plain seal with the hospital's name is drawn. */
 /* eslint-disable @next/next/no-img-element */
 import {transparentPng} from "../../lib/brand/transparent-png.mjs";
 import {BRAND,logoSvg,markSvg,sealSvg,uploadedSealUrl} from "../../lib/brand/marks.mjs";

@@ -1,3 +1,8 @@
+/**
+ * The phone apps: the staff app works offline and says states in words, the patient app uses the real patient routes, and both keep
+ * sizes, colours and language. Reads source files only.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

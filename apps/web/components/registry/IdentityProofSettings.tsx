@@ -24,6 +24,7 @@ const dict={
   why:"Code du motif",save:"Enregistrer les paramètres",invalid:"Vérifiez les valeurs et saisissez un code de motif.",saved:"Paramètres enregistrés.",stale:"Une autre personne a modifié les paramètres. Les valeurs actuelles ont été rechargées.",refused:"Refusé : ",denied:"Votre rôle ne permet pas de voir ces paramètres.",fail:"Paramètres indisponibles.",version:"Version",standard:"valeurs standard"}
 } as const;
 const NUMBERS=["verifiedDays","provisionalDays","presentMinutes","intakeMinutes"] as const;
+/** The hospital's rules for identity proofs. A change needs a reason and the version that was read. */
 export function IdentityProofSettings({lang}:{lang:Locale}){
  useFacilityProfile();
  const t=dict[lang];

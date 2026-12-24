@@ -1,4 +1,6 @@
 "use client";
+/** The doctor's "My work" (2-doctor.html), opened by the role home at /workforce. Draws what useDoctorData read from the queue, results, orders, beds
+ * and scheduling. A list that could not be read says so; it is never shown as empty, because an unseen critical result would be missed. */
 import {useEffect,useRef,useState,type ReactNode,type Ref} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";

@@ -3,6 +3,7 @@
 import {serverMessage} from "../../lib/clinical/server-message";
 import {m37TypeLabel,useM37Prefs} from "../../lib/m37-client";
 
+/** The person's own notification choices. A failed read says so; it is never shown as "switched off". */
 export function M37PrefToggles({lang}:{lang:"en"|"fr"}){
  const p=useM37Prefs();
  const fr=lang==="fr";

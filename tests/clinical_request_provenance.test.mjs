@@ -1,3 +1,7 @@
+/**
+ * A clinical request must come from our own address over https. A forged origin or host is refused before the session is read.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {requireClinicalRequestProvenance,ClinicalRequestProvenanceError}

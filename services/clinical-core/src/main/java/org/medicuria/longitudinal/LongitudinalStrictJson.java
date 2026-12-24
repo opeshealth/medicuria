@@ -8,6 +8,7 @@ import java.util.*;
 public final class LongitudinalStrictJson {
   private LongitudinalStrictJson(){}
   public record Body(UUID commandId,long expectedRevision,String operation,Map<String,String> inputs) {}
+  /** Exactly four members are accepted: commandId, expectedRevision, operation and inputs. All inputs are texts. */
   public static Body decode(byte[] bytes){
     if(bytes==null||bytes.length==0||bytes.length>32768)throw new IllegalArgumentException("invalid body size");
     String text;

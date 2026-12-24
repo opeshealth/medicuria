@@ -13,6 +13,10 @@ type Context={params:Promise<{segments:string[]}>};
 function send(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
+/**
+ * The address of the service, from the server's settings. Only a plain https origin is accepted, so a wrong setting is answered as "not configured"
+ * and never receives a token.
+ */
 function portalOrigin(){
  const raw=process.env.MEDICURIA_PORTAL_API_ORIGIN;
  if(!raw)throw Error("portal_not_configured");
@@ -21,6 +25,11 @@ function portalOrigin(){
   throw Error("portal_not_configured");
  return u.origin;
 }
+/**
+ * Carries one call of a signed-in patient to the "me" addresses of the portal service. Only the patient's own cookie is read, never a staff session.
+ * A change needs the page's own origin and the portal's request header, and an idempotency key. Message files pass as bytes with a larger limit and a
+ * longer wait; everything else is JSON.
+ */
 async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!moduleAuthorized("M18",process.env))return send("module_not_authorized",503);
  const cookieName=patientCookieName();

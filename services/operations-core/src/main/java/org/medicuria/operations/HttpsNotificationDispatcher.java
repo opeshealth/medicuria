@@ -25,6 +25,7 @@ public final class HttpsNotificationDispatcher implements NotificationDispatcher
  private final Duration requestTimeout;
  private final JsonMapper json;
 
+ /** Refuses to start with an address that is not https, a host outside the allowed list or on a private network, or a short secret. */
  public HttpsNotificationDispatcher(String name,URI endpoint,Set<String> allowedHosts,String bearer,
   Duration connectTimeout,Duration requestTimeout,Function<String,List<InetAddress>> resolver,JsonMapper json){
   Objects.requireNonNull(endpoint);
@@ -37,6 +38,7 @@ public final class HttpsNotificationDispatcher implements NotificationDispatcher
   this.client=HttpClient.newBuilder().connectTimeout(connectTimeout).followRedirects(HttpClient.Redirect.NEVER)
    .version(HttpClient.Version.HTTP_2).build();
  }
+ /** The provider name written on every attempt. */
  public String provider(){return name;}
 
  /** Public routable only: rejects loopback, any-local, link-local, site-local, multicast, CGNAT and IPv6 ULA. */
@@ -50,6 +52,10 @@ public final class HttpsNotificationDispatcher implements NotificationDispatcher
   return true;
  }
 
+ /**
+  * Sends one message and sorts the answer: accepted, try again later, or never. An unclear answer counts as "try again"; the idempotency key
+  * lets the provider drop a second copy.
+  */
  public DispatchResult dispatch(DispatchRequest r){
   try{
    String payload=json.writeValueAsString(Map.of("idempotencyKey",r.itemId().toString(),"channel",r.channel(),

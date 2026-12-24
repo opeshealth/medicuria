@@ -1,4 +1,6 @@
 "use client";
+/** Smallest group a statistic may show, so that no patient can be recognised in a small count. Shown inside the Exports page; calls the analytics
+ * service through lib/analytics/client. One person proposes a threshold, another decides it. */
 import {Check,Send,X} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,styles,toneFor,useAn,useLoad} from "./ui";
@@ -28,6 +30,7 @@ export default function SuppressionPolicies(){
  const createWhy=!domain?t("disabled.input"):!intIn(cellFloor,1,1000)||!intIn(facilities,2,1000)?t("sp.bounds"):gov.trim().length<3?t("disabled.input"):null;
  const create=()=>act(call("POST","suppression-policies",{body:{domain,minCellFloor:Number(cellFloor),minFacilities:Number(facilities),governanceRef:gov.trim()}}),t("sp.proposed"));
  const rejectWhy=reason.trim().length<3?t("disabled.input"):null;
+ /** Approves or refuses the pending threshold; a refusal carries its reason. The version read is sent, so a proposal changed since is refused. */
  const confirm=()=>{
   if(!pending)return;const p=pending.policy;
   if(pending.kind==="approve")return act(call("POST",`suppression-policies/${p.id}/decision`,{body:{expectedVersion:p.version,approve:true}}),t("sp.approved"));

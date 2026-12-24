@@ -13,6 +13,7 @@ type Inc={id:string;number:number;title:string;severity:string;status:string;ser
  timeline?:{kind:string;text:string;actorId:string;at:string}[]};
 type Board={services:{serviceKey:string;name:string}[]};
 
+/** Technical incidents: open, assign, add notes and evidence, close. Each step is on the version that was read. */
 function Body(){
  const {t,lang,who}=useRl();
  const [page,setPage]=useState(0);const [sel,setSel]=useState("");

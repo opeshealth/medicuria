@@ -2,7 +2,10 @@ package org.medicuria.scheduling;
 import org.medicuria.security.TrustedAccessContext;
 import org.medicuria.reliability.OutboxIntent;
 import java.util.*;
-/** No persistence: prepares an auditable command intent; DB commit must revalidate all guards. */
+/**
+ * No persistence: prepares an auditable command intent; DB commit must revalidate all guards.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentWorkflowPreflight {
  public enum Result { READY_FOR_TRANSACTION, DENIED_NOT_DISCLOSED, STALE_REVISION, INVALID_TRANSITION, RESOURCE_CONFLICT }
  public record Decision(Result result,AppointmentAggregate proposed,OutboxIntent event,String commandDigest) {
@@ -11,6 +14,7 @@ public final class AppointmentWorkflowPreflight {
  private final AppointmentAccessPolicy policy;
  private final ResourceReservationIndex reservations;
  public AppointmentWorkflowPreflight(AppointmentAccessPolicy policy,ResourceReservationIndex reservations){this.policy=Objects.requireNonNull(policy);this.reservations=Objects.requireNonNull(reservations);}
+ /** Checks a confirmation and prepares its event. The slot check is a hint; the database has the last word. */
  public Decision prepareConfirm(TrustedAccessContext ctx,AppointmentAggregate current,long expectedRevision){
   if(!policy.permits(ctx,current,AppointmentAccessPolicy.Action.MANAGE))return denied(Result.DENIED_NOT_DISCLOSED);
   if(current.revision()!=expectedRevision)return denied(Result.STALE_REVISION);

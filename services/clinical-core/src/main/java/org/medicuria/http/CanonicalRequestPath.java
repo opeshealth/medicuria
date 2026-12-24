@@ -1,10 +1,11 @@
 package org.medicuria.http;
 import java.net.URI;
 import java.util.UUID;
-/** Reject ambiguous URIs before any patient/repository lookup. */
+/** Reads the address of a request in one strict shape only, before any patient is looked up. {@link ClinicalHttpGateway} uses it. */
 public final class CanonicalRequestPath {
  private CanonicalRequestPath() {}
  public record Match(String resource, UUID id) {}
+ /** Null means not found: an encoded, doubled or otherwise unusual address is never repaired. */
  public static Match parse(URI uri) {
   if(uri==null || uri.getRawQuery()!=null || uri.getRawFragment()!=null)return null;
   String path=uri.getRawPath();

@@ -1,5 +1,9 @@
 package org.medicuria.security;
 import java.time.Instant;import java.util.*;import java.util.concurrent.atomic.AtomicInteger;
+/**
+ * A token becomes a trusted session only after identity, issuer, audience and permissions are verified. Plain program
+ * with a main method; needs no database.
+ */
 public class TrustedSessionAdmissionTest {
  static int n;static void ok(boolean b,String m){if(!b)throw new AssertionError(m);n++;}
  public static void main(String[] args){

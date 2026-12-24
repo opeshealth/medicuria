@@ -24,6 +24,11 @@ public class SpecialtyPlannedSessions{
  private static final Set<String> SETTLED=Set.of("PAID","INSURED","EXEMPT"),PRICE=Set.of("NO_PRICE","NOT_CHARGED");
  /** Why a session may start, or {@code refusal}. */
  record Ground(String basis,String state,String reason,String refusal){}
+ /**
+  * Decides whether a planned session may start as far as payment goes. It may when the hospital does not hold sessions for the payment, when it is paid,
+  * when the patient pays later (admitted or emergency), when billing cannot answer, or when a reason to go on is given. Otherwise it waits, and the code
+  * says whether the payment or the price is missing.
+  */
  static Ground ground(Answer x,String reason){
   if(x==null)return new Ground("BILLING_SILENT",null,null,null);
   if(Boolean.FALSE.equals(x.waits()))return new Ground("NOT_ASKED",null,null,null);

@@ -9,6 +9,7 @@ export const LIMIT_WORDS={
  en:{none:"No critical limits are set. A dangerous reading does not alert the doctor by itself: tell the doctor.",unread:"It could not be checked whether critical limits are set. Tell the doctor about any dangerous reading."},
  fr:{none:"Aucune limite critique n’est définie. Une mesure dangereuse n’alerte pas le médecin d’elle-même : prévenez le médecin.",unread:"Impossible de vérifier si des limites critiques sont définies. Prévenez le médecin de toute mesure dangereuse."},
 } as const;
+/** Warns that no critical limits are in force, or that this could not be checked. A viewer without the right to the alerts sees nothing. */
 export function NoCriticalLimits({lang}:{lang:"en"|"fr"}){
  const [say,setSay]=useState<""|"none"|"unread">("");
  useEffect(()=>{

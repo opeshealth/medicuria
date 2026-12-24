@@ -66,6 +66,10 @@ class LeavingAccessController {
   }
   private static UUID ref(String s) { return s != null && REF.matcher(s).matches() ? UUID.fromString(s) : null; }
 
+  /**
+   * Carries out one order of HR. Refuses another caller, another hospital and an unknown action. The answer is 200 only when every part is done, so
+   * HR repeats an order that got anything else.
+   */
   @PostMapping("/internal/workforce/leavings/{orderId}")
   ResponseEntity<String> order(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable String orderId,
       @RequestParam(value = "cell_id", required = false) String cellId, @RequestParam(value = "facility_id", required = false) String facilityId,
@@ -98,6 +102,7 @@ class LeavingAccessController {
     }
   }
 
+  /** The identity database's part, in one transaction. The order id is the command id, so a repeated order gets the first answer. */
   private String identity(UUID home, UUID facility, UUID order, UUID person, String action, UUID author) throws SQLException {
     try (var c = JdbcSource.open(url, user, password, 5)) {
       c.setAutoCommit(false);

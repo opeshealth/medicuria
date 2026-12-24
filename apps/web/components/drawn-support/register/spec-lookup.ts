@@ -1,3 +1,4 @@
+/** Finds the description of a drawn register screen (spec16.ts, spec17.ts) by its id. Free of browser code, so that server pages can use it. */
 import {SPEC16} from "./spec16";
 import {SPEC17} from "./spec17";
 import type {RegScreen,RegSpec} from "./types";

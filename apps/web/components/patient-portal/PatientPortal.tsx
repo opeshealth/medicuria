@@ -1,4 +1,6 @@
 "use client";
+/** The patient's own pages: appointments, messages, bills, health record and requests. Only what the hospital has released is shown, and times
+   are in the hospital's time zone. */
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {screenPath,patientTabForHref} from "../../lib/app-shell/workforce-routes.mjs";
@@ -82,6 +84,7 @@ const reasonOk=(v:string)=>v.trim().length>=3;
 type Home={subject:string|null;proxySubjects?:ProxySubject[];sections:Record<string,{allowed:boolean;count?:number;reason?:string}>};
 const HOME_ORDER=["MANAGE_APPOINTMENTS","SEND_MESSAGES","VIEW_RECORD","MANAGE_PREFERENCES"];
 const HOME_TARGET:Record<string,Screen>={MANAGE_APPOINTMENTS:"S04",SEND_MESSAGES:"S05",VIEW_RECORD:"S02",MANAGE_PREFERENCES:"S09"};
+/** Home: what waits for the patient first, then the other pages, and the latest notices. */
 function S01({c}:{c:Ctx}){
  const {t,x}=c;const h=useLoad<Home>("home",c.subject);
  const th=useLoad<Thread[]>("threads",c.subject),ap=useLoad<Appt[]>("appointments",c.subject),bl=useLoad<Bills>("bills",c.subject);
@@ -137,6 +140,7 @@ type RecordItem={releaseId:string;resourceRef:string;releasedAt:string;category?
 type RecordView={items:RecordItem[]};
 type Corr={id:string;targetRef:string;statementText?:string|null;status:string;resolutionCode:string|null};
 type OpenedRecord={summary?:string;category?:string;details?:Record<string,unknown>};
+/** My record: only what the hospital has released, with the way to ask for a correction. */
 function S02({c}:{c:Ctx}){
  const {t,x,lang}=c;const w=WORDS[lang];const r=useLoad<RecordView>("record",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
  useAutoRefresh(()=>{void r.reload(true);void cl.reload(true);});
@@ -305,6 +309,7 @@ function S03({c}:{c:Ctx}){
 type Appt={id:string;status:string;createdAt?:string|null;updatedAt?:string|null;serviceCode:string;startsAt:string|null;windowStart?:string|null;windowEnd?:string|null;version:number;locationRef?:string|null;
  preparationRef?:string|null;cancellationPolicyRef?:string|null;declineReason?:string|null;checkinEligible?:boolean};
 const UPCOMING=["REQUESTED","CONFIRMED","CHECKED_IN"],CHANGEABLE=["REQUESTED","CONFIRMED"];
+/** Appointments: list, detail, request and cancellation. A request is not yet an appointment; the hospital confirms it. */
 function S04({c}:{c:Ctx}){
  const {t,x,lang}=c;const w=WORDS[lang];const list=useLoad<Appt[]>("appointments",c.subject);
  const [sel,setSel]=useState(()=>c.takeKey("S04"));const [reason,setReason]=useState("");const [reasonError,setReasonError]=useState("");usePortalDraft(c,!!reason);
@@ -366,6 +371,7 @@ function S04({c}:{c:Ctx}){
 /* ---------- S05 / S06 ---------- */
 type Thread={id:string;teamCode:string;subjectLine:string;status:string;version:number;unread:number;lastMessageAt:string};
 type ThreadDetail={id:string;teamCode:string;subjectLine:string;status:string;messages:{id:string;senderKind:string;body:string;createdAt:string;attachmentRefs:string[]}[]};
+/** Messages with the hospital, one conversation at a time. */
 function S05({c,compose}:{c:Ctx;compose?:boolean}){
  const {t,x,lang}=c;const w=WORDS[lang];const list=useLoad<Thread[]>("threads",c.subject);
  const [sel,setSel]=useState(()=>c.takeKey("S05"));const [text,setText]=useState("");usePortalDraft(c,!!text);
@@ -416,6 +422,7 @@ function S05({c,compose}:{c:Ctx;compose?:boolean}){
   </FormDialog>
  </>;
 }
+/** Writes a new message to one of the hospital's teams. A question that starts from a bill goes to the cashier team when there is one. */
 function S06({c,onSent,preset}:{c:Ctx;onSent:()=>void;preset?:{teamHint:RegExp;subject:string;body?:string}}){
  const {t,x}=c;const [f,setF]=useState({team:"",subject:preset?.subject||"",body:preset?.body||"",attach:""});const [errors,setErrors]=useState<Errors>({});
  const teams=useLoad<string[]>("threads/teams",c.subject);
@@ -448,6 +455,7 @@ type Invoice={ref:string;description?:string;amount?:string;payerShare?:string;p
 /** phonePayments is the hospital setting m18.phonePayments (default off): only when true may the phone start a payment. */
 type Bills={invoices?:Invoice[];phonePayments?:boolean};
 type CurrencyNames={currencyDisplayNames?:CurrencyName[]};
+/** Bills, with payment and receipt. A receipt exists only once the billing service has confirmed the payment. */
 function S08({c}:{c:Ctx}){
  const {t,x,lang}=c;const w=WORDS[lang];const b=useLoad<Bills>("bills",c.subject);const [paidRef,setPaidRef]=useState("");const [asking,setAsking]=useState("");const [sel,setSel]=useState(()=>c.takeKey("S08"));
  // The hospital's currency names (M19 setting, read through the portal); while unknown or unavailable, the ISO code is shown.
@@ -510,6 +518,9 @@ const PRIVACY_OPTIONS=[
 type PrefKind="LANGUAGE"|"CHANNEL"|"PRIVACY"|"CORRECT"|"COPY";
 type RecordCopies={available:boolean;requests:{id:string;status:string;createdAt:string}[]};
 type PrefRow={id:string;kind:PrefKind;request:string;value:string;state:string;tone:Tone;when?:string;correction?:Corr};
+/**
+ * Language, contact channels, privacy choices, corrections and copies of the record. A correction can only start from an item the patient was shown.
+ */
 function S09({c}:{c:Ctx}){
  const {t,x,lang}=c;const w=WORDS[lang];const p=useLoad<Prefs>("preferences",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
  // Requests for a copy of the record. When the hospital does not take them here, the request is a message to its records team.

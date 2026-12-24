@@ -32,6 +32,7 @@ export function NursePicker({id,lang,label,value,onChange,exclude}:{id:string;la
  const [round,setRound]=useState(0);
  return <NursePickerRead key={round} {...{id,lang,label,value,onChange,exclude}} retry={()=>setRound(n=>n+1)}/>;
 }
+/** The nurse list itself, without the person named in "exclude" (who already holds the task). */
 function NursePickerRead({id,lang,label,value,onChange,exclude,retry}:{id:string;lang:Locale;label:string;value:string;onChange:(v:string)=>void;exclude?:string;retry:()=>void}){
  const t=TEXT[lang];const staff=useStaffDirectory();
  const people=staff.entries.filter(e=>e.userRef&&e.userRef.toLowerCase()!==(exclude??"").toLowerCase());
@@ -69,6 +70,7 @@ function InpatientSelect({lang,ward,value,onPick}:{lang:Locale;ward:string;value
   <option value="">{t.select}</option>{list.map(r=><option key={r.encounterId} value={r.encounterId}>{patientLabel(who[r.patientId],lang)} · {t.bed} {r.bed}</option>)}</select></Field>;
 }
 
+/** Gives nursing tasks to nurses of a ward and moves them to somebody else. */
 export function TaskAssignment({initialWard="",heading=true}:{
  /** The ward already chosen on the host screen; the assigner is not asked for it again. */
  initialWard?:string;

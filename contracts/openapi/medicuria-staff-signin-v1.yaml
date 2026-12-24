@@ -1006,12 +1006,15 @@ paths:
           application/x-www-form-urlencoded:
             schema:
               type: object
-              required: [user_ref, session_id]
+              required: [session_id]
               properties:
-                user_ref: {type: string, format: uuid, description: The person the session was opened for}
+                user_ref: {type: string, format: uuid, description: The person the session was opened for. Required unless a reviewer opened it}
+                opened_account: {type: string, format: uuid, description: In place of user_ref - the job account a reviewer opened. Always together with opened_by and opening_id}
                 session_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$'}
+                opened_by: {type: string, format: uuid, description: The reviewer who opened it from their own sign-in; the record then stands under them. Only together with opened_account and opening_id}
+                opening_id: {type: string, pattern: '^[A-Za-z0-9_-]{16,64}$', description: One record for each opening}
       responses:
-        '200': {description: Recorded, content: {application/json: {schema: {type: object, required: [recorded], properties: {recorded: {type: boolean, const: true}}}}}}
+        '200': {description: Recorded, content: {application/json: {schema: {type: object, required: [recorded], properties: {recorded: {type: boolean, const: true}, opened_by: {type: boolean, const: true, description: Only for a request with opened_by - the record names that reviewer. The issuer opens no job without it}}}}}}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '503': {description: unavailable, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}

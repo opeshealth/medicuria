@@ -58,6 +58,10 @@ final class OperationsDomainEffects {
     str(item,"channel"));
   }
  }
+ /**
+  * Runs the module's own checks and writes for one change of state. Called by OperationsStore inside the transition's transaction, so a refusal
+  * here undoes the whole change.
+  */
  static void onTransition(JdbcTemplate jdbc,OperationWorkflow.Item before,
                           OperationWorkflow.Item after,String action){
   facilityLists(jdbc,before,after);
@@ -82,6 +86,7 @@ final class OperationsDomainEffects {
   if(module.equals("M31")&&type.equals("RETENTION_CODE"))retentionCode(jdbc,after,action);
   if(module.equals("M37")&&type.equals("MESSAGE"))notification(jdbc,after,action);
  }
+ /** Purchase requisitions: the guard of each step runs before its write. An order needs a qualified supplier. */
  private static void procurement(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
   switch(action){
    case "SUBMIT" -> ProcurementGuards.onSubmit(jdbc,item);
@@ -114,6 +119,10 @@ final class OperationsDomainEffects {
    default -> {}
   }
  }
+ /**
+  * Work orders. Work opens only on an asset that is out of use, goes to a technician who is on the current roster, and is verified by somebody
+  * else.
+  */
  private static void maintenance(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
   switch(action){
    case "OPEN_WORK" -> {
@@ -145,6 +154,7 @@ final class OperationsDomainEffects {
    default -> {}
   }
  }
+ /** Transport trips. A trip needs an available vehicle and a driver whose shift is running now. */
  private static void transport(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
   switch(action){
    case "ASSIGN" -> {
@@ -191,6 +201,10 @@ final class OperationsDomainEffects {
    default -> {}
   }
  }
+ /**
+  * Publishes, rolls back or withdraws a facility configuration. One version per key is in force, and a new one may not start before the latest
+  * one.
+  */
  private static void configuration(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
   if(Set.of("PUBLISH","PUBLISH_SERVICE","ROLLBACK").contains(action)){
    String key=item.recordType().equals("SERVICE")?str(item,"serviceCode"):
@@ -244,6 +258,7 @@ final class OperationsDomainEffects {
    return HexFormat.of().formatHex(value);
   }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException("sha256_unavailable");}
  }
+ /** Records one print of the latest signed version, with the next print number of that document. */
  private static void printEvent(JdbcTemplate jdbc,OperationWorkflow.Item item){
   var latest=jdbc.queryForList("SELECT document_version,content_digest,language,render_version,field_schema_digest FROM "+
    "medicuria_operations.document_versions WHERE cell_id=? AND facility_id=? AND item_id=? "+
@@ -276,6 +291,10 @@ final class OperationsDomainEffects {
     item.cell(),item.facility(),item.id());
   }
  }
+ /**
+  * Writes the version row of a signed or amended document. A first signature needs a published template, any signature an active retention
+  * code, and an amendment content that differs.
+  */
  private static void document(JdbcTemplate jdbc,OperationWorkflow.Item before,
                               OperationWorkflow.Item item,String action){
   if(action.equals("PRINT")){printEvent(jdbc,item);return;}
@@ -327,6 +346,7 @@ final class OperationsDomainEffects {
    digest,str(item,"storageRef"),signature,previous,item.lastActor(),templateId,templateVersion,
    templateDigest,str(item,"language"),str(item,"retentionCode"),renderVersion,fieldSchema);
  }
+ /** Moves the delivery job of a message with the message itself. Only the person it was sent to may acknowledge it. */
  private static void notification(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
   String state=switch(action){
    case "DELIVER" -> "DELIVERED";case "ACKNOWLEDGE"->"ACKNOWLEDGED";

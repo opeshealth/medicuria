@@ -19,6 +19,7 @@ export type FormSpec={
  send:(vals:Record<string,string>)=>Promise<string|null>;
 };
 
+/** The form of a programme step in the side panel. It checks the fields first and stays open with the reason when the service refuses. */
 export function FormDrawer({spec,lang,onClose}:{spec:FormSpec;lang:Lang;onClose:()=>void}){
  const w=W[lang],id=useId(),box=useRef<HTMLDivElement>(null);
  const [vals,setVals]=useState<Record<string,string>>(spec.values??{});

@@ -1,3 +1,8 @@
+/**
+ * A whole staff sign-in from redirect to sign-out with signed test tokens: the stored session is encrypted and a replayed or swapped
+ * cookie fails.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes,generateKeyPairSync,sign} from "node:crypto";

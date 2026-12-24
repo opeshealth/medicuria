@@ -126,6 +126,7 @@ public class SchedulingStore {
  }
  private String encode(Object o){return json.writeValueAsString(o);}
  private Object decode(String t){return json.readValue(t,Object.class);}
+ /** Runs the work in one transaction limited to the actor's cell and facility. A database role that could get round row-level security is refused. */
  public <T>T scoped(Actor actor,Supplier<T> work){
   return Objects.requireNonNull(transaction.execute(tx->{
    String current=jdbc.queryForObject("SELECT current_user",String.class);
@@ -138,6 +139,10 @@ public class SchedulingStore {
    return work.get();
   }));
  }
+ /**
+  * Runs a change once per command id, in one transaction with its audit and outbox rows. A repeat gets the first answer; the same id with other
+  * content is refused.
+  */
  private Reply command(Actor a,UUID key,String name,Object req,Supplier<Reply> op){
   if(key==null)throw new Denied("idempotency_key_required");
   String hash=sha(name+"|"+encode(req));
@@ -172,6 +177,7 @@ public class SchedulingStore {
    "VALUES(?,?,?,?,?,?::jsonb)",event,a.cell(),a.facility(),id,"m02."+type+"."+action,
    encode(Map.of("id",id.toString(),"version",version,"action",action)));
  }
+ /** One row of this hospital, locked until the transaction ends. */
  private Map<String,Object> row(Actor a,String table,UUID id){
   if(!Set.of("resources","slots","appointments","waitlist").contains(table))throw new Denied("invalid_collection");
   try{
@@ -218,6 +224,7 @@ public class SchedulingStore {
   });
  }
  public record PatientSelection(UUID proofId,String purpose){}
+ /** Names the patient behind a verified proof, for booking or the waiting list only. The look-up is audited. */
  public Map<String,UUID> selectPatient(Actor a,PatientSelection request){
   a.require("m02:read_patient");
   if(request==null||request.purpose()==null)throw new Denied("invalid_purpose");
@@ -235,6 +242,10 @@ public class SchedulingStore {
   });
  }
  private Map<String,Object> checkSlot(Actor a,UUID id){return checkSlot(a,id,null);}
+ /**
+  * A slot can be taken when it is open, still to come, its resource is active, no other appointment holds it, and the roster covers it where that is
+  * required.
+  */
  private Map<String,Object> checkSlot(Actor a,UUID id,UUID ownAppointment){
   var slot=row(a,"slots",id);
   if(!"OPEN".equals(slot.get("status")))throw new Denied("slot_not_open");
@@ -275,6 +286,7 @@ public class SchedulingStore {
   for(UUID id:new TreeSet<>(slots))resources.add((UUID)row(a,"slots",id).get("resource_id"));
   for(UUID resource:resources)row(a,"resources",resource);
  }
+ /** The newest rows of one collection. Table names come from a fixed set, never from input. */
  public List<Map<String,Object>> list(Actor a,String table,int limit){
   a.require("m02:read");
   if(!Set.of("resources","slots","appointments","waitlist").contains(table)||limit<1||limit>100)
@@ -469,6 +481,7 @@ public class SchedulingStore {
    return out;
   });
  }
+ /** Appointments of a window of at most 36 hours. The patient reference is included only with m02:read_patient. */
  public Map<String,Object> day(Actor a,Instant from,Instant to,int limit){
   a.require("m02:read");
   if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).compareTo(Duration.ofHours(36))>0||limit<1||limit>100)throw new Denied("invalid_window");
@@ -640,6 +653,7 @@ public class SchedulingStore {
    return new Reply(201,Map.of("id",id.toString(),"linked",true));
   });
  }
+ /** The visit and referral linked to an appointment. */
  public Map<String,Object> links(Actor a,UUID id){
   a.require("m02:read");
   return scoped(a,()->{
@@ -652,6 +666,7 @@ public class SchedulingStore {
    return out;
   });
  }
+ /** Adds something that can be booked: a clinic, room, provider or device. A required qualification always means that a roster is required too. */
  public Reply resource(Actor a,UUID key,Resource req){
   a.require("m02:resource_write");
   if(req==null)throw new Denied("invalid_resource");
@@ -683,6 +698,10 @@ public class SchedulingStore {
    return result(200,id,str(r.get("status")),req.expectedVersion()+1);
   });
  }
+ /**
+  * Publishes a slot of at most 24 hours in the future. Reception may do so where the hospital allows it; the version of that setting is kept on the
+  * slot.
+  */
  public Reply slot(Actor a,UUID key,Slot req){
   requirePublisher(a);
   if(req==null||req.resourceId()==null||req.startsAt()==null||req.endsAt()==null)
@@ -704,6 +723,7 @@ public class SchedulingStore {
    return result(201,uuid,"OPEN",1);
   });
  }
+ /** Books a slot, with up to four more slots of other resources for the same time. All slots are locked first, so two people cannot take the same one. */
  public Reply book(Actor a,UUID key,Booking req){
   a.require("m02:book");
   if(req==null||req.slotId()==null)throw new Denied("invalid_booking");
@@ -737,6 +757,7 @@ public class SchedulingStore {
    return result(201,uuid,"REQUESTED",1);
   });
  }
+ /** Same step without a reason code. */
  public Reply appointmentAction(Actor a,UUID key,UUID id,String action,Version request){
   String permission=switch(action){
    case "confirm"->"m02:confirm";case "arrive"->"m02:arrive";
@@ -747,6 +768,7 @@ public class SchedulingStore {
   if(request==null)throw new Denied("invalid_version");
   return appointmentAction(a,key,id,action,new Closure(request.expectedVersion(),null));
  }
+ /** Confirms, receives, completes or cancels an appointment, or marks it as missed. Each step has its own right and its allowed earlier states. */
  public Reply appointmentAction(Actor a,UUID key,UUID id,String action,Closure request){
   String permission=switch(action){
    case "confirm"->"m02:confirm";case "arrive"->"m02:arrive";
@@ -812,6 +834,7 @@ public class SchedulingStore {
   });
  }
  private record HoldMove(UUID previous,UUID replacement){}
+ /** For each extra slot of the appointment, the slot of the same resource that covers the new time, or null when there is none. */
  private List<HoldMove> companionSlots(Actor a,UUID appointment,UUID target){
   // Slots of a resource cannot overlap (V001). Exactly one slot can cover the new primary window.
   return jdbc.query("""
@@ -825,6 +848,7 @@ public class SchedulingStore {
    ORDER BY held.slot_id
    """,(rs,n)->new HoldMove(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class)),target,a.cell(),a.facility(),appointment);
  }
+ /** Moves an appointment with its extra slots. Refused as a whole when one of them has no free slot at the new time. The slots are locked first. */
  public Reply reschedule(Actor a,UUID key,UUID id,Move move){
   a.require("m02:book");
   if(move==null||move.slotId()==null)throw new Denied("invalid_slot");
@@ -862,6 +886,7 @@ public class SchedulingStore {
    return result(200,id,str(appt.get("status")),move.expectedVersion()+1);
   });
  }
+ /** Puts a patient on the waiting list of a resource, with a priority from 1 to 9 and an optional wished period. */
  public Reply waitlist(Actor a,UUID key,Wait req){
   a.require("m02:waitlist");
   if(req==null||req.resourceId()==null)throw new Denied("invalid_waitlist");
@@ -883,6 +908,7 @@ public class SchedulingStore {
    return result(201,uid,"WAITING",1);
   });
  }
+ /** Offers a free slot of the same resource, inside the wished period. The offer does not book it: the slot is checked again when it is accepted. */
  public Reply offer(Actor a,UUID key,UUID id,Offer req){
   a.require("m02:offer");
   if(req==null||req.slotId()==null)throw new Denied("invalid_offer");
@@ -906,6 +932,7 @@ public class SchedulingStore {
    return result(200,id,"OFFERED",req.expectedVersion()+1);
   });
  }
+ /** Turns an offer into an appointment. Refused when the offer has ended or the slot was taken meanwhile. An open follow-up of the entry is linked to it. */
  public Reply accept(Actor a,UUID key,UUID id,Version request){
   a.require("m02:waitlist_accept");
   if(request==null)throw new Denied("invalid_version");
@@ -995,6 +1022,7 @@ public class SchedulingStore {
    return result(200,id,"BLOCKED",req.expectedVersion()+1);
   });
  }
+ /** Opens a blocked slot again. */
  public Reply unblockSlot(Actor a,UUID key,UUID id,Version req){
   requireBlocker(a);
   if(req==null)throw new Denied("invalid_version");
@@ -1027,6 +1055,7 @@ public class SchedulingStore {
   if(tz==null||!ZoneId.getAvailableZoneIds().contains(tz))throw new Denied("invalid_time_zone");
   return tz;
  }
+ /** The hospital's time zone. Other services read it here; "configured" is false while none is set. */
  public Map<String,Object> facility(Actor a){
   a.require("m02:read");
   return scoped(a,()->{
@@ -1290,6 +1319,7 @@ public class SchedulingStore {
   }
   return n;
  }
+ /** Which staff member stands for which bookable resource. Needs m02:read. */
  public List<Map<String,Object>> staffResources(Actor a){
   a.require("m02:read");
   return scoped(a,()->{
@@ -1376,6 +1406,7 @@ public class SchedulingStore {
   }
   return new RosterSync(ingested,known,unmapped,refused,revoked);
  }
+ /** Takes back a shift of the roster. It stays recorded but no longer covers a slot. */
  public Reply revokeShift(Actor a,UUID key,UUID id){
   a.require("m02:roster_ingest");
   return command(a,key,"ROSTER_REVOKE",id,()->{
@@ -1387,6 +1418,7 @@ public class SchedulingStore {
    return result(200,id,"REVOKED",1);
   });
  }
+ /** The shifts of one resource in a window of at most 31 days, without the revoked ones. */
  public Map<String,Object> shifts(Actor a,UUID resourceId,Instant from,Instant to,int limit){
   a.require("m02:read");
   if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).toDays()>31||limit<1||limit>100)throw new Denied("invalid_window");

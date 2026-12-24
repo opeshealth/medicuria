@@ -1,20 +1,27 @@
 # Interoperability
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. No partner connected; no FHIR server. All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Connects Medicuria to partners (OHN, payers, laboratories) with scoped credentials, contracts and controlled replay; later offers a FHIR facade.
+Connects Medicuria to partners such as OHN, payers and laboratories, with limited credentials, contracts and controlled resending.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Hospital director, IT administrator.
-- Users named in the source architecture: Integration operator; authorized partner developer.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- The IT administrator and hospital director.
+- Jobs with its pages in their menu: Hospital director, IT administrator.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- A partner is added, tested and then switched on. No data leaves before that.
+- Messages are sent with retries. A message that keeps failing is put aside.
+- Resending is asked for and approved after a check of its effect.
+- Partners can be paused or ended.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -25,50 +32,30 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Mapping and contract validation | `/workforce/integrations/mapping-and-contract-validation` | Source fields, target fields, terminology mappings, fixture results and version | Approve mapping version |
 | Quarantine and replay review | `/workforce/integrations/quarantine-and-replay-review` | Failure, original event, deduplication, external effects, proposed replay scope | Authorize controlled replay |
 
-## Main workflows
-
-- Life cycle: partner onboarded → tested → enabled → suspended → retired; versioned contract and replay controls.
-- Onboard partner, scope credentials, test contracts, enable traffic; failed messages quarantine and replay requires effect-aware review.
-- Partner data leaves the hospital only after the partner is enabled.
-
 ## Settings
 
-Made from the settings register on 23 December 2026 (4 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+4 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `default_deadline_seconds` | Delivery deadline when none is given, in seconds | `3600` | Yes |
-| `partner_types` | Partner types | `[{"code": "HOSPITAL", "en": "Hospital", "fr": "Hôpital"},...` | Yes |
-| `retry_base_seconds` | Seconds before the first delivery retry | `30` | Yes |
-| `retry_cap_seconds` | Longest wait between delivery retries, in seconds | `900` | Yes |
+| `default_deadline_seconds` | Delivery deadline when none is given, in seconds | `3600` | on a page |
+| `partner_types` | Partner types | `[{"code": "HOSPITAL", "en": "Hospital", "fr": "Hôpital"},...` | on a page |
+| `retry_base_seconds` | Seconds before the first delivery retry | `30` | on a page |
+| `retry_cap_seconds` | Longest wait between delivery retries, in seconds | `900` | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| Partner enablement and outbound mappings approved by a second person | `workflowRules.integration.partner_enablement_second_person` | On | hardcoded | Data leaves the hospital. |
-| Message replay and dead-letter handling approved by a second person | `workflowRules.integration.replay_second_person` | Off | hardcoded | Shortest real path. |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: integration-management-core. Contract: 2 files, 27 operations.
+- FHIR R4 and HL7 messages can be sent out by adapters that exist in the code and are off.
+- The OHN exchange of the [health programmes](health-programmes.md) uses its own contract.
 
-## Safety
+## Not built or not proven
 
-- Hazards this module helps control (architecture hazard register): Post-restore repeated external action.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: integration-management-core. Contract: 2 files, 27 operations, 12 with a described answer.
-- Acceptance: 0 of 44 items in `registers/acceptance/modules/interoperability.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- No FHIR facade, no partner credentials, no SDK.
-- API product layer (catalogue, sandbox keys, quotas) not built.
-
-## Open decisions for the owner
-
-None recorded.
+- No partner is connected.
+- There is no FHIR server: other systems cannot read from Medicuria by FHIR.
+- None of the 44 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

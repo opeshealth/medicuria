@@ -84,6 +84,7 @@ public class AgreedShare {
   }
   return payers.size()>=PAGE?Answer.UNREAD:Answer.NONE;
  }
+ /** True when the insurance token names the same person as the billing request, so nobody reads an agreement with another person's token. */
  private boolean subjectIs(UUID actor,String token){
   try{
    String[] part=token.strip().split("\\.");
@@ -107,6 +108,7 @@ public class AgreedShare {
    Long.class,a.cell(),a.facility(),invoice,payerRef);
   return decide(answer,total,already==null?0:already,amount,a.permissions().contains(OVERRIDE),reason,a.actor());
  }
+ /** Stores the outcome of the check beside the payer share (m19_payer_share_checks) and audits it, in the transaction that writes the share. */
  static void keep(BillingCore core,BillingCore.Cmd c,UUID allocation,Check k){
   OperationWorkflow.Actor a=c.actor();
   core.jdbc.update("INSERT INTO "+T+"m19_payer_share_checks(cell_id,facility_id,allocation_id,outcome,agreed_bp,reason,checked_by) VALUES(?,?,?,?,?,?,?)",

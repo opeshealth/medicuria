@@ -68,6 +68,7 @@ const triageError=(t:W,status:number)=>status===401?t.e401:status===403||status=
 
 /** Sends one triage command step sequence on a case, fenced step by step on the returned revision. */
 type TriageTarget={patientId:string;caseId:string;revision:number};
+/** The triage command sender of these forms: one ledger of command ids, and a bounded POST for one triage case. */
 function useTriagePost(){
  const ledger=useRef(commandLedger(uuidV4)).current;
  const postFor=(target:TriageTarget)=>(text:string)=>fetch("/api/clinical/triage/commands/"+encodeURIComponent(target.patientId)+"/"+encodeURIComponent(target.caseId),
@@ -93,6 +94,8 @@ function useAcuityLabels(){
 
 /* ---------- Emergency intake ---------- */
 const ARRIVALS=[["WALK_IN","walkIn"],["REFERRAL","referred"],["TRANSFER","transfer"],["APPOINTMENT","appointment"]] as const;
+/** Registers an arrival in the emergency queue for a known patient or a new provisional one. The ids of the intent are kept, so a retry after a lost
+ * answer continues with the same patient and case. */
 export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),t=TEXT[lang];
  const [ref,setRef]=useState(""),[mode,setMode]=useState<string>("WALK_IN"),[complaint,setComplaint]=useState(""),[danger,setDanger]=useState("");
@@ -151,6 +154,7 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
 
 /* ---------- Triage assessment ---------- */
 const blankForm=()=>({complaint:"",redFlags:"",takenAt:"",oxygen:"",avpu:"",systolic:"",diastolic:"",heartRate:"",respRate:"",spo2:"",temperature:"",gcs:"",pain:"",glucose:"",weight:"",height:"",oxygenFlow:""});
+/** The triage assessment of one waiting case; the priority names are the hospital's own. */
 export function TriageAssessmentDrawn({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),t=TEXT[lang];
  const [row,setRow]=useState<TriageRow|null>(null);
@@ -239,6 +243,7 @@ async function readEvents(patient:string,caseId:string){
   return null;
  }catch{return null;}
 }
+/** Assesses a waiting patient again, with what changed. */
 export function TriageReassessmentDrawn({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),t=TEXT[lang];
  const [row,setRow]=useState<TriageRow|null>(null);

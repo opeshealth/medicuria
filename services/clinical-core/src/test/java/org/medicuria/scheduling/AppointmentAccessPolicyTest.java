@@ -1,6 +1,10 @@
 package org.medicuria.scheduling;
 import org.medicuria.security.TrustedAccessContext;
 import java.time.*;import java.util.*;
+/**
+ * Reading, requesting and managing an appointment each need their own permission and the caller's own scope. Plain
+ * program with a main method; needs no database.
+ */
 public class AppointmentAccessPolicyTest {
  static int n=0;static void ok(boolean b){if(!b)throw new AssertionError();n++;}
  public static void main(String[] args){

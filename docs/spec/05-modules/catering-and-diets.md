@@ -1,21 +1,28 @@
 # Catering and diets
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. Two limits have no starting value. All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Takes diet orders, checks them against allergies and fasting, plans meals, and records delivery to the ward.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Dietitian, Kitchen staff.
-- The department-head tick adds this module's approval powers for: Dietitian.
-- Users named in the source architecture: Dietitian; kitchen coordinator; ward staff.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Dietitians and kitchen staff. Doctors and nurses see the diet.
+- Jobs with its pages in their menu: Dietitian, Kitchen staff.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- The dietitian or doctor writes a diet order. The person who wrote it may put it in force (`diet_order_people` = 1). With 2, a second person must do it.
+- The allergy check is the same in both cases.
+- The kitchen plans the meals and prepares trays. A tray that meets an allergy or a fasting period is blocked.
+- The tray is delivered and confirmed. It can be returned after delivery, with a reason.
+- A move to another bed or a new fasting period asks for a review.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -24,57 +31,32 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Meal production plan | `/workforce/nutrition/meal-production-plan` | Meal, ward, portions, restrictions and reviewed cutoff | Release production plan |
 | Meal delivery and acknowledgement | `/workforce/nutrition/meal-delivery-and-acknowledgement` | Patient identification, tray, current restrictions, delivery time and exception | Record delivery outcome |
 
-## Main workflows
-
-- Life cycle: prescribed → checked → prepared → delivered → acknowledged; dietary restrictions reconciled.
-- Prescribe diet, reconcile restrictions, prepare, deliver and acknowledge; bed moves and fasting changes trigger review.
-- A doctor's diet order goes straight to the kitchen by default.
+Other pages in the menus: Patients and diets, Diet orders, Meal production, Meal delivery, Meal substitutions, Kitchen incidents, Reports.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (3 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+5 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `allergy_max_age_hours` | Longest time since allergies were last verified before a tray is blocked, in hours | none (entered by the hospital) | Yes |
-| `meal_cutoff_hours` | Hours until the order cutoff suggested for a new meal batch | `4` | Yes |
-| `diet_order_people` | People needed to put a diet order in force: 1, the person who wrote it may do it alone; 2, a second person approves it. The allergy check is the same in both cases | `1` | Yes |
-| `meal_window_minutes` | Length of a meal service checked against fasting periods, in minutes | none (entered by the hospital) | Yes |
+| `allergy_max_age_hours` | Longest time since allergies were last verified before a tray is blocked, in hours | none (the hospital enters it) | on a page |
+| `diet_order_people` | People needed to put a diet order in force (1: the person who wrote it may do it alone) | `1` | on a page |
+| `incident_escalation_roles` | Roles a delivery incident can be escalated to | `["DIETITIAN", "NUTRITION_MANAGER", "KITCHEN_SUPERVISOR", ...` | on a page |
+| `meal_cutoff_hours` | Hours until the order cutoff suggested for a new meal batch | `4` | on a page |
+| `meal_window_minutes` | Length of a meal service checked against fasting periods, in minutes | none (the hospital enters it) | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| A diet order checked by someone other than the prescriber | `workflowRules.nutrition.diet_order_second_check` | Off | hardcoded | A doctor's diet order goes straight to the kitchen. |
-| Meal dispatch approved by someone other than the planner and preparer | `workflowRules.nutrition.dispatch_approval_differs` | Off | hardcoded | Shortest real path. |
-| A meal substitution decided by a second person | `workflowRules.nutrition.substitution_second_person` | Off | hardcoded | Shortest real path. |
-| A kitchen incident resolved by someone other than the reporter | `workflowRules.nutrition.incident_second_person` | Off | hardcoded | Shortest real path. |
-| Longest time since allergies were verified before a tray is blocked (hours) | `allergy_max_age_hours` | 72 (proposed) | registered, no default | Registered with no value, so trays are blocked. Clinical governance to confirm. |
-| Length of a meal service checked against fasting (minutes) | `meal_window_minutes` | 60 (proposed) | registered, no default | Registered with no value, so trays are blocked. Clinical governance to confirm. |
+## Connections
 
-Refuses until configured (installation must supply a value):
+- Service: nutrition-core. Contract: 1 file, 44 operations.
+- Allergies, ward, bed and diet come from clinical records (M04, M07).
+- Consent rules come from consent and privacy (M32).
 
-- Allergy age and meal window have no value: trays blocked. The installation supplies: proposed 72 hours and 60 minutes, confirmed by clinical governance.
+## Not built or not proven
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
-
-## Safety
-
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: nutrition-core. Contract: 1 file, 44 operations, 44 with a described answer.
-- Acceptance: 0 of 37 items in `registers/acceptance/modules/catering-and-diets.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Allergy age and meal window have no installation value, so trays are blocked.
-- Clinical-content events use this module's message prefix by mistake (to fix in the event catalogue).
-
-## Open decisions for the owner
-
-None recorded.
+- Two limits have no starting value: the longest age of an allergy check (`allergy_max_age_hours`) and the length of a meal service (`meal_window_minutes`). Trays are blocked until the hospital enters them.
+- None of the 37 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

@@ -1,5 +1,9 @@
 package org.medicuria.consent;
 import java.time.Instant;import java.util.*;
+/**
+ * A consent grant counts only for its own hospital, facility, patient, purpose and action. Plain program with a main
+ * method; needs no database.
+ */
 public class ConsentScopePolicyTest {
  static int n;static void ok(boolean b,String m){if(!b)throw new AssertionError(m);n++;}
  public static void main(String[] args){

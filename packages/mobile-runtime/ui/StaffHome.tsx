@@ -1,3 +1,7 @@
+/**
+ * The home of the staff phone app after sign-in: the offline store, its waiting work and its state, in five parts.
+ * It shows what the offline device reports and never says work is sent before the server confirmed it.
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
 import type { OfflineView, QueueRow } from '../../offline-device-sdk/src/index.ts';
@@ -96,6 +100,7 @@ function NewChange({ t, v, c, uuid }: { t: Dict; v: OfflineView | null; c: Mobil
  </Card>;
 }
 
+/** Form for one change of a record, stored on the phone and sent later. Frozen records are not offered. */
 function ChangeForm({ t, c, uuid, current, synced }: { t: Dict; c: MobileController; uuid: () => string; current: Operation; synced: string }) {
  const type = current.recordType;
  const [list, setList] = useState<Part<Head> | null>(null);
@@ -161,6 +166,7 @@ function ChangeForm({ t, c, uuid, current, synced }: { t: Dict; c: MobileControl
 
 type Item = Record<string, unknown>;
 const LIST_PAGE = 25;
+/** A list read from the server page by page. An older answer never replaces a newer one. */
 function ServerList({ t, c, path, render }: { t: Dict; c: MobileController; path: string; render: (x: Item, i: number) => React.ReactNode }) {
  const [state, setState] = useState<{ list: Part<Item> | null; note: string | null }>({ list: null, note: null });
  const [reading, setReading] = useState(false);

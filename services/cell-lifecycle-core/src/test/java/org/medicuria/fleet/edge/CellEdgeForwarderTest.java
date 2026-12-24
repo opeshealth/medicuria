@@ -15,6 +15,10 @@ import org.medicuria.fleet.domain.Domain;
 import org.medicuria.fleet.domain.GatewayRouteAdmission;
 import org.medicuria.fleet.domain.RoutingDecisionGate;
 
+/**
+ * The edge forwards a request only to the installation of the caller's own hospital, after the last check just before
+ * sending. Needs no database.
+ */
 final class CellEdgeForwarderTest {
  private static final String KEY="m39-test-only-routing-key-very-long-example-0000";
  private static final String ROUTE="hospital-one.example";

@@ -1,3 +1,7 @@
+/**
+ * The triage worklist answer is read strictly: an extra field, another case, a wrong stage, revision or number refuses all of it.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {triageDecodeWorklist,triageClient,TriageTransportError}=require('../dist');

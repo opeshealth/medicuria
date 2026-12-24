@@ -1,3 +1,7 @@
+/**
+ * Checking the provider's signed token: known key, issuer, audience, person, time and second factor. A weak or unknown key is refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync,sign} from "node:crypto";

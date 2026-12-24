@@ -24,6 +24,7 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
  public static SigningAuthorityGate scopedRegistryGate(javax.sql.DataSource dataSource){
   Objects.requireNonNull(dataSource);
   return new SigningAuthorityGate(){
+   /** May this person sign now? Every failure is a no: a signature is never allowed because a check could not run. */
    @Override public boolean maySign(TrustedAccessContext a,UUID p,String c,Instant t){
     if(a==null)return false;
     try{
@@ -138,6 +139,7 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
   });
  }
 
+ /** Ends a privilege. Needs authority:grant. The row stays with who ended it and why. */
  public void revoke(TrustedAccessContext a,UUID grantId,String reasonCode,Instant now){
   need(a,"authority:grant");
   if(reasonCode==null||!CODE.matcher(reasonCode).matches())throw new Refused("invalid_reason");

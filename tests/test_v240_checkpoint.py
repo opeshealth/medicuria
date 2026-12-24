@@ -1,3 +1,5 @@
+# The work record of version 0.24 is complete and agrees with the screen and module registers. Reads registers only.
+# Needs no database, browser or running service.
 from pathlib import Path
 import json
 r=Path(__file__).resolve().parents[1]

@@ -40,6 +40,7 @@ export function DoctorHelp({lang:asked}:{lang?:Lang}){
  const path=usePathname();
  const [desc,setDesc]=useState(""),[busy,setBusy]=useState(false),[result,setResult]=useState<{ok:boolean;text:string}|null>(null);
  const key=useRef({text:"",id:""});
+ /** Sends the described problem to support. The same text keeps its key, so a retry does not open a second request. */
  const send=async()=>{
   const text=desc.trim();
   if(text.length<5||busy)return;

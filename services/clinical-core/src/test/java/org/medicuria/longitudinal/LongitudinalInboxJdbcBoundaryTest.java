@@ -5,6 +5,10 @@ import java.util.*;
 import javax.sql.DataSource;
 import static org.medicuria.longitudinal.ClinicalCaseCore.Scope;
 
+/**
+ * The inbox opens its transaction only with the expected restricted role and scope, and rolls back on failure. Uses a
+ * fake JDBC connection. Plain program with a main method; needs no database.
+ */
 public final class LongitudinalInboxJdbcBoundaryTest {
   static int count;
   static final Scope S=new Scope(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID());

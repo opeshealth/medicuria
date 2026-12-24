@@ -34,6 +34,7 @@ const toBase64=(buf:ArrayBuffer)=>{const b=new Uint8Array(buf);let s="";for(let 
 const hex=(buf:ArrayBuffer)=>[...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,"0")).join("");
 const intents=intentIds();
 
+/** Stores one file on the record, with its SHA-256 fingerprint. */
 export async function storeDoc(screenId:string,key:string,file:File,note:string):Promise<ActResult>{
  const subject=subjectOf(screenId,key);
  const bytes=await file.arrayBuffer();

@@ -1,5 +1,9 @@
 package org.medicuria.longitudinal;
 import java.time.*;import java.util.*;
+/**
+ * The receipt for an event set aside is sealed with a key; a changed reason or another key is refused. Plain program
+ * with a main method; needs no database.
+ */
 public class LongitudinalInboxQuarantineReceiptTest {
  public static void main(String[] x){byte[] key=new byte[32];Arrays.fill(key,(byte)7);
  var r=LongitudinalInboxQuarantineReceipt.seal(UUID.randomUUID(),"b".repeat(64),

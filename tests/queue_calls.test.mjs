@@ -1,3 +1,7 @@
+/**
+ * Calling patients by number: the waiting-room screen shows numbers and doors only, never a name, and announces each call once.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

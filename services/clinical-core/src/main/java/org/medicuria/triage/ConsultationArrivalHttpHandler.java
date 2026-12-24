@@ -203,6 +203,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  private static Map<String,Object> map(Object... kv){var m=new LinkedHashMap<String,Object>();for(int i=0;i<kv.length;i+=2)m.put((String)kv[i],kv[i+1]);return m;}
  private static void send(HttpExchange x,int status,Object body,UUID rid)throws IOException{ClinicalResponse.send(x,status,json(body),rid);}
  private static void refuse(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
+ /** The HTTP status of a refusal code. A code that is not listed is an outage (503). */
  static int status(String code){
   return switch(code){
    case "permission_denied","forbidden"->403;case "not_found"->404;case "rate_limited"->429;
@@ -232,6 +233,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   return ContentJson.object(ContentJson.parse(raw));
  }
 
+ /** One request. The public self check-in routes come before the bearer check and use the configured check-in identity. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
@@ -379,6 +381,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   try{return registeredPhones.phones(a,owners,now);}
   catch(RuntimeException refusedOrUnavailable){System.err.println("arrivals: registered phones unavailable: "+refusedOrUnavailable.getClass().getSimpleName());return Map.of();}
  }
+ /** Today's arrivals, with those of the last hours that are still open. Says so when the list was cut. */
  private void list(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,String query,Instant now,UUID rid)throws IOException{
   if(!arrivalStaff(a))throw new ConsultationJdbc.Refused("permission_denied");
   UUID point=null;
@@ -450,6 +453,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
    return map("entryId",null,"queueState",null,"admissionError",refused.code());
   }
  }
+ /** Registers an arrival at the desk or the gate and gives it the next number. A known patient must be in the caller's scope and alive. */
  private void register(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   String channel=channel(a);
   fields(b,Set.of("commandId","pointId"),"patientId","name","phone","language","answers");
@@ -533,6 +537,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   }
   send(x,200,settingsJson(store.changeSettings(a,id(b,"commandId"),integer(b,"expectedVersion",0,Integer.MAX_VALUE),points,duty,text(b,"reasonCode",3,64),now)),rid);
  }
+ /** The service-to-point list of a request, one "service=point" per line. The same service twice is refused. */
  static Map<String,String> mapping(Object v){
   if(v==null)return Map.of();
   if(!(v instanceof List<?> lines))throw new IllegalArgumentException("appointmentPoints");
@@ -557,6 +562,10 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(!(v instanceof String t)||!t.matches(U))throw new IllegalArgumentException("pointId");
   return UUID.fromString(t);
  }
+ /**
+  * Links an arrival to its patient record, with the visit type and how it is paid. Needs triage:intake or patient:register.
+  * "Pay later" needs its reason.
+  */
  private void identify(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,UUID arrival,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   need(a,"triage:intake","patient:register");
   fields(b,Set.of("expectedRevision","patientId"),"visitType","paymentIntent","payLaterReason","pointId");
@@ -595,6 +604,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   fields(b,Set.of("expectedRevision","reason"));
   send(x,200,map("arrivalId",arrival,"state","CANCELLED","revision",store.cancel(a,arrival,integer(b,"expectedRevision",1,Integer.MAX_VALUE),text(b,"reason",1,200),now)),rid);
  }
+ /** Lists, adds or changes the intake questions. Arrival staff may read; changing needs consultation:manage. */
  private void questions(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,String question,boolean read,String query,Instant now,UUID rid)throws IOException{
   if(query!=null){refuse(x,400,"invalid_request",rid);return;}
   if(read){

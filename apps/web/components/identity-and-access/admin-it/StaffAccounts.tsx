@@ -111,6 +111,7 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
 }
 
 type LinkState="linked"|"waiting"|"none"|"no_file"|"unknown";
+/** One staff account: its jobs, its link to the staff file and the PIN, password and lock actions. */
 function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:StaffJob[];lang:Lang;role:RoleKey;onChange:()=>unknown}){
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
  const router=useRouter();
@@ -192,6 +193,7 @@ function HelpDialog({title,note,a,lang,onClose,send}:{title:string;note:string;a
   <label><span>{t("Reason","Motif")} *</span><textarea rows={3} maxLength={300} value={why} aria-required="true" onChange={e=>setWhy(e.target.value)}/></label>
   <p role="alert">{error}</p><Btn type="submit" primary label={busy?t("Sending…","Envoi…"):title} icon="check" disabled={busy}/></form></Dialog>;
 }
+/** Adds a job with department and dates to an account. A job already held or waiting is not offered again. */
 function AddJobDialog({a,jobs,org,lang,onClose,onDone}:{a:StaffAccount;jobs:StaffJob[];org:Org|null;lang:Lang;onClose:()=>void;onDone:()=>void}){
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
  const [code,setCode]=useState(""),[head,setHead]=useState(false),[dept,setDept]=useState(a.jobs[0]?.department_id??""),[from,setFrom]=useState(""),[to,setTo]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);

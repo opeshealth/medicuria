@@ -66,6 +66,7 @@ public final class PinnedJwksVerifier implements TrustedSessionAdmission.Identit
   return Instant.ofEpochSecond(l);
  }
 
+ /** The verified identity of a bearer token, or empty. No reason is given to the caller: a detail would help someone who tries tokens. */
  @Override public Optional<TrustedSessionAdmission.VerifiedIdentity> verifyOpaqueBearer(String bearer){
   try{
    Keys k=keys;

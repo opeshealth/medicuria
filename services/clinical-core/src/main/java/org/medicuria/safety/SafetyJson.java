@@ -14,6 +14,7 @@ public final class SafetyJson {
  public static final int MAX_BYTES=16384;
  private static final int MAX_DEPTH=6,MAX_MEMBERS=256,MAX_STRING=400;
 
+ /** One JSON value and nothing after it. */
  public static Object parse(byte[] raw){
   if(raw==null||raw.length==0||raw.length>MAX_BYTES)throw new IllegalArgumentException("size");
   String s;
@@ -34,6 +35,7 @@ public final class SafetyJson {
 
  private static void ws(String s,int[] i){while(i[0]<s.length()&&(s.charAt(i[0])==' '||s.charAt(i[0])=='\n'||s.charAt(i[0])=='\r'||s.charAt(i[0])=='\t'))i[0]++;}
  private static char peek(String s,int[] i){if(i[0]>=s.length())throw new IllegalArgumentException("eof");return s.charAt(i[0]);}
+ /** One JSON value within the limits above. */
  private static Object value(String s,int[] i,int depth){
   if(depth>MAX_DEPTH)throw new IllegalArgumentException("depth");
   ws(s,i);char c=peek(s,i);
@@ -68,6 +70,7 @@ public final class SafetyJson {
   if(!n.matches("-?(0|[1-9][0-9]{0,15})"))throw new IllegalArgumentException("number");
   return Long.parseLong(n);
  }
+ /** One JSON string. Only the escapes the clients send are accepted; any other is refused. */
  private static String str(String s,int[] i){
   if(peek(s,i)!='"')throw new IllegalArgumentException("string");i[0]++;
   StringBuilder b=new StringBuilder();
@@ -83,6 +86,7 @@ public final class SafetyJson {
   }
  }
 
+ /** A JSON string literal, or null. */
  public static String quote(String s){
   if(s==null)return "null";
   StringBuilder b=new StringBuilder("\"");
@@ -93,6 +97,7 @@ public final class SafetyJson {
   }
   return b.append('"').toString();
  }
+ /** JSON text of a map, list, number, boolean, string or null. Members keep their order. */
  public static String render(Object o){
   if(o==null)return "null";
   if(o instanceof Map<?,?> m){StringBuilder b=new StringBuilder("{");boolean f=true;for(var e:m.entrySet()){if(!f)b.append(',');f=false;b.append(quote(String.valueOf(e.getKey()))).append(':').append(render(e.getValue()));}return b.append('}').toString();}

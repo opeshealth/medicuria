@@ -1,3 +1,7 @@
+/**
+ * How long documents are kept is set on a form in both languages and passes the ordinary approval steps.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

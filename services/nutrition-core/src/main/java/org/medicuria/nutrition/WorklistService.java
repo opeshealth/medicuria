@@ -34,6 +34,10 @@ public class WorklistService {
   " LEFT JOIN LATERAL (SELECT count(*) AS n FROM medicuria_nutrition.delivery_incidents di JOIN medicuria_nutrition.meal_services m2 ON m2.id=di.meal_service_id"+
   "  WHERE m2.patient_ref=pc.patient_ref AND di.status<>'RESOLVED') inc ON true";
 
+ /**
+  * The diet list of the admitted patients, with filters, order and pages. The "exception" filter copies the safety rules in SQL; the reasons shown on
+  * each row come from the safety check itself.
+  */
  public Map<String,Object> list(Actor a,Query q){
   a.require(Perm.WORKLIST_READ);
   if(q.page()<0||q.size()<1||q.size()>100)throw new Violation("invalid_pagination");
@@ -84,6 +88,7 @@ public class WorklistService {
   });
  }
 
+ /** The reasons a patient needs attention. The meal check always uses lunch today; fasting is taken from the row, so it is not listed twice. */
  @SuppressWarnings("unchecked")
  private List<String> codesFor(Actor a,Map<String,Object> r,Instant now){
   UUID patient=(UUID)r.get("patientRef");
@@ -99,6 +104,7 @@ public class WorklistService {
   return out;
  }
 
+ /** One patient's diet orders, allergies, fasting and meals. Refused without the patient's consent. */
  public Map<String,Object> detail(Actor a,UUID patient){
   a.require(Perm.WORKLIST_READ);
   consent.require(a,patient,"nutrition.patient.read");

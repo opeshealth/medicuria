@@ -88,6 +88,9 @@ export const TRANSFUSION_TEXT={
   reactionOpen:"Une réaction est ouverte. La transfusion ne peut pas être terminée avant sa revue par une deuxième personne dans les écrans de la banque de sang.",close:"Fermer"},
 } as const;
 
+/**
+ * Bedside steps of a transfusion. The scanned unit and the patient's wristband must match before it can start; each step carries the unit's version.
+ */
 export function NurseTransfusion({patientId,encounterId}:{patientId:string;encounterId:string}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=TRANSFUSION_TEXT[L];
  const pid=patientId.toLowerCase();

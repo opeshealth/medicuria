@@ -1,21 +1,31 @@
 # Surgery and theatre
 
-**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Theatre rooms are entered by the hospital. How the work goes, step by step: [workflow page](../../workflows/11-theatre.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/11-theatre.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Books theatre, runs the pre-operative checks, records the procedure and anaesthesia, and hands the patient over to recovery.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Anaesthetist, Surgeon, Theatre nurse, Ward manager.
-- The department-head tick adds this module's approval powers for: Surgeon.
-- Users named in the source architecture: Surgeon; anesthetist; theatre nurse.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Surgeons, anaesthetists, theatre nurses, ward nurses and ward managers.
+- Jobs with its pages in their menu: Anaesthetist, Nurse, Surgeon, Theatre nurse, Ward manager.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- The surgeon asks for an operation. Theatre gives a room and a time.
+- A planned operation waits until the patient has paid (`procedures_wait_for_payment`, on). An emergency never waits.
+- An emergency may take a room held for a planned operation (`theatre_emergency_may_displace`, on).
+- The WHO safety checklist and the instrument counts are always done. They are not settings.
+- The team records the operation, the anaesthesia, specimens and implants.
+- The outcome is recovery, ward, intensive care or death. Recovery hands the patient over.
+- Instrument sets and steriliser cycles have their own pages.
+- Printed here: operative summary.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -26,72 +36,49 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Intraoperative record | `/workforce/surgery/intraoperative-record` | Procedure, team, counts, specimens, events and completion time | Record operative outcome |
 | Recovery and handover | `/workforce/surgery/recovery-and-handover` | Recovery observations, approved discharge criteria, destination and receiver | Complete recovery handover |
 
-## Main workflows
-
-- Life cycle: proposed → booked → pre-op verified → in-procedure → recovery → completed; checklists and consent gates.
-- Book, assess, verify consent and checklist, perform, recover and hand over; emergency exceptions require approved recording paths.
-- The WHO surgical safety checklist phases and the instrument counts are fixed safety checks.
-- Emergency surgery is never delayed by a consent exception approval.
-- Cross-module journey led from here: Surgery.
-- Printed output owned here: operative summary.
+Other pages in the menus: Instrument sets, Steriliser cycles, Registers and reports, Theatre settings, Sterilisers, Theatre configuration.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (20 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+20 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `cssd_daily_test_required` | A steriliser needs today's passing daily test before a cycle starts (1 = yes, 0 = no) | `1` | Yes |
-| `cssd_programmes` | Steriliser programmes offered when a cycle is started | `["PREVAC_134", "PREVAC_121", "GRAVITY_121"]` | Yes |
-| `cssd_set_max_pieces` | Most pieces an instrument set may hold | `500` | Yes |
-| `cssd_sterile_shelf_life_days` | Days a wrapped set stays usable after its cycle is released | `30` | Yes |
-| `m14.config` | Theatre procedures, rooms, checklist and criteria | none (entered by the hospital) | Yes |
-| `m14_consent_valid_days` | Days a recorded consent stays valid | `30` | Yes |
-| `settings_second_person` | Theatre settings change only after a second person approves (1 = yes, 0 = no) | `0` | Yes |
-| `theatre_consent_exception_confirm_hours` | Hours within which a second person confirms an emergency consent exception | `24` | Yes |
-| `theatre_emergency_may_displace` | An emergency may take a theatre room that a planned operation holds (1 = yes, 0 = no) | `1` | Yes |
-| `theatre_exception_before_confirmation` | In an emergency, theatre goes on before a second person confirms the consent exception (1 = yes, 0 = no) | `1` | Yes |
-| `theatre_first_count_before_incision` | Every count item must have a first count before the incision (1 = yes, 0 = no) | `1` | Yes |
-| `theatre_incident_kinds` | Kinds of incident offered when one is reported on a theatre case | `["WRONG_COUNT", "EQUIPMENT_FAILURE", "BURN_OR_PRESSURE_IN...` | Yes |
-| `theatre_list_start_minutes` | Minutes after midnight at which theatre lists start | `450` | Yes |
-| `theatre_medicine_allergy_tick` | A medicine given in theatre needs the allergies-checked tick (1 = yes, 0 = no) | `1` | Yes |
-| `theatre_readiness_check` | The readiness check must be done before a patient goes to theatre (1 = yes, 0 = no) | `1` | Yes |
-| `theatre_recovery_score_to_leave` | Aldrete score (0 to 10) needed to leave recovery | `9` | Yes |
-| `theatre_team_before_entry` | The case team must be named before the operation starts (1 = yes, 0 = no) | `1` | Yes |
-| `theatre_team_roles` | Roles offered when the case team is named | `[{"code": "SCRUB_NURSE", "en": "Scrub nurse", "fr": "Inst...` | Yes |
-| `theatre_turnover_minutes` | Minutes kept free in a room between two cases | `30` | Yes |
-| `theatre_ward_manager_menu` | Ward manager sees the theatre menu | `SHOWN` | Yes |
+| `cssd_daily_test_required` | A steriliser needs today's passing daily test before a cycle starts (1 = yes, 0 = no) | `1` | on a page |
+| `cssd_programmes` | Steriliser programmes offered when a cycle is started | `["PREVAC_134", "PREVAC_121", "GRAVITY_121"]` | on a page |
+| `cssd_set_max_pieces` | Most pieces an instrument set may hold | `500` | on a page |
+| `cssd_sterile_shelf_life_days` | Days a wrapped set stays usable after its cycle is released | `30` | on a page |
+| `m14.config` | Theatre procedures, rooms, checklist and criteria | none (the hospital enters it) | on a page |
+| `m14_consent_valid_days` | Days a recorded consent stays valid | `30` | on a page |
+| `settings_second_person` | Theatre settings change only after a second person approves (1 = yes, 0 = no) | `0` | on a page |
+| `theatre_consent_exception_confirm_hours` | Hours within which a second person confirms an emergency consent exception | `24` | on a page |
+| `theatre_emergency_may_displace` | An emergency may take a theatre room that a planned operation holds (1 = yes, 0 = no) | `1` | on a page |
+| `theatre_exception_before_confirmation` | In an emergency, theatre goes on before a second person confirms the consent exception (1 = yes, 0 = no) | `1` | on a page |
+| `theatre_first_count_before_incision` | Every count item must have a first count before the incision (1 = yes, 0 = no) | `1` | on a page |
+| `theatre_incident_kinds` | Kinds of incident offered when one is reported on a theatre case | `["WRONG_COUNT", "EQUIPMENT_FAILURE", "BURN_OR_PRESSURE_IN...` | on a page |
+| `theatre_list_start_minutes` | Minutes after midnight at which theatre lists start | `450` | on a page |
+| `theatre_medicine_allergy_tick` | A medicine given in theatre needs the allergies-checked tick (1 = yes, 0 = no) | `1` | on a page |
+| `theatre_readiness_check` | The readiness check must be done before a patient goes to theatre (1 = yes, 0 = no) | `1` | on a page |
+| `theatre_recovery_score_to_leave` | Aldrete score (0 to 10) needed to leave recovery | `9` | on a page |
+| `theatre_team_before_entry` | The case team must be named before the operation starts (1 = yes, 0 = no) | `1` | on a page |
+| `theatre_team_roles` | Roles offered when the case team is named | `[{"code": "SCRUB_NURSE", "en": "Scrub nurse", "fr": "Inst...` | on a page |
+| `theatre_turnover_minutes` | Minutes kept free in a room between two cases | `30` | on a page |
+| `theatre_ward_manager_menu` | Ward manager sees the theatre menu | `SHOWN` | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| An emergency consent exception approved by a second person before surgery starts | `workflowRules.surgery.emergency_exception_second_approval_before_start` | Off (retrospective confirmation within a set number of hours) | hardcoded | Never delay emergency surgery. |
+## Connections
 
-Refuses until configured (installation must supply a value):
+- Service: operations-core. Contract: 7 files, 54 operations.
+- Patient and bed come from M04. A caesarean decided in maternity (M10) arrives as a request.
+- Billing (M19) says whether the operation is paid.
+- Leads this path across modules: surgery.
 
-- Theatre screens refuse until procedures, rooms and checklist are defined. The installation supplies: rooms and procedure list entered at installation; WHO checklist as starting template.
+## Not built or not proven
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
-
-## Safety
-
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: operations-core. Contract: 7 files, 54 operations, 54 with a described answer.
-- Acceptance: 0 of 45 items in `registers/acceptance/modules/surgery-and-theatre.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Theatre screens refuse until procedures, rooms and checklist are configured.
-- Not checked in detail for go-live (Issue #71).
-
-## Open decisions for the owner
-
-None recorded.
+- The hospital must enter its theatre rooms and procedure list. Theatre refuses to book until then.
+- A whole operation day is not proven in hospital use.
+- None of the 45 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

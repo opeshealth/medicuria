@@ -70,6 +70,7 @@ public class EdgeGatewayApp {
   }
   return ks;
  }
+ /** Loads the gateway's certificate and those it trusts, for TLS 1.3 only. The passwords are wiped from memory after use. */
  @Bean SSLContext edgeTlsContext(
   @Value("${medicuria.edge.tls.client-p12}")String clientP12,
   @Value("${medicuria.edge.tls.client-pass-file}")String clientPassFile,
@@ -94,6 +95,7 @@ public class EdgeGatewayApp {
   }catch(Exception e){throw new IllegalStateException("edge_mtls_not_configured");}
  }
 
+ /** The connection to the management service. The service token is read from its file at each call, so a new one is used at once. */
  @Bean GatewayControlPlaneHttpClient edgeManagementClient(
   @Value("${medicuria.edge.control-plane-url}")String origin,
   @Value("${medicuria.edge.control-plane-host}")String host,
@@ -108,6 +110,7 @@ public class EdgeGatewayApp {
    new GatewayControlPlaneHttpClient.MutualTlsExchange(edgeTlsContext,workloadTokens),
    edgeMapper);
  }
+ /** Reads the address of each installation from the settings; a wrong or repeated entry stops the start-up. */
  @Bean GatewayCellDestinationRegistry edgeDestinations(
   @Value("${medicuria.edge.trusted-dns-suffix}")String suffix,
   @Value("${medicuria.edge.cell-destinations}")String raw){
@@ -153,6 +156,7 @@ public class EdgeGatewayApp {
  @Configuration(proxyBeanMethods=false)
  @EnableWebSecurity
  static class EdgeSecurity {
+  /** Every address needs a valid staff token, and the gateway does not start without https. */
   @Bean SecurityFilterChain edgeChain(HttpSecurity http,
    @Value("${server.ssl.enabled:false}")boolean httpsEnabled)throws Exception {
    if(!httpsEnabled)throw new IllegalStateException("edge_https_listener_required");
@@ -162,6 +166,7 @@ public class EdgeGatewayApp {
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }
+  /** Accepts tokens only from the configured https issuer and for this gateway's audience. */
   @Bean JwtDecoder edgeJwtDecoder(
    @Value("${medicuria.edge.issuer}")String issuer,
    @Value("${medicuria.edge.audience}")String audience){

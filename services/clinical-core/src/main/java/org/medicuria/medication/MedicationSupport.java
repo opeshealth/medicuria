@@ -6,7 +6,10 @@ import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.safety.*;
 import org.medicuria.security.TrustedAccessContext;
 
-/** Transaction, refusal-audit, idempotency and outbox helpers shared by the M08 services. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] */
+/**
+ * Transaction, refusal-audit, idempotency and outbox helpers shared by the M08 services. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ * Every command goes through guarded(): right, patient scope, patient lock, replay, work, then finish(). A new M08 command must follow the same order.
+ */
 abstract class MedicationSupport {
  final BedOccupancyJdbc.Connections connections;final ModuleGate gate;
  MedicationSupport(BedOccupancyJdbc.Connections connections,ModuleGate gate){this.connections=Objects.requireNonNull(connections);this.gate=Objects.requireNonNull(gate);}
@@ -16,6 +19,7 @@ abstract class MedicationSupport {
  interface Work<T>{T run(Connection c) throws SQLException;}
  record OrderHead(UUID orderId,UUID patientId,UUID encounterId,UUID prescriberId,int version,String status,UUID authorizedBy,Long assessedPost){}
 
+ /** Runs work in one transaction. Any refusal or error rolls back everything; a database error becomes a refusal code. */
  final <T> T tx(Work<T> work){
   try(Connection c=connections.open()){
    if(c.getAutoCommit()||c.isReadOnly())throw new SafetyRefused("unavailable");
@@ -64,6 +68,7 @@ abstract class MedicationSupport {
   return SafetySql.one(c,"SELECT safety_revision FROM patient_safety_state WHERE tenant_id=? AND patient_id=?",r->r.getLong(1),a.tenantId(),patient).orElseThrow(()->new SafetyRefused("not_found"));
  }
 
+ /** The stored answer of a command that was already done, or empty. The same command id with other content is refused, so a retry never writes twice. */
  @SuppressWarnings("unchecked")
  static Optional<Map<String,Object>> replay(Connection c,TrustedAccessContext a,UUID command,String operation,String hash) throws SQLException {
   var row=SafetySql.one(c,"SELECT operation,request_hash,result::text FROM medication_commands WHERE tenant_id=? AND facility_id=? AND command_id=?",r->new String[]{r.getString(1),r.getString(2),r.getString(3)},a.tenantId(),a.facilityId(),command);
@@ -73,12 +78,14 @@ abstract class MedicationSupport {
   out.put("replay",true);
   return Optional.of(out);
  }
+ /** Last step of every command: stores its answer for a retry and writes the audit record, in the same transaction as the change. */
  static Map<String,Object> finish(Connection c,TrustedAccessContext a,UUID command,String operation,String hash,String auth,UUID patient,Map<String,Object> result) throws SQLException {
   SafetySql.exec(c,"INSERT INTO medication_commands (tenant_id,facility_id,command_id,operation,request_hash,result,actor_id,authorization_ref) VALUES (?,?,?,?,?,?::jsonb,?,?)",a.tenantId(),a.facilityId(),command,operation,hash,SafetyJson.render(result),a.actorId(),auth);
   SafetyAudit.record(c,a,patient,MedicationModel.MODULE,operation,command,auth,"OK",null);
   Map<String,Object> out=new LinkedHashMap<>(result);out.put("replay",false);
   return out;
  }
+ /** Outbox event of the change, in the same transaction. */
  static void event(Connection c,TrustedAccessContext a,String aggregateType,UUID aggregate,long revision,String type,UUID command,Map<String,Object> payload) throws SQLException {
   SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),aggregateType,aggregate,revision,type,command,SafetyJson.render(payload));

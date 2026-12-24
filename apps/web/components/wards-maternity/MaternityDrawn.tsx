@@ -104,6 +104,7 @@ function csv(name:string,head:string[],rows:(string|number)[][]){
  const a=document.createElement("a"); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url);
 }
 
+/** Maternity: antenatal visits, labour ward, births and newborns. */
 export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}={}){
  useFacilityProfile();
  const [locale,setLocale]=useShellLanguage(); const t=T[locale];

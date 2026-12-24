@@ -1,3 +1,7 @@
+/**
+ * The client of the patient record: patient and visit are checked in each answer, and a change of patient drops a late one.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {longitudinalClient,ClinicalClientError,clinicalAuditPage,clinicalCaseView,clinicalNoteView}=require('../dist');

@@ -22,6 +22,7 @@ const link=(id:string)=>{try{return screenPath(id);}catch{return undefined;}};
 type Queue={merges:{requestId:string;sourcePatientId:string;targetPatientId:string;evidenceRef:string;requestedAt:string}[];unmerges?:unknown[]};
 const reasonSelect:FieldDef={k:"reasonCode",en:"Decision reason",fr:"Motif de décision",type:"select",req:true,opts:MERGE_DECISION_REASONS.map(r=>[r.en,r.fr] as const)};
 const codeOf=(label:string|undefined)=>MERGE_DECISION_REASONS.find(r=>r.en===label)?.code??"";
+/** Approves or refuses a merge of two patient records. A reason is required. */
 const decide=(approve:boolean)=>async(row:Row,v:Record<string,string>,key:string):Promise<ActResult>=>{
  const reasonCode=codeOf(v.reasonCode);
  if(!reasonCode)return {ok:false,status:422,error:"reason_required"};
@@ -45,6 +46,7 @@ const merges:Conn={
 
 /* ---------- scheduling ---------- */
 type Page={items:SchedRow[];nextCursor?:string};
+/** Reads up to four pages of 50 rows from the appointments service, so a long list cannot run without end. */
 async function pages(route:string,signal?:AbortSignal):Promise<{ok:true;rows:SchedRow[]}|{ok:false;res:ListResult}>{
  const rows:SchedRow[]=[];let after:string|undefined;
  for(let i=0;i<4;i++){
@@ -187,6 +189,7 @@ const obsverify:Conn={
 /* ---------- M07 allergy status corrections waiting for a second person (the reconciliation checker worklist) ---------- */
 type Recon={reconciliationId:string;patientId:string;contextType:string;declaredState:string;preparedAt:string;lineCount:number;allergens?:string|null;reasonCodes?:string|null;preparedByMe:boolean};
 const refuseCode:FieldDef={k:"reasonCode",en:"Reason code (capitals, digits, underscore)",fr:"Code du motif (majuscules, chiffres, souligné)",type:"text",req:true,opts:[]};
+/** Confirms an allergy, or rejects it with a reason. */
 const allergyDecide=(confirm:boolean)=>async(row:Row,v:Record<string,string>,key:string):Promise<ActResult>=>{
  const reasonCode=(v.reasonCode??"").trim();
  if(!confirm&&!/^[A-Z][A-Z0-9_]{2,63}$/.test(reasonCode))return {ok:false,status:422,error:"reason_required"};

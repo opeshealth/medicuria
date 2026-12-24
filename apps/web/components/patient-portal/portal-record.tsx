@@ -5,6 +5,7 @@ import {Btn,Card,Crumb,Empty,Head,Kv} from "./portal-kit";
 import type {Ctx} from "./portal-core";
 
 export type Detail=[string,string];
+/** Common page of one record in the portal: way back, title, state, details and history. */
 export function RecordFrame({c,backLabel,onBack,id,title,icon,status,actions,details,extra,history}:{c:Ctx;backLabel:string;onBack:()=>void;id:string;title:string;icon:string;status?:ReactNode;actions?:ReactNode;
  details:Detail[];extra?:ReactNode;history:ReactNode}){
  const x=c.x;

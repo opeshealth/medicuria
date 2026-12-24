@@ -1,3 +1,7 @@
+/**
+ * The nursing proxy: reminders, own activity and totals, handover lists and ward checks pass as documented, and nothing wider.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {policy,scopedQuery} from "./proxy-policy.ts";

@@ -22,6 +22,7 @@ const WORDS={
   staffFailed:"La liste du personnel n’a pas pu être lue : personne ne peut être ajouté pour l’instant."},
 };
 
+/** Who may ask for supplies for which unit. */
 export function RequestUnitMembers(){
  const {lang,t}=useStockText();const w=WORDS[lang];const staff=useStaffDirectory();
  const {run,busy,problem}=useCommand();

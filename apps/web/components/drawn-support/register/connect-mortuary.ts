@@ -1,8 +1,8 @@
 /**
  * Mortuary registers (drawing 16) joined to the mortuary service (operations proxy M27). Two sources, both kept:
  * - the drawn registers (V940, /M27/registers): intake, register (identification, police notice), custody moves, release review and the
- *   handover record, with every drawn step connected. A second person confirms a move and authorises or refuses a release (the service and
- *   the database refuse the asker and the checker). A handover is recorded only against an authorised release (REL-…), once.
+ *   handover record, with every drawn step connected. Another person confirms a move only when the hospital asks for it (M27
+ *   custody_move_second_person); a second person authorises or refuses a release (the service and the database refuse the asker and the checker). A handover is recorded only against an authorised release (REL-…), once.
  * - the evidence-based mortuary cases (V005-V211, /M27/cases), shown read-only alongside; their steps stay on the working screen.
  */
 import {b,day,getRows,short,str,upper} from "./connect-util";
@@ -37,6 +37,7 @@ async function send(route:string,body:Rec):Promise<ActResult>{
  }catch{return {ok:false,error:"operations_unavailable",status:0};}
 }
 const isReg=(row:RegRow)=>!!row.raw&&typeof row.raw==="object"&&"recordRef" in (row.raw as Rec);
+/** One step of a drawn mortuary register. A case of the older workflow is refused here, because its steps belong to the working screen. */
 const step=(action:string):ActFn=>async(row:RegRow,input:Input)=>{
  if(!isReg(row))return {ok:false,error:"mortuary_case_uses_working_screen",status:409};
  return send("registers/"+row.key+"/step",{expectedVersion:row.version,action,reason:str(input.why).trim()||null});
@@ -70,6 +71,7 @@ const oneWith=(map:(r:Rec)=>RegRow|null)=>async(key:string):Promise<RegRow|null>
 const WHAT:Record<string,Bi>={RECORDED:b("Recorded","Enregistré"),RECEIVE:b("Body received","Corps réceptionné"),REFUSE:b("Refused","Refusé"),
  IDENTIFY:b("Identification recorded","Identification enregistrée"),POLICE_NOTIFIED:b("Police notified","Police informée"),CONFIRM:b("Receiver confirmed","Le receveur a confirmé"),
  CHECK:b("Documents checked","Pièces vérifiées"),AUTHORISE:b("Release authorised by a second person","Sortie autorisée par une seconde personne"),SIGN:b("Handover signed","Remise signée")};
+/** Details and history of a register record. When they cannot be read nothing is shown for them, and the record itself stays. */
 const detail=async(row:RegRow)=>{
  if(!isReg(row))return null;
  try{const res=await fetch(PROXY+"registers/"+row.key+"/history",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
@@ -107,7 +109,7 @@ const regMap=(r:Rec)=>regRow(r,upper(r.status)!=="DONE"?upper(r.status):upper(r.
  {f0:str((fieldsOf(r)).name),f1:str(r.recordRef),f2:day(r.createdAt),f3:str(r.storagePlace),f4:upper(r.identification)==="IDENTIFIED"?"Identified":"Unidentified"});
 const intakeMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:SEX[f(r,"sex")]??"",f2:f(r,"from"),f3:f(r,"authorisingDocument"),f4:f(r,"belongings"),
  f5:f(r,"identityEvidence"),f6:f(r,"timeReceived")});
-const moveMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"from"),f2:f(r,"to"),f3:f(r,"sealNumber"),f4:f(r,"condition")});
+const moveMap=(r:Rec):RegRow=>({...regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"from"),f2:f(r,"to"),f3:f(r,"sealNumber"),f4:f(r,"condition")}),onePerson:r.secondPersonRequired===false});
 const releaseMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"claimant"),f2:f(r,"relationship"),f3:f(r,"claimantDocument"),f4:f(r,"deathCertificateNumber"),
  f5:f(r,"policeClearance"),f6:f(r,"feesReceipt")});
 const handoverMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"releaseReference"),f2:f(r,"recipient"),f3:f(r,"belongingsReturned"),f4:f(r,"witness"),f5:f(r,"time")});
@@ -127,6 +129,8 @@ const isExpected=(row:RegRow)=>!!row.raw&&typeof row.raw==="object"&&(row.raw as
 /** Receive the body: an expected one is first written in the register (its command id is the death confirmation, so a retry makes no second one). */
 /** A sex the hospital has not recorded is entered by the attendant from the examination of the body; the intake record keeps it under their name. */
 const SEX_SEEN:Field={k:"sexSeen",l:b("Sex, from the examination of the body","Sexe, d’après l’examen du corps"),t:"select",r:true,o:[{v:"MALE",l:b("Male","Masculin")},{v:"FEMALE",l:b("Female","Féminin")}]};
+/** Receives a body into the mortuary. For one announced by a ward, the signed death confirmation gives the document and origin; the sex must be known
+ * before the body is received. */
 const receive:ActFn=async(row,input,ctx)=>{
  if(!isExpected(row))return step("RECEIVE")(row,input,ctx);
  const x=row.raw as Rec,sex=upper(x.sex)||upper(input.sexSeen);

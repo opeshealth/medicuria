@@ -77,6 +77,10 @@ public final class OperationsIntegrationService {
    "VALUES (?,?,?,?,'M22',?,?,?,?,?,?,encode(sha256(convert_to(?,'UTF8')),'hex'))",
    UUID.randomUUID(),actor.cell(),actor.facility(),item,action,it.get("status"),it.get("status"),((Number)it.get("version")).longValue(),actor.actor(),command,digestSource);
  }
+ /**
+  * Records a physical count of one lot in one bin beside the stock expected at that moment. Needs m22:count. The balance does not change: a
+  * difference is settled by another person's review.
+  */
  public StockCount captureCount(OperationWorkflow.Actor actor,UUID stockItem,CountRequest req){
   permission(actor,"m22:count");
   if(stockItem==null||req==null||req.commandId()==null||req.countedOnHand()<0||

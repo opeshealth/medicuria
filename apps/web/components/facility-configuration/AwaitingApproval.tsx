@@ -1,4 +1,6 @@
 "use client";
+/** Hospital settings, "Waiting for approval": every proposed change, from all services, in one list. Reads through the settings register
+ * (SettingsRegister.tsx); each owning service decides who may approve. */
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {ArrowRight,Check,RefreshCw} from "lucide-react";
 import Link from "next/link";
@@ -40,6 +42,7 @@ export function useApprovals(locale:Locale){
  },[]);
  useEffect(()=>{void loadItems();},[loadItems]);
  const reload=useCallback(()=>{reloadReads();void loadItems();},[reloadReads,loadItems]);
+ /** One row per waiting proposal, with the value in use beside it when the owning page reports one, so the approver sees what would change. */
  const rows=useMemo(()=>{
   const out:Waiting[]=[];
   for(const s of DECIDED){

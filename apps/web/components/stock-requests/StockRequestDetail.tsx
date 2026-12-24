@@ -18,6 +18,10 @@ import {DEPT_BASE} from "./StockRequestList";
 type View="detail"|"cancel"|"receive"|"head";
 const due=(l:StockRequest["lines"][number])=>Math.max(0,l.quantityIssued-l.quantityReceived);
 
+/**
+ * One request as the ward sees it: send, cancel, confirm receipt, or the decision of the head. The command id belongs to the version and the input,
+ * so a repeat is the same command.
+ */
 export function StockRequestDetail({requestNo}:{requestNo:string}){
  const {lang,t}=useStockText();
  const {day,when}=useDates();

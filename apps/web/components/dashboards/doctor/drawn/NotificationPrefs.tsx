@@ -36,6 +36,7 @@ export function NotificationPrefs({lang}:{lang:Lang}){
   if(b&&Array.isArray(b.preferences))setPrefs(b.preferences);else setFailed(true);}).catch(()=>{if(live)setFailed(true);});
   return()=>{live=false;};},[]);
  const toggle=(type:string,on:boolean)=>{setPrefs(p=>p?p.map(x=>x.type===type?{...x,enabled:on}:x):p);setMsg("");};
+ /** Saves the person's own choices. Urgent and critical messages have no switch and are always delivered. */
  const save=async()=>{
   if(!prefs)return;setBusy(true);setMsg("");
   try{

@@ -8,7 +8,11 @@ import java.security.SecureRandom;
 import java.util.*;
 import static org.medicuria.longitudinal.ClinicalCaseCore.*;
 
-/** Key-material-free envelope helper: caller owns production KMS lifecycle and rotation policy. */
+/**
+ * Encrypts the stored picture of a visit (AES-256-GCM). {@link LongitudinalJdbcPersistence} calls it. Tenant, facility, patient, visit, revision and key
+ * id are bound into the encryption, so a picture copied to another case or put back at an older revision does not open. The caller supplies the keys.
+ * Stored form: 12 bytes of nonce, then the encrypted bytes.
+ */
 public final class LongitudinalEnvelopeCrypto {
  private static final SecureRandom RAND=new SecureRandom();
  private LongitudinalEnvelopeCrypto(){}
@@ -23,6 +27,7 @@ public final class LongitudinalEnvelopeCrypto {
  private static void checkKey(SecretKey k){if(k==null||!"AES".equalsIgnoreCase(k.getAlgorithm())||k.getEncoded()==null||k.getEncoded().length!=32)
   throw new IllegalArgumentException("AES-256-GCM key required");}
  private static byte[] aad(Context ctx){Scope s=ctx.scope();return ("medicuria-longitudinal-v1|"+s.tenant()+"|"+s.facility()+"|"+s.patient()+"|"+s.encounter()+"|"+ctx.revision()+"|"+ctx.keyId()).getBytes(StandardCharsets.UTF_8);}
+ /** Takes a new random nonce every time: the same key and nonce must never be used twice. */
  public static Envelope seal(Context ctx,byte[] clear,SecretKey key){
   Objects.requireNonNull(ctx);checkKey(key);if(clear==null||clear.length==0||clear.length>4_194_304)throw new IllegalArgumentException("invalid snapshot size");
   try {byte[] nonce=new byte[12];RAND.nextBytes(nonce);Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
@@ -30,6 +35,7 @@ public final class LongitudinalEnvelopeCrypto {
    return new Envelope(ctx.keyId(),ByteBuffer.allocate(12+sealed.length).put(nonce).put(sealed).array());
   }catch(Exception e){throw new IllegalStateException("clinical encryption unavailable",e);}
  }
+ /** Every mismatch gives the same refusal, so nothing is learnt from the difference. */
  public static byte[] open(Context ctx,Envelope envelope,SecretKey key){
   Objects.requireNonNull(ctx);Objects.requireNonNull(envelope);checkKey(key);
   if(!ctx.keyId().equals(envelope.keyId()))throw new SecurityException("clinical encryption context unavailable");

@@ -1,5 +1,9 @@
 package org.medicuria.registration;
 import java.sql.*;import java.lang.reflect.*;import java.util.*;
+/**
+ * The two checks that compare review evidence with the audit and outbox rows and look for a replay. The first argument
+ * names the batch to run; the database connection is a fake. Plain program with a main method.
+ */
 public final class V270EvidenceReconciliationTest {
  static class Db implements InvocationHandler {
   int rows=1,binds=0,timeout=0;String sql="",digest="a".repeat(64);boolean serial=true,fail=false;

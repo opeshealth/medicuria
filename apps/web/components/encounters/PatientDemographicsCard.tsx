@@ -1,4 +1,6 @@
 "use client";
+/** Patient details card of the consultation and the reception pages. Reads the registry, the allergies and the insurance separately. A part that could
+ * not be read says so and is never shown as "none". */
 import {useCallback,useEffect,useState} from "react";
 import {BriefcaseBusiness,IdCard,Languages,MapPin,Phone,RefreshCw,ShieldCheck,TriangleAlert,UserRound} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";

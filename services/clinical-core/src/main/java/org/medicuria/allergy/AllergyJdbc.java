@@ -109,6 +109,7 @@ public final class AllergyJdbc {
    d==null?null:d.toLocalDate(),r.getString(16),r.getString(17),r.getString(18));
   return new Item(r.getObject(1,UUID.class),r.getInt(2),r.getObject(3,UUID.class),e,r.getObject(19,UUID.class),r.getTimestamp(20).toInstant(),r.getLong(21),r.getObject(22,UUID.class),r.getObject(23,UUID.class));
  }
+ /** The newest version of every entry on the patient's chart, as the caller's transaction sees it. */
  private static List<Item> currentItems(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
   // The allergies of a record merged into this one belong to the same person and are listed too (V1236).
   // After an M01 merge reversal, an entry two people assigned to the other patient moves to that patient's chart (PatientMergeReversal).
@@ -143,6 +144,7 @@ public final class AllergyJdbc {
   for(Reaction r:rs){Map<String,Object> m=new LinkedHashMap<>();m.put("system",r.system());m.put("code",r.code());if(r.display()!=null)m.put("display",r.display());if(r.severity()!=null)m.put("severity",r.severity());out.add(m);}
   return SafetyJson.render(out);
  }
+ /** Adds one version row. A change is always a new version; an older row is never edited. */
  private static void insertVersion(Connection c,TrustedAccessContext a,UUID allergyId,int version,UUID command,UUID patient,Entry e,long listVersion,Instant now,String auth,UUID reconciliation) throws SQLException {
   SafetySql.exec(c,"INSERT INTO allergy_intolerance_versions (tenant_id,facility_id,allergy_id,version,command_id,patient_id,intolerance_type,category,criticality,clinical_status,verification_status,substance_system,substance_code,substance_version,substance_display,substance_text,reactions,onset_on,source_type,source_ref,reason_code,reconciliation_id,recorded_by,recorded_at,list_version,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),allergyId,version,command,patient,e.type(),e.category(),e.criticality(),e.clinicalStatus(),e.verificationStatus(),e.substanceSystem(),e.substanceCode(),e.substanceVersion(),
@@ -158,6 +160,10 @@ public final class AllergyJdbc {
   if(old.isEmpty())SafetySql.exec(c,"INSERT INTO allergy_list_state (tenant_id,facility_id,patient_id,list_version,assessment_state,assessment_id) VALUES (?,?,?,?,?,?)",a.tenantId(),a.facilityId(),patient,newVersion,state,assessmentId);
   else if(SafetySql.exec(c,"UPDATE allergy_list_state SET list_version=?,assessment_state=?,assessment_id=? WHERE tenant_id=? AND patient_id=? AND list_version=?",newVersion,state,assessmentId,a.tenantId(),patient,old.get().listVersion())!=1)throw new SafetyRefused("stale_revision");
  }
+ /**
+  * Writes the "list changed" event to the outbox and, for the same event, what the kitchen may be told. Both belong to the transaction of the change, so
+  * neither can exist without the other.
+  */
  private static void listEvent(Connection c,TrustedAccessContext a,UUID patient,long listVersion,String state,long revision,UUID command) throws SQLException {
   UUID eventId=UUID.randomUUID();
   Map<String,Object> p=new LinkedHashMap<>();p.put("patientId",patient.toString());p.put("listVersion",listVersion);p.put("assessmentState",state);p.put("safetyRevision",revision);

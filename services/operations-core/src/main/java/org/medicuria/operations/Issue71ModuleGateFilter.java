@@ -17,8 +17,9 @@ import org.springframework.core.Ordered;
 import org.springframework.stereotype.Component;
 
 /**
- * Dark-by-default gate for Issue #71 modules, matching the M07-M13 ModuleGate contract. A gated route answers
- * 503 module_not_authorized, before authentication, unless MEDICURIA_&lt;M&gt;_ENABLED is exactly "true" and
+ * Gate for the Issue #71 modules, matching the M07-M13 ModuleGate contract. A closed module answers
+ * 503 module_not_authorized, before authentication. Modules in OWNER_ENABLED are open unless MEDICURIA_&lt;M&gt;_ENABLED is
+ * exactly "false"; any other gated module is open only when MEDICURIA_&lt;M&gt;_ENABLED is exactly "true" and
  * MEDICURIA_&lt;M&gt;_AUTHORIZATION_REF is a well-formed reference. Read on every request, so revocation is immediate.
  * The code was merged by owner override of Issue #71; independent review remains required before enablement.
  */
@@ -36,6 +37,10 @@ public final class Issue71ModuleGateFilter implements Filter, Ordered {
   * That order is not the independent clinical review, which is still outstanding.
   */
  static final java.util.Set<String> OWNER_ENABLED=java.util.Set.of("M15","M19","M36");
+ /**
+  * Whether a gated module is open. Modules in OWNER_ENABLED are open unless switched off; the others need both the switch and a well-formed
+  * reference.
+  */
  public static boolean authorized(String module,Function<String,String> env){
   if(OWNER_ENABLED.contains(module))return !"false".equals(env.apply("MEDICURIA_"+module+"_ENABLED"));
   String ref=env.apply("MEDICURIA_"+module+"_AUTHORIZATION_REF");

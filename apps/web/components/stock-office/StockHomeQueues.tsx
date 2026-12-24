@@ -55,6 +55,7 @@ HOME_QUEUES.requester={0:reqQ("mine",["DRAFT","HEAD_APPROVAL","SUBMITTED","APPRO
  2:{paths:[OFFICE+"par-levels?limit=100"],keep:r=>Number(r.toTopUp??0)>0,ref:r=>s(r.title)||s(r.sku),sub:r=>s(r.unitCode)+" · "+s(r.cupboardQuantity)+" / "+s(r.parQuantity),state:()=>"BELOW_PAR",act:["Request","Demander"],icon:PackageCheck,href:()=>"/workforce/stock-requests/new"}};
 
 const rowsOf=async(q:Q):Promise<Row[]>=>q.load?q.load():(await Promise.all(q.paths.map(p=>listRows(p)))).flat();
+/** One work queue on the stores home; a queue the person may not read says so. */
 export function HomeQueue({q,lang,caption}:{q:Q;lang:Lang;caption:string}){
  const fr=lang==="fr";const [rows,setRows]=useState<Row[]|null|undefined>(undefined);const [denied,setDenied]=useState(false);const [tick,setTick]=useState(0);
  useEffect(()=>{let live=true;setRows(undefined);setDenied(false);if(!q.load&&!q.paths.length){setRows(null);return;}

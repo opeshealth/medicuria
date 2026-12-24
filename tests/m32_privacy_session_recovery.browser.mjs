@@ -1,3 +1,8 @@
+/**
+ * The privacy page when the session ends during work, in a real browser with invented answers: what was open stays, a link signs in
+ * again, and without any session no record is shown.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import {mkdtemp,rm,writeFile} from "node:fs/promises";
 import {createRequire} from "node:module";

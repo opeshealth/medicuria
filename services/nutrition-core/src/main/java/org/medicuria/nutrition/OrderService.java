@@ -43,6 +43,10 @@ public class OrderService {
   if(verifiedAt==null||verifiedAt.isAfter(now.plusSeconds(60)))throw new Violation("invalid_verified_at");
  }
 
+ /**
+  * Takes the patient's name, ward and bed from the clinical record. An older version is refused and a repeated event changes nothing. A move or a
+  * discharge stops the meals not yet delivered.
+  */
  public Reply feedPatient(Actor a,UUID cmd,UUID patient,PatientContext r){
   a.require(Perm.CLINICAL_FEED);
   return db.command(a,cmd,"FEED_PATIENT|"+patient,r,()->{
@@ -85,6 +89,10 @@ public class OrderService {
    db.audit(a,cmd,"FASTING",(UUID)f.get("instructionRef"),"WARD_UPDATE","ACTIVE","COMPLETED",((Number)f.get("sourceVersion")).longValue(),m("trigger","STAY_ENDED"));
  }
 
+ /**
+  * Takes the patient's allergies from the clinical record. "Unknown" and "withdrawn" are not the same as "no known allergy" and stop open meals. The
+  * same event with other content is refused.
+  */
  public Reply feedAllergies(Actor a,UUID cmd,UUID patient,Allergies r){
   a.require(Perm.CLINICAL_FEED);
   return db.command(a,cmd,"FEED_ALLERGY|"+patient,r,()->{
@@ -130,6 +138,7 @@ public class OrderService {
   });
  }
 
+ /** Takes a fasting instruction from the clinical record. An active one is checked against the open meals at once. */
  public Reply feedFasting(Actor a,UUID cmd,UUID instruction,FastingFeed r){
   a.require(Perm.CLINICAL_FEED);
   return db.command(a,cmd,"FEED_FASTING|"+instruction,r,()->{
@@ -232,6 +241,7 @@ public class OrderService {
  public record AmendRequest(long expectedVersion,String reason,OrderRequest content){}
  public record TransitionRequest(long expectedVersion,String reason){}
 
+ /** Reads and checks the diet, texture, restrictions, allergens and meals of an order. */
  private OrderContent content(OrderRequest r){
   if(r==null||r.patientRef()==null||r.clinicalOrderRef()==null)throw new Violation("invalid_order");
   List<MealType> timing=new ArrayList<>(new TreeSet<>(Optional.ofNullable(r.mealTiming()).orElse(List.of())
@@ -242,6 +252,7 @@ public class OrderService {
   Domain.validateOrder(c,db.clock.instant());
   return c;
  }
+ /** Saves a diet order that waits for approval. The patient must be admitted and may have only one waiting order. */
  private void insertOrder(Actor a,UUID id,OrderRequest r,OrderContent c,UUID supersedes){
   List<Map<String,Object>> p=db.rows("SELECT admitted FROM medicuria_nutrition.patient_context WHERE patient_ref=? FOR SHARE",r.patientRef());
   if(p.isEmpty())throw new Violation("patient_unknown");
@@ -267,6 +278,7 @@ public class OrderService {
   });
  }
 
+ /** Changes an approved order by writing a new one that replaces it once approved. Until then the present order stays in force. */
  public Reply amend(Actor a,UUID cmd,UUID id,AmendRequest r){
   a.require(Perm.ORDER_AMEND);
   return db.command(a,cmd,"ORDER_AMEND|"+id,r,()->{
@@ -281,6 +293,10 @@ public class OrderService {
   });
  }
 
+ /**
+  * Puts a diet order in force. The allergies must be known, recent enough and all excluded by the order. The order it replaces is closed and its open
+  * meals are stopped, in the same transaction.
+  */
  public Reply approve(Actor a,UUID cmd,UUID id,TransitionRequest r){
   a.require(Perm.ORDER_APPROVE);
   return db.command(a,cmd,"ORDER_APPROVE|"+id,r,()->{
@@ -328,6 +344,7 @@ public class OrderService {
  public Reply revoke(Actor a,UUID cmd,UUID id,TransitionRequest r){
   a.require(Perm.ORDER_REVOKE);return terminate(a,cmd,id,r,"REVOKED","REVOKE");
  }
+ /** Common end of an order (cancel or revoke), with a reason. Meals planned from an approved order are stopped. */
  private Reply terminate(Actor a,UUID cmd,UUID id,TransitionRequest r,String target,String action){
   return db.command(a,cmd,"ORDER_"+action+"|"+id,r,()->{
    if(r.reason()==null||r.reason().isBlank()||r.reason().length()>300)throw new Violation("reason_required");
@@ -367,6 +384,7 @@ public class OrderService {
   }
  }
 
+ /** Stops one meal and any tray of it that is loaded or on its way. */
  private void holdOne(Actor a,UUID cmd,Map<String,Object> meal,String reason){
   {
    UUID mid=(UUID)meal.get("id");long v=((Number)meal.get("version")).longValue()+1;
@@ -435,6 +453,7 @@ public class OrderService {
     "medicuria_nutrition.audit_events WHERE aggregate_type='ORDER' AND aggregate_id=? ORDER BY occurred_at,event_id",id);
   });
  }
+ /** Diet orders by patient and status, last changed first. */
  public Map<String,Object> list(Actor a,UUID patient,String status,int page,int size){
   a.require(Perm.ORDER_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

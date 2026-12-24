@@ -1,4 +1,6 @@
 "use client";
+/** Shared frame of the access screens (staff accounts, privileges, sessions, emergency access): page head, states and refusal words. Display only; the
+ * identity service decides everything. */
 import {BadgeCheck,LogIn,MonitorSmartphone,RefreshCw,ShieldAlert,ShieldCheck,UserPlus,Users,type LucideIcon} from "lucide-react";
 import {DrawnHead,Dw15} from "./Drawn15";
 import {useCallback,useMemo,useState} from "react";

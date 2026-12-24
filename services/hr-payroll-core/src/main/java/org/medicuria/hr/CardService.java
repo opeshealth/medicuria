@@ -35,6 +35,7 @@ public class CardService {
   try{Mac h=Mac.getInstance("HmacSHA256");h.init(new SecretKeySpec(key,"HmacSHA256"));return h.doFinal(payload);}
   catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
  }
+ /** The signed text inside the card's QR code. It holds references and the revision only, no name. */
  String token(UUID cell,UUID facility,UUID staff,long revision){
   ByteBuffer b=ByteBuffer.allocate(56);
   b.putLong(cell.getMostSignificantBits()).putLong(cell.getLeastSignificantBits())
@@ -58,6 +59,7 @@ public class CardService {
   return revision>0?new Parsed(cell,facility,staff,revision):null;
  }
 
+ /** Issues the card of an active member of staff, or a new one: the revision goes up and every earlier card stops verifying. Needs m24:staff_manage. */
  public Reply issue(Actor a,UUID cmd,UUID staffId){
   a.require(Perm.STAFF_MANAGE);
   if(key==null)throw new Violation("card_signing_not_configured");
@@ -73,6 +75,7 @@ public class CardService {
    return new Reply(200,m("status","ACTIVE","revision",revision,"token",token(a.cell(),a.facility(),staffId,revision)));
   });
  }
+ /** Stops the present card at once. Needs m24:staff_manage; not found when there is no active card. */
  public Reply revoke(Actor a,UUID cmd,UUID staffId){
   a.require(Perm.STAFF_MANAGE);
   return db.command(a,cmd,"CARD_REVOKE",staffId,()->{

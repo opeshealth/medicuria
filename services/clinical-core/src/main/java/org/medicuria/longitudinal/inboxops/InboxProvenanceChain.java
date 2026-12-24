@@ -5,7 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-/** P07-B0135: Deterministic per-cell audit provenance hash chain with forward revision fence. Pure fail-closed policy only; caller supplies trusted context and transactional state. */
+/**
+ * Deterministic per-cell audit provenance hash chain with forward revision fence. A pure check for reading events from a message broker: it throws when
+ * anything is missing or wrong, and the caller supplies trusted facts and the transaction. No broker is connected: only the unit test of this class
+ * calls it.
+ */
 public final class InboxProvenanceChain {
  private InboxProvenanceChain(){}
  private static void require(boolean condition){if(!condition)throw new SecurityException("clinical event unavailable");}

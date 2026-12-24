@@ -1,4 +1,6 @@
 "use client";
+/** Rules of the allergy and medicine-administration services, shown on their configuration screens in the clinical area. One person proposes, another
+ * approves; both services refuse the proposer. The content comes from the hospital: nothing clinical is suggested here. */
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {useState} from "react";
 import {useOpsLang} from "../OpsLang";

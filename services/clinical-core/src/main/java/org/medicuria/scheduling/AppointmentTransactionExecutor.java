@@ -1,5 +1,10 @@
 package org.medicuria.scheduling;
 import java.sql.*;
+/**
+ * Runs work in the caller's transaction with the scope set, then commits. Any failure rolls back.
+ * Unlike AppointmentRestrictedTransaction it checks neither the role nor the tables.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentTransactionExecutor {
  private AppointmentTransactionExecutor(){}
  @FunctionalInterface public interface Work<T>{T execute(Connection connection)throws SQLException;}

@@ -85,6 +85,10 @@ public final class SpecialtySessionNotices{
  static final class Https implements Inbox{
   private final URI items;private final Function<UUID,String> token;private final HttpClient http;private final JsonMapper json;private final Duration timeout;
   Https(URI origin,Function<UUID,String> token,HttpClient http,JsonMapper json,Duration timeout){this.items=origin.resolve(PATH);this.token=token;this.http=http;this.json=json;this.timeout=timeout;}
+  /**
+   * Tells the hospital management that a finished session could not be handed to billing. Sent as a message with a fixed id, so a repeat makes no second
+   * message.
+   */
   @Override public boolean send(UUID facility,UUID command,String title,String reference)throws IOException{
    String bearer=token.apply(facility);
    if(bearer==null||bearer.isBlank())throw new IOException("M37_TOKEN_UNAVAILABLE");

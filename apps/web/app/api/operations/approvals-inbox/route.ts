@@ -11,6 +11,7 @@ export const dynamic="force-dynamic";
 const headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff"};
 const send=(body:unknown,status:number)=>NextResponse.json(body,{status,headers});
 
+/** Reads what waits for the viewer. A missing staff-service token does not stop the rest of the list. */
 export async function GET(request:NextRequest){
  let config;
  try{config=opsConfig();}catch{return send({error:"operations_not_configured"},503);}

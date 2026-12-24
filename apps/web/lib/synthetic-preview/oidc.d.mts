@@ -1,3 +1,5 @@
+// The sign-in service of the preview with invented data. Never on a hospital installation.
+// Types only: the code and the reasons are in oidc.mjs; a change there is made here too.
 export const SYNTHETIC_CELL_ID: string;
 export const SYNTHETIC_TENANT_ID: string;
 export const SYNTHETIC_FACILITY_ID: string;

@@ -93,6 +93,7 @@ const CONTRACT:Record<string,Bi>={DRAFT:["Draft","Brouillon"],ACTIVE:["In force"
 const HEALTH=/SICK|MALAD|MAT(?:$|_|ERN)|ACC|MEDIC|HOSP/i;
 const pickCols:Col[]=[c("Item","Rubrique","36%"),c("Recorded","Renseignement","60%")];
 export function noEmployeeSheet(e:Env):Sheet{return {cols:pickCols,sections:[],facts:[[say(e,"Employee","Employé"),say(e,"Choose a person above","Choisissez une personne ci-dessus")]]};}
+/** The printed record of one employee. Pay, bank details, identity number and health information are never on it; unread parts are named. */
 export function employeeRecordSheet(e:Env,d:EmployeeRecord):Sheet{
  const s=d.staff,dept=d.departments.find(x=>x.code===s.departmentCode),head=d.heads?.find(x=>x.code===s.departmentCode),idn=s.privateShown===false?null:s.identity,work=d.profile?.profile;
  const span=(from:string,to:string|null)=>to?dayText(e,from)+" – "+dayText(e,to):say(e,"From ","Depuis le ")+dayText(e,from);
@@ -152,6 +153,7 @@ export function rostersFor(rosters:readonly Roster[],days:readonly string[]):Ros
  const first=days[0],last=days[days.length-1],rank=["PUBLISHED","SUBMITTED","DRAFT"];
  return rosters.filter(r=>rank.includes(r.status)&&r.periodStart<=last&&r.periodEnd>=first).sort((a,b)=>rank.indexOf(a.status)-rank.indexOf(b.status)||b.revision-a.revision||a.periodStart.localeCompare(b.periodStart));
 }
+/** The printed duty roster by department for a week or month. A published day wins over a draft, and open shifts are shown as such. */
 export function rosterSheet(e:Env,d:{days:string[];view:"month"|"week";rosters:(Roster&{shifts:Shift[]})[];templates:Template[];staff:Staff[]|null;leave:Leave[]|null;departmentChosen:string}):Sheet{
  const month=d.view==="month",used=new Map<string,(Roster&{shifts:Shift[]})[]>(),wanted=new Set(d.days);
  for(const r of rostersFor(d.rosters,d.days) as (Roster&{shifts:Shift[]})[])used.set(r.departmentCode,[...(used.get(r.departmentCode)??[]),r]);

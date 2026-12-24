@@ -1,7 +1,10 @@
 package org.medicuria.registration;
 import java.util.*;
-/** P05-B0038. Synchronized, bounded, in-memory review event ledger for domain testing only.
- * NOT a durable decision authority; no registration writer consumes this ledger. */
+/**
+ * P05-B0038. Synchronized, bounded, in-memory review event ledger for domain testing only.
+ * NOT a durable decision authority; no registration writer consumes this ledger.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class ReviewEventJournal {
  public record Entry(UUID tenant,UUID facility,UUID review,UUID command,long version,
     ReviewEventTransition.Kind kind,String binding,String previous,String digest) {
@@ -16,6 +19,7 @@ public final class ReviewEventJournal {
   if(tenant==null||facility==null||review==null)throw new IllegalArgumentException("Missing scope");
   this.tenant=tenant;this.facility=facility;this.review=review;
  }
+ /** Adds the next event when the scope, the expected version and the command id are right; refuses otherwise. */
  public synchronized Entry append(UUID incomingTenant,UUID incomingFacility,UUID incomingReview,UUID command,
    long expectedVersion,ReviewEventTransition.Kind kind,String binding){
   if(!tenant.equals(incomingTenant)||!facility.equals(incomingFacility)||!review.equals(incomingReview)

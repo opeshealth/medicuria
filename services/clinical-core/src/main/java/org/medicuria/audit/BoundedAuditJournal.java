@@ -28,11 +28,16 @@ public final class BoundedAuditJournal implements AuditedPatientAccess.AuditSink
    prev=parts[7];
   }return prev;
  }
+ /** True only when the file is a regular file within its size limit and every line still carries the hash of the line before it. */
  public boolean verify() {
   try{if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>MAX_BYTES)return false;
    prior(Files.readString(path));return true;
   }catch(IOException|RuntimeException ex){return false;}
  }
+ /**
+  * Adds one line, linked by hash to the line before it, under a file lock and forced to disk. False means the read was not recorded: the caller must
+  * then not release the patient data.
+  */
  @Override public boolean commit(UUID actor,UUID tenant,UUID facility,UUID patient,String operation,Instant now){
   if(actor==null||tenant==null||facility==null||patient==null||!"patient:read".equals(operation)||now==null)return false;
   try{

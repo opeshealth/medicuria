@@ -7,6 +7,7 @@ import {csrfMatches} from "./clinical-csrf.mjs";
 import {boundedText} from "./bounded-text.mjs";
 import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
 const ALLOWED=new Set(["encounter.checkin","encounter.activate"]);
+/** Checks a patient in or starts the encounter; no other command passes here. Needs encounter.write and patient:view. */
 export async function writeEncounterStateCommand(request,patientId,encounterId,options={}){
  const env=options.env??process.env;
  if(!validUuid(patientId)||!validUuid(encounterId))return reject(400,"invalid_request");

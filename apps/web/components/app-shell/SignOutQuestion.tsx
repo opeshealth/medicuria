@@ -1,4 +1,5 @@
 "use client";
+/** Question of the app shell before a sign-out that would lose typed text, in this tab or another one. It only asks; the shell signs out. */
 import {useEffect,useRef} from "react";
 import {LogOut,Undo2} from "lucide-react";
 import styles from "./app-shell.module.css";

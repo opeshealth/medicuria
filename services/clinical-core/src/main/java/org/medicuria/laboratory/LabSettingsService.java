@@ -148,6 +148,7 @@ public final class LabSettingsService {
  /** May this person approve what they proposed themselves: only the laboratory manager job, and only while the hospital allows it. */
  static boolean mayApproveOwn(Connection c, TrustedAccessContext a) throws SQLException { return isManager(a) && managerMayApproveOwn(c); }
 
+ /** The settings of the laboratory now in force. Needs lab:read. */
  public Map<String, Object> view(TrustedAccessContext a) {
   k.guard(a, "lab:read");
   return k.tx(c -> {

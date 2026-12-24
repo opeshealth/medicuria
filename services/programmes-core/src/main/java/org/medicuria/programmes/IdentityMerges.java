@@ -37,6 +37,10 @@ public class IdentityMerges {
   return l.isEmpty()?null:l.getFirst();
  }
 
+ /**
+  * Takes a merge, or its reversal, from the patient registry and tells OHN when both records have a linked Health ID. Otherwise the reason for not
+  * telling is kept.
+  */
  public Reply handover(Actor a,UUID cmd,Handover q){
   a.require(Perm.OUTBOX_COMMAND);
   oneOf(q.kind(),"kind","MERGED","UNMERGED");need(q.sourcePatientRef(),"sourcePatientRef");need(q.targetPatientRef(),"targetPatientRef");need(q.occurredAt(),"occurredAt");need(q.synthetic(),"synthetic");
@@ -80,6 +84,7 @@ public class IdentityMerges {
   });
  }
 
+ /** The merge and reversal notices for the exchange, those that did not apply included with their reason. */
  public Map<String,Object> notices(Actor a,UUID patient){
   a.require(Perm.IDENTITY_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT id,source_event_id,kind,source_patient_ref,target_patient_ref,notice_ref,notice_version,message_event_id,status,skip_reason,decision,decision_message_ref,link_change_ref,link_change,occurred_at,created_at,updated_at,version FROM "+S+
@@ -139,6 +144,7 @@ public class IdentityMerges {
   }
   return n;
  }
+ /** Writes the decision on an incoming message and lets it be acknowledged. */
  private void settle(Actor worker,Map<String,Object> r,String state,UUID owner,String why,Map<String,Object> c){
   db.jdbc.update("UPDATE "+S+"inbox_messages SET state=?,decided_by=?,owner_record_ref=?,reason=?,decided_at=clock_timestamp(),ack_state=CASE WHEN ? THEN 'PENDING' ELSE ack_state END,version=version+1 WHERE id=?",
    state,worker.id(),owner==null?null:owner.toString(),why.length()>300?why.substring(0,300):why,c==null||exchange.ohnCanReconcile(c),r.get("id"));

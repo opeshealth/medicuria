@@ -1,3 +1,7 @@
+/**
+ * Giving a person a post in a department: a post already held needs a confirmation, and a repeated step keeps its key.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {NO_CHOICE,choiceProblem,departmentRoleBody,outcomeLines,presentHolder,stableKey} from "./department-role.ts";

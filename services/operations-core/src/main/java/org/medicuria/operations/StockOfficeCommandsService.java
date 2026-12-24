@@ -188,6 +188,7 @@ public final class StockOfficeCommandsService {
    return out;
   });
  }
+ /** The stores journals already handed to finance, of one month or all. Needs m22:read. */
  public List<Map<String, Object>> journalPostings(OperationWorkflow.Actor a, String monthValue) {
   a.require("m22:read");
   LocalDate month = monthValue == null || monthValue.isBlank() ? null : month(monthValue);
@@ -207,6 +208,7 @@ public final class StockOfficeCommandsService {
     if (!month.toString().equals(replay.getFirst().get("month"))) throw new WorkflowViolation("idempotency_collision");
     return Map.of("month", month.toString(), "postings", postings(a, month));
    }
+   // One posting per month: a second person waits here and is then told that the month is already posted.
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext('m22-journal:'||?::text||':'||?))", a.facility().toString(), month.toString());
    var p = jdbc.queryForList("SELECT state,signed_by FROM medicuria_operations.stock_periods WHERE period_month=?", java.sql.Date.valueOf(month));
    if (p.isEmpty() || !"CLOSED".equals(p.getFirst().get("state"))) throw new WorkflowViolation("period_not_closed");
@@ -239,6 +241,10 @@ public final class StockOfficeCommandsService {
 
  // ---------------------------------------------------------------- variance reasons (V662)
  public record VarianceReasonRequest(String kind, String subjectRef, String month, String reasonCode, String narrative, UUID commandId) {}
+ /**
+  * Records why a count or a ward's consumption differs. A count needs m22:count or m22:adjust, a ward m22:issue or m22:adjust. The reason comes
+  * from the facility's list. Stock does not change.
+  */
  public Map<String, Object> recordVarianceReason(OperationWorkflow.Actor a, VarianceReasonRequest r) {
   if (r == null || r.commandId() == null || r.kind() == null) throw new WorkflowViolation("invalid_variance_reason");
   String kind = r.kind().strip().toUpperCase(Locale.ROOT);
@@ -405,6 +411,7 @@ public final class StockOfficeCommandsService {
     lines.add(new ProcurementService.LineInput(++no, null, qty, price, null, (UUID) row.get("item_id"), null));
     total = Math.addExact(total, Math.multiplyExact(qty, price));
    }
+   // The command ids come from the request and the group, so a retry does not raise the same requisition twice.
    UUID createCmd = UUID.nameUUIDFromBytes(("reorder-create|" + r.commandId() + "|" + g.getKey()).getBytes(StandardCharsets.UTF_8));
    UUID linesCmd = UUID.nameUUIDFromBytes(("reorder-lines|" + r.commandId() + "|" + g.getKey()).getBytes(StandardCharsets.UTF_8));
    Map<String, Object> fields = new LinkedHashMap<>();

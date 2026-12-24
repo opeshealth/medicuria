@@ -1,3 +1,7 @@
+/**
+ * Each job has a ceiling of rights set by the hospital; an unknown job or a right above the ceiling is refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {parseStaffRolePolicy,verifyRoleBoundWorkforceGrant,StaffRolePolicyError} from "../apps/web/lib/staff-role-capability-policy.mjs";

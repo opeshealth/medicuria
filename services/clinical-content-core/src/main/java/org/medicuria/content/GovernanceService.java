@@ -148,6 +148,7 @@ public class GovernanceService {
   });
  }
  public Reply revokeDecision(Actor a,UUID cmd,UUID id,RevokeRequest r){return revoke(a,cmd,id,r,"governance_decisions","GOVERNANCE_DECISION");}
+ /** Withdraws a competence or a similar record, with a reason. The row is kept and can be withdrawn only once. */
  private Reply revoke(Actor a,UUID cmd,UUID id,RevokeRequest r,String table,String type){
   a.require(Perm.GOV_REVOKE);
   return db.command(a,cmd,type+"_REVOKE|"+id,r,()->{
@@ -180,6 +181,7 @@ public class GovernanceService {
  }
  public Map<String,Object> get(Actor a,UUID id){a.require(Perm.GOV_READ);return db.scoped(a,()->submission(id));}
 
+ /** One submission with every decision, the competence behind each and where it stands now. */
  private Map<String,Object> submission(UUID id){
   Map<String,Object> s=new LinkedHashMap<>(db.one("SELECT * FROM medicuria_content.governance_submissions WHERE id=?",id));
   s.put("decisions",db.rows("SELECT d.*,c.qualification,c.registration_ref,c.verified_by AS competency_verified_by,c.valid_until AS competency_valid_until,c.revoked_at AS competency_revoked_at "+
@@ -201,6 +203,7 @@ public class GovernanceService {
   return m("moduleId",s.get("moduleId"),"workflow",s.get("workflow"),"submissionId",s.get("id").toString(),"versionLabel",s.get("versionLabel"),"review",review,
    "conditions",current?good.stream().map(d->d.get("conditions")).filter(Objects::nonNull).toList():List.of(),"expiresAt",current?good.getLast().get("expiresAt"):null);
  }
+ /** Common paged list. The table and the order are fixed text from this class. */
  private Map<String,Object> page(Actor a,int page,int size,String table,String order){
   a.require(Perm.GOV_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

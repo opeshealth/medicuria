@@ -1,3 +1,5 @@
+/** The one icon of each module, used by the sidebar, the home pages and the screen catalogue. Lucide icons only, so that all are drawn with one stroke
+ * width. */
 import {
   Activity,
   Ambulance,

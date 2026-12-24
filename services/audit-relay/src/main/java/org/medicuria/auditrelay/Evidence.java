@@ -59,6 +59,7 @@ public final class Evidence {
    if(keyId==null||!keyId.matches("[A-Za-z0-9._:-]{1,80}")||key==null)throw new IllegalArgumentException("relay_signing_not_configured");
    this.keyId=keyId;this.key=key;
   }
+  /** Reads the signing key of the relay from its file. An unusable key stops the start-up. */
   public static Signer fromPkcs8File(String keyId,Path path){
    try{
     String pem=Files.readString(path,StandardCharsets.US_ASCII).replaceAll("-----[A-Z ]+-----","").replaceAll("\\s","");

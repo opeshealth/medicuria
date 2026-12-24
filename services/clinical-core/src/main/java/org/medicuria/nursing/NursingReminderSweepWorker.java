@@ -25,6 +25,7 @@ public final class NursingReminderSweepWorker {
   for(UUID f:facilities)out.add(new TrustedAccessContext(tenant,f,actor,Set.of(NursingTaskReminders.SWEEP),Set.of()));
   identities=List.copyOf(out);this.sweep=Objects.requireNonNull(sweep);
  }
+ /** The worker, or null with a warning when the settings are missing or wrong. Bad settings never stop the service from starting. */
  public static NursingReminderSweepWorker configured(Function<String,String> env,UUID tenant,NursingHttpHandler.ScopedConnections connections,NursingModuleGate gate,Clock clock,List<String> warnings){
   String actor=env.apply(ACTOR),facilities=env.apply(FACILITIES);
   if(blank(actor)&&blank(facilities)){warnings.add(ACTOR+" and "+FACILITIES+" are not set: task reminders are sent only when someone runs the reminder sweep.");return null;}
@@ -36,6 +37,7 @@ public final class NursingReminderSweepWorker {
   }catch(RuntimeException e){warnings.add(ACTOR+" and "+FACILITIES+" must both be set and valid: task reminders are sent only when someone runs the reminder sweep.");return null;}
  }
  private static boolean blank(String s){return s==null||s.isBlank();}
+ /** The interval, or null when it is missing or outside the allowed range. */
  public static Duration period(Function<String,String> env){
   String v=env.apply(SECONDS);
   if(v==null||!v.strip().matches("[0-9]{1,4}"))return null;
@@ -51,9 +53,11 @@ public final class NursingReminderSweepWorker {
   }
   return ran;
  }
+ /** Starts the sweep on its own daemon thread. Closing the result stops it. */
  public AutoCloseable start(Duration period){
   long ms=Objects.requireNonNull(period,"period").toMillis();
   var pool=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"m10-reminder-sweep");t.setDaemon(true);return t;});
+  // Two copies of the service may run; only the active one does background work.
   pool.scheduleWithFixedDelay(()->{if(org.medicuria.events.BackgroundWorkGate.active())runOnce();},ms,ms,TimeUnit.MILLISECONDS);
   return pool::shutdownNow;
  }

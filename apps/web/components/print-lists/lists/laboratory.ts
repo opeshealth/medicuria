@@ -1,3 +1,5 @@
+/** The laboratory's printable lists: tests, ranges, critical limits, prices, controls, stock and samples sent out. Each list reads every page
+   of the live data, so no line is left out. */
 import {Activity,ClipboardCheck,Coins,FlaskConical,Layers,Microscope,Package,Ruler,Send,Siren,TestTube,Building2} from "lucide-react";
 import type {PrintGroup} from "../types";
 import {readAll,readExtra,readJson} from "../read";

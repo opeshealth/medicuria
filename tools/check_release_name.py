@@ -32,6 +32,7 @@ def inspect_zip(data, label, check, counts, depth=0):
                 inspect_zip(body, member, check, counts, depth + 1)
 
 
+# Searches every file of the tree for a retired product name in several encodings.
 def audit(tree, retired):
     if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9-]{2,63}", retired):
         raise ValueError("Expected an ASCII product name from the prior release manifest")

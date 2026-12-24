@@ -59,6 +59,7 @@ public final class NurseShiftAssignmentHttpHandler implements HttpHandler {
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** The order of the checks matters: path, method, headers, sign-in, body, then the service. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

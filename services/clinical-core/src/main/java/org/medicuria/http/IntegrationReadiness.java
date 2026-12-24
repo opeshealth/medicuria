@@ -1,7 +1,7 @@
 package org.medicuria.http;
 import java.util.*;
 import java.util.function.BooleanSupplier;
-/** Health-ready is true only when all configured essential dependencies pass fresh checks. */
+/** Is everything the service needs working now? True only when each check that was set up has just passed. One failed check makes the whole answer false. */
 public final class IntegrationReadiness {
  private final List<BooleanSupplier> checks;
  public IntegrationReadiness(List<BooleanSupplier> checks){

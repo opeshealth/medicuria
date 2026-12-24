@@ -24,7 +24,7 @@ import "../drawn/Dw3";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ArrowRight,Check,Clock,HelpCircle,Pencil,Phone,Pill,Play,RefreshCw,ScanLine,Send,SquareUser,TriangleAlert,UserCheck,Users,X} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
-import {uuidV4} from "../../lib/uuid";
+import {intentIds,keptCommands,uuidV4} from "../../lib/uuid";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {DOCTOR_REPORT_TEXT,doseIsReported} from "./nurse-doctor-report";
@@ -103,6 +103,10 @@ const todayAt=(hhmm:string)=>/^\d{2}:\d{2}$/.test(hhmm)?facilityInputToIso(facil
 const instantAt=(day:string,hhmm:string)=>/^\d{4}-\d{2}-\d{2}$/.test(day)&&/^\d{2}:\d{2}$/.test(hhmm)?(facilityInstant(day,hhmm)??facilityInputToIso(day+"T"+hhmm)).replace(/\.\d{3}Z$/,"Z"):"";
 const nearestDay=(hhmm:string,due:string|null|undefined)=>givenDay(hhmm,due,Date.now(),facilityToday(),facilityDayOf,instantAt);
 
+/**
+ * The medication round: order, patient identity, allergy and dose checks, then given or not given. A dose is recorded only after the service accepted
+ * the check for this patient and this version of the order. A repeated press sends the same command, so a lost reply never records a dose twice.
+ */
 export function NurseMedicationRound(){
  useFacilityProfile();
  const [lang]=useShellLanguage();const t=useCallback((k:MedKey)=>MED_ROUND_TEXT[lang as Lang][k],[lang]);
@@ -162,15 +166,16 @@ export function NurseMedicationRound(){
  const name=(id:string)=>names(id);
  // A command id survives a lost reply, so pressing again replays instead of recording twice. The key never contains the PIN.
  const pending=useRef<Record<string,string>>({});
- async function send<T=Record<string,unknown>>(verb:string,subject:string,body:Record<string,unknown>,opts?:{secret?:Record<string,string>;ifMatch?:number;quiet?:boolean}):Promise<{ok:true;data:T}|{ok:false;code:string}>{
+ const kept=useRef(keptCommands()).current,allergyIds=useRef(intentIds(newCommand)).current;
+ async function send<T=Record<string,unknown>>(verb:string,subject:string,body:Record<string,unknown>,opts?:{secret?:Record<string,string>;ifMatch?:number;quiet?:boolean}):Promise<{ok:true;status:number;data:T}|{ok:false;status:number;code:string}>{
   const key=JSON.stringify([verb,subject,body,opts?.ifMatch]);const commandId=pending.current[key]??(pending.current[key]=newCommand());
   setBusy(true);
   const r=await medicationCall<T>("POST",verb+"/"+subject.toLowerCase(),{body:{commandId,...body,...(opts?.secret??{})},ifMatch:opts?.ifMatch});
   setBusy(false);
-  if(r.ok||(r.status!==0&&r.status!==401&&r.status!==503))delete pending.current[key];
-  if(r.ok){void import("../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged());return {ok:true,data:r.data};}
+  if(r.status>0&&r.status<500&&r.status!==401)delete pending.current[key];
+  if(r.ok){void import("../../lib/billing-and-cashier/queue-events").then(m=>m.announceQueueChanged());return {ok:true,status:r.status,data:r.data};}
   if(!opts?.quiet&&isRefusalCode(r.error))setRefusal(r.error);
-  return {ok:false,code:r.error};
+  return {ok:false,status:r.status,code:r.error};
  }
  /** This screen's own words for a refusal first, then the shared ones. */
  const failText=(code:string)=>(MED_ROUND_TEXT[lang as Lang] as Record<string,string>)["x_"+code]??errorText(lang as Lang,code);
@@ -246,7 +251,7 @@ export function NurseMedicationRound(){
   setBusy(true);
   const r=await orderCall<{doseId?:string}>("POST","asNeededDose/"+o.orderId.toLowerCase(),{commandId});
   setBusy(false);
-  if(r.ok||(r.status!==0&&r.status!==401&&r.status!==503))delete pending.current[key];
+  if(r.status>0&&r.status<500&&r.status!==401)delete pending.current[key];
   if(r.ok&&typeof r.data.doseId==="string"){if(curNow.current===from)start(o.patientId.toLowerCase(),r.data.doseId);return;}
   if(!r.ok&&isRefusalCode(r.error)){setRefusal(r.error);return;}
   toast(t("denied")+failText(r.ok?"request_failed":r.error));
@@ -275,12 +280,13 @@ export function NurseMedicationRound(){
  const saveAllergy=async()=>{
   if(!cur)return;
   if(!alg.choice||!alg.source)return toast(t("tChoose"));
+  const intent=JSON.stringify([cur,alg]),commandId=allergyIds.id(intent);
   setBusy(true);
   const r=alg.choice==="none"
-   ?await allergyCall("POST","assess/"+cur.toLowerCase(),{body:{commandId:newCommand(),kind:"NO_KNOWN_ALLERGIES",sourceType:alg.source}})
-   :await allergyCall("POST","record/"+cur.toLowerCase(),{body:{commandId:newCommand(),type:"allergy",verificationStatus:"unconfirmed",sourceType:alg.source,
+   ?await allergyCall("POST","assess/"+cur.toLowerCase(),{body:{commandId,kind:"NO_KNOWN_ALLERGIES",sourceType:alg.source}})
+   :await allergyCall("POST","record/"+cur.toLowerCase(),{body:{commandId,type:"allergy",verificationStatus:"unconfirmed",sourceType:alg.source,
      substance:alg.substance.code?{system:alg.substance.system,code:alg.substance.code,...(alg.substance.display?{display:alg.substance.display}:{})}:{text:alg.substance.text.trim()}}});
-  setBusy(false);
+  setBusy(false);allergyIds.settle(intent,r.status);
   if(!r.ok)return toast(t("denied")+errorText(lang as Lang,r.error));
   if(curNow.current!==cur)return saved(t("allergySaved"));   // the answer belongs to the patient before
   setAlgLocal(alg.choice==="none"?{status:"none"}:{status:"present",summary:alg.substance.display||alg.substance.text.trim()});saved(t("allergySaved"));
@@ -372,8 +378,11 @@ export function NurseMedicationRound(){
   const needsEsc=(pick.data?.escalationRequiredOutcomes??[]).includes(outcome);
   if(needsEsc&&!escalation.trim())return toast(t("tEsc"));
   if(needsEsc&&!nextAt(form.rev))return toast(t("tReview"));
-  const r=await send("outcome",d.doseId,{doseId:d.doseId.toLowerCase(),patientId:(cur??"").toLowerCase(),orderVersion:d.orderVersion,outcome,reasonCode,occurredAt:new Date().toISOString().replace(/\.\d{3}Z$/,"Z"),...(needsEsc?{escalationRef:escalation.trim(),reviewAt:nextAt(form.rev)}:{}),
-   ...(form.det.trim()?{details:form.det.trim()}:{})});
+  // The time is the moment of the first press: a retry after a lost reply repeats the same record, so it is a replay and not another one.
+  const said={doseId:d.doseId.toLowerCase(),patientId:(cur??"").toLowerCase(),orderVersion:d.orderVersion,outcome,reasonCode,...(needsEsc?{escalationRef:escalation.trim(),reviewAt:nextAt(form.rev)}:{}),
+   ...(form.det.trim()?{details:form.det.trim()}:{})},intent=JSON.stringify(said);
+  const r=await send("outcome",d.doseId,kept.of(intent,()=>({...said,occurredAt:new Date().toISOString().replace(/\.\d{3}Z$/,"Z")})));
+  kept.settle(intent,r.status);
   if(!r.ok)return toast(t("denied")+failText(r.code));
   setGiven(g=>({...g,[d.doseId]:nowHHMM()}));saved(t("tRecorded"));if(cur&&!moved()){setOpen("");setMode("");void loadMar(cur);}
   // The server tells the doctor from the dose record itself (V1165); this line says so only when the hospital's setting includes this outcome.

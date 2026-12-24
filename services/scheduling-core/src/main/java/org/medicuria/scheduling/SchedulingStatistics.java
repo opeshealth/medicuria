@@ -51,6 +51,7 @@ public class SchedulingStatistics {
   return List.of(AREA);
  }
 
+ /** Appointment figures of a period: totals only, no patient. Needs m02:statistics_read. */
  public Map<String,Object> report(Actor a,String area,String from,String to,String zone){
   a.require(PERMISSION);
   if(!AREA.equals(area))throw new Refusal(404,"unknown_area");
@@ -58,6 +59,7 @@ public class SchedulingStatistics {
   return store.scoped(a,()->appointments(a,period,clock.instant()));
  }
 
+ /** Counts appointments by the start of their slot, in days of the asked time zone. The daily figures are given for periods up to 31 days. */
  private Map<String,Object> appointments(Actor a,Period p,Instant cutoff){
   SchedulingStatisticsReport r=new SchedulingStatisticsReport(AREA);
   declare(r);
@@ -153,6 +155,7 @@ public class SchedulingStatistics {
  private static void leadTime(SchedulingStatisticsReport r,Map<String,String> by,long n,BigDecimal mean,BigDecimal median){
   r.count(A+"booking_to_visit_observations",by,n).statistic(A+"booking_to_visit_mean_days",by,mean,n).statistic(A+"booking_to_visit_median_days",by,median,n);
  }
+ /** Writes the figures of one group. */
  private static void emit(SchedulingStatisticsReport r,Map<String,String> by,Tally t){
   r.count(A+"booked",by,t.booked).count(A+"confirmed",by,t.confirmed).count(A+"arrived",by,t.arrived).count(A+"fulfilled",by,t.fulfilled)
    .count(A+"cancelled",by,t.cancelled).count(A+"missed",by,t.missed).count(A+"open_after_slot_end",by,t.open)

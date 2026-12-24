@@ -14,6 +14,10 @@ type Row={id:string;kind:string;status:string;localBaseVersion:number;authoritat
  currentHeadVersion:number;currentEpoch:number;localPayload?:Record<string,unknown>};
 const REASONS=["CLINICAL_REVIEW","DUPLICATE_ENTRY","SUPERSEDED_BY_NEWER","DATA_ERROR","OTHER"];
 
+/**
+ * Offline entries that clash with a newer record: compare both, then decide with a reason. The decision carries the version that was seen, so a
+ * record changed meanwhile is not overwritten.
+ */
 function Body(){
  const {t,lang,who}=useOf();
  const reasons=useFacilityCodes("/api/offline/proxy/facility-settings","conflict_reasons",REASONS,lang,x=>enumLabel(lang,"reason",x));

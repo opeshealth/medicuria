@@ -90,6 +90,7 @@ public final class DiagnosisJdbc {
    }
   }
  }
+ /** Writes one diagnosis. A differential must point to an active diagnosis of the same visit. */
  private void insert(Connection c,TrustedAccessContext a,UUID id,UUID command,UUID encounter,UUID patient,Entry e,UUID supersedes,Instant now) throws SQLException {
   if(e.differentialOf()!=null){
    try(PreparedStatement s=c.prepareStatement("SELECT encounter_id,status FROM encounter_diagnoses WHERE diagnosis_id=?")){
@@ -103,6 +104,7 @@ public final class DiagnosisJdbc {
    a.tenantId(),a.facilityId(),id,command,encounter,patient,e.codeSystem(),e.code(),e.display().strip(),e.certainty(),e.role(),e.differentialOf(),supersedes,e.evidenceNoteRef(),a.actorId(),now,e.onsetOn(),e.codeVersion()==null?null:e.codeVersion().strip());
  }
 
+ /** Records a diagnosis. Needs diagnosis:record; diagnosis, audit and event are one transaction. */
  public Result record(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,Entry e,Instant now){
   need(a,"diagnosis:record");validate(e);notFuture(a,e,now);
   return tx(c->{
@@ -135,6 +137,7 @@ public final class DiagnosisJdbc {
   });
  }
 
+ /** Marks a diagnosis as entered in error, with a reason. Needs diagnosis:correct. The row stays; it only stops counting. */
  public void markEnteredInError(TrustedAccessContext a,UUID diagnosisId,String reasonCode,Instant now){
   need(a,"diagnosis:correct");
   if(reasonCode==null||!REASON.matcher(reasonCode).matches())throw new Refused("invalid_reason");

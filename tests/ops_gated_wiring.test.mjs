@@ -1,3 +1,8 @@
+/**
+ * Blood bank, specialty, portal, billing, insurance and device screens open at their address, keep their module switch, and need two
+ * people for evidence.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

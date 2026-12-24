@@ -36,6 +36,7 @@ public interface WitnessPin {
  /** What a proof is bound to besides the witness: this dispense and the person who hands it over. The web server computes the same value. */
  static String requestHash(UUID dispense,UUID actor){return Db.sha("m13-witness-v1|"+dispense+"|"+actor);}
 
+ /** Without a readable key the witness PIN cannot be checked, and every use of it is refused. */
  static WitnessPin select(Function<String,String> env){
   String file=env.apply(KEY_FILE);
   if(file==null||file.isBlank())return NONE;
@@ -46,6 +47,7 @@ public interface WitnessPin {
   }
  }
 
+ /** Checks the signed proof of the sign-in service: right witness, right purpose, right request, not too old. Every fault gives the same refusal. */
  static WitnessPin withKey(byte[] given){
   if(given==null||given.length!=32)throw new IllegalArgumentException("witness proof key");
   byte[] key=given.clone();

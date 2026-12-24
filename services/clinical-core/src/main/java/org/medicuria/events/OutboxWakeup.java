@@ -44,6 +44,7 @@ public final class OutboxWakeup {
 
  private void wake(String type){for(var s:subscribers)if(type==null||s.types().contains(type))s.wake().release();}
 
+ /** Waits for the database to announce new events. The driver class is reached by reflection so that the driver does not become a compile-time dependency. */
  private void listen(){
   final Class<?> pgConnection;final Method getNotifications,getParameter;
   try{

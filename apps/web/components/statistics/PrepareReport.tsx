@@ -43,6 +43,7 @@ function areasFor(type:string,department:string):StatArea[]{
  return [...ALL_AREAS];
 }
 
+/** Prepares a report: kind, period and form, then the figures are read. An area that could not be read is named and not counted as zero. */
 export function PrepareReport({types,preset,onCreated,onOpen}:{types:StatReportType[]|null|undefined;preset:Preset|null;onCreated:(id:string)=>void;onOpen:(id:string)=>void}){
  const {t,lang,today,zone,facility}=useStat();
  const keys=types&&types.length>0?types.map(x=>x.key):[...TYPE_KEYS];

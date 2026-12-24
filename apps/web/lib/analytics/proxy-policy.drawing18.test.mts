@@ -1,3 +1,8 @@
+/**
+ * The analytics proxy lets the drawn steps through as commands only: stop or start a schedule, retire a report, calculate now, ask for a
+ * correction.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {isAllowed} from "./proxy-policy.ts";

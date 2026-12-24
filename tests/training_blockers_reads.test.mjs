@@ -1,3 +1,8 @@
+/**
+ * Slow or failed reads on the home pages are named for what they are: never a code as a patient's name, never "no connection" for a
+ * refusal, never zero for "not known".
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

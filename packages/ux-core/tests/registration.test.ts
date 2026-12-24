@@ -1,3 +1,7 @@
+/**
+ * Language choice, workspace names and the registration draft: a draft is never ready to send because of the screen alone.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import { describe, expect, it } from 'vitest';
 import {
   allowedWorkspaces,

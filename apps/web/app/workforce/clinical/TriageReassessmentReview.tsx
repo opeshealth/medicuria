@@ -26,6 +26,10 @@ const strings={
  fr:{more:"Afficher les événements précédents",idle:"Choisissez un patient pour voir ce qui a été enregistré sur le dossier de triage.",loading:"Chargement de la chronologie.",login:"Votre session est terminée. Reconnectez-vous pour continuer.",denied:"Vous ne pouvez pas voir la chronologie de ce patient. Choisissez un autre patient ou adressez-vous au responsable du triage.",unavailable:"La chronologie n'a pas pu être chargée. Vérifiez la connexion et réessayez.",history:"Chronologie du dossier",operation:"Événement",occurred:"Heure",empty:"Aucun événement enregistré.",
   handoffNav:"Étapes suivantes pour ce patient",toQueue:"File de triage",toAssess:"Évaluation",toHandover:"Transmission",toChart:"Dossier de consultation",toBeds:"Tableau des lits"}
 };
+/**
+ * Accepts a page of the history only when it is about the patient and case that were asked for and its revisions go up. Anything else is treated as
+ * not readable, so one patient's history can never be shown under another's name.
+ */
 function validPage(v:unknown,patientId:string,caseId:string,previous:number):v is Page{
  if(!v||typeof v!=="object"||Array.isArray(v))return false;
  const x=v as Record<string,unknown>;
@@ -44,6 +48,7 @@ function validPage(v:unknown,patientId:string,caseId:string,previous:number):v i
  if(x.nextAfterRevision!==null&&(!Number.isSafeInteger(x.nextAfterRevision)||x.nextAfterRevision!==last||x.history.length!==100))return false;
  return true;
 }
+/** History of one triage case, page by page. It is cleared when the session changes. */
 export default function TriageReassessmentReview(){
  const [locale]=useShellLanguage();
  useFacilityProfile();

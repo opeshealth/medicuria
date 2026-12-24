@@ -80,6 +80,7 @@ export function isSafeSegments(parts: unknown): parts is string[] {
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
 const QUERY_KEYS = new Set(["q", "departmentId", "status", "page", "size", "staffId", "from", "to", "kind", "expiringWithinDays"]);
+/** The question a browser may send with an HR route, or null to refuse it. Gate and badge routes take none. */
 export function safeQuery(search: URLSearchParams, path?: string): URLSearchParams | null {
  const out = new URLSearchParams();
  if(path&&(path.startsWith("gate/")||/^staff\/[^/]+\/badge(?:\/revoke)?$/.test(path)))return search.size===0?out:null;

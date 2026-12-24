@@ -6,10 +6,17 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Quarantined, non-HTTP atomic adapter. No live RLS, restricted role or clinical approval verified. */
+/**
+ * Quarantined, non-HTTP atomic adapter. No live RLS, restricted role or clinical approval verified.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentTransitionService {
     private AppointmentTransitionService() {}
     public record Outcome(long revision, UUID eventId, boolean replay) {}
+    /**
+     * Changes the state of one appointment, with its audit, outbox and idempotency rows in one transaction.
+     * Needs appointment:manage and current evidence. A retry answers the stored result; a stale revision or a step that does not exist is refused.
+     */
     public static Outcome execute(Connection c, TrustedAccessContext identity,
                                   TrustedClinicalAccessEvidence evidence, UUID patient, Instant serverNow,
                                   String restrictedDbRole, byte[] pseudonymKey, AppointmentTransitionCommand command) throws SQLException {

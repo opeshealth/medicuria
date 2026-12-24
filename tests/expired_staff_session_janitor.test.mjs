@@ -1,3 +1,7 @@
+/**
+ * The clean-up of expired staff sessions deletes only expired rows, in limited portions, and stops on data it does not expect.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createExpiredStaffSessionJanitor,StaffJanitorError,STAFF_SESSION_SWEEP_SQL} from "../apps/web/lib/expired-staff-session-janitor.mjs";

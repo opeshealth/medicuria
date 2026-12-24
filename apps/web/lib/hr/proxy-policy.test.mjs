@@ -1,3 +1,7 @@
+/**
+ * Which HR addresses a browser may use, and with which method: lists are read only, and people reach their own requests.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {isAllowed} from "./proxy-policy.ts";

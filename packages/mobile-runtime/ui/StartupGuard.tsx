@@ -9,6 +9,7 @@ type State = { error: string | null };
 const global_ = globalThis as unknown as { ErrorUtils?: { getGlobalHandler(): (e: unknown, fatal?: boolean) => void; setGlobalHandler(h: (e: unknown, fatal?: boolean) => void): void } };
 const describe = (e: unknown) => e instanceof Error ? `${e.name}: ${e.message}` : String(e);
 
+/** Wraps the whole app: a failure at start or later shows a readable page with the message for the IT team instead of a white screen. */
 export function startupGuard(load: Loader, appName: string): React.ComponentType {
  let Root: React.ComponentType | null = null;
  let loadError: string | null = null;

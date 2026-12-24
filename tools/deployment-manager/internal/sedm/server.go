@@ -1,3 +1,6 @@
+// The local web server behind the installation wizard. It answers only on this machine and only to its own page.
+// Changing the host also needs a start option of the administrator, and the wizard is locked once the hospital is commissioned.
+
 package sedm
 
 import (
@@ -36,6 +39,7 @@ type Server struct {
 	cancel           map[string]context.CancelFunc
 }
 
+// Handler starts the ten minutes in which the one-time token can be used.
 func (s *Server) Handler() http.Handler {
 	s.bootstrapExpiry = time.Now().Add(10 * time.Minute)
 	s.cancel = map[string]context.CancelFunc{}
@@ -52,6 +56,7 @@ func failure(w http.ResponseWriter, status int, message string) {
 	respond(w, status, map[string]string{"error": message})
 }
 
+// handle checks machine, address, origin, session, commissioning lock and CSRF in this order, and only then the route.
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -267,12 +272,14 @@ func readJSON(w http.ResponseWriter, r *http.Request, value any) error {
 	return nil
 }
 
+// constantEqual compares two secrets without telling through its time how much of them is equal.
 func constantEqual(a, b string) bool {
 	ah := sha256.Sum256([]byte(a))
 	bh := sha256.Sum256([]byte(b))
 	return subtle.ConstantTimeCompare(ah[:], bh[:]) == 1
 }
 
+// login exchanges the one-time token for a session of 15 minutes. The token works once, for five attempts at most.
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Token string `json:"token"`
@@ -301,6 +308,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, map[string]any{"csrfToken": s.csrf, "expiresAt": s.sessionExpiry})
 }
 
+// static serves the files of the wizard. Hidden files, other types and paths outside the folder answer 404.
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		failure(w, 405, "method not allowed")
@@ -330,6 +338,7 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, resolved)
 }
 
+// Acceptance states that this tool never authorizes production or a clinical release, whatever the operations say.
 func Acceptance() map[string]any {
 	return map[string]any{"productionAuthorized": false, "clinicalRelease": "DENIED", "blockers": []string{"independent institutional acceptance", "production identity and KMS verification", "real restricted-role PostgreSQL and cluster deployment evidence", "backup restore and HA rehearsal", "offline installation and upgrade rehearsal"}}
 }

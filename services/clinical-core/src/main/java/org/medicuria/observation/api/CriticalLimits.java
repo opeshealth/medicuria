@@ -17,6 +17,7 @@ public final class CriticalLimits {
   boolean covers(int months){return !everyAge()&&months>=fromMonths&&months<toMonths;}
   public boolean breachedBy(BigDecimal v){return lower!=null&&v.compareTo(lower)<0||upper!=null&&v.compareTo(upper)>0;}
  }
+ /** Every critical limit in force. Empty means the hospital has entered none. */
  public static List<Limit> inForce(Connection c) throws SQLException {
   List<Limit> out=new ArrayList<>();
   try(PreparedStatement s=c.prepareStatement("SELECT policy_id,observation_code,unit,lower_bound,upper_bound,age_from_months,age_to_months FROM observation_policy_versions "

@@ -38,6 +38,7 @@ async function settled(res){
  try{const b=await res.clone().json();return SETTLED.test(String(b?.code??"")+" "+String(b?.error??""));}catch{return false;}
 }
 
+/** Gives a fetch that repeats a read after a short failure and passes everything else through once. Sign-in addresses are never repeated. */
 export function createSteadyReads({fetch:ask,origin,now=Date.now,random=Math.random,sleep=pause,later=(run,ms)=>setTimeout(run,ms),online=()=>typeof navigator==="undefined"||navigator.onLine!==false,visible=()=>true,onBack=()=>{},onChange=()=>{}}){
  let waiting=0,looking=false,lookMs=FIRST_LOOK_MS;
  const lost=new Map(); // address -> not before

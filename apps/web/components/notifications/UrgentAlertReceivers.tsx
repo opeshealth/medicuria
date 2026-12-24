@@ -1,4 +1,5 @@
 "use client";
+/** Delivery settings of M37: the jobs that receive an urgent alert. The list always has at least one job, so an urgent alert has a receiver. */
 import {serverMessage} from "../../lib/clinical/server-message";
 import {readJobs,type StaffJob} from "../../lib/identity-and-access/staff-accounts";
 import {useCallback,useEffect,useState} from "react";

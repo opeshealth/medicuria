@@ -1,9 +1,13 @@
 package org.medicuria.registration;
 import java.util.*;
-/** P05-B0050: bounded replay/conflict classifier; even exact replay needs durable DB proof. */
+/**
+ * P05-B0050: bounded replay/conflict classifier; even exact replay needs durable DB proof.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class ReviewReplayGuardV2 {
  public enum Result { NEW_CANDIDATE_NOT_AUTHORIZED, REPLAY_REQUIRES_DB_PROOF, CONFLICT, DENIED }
  private ReviewReplayGuardV2(){}
+ /** Sorts a command into new, replay or conflict against a verified history. Every answer still needs the database's word. */
  public static Result inspect(List<ReviewScopedHistoryV2.Event> history,UUID tenant,UUID facility,UUID review,
   UUID command,ReviewEventTransition.Kind kind,String binding){
   if(history==null||tenant==null||facility==null||review==null||command==null||kind==null||binding==null||!binding.matches("[0-9a-f]{64}"))return Result.DENIED;

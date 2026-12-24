@@ -5,6 +5,7 @@ import java.util.*;
 public final class AuditWriteJdbc {
  public static final String SQL="INSERT INTO clinical_read_audit (tenant_id, facility_id, event_id, actor_id, patient_id, operation, occurred_at, correlation_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
  private AuditWriteJdbc() {}
+ /** Adds one audit entry in the caller's transaction, so the action and its record stand or fall together. */
  public static void insert(Connection connection,ClinicalAuditEntry e) throws SQLException {
   Objects.requireNonNull(connection);Objects.requireNonNull(e);
   if(connection.getAutoCommit()||connection.isReadOnly())throw new SQLException("Audit requires writable caller transaction");

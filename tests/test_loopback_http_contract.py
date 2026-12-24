@@ -1,3 +1,5 @@
+# The contract of the local read service lists its four paths and their refusals.
+# Needs PyYAML; no database or running service.
 from pathlib import Path
 import yaml
 root=Path(__file__).resolve().parents[1]

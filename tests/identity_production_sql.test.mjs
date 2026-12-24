@@ -1,3 +1,8 @@
+/**
+ * The identity service opens three separate database pools with checked certificates, and closes those already open when one cannot be
+ * made.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createRestrictedIdentityPools,IdentityProductionSqlError}

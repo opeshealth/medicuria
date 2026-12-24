@@ -58,6 +58,10 @@ public class CellFenceService {
   return db.scoped(a,()->m("items",db.rows(ORDER+" WHERE o.target_cell=? AND o.status='PENDING' AND NOT (o.desired_state='ACTIVE' AND EXISTS("+
    "SELECT 1 FROM medicuria_fleet.cell_fence_orders f WHERE f.route_key=o.route_key AND f.target_cell<>o.target_cell AND f.desired_state='FENCED' AND f.status='PENDING' AND f.order_no<o.order_no)) ORDER BY o.order_no",cell)));
  }
+ /**
+  * Records that a hospital database carried out the order to stop or accept writes. Needs the fence right for that installation, never the person who
+  * gave the order, and the receipt must match the order exactly. The same receipt sent again changes nothing.
+  */
  public Reply confirm(Actor a,UUID cmd,UUID id,FenceReceipt r){
   a.require(Perm.FENCE_REPORT);FleetService.req(r);
   return db.command(a,cmd,"FENCE_CONFIRM|"+id,r,()->{

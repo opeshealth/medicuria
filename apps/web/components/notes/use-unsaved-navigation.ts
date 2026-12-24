@@ -18,6 +18,10 @@ type HistoryNavigationEvent = Event & {
   destination?: {sameDocument: boolean; url: string | null};
 };
 
+/**
+ * Stops links, reload and the back button while text is unsaved, and asks once. A link whose question was answered with yes is let through without
+ * asking again.
+ */
 export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
   const current = useRef({dirty, lang});
   current.current = {dirty, lang};

@@ -141,6 +141,7 @@ export function PaySettings(){
  const [held,setHeld]=useState<Record<string,Held>|null>(null);
  const [draft,setDraft]=useState<Record<string,string>>({});
  const [why,setWhy]=useState("");const [busy,setBusy]=useState(false);const [err,setErr]=useState<string|null>(null);
+ /** Reads the payroll settings kept by the HR service. */
  const load=useCallback((signal?:AbortSignal)=>void call<{settings?:{key?:string;value?:unknown;version?:number}[]}>("GET","facility-settings",{signal}).then(r=>{
   if(!signal?.aborted&&r.ok)setHeld(Object.fromEntries((r.data?.settings??[]).filter(x=>x?.key).map(x=>[x.key as string,{value:x.value,version:Number(x.version??0)}])));}).catch(()=>undefined),[]);
  useEffect(()=>{const ctl=new AbortController();load(ctl.signal);return()=>ctl.abort();},[load]);

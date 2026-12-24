@@ -43,6 +43,7 @@ public final class WardObservationSettings {
  public static void checkRead(TrustedAccessContext a){
   if(!a.capabilities().contains(READ)&&!a.capabilities().contains(CHANGE))throw new Refused("permission_denied");
  }
+ /** Refuses a proposal before any SQL: permission, reason, every value present and in bounds, slow pulse below fast pulse. */
  public static void checkPropose(TrustedAccessContext a,Proposal p){
   if(!a.capabilities().contains(CHANGE))throw new Refused("permission_denied");
   if(p==null||p.command()==null||p.reasonCode()==null||!REASON.matcher(p.reasonCode()).matches()||p.numbers()==null||p.flags()==null

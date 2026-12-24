@@ -1,4 +1,6 @@
 "use client";
+/** Pick lists of the clinical content pages: a coded term of a published version, and the item to put into use. Read from the content service through
+ * lib/content/client, so nobody types an internal number. */
 import {useState} from "react";
 import {call} from "../../lib/content/client";
 import type {Page} from "../../lib/content/client";

@@ -1,3 +1,9 @@
+/**
+ * The three identity database roles checked against a real PostgreSQL: each has only its own rights, and an administrator or a role with
+ * row security off is refused.
+ * Needs psql and a throw-away PostgreSQL with the identity migrations, and MEDICURIA_POSTGRES_INTEGRATION=1. Never point it at a hospital
+ * database.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

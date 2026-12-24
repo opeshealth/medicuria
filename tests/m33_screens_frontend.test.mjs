@@ -1,3 +1,8 @@
+/**
+ * Access requests, sessions and the access audit on the web: every state in both languages, and an unread session list is never "nobody
+ * signed in".
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -54,6 +54,7 @@ final class ServiceTokenExchange {
  private static String form(Map<String,String> fields){
   return fields.entrySet().stream().map(e->URLEncoder.encode(e.getKey(),StandardCharsets.UTF_8)+"="+URLEncoder.encode(e.getValue(),StandardCharsets.UTF_8)).collect(Collectors.joining("&"));
  }
+ /** Tokens are kept under a hash, so the sign-in token itself is never held as a key. */
  private String cacheKey(String subject){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest((subject+"\0"+audience).getBytes(StandardCharsets.UTF_8)));}
   catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
@@ -114,6 +115,7 @@ final class ServiceTokenExchange {
   return null;
  }
 
+ /** The new token must be for the same person and the same hospital as the one it was exchanged for. */
  private Jwt verify(Actor actor,String token){
   Jwt jwt;
   try{jwt=decoder.decode(token);}catch(JwtException e){throw unavailable();}
@@ -126,6 +128,7 @@ final class ServiceTokenExchange {
    throw new Violation("tenant_mapping_mismatch");
   return jwt;
  }
+ /** Keeps a token until it ends. A full store is emptied; the next call then exchanges again. */
  private void remember(String key,Cached entry){
   long now=clock.millis();
   cache.values().removeIf(c->c.expiresAtMillis()<=now);

@@ -74,6 +74,10 @@ export function parseEmergencyIntake(v){
  if((v.birthInformation==="ESTIMATED_AGE")!==("estimatedAgeYears" in out))return null;
  return Object.freeze(out);
 }
+/**
+ * Registers an emergency arrival, for a new provisional patient or one with a record. Needs triage:emergency-intake and triage:intake,
+ * and patient:register for a new patient. The command number makes a retry the same arrival.
+ */
 export async function writeEmergencyIntake(request,options={}){
  const env=options.env??process.env;
  const originHeader=request.headers.get("origin");

@@ -1,3 +1,5 @@
+# The runner of offline checks, the check of locked package versions, and the build workflow that uses them.
+# Needs the installed npm packages; no database, browser or running service.
 import unittest, pathlib, json, tempfile, shutil, sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))

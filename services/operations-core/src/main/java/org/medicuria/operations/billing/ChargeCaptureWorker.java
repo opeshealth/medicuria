@@ -165,6 +165,7 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   faults.round(s.cell(),s.facility(),CaptureFaults.Link.SERVICES,failed);
   if(running)exec.schedule(()->cycle(s),next,TimeUnit.SECONDS);
  }
+ /** Seconds until the next run: the hospital's interval while there is work, growing towards the idle maximum while there is none. */
  private long nextDelay(Settings s,boolean work){
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
   long interval=core.scoped(actor,()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",INTERVAL_SETTING));
@@ -243,6 +244,10 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   core.scoped(ChargeCaptureService.principal(s.cell(),s.facility()),()->core.jdbc.update("INSERT INTO medicuria_operations.m19_capture_cursors AS k(cell_id,facility_id,source_kind,captured_until) VALUES(?,?,?,clock_timestamp()+make_interval(mins=>?)) "+
    "ON CONFLICT(cell_id,facility_id,source_kind) DO UPDATE SET captured_until=GREATEST(k.captured_until,EXCLUDED.captured_until)",s.cell(),s.facility(),cursor,overlap));
  }
+ /**
+  * A read-only connection to the clinical or the pharmacy database, bound to this hospital for one transaction. The two databases name the
+  * row-level security scope differently. The caller closes it.
+  */
  Connection source(Settings s,boolean pharmacy)throws SQLException{
   Connection c=SourcePools.borrow(pharmacy?s.pharmacyUrl():s.clinicalUrl(),placements.connect(s.user(),s.password()),placements);
   try{
@@ -279,6 +284,7 @@ public class ChargeCaptureWorker implements SmartLifecycle {
     for(var x:page){
      var line=done.add(x.sourceRef())?lines.get(x.sourceRef()):null;
      try{if(line!=null&&prescriptions.settle(s.cell(),s.facility(),line,fresh))changed++;if(!held)high=x.at();}
+     // From here the mark stays before this line, so the next run tries it again; the lines after it are still done now.
      catch(RuntimeException e){held=true;fail("m19 prescription line not charged: {}",e.getClass().getSimpleName());}
     }
     if(page.size()<PAGE)break;
@@ -292,6 +298,7 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   if(changed>0)LOG.info("m19 prescription lines changed={}",changed);
   return changed;
  }
+ /** The facts of the changed prescription lines, each with the supplies prepared for it (one database row per supply). */
  private static Map<UUID,PrescriptionCharges.Line> lines(Settings s,Connection c,PreparedStatement f,Map<UUID,Instant> wanted)throws SQLException{
   Map<UUID,PrescriptionCharges.Line> out=new HashMap<>();
   f.setQueryTimeout(30);f.setObject(1,s.cell());f.setObject(2,s.facility());f.setArray(3,c.createArrayOf("uuid",wanted.keySet().toArray()));
@@ -380,6 +387,7 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   return stored;
  }
 
+ /** Copies the names and hospital numbers of the patients who appear on the billing lists, so the cashier can recognise them. */
  private void names(Settings s)throws SQLException{
   List<UUID> wanted=capture.patientsNeedingNames(s.cell(),s.facility(),200);
   if(wanted.isEmpty())return;

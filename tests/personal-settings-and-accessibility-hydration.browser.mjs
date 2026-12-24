@@ -1,3 +1,7 @@
+/**
+ * The preferences page shows the same on the server and in the browser when their time zones differ, so it does not jump or fail.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp,readFile,writeFile,rm} from "node:fs/promises";

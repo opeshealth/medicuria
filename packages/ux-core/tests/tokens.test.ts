@@ -1,3 +1,7 @@
+/**
+ * The shared colours have enough contrast for reading, and the touch sizes keep their minimum.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import { describe, expect, it } from 'vitest';
 import {
   approvedTextPairs,

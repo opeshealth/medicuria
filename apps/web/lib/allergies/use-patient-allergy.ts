@@ -1,3 +1,7 @@
+/**
+ * The allergy state shown beside a patient's name on every clinical screen (React hook over the allergy service).
+ * Safety rule: a read that failed or was refused is "unknown" with its reason. It is never shown as "no allergies".
+ */
 "use client";
 import {useEffect,useState} from "react";
 import {allergyCall} from "./client";

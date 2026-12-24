@@ -40,6 +40,7 @@ public final class SyntheticTestCompositionRoot {
 
  public record Assembly(Map<String,HttpHandler> routes,org.medicuria.boot.ClinicalMvc.Ported mvc,List<String> banner,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts,org.medicuria.events.ClinicalOutboxRunner laboratoryProgrammes,org.medicuria.events.ClinicalOutboxRunner ohnMerges){}
 
+ /** The start-up warning that this process holds synthetic data only. */
  public static List<String> banner(SyntheticDeploymentConfig cfg){
   List<String> l=new ArrayList<>();
   String bar="!".repeat(96);
@@ -608,6 +609,7 @@ public final class SyntheticTestCompositionRoot {
   final java.util.concurrent.atomic.AtomicLong generation=new java.util.concurrent.atomic.AtomicLong();
   void invalidate(){generation.incrementAndGet();held.clear();}
  }
+ /** Lets a roster grant cover every patient registered at its facility. The list is kept for five seconds and dropped after a registration. */
  static SyntheticRoster withPatientDirectory(SyntheticRoster roster,DataSource ds,DirectoryCache dir){
   if(!roster.facilityScope())return roster;
   Map<String,DirectoryCache.Held> cache=dir.held;
@@ -685,6 +687,7 @@ public final class SyntheticTestCompositionRoot {
   SyntheticSupportHandler(BearerAdmission bearer,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,LongitudinalJdbcProvisioning provisioning,GatedPlacementGuard.PatientGate patients,Clock clock){
    this.bearer=bearer;this.evidence=evidence;this.provisioning=provisioning;this.patients=patients;this.clock=clock;
   }
+  /** Answers which mode this deployment runs in, and opens the clinical record of a new visit for a patient in the caller's scope. */
   @Override public void handle(HttpExchange x)throws IOException{
    UUID rid=UUID.randomUUID();
    try{

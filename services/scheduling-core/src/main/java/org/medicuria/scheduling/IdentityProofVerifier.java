@@ -25,6 +25,7 @@ public class IdentityProofVerifier {
  @org.springframework.beans.factory.annotation.Autowired
  public IdentityProofVerifier(@Value("${medicuria.scheduling.identity-proof-keys-dir:}")String directory){this(load(directory));}
  public IdentityProofVerifier(Map<String,PublicKey> keys){this.keys=Map.copyOf(keys);}
+ /** Reads the public keys (one file for each key id). A wrong file stops the start. No folder means no proof is accepted. */
  private static Map<String,PublicKey> load(String directory){
   if(directory==null||directory.isBlank())return Map.of();
   Map<String,PublicKey> out=new HashMap<>();
@@ -41,6 +42,7 @@ public class IdentityProofVerifier {
  }
  private static UUID id(JsonNode n,String k){JsonNode v=n.get(k);return v==null||v.isNull()?null:UUID.fromString(v.stringValue());}
  private static Instant at(JsonNode n,String k){return Instant.parse(n.get(k).stringValue());}
+ /** Checks the signature, the facility, the person it was issued to and its time. That it is used only once is checked in the store. */
  public Verified verify(Actor a,String token,Instant now){
   if(keys.isEmpty())throw new Denied("identity_proof_not_configured");
   try{

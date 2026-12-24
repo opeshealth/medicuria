@@ -22,6 +22,7 @@ public class TerminologyService {
  public record MappingRequest(UUID sourceVersionId,String sourceCode,UUID targetVersionId,String targetCode,String relation){}
  public record MappingDecision(long expectedVersion,boolean approve){}
 
+ /** Registers a code system. A licensed one needs its licence reference. */
  public Reply createSystem(Actor a,UUID cmd,SystemRequest r){
   a.require(Perm.TERM_IMPORT);
   return db.command(a,cmd,"SYSTEM_CREATE",r,()->{
@@ -91,6 +92,7 @@ public class TerminologyService {
   */
  public record TermAdd(String code,String displayEn,String displayFr,String parent,List<String> synonyms){}
  public record TermRetire(String reason){}
+ /** Adds a code by publishing a new version of the list. */
  public Reply addTerm(Actor a,UUID cmd,UUID systemId,TermAdd t){
   if(t==null||!Domain.validCode(t.code())||t.displayEn()==null||t.displayEn().isBlank())throw new Violation("invalid_term");
   return changeTerm(a,cmd,systemId,"add "+t.code(),list->{
@@ -99,6 +101,7 @@ public class TerminologyService {
     t.parent()==null||t.parent().isBlank()?null:t.parent(),t.synonyms()==null?List.of():t.synonyms()));
   });
  }
+ /** Marks a code as no longer used, with a reason, by publishing a new version. The code stays readable in old records. */
  public Reply retireTerm(Actor a,UUID cmd,UUID systemId,String code,TermRetire r){
   if(r==null||r.reason()==null||r.reason().strip().length()<5||r.reason().length()>300)throw new Violation("reason_required");
   return changeTerm(a,cmd,systemId,"retire "+code+": "+r.reason().strip(),list->{
@@ -109,6 +112,10 @@ public class TerminologyService {
    list.set(i,new ConceptIn(c.code(),"DEPRECATED",c.displayEn(),c.displayFr(),c.parent(),c.synonyms()));
   });
  }
+ /**
+  * Copies the published version, applies the change and imports the result as a new version; a published version is never edited. The version name comes
+  * from the command id, so a repeat finds the version it already made.
+  */
  private Reply changeTerm(Actor a,UUID cmd,UUID systemId,String why,java.util.function.Consumer<List<ConceptIn>> change){
   a.require(Perm.TERM_IMPORT);
   if(cmd==null)throw new Violation("idempotency_key_required");
@@ -139,6 +146,7 @@ public class TerminologyService {
   "(SELECT v.id FROM medicuria_content.code_system_versions v WHERE v.code_system_id=cs.id AND v.status='PUBLISHED' AND v.effective_from<=? "+
   "ORDER BY v.effective_from DESC,v.created_at DESC LIMIT 1)";
 
+ /** The code systems with the version in force and the number of refused imports. */
  public Map<String,Object> systems(Actor a,int page,int size){
   a.require(Perm.TERM_READ);
   page(page,size);
@@ -151,6 +159,7 @@ public class TerminologyService {
     "FROM medicuria_content.code_systems cs ORDER BY cs.name,cs.id LIMIT ? OFFSET ?",now,size,(long)page*size),page,size,total);
   });
  }
+ /** Every version of a code system, newest first, with why an import was refused. */
  public List<Map<String,Object>> versions(Actor a,UUID systemId){
   a.require(Perm.TERM_READ);
   return db.scoped(a,()->{
@@ -188,6 +197,10 @@ public class TerminologyService {
     " ORDER BY c.code,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
+ /**
+  * One code with its synonyms, the codes below and above it, and its approved mappings. At most 32 levels up are read, so a loop in the data cannot hang
+  * the request.
+  */
  public Map<String,Object> concept(Actor a,UUID versionId,String code){
   a.require(Perm.TERM_READ);
   return db.scoped(a,()->{
@@ -210,6 +223,7 @@ public class TerminologyService {
    return c;
   });
  }
+ /** The top codes of a published version, with how many codes lie under each. */
  public Map<String,Object> roots(Actor a,UUID versionId,int page,int size){
   a.require(Perm.TERM_READ);page(page,size);
   return db.scoped(a,()->{
@@ -237,6 +251,10 @@ public class TerminologyService {
    return new Reply(201,db.one("SELECT * FROM medicuria_content.concept_mappings WHERE id=?",id));
   });
  }
+ /**
+  * Approves or rejects a proposed mapping between two codes. Never by the person who proposed it. A code has at most one approved equivalent in a target
+  * version.
+  */
  public Reply decide(Actor a,UUID cmd,UUID id,MappingDecision d){
   a.require(Perm.MAP_APPROVE);
   return db.command(a,cmd,"MAP_DECIDE|"+id,d,()->{
@@ -255,6 +273,7 @@ public class TerminologyService {
    return new Reply(200,db.one("SELECT * FROM medicuria_content.concept_mappings WHERE id=?",id));
   });
  }
+ /** The mappings, newest first, all or of one status. */
  public Map<String,Object> listMappings(Actor a,String status,int page,int size){
   a.require(Perm.TERM_READ);page(page,size);
   return db.scoped(a,()->{

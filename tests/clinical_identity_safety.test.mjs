@@ -1,3 +1,8 @@
+/**
+ * Clinical work does not start in production when a patient, visit, audit or session guard is missing, or when a demonstration bypass is
+ * set.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {requireClinicalIdentitySafety,ClinicalIdentitySafetyError} from "../apps/web/lib/clinical-identity-safety.mjs";

@@ -1,3 +1,4 @@
+/** English and French words of the emergency workspace (10-emergency.html, /workforce/emergency). Text only; both languages must hold the same keys. */
 export type Lang="en"|"fr";
 /** Words of the drawn emergency workspace (10-emergency.html). The drawing's English and French, with the app's own state words. */
 export const EM={

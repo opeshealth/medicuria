@@ -4,6 +4,7 @@ import type {GlucoseUnit} from "./vital-range.mjs";
 /** The hospital's triage settings the reading cards need. Until they are read, or when they cannot be, the installation defaults apply. */
 export type TriageOptions={vitalRanges:readonly string[];glucoseUnit:GlucoseUnit};
 const DEFAULTS:TriageOptions={vitalRanges:[],glucoseUnit:"MMOL_L"};
+/** Reads the hospital's triage options. When they cannot be read, the defaults stay. */
 export function useTriageOptions():TriageOptions{
  const [options,setOptions]=useState<TriageOptions>(DEFAULTS);
  useEffect(()=>{

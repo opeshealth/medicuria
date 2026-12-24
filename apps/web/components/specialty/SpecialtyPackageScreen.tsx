@@ -53,6 +53,9 @@ const toCode=(value:string)=>value.trim().normalize("NFD").replace(/[\u0300-\u03
 const words=(value:string)=>{const w=value.replace(/_+/g," ").toLowerCase();return w.charAt(0).toUpperCase()+w.slice(1);};
 const text=(s:string)=>{try{const x=JSON.parse(s);return typeof x?.text==="string"?x.text:s;}catch{return s;}};
 export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){return <SpecialtyPackageScreenContent key={screen.id} screen={screen}/>;}
+/**
+ * One stage of a specialty. When it is unclear whether the last action was saved, nothing else can be sent until that same action has been repeated.
+ */
 function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=T[lang];

@@ -95,6 +95,7 @@ public final class StatisticsHttpHandler implements HttpHandler {
  }
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** One request: route, refused headers, bearer, permission, period and counting rules, then the area. A failure answers a code, never SQL text. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

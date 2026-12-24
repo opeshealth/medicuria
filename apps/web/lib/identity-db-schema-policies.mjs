@@ -75,6 +75,7 @@ const expectedPredicates={
 function normalizedPredicate(x){
  return typeof x==="string" ? x.toLowerCase().replace(/[()\s]/g,"") : null;
 }
+/** Compares the row-security policies of the three identity tables with the expected ones. One more, one less or a different one throws. */
 export async function verifyIdentitySchemaPolicies(client){
  if(!client||typeof client.query!=="function")deny();
  let data;

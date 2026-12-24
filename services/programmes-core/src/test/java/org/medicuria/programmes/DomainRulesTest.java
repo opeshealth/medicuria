@@ -11,6 +11,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.medicuria.programmes.Domain.*;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * The programme report rules: stable form, minimum content, due time, retry delay and refused addresses. Needs no
+ * database.
+ */
 class DomainRulesTest {
  static String code(Runnable r){try{r.run();return "NO_ERROR";}catch(Violation v){return v.code();}}
  @Test void canonicalFormIsStableAndRefusesDecimals(){

@@ -1,4 +1,6 @@
 "use client";
+/** Editor of document templates (M31-S02). Saves drafts through the document service; a template is used only after its approval on the preview page
+ * (TemplatePreview.tsx). */
 import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {uuidV4} from "../../lib/uuid";
 import {ArrowDown,ArrowUp,Eye,FilePlus,Plus,Save,Trash2,X} from "lucide-react";
@@ -149,6 +151,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
   updateSection(i,{fields:swap(sec.fields,j,nextIndex)});
   setOptions(previous=>previous.map((rows,idx)=>idx===i?swap(rows,j,nextIndex):rows));
  };
+ /** Creates an empty template. The same title keeps its command id until the service confirms, so a retry makes one template. */
  const create=async()=>{
   if(busyRef.current||!title.trim())return;
   const ticket=requests.current.capture(),operation=++commandGeneration.current;
@@ -165,6 +168,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
   finally{if(operation===commandGeneration.current){busyRef.current=false;setBusy(false);}}
  };
  const requestCreate=()=>{if(busyRef.current)return;if(dirty)setPending({kind:"create"});else void create();};
+ /** Saves the draft against the version read. The answer must be the next version, otherwise the save is reported as not confirmed. */
  const save=async():Promise<boolean>=>{
   if(!selected||!editable||busyRef.current||issues.length||!linesValid||!dirty||!loadedTicket.current)return false;
   const item=selected,ticket=loadedTicket.current,operation=++commandGeneration.current;

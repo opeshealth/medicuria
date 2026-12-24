@@ -97,6 +97,7 @@ const CLINICAL_PHARMACY = [
   "patient:read", "patient:search", "allergy:read", "medication:read", "medication:review",
 ];
 
+/** Demo only: the rights of an invented person, by service. */
 function grantsForPersona(persona, roleId) {
   const baseOps = ["m29:display", "m37:inbox_read", "m37:acknowledge"];
   const baseHr = ["m24:attendance_self", "m24:roster_read"];
@@ -392,6 +393,7 @@ export function decodeSyntheticToken(token) {
   }
 }
 
+/** Demo only: the token route of the invented sign-in service. */
 export function handleSyntheticTokenPost(bodyText, env = process.env) {
   const params = new URLSearchParams(bodyText || "");
   const grantType = params.get("grant_type");

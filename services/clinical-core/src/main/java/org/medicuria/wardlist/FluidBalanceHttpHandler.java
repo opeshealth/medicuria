@@ -54,6 +54,7 @@ public final class FluidBalanceHttpHandler {
  }
  private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ /** One request: route, headers, bearer, then read or save. The patient comes from the bed, never from the request. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

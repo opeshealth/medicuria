@@ -145,6 +145,7 @@ public final class DirectorGovernance {
    "done_at AS \"doneAt\",done_note AS \"doneNote\",created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_actions "+
    "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY due_on,created_at LIMIT ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),state,state,limit(lim))));
  }
+ /** Gives a follow-up action to a person, with a due date. Needs gov:actions_manage. */
  public Map<String,Object> giveAction(Actor a,Map<String,Object> b){
   a.require("gov:actions_manage");
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");
@@ -157,6 +158,7 @@ public final class DirectorGovernance {
    return result(id,"OPEN",1);
   });
  }
+ /** Marks an action done. Allowed to the person it was given to and to gov:actions_manage; only an open action can be closed. */
  public Map<String,Object> markDone(Actor a,UUID id,Map<String,Object> b){
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");long expected=version(b.get("expectedVersion"));
   String note=b.get("note")==null?null:text(b.get("note"),1,500,"invalid_note");
@@ -243,6 +245,10 @@ public final class DirectorGovernance {
    "CASE WHEN state='ACTIVE' AND ends_on<?::date THEN 'EXPIRED' ELSE state END AS state,created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_delegations "+
    "WHERE cell_id=? AND facility_id=? ORDER BY starts_on DESC LIMIT ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),limit(lim))));
  }
+ /**
+  * Names a delegate for a period of at most 366 days. Needs gov:actions_manage; nobody names themselves. This records the delegation; it grants
+  * no permission.
+  */
  public Map<String,Object> delegate(Actor a,Map<String,Object> b){
   a.require("gov:actions_manage");
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");UUID who=uuid(b.get("delegateId"),"invalid_delegate");
@@ -258,6 +264,7 @@ public final class DirectorGovernance {
    return result(id,"ACTIVE",1);
   });
  }
+ /** Ends an active delegation. Needs gov:actions_manage. */
  public Map<String,Object> endDelegation(Actor a,UUID id,Map<String,Object> b){
   a.require("gov:actions_manage");
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");long expected=version(b.get("expectedVersion"));
@@ -274,6 +281,10 @@ public final class DirectorGovernance {
  private static final Set<String> KINDS=Set.of("ADVANCE","REPAYMENT","EXPENSE","REIMBURSEMENT");
  /** A refused correction replaced nothing: the entry it named may be corrected again (V1397). */
  private static final String NOT_REFUSED=" AND NOT EXISTS(SELECT 1 FROM "+S+"gov_account_refusals x WHERE x.cell_id=n.cell_id AND x.facility_id=n.facility_id AND x.entry_id=n.entry_id)";
+ /**
+  * The account entries with their state: WAITING for a second person, CONFIRMED or REFUSED. Needs gov:read. An entry that needs no second
+  * person counts as confirmed.
+  */
  public Map<String,Object> accountEntries(Actor a,Integer lim){
   a.require("gov:read");
   return store.scoped(a,()->Map.of("items",jdbc.queryForList(
@@ -312,6 +323,10 @@ public final class DirectorGovernance {
  public Map<String,Object> confirmEntry(Actor a,UUID id,Map<String,Object> b){return answerEntry(a,id,b,true);}
  /** The same person who may confirm may refuse instead, with a reason. The entry stays as written and no longer waits. */
  public Map<String,Object> refuseEntry(Actor a,UUID id,Map<String,Object> b){return answerEntry(a,id,b,false);}
+ /**
+  * Confirms or refuses a waiting account entry. Needs gov:budget_manage and a person other than the one who recorded it. The entry itself is
+  * never changed: the answer is a new row.
+  */
  private Map<String,Object> answerEntry(Actor a,UUID id,Map<String,Object> b,boolean confirm){
   a.require("gov:budget_manage");
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");
@@ -340,6 +355,7 @@ public final class DirectorGovernance {
    "decision_note AS \"decisionNote\",sent_by::text AS \"sentBy\",sent_at AS \"sentAt\",created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_reports "+
    "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY created_at DESC LIMIT ?",a.cell(),a.facility(),state,state,limit(lim))));
  }
+ /** Records a report that needs approval before it is sent. Needs gov:actions_manage. */
  public Map<String,Object> recordReport(Actor a,Map<String,Object> b){
   a.require("gov:actions_manage");
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");

@@ -33,6 +33,7 @@ function useReadsBack(again:()=>void){
  useEffect(()=>{window.addEventListener(READS_BACK,again);return()=>window.removeEventListener(READS_BACK,again);},[again]);
 }
 
+/** Reads the register behind a drawn page. A page without a service answers "none", never an empty list. */
 export function useRegisterRead(id:string|null){
  const [state,setState]=useState<Read>({phase:id&&connectorOf(id)?"loading":"none",items:[]});
  const [turn,setTurn]=useState(0);

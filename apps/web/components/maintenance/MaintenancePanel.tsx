@@ -1,4 +1,6 @@
 "use client";
+/** Equipment maintenance on the M23 screens: calendar, planner state and what waits for a second check. Also mounts the plans and the interval
+ * settings. The panel's own reads change nothing. */
 import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";

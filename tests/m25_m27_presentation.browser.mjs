@@ -1,3 +1,8 @@
+/**
+ * The transport and mortuary pages in a real browser with invented answers: readable, usable on small screens, and a refusal is
+ * explained.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import { screenEvidenceName } from "./helpers/screen-evidence-name.cjs";
 import assert from "node:assert/strict";
 import {trackedStylesheets} from "./tracked_stylesheets.mjs";

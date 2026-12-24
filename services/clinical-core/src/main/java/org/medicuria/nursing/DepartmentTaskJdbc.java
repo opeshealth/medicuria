@@ -56,6 +56,10 @@ public final class DepartmentTaskJdbc {
  private static void open(T t){if(!Set.of("PLANNED","ASSIGNED").contains(t.status()))throw new Refused("task_state");}
  private static void version(T t,long expected){if(t.version()!=expected)throw new Refused("version_conflict");}
 
+ /**
+  * Creates a department task, and gives it to a member when one is named. Only the head or the assistant of the department may.
+  * Writes the task, its ledger rows, the audit record and the outbox event in one transaction. A repeating task starts its own series.
+  */
  public Result create(TrustedAccessContext a,UUID command,UUID department,Create in,Instant now){
   if(in.description()==null||in.description().isBlank()||in.description().length()>500||in.dueAt()==null||!NursingTaskJdbc.PRIORITY.contains(in.priority()))throw new Refused("invalid_task");
   if(in.instructions()!=null&&(in.instructions().isBlank()||in.instructions().length()>2000))throw new Refused("invalid_instructions");
@@ -63,6 +67,7 @@ public final class DepartmentTaskJdbc {
   if(repeating!=(in.repeatTotal()!=null)||(repeating&&(!REPEATS.contains(in.repeatInterval())||in.repeatTotal()<2||in.repeatTotal()>366)))throw new Refused("invalid_task");
   String what=in.description().strip(),how=in.instructions()==null?null:in.instructions().strip();
   Instant due=in.dueAt().truncatedTo(ChronoUnit.MICROS);
+  // HR is asked before the transaction opens, so no row is locked while another service answers.
   requireLead(a,department);
   UUID holder=in.assigneeStaff()==null?null:member(a,department,in.assigneeStaff());
   return NursingDb.inTx(connections,c->{
@@ -94,6 +99,7 @@ public final class DepartmentTaskJdbc {
   NursingDb.outbox(c,a,"nursing_task",task,version+1,again?"nursing_task.reassigned":"nursing_task.assigned",command,authRef,null);
  }
 
+ /** Gives an open task to a member of the same department, or to somebody else than before. Head or assistant only; refuses a version the caller did not see. */
  public Result assign(TrustedAccessContext a,UUID command,UUID task,UUID staff,long expected,Instant now){
   UUID department=departmentOf(task);
   requireLead(a,department);
@@ -187,6 +193,7 @@ public final class DepartmentTaskJdbc {
   return NursingDb.inTx(connections,c->page(c,a,"department_id IS NOT NULL AND assigned_to=?",a.actorId(),scope,after,limit));
  }
  private static void check(String scope,int limit){if(!Set.of("open","finished").contains(scope)||limit<1||limit>100)throw new Refused("invalid_filter");}
+ /** One page of tasks. Open tasks run from the earliest due date, closed ones from the latest; "after" is the last task id of the page before. */
  private static Map<String,Object> page(Connection c,TrustedAccessContext a,String where,UUID whose,String scope,UUID after,int limit) throws SQLException {
   boolean open="open".equals(scope);
   List<Object> rows=new ArrayList<>();

@@ -20,6 +20,7 @@ public final class EvidenceSigner {
   if(keyId==null||!keyId.matches("[A-Za-z0-9_-]{1,40}")||key==null)throw new IllegalStateException("evidence_signing_key_invalid");
   this.keyId=keyId;this.key=key;
  }
+ /** Signs the text and names the key, so a verifier knows which public key to use. */
  public Signed sign(String text){
   try{
    Signature s=Signature.getInstance("Ed25519");s.initSign(key);s.update(text.getBytes(StandardCharsets.UTF_8));

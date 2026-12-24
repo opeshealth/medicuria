@@ -50,6 +50,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   if(audience==null||!AUDIENCE.matcher(audience).matches()||id==null||id.isBlank()||secret==null||secret.length()<16)throw new IllegalStateException("m08_release_adapter_not_configured");
   return Optional.of(new Config(origin(base),audience,https(endpoint),id,secret,env.apply("MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS")));
  }
+ /** Accepts a plain https address only: no user, query or fragment. */
  private static URI https(String value){
   try{
    URI u=value==null?null:new URI(value);
@@ -65,6 +66,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   return URI.create("https://"+u.getRawAuthority());
  }
 
+ /** Without configuration the release authority is unavailable, so nothing can be released. A wrong configuration stops the start. */
  static ReleaseAuthority select(Function<String,String> env,PharmacyModuleGate gate,Clock clock,JsonMapper json,String issuer){
   Optional<Config> config=config(env);
   if(config.isEmpty())return new ReleaseAuthority.Unavailable();
@@ -85,6 +87,10 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
  record Reply(int status,JsonNode body){}
  private static OutcomeUnknown malformed(){return new OutcomeUnknown("malformed_response");}
 
+ /**
+  * One call with a token exchanged for this person. No answer means the outcome is unknown, never that it was refused. An oversized or unreadable
+  * answer is not used.
+  */
  private Reply send(Actor actor,String method,String path,Map<String,Object> body){
   gate.require();
   String token=exchange.tokenFor(actor);
@@ -119,6 +125,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   }
   return new OutcomeUnknown(CODE.matcher(code).matches()?code:"unexpected_status");
  }
+ /** Same call, where every status but 200 and 201 is a failure. */
  private Reply expectOk(Actor actor,String method,String path,Map<String,Object> body){
   Reply r=send(actor,method,path,body);
   if(r.status()!=200&&r.status()!=201)throw failure(r);
@@ -143,6 +150,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   return s;
  }
 
+ /** Reads the decision strictly: a refusal must carry its code and an authorisation must not. */
  private static Decision decision(JsonNode n){
   Outcome outcome=switch(n.path("decision").asString("")){
    case "AUTHORIZED_FOR_HANDOVER"->Outcome.AUTHORIZED;
@@ -303,6 +311,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   JsonNode receipt=expectOk(actor,"POST","/orders/"+order+"/pharmacy-questions",Db.m("commandId",question.toString())).body();
   if(!question.equals(uuid(receipt,"questionId")))throw malformed();
  }
+ /** Reports how a stop was settled after the release. The receipt must name the same ticket, dispense and outcome. */
  private void settle(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,String outcome,UUID resolvedBy){
   JsonNode receipt=expectOk(actor,"POST","/release-tickets/"+ticketId+"/stop-resolution",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"outcome",outcome,"resolvedBy",resolvedBy.toString())).body();
   if(!ticketId.equals(uuid(receipt,"ticketId"))||!dispenseId.equals(uuid(receipt,"dispenseId"))||!outcome.equals(receipt.path("resolution").asString("")))throw malformed();

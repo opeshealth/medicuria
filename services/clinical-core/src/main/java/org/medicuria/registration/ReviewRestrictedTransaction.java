@@ -1,10 +1,17 @@
 package org.medicuria.registration;
 import java.sql.*;import java.time.*;import java.util.*;
-/** P05-B0057: internal transaction integration adapter. NOT wired to a production route.
+/**
+ * P05-B0057: internal transaction integration adapter. NOT wired to a production route.
  * Caller must supply independently verified OIDC/grant/clinical signoffs before ever invoking in production.
- * This adapter does not commit; its return is NOT registration authorization. */
+ * This adapter does not commit; its return is NOT registration authorization.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 final class ReviewRestrictedTransaction {
  private ReviewRestrictedTransaction(){}
+ /**
+  * Checks freshness, role, lock, version and previous digest in that order, then appends.
+  * The caller commits; every refusal rolls back.
+  */
  static String execute(Connection c,String pinnedDbRole,ReviewAtomicAppend.Request q,Instant now)throws SQLException {
   try {
    if(q==null||now==null||!ReviewCommandFreshnessFence.valid(q,now)||!ReviewRuntimePrivilegeFence.verify(c,pinnedDbRole))throw new SQLException("Restricted reviewer DB unavailable");

@@ -4,13 +4,20 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** Stateless, testable domain operation boundary. No database or HTTP authorization claims. */
+/**
+ * The shared rules of a record of modules M21, M22, M23, M25, M29, M31 and M37: who may create it, which step may follow and what fields it may
+ * hold. Pure: OperationsStore reads and writes the database around it. Holds {@link Actor}, the admitted person every service here receives.
+ */
 public final class OperationWorkflow {
  private OperationWorkflow(){}
  private static final Pattern CODE=Pattern.compile("[a-zA-Z0-9_.:/-]{1,160}");
  /** The staff page a message is about (routingRef "page:..."): an address inside the staff pages, never another site, and no query except the record number of one result or order. */
  private static final Pattern STAFF_PAGE=Pattern.compile("/workforce(/[A-Za-z0-9_-]{1,64}){1,6}(\\?(result|order)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?");
  public static boolean staffPage(String link){return link!=null&&link.length()<=155&&STAFF_PAGE.matcher(link).matches();}
+ /**
+  * The person who acts, with their cell, facility and current rights. Made only by an admission class from a verified token, never from a request
+  * body, or by server code for a service account that holds only the rights of its task.
+  */
  public record Actor(UUID actor,UUID cell,UUID facility,Set<String> permissions) {
   public Actor {Objects.requireNonNull(actor);Objects.requireNonNull(cell);Objects.requireNonNull(facility);
    permissions=Set.copyOf(Objects.requireNonNull(permissions));}
@@ -29,6 +36,7 @@ public final class OperationWorkflow {
   public Item {fields=Map.copyOf(fields);}
  }
  public record Next(Item item,ModuleCatalog.Step step){}
+ /** A new record in its first state. Needs the module's create right. */
  public static Item create(String moduleId,String type,UUID id,Actor actor,Map<String,Object> fields){
   actor.require(moduleId.toLowerCase(Locale.ROOT)+":create");
   return createChecked(moduleId,type,id,actor,fields);
@@ -54,6 +62,10 @@ public final class OperationWorkflow {
   if(step.makerChecker()&&actor.actor.equals(current.createdBy))
    throw new WorkflowViolation("maker_checker_denied");
  }
+ /**
+  * One step of a record. Refuses, in this order: another facility, a version another person changed, a step the state does not allow, a missing
+  * right or second person, a missing proof, and fields that are not allowed or not complete.
+  */
  public static Next advance(Item current,String action,long expectedVersion,Actor actor,
                              TrustedEvidence evidence,Map<String,Object> changedFields){
   Objects.requireNonNull(current);Objects.requireNonNull(actor);Objects.requireNonNull(evidence);
@@ -73,6 +85,7 @@ public final class OperationWorkflow {
    step.to(),current.version+1,current.createdBy,actor.actor,nextFields);
   return new Next(next,step);
  }
+ /** Allows only the module's own fields, with short text, references without spaces and no negative number, so no free structure is ever stored. */
  public static void validateFields(ModuleCatalog.Module module,Map<String,Object> fields){
   if(fields==null||fields.size()>24)throw new WorkflowViolation("invalid_fields");
   if("M22".equals(module.id()))StockClassGuard.check(fields,false);

@@ -1,3 +1,8 @@
+/**
+ * Typed specialty forms: decimals are never rounded, choices keep their code and version, and a field the server did not allow is never
+ * sent.
+ * Needs no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {encodeAnswers,encodeNode,permittedChoice,maskAnswers,ownerChoices,MAX_OWNER_RECORDS} from '../apps/web/lib/specialty/typed-form.ts';

@@ -15,6 +15,10 @@ type Context={params:Promise<{segments:string[]}>};
 function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
+/**
+ * The address of the service, from the server's settings. Only a plain https origin is accepted, so a wrong setting is answered as "not configured"
+ * and never receives a token.
+ */
 function auditOrigin(){
  const raw=process.env.MEDICURIA_AUDIT_API_ORIGIN;
  if(!raw)throw Error("audit_not_configured");
@@ -23,6 +27,11 @@ function auditOrigin(){
     url.search||url.hash)throw Error("audit_not_configured");
  return url.origin;
 }
+/**
+ * Carries one call to the service. The address must be on the fixed list; the session token is exchanged for one the service accepts ("audit"); a
+ * change also needs origin and form token. A change without an idempotency key is refused, because a repeat could then write twice. A status the
+ * service is not expected to give becomes 503.
+ */
 async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  let config,origin;
  try{config=opsConfig();origin=auditOrigin();}catch{return fail("audit_not_configured",503);}

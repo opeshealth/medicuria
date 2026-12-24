@@ -87,6 +87,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
   ids.current.settle(intent,r.status);
   return r;
  };
+ /** One laboratory command; the caller's command id travels as the retry key. */
  const lab=(route:string,body:Row,id:string)=>bff<unknown>("lab","POST",route,{body,idempotencyKey:id});
  const img=(route:string,body:Row)=>imaging<unknown>("POST",route,body);
  /** The owner's acknowledgement. Returns the refusal code, or null when every step answered. */
@@ -104,6 +105,8 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
   }
   return null;
  };
+ /** Closes the review of a result. A critical one needs the action taken and the read-back, and is acknowledged at its service first; that step is not
+  * repeated when only the second one failed. */
  const record=async()=>{
   if(!owned){
    if(item.critical&&!action){setErr(t.needAction);return;}
@@ -181,6 +184,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
 function CallBack({lang,patientId,what}:{lang:Lang;patientId:string;what:string}){
  const t=TEXT[lang],ids=useRef(intentIds());
  const [phone,setPhone]=useState(""),[msg,setMsg]=useState(""),[busy,setBusy]=useState(false),[said,setSaid]=useState(""),[err,setErr]=useState("");
+ /** Records a phone call to the patient (what was said, the number dialled). The same words keep their command id until a definite answer. */
  const record=async()=>{
   const m=msg.trim(),n=phone.trim();
   if(!m){setErr(t.callNot);return;}

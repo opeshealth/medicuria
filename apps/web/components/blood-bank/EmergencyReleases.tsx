@@ -32,6 +32,7 @@ export function EmergencyReleases({lang,patientName,staff}:{lang:"en"|"fr";patie
   setRows(out);
  },[]);
  useEffect(()=>{void load();},[load]);
+ /** Records whether an emergency release was justified. The service refuses the doctor who signed it. */
  const review=async(x:Release,outcome:"JUSTIFIED"|"NOT_JUSTIFIED")=>{
   if(busy)return;
   const written=note.trim();

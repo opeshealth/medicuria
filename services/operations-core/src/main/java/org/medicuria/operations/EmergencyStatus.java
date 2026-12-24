@@ -80,6 +80,7 @@ public final class EmergencyStatus {
  }
 
  private record Stored(Map<String,Object> value,long version){}
+ /** The stored status and its version. No row means normal; so does a value that cannot be read, so a damaged row never raises an alert. */
  private Stored load(OperationWorkflow.Actor a){
   var rows=jdbc.queryForList("SELECT value::text AS value,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",
    a.cell(),a.facility(),MODULE,KEY);

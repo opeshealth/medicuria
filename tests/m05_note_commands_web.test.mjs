@@ -1,3 +1,8 @@
+/**
+ * Writing and signing clinical notes: the same 24 operations as clinical-core, checked origin, session and right, and refusals without
+ * detail.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

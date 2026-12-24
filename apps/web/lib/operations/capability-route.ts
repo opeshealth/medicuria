@@ -1,3 +1,7 @@
+/**
+ * Tells a screen which of its buttons to show, from the permissions in the person's checked service token.
+ * Used by the capabilities routes of nutrition, HR and operations. It grants nothing: each service checks every command itself.
+ */
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsConfig} from "../operations-auth";
 import {serviceBearer} from "../service-token";

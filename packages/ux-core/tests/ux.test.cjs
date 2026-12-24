@@ -1,3 +1,7 @@
+/**
+ * Colours, menus and patient change shared by the apps: readable contrast, only permitted roots, and unsaved work asks first.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { colors, contrastRatio, approvedTextPairs, workspaces, allowedWorkspaces, staffMobileTabs, patientMobileTabs, requestPatientSwitch, syncOutcomeLabels } = require('../dist');

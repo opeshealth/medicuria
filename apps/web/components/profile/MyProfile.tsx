@@ -27,7 +27,8 @@ import styles from "./profile.module.css";
 // The existing browser-only preferences screen, reused as it is (one preferences form in the app).
 const StaffPreferences=nextDynamic(()=>import("../../app/workforce/clinical/StaffPreferences"));
 
-type Mine={linked:boolean;linkRequest?:{id:string;staffNumber:string;status:string;decisionNote?:string|null}|null;
+export type LinkState={id:string;staffNumber:string;status:string;decisionNote?:string|null}|null;
+type Mine={linked:boolean;linkRequest?:LinkState;
  employment?:Employment;profile?:Contacts|null;credentials?:Credential[];pay?:Pay};
 
 const page={en:{title:"My profile",intro:"Your own staff record. Only you can edit it here.",
@@ -163,7 +164,8 @@ function Overview({lang,data,employment,onSaved}:{lang:Lang;data:Mine;employment
  </>;
 }
 
-function LinkRequest({lang,request,onDone}:{lang:Lang;request:Mine["linkRequest"];onDone:()=>void}){
+/** Asking for the link of the own sign-in to the staff file. Exported for the drawn doctor profile (same form, same service). */
+export function LinkRequest({lang,request,onDone}:{lang:Lang;request:Mine["linkRequest"];onDone:()=>void}){
  const p=page[lang];
  const [number,setNumber]=useState("");
  const [missing,setMissing]=useState(false);

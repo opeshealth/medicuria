@@ -1,3 +1,5 @@
+/** Shared server page of the drawn laboratory addresses (6-laboratory.html, /workforce/laboratory/<words>). Checks that the session may open the
+ * laboratory before anything is drawn. */
 import {redirect} from "next/navigation";
 import {loadShellState} from "../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../lib/app-shell/request-language";

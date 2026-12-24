@@ -1,4 +1,6 @@
 "use client";
+/** Code systems: browse and search codes, import a new version from a CSV file, and map codes between systems. Inactive codes stay hidden
+   unless they are asked for. */
 import {ArrowRightLeft,Check,ChevronDown,ChevronUp,GitBranchPlus,List,Plus,Upload,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import {call,contentChecksum,newKey,parseConceptCsv} from "../../lib/content/client";

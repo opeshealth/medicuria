@@ -64,6 +64,7 @@ export function shiftDate(start:string,days:number):string{
 }
 export const sourceLabel=(source:string,lang:Lang)=>source==="m24-roster"?TEXT[lang].published:TEXT[lang].feed;
 
+/** Shifts of a doctor or room for one week, and which member of staff belongs to which resource. */
 export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resources:ResourceList;staff:StaffDirectory;online:boolean;when:(iso:string)=>string}){
  const t=TEXT[lang];
  const [resourceId,setResourceId]=useState("");

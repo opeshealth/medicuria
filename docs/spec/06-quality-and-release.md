@@ -18,7 +18,7 @@ A merge, a passing CI run or a page that renders is **not** acceptance, and neve
 
 ## 1a. What the automatic checks are
 
-The checks run on GitHub. The folder `.github/workflows/` holds about 170 of them. The ones a developer meets most:
+The checks run on GitHub. The folder `.github/workflows/` holds 171 of them (files counted on 24 December 2026). The ones a developer meets most:
 
 | Check | What it does |
 |---|---|
@@ -51,7 +51,7 @@ One workflow at a time, each through the same steps (backend plan): contract fir
 Binding policy: `docs/quality/MODULE_ACCEPTANCE_POLICY.md`.
 
 - Each module has an acceptance matrix, `registers/acceptance/modules/<fileStem>.json`. Item states: `unverified` (default, even when code exists), `blocked` (with owner and next action), `verified` (a real test at an exact commit with command, result, artifact and reviewer), `not_applicable` (signed reason).
-- On 23 December 2026 all 1,857 items are unverified and no module is engineering-accepted.
+- On 24 December 2026 all 1,857 items are unverified and no module is engineering-accepted.
 - A pull request that changes `services/`, `apps/`, `packages/` or `contracts/openapi/` must change the matrix of every module it touches, in the same pull request, and refresh the status file with `python tools/refresh_acceptance_status.py --write`.
 - The module file in [05-modules/](05-modules/README.md) is updated in the same pull request (state, gaps, settings).
 
@@ -67,7 +67,7 @@ Binding policy: `docs/quality/MODULE_ACCEPTANCE_POLICY.md`.
 | `tools/check_hardcoded_settings.py` | No hospital value written in code |
 | `tools/check_duplicate_migration_versions.py` | Migration numbers unique per service |
 | `tools/migration_checksum_gate.py` with `registers/migration-sha256-lock.json` | Merged migrations are never edited |
-| `tools/spec_coverage.py` (run by hand) | Every requirement and screen is in exactly one module file or in the dropped list |
+| `tools/spec_coverage.py` | Every requirement and screen is in exactly one module file or in the dropped list |
 
 Prefer GitHub Actions for checks; run at most one local CI job at a time.
 
@@ -76,7 +76,7 @@ Prefer GitHub Actions for checks; run at most one local CI job at a time.
 Fourteen modules wait for an independent review of their source and clinical content. Two installation values open each one: `MEDICURIA_<M>_ENABLED` and `MEDICURIA_<M>_AUTHORIZATION_REF`. Without them the module answers "not authorized". That is intended.
 
 - On the web side, blood bank, patient portal, billing and devices are open unless they are switched off (`apps/web/lib/issue71-module-gate.mjs`).
-- The owner decides what is switched on. Agents and developers never invent a reference and never switch a gate.
+- The owner decides what is switched on. On 19 December the owner decided that all modules run. Agents and developers never invent a reference and never switch a gate.
 - Switching a module on does not replace the independent review. That review is outstanding for all fourteen.
 
 | Module | Code | Input still needed besides the reviewer's reference |
@@ -125,17 +125,16 @@ From the architecture test matrix: a 72-hour soak with peak and surge; database 
 
 How to install, release, go back, back up and restore: [09-operations.md](09-operations.md).
 
-- Deploy only a build that passed and keeps sign-in working. No force push.
-- Never `docker compose down -v`: it deletes the databases.
+- Deploy only a build whose checks passed on that exact commit and that keeps sign-in working. No force push.
 - No test or real patient data on a hospital's system without the owner's yes.
 
 ## 9. Cutover to a real hospital
 
-From `docs/engineering/GO_LIVE_GAPS_2026-12-06.md` §5:
+The order for any hospital, from `docs/engineering/GO_LIVE_GAPS_2026-12-06.md` §5. The dates of the first hospital are in the [handover](../handover/HANDOVER-2026-12-13.md).
 
-1. Decide the day-one modules; everything else stays dark.
+1. Decide the day-one modules; everything else stays switched off.
 2. Collect every installation input (`deploy/production/REQUIRED_INPUTS.md`).
-3. Close the code gaps that block real work (patient portal identity adapter, signing mounts, notification values, permission gaps).
+3. Close the gaps that block real work ([not built, not proven](12-not-built-not-proven.md)).
 4. Start with an empty database; demo data and demo grants never carry over.
 5. Load real configuration through the product (facility profile, wards, beds, jobs, formulary, tariffs, currency, dose policy, message templates), applying the hospital's chosen settings.
 6. Authorise Issue #71 modules only after the reviewer signs.
@@ -146,7 +145,7 @@ From `docs/engineering/GO_LIVE_GAPS_2026-12-06.md` §5:
 
 ## 10. French and clinical review
 
-The French review queue (`docs/certification/FRENCH_REVIEW_QUEUE.json`) has 4,792 entries, none reviewed by a native speaker; 3,802 also need a clinician's terminology review. This is a release input, not an engineering task.
+The French review queue (`docs/certification/FRENCH_REVIEW_QUEUE.json`) has 5,074 entries, none reviewed by a native speaker; 4,128 also need a clinician's terminology review. This is a release input, not an engineering task.
 
 ## Optional backlog
 

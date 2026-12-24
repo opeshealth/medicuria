@@ -1,3 +1,8 @@
+/**
+ * Staff administration through the web server: only known steps pass, and person and facility come from the session, never from the
+ * browser.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";

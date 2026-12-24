@@ -18,6 +18,7 @@ import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 type Call={callId:string;labourId:string;patientId:string;bed:string;indication:string;calledAt:string};
 const EVERY_MS=30_000;
 
+/** Emergency caesareans that were called, read again at short intervals. */
 export function CaesareanCalls({l,canBook}:{l:L;canBook?:boolean}){
  const [calls,setCalls]=useState<Call[]|"failed"|null>(null);const [more,setMore]=useState(false);
  useEffect(()=>{

@@ -1,5 +1,9 @@
 package org.medicuria.longitudinal;
 import java.time.*;
+/**
+ * What follows a failure: retry with a delay, stop when access is denied, or set aside for review. Plain program with a
+ * main method; needs no database.
+ */
 public class LongitudinalInboxFailureClassTest {
  public static void main(String[] args){var f=LongitudinalInboxFailureClass.class;
  if(LongitudinalInboxFailureClass.plan(LongitudinalInboxFailureClass.Code.DB_CONFLICT,1).delay().toSeconds()!=1)throw new AssertionError();

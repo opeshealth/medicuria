@@ -75,6 +75,10 @@ const post=(patientId:string,caseId:string)=>async(text:string)=>{
 };
 
 
+/**
+ * The repeat triage of one patient, sent as steps in order. Steps already confirmed are skipped on a repeat, and a worrying value is escalated before
+ * the rest is saved.
+ */
 export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,onAllergyTodo,onClose}:{patientId:string;caseId:string;waited:number|null;labels:Label[]|null;/** The priority on record; null when the first triage has none. */priority?:string|null;
  /** The allergy answer that could not be put on the allergy record: the list then asks for it. */onAllergyTodo?:(todo:{patientId:string;said:string})=>void;
  /** alarm: something was not recorded and must be acted on; the message stays until closed. */onClose:(message:string,alarm?:boolean)=>void}){

@@ -1,3 +1,8 @@
+/**
+ * Imaging reports when the user changes request during a slow read or save, in a real browser with invented answers: a draft stays with
+ * its own request and survives a failed save.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp,readFile,writeFile,rm,mkdir} from "node:fs/promises";

@@ -1,0 +1,73 @@
+/* Medicuria licence documents: the one shared stylesheet. A4, flat, blue and white.
+   build_licence.py puts this file, the Inter font and the logos inside every HTML page,
+   so each finished document is one file that needs nothing else.
+   %%LOGO%%, %%FOOT%%, %%PAGE%%, %%OF%% and %%MARK%% are filled in by the build. */
+:root{
+  --navy:#0A2540; --blue:#0B5FA5; --teal:#12A594; --mist:#F3F7F9; --line:#C9D5DF; --muted:#44566A;
+}
+@page{
+  size:210mm 297mm; margin:25mm 20mm 19mm;
+  @top-left{content:"";background:url("%%LOGO%%") left center/32mm auto no-repeat;width:60mm;height:9mm;margin:9mm 0 auto}
+  @top-right{content:"%%MARK%%";font:600 8.5pt Inter,Arial,sans-serif;color:#0B5FA5;text-align:right;vertical-align:middle;width:105mm;height:9mm;margin:9mm 0 auto}
+  @bottom-left{content:"%%FOOT%%";font:400 8pt Inter,Arial,sans-serif;color:#44566A;text-align:left;width:125mm;border-top:.3mm solid #C9D5DF;vertical-align:middle;height:9mm;margin:auto 0 5mm}
+  @bottom-right{content:"%%PAGE%% " counter(page) " %%OF%% " counter(pages);font:400 8pt Inter,Arial,sans-serif;color:#44566A;text-align:right;width:45mm;border-top:.3mm solid #C9D5DF;vertical-align:middle;height:9mm;margin:auto 0 5mm}
+}
+/* The first page carries the large logos in its own heading, so the small one is left out. */
+@page:first{margin-top:%%FIRSTTOP%%;@top-left{background:none}}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{background:#fff;color:var(--navy);font:400 9.75pt/1.5 Inter,Arial,sans-serif}
+.mast{display:flex;align-items:center;justify-content:space-between;padding-bottom:5mm;border-bottom:.3mm solid var(--line)}
+.mast .logo{width:58mm;height:auto}
+.mast .seals{display:flex;gap:6mm;align-items:center}
+.mast .seals img{width:25mm;height:25mm}
+.kicker{margin-top:5.5mm;font-size:9pt;font-weight:600;color:var(--blue)}
+h1{font-size:22pt;line-height:1.2;font-weight:600;letter-spacing:-.01em;margin-top:1mm}
+.lead{font-size:11.5pt;line-height:1.5;color:var(--muted);margin-top:3mm}
+h2{font-size:12.5pt;line-height:1.3;font-weight:600;color:var(--blue);margin:5.5mm 0 1.6mm;break-after:avoid}
+h2.part{font-size:16pt;color:var(--navy);margin-top:9mm;padding-top:4mm;border-top:.5mm solid var(--blue)}
+h2.newpage{break-before:page;margin-top:0}
+h3{font-size:10.5pt;font-weight:600;margin:4mm 0 1.5mm;break-after:avoid}
+p{margin-bottom:2mm;orphans:3;widows:3}
+a{color:var(--blue);text-decoration:underline}
+ul{margin:0 0 2.5mm 5mm}
+li{margin-bottom:1mm;padding-left:1mm;break-inside:avoid}
+li::marker{color:var(--blue)}
+.clause{display:grid;grid-template-columns:11mm 1fr;margin-bottom:2mm;break-inside:avoid}
+.clause .n{font-weight:600;color:var(--blue);font-variant-numeric:tabular-nums}
+.clause p{margin-bottom:0}
+.clause ul{margin:1mm 0 0 4mm}
+.box{border:.3mm solid var(--blue);border-radius:2mm;background:var(--mist);padding:4mm 5mm;margin:5mm 0;break-inside:avoid}
+.box p:last-child{margin-bottom:0}
+table{width:100%;border-collapse:collapse;margin:3mm 0 4mm;font-size:9pt;line-height:1.4}
+caption{text-align:left;font-weight:600;font-size:10.5pt;padding-bottom:2mm}
+th,td{border:.3mm solid var(--line);padding:1.6mm 2.5mm;text-align:left;vertical-align:top}
+thead th{background:var(--navy);color:#fff;font-weight:600}
+tbody th{font-weight:600;background:var(--mist)}
+tr{break-inside:avoid}
+table.compare{break-inside:avoid}
+table.compare th:first-child{width:35%}
+table.fields,.keep{break-inside:avoid}
+table.fields th{width:42%}
+table.fields td{height:10.5mm}
+table.fields tr.tall td{height:22mm}
+table.fields small,.sign small{display:block;font-weight:400;font-size:8pt;color:var(--muted)}
+.fill{min-height:1.4em;width:100%}
+p:has(+table.fields){break-after:avoid}
+table.blank{table-layout:fixed}
+table.blank td{height:16mm}
+table.sign{break-inside:avoid;table-layout:fixed}
+table.sign th:first-child{width:26%}
+table.sign td{height:12mm}
+table.sign tr.tall td{height:30mm}
+.small{font-size:8.5pt;color:var(--muted)}
+.screenmark{display:none}
+@media screen{
+  html{background:var(--mist)}
+  body{max-width:210mm;margin:0 auto;padding:10mm clamp(5mm,5vw,20mm) 20mm}
+  body.draft .screenmark{display:block;position:sticky;top:0;background:var(--navy);color:#fff;padding:3mm 4mm;font-weight:600;margin-bottom:6mm}
+  .fill:focus{outline:2px solid var(--blue);outline-offset:2px}
+  .scroll{overflow-x:auto}
+}
+@media screen and (max-width:600px){.mast{flex-wrap:wrap;gap:5mm}}

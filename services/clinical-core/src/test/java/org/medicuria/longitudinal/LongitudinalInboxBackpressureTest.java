@@ -1,5 +1,9 @@
 package org.medicuria.longitudinal;
 import java.util.*;
+/**
+ * The consumer takes a limited number of events at once; a place is released once only, and all can be revoked. Plain
+ * program with a main method; needs no database.
+ */
 public class LongitudinalInboxBackpressureTest {
  public static void main(String[] a){var w=new LongitudinalInboxBackpressure.Window(2);
  UUID one=w.acquire().orElseThrow(),two=w.acquire().orElseThrow();

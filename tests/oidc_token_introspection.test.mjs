@@ -1,3 +1,7 @@
+/**
+ * Asking the provider whether a token is still valid: a withdrawn, expired or other person's token and any strange answer are refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {verifyActiveOidcAccessToken,OidcIntrospectionError} from "../apps/web/lib/oidc-token-introspection.mjs";

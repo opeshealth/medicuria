@@ -12,6 +12,7 @@ import {enumLabel} from "../../lib/offline/i18n";
 type Dev={id:string;deviceKey:string;label:string;boundUser:string;status:string;sessionExpiresAt:string;queueLimit:number;lastSeq:number;lastSeenAt:string|null;version:number;openConflicts:number;received:number;stale:boolean;sessionExpired:boolean};
 type Status={devices:Dev[];openConflicts:number;frozenRecords:number;openTransfers:number;serverTime:string};
 
+/** State of the offline service and its devices. A device can be blocked here with a reason. */
 function Body(){
  const {t,lang}=useOf();
  const s=useLoad<Status>(sig=>call<Status>("GET","status",{signal:sig}),[]);

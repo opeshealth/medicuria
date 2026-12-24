@@ -1,3 +1,8 @@
+/**
+ * The entry server of the demonstration stack: which addresses it passes on, which it refuses, and how it counts visitors for the sign-in
+ * limit.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

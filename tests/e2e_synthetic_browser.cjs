@@ -271,6 +271,12 @@ async function provision(page, lang, persona) {
 }
 const visitSummary = (page, { patient, encounter }) => page.evaluate(async u => { const r = await fetch(u, { cache: "no-store" }); return { status: r.status, data: r.ok ? (await r.json()).data : null }; },
   `/api/clinical/longitudinal/${patient}/${encounter}/summary`);
+// The status area is empty once the visit is read (only waiting and refusals are said there), so it has no size and is never "visible".
+// What a person sees then is the visit's stage: wait for the read to end, then for that stage on the page.
+async function visitRead(scope, stage) {
+  await scope.locator('[data-encounter-status="ready"]').waitFor({ state: "attached", timeout: 15000 });
+  await scope.locator(`[data-encounter-stage="${stage}"]`).waitFor({ timeout: 15000 });
+}
 // The doctor starts the visit on the consultation page, whose Arrival section stands there until the visit is in progress.
 async function M04start(page, lang, { patient, encounter }) {
   const t = T[lang];
@@ -291,7 +297,7 @@ async function M04start(page, lang, { patient, encounter }) {
       throw new Error("The clinician worklist did not return the required empty result for a patient without a visit");
   }
   const panel = page.getByRole("region", { name: t.arrival, exact: true });
-  await panel.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
+  await visitRead(panel, "PLANNED");
   for (const [label, operation] of [[t.checkin, "encounter.checkin"], [t.activate, "encounter.activate"]]) {
     const r = await clickAwaiting(page, label, "/encounter-commands", panel);
     if (r.status() !== 200) throw new Error(`${operation} answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);
@@ -331,7 +337,7 @@ async function admitWithBed(page, lang, visit, wardId, bedId) {
   if (!(await visitSummary(page, visit)).data?.admissionApproved) {
     await signIn(page, "admissionapprover");
     await openVisit(page, "M04-S03", lang, "ad", visit);
-    await page.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
+    await visitRead(page, "ACTIVE");
     await adtStep(page, t.approveAdm, "encounter.approve_admission", page.locator('[data-real-screen-id="M04-S03"]'), true);
     form = await admissionForm(page, lang, visit, wardId, bedId);
   }

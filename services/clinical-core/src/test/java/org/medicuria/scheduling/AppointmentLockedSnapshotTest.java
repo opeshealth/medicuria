@@ -4,6 +4,10 @@ import java.sql.*;
 import java.lang.reflect.*;
 import java.util.*;
 
+/**
+ * Reading an appointment under lock stays in the caller's scope, and refuses a missing row or an unknown state. Plain
+ * program with a main method; the database connection is a fake.
+ */
 public final class AppointmentLockedSnapshotTest {
     static int assertions;
     static void ok(boolean v){ assertions++;if(!v)throw new AssertionError("assertion " + assertions); }

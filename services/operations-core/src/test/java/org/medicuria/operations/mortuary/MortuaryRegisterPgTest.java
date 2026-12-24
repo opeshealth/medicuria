@@ -49,8 +49,34 @@ final class MortuaryRegisterPgTest {
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET fields='{}'::jsonb,version=version+1 WHERE record_id=?",r.recordId()));
  }
 
+ private void moveNeedsSecondPerson(int value){
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M27','custody_move_second_person',?::jsonb,?)"
+   +" ON CONFLICT(cell_id,facility_id,module_id,setting_key) DO UPDATE SET value=EXCLUDED.value,version=facility_settings.version+1",cell,fac,String.valueOf(value),director);
+ }
+ private MortuaryRegisterStore.RecordView move(MortuaryRegisterStore s,OperationWorkflow.Actor a){
+  return s.create(a,new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"MOVE",Map.of("name","Synthetic","from","Intake","to","C-1","sealNumber","SL-1","condition","Normal"),null));
+ }
+ @Test void oneAttendantConfirmsAMoveUnlessTheHospitalAsksForASecondPerson(){
+  pgOnly();var s=store();var a=as(attendant,fac,ALL);var c=as(checker,fac,ALL);
+  var alone=move(s,a);
+  assertEquals(Boolean.FALSE,alone.secondPersonRequired());
+  var confirm=step(1,"CONFIRM",null);
+  var done=s.step(a,alone.recordId(),confirm);
+  assertEquals("DONE",done.status());assertEquals(attendant,done.decidedBy());
+  assertEquals(2L,s.step(a,alone.recordId(),confirm).version(),"a retry changes nothing");
+  assertEquals("capability_denied",code(()->s.step(as(attendant,fac,"m27:read"),move(s,a).recordId(),step(1,"CONFIRM",null))));
+  moveNeedsSecondPerson(1);
+  assertEquals(Boolean.FALSE,s.get(a,alone.recordId()).secondPersonRequired(),"a finished move keeps its rule");
+  var two=move(s,a);
+  assertEquals(Boolean.TRUE,two.secondPersonRequired());
+  assertEquals("second_person_required",code(()->s.step(a,two.recordId(),step(1,"CONFIRM",null))));
+  // The database refuses too, whatever stamp the writer sends.
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.mortuary_register_records SET status='DONE',decided_by=created_by,single_person_allowed=true,version=version+1 WHERE record_id=?",two.recordId()));
+  assertEquals("DONE",s.step(c,two.recordId(),step(1,"CONFIRM",null)).status());
+ }
+
  @Test void moveAndReleaseNeedASecondPersonAndHandoverNeedsAnAuthorisedRelease(){
-  pgOnly();var s=store();
+  pgOnly();var s=store();moveNeedsSecondPerson(1);
   var a=as(attendant,fac,ALL);var c=as(checker,fac,ALL);var dir=as(director,fac,ALL);
   var mv=s.create(a,new MortuaryRegisterStore.NewRecord(UUID.randomUUID(),"MOVE",Map.of("name","Synthetic","from","Intake","to","C-1","sealNumber","SL-1","condition","Normal"),null));
   assertEquals("second_person_required",code(()->s.step(a,mv.recordId(),step(1,"CONFIRM",null))));

@@ -41,6 +41,7 @@ public class StatisticsService {
   BigDecimal moved(String type){return moved.getOrDefault(type,BigDecimal.ZERO);}
   /** Opening stock plus every on-hand movement in the period. */
   BigDecimal closing(){BigDecimal c=opening;for(BigDecimal v:moved.values())c=c.add(v);return c;}
+  /** Adds a movement to the opening stock (before the period) or to its day. */
   void add(int bucket,String type,String reason,BigDecimal delta,Instant firstAt){
    if(first==null||firstAt.isBefore(first))first=firstAt;
    if(bucket<=0){opening=opening.add(delta);return;}
@@ -98,6 +99,7 @@ public class StatisticsService {
  public static final String MOVEMENT_WAIT_HOURS="MOVEMENT_WAIT_HOURS";
  static final int DEFAULT_MOVEMENT_WAIT_HOURS=168;
  private int releaseWaitHours(){return waitHours(RELEASE_WAIT_HOURS,DEFAULT_RELEASE_WAIT_HOURS);}
+ /** The hospital's own waiting time in hours, or the default. */
  private int waitHours(String key,int fallback){
   var found=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind=? AND config_key=? AND status='ACTIVE'",LISTS_KIND,key);
   if(found.size()==1&&found.getFirst().get("body") instanceof Map<?,?> body&&body.get("hours") instanceof Number n&&n.intValue()>=1&&n.intValue()<=720)return n.intValue();
@@ -113,12 +115,14 @@ public class StatisticsService {
   return out.isEmpty()?null:List.copyOf(out);
  }
 
+ /** The statistics areas this service answers for. */
  public List<String> areas(Actor a){
   a.require(Perm.STATISTICS_READ);
   db.gate.require();
   return List.of(AREA);
  }
 
+ /** The pharmacy statistics of a period: totals only, no patient. Needs STATISTICS_READ. */
  public Map<String,Object> report(Actor a,String area,String from,String to,String zone){
   a.require(Perm.STATISTICS_READ);
   db.gate.require();
@@ -127,6 +131,7 @@ public class StatisticsService {
   return db.scoped(a,()->pharmacy(period,db.now()));
  }
 
+ /** Builds the report. Tracer medicines and losses are counted only from the hospital's approved lists; without a list the report says so. */
  private Map<String,Object> pharmacy(Period p,Instant cutoff){
   StatisticsReport r=new StatisticsReport(AREA);
   declare(r);
@@ -274,6 +279,7 @@ public class StatisticsService {
   counts(r,P+"prescriptions_fully_dispensed",full);counts(r,P+"prescriptions_partially_dispensed",partial);counts(r,P+"prescriptions_not_dispensed",none);
  }
 
+ /** Handovers, approved returns and approved transfers of the period, for each product and unit. */
  private void dispensing(StatisticsReport r,OffsetDateTime start,OffsetDateTime end){
   Map<Line,Long> events=new TreeMap<>();Map<Line,BigDecimal> quantity=new TreeMap<>();
   for(var row:db.jdbc.queryForList("SELECT d.product_code,d.unit,count(*) AS events,sum(h.quantity) AS quantity FROM "+S+"handovers h "+
@@ -318,6 +324,7 @@ public class StatisticsService {
   return lines;
  }
 
+ /** Stock that expires within 90 days, has expired, is in quarantine or recalled, as it is at the moment of reading. */
  private void atCutoff(StatisticsReport r,LocalDate today){
   Map<Line,BigDecimal> expiring=new TreeMap<>();
   for(var row:db.jdbc.queryForList("SELECT b.product_code,b.unit,sum(l.on_hand) AS quantity FROM "+S+"stock_balances l"+BATCH+
@@ -336,6 +343,7 @@ public class StatisticsService {
  }
 
  private long one(String sql,Object...args){return Objects.requireNonNull(db.jdbc.queryForObject(sql,Long.class,args));}
+ /** Counts of work that waits too long and of records that do not fit together. */
  private void quality(StatisticsReport r,Instant cutoff,LocalDate today){
   int waitHours=releaseWaitHours(),movementHours=waitHours(MOVEMENT_WAIT_HOURS,DEFAULT_MOVEMENT_WAIT_HOURS);
   r.quality(P+"dispenses_stuck_in_release","Dispenses waiting for a release decision or a release ticket for more than "+waitHours+" hours",

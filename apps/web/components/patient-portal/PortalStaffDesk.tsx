@@ -210,6 +210,7 @@ function ListTools({t,query,setQuery,view,setView,counts,idPrefix,lang}:{t:Words
 type ThreadRow={id:string;subject_ref:string;team_code:string;subject_line:string;status:string;version:number;last_message_at:string;created_at:string};
 type ThreadDetail={id:string;subjectRef:string;teamCode:string;subjectLine:string;status:string;version:number;
  messages:{id:string;senderKind:string;body:string;attachmentRefs?:string[];createdAt:string}[]};
+/** Patients' messages: open, answer, close. An answer keeps its key until it is confirmed, so a repeat does not send it twice. */
 function MessagesDesk(s:Shared){
  const {t,lang}=s;const list=useStaffList<ThreadRow>("threads");
  useAutoRefresh(()=>list.reload(true),!s.busy);
@@ -290,6 +291,7 @@ function MessagesDesk(s:Shared){
 type BookingRow={id:string;subject_ref:string;service_code:string;window_start:string;window_end:string;status:string;version:number;
  created_at:string;starts_at?:string|null;appointment_ref?:string|null;decline_reason?:string|null};
 type Booked={id:string;patient_ref?:string;status:string;starts_at?:string|number;resource_code?:string};
+/** Requested appointments. Confirming ties the request to an appointment that is really booked; declining needs a reason. */
 function BookingsDesk(s:Shared){
  const {t,lang}=s;const list=useStaffList<BookingRow>("appointments");
  useAutoRefresh(()=>list.reload(true),!s.busy);
@@ -389,6 +391,7 @@ function BookingsDesk(s:Shared){
 
 /* ---------- result releases ---------- */
 type ReleaseRow={id:string;subject_ref:string;resource_ref:string;status:string;version:number;created_at:string;updated_at?:string};
+/** What may be shown to the patient in the portal: release it, or withdraw it with a reason. */
 function ReleasesDesk(s:Shared){
  const {t,lang}=s;const list=useStaffList<ReleaseRow>("releases");
  useAutoRefresh(()=>list.reload(true),!s.busy);
@@ -456,6 +459,7 @@ function ReleasesDesk(s:Shared){
 /* ---------- correction requests ---------- */
 type CorrectionRow={id:string;subject_ref:string;target_ref:string;statement_ref?:string|null;statement_text?:string|null;status:string;version:number;
  created_at:string;resolution_code?:string|null;resolved_at?:string|null};
+/** Corrections asked for by patients, accepted or declined with an outcome. */
 function CorrectionsDesk(s:Shared){
  const {t,lang}=s;const list=useStaffList<CorrectionRow>("corrections");
  useAutoRefresh(()=>list.reload(true),!s.busy);
@@ -529,6 +533,7 @@ type AccountView="WAITING"|"ACTIVE"|"SUSPENDED"|"CLOSED"|"ALL";
 const accountView=(st:string):Exclude<AccountView,"ALL">=>st==="ACTIVE"?"ACTIVE":st==="SUSPENDED"?"SUSPENDED":st==="CLOSED"?"CLOSED":"WAITING";
 const accountTone=(st:string):Tone|undefined=>st==="ACTIVE"?"good":st==="SUSPENDED"?"urgent":st==="CLOSED"?undefined:"warning";
 type AccountAsk="SUSPEND"|"REINSTATE"|"CLOSE"|null;
+/** Portal accounts: check identity, activate, suspend, reinstate or close. Every step carries the version that was read. */
 function AccountsDesk(s:Shared){
  const {t,lang}=s;const list=useStaffList<AccountRow>("accounts");
  useAutoRefresh(()=>list.reload(true),!s.busy);
@@ -639,6 +644,7 @@ function AccountsDesk(s:Shared){
 /* ---------- portal settings (audit R-W9-02): the code lists the portal forms offer ---------- */
 type ConfigRow={id:string;kind:string;code:string;active:boolean;version:number};
 const KINDS=["RELATIONSHIP","SCOPE","SERVICE","TEAM"] as const;
+/** The code lists of the portal (teams, reasons and so on), switched on or off. */
 function SettingsDesk(s:Shared){
  const {t,lang}=s;const list=useStaffList<ConfigRow>("config");
  useAutoRefresh(()=>list.reload(true),!s.busy);

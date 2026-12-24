@@ -64,6 +64,7 @@ final class Departments{
  }
 
  private static Instant at(ResultSet r,int column)throws SQLException{Timestamp t=r.getTimestamp(column);return t==null?null:t.toInstant();}
+ /** The staff with an account, their department and whether they are active, from the personnel records. */
  static List<HrStaff> staff(Connection c)throws SQLException{
   List<HrStaff> out=new ArrayList<>();
   try(PreparedStatement p=c.prepareStatement("SELECT s.id,s.user_ref,d.code,s.status='ACTIVE' FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id WHERE s.user_ref IS NOT NULL");
@@ -72,6 +73,7 @@ final class Departments{
   }
   return out;
  }
+ /** The transfers between departments that took effect, with their date. */
  static List<Transfer> transfers(Connection c)throws SQLException{
   List<Transfer> out=new ArrayList<>();
   try(PreparedStatement p=c.prepareStatement("SELECT t.staff_id,d.code,t.applied_at FROM medicuria_hr.staff_changes t JOIN medicuria_hr.departments d ON d.id=t.to_department_id "+
@@ -97,6 +99,7 @@ final class Departments{
   }
   return out;
  }
+ /** The job assignments with their department, head of department or not, and dates. */
  static List<Assignment> assignments(Connection c)throws SQLException{
   List<Assignment> out=new ArrayList<>();
   // An assignment without an end carries a far date; it reads as open here.

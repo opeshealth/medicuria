@@ -8,6 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.medicuria.fleet.domain.Domain;
 import org.medicuria.fleet.domain.Domain.*;
 
+/**
+ * The rules of an installation's life: allowed steps, signed routing decisions, release gates and the migration order.
+ * Anything unknown is refused. Needs no database.
+ */
 class DomainRulesTest {
  static final Instant NOW=Instant.parse("2026-11-07T10:00:00Z");
  static final String KEY="k".repeat(40);

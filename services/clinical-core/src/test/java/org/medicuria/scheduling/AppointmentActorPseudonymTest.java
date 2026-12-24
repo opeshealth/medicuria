@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.util.*;
+/**
+ * The pseudonym of a member of staff is stable for one key and hospital, and weak keys are refused. Plain program with
+ * a main method; needs no database.
+ */
 public final class AppointmentActorPseudonymTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  public static void main(String[] args){

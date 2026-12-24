@@ -1,3 +1,8 @@
+/**
+ * Taking over a colleague's consultation, sending a patient to another point and receiving a patient who comes back: the steps are
+ * offered to the right person and the hospital's own limits apply.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -36,6 +36,10 @@ import org.medicuria.fleet.domain.Domain.*;
  excludeFilters=@ComponentScan.Filter(type=FilterType.REGEX,
   pattern="org\\.medicuria\\.fleet\\.edge\\..*"))
 public class Platform {
+ /**
+  * One program, three uses, chosen by a setting: the management service, the gateway in front of the installations, or the worker that carries write
+  * orders to the databases.
+  */
  public static void main(String[] args){
   String mode=System.getenv().getOrDefault("MEDICURIA_FLEET_PROCESS_MODE","management");
   switch(mode){
@@ -94,6 +98,7 @@ public class Platform {
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }
+  /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
   @Bean JwtDecoder hrJwtDecoder(@Value("${medicuria.fleet.issuer}")String issuer,
     @Value("${medicuria.fleet.audience}")String audience){
    if(!issuer.startsWith("https://")||issuer.length()>512||audience.isBlank()||audience.length()>180)
@@ -110,6 +115,7 @@ public class Platform {
 
  @RestControllerAdvice
  public static class Errors {
+  /** The HTTP status of each refusal code. A code not listed here answers 422. */
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;

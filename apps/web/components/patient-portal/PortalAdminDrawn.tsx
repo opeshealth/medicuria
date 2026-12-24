@@ -53,6 +53,7 @@ function useAdminRead<T>(route:string){
  return {data,phase,why,reload};
 }
 
+/** Installation steps of the portal, each recorded as accepted or refused with its reason or value. */
 export function InstallerScreen({lang}:{lang:Lang}){
  const w=L[lang];const read=useAdminRead<StepRow[]>("admin/installer-steps");const intent=useIntentKey();
  const [open,setOpen]=useState(false);const [step,setStep]=useState<StepCode>("SERVER_CHECK");const [value,setValue]=useState("");
@@ -105,6 +106,7 @@ export function InstallerScreen({lang}:{lang:Lang}){
 
 type Pending={id:string;value:boolean|number;reason:string;version:number;mine:boolean};
 type SettingRow={key:"m18.portalOpen"|"m18.resultsReleaseHours"|"m18.patientAppointmentRequests";value:boolean|number;default:boolean|number;source:"DEFAULT"|"CHANGED";pending:Pending|null};
+/** Portal settings. A change is proposed and only counts once it is approved. */
 export function PortalSettingsScreen({lang}:{lang:Lang}){
  const w=L[lang];const read=useAdminRead<SettingRow[]>("admin/settings");const intent=useIntentKey();
  const get=(k:SettingRow["key"])=>read.data?.find(r=>r.key===k);
@@ -184,6 +186,7 @@ const INV={
 } as const;
 const invState=(st:string):"New"|"Active"|"Suspended"|"Closed"=>st==="ACTIVE"?"Active":st==="SUSPENDED"?"Suspended":st==="CLOSED"?"Closed":"New";
 export const invitationsWords=(lang:Lang)=>({name:INV[lang].title});
+/** Portal accounts as invitations, with the state each one has reached. */
 export function PortalInvitationsScreen({lang,onWorkflow}:{lang:Lang;onWorkflow:()=>void}){
  const w=INV[lang],l=L[lang];const list=useStaffList<AccountRow&{phone?:string|null;identity_evidence?:string|null}>("accounts");
  const who=usePatientIdentities(list.rows.map(r=>r.subject_ref));

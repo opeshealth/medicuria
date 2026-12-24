@@ -1,3 +1,7 @@
+/**
+ * The bed proxy: confirmed outcomes for a limited number of days, ward list settings and ward task rules.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import {describe,expect,it} from "vitest";
 import {policy,upstreamRoute} from "./proxy-policy";
 describe("beds proxy: confirmed outcomes",()=>{

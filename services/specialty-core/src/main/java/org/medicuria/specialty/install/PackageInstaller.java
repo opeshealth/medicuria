@@ -84,6 +84,11 @@ public final class PackageInstaller {
  private final Store store;private final Authority authority;private final Clock clock;private final ReviewInventory inventory;
  public PackageInstaller(Store store,Authority authority,Clock clock){this(store,authority,clock,NO_INVENTORY);}
  public PackageInstaller(Store store,Authority authority,Clock clock,ReviewInventory inventory){this.store=Objects.requireNonNull(store);this.authority=Objects.requireNonNull(authority);this.clock=Objects.requireNonNull(clock);this.inventory=Objects.requireNonNull(inventory);}
+ /**
+  * Installs a signed specialty package, not yet in use. The same command sent again returns its receipt. The revision must follow the installed one, the
+  * signature and the approvals must be valid now, and the content is compiled here. The clock is read again after each outside call, because an approval
+  * may end while waiting.
+  */
  public Outcome install(Actor actor,Request request){
   Objects.requireNonNull(actor);Objects.requireNonNull(request);requireGrant(actor,clock.instant());
   String fingerprint=fingerprint(actor,request);
@@ -119,6 +124,7 @@ public final class PackageInstaller {
  static String utf8(byte[] b){try{return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(b)).toString();}catch(CharacterCodingException e){throw reject("invalid_utf8");}}
  static boolean isDigest(String d){return d!=null&&d.matches("[a-f0-9]{64}");}
  public static String sha(byte[] b){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(b));}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
+ /** One hash over the person, the place and every field of the request. The approvals must name exactly this hash. */
  public static String fingerprint(Actor a,Request r){
   // All fields are validated UUIDs, fixed codes, numbers or hashes; delimiter cannot occur in them.
   return sha(String.join("|","medicuria.m17.install.v1",a.scope().cell().toString(),a.scope().facility().toString(),a.id().toString(),r.commandId().toString(),r.packageId(),r.packageCode(),Integer.toString(r.revision()),r.predecessor(),r.digest(),sha(r.manifest),sha(r.signatureFile),r.submissionId().toString(),r.operationId().toString()).getBytes(StandardCharsets.UTF_8));
@@ -130,6 +136,7 @@ public final class PackageInstaller {
  static byte[] manifest(String release,String digest,int size){
   return ("{\n  \"apiVersion\": \"deployment.medicuria.io/release-v1\",\n  \"release\": \""+release+"\",\n  \"artifacts\": [\n    {\n      \"path\": \"m17-package-definition.json\",\n      \"sha256\": \""+digest+"\",\n      \"size\": "+size+",\n      \"executable\": false\n    }\n  ]\n}").getBytes(StandardCharsets.UTF_8);
  }
+ /** The key must be trusted and not revoked, and its signature must cover exactly the expected manifest. */
  static void verifyRelease(Request r,Trust trust){
   if(trust==null||trust.revoked()||!isDigest(trust.fingerprint())||!sha(trust.publicKeyDer).equals(trust.fingerprint()))throw reject("release_trust_denied");
   if(!MessageDigest.isEqual(r.manifest,expectedManifest(r)))throw reject("release_manifest_mismatch");
@@ -142,6 +149,10 @@ public final class PackageInstaller {
   }catch(GeneralSecurityException|IllegalArgumentException e){throw reject("release_signature_invalid");}
  }
  static boolean current(Instant checked,Instant expires,Instant now){return checked!=null&&expires!=null&&!checked.isAfter(now)&&!checked.isBefore(now.minus(MAX_EVIDENCE_AGE))&&expires.isAfter(now);}
+ /**
+  * The trust, the compilation, the clinical review and the approval of the operation must all be current and speak of exactly this request, with an
+  * approver who is not the initiator.
+  */
  static void validateAuthority(Actor a,Request r,String f,Evidence p,Instant n){
   Trust t=p.trust();Compilation c=p.compilation();ClinicalReview g=p.clinical();OperationApproval o=p.operation();
   if(t==null||t.revoked()||!current(t.checkedAt(),t.validUntil(),n))throw reject("release_trust_stale");

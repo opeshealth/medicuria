@@ -1,27 +1,26 @@
 # Security and privacy
 
-What the platform is designed to do, checked against the code on 23 December 2026. This page is about the design. It says nothing about how one installation is set up, and it is not a security approval. **Never write an open security fault in this repository: it is public.** Tell the owner directly.
+What the platform is designed to do, checked against the code on 24 December 2026. This page is about the design. It says nothing about how one installation is set up, and it is not a security approval. **Never write an open security fault in this repository: it is public.** Tell the owner directly.
 
-## Rules that are never settings
+## The main rules
 
 1. The service checks the right. A page or a menu protects nothing.
-2. A person sees only the records of their hospital and their care team. The database enforces it too.
+2. A person sees only the records of their hospital and their care team. The database enforces the hospital too.
 3. Every change writes its audit record in the same transaction. If the record cannot be written, the change is not saved.
-4. Nobody approves something for themselves.
-5. Doses, payments and verified results are added to, never edited.
-6. Emergency access is always reviewed by another person.
-7. No password, key or patient data in code, commits, examples or pictures.
+4. No password, key or patient data in code, commits, examples or pictures.
+
+These and the other rules that no hospital can switch off (nobody approves for themselves, emergency access is reviewed, records are only added to) are listed once, in [configuration](04-configuration.md#fixed-rules-never-settings).
 
 ## How each part is protected
 
 | Part | Design |
 |---|---|
 | Sign-in | Staff ID with password or PIN. Both are stored only as argon2id hashes. The first sign-in uses a one-time password. Wrong tries slow the answer |
-| Session | The token stays in a secure cookie that page scripts cannot read. A person signs in again after 12 hours at most. The screen locks itself; the PIN opens it. Both times are settings |
+| Session | The token stays in a secure cookie that page scripts cannot read. The token lives 15 minutes and is renewed while the person works, after a new check of the account. A person signs in again after 12 hours at most. The screen locks itself after 5 minutes without use; the PIN opens it. Both limits are settings |
 | Browser to web app | HTTPS only. A write is refused when it comes from another site or lacks the page's own token |
 | Web app to service | HTTPS. The proxy lets through only listed addresses, limits the size, and passes the person's own token. The service checks it again |
 | Service to database | One restricted login for each service. It cannot create roles, cannot own the tables and cannot step around row rules |
-| Rows | Row-level security is forced: a query without the right hospital returns nothing |
+| Rows | Row-level security is forced on hospital records: a query without the right hospital returns nothing. The few technical tables without it are listed with their reason |
 | Patient identity data | Registration details, emergency intake and the patient search index are sealed with a key kept outside the database |
 | Between services | Each relay has its own narrow login. A message carries identifiers, not clinical content |
 | Log | audit-core keeps the records of each source in order, each linked to the one before, so a missing or changed record shows |

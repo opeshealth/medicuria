@@ -1,3 +1,7 @@
+/**
+ * Looking up a patient by exact number: only as a private request from our own page, never in an address, with a limited body.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readCanonicalPatientLookup,Ops001LookupError,createVerifiedOps001Lookup} from "../apps/web/lib/ops001-patient-lookup.mjs";

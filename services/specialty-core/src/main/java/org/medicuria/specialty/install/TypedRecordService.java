@@ -57,6 +57,11 @@ public final class TypedRecordService {
  }
  static void grant(Actor a,String perm,Instant now){if(a==null||!a.grants().contains(perm)||!a.grantExpires().isAfter(now))throw reject("typed_permission_denied");}
  private Lease open(Actor a,UUID episode,Purpose purpose){Lease l=authority.open(a,episode,purpose,clock.instant());if(l==null)throw reject("typed_authority_not_commissioned");return l;}
+ /**
+  * Saves one form of a specialty episode. Needs the write right and a current authority for this patient. The same command sent again returns its
+  * receipt. The form must match the package version of the episode, and a screen that shows an older version is refused. Saved records are never
+  * changed.
+  */
  public Outcome submit(Actor actor,byte[] exactRequest){
   grant(actor,WRITE,clock.instant());byte[] bytes=bounded(exactRequest,TypedSubmissionValidator.MAX_BYTES);
   var request=TypedSubmissionValidator.decode(bytes);String hash=sha(bytes);
@@ -103,12 +108,14 @@ public final class TypedRecordService {
  private void checkReceiptScope(Actor a,UUID episode,UUID command,Receipt r,Lease lease){
   if(r==null||!a.scope().equals(r.scope())||!a.id().equals(r.actor())||!episode.equals(r.episode())||!command.equals(r.command())||!lease.mayReadReceipt(a,r,clock.instant()))throw reject("typed_receipt_denied");
  }
+ /** The episode, patient and package of the form must be those of the episode, in a status where this form may be written. */
  static void checkBinding(Actor actor,Binding b,TypedSubmissionValidator.Request r){
   if(b==null||!actor.scope().equals(b.scope())||b.id()==null||b.installationId()==null||b.activationRef()==null||!r.episode().equals(b.episode())||!r.patient().equals(b.patient())||!r.packageCode().equals(b.packageCode())||!InstallCatalog.matches(b.packageId(),b.packageCode())||r.definitionRevision()!=b.revision()||!r.definitionDigest().equals(b.digest())||!sha(b.definition()).equals(b.digest()))throw reject("typed_episode_binding_denied");
   // This boundary records content ONLY. It cannot start treatment, sign notes or
   // advance a legacy episode. First-assessment transition requires the owner workflow.
   if(!("TREATMENT_FOLLOWUP".equals(b.episodeStatus())||("ASSESSED".equals(b.episodeStatus())&&"ASSESSMENT".equals(r.stage()))))throw reject("typed_episode_stage_denied");
  }
+ /** The final authority must name exactly this person, episode, form and content, and still be valid at the moment of saving. */
  static void checkProof(Actor a,Binding b,TypedSubmissionValidator.Request r,Context c,String hash,CommitProof p,Instant now){
   if(p==null||!a.scope().equals(p.scope())||!a.id().equals(p.actor())||!Objects.equals(c.assignment(),p.assignment())||!b.id().equals(p.binding())||!b.episode().equals(p.episode())||!b.patient().equals(p.patient())||!b.activationRef().equals(p.activationRef())||!r.stage().equals(p.stage())||r.expectedContentRevision()!=p.priorRevision()||!b.digest().equals(p.definitionDigest())||!hash.equals(p.requestDigest())||!isDigest(p.evidenceDigest())||!current(p.checkedAt(),p.validUntil(),now)||p.validUntil().isAfter(c.expiresAt())||p.validUntil().isAfter(a.grantExpires())||p.validUntil().isAfter(p.checkedAt().plus(MAX_EVIDENCE_AGE)))throw reject("typed_commit_authority_denied");
  }

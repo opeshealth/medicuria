@@ -16,6 +16,7 @@ export function PayAttachments({register,recordId,open,onClose}:{register:PayReg
  const [file,setFile]=useState<File|null>(null);const [note,setNote]=useState("");const [busy,setBusy]=useState(false);const key=useRef(newKey());
  const load=useCallback(async()=>{const r=await listPayAttachments(register,recordId);if(r.ok){setItems(r.data.items??[]);setErr(null);}else setErr(l("Attachments could not be loaded.","Les pièces jointes n’ont pas pu être chargées."));},[register,recordId,l]);
  useEffect(()=>{void load();},[load]);
+ /** Adds the chosen file to the record. The key is renewed only after a success, so a retry adds it once. */
  const send=async()=>{if(!file)return;setBusy(true);
   const r=await attachPayFile(register,recordId,file,{note,key:key.current});setBusy(false);
   if(r.ok){key.current=newKey();setFile(null);setNote("");onClose();void load();}

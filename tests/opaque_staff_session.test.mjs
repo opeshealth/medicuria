@@ -1,3 +1,8 @@
+/**
+ * The staff cookie is a random ticket; the record behind it is encrypted on the server and cannot be swapped, changed or used after its
+ * time.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";

@@ -1,3 +1,7 @@
+/**
+ * Every clinical route that changes something checks that the request came from our own page.
+ * Needs no database, browser or running service.
+ */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

@@ -28,6 +28,7 @@ final class MedicationRoutes {
     if(r instanceof Map<?,?> m&&"ROUTE".equals(m.get("kind"))&&m.get("system") instanceof String system&&m.get("code") instanceof String code&&allowed.contains(code))out.add(new Coding(system,code));
   return List.copyOf(out);
  }
+ /** The route groups of a rule package. A malformed group refuses the package. */
  private static Map<String,Set<String>> groups(Map<String,Object> definition){
   Object raw=definition.get(GROUPS);
   if(raw==null)return Map.of();

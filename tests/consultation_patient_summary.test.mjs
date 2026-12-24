@@ -1,3 +1,7 @@
+/**
+ * The doctor's patient summary: an answer about another patient is refused, and a read that failed is never shown as "none recorded".
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

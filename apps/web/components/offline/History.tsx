@@ -11,6 +11,7 @@ type Row={id:string;outcome:string;reviewer:string|null;evidence:Record<string,u
 const OUTCOMES=["APPLIED","APPLIED_MERGED","REJECTED","EXPIRED","RESOLVED_LOCAL","RESOLVED_AUTHORITATIVE","OWNERSHIP_TRANSFERRED"];
 function tone(o:string){return o.startsWith("APPLIED")||o.startsWith("RESOLVED")||o==="OWNERSHIP_TRANSFERRED"?"ok":toneFor(o==="REJECTED"?"REJECTED":"EXPIRED");}
 
+/** Results of earlier synchronisations, by outcome. */
 function Body(){
  const {t,lang,who}=useOf();
  const [outcome,setOutcome]=useState("");

@@ -277,6 +277,8 @@ function HandoverOpen({group,ward,lang,who,name,steps,sent,say,onBack,onDone}:{s
   }
   return left;
  };
+ /** Acknowledges every patient of the handover, then takes over the results that are still awaited. All patients must be ticked first. Patients already
+  * acknowledged are skipped, so pressing again finishes what is missing. */
  const accept=async()=>{
   if(readIds.size<group.items.length){setError(t.tickAll);return;}
   setBusy(true);setError("");
@@ -349,6 +351,7 @@ function TodoList({id,lang,readOnly,onTask,inTasks}:{id:string;lang:Lang;readOnl
  const t=TEXT[lang];const [again,setAgain]=useState(0),[error,setError]=useState(""),[busy,setBusy]=useState("");
  const r=useJsonRead<Todo[]>("/api/nursing/proxy/handovers/"+id+"/todos",parseTodos,again);
  const cmds=useRef(new Map<string,string>()).current;
+ /** Marks one thing to do of the handover as done, with a command id kept until the service confirms it. */
  const tick=async(todo:Todo)=>{
   if(todo.done||busy)return;
   const key="done"+todo.id;if(!cmds.has(key))cmds.set(key,uuidV4());
@@ -373,6 +376,7 @@ function Questions({ids,lang,inputRef}:{ids:string[];lang:Lang;inputRef:RefObjec
  const first=ids[0]??null;
  const r=useJsonRead<Question[]>(first?"/api/nursing/proxy/handovers/"+first+"/questions":null,parseQuestions,again);
  const cmds=useRef(new Map<string,string>()).current;
+ /** Sends a question about the handover. The same words keep their command id until they are saved. */
  const ask=async()=>{
   const q=text.trim();if(!q||!first)return;
   const key=first+q;if(!cmds.has(key))cmds.set(key,uuidV4());
@@ -412,6 +416,7 @@ function Answers({items,mine,lang,onDone}:{items:{id:string;patient:string}[];mi
  const t=TEXT[lang];const [again,setAgain]=useState(0),[text,setText]=useState<Record<string,string>>({}),[error,setError]=useState(""),[busy,setBusy]=useState("");
  const rows=useAsked(items.map(x=>x.id),again);
  const cmds=useRef(new Map<string,string>()).current;
+ /** Answers one question of a handover; the same answer keeps its command id until it is saved. */
  const reply=async(q:Asked)=>{
   const answer=(text[q.id]??"").trim();if(!answer||busy)return;
   const key=q.id+answer;if(!cmds.has(key))cmds.set(key,uuidV4());
@@ -491,11 +496,16 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
  /** After the handover was sent the draft is emptied; when that fails the doctor is told that it may come back. */
  const emptyDraft=async():Promise<string>=>{
   if(!revision.current)return "";
-  const r=await nursingCall("POST","handover-draft/clear",{commandId:uuidV4(),expectedRevision:revision.current});
+  // The page closes after this, so a lost reply is answered here: the same command once more.
+  const body={commandId:uuidV4(),expectedRevision:revision.current};
+  let r=await nursingCall("POST","handover-draft/clear",body);
+  if(!r.ok&&(r.status===0||r.status>=500))r=await nursingCall("POST","handover-draft/clear",body);
   return r.ok?"":" "+t.draftLeft;
  };
  // The results the sender still waits for are offered with the handover; they stay with the sender until the receiver accepts.
  const [offer,setOffer]=useState(true),handed=useRef(new Set<string>()).current;
+ /** Offers the awaited results of the handed-over patients to the receiver, who still has to accept them. Gives words when some could not be offered, so
+  * that the sender knows. */
  const offerAwaited=async():Promise<string>=>{
   if(!offer)return "";
   const rows=await readAwaited("assigned");if(!rows)return t.notOffered;
@@ -507,6 +517,8 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
   }
   return missed?t.notOffered:"";
  };
+ /** Sends the handover, patient by patient. Each patient needs a situation and a recommendation. Every patient has a command id of its own, so a second
+  * press after a failure sends no patient twice. */
  const send=async()=>{
   if(!to){setError(t.chooseReceiver);return;}
   const chosen=stays.filter(v=>d[v.encounterId]?.include);

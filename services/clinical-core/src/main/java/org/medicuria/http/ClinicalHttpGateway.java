@@ -5,7 +5,10 @@ import java.io.IOException;
 import java.time.Clock;
 import org.medicuria.security.PatientDisclosureFence;
 import java.util.*;
-/** Limited read-only boundary. No production identity verifier, policy store or database is supplied. */
+/**
+ * A small read-only entry for patient records that shows the order of the checks: address, envelope, sign-in, hospital, then the audited read. The
+ * running service answers through its own handlers; only the integration tests use this class.
+ */
 public final class ClinicalHttpGateway implements HttpHandler {
  private final BearerAdmission bearer;private final FacilityAccessPort facilities;private final PatientReadPort patients;private final Clock clock;private final IntegrationReadiness readiness;
  public ClinicalHttpGateway(BearerAdmission bearer,CellFacilityGate facilities,AuditedPatientAccess patients,Clock clock){
@@ -15,6 +18,7 @@ public final class ClinicalHttpGateway implements HttpHandler {
  public ClinicalHttpGateway(BearerAdmission bearer,FacilityAccessPort facilities,PatientReadPort patients,Clock clock,IntegrationReadiness readiness){
   this.bearer=Objects.requireNonNull(bearer);this.facilities=Objects.requireNonNull(facilities);this.patients=Objects.requireNonNull(patients);this.clock=Objects.requireNonNull(clock);this.readiness=Objects.requireNonNull(readiness);
  }
+ /** Nothing about a patient is looked up before the sign-in and the hospital are proven. */
  @Override public void handle(HttpExchange x) throws IOException {
   final UUID correlationId=UUID.randomUUID();
   try {

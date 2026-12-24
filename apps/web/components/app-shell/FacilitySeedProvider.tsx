@@ -1,4 +1,6 @@
 "use client";
+/** Placed by the workforce and platform layouts around every page: hands the hospital's name, address and seal, already read on the server, to all
+ * screens. It must not mark the public identity as the signed-in profile, because the time zone and formats come only from the profile. */
 import {useLayoutEffect,useMemo,type ReactNode} from "react";
 import {NEUTRAL_PROFILE,type Profile} from "../../lib/facility-configuration/facility-settings";
 import {FacilitySeed,adoptFacilityProfile} from "../../lib/facility-profile";

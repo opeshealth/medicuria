@@ -1,6 +1,9 @@
 package org.medicuria.registration;
 import java.util.*;
-/** P05-B0049: SQL parameter plan, NOT an executable clinical authorization or deployment. */
+/**
+ * P05-B0049: SQL parameter plan, NOT an executable clinical authorization or deployment.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 final class ReviewEventSqlPlanV2 {
  static final String INSERT="INSERT INTO patient_registration_review_events (tenant_id,facility_id,event_id,review_id,event_version,event_kind,actor_id,command_id,candidate_id,candidate_revision,audit_binding_sha256,occurred_at,previous_digest_sha256,event_digest_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
  record Plan(String sql,List<Object> params,String digest){}

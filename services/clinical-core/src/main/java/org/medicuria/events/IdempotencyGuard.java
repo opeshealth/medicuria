@@ -21,6 +21,7 @@ public final class IdempotencyGuard {
     private record Entry(String digest, boolean completed, String receipt) {}
     public record Decision(Status status, String receipt) {}
     private final ConcurrentHashMap<Scope,Entry> entries = new ConcurrentHashMap<>();
+    /** NEW for the first request; the same request again is IN_PROGRESS or REPLAY with its receipt; the same id with another content is a CONFLICT. */
     public Decision begin(Scope scope,String sha256Hex) {
         Objects.requireNonNull(scope);
         if (sha256Hex==null || !sha256Hex.matches("[0-9a-f]{64}")) throw new IllegalArgumentException("Expected server-computed SHA-256");
@@ -33,6 +34,7 @@ public final class IdempotencyGuard {
         });
         return new Decision(status[0],status[0]==Status.REPLAY?entry.receipt:null);
     }
+    /** Stores the receipt once. False when the request is unknown, its content differs or it was completed before. */
     public boolean complete(Scope scope,String sha256Hex,String opaqueReceipt) {
         Objects.requireNonNull(scope);
         if (opaqueReceipt==null || !opaqueReceipt.matches("[a-zA-Z0-9_-]{8,128}")) throw new IllegalArgumentException("Invalid opaque receipt");

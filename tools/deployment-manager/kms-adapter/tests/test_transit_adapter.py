@@ -1,3 +1,5 @@
+# Proves the key-service adapter: a reproducible build without test keys, and a real mutual TLS connection that refuses wrong answers.
+# Needs a Java compiler and the tools of the adapter's build.
 from __future__ import annotations
 import importlib.util
 import hashlib

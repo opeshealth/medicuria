@@ -191,6 +191,7 @@ def plan_step(step, ctx):
     condition(step.get("if"), False, ctx)
 
 
+# Runs one workflow job as a fresh hosted runner would: no containers or volumes left from the job before. What it cannot do is refused.
 def run_job(workflow, job, extra, base, log_path):
     work = Path("/work/repo")
     temp = Path("/work/_temp")
@@ -262,6 +263,7 @@ def run_job(workflow, job, extra, base, log_path):
     return "PASSED", ""
 
 
+# Runs in the separate container: picks the jobs of the changed files and records each result. A fault of the runner is a failure.
 def inside(base, only, list_only):
     import yaml
     git = ["git", "--git-dir=/work/src.git"]

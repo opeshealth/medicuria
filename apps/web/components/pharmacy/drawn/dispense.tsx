@@ -89,6 +89,10 @@ function TellDoctor({id}:{id:string}){
  return <><br/><span role="status">{state==="failed"?say("The message still did not leave. Call the doctor.","Le message n’est toujours pas parti. Appelez le médecin."):say("The doctor has not been told yet.","Le médecin n’a pas encore été prévenu.")}</span> <B icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>void post("questions/"+id.toLowerCase()+"/tell-doctor",{}).then(r=>setState(r.ok&&r.data?.doctorTold===true?"told":"failed"))}>{say("Tell the doctor","Prévenir le médecin")}</B></>;
 }
 
+/**
+ * One prescription from check to handover: verify, prepare, second check, hand over. After each step the state is read again from the service, so a
+ * repeat goes on where it stopped. Nothing can be done while the patient has no name here.
+ */
 export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:MedicineNames;onDone:(msg:string)=>void;onLabel:(dispenseId:string)=>void;onCare:(kind:CareKind)=>void}){
  const {lang,say}=useSay();const {get,post,busy}=useIo();const technician=useContext(PharmacyTechnician);
  // Nothing is given, checked or handed over while the patient has no name on this drawer.
@@ -382,7 +386,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
   {techOff&&<Note tone="warn" icon={Users}>{refusalWords("technician_dispensing_off",lang)}</Note>}
   {nameHold&&<div role="status" data-patient-name-hold=""><Note tone="warn" icon={AlertTriangle}>{nameHold}</Note></div>}
   {safety}{line}{doseNote}{actions}{form}
-  {docSlip&&<DocPreview docId="slip" lang={lang} onClose={()=>setDocSlip(false)} data={{med,person:()=>patient,today:new Date().toISOString().slice(0,10),rx:{patientLine:patient,prescriber:isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"",allergy:allergyWords(allergy,lang),items:[{medicine:med(product),dose:rxParts.dose,route:rxParts.route,frequency:rxParts.frequency,duration:rxParts.duration,how:rx?[doseLine(rx,"fr"),doseLine(rx,"en")].join(" · "):say("not read","non lu"),quantity:`${num(row.quantity)} ${s(row.unit)}`}]}}}/>}
+  {docSlip&&<DocPreview docId="slip" lang={lang} onClose={()=>setDocSlip(false)} data={{med,person:()=>patient,today:new Date().toISOString().slice(0,10),rx:{orderRef,patientLine:patient,prescriber:isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"",allergy:allergyWords(allergy,lang),items:[{medicine:med(product),dose:rxParts.dose,route:rxParts.route,frequency:rxParts.frequency,duration:rxParts.duration,how:rx?[doseLine(rx,"fr"),doseLine(rx,"en")].join(" · "):say("not read","non lu"),quantity:`${num(row.quantity)} ${s(row.unit)}`}]}}}/>}
  </div>;
 }
 export const drawerTitle=(stage:string,say:(en:string,fr:string)=>string)=>(stage==="Awaiting second check"?say("Second check","Second contrôle"):stage==="Ready to hand over"?say("Hand over","Transmettre"):say("Give medicine","Remettre le médicament"));

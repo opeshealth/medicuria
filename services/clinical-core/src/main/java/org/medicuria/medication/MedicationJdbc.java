@@ -41,6 +41,7 @@ public final class MedicationJdbc extends MedicationSupport {
  static OrderContent load(Connection c,TrustedAccessContext a,OrderHead h) throws SQLException {
   return SafetySql.one(c,"SELECT "+VERSION_COLS+" FROM medication_order_versions WHERE tenant_id=? AND order_id=? AND version=?",r->content(r,h.patientId(),h.encounterId()),a.tenantId(),h.orderId(),h.version()).orElseThrow(()->new SafetyRefused("unavailable"));
  }
+ /** Adds one version of an order. Versions are only ever added: a change to an order is a new row. */
  private static void insertVersion(Connection c,TrustedAccessContext a,UUID order,int version,String status,UUID command,OrderContent x,String reason,Instant effective,Instant now,String auth) throws SQLException {
   OrderInput o=x.in();
   SafetySql.exec(c,"INSERT INTO medication_order_versions (tenant_id,facility_id,order_id,version,status,command_id,"+VERSION_COLS+",reason_code,effective_at,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -105,6 +106,7 @@ public final class MedicationJdbc extends MedicationSupport {
    return finish(c,a,command,"medication.draft",hash,auth,o.patientId(),orderResult(order,1,"DRAFT",null));
   });
  }
+ /** Changes a draft before it is signed: a new version, same patient and same stay. Needs medication:prescribe. Refuses a signed order and a version the prescriber did not see. */
  public Map<String,Object> revise(TrustedAccessContext a,UUID command,UUID order,int ifVersion,OrderInput raw,Instant now){
   String auth=gate.authorizationRef();need(a,"medication:prescribe");
   OrderInput o=MedicationModel.validate(raw);Objects.requireNonNull(command);
@@ -176,6 +178,10 @@ public final class MedicationJdbc extends MedicationSupport {
    if(code.isEmpty())uncoded=true;else codes.add(code);
   return new PatientFacts(codes,uncoded,SafetySql.query(c,"SELECT DISTINCT v.formulary_entry_id::text FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.patient_id IN "+org.medicuria.registration.PatientMergeReversal.CHART+" AND o.status IN ('AUTHORIZED','HELD') AND o.order_id<>? ORDER BY 1",r->r.getString(1),a.tenantId(),patient,order),states.of(c,a,patient,now));
  }
+ /**
+  * Runs the rules for one order under the patient's safety lock.
+  * With missing or stale inputs the result is kept as incomplete, with the refusal, so the caller can ask the prescriber; with complete inputs a rule failure is raised.
+  */
  private Guard evaluate(Connection c,TrustedAccessContext a,UUID patient,UUID order,RuleEvaluator evaluator,OrderContent x,Instant now) throws SQLException {
   PatientSafetyState.lock(c,a,patient);
   RulePackage rules=MedicationConfig.activeRules(c,a.tenantId()).orElseThrow(()->new SafetyRefused("rule_package_unconfigured"));
@@ -287,6 +293,11 @@ public final class MedicationJdbc extends MedicationSupport {
   recheckOthers(a,command,null,order,now);
   return out;
  }
+ /**
+  * Signs an order: DRAFT or HELD becomes AUTHORIZED. Needs medication:authorize, and medication:override to answer a warning.
+  * Under one patient lock it runs the rules, the interaction screening, the allergy reading and, where the hospital asks for it, the second check of a high-alert medicine.
+  * The same transaction writes the new version, the assessment, the safety revision, the outbox event and the ward doses.
+  */
  private Map<String,Object> sign(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,String interactionAck,String interactionOverride,String allergiesRead,Collection<String> acceptedUnknown,String matchReason,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:authorize");
   if(overrideReason!=null)MedicationModel.reason(overrideReason);
@@ -559,6 +570,10 @@ public final class MedicationJdbc extends MedicationSupport {
    return finish(c,a,command,"medication.reconcile.prepare",hash,auth,patient,map("reconciliationId",id.toString(),"status","SUBMITTED"));
   });
  }
+ /**
+  * Confirms or rejects a prepared medicine reconciliation. Needs medication:reconcile:check.
+  * Refuses to confirm while a line is unresolved, and refuses the preparer when the hospital asks for a second person. Confirming raises the patient's safety revision, so the open orders are checked again.
+  */
  public Map<String,Object> decideReconciliation(TrustedAccessContext a,UUID command,UUID reconciliation,String decision,String reasonCode,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:reconcile:check");
   if(!Set.of("CONFIRM","REJECT").contains(String.valueOf(decision)))throw new SafetyRefused("invalid_reconciliation");
@@ -605,6 +620,7 @@ public final class MedicationJdbc extends MedicationSupport {
  /** Every read is limited to the patients of the session, before any LIMIT; an empty list means no patient (PatientCareScopePort) unless the session also holds medication:facility. */
  private static Array scope(Connection c,TrustedAccessContext a) throws SQLException{return c.createArrayOf("uuid",a.permittedPatientIds().toArray());}
  private static boolean outside(TrustedAccessContext a,UUID patient){return !MedicationModel.inScope(a,patient);}
+ /** The orders of one patient (every status), or with patient null the facility's drafts, signed and held orders the caller may see. Needs medication:read. At most 200 rows, newest first. */
  public List<Map<String,Object>> worklist(TrustedAccessContext a,UUID patient){
   String auth=gate.authorizationRef();need(a,"medication:read");
   if(patient!=null&&outside(a,patient))return List.of();
@@ -696,6 +712,7 @@ public final class MedicationJdbc extends MedicationSupport {
     a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a),cutoff);
   });
  }
+ /** Everything the order page shows: sig, versions, assessments, content pins, fulfilment, allergies as they are now. Needs medication:read. A patient outside the caller's list answers not_found, like an order that does not exist. */
  public Map<String,Object> detail(TrustedAccessContext a,UUID order){
   gate.authorizationRef();need(a,"medication:read");
   return tx(c->{
@@ -740,10 +757,11 @@ public final class MedicationJdbc extends MedicationSupport {
    // The first dose of an urgent or once-only order that is too late to give: the prescriber may give one new time for it.
    m.put("missedDose","AUTHORIZED".equals(h.status())?MedicationDoses.missed(c,a,order,x,Instant.now()).map(MedicationDoses.Missed::json).orElse(null):null);
    m.put("givenLate",MedicationDoses.givenLate(c,a,order));
-   m.put("administrations",null);   // M09 is not built: null means not available, never "none given"
+   m.put("administrations",null);   // given doses belong to M09 and are not read here: null means not available, never "none given"
    return m;
   });
  }
+ /** The latest 50 reconciliations of a patient with their lines. Needs medication:read; a patient outside the caller's list gives an empty list. */
  public List<Map<String,Object>> reconciliations(TrustedAccessContext a,UUID patient){
   gate.authorizationRef();need(a,"medication:read");
   if(outside(a,patient))return List.of();

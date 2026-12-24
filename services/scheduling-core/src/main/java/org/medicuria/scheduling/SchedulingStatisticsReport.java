@@ -32,6 +32,7 @@ public final class SchedulingStatisticsReport {
 
  /** Inclusive local dates in zone; the instants are the half-open range [from 00:00, (to + 1 day) 00:00). */
  public record Period(LocalDate from,LocalDate to,ZoneId zone){
+  /** Reads a period of whole days in a named time zone, UTC when none is given. An offset is not a zone. */
   public static Period parse(String from,String to,String zone){
    LocalDate f,t;
    try{f=LocalDate.parse(from);t=LocalDate.parse(to);}
@@ -94,6 +95,7 @@ public final class SchedulingStatisticsReport {
  /** Exact decimal string: never a float, never exponent notation. */
  public static String decimal(BigDecimal v){return v==null?null:v.signum()==0?"0":v.stripTrailingZeros().toPlainString();}
 
+ /** Adds one figure. An unknown indicator or breakdown, or the same figure twice, is a programming error and stops the report. */
  private SchedulingStatisticsReport row(String indicator,Map<String,String> breakdown,String value,String numerator,String denominator,String status){
   if(!indicators.containsKey(indicator))throw new IllegalArgumentException("statistics_indicator");
   for(var e:breakdown.entrySet())if(!BREAKDOWNS.contains(e.getKey())||e.getValue()==null)throw new IllegalArgumentException("statistics_breakdown");
@@ -123,6 +125,7 @@ public final class SchedulingStatisticsReport {
   return row(indicator,breakdown,value.setScale(2,RoundingMode.HALF_UP).toPlainString(),null,Long.toString(observations),"OBSERVED");
  }
 
+ /** Says that a figure cannot be given and why, so a missing figure is never read as zero. */
  public SchedulingStatisticsReport notCaptured(String key,String en,String fr,String reason){
   label(en,fr);
   if(!REASONS.contains(reason))throw new IllegalArgumentException("statistics_reason");
@@ -131,6 +134,7 @@ public final class SchedulingStatisticsReport {
   notCaptured.add(n);
   return this;
  }
+ /** Adds a count of records that make the figures less reliable. */
  public SchedulingStatisticsReport quality(String key,String en,String fr,long count){
   label(en,fr);
   Map<String,Object> q=new LinkedHashMap<>();

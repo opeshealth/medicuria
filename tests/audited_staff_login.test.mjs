@@ -1,3 +1,7 @@
+/**
+ * Staff sign-in gives its cookie only after the audit record is stored. When the audit fails, the new session is removed again.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";

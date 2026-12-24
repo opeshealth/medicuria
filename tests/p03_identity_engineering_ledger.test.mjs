@@ -1,3 +1,7 @@
+/**
+ * The engineering record of the identity work is complete and marks no patient screen as finished. Reads registers only.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";

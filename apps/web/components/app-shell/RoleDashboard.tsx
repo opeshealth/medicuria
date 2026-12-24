@@ -1,4 +1,6 @@
 "use client";
+/** Building blocks of every role home (docs/ui/UI_RULES.md section 2): the page head with at most three actions, status rows, urgent alerts and work
+ * lists. Each card is one read through the existing proxies. A list that failed to load says so and is never counted as zero. */
 import {useEffect,useRef,useState,type MouseEvent,type ReactNode} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";

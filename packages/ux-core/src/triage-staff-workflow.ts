@@ -1,3 +1,7 @@
+/**
+ * The order of triage work on a screen: signed-in person, then patient, then list, then one case.
+ * A change of person, shift or patient clears everything read before, and late answers are dropped. The server still decides every right.
+ */
 import {triageClient, type TriageClinicalTransport, type TriageView, type TriageCaseSummary,
  type TriagePayload, type TriageWriteResult, TriageTransportError} from './triage-client';
 import {TriageCaseSession} from './triage-case-session';

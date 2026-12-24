@@ -3,10 +3,14 @@ import org.medicuria.security.*;
 import org.medicuria.persistence.TransactionalPatientReadJdbc;
 import java.time.Instant;
 import java.util.*;
-/** Transaction and durable-audit adapter; connection source MUST provide configured restricted app role. */
+/**
+ * Reads one patient for {@link ClinicalHttpGateway}: scope, record and audit entry in one transaction. The connection must use the restricted login, so
+ * that row-level security applies.
+ */
 public final class JdbcPatientReadPort implements PatientReadPort {
  private final TransactionalPatientReadJdbc service;
  public JdbcPatientReadPort(TransactionalPatientReadJdbc service){this.service=Objects.requireNonNull(service);}
+ /** The record is returned only after the audit entry was committed. */
  @Override public AuditedPatientAccess.Result read(TrustedAccessContext actor,UUID id,UUID correlation,Instant at){
   if(actor==null||id==null||correlation==null||at==null)return new AuditedPatientAccess.Result(AuditedPatientAccess.Status.NOT_DISCLOSED,null);
   try{

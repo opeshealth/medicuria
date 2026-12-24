@@ -21,7 +21,7 @@ import {call,hasActiveLicence,type Result} from "../../../../lib/hr/client";
 import {hireDateText} from "../../../../lib/hr/hire-date";
 import {facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
-import {ContactsForm} from "../../../profile/MyProfile";
+import {ContactsForm,LinkRequest,type LinkState} from "../../../profile/MyProfile";
 import type {Pay} from "../../../profile/MyPay";
 import {DrawnAttendance,DrawnDocuments,DrawnIdCard,DrawnLeave,DrawnLicence,DrawnPay,DrawnSchedule,DrawnTraining} from "./ProfileTabs";
 import {NotificationPrefs} from "./NotificationPrefs";
@@ -36,7 +36,7 @@ import p from "./profile.module.css";
 import {parseSignIns} from "../../../../lib/identity-and-access/sign-ins.mjs";
 import {OwnStaffId} from "../../../profile/OwnStaffId";
 
-type Mine={linked:boolean;employment?:Employment;profile?:Contacts|null;credentials?:Credential[];pay?:Pay};
+type Mine={linked:boolean;linkRequest?:LinkState;employment?:Employment;profile?:Contacts|null;credentials?:Credential[];pay?:Pay};
 type Tab="overview"|"job"|"qualifications"|"employment"|"timetable"|"attendance"|"leave"|"pay"|"training"|"documents"|"contact"|"security"|"preferences";
 const TAB_ICONS:Record<Tab,typeof User>={overview:LayoutDashboard,job:Briefcase,qualifications:BadgeCheck,employment:FileText,timetable:CalendarDays,attendance:Clock,leave:Plane,
  pay:Banknote,training:GraduationCap,documents:Folder,contact:Contact,security:ShieldCheck,preferences:SlidersHorizontal};
@@ -62,7 +62,7 @@ const T={
   notify:"Notify me of results",all:"All",critical:"Critical only",save:"Save",
   prefsWhy:"Language, text size and start page are kept on this device and apply at once (the start page from your next sign-in); notification choices below are saved with your account.",
   securityTitle:"Security",signin:"Sign-in",signinValue:"Staff ID and PIN",sessionsWhy:"Your last sign-ins and devices could not be read.",lastSignins:"Last sign-ins and devices",siWhen:"When",siDevice:"Device",siAddress:"Address",siResult:"Result",siOk:"Signed in",siRefused:"Refused",siNone:"No sign-in is recorded yet.",siReading:"Reading…",siCheck:"If you see a sign-in that was not you, change your PIN and tell IT.",
-  notLinked:"Your account is not yet linked to a staff record. Human resources link it; My profile shows the request.",reading:"Reading your staff record…",
+  reading:"Reading your staff record…",
   editTitle:"My contact details",saved:"Saved."},
  fr:{tabs:{overview:"Aperçu",job:"Poste et droits",qualifications:"Qualifications",employment:"Emploi",timetable:"Horaires",attendance:"Présence",leave:"Congés",
    pay:"Bulletins",training:"Formation",documents:"Documents",contact:"Contact et urgence",security:"Sécurité",preferences:"Préférences"} as Record<Tab,string>,
@@ -81,7 +81,7 @@ const T={
   notify:"Me signaler les résultats",all:"Tous",critical:"Critiques seulement",save:"Enregistrer",
   prefsWhy:"La langue, la taille du texte et la page d’accueil sont gardées sur cet appareil et s’appliquent aussitôt (la page d’accueil dès votre prochaine connexion) ; les choix de notifications ci-dessous sont enregistrés avec votre compte.",
   securityTitle:"Sécurité",signin:"Connexion",signinValue:"Matricule et code PIN",sessionsWhy:"Vos dernières connexions et appareils n’ont pas pu être lus.",lastSignins:"Dernières connexions et appareils",siWhen:"Quand",siDevice:"Appareil",siAddress:"Adresse",siResult:"Résultat",siOk:"Connecté",siRefused:"Refusé",siNone:"Aucune connexion n’est encore enregistrée.",siReading:"Lecture…",siCheck:"Si une connexion ne vient pas de vous, changez votre code PIN et prévenez l’informatique.",
-  notLinked:"Votre compte n’est pas encore associé à un dossier du personnel. Les ressources humaines l’associent ; Mon profil montre la demande.",reading:"Lecture de votre dossier du personnel…",
+  reading:"Lecture de votre dossier du personnel…",
   editTitle:"Mes coordonnées",saved:"Enregistré."}
 } as const;
 type W=(typeof T)[keyof typeof T];
@@ -180,7 +180,7 @@ export function DoctorProfile(){
  </>;
  if(!state)return <Page data-drawn-doctor="profile">{head}<p role="status">{t.reading}</p></Page>;
  if(!state.ok)return <Page data-drawn-doctor="profile">{head}<LoadFailure failure={state} lang={L} onRetry={()=>{setState(null);reload();}}/></Page>;
- if(!emp)return <Page data-drawn-doctor="profile">{head}<OwnStaffId lang={L}/><p role="status">{t.notLinked}</p></Page>;
+ if(!emp)return <Page data-drawn-doctor="profile">{head}<OwnStaffId lang={L}/><LinkRequest lang={L} request={data?.linkRequest??null} onDone={reload}/></Page>;
  /** Shown in Overview and in Job & permissions; one tab is drawn at a time, so its id stays single. */
  const appointment=<Sheet icon={CalendarDays} title={t.appointment} id="dp-appointment">
     <Facts t={t} rows={[[t.position,emp.positionTitle],[t.department,emp.departmentName],[t.grade,null],[t.employment,label(emp.status,L)],[t.joined,hireDateText(emp,L==="fr",day)],

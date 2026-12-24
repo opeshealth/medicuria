@@ -1,3 +1,8 @@
+/**
+ * The registration and bed routes of the web server: exactly the documented ones, signed in, protected against other sites and limited in
+ * size.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

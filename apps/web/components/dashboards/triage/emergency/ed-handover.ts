@@ -58,6 +58,7 @@ export function refusalWords(code:string,tr:(en:string,fr:string)=>string){
 export function useHandoverCommands(onSaved:()=>void,tr:(en:string,fr:string)=>string){
  const ids=useRef<Record<string,{key:string;id:string}>>({});
  const idFor=(slot:string,key:string)=>{const p=ids.current[slot];if(p&&p.key===key)return p.id;const id=uuidV4();ids.current[slot]={key,id};return id;};
+ /** Writes the shift handover with the patients it covers; the same text and patients keep their command id. */
  const write=useCallback(async(message:string,patients:{caseId:string;patientId:string}[])=>{
   const pairs=patients.map(p=>p.caseId+":"+p.patientId).join(",");
   const key=message.trim()+"|"+pairs;
@@ -66,6 +67,7 @@ export function useHandoverCommands(onSaved:()=>void,tr:(en:string,fr:string)=>s
   delete ids.current.write;onSaved();return undefined;
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[onSaved,tr]);
+ /** Accepts a handover. The service refuses the person who wrote it. */
  const accept=useCallback(async(handoverId:string)=>{
   const r=await call<{handover:Handover}>("POST","/"+handoverId+"/accept",{commandId:idFor("accept",handoverId)});
   if(!r.ok)return refusalWords(r.code,tr);

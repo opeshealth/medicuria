@@ -56,6 +56,7 @@ export function useSignedCases(enabled:boolean,listsOnly=false):SignedRead{
  return {read,reload};
 }
 
+/** Signed assessments and where each patient is now. A place that could not be read is "unknown", never "not sent". */
 export function SignedPatients({lang,canSend,signed}:{lang:"en"|"fr";
  /** Whether this session may send a patient to a consultation point, as the triage queue read says. */
  canSend:boolean;

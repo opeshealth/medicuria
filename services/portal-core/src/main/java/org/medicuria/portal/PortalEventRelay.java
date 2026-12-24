@@ -71,6 +71,7 @@ public class PortalEventRelay implements SmartLifecycle {
  private static String need(Map<String,String> env,String k){
   String v=env.getOrDefault(k,"").trim();if(v.isEmpty())throw new IllegalStateException("portal_relay_misconfigured");return v;
  }
+ /** Accepts an https address, or plain http for a service name inside the deployment only (a name without a dot). Anything else stops the start-up. */
  static URI target(String value){
   URI u;try{u=URI.create(value);}catch(IllegalArgumentException e){throw new IllegalStateException("portal_relay_misconfigured");}
   boolean https="https".equals(u.getScheme()),internal="http".equals(u.getScheme())&&u.getHost()!=null&&!u.getHost().contains(".");
@@ -114,6 +115,10 @@ public class PortalEventRelay implements SmartLifecycle {
    return host+"_unavailable";
   }
  }
+ /**
+  * The token for one receiver and one hospital: from a file when one is configured, otherwise from the token service, kept until one minute before it
+  * ends.
+  */
  private String token(HttpClient client,Config c,int i,PortalOutboxDispatcher.Event e)throws IOException,InterruptedException{
   if(c.tokenFile()!=null)return secret(c.tokenFile());
   TokenKey key=new TokenKey(i,e.cellId(),e.facilityId());Token held=tokens.get(key);Instant now=Instant.now();
@@ -137,6 +142,7 @@ public class PortalEventRelay implements SmartLifecycle {
   return v;
  }
 
+ /** Starts the worker, which runs every five seconds. Without its settings it does not run, and a warning says what is then not delivered. */
  @Override public synchronized void start(){
   if(running)return;
   if(config.isEmpty()){LOG.warn("MEDICURIA_PORTAL_EVENT_RELAY_* is not configured: a patient's portal choices reach neither the chart nor the SMS sender");return;}

@@ -47,6 +47,7 @@ function useList<T>(name:string){
  useEffect(()=>{void load();},[load]);
  return {items,failure,busy,setBusy,load};
 }
+/** What a list shows while it holds no rows: loading, no access, or a failed read with "Try again". Never "nothing here". */
 function unread(lang:Lang,failure:ReadFailure|null,retry:()=>unknown):StateProps{
  const t=dict[lang];
  if(!failure)return {kind:"loading",message:t.loading};

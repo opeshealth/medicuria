@@ -21,6 +21,7 @@ import styles from "./task-direction.module.css";
 type Json=Record<string,unknown>;
 const str=(v:unknown)=>typeof v==="string"?v:"";
 
+/** The signed-in nurse's own tasks: accept, record as done, or not done with a reason. Each step keeps its command id until the service confirms. */
 export function MyNursingTasks({heading=true,limit=50,onChanged}:{
  heading?:boolean;
  /** How many tasks to read (1..100); the list is ordered by due time. */

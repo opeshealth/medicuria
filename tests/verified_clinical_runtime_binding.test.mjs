@@ -1,3 +1,7 @@
+/**
+ * Clinical reads are connected only to an identity runtime the server checked, for the same facility.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync} from "node:crypto";

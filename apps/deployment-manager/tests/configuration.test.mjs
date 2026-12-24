@@ -1,3 +1,7 @@
+/**
+ * Editing the installation configuration field by field: the other values stay as they were, and unsafe field names are refused.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {configuredNodes, roleCounts, updateValue, valueAt} from "../src/configuration.ts";

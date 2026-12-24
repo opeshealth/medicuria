@@ -5,6 +5,10 @@ import java.util.*;
 import static org.medicuria.longitudinal.ClinicalCaseCore.Scope;
 import static org.medicuria.longitudinal.LongitudinalInboxSafety.Envelope;
 
+/**
+ * The event format reads back unchanged, and oversized or malformed input is refused. Plain program with a main method;
+ * needs no database.
+ */
 public final class LongitudinalInboxWireTest {
   static int cases=0;
   static void check(boolean x){cases++;if(!x)throw new AssertionError("wire #"+cases);}

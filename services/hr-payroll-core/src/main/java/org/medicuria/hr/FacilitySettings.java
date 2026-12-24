@@ -118,6 +118,7 @@ public class FacilitySettings {
   return ((Number)v).longValue();
  }
  public Map<String,Object> view(Actor a){a.require(Perm.ROSTER_READ);return db.scoped(a,()->viewOf(a));}
+ /** Every setting with its value, version and default. A governed one also says where its value comes from and shows the proposal that waits. */
  private Map<String,Object> viewOf(Actor a){
   Map<String,Map<String,Object>> rows=new HashMap<>();
   for(var r:db.rows("SELECT setting_key,value::text AS value,version FROM medicuria_hr.facility_settings"))rows.put((String)r.get("settingKey"),r);
@@ -149,6 +150,10 @@ public class FacilitySettings {
   if(reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))throw new Violation("invalid_setting_value");
   return reason;
  }
+ /**
+  * Changes one setting with a reason. A governed setting only gets a proposal (202) and keeps its value until a second person approves. Refuses a
+  * stale version.
+  */
  public Reply change(Actor a,UUID cmd,String key,Change c){
   a.require(Perm.ROSTER_MANAGE);
   SettingSpec s=spec(key);
@@ -202,6 +207,7 @@ public class FacilitySettings {
   });
  }
  private void lock(Actor a){db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,24))::text","facility-settings|"+a.cell()+"|"+a.facility());}
+ /** Writes the value, its history row and its audit row together. */
  private void write(Actor a,UUID cmd,String key,List<Map<String,Object>> now,long version,String encoded,String reason){
   if(now.isEmpty())db.jdbc.update("INSERT INTO medicuria_hr.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,?::jsonb,?)",a.cell(),a.facility(),key,encoded,a.id());
   else db.jdbc.update("UPDATE medicuria_hr.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE setting_key=?",encoded,a.id(),key);

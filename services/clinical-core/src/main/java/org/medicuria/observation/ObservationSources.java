@@ -10,6 +10,7 @@ import org.medicuria.observation.ObservationPorts.*;
  * With no setting a source behaves as before this adapter existed. With a partial or malformed one it never answers: captures are then recorded as not interpreted, and device claims are refused.
  */
 public record ObservationSources(TerminologySource terminology,DeviceSourceRegistry devices) {
+ /** Reads both sources from the environment. A missing or wrong one adds a warning; the service still starts. */
  public static ObservationSources configured(Map<String,String> env,UUID cell,UUID tenant,Clock clock,Collection<String> warnings){
   TerminologySource closedTerms=new TerminologySource(){
    @Override public Lookup code(String code){throw new SourceUnavailableException("M30 observation terminology");}

@@ -1,3 +1,5 @@
+// Sends the triage steps in order and hands the patient to the doctor's queue.
+// Types only: the code and the reasons are in triage-handoff.mjs; a change there is made here too.
 export type Reply={status:number;json():Promise<unknown>};
 export type Post=(text:string)=>Promise<Reply>;
 export type KeptCommand={commandId:string;text:string};

@@ -26,6 +26,7 @@ public final class StatDims {
   return Collections.unmodifiableMap(m);
  }
 
+ /** The age group of a whole number of years. The bounds are part of the statistics contract, so changing one changes every past comparison. */
  private static String byYears(long years){
   if(years<0)return "unknown";
   if(years<1)return "29d-11m";

@@ -18,6 +18,10 @@ import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.bind.annotation.*;
+/**
+ * Start-up of the referral service (M16): referrals to and from other hospitals and the referral registers. It holds the list of rights, reads the
+ * caller from the verified token and turns refusal codes into answers. The rules themselves are in the stores.
+ */
 @SpringBootApplication
 public class ReferralApplication{
  public static void main(String[] args){SpringApplication.run(ReferralApplication.class,args);}
@@ -56,6 +60,10 @@ public class ReferralApplication{
   if(kept.isEmpty())throw new Problem("grant_denied");
   return Set.copyOf(kept);
  }
+ /**
+  * Reads the caller from the verified token: person, installation, facility and rights. The grant must end within the next 15 minutes; an expired or
+  * longer grant is refused.
+  */
  public static Actor actor(Jwt jwt,Instant now){
   try{
    if(jwt==null)throw new Problem("identity_denied");
@@ -79,6 +87,7 @@ public class ReferralApplication{
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }
+  /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
   @Bean JwtDecoder decoder(@Value("${medicuria.referrals.issuer}")String issuer,
       @Value("${medicuria.referrals.audience}")String audience){
    if(issuer==null||!issuer.startsWith("https://")||issuer.length()>512||
@@ -98,6 +107,7 @@ public class ReferralApplication{
  }
  @RestControllerAdvice
  public static class Errors{
+  /** Turns a refusal code into its HTTP status; the body carries the code only. A code not listed here answers 422. */
   @ExceptionHandler(Problem.class)
   ResponseEntity<Map<String,String>> problem(Problem e){
    int status=switch(e.code){

@@ -1,4 +1,5 @@
 "use client";
+/** How long each kind of document is kept, inside the archive page. Calls the document service; one person writes a period, another approves it. */
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {Archive,Check,Save} from "lucide-react";

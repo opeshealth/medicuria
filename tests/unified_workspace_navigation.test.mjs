@@ -1,3 +1,8 @@
+/**
+ * The menu of every job: home is the person's own, the open page does not change it, a refused module is not linked, and nothing is shown
+ * twice.
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import {screenPath,homePath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -291,7 +296,7 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
  assert.deepEqual(drawnItems(sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-CASHIER"}}))),["Cashier desk","Receipts & refunds","My shift","Check a document","Price list","Reports","Help","Stock requests"]);
  const financeRail=sidebar(render({statuses:allAvailable(),extra:{roleProfile:"JOB-FINANCEMANAGER"}}));
  assert.deepEqual(sectionLabels(financeRail),["Finance","Insurance","Books"]);
- assert.deepEqual(drawnItems(financeRail),["Approvals","Cover & permission","My shift","Receipts & refunds","Price list","Invoices","Claims","Insurers & rules","Ledger","Expenses","Bank reconciliation","Reports","Former system records","Billing setup","Help","Stock requests"]);
+ assert.deepEqual(drawnItems(financeRail),["Approvals","Cover & permission","My shift","Receipts & refunds","Price list","Invoices","Claims","Insurers & rules","Ledger","Expenses","Bank reconciliation","Reports","Former system records","Billing setup","Help","Stock requests","Recall and quarantine"]);
  // Without insurance switched on, its drawn items are not shown (a menu grants nothing).
  const noInsurance=drawnItems(sidebar(render({statuses:{M19:"available"},extra:{roleProfile:"JOB-BILLINGANDINSURANCEOFFICER"}})));
  assert.ok(noInsurance.includes("Charges")&&!noInsurance.includes("Claims"),noInsurance.join());

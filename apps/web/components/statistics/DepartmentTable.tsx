@@ -34,6 +34,7 @@ const PARTS:Part[]=[
  ]}
 ];
 
+/** One figure. A missing figure is a dash and never a zero. */
 function Cell({row,label}:{row:FlatRow|undefined;label:string}){
  const {t,lang}=useStat();
  if(!row)return <td role="cell" data-label={label} data-num><span className={styles.cellBody}><span aria-hidden="true">—</span><span className="visually-hidden">{t("dash.noCell")}</span></span></td>;

@@ -20,6 +20,11 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Starts the appointments service (M02): clinics, slots, bookings, waiting list, roster cover and the hospital's time zone.
+ * Holds the signed-in person (Actor), the rights this service knows, the token check and the answer for each refusal.
+ * Every request needs a verified token with a cell, a facility and rights that end soon; without them it is refused.
+ */
 @SpringBootApplication
 public class SchedulingApplication {
  public static void main(String[] a){SpringApplication.run(SchedulingApplication.class,a);}
@@ -52,6 +57,7 @@ public class SchedulingApplication {
   if(kept.isEmpty())throw new Denied("grant_denied");
   return Set.copyOf(kept);
  }
+ /** The signed-in person from a verified token. Refused when the rights have ended or would last more than 15 minutes. */
  public static Actor actor(Jwt jwt,Instant now){
   try{
    if(jwt==null)throw new Denied("identity_denied");
@@ -94,6 +100,7 @@ public class SchedulingApplication {
  }
  @RestControllerAdvice
  public static class Errors{
+  /** The HTTP status of each refusal code. A code that is not named here is 422. */
   @ExceptionHandler(Denied.class)
   ResponseEntity<Map<String,String>> denied(Denied e){
    int status=switch(e.code){
@@ -127,6 +134,7 @@ public class SchedulingApplication {
    System.getLogger(Errors.class.getName()).log(System.Logger.Level.ERROR,"unhandled_exception",e);
    return ResponseEntity.status(500).header("Cache-Control","no-store").body(Map.of("error","internal_error"));
   }
+  /** A broken database rule is 409; a database that cannot answer is 503. The cause is not shown. */
   @ExceptionHandler(DataAccessException.class)
   ResponseEntity<Map<String,String>> db(DataAccessException e){
    int s=e instanceof DataIntegrityViolationException?409:503;

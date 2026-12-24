@@ -141,6 +141,7 @@ function useDocOpener(open:(id:DocId)=>void){
  const {say}=useSay();const {fail}=useIo();
  return (id:DocId,...reads:unknown[])=>reads.some(v=>v===null||v===undefined||v==="failed")?fail(say("These records are not read yet. Try again in a moment.","Ces données ne sont pas encore lues. Réessayez dans un instant.")):open(id);
 }
+/** Pharmacy queue: the next patient to serve and everybody who waits. Prescriptions on hold or stopped are never offered as the next one. */
 function QueuePage(){
  const {say}=useSay();const {fail}=useIo();const q=useQueue();const {time}=useClock();
  const waiting=q.rows?sortedWaiting(q.rows.filter(r=>!isFinished(r))):null,more=notListed(q.rows);
@@ -159,6 +160,7 @@ function QueuePage(){
   {q.drawer.node}<LabelPreview id={q.labelFor} onClose={()=>q.setLabelFor("")} med={q.med}/>
  </>;
 }
+/** The table of the queue, sorted by time, patient, priority or payment. */
 function QueueList({rows,q,time}:{rows:Rows<Row>;q:ReturnType<typeof useQueue>;time:(v:unknown)=>string}){
  const {lang,say}=useSay();
  const cols:Col<Row>[]=[{head:say("Time","Heure"),cell:r=>time(since(r)),sort:r=>since(r)},{head:say("Patient","Patient"),cell:r=><>{nameOf(r,q.names)}{q.sameNote(r)}</>,sort:r=>nameOf(r,q.names)},
@@ -283,6 +285,10 @@ function NoteForm({r,done}:{r:Row;done:(m:string)=>void}){
   <Ok err={err} icon={CheckIcon} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!isId(order)||note.trim().length<3||note.length>1000)return setErr(say("Write the note (at least 3 letters).","Écrivez la note (au moins 3 lettres)."));
    void post("orders/"+order+"/notes",{note:note.trim()}).then(x=>x.ok?done(say("Note saved","Note enregistrée")):setErr(serverMessage(x.error,lang)));}}>{say("Save note","Enregistrer la note")}</Ok></>;
 }
+/**
+ * The other actions on a prescription: ask the doctor, history, notes, hold, give reserved stock back, or not supplied. Only those its stage allows
+ * are shown.
+ */
 export function More({r,q}:{r:Row;q:ReturnType<typeof useQueue>}){
  const {say}=useSay();const {toast}=useIo();
  const done=(m:string)=>{q.drawer.close();toast(m);q.refresh();};
@@ -338,6 +344,7 @@ const todayStr=()=>new Date().toISOString().slice(0,10);
 const DTABS=["Given today","To verify","To prepare","Awaiting second check","Ready to hand over","Exceptions"] as const;
 type DTab=typeof DTABS[number];
 const DTAB_FR:Record<DTab,string>={"Given today":"Remis aujourd’hui","To verify":"À vérifier","To prepare":"À préparer","Awaiting second check":"En attente de second contrôle","Ready to hand over":"Prêt à remettre","Exceptions":"Exceptions"};
+/** What was given today, what is overdue, and the exceptions to clear up. */
 function DispensingPage(){
  const {lang,say}=useSay();const q=useQueue();const {time,isToday}=useClock();const {get,post,toast}=useIo();
  const [tab,setTab]=useState<DTab>(()=>typeof location!=="undefined"&&new URLSearchParams(location.search).get("view")==="exceptions"?"Exceptions":"Given today");
@@ -558,6 +565,7 @@ function PlacePick({value,onChange,stock}:{value:string;onChange:(v:string)=>voi
 }
 const ownMove=(m:Row,me:string|null)=>!!me&&s(m.proposedBy).toLowerCase()===me.toLowerCase();
 const moveState=(m:Row)=>({PROPOSED:"Proposed",PENDING:"Proposed",APPROVED:"Approved",REJECTED:"Rejected"} as Record<string,string>)[s(m.status)]??s(m.status);
+/** Proposes one stock movement. A return also says whose medicine it was and its condition, because the service refuses it otherwise. */
 export function MoveForm({kind,stock,med,done}:{kind?:string;stock:Row[]|null;med:ReturnType<typeof useMedicineNames>;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();
  const [place,setPlace]=useState("");const [k,setK]=useState(kind??""),[batch,setBatch]=useState(""),[qty,setQty]=useState(""),[src,setSrc]=useState(""),[other,setOther]=useState(false),[code,setCode]=useState(""),[err,setErr]=useState("");
@@ -638,6 +646,7 @@ export function ReceiveForm({codes,batch="",onBatch,done}:{/** Only this medicin
   <Note icon={Info}>{say("The stock goes up after another pharmacist approves the receipt under Inventory, Movements.","Le stock augmente après qu’un autre pharmacien a approuvé la réception dans Inventaire, Mouvements.")}</Note>
   <Ok err={err} icon={Truck} off={busy&&say("Working…","En cours…")} onClick={()=>void send()}>{say("Receive delivery","Réceptionner la livraison")}</Ok></>;
 }
+/** Registers a batch. The expiry is typed as month and year and counts to the last day of that month. */
 export function RegisterForm({med,stock,done}:{med:ReturnType<typeof useMedicineNames>;stock:Row[]|null;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [m,setM]=useState(""),[n,setN]=useState(""),[x,setX]=useState(""),[u,setU]=useState(""),[err,setErr]=useState("");
  const {governed,units,own}=useUnits(m,med,stock);
@@ -672,6 +681,7 @@ function stockList(rows:Rows<Row>,med:(c:unknown)=>string,say:(en:string,fr:stri
   :[{head:say("Medicine","Médicament"),cell:b=><Link className={css.blue} style={{fontWeight:700,textDecoration:"none"}} href={medicineHref(b.productCode)??"#"}>{med(b.productCode)}</Link>,sort:b=>med(b.productCode)},{head:say("Batch","Lot"),cell:b=><Link className={css.blue} style={{textDecoration:"underline",fontWeight:700}} href={batchHref(b.batchId)??"#"}>{s(b.batchNo)}</Link>,sort:b=>s(b.batchNo)},{head:say("Expires","Expire"),cell:b=>monthYear(b.expiryDate),sort:b=>s(b.expiryDate)},
    {head:say("In stock","En stock"),cell:b=>qty(b.available),sort:b=>Number(s(b.available)||0)},{head:say("State","État"),cell:b=><Tag tone={stockState(b)} text={word(lang,stockState(b))}/>,sort:b=>stockState(b)},{head:"",cell:b=><B icon={FolderOpen} href={batchHref(b.batchId)}>{say("Open batch","Ouvrir le lot")}</B>}]}/>;
 }
+/** Moves stock of one batch from one store to another. */
 function TransferForm({stock,med,done}:{stock:Row[]|null;med:ReturnType<typeof useMedicineNames>;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();
  const [sel,setSel]=useState(""),[dest,setDest]=useState(""),[qty,setQty]=useState(""),[why,setWhy]=useState(""),[err,setErr]=useState("");
@@ -793,6 +803,7 @@ function ApproveExpiredForm({changed}:{changed:()=>void}){
    <p className={css.g}>{say("To reject one, open it under Inventory, Movements.","Pour en rejeter une, ouvrez-la dans Inventaire, Mouvements.")}</p>
    <Ok err={err} icon={CheckCheck} off={at!==null&&say(`Approving ${at} of ${picked.length}…`,`Approbation ${at} sur ${picked.length}…`)} onClick={()=>void go()}>{say(`Approve ${picked.length}`,`Approuver ${picked.length}`)}</Ok></>}</>;
 }
+/** Stock, movements and what is out of stock. */
 function InventoryPage(){
  const {lang,say}=useSay();const {toast}=useIo();const x=useStock();const drawer=useDrawer();const [tab,setTab]=useState<"Stock"|"Movements"|"Out of stock">("Stock");const [doc,setDoc]=useState<DocId|null>(null);const me=useCurrentStaff(),staff=useStaffNames();const who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";const [ttick,setTTick]=useState(0);const transfersRead=useRead<Row[]>("transfers",ttick),transfers=rowsOf(transfersRead);const openDoc=useDocOpener(setDoc),unread=useUnread();
  const ok=(m:string)=>()=>{drawer.close();toast(m);x.refresh();};
@@ -816,6 +827,7 @@ function InventoryPage(){
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:x.stock??[],moves:x.moves??[],med:x.med,person:()=> "—",today:todayStr()}}/>}
   {drawer.node}</>;
 }
+/** What needs attention: low, near expiry or out of stock while prescriptions ask for it. */
 function StockPage(){
  const {lang,say}=useSay();const {toast}=useIo();const x=useStock();const drawer=useDrawer();const [qtick,setQtick]=useState(0);
  const queue=useRead<Row[]>("queue",qtick),out=x.stock&&queue?outOfStock(x.stock,rowsOf(queue)??[],facilityToday()):null;
@@ -839,6 +851,7 @@ function StockPage(){
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:x.stock??[],moves:x.moves??[],summary:summary&&summary!=="failed"?summary:null,med:x.med,person:()=> "—",today:todayStr()}}/>}
   {drawer.node}</>;
 }
+/** Returned and written-off medicines. */
 function ReturnsPage(){
  const {lang,say}=useSay();const {toast}=useIo();const x=useStock();const drawer=useDrawer();const {date}=useClock();const me=useCurrentStaff(),staff=useStaffNames();const who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";
  const ok=(m:string)=>()=>{drawer.close();toast(m);x.refresh();};
@@ -905,6 +918,7 @@ function SubstitutionCard({q}:{q:ReturnType<typeof useQueue>}){
       :<B icon={CheckCheck} primary onClick={()=>q.drawer.open({title:say("Substitution","Substitution"),body:<SubstitutionForm v={v} line={line} done={m=>{q.drawer.close();toast(m);setTick(n=>n+1);q.refresh();}}/>})}>{say("Approve or reject","Approuver ou rejeter")}</B>}</span></Line>;})}
  </Card>;
 }
+/** Prescriptions a pharmacist must decide: second check, stopped, on hold, or an allergy recorded after the order. */
 function ReviewPage(){
  const {lang,say}=useSay();const {toast}=useIo();const q=useQueue();
  const rows=fromRead(q.raw,all=>all.filter(r=>stageOf(r)==="Awaiting second check"||Boolean(r.stopRequested)||s(r.holdStatus)==="ACTIVE"||r.allergyAfterOrder===true));
@@ -924,6 +938,7 @@ function ReviewPage(){
 type IxPair={a:string[];b:string[];severity:string;code:string;action:string};
 type IxVersion=Row&{version:number;status:string};
 const IX_SEV=["CONTRAINDICATED","MAJOR","MODERATE","MINOR"],IX_ACT=["BLOCK","OVERRIDE_REQUIRED","INFORM"];
+/** Proposes a new version of the interaction list with one pair added or removed. The list in force changes only when it is approved. */
 function IxProposeForm({entries,activePairs,removePair,done}:{entries:{id:string;name:string}[];activePairs:IxPair[];removePair?:IxPair;done:(m:string)=>void}){
  const {lang,say}=useSay();const [busy,setBusy]=useState(false);
  const [a,setA]=useState(""),[b,setB]=useState(""),[sev,setSev]=useState("MAJOR"),[act,setAct]=useState("INFORM"),[code,setCode]=useState(""),[ev,setEv]=useState(""),[err,setErr]=useState("");
@@ -1035,7 +1050,7 @@ function PickRecordForm({id,dispenses,stock,med,onLabel,onPick}:{id:DocId;dispen
    // The paper always says what is known about allergies, or that they could not be read.
    const patient=s(x.patientRef).toLowerCase(),al=isId(patient)?await allergyCall<unknown>("GET","summary/"+patient):null;
    const allergy=allergyWords(al?.ok?allergyStateFrom(al.data,patient,lang==="fr"?"fr":"en"):{status:"unknown",why:al?.status===403?"denied":"unread"},lang);
-   onPick({rx:{patientLine:nameOf(x,names),prescriber:"",allergy,items:[{medicine:med(x.productCode),...(({dose,route,frequency,duration})=>({dose,route,frequency,duration}))(doseParts(p.data,lang==="fr"?"fr":"en")),how:doseLine(p.data,"fr")+" · "+doseLine(p.data,"en"),quantity:`${qty(x.quantity)} ${s(x.unit)}`}]}});
+   onPick({rx:{orderRef:s(x.orderRef).toLowerCase(),patientLine:nameOf(x,names),prescriber:"",allergy,items:[{medicine:med(x.productCode),...(({dose,route,frequency,duration})=>({dose,route,frequency,duration}))(doseParts(p.data,lang==="fr"?"fr":"en")),how:doseLine(p.data,"fr")+" · "+doseLine(p.data,"en"),quantity:`${qty(x.quantity)} ${s(x.unit)}`}]}});
   }finally{setBusy(false);}
  };
  const what=id==="shelf"?say("Batch","Lot"):isCount?say("Stock count","Inventaire"):id==="slip"?say("Prescription","Ordonnance"):say("Medicine given","Médicament donné");
@@ -1053,6 +1068,7 @@ function FillRing({full,part,none}:{full:number;part:number;none:number}){
   <ul><li><span className="ph-key" style={{background:"var(--navy)"}}/>{say("Given in full","Donné en totalité")}<b>{full}</b></li>
    <li><span className="ph-key" style={{background:"var(--link)"}}/><span>{say("Given in part or not given","Donné en partie ou pas donné")}<br/><small>{say(`${part} in part · ${none} not given yet`,`${part} en partie · ${none} pas encore donnés`)}</small></span><b>{part+none}</b></li></ul></div>;
 }
+/** Pharmacy figures for today, the week or the month, and the papers that can be printed. */
 function ReportsPage(){
  const {lang,say}=useSay();const {toast}=useIo();const drawer=useDrawer();const [per,setPer]=useState<"Today"|"Week"|"Month">("Today");const {date}=useClock();
  const [picked,setPicked]=useState<Partial<DocData>>({}),[labelFor,setLabelFor]=useState("");
@@ -1120,6 +1136,7 @@ function AdminCloseForm({id,done}:{id:string;done:(m:string)=>void}){
   <Ok err={err} icon={CheckCheck} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!isId(id)||note.trim().length<3||note.length>1000)return setErr(say("Write what was done.","Écrivez ce qui a été fait."));
    void post("admin-requests/"+id.toLowerCase()+"/close",{note:note.trim()}).then(x=>x.ok?done(say("Request closed","Demande clôturée")):setErr(serverMessage(x.error,lang)));}}>{say("Close","Fermer")}</Ok></>;
 }
+/** People whose post or department is the pharmacy, from the staff directory. */
 function UsersPage(){
  const {lang,say}=useSay();const {toast}=useIo();const drawer=useDrawer();const [tick,setTick]=useState(0);const staff=useStaffNames();
  const directory=useStaffDirectory();
@@ -1153,6 +1170,7 @@ function ConfigReviewForm({r,done}:{r:{configId:string;status:string};done:(m:st
   <Ok err={err} icon={CheckCheck} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!dec)return setErr(say("Choose approve or reject.","Choisissez approuver ou rejeter."));if(dec==="0"&&note.trim().length<3)return setErr(say("Write the reason for rejecting.","Écrivez le motif du rejet."));void post("config/versions/"+r.configId.toLowerCase()+"/review",{approve:dec==="1",note:dec==="1"?null:note.trim()}).then(x=>x.ok?done(say("Decision recorded","Décision enregistrée")):setErr(serverMessage(x.error,lang)));}}>{say("Record decision","Enregistrer la décision")}</Ok></>
   :<Ok err={err} icon={Archive} off={busy&&say("Working…","En cours…")} onClick={()=>void post("config/versions/"+r.configId.toLowerCase()+"/retire",{}).then(x=>x.ok?done(say("Retired","Retiré")):setErr(serverMessage(x.error,lang)))}>{say("Retire","Retirer")}</Ok>}</>;
 }
+/** Proposes a pharmacy rule with its source. */
 function SettingsProposeForm({done}:{done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();
  const [kind,setKind]=useState<PharmacySettingKind>("MOVEMENT_REASONS");
@@ -1187,6 +1205,7 @@ export function durationWords(sec:number,lang:"en"|"fr"):string{
  for(const [n,en,f] of parts){const q=Math.floor(r/n);if(q>0){out.push(q+" "+(fr?f:en)+(q>1?"s":""));r-=q*n;}if(out.length===2)break;}
  return out.length?out.join(fr?" et ":" and "):(fr?"0 seconde":"0 seconds");
 }
+/** A stored rule as a sentence people can read. */
 export function ruleWords(kind:string,r:Row,lang:"en"|"fr",med:(code:unknown)=>string):string{
  const fr=lang==="fr";const say=(en:string,f:string)=>fr?f:en;let b:Record<string,unknown>|null=null;
  try{const v=typeof r.body==="string"?JSON.parse(r.body):r.body;b=v&&typeof v==="object"?v as Record<string,unknown>:null;}catch{b=null;}
@@ -1205,6 +1224,7 @@ export function ruleWords(kind:string,r:Row,lang:"en"|"fr",med:(code:unknown)=>s
  if(codes)return head+codes;
  return key&&key!=="DEFAULT"?stateLabel(key,lang):say("Whole pharmacy","Toute la pharmacie");
 }
+/** The pharmacy's rules in force and those that wait for a review. */
 function SettingsPage(){
  const {lang,say}=useSay();const {toast}=useIo();const drawer=useDrawer();const [tick,setTick]=useState(0);
  const reads=RULE_KINDS.map(([k])=>useRead<Row[]>("config/"+k,tick)); // fixed list: same hooks every render

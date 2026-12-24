@@ -6,6 +6,10 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.medicuria.auditcore.Rules.*;
 
+/**
+ * The audit rules: exact codes and hashes, allowed review steps, explicit permission of the actor, and an envelope
+ * bound to its subject, action and source. Needs no database.
+ */
 class RulesTest {
  @Test void exactCodeAndHashValidation(){
   assertEquals("invalid_code",assertThrows(Problem.class,()->code("bad-value")).code());

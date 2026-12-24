@@ -1,6 +1,10 @@
 package org.medicuria.scheduling;
 import java.sql.*;
 import java.util.*;
+/**
+ * Every failure while changing an appointment rolls back and leaves the key unfinished. Uses the fixture of
+ * AppointmentTransitionServiceTest. Plain program with a main method; the database connection is a fake.
+ */
 public final class AppointmentTransitionFailureMatrixTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  static void expectDenied(AppointmentTransitionServiceTest.Fixture f,java.sql.Connection c,String state,boolean shouldUpdate) {

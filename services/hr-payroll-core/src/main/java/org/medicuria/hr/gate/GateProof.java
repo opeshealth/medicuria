@@ -21,12 +21,14 @@ public final class GateProof {
   if(!challenge.matches("[a-f0-9]{64}")||!gate.matches("[A-Za-z0-9_-]{1,48}"))throw new IllegalArgumentException();
   return ("MEDICURIA-M24-GATE-V1\n"+challenge+"\n"+gate+"\n"+epoch).getBytes(StandardCharsets.US_ASCII);
  }
+ /** Signs that this challenge was presented at this gate at this second. */
  public static String sign(PrivateKey key,String challenge,String gate,Instant at)throws GeneralSecurityException{
   Signature signature=Signature.getInstance("Ed25519");
   signature.initSign(key);
   signature.update(message(challenge,gate,at.getEpochSecond()));
   return gate+"."+at.getEpochSecond()+"."+Base64.getUrlEncoder().withoutPadding().encodeToString(signature.sign());
  }
+ /** Returns the gate the proof names, or throws. Accepted from 5 seconds ahead (clocks differ) to 90 seconds old. */
  public static String verify(String publicKey,String challenge,String receipt,Instant now)throws GeneralSecurityException{
   if(receipt==null||receipt.length()>220)throw new SignatureException();
   String[] fields=receipt.split("\\.",-1);

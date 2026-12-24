@@ -141,6 +141,7 @@ final class Pages {
     }
   }
 
+  /** Opens a page of drawing 22 (account recovery) with the hospital's name, contact and seal. closeDrawn22 ends it. */
   private static StringBuilder drawn22(String lang, String title, String otherLang, String langAction) {
     var hospital = HospitalIdentity.current();
     String name = hospital.name() == null ? "Medicuria" : hospital.name();
@@ -244,6 +245,10 @@ final class Pages {
     return setPage(lang, titleKey, introKey, action, csrf, pinLength, fields, errors, Map.of());
   }
 
+  /**
+   * The common form of every "choose a password or PIN" page: a summary of the mistakes that links to each field, then the fields with their hint and
+   * error.
+   */
   private static String setPage(String lang, String titleKey, String introKey, String action, String csrf, int pinLength,
       Map<String, String[]> fields, Map<String, String> errors, Map<String, String> values) {
     var b = gate(lang, Text.t(lang, titleKey), Text.t(lang, introKey));
@@ -311,6 +316,7 @@ final class Pages {
         + "<a class=\"sm" + (fr ? " p" : "") + "\" lang=\"fr\" href=\"" + hrefFr + "\"" + (fr ? " aria-current=\"true\"" : " hreflang=\"fr\"") + ">Fran\u00e7ais</a></div>";
   }
 
+  /** Makes a text safe inside HTML and attribute values. Everything a person typed goes through it. */
   static String esc(String s) {
     if (s == null) return "";
     StringBuilder o = new StringBuilder(s.length() + 16);

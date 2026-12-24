@@ -20,6 +20,7 @@ type Item={deliveryId:string;orderRef:string|null;occurredAt:string;reason:strin
 type Pharmacy={lateAfterMinutes:number;lastCheckedAt:string|null;checkError:string|null;lastDeliveredAt:string|null;waiting:number;oldestWaitingAt:string|null;refused:number;items:Item[]};
 type Part<T>=T|"hidden"|"failed"|null;
 
+/** One call about hand-offs of the clinical service. */
 async function clinical(method:"GET"|"POST",body?:Record<string,string>,key?:string):Promise<{status:number;data:unknown;error:string}>{
  try{
   const r=await fetch("/api/hospital-settings/proxy/hand-offs",{method,credentials:"same-origin",cache:"no-store",
@@ -29,6 +30,7 @@ async function clinical(method:"GET"|"POST",body?:Record<string,string>,key?:str
  }catch{return {status:0,data:null,error:"unavailable"};}
 }
 
+/** Links between services, and messages nobody received, with "send again". The command id is kept until a definite answer. */
 export function ServiceLinks(){
  const {lang}=useRl();const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  const [c,setC]=useState<Part<Clinical>>(null),[p,setP]=useState<Part<Pharmacy>>(null),[tick,setTick]=useState(0),[busy,setBusy]=useState(""),[word,setWord]=useState<{ok:boolean;text:string}|null>(null);

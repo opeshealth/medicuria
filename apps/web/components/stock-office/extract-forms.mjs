@@ -32,6 +32,7 @@ const G=ctx.__G;const forms=[];let cur=null;
 ctx.__rec=f=>forms.push({...f,act:cur.a,k:cur.k,page:cur.page});
 vm.runInContext("openForm=f=>{__rec(f)};go=()=>{};toast=()=>{};draw=()=>{};",ctx);
 const seen=new Set(),gos=new Set(),keys=new Set();
+/** Collects the form keys and page links of the buttons in a drawing. */
 const press=(h,page)=>{for(const m of h.matchAll(/<button[^>]*>/g)){const k=(/data-k="([^"]*)"/.exec(m[0])||[])[1];if(k)keys.add(k);
   const g=/data-go="([^"]*)"/.exec(m[0]);if(g&&k)gos.add(g[1]+"\u0000"+k);
   const a=/data-a="([^"]*)"/.exec(m[0]);if(!a)continue;

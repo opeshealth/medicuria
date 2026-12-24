@@ -29,6 +29,7 @@ public final class ObservationReentryService {
  public ObservationReentryService(Function<TrustedAccessContext,ObservationGovernanceJdbc> governance,LongitudinalAuthenticatedGateway gateway,ClinicalEvidenceSource evidence){
   this.governance=Objects.requireNonNull(governance);this.gateway=Objects.requireNonNull(gateway);this.evidence=Objects.requireNonNull(evidence);
  }
+ /** Records one released measurement. Refuses with not_found when the caller has no access to the patient, so nothing is revealed. */
  public Outcome reenter(TrustedAccessContext actor,UUID quarantineId,long expectedRevision,Instant now){
   Objects.requireNonNull(actor);Objects.requireNonNull(quarantineId);Objects.requireNonNull(now);
   // PostgreSQL timestamps are microseconds; the audit ledger re-reads event times for integrity, so the command time must already be exact to the microsecond.

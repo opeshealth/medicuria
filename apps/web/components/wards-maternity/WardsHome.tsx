@@ -41,6 +41,9 @@ type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;pati
 type BedRequest={encounterId:string;patientId:string;state:"AWAITING_APPROVAL"|"WAITING_FOR_BED";wardAsked:string|null;reason:string|null;ownRequest:boolean};
 type Phase="loading"|"ready"|"denied"|"unavailable";
 
+/**
+ * Home of each ward job: beds, patients, alerts and discharges. The bed boards of all wards are read, a few at a time; one that could not be read is named.
+ */
 export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const profile=useFacilityProfile();
  const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w14(l,s);
@@ -53,9 +56,9 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
   if(!occ.ok){setPhase(occ.status===401||occ.status===403?"denied":"unavailable");return;}
   const ws=Array.isArray(occ.data.wards)?occ.data.wards:[];
   const all:(BedRow&{wardLabel:string})[]=[];
-  const first=ws.slice(0,12),boards=await readBoards(first.map(x=>x.wardId),id=>bff<{beds:BedRow[]}>("beds","GET","board/"+id));
-  first.forEach((x,i)=>{for(const bed of boards[i]??[])all.push({...bed,wardLabel:x.ward});});
-  setUnreadWards(first.filter((_,i)=>boards[i]===null).map(x=>x.name||x.ward));
+  const boards=await readBoards(ws.map(x=>x.wardId),id=>bff<{beds:BedRow[]}>("beds","GET","board/"+id));
+  ws.forEach((x,i)=>{for(const bed of boards[i]??[])all.push({...bed,wardLabel:x.ward});});
+  setUnreadWards(ws.filter((_,i)=>boards[i]===null).map(x=>x.name||x.ward));
   setWards(ws);setBeds(all);setPhase("ready");
  },[]);
  useEffect(()=>{void load();},[load]);

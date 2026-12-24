@@ -40,6 +40,10 @@ public final class DocumentSigningService {
    throw new WorkflowViolation("stale_version");
   return false;
  }
+ /**
+  * Hands the signer the exact stored page and records that this person received this version. Needs m31:sign. sign() refuses anyone without
+  * this record.
+  */
  public Map<String,Object> review(OperationWorkflow.Actor actor,UUID id,ReviewRequest req){
   actor.require("m31:sign");
   if(req==null||req.commandId()==null||req.expectedVersion()<1)throw new WorkflowViolation("invalid_signing_request");
@@ -60,6 +64,10 @@ public final class DocumentSigningService {
    return out;
   });
  }
+ /**
+  * Signs the version that was reviewed. Needs m31:sign. Refuses content that differs from the reviewed digest, a signer who did not review it,
+  * and signature evidence made for other bytes. Uses the SIGN transition, or RESIGN after an amendment.
+  */
  public Map<String,Object> sign(OperationWorkflow.Actor actor,UUID id,SignRequest req){
   actor.require("m31:sign");
   if(req==null||req.commandId()==null||req.expectedVersion()<1||blank(req.signatureRef())
@@ -87,6 +95,10 @@ public final class DocumentSigningService {
    return result(signed);
   });
  }
+ /**
+  * Turns the corrected content stored since the last signed version into an amendment. Needs m31:amend, a reason and the reference of the
+  * earlier version. The digest is computed here, never taken from the caller.
+  */
  public Map<String,Object> amend(OperationWorkflow.Actor actor,UUID id,AmendRequest req){
   actor.require("m31:amend");
   if(req==null||req.commandId()==null||req.expectedVersion()<1||blank(req.amendmentReason())||blank(req.previousRef()))

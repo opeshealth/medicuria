@@ -33,6 +33,7 @@ public final class SyntheticTestIdentityVerifier implements TrustedSessionAdmiss
  }
  private static Instant instant(Object o){if(!(o instanceof Long l)||l<0||l>4_102_444_800L)throw new IllegalArgumentException("time");return Instant.ofEpochSecond(l);}
 
+ /** The identity in a token of the test issuer, or empty. All claims must be present, none may be added. */
  @Override public Optional<TrustedSessionAdmission.VerifiedIdentity> verifyOpaqueBearer(String bearer){
   try{
    Instant now=clock.instant();

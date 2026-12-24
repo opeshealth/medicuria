@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
+/**
+ * The order feed waits longer when idle, up to a ceiling, and returns to the base interval when an order moves. Needs
+ * no database.
+ */
 class FeedRelayPollBackoffTest {
  private static final Duration BASE=Duration.ofSeconds(5),MAX=Duration.ofSeconds(20);
 

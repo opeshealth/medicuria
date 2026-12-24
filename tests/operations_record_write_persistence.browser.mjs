@@ -1,3 +1,8 @@
+/**
+ * Creating and changing records in the operations workbench, in a real browser with invented answers: a lost answer, a slow command or a
+ * new session never loses a draft or changes the wrong record.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";

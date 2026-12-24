@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.time.*;import java.util.*;import java.util.concurrent.*;
+/**
+ * One resource is never booked twice for the same time in one facility. Plain program with a main method; needs no
+ * database.
+ */
 public class ResourceReservationIndexTest {
  static int n=0;static void ok(boolean b){if(!b)throw new AssertionError();n++;}
  public static void main(String[] args)throws Exception{

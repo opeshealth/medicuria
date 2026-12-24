@@ -39,6 +39,7 @@ public interface OwnerRecords {
   Map.entry("M19_PAYMENT",new String[]{"M19","/api/v1/operations/M19/billing/payments/{ref}"}),
   Map.entry("M20_CLAIM",new String[]{"M20","/api/v1/insurance/claims/{ref}"}));
 
+ /** Refused both when the owner does not have the record and when it cannot answer, with a different code for each. */
  static void require(OwnerRecords owners,Actor a,String kind,String ref,UUID patient){
   switch(owners.check(a,kind,ref,patient)){
    case FOUND->{}

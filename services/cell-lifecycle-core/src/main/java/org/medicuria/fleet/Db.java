@@ -39,6 +39,10 @@ public class Db {
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
  }
 
+ /**
+  * Runs work in one transaction limited to the caller's installation, facility and tenants by row-level security. A database role that could bypass row-
+  * level security is refused.
+  */
  public <T> T scoped(Actor actor,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(t->{
    // One round trip: the role check and the transaction-local scope together (they were 6 separate queries per transaction).

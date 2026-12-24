@@ -1,4 +1,6 @@
 "use client";
+/** Consultation workspace (sidebar "Consultations", clinical area M05), with the drawn consultation of 2-doctor.html inside. Reads the visit from the
+ * clinical service and its tests and pictures from the laboratory and imaging services. Patient and visit stay in memory, never in the address. */
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {handsSince} from "../app-shell/person-now";
 import {useCallback,useEffect,useRef,useState} from "react";

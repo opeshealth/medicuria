@@ -1,3 +1,8 @@
+/**
+ * Admission, bed and ward-access commands: the web server sends them to the right clinical-core path, takes tenant, facility and person
+ * only from the session, and refuses a wrong origin, a missing right or a malformed body before anything is sent.
+ * Needs no database, browser or running service.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {writeAdtEncounterCommand,writeWardPrivilegeGrant,revokeWardPrivilegeGrant} from "../apps/web/lib/adt-commands.mjs";
@@ -54,6 +59,11 @@ test("a cross-origin or CSRF-less request never reaches the session or the servi
   const c=cell();assert.equal((await send(body,c,ALL,headers)).status,status);assert.equal(c.calls.length,0);
   const g=cell();assert.equal((await grant({staffId:STAFF,privilege:"ADMIT"},g,ALL,headers)).status,status);assert.equal(g.calls.length,0);
  }
+});
+test("an admission reason may have several lines: the doctor's page puts the condition and the plan under it",async()=>{
+ const reason="synthetic reason\nCondition: Stable\nPlan: observe",c=cell();
+ assert.equal((await send(command("encounter.request_admission",{reason}),c)).status,200);
+ assert.ok(c.calls.some(call=>JSON.stringify(call).includes("Condition: Stable")),"the whole text goes to the service");
 });
 test("refuses scope members, unknown operations and malformed inputs before any upstream call",async()=>{
  const bad=[

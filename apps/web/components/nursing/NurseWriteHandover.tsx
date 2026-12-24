@@ -72,6 +72,7 @@ type Draft={ward:string;shift:number;to:string;general:string;notes:Record<strin
  *  when the nurse opens Write handover again; sending it, or Cancel, drops it. */
 let kept:Draft|null=null;
 
+/** Writes one handover per patient of the ward for the receiving nurse. Patients already sent are not sent again when a later one is refused. */
 export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(message:string)=>void}){
  useFacilityProfile();
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=WRITE_HANDOVER_TEXT[L];

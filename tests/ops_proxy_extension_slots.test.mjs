@@ -1,3 +1,7 @@
+/**
+ * The shared operations route: each module adds its own addresses in its own place, and unknown questions stay refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

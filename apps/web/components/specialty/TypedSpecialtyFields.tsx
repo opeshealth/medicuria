@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Fields of the typed specialty forms (M17), drawn from the form's own definition. A field the person may not read is said to be so and its value is
+ * not shown.
+ */
 import {DateInput} from "../ui/DateInput";
 import {Eye,EyeOff,Plus,Trash2} from "lucide-react";
 import {useState} from "react";
@@ -9,6 +13,7 @@ type Props={contextKey:string;fields:Field[];answers:Record<string,Answer>;langu
  access:Record<string,Access>;labels:Record<string,Label>;choices:Record<string,Choice[]|undefined>;
  onChange:(id:string,value:Answer)=>void};
 const T={en:{state:"Value state",reason:"Reason",add:"Add row",remove:"Remove row",yes:"Yes",no:"No",reveal:"Open restricted field",hide:"Hide restricted field",unavailable:"Approved definition or source unavailable.",denied:"Access not available.",offset:"Use an ISO timestamp with its UTC offset.",choose:"Choose"},fr:{state:"État de la valeur",reason:"Motif",add:"Ajouter une ligne",remove:"Retirer la ligne",yes:"Oui",no:"Non",reveal:"Ouvrir le champ restreint",hide:"Masquer le champ restreint",unavailable:"Définition approuvée ou source indisponible.",denied:"Accès indisponible.",offset:"Utilisez un horodatage ISO avec son décalage UTC.",choose:"Choisir"}};
+/** Editor of one value of a typed form, in groups at most five levels deep. */
 function NodeEditor({node,value,onChange,path,label,config,depth=0,schemaPath=path}:{node:Node;value:unknown;onChange:(v:unknown)=>void;path:string;label:string;config:Props;depth?:number;schemaPath?:string}){
  const lang=config.language,t=T[lang],id='typed-'+path;
  if(depth>5)return <p role="alert">{t.unavailable}</p>;
@@ -43,6 +48,7 @@ function NodeEditor({node,value,onChange,path,label,config,depth=0,schemaPath=pa
   default:return <p role="status">{t.unavailable}</p>;
  }
 }
+/** One field of a typed form. Without the right to read it, the field shows that and not its value. */
 function TypedField({field,config}:{field:Field;config:Props}){
  const [revealed,setRevealed]=useState(false),lang=config.language,t=T[lang],answer=config.answers[field.id];
  const access=config.access[field.id]??'unavailable';

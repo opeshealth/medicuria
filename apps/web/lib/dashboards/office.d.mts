@@ -1,3 +1,5 @@
+// Home pages of the offices: reception, finance, HR, stores, management, administration.
+// Types only: the code and the reasons are in office.mjs; a change there is made here too.
 export type Lang="en"|"fr";
 export type Text={en:string;fr:string};
 export type Tone="urgent"|"warning"|"good"|"info";

@@ -70,6 +70,7 @@ final class StatRecordsEndpoint {
   Json(String s){this.s=s;}
   void ws(){while(i<s.length()&&" \t\r\n".indexOf(s.charAt(i))>=0)i++;}
   boolean eat(char c){ws();if(i<s.length()&&s.charAt(i)==c){i++;return true;}return false;}
+  /** The next JSON string, or null when the text is not one. Null makes the caller refuse the whole field. */
   String str(){
    ws();
    if(i>=s.length()||s.charAt(i)!='"')return null;
@@ -223,6 +224,7 @@ final class StatRecordsEndpoint {
  }
  private static String state(Exception e){return e instanceof SQLException s?"SQLSTATE "+s.getSQLState():e.getClass().getName();}
 
+ /** Lists the records behind one figure, or refuses. The audit row is committed first; without it nothing is sent. */
  void handle(HttpExchange x,TrustedAccessContext a,String area,String rawQuery,Instant now,UUID rid)throws IOException{
   Asked q=parse(area,rawQuery,now);
   if(!a.capabilities().contains(StatisticsHttpHandler.DETAIL)){refuse(x,a,q,403,"permission_denied","DENIED",null,rid,now);return;}

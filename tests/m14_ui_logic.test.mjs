@@ -1,3 +1,8 @@
+/**
+ * Theatre rules of the web page: missing set-up blocks the screen, checklist items come only from the active set-up, and all words exist
+ * in both languages.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../apps/web/lib/surgery-and-theatre/theatre-workflow.ts";

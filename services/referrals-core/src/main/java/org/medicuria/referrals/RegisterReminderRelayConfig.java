@@ -27,6 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class RegisterReminderRelayConfig{
  static String required(String v){if(v==null||v.isBlank())throw new IllegalStateException("m16_reminder_relay_incomplete");return v.strip();}
  static long number(String v){try{return Long.parseLong(required(v));}catch(NumberFormatException e){throw new IllegalStateException("m16_reminder_relay_settings_invalid");}}
+ /** Reads the "cell:facility" pairs this relay serves; a malformed pair stops the start-up. */
  static List<RegisterReminderRelay.Scope> scopes(String raw){
   List<RegisterReminderRelay.Scope> out=new ArrayList<>();
   for(String part:required(raw).split(",",-1)){
@@ -37,6 +38,10 @@ public class RegisterReminderRelayConfig{
   }
   return out;
  }
+ /**
+  * Builds the relay from the deployment settings. A missing value stops the start-up. Redirects are never followed, so the service token stays with the
+  * configured host.
+  */
  @Bean RegisterReminderRelay registerReminderRelay(ReferralStore store,ReferralRegisterStore registers,JdbcTemplate jdbc,JsonMapper json,Clock clock,
    @Value("${medicuria.referrals.reminders.base-url}")String baseUrl,@Value("${medicuria.referrals.reminders.token-endpoint:}")String tokenEndpoint,
    @Value("${medicuria.referrals.reminders.client-id:}")String clientId,@Value("${medicuria.referrals.reminders.client-secret-file:}")String secretFile,

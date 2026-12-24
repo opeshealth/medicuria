@@ -28,6 +28,10 @@ public final class PgCellFenceLease
   if(tx.isReadOnly())throw new IllegalArgumentException("fence_transaction_must_be_write_capable");
  }
 
+ /**
+  * Runs a change only while this installation is the active one for the route. The fence row stays locked until the change is saved, so a move cannot
+  * switch in between.
+  */
  @Override public <T> T withinFence(CellEpochProof.Binding binding,Callable<T> command) {
   try{
    return tx.execute(status->{
@@ -54,6 +58,7 @@ public final class PgCellFenceLease
  }
  private record Row(UUID cell,UUID facility,long epoch,long version,String state){}
 
+ /** Records that a proof was used, in the same transaction as the change. False when it was used before. */
  @Override public boolean markFirst(UUID cellId,String nonce,java.time.Instant expiresAt) {
   if(!TransactionSynchronizationManager.isActualTransactionActive())
    throw new CellEpochProof.Denied("cell_fence_unavailable");

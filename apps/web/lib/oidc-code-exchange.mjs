@@ -40,6 +40,7 @@ function validateProof(proof,config){
     !CODE.test(proof.code)||!VERIFIER.test(proof.codeVerifier)||
     !VERIFIER.test(proof.nonce))deny();
 }
+/** Reads the token answer: small, not stored, only known fields. A field that is not expected refuses the sign-in. */
 async function parseBoundedResponse(response){
  if(response?.status!==200||response.redirected===true||!response.body||
     !response.headers?.get("content-type")?.toLowerCase().startsWith("application/json")||

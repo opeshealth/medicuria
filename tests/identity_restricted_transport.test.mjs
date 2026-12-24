@@ -1,3 +1,8 @@
+/**
+ * Calls to the sign-in provider and the staff service each use their own credential and address; anything else is refused and errors
+ * reveal no secret.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createRestrictedIdentityTransport,IdentityTransportError}

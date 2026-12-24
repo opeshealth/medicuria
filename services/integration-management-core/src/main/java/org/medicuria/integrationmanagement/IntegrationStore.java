@@ -97,6 +97,10 @@ public class IntegrationStore{
  }
  private String encode(Object o){return json.writeValueAsString(o);}
  private Object decode(String t){return json.readValue(t,Object.class);}
+ /**
+  * Runs work in one transaction limited to the caller's installation and facility by row-level security. The connected role is checked every time: a
+  * role that could bypass row-level security is refused.
+  */
  public <T>T scoped(Actor a,Supplier<T> work){
   return Objects.requireNonNull(tx.execute(t->{
    String current=jdbc.queryForObject("SELECT current_user",String.class);
@@ -109,6 +113,7 @@ public class IntegrationStore{
    return work.get();
   }));
  }
+ /** Runs a write once per idempotency key, in one transaction. A repeat gets the stored answer; the same key with other content is refused. */
  private Reply command(Actor a,UUID key,String op,Object request,Supplier<Reply> work){
   if(key==null)throw new Problem("idempotency_key_required");
   String digest=sha(op+"|"+encode(request));
@@ -129,6 +134,7 @@ public class IntegrationStore{
    return out;
   });
  }
+ /** Reads one record of this facility and locks it. The table name is checked against a fixed list. */
  private Map<String,Object> row(Actor a,String table,UUID id){
   if(!Set.of("partners","api_products","developer_apps","mapping_versions","messages",
    "replay_requests","event_types","dead_letters").contains(table))throw new Problem("invalid_collection");
@@ -143,6 +149,7 @@ public class IntegrationStore{
  private Reply reply(int status,UUID id,String state,long version){
   return new Reply(status,Map.of("id",id.toString(),"status",state,"version",version));
  }
+ /** Writes the audit row and the outbox row of one step, in the transaction of that step. */
  private void audit(Actor a,UUID key,String type,UUID id,String op,long version){
   UUID event=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_integration.audit_events(id,cell_id,facility_id,type,"+
@@ -152,6 +159,7 @@ public class IntegrationStore{
    "payload) VALUES(?,?,?,?,?,?::jsonb)",event,a.cell(),a.facility(),id,"m35."+type+"."+op,
    encode(Map.of("id",id.toString(),"version",version,"action",op)));
  }
+ /** The proof must be for exactly this partner and message, be valid now, not revoked, and not come from the caller. */
  private void proof(Actor a,UUID id,String kind,String code,UUID event,String payload,String eventType){
   if(id==null)throw new Problem("proof_unavailable");
   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,35))",id.toString());
@@ -174,6 +182,7 @@ public class IntegrationStore{
  }
  /** Per-facility settings (V008). No row means the deployment default. The limit of three attempts is fixed by the database (V005) and is not a setting. */
  public record SettingChange(Object value,Long expectedVersion,String reason){}
+ /** The settings a hospital can change here, with their defaults and limits. */
  private List<SettingSpec> specs(){
   return List.of(
    SettingSpec.number("retry_base_seconds","Seconds before the first delivery retry","Secondes avant la première reprise de livraison",retry.baseSeconds(),1,3600),
@@ -194,6 +203,7 @@ public class IntegrationStore{
   return out;
  }
  public Map<String,Object> settings(Actor a){a.require("m35:read");return scoped(a,()->settingsView(a));}
+ /** Every setting with its value, default and version. */
  private Map<String,Object> settingsView(Actor a){
   var rows=settingRows();List<Map<String,Object>> out=new ArrayList<>();
   for(SettingSpec s:specs()){
@@ -202,6 +212,10 @@ public class IntegrationStore{
   }
   Map<String,Object> m=new LinkedHashMap<>();m.put("settings",out);m.put("canEdit",a.permissions().contains("m35:configure"));return m;
  }
+ /**
+  * Saves one setting, with a reason and its history. Needs m35:configure. The first wait may not be longer than the longest wait, and a screen that
+  * shows an older version is refused.
+  */
  public Reply changeSetting(Actor a,UUID key,String settingKey,SettingChange c){
   a.require("m35:configure");
   SettingSpec s=specs().stream().filter(x->x.key().equals(settingKey)).findFirst().orElseThrow(()->new Problem("not_found"));
@@ -227,6 +241,7 @@ public class IntegrationStore{
    return new Reply(200,settingsView(a));
   });
  }
+ /** Registers a partner (hospital, laboratory, payer and so on). Needs m35:partner_create. Nothing is exchanged with it until it is verified and enabled. */
  public Reply partner(Actor a,UUID key,Partner req){
   a.require("m35:partner_create");
   if(req==null)throw new Problem("invalid_partner");
@@ -241,6 +256,10 @@ public class IntegrationStore{
    return reply(201,id,"PENDING",1);
   });
  }
+ /**
+  * Moves a partner to verified, enabled, suspended or retired, in that order. Verifying needs a proof of who the partner is and another person than its
+  * author; enabling needs a third person.
+  */
  public Reply partnerAction(Actor a,UUID key,UUID id,String op,Version req){
   String grant=switch(op){
    case "verify"->"m35:partner_verify";case "enable"->"m35:partner_enable";
@@ -284,6 +303,7 @@ public class IntegrationStore{
    return reply(200,id,next,req.expectedVersion()+1);
   });
  }
+ /** Registers a version of an interface with the fingerprint of its contract, as a draft. Needs m35:api_create. */
  public Reply product(Actor a,UUID key,ApiProduct req){
   a.require("m35:api_create");
   if(req==null)throw new Problem("invalid_api");
@@ -299,6 +319,7 @@ public class IntegrationStore{
    return reply(201,id,"DRAFT",1);
   });
  }
+ /** Publishes a draft interface. Needs m35:api_publish and never its author. */
  public Reply publish(Actor a,UUID key,UUID id,Version req){
   a.require("m35:api_publish");
   if(req==null)throw new Problem("invalid_version");
@@ -313,6 +334,7 @@ public class IntegrationStore{
    return reply(200,id,"PUBLISHED",req.expectedVersion()+1);
   });
  }
+ /** Asks for access of an enabled partner to a published interface. Needs m35:app_request. No password or key is made here. */
  public Reply application(Actor a,UUID key,DeveloperApp req){
   a.require("m35:app_request");
   if(req==null||req.partnerId()==null||req.apiProductId()==null)throw new Problem("invalid_app");
@@ -330,6 +352,7 @@ public class IntegrationStore{
    return reply(201,id,"REQUESTED",1);
   });
  }
+ /** Approves or suspends that access. Needs m35:app_review and never the person who asked. */
  public Reply appAction(Actor a,UUID key,UUID id,String op,Version req){
   a.require("m35:app_review");
   if(req==null)throw new Problem("invalid_version");
@@ -378,6 +401,7 @@ public class IntegrationStore{
    return new Reply(200,Map.of("id",id.toString(),"generation",gen,"revokedGeneration",gen==1?0:gen-1));
   });
  }
+ /** Registers how the codes of one system translate to another, as a draft. Needs m35:mapping_create. */
  public Reply mapping(Actor a,UUID key,Mapping req){
   a.require("m35:mapping_create");
   if(req==null)throw new Problem("invalid_mapping");
@@ -394,6 +418,7 @@ public class IntegrationStore{
    return reply(201,id,"DRAFT",1);
   });
  }
+ /** Validates, then approves, a translation. Three different people: author, validator and approver. */
  public Reply mappingAction(Actor a,UUID key,UUID id,String op,Version req){
   a.require("validate".equals(op)?"m35:mapping_validate":"m35:mapping_approve");
   if(req==null)throw new Problem("invalid_version");
@@ -414,6 +439,7 @@ public class IntegrationStore{
    return reply(200,id,next,req.expectedVersion()+1);
   });
  }
+ /** Receives a message of an enabled partner. Needs m35:message_ingest and a proof for exactly this content. It is held aside until a person reviews it. */
  public Reply ingest(Actor a,UUID key,Ingest req){
   a.require("m35:message_ingest");
   if(req==null||req.partnerId()==null||req.externalEventId()==null||req.sourceProofId()==null)
@@ -434,6 +460,7 @@ public class IntegrationStore{
    return reply(201,id,"QUARANTINED",1);
   });
  }
+ /** Accepts a message that is held aside. Needs m35:message_review and never the person who received it. The proof is checked again. */
  public Reply reviewMessage(Actor a,UUID key,UUID id,Version req){
   a.require("m35:message_review");
   if(req==null)throw new Problem("invalid_version");
@@ -452,6 +479,7 @@ public class IntegrationStore{
    return reply(200,id,"ACCEPTED",req.expectedVersion()+1);
   });
  }
+ /** Asks to deliver a held message again, with a reason. Needs m35:replay_request. */
  public Reply replay(Actor a,UUID key,Replay req){
   a.require("m35:replay_request");
   if(req==null||req.messageId()==null)throw new Problem("invalid_replay");
@@ -467,6 +495,7 @@ public class IntegrationStore{
    return reply(201,id,"REQUESTED",1);
   });
  }
+ /** Approves or refuses that request. Needs m35:replay_review and never the person who asked. An approval sends nothing by itself. */
  public Reply reviewReplay(Actor a,UUID key,UUID id,Decision req){
   a.require("m35:replay_review");
   if(req==null)throw new Problem("invalid_decision");
@@ -501,6 +530,7 @@ public class IntegrationStore{
   if(rows.size()!=1)throw new Problem("event_type_not_registered");
   return rows.get(0);
  }
+ /** Registers a kind of message, its direction and how it is translated and sent, as a draft. Needs m35:event_type_create. */
  public Reply eventType(Actor a,UUID key,EventType req){
   a.require("m35:event_type_create");
   if(req==null)throw new Problem("invalid_event_type");
@@ -518,6 +548,7 @@ public class IntegrationStore{
    return reply(201,id,"DRAFT",1);
   });
  }
+ /** Puts a kind of message in use or retires it. Needs m35:event_type_activate and never its author. Its translation must be approved. */
  public Reply eventTypeAction(Actor a,UUID key,UUID id,String op,Version req){
   a.require("m35:event_type_activate");
   if(req==null)throw new Problem("invalid_version");
@@ -592,6 +623,10 @@ public class IntegrationStore{
   return new Norm(res.outcome().name(),null,
    res.errorCode()!=null&&res.errorCode().matches("[A-Z][A-Z0-9_]{1,63}")?res.errorCode():"ADAPTER_FAILURE");
  }
+ /**
+  * Saves one delivery attempt. After the last attempt, a final failure or a passed deadline the message goes to the undelivered list, for a person to
+  * decide.
+  */
  private Rec record(Actor a,UUID key,UUID replayId,Ctx c,int n,Norm r,String forcedDeadReason){
   UUID attempt=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_integration.delivery_attempts(id,cell_id,facility_id,replay_id,"+
@@ -704,6 +739,7 @@ public class IntegrationStore{
   return m;
  }
  private static Instant instant(Object o){return ((java.sql.Timestamp)o).toInstant();}
+ /** Ends one turn of the retry worker: the new state, the next time, and the lease given back. */
  private void settle(Actor a,UUID key,Map<String,Object> s,String status,Instant next,int attempts,String err){
   jdbc.update("UPDATE medicuria_integration.delivery_schedules SET status=?,version=version+1,next_attempt_at=?,"+
    "attempts_made=?,last_error_code=?,lease_owner=NULL,lease_expires_at=NULL,updated_at=? "+
@@ -792,6 +828,10 @@ public class IntegrationStore{
   out.put("runId",runId.toString());out.put("claimed",claims.size());out.put("results",results);
   return out;
  }
+ /**
+  * Decides on an undelivered message: drop it or recommend a new request. Needs m35:dead_letter_resolve and never the person who created the entry.
+  * Nothing is sent.
+  */
  public Reply resolveDeadLetter(Actor a,UUID key,UUID id,DeadLetterDecision req){
   a.require("m35:dead_letter_resolve");
   if(req==null||req.resolution()==null||!Set.of("DISCARDED","REPLAY_RECOMMENDED").contains(req.resolution()))

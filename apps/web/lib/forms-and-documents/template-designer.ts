@@ -1,3 +1,5 @@
+// The shape of a form template (sections, fields, English and French labels) and the checks made while it is edited.
+// Used by the template designer and the document screens. The operations service repeats every check when the template is saved.
 export type Locale="en"|"fr";
 export type Bilingual={en:string;fr:string};
 export type FieldType="text"|"textarea"|"number"|"date"|"datetime"|"select"|"checkbox";

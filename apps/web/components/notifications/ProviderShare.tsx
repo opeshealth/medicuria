@@ -1,4 +1,5 @@
 "use client";
+/** Delivery settings of M37: this hospital's share of the message provider account, and its limits. The notification service checks every value. */
 import {serverMessage} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import {Save} from "lucide-react";

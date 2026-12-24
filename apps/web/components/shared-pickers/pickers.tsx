@@ -294,6 +294,7 @@ const identityOf=(v:NameRecord):PatientIdentity=>{
  return {name,age,sex:typeof v.administrativeSex==="string"?v.administrativeSex:null,dob:birth,number:typeof v.patientNumber==="string"?v.patientNumber:patientNumber(String(v.patientId??""))||null};
 };
 const LOADING_IDENTITY:PatientIdentity=Object.freeze({name:null,age:null,loading:true});
+/** Names of many patients, read together. A name that is still loading or cannot be read is told apart from "no name". */
 export function usePatientIdentities(patientIds:string[]):Record<string,PatientIdentity>{
  const [found,setFound]=useState<Record<string,PatientIdentity>>({});
  /** Patients whose read has a final answer (a record, or a refusal): they are not asked again. A read that failed on the way is tried again at the next change of the list. */
@@ -333,6 +334,7 @@ export function patientLabel(who:PatientIdentity|undefined,lang:PickerLocale):st
 
 /** Picks one triage case from the facility queue. Delivers the row so the patient and case travel together. */
 type CaseNote=""|"listSignin"|"caseDenied"|"caseFail"|"caseEmpty";
+/** Chooses a case from the triage queue, so nobody types a case number. */
 export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;value:string;onChange:(row:TriageRow|null)=>void;lang?:PickerLocale;label?:string}){
  useFacilityProfile();
  const t=text[lang];

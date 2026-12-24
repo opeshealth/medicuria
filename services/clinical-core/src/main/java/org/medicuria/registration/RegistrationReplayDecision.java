@@ -1,6 +1,9 @@
 package org.medicuria.registration;
 import java.util.*;
-/** Idempotency comparison. Never return a prior patient ID on uncertain DB state. */
+/**
+ * Idempotency comparison. Never return a prior patient ID on uncertain DB state.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class RegistrationReplayDecision {
  public enum Decision{NEW_COMMAND,SAFE_REPLAY,CONFLICT,UNAVAILABLE}
  public record Claim(UUID tenantId,UUID facilityId,UUID commandId,UUID patientId,byte[] fingerprint,boolean committed){
@@ -8,6 +11,7 @@ public final class RegistrationReplayDecision {
   @Override public byte[] fingerprint(){return fingerprint.clone();}
  }
  private RegistrationReplayDecision(){}
+ /** Compares an earlier claim with the new command. Without a reliable read the answer is UNAVAILABLE, never NEW_COMMAND. */
  public static Decision decide(Claim existing,UUID tenant,UUID facility,RegistrationCommand incoming,boolean authoritativeRead){
   if(!authoritativeRead||tenant==null||facility==null||incoming==null)return Decision.UNAVAILABLE;
   if(existing==null)return Decision.NEW_COMMAND;

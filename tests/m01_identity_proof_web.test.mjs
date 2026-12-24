@@ -1,3 +1,8 @@
+/**
+ * Undoing a patient merge and proving an identity: only the documented addresses, the person approves exactly what they read, and the
+ * signed proof never reaches the page.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

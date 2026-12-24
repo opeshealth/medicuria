@@ -53,6 +53,10 @@ public final class M14CaseRecordsService {
   Object v=FacilitySettings.stored(jdbc,a.cell(),a.facility(),M14CssdService.MODULE,"theatre_incident_kinds");
   return v!=null?v:FacilitySettings.SPECS.get(M14CssdService.MODULE).stream().filter(s->s.key().equals("theatre_incident_kinds")).findFirst().orElseThrow().fallback();
  }
+ /**
+  * Reports an incident of a theatre case. Open to the whole theatre team. Writes the incident with its audit row and event, and tells the
+  * surgeon and the theatre nurse.
+  */
  public Map<String,Object> reportIncident(Actor a,UUID caseId,Map<String,Object> b){
   requireReporter(a);
   String kind=M14CssdRules.code(b.get("kind"),"invalid_kind");String narrative=M14CssdRules.text(b.get("narrative"),"invalid_narrative",3,2000);
@@ -68,6 +72,7 @@ public final class M14CaseRecordsService {
    return Map.of("incidentId",id.toString(),"caseId",caseId.toString(),"kind",kind);
   });
  }
+ /** The latest incidents of the facility, without a search. */
  public Map<String,Object> incidentRegister(Actor a,Integer limit){return incidentRegister(a,limit,null);}
  /** offset pages past the first page (0..1 000 000, invalid_offset otherwise). */
  public Map<String,Object> incidentRegister(Actor a,Integer limit,Integer offset){
@@ -84,6 +89,10 @@ public final class M14CaseRecordsService {
    return Map.of("items",rows("SELECT "+IMPLANT_COLS+" FROM "+S+"m14_case_implants i WHERE i.cell_id=? AND i.facility_id=? AND i.case_id=? ORDER BY i.recorded_at,i.implant_id LIMIT 500",a.cell(),a.facility(),caseId));
   });
  }
+ /**
+  * Records an implant with its lot or serial number, or a correction of an earlier line with its reason. Needs m14:intraop and a case that is
+  * in the procedure or after it.
+  */
  public Map<String,Object> recordImplant(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:intraop");
   String description=M14CssdRules.text(b.get("description"),"invalid_description",1,200),lot=M14CssdRules.text(b.get("lotOrSerial"),"invalid_lot",1,80);
@@ -102,6 +111,7 @@ public final class M14CaseRecordsService {
    return out;
   });
  }
+ /** The latest implants of the facility, without a search. */
  public Map<String,Object> implantRegister(Actor a,Integer limit){return implantRegister(a,limit,null);}
  /** offset pages past the first page (0..1 000 000, invalid_offset otherwise). */
  public Map<String,Object> implantRegister(Actor a,Integer limit,Integer offset){
@@ -112,6 +122,7 @@ public final class M14CaseRecordsService {
 
  // ---------------------------------------------------------------- times (V1069, drawing card "Times", form "Record times")
  private static final String TIMES_COLS="t.times_id AS \"timesId\",t.anaesthesia_start AS \"anaesthesiaStart\",t.incision,t.closure,t.anaesthesia_end AS \"anaesthesiaEnd\",t.recorded_by AS \"recordedBy\",t.recorded_at AS \"recordedAt\"";
+ /** The times of a case: the latest entry and every earlier one. Needs m14:read. */
  public Map<String,Object> caseTimes(Actor a,UUID caseId){
   a.require("m14:read");
   return store.scoped(a,()->{
@@ -131,6 +142,10 @@ public final class M14CaseRecordsService {
   java.time.Instant last=null;
   for(var t:times){if(t==null)continue;if(last!=null&&t.isBefore(last))throw new WorkflowViolation("m14_times_out_of_order");last=t;}
  }
+ /**
+  * Records the anaesthesia and incision times of a case. Needs m14:anaesthesia. The times must be in order; a new entry replaces the earlier
+  * one on screen but never deletes it.
+  */
  public Map<String,Object> recordTimes(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:anaesthesia");
   var start=instant(b.get("anaesthesiaStart"),"anaesthesia_start",true);var cut=instant(b.get("incision"),"incision",false);

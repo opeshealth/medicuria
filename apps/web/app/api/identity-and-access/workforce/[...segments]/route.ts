@@ -20,6 +20,10 @@ type Context={params:Promise<{segments:string[]}>};
 const headers={"Cache-Control":"no-store, max-age=0","X-Content-Type-Options":"nosniff"};
 const out=(status:number,body:unknown)=>NextResponse.json(body,{status,headers});
 
+/**
+ * Sends one staff account or role command over the sign-in service's back channel, with the person's own token beside it so that the service can
+ * check who is really asking. A fault of the channel goes to the server log; the browser only hears "unavailable".
+ */
 async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
  let config;
  try{config=opsConfig();}catch{return out(503,{error:"identity_not_configured"});}

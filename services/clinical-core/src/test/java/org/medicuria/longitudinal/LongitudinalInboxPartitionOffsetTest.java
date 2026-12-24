@@ -1,4 +1,8 @@
 package org.medicuria.longitudinal;
+/**
+ * The read position never jumps over an unfinished event and never mixes partitions. Plain program with a main method;
+ * needs no database.
+ */
 public class LongitudinalInboxPartitionOffsetTest {
  public static void main(String[] args){var p=new LongitudinalInboxPartitionOffset.Partition("medicuria.clinical.events.v1",2);
  var w=new LongitudinalInboxPartitionOffset.Window(p,10);

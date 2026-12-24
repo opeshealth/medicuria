@@ -1,3 +1,7 @@
+/**
+ * A person who leaves: an access not confirmed as closed is never shown as done, and an open step is named.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {accessProblem,daysLeft,hospitalMoment,leavingRefusal,LEAVING_ACCESS,LEAVING_REASONS,LEAVING_STATUS,LEAVING_STEPS} from "./leaving.ts";

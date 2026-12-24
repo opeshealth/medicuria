@@ -74,6 +74,7 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
  public static SyntheticRoster load(Path file){
   try{return parse(Files.readAllLines(file,StandardCharsets.UTF_8));}catch(IOException e){throw new SyntheticDeploymentRefused("roster_missing");}
  }
+ /** Reads the roster file. Any unknown key, duplicate or wildcard permission refuses the whole file. */
  public static SyntheticRoster parse(List<String> lines){
   Map<String,String> kv=new LinkedHashMap<>();
   for(String raw:lines){
@@ -117,6 +118,7 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
  private static boolean bool(String s){if(s.equals("true"))return true;if(s.equals("false"))return false;throw bad("boolean");}
  public int size(){return grants.size();}
 
+ /** The rights of a signed-in person, or empty. The file wins; only a person it does not list is looked up in the identity database. */
  @Override public Optional<TrustedSessionAdmission.Privileges> forVerifiedIdentity(TrustedSessionAdmission.VerifiedIdentity i){
   Key key=new Key(i.actor(),i.tenant(),i.facility());Grant g=grants.get(key);
   if(g==null){

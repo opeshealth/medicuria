@@ -11,6 +11,10 @@
  * Returns {done:true,dispenseId} or {done:false,dispenseId,stoppedAt,reason}.
  */
 const STEP={RESERVED:"release-request",RELEASE_REQUESTED:"preparation",PREPARED:"release-consumption",AUTHORIZED:"handover"};
+/**
+ * Runs a dispense from reservation to handover, reading the state before each step. It stops at the first refusal and says at which step.
+ * A controlled medicine stops until a witness has signed. Calling it again with the dispense number continues where it stopped.
+ */
 export async function dispenseInOne(io,x){
  let id=String(x.dispenseId||"").toLowerCase();
  const stop=(stoppedAt,reason)=>({done:false,dispenseId:id,stoppedAt,reason});

@@ -1,4 +1,6 @@
 "use client";
+/** The audit office: search events, follow one record's history, check the chain, export, and manage legal holds and retention reviews. Audit
+   events are read here, never changed or deleted. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {Check,ChevronLeft,ChevronRight,Eye,FileText,History,List,Lock,LogIn,RefreshCw,Search,Send,ShieldCheck,Undo2,X} from "lucide-react";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";

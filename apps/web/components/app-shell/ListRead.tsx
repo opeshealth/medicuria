@@ -1,4 +1,6 @@
 "use client";
+/** Read state of the lists on a work screen, shared by most workbenches: reading, failed or answered. A list that was never read successfully must
+ * never show the "nothing here" message, because staff would take it for an empty queue. */
 import {createContext,useCallback,useContext,useMemo,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {refusalKind} from "../../lib/app-shell/module-status.mjs";

@@ -23123,6 +23123,34 @@
   }
  },
  {
+  "key": "custody_move_second_person",
+  "module": "M27",
+  "labelEn": "A body move is confirmed by another person (1 = yes, 0 = no: the attendant who recorded the move may confirm it)",
+  "labelFr": "Un déplacement de corps est confirmé par une autre personne (1 = oui, 0 = non : l’agent qui a noté le déplacement peut le confirmer)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M27/facility-settings",
+  "writeApi": "POST /api/v1/operations/M27/facility-settings/{key}",
+  "screenId": "M27-S03",
+  "permission": "m27:configure",
+  "effect": "immediate",
+  "basis": "Owner rule: extra approvals are settings with a workable default. A mortuary often has one attendant on duty, who records the move and confirms it. A hospital with two attendants on every shift sets 1. The rule in force is stamped on the move when it is confirmed (V1401) and checked by the database. The release of a body always needs a second person.",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M27/facility-settings",
+    "key": "custody_move_second_person"
+   },
+   "read": "/api/operations/proxy/M27/facility-settings",
+   "valuePath": "settings.key=custody_move_second_person.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "identity_max_age_seconds",
   "module": "M27",
   "labelEn": "Seconds an identity check stays valid for a release step",

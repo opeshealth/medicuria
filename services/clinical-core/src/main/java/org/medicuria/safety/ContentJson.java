@@ -12,6 +12,7 @@ public final class ContentJson {
  private ContentJson(String s){this.s=s;}
  private static IllegalArgumentException bad(){return new IllegalArgumentException("json");}
 
+ /** One JSON value and nothing after it. Text that is not valid UTF-8 is refused. */
  public static Object parse(byte[] raw){
   try{
    var p=new ContentJson(StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString());
@@ -27,6 +28,7 @@ public final class ContentJson {
  }
  private void ws(){while(i<s.length()&&" \n\r\t".indexOf(s.charAt(i))>=0)i++;}
  private char next(){if(i>=s.length())throw bad();return s.charAt(i++);}
+ /** One JSON value. Repeated names and too much depth are refused. */
  private Object value(int depth){
   if(depth>MAX_DEPTH)throw bad();
   ws();char c=next();
@@ -58,6 +60,7 @@ public final class ContentJson {
   if(n.length()>64||!n.matches("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]{1,2})?"))throw bad();
   return new BigDecimal(n);
  }
+ /** One JSON string, with every standard escape. */
  private String string(){
   StringBuilder b=new StringBuilder();
   while(true){

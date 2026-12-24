@@ -1,3 +1,7 @@
+/**
+ * The alarm for slow answers: how the times are counted, when it warns, and that no patient number is kept in an address.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import {describe,expect,it} from "vitest";
 import {createSpeedAlarm,percentile,routeTemplate} from "./speed-alarm.mjs";
 const MIN=60_000;// one minute of fake clock

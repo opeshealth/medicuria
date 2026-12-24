@@ -1,3 +1,8 @@
+/**
+ * The prescribing routes and screens: module switch first, each action with its own right, allergies confirmed only against the list that
+ * was read, and no release from here.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

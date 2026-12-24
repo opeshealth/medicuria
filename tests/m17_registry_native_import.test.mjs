@@ -1,3 +1,7 @@
+/**
+ * The list of installed specialties is the same in the web app and in the service, and no route lets a browser install one.
+ * Needs no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PACKAGES,scopedQuery,policy,upstreamRoute} from '../apps/web/lib/specialty/proxy-policy.ts';

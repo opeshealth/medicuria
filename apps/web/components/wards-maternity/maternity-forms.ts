@@ -7,6 +7,7 @@ import {w14} from "../drawn-work/words14";
 
 export type MaternityFormKey="pregnancy"|"background"|"visit"|"reading"|"birth"|"caesarean"|"newbornRegister"|"tag"|"labstart"|"pncheck"|"notify"|"closure"|"withdraw"|"correct";
 const opt=(l:L,xs:string[]):[string,string][]=>xs.map(x=>[x,w14(l,x)]);
+/** Fields of each maternity form. */
 export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fields:FieldSpec[]}{
  const w=(s:string)=>w14(l,s);
  const notKnown=pick(l,"Leave empty when it is not known; it can be added later.","Laissez vide si ce n’est pas connu ; à ajouter plus tard.");

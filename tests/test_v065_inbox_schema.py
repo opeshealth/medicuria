@@ -1,3 +1,6 @@
+# The table of events received for the patient record: scoped to patient and visit, row security forced, no grants and no patient names.
+# Reads the SQL text only.
+# Needs no database, browser or running service.
 from pathlib import Path
 import re
 p=Path(__file__).resolve().parents[1]/'services/clinical-core/db/migration/V022__longitudinal_inbox_consumer_quarantine.sql'

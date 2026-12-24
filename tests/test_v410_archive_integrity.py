@@ -1,3 +1,5 @@
+# The check of a release archive: a changed or missing file, or a path that leads outside, is found.
+# Needs no database, browser or running service.
 from pathlib import Path
 import hashlib,json,sys,tempfile,zipfile
 root=Path(__file__).resolve().parents[1]

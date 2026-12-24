@@ -1,3 +1,8 @@
+/**
+ * The screen registers and the page router agree: each screen has one address, none is missing, and an unfinished screen is not reported
+ * as finished clinical work.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

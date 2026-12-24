@@ -10,6 +10,7 @@ public final class RegistrationFingerprint {
  private RegistrationFingerprint(){}
  private static boolean allSame(byte[] key){for(int i=1;i<key.length;i++)if(key[i]!=key[0])return false;return true;}
  private static void field(DataOutputStream d,String s) throws IOException { byte[] b=s.getBytes(StandardCharsets.UTF_8);d.writeInt(b.length);d.write(b); }
+ /** Keyed fingerprint of what was entered. Two requests with one command id are the same request only when these match. */
  public static byte[] sign(byte[] key,UUID tenant,UUID facility,RegistrationDraft draft) {
   if(key==null||key.length<32||allSame(key)||tenant==null||facility==null||draft==null)throw new IllegalArgumentException("Missing fingerprint authority");
   try {

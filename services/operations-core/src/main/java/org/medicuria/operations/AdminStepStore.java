@@ -32,6 +32,10 @@ public final class AdminStepStore {
  private static final Set<String> NOT_SELF=Set.of("reviews.keep","reviews.revoke","emergency.just","emergency.mis","emergency.close","privileges.ok","competency.ok");
  /** The drawing's catalogue (admin-register-catalogue.json, built by tools/build_admin_register_catalogue.py). */
  static final Map<String,Map<String,Step>> CATALOGUE=load();
+ /**
+  * Reads the catalogue once at start-up. A missing or unreadable file stops the service, so no register runs with unknown steps. The approval
+  * step ("ok") is never also a second-person confirmation: the approval rule already keeps the creator out.
+  */
  @SuppressWarnings("unchecked")
  private static Map<String,Map<String,Step>> load(){
   try(var in=AdminStepStore.class.getResourceAsStream("/admin-register-catalogue.json")){
@@ -90,6 +94,11 @@ public final class AdminStepStore {
    "AND register_code=? ORDER BY recorded_at DESC,step_id LIMIT 500",(rs,n)->view(rs,false),a.cell(),a.facility(),register));
  }
 
+ /**
+  * Records one drawn step on a register record. Needs m31:amend. Refuses a step that does not start from the record's present state, a missing
+  * reason, a self-review, an approval by the creator, and a missing second person when the facility asks for one. Writes the step and its
+  * outbox row in one transaction.
+  */
  public StepView record(OperationWorkflow.Actor a,String register,String ref,NewStep r){
   a.require("m31:amend");
   AdminRecordStore.checkKey(register,ref);
@@ -115,6 +124,7 @@ public final class AdminStepStore {
     (rs,n)->{if(!hash.equals(rs.getString("request_hash")))throw new WorkflowViolation("idempotency_collision");return view(rs,true);},
     a.cell(),a.facility(),a.actor(),r.commandId());
    if(!prior.isEmpty())return prior.getFirst();
+   // One step at a time per record: the present state is read after this lock, so two people cannot both leave the same state.
    jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?,0))::text",String.class,"admin-step:"+a.cell()+":"+a.facility()+":"+register+":"+ref);
    var latest=jdbc.query("SELECT step_id,step_code,to_state,actor_id FROM medicuria_operations.admin_register_steps WHERE cell_id=? AND facility_id=? "+
     "AND register_code=? AND record_ref=? ORDER BY recorded_at DESC,step_id LIMIT 1",(rs,n)->new Object[]{rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),rs.getObject(4,UUID.class)},

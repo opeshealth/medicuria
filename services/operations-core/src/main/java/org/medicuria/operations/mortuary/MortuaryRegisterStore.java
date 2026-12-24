@@ -18,9 +18,10 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The drawn mortuary registers (M27, drawing 16, V940): intake, the register (identification, police notice), storage and custody moves,
  * release review and the handover record. Contract: contracts/openapi/medicuria-m27-mortuary-registers-v1.yaml.
- * Second person (database-enforced, never a setting): a move is confirmed by someone else than who recorded it; a release is authorised or
- * refused by someone else than who asked for it and who checked the documents. A handover needs an authorised release, once.
- * Settings (M27): cold_places (intake refused when every cold place is taken), daily_storage_fee (stamped on a release).
+ * Second person (database-enforced, never a setting): a release is authorised or refused by someone else than who asked for it and who
+ * checked the documents. A handover needs an authorised release, once.
+ * Settings (M27): cold_places (intake refused when every cold place is taken), daily_storage_fee (stamped on a release),
+ * custody_move_second_person (1: a move is confirmed by someone else than who recorded it; stamped on the move and checked by the database, V1401).
  * One transaction writes the record, an append-only event and an outbox row with opaque ids only. One command id per intent.
  */
 @Service
@@ -30,7 +31,7 @@ public final class MortuaryRegisterStore {
  public record Step(UUID commandId,long expectedVersion,String action,String reason){}
  public record RecordView(UUID recordId,String recordRef,String kind,Map<String,Object> fields,String status,String identification,
   Instant policeNotifiedAt,UUID releaseRecordId,UUID deathConfirmationRef,Long dailyStorageFee,UUID createdBy,UUID checkedBy,UUID decidedBy,
-  String decisionReason,long version,Instant createdAt,Instant updatedAt,UUID intakeRecordId,String storagePlace,Long daysHeld,Long feesOwed){}
+  String decisionReason,long version,Instant createdAt,Instant updatedAt,UUID intakeRecordId,String storagePlace,Long daysHeld,Long feesOwed,Boolean secondPersonRequired){}
  public record EventView(String action,UUID actorId,long version,Instant occurredAt){}
 
  /** Drawn fields per register: key, required. */
@@ -71,7 +72,10 @@ public final class MortuaryRegisterStore {
   +" AND m.status='DONE' AND m.intake_record_id=(CASE WHEN x.kind='INTAKE' THEN x.record_id ELSE x.intake_record_id END) ORDER BY m.updated_at DESC,m.record_id LIMIT 1) AS storage_place,"
   +"(SELECT GREATEST(1,CEIL(EXTRACT(EPOCH FROM ((CASE WHEN x.status IN('OK','REJECTED') THEN x.updated_at ELSE clock_timestamp() END)-e.occurred_at))/86400.0))::bigint"
   +" FROM medicuria_operations.mortuary_register_events e WHERE x.kind='RELEASE' AND e.cell_id=x.cell_id AND e.facility_id=x.facility_id"
-  +" AND e.record_id=x.intake_record_id AND e.action='RECEIVE' LIMIT 1) AS days_held";
+  +" AND e.record_id=x.intake_record_id AND e.action='RECEIVE' LIMIT 1) AS days_held,"
+  // V1401: a confirmed move keeps the rule it was confirmed under; one still to confirm shows the hospital's setting in force.
+  +"(CASE WHEN x.kind='MOVE' AND x.status='DONE' THEN NOT x.single_person_allowed"
+  +" WHEN x.kind='MOVE' THEN medicuria_operations.hospital_setting(x.cell_id,x.facility_id,'M27','custody_move_second_person',0)=1 END) AS second_person_required";
  @SuppressWarnings("unchecked")
  private RecordView row(ResultSet rs,int n)throws SQLException{
   var p=rs.getTimestamp("police_notified_at");
@@ -81,7 +85,8 @@ public final class MortuaryRegisterStore {
    (Long)rs.getObject("daily_storage_fee"),rs.getObject("created_by",UUID.class),rs.getObject("checked_by",UUID.class),
    rs.getObject("decided_by",UUID.class),rs.getString("decision_reason"),rs.getLong("version"),
    rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("updated_at").toInstant(),rs.getObject("intake_record_id",UUID.class),rs.getString("storage_place"),
-   (Long)rs.getObject("days_held"),rs.getObject("days_held")==null||rs.getObject("daily_storage_fee")==null?null:rs.getLong("days_held")*rs.getLong("daily_storage_fee"));
+   (Long)rs.getObject("days_held"),rs.getObject("days_held")==null||rs.getObject("daily_storage_fee")==null?null:rs.getLong("days_held")*rs.getLong("daily_storage_fee"),
+   (Boolean)rs.getObject("second_person_required"));
  }
  private RecordView one(OperationWorkflow.Actor a,UUID id){
   var l=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.mortuary_register_records x WHERE cell_id=? AND facility_id=? AND record_id=?",this::row,a.cell(),a.facility(),id);
@@ -191,7 +196,7 @@ public final class MortuaryRegisterStore {
  }
 
  /**
-  * INTAKE: RECEIVE, REFUSE (reason). Register: IDENTIFY (note), POLICE_NOTIFIED. MOVE: CONFIRM (another person). RELEASE: CHECK,
+  * INTAKE: RECEIVE, REFUSE (reason). Register: IDENTIFY (note), POLICE_NOTIFIED. MOVE: CONFIRM (another person when the hospital asks for it). RELEASE: CHECK,
   * AUTHORISE (another person than the asker and the checker), REFUSE (reason, not the asker). HANDOVER: SIGN.
   */
  public RecordView step(OperationWorkflow.Actor a,UUID id,Step s){
@@ -233,7 +238,7 @@ public final class MortuaryRegisterStore {
     }
     case "MOVE:CONFIRM"->{
      a.require("m27:custody_receive");need(st,"PENDING");
-     if(a.actor().equals(r.createdBy()))throw new WorkflowViolation("second_person_required");
+     if(a.actor().equals(r.createdBy())&&FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M27","custody_move_second_person")==1)throw new WorkflowViolation("second_person_required");
      sql="status='DONE',decided_by=?";args=new Object[]{a.actor()};
     }
     case "RELEASE:CHECK"->{a.require("m27:review");need(st,"PENDING");sql="status='PROGRESS',checked_by=?";args=new Object[]{a.actor()};}

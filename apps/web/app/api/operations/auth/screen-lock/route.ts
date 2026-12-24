@@ -25,6 +25,7 @@ const json=(body:Record<string,unknown>,status:number)=>NextResponse.json(body,{
 const unavailable=(found?:unknown)=>{signinFault("the screen lock",found);return json({error:"screen_lock_unavailable"},503);};
 
 type Claims={sub:string;exp:number;sid?:unknown;jti?:unknown;session_end?:unknown;auth_time?:unknown;iat?:unknown};
+/** The signature-checked claims of a session token, or null when it is missing, expired or not ours. */
 async function sessionClaims(token:string|undefined,config:ReturnType<typeof opsConfig>):Promise<Claims|null>{
  if(!token)return null;
  const claims=await claimsWithKeptKeys(token,{issuer:config.issuer,audience:config.clientId}) as Partial<Claims>|null;
@@ -84,6 +85,10 @@ export async function GET(request:NextRequest){
  }catch(e){return unavailable(e);}
 }
 
+/**
+ * One of four actions: renew, lock, unlock or signout. Origin and form token are checked first for all of them. Sign-out works without the sign-in
+ * service, so nobody is kept signed in because it is down.
+ */
 export async function POST(request:NextRequest){
  let config;
  try{config=opsConfig();}catch{return unavailable();}

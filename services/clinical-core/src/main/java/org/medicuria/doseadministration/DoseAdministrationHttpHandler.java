@@ -89,6 +89,10 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
   return new Coded(req(v,"system"),req(v,"code"));
  }
 
+ /**
+  * The HTTP status of each refusal: 403 for a missing right or witness, 404 for what the caller may not see, 412 for a stale version, 409 for the state
+  * of the dose, order or check, 422 for invalid input. An unknown code is 503.
+  */
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied","maker_checker_violation","forbidden","no_active_privilege","witness_same_as_actor","check_not_own","witness_pin_refused"->403;
@@ -102,6 +106,7 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
  private static String problem(int st,String code){return ClinicalResponse.problem(st,code);}
 
+ /** The order of the checks matters: module gate, path, method, headers, sign-in, body, then the service. Rights and patient scope are checked in the service. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

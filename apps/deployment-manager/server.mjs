@@ -101,6 +101,7 @@ function toolAvailable(name) {
   }
 }
 
+/** Sample inventory for the local preview. The real one comes from the Go deployment manager. */
 function buildInventory() {
   return {
     baseline: {
@@ -211,6 +212,7 @@ function buildDiscovery() {
   };
 }
 
+/** Checks a draft configuration for the local preview. The Go deployment manager makes the binding checks. */
 function runPreflight(config) {
   const spec = config && typeof config.spec === "object" ? config.spec : {};
   const hospital = spec.hospital && typeof spec.hospital === "object" ? spec.hospital : {};

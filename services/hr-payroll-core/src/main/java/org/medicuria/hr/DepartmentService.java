@@ -49,6 +49,7 @@ public class DepartmentService {
  private static Optional<Map<String,Object>> of(List<Map<String,Object>> leads,Object department){
   return leads.stream().filter(d->String.valueOf(d.get("departmentId")).equals(String.valueOf(department))).findFirst();
  }
+ /** In what capacity the caller may prepare this department's roster: head, acting head, or assistant when the hospital allows it. Empty: none. */
  private static Optional<String> capacityIn(Db db,Map<String,Object> d){
   if(yes(d,"headIsActor"))return Optional.of("HEAD");
   if(acting(db,d))return Optional.of("ACTING_HEAD");
@@ -96,6 +97,7 @@ public class DepartmentService {
   if(!head||!"PUBLISHED".equals(roster.get("status"))||!on(db,"department_head_decides_swaps"))throw new Violation("permission_denied");
   return true;
  }
+ /** Is one of these staff records the caller's own? Used to refuse decisions about oneself. */
  static boolean isSelf(Db db,Object... staff){
   Set<String> mine=new HashSet<>();
   for(var s:db.rows("SELECT id FROM medicuria_hr.self_staff()"))mine.add(String.valueOf(s.get("id")));
@@ -111,6 +113,7 @@ public class DepartmentService {
   a.require(Perm.DEPARTMENT_HEAD_MANAGE);
   return db.command(a,cmd,"DEPT_HEAD|"+department,r,()->new Reply(201,name(a,cmd,Post.HEAD,department,r==null?null:r.headStaffId(),r==null?null:r.reason(),false,false)));
  }
+ /** Names an assistant of a department, at once or as a proposal for a second person when the hospital asks for one. Needs m24:department_head_manage. */
  public Reply nameAssistant(Actor a,UUID cmd,UUID department,AssistantChange r){
   a.require(Perm.DEPARTMENT_HEAD_MANAGE);
   return db.command(a,cmd,"DEPT_ASSISTANT|"+department,r,()->new Reply(201,name(a,cmd,Post.ASSISTANT,department,r==null?null:r.assistantStaffId(),r==null?null:r.reason(),false,false)));
@@ -168,6 +171,7 @@ public class DepartmentService {
  private static String columns(Post p){
   return "id,department_id,"+p.column+(p==Post.ASSISTANT?",action":"")+",reason,two_person,requested_only,status,proposed_by,proposed_at,decided_by,decided_at,decision_note,applied_at,version";
  }
+ /** Writes the appointment row and its audit row: APPLIED at once, or PROPOSED when a second person decides. */
  private Map<String,Object> insert(Actor a,UUID cmd,Post p,UUID department,UUID person,String action,String reason,boolean two,boolean requestOnly){
   UUID id=UUID.randomUUID();
   boolean assistant=p==Post.ASSISTANT;

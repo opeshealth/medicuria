@@ -1,4 +1,6 @@
 "use client";
+/** The kitchen's meal batches for a ward: plan, release, prepare, approve for dispatch, and replace an item. Lines held for a safety reason are
+   shown with that reason. */
 import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {BedMark} from "../ui/BedMark";
@@ -17,6 +19,7 @@ const MEALS=["BREAKFAST","LUNCH","DINNER","SNACK"];
 const today=()=>facilityToday();
 function localInput(d:Date){return isoToFacilityInput(d);}
 
+/** Kitchen batches of a ward and meal, with their steps, and the substitutions that wait for a decision. */
 function Inner(){
  const {t,lang}=useNutrition();
  const [page,setPage]=useState(0);

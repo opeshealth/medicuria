@@ -1,4 +1,5 @@
 package org.medicuria.scheduling;
+/** Only plain, safe database names are accepted. Plain program with a main method; needs no database. */
 public class AppointmentSqlIdentifierTest {
  public static void main(String[] args){
   int n=0; for(String v:new String[]{"appointments","cell_2","a"}){if(!AppointmentSqlIdentifier.require(v).equals(v))throw new AssertionError();n++;}

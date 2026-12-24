@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Matching a hospital stock name to a reference medicine: strength and form must agree in English or French, and a name
+ * alone is never a confident match. Needs no database.
+ */
 class StockMatcherTest {
  private final StockMatcher m=new StockMatcher(List.of(
   new StockMatcher.Ref("LNME-para500","LNME","Paracétamol","paracetamol",null,"500mg","Comprimé","",false),

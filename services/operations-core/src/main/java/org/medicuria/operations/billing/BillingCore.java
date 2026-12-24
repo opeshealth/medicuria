@@ -28,6 +28,7 @@ public class BillingCore {
  private final JsonMapper json;
  private final TransactionTemplate tx;
  private final String expectedRole;
+ /** Refuses to start with any database role other than the restricted runtime role, so row-level security can never be bypassed by configuration. */
  public BillingCore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
   @Value("${medicuria.ops.db-runtime-role}") String expectedRole){
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);
@@ -37,6 +38,10 @@ public class BillingCore {
  }
  JdbcTemplate jdbc(){return jdbc;}
 
+ /**
+  * Runs {@code operation} in one transaction bound to the caller's cell and facility (row-level security reads both). A call inside another
+  * scoped call joins the same transaction. Refuses when the connection does not use the restricted runtime role.
+  */
  public <T> T scoped(OperationWorkflow.Actor actor,Supplier<T> operation){
   return Objects.requireNonNull(tx.execute(t->{
    // One round trip: the role check and the transaction-local scope together (they were 4 separate queries per transaction).
@@ -101,6 +106,7 @@ public class BillingCore {
    a.cell(),a.facility(),what,record,patient==null?null:patient.toString(),a.actor());
  }
 
+ /** Next gap-free number of a series (receipt, credit note, ...). The counter row stays locked until commit, and a rollback gives the number back. */
  long nextNumber(OperationWorkflow.Actor a,String kind){
   return jdbc.queryForObject("INSERT INTO medicuria_operations.m19_counters(cell_id,facility_id,kind,last_value) VALUES(?,?,?,1) "+
    "ON CONFLICT(cell_id,facility_id,kind) DO UPDATE SET last_value=medicuria_operations.m19_counters.last_value+1 RETURNING last_value",

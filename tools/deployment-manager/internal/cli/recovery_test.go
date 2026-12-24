@@ -1,3 +1,5 @@
+// Proves that the recovery commands report unsafe backups, certificates and rollbacks as blocked. Needs only the Go tools.
+
 package cli
 
 import (

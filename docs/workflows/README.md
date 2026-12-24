@@ -1,6 +1,6 @@
 # Workflows of Medicuria
 
-How work moves through the hospital in Medicuria, one page for each workflow. For hospital staff, trainers and developers. The pages describe the code as it was on 23 December 2026.
+How work moves through the hospital in Medicuria, one page for each workflow. For hospital staff, trainers and developers. The pages describe the code as it was on 24 December 2026.
 
 | Page | About |
 | --- | --- |
@@ -44,8 +44,10 @@ An emergency patient goes straight to care and pays later.
 ## How to read a page
 
 - **Bold** words are the names of pages in the menu. The address after the name is the part after the hospital's own web address.
-- A person sees only the pages of their jobs. A page that is missing from the menu belongs to another job.
+- A person sees only the pages of their jobs. The side menu shows the pages used most. For another page of your job, open **All my pages** in the account menu, or search with Ctrl+K. A page that is not there either belongs to another job.
+- Some approvals need a person who holds the job **and** is ticked as head of department on the staff account. The pages say "head" for this. If nobody is ticked, that step waits for everyone: tick at least one person before the hospital starts.
 - Setting names in `code` are for administrators and developers. "Default" is the value before the hospital chooses. The hospital may have changed it: see [Administrator settings](23-administrator-settings.md).
+- "From the next release" says what changes when the next version is installed. Until then, use the way written for today.
 - "Not built" says what the system does not do today.
 
 ## What these pages are not
@@ -55,3 +57,7 @@ They explain the software. They are not clinical instructions, and they are not 
 ## Keeping them true
 
 Change the page in the same pull request as the workflow. If a page and the code differ, the code is what happens: correct the page.
+
+---
+
+*Medicuria is developed by Opes Health Systems. Lead developer: Jude Nshome, CEO. © 2026 Opes Health Systems.*

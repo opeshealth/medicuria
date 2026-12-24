@@ -72,6 +72,7 @@ public final class LabSendoutService {
   });
  }
 
+ /** Approves or retires an outside laboratory. Needs lab:config_review. */
  private Result labStatus(TrustedAccessContext a, UUID command, UUID labId, boolean approve, Instant now) {
   String ref = k.guard(a, "lab:config_review");
   String op = approve ? "lab.outside_lab.approve" : "lab.outside_lab.retire";
@@ -159,6 +160,7 @@ public final class LabSendoutService {
   });
  }
 
+ /** The sample leaves for the outside laboratory. Needs lab:specimen. */
  public Result dispatch(TrustedAccessContext a, UUID command, UUID sendoutId, String courier, String temperature, Integer containers, Instant now) {
   String who = text(courier, 120);
   if (temperature == null || !TEMPERATURES.contains(temperature)) throw new Refused("invalid_sendout");
@@ -179,6 +181,7 @@ public final class LabSendoutService {
    new Object[]{null, null, null, res, no, null, null, reportDocument}, d, now);
  }
 
+ /** Accepts the outside answer for this patient and test. Needs lab:verify. An answer that does not match is refused here: it is sent back with returnAnswer. */
  public Result review(TrustedAccessContext a, UUID command, UUID sendoutId, boolean matches, String comment, Instant now) {
   if (!matches) throw new Refused("report_mismatch");
   String note = optText(comment, 500);

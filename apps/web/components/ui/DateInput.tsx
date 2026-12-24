@@ -27,6 +27,7 @@ const setNative=(el:HTMLInputElement,value:string)=>{
  el.dispatchEvent(new Event("input",{bubbles:true}));
 };
 
+/** Date and time typed in the hospital's own format, with the browser's calendar behind a button. The page always gets the standard value. */
 function DateBox({kind,type,value,defaultValue,onChange,name,min,max,step,form,required,disabled,readOnly,ref,id,className,style,onKeyDown,onBlur,onFocus,placeholder,size,
  "aria-describedby":describedBy,"aria-invalid":ariaInvalid,...rest}:Props&{kind:DateInputKind}){
  const format=useFacilityProfile().values,[lang]=useShellLanguage(),errorId=useId();

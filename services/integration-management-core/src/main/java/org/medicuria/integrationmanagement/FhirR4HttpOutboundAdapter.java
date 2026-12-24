@@ -43,6 +43,7 @@ public final class FhirR4HttpOutboundAdapter implements OutboundAdapter{
  private final HttpClient client;
  private final JsonMapper json=JsonMapper.builder().build();
 
+ /** Checks every address at start-up. Redirects are never followed, so the access token stays with the configured host. */
  public FhirR4HttpOutboundAdapter(Map<String,Endpoint> endpoints,OutboundPayloadSource source,boolean allowLoopbackPlaintext){
   if(source==null)throw new IllegalStateException("m35_payload_source_required");
   if(endpoints==null||endpoints.isEmpty())throw new IllegalStateException("m35_fhir_endpoints_required");
@@ -52,6 +53,7 @@ public final class FhirR4HttpOutboundAdapter implements OutboundAdapter{
   this.client=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
    .connectTimeout(Duration.ofSeconds(10)).build();
  }
+ /** One partner's address. It must be https; plain http is allowed only on this machine, for tests. */
  private static Target target(Endpoint e,boolean allowLoopbackPlaintext){
   if(e==null||e.baseUrl()==null||e.bearerToken()==null||e.bearerToken().isBlank())
    throw new IllegalStateException("m35_fhir_endpoint_incomplete");
@@ -68,6 +70,10 @@ public final class FhirR4HttpOutboundAdapter implements OutboundAdapter{
 
  @Override public String code(){return CODE;}
 
+ /**
+  * Sends one record or bundle to the partner. It is sent only in a form the partner can recognise when it comes twice. A time-out is tried again later;
+  * a wrong content is not.
+  */
  @Override public Result send(Request request){
   Target target=targets.get(request.partnerCode());
   if(target==null)return permanent("ENDPOINT_NOT_CONFIGURED");
@@ -109,6 +115,7 @@ public final class FhirR4HttpOutboundAdapter implements OutboundAdapter{
    return transientFailure("FHIR_INTERRUPTED");
   }
  }
+ /** Every entry of a bundle must be safe to send twice; otherwise the bundle is refused. */
  private static String checkBundle(JsonNode root){
   String kind=text(root.path("type"));
   if(!kind.equals("transaction")&&!kind.equals("batch"))return "FHIR_BUNDLE_TYPE_UNSUPPORTED";
@@ -128,6 +135,7 @@ public final class FhirR4HttpOutboundAdapter implements OutboundAdapter{
    if(!text(id.path("system")).isBlank()&&!text(id.path("value")).isBlank())return id;
   return null;
  }
+ /** Delivered means the partner answered with success and a reference to what it saved. Success without a reference is a failure. */
  private Result interpret(HttpResponse<?> response,byte[] body,boolean bundle,int entries){
   int status=response.statusCode();
   if(status<200||status>=300)return failure(status);
@@ -141,6 +149,7 @@ public final class FhirR4HttpOutboundAdapter implements OutboundAdapter{
   if(ack==null&&root!=null)ack=ack(text(root.path("resourceType"))+"/"+text(root.path("id")));
   return ack==null?permanent("FHIR_ACK_MISSING"):delivered(ack);
  }
+ /** Every entry must have succeeded. A bundle accepted in part is a failure that a person must look at. */
  private static Result interpretBundle(JsonNode root,int entries){
   if(root==null||!"Bundle".equals(text(root.path("resourceType"))))return permanent("FHIR_ACK_MISSING");
   String kind=text(root.path("type"));

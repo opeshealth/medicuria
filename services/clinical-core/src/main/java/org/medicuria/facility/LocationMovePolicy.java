@@ -1,6 +1,9 @@
 package org.medicuria.facility;
 import java.util.*;
-/** P04-B0006 administrative location-directory parent change, NOT patient ADT transfer. */
+/**
+ * May a place in the hospital's directory (a room, a ward) move under another department? An administrative change, not the transfer of a patient. A
+ * pure check; the running service does not call it: only its unit test does.
+ */
 public final class LocationMovePolicy {
  private LocationMovePolicy(){}
  public enum Decision { ALLOW_REVISION_UPDATE, PRECONDITION_FAILED, INVALID_SCOPE, INVALID_STATE }

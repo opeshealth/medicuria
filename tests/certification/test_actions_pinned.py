@@ -1,3 +1,5 @@
+# The check that every GitHub Action is pinned to a full commit hash with its version beside it: a tag or short hash fails.
+# Needs no database, browser or running service.
 import importlib.util, tempfile, unittest
 from pathlib import Path
 

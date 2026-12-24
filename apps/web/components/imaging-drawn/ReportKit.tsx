@@ -64,6 +64,7 @@ export function EchoMeasurements({group,lang,requestId,saved,acquired,onSaved}:{
  if(!rows)return null;
  const canSave=!!requestId&&!!acquired;
  const changed=rows.map(([en,,unit])=>({code:measurementCode(en),value:(values[measurementCode(en)]??"").trim(),unit})).filter(x=>x.value&&x.value!==stored.get(x.code));
+ /** Saves only the measurements that were changed. The same values keep their command id until a definite answer. */
  const save=async()=>{
   if(!canSave||busy||!changed.length)return;
   const items=changed.map(x=>({code:x.code,value:x.value.slice(0,120),...(x.unit?{unit:x.unit}:{})}));

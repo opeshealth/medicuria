@@ -721,7 +721,8 @@
     "Engineering only, 23 December 2026: a right the service does not know, or one named twice, is ignored and logged instead of refusing the whole person; nothing known at all is still refused. No requirement status changed; Java tests not run, not deployed. Test: tests/rights_ceiling.test.mjs (run).",
     "Engineering only, 23 December 2026 (last round, screens): the patient home has a heading for screen readers. No requirement status changed; not built, not seen in a browser.",
     "Engineering only, 23 December 2026 (last round, icons): the receipt icon has plain lines, no dollar sign (tests/no_dollar_receipt_icon.test.mjs). No requirement status changed; not built, not seen in a browser.",
-    "Engineering only, 23 December 2026 (portal access after a death): the synthetic stack connects the death mark of registration to the portal with a service principal that holds m18:death_mark only. Test: tests/portal_consent_relay.test.mjs. No requirement status changed; not built, not run on PostgreSQL, not seen in a browser."
+    "Engineering only, 23 December 2026 (portal access after a death): the synthetic stack connects the death mark of registration to the portal with a service principal that holds m18:death_mark only. Test: tests/portal_consent_relay.test.mjs. No requirement status changed; not built, not run on PostgreSQL, not seen in a browser.",
+    "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed."
   ],
   "navigationContractReview": {
     "status": "PENDING_EXACT_HEAD_RUNTIME_EVIDENCE",

@@ -186,6 +186,10 @@ public final class ImagingJdbc {
  }
  /** Central audit (M34 reads it through the relay), in the command's own transaction. Approval and retirement carry the command id of the proposal they decide on. */
  private static void audit(Connection c,TrustedAccessContext a,UUID patient,String operation,UUID command,String ref)throws SQLException{SafetyAudit.record(c,a,patient,"M12",operation,command,ref,"OK",null);}
+ /**
+  * Turns the name of a database constraint, or the text of a trigger, into the refusal code the screens know. A migration that renames one must change
+  * it here too.
+  */
  private static String map(SQLException e){
   String state=e.getSQLState()==null?"":e.getSQLState(),m=String.valueOf(e.getMessage());
   if(state.equals("23505")){
@@ -338,6 +342,7 @@ public final class ImagingJdbc {
    return new Result(configId,false);
   });
  }
+ /** Takes a setting out of use. Needs imaging:config-approve. Retiring it again changes nothing. A change of the archive connection is also audited. */
  public Result retireConfig(TrustedAccessContext a,UUID configId,Instant now){
   need(a,"imaging:config-approve");
   return tx((c,ref)->{
@@ -657,6 +662,7 @@ public final class ImagingJdbc {
   // lock would hide rows that no UPDATE policy admits for this actor, and the guarded UPDATE statements already carry status and row_version predicates.
   return version(c,versionId,false);
  }
+ /** Changes the text of a report. Needs imaging:report. Only the author, only while it is a draft, and only on the version the author has on screen. */
  public Result editDraft(TrustedAccessContext a,UUID command,UUID versionId,ReportInput in,Integer expectedRowVersion,Instant now){
   need(a,"imaging:report");validateReport(in);
   return tx((c,ref)->{
@@ -740,6 +746,7 @@ public final class ImagingJdbc {
    return new Result(versionId,false);
   });
  }
+ /** Sends a report back to its author with a reason instead of verifying it. Needs imaging:verify; not the author while the hospital asks for a second reader. */
  public Result returnReport(TrustedAccessContext a,UUID command,UUID versionId,String reasonCode,Integer expectedRowVersion,Instant now){
   need(a,"imaging:verify");
   if(reasonCode==null||!REASON.matcher(reasonCode).matches())throw new ImagingRefusal("invalid_reason");
@@ -768,6 +775,7 @@ public final class ImagingJdbc {
   if(seen(c,a,command,type,requestId)!=null)throw new ImagingRefusal("viewer_launch_already_used");
  }
  private record Study(PacsViewerPort.StudyReference reference,Map<String,Object> metadata){}
+ /** Opens the images of a request. The archive is called between two transactions, so no lock is held while it answers. The stored launch can be used once. */
  public Map<String,Object> launchViewer(TrustedAccessContext a,UUID command,UUID requestId,Instant now){
   need(a,"imaging:pacs-launch");
   Study study=tx((c,ref)->{
@@ -813,6 +821,7 @@ public final class ImagingJdbc {
   for(var r:rows(c,"SELECT issuer,external_id FROM imaging_patient_identifiers WHERE patient_id=? AND status='ACTIVE'",patient))out.put(str(r.get("issuer")),str(r.get("externalId")));
   return out;
  }
+ /** Takes one worklist entry for 30 seconds. When the entry has a newer revision, only the newer one is sent. */
  private Claim claim(Connection c,UUID request) throws SQLException {
   UUID lease=UUID.randomUUID();
   var w=one(c,"UPDATE imaging_worklist_entries SET lease_id=?,lease_until=clock_timestamp()+interval '30 seconds',attempts=attempts+1 WHERE request_id=? AND confirmed_revision<revision AND (lease_until IS NULL OR lease_until<clock_timestamp()) RETURNING wanted,revision",lease,request);
@@ -877,6 +886,7 @@ public final class ImagingJdbc {
    return new Result(id,false);
   });
  }
+ /** Approves or retires a patient number from outside. A second person approves; one person may retire it. The entries already on the scanners are sent again. */
  public Result decidePatientIdentifier(TrustedAccessContext a,UUID mapping,boolean approve,Instant now){
   need(a,"imaging:config-approve");
   return tx((c,ref)->{
@@ -1320,6 +1330,7 @@ public final class ImagingJdbc {
    return new Result(id,false);
   });
  }
+ /** Puts a machine in service, under restriction or out of service. Needs imaging:config-approve. The same state again changes nothing. */
  public Result changeMachineState(TrustedAccessContext a,UUID command,UUID machineId,String state,String reasonCode,Instant now){
   need(a,"imaging:config-approve");
   if(!Set.of("IN_SERVICE","RESTRICTED","OUT_OF_SERVICE").contains(state)||reasonCode==null||!REASON.matcher(reasonCode).matches())throw new ImagingRefusal("invalid_machine");
@@ -1414,6 +1425,7 @@ public final class ImagingJdbc {
    return new Result(id,false);
   });
  }
+ /** Marks a worn dose badge as sent to the reading laboratory. Needs imaging:config-approve. */
  public Result sendBadgeForReading(TrustedAccessContext a,UUID command,UUID badgeId,Instant now){
   need(a,"imaging:config-approve");
   return tx((c,ref)->{
@@ -1426,6 +1438,7 @@ public final class ImagingJdbc {
    return new Result(badgeId,false);
   });
  }
+ /** Adds a contrast or consumable lot. Needs imaging:config-draft. The same command again returns the first item; the same id for another item is refused. */
  public Result createStockItem(TrustedAccessContext a,UUID command,String name,String kind,String lot,java.time.LocalDate expiryDate,int onHand,int minimum,Instant now){
   need(a,"imaging:config-draft");
   if(name==null||name.isBlank()||name.strip().length()>160||!Set.of("CONTRAST","CONSUMABLE").contains(kind)||lot==null||lot.isBlank()||lot.strip().length()>80||onHand<0||minimum<0)
@@ -1509,6 +1522,7 @@ public final class ImagingJdbc {
  // ---- reads (S01, S03, S04, S07) ---------------------------------------------------------------------------------------------------------------------
  private static final String REQ_COLS="request_id,accession_number,patient_id,encounter_id,requester_id,procedure_system,procedure_code,procedure_display,modality_code,priority,indication,contrast_required,screening_state,screening_confirm_reason,lifecycle_state,version,cancelled_at,cancel_reason_code,created_at,updated_at"
    +",vetting_state,vetting_protocol,vetted_by,vetted_at,vetting_return_reason_code,arrived_at,arrived_by,identity_checks,preparation_code,released_at,released_by,released_to_code,release_collector_name,release_identity_checked,no_show_at,no_show_by,no_show_reason_code,no_show_count";
+ /** One of the lists of the department, at most 200 lines. Needs imaging:read; the audit trail needs imaging:audit. */
  public List<Map<String,Object>> list(TrustedAccessContext a,String name){
   need(a,"imaging:read");
   if(!LISTS.contains(name))throw new ImagingRefusal("not_found");
@@ -1633,6 +1647,7 @@ public final class ImagingJdbc {
    :rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests r WHERE "+chart+" ORDER BY created_at DESC,request_id LIMIT 500",patient,patient,patient)));
  }
  private static List<Map<String,Object>> inChart(UUID patient,List<Map<String,Object>> rows){for(var r:rows)r.put("chartPatientId",patient.toString());return rows;}
+ /** One request with everything that belongs to it. Needs imaging:read. When reports are shown, the reading is written to the audit. */
  public Map<String,Object> detail(TrustedAccessContext a,UUID requestId){
   need(a,"imaging:read");
   Map<String,Object> found=tx((c,ref)->{

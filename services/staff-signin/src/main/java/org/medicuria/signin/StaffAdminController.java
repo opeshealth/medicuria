@@ -109,6 +109,7 @@ class StaffAdminController {
       try (var r = s.executeQuery()) { r.next(); return r.getString(1); }
     }
   }
+  /** The checks before every call: the web server's secret, well-formed references, a configured database. Null means go on. */
   private ResponseEntity<String> guard(String auth, String actor, String facility, String command) {
     if (!caller.test(auth)) return answer(401, Map.of("error", "unauthorized"));
     if (!ref(actor) || !ref(facility) || !ref(command)) return answer(400, Map.of("error", "invalid_request"));
@@ -195,6 +196,7 @@ class StaffAdminController {
         code, name, perms, scope, limits, reason, UUID.fromString(actor)));
   }
 
+  /** A second person approves or refuses a role definition. Rules, audit and outbox are in m33_decide_role. */
   @PostMapping("/internal/workforce/roles/{definitionId}/decision")
   ResponseEntity<String> decideRole(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable String definitionId,
       @RequestParam(value = "actor_ref", required = false) String actor, @RequestParam(value = "facility_id", required = false) String facility,
@@ -208,6 +210,7 @@ class StaffAdminController {
         UUID.fromString(definitionId), UUID.fromString(actor), approve, note));
   }
 
+  /** Retires a role definition with a reason. Rules, audit and outbox are in m33_retire_role. */
   @PostMapping("/internal/workforce/roles/{definitionId}/retirement")
   ResponseEntity<String> retireRole(@RequestHeader(value = "Authorization", required = false) String auth, @PathVariable String definitionId,
       @RequestParam(value = "actor_ref", required = false) String actor, @RequestParam(value = "facility_id", required = false) String facility,

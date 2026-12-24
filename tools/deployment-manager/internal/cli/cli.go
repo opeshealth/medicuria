@@ -1,3 +1,6 @@
+// Commands of the deployment manager: they read the options and call package sedm, which holds the rules.
+// Exit code 3 means that a command ran and its answer is "not safe yet"; 1 means that it failed.
+
 package cli
 
 import (
@@ -34,6 +37,7 @@ func Main() {
 	}
 }
 
+// run reads the options, runs one command and prints its result. Changing a server needs its explicit option and an approval.
 func run(args []string) error {
 	if len(args) == 0 {
 		return errors.New("usage: medicuriactl <command> [--root repository] [--json] (see docs/deployment-manager/README.md)")

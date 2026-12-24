@@ -23,6 +23,7 @@ public class FormularyService {
  public record Transition(long expectedVersion){}
  public record Decision(long expectedVersion,boolean approve,String note){}
 
+ /** Checks the form, route, permitted use and restrictions of a medicine line. */
  private void validate(String formulation,String route,String use,List<String> restrictions){
   if(formulation==null||formulation.isBlank()||formulation.length()>80)throw new Violation("invalid_formulation");
   if(route==null||!route.matches("[A-Z0-9_]{2,40}"))throw new Violation("invalid_route");
@@ -37,6 +38,10 @@ public class FormularyService {
  }
  private Map<String,Object> entry(UUID id){return db.one("SELECT * FROM medicuria_content.formulary_entries WHERE id=?",id);}
 
+ /**
+  * Adds a medicine to the hospital's list as a draft. The product must be an active code of a published version, and only one draft for each key may be
+  * open.
+  */
  public Reply create(Actor a,UUID cmd,EntryRequest r){
   a.require(Perm.FORM_EDIT);
   return db.command(a,cmd,"FORM_CREATE",r,()->{
@@ -58,6 +63,7 @@ public class FormularyService {
    return new Reply(201,entry(id));
   });
  }
+ /** Changes a draft. Only its author may do it. */
  public Reply update(Actor a,UUID cmd,UUID id,UpdateRequest r){
   a.require(Perm.FORM_EDIT);
   return db.command(a,cmd,"FORM_UPDATE|"+id,r,()->{
@@ -79,6 +85,7 @@ public class FormularyService {
   a.require(Perm.FORM_EDIT);
   return db.command(a,cmd,"FORM_WITHDRAW|"+id,t,()->move(a,cmd,id,t.expectedVersion(),FormularyStatus.WITHDRAWN,"WITHDRAW",null));
  }
+ /** Common status change with its audit. Withdrawing an entry also ends its activation at once. */
  private Reply move(Actor a,UUID cmd,UUID id,long expected,FormularyStatus to,String action,String note){
   Map<String,Object> e=lock(id,expected);
   FormularyStatus from=FormularyStatus.valueOf((String)e.get("status"));
@@ -125,6 +132,7 @@ public class FormularyService {
    return e;
   });
  }
+ /** The hospital's medicine list, by status or text (key, product code or English name). */
  public Map<String,Object> list(Actor a,String status,String q,int page,int size){
   a.require(Perm.FORM_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

@@ -112,3 +112,12 @@ test("the blood list says which reserved units are not paid and never an urgent 
  assert.match(read("contracts/openapi/medicuria-operations-m15-blood-units-v1.yaml"),/paymentHolds: \{type: boolean/);
  for(const f of ["blood-bank/BloodBankWorkbench.tsx","drawn-support/register/connect-blood.ts"])assert.match(read("apps/web/components/"+f),/paymentHolds===true/,f);
 });
+
+test("the job that may close a recall has the page in its menu",()=>{
+ // Closing needs m22:adjust. Of the jobs, only the finance manager holds it (through the stores approver).
+ const jobs=read("deploy/synthetic/init/job-accounts.catalog").split(/\r?\n/).filter(l=>/^job/.test(l)&&/\bstoresapprover\b/.test(l)).map(l=>l.split("|")[0]);
+ assert.deepEqual(jobs,["jobfinancemanager"]);
+ const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
+ const item=nav.drawn["JOB-FINANCEMANAGER"].after.find(i=>i.href==="/workforce/stores/recall-and-quarantine");
+ assert.deepEqual([item?.en,item?.fr,item?.area],["Recall and quarantine","Rappel et quarantaine","M22"]);
+});

@@ -38,6 +38,7 @@ function Body(){
   if(r.ok){after?.(r.data);exps.reload();}else setFail(r);
  };
  const request=()=>finish(call("POST",`runs/${runId}/exports`,{body:{format:"CSV",purpose:purpose.trim()}}),()=>{setMsg(t("enum.export.REQUESTED"));setPurpose("");});
+ /** Approves or refuses an export request; a refusal carries its reason. The version read is sent, so a request decided meanwhile is not decided twice. */
  const decide=(e:Exp,approve:boolean)=>finish(call("POST",`exports/${e.id}/decision`,{body:{expectedVersion:e.version,approve,note:approve?"":note.trim()}}));
  const download=(e:Exp)=>finish(call<Dl>("POST",`exports/${e.id}/download`,{}),(d:Dl)=>{saveCsv(d);setMsg(t("ex.downloaded"));});
  const reqReason=!runId?t("ex.pickRun"):purpose.trim().length<5?t("disabled.input"):null;

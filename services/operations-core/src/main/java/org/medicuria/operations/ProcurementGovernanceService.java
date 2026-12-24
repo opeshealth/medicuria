@@ -41,10 +41,12 @@ public final class ProcurementGovernanceService {
  private static final String EFFECTIVE="SELECT p.version,p.min_quotes FROM medicuria_operations.procurement_policy p "+
   "JOIN medicuria_operations.procurement_policy_activations a ON a.policy_id=p.policy_id AND a.cell_id=p.cell_id "+
   "AND a.facility_id=p.facility_id WHERE p.cell_id=? AND p.facility_id=? ORDER BY p.version DESC LIMIT 1";
+ /** The buying policy in force, its versions and its history. Needs m21:read. */
  public Map<String,Object> policy(OperationWorkflow.Actor actor){
   actor.require("m21:read");
   return store.scoped(actor,()->policyView(actor));
  }
+ /** The same view inside a running transaction, returned after every change. */
  private Map<String,Object> policyView(OperationWorkflow.Actor a){
   var eff=jdbc.queryForList(EFFECTIVE,a.cell(),a.facility());
   Map<String,Object> out=new LinkedHashMap<>();
@@ -66,6 +68,10 @@ public final class ProcurementGovernanceService {
   try{return setPolicyOnce(actor,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
  }
+ /**
+  * Proposes a minimum number of quotations; empty means none is asked. Needs m21:configure. The same proposal sent again by the same person
+  * changes nothing.
+  */
  private Map<String,Object> setPolicyOnce(OperationWorkflow.Actor actor,PolicyRequest r){
   actor.require("m21:configure");
   String reason=r==null||r.reason()==null?"":r.reason().trim();
@@ -95,6 +101,10 @@ public final class ProcurementGovernanceService {
   try{return activateOnce(actor,version,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
  }
+ /**
+  * Puts a proposed policy in force. Needs m21:configure and a person other than the proposer. A version older than one already activated is
+  * refused.
+  */
  private Map<String,Object> activateOnce(OperationWorkflow.Actor actor,int version,ActivationRequest r){
   actor.require("m21:configure");
   String reason=r==null||r.reason()==null?"":r.reason().trim();
@@ -177,10 +187,12 @@ public final class ProcurementGovernanceService {
    "AND id=? AND module_id='M21' AND record_type='SUPPLIER'",Long.class,actor.cell(),actor.facility(),supplierId);
   if(sup==null||sup!=1)throw new WorkflowViolation("not_found");
  }
+ /** Records a supplier contract. Two people saving at the same time get a clean refusal, not a database error. */
  public List<Map<String,Object>> recordContract(OperationWorkflow.Actor actor,UUID supplierId,ContractRequest r){
   try{return contract(actor,supplierId,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
  }
+ /** Needs m21:qualify. The ceiling is in minor units and may be left empty; the same contract reference with other details is refused. */
  private List<Map<String,Object>> contract(OperationWorkflow.Actor actor,UUID supplierId,ContractRequest r){
   actor.require("m21:qualify");
   if(r==null||r.currency()==null||!r.currency().matches("[A-Z]{3}")||
@@ -220,6 +232,7 @@ public final class ProcurementGovernanceService {
    "(valid_until<medicuria_operations.hospital_today()) AS expired,(valid_from>medicuria_operations.hospital_today()) AS not_yet_valid FROM medicuria_operations.procurement_supplier_contracts "+
    "WHERE cell_id=? AND facility_id=? AND supplier_id=? ORDER BY valid_from,contract_ref",a.cell(),a.facility(),supplierId);
  }
+ /** The contracts of a supplier. Needs m21:read. */
  public List<Map<String,Object>> listContracts(OperationWorkflow.Actor actor,UUID supplierId){
   actor.require("m21:read");
   return store.scoped(actor,()->{requireSupplier(actor,supplierId);return contracts(actor,supplierId);});

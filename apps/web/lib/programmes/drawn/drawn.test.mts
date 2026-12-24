@@ -1,4 +1,8 @@
-﻿import test from "node:test";
+﻿/**
+ * The health programme pages follow their drawing: addresses, menus, roles, forms, colours by stored status, both languages.
+ * Needs no database, browser or running service.
+ */
+import test from "node:test";
 import assert from "node:assert/strict";
 import {SPEC} from "./spec.generated.ts";
 import {AREAS,OLD_TO_DRAWN,hrefOf,menuOf,placeOf,resolvePage,roleOfProfile,screenIds,slugsOf,detailedFor,ROLE_IDS} from "./routes.ts";

@@ -1,3 +1,5 @@
+// The hospital's own areas (duty room, wards, theatre and others) as its administrator named them.
+// Types only: the code and the reasons are in areas.mjs; a change there is made here too.
 export type AreaKind="DUTY_ROOM"|"OPD"|"IPD"|"EMERGENCY"|"THEATRE"|"MATERNITY"|"PAEDIATRICS"|"INTENSIVE_CARE"|"LABORATORY"|"IMAGING"|"PHARMACY"|"OTHER";
 export type Area={code:string;kind:AreaKind;nameEn:string;nameFr:string;active:boolean;wardIds:string[];pointIds:string[];departmentIds:string[]};
 export type DutyShift={staffId:string;familyName:string;staffNumber:string;templateCode:string;startsAt:string;endsAt:string};

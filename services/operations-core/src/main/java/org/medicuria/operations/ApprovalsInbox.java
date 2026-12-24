@@ -21,6 +21,10 @@ public final class ApprovalsInbox {
   this.store=store;this.jdbc=jdbc;this.sources=List.copyOf(sources);this.hr=hr;
  }
 
+ /**
+  * Everything waiting for this person's decision, oldest first. Each source is asked only for what the person may decide. A source that fails
+  * is named in "unavailable" and the others are still listed.
+  */
  public Map<String,Object> inbox(Actor a,String hrToken){
   List<Map<String,Object>> items=new ArrayList<>();List<String> unavailable=new ArrayList<>();
   items.addAll(store.scoped(a,()->{
@@ -42,6 +46,10 @@ public final class ApprovalsInbox {
   return out;
  }
 
+ /**
+  * Submitted requisitions the viewer may sign: not their own, not already signed by them, and with no conflict of interest declared by them.
+  * "stage" says whether one approval is enough or which of the two signatures is due.
+  */
  private List<Map<String,Object>> requisitions(Actor a){
   long limit=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M21","two_signatures_above_minor");
   List<Map<String,Object>> out=new ArrayList<>();
@@ -80,6 +88,7 @@ public final class ApprovalsInbox {
   return out;
  }
 
+ /** Submitted department stock requests that somebody else asked for. */
  private List<Map<String,Object>> stockRequests(Actor a){
   List<Map<String,Object>> out=new ArrayList<>();
   for(var r:jdbc.queryForList(

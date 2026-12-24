@@ -1,4 +1,6 @@
 "use client";
+/** Opened by the role home for triage jobs. A confirmed triage nurse gets the drawn emergency home (10-emergency.html); other sessions get the triage
+ * desk below. Reads the triage queue; the hospital's own priority names are used, never fixed ones. */
 import {notePriorityRight,usePriorityRight} from "../../../lib/triage/priority-names";
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
 import Link from "next/link";

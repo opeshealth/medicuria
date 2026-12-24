@@ -45,6 +45,7 @@ const assign:Connector={reasonAct:WHY,reasonCreate:WHY,classic,
  read:()=>board(d=>(d.trips??[]).filter(r=>!TRIP_NEW.includes(upper(r.status))).map(r=>tripRow(r,TRIP_SENT.includes(upper(r.status))?"OK":"SENT",{f0:str(r.title),f1:"",f2:"",f3:route(r),f4:str(r.destination_ref)})))};
 const trips:Connector={reasonAct:WHY,reasonCreate:WHY,classic:"/workforce/transport/transport-execution-and-handover",
  read:()=>board(d=>(d.trips??[]).filter(r=>!TRIP_NEW.includes(upper(r.status))).map(r=>tripRow(r,TRIP_SENT.includes(upper(r.status))?"SENT":TRIP_DONE.includes(upper(r.status))?"DONE":"PROGRESS",{f0:str(r.title),f1:"",f2:"",f3:"",f4:""})))};
+/** Resolves a transport exception with a note. The service refuses the person who raised it. */
 const resolve=async(row:RegRow,input:Record<string,string|boolean>):Promise<ActResult>=>{
  try{
   const res=await fetch(base+"exceptions/"+row.key+"/resolve",{method:"POST",credentials:"same-origin",cache:"no-store",
@@ -148,6 +149,7 @@ async function caseCall(path:string,payload?:Record<string,unknown>):Promise<Cas
 }
 /** One command key per drawn write, kept until the service answers, so a retry after a lost reply makes no duplicate. */
 const pending=new Map<string,string>();
+/** One command of a register case, whose id is kept until a definite answer, so that a retry repeats the same command. */
 const keyed=async(path:string,body:Record<string,unknown>)=>{
  const intent=path+"|"+JSON.stringify(body);
  const commandId=pending.get(intent)??crypto.randomUUID();
@@ -167,6 +169,7 @@ const io:CaseIO={
  * (telemetry item) and the fleet register's vehicle have different identifiers, so the fleet vehicle is found by its registration (the plate).
  */
 const plate=(x:string)=>x.trim().toUpperCase().replace(/\s+/g," ");
+/** Takes a vehicle out of service or back. The vehicle is found by its plate at that moment; an unknown plate changes nothing. */
 const fleetStep=(action:"OUT"|"BACK")=>async(row:RegRow,input:Record<string,string|boolean>):Promise<ActResult>=>{
  const list=await rows("vehicles?limit=100",vehicleRow);
  if(list.phase!=="ready")return {ok:false,error:"vehicles_unavailable",status:0};

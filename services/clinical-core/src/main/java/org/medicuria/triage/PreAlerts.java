@@ -90,6 +90,7 @@ public final class PreAlerts {
   });
  }
 
+ /** Closes a pre-alert as arrived or cancelled. A retry answers the stored record; closing it a second time is refused. */
  public Result close(TrustedAccessContext a,UUID command,UUID alertId,String outcome,Instant now){
   if(command==null||alertId==null||outcome==null||!OUTCOMES.contains(outcome))throw new IllegalArgumentException("outcome");
   return tx(c->{

@@ -36,6 +36,7 @@ public final class MedicationConfig {
   }else throw new SafetyRefused("invalid_config");
  }
 
+ /** Stores a new DRAFT version of one configuration kind. Needs medication:config:propose. It has no effect until {@link #approve}. */
  public static int propose(Connection c,TrustedAccessContext a,String kind,Map<String,Object> payload,String evidenceRef,String authorizationRef,Instant now) throws SQLException {
   need(a,"medication:config:propose");validate(kind,payload);
   refuseUnless(evidenceRef!=null&&EVIDENCE.matcher(evidenceRef).matches());
@@ -44,6 +45,7 @@ public final class MedicationConfig {
    a.tenantId(),kind,next,SafetyJson.render(payload),evidenceRef,authorizationRef,a.actorId(),now);
   return next;
  }
+ /** Puts a draft in force and retires the version before it, in the caller's transaction. Needs medication:config:approve; the proposer may not approve. */
  public static void approve(Connection c,TrustedAccessContext a,String kind,int version,Instant now) throws SQLException {
   need(a,"medication:config:approve");
   var row=SafetySql.one(c,"SELECT status,proposed_by FROM medication_governed_config WHERE tenant_id=? AND config_kind=? AND config_version=? FOR UPDATE",r->new Object[]{r.getString(1),r.getObject(2,UUID.class)},a.tenantId(),kind,version).orElseThrow(()->new SafetyRefused("not_found"));

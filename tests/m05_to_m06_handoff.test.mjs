@@ -1,3 +1,8 @@
+/**
+ * The patient handed from a note to the vital-signs page: identifiers only, once, for a short time, never for the next person at the
+ * computer.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";

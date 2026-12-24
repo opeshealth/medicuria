@@ -1,3 +1,7 @@
+/**
+ * A person can read their own rights and nobody else's; without a session nothing is asked.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";

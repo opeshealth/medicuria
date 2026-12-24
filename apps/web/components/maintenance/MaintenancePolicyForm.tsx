@@ -1,4 +1,6 @@
 "use client";
+/** Longest interval between two services, by safety class, inside MaintenancePanel. Calls the operations service; a different person approves, and the
+ * safe limit can only be made stricter. */
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState,useRef} from "react";

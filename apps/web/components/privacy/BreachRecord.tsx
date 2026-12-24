@@ -16,6 +16,7 @@ const TEXT={
 const blank={foundAt:"",dataKinds:"",people:"",authority:"",persons:"",measures:""};
 const iso=(v:string)=>v?new Date(v).toISOString():null;
 
+/** What is known of a data breach: when it was found, which data and how many people. Entries are added, never changed. */
 export function BreachRecord({caseId,lang,open,when}:{caseId:string;lang:Locale;open:boolean;when:(v?:string|null)=>string}){
  const t=TEXT[lang],call=usePrivacyRequest();
  const [rows,setRows]=useState<Entry[]|null>(null);

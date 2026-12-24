@@ -1,3 +1,8 @@
+/**
+ * The pharmacy screens: the way between them, a dispense handed over once and for a short time, and a release whose answer was lost is
+ * shown as unknown.
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import {stashDispense,takeDispense} from "../apps/web/components/pharmacy/task-context.ts";
 import test from "node:test";
 import assert from "node:assert/strict";

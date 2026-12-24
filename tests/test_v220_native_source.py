@@ -1,3 +1,6 @@
+# Both phone apps cover private content when they leave the screen, never unlock it on their own, and use the shared colours. Reads
+# source text only.
+# Needs no database, browser or running service.
 from pathlib import Path
 r=Path(__file__).resolve().parents[1]
 for app in ('staff-mobile','patient-mobile'):

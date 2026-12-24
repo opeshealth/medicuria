@@ -1,3 +1,5 @@
+# The first API contract can be read, asks for sign-in on the patient read and uses only a placeholder address.
+# Needs PyYAML; no database or running service.
 from pathlib import Path
 import yaml
 root=Path(__file__).resolve().parents[1]

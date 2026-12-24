@@ -34,6 +34,7 @@ function parse(d:Record<string,unknown>):Report|null{
  return kind&&patientId&&reportedBy?{kind,patientId:patientId.toLowerCase(),reportedBy,encounterId:str(d.encounterId),outcome:str(d.outcome),reasonCode:str(d.reasonCode),subject:str(d.subject),note:str(d.note),happenedAt:str(d.happenedAt)}:null;
 }
 
+/** The nurse's report behind a message, shown to the doctor who received it. */
 export function NurseReportForDoctor({messageId}:{messageId:string}){
  const [lang]=useShellLanguage();const L=lang==="fr"?"fr":"en";const t=TEXT[L];
  const staff=useStaffDirectory();

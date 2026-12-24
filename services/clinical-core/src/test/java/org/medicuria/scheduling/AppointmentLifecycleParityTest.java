@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.*;import java.time.*;import java.util.*;
+/**
+ * The appointment object and the rules used for the database allow exactly the same steps. Plain program with a main
+ * method; needs no database.
+ */
 public final class AppointmentLifecycleParityTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  public static void main(String[] args){

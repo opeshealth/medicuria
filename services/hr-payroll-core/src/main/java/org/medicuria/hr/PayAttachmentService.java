@@ -47,6 +47,7 @@ public class PayAttachmentService {
   catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
 
+ /** The files on one payroll record, without their content. Needs m24:payroll_read and a right to see other people's pay. The read is audited. */
  public Map<String,Object> list(Actor a,String register,String ref){
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();check(register,ref);
   return db.scoped(a,()->{
@@ -56,6 +57,7 @@ public class PayAttachmentService {
   });
  }
 
+ /** Adds a file, or withdraws an earlier one by naming it. Refuses a wrong digest, a file above the hospital's limit and a kind it does not allow. */
  public Reply attach(Actor a,UUID cmd,String register,String ref,NewAttachment r){
   a.require(Perm.PAYROLL_PREPARE);check(register,ref);
   return db.command(a,cmd,"PAY_ATTACH|"+register+"|"+ref,r,()->{
@@ -88,6 +90,7 @@ public class PayAttachmentService {
  }
 
  public record FileContent(String fileName,String contentType,byte[] content){}
+ /** One file with its content. Same rights as the list; the read is audited. */
  public FileContent file(Actor a,String register,String ref,UUID id){
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();check(register,ref);
   return db.scoped(a,()->{

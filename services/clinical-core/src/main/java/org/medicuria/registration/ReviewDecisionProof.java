@@ -1,7 +1,10 @@
 package org.medicuria.registration;
 import java.time.Instant;
 import java.util.UUID;
-/** Immutable review evidence descriptor; proof bytes do not themselves authorize a write. */
+/**
+ * Immutable review evidence descriptor; proof bytes do not themselves authorize a write.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public record ReviewDecisionProof(UUID tenantId, UUID facilityId, UUID reviewId, UUID reviewerId,
  UUID registrarId, UUID candidateId, UUID commandId, UUID patientId, long candidateRevision, byte[] fingerprint, Instant decidedAt,
  Instant expiresAt, String outcome, String keyId, byte[] mac) {

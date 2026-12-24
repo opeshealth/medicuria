@@ -1,3 +1,8 @@
+/**
+ * Clinical reads accept only a session the server resolved itself. An expired or invalid session, or rights sent by the browser, are
+ * refused before clinical-core is contacted.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readPatient,admission} from "../apps/web/lib/clinical-cell.mjs";

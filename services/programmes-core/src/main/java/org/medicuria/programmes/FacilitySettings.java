@@ -51,6 +51,7 @@ public class FacilitySettings {
   return out;
  }
  public Map<String,Object> view(Actor a){a.require(Perm.CONNECTION_READ);return db.scoped(a,()->viewOf(a));}
+ /** Every setting with its value, version and default. */
  private Map<String,Object> viewOf(Actor a){
   Map<String,Long> versions=new HashMap<>();
   db.jdbc.query("SELECT setting_key,version FROM medicuria_programmes.facility_settings",rs->{versions.put(rs.getString(1),rs.getLong(2));});
@@ -60,6 +61,10 @@ public class FacilitySettings {
    "locked",List.of(),"version",versions.getOrDefault(s.key(),0L)));
   return m("settings",out,"canEdit",a.has(Perm.SETTINGS_MANAGE));
  }
+ /**
+  * Changes one setting with a reason, its history row and its audit row. The lock lets one change of this hospital's settings run at a time. Refuses
+  * a stale version.
+  */
  public Reply change(Actor a,UUID cmd,String key,Change c){
   a.require(Perm.SETTINGS_MANAGE);
   Spec s=spec(key);

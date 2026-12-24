@@ -1,3 +1,8 @@
+/**
+ * The history of a triage case: in order, limited per page, only for permitted staff of the facility, and an answer that does not fit is
+ * refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";

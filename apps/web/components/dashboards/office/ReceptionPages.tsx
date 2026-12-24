@@ -1,4 +1,6 @@
 "use client";
+/** The drawn reception pages behind /workforce?desk=<page>, such as queue, identify, register, appointments, tasks and handover. Each page calls the
+ * service that owns the data. No patient is created before the duplicate search has answered, except in an emergency (RegisterPage). */
 import {patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
 import {SavedNotice as NoticeBox,useSavedNotice,type Notice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
@@ -311,9 +313,12 @@ function useSaid(){
 function Said({text}:{text:Notice}){return <NoticeBox notice={text} className="toast" data={{"data-reception-said":""}}/>;}
 /** Where Resume on My work (ReceptionDesk) finds the half-done page of this browser session; forgotten once that work is saved. */
 const HALF_DONE="medicuria.reception.resume";
+/** Forgets an identification that was left half way, once it is finished or the patient has gone. */
 function forgetHalfDone(){try{sessionStorage.removeItem(HALF_DONE);}catch{/* storage refused */}}
 /** Words Confirm identity leaves for the Arrivals page it returns to (kept in memory only: no name, nothing in the address). */
 let saidNext="";
+/** Queue actions of the reception desk, such as call and remove. The same press keeps its command id, a ticket changed by somebody else is read again,
+ * and an unknown outcome is said as unknown. */
 function useQueueDesk(ctx:DeskCtx,t:T){
  const {said,setSaid}=useSaid();
  const {state,read}=useRead<{entries:Entry[]}>(RECEPTION_QUEUE_API,15000,isQueue);
@@ -488,6 +493,7 @@ function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;on
 
 /* ---------------- Arrivals ---------------- */
 type Question={questionId:string;pointId:string|null;answerKind:string;active:boolean;position:number};
+/** Gives a queue number to a person at the desk. A patient whose ticket at this point is still open keeps it instead of getting a second one. */
 function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|null,said?:string)=>void}){
  const lang=ctx.lang,points=pointsOf(ctx),patient=ctx.params.get("patient");
  const [name,setName]=useState(""),[phone,setPhone]=useState(""),[point,setPoint]=useState(points[0]?.pointId??""),[why,setWhy]=useState("");
@@ -501,6 +507,7 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
  useEffect(()=>{let live=true;void call<{questions:Question[]}>("/questions").then(r=>{if(live&&r.ok)setQuestions(r.data.questions);});return()=>{live=false;};},[]);
  const written=(all:Question[])=>all.filter(x=>x.active&&x.answerKind==="TEXT"&&(!x.pointId||x.pointId===point)).sort((a,b)=>a.position-b.position)[0];
  const asks=questions===null||!!written(questions);
+ /** Checks for an open ticket, then asks for the number. The same details keep their command id, so a lost answer never gives two numbers. */
  async function add(){
   if(!patient&&!name.trim()||!point||asks&&!why.trim()){setError(asks?t.walkNeed:t.walkNeedShort);return;}
   // Someone whose visit is still open keeps that ticket; one whose visit today has ended is given a new number.
@@ -529,6 +536,7 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
  </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
 }
 function ArrivalCharts({ctx}:{ctx:DeskCtx}){return grid(<div key="h">{ctx.charts.byHour}</div>,<div key="w">{ctx.charts.byHow}</div>);}
+/** Everybody who arrived today, with the queue actions of the desk. The emergency mark is a hospital setting, on by default. */
 function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const {emergencyMark}=useReceptionSettings();   // m01.reception.emergencyMark: shown by default, a patient-safety cue
  const list=arrivalsOf(ctx.day),lang=ctx.lang,q=useQueueDesk(ctx,t);
@@ -676,6 +684,7 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
  if(ctx.day.kind!=="ready")return <><h1 className="visually-hidden">{t.identify}</h1><DayProblem ctx={ctx} t={t}/></>;
  if(!a||(a.state!=="AWAITING_IDENTITY"&&!done))return <><Head icon={UserCheck} title={t.identify} sub={t.gone} acts={back}/><Card><Empty icon={CircleCheck} title={t.gone}/></Card></>;
  const arrival=a;
+ /** Confirms who the patient is and how the visit is paid. Paying later is accepted only for an emergency, with a reason. */
  async function send(){
   if(!linked)return;
   // The drawing's checks, in its order, before going busy, so the buttons are not left disabled after a message.
@@ -694,6 +703,7 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
   }
   setError(refusal(t,r));if(r.error==="stale_revision")await ctx.read();
  }
+ /** The patient went away before being identified: the arrival is cancelled with that reason. */
  async function left(){
   setBusy(true);setError("");
   const r=await call("/"+arrival.arrivalId+"/cancel",{expectedRevision:arrival.revision,reason:t.patientLeft});
@@ -797,6 +807,7 @@ function FamilyRecords({patientId,family,lang,onLinked}:{patientId:string;family
  </div>;
 }
 type ConsentDue={id:string;key:string;request:{route:string;body:Record<string,string|number>};missed:string[];/** What else is said once the patient is saved. */note:string};
+/** Registers a new patient. The registry is searched for the same person first; a possible match must be ruled out by the person at the desk. */
 function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,arrival=ctx.params.get("arrival");
  // The form's first language is the hospital setting m01.reception.defaultRegistrationLanguage (default French).
@@ -849,6 +860,8 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    ctx.go(deskHref("arrivals","walkin=1&patient="+id));
   }
  }
+ /** Checks the form, searches for duplicates, then registers. A failed search stops the save. Only an emergency goes on when the search limit is
+  * reached, and the message then asks for a later check. */
  async function save(){
   setError("");setOk("");
   const full=(v.gn.trim()+" "+v.fn.trim()).trim();
@@ -1048,6 +1061,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const [busy,setBusy]=useState(""),[error,setError]=useState(""),[slip,setSlip]=useState<SRow|null>(null);
  const keys=useRef<Record<string,string>>({});
  const block=useSlotBlock(w);
+ /** One scheduling command. Its key belongs to the route and the content and is kept until a definite answer, so a retry books once. */
  async function send(route:string,body:object){
   const intent=route+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
   const r=await scheduling<{status?:string}>("POST",route,{body,idempotencyKey:key});
@@ -1073,6 +1087,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   *  already marked when this fails, so the message says so and its panel offers Give a queue number. One command id per appointment and point: the
   *  server answers a repeat with the same ticket. */
  const [askPoint,setAskPoint]=useState<string|null>(null),[atPoint,setAtPoint]=useState("");
+ /** Gives today's queue number to a patient who came for an appointment. When the service cannot tell the consultation point, the desk is asked for it. */
  async function giveNumber(id:string,point?:string){
   const key="from-appointment|"+id+"|"+(point??"");
   setBusy("from-appointment");setError("");
@@ -1349,6 +1364,7 @@ function cardSheet(f:{patientId:string;name:string|null;born:(t:T)=>string;sex:s
   return {title:docTitle("card",l),file:slug("card-"+recordNumber(f.patientId)),number:recordNumber(f.patientId),head:[],rows,
    signs:["Réception · Reception"],record:{documentType:"PATIENT_CARD",subjectRef:f.patientId}};};
 }
+/** One patient at the desk: details, other registry values and family links, read from the registry. */
 function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=>void}){
  const lang=ctx.lang,w=workflowText(lang);
  const {state,read}=useRead<{items:AttributeItem[];family?:FamilyRecord[]}>("/api/registry/proxy/attributes/"+p.patientId,0,(v):v is {items:AttributeItem[];family?:FamilyRecord[]}=>!!v&&Array.isArray((v as {items?:unknown}).items));
@@ -1403,6 +1419,7 @@ function DupWho({id,lang,born}:{id:string;lang:Lang;born:string}){
  void lang;
  return <Who name={m?.name||"—"} sub={recordNumber(id)+(m?.dob?" · "+born+" "+dmy(m.dob):"")}/>;
 }
+/** Patient search (?desk=patients). Words typed in the top bar arrive here and are searched once. */
 function PatientsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,{state,search}=useSearch(),wanted=ctx.params.get("patient"),asked=searchWords(ctx.params.get("search"));
  // Words typed in the top bar search (?search=, search-words.ts) are searched once on opening; ReceptionDesk opens the page afresh for new words.
@@ -1609,6 +1626,7 @@ function MessageCompose({ctx,t,to,subject,replying,onDone,onClose}:{ctx:DeskCtx;
  const [dest,setDest]=useState(to??""),[subj,setSubj]=useState(subject??""),[body,setBody]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const key=useRef<{k:string;id:string}|null>(null),{said,failSaid}=useSaid();
+ /** Sends a message to a person or to the records office. The same message keeps its key, so a retry does not send it twice. */
  async function sendMsg(){
   // The drawing's need(): a toast naming the first empty field.
   const empty=!dest?t.to:!subj.trim()?t.subject:!body.trim()?t.message:"";
@@ -1735,6 +1753,7 @@ function WorkdayPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const plan=useRead<DayPlan>(DAY_PLAN,0,isDayPlan);
  const [busy,setBusy]=useState(""),[error,setError]=useState("");
  const keys=useRef(new Map<string,string>());
+ /** Marks one step of the desk's day plan as done. When the plan changed meanwhile it is read again. */
  async function markStep(at:string){
   const intent=(plan.state.phase==="ready"?plan.state.data.workDate:"")+"|"+at;
   let commandId=keys.current.get(intent);if(!commandId){commandId=uuidV4();keys.current.set(intent,commandId);}
@@ -1798,6 +1817,7 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
  useEffect(()=>{let live=true;setPolicies({rows:null,failed:false});
   void nursingCall("GET","policies").then(r=>{if(!live)return;const p=r.ok&&Array.isArray(r.data.policies)?(r.data.policies as TaskPolicy[]).filter(x=>x.status==="ACTIVE"&&!x.critical&&!x.requiresVerification):null;
    setPolicies(p?{rows:p,failed:false}:{rows:null,failed:true});});return()=>{live=false;};},[]);
+ /** Creates a desk task. The due day ends at 23:59 of the hospital's day, not the computer's. */
  async function submit(){
   const policy=fixed?preset:(policies.rows??[]).find(p=>p.policyId===policyId),dept=fixed?defaultTaskWard:ward;
   const empty=!what.trim()?t.whatTodo:!dept?t.department:!policy?t.taskKind:!dueOpt?t.due:!priority?t.priority:"";
@@ -1841,6 +1861,7 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
  */
 const TASK_DONE=["PERFORMED","REVIEWED"],TASK_DOING=["ACCEPTED","IN_PROGRESS"],TASK_CLOSED=["NOT_DONE","CANCELLED","ENTERED_IN_ERROR"];
 type DeskTask=Record<string,unknown>;
+/** The tasks of the desk and their steps, read from the task lists of the nursing service. */
 function useDeskTasks(ctx:DeskCtx,t:T,tick:number,say:(m:string)=>void){
  const lang=ctx.lang,own=ctx.can?.("M10")??false;
  const [state,setState]=useState<{rows:DeskTask[];failed:boolean}>({rows:[],failed:false});
@@ -1919,6 +1940,7 @@ function ConsentFollowups({follow,lang,t,onClosed,timeZone}:{follow:FollowState;
  const locale=useDisplayLocale(lang);
  const [why,setWhy]=useState<Record<string,string>>({}),[busy,setBusy]=useState(""),[note,setNote]=useState(""),[error,setError]=useState("");
  const keys=useRef<Record<string,string>>({});
+ /** Closes a consent follow-up with a reason, sent with the version read. */
  async function close(f:Followup){
   const r0=why[f.id];if(!r0)return;
   setBusy(f.id);setError("");setNote("");
@@ -1942,6 +1964,7 @@ function ConsentFollowups({follow,lang,t,onClosed,timeZone}:{follow:FollowState;
   {note&&<Note icon={Check} tone="ok" role="status">{note}</Note>}{error&&<Note icon={TriangleAlert} tone="urg" role="alert">{error}</Note>}
   <List rows={follow.items} cols={cols} rowKey={f=>f.id} lang={lang} empty={t.nothing} data="consent-followups" search={f=>f.subjectRef}/></Card>;
 }
+/** What waits for the desk today. The count of provisional identities is the server's total, not the length of the list read. */
 function TasksPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const list=arrivalsOf(ctx.day);
  const prov=ctx.loaded?.provisional;
@@ -1993,6 +2016,7 @@ function TasksPage({ctx,t}:{ctx:DeskCtx;t:T}){
  * a refusal is shown in its words.
  */
 type HoNote={noteId:string;toRole:string;senderId:string;body:string;status:string;createdAt:string|null};
+/** Handover notes of reception: read them, acknowledge them, leave one for the next shift. */
 function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const staff=useStaffDirectory();
  const [read,setRead]=useState<{rows:HoNote[];mine:Set<string>}|null>(null),[failed,setFailed]=useState<""|"failed"|"denied"|"signedout">("");
@@ -2016,6 +2040,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const stateOf=(n:HoNote)=>n.status==="ACKNOWLEDGED"?"read":read?.mine.has(n.noteId)?"toHand":"toRead";
  const wordOf=(n:HoNote,tt:T)=>tt[stateOf(n)];
  const nameOf=(id:string)=>staff.find(id)?.displayName||"—";
+ /** Acknowledges a handover note; the command id is kept until the service confirms. */
  async function haveRead(n:HoNote){
   const key=ackKeys.current.get(n.noteId)??uuidV4();ackKeys.current.set(n.noteId,key);
   setBusy(n.noteId);setError("");
@@ -2024,6 +2049,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(!r.ok){setError(t.refused+nursingRefusal(r.error,ctx.lang,serverMessage));return;}
   ackKeys.current.delete(n.noteId);await load();
  }
+ /** Leaves a handover note for reception; the same text keeps its command id until it is saved. */
  async function addNote(){
   const bodyText=noteText.trim();
   if(!bodyText){failSaid(t.fillIn+t.note);return;}
@@ -2072,6 +2098,7 @@ type IncKindKey="kindWrongRecord"|"kindFall"|"kindAggression"|"kindEquipment"|"k
 type IncSevKey="sevLow"|"sevMedium"|"sevHigh";
 const INC_KINDS:[IncKindKey,string][]=[["kindWrongRecord","WRONG_PATIENT_OR_RECORD"],["kindFall","PATIENT_FALL"],["kindAggression","VIOLENCE_OR_ABUSE"],["kindEquipment","EQUIPMENT_FAILURE"],["kindPrivacy","PRIVACY_BREACH"],["kindOther","OTHER"]];
 const INC_SEVS:[IncSevKey,string][]=[["sevLow","MINOR"],["sevMedium","MODERATE"],["sevHigh","SEVERE"]];
+/** Incidents reported at reception, with the form for a new one. */
 function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang,staff=useStaffDirectory();
  const [read,setRead]=useState<{rows:IncidentRow[]|null;failed:boolean;status?:number}>({rows:null,failed:false});

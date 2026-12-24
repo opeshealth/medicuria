@@ -1,4 +1,6 @@
 "use client";
+/** Shared parts and reads of the reception pages (4-reception.html): today's arrivals, the hospital's reception settings, list, card, form and print
+ * preview. A change to a record is made by the page that uses it. */
 import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
 import {Fragment,useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Info,Meh,PieChart,Search,X} from "lucide-react";

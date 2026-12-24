@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.medicuria.analytics.domain.Domain.Actor;
 import org.medicuria.analytics.domain.Domain.Perm;
 
+/** The token decoder refuses a token from an unknown signer, a wrong issuer or a wrong audience. Needs no database. */
 class SignedTokenTest {
  static final String ISSUER="https://issuer.example";
  static final String AUDIENCE="medicuria-analytics";

@@ -43,6 +43,7 @@ function useMoney(currency:unknown){
  },[digits,currency,lang]);
 }
 
+/** One invoice: lines, amounts, payments and history. Read only. */
 export function InvoiceDetail({invoiceId}:{invoiceId:string}){
  const {lang,t:d}=useDetailText();
  const x=TEXT[lang];
@@ -107,6 +108,7 @@ export function InvoiceDetail({invoiceId}:{invoiceId:string}){
  </RecordPage>;
 }
 
+/** One payment with its invoice and receipt. The receipt is read only when the payment has a receipt number. */
 export function PaymentDetail({paymentId}:{paymentId:string}){
  const {lang,t:d}=useDetailText();
  const x=TEXT[lang];

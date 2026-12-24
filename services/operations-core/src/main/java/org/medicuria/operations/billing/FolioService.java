@@ -199,6 +199,7 @@ public class FolioService {
  private void priceNow(OperationWorkflow.Actor a){
   try{capture.price(a.cell(),a.facility(),200);}catch(RuntimeException ignored){/* the capture worker retries; nothing is lost */}
  }
+ /** The account row, refused when it does not exist or is closed. Read without a lock. */
  private Map<String,Object> openAccount(OperationWorkflow.Actor a,UUID accountId){
   List<Map<String,Object>> r=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND account_id=?",a.cell(),a.facility(),accountId);
   if(r.isEmpty())throw BillingException.notFound("not_found");
@@ -387,6 +388,10 @@ public class FolioService {
   * discount decision stays on the folio. Issuing the invoice is still a second person's step (m19:issue); this never issues it.
   */
  public Map<String,Object> interimBill(Cmd c,UUID accountId){return interimBill(c,accountId,Map.of());}
+ /**
+  * The same bill, with an optional payer and due date. Refused while the account already has a draft. The person also needs the right to post
+  * charges, because each charge is posted by the ordinary command.
+  */
  public Map<String,Object> interimBill(Cmd c,UUID accountId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:invoice");
   Body b=Body.of(raw,"billToPayerRef","dueDate");

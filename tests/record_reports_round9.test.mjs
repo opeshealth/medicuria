@@ -1,3 +1,8 @@
+/**
+ * Deaths, complaints, copies of the record and draft notes: one signed death per patient, a draft that saves itself, and reports that
+ * count the same list.
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -1,3 +1,8 @@
+/**
+ * Medical devices and gateways: what a browser may read or do, what only a gateway may send, and that each write carries a command
+ * number.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

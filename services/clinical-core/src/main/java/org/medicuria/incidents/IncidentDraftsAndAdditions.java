@@ -112,6 +112,10 @@ public final class IncidentDraftsAndAdditions {
    Map<String,Object> m=new LinkedHashMap<>();m.put("additions",out);return m;
   });
  }
+ /**
+  * Adds a note to a report the caller may read and that is not closed. Needs incident:report. It takes the same lock as the follow-up, so a report
+  * cannot close in between.
+  */
  public IncidentJdbc.Result add(TrustedAccessContext a,UUID command,UUID incident,String raw){
   NursingDb.need(a,"incident:report");
   if(command==null||incident==null)throw new Refused("invalid_request");

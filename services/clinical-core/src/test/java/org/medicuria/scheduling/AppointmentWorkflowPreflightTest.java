@@ -1,6 +1,10 @@
 package org.medicuria.scheduling;
 import org.medicuria.security.TrustedAccessContext;
 import java.time.*;import java.util.*;
+/**
+ * Confirming an appointment: scope and revision are checked, and the check itself reserves nothing. Plain program with
+ * a main method; needs no database.
+ */
 public class AppointmentWorkflowPreflightTest {
  static int n=0;static void ok(boolean b){if(!b)throw new AssertionError();n++;}
  public static void main(String[] args){

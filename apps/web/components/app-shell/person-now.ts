@@ -1,4 +1,6 @@
 "use client";
+/** Tells work in progress whether the same person is still signed in, before it is sent or resumed. Used by the visit note, the vital signs and other
+ * long forms. What one person typed must never be saved under another person's name. */
 import {csrfHeader} from "../../lib/clinical-bff";
 import {askSession} from "./SessionKeeper";
 import {oneAtATime} from "./session-keeper.mjs";

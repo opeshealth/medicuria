@@ -35,6 +35,7 @@ def strip_comments(text: str) -> str:
     return re.sub(r'(?m)//[^\n]*', ' ', text)
 
 
+# Finds Java programs that do not start with Spring Boot and web files that talk to the database directly. Comments are ignored.
 def collect(root: Path) -> set[str]:
     found: set[str] = set()
     for jf in sorted(root.glob("services/*/src/main/java/**/*.java")):

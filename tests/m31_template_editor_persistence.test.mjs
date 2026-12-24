@@ -1,3 +1,7 @@
+/**
+ * The template editor ignores late answers for another template and says "saved" only for the exact version it read back.
+ * Needs no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';

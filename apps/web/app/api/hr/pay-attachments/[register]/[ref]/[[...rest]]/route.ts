@@ -23,6 +23,7 @@ function apiOrigin():string{
  if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||url.pathname!=="/")throw new Error("hr_not_configured");
  return url.origin;
 }
+/** Checks the address and exchanges the session for a token of the staff service. Null: unknown address; "nc": not configured. */
 async function scope(request:NextRequest,ctx:Ctx){
  const p=await ctx.params;
  if(!REGISTERS.has(p.register)||!REF.test(p.ref)||p.ref.includes(".."))return null;
@@ -32,6 +33,10 @@ async function scope(request:NextRequest,ctx:Ctx){
  if(!exchange.token||exchange.token.length>16000||exchange.token.length<80)return {fail:send("identity_denied",401)};
  return {p,origin,token:exchange.token};
 }
+/**
+ * Adds one file to a pay record. The payroll service checks the person's right; the idempotency key keeps a repeated upload from storing the file
+ * twice.
+ */
 export async function POST(request:NextRequest,ctx:Ctx){
  const s=await scope(request,ctx);
  if(s===null)return send("route_denied",404);if(s==="nc")return send("hr_not_configured",503);if("fail" in s)return s.fail;
@@ -52,6 +57,7 @@ export async function POST(request:NextRequest,ctx:Ctx){
   return NextResponse.json(data,{status:up.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return send("hr_unavailable",503);}
 }
+/** Downloads one file of a pay record. It is always sent as an attachment of unknown type, so the browser never opens it as a page of this site. */
 export async function GET(request:NextRequest,ctx:Ctx){
  const s=await scope(request,ctx);
  if(s===null)return send("route_denied",404);if(s==="nc")return send("hr_not_configured",503);if("fail" in s)return s.fail;

@@ -31,6 +31,7 @@ public final class Relay {
  private final List<Evidence.Scope> scopes;private final Http.AuditClient audit;private final Evidence.Signer signer;
  private final Policy policy;private final Clock clock;private final UUID worker=UUID.randomUUID();
 
+ /** Refuses to start without sources or hospitals, or with a hospital listed twice. */
  public Relay(Connections relayDb,Map<String,Connections> sourceDbs,List<Registry.Source> sources,List<Evidence.Scope> scopes,
    Http.AuditClient audit,Evidence.Signer signer,Policy policy,Clock clock){
   if(sources.isEmpty())throw new IllegalStateException("relay_sources_not_configured");
@@ -41,6 +42,7 @@ public final class Relay {
  }
 
  private interface Work<T>{T run(Connection c)throws SQLException;}
+ /** Runs work in one transaction limited to one installation and facility by row-level security. */
  private <T> T scoped(Connections db,List<String> settings,UUID first,Evidence.Scope scope,Work<T> w)throws SQLException{
   try(Connection c=db.open()){
    c.setAutoCommit(false);
@@ -62,6 +64,7 @@ public final class Relay {
   return doubled.compareTo(idleMax)>0?idleMax:doubled;
  }
 
+ /** One pass: reads new events from every source, then delivers what waits. A source that fails is reported and does not stop the others. */
  public Summary runOnce(){
   int captured=0,delivered=0,retrying=0,awaiting=0,blocked=0;
   for(Evidence.Scope scope:scopes){
@@ -82,6 +85,7 @@ public final class Relay {
   }
   return new Summary(captured,delivered,retrying,awaiting,blocked);
  }
+ /** Notes that a source could not be read, so the health check shows it. */
  private void recordFailedPoll(Registry.Source source,Evidence.Scope scope)throws SQLException{
   relayTx(scope,c->{
    try(PreparedStatement p=c.prepareStatement("""
@@ -144,6 +148,7 @@ public final class Relay {
   });
   return total;
  }
+ /** Reads the next events of a source after a given position, oldest first. Table and column names come from the source list, not from a user. */
  private List<Evidence.SourceRow> read(Connection c,Registry.Source s,Evidence.Scope scope,Instant after,UUID afterId)throws SQLException{
   String action=s.action()==null?"NULL":"t."+s.action()+"::text";
   String subject=s.subject()==null?"NULL::uuid":"t."+s.subject();
@@ -224,6 +229,7 @@ public final class Relay {
    }
   });
  }
+ /** Gives a stream back, only while this worker still holds it. */
  private void release(Evidence.Scope scope,UUID stream,long fence)throws SQLException{
   relayTx(scope,c->{
    try(PreparedStatement p=c.prepareStatement("UPDATE medicuria_audit_relay.streams SET lease_owner=NULL,lease_until=NULL WHERE cell_id=? AND facility_id=? AND stream_id=? AND lease_owner=? AND fence=?")){
@@ -232,6 +238,7 @@ public final class Relay {
   });
  }
  private record Head(Evidence.Envelope envelope,String keyId,String signature,int attempts){}
+ /** The oldest event of a stream that is not delivered. Null when there is none or its next attempt is not due yet. */
  private Head head(Evidence.Scope scope,UUID stream)throws SQLException{
   Instant now=clock.instant();
   return relayTx(scope,c->{
@@ -248,6 +255,7 @@ public final class Relay {
    }
   });
  }
+ /** Delivers one stream strictly in order while this worker holds it. The first event that fails stops the stream: the chain must not have a gap. */
  private int[] deliver(Evidence.Scope scope,UUID stream)throws SQLException{
   int[] out=new int[4];
   Long fence=lease(scope,stream,null);
@@ -303,6 +311,7 @@ public final class Relay {
    if(code!=null)report(null,scope,code);
   }catch(SQLException e){report(null,scope,"RELAY_STATE_UNAVAILABLE");}
  }
+ /** One line of the report on a source. */
  private static Map<String,Object> state(Registry.Source s,Timestamp event,long waiting,boolean blocked,String error,Timestamp polled){
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("sourceId",s.sourceId());m.put("source",s.key());m.put("lastEventAt",event==null?null:event.toInstant().toString());m.put("waiting",waiting);
@@ -354,6 +363,7 @@ public final class Relay {
   });
  }
 
+ /** The state of every stream. A source that was never read is listed as blocked, so it cannot be overlooked. */
  public List<StreamStatus> status()throws SQLException{
   List<StreamStatus> out=new ArrayList<>();
   for(Evidence.Scope scope:scopes)out.addAll(relayTx(scope,c->{
@@ -385,6 +395,7 @@ public final class Relay {
  public static boolean healthy(List<StreamStatus> streams,Instant now,Duration maxAge){
   return healthy(streams,now,maxAge,maxAge);
  }
+ /** Healthy means nothing is blocked, every source was read recently with success, and nothing waits longer than allowed. */
  public static boolean healthy(List<StreamStatus> streams,Instant now,Duration maxAge,Duration maxPollAge){
   if(maxAge.isNegative()||maxPollAge.isNegative()||maxPollAge.isZero())return false;
   return streams.stream().anyMatch(StreamStatus::pollRequired)&&streams.stream().allMatch(s->s.blocked()==0&&(!s.pollRequired()||s.lastSuccessfulPollAt()!=null&&

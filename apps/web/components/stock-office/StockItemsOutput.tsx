@@ -13,6 +13,7 @@ const T={
  fr:{title:"Articles du magasin",ask:"Imprimer ou exporter la liste des articles",which:"Quels articles",all:"Tous les articles",found:"Seulement les articles trouvés sur cette page",stock:"En stock",reorder:"Au seuil de commande ou en dessous",plain:"Stock",value:"Stock et valeur",
   noValue:"La valeur du stock n’est pas proposée : le magasin n’a donné aucun coût pour ces articles.",noun:"articles",file:"articles-magasin",wait:"La liste est en cours de lecture ou n’a pas pu être lue.",more:"La liste est plus longue que ce qui a pu être lu : tous les articles n’y sont pas."},
 };
+/** Print or export of the item list, all or only what was found. */
 export function StockItemsOutput({lang,all,shown,filter,ready,more}:{lang:"en"|"fr";all:Row[];shown:Row[];/** The search and filters in words; empty when nothing is filtered. */filter:string;ready:boolean;/** Rows exist beyond those read. */more:boolean}){
  const t=T[lang],of=(k:string)=>k==="found"?shown:all.filter(r=>inItemPick(r,k as Exclude<ItemPick,"found">));
  const valued=all.some(r=>Number(r.stockValueMinor??0)>0);

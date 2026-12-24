@@ -27,6 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration(proxyBeanMethods=false)
 @ConditionalOnExpression("'${medicuria.insurance.programmes.base-url:}'!=''")
 public class ClaimProgrammesRelayConfig{
+ /** Reads the "cell:facility" pairs this relay serves. A malformed or repeated pair stops the start-up, so a facility is never left out silently. */
  static List<ClaimProgrammesRelay.Scope> scopes(String raw){
   List<ClaimProgrammesRelay.Scope> out=new ArrayList<>();
   for(String part:raw.split(",",-1)){
@@ -43,6 +44,10 @@ public class ClaimProgrammesRelayConfig{
  }
  static String required(String v){if(v==null||v.isBlank())throw new IllegalStateException("m20_programmes_relay_incomplete");return v.strip();}
 
+ /**
+  * Builds the relay from the deployment settings. Any missing or inconsistent value stops the start-up instead of running half configured. Redirects are
+  * never followed, so the service token stays with the configured host.
+  */
  @Bean ClaimProgrammesRelay claimProgrammesRelay(InsuranceStore store,JdbcTemplate jdbc,JsonMapper json,Clock clock,
    @Value("${medicuria.insurance.programmes.base-url}")String baseUrl,@Value("${medicuria.insurance.programmes.token-endpoint:}")String tokenEndpoint,
    @Value("${medicuria.insurance.programmes.client-id:}")String clientId,@Value("${medicuria.insurance.programmes.client-secret-file:}")String secretFile,

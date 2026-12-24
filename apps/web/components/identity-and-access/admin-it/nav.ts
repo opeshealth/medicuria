@@ -1,3 +1,5 @@
+/** Addresses of the drawn administration and IT pages (15-administration-it.html). Build every link between these pages here, so that a reload and the
+ * back button keep working. */
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {ADMIN_IT_SCREEN_IDS,pageFor} from "../../../lib/identity-and-access/admin-it/model";
 

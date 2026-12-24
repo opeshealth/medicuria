@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.util.*;
+/**
+ * The event headers are complete, cannot be changed and need valid ids and revision. Plain program with a main method;
+ * needs no database.
+ */
 public class AppointmentOutboxHeadersTest {
  public static void main(String[] args){
   UUID a=UUID.randomUUID(),b=UUID.randomUUID(),c=UUID.randomUUID();var m=AppointmentOutboxHeaders.create(a,b,c,1);int n=0;

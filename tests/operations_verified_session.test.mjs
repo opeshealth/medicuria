@@ -1,3 +1,7 @@
+/**
+ * The check of an operations session: signature, issuer, audience, right and time. An outage refuses and never trusts an unchecked token.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

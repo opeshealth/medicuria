@@ -38,6 +38,10 @@ function assertIdentity(id){
 const iso=v=>v instanceof Date?v.toISOString():v;
 const dates=(x,keys)=>{const o={...x};for(const k of keys)if(k in o)o[k]=iso(o[k]);return o;};
 
+/**
+ * Staff accounts, privileges, sessions and emergency access in the identity database. Each call is one transaction under a restricted
+ * role, limited to the person's facility; the database functions decide who may do it.
+ */
 export function createScreensService({pool}){
  if(!pool||typeof pool.connect!=="function")throw new GrantAdminError("m33_not_configured",503);
  async function tx(identity,role,fn){

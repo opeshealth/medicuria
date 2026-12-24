@@ -38,6 +38,7 @@ public final class NursingJson {
  }
  private static void ws(P p){while(p.i<p.s.length()){char c=p.s.charAt(p.i);if(c==' '||c=='\n'||c=='\r'||c=='\t')p.i++;else break;}}
  private static char peek(P p){if(p.i>=p.s.length())throw new IllegalArgumentException("eof");return p.s.charAt(p.i);}
+ /** One JSON value. Depth and number of values are limited, so a hostile body cannot use up memory. */
  private static Object value(P p,int depth){
   if(depth>MAX_DEPTH||++p.nodes>p.maxNodes)throw new IllegalArgumentException("limits");
   char c=peek(p);
@@ -72,6 +73,7 @@ public final class NursingJson {
   if(!n.matches("-?(0|[1-9][0-9]{0,15})"))throw new IllegalArgumentException("number");
   return Long.parseLong(n);
  }
+ /** One JSON string. Unknown escapes and control characters are refused. */
  private static String str(P p){
   if(peek(p)!='"')throw new IllegalArgumentException("string");p.i++;StringBuilder b=new StringBuilder();
   while(true){
@@ -90,6 +92,7 @@ public final class NursingJson {
    if(b.length()>MAX_STRING)throw new IllegalArgumentException("long");
   }
  }
+ /** A JSON string literal, or null. */
  public static String quote(String s){
   if(s==null)return "null";StringBuilder b=new StringBuilder("\"");
   for(int k=0;k<s.length();k++){char c=s.charAt(k);switch(c){case '"'->b.append("\\\"");case '\\'->b.append("\\\\");case '\n'->b.append("\\n");case '\r'->b.append("\\r");case '\t'->b.append("\\t");
@@ -116,6 +119,7 @@ public final class NursingJson {
   if(o instanceof Number||o instanceof Boolean)return o.toString();
   return quote(o.toString());
  }
+ /** SHA-256 as lower-case hex. */
  public static String sha256(String s){
   try{
    var d=java.security.MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));

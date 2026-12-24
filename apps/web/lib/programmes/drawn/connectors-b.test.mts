@@ -1,3 +1,7 @@
+/**
+ * Health programme pages, part B: each reads through an allowed address, and the Health ID shown is only one that was issued.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {CONNECTORS,whyNoRead} from "./connectors.ts";

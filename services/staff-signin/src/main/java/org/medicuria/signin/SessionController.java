@@ -38,16 +38,19 @@ class SessionController {
 
   /**
    * For the issuer only: a job account was opened with one click, without the sign-in pages. It is written to the sign-in audit like any other
-   * sign-in, so the activity log shows it. Repeating it changes nothing.
+   * sign-in, so the activity log shows it. Repeating it changes nothing. With opened_account, opened_by and opening_id in place of
+   * user_ref a reviewer opened it from their own sign-in: the record then stands under the reviewer, and the answer says so with opened_by, for the
+   * issuer opens no job without that word. The account has a name of its own so that an older service refuses the form and writes no wrong record.
    */
   @PostMapping("/internal/session-start")
   ResponseEntity<String> start(HttpServletRequest q) {
     if (!server.issuerCaller(q.getHeader("Authorization"))) return answer(401, "{\"error\":\"unauthorized\"}");
-    String ref = q.getParameter("user_ref"), session = q.getParameter("session_id");
-    if (!valid(ref, session)) return answer(400, "{\"error\":\"invalid_request\"}");
+    String by = q.getParameter("opened_by"), opening = q.getParameter("opening_id"), account = q.getParameter("opened_account");
+    String ref = by == null ? q.getParameter("user_ref") : account, session = q.getParameter("session_id");
+    if (!valid(ref, session) || by == null && (opening != null || account != null) || by != null && (!valid(by, opening) || q.getParameter("user_ref") != null)) return answer(400, "{\"error\":\"invalid_request\"}");
     try {
-      server.store().oneClickSignIn(server.cell(), UUID.fromString(ref), session, Instant.now());
-      return answer(200, "{\"recorded\":true}");
+      server.store().oneClickSignIn(server.cell(), UUID.fromString(ref), session, by == null ? null : UUID.fromString(by), opening, Instant.now());
+      return answer(200, by == null ? "{\"recorded\":true}" : "{\"recorded\":true,\"opened_by\":true}");
     } catch (Exception e) { return unavailable("one-click sign-in record", e); }
   }
 

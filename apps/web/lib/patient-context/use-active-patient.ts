@@ -1,3 +1,7 @@
+/**
+ * React hook that holds the patient and visit a screen works on, taken over from the page the person came from.
+ * Wait for `seeded` before drawing the patient bar: otherwise the wrong or an empty patient shows for a moment.
+ */
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {takeActivePatient,type ActivePatient,type ActivePatientSeed} from "./active-patient.ts";

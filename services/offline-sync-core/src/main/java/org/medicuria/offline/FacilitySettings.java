@@ -30,6 +30,7 @@ public class FacilitySettings {
  }
  static long number(Map<String,Object> current,String key){return ((Number)current.get(key)).longValue();}
  public Map<String,Object> view(Actor a){a.require(Perm.SYNC_READ);return db.scoped(a,()->viewOf(a));}
+ /** Every setting with its value, default and version. */
  private Map<String,Object> viewOf(Actor a){
   Map<String,Map<String,Object>> rows=new HashMap<>();
   for(var r:db.rows("SELECT setting_key,value::text AS value,version FROM medicuria_offline.facility_settings"))rows.put((String)r.get("settingKey"),r);
@@ -40,6 +41,7 @@ public class FacilitySettings {
   }
   return m("settings",out,"canEdit",a.has(Perm.CONTRACT_MANAGE));
  }
+ /** Saves one setting, with a reason and its history. Needs the contract right. A screen that shows an older version is refused. */
  public Reply change(Actor a,UUID cmd,String key,Change c){
   a.require(Perm.CONTRACT_MANAGE);
   SettingSpec s=spec(key);

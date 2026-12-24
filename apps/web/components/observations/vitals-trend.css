@@ -1,3 +1,4 @@
+/* The line chart of verified vital signs. It has no colour for "normal" or "abnormal", because the chart gives no interpretation. */
 .syn-vt{border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--space-4);margin:var(--space-4) 0;background:var(--surface)}
 .syn-vt h3{font-size:var(--type-body);line-height:1.5;margin:0 0 var(--space-2);color:var(--navy)}
 .syn-vt-note{font-size:var(--type-label);color:var(--muted);margin:var(--space-2) 0}

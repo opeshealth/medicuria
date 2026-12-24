@@ -127,6 +127,7 @@ public final class LabHttpHandler implements HttpHandler {
   return created(res(new LabExpectedResultService(x.k()).change(x.a(), command(b), x.id(1), change, x.now())));
  }
 
+ /** The table of routes: address, required and optional fields, service call. Being in this table gives no right: each service checks the caller itself. */
  private void define() {
   // ---- governed configuration (ships empty)
   get("/config/([A-Z_]{4,30})", x -> new Out(200, Map.of("versions", new LabConfigService(x.k()).list(x.a(), x.m().group(1)))));
@@ -400,6 +401,7 @@ public final class LabHttpHandler implements HttpHandler {
   return json(o.toString());
  }
 
+ /** The HTTP status of each refusal; an unknown code is 503. */
  static int statusFor(String code) {
   switch (code) {
    case "module_not_authorized": return 503;
@@ -417,6 +419,7 @@ public final class LabHttpHandler implements HttpHandler {
  }
  private static void send(HttpExchange x, int status, String body, UUID id) throws IOException { ClinicalResponse.send(x, status, body, id); }
 
+ /** An unknown address or method is refused before the module gate, and the gate stands before the sign-in and the body. */
  @Override public void handle(HttpExchange x) throws IOException {
   UUID rid = UUID.randomUUID();
   try {

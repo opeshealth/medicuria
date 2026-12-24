@@ -1,3 +1,7 @@
+/**
+ * Triage work from list to case: another patient, shift or person clears what was read, and a write is followed by a fresh read.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {TriageStaffWorkflow,TriageTransportError}=require('../dist');

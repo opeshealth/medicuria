@@ -11,6 +11,7 @@ import org.medicuria.operations.domain.WorkflowViolation;
  */
 final class TransportExceptionGuard {
  private TransportExceptionGuard(){}
+ /** Refuses RESUME, and CANCEL after dispatch, without an exception resolved by another person for this version of the trip. */
  static void require(JdbcTemplate jdbc,OperationWorkflow.Item before,OperationWorkflow.Item after,String action){
   String kind,code;
   if("RESUME".equals(action)){kind="ESCALATION";code="escalation_resolution_required";}

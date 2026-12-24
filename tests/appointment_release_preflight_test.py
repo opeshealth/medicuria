@@ -1,3 +1,5 @@
+# The release check of the appointment migrations: a missing lock, a changed migration or one nobody reviewed stops it.
+# Needs no database, browser or running service.
 import sys,unittest,tempfile,shutil,json,subprocess
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))

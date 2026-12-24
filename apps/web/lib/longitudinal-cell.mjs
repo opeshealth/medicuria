@@ -83,6 +83,7 @@ const validLineage=(b,requested)=>keys(b,["lineage"])&&Array.isArray(b.lineage)&
  b.lineage.every(x=>x.replaces===null||b.lineage.some(p=>p.id===x.replaces))&&
  b.lineage.every(x=>!x.replaces||x.replaces!==x.id);
 
+/** Checks the question for one kind of patient record read. Null refuses it; only paged kinds take a page and a limit. */
 export function parseLongitudinalParams(resource,query){
  if(!fixedResources.has(resource)||!query||typeof query!=="object"||Array.isArray(query))return null;
  const allowed={

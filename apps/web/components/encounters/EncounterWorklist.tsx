@@ -87,6 +87,8 @@ export function EncounterWorklist(){
  const awaitRows=(k:Awaiting)=>{const v=awaiting[k];return Array.isArray(v)?v:[];};
  const patientName=usePatientNames([...items,...awaitRows("AWAIT_ADMISSION"),...awaitRows("AWAIT_TRANSFER")].map(x=>x.patientId));
  const valid=uuid.test(patient);
+ /** Opens a visit for the chosen patient. The new visit's id is kept until a definite answer, so a retry after a lost reply never opens a second visit.
+  * The receipt must name the same patient and visit. */
  const submit=async()=>{
   if(!valid||pending.current)return;
   const chosenPatient=patient.toLowerCase();

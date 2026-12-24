@@ -150,6 +150,7 @@ function ReturnedDrawer({item:r,lang,name,what,onClose,onDone}:{item:Returned;la
   if(out.ok){onDone();onClose();return;}
   setMsg(out.status===0||out.status>=500?t.noReply:t.refused+serverMessage(out.error,lang));
  };
+ /** Sends one imaging step with the command id that `send` keeps for these words and this request, so a retry is the same command. */
  const post=(route:string,body:Record<string,unknown>)=>send(route+JSON.stringify(body),async commandId=>{
   const x=await imaging<unknown>("POST",route,{commandId,...body});
   return x.ok?{ok:true,status:x.status,error:""}:{ok:false,status:x.status,error:x.error};

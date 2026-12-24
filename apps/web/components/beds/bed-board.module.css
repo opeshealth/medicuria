@@ -51,6 +51,7 @@
 .bedSelectBtn[aria-pressed="true"]{background:var(--selected-bg);border-color:var(--navy);color:var(--selected-fg)}
 .bedStateLabel{font-size:var(--type-helper);font-weight:700;color:var(--navy)}
 .bedStateLabel[data-kind="free"]{color:var(--success-fg)}
+.bedStateLabel[data-kind="reserved"]{color:var(--warning-fg)}
 .bedStateLabel[data-kind="out"]{color:var(--muted)}
 .bedOccupant{font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title);color:var(--text);overflow-wrap:anywhere}
 /* The occupant's name selects that bed and patient: a bedside tap target, not text. */

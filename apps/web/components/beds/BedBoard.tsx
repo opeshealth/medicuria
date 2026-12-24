@@ -5,7 +5,7 @@ import {BedMark} from "../ui/BedMark";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {uuidV4} from "../../lib/uuid";
-import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Check,Clock,FileText,LogOut,Pill,Plus,Printer,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
+import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Bookmark,Check,Clock,FileText,LogOut,Pill,Plus,Printer,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -18,6 +18,7 @@ import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {CareChartLink} from "../care-chart/CareChartLink";
 import {WardRecordLink} from "./WardRecordLink";
 import {readSavedWard,saveWard} from "../../lib/beds/ward-memory";
+import {heldForAnother,oneAtATime,placeInBed,type ReserveAnswer} from "../../lib/beds/place-in-bed.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
@@ -26,7 +27,7 @@ import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
-import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
+import {adtCommand,commandLedger,postEncounterCommand,readEncounterSummary,refusedWords} from "../dashboards/doctor/drawn/encounter-commands";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {projectionNotice,readNotice,type BedProjection} from "../../lib/beds/projection-status";
 import {equipmentInfo,resolveWardInfo} from "../../lib/beds/ward-directory";
@@ -80,6 +81,8 @@ type Bed={
  patientId:string|null;
  assignedAt:string|null;
  equipment?:string[];
+ /** The visit a free bed is held for (V1176), or null. */
+ reservation?:{encounterId:string;patientId:string}|null;
  meta?:Partial<BedMeta>|null;
  /** Revision of the bed's markers on the server (0 = none yet); sent back so a concurrent change is refused, not overwritten. */
  metaRevision?:number;
@@ -113,7 +116,11 @@ const dict={
   occupied:"Occupied",inService:"In service",outOfService:"Out of service",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
   unavailable:"Bed information could not be loaded.",denied:"Action refused: ",success:"Saved.",invalid:"Check the entered values.",
   warning:"A bed holds one patient and a stay holds one bed. A transfer moves the patient completely or not at all.",
-  assignBed:"Assign bed",releaseBed:"Release bed",assign:"Place the patient in this bed",reserve:"Reserve this bed for the admission",reserveHint:"Reserving proposes this bed for the approved admission; the patient is placed in a second step.",reserved:"The bed is reserved for this admission.",needApproval:"The admission must be approved before a bed can be reserved.",alreadyReserved:"A bed is already reserved for this admission.",reserveFailed:"The reservation could not be checked. Try again.",release:"Release the bed",reason:"Release reason",
+  assignBed:"Assign bed",releaseBed:"Release bed",assign:"Place the patient in this bed",reserve:"Reserve this bed for the admission",reserveHint:"Reserving proposes this bed for the approved admission; the patient is placed in a second step.",reserved:"The bed is reserved for this admission.",needApproval:"The admission must be approved before a bed can be reserved.",alreadyReserved:"A bed is already reserved for this admission.",
+  reservedState:"Reserved",releaseHeld:"Release the reservation",heldReleased:"The reservation is released. The bed is free.",heldFor:"Held for an admission",releaseOther:"Release the other reservation",releaseOtherHint:"Release that reservation first, then place the patient in this bed.",otherReleased:"The other reservation is released. You can now reserve this bed or place the patient in it.",
+  heldOther:"This bed is reserved for another patient. Choose another free bed, or ask a doctor or the ward manager to release the reservation.",
+  whoReserves:"Your role cannot reserve a bed or release a reservation. Ask a doctor or the ward manager, then place the patient.",
+  placeReleased:"The reservation made for this patient was released again.",placeKept:"The bed is still reserved for this patient. A doctor or the ward manager can release it.",placeUnsure:"The bed stays reserved for this patient. Check the bed on the board, then press again.",reserveFailed:"The reservation could not be checked. Try again.",release:"Release the bed",reason:"Release reason",
   takeOut:"Take out of service",putIn:"Return to service",transfer:"Transfer the patient to this bed",transferReason:"Transfer reason",
   pick:"Select a bed first.",noWards:"No wards in your facility.",noBeds:"No beds in this ward.",notCertified:"Bed information is shown as recorded at your hospital.",
   lookup:"Show current bed",found:"Current bed",none:"This stay has no bed at present.",
@@ -128,7 +135,11 @@ const dict={
   occupied:"Occupé",inService:"En service",outOfService:"Hors service",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Les informations sur les lits n'ont pas pu être chargées.",denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
   warning:"Un lit accueille un seul patient et un séjour occupe un seul lit. Un transfert déplace le patient entièrement ou pas du tout.",
-  assignBed:"Attribuer un lit",releaseBed:"Libérer un lit",assign:"Placer le patient dans ce lit",reserve:"Réserver ce lit pour l’admission",reserveHint:"La réservation propose ce lit pour l’admission approuvée ; le patient est placé dans un second temps.",reserved:"Le lit est réservé pour cette admission.",needApproval:"L’admission doit être approuvée avant de réserver un lit.",alreadyReserved:"Un lit est déjà réservé pour cette admission.",reserveFailed:"La réservation n’a pas pu être vérifiée. Réessayez.",release:"Libérer le lit",reason:"Motif de sortie du lit",
+  assignBed:"Attribuer un lit",releaseBed:"Libérer un lit",assign:"Placer le patient dans ce lit",reserve:"Réserver ce lit pour l’admission",reserveHint:"La réservation propose ce lit pour l’admission approuvée ; le patient est placé dans un second temps.",reserved:"Le lit est réservé pour cette admission.",needApproval:"L’admission doit être approuvée avant de réserver un lit.",alreadyReserved:"Un lit est déjà réservé pour cette admission.",
+  reservedState:"Réservé",releaseHeld:"Libérer la réservation",heldReleased:"La réservation est libérée. Le lit est libre.",heldFor:"Réservé pour une admission",releaseOther:"Libérer l’autre réservation",releaseOtherHint:"Libérez d’abord cette réservation, puis placez le patient dans ce lit.",otherReleased:"L’autre réservation est libérée. Vous pouvez maintenant réserver ce lit ou y placer le patient.",
+  heldOther:"Ce lit est réservé pour un autre patient. Choisissez un autre lit libre, ou demandez à un médecin ou au responsable du service de libérer la réservation.",
+  whoReserves:"Votre rôle ne permet pas de réserver un lit ni de libérer une réservation. C’est un médecin ou le responsable du service qui le fait : demandez-lui, puis placez le patient.",
+  placeReleased:"La réservation faite pour ce patient a été libérée.",placeKept:"Le lit reste réservé pour ce patient. Un médecin ou le responsable du service peut le libérer.",placeUnsure:"Le lit reste réservé pour ce patient. Vérifiez le lit sur le tableau, puis appuyez de nouveau.",reserveFailed:"La réservation n’a pas pu être vérifiée. Réessayez.",release:"Libérer le lit",reason:"Motif de sortie du lit",
   takeOut:"Mettre hors service",putIn:"Remettre en service",transfer:"Transférer le patient vers ce lit",transferReason:"Motif du transfert",
   pick:"Sélectionnez d'abord un lit.",noWards:"Aucun service dans votre établissement.",noBeds:"Aucun lit dans ce service.",notCertified:"Les informations de lit sont affichées telles qu'enregistrées dans votre établissement.",
   lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Ce séjour n'a pas de lit pour le moment.",
@@ -146,9 +157,10 @@ const BED_REFUSED:Record<string,{en:string;fr:string}>={
  ward_privilege_required:{en:"you are not named for this ward. Another person who manages beds must name you under the ward's staff rights.",fr:"vous n’êtes pas désigné pour ce service. Une autre personne qui gère les lits doit vous désigner dans les droits du personnel du service."},
  consent_required:{en:"the patient's consent to admission is not recorded. Record it first, then assign the bed.",fr:"le consentement du patient à l’admission n’est pas enregistré. Enregistrez-le d’abord, puis attribuez le lit."},
  bed_not_proposed:{en:"this is not the bed proposed for this admission. Choose the proposed bed or propose this one first.",fr:"ce n’est pas le lit proposé pour cette admission. Choisissez le lit proposé ou proposez d’abord celui-ci."},
+ bed_reserved:{en:"this bed is reserved for another patient. Choose another free bed, or ask a doctor or the ward manager to release the reservation.",fr:"ce lit est réservé pour un autre patient. Choisissez un autre lit libre, ou demandez à un médecin ou au responsable du service de libérer la réservation."},
  admission_not_approved:{en:"the admission is not approved yet. A person other than the one who asked must approve it.",fr:"l’admission n’est pas encore approuvée. Une autre personne que le demandeur doit l’approuver."},
 };
-type BedFilter="all"|"free"|"occupied"|"dirty"|"isolation"|"out";
+type BedFilter="all"|"free"|"reserved"|"occupied"|"dirty"|"isolation"|"out";
 
 /** The ward number is shown only when it differs from the ward code, and the name only when it differs too, so "W-07" never appears twice. */
 const sameCode=(a:string|null|undefined,b:string|null|undefined)=>!!a&&!!b&&a.trim().toUpperCase()===b.trim().toUpperCase();
@@ -291,10 +303,11 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   if(first)setBed(first);
  },[screen,ward,beds,bed]);
 
- const who=usePatientIdentities(beds.flatMap(b=>b.patientId?[b.patientId]:[]));
+ const who=usePatientIdentities(beds.flatMap(b=>b.patientId?[b.patientId]:b.reservation?[b.reservation.patientId]:[]));
  const bedAllergy=usePatientAllergyStatus(bed?.patientId,lang);
  const occupantOf=(b:Bed)=>b.patientId?patientLabel(who[b.patientId],lang):"—";
- const stateOf=(b:Bed)=>b.status==="OUT_OF_SERVICE"?t.outOfService:b.assignmentId?t.occupied:t.free;
+ const stateOf=(b:Bed)=>b.status==="OUT_OF_SERVICE"?t.outOfService:b.assignmentId?t.occupied:b.reservation?t.reservedState:t.free;
+ const heldText=(b:Bed)=>b.reservation&&!b.assignmentId?t.heldFor+": "+patientLabel(who[b.reservation.patientId],lang):"";
 
  // One command id per user intent (route + target + choices); kept across retries, dropped only after a definite success.
  const intents=useRef<Record<string,string>>({});
@@ -319,36 +332,111 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
 
  const stay=uuid.test(f.encounter)&&uuid.test(f.patient);
  const free=!!bed&&!bed.assignmentId&&bed.status==="IN_SERVICE";
- const assignWhy=!free?t.needFree:!stay?t.needStay:"";
- const transferWhy=!free?t.needTarget:!uuid.test(f.encounter)?t.needStay:"";
+ const heldElsewhere=free&&uuid.test(f.encounter)&&heldForAnother(bed,f.encounter);
+ const assignWhy=!free?t.needFree:!stay?t.needStay:heldElsewhere?t.heldOther:"";
+ const transferWhy=!free?t.needTarget:!uuid.test(f.encounter)?t.needStay:heldElsewhere?t.heldOther:"";
  const bedOnBoard=(b:Bed|null)=>!!b&&beds.some(x=>x.bedId===b.bedId);
- /** AC-06: reserve the selected free bed for an approved admission (encounter.propose_bed on the encounter's governed command path, at the
-  *  revision just read). One command id per stay and bed, kept until the service answers. */
- const reserve=async()=>{
-  if(assignWhy||!bed||!bedOnBoard(bed)){setNotice(assignWhy||t.pick);return;}
-  if(busy)return;
-  const base="/api/clinical/longitudinal/"+f.patient.toLowerCase()+"/"+f.encounter.toLowerCase();
-  setBusy(true);setNotice("");
+ const oncePressed=useRef(oneAtATime());
+ /** The visit whose other reservation can be released here: set when it stops this bed from being reserved. */
+ const [elsewhere,setElsewhere]=useState("");
+ /** The bed as the service has it now: it may have been reserved since the board was read. Without an answer, the bed as shown. */
+ const bedNow=async(b:Bed):Promise<Bed>=>{
+  const r=ward?await bff<{beds:Bed[]}>("beds","GET","board/"+ward):null;
+  return r?.ok?r.data.beds.find(x=>x.bedId===b.bedId)??b:b;
+ };
+ /** AC-06: reserve a free bed for an approved admission (encounter.propose_bed on the encounter's governed command path, at the
+  *  revision just read). One command id per stay and bed, kept until the service answers. why is "" when reserved, else why not. */
+ const reserveBed=async(bedId:string,patient:string,encounter:string):Promise<ReserveAnswer>=>{
+  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
   try{
    const read=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
-   if(read.status!==200){setNotice(t.denied+serverMessage(read.status===403?"permission_denied":read.status===404?"not_found":"request_failed",lang));return;}
+   if(read.status!==200)return {why:t.denied+serverMessage(read.status===403?"permission_denied":read.status===404?"not_found":"request_failed",lang)};
    const j=await read.json() as {patientId?:string;encounterId?:string;data?:{revision?:number;admissionApproved?:boolean;bedProposed?:boolean}};
-   if(j.patientId!==f.patient.toLowerCase()||j.encounterId!==f.encounter.toLowerCase()||!Number.isSafeInteger(j.data?.revision)){setNotice(t.reserveFailed);return;}
-   if(j.data?.admissionApproved!==true){setNotice(t.needApproval);return;}
-   if(j.data?.bedProposed===true){setNotice(t.alreadyReserved);return;}
-   const intent=["reserve",f.encounter.toLowerCase(),bed.bedId].join("|");
+   if(j.patientId!==patient||j.encounterId!==encounter||!Number.isSafeInteger(j.data?.revision))return {why:t.reserveFailed};
+   if(j.data?.admissionApproved!==true)return {why:t.needApproval};
+   if(j.data?.bedProposed===true){setElsewhere(encounter);return {why:t.alreadyReserved+" "+t.releaseOtherHint};}
+   const intent=["reserve",encounter,bedId].join("|");
    const r=await fetch(base+"/adt-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-    body:JSON.stringify({commandId:commandFor(intent),expectedRevision:j.data!.revision,operation:"encounter.propose_bed",inputs:{bedId:bed.bedId}})});
-   if(r.status===200){delete intents.current[intent];setNotice(t.reserved);return;}
+    body:JSON.stringify({commandId:commandFor(intent),expectedRevision:j.data!.revision,operation:"encounter.propose_bed",inputs:{bedId}})});
+   if(r.status===200){
+    delete intents.current[intent];
+    const saved=await r.json().catch(()=>null) as {revision?:number}|null;
+    return {why:"",revision:saved?.revision};
+   }
+   if(r.status===403)return {why:t.whoReserves};
    let code="request_failed";try{const e=await r.json() as {error?:string};if(typeof e.error==="string")code=e.error;}catch{/* keep the generic code */}
-   setNotice(t.denied+serverMessage(code,lang));
-  }catch{setNotice(t.reserveFailed);}
-  finally{setBusy(false);}
+   return {why:t.denied+serverMessage(code,lang)};
+  }catch{return {why:t.reserveFailed};}
  };
- const assign=()=>{if(assignWhy){setNotice(assignWhy);return;}
-  if(!bedOnBoard(bed)){setNotice(t.pick);return;}
-  const intent=["assign",bed!.bedId,f.encounter.toLowerCase(),f.patient.toLowerCase()].join("|");
-  void run("assign/"+bed!.bedId,{commandId:commandFor(intent),encounterId:f.encounter.toLowerCase(),patientId:f.patient.toLowerCase()},intent).then(ok=>{if(ok)setBedForm("");});};
+ /** End the reservation made at this revision of the visit; "" when done. Without the revision nothing is sent: it could end another one. */
+ const undoReservation=async(patient:string,encounter:string,revision:number|undefined):Promise<string>=>{
+  if(!Number.isSafeInteger(revision))return "unavailable";
+  const key=["unreserve",encounter,revision].join("|");
+  const r=await postEncounterCommand(patient,encounter,"adt-commands","encounter.release_bed_proposal",{},revision!,commandFor(key));
+  if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete intents.current[key];
+  return r.ok?"":r.code;
+ };
+ const reserve=()=>oncePressed.current(async()=>{
+  if(assignWhy||!bed||!bedOnBoard(bed)){setNotice(assignWhy||t.pick);return;}
+  if(busy)return;
+  const patient=f.patient.toLowerCase(),encounter=f.encounter.toLowerCase();
+  setBusy(true);setNotice("");setElsewhere("");
+  try{
+   const now=await bedNow(bed);
+   if(heldForAnother(now,encounter))setNotice(t.heldOther);
+   else setNotice(now.reservation?t.reserved:(await reserveBed(bed.bedId,patient,encounter)).why||t.reserved);
+   if(ward)await loadBeds(ward);
+  }finally{setBusy(false);}
+ });
+ /** Place the patient. A bed not yet reserved for this admission is reserved first, in the same press (lib/beds/place-in-bed.mjs). */
+ const assign=()=>oncePressed.current(async()=>{
+  if(assignWhy){setNotice(assignWhy);return;}
+  if(!bed||!bedOnBoard(bed)){setNotice(t.pick);return;}
+  if(busy)return;
+  const bedId=bed.bedId,patient=f.patient.toLowerCase(),encounter=f.encounter.toLowerCase(),intent=["assign",bedId,encounter,patient].join("|");
+  setBusy(true);setNotice("");setElsewhere("");setClearanceBlocked(null);
+  try{
+   const done=await placeInBed({
+    held:async()=>heldForAnother(await bedNow(bed),encounter),
+    place:async()=>{
+     const key=commandFor(intent);
+     const r=await bff<Record<string,unknown>>("beds","POST","assign/"+bedId,{body:{commandId:key,encounterId:encounter,patientId:patient},idempotencyKey:key});
+     if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete intents.current[intent];
+     return {ok:r.ok,status:r.status,code:r.ok?"":r.error};
+    },
+    reserve:()=>reserveBed(bedId,patient,encounter),
+    release:revision=>undoReservation(patient,encounter,revision)});
+   if(!done.ok){
+    const kept=done.reservation==="released"?t.placeReleased:done.reservation==="kept"?(done.status>=400&&done.status<500&&done.status!==401?t.placeKept:t.placeUnsure):"";
+    setNotice([done.why||t.denied+(BED_REFUSED[done.code]?.[lang]??serverMessage(done.code,lang)),kept].filter(Boolean).join(" "));
+    if((kept||done.code==="bed_reserved")&&ward)await loadBeds(ward);
+    return;
+   }
+   setNotice(t.success);announceQueueChanged();
+   await load();if(ward)await loadBeds(ward);
+   setBedForm("");
+  }finally{setBusy(false);}
+ });
+ /** End the reservation of a visit, after a confirmation that names the patient: the command of the doctor's Inpatients page. Any person with
+  *  the right may do it, not only the one who reserved, so a forgotten reservation never keeps a bed for good. */
+ const releaseReservation=(patient:string,encounter:string,label:string,name:string,done:string)=>oncePressed.current(async()=>{
+  if(busy||!(await ask({title:label,message:label+" "+t.confirmFor+" "+name+(lang==="fr"?" ?":"?"),confirmLabel:t.yes,tone:"danger"})))return;
+  setBusy(true);setNotice("");
+  try{
+   const r=await adtCommand(patient,encounter,"encounter.release_bed_proposal",{},ledger.current);
+   if(!r.ok){setNotice(r.status===403?t.whoReserves:t.denied+refusedWords(r.code,lang));return;}
+   setElsewhere("");setNotice(done);
+   if(ward)await loadBeds(ward);
+  }finally{setBusy(false);}
+ });
+ /** This same visit has another bed reserved. */
+ const releaseElsewhere=()=>releaseReservation(f.patient.toLowerCase(),f.encounter.toLowerCase(),t.releaseOther,patientLabel(chosenName[f.patient],lang),t.otherReleased);
+ /** The chosen bed is held for a visit. */
+ const releaseHeld=async()=>{
+  const reservation=bed?.reservation;if(!reservation)return;
+  await releaseReservation(reservation.patientId.toLowerCase(),reservation.encounterId.toLowerCase(),t.releaseHeld,patientLabel(who[reservation.patientId],lang),t.heldReleased);
+ };
+ const ledger=useRef(commandLedger());
  const release=()=>{if(!bed||!bed.assignmentId){setNotice(t.needOccupied);return;}
   setConfirmRelease(true);};
  const executeRelease=()=>{
@@ -390,7 +478,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
 
  const activeWard=wards.find(w=>w.wardId===ward);
  const activeWardInfo=activeWard?resolveWardInfo(activeWard,lang):null;
- const bedKind=(b:Bed):"free"|"occupied"|"out"=>b.status==="OUT_OF_SERVICE"?"out":b.assignmentId?"occupied":"free";
+ const bedKind=(b:Bed):"free"|"reserved"|"occupied"|"out"=>b.status==="OUT_OF_SERVICE"?"out":b.assignmentId?"occupied":b.reservation?"reserved":"free";
  const dirtyBedsCount=beds.filter(b=>metaOf(b).evs!=="CLEAN").length;
  const isoBedsCount=beds.filter(b=>metaOf(b).iso!=="NONE").length;
  const freeCleanCount=beds.filter(b=>bedKind(b)==="free"&&metaOf(b).evs==="CLEAN").length;
@@ -401,6 +489,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  const bedTabs:TabItem<BedFilter>[]=[
   {key:"all",label:t.all,count:beds.length},
   {key:"free",label:t.free,count:beds.filter(b=>bedKind(b)==="free").length},
+  {key:"reserved",label:t.reservedState,count:beds.filter(b=>bedKind(b)==="reserved").length},
   {key:"occupied",label:t.occupied,count:beds.filter(b=>bedKind(b)==="occupied").length},
   {key:"dirty",label:t.dirty,count:dirtyBedsCount,urgent:dirtyBedsCount>0},
   {key:"isolation",label:t.isolation,count:isoBedsCount,urgent:isoBedsCount>0},
@@ -412,9 +501,9 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   const m=metaOf(b);
   if(bedFilter==="dirty"&&m.evs==="CLEAN")return false;
   else if(bedFilter==="isolation"&&m.iso==="NONE")return false;
-  else if((bedFilter==="free"||bedFilter==="occupied"||bedFilter==="out")&&bedKind(b)!==bedFilter)return false;
+  else if((bedFilter==="free"||bedFilter==="reserved"||bedFilter==="occupied"||bedFilter==="out")&&bedKind(b)!==bedFilter)return false;
   if(!q)return true;
-  return b.bed.toLowerCase().includes(q)||(b.room??"").toLowerCase().includes(q)||occupantOf(b).toLowerCase().includes(q);
+  return b.bed.toLowerCase().includes(q)||(b.room??"").toLowerCase().includes(q)||occupantOf(b).toLowerCase().includes(q)||heldText(b).toLowerCase().includes(q);
  });
 
  // Group visible beds by room/bay for clear spatial floor plan
@@ -447,10 +536,10 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
 
  const chosenBedMeta=bed?metaOf(bed):null;
  const chosenBed=<>
-  <p role="status">{bed?<BedMark/>:null}{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
+  <p role="status">{bed?<BedMark/>:null}{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):bed.reservation?" · "+heldText(bed):""):t.noBed}</p>
   <DetailPanel open={bedSheet&&!!bed} onClose={()=>setBedSheet(false)} closeLabel={lang==="fr"?"Fermer":"Close"} wide
    title={bed?<><BedMark/>{t.bed+" "+bed.bed+(bed.room?" ("+bed.room+")":"")}</>:t.noBed}>
-  {bed&&<p className="fnote">{stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):"")}</p>}
+  {bed&&<p className="fnote">{stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):bed.reservation?" · "+heldText(bed):"")}</p>}
   {bed?.patientId&&<>
    <PatientBanner
     name={occupantOf(bed)}
@@ -484,7 +573,9 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     </Link>
    </div>}
   </>}
-  {screen==="M04-S04"&&bed&&!bed.assignmentId&&bed.status==="IN_SERVICE"&&<div className="cx-row"><button type="button" className="button-primary" data-bed-assign="" aria-haspopup="dialog" onClick={()=>openBedForm("assign")}><UserPlus aria-hidden="true"/>{t.assignBed}</button></div>}
+  {screen==="M04-S04"&&bed&&!bed.assignmentId&&bed.status==="IN_SERVICE"&&<div className="cx-row"><button type="button" className="button-primary" data-bed-assign="" aria-haspopup="dialog" onClick={()=>openBedForm("assign")}><UserPlus aria-hidden="true"/>{t.assignBed}</button>
+   {bed.reservation&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void releaseHeld()}><Bookmark aria-hidden="true"/>{t.releaseHeld}</button>}</div>}
+  {bedSheet&&notice&&<p className="fnote" role="status">{notice}</p>}
   {bed&&chosenBedMeta&&<section className="cx-card" data-bed-prep="">
    <div className="cx-row between">
     <b className="cx-title"><span><BedMark/>{t.bedPrep} · {bed.bed}</span></b>
@@ -583,7 +674,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
      <Chips label={lang==="fr"?"Affichage du service":"Ward view"} items={viewChips} active={bedView} onChange={k=>setBedView(k as typeof bedView)}/></div>
     {activeWard&&<Kpis label={lang==="fr"?"Synthèse de l’unité":"Ward occupancy and turnover summary"} items={[
      {key:"occ",icon:BedDouble,label:lang==="fr"?"Occupation du service":"Ward occupancy",value:wardOccPct+"%",sub:activeWard.occupied+" / "+activeWard.bedsInService+" "+t.inService.toLowerCase(),tone:wardPressure==="full"?"urg":wardPressure==="high"?"warn":undefined},
-     {key:"free",icon:Check,label:lang==="fr"?"Lits libres & propres":"Free & ready",value:freeCleanCount,sub:activeWard.free+" "+t.free.toLowerCase(),tone:"ok"},
+     {key:"free",icon:Check,label:lang==="fr"?"Lits libres & propres":"Free & ready",value:freeCleanCount,sub:beds.filter(b=>bedKind(b)==="free").length+" "+t.free.toLowerCase(),tone:"ok"},
      {key:"dirty",icon:Ban,label:t.dirty,value:dirtyBedsCount,sub:lang==="fr"?"À nettoyer / en cours":"Dirty / in progress",tone:dirtyBedsCount>0?"warn":undefined},
      {key:"iso",icon:ShieldCheck,label:t.isolation,value:isoBedsCount,sub:lang==="fr"?"Précautions actives":"Active precautions",tone:isoBedsCount>0?"warn":undefined},
      {key:"rounds",icon:Clock,label:t.roundsTab,value:overdueRoundsCount,sub:lang==="fr"?"Tournées en retard":"Overdue rounds",tone:overdueRoundsCount>0?"urg":undefined}]}/>}
@@ -600,9 +691,10 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
         const kind=bedKind(b),m=metaOf(b),isSel=bed?.bedId===b.bedId;
         const roundOverdue=Boolean(b.patientId&&b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<tick);
         return <button key={b.bedId} type="button" className={cx("tile",(kind==="out"||roundOverdue)&&"od")} data-kind={kind} data-selected={isSel||undefined} aria-pressed={isSel} onClick={()=>selectBed(b)}>
-         <BedSingle aria-hidden="true"/><b>{b.bed}{m.iso!=="NONE"?" · "+(lang==="fr"?"isolement":"isolation"):""}</b>
-         <small>{stateOf(b)}{b.assignedAt?" · "+t.since+": "+showTime(b.assignedAt):""}</small>
+         {kind==="reserved"?<Bookmark aria-hidden="true"/>:<BedSingle aria-hidden="true"/>}<b>{b.bed}{m.iso!=="NONE"?" · "+(lang==="fr"?"isolement":"isolation"):""}</b>
+         <small className={kind==="reserved"?bb.bedStateLabel:undefined} data-kind={kind}>{stateOf(b)}{b.assignedAt?" · "+t.since+": "+showTime(b.assignedAt):""}</small>
          {b.patientId&&<small>{occupantOf(b)}</small>}
+         {kind==="reserved"&&<small>{heldText(b)}</small>}
          {b.equipment&&b.equipment.length>0&&<small>{b.equipment.map(eq=>equipmentInfo(eq,lang).label).join(" · ")}</small>}
          {b.patientId&&<small data-due={roundOverdue?"overdue":undefined}>{roundOverdue?t.roundOverdue:b.lastRoundAt?`${t.roundOk} ${showTime(b.lastRoundAt)}`:(lang==="fr"?"Aucune tournée":"No round yet")}{!b.nextRoundDueAt?" · "+t.noRoundFrequency:""}{b.lastNews2!=null?" · NEWS2 "+b.lastNews2:""}</small>}
          {(m.iso!=="NONE"||m.acuity!=="STANDARD"||m.evs!=="CLEAN"||m.cohort!=="ANY"||Boolean(m.expectedDischarge))&&<small>
@@ -615,7 +707,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
       </Card>)}
      </>:<Card id="bb-beds" title={t.beds} flush><Table caption={t.beds} cols={[t.bed,lang==="fr"?"Secteur":"Bay / Room",t.state,t.occupant,t.since,t.openFor]} rows={visibleBeds.map(b=>({key:b.bedId,selected:bed?.bedId===b.bedId||undefined,cells:[
       <button key="b" className="button-secondary b" type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>selectBed(b)}><BedSingle aria-hidden="true"/><span>{b.bed}</span></button>,
-      b.room||"—",stateOf(b),<b key="o">{occupantOf(b)}</b>,b.assignedAt?showTime(b.assignedAt):"—",bedLinks(b)]}))}/></Card>}
+      b.room||"—",bedKind(b)==="reserved"?<span key="s" className={bb.bedStateLabel} data-kind="reserved">{stateOf(b)}</span>:stateOf(b),<b key="o">{heldText(b)||occupantOf(b)}</b>,b.assignedAt?showTime(b.assignedAt):"—",bedLinks(b)]}))}/></Card>}
     </>}
    </>}
   </>;
@@ -643,19 +735,21 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   {screen==="M04-S04"&&<div className="cx-card">
    {chosenBed}
    <DetailPanel open={bedForm==="assign"} onClose={()=>setBedForm("")} title={t.assignBed} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
-   <p role="status">{bed?<BedMark/>:null}{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
+   <p role="status">{bed?<BedMark/>:null}{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):bed.reservation?" · "+heldText(bed):""):t.noBed}</p>
    {notice&&<p className="fnote" role="status">{notice}</p>}
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(assignWhy){assign();return;}void sure(t.assign).then(ok=>{if(ok)assign();});}}>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(assignWhy){void assign();return;}void sure(t.assign).then(ok=>{if(ok)void assign();});}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.assign} columns={2}>{stayPickers("bb")}</FormSection>
     <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(assignWhy)} aria-describedby={assignWhy?"bb-assign-why":undefined}><UserPlus aria-hidden="true"/>{t.assign}</button>
      <button className={act.secondary} type="button" disabled={busy||Boolean(assignWhy)} aria-describedby="bb-reserve-hint" onClick={()=>void sure(t.reserve).then(ok=>{if(ok)void reserve();})}><BedSingle aria-hidden="true"/>{t.reserve}</button></div>
     <p id="bb-reserve-hint" className={bb.roundsSub}>{t.reserveHint}</p>
     {assignWhy&&<small id="bb-assign-why">{assignWhy}</small>}
+    {heldElsewhere&&<div className="cx-row"><button className={act.secondary} type="button" disabled={busy} onClick={()=>void releaseHeld()}><Bookmark aria-hidden="true"/>{t.releaseHeld}</button></div>}
+    {elsewhere&&elsewhere===f.encounter.toLowerCase()&&<div className="cx-row"><button className={act.secondary} type="button" disabled={busy} onClick={()=>void releaseElsewhere()}><Bookmark aria-hidden="true"/>{t.releaseOther}</button></div>}
    </form>
    </DetailPanel>
    <DetailPanel open={bedForm==="release"} onClose={()=>setBedForm("")} title={t.releaseBed} closeLabel={lang==="fr"?"Fermer":"Close"}>
-   <p role="status">{bed?<BedMark/>:null}{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
+   <p role="status">{bed?<BedMark/>:null}{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):bed.reservation?" · "+heldText(bed):""):t.noBed}</p>
    {notice&&<p className="fnote" role="status">{notice}</p>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();release();}}>
     <FormSection legend={t.release} columns={2}>

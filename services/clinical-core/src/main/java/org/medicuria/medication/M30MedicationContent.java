@@ -64,6 +64,11 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
   private final M30Content.Entry entry;private final M30Content.Rules active;private final SafetyRefused refusal;
   private Bound(M30Content.Entry entry,M30Content.Rules active,SafetyRefused refusal){this.entry=entry;this.active=active;this.refusal=refusal;}
   @Override public Evaluation evaluate(RulePackage rules,OrderContent order,PatientSafetyState.Snapshot snapshot){throw new SafetyRefused("rule_evaluator_unconfigured");}
+  /**
+   * Judges one order against the reviewed rule package.
+   * A critical rule rejects. A warning, or a rule whose facts are missing, asks for review; only a plain warning can be overridden with a reason.
+   * Refuses when the governed configuration names another package, or when the formulary version is not the one of the order.
+   */
   @Override public Evaluation evaluate(RulePackage rules,OrderContent order,PatientSafetyState.Snapshot snapshot,PatientFacts patient){
    if(refusal!=null)throw refusal;
    if(!List.of(Map.of("m30PackageKey",content.packageKey())).equals(rules.payload().get("rules")))throw new SafetyRefused("rule_evaluator_unconfigured");

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
 
+/** Passwords and PINs are stored as Argon2id hashes, and a damaged hash is a refusal, not a crash. Needs no database. */
 class SecretHasherTest {
   private final SecretHasher hasher = new SecretHasher();
 

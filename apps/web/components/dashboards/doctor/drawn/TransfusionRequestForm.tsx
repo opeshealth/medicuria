@@ -50,6 +50,7 @@ export function NoEmergencyUnits({lang}:{lang:Lang}){
 export function EmergencySignature({lang,requestId,onSigned}:{lang:Lang;requestId:string;onSigned?:()=>void}){
  const t=REQ[lang],[open,setOpen]=useState(false),[why,setWhy]=useState(""),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[msg,setMsg]=useState<string|null>(null);
  const kept=useRef<{intent:string;commandId:string}|null>(null),id="txs-"+requestId;
+ /** The doctor signs that blood is given before the group and cross-match are known. A reason is required; the release is reviewed afterwards. */
  const sign=async()=>{
   const reason=why.trim();if(reason.length<3){setMsg(t.nowNeed);return;}
   if(kept.current?.intent!==reason)kept.current={intent:reason,commandId:uuidV4()};
@@ -97,6 +98,8 @@ export function TransfusionRequestDrawer({lang,onClose,patients,onSent,firstProd
   if(id!==patient){setProduct(PRODUCTS[0]);setUnits("1");setUrgency(URGENCY[0]);setHb("");setWhy("");setConsent(false);setNow(false);setNowWhy("");setMsg(null);}
   setPatient(id);
  };
+ /** Sends the blood request. A reason is always required, and a second one when blood is needed before the tests; the haemoglobin, when given, must be a
+  * possible value. */
  const submit=async()=>{
   if(!patient||why.trim().length<3){setMsg(t.need);return;}
   const signed=urgency==="EMERGENCY"&&now;

@@ -5,6 +5,10 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.medicuria.security.PatientReadService.Status.*;
 
+/**
+ * Reading a patient record: scope and access evidence are checked, and a refusal does not reveal whether the patient
+ * exists. Plain program with a main method; needs no database.
+ */
 public class PatientReadServiceTest {
     private static int passed=0;
     private static void check(boolean yes,String label){if(!yes)throw new AssertionError(label);passed++;}

@@ -1,3 +1,7 @@
+/**
+ * My profile: staff ID, PIN change, schedule, leave and pay of the person alone. Requests about them go to someone else.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

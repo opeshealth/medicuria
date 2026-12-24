@@ -1,21 +1,30 @@
 # Clinical notes and diagnoses
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/04-consultation.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/04-consultation.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Holds the consultation note, diagnoses and other encounter documentation, with signing and linked amendments.
+Holds the consultation note, diagnoses and other encounter documents, with signing and linked amendments.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Doctor, HR officer.
-- The department-head tick adds this module's approval powers for: HR officer.
-- Users named in the source architecture: Clinician; authorized clinical records reviewer.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Doctors and specialists write and sign. Nurses and pharmacists read what their job allows.
+- Jobs with its pages in their menu: Doctor, Nurse, Pharmacist, Radiologist, Specialist doctor, Surgeon.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- The doctor opens the patient from the queue and works on one page: history, examination, diagnoses, orders, prescription and plan.
+- The note saves itself while the doctor writes and is still there after a reload.
+- Diagnoses are chosen from the hospital's ICD-10 list.
+- The doctor signs alone by default. A colleague's review is a setting (`workflowRules.note.second_review_required`, off).
+- A signed note is never overwritten. A correction is a linked amendment.
+- Sick certificate, notifiable-disease report and other papers are made from the consultation. The certificate works out the last day itself.
+- Results come back to the doctor on My work, in the results inbox and by the bell.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -25,62 +34,36 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Note signing review | `/workforce/clinical-notes/note-signing-review` | Rendered complete note, diagnoses, author, encounter and missing mandatory items | Sign note |
 | Signed note and amendments | `/workforce/clinical-notes/signed-note-and-amendments` | Original signature, amendments, reason, author and timestamps | Create linked amendment |
 
-## Main workflows
-
-- Life cycle: draft → signed → amended; entered-in-error branch; signed content preserved.
-- Draft and review before signing; signatures preserve original content; corrections use linked amendments, never silent overwrite.
-- A signed note is never overwritten; a correction is a linked amendment and the original stays.
-- Signing needs a signing privilege; the list of privilege codes that may sign is a setting.
-
 ## Settings
 
-Made from the settings register on 23 December 2026 (9 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+9 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `doctorDesk.bloodBankRole` | Role that receives a doctor’s questions and reminders: blood bank | `BLOOD_BANK` | Yes |
-| `doctorDesk.imagingRole` | Role that receives a doctor’s questions and reminders: imaging | `IMAGING` | Yes |
-| `doctorDesk.laboratoryRole` | Role that receives a doctor’s questions and reminders: laboratory | `LABORATORY` | Yes |
-| `doctorDesk.orderButtons` | Where the doctor’s extra order buttons stand | `OTHER_SCREENS` | Yes |
-| `doctorDesk.pharmacyRole` | Role that receives a doctor’s questions and reminders: pharmacy | `PHARMACY` | Yes |
-| `doctorDesk.resultLists` | Where the doctor’s three extra result lists open | `OTHER_SCREENS` | Yes |
-| `doctorDesk.reviewActions` | Answers to “What did you do?” after a critical result | `[{"code": "PATIENT_INFORMED", "en": "Patient informed", "...` | Yes |
-| `workflowRules.note.registration_before_signing` | A doctor's professional registration must be recorded before they can sign notes | Off | Yes |
-| `workflowRules.note.second_review_required` | A second clinician must review a doctor's note before it is signed | Off | Yes |
+| `doctorDesk.bloodBankRole` | Role that receives a doctor’s questions and reminders: blood bank | `BLOOD_BANK` | on a page |
+| `doctorDesk.imagingRole` | Role that receives a doctor’s questions and reminders: imaging | `IMAGING` | on a page |
+| `doctorDesk.laboratoryRole` | Role that receives a doctor’s questions and reminders: laboratory | `LABORATORY` | on a page |
+| `doctorDesk.orderButtons` | Where the doctor’s extra order buttons stand | `OTHER_SCREENS` | on a page |
+| `doctorDesk.pharmacyRole` | Role that receives a doctor’s questions and reminders: pharmacy | `PHARMACY` | on a page |
+| `doctorDesk.resultLists` | Where the doctor’s three extra result lists open | `OTHER_SCREENS` | on a page |
+| `doctorDesk.reviewActions` | Answers to “What did you do?” after a critical result | `[{"code": "PATIENT_INFORMED", "en": "Patient informed", "...` | on a page |
+| `workflowRules.note.registration_before_signing` | A doctor's professional registration must be recorded before they can sign notes | off | on a page |
+| `workflowRules.note.second_review_required` | A second clinician must review a doctor's note before it is signed | off | on a page |
 
-No setting is registered for this module yet.
+How settings work: [configuration](../04-configuration.md).
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+## Connections
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| Privilege codes allowed to sign a note (empty means nobody can sign) | `notes.signing_privilege_codes` | Doctor and nurse privilege codes | environment value | Today an environment value; empty blocks every signature on a fresh install. |
-| A practitioner's credential is verified by someone other than the person who recorded it | `workflowRules.practitioners.verifier_differs_from_recorder` | Off | hardcoded | Small hospitals. Never by the practitioner themselves (fixed). |
+- Service: clinical-core. Contract: 10 files, 59 operations.
+- Orders go to laboratory (M11), imaging (M12) and prescribing (M08).
+- Shows allergies (M07), vital signs (M06) and the triage note (M03).
+- Prints use the letterhead of forms and documents (M31). Follow-ups go to appointments (M02).
 
-Refuses until configured (installation must supply a value):
+## Not built or not proven
 
-- Note signing privilege codes empty: nobody can sign. The installation supplies: doctor and nurse privilege codes as the starting value.
-
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
-
-## Safety
-
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: clinical-core. Contract: 10 files, 59 operations, 36 with a described answer.
-- Acceptance: 0 of 42 items in `registers/acceptance/modules/clinical-notes-and-diagnoses.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Signing and amendments have no executed end-to-end proof.
-- The signing privilege list is an environment value; empty means nobody can sign.
-- Medical certificate (sick note) is listed in the consultation drawer but waits for an approved document template; a draft built under the mortuary routes is to be rebuilt here with a doctor permission.
-
-## Open decisions for the owner
-
-None recorded.
+- The ICD-10 list must be loaded in clinical content (M30).
+- Writing a note while the server is unreachable is not proven end to end.
+- None of the 42 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

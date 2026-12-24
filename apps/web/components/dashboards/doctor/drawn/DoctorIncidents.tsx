@@ -136,6 +136,7 @@ function IncidentPage({row,lang,onBack}:{row:IncidentRow;lang:Lang;onBack:()=>vo
  const who=usePatientIdentities(pid?[pid]:[]);
  const kind=word(row.category,INCIDENT_CATEGORIES,lang),harm=word(row.severity,INCIDENT_SEVERITIES,lang),when=row.occurredAt??row.createdAt;
  const by=row.reportedByMe?t.me:row.hideReporter||!row.reportedById?t.hidden:staff.find(row.reportedById)?.displayName??t.someone;
+ /** Adds a line to a report, which itself is not edited; the same text keeps its command id until a definite answer. */
  const add=async()=>{
   // one line: the service takes no line breaks
   const value=text.replace(/\s*[\r\n]+\s*/g,"; ").trim();
@@ -269,6 +270,8 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
   const lines=g("events").split("\n").filter(Boolean).map(x=>{const i=x.indexOf("|");return {t:x.slice(0,i),w:x.slice(i+1)};});if(lines.length)setEvents([...lines,{t:"",w:""}]);
   setMsg(t.draftBack);
  },[draft.data,preset,kind,what,t]);
+ /** Keeps the unfinished report, or clears it with null. The version read is sent, so a draft changed elsewhere is not overwritten; the person is told
+  * instead. */
  const saveDraft=async(content:DraftContent|null):Promise<boolean>=>{
   const key=JSON.stringify([draftVersion.current,content]);
   if(!draftIntent.current||draftIntent.current.key!==key)draftIntent.current={key,id:uuidV4()};
@@ -288,6 +291,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
   try{if(await saveDraft(Object.keys(content).length?content:null))setMsg(t.draftKept);}finally{setBusy(false);}
  };
  const part=(n:number,title:string,children:React.ReactNode)=><><div className={cx.gap10}/><Card icon={FileText} title={n+" · "+title} id={"inf-"+n}>{children}</Card></>;
+ /** Files the incident report. The first missing field is named and gets the focus; nothing is sent until every required part is there. */
  const send=async()=>{
   if(kind&&!INCIDENT_CATEGORIES.some(c=>c.code===kind)){setBad("kind");setMsg(t.eKind);return;}
   if(!kind){setBad("kind");setMsg(t.eKind);document.getElementById("inf-kind")?.focus();return;}

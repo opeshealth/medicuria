@@ -4,7 +4,10 @@ import java.time.*;
 import java.util.List;
 import java.util.Objects;
 
-/** M02 technical time-window contract; no clinical duration/priority rules are implied. */
+/**
+ * M02 technical time-window contract; no clinical duration/priority rules are implied.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public record AppointmentWindow(Instant start, Instant end, ZoneId zone) {
   public AppointmentWindow {
     Objects.requireNonNull(start); Objects.requireNonNull(end); Objects.requireNonNull(zone);

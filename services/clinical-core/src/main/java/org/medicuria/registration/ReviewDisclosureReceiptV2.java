@@ -1,6 +1,9 @@
 package org.medicuria.registration;
 import java.util.*;
-/** P05-B0052: bounded non-PHI disclosure receipt, no patient/candidate identifiers or approval grant. */
+/**
+ * P05-B0052: bounded non-PHI disclosure receipt, no patient/candidate identifiers or approval grant.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class ReviewDisclosureReceiptV2 {
  public record SafeReceipt(String schema,String status,long revision,String integrityHead){ }
  private ReviewDisclosureReceiptV2(){}

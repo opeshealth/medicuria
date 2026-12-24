@@ -1,3 +1,7 @@
+/**
+ * Gives a proxy route the token it needs to call one backend service, exchanged from the person's session.
+ * Each service gets its own token. The session token itself is never forwarded and no token is sent to the browser.
+ */
 import {AUDIENCE_ENV,sharedServiceTokenExchanger} from "./service-token-exchange.mjs";
 import {opsConfig,opsDiscovery} from "./operations-auth";
 

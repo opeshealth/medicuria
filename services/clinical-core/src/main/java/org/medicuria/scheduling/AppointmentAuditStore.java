@@ -5,7 +5,10 @@ import java.security.*;
 import java.sql.*;
 import java.util.*;
 
-/** Scoped append-only audit draft. Protected DB permissions and live integrity tests still required. */
+/**
+ * Scoped append-only audit draft. Protected DB permissions and live integrity tests still required.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentAuditStore {
     private AppointmentAuditStore() {}
     public static final String PREVIOUS = "SELECT appointment_revision,audit_digest,previous_digest,command_digest,actor_pseudonym FROM medicuria_appointment_command_audit_quarantine "
@@ -17,6 +20,7 @@ public final class AppointmentAuditStore {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(payload.getBytes(StandardCharsets.UTF_8))); }
         catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
+    /** The digest of one audit row. It covers the previous digest, so an old row cannot be changed unseen. */
     public static String digestFor(AppointmentTenantContext scope, UUID appointmentId, long revision,
                                    String previous, String commandDigest, String actorPseudonym) {
         if(scope==null||appointmentId==null||revision<2||previous==null||!previous.matches("[0-9a-f]{64}")
@@ -25,6 +29,7 @@ public final class AppointmentAuditStore {
         return digest("medicuria-appointment-audit-v1:"+scope.tenantId()+":"+scope.facilityId()+":"
             +appointmentId+":"+revision+":"+previous+":"+commandDigest+":"+actorPseudonym);
     }
+    /** Adds the next audit row and returns its digest. The last row is locked first, so two writers cannot fork the chain. */
     public static String append(Connection c, AppointmentTenantContext scope, UUID appointmentId, UUID eventId,
                                 long newRevision, String commandDigest, String actorPseudonym) throws SQLException {
         AppointmentWriteFence.require(c);

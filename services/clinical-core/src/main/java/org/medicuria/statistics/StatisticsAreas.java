@@ -74,6 +74,7 @@ public final class StatisticsAreas {
    if(n<min||n>max)throw new IllegalArgumentException("invalid statistics setting: "+k+" must be between "+min+" and "+max);
    return n;
   }
+  /** A list of code prefixes from the settings. Absent keeps the default; "-" means an empty list on purpose. */
   private static List<String> codes(Map<String,String> v,String k,List<String> fallback){
    String s=present(v,k);if(s==null)return fallback;
    if(s.equals("-"))return List.of();

@@ -1,3 +1,5 @@
+// The job list of the demonstration sign-in, and whether it is switched on.
+// Types only: the code and the reasons are in demo-login.mjs; a change there is made here too.
 export const SYNTHETIC_ISSUER:string;
 export type DemoRole={id:string;persona:string;home:string;menu:string;portal:boolean;en:string;fr:string;job?:boolean;second?:boolean;like?:string};
 export const DEMO_ROLES:readonly DemoRole[];

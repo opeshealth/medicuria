@@ -1,4 +1,6 @@
 "use client";
+/** Preventive maintenance plans, inside MaintenancePanel. Calls the operations service (/api/operations/proxy/M23/maintenance); the person who proposed
+ * a plan cannot approve it. */
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {useCallback,useEffect,useRef,useState} from "react";

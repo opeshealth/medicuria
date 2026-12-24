@@ -55,6 +55,7 @@ public final class PatientAttributeHttpHandler implements HttpHandler {
   };
  }
  private static void problem(HttpExchange x,int st,String code,UUID rid)throws IOException{ClinicalResponse.send(x,st,ClinicalResponse.problem(st,code),rid);}
+ /** One request: route, method, headers, body bound, bearer, then the service. Unknown body fields are refused; the service checks the permission. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

@@ -31,11 +31,13 @@ class AdminSettingsController {
         .body(EmergencyAccessOverviewController.json(body));
   }
 
+  /** A refusal of the store keeps its own code and status. Anything else is answered as unavailable, without the cause. */
   private static ResponseEntity<String> failed(Exception e) {
     if (e instanceof AdminSettingsStore.Refused r) return answer(r.status, Map.of("error", r.code));
     return answer(503, Map.of("error", "unavailable"));
   }
 
+  /** The values in force, the change that waits and the recent changes. Refused unless the person has administrator authority. */
   @GetMapping("/internal/workforce/settings")
   ResponseEntity<String> read(@RequestHeader(value = "Authorization", required = false) String auth,
       @RequestParam(value = "actor_ref", required = false) String actor, @RequestParam(value = "facility_id", required = false) String facility) {
@@ -64,6 +66,7 @@ class AdminSettingsController {
     } catch (Exception e) { return failed(e); }
   }
 
+  /** Approves or refuses the change that waits. An answer that is neither true nor false is refused, never read as "no". */
   @PostMapping("/internal/workforce/settings/proposals/{proposalId}/decision")
   ResponseEntity<String> decide(jakarta.servlet.http.HttpServletRequest q, @PathVariable String proposalId) {
     var f = StaffAccountController.Form.of(q);

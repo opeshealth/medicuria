@@ -25,6 +25,10 @@ public class ReferralEvidenceApi {
  static final Set<String> KINDS=Set.of("PATIENT_CONSENT","RECEIVING_DECISION","HANDOVER_RECEIPT","FOLLOWUP_VERIFICATION");
  static final Set<String> KEYS=Set.of("patient_ref","referral_id","recipient_facility","kind","issuer","valid_from","valid_until","digest_sha256");
 
+ /**
+  * Checks the fields of a requested proof. A consent proof comes before the referral exists, so it names none; every other kind names one, must match
+  * its patient and receiving hospital, and cannot be asked by the person who wrote it.
+  */
  static Claim claim(JdbcTemplate jdbc,Who who,Map<String,Object> m){
   onlyKeys(m,KEYS);
   String kind=text(m,"kind","[A-Z_]{2,24}");
@@ -46,6 +50,7 @@ public class ReferralEvidenceApi {
   c.put("valid_from",from.toString());c.put("valid_until",until.toString());c.put("digest_sha256",digest);
   return new Claim(kind,patient,issuer,from,until,c);
  }
+ /** Writes the audit row and the outbox row of one step, in the transaction of that step. */
  static void audit(JdbcTemplate jdbc,Who who,UUID aggregate,String action,UUID command,String digest,Map<String,Object> claim){
   UUID event=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_referral.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) "+
@@ -61,6 +66,7 @@ public class ReferralEvidenceApi {
 
  @Configuration(proxyBeanMethods=false)
  static class Wiring {
+  /** Issuing uses its own database account, apart from the service's normal one. Without that account the service runs, but no proof can be issued. */
   @Bean(destroyMethod="")
   AuthorityEvidenceIssuer referralEvidenceIssuer(
     @Value("${medicuria.referrals.evidence-issuer.jdbc-url:}") String url,

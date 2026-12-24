@@ -84,6 +84,7 @@ def load_register() -> dict:
         return json.load(fh)
 
 
+# Compares the images that the compose files use with the register of published ones, in both directions.
 def check() -> int:
     reg = load_register()
     by_image = {i["composeImage"]: i for i in reg["images"] if i.get("composeImage")}
@@ -120,6 +121,7 @@ def check() -> int:
     return 1 if errors else 0
 
 
+# Prints the services to build for a change. When the earlier commit is not known, it prints all of them.
 def changed(base: str, head: str) -> int:
     reg = load_register()
     allsvc = [i["service"] for i in reg["images"]]

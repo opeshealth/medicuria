@@ -27,6 +27,10 @@ public class MigrationService {
   "(SELECT count(*) FROM medicuria_fleet.cell_fence_orders o WHERE o.migration_id=g.id AND o.status<>'WITHDRAWN') AS cell_orders,"+
   "(SELECT string_agg(o.database_name,', ' ORDER BY o.order_no) FROM medicuria_fleet.cell_fence_orders o WHERE o.migration_id=g.id AND o.status='PENDING') AS cell_orders_pending FROM medicuria_fleet.migrations g JOIN medicuria_fleet.cells s ON s.id=g.source_cell JOIN medicuria_fleet.cells t ON t.id=g.target_cell JOIN medicuria_fleet.routes r ON r.id=g.route_id";
  Map<String,Object> view(UUID id){return db.one(MIG+" WHERE g.id=?",id);}
+ /**
+  * Plans the move of a hospital to another installation of the same tenant. The target must have passed its checks and respect where the data may be
+  * kept. One open move for each route.
+  */
  public Reply plan(Actor a,UUID cmd,Plan p){
   a.require(Perm.MIGRATION_PLAN);a.requirePlatformWide();FleetService.req(p);
   if(p.sourceCell()==null||p.targetCell()==null||p.routeId()==null||p.sourceCell().equals(p.targetCell()))throw new Violation("invalid_migration");
@@ -54,6 +58,10 @@ public class MigrationService {
  void cellState(UUID id,String to,String reason){
   db.jdbc.update("UPDATE medicuria_fleet.cells SET state=?,state_reason=?,version=version+1 WHERE id=?",to,reason,id);
  }
+ /**
+  * Does the next step of a move, in the fixed order. The old side is fenced and confirmed before anything is switched, both copies must have the same
+  * digest, the switch needs another person than the planner, and the old side is retired only after the new one proved healthy.
+  */
  public Reply step(Actor a,UUID cmd,UUID id,StepRequest r){
   FleetService.req(r);
   if(r.step()==null||!Domain.STEPS.contains(r.step()))throw new Violation("invalid_step");

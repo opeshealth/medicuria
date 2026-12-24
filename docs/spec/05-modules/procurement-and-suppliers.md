@@ -1,20 +1,29 @@
 # Procurement and suppliers
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/15-stock-and-purchasing.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/15-stock-and-purchasing.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Handles purchase requests, approvals, orders, receipt and matching, and keeps the supplier list.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Finance manager, Procurement officer.
-- Users named in the source architecture: Requester; procurement officer; approver.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Procurement officers and storekeepers. The finance manager pays. The hospital director approves.
+- Jobs with its pages in their menu: Billing officer, Finance manager, Pharmacist, Pharmacy technician, Procurement officer, Storekeeper.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- A request comes from a department or from a low stock level. Quotations are compared.
+- Another person approves. Nobody approves their own purchase. Two signatures above an amount is a setting (`two_signatures_above_minor`, off).
+- The order goes to the supplier on paper. Goods are received, checked and matched with the order and the invoice.
+- The person who receives or matches confirms the papers. The records office can do it instead (`delivery_proof_by_records_office`, off).
+- A supplier is paid only after order, delivery and invoice match (`supplier_payment_needs_match`, on), and not by the person who asked for or received the goods (`supplier_payment_separate_people`, on).
+- Printed here: purchase order; goods receipt.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -25,59 +34,44 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Goods receipt and invoice matching | `/workforce/procurement/goods-receipt-and-invoice-matching` | Order, delivered quantities, condition, receipt and supplier invoice | Record matched receipt |
 | Supplier directory and qualification | `/workforce/procurement/supplier-directory-and-qualification` | Supplier identity, contacts, terms, qualification documents and status | Update supplier qualification |
 
-## Main workflows
-
-- Life cycle: requisition → approved → ordered → received → matched → closed; separation of duties.
-- Requisition, approve, order, receive and match; requester cannot approve their own restricted purchase.
-- Nobody approves their own purchase.
-- Printed output owned here: purchase order; goods receipt.
+Other pages in the menus: Reorder, Purchase requisitions, Quotations, Purchase orders, Invoice matching, Suppliers, Supplier categories, Budgets, Three-way match, Supplier statements.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (15 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+16 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `contract_ending_soon_days` | Days before a supplier contract ends when it is listed as ending soon | `60` | Yes |
-| `delivery_on_time_grace_days` | Days after the due delivery date that a delivery still counts as on time | `0` | Yes |
-| `m21.codeSets` | Procurement code lists | none (entered by the hospital) | Yes |
-| `m21.procurementPolicy` | Procurement policy | none (entered by the hospital) | Yes |
-| `match_tolerance_percent` | Three-way match tolerance (percent of the order value) | `2` | Yes |
-| `procurement_forms_single_person_allowed` | One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves) | `0` | Yes |
-| `quotation_validity_days` | Days a quotation entered on the comparison stays valid | `30` | Yes |
-| `return_reasons` | Reasons for a return to supplier | `[{"code": "DAMAGED", "en": "Damaged", "fr": "Endommagé"},...` | Yes |
-| `supplier_approval_needs_valid_documents` | Refuse to approve a supplier whose documents have expired (1 = yes, 0 = no) | `1` | Yes |
-| `supplier_approval_opens_orders` | Approving a supplier makes it available for orders (1 = yes, 0 = no: a separate qualification proof is also needed) | `1` | Yes |
-| `supplier_change_confirmation` | A change to a supplier's details waits for a second person's confirmation (1 = yes, 0 = no) | `1` | Yes |
-| `supplier_document_kinds` | Supplier document types | `[{"code": "REGISTRATION", "en": "Registration", "fr": "Im...` | Yes |
-| `supplier_payment_needs_match` | A supplier is paid only after order, delivery and invoice are matched (1 = yes, 0 = no) | `1` | Yes |
-| `supplier_payment_separate_people` | The person who asked for or received the goods does not record the payment (1 = yes, 0 = no) | `1` | Yes |
-| `two_signatures_above_minor` | Purchases above this amount need two signatures (smallest currency unit; 0 = off, one approval) | `0` | Yes |
+| `contract_ending_soon_days` | Days before a supplier contract ends when it is listed as ending soon | `60` | on a page |
+| `delivery_on_time_grace_days` | Days after the due delivery date that a delivery still counts as on time | `0` | on a page |
+| `delivery_proof_by_records_office` | The records office confirms the delivery papers and the invoice before a purchase moves on (1 = yes, 0 = no: the person who receives or matches does) | `0` | on a page |
+| `m21.codeSets` | Procurement code lists | none (the hospital enters it) | on a page |
+| `m21.procurementPolicy` | Procurement policy | none (the hospital enters it) | on a page |
+| `match_tolerance_percent` | Three-way match tolerance (percent of the order value) | `2` | on a page |
+| `procurement_forms_single_person_allowed` | One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves) | `0` | on a page |
+| `quotation_validity_days` | Days a quotation entered on the comparison stays valid | `30` | on a page |
+| `return_reasons` | Reasons for a return to supplier | `[{"code": "DAMAGED", "en": "Damaged", "fr": "Endommagé"},...` | on a page |
+| `supplier_approval_needs_valid_documents` | Refuse to approve a supplier whose documents have expired (1 = yes, 0 = no) | `1` | on a page |
+| `supplier_approval_opens_orders` | Approving a supplier makes it available for orders (1 = yes, 0 = no: a separate qualification proof is also needed) | `1` | on a page |
+| `supplier_change_confirmation` | A change to a supplier's details waits for a second person's confirmation (1 = yes, 0 = no) | `1` | on a page |
+| `supplier_document_kinds` | Supplier document types | `[{"code": "REGISTRATION", "en": "Registration", "fr": "Im...` | on a page |
+| `supplier_payment_needs_match` | A supplier is paid only after order, delivery and invoice are matched (1 = yes, 0 = no) | `1` | on a page |
+| `supplier_payment_separate_people` | The person who asked for or received the goods does not record the payment (1 = yes, 0 = no) | `1` | on a page |
+| `two_signatures_above_minor` | Purchases above this amount need two signatures (smallest currency unit; 0 = off, one approval) | `0` | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| A purchase approved by someone other than the requester | `workflowRules.procurement.purchase_approval` | On | hardcoded | Financial control. Nobody approves their own purchase (fixed). |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: operations-core. Contract: 5 files, 74 operations.
+- Goods go to stores (M22) and pharmacy (M13).
+- The records office (M31) can confirm the papers when that setting is on.
 
-## Safety
+## Not built or not proven
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: operations-core. Contract: 5 files, 74 operations, 19 with a described answer.
-- Acceptance: 0 of 45 items in `registers/acceptance/modules/procurement-and-suppliers.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-The gaps noted on 13 December are closed in the code. Open points of the whole platform: [not built, not proven](../12-not-built-not-proven.md).
-
-## Open decisions for the owner
-
-None recorded.
+- No supplier is connected electronically.
+- The hospital must enter its suppliers and prices.
+- None of the 45 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

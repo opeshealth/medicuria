@@ -111,11 +111,13 @@ export function RegistryPanel({lang}:{lang:Locale}){
  };
  const messageOf=(id:unknown)=>{const m=picks.messages?.find(x=>x.id===id);return m?messageName(m):t.unnamed;};
  const confirmOn=(action:string,name:string)=>t.confirmOn.replace("{action}",action).replace("{name}",name);
+ /** Puts a message type into use or retires it, after a confirmation, at the version read. */
  const decide=async(x:Any,command:"activate"|"retire")=>{
   const label=command==="activate"?t.activate:t.retire;
   const ok=await ask({title:label,message:confirmOn(label,x.event_type??t.eventType),confirmLabel:label,tone:command==="retire"?"danger":"primary"});
   if(ok)void run("event_types/"+x.id+"/"+command,{expectedVersion:x.version});
  };
+ /** Settles a failed message: discard it, or recommend that it is sent again. Discarding is confirmed as a dangerous step. */
  const resolve=async(x:Any,resolution:"DISCARDED"|"REPLAY_RECOMMENDED")=>{
   const name=messageOf(x.message_id);
   const ok=resolution==="DISCARDED"

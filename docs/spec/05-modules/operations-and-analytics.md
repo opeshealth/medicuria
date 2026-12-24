@@ -1,20 +1,29 @@
 # Operations and analytics
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Produces hospital statistics, monthly activity reports for the ministry and management dashboards, with freshness and access controls.
+Produces hospital statistics, monthly activity reports for the ministry and management dashboards, and shows how fresh the data is.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Hospital director, Statistician.
-- Users named in the source architecture: Hospital director; authorized analyst.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- The hospital director, medical director, statistician and finance manager. Department heads see their own figures.
+- Jobs with its pages in their menu: Billing officer, Doctor, Finance manager, Hospital director, Medical director, Statistician.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Services send their events to the report data at short intervals. Each figure shows its time.
+- The director's pages show approvals, money, activity, staff, quality and complaints.
+- The statistician prepares the monthly report. The hospital director approves it before it leaves.
+- Notifiable diseases are listed as drafts for the weekly report.
+- Exports are asked for, approved and recorded. Small numbers are hidden.
+- A missing sex is counted as missing data, never as a third sex.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -31,68 +40,50 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Patient records behind a figure | `/workforce/statistics/patient-records` | figure, period, reason, patient records | Open records |
 | Report forms | `/workforce/statistics/report-forms` | form versions, cells, DHIS2 mapping | Add form version |
 
-## Main workflows
-
-- Life cycle: ingested → validated → published → revised; source freshness and access scope visible.
-- Select authorized scope, inspect freshness and definitions, drill down and export with disclosure controls.
-- The Hospital director approves a statistics report before it leaves the hospital (owner, 10 December).
-- Missing patient sex is counted as a data-quality figure, never as a third sex.
+Other pages in the menus: Approvals, Money, Hospital activity, Departments, Staff, Supplies, Quality and safety, Action follow-up, Announcements, Delegation, Reports, Hospital settings, Director’s account, Hospital operations, Clinical analytics, Indicators, Report schedules, Report catalogue, Report exports, Data needing attention.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (21 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+21 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `export_ttl_hours` | Hours an approved export can be downloaded | `24` | Yes |
-| `m28.feed.batchSize` | Events per request of the report feed | `200` | Yes |
-| `m28.feed.maxPages` | Requests per pass of the report feed | `100` | Yes |
-| `m28.feed.overlapMinutes` | Report data reread window (minutes) | `5` | Yes |
-| `m28.feed.runIntervalSeconds` | Report data feed interval (seconds) | `30` | Yes |
-| `m28.suppressionPolicies` | Small number suppression in reports | none (entered by the hospital) | Yes |
-| `stat_approver_title` | Title of the person who signs statistical reports | empty | Yes |
-| `stat_census_method` | How the inpatient census is counted (EXACT_TIME: each stay to the minute; MIDNIGHT: patients present at midnight) | `EXACT_TIME` | Yes |
-| `stat_daily_due_hour` | Hour of the next day a daily statistical report is due | `9` | Yes |
-| `stat_dhis2_dataset_rma` | DHIS2 data set identifier of the monthly activity report | empty | Yes |
-| `stat_dhis2_org_unit` | DHIS2 organisation unit identifier of the facility | empty | Yes |
-| `stat_district` | Health district | empty | Yes |
-| `stat_facility_code` | Facility code on statistical reports | empty | Yes |
-| `stat_facility_name_on_reports` | Facility name printed on statistical reports | empty | Yes |
-| `stat_mape_due_weekday` | Weekday after the week ends a weekly statistical report is due (1 = Monday) | `1` | Yes |
-| `stat_paper_register_wards` | Wards whose figures come from a paper register | `[]` | Yes |
-| `stat_preparer_title` | Title of the person who prepares statistical reports | empty | Yes |
-| `stat_region` | Region | empty | Yes |
-| `stat_rma_due_day` | Day of the following month a monthly statistical report is due | `5` | Yes |
-| `stat_submitter_title` | Title of the person who submits statistical reports | empty | Yes |
-| `stat_surveillance_focal_person` | Surveillance focal person | empty | Yes |
+| `export_ttl_hours` | Hours an approved export can be downloaded | `24` | on a page |
+| `m28.feed.batchSize` | Events per request of the report feed | `200` | on a page |
+| `m28.feed.maxPages` | Requests per pass of the report feed | `100` | on a page |
+| `m28.feed.overlapMinutes` | Report data reread window (minutes) | `5` | on a page |
+| `m28.feed.runIntervalSeconds` | Report data feed interval (seconds) | `30` | on a page |
+| `m28.suppressionPolicies` | Small number suppression in reports | none (the hospital enters it) | on a page |
+| `stat_approver_title` | Title of the person who signs statistical reports | empty | on a page |
+| `stat_census_method` | How the inpatient census is counted (EXACT_TIME: each stay to the minute; MIDNIGHT: patients present at midnight) | `EXACT_TIME` | on a page |
+| `stat_daily_due_hour` | Hour of the next day a daily statistical report is due | `9` | on a page |
+| `stat_dhis2_dataset_rma` | DHIS2 data set identifier of the monthly activity report | empty | on a page |
+| `stat_dhis2_org_unit` | DHIS2 organisation unit identifier of the facility | empty | on a page |
+| `stat_district` | Health district | empty | on a page |
+| `stat_facility_code` | Facility code on statistical reports | empty | on a page |
+| `stat_facility_name_on_reports` | Facility name printed on statistical reports | empty | on a page |
+| `stat_mape_due_weekday` | Weekday after the week ends a weekly statistical report is due (1 = Monday) | `1` | on a page |
+| `stat_paper_register_wards` | Wards whose figures come from a paper register | `[]` | on a page |
+| `stat_preparer_title` | Title of the person who prepares statistical reports | empty | on a page |
+| `stat_region` | Region | empty | on a page |
+| `stat_rma_due_day` | Day of the following month a monthly statistical report is due | `5` | on a page |
+| `stat_submitter_title` | Title of the person who submits statistical reports | empty | on a page |
+| `stat_surveillance_focal_person` | Surveillance focal person | empty | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| A statistical report approved before it leaves the hospital | `workflowRules.statistics.report_approval_second_person` | On | hardcoded | Owner, 10 Dec: the Hospital director approves a statistics report before it leaves the hospital. |
-| A manual statistics entry reviewed by a second person | `workflowRules.statistics.manual_entry_review` | Off | hardcoded | Shortest real path. |
-| A data export approved by a second person | `workflowRules.analytics.export_approval` | On | hardcoded | Data leaving the hospital. |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: analytics-core, analytics-feed. Contract: 3 files, 122 operations.
+- Receives events from clinical, pharmacy, operations and staff services.
+- Refund, discount, credit and exemption decisions made here are carried out by billing (M19).
 
-## Safety
+## Not built or not proven
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: analytics-core, analytics-feed. Contract: 3 files, 120 operations, 118 with a described answer.
-- Acceptance: 0 of 61 items in `registers/acceptance/modules/operations-and-analytics.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Live statistics read transactional tables (up to 366-day aggregates); the plan moves them to the facts store.
-- analytics-feed is not yet a Spring Boot application.
-
-## Open decisions for the owner
-
-None recorded.
+- Nothing is sent to the ministry automatically.
+- The feed (analytics-feed) does not run on Spring Boot yet.
+- Figures were checked with fictional data only.
+- None of the 61 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

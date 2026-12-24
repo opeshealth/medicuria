@@ -8,7 +8,7 @@ import {useEffect,useRef,useState} from "react";
 import {Check} from "lucide-react";
 import {medicationCall} from "../../../../lib/medication/client";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
-import {uuidV4} from "../../../../lib/uuid";
+import {keptCommands,uuidV4} from "../../../../lib/uuid";
 import {api as bloodApi,ref as unitRefPattern,type Unit} from "../../../../lib/blood-bank/client";
 import {readWristband} from "../../../../lib/blood-bank/bedside";
 import {NotConnected} from "../DrawnMore";
@@ -35,18 +35,18 @@ type Order={orderId:string;version:number;medication:string;status:string};
 export function HoldMedicineDrawer({lang,onClose}:{lang:Lang;onClose:()=>void}){
  const t=TEXT[lang];
  const [orders,setOrders]=useState<Order[]|null>(null),[id,setId]=useState(""),[act,setAct]=useState<"HOLD"|"CANCEL">("HOLD"),[why,setWhy]=useState(""),[msg,setMsg]=useState<string|null>(null),[busy,setBusy]=useState(false);
- const pending=useRef<Record<string,string>>({});
+ const kept=useRef(keptCommands()).current;
  useEffect(()=>{let live=true;void medicationCall<{items?:Order[]}>("GET","worklist").then(r=>{if(live)setOrders(r.ok?(r.data.items??[]).filter(o=>o&&typeof o.orderId==="string"):[]);});return()=>{live=false;};},[]);
+ /** Holds or cancels the chosen medicine. A coded reason is required, and the version read is sent, so an order changed meanwhile is refused. */
  const submit=async()=>{
   const o=orders?.find(x=>x.orderId===id);
   if(!o||!why){setMsg(t.needAll);return;}
-  const body={ifVersion:o.version,action:act,reasonCode:why,effectiveAt:new Date().toISOString()};
-  const intent=o.orderId+JSON.stringify({...body,effectiveAt:""});
-  const commandId=pending.current[intent]??(pending.current[intent]=uuidV4());
+  // A retry after a lost reply repeats the same command, its time included; another action or reason is another command.
+  const change={ifVersion:o.version,action:act,reasonCode:why},intent=JSON.stringify([o.orderId,change]);
   setBusy(true);
-  const r=await medicationCall("POST","transition/"+o.orderId,{commandId,...body});
+  const r=await medicationCall("POST","transition/"+o.orderId,kept.of(intent,()=>({commandId:uuidV4(),...change,effectiveAt:new Date().toISOString()})));
   setBusy(false);
-  if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete pending.current[intent];
+  kept.settle(intent,r.status);
   setMsg(r.ok?t.saved:t.refused+r.error);
  };
  return <Drawer title={t.hold} onClose={onClose} lang={lang}>
@@ -69,6 +69,7 @@ export function TransfusionCheckDrawer({lang,onClose}:{lang:Lang;onClose:()=>voi
  const pending=useRef<Record<string,string>>({});
  useEffect(()=>{let live=true;void bloodApi<Unit[]>("GET","units",{query:{limit:200,state:"ISSUED"}}).then(r=>{if(live)setUnits(r.ok&&Array.isArray(r.data)?r.data.filter(u=>u&&typeof u.unitId==="string"):[]);});return()=>{live=false;};},[tick]);
  const unit=(units??[]).find(u=>u.unitRef.toLowerCase()===unitRef.trim().toLowerCase())??null;
+ /** The bedside check: the scanned wristband and bag go to the blood bank service, which compares them. A mismatch is refused there and shown in words. */
  const submit=async()=>{
   if(idOk!=="yes"){setMsg(t.needYes);return;}
   const w=readWristband(band);

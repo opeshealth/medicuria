@@ -48,6 +48,7 @@ public final class FeedRelay {
  }
 
  private interface Work<T>{T run(Connection c)throws SQLException;}
+ /** One transaction with two scope values that end with it. Any fault rolls it back. */
  private <T> T scoped(Connections db,String first,String firstValue,String second,String secondValue,Work<T> w)throws SQLException{
   try(Connection c=db.open()){
    c.setAutoCommit(false);
@@ -115,6 +116,7 @@ public final class FeedRelay {
   }
   return total;
  }
+ /** The next page of prescription and stop events after the cursor, in the order they were written. */
  private List<Event> read(Connection c,Scope s,Instant after,UUID afterId)throws SQLException{
   List<Event> out=new ArrayList<>();
   try(PreparedStatement p=c.prepareStatement("SELECT event_id,event_type,created_at,payload::text FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND event_type IN(?,?) AND (created_at,event_id)>(?,?::uuid) ORDER BY created_at,event_id LIMIT ?")){
@@ -123,6 +125,10 @@ public final class FeedRelay {
   }
   return out;
  }
+ /**
+  * Copies events into the delivery table. An event already there is skipped. One that cannot be read is kept as BLOCKED, so that it is seen and not
+  * lost.
+  */
  private int enqueue(Scope s,List<Event> page)throws SQLException{
   return local(s,c->{
    int added=0;
@@ -146,6 +152,7 @@ public final class FeedRelay {
    return added;
   });
  }
+ /** Notes when the source was last read, or why it could not be. A failure keeps the time of the last good reading. */
  private void markCapture(Scope s,String error)throws SQLException{
   Instant now=clock.instant();
   local(s,c->{
@@ -180,6 +187,7 @@ public final class FeedRelay {
   rows.sort(Comparator.comparing((Row r)->!"STOP".equals(r.kind())).thenComparing(Row::occurredAt).thenComparing(Row::eventId));
   return rows;
  }
+ /** Sends one event to the pharmacy and records the outcome: delivered, try again, or blocked for a person to look at. A database fault means try again. */
  private void deliver(Scope s,Row r,int[] totals)throws SQLException{
   Outcome o;boolean skipped=false;Map<String,Object> shown=Map.of();
   try{
@@ -204,6 +212,7 @@ public final class FeedRelay {
   Feed(Map<String,Object> body,String skip,String refusal){this(body,skip,refusal,body);}
  }
 
+ /** Reads the order version the event names, so the pharmacy gets that version and not a later one. */
  private Feed loadOrder(Connection c,Scope s,Row r)throws SQLException{
   try(PreparedStatement p=c.prepareStatement("SELECT v.status,v.formulary_entry_id,v.priority,v.dispense_quantity_value,v.dispense_unit_system,v.dispense_unit_code,o.patient_id,d.legal_name "+
     "FROM medication_order_versions v JOIN medication_orders o ON o.tenant_id=v.tenant_id AND o.facility_id=v.facility_id AND o.order_id=v.order_id LEFT JOIN patient_registration_demographics d ON d.tenant_id=o.tenant_id AND d.patient_id=o.patient_id WHERE v.tenant_id=? AND v.facility_id=? AND v.order_id=? AND v.version=?")){
@@ -345,6 +354,7 @@ public final class FeedRelay {
   Response order(Scope s,UUID event,UUID order,Map<String,Object> body){
    return send(s,"PUT","/feed/orders/"+order,key("order",event),body);
   }
+  /** One call to the pharmacy. The event id is the idempotency key, so a repeated delivery changes nothing. Status -1 means there was no answer. */
   private Response send(Scope s,String method,String path,String key,Map<String,Object> body){
    String bearer;
    try{bearer=tokens.token(s);}

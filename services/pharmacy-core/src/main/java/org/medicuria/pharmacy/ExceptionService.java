@@ -24,6 +24,7 @@ public class ExceptionService {
  private final DispenseService dispenses;
  public ExceptionService(Db db,DispenseService dispenses){this.db=db;this.dispenses=dispenses;}
 
+ /** Reports a stock difference on a dispense, with evidence. It is closed by a proposal and a decision, never by the report itself. */
  public Reply openDiscrepancy(Actor a,UUID key,Open b){
   a.require(Perm.EXCEPTION_RESOLVE);
   if(b.dispenseId()==null)throw new Violation("malformed_request");
@@ -35,6 +36,7 @@ public class ExceptionService {
   });
  }
 
+ /** Proposes how an open exception ends, with evidence. It is not resolved by this step. */
  public Reply propose(Actor a,UUID key,UUID id,Propose b){
   a.require(Perm.EXCEPTION_RESOLVE);
   if(b.outcome()==null||!OUTCOMES.contains(b.outcome()))throw new Violation("invalid_code");
@@ -143,6 +145,10 @@ public class ExceptionService {
   return new Reply(reply.status(),result);
  }
 
+ /**
+  * Opens an exception for every release without an answer and every handover without confirmation after the hospital's time, then escalates old
+  * ones. Does nothing while no times are configured.
+  */
  private Map<String,Object> sweepTimers(Actor a,UUID key){
   var cfg=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind='RELEASE_TIMING' AND config_key='DEFAULT' AND status='ACTIVE'");
   if(cfg.isEmpty())return m("configured",false,"opened",0,"escalated",0);

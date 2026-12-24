@@ -114,6 +114,8 @@ jobs:
             tests/doctor_home_queue_first.test.mjs \
             tests/page_print_not_blank.test.mjs \
             tests/page_shared_reads.test.mjs \
+            tests/retry_sends_the_same_command.test.mjs \
+            tests/stock_retries_long_lists_and_papers.test.mjs \
             tests/training_day_repairs.test.mjs \
             tests/emergency_alerts_and_escalation.test.mjs \
             tests/home_reads_once.test.mjs \
@@ -171,6 +173,7 @@ jobs:
             tests/m03_triage_handoff_lib.test.mjs \
             tests/m03_sign_and_send_bff.test.mjs \
             tests/m03_sign_and_send_web.test.mjs \
+            tests/m04_place_in_reserved_bed.test.mjs \
             tests/m04_ward_page.test.mjs \
             tests/m05_attachments_web.test.mjs \
             tests/m05_note_start_visit.test.mjs \
@@ -248,6 +251,7 @@ jobs:
             tests/hr_staff_file_360.test.mjs \
             tests/drawn_figures_from_services.test.mjs \
             tests/hr_hire_dates_and_jobs.test.mjs \
+            tests/hr_pages_same_text_on_server_and_browser.test.mjs \
             apps/web/lib/registry/own-patients.test.mts \
             apps/web/lib/programmes/drawn/rights.test.mts \
             tests/m03_emergency_intake_language.test.mjs \
@@ -285,6 +289,8 @@ jobs:
         run: |
           set -e
           for f in             appointment_migration_gate_test.py \
+            test_credit_headers.py \
+            test_module_map.py \
             test_facility_settings_tools.py \
             test_m29_facility_profile_openapi_parity.py \
             migration_inventory_gate_test.py \
@@ -347,6 +353,7 @@ jobs:
             test_v630_outbox.py \
             hash_pinned_artifacts_eol_test.py \
             image_revision_label_test.py \
+            synthetic_issuer_job_switch_test.py \
             synthetic_issuer_staff_signin_test.py \
             test_canonical_screen_paths.py \
             test_gapc_migrator_ledger.py \

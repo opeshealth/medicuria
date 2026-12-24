@@ -26,6 +26,7 @@ function csrf(){
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
+/** One call to the operations proxy. A refusal is thrown as an error with the service's code and status. */
 async function rawCall<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise<T>{
  const res=await fetch(endpoint+path,{
   method:init?.method||"GET",credentials:"same-origin",cache:"no-store",
@@ -55,6 +56,7 @@ const COPY={
   openCounts:"Comptages en attente de revue ou d’ajustement",rejectReview:"Rejeter le comptage",countToAdjust:"Comptage revu présentant un écart",custody:"État et traçabilité du retour",
   destination:"Destination",lotRule:"Obligatoire"},
 } as const;
+/** The stores controls of the chosen screen. Only the lists of that screen are read. */
 export function StoresControlPanel({screenId,selectedItemId}:Props){
  const call=useIntentCall(rawCall);
  const {lang,t}=useT();

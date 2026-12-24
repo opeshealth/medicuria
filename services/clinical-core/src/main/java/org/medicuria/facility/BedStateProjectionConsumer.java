@@ -20,6 +20,7 @@ public final class BedStateProjectionConsumer {
  private final ClinicalInboxConsumer inbox;
  public BedStateProjectionConsumer(ClinicalInboxConsumer.Connections connections){this.inbox=new ClinicalInboxConsumer(connections);}
 
+ /** Applies one bed event once. An event that arrives late counts, but never replaces the state of a newer revision. */
  public ClinicalInboxConsumer.Outcome consume(UUID tenant,UUID facility,UUID eventId,String aggregateType,UUID aggregateId,long revision,String eventType,Instant now){
   return inbox.process(tenant,facility,CONSUMER_ID,eventId,now,c->{
    if(!"bed".equals(aggregateType)||!TYPES.contains(eventType)||aggregateId==null||revision<1)return;

@@ -78,6 +78,10 @@ const dict={
   dAge:"Âge estimé",dConcern:"Motif",dKin:"Accompagnant",dKinWhy:"Non relié : le service d’admission n’enregistre pas encore d’accompagnant.",dSubmit:"Enregistrer l’arrivée"}
 } as const;
 const ERRORS=new Set<Notice>(["invalid","e401","e404","e503","reconcile"]);
+/**
+ * Emergency arrival: opens a case with whatever is known, even without a name. Case and command id stay the same while the input is the same, so a
+ * repeat does not open a second case.
+ */
 export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}){
  const [lang,setLang]=useShellLanguage();const t=dict[lang],staff=useCurrentStaff();
  useFacilityProfile();

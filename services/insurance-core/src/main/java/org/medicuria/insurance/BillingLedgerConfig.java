@@ -26,6 +26,10 @@ public class BillingLedgerConfig{
  /** Optional deployment hook returning a platform-issued bearer token for the M19 ledger service principal. */
  @FunctionalInterface public interface BillingLedgerBearer extends Supplier<String>{}
 
+ /**
+  * Picks the way to billing. Without a base address the service still starts, but every call to billing is refused. A bearer supplied by a relay is used
+  * when there is one; otherwise the signed-in user's own token is passed on. The timeout is held between 1 and 60 seconds.
+  */
  @Bean @ConditionalOnMissingBean(BillingLedgerPort.class)
  BillingLedgerPort billingLedger(@Value("${medicuria.insurance.billing-ledger.base-url:}")String baseUrl,
    @Value("${medicuria.insurance.billing-ledger.timeout-seconds:10}")int timeoutSeconds,

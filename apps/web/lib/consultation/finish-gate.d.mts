@@ -1,3 +1,5 @@
+// Open tests and critical results to show before a consultation is finished. It warns; the doctor decides.
+// Types only: the code and the reasons are in finish-gate.mjs; a change there is made here too.
 export type GateRead={status:number;body:unknown};
 export type GatePart="lab"|"imaging"|"critical";
 export type CriticalRow={resultId:string;words:string};

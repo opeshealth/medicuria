@@ -1,3 +1,7 @@
+/**
+ * Old addresses of the operations modules lead to the real screens.
+ * Needs the installed npm packages; no database, browser or running service.
+ */
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";

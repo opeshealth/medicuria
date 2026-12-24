@@ -41,6 +41,7 @@ final class CashDrawer {
   * FOR SHARE makes a close-out in progress and this cash movement take turns, so a closed drawer's expected cash never changes.
   */
  static UUID own(BillingCore core,OperationWorkflow.Actor a,Object currency){return (UUID)row(core,a,currency).get("shift_id");}
+ /** The open drawer row for {@link #own}; refuses when the person has none or when it holds another currency. */
  private static Map<String,Object> row(BillingCore core,OperationWorkflow.Actor a,Object currency){
   List<Map<String,Object>> s=core.jdbc.queryForList("SELECT shift_id,currency,opening_float_minor FROM "+S+"m19_shifts WHERE cell_id=? AND facility_id=? AND cashier_id=? AND status='OPEN' FOR SHARE",
    a.cell(),a.facility(),a.actor());

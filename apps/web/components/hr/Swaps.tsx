@@ -1,4 +1,6 @@
 "use client";
+/** Shift swaps on the roster page (9-hr.html): ask for one, and decide those waiting. Calls the HR service through lib/hr/client; the roster changes
+ * only when another person approves. */
 import {Check,Send,X} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
@@ -26,6 +28,7 @@ export function SwapAsk({shift,onSent,onClose}:{shift:{id:string;staffId:string;
  const [busy,setBusy]=useState(false);const [failure,setFailure]=useState<Failure|null>(null);
  const key=useRef(newKey());
  const input=!UUID_RE.test(colleague)||colleague===shift.staffId||reason.trim().length<REASON_MIN||reason.trim().length>REASON_MAX?t("disabled.input"):null;
+ /** Sends the request with a key renewed only after a success, so a retry asks once. */
  async function send(){
   if(busy)return;setBusy(true);setFailure(null);
   const res:Result<unknown>=await call("POST","roster-swaps",{key:key.current,body:{staffId:shift.staffId,shiftId:shift.id,colleagueStaffId:colleague,reason:reason.trim()}});
@@ -53,6 +56,7 @@ export function SwapList({version}:{version:number}){
  const [sel,setSel]=useState<string|null>(null);const [note,setNote]=useState("");
  const [busy,setBusy]=useState(false);const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);
  const list=useLoad<Page<any>>(s=>call("GET","roster-swaps",{signal:s,query:{status:status||undefined,page,size:10}}),[status,page,tick,version],true);
+ /** Approves or refuses a swap; a refusal carries its reason. A request changed meanwhile is read again. */
  async function decide(x:any,approve:boolean){
   if(busy)return;setBusy(true);setFailure(null);setDone(null);
   const res=await call("POST",`roster-swaps/${x.id}/decision`,{body:{expectedVersion:x.version,approve,note:approve?undefined:note.trim()}});

@@ -57,6 +57,7 @@ public class SyncService {
   });
  }
  Map<String,Object> contract(UUID id){return db.one("SELECT id,operation_type,record_type,owner_domain,offline_allowed,requires_safety_gate,mergeable,max_queue_age_minutes,status,created_by,approved_by,version FROM medicuria_offline.contracts WHERE id=?",id);}
+ /** Approves or rejects the rules for one kind of offline work. Never by their author. */
  public Reply decideContract(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.CONTRACT_APPROVE);req(d);
   return db.command(a,cmd,"CONTRACT_DECIDE|"+id,d,()->{
@@ -78,6 +79,10 @@ public class SyncService {
  // ------------------------------------------------------------------ devices (B02, B08)
  /** A device works without the server until its session ends: never longer than the hospital's setting device_session_minutes. Call inside the command. */
  private int longest(int asked){return (int)Math.min(asked,FacilitySettings.number(FacilitySettings.current(db),"device_session_minutes"));}
+ /**
+  * Registers a device for one user and returns a one-time code to enrol it. Only a hash of the code is kept in the device record. Needs the device
+  * right.
+  */
  public Reply registerDevice(Actor a,UUID cmd,DeviceRequest r){
   a.require(Perm.DEVICE_MANAGE);req(r);
   if(r.deviceKey()==null||!r.deviceKey().matches("[A-Za-z0-9][A-Za-z0-9_.-]{5,63}")||r.label()==null||r.label().isBlank()||r.boundUser()==null||
@@ -173,6 +178,7 @@ public class SyncService {
   "d.registered_by,d.verified_by,d.verified_at,d.enrollment_expires_at,d.enrollment_attempts,"+
   "(SELECT count(*) FROM medicuria_offline.commands c WHERE c.device_id=d.id AND c.status='CONFLICT') AS open_conflicts,"+
   "(SELECT count(*) FROM medicuria_offline.commands c WHERE c.device_id=d.id) AS received FROM medicuria_offline.devices d";
+ /** Blocks a device for good, with a reason, and asks it to erase its data. A device that was never enrolled holds none, so only its code is destroyed. */
  public Reply revokeDevice(Actor a,UUID cmd,UUID id,Revoke r){
   a.require(Perm.DEVICE_MANAGE);req(r);
   if(r.reason()==null||r.reason().trim().length()<5)throw new Violation("reason_required");
@@ -277,6 +283,10 @@ public class SyncService {
    return new Reply(201,head(id));
   });
  }
+ /**
+  * Records that a patient file or other record changed in its own module, so offline work based on the older version is noticed. Refused while the
+  * record is frozen for a move.
+  */
  public Reply publishRevision(Actor a,UUID cmd,UUID id,RevisionRequest r){
   a.require(Perm.HEAD_PUBLISH);req(r);
   if(r.headHash()==null||!HASH.matcher(r.headHash()).matches()||r.changedFields()==null)throw new Violation("invalid_head");
@@ -294,6 +304,7 @@ public class SyncService {
  }
  Map<String,Object> lockHead(UUID id){return db.rows("SELECT * FROM medicuria_offline.record_heads WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));}
  Map<String,Object> head(UUID id){return db.one("SELECT id,record_type,record_key,owner_ref,ownership_epoch,head_version,head_hash,frozen,version,updated_at FROM medicuria_offline.record_heads WHERE id=?",id);}
+ /** The records known here with their current version and owner. */
  public Map<String,Object> heads(Actor a,int page,int size){
   a.require(Perm.SYNC_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -336,6 +347,10 @@ public class SyncService {
  Map<String,Object> res(CommandIn c,String status,String code,Long applied,UUID conflict){
   return m("commandId",c==null||c.commandId()==null?null:c.commandId().toString(),"seq",c==null?null:c.seq(),"status",status,"code",code,"appliedVersion",applied,"conflictId",conflict==null?null:conflict.toString());
  }
+ /**
+  * Judges one piece of offline work. The same work sent twice is answered from the first time. It is then accepted, merged, put aside as a conflict,
+  * refused or expired. Accepted means waiting for the owning module, not saved there yet.
+  */
  private Map<String,Object> one(Actor a,UUID batchKey,UUID deviceId,CommandIn c,Instant now,long queueLimit){
   if(c==null||c.commandId()==null||c.seq()<1||!Domain.validOp(c.operationType())||!Domain.validKey(c.recordType())||c.recordKey()==null||c.recordKey().isBlank()||c.recordKey().length()>120||
      c.baseVersion()<1||c.baseEpoch()<1||c.fields()==null||c.fields().size()>40||c.payload()==null||c.createdLocalAt()==null||c.expiresAt()==null||!c.expiresAt().isAfter(c.createdLocalAt()))
@@ -397,6 +412,7 @@ public class SyncService {
  private UUID noHead(Actor a,CommandIn c){return UUID.nameUUIDFromBytes(("unknown|"+c.recordType()+"|"+c.recordKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
  @SuppressWarnings("unchecked") static List<String> castList(Object o){return o==null?List.of():(List<String>)o;}
 
+ /** Writes down how one piece of offline work ended, and who looked at it. */
  void recon(Actor a,UUID cmdRow,UUID transfer,UUID headId,String outcome,UUID reviewer,Map<String,Object> evidence,long finalVersion,long finalEpoch){
   db.jdbc.update("INSERT INTO medicuria_offline.reconciliations(id,cell_id,facility_id,command_row,transfer_id,head_id,outcome,reviewer,evidence,final_version,final_epoch) VALUES (?,?,?,?,?,?,?,?,?::jsonb,?,?)",
    UUID.randomUUID(),a.cell(),a.facility(),cmdRow,transfer,headId,outcome,reviewer,db.encode(new TreeMap<>(evidence)),finalVersion,finalEpoch);
@@ -466,6 +482,7 @@ public class SyncService {
  // ------------------------------------------------------------------ queue views (S02)
  static final String CMD="SELECT c.id,c.device_id,d.label AS device_label,c.command_id AS client_command_id,c.device_seq,c.operation_type,c.record_type,c.record_key,c.base_version,c.base_epoch,c.fields,c.payload_hash,"+
   "c.created_local_at,c.expires_at,c.received_at,c.author_id,c.status,c.outcome_code,c.accepted_version,c.applied_version,c.domain_ref,c.domain_confirmed_by,c.domain_confirmed_at,c.version FROM medicuria_offline.commands c JOIN medicuria_offline.devices d ON d.id=c.device_id";
+ /** The offline work received, by status and device, newest first. */
  public Map<String,Object> commands(Actor a,String status,UUID deviceId,int page,int size){
   a.require(Perm.SYNC_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -487,6 +504,7 @@ public class SyncService {
    return r;
   });
  }
+ /** The devices, open conflicts, frozen records and open moves, for the overview. */
  public Map<String,Object> status(Actor a){
   a.require(Perm.SYNC_READ);
   return db.scoped(a,()->{
@@ -510,6 +528,7 @@ public class SyncService {
  static final String CONF="SELECT x.id,x.kind,x.status,x.local_base_version,x.local_payload_hash,x.authoritative_version,x.authoritative_hash,x.authoritative_epoch,x.differing_fields,x.resolution,x.reason_code,x.reason_note,"+
   "x.resolved_by,x.resolved_at,x.resulting_version,x.version,x.created_at,c.operation_type,c.record_type,c.record_key,c.author_id,c.command_id AS client_command_id,h.id AS head_id,h.head_version AS current_head_version,h.ownership_epoch AS current_epoch,h.owner_ref "+
   "FROM medicuria_offline.conflicts x JOIN medicuria_offline.commands c ON c.id=x.command_row JOIN medicuria_offline.record_heads h ON h.id=x.head_id";
+ /** The conflicts, by status, newest first. */
  public Map<String,Object> conflicts(Actor a,String status,int page,int size){
   a.require(Perm.SYNC_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

@@ -68,6 +68,7 @@ def receipt_bytes(key_id: str, context: dict[str, str], ciphertext: bytes) -> by
     return result
 
 
+# Reads a sealed key receipt and refuses one made for another key, hospital or backup.
 def trusted_receipt(path: Path, key_id: str, context: dict[str, str]) -> bytes:
     with regular_fd(path) as source:
         payload = source.read(12001)
@@ -161,6 +162,7 @@ def generate_key(client, key_arn: str, cell: str, facility: str, backup: str,
         key[:] = b"\0" * len(key)
 
 
+# Gets the backup key back from the key service with its receipt. It never overwrites a file.
 def recover_key(client, key_arn: str, cell: str, facility: str, backup: str,
                 receipt_input: Path, key_output: Path) -> dict[str, object]:
     arn = validate_key_arn(key_arn)

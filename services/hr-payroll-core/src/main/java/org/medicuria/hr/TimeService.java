@@ -14,7 +14,11 @@ import org.medicuria.hr.domain.ReadQueries;
 import org.medicuria.hr.domain.Domain.*;
 import org.medicuria.hr.gate.GateProof;
 
-/** M24-S03/S04: shift templates, rosters (revisions, coverage, rest, overtime, independent review), attendance and leave. */
+/**
+ * M24-S03/S04: shift templates, rosters (revisions, coverage, rest, overtime, independent review), attendance and leave.
+ * Called by the HR routes; payroll reads the approved attendance, overtime and leave from here.
+ * All days and shift hours are days and hours of the hospital's time zone. Nobody decides their own hours or leave.
+ */
 @Service
 public class TimeService {
  private final Db db;
@@ -48,6 +52,7 @@ public class TimeService {
 
  LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),db.zone());}
 
+ /** The gate device of this hospital with its public key. Refused unless exactly one is set up with a plain https address. */
  private Map<String,Object> gateAuthority(){
   var rows=db.rows("SELECT witness_origin,signing_public_key FROM medicuria_hr.gate_authorities");
   if(rows.size()!=1)throw new Violation("gate_not_configured");
@@ -60,6 +65,7 @@ public class TimeService {
   return authority;
  }
  private record GateScan(boolean self,String payload,String identifier){
+  /** Reads a gate or badge code. Anything that is not exactly in the printed form is refused. */
   static GateScan parse(String scan){
    if(scan==null || scan.length()>60)throw new Violation("invalid_attendance");
    String[] parts=scan.split(":",-1);
@@ -72,12 +78,14 @@ public class TimeService {
   }
   String method(){return self?"SELF":"BADGE";}
  }
+ /** A person scans the gate poster for themselves, or the attendant scans somebody's badge; each needs its own right. */
  private GateScan authorizedScan(Actor a,GateRequest request){
   if(request==null||!("IN".equals(request.direction())||"OUT".equals(request.direction())))throw new Violation("invalid_attendance");
   GateScan scan=GateScan.parse(request.scan());
   a.require(scan.self()?Perm.SELF_GATE_SCAN:Perm.GATE_RECORD);
   return scan;
  }
+ /** Ties the gate's proof to this person, this command, this scan and this direction, so it is of no use for another one. */
  private String challenge(Actor a,UUID cmd,GateRequest request){
   return GateProof.digest(String.join("\n","gate-command-v2",a.cell().toString(),a.facility().toString(),
    a.id().toString(),cmd.toString(),request.scan(),request.direction()));
@@ -85,10 +93,12 @@ public class TimeService {
  public Map<String,Object> gateAccess(Actor a){
   return m("self",a.has(Perm.SELF_GATE_SCAN),"attendant",a.has(Perm.GATE_RECORD),"workday",a.has(Perm.SELF_WORKDAY_READ));
  }
+ /** First step of a scan: where to fetch the proof of presence and the challenge to have signed. Writes nothing. */
  public Map<String,Object> gateIntent(Actor a,UUID cmd,GateRequest request){
   authorizedScan(a,request);
   return db.scoped(a,()->m("origin",gateAuthority().get("witnessOrigin"),"challenge",challenge(a,cmd,request)));
  }
+ /** The one person this scan is about. An attendant cannot scan their own badge. */
  private Map<String,Object> gateEmployee(GateScan scan){
   String hash=scan.self()?null:Db.sha(scan.payload());
   var people=db.rows("SELECT * FROM medicuria_hr.gate_employee(?::text)",hash);
@@ -96,6 +106,7 @@ public class TimeService {
    throw new Violation("permission_denied");
   return people.getFirst();
  }
+ /** Second step: checks the gate's signature, then opens or closes the visit. Refuses IN while inside and OUT while outside. */
  public Reply gatePunch(Actor a,UUID cmd,GatePunch punch){
   if(punch==null)throw new Violation("invalid_attendance");
   var request=new GateRequest(punch.scan(),punch.direction());
@@ -136,6 +147,7 @@ public class TimeService {
   });
  }
 
+ /** The caller's own published shifts and attendance of one hospital day. */
  public Map<String,Object> myWorkday(Actor a,LocalDate date){
   a.require(Perm.SELF_WORKDAY_READ);
   java.time.ZoneId zone=db.zone(a);
@@ -209,6 +221,7 @@ public class TimeService {
    return new Reply(201,m("id",id.toString(),"code",r.code(),"startTime",t.toString(),"durationMinutes",r.durationMinutes()));
   });
  }
+ /** Sets how many people a shift of a department needs. A roster below it cannot be submitted or published. */
  public Reply setCoverage(Actor a,UUID cmd,CoverageRequest r){
   a.require(Perm.ROSTER_MANAGE);
   return db.command(a,cmd,"COVERAGE",r,()->{
@@ -219,6 +232,7 @@ public class TimeService {
    return new Reply(200,m("departmentId",r.departmentId().toString(),"templateId",r.templateId().toString(),"minStaff",r.minStaff()));
   });
  }
+ /** The shift templates. For people who read rosters, and heads or assistants of a department. */
  public List<Map<String,Object>> templates(Actor a){
   return db.scoped(a,()->{
    if(!a.has(Perm.ROSTER_READ)&&DepartmentService.led(db,a).isEmpty())throw new Violation("permission_denied");
@@ -234,6 +248,10 @@ public class TimeService {
   return r.getFirst();
  }
  private Map<String,Object> roster(UUID id){return db.one("SELECT * FROM medicuria_hr.rosters WHERE id=?",id);}
+ /**
+  * Opens a draft roster for at most 63 days. Human Resources or whoever leads the department may; one draft or submitted roster per department and
+  * start day.
+  */
  public Reply createRoster(Actor a,UUID cmd,RosterRequest r){
   return db.command(a,cmd,"ROSTER",r,()->{
    if(r==null||r.departmentId()==null||r.periodStart()==null||r.periodEnd()==null||r.periodEnd().isBefore(r.periodStart())||r.periodEnd().toEpochDay()-r.periodStart().toEpochDay()>62)throw new Violation("invalid_roster");
@@ -267,6 +285,10 @@ public class TimeService {
    return new Reply(201,roster(nid));
   });
  }
+ /**
+  * Adds a shift to a draft, with a person or as a vacancy. Times are worked out in the hospital's time zone. A head of department plans only their
+  * own staff.
+  */
  public Reply addShift(Actor a,UUID cmd,UUID rosterId,ShiftRequest r){
   return db.command(a,cmd,"SHIFT_ADD|"+rosterId,r,()->{
    List<Map<String,Object>> rr=db.rows("SELECT * FROM medicuria_hr.rosters WHERE id=? FOR UPDATE",rosterId);
@@ -330,6 +352,7 @@ public class TimeService {
    return new Reply(200,m("rosterId",rosterId.toString(),"copied",copied));
   });
  }
+ /** Takes a shift out of a draft. A submitted or published roster is not changed this way. */
  public Reply removeShift(Actor a,UUID cmd,UUID shiftId){
   return db.command(a,cmd,"SHIFT_REMOVE|"+shiftId,m("id",shiftId.toString()),()->{
    List<Map<String,Object>> s=db.rows("SELECT s.roster_id,r.status,r.version,r.department_id FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.id=? FOR UPDATE OF r",shiftId);
@@ -378,6 +401,7 @@ public class TimeService {
   Collections.sort(out);
   return out;
  }
+ /** The problems that would stop the roster from being submitted, without changing it. */
  public Map<String,Object> check(Actor a,UUID id){
   return db.scoped(a,()->{
    Map<String,Object> ro=roster(id);
@@ -424,6 +448,7 @@ public class TimeService {
   if(p.stream().anyMatch(x->!x.startsWith("GAP")))return "roster_conflict";
   return "coverage_gap";
  }
+ /** Sends a draft for review. Refused with the list of problems when cover, rest or overlaps are not right. */
  public Reply submit(Actor a,UUID cmd,UUID id,Transition t){
   return db.command(a,cmd,"ROSTER_SUBMIT|"+id,t,()->{
    Map<String,Object> ro=lockRoster(id,t.expectedVersion());
@@ -464,6 +489,7 @@ public class TimeService {
  // ---------------------------------------------------------------- shift swaps (V504)
  /** One colleague is asked to take one named shift from the staff member it is rostered to. No colleague consent is recorded here: the roster reviewer decides, and the colleague's own roster is re-checked before a published shift moves. */
  public record SwapRequest(UUID staffId,UUID shiftId,UUID colleagueStaffId,String reason){}
+ /** Asks that a colleague takes a shift. A member of staff can only offer their own shift. */
  public Reply requestSwap(Actor a,UUID cmd,SwapRequest r){
   a.require(Perm.SELF_PROFILE);
   return db.command(a,cmd,"ROSTER_SWAP",r,()->{
@@ -596,6 +622,7 @@ public class TimeService {
    return HexFormat.of().formatHex(md.digest());
   }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
+ /** One roster with its shifts, and whether this reader may approve it. A head or assistant reads the own department only. */
  public Map<String,Object> getRoster(Actor a,UUID id){
   return db.scoped(a,()->{
    Map<String,Object> r=new LinkedHashMap<>(roster(id));
@@ -613,12 +640,14 @@ public class TimeService {
  private void ownDepartmentsOnly(Actor a,StringBuilder where,List<Object> args,String column){
   if(!a.has(Perm.ROSTER_READ))ledDepartmentsOnly(a,where,args,column);
  }
+ /** Limits a list to the departments the caller leads; refused when they lead none. */
  private void ledDepartmentsOnly(Actor a,StringBuilder where,List<Object> args,String column){
   List<UUID> own=DepartmentService.led(db,a);
   if(own.isEmpty())throw new Violation("permission_denied");
   where.append(" AND ").append(column).append(" IN (").append(String.join(",",Collections.nCopies(own.size(),"?"))).append(")");
   args.addAll(own);
  }
+ /** The rosters. Without hospital-wide roster reading, only those of the departments the caller leads. */
  public Map<String,Object> listRosters(Actor a,UUID department,String status,int page,int size){
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   return db.scoped(a,()->{
@@ -642,6 +671,7 @@ public class TimeService {
   if(db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=?",r.staffId()).isEmpty())throw new Violation("not_found");
   return persistAttendance(a,cmd,r,corrects,src);
  }
+ /** Writes a new record and its audit row. A correction is a new record that names the old one. */
  private UUID persistAttendance(Actor a,UUID cmd,AttendanceRequest r,UUID corrects,String src){
   UUID id=UUID.randomUUID();
   db.jdbc.update("INSERT INTO medicuria_hr.attendance_records(id,cell_id,facility_id,staff_id,work_date,clock_in,clock_out,source,import_ref,status,corrects_id,captured_by,version) VALUES (?,?,?,?,?,?,?,?,?,'CAPTURED',?,?,1)",
@@ -673,6 +703,7 @@ public class TimeService {
   if(((Number)r.getFirst().get("version")).longValue()!=expected)throw new Violation("stale_version");
   return r.getFirst();
  }
+ /** Marks a captured record as disputed, with a reason. It cannot be approved then; it is corrected by a new record. */
  public Reply dispute(Actor a,UUID cmd,UUID id,DisputeRequest d){
   a.require(Perm.ATTENDANCE_CAPTURE);
   return db.command(a,cmd,"ATT_DISPUTE|"+id,d,()->{
@@ -698,6 +729,10 @@ public class TimeService {
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.attendance_records WHERE id=?",nid));
   });
  }
+ /**
+  * Another person approves or returns the hours; never the one who entered them and never the person themselves. Refused while a live pay run
+  * already covers that day.
+  */
  public Reply decideAttendance(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.ATTENDANCE_REVIEW);
   return db.command(a,cmd,"ATT_DECIDE|"+id,d,()->{
@@ -830,6 +865,7 @@ public class TimeService {
   return m("recorded",recorded,"lateArrivals",recorded?x.get("late"):null,"lateStaff",recorded?x.get("late_staff"):null,"shiftsWithoutClockRecord",recorded?x.get("unclocked"):null,
    "unjustifiedAbsences",filed.get("unjustified"),"absencesToDecide",filed.get("undecided"));
  }
+ /** Approved records of one person that share time. Payroll counts such time once; this list shows them so they can be corrected. */
  public Map<String,Object> attendanceOverlaps(Actor a){
   a.require(Perm.ATTENDANCE_REVIEW);
   return db.scoped(a,()->{
@@ -841,6 +877,7 @@ public class TimeService {
     "round(extract(epoch from least(x.clock_out,y.clock_out)-y.clock_in)/60)::int AS shared_minutes"+f+" ORDER BY x.clock_in DESC,x.id,y.id LIMIT 100"),0,100,total);
   });
  }
+ /** The attendance records in a range of work dates. Needs m24:attendance_read or m24:attendance_review. */
  public Map<String,Object> listAttendance(Actor a,UUID staff,String status,LocalDate from,LocalDate to,int page,int size){
   if(!a.has(Perm.ATTENDANCE_READ))a.require(Perm.ATTENDANCE_REVIEW);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -939,6 +976,7 @@ public class TimeService {
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.leave_types WHERE id=?",id));
   });
  }
+ /** Adds a public holiday, with its audit record. Needs m24:leave_decide. A date that is already a holiday is left as it is. */
  public Reply addHoliday(Actor a,UUID cmd,HolidayRequest r){
   a.require(Perm.LEAVE_DECIDE);
   return db.command(a,cmd,"HOLIDAY",r,()->{
@@ -948,6 +986,7 @@ public class TimeService {
    return new Reply(201,m("date",r.date().toString(),"name",r.name().strip()));
   });
  }
+ /** The hospital's public holidays between two days, both included. */
  Set<LocalDate> holidays(LocalDate from,LocalDate to){
   Set<LocalDate> s=new HashSet<>();
   for(Map<String,Object> h:db.rows("SELECT holiday_date FROM medicuria_hr.holidays WHERE holiday_date BETWEEN ? AND ?",Date.valueOf(from),Date.valueOf(to)))s.add(LocalDate.parse((String)h.get("holidayDate")));
@@ -969,6 +1008,7 @@ public class TimeService {
  }
  /** Own leave: the staff record is resolved from the token subject (staff.user_ref); no staff id is accepted, so nobody can request for another person. */
  public record SelfLeaveIn(UUID leaveTypeId,LocalDate fromDate,LocalDate toDate){}
+ /** The person asks for their own leave. The staff record comes from the account. */
  public Reply requestMyLeave(Actor a,UUID cmd,SelfLeaveIn r){
   a.require(Perm.SELF_PROFILE);
   return db.command(a,cmd,"LEAVE_REQUEST_SELF",r,()->{
@@ -996,6 +1036,7 @@ public class TimeService {
    return new Reply(200,db.one("SELECT * FROM medicuria_hr.leave_requests WHERE id=?",id));
   });
  }
+ /** The caller's own balances and latest 50 requests. */
  public Map<String,Object> myLeave(Actor a){
   a.require(Perm.SELF_PROFILE);
   return db.scoped(a,()->{
@@ -1012,6 +1053,7 @@ public class TimeService {
     "requests",db.rows("SELECT l.id,t.code AS leave_type,l.from_date,l.to_date,l.days,l.status,l.decision_note,l.version FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id WHERE l.staff_id=? ORDER BY l.from_date DESC LIMIT 50",staff));
   });
  }
+ /** Counts working days without public holidays. Refuses an overlap with other leave and, for paid leave, more days than the balance on the first day. */
  private Reply insertLeave(Actor a,UUID cmd,LeaveRequestIn r){
   {
    if(r==null||r.staffId()==null||r.leaveTypeId()==null||r.fromDate()==null||r.toDate()==null||r.toDate().isBefore(r.fromDate())||r.toDate().toEpochDay()-r.fromDate().toEpochDay()>365)throw new Violation("invalid_leave");
@@ -1035,6 +1077,7 @@ public class TimeService {
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.leave_requests WHERE id=?",id));
   }
  }
+ /** Another person approves or refuses; never the one who asked and never the person who goes on leave. A refusal needs a reason. */
  public Reply decideLeave(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.LEAVE_DECIDE);
   return db.command(a,cmd,"LEAVE_DECIDE|"+id,d,()->{
@@ -1052,6 +1095,7 @@ public class TimeService {
    return new Reply(200,db.one("SELECT * FROM medicuria_hr.leave_requests WHERE id=?",id));
   });
  }
+ /** The leave requests. Without m24:leave_read a head or assistant sees the departments they lead; whoever reads private files may read one person's leave. */
  public Map<String,Object> listLeave(Actor a,UUID staff,String status,int page,int size){
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   return db.scoped(a,()->{
@@ -1072,6 +1116,7 @@ public class TimeService {
     " ORDER BY l.from_date DESC,l.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
+ /** The leave balances of one person as of today. While the hire date is not known, no earned days are given. */
  public List<Map<String,Object>> balances(Actor a,UUID staff){
   if(!a.readsPrivate())a.require(Perm.LEAVE_READ);
   return db.scoped(a,()->{
@@ -1092,6 +1137,7 @@ public class TimeService {
    return out;
   });
  }
+ /** The leave types with their rules, and the public holidays. */
  public Map<String,Object> leaveTypesAndHolidays(Actor a){
   a.require(Perm.LEAVE_READ);
   return db.scoped(a,()->m("leaveTypes",db.rows("SELECT id,code,paid,accrual_per_month,max_balance FROM medicuria_hr.leave_types ORDER BY code"),
@@ -1208,6 +1254,7 @@ public class TimeService {
    return new Reply(200,m("id",shiftId,"status","WORKED"));
   });
  }
+ /** Marks worked overtime as paid, once. Not by the person who authorised it. */
  public Reply overtimePaid(Actor a,UUID cmd,UUID shiftId){
   a.require(Perm.PAYROLL_PREPARE);
   return db.command(a,cmd,"OVERTIME_PAID|"+shiftId,m("id",shiftId.toString()),()->{

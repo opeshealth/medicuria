@@ -98,10 +98,12 @@ public class VisitorService {
   if(s!=null&&!PHONE.matcher(s).matches())throw new Violation("invalid_visitor",List.of("phone"));
   return s;
  }
+ /** Is this name or telephone on the blocklist? */
  private boolean blocked(Object nameKey,Object phoneKey){
   return !db.rows("SELECT 1 FROM medicuria_hr.visitor_blocks WHERE status='ACTIVE' AND (name_key=? OR (?::text IS NOT NULL AND phone_key=?)) LIMIT 1",
    nameKey,phoneKey,phoneKey).isEmpty();
  }
+ /** The pass as the gate sees it, with its state worked out now. The search keys never leave the service. */
  private Map<String,Object> view(Map<String,Object> row,Instant now){
   Map<String,Object> out=new LinkedHashMap<>(row);
   boolean isBlocked="ISSUED".equals(row.get("status"))&&blocked(row.get("nameKey"),row.get("phoneKey"));
@@ -140,6 +142,7 @@ public class VisitorService {
    return new Reply(201,view(db.one("SELECT "+PASS_COLUMNS+",name_key,phone_key FROM medicuria_hr.visitor_passes WHERE id=?",id),now));
   });
  }
+ /** Withdraws a pass that was not used yet. */
  public Reply revokePass(Actor a,UUID cmd,UUID id,RevokeRequest r){
   a.require(Perm.VISITOR_ISSUE);
   return db.command(a,cmd,"VISITOR_PASS_REVOKE|"+id,r,()->{
@@ -160,6 +163,7 @@ public class VisitorService {
   requireAny(a,Perm.GATE_RECORD,Perm.VISITOR_READ);
   return db.scoped(a,()->view(byCode(code,false),db.clock.instant()));
  }
+ /** Lets the visitor in. Refused for a pass that is blocked, expired, too early, revoked or already used. */
  public Reply checkIn(Actor a,UUID cmd,String code){
   a.require(Perm.GATE_RECORD);
   return db.command(a,cmd,"VISITOR_CHECK_IN",m("code",normalizeCode(code)),()->{
@@ -173,6 +177,7 @@ public class VisitorService {
    return new Reply(200,view(byCode(code,false),now));
   });
  }
+ /** Records that the visitor left. */
  public Reply checkOut(Actor a,UUID cmd,String code){
   a.require(Perm.GATE_RECORD);
   return db.command(a,cmd,"VISITOR_CHECK_OUT",m("code",normalizeCode(code)),()->{
@@ -186,6 +191,7 @@ public class VisitorService {
    return new Reply(200,view(byCode(code,false),now));
   });
  }
+ /** Visitors who are inside now, longest first. */
  public Map<String,Object> onSite(Actor a){
   requireAny(a,Perm.GATE_RECORD,Perm.VISITOR_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT "+PASS_COLUMNS+" FROM medicuria_hr.visitor_passes WHERE status='CHECKED_IN' ORDER BY checked_in_at,id LIMIT 500")));
@@ -202,6 +208,7 @@ public class VisitorService {
   return db.scoped(a,()->m("items",db.rows("SELECT id,name,phone,reason,status,blocked_by,blocked_at,version FROM medicuria_hr.visitor_blocks "+
    "WHERE status='ACTIVE' ORDER BY blocked_at DESC,id LIMIT 500")));
  }
+ /** Adds a name or a telephone to the blocklist, with a reason. */
  public Reply block(Actor a,UUID cmd,BlockRequest r){
   a.require(Perm.VISITOR_BLOCK);
   return db.command(a,cmd,"VISITOR_BLOCK",r,()->{
@@ -217,6 +224,7 @@ public class VisitorService {
    return new Reply(201,db.one("SELECT id,name,phone,reason,status,blocked_by,blocked_at,version FROM medicuria_hr.visitor_blocks WHERE id=?",id));
   });
  }
+ /** Removes an entry from the blocklist. The row stays, marked REMOVED. */
  public Reply unblock(Actor a,UUID cmd,UUID id){
   a.require(Perm.VISITOR_BLOCK);
   return db.command(a,cmd,"VISITOR_UNBLOCK",m("id",id.toString()),()->{

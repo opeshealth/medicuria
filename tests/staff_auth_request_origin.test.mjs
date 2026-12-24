@@ -1,3 +1,7 @@
+/**
+ * Sign-in requests are accepted only at the hospital's exact https address, checked before the provider is contacted.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {requireCanonicalStaffAuthRequest,StaffAuthRequestOriginError} from "../apps/web/lib/staff-auth-request-origin.mjs";

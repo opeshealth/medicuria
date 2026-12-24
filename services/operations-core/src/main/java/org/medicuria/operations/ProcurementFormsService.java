@@ -107,6 +107,10 @@ public final class ProcurementFormsService {
    throw new WorkflowViolation("idempotency_collision");
   return view((UUID) p.get("form_id"));
  }
+ /**
+  * Writes one form with its audit row and outbox event. The one-person setting is stamped on the row, where the database checks it again. The
+  * counterpart is the person whose work this form approves or matches.
+  */
  private Map<String, Object> insert(OperationWorkflow.Actor a, String kind, UUID subject, UUID counterpart, Map<String, Object> fields,
    Long amount, String cur, boolean needsSign, UUID command) {
   boolean one = single(a);
@@ -123,6 +127,10 @@ public final class ProcurementFormsService {
   audit(a, "PROCUREMENT_FORM_" + kind, command, id, subject, kind + "|" + subject + "|" + fields + "|" + amount + "|" + cur);
   return view(id);
  }
+ /**
+  * Signs or refuses a waiting form. The person who recorded it is refused unless the row allows one person. A repeated command returns the same
+  * form.
+  */
  private Map<String, Object> sign(OperationWorkflow.Actor a, UUID formId, boolean accept, String note, UUID command) {
   var rows = jdbc.queryForList("SELECT state,subject_id,recorded_by,single_person_allowed,signed_by,sign_command_id"
     + " FROM medicuria_operations.procurement_office_forms WHERE form_id=? FOR UPDATE", formId);
@@ -140,6 +148,7 @@ public final class ProcurementFormsService {
     "sign|" + formId + "|" + accept + "|" + note);
   return view(formId);
  }
+ /** Audit row and outbox event of a form. Forms are not items of their own, so all of them hang on one fixed register item per facility. */
  private void audit(OperationWorkflow.Actor a, String action, UUID command, UUID formId, UUID subjectRef, String digest) {
   UUID subject = UUID.nameUUIDFromBytes((a.cell() + ":" + a.facility() + ":M21:stock-office-registers").getBytes(StandardCharsets.UTF_8));
   jdbc.update("INSERT INTO medicuria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,"
@@ -175,6 +184,7 @@ public final class ProcurementFormsService {
     + " AND category_id=? AND state='ACTIVE'", Long.class, a.cell(), a.facility(), id);
   if (n == null || n != 1) throw new WorkflowViolation("supplier_category_not_found");
  }
+ /** Checks the supplier details entered and keeps only those that were filled in. */
  private Map<String, Object> details(String kind, UUID category, String contact, String phone, String email, String address, String tax) {
   Map<String, Object> f = new LinkedHashMap<>();
   if (kind != null) f.put("supplies", kind);
@@ -476,6 +486,7 @@ public final class ProcurementFormsService {
    f.put("orderedMinor", ordered); f.put("acceptedMinor", accepted); f.put("invoiceMinor", invoiced);
    f.put("differenceMinor", diff); f.put("tolerancePercent", tol);
    if (note != null) f.put("note", note);
+   // The counterpart is the person who recorded the invoice: insert() refuses them, unless the hospital allows one person.
    return insert(a, "INVOICE_MATCH", itemId, (UUID) v.get("recorded_by"), f, invoiced, String.valueOf(v.get("currency")).trim(), false, r.commandId());
   });
  }

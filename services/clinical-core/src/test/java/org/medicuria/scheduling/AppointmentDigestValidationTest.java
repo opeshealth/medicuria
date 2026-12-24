@@ -1,4 +1,5 @@
 package org.medicuria.scheduling;
+/** Only a lower-case SHA-256 digest of 64 characters is accepted. Plain program with a main method; needs no database. */
 public final class AppointmentDigestValidationTest {
  public static void main(String[] args){
   String good="a".repeat(64);if(!AppointmentDigestValidation.require(good).equals(good))throw new AssertionError();

@@ -1,3 +1,8 @@
+/**
+ * The catalogue of 376 printed documents: unique codes, required safety fields, a layout for each kind, and a clear mark on everything
+ * not issued.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

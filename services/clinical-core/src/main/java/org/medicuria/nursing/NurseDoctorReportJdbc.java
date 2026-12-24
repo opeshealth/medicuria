@@ -107,6 +107,7 @@ public final class NurseDoctorReportJdbc {
   });
  }
 
+ /** Who the relay sends a report to, and whether it was delivered already. */
  Address address(TrustedAccessContext relay,UUID report){
   return NursingDb.inTx(connections,c->{
    try(PreparedStatement s=c.prepareStatement("SELECT r.kind,r.outcome,r.recipient_id,d.report_id IS NOT NULL,r.reported_by FROM nurse_doctor_reports r LEFT JOIN nurse_doctor_report_deliveries d ON d.tenant_id=r.tenant_id AND d.facility_id=r.facility_id AND d.report_id=r.report_id WHERE r.tenant_id=? AND r.facility_id=? AND r.report_id=?")){
@@ -131,6 +132,7 @@ public final class NurseDoctorReportJdbc {
  public Map<String,Object> get(TrustedAccessContext a,UUID report){return read(a,"r.report_id=?",report);}
  /** The report behind an M37 message, for the doctor's Notifications page. */
  public Map<String,Object> byMessage(TrustedAccessContext a,UUID message){return read(a,"d.message_id=?",message);}
+ /** One report with its delivery. Needs nursing_task:perform or nursing_task:read. */
  private Map<String,Object> read(TrustedAccessContext a,String where,UUID id){
   if(!a.capabilities().contains("nursing_task:perform"))NursingDb.need(a,"nursing_task:read");
   return NursingDb.inTx(connections,c->{

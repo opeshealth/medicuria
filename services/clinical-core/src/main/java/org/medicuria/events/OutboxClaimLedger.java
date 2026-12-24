@@ -2,7 +2,10 @@ package org.medicuria.events;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-/** P01-B0007 in-memory dispatcher claim/fencing reference; NOT durable or DB tested. */
+/**
+ * The rules for claiming an outbox event, in memory: one worker holds an event for a limited time, and each takeover gets a higher number so that a late
+ * worker cannot report on an event it lost. Reference and test only: nothing is stored, and the running service uses {@link ClinicalOutboxDispatcher}.
+ */
 public final class OutboxClaimLedger {
  public record Key(UUID tenant,UUID facility,UUID event) {
   public Key{Objects.requireNonNull(tenant);Objects.requireNonNull(facility);Objects.requireNonNull(event);}
@@ -12,6 +15,7 @@ public final class OutboxClaimLedger {
  public record Result(Outcome outcome,Claim claim) {}
  private record State(long fence,Instant leaseUntil,UUID worker,boolean delivered) {}
  private final ConcurrentHashMap<Key,State> states=new ConcurrentHashMap<>();
+ /** Claims an event for at most 300 seconds. An event held by another worker is BUSY until that time has passed. */
  public Result claim(Key key,UUID worker,Instant now,Instant until) {
   Objects.requireNonNull(key);
   if(worker==null||now==null||until==null||!until.isAfter(now)||until.isAfter(now.plusSeconds(300)))return new Result(Outcome.REJECTED,null);

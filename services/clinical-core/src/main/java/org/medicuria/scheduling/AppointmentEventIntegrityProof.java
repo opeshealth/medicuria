@@ -5,8 +5,11 @@ import java.security.MessageDigest;
 import java.sql.*;
 import java.util.UUID;
 
-/** Scoped, same-transaction proof that an audit event and outbox payload agree.
- *  Quarantined adapter: not a substitute for independent immutable audit attestation. */
+/**
+ * Scoped, same-transaction proof that an audit event and outbox payload agree.
+ *  Quarantined adapter: not a substitute for independent immutable audit attestation.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentEventIntegrityProof {
     private AppointmentEventIntegrityProof() {}
     public static final String SQL = "SELECT a.command_digest,a.previous_digest,a.actor_pseudonym,a.audit_digest,o.payload_digest "
@@ -24,6 +27,7 @@ public final class AppointmentEventIntegrityProof {
         return a!=null&&b!=null&&a.matches("[0-9a-f]{64}")&&b.matches("[0-9a-f]{64}")
             &&MessageDigest.isEqual(a.getBytes(StandardCharsets.US_ASCII),b.getBytes(StandardCharsets.US_ASCII));
     }
+    /** Refuses unless the stored audit row recomputes to its digest and the outbox row carries the same one. */
     public static void require(Connection c, AppointmentTenantContext scope, UUID appointment,
                                UUID event, long revision, String expectedCommandDigest) throws SQLException {
         AppointmentWriteFence.require(c);

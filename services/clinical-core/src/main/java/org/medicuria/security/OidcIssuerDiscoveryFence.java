@@ -1,9 +1,13 @@
 package org.medicuria.security;
 import java.net.URI;import java.util.*;
-/** P03-B0029. Validate externally fetched discovery metadata against configured trust pins; never fetch URLs here. */
+/**
+ * P03-B0029. Validate externally fetched discovery metadata against configured trust pins; never fetch URLs here.
+ * Reference code: nothing in the running service calls it. Sign-in runs through TrustedSessionAdmission.
+ */
 public final class OidcIssuerDiscoveryFence {
  private OidcIssuerDiscoveryFence(){}
  public record Metadata(String issuer,String jwksUri,String authorizationEndpoint,String tokenEndpoint){}
+ /** True when the issuer and its three addresses match what the operator pinned. */
  public static boolean valid(OidcTrustPins pins,Metadata m){
   if(pins==null||m==null||!pins.issuer().equals(m.issuer()))return false;
   try{

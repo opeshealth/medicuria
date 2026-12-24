@@ -78,6 +78,7 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   for(Object o:(List<?>)value)out.add((String)((Map<?,?>)o).get("code"));
   return out;
  }
+ /** The setting as the settings page reads it. */
  Map<String,Object> view(Object value,Object shipped,long version){
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("key",key);m.put("type",type.name());m.put("labelEn",labelEn);m.put("labelFr",labelFr);m.put("value",value);m.put("default",shipped);

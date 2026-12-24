@@ -25,6 +25,7 @@ public record OrderFlowSettings(long version,boolean labAutoAccept,boolean imagi
  }
  public record Outcome(boolean replayed,long version){}
 
+ /** The settings in force for the facility of this connection, or {@link #DEFAULT}. */
  public static OrderFlowSettings current(Connection c) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT version,lab_auto_accept,imaging_walk_in,triage_priority_second_check FROM clinical_order_flow_settings ORDER BY version DESC LIMIT 1")){
    s.setQueryTimeout(5);

@@ -106,6 +106,7 @@ public final class ProductionCompositionRoot {
   private static final SecureRandom RAND=new SecureRandom();
   private final org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver keys;
   public QuarantineSeal(org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver keys){this.keys=Objects.requireNonNull(keys);}
+  /** Encrypts one held value with AES-256-GCM: key id length, key id, 12-byte random nonce, sealed bytes. {@link #open} reads the same order. */
   public byte[] seal(byte[] clear){
    try{
     byte[] id=keys.activeId().getBytes(StandardCharsets.UTF_8),nonce=new byte[12];
@@ -117,6 +118,7 @@ public final class ProductionCompositionRoot {
     return ByteBuffer.allocate(1+id.length+12+sealed.length).put((byte)id.length).put(id).put(nonce).put(sealed).array();
    }catch(GeneralSecurityException e){throw new IllegalStateException("quarantine sealing unavailable",e);}
   }
+  /** Decrypts one held value. A changed byte or an unknown key is refused. */
   public byte[] open(byte[] input){
    try{
     ByteBuffer b=ByteBuffer.wrap(input);

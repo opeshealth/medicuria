@@ -15,6 +15,7 @@ function loadBins(): Promise<BinStores> {
  return binCache;
 }
 
+/** Filters made from the columns of a list. They work on the rows already read, and the page says so when there are more. */
 export function useStockFilters<T extends FilterRow>({labels, enLabels, rows, lang, partial, onChange}:
  {labels: string[]; enLabels: string[]; rows: T[]; lang: Lang; partial: string; onChange?: () => void}) {
  const kinds = useMemo(() => enLabels.map(filterKind), [enLabels]);

@@ -1,3 +1,7 @@
+/**
+ * Second look at a waiting patient and triage handover: before and after are compared in hospital time, and a refusal needs a reason.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

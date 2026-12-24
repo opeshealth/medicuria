@@ -28,6 +28,7 @@ const dict={
   invalid:"Choisissez un motif et vérifiez la référence de note.",saved:"Motif enregistré.",refused:"Refusé : ",list:"Identités provisoires à rapprocher",empty:"Aucune identité provisoire en attente.",fail:"La liste des identités provisoires n'a pas pu être lue.",denied:"Votre rôle ne permet pas de voir les identités provisoires.",
   patient:"Patient",since:"Depuis",refresh:"Réessayer",more:"Afficher plus",total:(n:number)=>`${n} en attente au total`,how:"Vérifiez l'identité ou proposez une fusion avec le dossier connu dans Examen des doublons d'identité."}
 } as const;
+/** Patients whose identity is not yet known: why, a link to the mother for a newborn, and the list that waits. */
 export function ProvisionalIdentity({lang,patientId}:{lang:Locale;patientId:string}){
  useFacilityProfile();
  const t=dict[lang];

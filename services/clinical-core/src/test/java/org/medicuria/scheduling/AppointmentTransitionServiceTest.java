@@ -3,6 +3,10 @@ package org.medicuria.scheduling;
 import org.medicuria.security.*;
 import java.sql.*;import java.lang.reflect.*;import java.time.*;import java.util.*;
 
+/**
+ * A complete state change: order of the checks and writes, replay, failure and refusal. Its fixture is also used by
+ * AppointmentTransitionFailureMatrixTest. Plain program with a main method; the database connection is a fake.
+ */
 public final class AppointmentTransitionServiceTest {
  static byte[] key(){byte[] b=new byte[32];Arrays.fill(b,(byte)0x3A);return b;}
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}

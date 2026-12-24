@@ -1,4 +1,6 @@
 "use client";
+/** The page shown when a screen breaks or an address does not exist (app/error.tsx, app/global-error.tsx, app/not-found.tsx). It calls no service and
+ * never shows technical details. */
 import {useRouter} from "next/navigation";
 import {startTransition} from "react";
 import {FileQuestion,House,RotateCw,TriangleAlert} from "lucide-react";

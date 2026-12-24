@@ -99,6 +99,7 @@ function staysQuery(search:URLSearchParams){
  const ids=search.get("encounters")?.toLowerCase().split(",")??[];
  return search.size===1&&ids.length>=1&&ids.length<=50&&new Set(ids).size===ids.length&&ids.every(id=>new RegExp("^"+U+"$").test(id))?new URLSearchParams({encounters:ids.join(",")}):null;
 }
+/** The question a browser may send with a nursing route, or null to refuse it. The person is never named by the browser in "my" lists. */
 export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchParams){
  if(method==="GET"&&TOGETHER.test(route))return staysQuery(search);
  if(search.size===0)return new URLSearchParams();

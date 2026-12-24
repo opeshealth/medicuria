@@ -38,6 +38,7 @@ public class M36Errors {
  public ResponseEntity<Map<String,String>> unreadable(HttpMessageNotReadableException ex){
   return ResponseEntity.badRequest().body(Map.of("error","invalid_request"));
  }
+ /** A rule the database refused: its own code when the message carries one, else a general conflict. */
  @ExceptionHandler(DataIntegrityViolationException.class)
  public ResponseEntity<Map<String,String>> integrity(DataIntegrityViolationException ex){
   Throwable t=ex;String code=null;

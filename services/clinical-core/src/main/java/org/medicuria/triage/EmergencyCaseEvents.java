@@ -264,6 +264,10 @@ public final class EmergencyCaseEvents {
   });
  }
 
+ /**
+  * Builds the board from the event rows, oldest first: the last row of each kind is the current value.
+  * Only rows since {@code since} count for the figures of the day. No I/O apart from {@code sexOf}.
+  */
  static Board fold(List<Event> events,Instant since,java.util.function.Function<Collection<UUID>,Map<UUID,String>> sexOf){
   // The V1169 follow-up of each case: the latest row of outcome, confirmation, second opinion, review, handover and mortuary.
   Map<UUID,Map<String,Event>> last=new HashMap<>();

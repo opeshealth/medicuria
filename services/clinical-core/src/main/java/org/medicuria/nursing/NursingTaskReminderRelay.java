@@ -26,6 +26,7 @@ public final class NursingTaskReminderRelay implements ClinicalOutboxDispatcher.
  private final ServiceReader writer;
  NursingTaskReminderRelay(ServiceReader writer){this.writer=Objects.requireNonNull(writer);}
 
+ /** The runner of this relay, or null with a warning when no connection is configured or its settings are wrong. */
  public static ClinicalOutboxRunner configured(Map<String,String> env,ClinicalOutboxDispatcher.Connections dispatcher,UUID cell,UUID tenant,Clock clock,List<String> warnings){
   try{
    String prefix=env.keySet().stream().anyMatch(k->k.startsWith(PREFIX))?PREFIX:SHARED_PREFIX;
@@ -51,6 +52,7 @@ public final class NursingTaskReminderRelay implements ClinicalOutboxDispatcher.
   return Map.of("recordType","MESSAGE","commandId",e.eventId().toString(),
    "fields",Map.of("title","Task due soon / Tâche bientôt due","recipientRef",to,"templateRef",TEMPLATE,"channel","internal","severity","NORMAL","escalationRef","m10:task/"+task));
  }
+ /** Sends one reminder to M37. An outage leaves the event waiting; an answer that does not match what was sent is an error, tried again up to the attempt limit. */
  @Override public void publish(Event e) throws Exception {
   var body=request(e);
   ServiceReader.Reply reply;

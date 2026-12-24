@@ -22,6 +22,10 @@ type Answer={valid?:boolean;documentKind?:string|null;documentTitle?:string|null
  printKind?:string|null;printedAt?:string|null;copiesReleased?:number|null};
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+/**
+ * Asks the operations service whether the code belongs to a print of this hospital. Null means it could not be asked; that is never shown as "not
+ * valid".
+ */
 async function check(cell:string,facility:string,code:string):Promise<Answer|null>{
  const raw=process.env.MEDICURIA_OPS_API_ORIGIN;
  if(!raw)return null;
@@ -35,6 +39,7 @@ async function check(cell:string,facility:string,code:string):Promise<Answer|nul
  }catch{return null;}
 }
 
+/** Shows whether a printed document is known to the hospital: yes, no, or could not be checked. Nothing about the patient is shown. */
 export default async function PrintCheck({params,searchParams}:{params:Promise<{cell:string;facility:string;code:string}>;searchParams:Promise<{lang?:string}>}){
  const p=await params,q=await searchParams;
  const lang=q.lang==="fr"?"fr":"en",t=copy[lang];

@@ -3,7 +3,10 @@ package org.medicuria.scheduling;
 import java.sql.*;
 import java.util.UUID;
 
-/** Read a single scoped appointment under a row lock in an existing SERIALIZABLE transaction. */
+/**
+ * Read a single scoped appointment under a row lock in an existing SERIALIZABLE transaction.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public record AppointmentLockedSnapshot(UUID appointmentId, String lifecycle, long revision) {
     public static final String SQL = "SELECT lifecycle, revision FROM medicuria_appointment_reservations_quarantine "
         + "WHERE appointment_id = ? AND tenant_id = ? AND facility_id = ? AND patient_id = ? FOR UPDATE";
@@ -11,6 +14,7 @@ public record AppointmentLockedSnapshot(UUID appointmentId, String lifecycle, lo
         if (appointmentId == null || revision < 1) throw new IllegalArgumentException("invalid snapshot");
         AppointmentStateCodec.decode(lifecycle);
     }
+    /** Locks the appointment row and reads its state. A row out of scope is refused like a missing one. */
     public static AppointmentLockedSnapshot read(Connection connection, AppointmentTenantContext scope,
                                                   UUID appointmentId) throws SQLException {
         AppointmentWriteFence.require(connection);

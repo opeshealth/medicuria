@@ -1,3 +1,6 @@
+// Proof that a staff member is at the hospital gate when they clock in: reads the gate or badge QR code and asks the gate device
+// on the hospital network for a signed answer to the HR service's challenge.
+// Only the HR service names the gate address, and it checks the answer. The staff badge number is not sent to the gate.
 export type ScanType = "GATE" | "BADGE";
 const qr = /^Medicuria:(GATE|BADGE):1:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

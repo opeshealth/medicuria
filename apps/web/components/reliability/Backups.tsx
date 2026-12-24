@@ -16,6 +16,7 @@ const CHECKS=["INVENTORY","INTEGRITY","ENCRYPTION_KEY","COMPLETENESS","RESTORE_R
 const HEX=/^[0-9a-f]{64}$/;
 type Cont={continuous:boolean;coveredUpTo:number;gapStart:number|null;gapEnd:number|null};
 
+/** Backups with their check results, and whether the log is complete from a chosen backup to a chosen point. */
 function Body(){
  const {t,lang}=useRl();
  const [runs,setRuns]=useState(0);

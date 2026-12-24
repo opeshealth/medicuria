@@ -1,3 +1,8 @@
+/**
+ * Exchanging the sign-in code for tokens: exact proof, known address, checked signature, second factor and person. Anything else is
+ * refused.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync,sign} from "node:crypto";

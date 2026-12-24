@@ -1,6 +1,6 @@
 # Jobs and rights
 
-Checked against the code on 23 December 2026. Who may do what, how a person gets it, and where it is written.
+Checked against the code on 24 December 2026. Who may do what, how a person gets it, and where it is written.
 
 ## The idea
 
@@ -8,9 +8,12 @@ Checked against the code on 23 December 2026. Who may do what, how a person gets
 - An **assignment** says where: hospital, department, ward, from when to when. A tick "head of department" adds the approval rights of that department.
 - The **service** checks the right on every request. The menu and the page only hide what the service would refuse. A menu line gives no right.
 - Nobody approves their own request, whatever rights they hold.
+- The hospital director decides refunds, discounts, credit and exemptions. The administrator can take this right away on **Roles and permissions**.
 - A person with two jobs gets one home page that holds both.
 
 ## The 37 jobs an installation starts with
+
+Counted in `deploy/synthetic/init/job-access.catalog`.
 
 | Job | Main area | Recorded by others before clinical work |
 |---|---|---|
@@ -85,7 +88,7 @@ Step by step: [staff accounts and leaving](../workflows/16-staff-accounts-and-le
 | Tables and rules for jobs, assignments, forbidden pairs | `services/identity/db` |
 | Menus | `apps/web/lib/app-shell/role-nav.json`; `job-nav.json` is built by `node tools/build_job_menus.mjs` |
 
-**A web session holds at most 128 rights for one person.** The doctor has the most. Check this before adding a right to that job.
+**One person, one job and one head of department hold at most 512 rights** (raised from 128 by `services/identity/db/rights_ceiling_v1.sql`, because two jobs together passed 128). `tests/rights_ceiling.test.mjs` counts them.
 
 ## Emergency access
 

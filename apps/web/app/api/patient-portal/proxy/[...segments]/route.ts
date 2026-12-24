@@ -14,6 +14,10 @@ type Context={params:Promise<{segments:string[]}>};
 function send(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
+/**
+ * The address of the service, from the server's settings. Only a plain https origin is accepted, so a wrong setting is answered as "not configured"
+ * and never receives a token.
+ */
 function portalOrigin(){
  const raw=process.env.MEDICURIA_PORTAL_API_ORIGIN;
  if(!raw)throw Error("portal_not_configured");
@@ -22,6 +26,11 @@ function portalOrigin(){
   throw Error("portal_not_configured");
  return u.origin;
 }
+/**
+ * Carries one call to the service. The address must be on the fixed list; the session token is exchanged for one the service accepts ("portal"); a
+ * change also needs origin and form token. A change without an idempotency key is refused, because a repeat could then write twice. A status the
+ * service is not expected to give becomes 503.
+ */
 async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  let auth,origin;
  try{auth=opsConfig();origin=portalOrigin();}catch{return send("portal_not_configured",503);}

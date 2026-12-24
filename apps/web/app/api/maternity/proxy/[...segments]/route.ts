@@ -11,6 +11,10 @@ type Context={params:Promise<{segments:string[]}>};
 function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
+/**
+ * The address of the service, from the server's settings. Only a plain https origin is accepted, so a wrong setting is answered as "not configured"
+ * and never receives a token.
+ */
 function origin(){
  const value=process.env.MEDICURIA_CLINICAL_API_ORIGIN;
  if(!value)throw Error("missing_origin");
@@ -19,6 +23,11 @@ function origin(){
   parsed.hash||parsed.pathname!=="/")throw Error("invalid_origin");
  return parsed.origin;
 }
+/**
+ * Carries one call to the service. A module that is switched off refuses first, before anything else is read. The address must be on the fixed list;
+ * the session token is exchanged for one the service accepts ("clinical"); a change also needs origin and form token. A status the service is not
+ * expected to give becomes 503.
+ */
 async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!moduleAuthorized(process.env))return fail("module_not_authorized",503);
  let config,source;

@@ -1,20 +1,28 @@
 # Offline synchronization
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. Offline work not proven end to end. How the work goes, step by step: [workflow page](../../workflows/22-offline-and-phones.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/22-offline-and-phones.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
-Lets devices and the hospital keep working when the internet or the server is unreachable, then synchronises with explicit conflicts.
+Lets devices and the hospital keep working when the internet or the server cannot be reached, then puts the records together with visible conflicts.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): IT administrator.
-- Users named in the source architecture: Local operations; authorized reconciliation reviewer.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- All staff on phones and workstations. The IT administrator and hospital director solve problems.
+- Jobs with its pages in their menu: Hospital director, IT administrator.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- The hospital's server is on site, so work goes on without the internet.
+- On a device, an entry waits and is shown as waiting, never as saved on the server.
+- When the server is back, entries are sent in order and checked. An entry stays bound to the person who made it.
+- Two different versions become a conflict for a person to solve. Clinical data is never silently overwritten.
+- A phone session has a time limit and stops when it is reached.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -25,53 +33,33 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Reconciliation history | `/workforce/offline/reconciliation-history` | Applied changes, rejected changes, reviewer, evidence and final versions | Inspect reconciled record |
 | Connectivity and service interruption | `/workforce/workspace/connectivity-and-service-interruption` | Affected services, local capability, pending work, timestamps and approved downtime procedure | Open available local workflow |
 
-## Main workflows
-
-- Life cycle: queued → validated → applied/conflicted → reviewed → reconciled; ownership epoch enforced.
-- Queue locally, validate ownership and versions, synchronize or conflict; unknown status never appears as saved centrally.
-- Offline or hybrid working is the target from day one (owner, 9 December), including blood bank and specialty clinics.
-- A pending command is shown as pending, never as saved centrally. No silent last-write-wins for clinical decisions.
-- Cross-module journey led from here: Offline continuity.
-
 ## Settings
 
-Made from the settings register on 23 December 2026 (6 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+6 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `conflict_reasons` | Reasons for a conflict decision | `[{"code": "CLINICAL_REVIEW", "en": "Clinical review", "fr...` | Yes |
-| `device_session_minutes` | Longest time a device works without the server, in minutes (also suggested when it is registered) | `480` | Yes |
-| `device_stale_minutes` | Minutes without contact before a device is shown as stale | `60` | Yes |
-| `mobile.outsideUpdates` | Phone apps fetch new versions from the app builder's servers abroad | Off | No |
-| `mobile.pausedForm.ttlHours` | Hours a paused form is kept on a staff phone before it is erased | `12` | No |
-| `web.staffAppDownload` | Address of the staff app offered on the sign-in page | `https://www.medicuria.com/downloads/Medicuria.apk` | No |
+| `conflict_reasons` | Reasons for a conflict decision | `[{"code": "CLINICAL_REVIEW", "en": "Clinical review", "fr...` | on a page |
+| `device_session_minutes` | Longest time a device works without the server, in minutes (also suggested when it is registered) | `480` | on a page |
+| `device_stale_minutes` | Minutes without contact before a device is shown as stale | `60` | on a page |
+| `mobile.outsideUpdates` | Phone apps fetch new versions from the app builder's servers abroad | off | at installation |
+| `mobile.pausedForm.ttlHours` | Hours a paused form is kept on a staff phone before it is erased | `12` | at installation |
+| `web.staffAppDownload` | Address of the staff app offered on the sign-in page | a download address, given at installation | at installation |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| A device enrolment verified by a second person before use | `workflowRules.offline.device_enrolment_second_person` | Off | hardcoded | Single-administrator sites; the device is still bound to a signed-in administrator. |
-| An offline conflict resolved by someone other than the author | `workflowRules.offline.conflict_resolver_differs` | Off | hardcoded | Shortest real path. |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: offline-sync-core. Contract: 1 file, 36 operations.
+- Works with every module that accepts offline entries.
+- Blank paper sheets for a full power cut are in M31.
+- Leads this path across modules: offline continuity.
 
-## Safety
+## Not built or not proven
 
-- Hazards this module helps control (architecture hazard register): Conflicting offline records.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: offline-sync-core. Contract: 1 file, 36 operations, 36 with a described answer.
-- Acceptance: 0 of 42 items in `registers/acceptance/modules/offline-synchronization.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Offline or hybrid working is not proven end to end.
-
-## Open decisions for the owner
-
-None recorded.
+- Offline work is not proven from end to end, on any device.
+- The phone apps have never been proven on real phones.
+- None of the 42 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

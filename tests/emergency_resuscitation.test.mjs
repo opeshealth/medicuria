@@ -1,3 +1,8 @@
+/**
+ * The resuscitation record: only its fixed addresses and fields pass, a write from another site is refused, and the route and the API
+ * contract name the same paths.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

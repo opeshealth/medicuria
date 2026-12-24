@@ -1,6 +1,6 @@
 # 17. Payroll
 
-**Who:** payroll officer (prepares), HR officer, finance manager and hospital director (approve).
+**Who:** payroll officer (prepares), head of HR (checks), hospital director (approves).
 
 ```mermaid
 flowchart TD
@@ -17,7 +17,7 @@ flowchart TD
 1. **Staff pay files**, `/workforce/hr/payroll/staff`: base salary, grade and bank details of each person.
 2. **Overtime**, `/workforce/hr/payroll/overtime`, **Advances**, `/workforce/hr/payroll/advances`, and **Deductions**, `/workforce/hr/payroll/deductions`: record and approve the changes.
 3. **Monthly payroll**, `/workforce/hr/payroll/runs`: calculate the month and read the differences.
-4. **Approvals**, `/workforce/hr/payroll/approvals`: the run is checked, then sent to the director.
+4. **Approvals**, `/workforce/hr/payroll/approvals`: the head of HR checks the run, then the hospital director approves it.
 5. **Payment files**, `/workforce/hr/payroll/payments`: make the bank or mobile money file, or the cash list.
 6. **Payslips**, `/workforce/hr/payroll/payslips`: print them. Each person can also read their own approved payslips.
 7. **Declarations**, `/workforce/hr/payroll/declarations`: record the filing.

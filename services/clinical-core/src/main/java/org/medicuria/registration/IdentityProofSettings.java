@@ -34,6 +34,7 @@ public record IdentityProofSettings(long version,int verifiedDays,int provisiona
   if((l.isEmpty()&&!empty)||!allowed.containsAll(l)||new HashSet<>(l).size()!=l.size())throw no("invalid_settings");
   return String.join(",",l);
  }
+ /** These settings, cleaned and within their bounds, or a refusal (invalid_settings). A provisional proof never lives longer than a verified one. */
  IdentityProofSettings checked(){
   if(verifiedDays<1||verifiedDays>365||provisionalDays<1||provisionalDays>30||provisionalDays>verifiedDays||presentMinutes<2||presentMinutes>15||intakeMinutes<5||intakeMinutes>60)throw no("invalid_settings");
   List<String> lines=documentTypes==null?List.of():documentTypes.lines().map(String::strip).filter(l->!l.isEmpty()).toList();

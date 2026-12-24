@@ -13,6 +13,9 @@ import {useClock} from "./data";
 import {B,Card,Note,Table2,s,useIo,useRead,useSay,type Row} from "./kit";
 
 type Deliveries={lateAfterMinutes:number;lastCheckedAt:string|null;checkError:string|null;items:Row[];quantityMissing?:Row[]};
+/**
+ * Prescriptions signed by a doctor that never reached the pharmacy, each with "send again". The last answer stays on the page while the next is read.
+ */
 export function NotReceived({med,onSent}:{med:(code:unknown)=>string;onSent:()=>void}){
  const {lang,say}=useSay();const {post,busy,toast,fail}=useIo();const {time,date}=useClock();
  const [tick,setTick]=useState(0);const read=useRead<Deliveries>("order-deliveries",tick);

@@ -148,6 +148,7 @@ function drawnState(r:Row):Drawn{
   default:return "To schedule";
  }
 }
+/** Turns a request of the imaging service into the row the drawn pages use. Missing values stay null and are shown as missing. */
 const fromRow=(r:Row):Ord=>({id:r.requestId,acc:r.accessionNumber,patientId:r.patientId,exam:r.procedureDisplay||r.accessionNumber,mod:modOf(r.modalityCode),pri:priOf(r.priority),
  st:drawnState(r),question:r.indication??"",screening:r.screeningState,at:r.requestedAt??r.createdAt??null,
  version:typeof r.version==="number"?r.version:0,vettingState:r.vettingState??"",vettingProtocol:r.vettingProtocol??null,arrivedAt:r.arrivedAt??null,noShowCount:r.noShowCount??0,
@@ -260,6 +261,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    if(page==="critical-findings"&&o.alertId)return pick(t.recordCall,Phone);
    return null;
   };
+  /** The step the chosen request is ready for on this page, or nothing. The service checks the state and the right again. */
   const sideForm=(o:Ord):ReactNode=>{
    if(page==="request-queue"&&o.st==="New"&&(role==="radiologist"||role==="head"))return <VetForm requestId={o.id} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="request-queue"&&o.st==="Returned")return <ResendForm requestId={o.id} lang={lang} t={t} onDone={()=>void load()}/>;
@@ -378,6 +380,7 @@ function NewOrder(){
  </ImagingShell>;
 }
 
+/** Imaging patients: the requests grouped by patient, with their dose records. */
 function Patients(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].patients;
  const {lists,gate,load,reading}=useImaging(["requests","dose"]);
@@ -492,6 +495,7 @@ function DoseLogPage(){
   {all.length>0&&<Card id="dose-by-type" icon={ChartColumn} title={t.ordersByExam}><Bars label={t.ordersByExam} data={count(all,r=>r.procedureDisplay)}/></Card>}
  </ImagingShell>;
 }
+/** Repeated and rejected pictures, set against the examinations done. */
 function RepeatRejectPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang]["repeat-and-reject"];
  const {lists,gate,load,reading}=useImaging(["repeats","acquisition"]);
@@ -815,6 +819,7 @@ function PaymentPage(){
 
 // ---------------- approvals, audit trail, settings ----------------
 type ConfigRowT={configId:string;configKind:string;configKey:string;version:number;status:string;draftedBy?:string|null;draftedByMe?:boolean;approvedBy?:string|null};
+/** Imaging settings of every kind that wait for a decision. A kind that could not be read is counted and said. */
 function ApprovalsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].approvals;
  const staff=useStaffNames();

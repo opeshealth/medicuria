@@ -127,7 +127,7 @@ export function AdmissionAssessmentDrawn({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),e=useEncounterForms(lang,()=>{setReason("");setWard("");setBed("");setCondition("Stable");setPlan("");setRr("");setSpo2("");setTemp("");setConsent(false);}),t=e.t;
  const [reason,setReason]=useState(""),[ward,setWard]=useState(""),[bed,setBed]=useState(""),[condition,setCondition]=useState("Stable"),[plan,setPlan]=useState("");
  const [rr,setRr]=useState(""),[spo2,setSpo2]=useState(""),[temp,setTemp]=useState(""),[consent,setConsent]=useState(false);
- // The drawn vital signs travel inside the admission reason (the admission request keeps one free-text reason).
+ // The drawn vital signs travel inside the admission reason: one text of at most 1000 characters, so the two boxes below are shorter than that.
  const vitals=[[t.breathing,rr],[t.oxygen,spo2],[t.temperature,temp]].filter(([,v])=>v.trim()).map(([l,v])=>l+": "+v.trim()).join(" · ");
  const folded=[reason.trim(),vitals,t.condition+": "+(condition==="Stable"?t.stable:t.unstable),plan.trim()?t.plan+": "+plan.trim():"",consent?t.consented:""].filter(Boolean).join("\n");
  const active=e.summary&&e.summary.stage==="ACTIVE";
@@ -139,12 +139,12 @@ export function AdmissionAssessmentDrawn({lang:asked}:{lang?:Lang}){
    e.setError(sent.ok?"":refusedWords(sent.code,lang));if(sent.ok&&e.summary?.adt?.admissionRequested)e.setMessage(e.summary.adt.admissionApproved?t.approvedAdmission:t.requested);})();}}>
   {e.pickers}
   <div className={cx.formGrid}>
-   <div className={cx.full}><Field id="adm-reason" label={t.reason}><textarea id="adm-reason" className={cx.in} maxLength={1000} value={reason} onChange={ev=>setReason(ev.target.value)}/></Field></div>
+   <div className={cx.full}><Field id="adm-reason" label={t.reason}><textarea id="adm-reason" className={cx.in} maxLength={600} value={reason} onChange={ev=>setReason(ev.target.value)}/></Field></div>
    <Field id="adm-condition" label={t.condition}><select id="adm-condition" className={cx.in} value={condition} onChange={ev=>setCondition(ev.target.value)}><option value="Stable">{t.stable}</option><option value="Unstable">{t.unstable}</option></select></Field>
    <Field id="adm-rr" label={t.breathing}><input id="adm-rr" type="number" inputMode="numeric" min={0} max={80} className={cx.in} value={rr} onChange={ev=>setRr(ev.target.value)}/></Field>
    <Field id="adm-spo2" label={t.oxygen}><input id="adm-spo2" type="number" inputMode="numeric" min={0} max={100} className={cx.in} value={spo2} onChange={ev=>setSpo2(ev.target.value)}/></Field>
    <Field id="adm-temp" label={t.temperature}><input id="adm-temp" type="number" inputMode="decimal" step="0.1" min={25} max={45} className={cx.in} value={temp} onChange={ev=>setTemp(ev.target.value)}/></Field>
-   <div className={cx.full}><Field id="adm-plan" label={t.plan}><textarea id="adm-plan" className={cx.in} maxLength={1000} value={plan} onChange={ev=>setPlan(ev.target.value)}/></Field></div>
+   <div className={cx.full}><Field id="adm-plan" label={t.plan}><textarea id="adm-plan" className={cx.in} maxLength={250} value={plan} onChange={ev=>setPlan(ev.target.value)}/></Field></div>
   </div>
   <label><input type="checkbox" checked={consent} onChange={ev=>setConsent(ev.target.checked)}/> {t.consented}</label>
   <p>{t.chooseBed}</p>
@@ -172,6 +172,8 @@ function WardField({lang,value,onChange}:{lang:Lang;value:string;onChange:(v:str
 
 /* ---------- Transfer coordination ---------- */
 type Placement={ward:string|null;bed:string|null}|null|"unread";
+/** The drawn transfer form: asks for the move, then keeps its reason, care during the move and escort on the visit. The bed service checks the right,
+ * the stage and the revision. */
 export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),e=useEncounterForms(lang,()=>{setWard("");setReason("");setCare("");setEscort(false);setDetailsNote(null);}),t=e.t;
  const [ward,setWard]=useState(""),[place,setPlace]=useState<Placement>(null);

@@ -107,6 +107,10 @@ public final class ClinicalOutboxDispatcher {
 
  /** Records a failed attempt: backoff then retry, or dead-letter once the attempt budget is spent. Returns true when dead-lettered; fenced like delivery. */
  public boolean markFailed(Claim claim,Instant now,String errorClass){return markFailed(claim,now,errorClass,claim.event().attempt()>=maxAttempts,null);}
+ /**
+  * Records a failed delivery. The wait doubles up to its limit; without a next attempt the event is given up and waits for an administrator. Only the
+  * worker that still holds the claim may write. True only when this call gave the event up.
+  */
  private boolean markFailed(Claim claim,Instant now,String errorClass,boolean dead,Duration delay){
   String klass=errorClass!=null&&ERROR_CLASS.matcher(errorClass).matches()?errorClass:"SINK_ERROR";
   long factor=1L<<Math.min(20,Math.max(0,claim.event().attempt()-1));

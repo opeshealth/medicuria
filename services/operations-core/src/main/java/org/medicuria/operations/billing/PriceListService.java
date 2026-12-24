@@ -31,6 +31,10 @@ public class PriceListService {
   try{return UUID.fromString(after);}catch(IllegalArgumentException e){throw BillingException.bad("invalid_cursor");}
  }
 
+ /**
+  * One page of the list, the counts for the filter buttons and the cursor of the next page. Sort, group and state come from fixed lists, so
+  * nothing a client types becomes SQL text; everything else is a parameter.
+  */
  public Map<String,Object> page(OperationWorkflow.Actor a,Query in){
   a.require("m19:read");
   size(in.limit());

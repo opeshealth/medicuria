@@ -13,6 +13,10 @@ import org.medicuria.fleet.domain.GatewayRouteAdmission.*;
 import org.medicuria.fleet.domain.RoutingDecisionGate.Envelope;
 import org.medicuria.fleet.domain.RoutingDecisionGate.Rejected;
 
+/**
+ * The gateway admits only a signed, current and healthy route to a trusted installation, and never falls back when the
+ * control plane is missing. Needs no database.
+ */
 class GatewayRouteAdmissionTest {
  private static final String KEY="synthetic-only-hmac-key-never-use-in-production-12345";
  private static final String ROUTE="hospital-one.example";

@@ -4,6 +4,7 @@ import {AlarmClock,Banknote,Building2,Check,Clock,FileBadge,Landmark,Play,Plus,R
 import {useState} from "react";
 import {call,showMoney} from "../../../lib/hr/client";
 import type {Page} from "../../../lib/hr/client";
+import {facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
 import {enumLabel} from "../../../lib/hr/i18n";
 import {DwCard,DwEmpty,DwKv,DwPill} from "../dw/Dw";
 import {runPeriod,runTone,type AccountChange,type Payment,type Run,type RuleSet} from "./data";
@@ -26,6 +27,7 @@ export function PayHome(){
 
 function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
   const {t,lang,l}=usePay();
+  const zone=useFacilityProfile().timeZone??null;
   const runs=useApi<Page<Run>>("runs",{page:0,size:50},[],true);
   const adj=useAllAdjustments();
   const accts=useApi<Page<AccountChange>>("payment-account-changes",{status:"REQUESTED",size:1},[],true);
@@ -48,7 +50,7 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
   const attention:[string,number,string][]=[[t("approvals.runs"),submitted,"approvals"],[t("approvals.changes"),pendAdj,"approvals"],[t("approvals.accounts"),pendAcc,"approvals"],[t("approvals.rates"),draftRules,"approvals"]];
   return <>
    <h1 className="visually-hidden">{l("My work","Mon travail")}</h1>
-   <div className="hero"><div className="greet"><span>{t("home.welcome")}</span><b>{l(ROLE_TITLE[role][0],ROLE_TITLE[role][1])}</b><span>{new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date())}</span></div>
+   <div className="hero"><div className="greet"><span>{t("home.welcome")}</span><b>{l(ROLE_TITLE[role][0],ROLE_TITLE[role][1])}</b><span>{new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(facilityToday(zone)+"T12:00:00Z"))}</span></div>
     <PayBtn kind="p" label={last?t("home.openMonth"):t("home.runs")} icon={Play} href={last?payHref("runs",last.id):payHref("runs")}/>
     <PayBtn label={t("home.findStaff")} icon={Search} href={payHref("staff")}/>
     <PayBtn label={t("payslips.title")} icon={Receipt} href={payHref("payslips")}/></div>

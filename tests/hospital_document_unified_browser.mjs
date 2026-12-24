@@ -1,3 +1,7 @@
+/**
+ * The page that joins both document catalogues, in a real browser at three widths: search, filters, paging and forms fit the screen.
+ * Needs a running web app (MEDICURIA_UI_BASE_URL) and Chrome.
+ */
 import assert from "node:assert/strict";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";

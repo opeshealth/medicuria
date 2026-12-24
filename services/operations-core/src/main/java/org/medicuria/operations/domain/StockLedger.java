@@ -18,6 +18,10 @@ public final class StockLedger {
   }
   public long available(){return onHand-reserved-held;}
  }
+ /**
+  * The balance after one movement. Goods are issued only from a reservation, and returned goods are held until somebody decides on them.
+  * An adjustment is refused here: it has its own reviewed path.
+  */
  public static Balance apply(Balance current,Movement movement,long quantity,
                              boolean trustedReceipt,boolean trustedReturn,
                              boolean makerCheckerApproved){

@@ -353,13 +353,14 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
    :<p className={css.g}>{x.noEvents}</p>}
    <NoteSaveForm orderRef={orderRef} lang={lang} x={x} onSaved={()=>{setCareNotice(x.noteWord+" · "+x.send);retry();}}/></Card>
   <p className={css.g+" "+css.foot}>{x.doctorOnly}</p>
-  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{dispense:labelDispense&&typeof labelDispense==="object"?labelDispense:(labelDispense===null?null:(latest??null)),dispenses:mine,stock:Array.isArray(stock)?stock:[],med:medicine,person:v=>names(v),today:day,rx:{patientLine:[patientName,ageSexText,patientRef?shownPatientNumber(patientRef):""].filter(Boolean).join(" · "),prescriber:prescriberText,allergy:allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:allergyGapWords(allergy.why,lang),items:rxItems}}}/>}
+  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{dispense:labelDispense&&typeof labelDispense==="object"?labelDispense:(labelDispense===null?null:(latest??null)),dispenses:mine,stock:Array.isArray(stock)?stock:[],med:medicine,person:v=>names(v),today:day,rx:{orderRef,patientLine:[patientName,ageSexText,patientRef?shownPatientNumber(patientRef):""].filter(Boolean).join(" · "),prescriber:prescriberText,allergy:allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:allergyGapWords(allergy.why,lang),items:rxItems}}}/>}
   {ask&&<Suspense fallback={null}><PharmacyDrawers ask={ask} onChanged={retry}/></Suspense>}
  </div>;
 }
 
 // ---------------- Drug detail ----------------
 type Entry=Row&{id?:string;productCode?:string;productDisplayEn?:string;productDisplayFr?:string;formulation?:string;status?:string;versionNo?:number};
+/** One medicine: formulary entry, stock by batch, movements and doses given. */
 export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{medicine:string;/** May register batches and record movements; the service decides again. */records?:boolean;lang:Lang;get:PharmacyGet;stateWord:(status:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang];const profile=useFacilityProfile();
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
@@ -469,7 +470,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
   <MedicineReferenceForms lang={lang} productCode={refCode} data={refObj} names={medName} choices={refChoices} onDone={()=>setTick(n=>n+1)}/>
   <Card title={x.documents}><div className={css.bar}>{x.docs.map((docLabel,i)=><Btn key={docLabel} x={x} icon={FileText} label={docLabel} onClick={()=>setDoc((["restock","expiry","moves","controlled"] as DocId[])[i])}/>)}</div></Card>
   </>}
-  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:Array.isArray(stock)?stock:[],moves:Array.isArray(moves)?moves:[],dispenses:Array.isArray(given)?given:[],med:v=>{const c=s(v);return c.toUpperCase()===ref.toUpperCase()?name:(UUID.test(c)?"—":c);},person:v=>names(v),today:day,drug:{name,formulation:e?.formulation?sellingUnitLabel(s(e.formulation),lang):"",route:s(e?.route),permittedUse:s(e?.permittedUse),caution:cautionText}}}/>}
+  {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{stock:Array.isArray(stock)?stock:[],moves:Array.isArray(moves)?moves:[],dispenses:Array.isArray(given)?given:[],med:v=>{const c=s(v);return c.toUpperCase()===ref.toUpperCase()?name:(UUID.test(c)?"—":c);},person:v=>names(v),today:day,drug:{code:ref,name,formulation:e?.formulation?sellingUnitLabel(s(e.formulation),lang):"",route:s(e?.route),permittedUse:s(e?.permittedUse),caution:cautionText}}}/>}
   {ask&&<Suspense fallback={null}><PharmacyDrawers ask={ask} onChanged={retry}/></Suspense>}
  </div>;
 }

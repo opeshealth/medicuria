@@ -285,6 +285,10 @@ function RoundBars({rows,unread}:{rows:[string,number|null][];unread:string}){
   <em>{x===null?<span className={styles.g}>{unread}</span>:x}</em></div>)}</div>;
 }
 
+/**
+ * One patient of the ward round: the checks due today, the form of the chosen check, and telling the doctor. The command id of an entry is kept while
+ * it is the same entry, so a repeat after a lost answer is not a second reading.
+ */
 function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,onNext,onRecorded}:{lang:Lang;role:Role;t:T;bed:WardRoundBed&{patientId:string;encounterId:string};where:string;
  nameOf:(id:string|null|undefined)=>string;heading:Heading;plan:Plan|null;setPlan:(p:Plan)=>void;next:(WardRoundBed&{patientId:string})|null;onBack:()=>void;onNext:(id:string)=>void;onRecorded?:()=>void}){
  const pid=bed.patientId,enc=bed.encounterId;

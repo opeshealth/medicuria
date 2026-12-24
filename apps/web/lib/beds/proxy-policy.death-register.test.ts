@@ -1,3 +1,7 @@
+/**
+ * The bed proxy: the deaths register is read by year and the civil registration of one death can be recorded.
+ * Needs the installed npm packages (vitest); no browser or database.
+ */
 import {describe,expect,it} from "vitest";
 import {policy,upstreamRoute} from "./proxy-policy";
 describe("beds proxy: deaths register (V518 GET)",()=>{

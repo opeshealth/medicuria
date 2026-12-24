@@ -83,6 +83,10 @@ public class LeavingService {
    return new Reply(201,view(a,id));
   });
  }
+ /**
+  * Second person: approves or refuses the leaving. Never the person who recorded it or the one who leaves. Approval plans the end of employment and
+  * the closing of the sign-in.
+  */
  public Reply decide(Actor a,UUID cmd,UUID id,Decide d){
   a.require(Perm.STAFF_APPROVE);
   if(d==null||d.approve()==null)throw new Violation("invalid_field",List.of("approve"));
@@ -129,6 +133,7 @@ public class LeavingService {
    return new Reply(200,view(a,id));
   });
  }
+ /** Closes the case. Refused until the employment has ended, every required step is confirmed and the sign-in service has confirmed the closure. */
  public Reply complete(Actor a,UUID cmd,UUID id){
   requireHr(a);
   return db.command(a,cmd,"LEAVING_COMPLETE|"+id,m("id",id.toString()),()->{
@@ -193,6 +198,7 @@ public class LeavingService {
   int hour=LeavingSettings.endHour(db);
   return (hour==24?lastDay.plusDays(1).atStartOfDay():lastDay.atTime(hour,0)).atZone(db.zone()).toInstant();
  }
+ /** Writes the order to the sign-in service in the transaction of the decision; LeavingWorker sends it when it is due. */
  private void order(Actor a,UUID cmd,UUID caseId,String action,Instant due){
   UUID id=part(cmd,"order|"+action);
   db.jdbc.update("INSERT INTO medicuria_hr.leaving_access_orders(id,cell_id,facility_id,case_id,action,authorised_by,due_at,next_attempt_at) VALUES (?,?,?,?,?,?,?,?)",
@@ -257,6 +263,7 @@ public class LeavingService {
    return db.pageOf(items,page,size,total);
   });
  }
+ /** The latest state of every step. Steps are only added, so the newest row counts. */
  private Map<String,Map<String,Object>> latest(UUID id){
   Map<String,Map<String,Object>> out=new LinkedHashMap<>();
   for(Map<String,Object> s:db.rows("SELECT DISTINCT ON (l.step) l.step,l.state,l.note,l.confirmed_at,btrim(coalesce(p.given_name,'')||' '||coalesce(p.family_name,'')) AS confirmed_by_name FROM medicuria_hr.leaving_steps l "
@@ -285,6 +292,7 @@ public class LeavingService {
   else return m("state","OPEN");
   return m("state",state,"dueAt",src.get("dueAt"),"attempts",src.get("attempts"),"lastError",src.get("lastError"),"result",src.get("result"),"confirmedAt",src.get("confirmedAt"));
  }
+ /** The case as the screen shows it. A completed case keeps the list of required steps it was closed with, whatever the setting says now. */
  private Map<String,Object> view(Actor a,UUID id){
   Map<String,Object> c=db.one("SELECT c.id,c.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.given_name,s.family_name,s.status AS staff_status,d.name AS department,p.title AS position_title,c.reason_kind,c.reason,c.last_day,c.status,"
    +"c.recorded_at,c.recorded_by,c.second_person_required,c.decided_at,c.urgent_at,c.urgent_reason,c.employment_ends_at,c.access_ends_at,c.cancel_reason,c.completed_at,c.required_steps,c.version,h.status AS change_status "
@@ -344,6 +352,7 @@ public class LeavingService {
  }
  void answered(Work w,String result){settle(w,result,null);}
  void failed(Work w,String error){settle(w,null,error);}
+ /** Records the answer to an order. An order already confirmed is left alone, so a late second answer changes nothing. */
  private void settle(Work w,String result,String error){
   Actor a=w.actor();
   db.scoped(a,()->{

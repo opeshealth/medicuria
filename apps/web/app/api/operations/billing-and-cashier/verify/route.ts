@@ -1,3 +1,7 @@
+/**
+ * Check of a billing document by its number and signature (the QR code on the paper). It asks the billing part of the operations service and changes
+ * nothing. A signed-in person's token is sent along when there is one; without a session a document number is needed.
+ */
 import {NextRequest,NextResponse} from "next/server";
 import {operationsSegmentAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {OPS_COOKIE,opsConfig} from "../../../../../lib/operations-auth";

@@ -1,8 +1,12 @@
 package org.medicuria.registration;
 import java.sql.*;import java.util.*;
-/** P05-B0054: restricted-role metadata and FORCE-RLS preflight. Not a substitute for real DB security tests. */
+/**
+ * P05-B0054: restricted-role metadata and FORCE-RLS preflight. Not a substitute for real DB security tests.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 final class ReviewDbRoleAttestation {
  private ReviewDbRoleAttestation(){}
+ /** True when the connection runs as the expected role, without superuser or row-security bypass, and all four tables force row security. */
  static boolean verify(Connection c,String expectedRole)throws SQLException {
   if(!ReviewTransactionFence.eligible(c)||expectedRole==null||!expectedRole.matches("[a-z][a-z0-9_]{3,62}"))return false;
   if(!"PostgreSQL".equals(c.getMetaData().getDatabaseProductName()))return false;

@@ -1,4 +1,6 @@
 "use client";
+/** "Is this receipt or invoice real?": the public page /verify and the staff page "Check a document". Asks the billing service through
+ * /api/operations/billing-and-cashier/verify. It shows the service's answer as it is; a document that could not be checked is never called genuine. */
 import jsQR from "jsqr";
 import {Camera,CheckCircle2,QrCode,Search,ShieldAlert,ShieldX,Upload,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";

@@ -103,6 +103,7 @@ function StaffTab({d}:{d:Dept}){
    :<DwEmpty>{t("Nobody in this department yet.","Personne dans ce service pour l’instant.")}</DwEmpty>}</DwCard>}</Answer>;
 }
 
+/** The roster of the head's own department, one week at a time: prepare it, fill it and send it for approval. */
 function RosterTab({d}:{d:Dept}){
  const {t,lang,say}=usePeople();
  const [offset,setOffset]=useState(0);
@@ -171,6 +172,7 @@ function AddShift({roster,week,dayName,people,onAdded}:{roster:Roster;week:strin
  </form>;
 }
 
+/** Leave and swap requests of the department. The HR service decides which the head may settle, and never one's own. */
 function Requests({d}:{d:Dept}){
  const {t,lang,say}=usePeople();
  const [status,setStatus]=useState("SUBMITTED");

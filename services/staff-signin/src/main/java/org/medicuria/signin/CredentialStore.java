@@ -761,14 +761,17 @@ public final class CredentialStore {
   }
 
   /** A job account was opened with one click (no staff ID, password or PIN): one audit row per session, naming the person. A repeated call adds nothing. */
-  public void oneClickSignIn(UUID cell, UUID userRef, String sessionId, Instant now) throws Exception {
+  public void oneClickSignIn(UUID cell, UUID userRef, String sessionId, Instant now) throws Exception { oneClickSignIn(cell, userRef, sessionId, null, null, now); }
+  /** The same, opened by a reviewer from their own sign-in: the row stands under the reviewer and names the account; one row for each opening id. */
+  public void oneClickSignIn(UUID cell, UUID userRef, String sessionId, UUID openedBy, String openingId, Instant now) throws Exception {
     try (var c = tx()) {
       try (var q = c.prepareStatement("INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,actor_id,reason,occurred_at) "
           + "SELECT ?,(SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?),'SIGNIN_GRANTED',?,?,? "
           + "WHERE NOT EXISTS(SELECT 1 FROM medicuria_signin.audit WHERE cell_id=? AND kind='SIGNIN_GRANTED' AND actor_id=? AND reason=?)")) {
-        String reason = "one click " + sessionId;
-        q.setObject(1, cell); q.setObject(2, cell); q.setObject(3, userRef); q.setObject(4, userRef); q.setString(5, reason); q.setTimestamp(6, Timestamp.from(now));
-        q.setObject(7, cell); q.setObject(8, userRef); q.setString(9, reason);
+        String reason = "one click " + sessionId + (openedBy == null ? "" : " account " + userRef + " opening " + openingId);
+        UUID actor = openedBy == null ? userRef : openedBy;
+        q.setObject(1, cell); q.setObject(2, cell); q.setObject(3, userRef); q.setObject(4, actor); q.setString(5, reason); q.setTimestamp(6, Timestamp.from(now));
+        q.setObject(7, cell); q.setObject(8, actor); q.setString(9, reason);
         q.executeUpdate();
       }
       c.commit();

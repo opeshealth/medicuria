@@ -41,6 +41,7 @@ public final class LabKernel {
   return ref;
  }
 
+ /** Runs the work in one transaction on the caller's own connection. A refusal or a database error undoes everything. */
  public <T> T tx(Work<T> work) {
   try (Connection c = connections.open()) {
    if (c.getAutoCommit() || c.isReadOnly()) throw new Refused("unavailable");
@@ -50,6 +51,10 @@ public final class LabKernel {
   } catch (SQLException e) { throw new Refused("unavailable"); }
  }
 
+ /**
+  * Turns the name of a database constraint, or the text of a trigger, into the refusal code the screens know. A migration that renames one must change
+  * it here too.
+  */
  static String map(SQLException e) {
   String state = e.getSQLState() == null ? "" : e.getSQLState();
   String m = String.valueOf(e.getMessage());
@@ -135,6 +140,7 @@ public final class LabKernel {
   return (UUID) row[0];
  }
 
+ /** One audit row for each command, in the transaction of the change. The digest of the request lets a repeat be told from a new command with an old id. */
  public void audit(Connection c, TrustedAccessContext a, String authorizationRef, UUID command, String operation, String aggregateType, UUID aggregateId, UUID resultId, String requestDigest) throws SQLException {
   exec(c, "INSERT INTO lab_command_audit (tenant_id,facility_id,audit_id,command_id,operation,aggregate_type,aggregate_id,result_id,request_digest,actor_id,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
    a.tenantId(), a.facilityId(), UUID.randomUUID(), command, operation, aggregateType, aggregateId, resultId, requestDigest, a.actorId(), authorizationRef);

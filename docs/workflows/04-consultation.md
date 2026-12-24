@@ -41,7 +41,7 @@ To continue an open consultation: **Consultations**, `/workforce/clinical-notes/
 | --- | --- |
 | Allergies were not read | Open the allergies and confirm, then sign. |
 | Weight, allergies or another input is not known | The doctor may go on after reading the warning. |
-| A critical result is waiting | Confirm that you have seen it. It does not stop the end of the visit. |
+| A critical result is waiting | Open **Results inbox**, read the result, tick that you read it back, and acknowledge it. It does not stop the end of the visit. |
 | Another doctor has the patient open | Take over the ticket if you now treat the patient. |
 | The patient is recorded as deceased | New visits and orders are refused. Late notes can still be written. |
 | No list of notifiable diseases | The medical director approves it first. |

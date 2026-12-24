@@ -3,7 +3,10 @@ package org.medicuria.scheduling;
 import java.sql.*;
 import java.util.UUID;
 
-/** Before replay acknowledgment, prove the committed event still has durable audit and outbox records. */
+/**
+ * Before replay acknowledgment, prove the committed event still has durable audit and outbox records.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentReplayProof {
     private AppointmentReplayProof() {}
     private static void requireOne(Connection c, String sql, UUID event, AppointmentTenantContext scope,
@@ -21,6 +24,7 @@ public final class AppointmentReplayProof {
                                UUID event, long revision) throws SQLException {
         require(c,scope,appointment,event,revision,null);
     }
+    /** Refuses to repeat a stored answer unless the audit and outbox rows of that event are still there. */
     public static void require(Connection c, AppointmentTenantContext scope, UUID appointment,
                                UUID event, long revision, String expectedCommandDigest) throws SQLException {
         AppointmentWriteFence.require(c);

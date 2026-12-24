@@ -1,3 +1,7 @@
+/**
+ * Calls the insurance service for the cover, authorisation and claim screens, and reads the lists a clerk types into rows.
+ * Amounts are whole numbers in the smallest unit of the currency. A line that cannot be read is refused, never guessed.
+ */
 import {IntentKeys,intentOf} from "../billing-and-cashier/intent-key.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const hex=/^[0-9a-f]{64}$/;

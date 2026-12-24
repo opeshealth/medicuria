@@ -82,6 +82,7 @@ export async function listPolicies(request,options={}){
  if(Object.keys(r.body).join(",")!=="policies"||!Array.isArray(r.body.policies)||r.body.policies.length>200||!r.body.policies.every(verifyPolicy))return reject(503,"invalid_source_record");
  return ok({code,facilityId:scope.staff.facilityId,policies:r.body.policies});
 }
+/** Proposes an observation policy. Needs observation:policy_propose. It is not in force before it is activated. */
 export async function proposePolicy(request,options={}){
  const env=options.env??process.env;
  const pre=mutationPreflight(request,env);if(pre)return pre;
@@ -95,6 +96,7 @@ export async function proposePolicy(request,options={}){
  if(Object.keys(b).sort().join(",")!=="policyId,replay,status"||!validUuid(b.policyId)||b.status!=="PROPOSED"||typeof b.replay!=="boolean")return reject(503,"invalid_source_record");
  return ok({policyId:b.policyId,status:"PROPOSED",replay:b.replay,facilityId:scope.staff.facilityId});
 }
+/** Activates, rejects or retires an observation policy, each with its own right. */
 export async function decidePolicy(request,policyId,action,options={}){
  if(!validUuid(policyId)||typeof action!=="string"||!Object.hasOwn(POLICY_ACTIONS,action))return reject(400,"invalid_request");
  const env=options.env??process.env;
@@ -109,6 +111,7 @@ export async function decidePolicy(request,policyId,action,options={}){
  if(Object.keys(r.body).join(",")!=="status"||r.body.status!==want)return reject(503,"invalid_source_record");
  return ok({policyId:policyId.toLowerCase(),status:want,facilityId:scope.staff.facilityId});
 }
+/** Lists device values that are held back, 50 at most per page. Needs observation:quarantine_read. */
 export async function listQuarantine(request,options={}){
  const u=new URL(request.url);
  const allowed=new Set(["afterId","limit","state"]);
@@ -132,6 +135,7 @@ function verifyCorrection(r){
  return r&&typeof r==="object"&&Object.keys(r).sort().join(",")===CORR_KEYS&&validUuid(r.correctionId)&&validUuid(r.priorId)&&validUuid(r.patientId)&&validUuid(r.encounterId)
   &&typeof r.code==="string"&&typeof r.correctedValue==="string"&&r.status==="PENDING"&&typeof r.recordedAt==="string";
 }
+/** Lists corrected observations. Needs observation.read. */
 export async function listCorrections(request,options={}){
  const u=new URL(request.url);
  for(const k of u.searchParams.keys())if(k!=="limit"||u.searchParams.getAll(k).length!==1)return reject(400,"invalid_request");
@@ -171,6 +175,7 @@ export async function reenterQuarantine(request,quarantineId,options={}){
  if(Object.keys(b).sort().join(",")!=="auditDigest,replay,revision"||!Number.isSafeInteger(b.revision)||b.revision<1||!/^[0-9a-f]{64}$/.test(b.auditDigest)||typeof b.replay!=="boolean")return reject(503,"invalid_source_record");
  return ok({quarantineId:quarantineId.toLowerCase(),facilityId:scope.staff.facilityId,revision:b.revision,auditDigest:b.auditDigest,replay:b.replay});
 }
+/** Releases or discards one held-back device value. Needs observation:quarantine_resolve. */
 export async function resolveQuarantine(request,quarantineId,options={}){
  if(!validUuid(quarantineId))return reject(400,"invalid_request");
  const env=options.env??process.env;
@@ -203,6 +208,10 @@ export function parseAlertChange(action,v){
  if(!validUuid(v.commandId)||!Number.isSafeInteger(v.version)||v.version<1||(action==="action"&&!ALERT_ACTION_CODES.includes(v.actionCode))||("noteId" in v&&!validUuid(v.noteId)))return null;
  return Object.freeze({commandId:v.commandId.toLowerCase(),version:v.version,...(action==="action"?{actionCode:v.actionCode}:{}),...("noteId" in v?{noteId:v.noteId.toLowerCase()}:{})});
 }
+/**
+ * Lists observation alerts, or those of one observation. It also says when the hospital has no critical limit in force, because an empty
+ * list then does not mean that all is well.
+ */
 export async function listAlerts(request,options={}){
  const u=new URL(request.url),q=u.searchParams;
  for(const k of q.keys())if(!["afterId","limit","observationId"].includes(k)||q.getAll(k).length!==1)return reject(400,"invalid_request");
@@ -218,6 +227,7 @@ export async function listAlerts(request,options={}){
  if((limits!==undefined&&typeof limits!=="boolean")||Object.keys(b).sort().join(",")!=="items,nextCursor"||!Array.isArray(b.items)||b.items.length>50||!b.items.every(verifyAlert)||(observation!==null&&b.items.some(a=>a.observationId!==observation.toLowerCase()))||(b.nextCursor!==null&&!validUuid(b.nextCursor)))return reject(503,"invalid_source_record");
  return ok({facilityId:scope.staff.facilityId,items:b.items,nextCursor:b.nextCursor,...(limits===undefined?{}:{criticalLimitsSet:limits})});
 }
+/** Moves one alert a step on, with the right of that step. A refusal keeps its reason, so that staff see why. */
 export async function changeAlert(request,alertId,action,options={}){
  if(!validUuid(alertId)||typeof action!=="string"||!Object.hasOwn(ALERT_ACTIONS,action))return reject(400,"invalid_request");
  const env=options.env??process.env;
@@ -268,6 +278,7 @@ export function parseDeviceApprovalMode(v){
  return Object.freeze({...v});
 }
 const deviceShape=b=>exactKeys(b,["version","required","reason","changedBy","changedAt","secondPerson","modeVersion","pending"],[])&&between(b.version,0,2147483647)&&typeof b.required==="boolean"&&typeof b.secondPerson==="boolean"&&between(b.modeVersion,0,2147483647)&&(b.pending===null||(typeof b.pending==="object"&&validUuid(b.pending.proposalId)&&typeof b.pending.required==="boolean"));
+/** Reads or changes how values from devices are verified. Changing needs observation:settings_manage. */
 export async function deviceVerification(request,options={},sub){
  const write=request.method==="POST";let body;let path="/api/v1/clinical/observation-device-verification";
  if(new URL(request.url).search)return reject(400,"invalid_request");

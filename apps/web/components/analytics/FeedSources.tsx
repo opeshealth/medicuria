@@ -1,4 +1,6 @@
 "use client";
+/** Data sources of the statistics service, shown inside the Reports page: a source is registered by one person and verified by another. Calls the
+ * analytics service through lib/analytics/client. The credential of a source never reaches the browser. */
 import {Check,Pause,Plus,RotateCcw,Save,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useState} from "react";
@@ -45,6 +47,8 @@ export default function FeedSources(){
   setF(kind!=="resubmit"?EMPTY:{sourceKey:source.sourceKey,name:source.name,domain:source.domain,ownerRef:source.ownerRef,contractVersion:String(source.contractVersion),
    requiredFields:source.requiredFields.join(", "),maxLatenessMinutes:String(source.maxLatenessMinutes),maxStalenessMinutes:String(source.maxStalenessMinutes)});
  };
+ /** Sends the confirmed step for one source: send again after a correction, suspend, approve or refuse. The version read goes with it, so a source
+  * changed meanwhile is refused. */
  const confirm=()=>{
   if(!pending)return;
   const {kind,source:s}=pending,at={expectedVersion:s.version},text=note.trim()||undefined;
@@ -54,6 +58,7 @@ export default function FeedSources(){
  };
  const confirmWhy=pending&&pending.kind!=="approve"&&note.trim().length<3?t("disabled.input"):correcting?why:null;
  const setWhy=!set||!intIn(set.runIntervalSeconds,10,3600)||!intIn(set.overlapMinutes,1,1440)||!intIn(set.batchSize,1,500)||!intIn(set.maxPages,1,1000)?t("fs.settingBounds"):null;
+ /** Saves how often and how much the import worker reads. The version read is sent: a change by somebody else is refused, not overwritten. */
  const saveSettings=()=>set&&saved&&act(call("POST","feed-settings",{body:{expectedVersion:saved.version,runIntervalSeconds:Number(set.runIntervalSeconds),overlapMinutes:Number(set.overlapMinutes),
   batchSize:Number(set.batchSize),maxPages:Number(set.maxPages)}}),t("fs.settingsSaved"));
  const when=(v?:string|null)=>v?showTime(v):t("common.none");

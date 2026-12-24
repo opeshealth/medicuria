@@ -11,6 +11,7 @@ import {recordNumber} from "../../lib/registry/patient-search";
  * identity confirmation for that patient stays blocked: confirming identity against no details is not possible.
  */
 export type PatientCard={state:"loading"}|{state:"unavailable"}|{state:"ready";name:string;dob:string|null;age:number|null;record:string};
+/** Name and identity of the patients in a list, one read for each patient. */
 export function usePatientCards(patientRefs:string[]):Record<string,PatientCard>{
  const [cards,setCards]=useState<Record<string,PatientCard>>({});
  const key=[...new Set(patientRefs.filter(Boolean))].sort().join(",");

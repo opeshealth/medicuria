@@ -4,8 +4,9 @@ Start here. If two pages disagree, [AGENTS.md](../AGENTS.md) wins, then `docs/sp
 
 | I am | Read |
 |---|---|
-| New to the project | [What Medicuria is](spec/00-product.md), then [the code in two days](handover/LEARN-THE-CODE.md) |
+| New to the project | [What Medicuria is](spec/00-product.md), then [the code in two weeks](handover/LEARN-THE-CODE.md) |
 | A developer | [Specification](spec/README.md), [architecture](spec/01-architecture.md), [how to change something](spec/10-how-to-change.md) |
+| Lost in the code | [The platform as it runs](architecture/PLATFORM.md), then [where each module is](architecture/MODULE-MAP.md) |
 | The hospital's IT person | [Installation, release and backup](spec/09-operations.md), then the [runbook](deployment-manager/operations/RUNBOOK.md) |
 | Hospital staff or a trainer | [Workflows](workflows/README.md), one page for each kind of work |
 | Testing | [Testing guide](handover/TESTING-GUIDE-2026-12-26.md), [bug sheet](handover/BUG-SHEET.md) |
@@ -26,3 +27,7 @@ Start here. If two pages disagree, [AGENTS.md](../AGENTS.md) wins, then `docs/sp
 | `quality/`, `certification/`, `runbooks/`, `statistics/` | Policies, evidence, special runbooks | Read by checks |
 | `authority/`, `specifications/` | Older source documents | Reference only |
 | `engineering/`, `program/`, `status/`, `recovery/`, `archive/`, `ui/` | Plans, audits, earlier states | History |
+
+---
+
+*Medicuria is developed by Opes Health Systems. Lead developer: Jude Nshome, CEO. © 2026 Opes Health Systems.*

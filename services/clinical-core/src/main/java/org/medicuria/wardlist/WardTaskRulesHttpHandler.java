@@ -53,6 +53,7 @@ public final class WardTaskRulesHttpHandler {
  private static int integer(Object o){if(!(o instanceof Number n)||n.doubleValue()!=Math.rint(n.doubleValue()))throw new IllegalArgumentException("int");return (int)Math.max(-1,Math.min(1_000_000,n.longValue()));}
  private static boolean bool(Object o){if(!(o instanceof Boolean b))throw new IllegalArgumentException("bool");return b;}
 
+ /** One request: route, headers, bearer, then list, propose, decide or retire. The rule checks the permission. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

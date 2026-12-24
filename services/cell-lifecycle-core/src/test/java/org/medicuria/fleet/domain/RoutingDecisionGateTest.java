@@ -9,6 +9,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.medicuria.fleet.domain.RoutingDecisionGate.*;
 
+/**
+ * A routing decision is accepted only while fresh and authoritative. Tampering, an older epoch and an unavailable
+ * directory are refused. Needs no database.
+ */
 class RoutingDecisionGateTest {
  private static final String KEY = "test-only-not-for-production-signing-key-123456789";
  private static final Instant NOW = Instant.parse("2026-11-07T10:00:00Z");

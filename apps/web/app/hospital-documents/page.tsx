@@ -12,6 +12,9 @@ function frenchTitle(en:string,fr:string|undefined):string{
  return (printFr as Record<string,string>)[en]??"";
 }
 
+/**
+ * Joins the structured forms and the printed samples into one list by document id, so a document that exists in both is shown once with both sources.
+ */
 function buildCombinedItems():UnifiedDocumentItem[]{
  const groups:Record<string,{title:string;fields:readonly unknown[]}>=fieldLibrary.fieldGroups;
  const byId=new Map<string,UnifiedDocumentItem>();

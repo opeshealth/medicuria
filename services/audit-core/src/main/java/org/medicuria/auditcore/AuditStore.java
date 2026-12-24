@@ -43,6 +43,10 @@ public class AuditStore{
   return sha("M34-EVENT|"+cell+"|"+facility+"|"+in.streamId()+"|"+in.sequence()+"|"+
    previous+"|"+envelope(in));
  }
+ /**
+  * Runs work in one transaction limited to the caller's installation and facility by row-level security. The connected role is checked every time: a
+  * role that could bypass row-level security is refused.
+  */
  public <T>T scoped(Actor actor,Supplier<T> body){
   return Objects.requireNonNull(tx.execute(t->{
    String user=jdbc.queryForObject("SELECT current_user",String.class);
@@ -57,6 +61,7 @@ public class AuditStore{
  }
  private String encode(Object o){return json.writeValueAsString(o);}
  private Object decode(String s){return json.readValue(s,Object.class);}
+ /** Runs a write once per idempotency key, in one transaction. A repeat gets the stored answer; the same key with other content is refused. */
  private Reply command(Actor actor,UUID key,String operation,Object request,Supplier<Reply> op){
   if(key==null)throw new Problem("idempotency_key_required");
   String digest=sha(operation+"|"+encode(request));
@@ -77,6 +82,7 @@ public class AuditStore{
    return response;
   });
  }
+ /** Reads one record of this facility, locked when it is one that can change. The table name is checked against a fixed list. */
  private Map<String,Object> row(String table,Actor actor,UUID id){
   if(!Set.of("evidence_events","export_requests","retention_reviews").contains(table))
    throw new Problem("invalid_collection");
@@ -113,6 +119,7 @@ public class AuditStore{
    LOCAL_SEALER,event.sourceActor(),event.subjectRef(),event.action(),event.outcome(),
    Timestamp.from(event.occurredAt().truncatedTo(ChronoUnit.MICROS)),envelope(event));
  }
+ /** The event must carry a valid attestation of exactly this content, not revoked and not approved by the caller. Without it the event is refused. */
  private void attested(Actor actor,Ingest event){
   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,34))",
    event.proofId().toString());
@@ -135,6 +142,10 @@ public class AuditStore{
  private void version(Map<String,Object> r,long v){
   if(asLong(r.get("version"))!=v)throw new Problem("stale_version");
  }
+ /**
+  * Adds one event to the evidence chain of its source. Needs m34:ingest. The sequence must be the next one, and each event carries the hash of the event
+  * before it, so a removed or changed event is found.
+  */
  public Reply ingest(Actor actor,UUID key,Ingest in){
   actor.require("m34:ingest");
   if(in==null)throw new Problem("invalid_ingest");
@@ -261,6 +272,7 @@ public class AuditStore{
   return scoped(actor,()->verifyChain(actor,streamId));
  }
  public List<Map<String,Object>> list(Actor actor,String table,int limit){return list(actor,table,limit,0);}
+ /** One page of a collection, newest first. Each collection has its own right. */
  public List<Map<String,Object>> list(Actor actor,String table,int limit,int offset){
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   if(offset<0||offset>100000)throw new Problem("invalid_offset");
@@ -289,6 +301,10 @@ public class AuditStore{
    "WHERE cell_id=? AND facility_id=? AND stream_id=? ORDER BY sequence DESC LIMIT ?",
    actor.cell(),actor.facility(),streamId,limit));
  }
+ /**
+  * Asks for an export of a run of events, for a named purpose and recipient, valid for at most one day. Needs m34:export_request. The run must be
+  * complete.
+  */
  public Reply requestExport(Actor actor,UUID key,ExportRequest request){
   actor.require("m34:export_request");
   if(request==null)throw new Problem("invalid_export");
@@ -313,6 +329,10 @@ public class AuditStore{
    return new Reply(201,Map.of("id",id.toString(),"status","PROPOSED","version",1));
   });
  }
+ /**
+  * Approves or refuses an export. Needs m34:export_review and never the person who asked. An approval fixes the hash of the manifest; no record leaves
+  * the service here.
+  */
  public Reply reviewExport(Actor actor,UUID key,UUID id,Decision decision){
   actor.require("m34:export_review");
   if(decision==null)throw new Problem("invalid_decision");
@@ -337,6 +357,7 @@ public class AuditStore{
     "clinicalDataExported",false));
   });
  }
+ /** Reads the manifest of an approved export. Needs m34:manifest_read. The chain is computed again and must still give the approved hash. */
  public Map<String,Object> manifest(Actor actor,UUID id){
   actor.require("m34:manifest_read");
   return scoped(actor,()->{
@@ -369,6 +390,7 @@ public class AuditStore{
    actor.cell(),actor.facility(),actor.cell(),actor.facility(),limit,offset));
  }
  public List<Map<String,Object>> provenance(Actor actor,UUID subjectRef,int limit){return provenance(actor,subjectRef,limit,0);}
+ /** The events about one subject, newest first. Needs m34:search. */
  public List<Map<String,Object>> provenance(Actor actor,UUID subjectRef,int limit,int offset){
   actor.require("m34:search");
   if(offset<0||offset>100000)throw new Problem("invalid_offset");
@@ -390,6 +412,7 @@ public class AuditStore{
    "AND action ~ '_READ(_|$)' ORDER BY occurred_at DESC,id LIMIT ? OFFSET ?",
    actor.cell(),actor.facility(),patient,patient,staff,staff,limit,offset));
  }
+ /** Places a hold on a stream, with a reason and its legal basis, so its records are kept. Needs m34:hold_place. */
  public Reply placeHold(Actor actor,UUID key,PlaceHold request){
   actor.require("m34:hold_place");
   if(request==null)throw new Problem("invalid_hold");
@@ -407,6 +430,7 @@ public class AuditStore{
    return new Reply(201,Map.of("id",id.toString(),"status","ACTIVE"));
   });
  }
+ /** Ends a hold, once. Needs m34:hold_rescind and never the person who placed it. No record is removed. */
  public Reply rescindHold(Actor actor,UUID key,UUID holdId,String reason){
   actor.require("m34:hold_rescind");
   code(reason);
@@ -425,6 +449,7 @@ public class AuditStore{
    return new Reply(200,Map.of("id",holdId.toString(),"status","RESCINDED","recordsDisposed",false));
   });
  }
+ /** Asks for a decision on the records of a stream under a retention policy. Needs m34:retention_request. */
  public Reply requestRetention(Actor actor,UUID key,RetentionReview request){
   actor.require("m34:retention_request");
   if(request==null)throw new Problem("invalid_retention");
@@ -437,6 +462,7 @@ public class AuditStore{
    return new Reply(201,Map.of("id",id.toString(),"status","PROPOSED","version",1));
   });
  }
+ /** Approves or refuses that request. Needs m34:retention_review and never the person who asked. An approval is refused while a hold is active. */
  public Reply reviewRetention(Actor actor,UUID key,UUID id,Decision decision){
   actor.require("m34:retention_review");
   if(decision==null)throw new Problem("invalid_decision");

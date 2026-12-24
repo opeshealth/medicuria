@@ -94,6 +94,7 @@ public class KeyedSteps {
   return v;
  }
 
+ /** Takes one step on a row that another module owns. The row is read again from its owner first; a row that is gone is refused. */
  public Reply step(Actor a,UUID cmd,String screen,String stepId,KeyedStep q){
   K k=screen(screen);var st=k.steps().get(stepId);
   if(st==null)throw new Violation("not_found");

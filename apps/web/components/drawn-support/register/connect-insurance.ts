@@ -33,6 +33,7 @@ const authState=(s:string)=>s==="DRAFT"?"NEW":s==="SUBMITTED"?"SENT":s==="APPROV
 const paidShort=(r:Row)=>upper(r.status)==="ADJUDICATED"&&Number(r.approved_minor)<Number(r.total_minor);
 const claimState=(s:string)=>s==="DRAFT"?"NEW":s==="VALIDATED"?"PENDING":s==="SUBMITTED"?"SENT":["PAID","SETTLED"].includes(s)?"DONE":["DENIED","PARTIALLY_PAID","REJECTED"].includes(s)?"ALERT":s.includes("APPEAL")?"SENT":["CANCELLED","CLOSED"].includes(s)?"CLOSED":"PROGRESS";
 
+/** A step that needs only the version of the row; the insurance service checks the state and the right. */
 const post=(path:(r:RegRow)=>string):ActFn=>async(row):Promise<ActResult>=>{
  const r=await api<unknown>("POST",path(row),{body:{expectedVersion:row.version}});
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};

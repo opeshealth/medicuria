@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.time.*;
+/**
+ * Local times around a clock change: a repeated hour needs its offset and a skipped hour is refused. Plain program with
+ * a main method; needs no database.
+ */
 public class AppointmentLocalTimeResolverTest {
  static int n=0;static void deny(Runnable r){try{r.run();throw new AssertionError("expected denial");}catch(IllegalArgumentException expected){n++;}}
  public static void main(String[]a){ZoneId zone=ZoneId.of("Europe/Paris");LocalDateTime ambiguous=LocalDateTime.of(2026,10,25,2,30);

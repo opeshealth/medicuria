@@ -1,0 +1,51 @@
+title: Licence du logiciel Medicuria
+kicker: Opes Health Systems · Notice de licence
+lead: À qui appartient Medicuria, ce que cette notice autorise, et les quatre licences que vous pouvez demander.
+foot: Licence du logiciel Medicuria · © 2026 Opes Health Systems. Tous droits réservés.
+
+@ À qui appartient Medicuria
+Medicuria est un système d’information hospitalier développé par Opes Health Systems, qui en est propriétaire (www.opeshealthsystems.com). Le développement est dirigé par Jude Nshome, CEO d’Opes Health Systems.
+Dans cette notice, « Medicuria » désigne le logiciel ainsi que son code source, ses bases de données, ses écrans, ses textes, ses manuels, ses dessins, son nom, son logo et son sceau.
+© 2026 Opes Health Systems. Tous droits réservés.
+
+@ Rien n’est autorisé sans accord signé
+Cette notice n’accorde aucune licence. Le droit d’utiliser Medicuria n’existe que dans un accord écrit, signé par Opes Health Systems et par vous.
+Sans cet accord, vous ne pouvez pas :
+- installer ou utiliser Medicuria dans un hôpital ou pour toute autre activité ;
+- le copier, le modifier, le traduire ou créer un produit à partir de lui ;
+- le vendre, le louer, le partager, le publier ou le transmettre, en tout ou en partie ;
+- utiliser le nom, le logo ou le sceau de Medicuria ou d’Opes Health Systems ;
+- retirer une mention qui indique à qui appartient Medicuria ou qui l’a développé.
+Vous pouvez lire les fichiers qu’Opes Health Systems a rendus publics. Pouvoir les lire, ou voir une démonstration, ne vous donne aucun autre droit, sauf ceux que la loi ou les conditions du site qui héberge ces fichiers vous donnent dans tous les cas.
+
+@ Les quatre licences
+Opes Health Systems propose quatre licences, d’un seul hôpital à la pleine propriété du produit. Toutes sont perpétuelles : le droit d’utiliser Medicuria n’a pas de date de fin. Le tableau qui suit est un résumé. Les droits exacts, le périmètre et le prix sont écrits dans le contrat.
+Avec la licence avec code source, vous pouvez modifier le code pour vos propres établissements. Vous ne pouvez ni le vendre ni le céder.
+Un transfert de propriété se fait par écrit, dans le périmètre convenu : le territoire, l’exclusivité et ce qu’Opes Health Systems conserve.
+Les mises à jour et l’assistance après la mise en service relèvent d’un contrat de maintenance distinct, que vous pouvez renouveler ou arrêter.
+|+ Ce que donne chaque licence
+| Sujet | Hôpital | Groupe | Code source | Transfert de propriété |
+| Droit d’utilisation, sans date de fin | Oui | Oui | Oui | Oui |
+| Établissements couverts | Un | Plusieurs, selon l’accord | Selon l’accord | Sans limite dans le périmètre |
+| Fonctionne sur votre propre serveur | Oui | Oui | Oui | Oui |
+| Vos données restent les vôtres | Oui | Oui | Oui | Oui |
+| Code source remis | Non | Non | Oui | Oui |
+| Droit de modifier le code | Non | Non | Oui | Oui |
+| Droit de le fournir à d’autres | Non | Non | Non | Oui |
+| Titulaire de la propriété intellectuelle | Opes Health Systems | Opes Health Systems | Opes Health Systems | Vous, dans le périmètre |
+
+@ Les données de l’hôpital appartiennent à l’hôpital
+Les données des patients et les autres dossiers de l’hôpital appartiennent à l’hôpital. Ils ne font jamais partie d’une licence et restent sur le serveur de l’hôpital.
+Le nom, le logo et le sceau propres à l’hôpital restent aussi les siens.
+
+@ Les composants de tiers gardent leurs licences
+Medicuria utilise des composants open source et d’autres éléments créés par des tiers, comme sa police de caractères. Ils gardent leurs propres licences, quelle que soit la licence Medicuria choisie. Rien dans cette notice ne limite les droits que ces licences vous donnent.
+
+@ Ni garantie ni agrément dans cette notice
+Cette notice ne donne aucune garantie, de quelque nature que ce soit. Toute garantie et toute limite de responsabilité sont écrites dans l’accord signé.
+Cette notice n’est pas un agrément clinique, réglementaire ou juridique de Medicuria et ne prétend pas qu’il en existe un. Les logos et les sceaux de ce document indiquent qui a créé le produit. Ils ne le certifient pas.
+Medicuria aide les professionnels de santé. Il ne remplace pas leur jugement.
+
+@ Comment demander une licence
+Consultez les licences et demandez un devis sur www.medicuria.com/fr/licensing/. Il n’y a pas de grille tarifaire publiée : le prix dépend de la licence, du nombre d’établissements et du travail d’installation.
+Si cette notice et un accord signé diffèrent, l’accord signé s’applique. Cette notice existe en français et en anglais.

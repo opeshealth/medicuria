@@ -74,6 +74,7 @@ public final class Domain {
 
  public enum StaffStatus{
   ONBOARDING,ACTIVE,SUSPENDED,TERMINATED;
+  /** Which change is allowed from which state. Only a terminated person can be rehired. */
   public boolean canApply(ChangeKind k){
    return switch(k){
     case ACTIVATE->this==ONBOARDING;
@@ -263,6 +264,7 @@ public final class Domain {
   }
   return new PayLine(contractCurrency,gross,deductions,net,employer,items);
  }
+ /** Divides last and keeps 20 decimals, so that nothing is lost before the one rounding of the pay line. */
  private static BigDecimal perDay(BigDecimal amountTimesDays,BigDecimal workingDays){
   if(workingDays.signum()<=0)throw new Violation("invalid_working_days");
   return amountTimesDays.divide(workingDays,20,RoundingMode.HALF_EVEN);
@@ -304,11 +306,13 @@ public final class Domain {
   };
  }
  private static BigDecimal r(RuleSetSpec rs,BigDecimal v){return v.setScale(rs.scale(),rs.mode());}
+ /** Rounds the amount and keeps it at or below the ceiling of the rule, when it has one. */
  private static BigDecimal capped(RuleSetSpec rs,BigDecimal v,Map<String,Object> c){
   BigDecimal x=r(rs,v);
   if(c.containsKey("cap")){BigDecimal cap=r(rs,dec(c.get("cap")));if(x.compareTo(cap)>0)x=cap;}
   return x;
  }
+ /** Progressive rates: each part of the gross is charged at the rate of its own bracket. "upTo" missing means no upper limit. */
  @SuppressWarnings("unchecked")
  private static BigDecimal brackets(BigDecimal gross,Map<String,Object> c){
   BigDecimal total=BigDecimal.ZERO,lower=BigDecimal.ZERO;

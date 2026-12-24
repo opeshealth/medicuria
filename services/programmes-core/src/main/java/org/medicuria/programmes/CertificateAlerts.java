@@ -35,6 +35,7 @@ public class CertificateAlerts {
  private final Set<UUID> handed=ConcurrentHashMap.newKeySet();
  public CertificateAlerts(Db db,Governance governance,Sink sink){this.db=db;this.governance=governance;this.sink=sink;}
 
+ /** How urgent the warning is; null when the certificate needs none. */
  static String stage(String state,Long daysLeft){
   return switch(state){
    case "EXPIRED"->"EXPIRED";
@@ -72,6 +73,10 @@ public class CertificateAlerts {
   return taken;
  }
 
+ /**
+  * The warning that is due now, or null. It goes to the people who made and approved the connection. The last part of the key makes each stage warn
+  * once.
+  */
  private Due due(Actor a){
   if(FacilitySettings.current(db).get("certificate_notify")!=1)return null;
   var c=Governance.active(db);
@@ -116,6 +121,7 @@ public class CertificateAlerts {
    return u;
   }
   private static String enc(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+  /** A token for the notification service, renewed a minute before it ends. */
   private String token(UUID facility)throws IOException,InterruptedException{
    Held h=held.get(facility);
    if(h!=null&&clock.instant().isBefore(h.renewAt()))return h.token();

@@ -1,3 +1,7 @@
+/**
+ * The triage assessment page: ranges of the vital signs, no priority offered to the signer, times not before arrival, both languages.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

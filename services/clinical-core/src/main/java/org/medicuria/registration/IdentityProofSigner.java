@@ -13,6 +13,7 @@ import java.util.*;
 public interface IdentityProofSigner {
  String sign(String payloadJson);
 
+ /** A signer with one Ed25519 private key. The key id travels in the proof so the reader picks the matching public key. */
  static IdentityProofSigner ed25519(String keyId,PrivateKey key){
   if(keyId==null||!keyId.matches("[A-Za-z0-9_-]{1,40}"))throw new IllegalArgumentException("identity proof key id");
   return json->{

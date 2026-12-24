@@ -22,6 +22,7 @@ public class ReleaseService {
 
  static final String MAN="SELECT id,release_key,artifact_digest,min_schema,max_schema,status,created_by,approved_by,version,created_at FROM medicuria_fleet.release_manifests";
  Map<String,Object> manifest(UUID id){return db.one(MAN+" WHERE id=?",id);}
+ /** Registers a release: its name, the fingerprint of its files and the database versions it works with. Needs the release right. */
  public Reply createManifest(Actor a,UUID cmd,ManifestRequest r){
   a.require(Perm.RELEASE_MANAGE);a.requirePlatformWide();FleetService.req(r);
   if(r.releaseKey()==null||!r.releaseKey().matches("[A-Za-z0-9][A-Za-z0-9._-]{1,39}")||r.artifactDigest()==null||!r.artifactDigest().matches("[0-9a-f]{64}")||r.minSchema()<1||r.maxSchema()<r.minSchema())throw new Violation("invalid_release");
@@ -33,6 +34,7 @@ public class ReleaseService {
    return new Reply(201,manifest(id));
   });
  }
+ /** Approves or rejects a release. Never by the person who registered it. */
  public Reply decideManifest(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.RELEASE_APPROVE);a.requirePlatformWide();FleetService.req(d);
   return db.command(a,cmd,"MANIFEST_DECIDE|"+id,d,()->{
@@ -56,6 +58,7 @@ public class ReleaseService {
 
  // ------------------------------------------------------------------ rollouts
  static final String ROLL="SELECT r.id,r.manifest_id,m.release_key,m.artifact_digest,r.status,r.current_stage,r.stage_count,r.stop_reason,r.started_by,r.version,r.created_at FROM medicuria_fleet.rollouts r JOIN medicuria_fleet.release_manifests m ON m.id=r.manifest_id";
+ /** One rollout with the state and last known health of each installation. */
  Map<String,Object> rollout(UUID id){
   Map<String,Object> r=new LinkedHashMap<>(db.one(ROLL+" WHERE r.id=?",id));
   r.put("cells",db.rows("SELECT rc.target_cell,c.cell_key,c.schema_version,rc.stage_no,rc.status,rc.evidence_ref,rc.deployed_at,"+
@@ -63,6 +66,7 @@ public class ReleaseService {
    "LEFT JOIN LATERAL (SELECT status,observed_at FROM medicuria_fleet.cell_health x WHERE x.target_cell=c.id ORDER BY observed_at DESC LIMIT 1) h ON true WHERE rc.rollout_id=? ORDER BY rc.stage_no,c.cell_key",id));
   return r;
  }
+ /** Starts to roll out an approved release in stages. If one installation has a database version the release does not support, nothing starts at all. */
  public Reply startRollout(Actor a,UUID cmd,RolloutRequest r){
   a.require(Perm.ROLLOUT_OPERATE);a.requirePlatformWide();FleetService.req(r);
   if(r.manifestId()==null||r.stages()==null||r.stages().isEmpty()||r.stages().size()>10||r.stages().stream().anyMatch(s->s==null||s.isEmpty()||s.size()>200))throw new Violation("invalid_rollout");
@@ -134,6 +138,7 @@ public class ReleaseService {
    return new Reply(200,rollout(id));
   });
  }
+ /** Stops a running rollout, with a reason. */
  public Reply stop(Actor a,UUID cmd,UUID id,Stop s){
   a.require(Perm.ROLLOUT_OPERATE);a.requirePlatformWide();FleetService.req(s);
   if(s.reason()==null||s.reason().trim().length()<5)throw new Violation("reason_required");

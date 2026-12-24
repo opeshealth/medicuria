@@ -85,6 +85,7 @@ final class ChildHealthJdbc {
   });
  }
  record Dose(String vaccine,long doseNumber,String lot,LocalDate givenOn,LocalDate nextDueOn,boolean givenElsewhere,String note){}
+ /** Records one vaccine dose. Needs maternity:write. Refuses the same dose twice, a date in the future, and a dose given here without its lot number. */
  Result recordVaccine(TrustedAccessContext a,UUID command,UUID patient,Dose in,Instant now){
   NursingDb.need(a,"maternity:write");
   String v=vaccine(in.vaccine()),lot=MaternityRules.note(in.lot(),60),note=MaternityRules.note(in.note(),1000);
@@ -128,6 +129,7 @@ final class ChildHealthJdbc {
    Map<String,Object> m=new LinkedHashMap<>();m.put("items",found.size()>200?found.subList(0,200):found);m.put("truncated",found.size()>200);return m;
   });
  }
+ /** Records weight, height or head size: at least one. Needs maternity:write. A value outside the possible range is refused, never corrected. */
  Result measure(TrustedAccessContext a,UUID command,UUID patient,LocalDate on,BigDecimal weight,BigDecimal height,BigDecimal head,String note,Instant now){
   NursingDb.need(a,"maternity:write");
   BigDecimal w=measured(weight,"0.2","300",3),h=measured(height,"15","250",1),k=measured(head,"10","80",1);

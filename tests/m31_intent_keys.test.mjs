@@ -1,3 +1,7 @@
+/**
+ * Approving templates, keeping periods and signing documents: each command keeps one number for a retry, so it is done once.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

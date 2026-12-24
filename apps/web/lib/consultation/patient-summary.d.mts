@@ -1,3 +1,5 @@
+// The registered patient as the doctor sees them: identity, allergies, cover, queue facts.
+// Types only: the code and the reasons are in patient-summary.mjs; a change there is made here too.
 export type SummaryPhase="login"|"denied"|"none"|"unavailable";
 export type PatientSummary={patientId:string;
  demographics:{legalName:string|null;dateOfBirth:string|null;ageYears:number|null;ageEstimated:boolean;administrativeSex:string|null;language:string|null;identityStatus:string|null};

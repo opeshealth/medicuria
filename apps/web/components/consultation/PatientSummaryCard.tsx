@@ -1,4 +1,6 @@
 "use client";
+/** Patient card at the top of the consultation page (2-doctor.html). It joins separate reads: queue, registry, insurance, blood bank and Health ID
+ * link. The Health ID comes from the link of the health programmes service and is never made up here. */
 import {useEffect,useId,useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
 import {AlertTriangle,Camera,ClipboardList,LayoutGrid,ListOrdered,ShieldAlert,ShieldCheck,User} from "lucide-react";
@@ -50,6 +52,8 @@ async function getJson(url:string):Promise<{status:number;body:unknown}>{
 const birthDate=(iso:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso);return m?`${m[3]}/${m[2]}/${m[1]}`:iso;};
 const phaseOf=(status:number):SummaryPhase=>failedPhase(status)==="none"?"unavailable":failedPhase(status);
 
+/** Draws the card for one visit. Each fact is asked separately, so one refused read leaves the other facts on screen and says "not read" in its own
+ * place. */
 export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,allergies,allergyState,problems,nameHint,stage,view,onView,complaint}:{
  patientId:string;encounterId:string;entryId?:string|null;lang:Lang;
  /** Where the patient is when the queue does not say: ward and bed, or "outpatient". */

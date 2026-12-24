@@ -15,6 +15,7 @@ public final class PharmacyPrescriptionReads {
 
  private static String qty(java.math.BigDecimal v,String unit){return v==null?null:v.stripTrailingZeros().toPlainString()+(unit==null?"":" "+unit);}
 
+ /** One prescription at its current version, or empty when this facility does not hold the order. The caller has checked the right to read it. */
  public static Optional<Prescription> forOrder(Connection c,UUID tenant,UUID facility,UUID order)throws SQLException{
   String sql="SELECT o.order_id,o.patient_id,v.status,o.prescriber_id,o.created_at,"
    +"(SELECT min(a.recorded_at) FROM medication_order_versions a WHERE a.tenant_id=o.tenant_id AND a.order_id=o.order_id AND a.status='AUTHORIZED') AS authorized_at,"

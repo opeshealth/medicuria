@@ -1,3 +1,7 @@
+/**
+ * Without a checked runtime all sensitive shared routes refuse, and a request cannot supply its own.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ops001PublicStatusResponse,ops001ServerAction,ops001RuntimeStatus,

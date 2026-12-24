@@ -14,6 +14,8 @@ import org.medicuria.wardlist.WardObservationSettings;
  * ledger is append-only (release sets the release columns once). Idempotent by command id. Scope comes only from the bound connection.
  */
 public final class BedOccupancyJdbc {
+ /** SQL condition: the patient of visit i was not merged into another record. Kept here because this file already reads the patient list. */
+ static final String VISIT_PATIENT_NOT_MERGED="AND NOT EXISTS (SELECT 1 FROM patient_master_index p WHERE p.tenant_id=i.tenant_id AND p.patient_id=i.patient_id AND p.identity_status='MERGED') ";
  public static final class Refused extends RuntimeException {
   private final String code;
   public Refused(String code){super(code);this.code=code;}
@@ -162,6 +164,10 @@ public final class BedOccupancyJdbc {
   mark(c,a,bed,old,"DIRTY","NONE","STANDARD",null,command,now);
   return old;
  }
+ /**
+  * Puts a patient in a bed. The bed is locked first, so two people cannot fill it at once. Then: ward open, bed in service, the placement guard, bed
+  * free, and bed clean where the hospital asks for it. Assignment, event and audit are one transaction.
+  */
  private Placement place(Connection c,TrustedAccessContext a,UUID command,UUID bed,UUID encounter,UUID patient,Instant now,PlacementGuard.Kind kind) throws SQLException {
   Placement done=replay(c,command,bed,encounter,patient);if(done!=null)return done;
   Bed b=lockBed(c,bed);
@@ -187,6 +193,7 @@ public final class BedOccupancyJdbc {
   return tx(c->place(c,a,command,bed,encounter,patient,now,PlacementGuard.Kind.ADMIT));
  }
 
+ /** Ends the assignment. When the caller already holds the lock on the bed, the caller also writes the bed's revision and event. */
  private UUID releaseRow(Connection c,TrustedAccessContext a,UUID command,UUID assignment,String reason,Instant now,boolean lockedBedAlready) throws SQLException {
   UUID bed;UUID patient;
   try(PreparedStatement s=c.prepareStatement("SELECT bed_id,released_at,patient_id FROM bed_assignments WHERE assignment_id=?")){
@@ -328,6 +335,7 @@ public final class BedOccupancyJdbc {
   try{return tx(c->WardObservationSettings.approvedRoundHours(c,a));}catch(Refused r){return null;}
  }
 
+ /** Where the patient of this visit lies now. Needs bed:read. */
  public Map<String,Object> placementOf(TrustedAccessContext a,UUID encounter){
   need(a,"bed:read");
   return tx(c->{

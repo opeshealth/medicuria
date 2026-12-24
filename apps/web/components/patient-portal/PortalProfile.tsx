@@ -42,6 +42,7 @@ const W={
 };
 const TAB_ICON:Record<Tab,string>={overview:"user",contacts:"phone",cover:"shield-check",consent:"users",people:"users",documents:"files",security:"lock",prefs:"settings"};
 
+/** The patient's own profile. A person acting for a patient sees whom they act for, and not the patient's cover or consents. */
 export function SProfileScreen({c,proxies}:{c:Ctx;proxies:{id:string;name:string;relationship:string}[]}){
  const {lang}=c;const w=W[lang];
  const proxy=c.role==="proxy";

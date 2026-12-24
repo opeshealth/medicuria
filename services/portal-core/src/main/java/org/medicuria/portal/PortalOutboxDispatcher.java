@@ -36,6 +36,10 @@ public final class PortalOutboxDispatcher {
  }
  private static Timestamp ts(Instant t){return Timestamp.from(t);}
 
+ /**
+  * Takes the events due for sending, for a limited time. Only consent choices are sent. Rows held by another worker are skipped, and the fence number
+  * stops a worker that comes back late from changing a row someone else now holds.
+  */
  public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds){
   if(worker==null||now==null||limit<1||limit>100||leaseSeconds<1||leaseSeconds>300)throw new IllegalArgumentException("claim policy");
   Instant until=now.plusSeconds(leaseSeconds);
@@ -80,6 +84,10 @@ public final class PortalOutboxDispatcher {
 
  /** Records a failed attempt (backoff, or dead-letter when the budget is spent). Returns true when dead-lettered. Fenced like delivery. */
  public boolean markFailed(Claim claim,Instant now,String errorClass){return markFailed(claim,now,errorClass,claim.event().attempt()>=maxAttempts);}
+ /**
+  * Puts the event back with a doubling delay, or sets it aside for good when "dead" is true. Only the current holder may do it. Only a safe error class
+  * is stored, never the message.
+  */
  private boolean markFailed(Claim claim,Instant now,String errorClass,boolean dead){
   String klass=errorClass!=null&&ERROR_CLASS.matcher(errorClass).matches()?errorClass:"SINK_ERROR";
   long factor=1L<<Math.min(20,Math.max(0,claim.event().attempt()-1));
@@ -95,6 +103,7 @@ public final class PortalOutboxDispatcher {
   });
  }
 
+ /** Sends one batch. A receiver that is still waiting for something does not count towards setting the event aside. */
  public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Sink sink){
   int ok=0,failed=0,dead=0;
   for(Claim claim:claim(worker,now,limit,leaseSeconds)){

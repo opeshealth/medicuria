@@ -15,6 +15,7 @@ const texts={
   refused:"Votre compte ne peut pas encore déclarer d’incident. Prévenez votre chef de service.",failed:"La déclaration n’a pas été envoyée. Réessayez : rien n’est envoyé deux fois."}
 } as const;
 const EMPTY={category:"",severity:"",place:"",description:"",immediateAction:"",hideReporter:false};
+/** Any member of staff reports an incident. The same text keeps the same command id, so pressing again after a lost answer files one report. */
 export function ReportIncident(){
  const [lang]=useShellLanguage(),t=texts[lang];
  const [open,setOpen]=useState(false),[form,setForm]=useState(EMPTY),[busy,setBusy]=useState(false),[said,setSaid]=useState<{text:string;ok:boolean}|null>(null);

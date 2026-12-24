@@ -1,3 +1,7 @@
+/**
+ * The list of a person's own sign-ins is checked row by row and refused when it has another shape.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {parseOwnStaffId,parseSignIns} from "./sign-ins.mjs";

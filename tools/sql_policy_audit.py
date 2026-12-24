@@ -744,6 +744,8 @@ def fk_covered(fk, table):
     return False
 
 
+# Reads the SQL of one service in order and finds tables and policies that break the rules. What cannot be parsed is reported, not
+# guessed.
 def audit_scope(name, files, root):
     s = Scope(name)
     for f in files:

@@ -6,6 +6,7 @@ public final class LongitudinalInboxCheckpointReconcile {
  public record Decision(Action action,long nextOffset){
    public Decision {if(nextOffset<0)throw new IllegalArgumentException("offset");}
  }
+ /** The database decides where to continue. When the broker is ahead of the database, or messages are missing, it stops for a person. */
  public static Decision reconcile(long dbCommitted,long brokerCommitted,long brokerEarliest,long brokerLatest){
    if(dbCommitted<-1||brokerCommitted<-1||brokerEarliest<0||brokerLatest<brokerEarliest||
       dbCommitted==Long.MAX_VALUE||brokerCommitted==Long.MAX_VALUE)throw new IllegalArgumentException("checkpoint");

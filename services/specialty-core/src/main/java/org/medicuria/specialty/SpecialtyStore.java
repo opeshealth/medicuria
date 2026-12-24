@@ -66,6 +66,10 @@ public class SpecialtyStore{
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));}
   catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
+ /**
+  * Runs work in one transaction limited to the caller's installation and facility by row-level security. The connected role is checked every time: a
+  * role that could bypass row-level security is refused.
+  */
  public <T>T scoped(Actor actor,Supplier<T> supplier){
   return Objects.requireNonNull(transaction.execute(t->{
    String current=jdbc.queryForObject("SELECT current_user",String.class);
@@ -80,6 +84,10 @@ public class SpecialtyStore{
  }
  private String encode(Object x){return json.writeValueAsString(x);}
  private Object decode(String x){return json.readValue(x,Object.class);}
+ /**
+  * Runs a write once per idempotency key, in one transaction. A repeat gets the stored answer; the same key with other content is refused. Two database
+  * refusals get their own code: an owner record that cannot be confirmed, and a referral already used.
+  */
  Reply command(Actor actor,UUID key,String name,Object payload,Supplier<Reply> work){
   if(key==null)throw new Problem("idempotency_key_required");
   String digest=sha(name+"|"+encode(payload));
@@ -131,6 +139,7 @@ public class SpecialtyStore{
    id,a.cell(),a.facility(),aggregate,event,encode(payload));
   return id;
  }
+ /** Writes the status history, the audit row and the outbox row of an episode change, in the transaction of that change. */
  private void history(Actor a,UUID key,UUID episode,String from,String to,long version,String reason){
   jdbc.update("INSERT INTO medicuria_specialty.transition_events(id,cell_id,facility_id,episode_id,from_status,to_status,actor_id,version,reason_code) "+
    "VALUES(?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),episode,from,to,a.id(),version,reason);
@@ -219,6 +228,7 @@ public class SpecialtyStore{
    return result(200,id,target,next);
   });
  }
+ /** Proposes a care pathway for a specialty, with its protocol reference and both labels. Needs m17:configure. */
  public Reply proposePathway(Actor a,UUID key,PathwayRequest r){
   a.require("m17:configure");
   if(r==null||r.pathwayVersion()<1)throw new Problem("invalid_request");
@@ -255,6 +265,7 @@ public class SpecialtyStore{
    return result(200,id,target,next);
   });
  }
+ /** Adds a reason for closing or cancelling an episode, in both languages. Needs m17:configure. */
  public Reply addClosureReason(Actor a,UUID key,ReasonRequest r){
   a.require("m17:configure");
   if(r==null)throw new Problem("invalid_request");
@@ -269,6 +280,7 @@ public class SpecialtyStore{
    return new Reply(201,Map.of("code",r.code()));
   });
  }
+ /** The specialties switched on, the pathways and the closing reasons of this hospital. Needs m17:read. */
  public Map<String,Object> configuration(Actor a){
   a.require("m17:read");
   return scoped(a,()->{
@@ -326,6 +338,7 @@ public class SpecialtyStore{
    return new Reply(201,Map.of("id",aid.toString(),"episodeStatus",st,"episodeVersion",v));
   });
  }
+ /** Moves an assessed episode to treatment and follow-up. Needs m17:advance. */
  public Reply startTreatment(Actor a,UUID key,UUID id,Action act){
   a.require("m17:advance");
   if(act==null)throw new Problem("invalid_request");version(act.expectedVersion());
@@ -339,6 +352,7 @@ public class SpecialtyStore{
    return result(200,id,"TREATMENT_FOLLOWUP",next);
   });
  }
+ /** Plans a follow-up of an episode in treatment, not before the episode began. Needs m17:followup. */
  public Reply scheduleFollowup(Actor a,UUID key,UUID id,FollowupRequest r){
   a.require("m17:followup");
   if(r==null||r.dueOn()==null)throw new Problem("invalid_request");
@@ -354,6 +368,7 @@ public class SpecialtyStore{
    return new Reply(201,Map.of("id",fid.toString(),"status","SCHEDULED"));
   });
  }
+ /** Records that a planned follow-up took place or was missed, once. Needs m17:followup. */
  public Reply resolveFollowup(Actor a,UUID key,UUID followupId,ResolveRequest r){
   a.require("m17:followup");
   if(r==null||!Set.of("COMPLETED","MISSED").contains(r.result()))throw new Problem("invalid_request");
@@ -394,6 +409,10 @@ public class SpecialtyStore{
   if(jdbc.queryForList("SELECT 1 FROM medicuria_specialty.closure_reasons WHERE cell_id=? AND facility_id=? AND code=? AND active",
     a.cell(),a.facility(),reason).isEmpty())throw new Problem("closure_reason_not_configured");
  }
+ /**
+  * Closes an episode in treatment with a reason and an outcome. Needs m17:close. Refused while a follow-up is still open; sessions still planned are
+  * ended with it.
+  */
  public Reply close(Actor a,UUID key,UUID id,CloseRequest r){
   a.require("m17:close");
   if(r==null)throw new Problem("invalid_request");version(r.expectedVersion());code(r.closureReasonCode());
@@ -415,6 +434,7 @@ public class SpecialtyStore{
    return result(200,id,"CLOSED",next);
   });
  }
+ /** Cancels an episode that was registered but never assessed, with a reason. Needs m17:cancel. Sessions still planned are ended with it. */
  public Reply cancel(Actor a,UUID key,UUID id,CancelRequest r){
   a.require("m17:cancel");
   if(r==null)throw new Problem("invalid_request");version(r.expectedVersion());code(r.reasonCode());
@@ -471,6 +491,7 @@ public class SpecialtyStore{
    "WHERE c.cell_id=e.cell_id AND c.facility_id=e.facility_id AND c.owner_module="+module+" AND c.link_kind="+kind+
    " AND c.external_ref="+ref+" ORDER BY c.source_revision DESC LIMIT 1) THEN 'CONFIRMED' ELSE 'WITHDRAWN' END";
  }
+ /** One episode with its assessments, follow-ups and linked orders. Needs m17:read. Each link says whether the module that owns the order confirms it. */
  public Map<String,Object> detail(Actor a,UUID id){
   a.require("m17:read");
   return scoped(a,()->{
@@ -489,6 +510,7 @@ public class SpecialtyStore{
    return out;
   });
  }
+ /** The status changes of one episode, newest first. Needs m17:read. */
  public List<Map<String,Object>> transitions(Actor a,UUID id,int limit){
   a.require("m17:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");

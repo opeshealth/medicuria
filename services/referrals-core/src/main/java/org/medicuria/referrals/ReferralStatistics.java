@@ -38,6 +38,7 @@ public class ReferralStatistics{
   a.require(PERMISSION);
   return Map.of("areas",AREAS);
  }
+ /** Builds the referral figures of a period. Needs the statistics right. Counts only, never a patient. */
  public Map<String,Object> area(Actor a,String area,String from,String to,String zone){
   a.require(PERMISSION);
   if(!AREAS.contains(area))throw new StatisticsReport.Refused("unknown_area",404);
@@ -101,6 +102,7 @@ public class ReferralStatistics{
   return r;
  }
 
+ /** Computes the figures: what happened during the period, then the position at the moment of the report. */
  private void fill(Actor a,StatisticsReport r,StatisticsReport.Period p,Instant cutoff){
   Timestamp start=Timestamp.from(p.start()),end=Timestamp.from(p.end()),now=Timestamp.from(cutoff);
   r.spread("referrals.initiated",jdbc.queryForList("SELECT "+DIM_COLUMNS+",count(*) AS n FROM "+S+"referrals r "+

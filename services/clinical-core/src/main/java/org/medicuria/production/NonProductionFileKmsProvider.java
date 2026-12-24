@@ -53,6 +53,7 @@ public final class NonProductionFileKmsProvider implements ClinicalKmsProvider {
 
  public static final class Factory implements ClinicalKmsProvider.Factory {
   @Override public String name(){return NAME;}
+  /** Reads the keys from exactly one source and only with the written acknowledgement. */
   @Override public ClinicalKmsProvider create(Map<String,String> env){
    if(!ACK_PHRASE.equals(env.get(ACK_VARIABLE)))throw no("nonprod_kms_acknowledgement_missing");
    String inline=env.get("MEDICURIA_NONPROD_KMS_KEYS"),file=env.get("MEDICURIA_NONPROD_KMS_KEYS_FILE");

@@ -240,6 +240,8 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
  },[]);
  /** Counts every choice of a unit. A refresh or read that began before the last choice never puts the unit before back on the page. */
  const choices=useRef(0);
+ /** Reads the units, the hospital's rules and what the open screen needs. A lost sign-in or connection keeps the units on screen, marked as out of date;
+  * a refusal removes them. */
  const refresh=useCallback(async(keepId?:string)=>{
   const chosen=choices.current;
   const [list,pol,rules,rcv]=await Promise.all([
@@ -332,12 +334,16 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
   if(!uuid.test(form.grpPatient)||!/^[A-Za-z0-9_.:/+-]{1,40}$/.test(form.grpCode)||!ref.test(form.grpSample)||!future(until)){invalid(t.invalidLab);return;}
   void post("lab-results",{kind:"GROUPING",patientRef:form.grpPatient,groupCode:form.grpCode,sampleRef:form.grpSample,validUntil:until},undefined,"lab:grouping");
  };
+ /** Records a crossmatch between the chosen unit and one patient, with its sample and end of validity. An end in the past is refused here and by the
+  * service. */
  const recordCrossmatch=()=>{
   if(!sel)return;
   const until=isoOf(form.xmUntil);
   if(!uuid.test(form.patient)||!ref.test(form.xmResult)||!ref.test(form.xmSample)||!future(until)){invalid(t.invalidLab);return;}
   void post("lab-results",{kind:"CROSSMATCH",patientRef:form.patient,unitId:sel.unitId,resultCode:form.xmResult,sampleRef:form.xmSample,validUntil:until},sel.unitId,"lab:crossmatch:"+sel.unitId,"commandId",{patient:form.patient,request:form.request});
  };
+ /** The laboratory's second look at a grouping or crossmatch: verify, confirm, reject or withdraw. A rejection needs a note, a withdrawal a coded
+  * reason, and the person confirms unit and patient before it is sent. */
  const decideLab=async(r:LabResult,decision:"VERIFY"|"REJECT"|"REVOKE"|"CONFIRM")=>{
   if(decision==="REJECT"&&form.labNote.trim().length<3){invalid(t.decisionNote);return;}
   if(decision==="REVOKE"&&!WITHDRAW_REASONS[form.labReason]){invalid(t.withdrawReason);return;}

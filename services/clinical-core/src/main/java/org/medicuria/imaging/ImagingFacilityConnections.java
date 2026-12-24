@@ -27,6 +27,7 @@ public final class ImagingFacilityConnections implements ImagingPorts.PacsViewer
  ImagingFacilityConnections(Function<String,String> env,ImagingHttpHandler.ScopedConnections connections,UUID tenant,Clock clock,HttpClient http){
   this.env=env;this.connections=connections;this.tenant=tenant;this.clock=clock;this.http=http;
  }
+ /** Checks a proposed set of addresses and times before it is stored: known names only, HTTPS only, and settings that need each other come together. */
  static boolean valid(Map<String,Object> content){
   if(content.isEmpty()||!KEYS.keySet().containsAll(content.keySet()))return false;
   if(content.containsKey("viewerUrl")!=content.containsKey("dicomwebUrl")||content.containsKey("worklistUrl")!=content.containsKey("worklistZone"))return false;
@@ -68,6 +69,7 @@ public final class ImagingFacilityConnections implements ImagingPorts.PacsViewer
   catch(IllegalArgumentException e){return Outcome.unavailable("pacs_adapter_not_configured");}
   return viewer.launch(actor,study);
  }
+ /** Tells the settings screen only whether each secret file is there, never what is in it. */
  @Override public Map<String,Boolean> credentials(TrustedAccessContext a){
   Map<String,Boolean> out=new LinkedHashMap<>();
   String pacs=env.apply("MEDICURIA_M12_PACS_CREDENTIAL_DIR"),worklist=env.apply("MEDICURIA_M12_WORKLIST_CREDENTIAL_DIR");

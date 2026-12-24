@@ -154,6 +154,8 @@ function Urgency({r,lang}:{r:Ref;lang:Lang}){const l=levelOf(r);return <Pill ton
 
 /** Every referral the person may see: the service's pages are followed to the end. PAGE_LIMIT only stops an endless answer, and the page says so. */
 const PAGE_LIMIT=20;
+/** Reads the referrals page by page up to a limit. `cut` says that more exist; one failed page fails the whole read, so a part is never shown as the
+ * whole. */
 function useAllReferrals(again:number,onScope:(s:string)=>void):{phase:ReadPhase;data:Ref[]|null;cut:boolean}{
  const [state,setState]=useState<{phase:ReadPhase;data:Ref[]|null;cut:boolean}>({phase:"reading",data:null,cut:false});
  useEffect(()=>{let live=true;setState(p=>({...p,phase:"reading"}));
@@ -379,6 +381,7 @@ function SentPanel({r,name,lang,scope,fullScreen,onClose,onDone,onPrint}:PanelPr
   if(x.ok&&x.data?.id===r.id)setDetail(x.data);else setFailed(true);});return()=>{live=false;};},[r.id]);
  // The version read with the detail is the one acted on: a referral changed meanwhile is refused by the service.
  const status=detail?.status??r.status,expectedVersion=detail?.version??r.version;
+ /** One step of the referral, sent with the version read, so a referral answered meanwhile is not answered twice. */
  const act=async(kind:string,body:object,ok:string)=>{if(await run("action/"+r.id+"/"+kind,{expectedVersion,proofId:null,...body}))onDone(ok);};
  // A draft is cancelled; a referral already authorised, sent or refused is withdrawn. Both end it, each with its reason.
  const stop=()=>{if(!why){setError(t.needReason);return;}void act(status==="DRAFT"?"cancel":"withdraw",{reasonCode:why},t.cancelled);};

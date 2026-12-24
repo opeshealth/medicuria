@@ -17,6 +17,7 @@ import {DEPT_STATUS,DEPT_TABS,DEPT_TONE,PRIORITY,PRIORITY_TONE,refusalText,type 
 
 const BASE="/workforce/stock-requests";
 const PILL:Record<Tone,string>={neutral:"off",info:"info",warning:"warn",good:"ok",urgent:"urg"};
+/** The list itself. It is read again every 30 seconds while the page is visible, and a failed read is shown as failed. */
 export function StockRequests(){
  const w=useW();const f=useFmt();const {lang:shell}=useBilling();const lang=shell==="fr"?"fr":"en";const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  const [s,setS]=useState<{rows:StockRequestSummary[];failure?:Failure}>({rows:[]});

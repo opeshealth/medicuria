@@ -1,3 +1,7 @@
+/**
+ * The mortuary screens and tables: five fixed screens, custody signed by two people, and legal holds seen only by the right staff.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -29,6 +29,7 @@ final class M36DeviceRegistry implements DeviceSourceRegistry {
  @Override public DeviceStatus status(UUID tenant,UUID facility,String deviceRef){
   try{return status(actor(tenant,facility),deviceRef);}catch(RuntimeException e){throw new SourceUnavailableException("M36 device registry");}
  }
+ /** Whether this device may vouch for this measurement, with the ids that prove it. An M36 failure is raised as unavailable, never as "not registered". */
  @Override public DeviceEvidence evidence(DeviceClaim c){
   try{
    var a=actor(c.tenant(),c.facility());
@@ -49,6 +50,7 @@ final class M36DeviceRegistry implements DeviceSourceRegistry {
  private static TrustedAccessContext actor(UUID tenant,UUID facility){return new TrustedAccessContext(tenant,facility,READER,Set.of(),Set.of());}
  private static String id(String deviceRef){var m=DEVICE.matcher(deviceRef==null?"":deviceRef);return m.matches()?m.group(1):null;}
  private static boolean independent(Map<String,Object> row,String maker,String checker){return row.get(maker)!=null&&row.get(checker)!=null&&!row.get(maker).equals(row.get(checker));}
+ /** The device's own state: known, active, and of an approved model. */
  private DeviceStatus status(TrustedAccessContext a,String deviceRef){
   String device=id(deviceRef);
   if(device==null)return DeviceStatus.UNKNOWN;

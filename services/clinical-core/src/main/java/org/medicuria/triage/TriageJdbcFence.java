@@ -2,11 +2,15 @@ package org.medicuria.triage;
 
 import java.sql.*;
 
-/** Fail-closed role and RLS preflight. The connection must be a restricted non-owner role. */
+/**
+ * Fail-closed role and RLS preflight. The connection must be a restricted non-owner role.
+ * Reference code: nothing in the running service calls it. Triage cases are stored by TriageJdbcPersistence.
+ */
 public final class TriageJdbcFence {
  private TriageJdbcFence(){}
  public static final String ROLE_SQL="SELECT current_user, r.rolsuper, r.rolbypassrls, r.rolcanlogin FROM pg_roles r WHERE r.rolname=current_user";
  public static final String RLS_SQL="SELECT row_security_active('medicuria_triage_cases_quarantine'::regclass), row_security_active('medicuria_triage_events_quarantine'::regclass), row_security_active('medicuria_triage_outbox_quarantine'::regclass)";
+ /** Refuses unless the transaction is SERIALIZABLE, the role is the expected restricted one and the tables force row security. */
  public static void require(Connection c,String expectedRole)throws SQLException{
   if(c==null||expectedRole==null||!expectedRole.matches("[a-z][a-z0-9_]{2,62}")||c.getAutoCommit()||c.isReadOnly()||c.getTransactionIsolation()!=Connection.TRANSACTION_SERIALIZABLE)
    throw new SQLException("restricted serializable triage transaction required","42501");

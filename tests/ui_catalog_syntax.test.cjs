@@ -1,3 +1,7 @@
+/**
+ * The pages of the screen catalogue are valid TypeScript. It checks syntax only, not types or appearance.
+ * Needs the TypeScript package, installed here or globally; run it from the repository root.
+ */
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");

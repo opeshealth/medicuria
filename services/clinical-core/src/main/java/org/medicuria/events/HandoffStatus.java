@@ -37,6 +37,10 @@ public final class HandoffStatus {
  private static void need(TrustedAccessContext a){if(!a.capabilities().contains(PERMISSION))throw new Refused("permission_denied");}
  private static String text(Timestamp t){return t==null?null:t.toInstant().toString();}
 
+ /**
+  * The administrator's list: every link of this process and the newest events that were given up. Needs the permission of this class; shows event types
+  * and ids, never the content of a message.
+  */
  static Map<String,Object> view(Connection c,TrustedAccessContext a,Instant now,Duration late,List<ClinicalOutboxRunner> runners)throws SQLException{
   need(a);
   var links=new ArrayList<Object>();
@@ -64,6 +68,7 @@ public final class HandoffStatus {
   out.put("undelivered",rows);
   return out;
  }
+ /** One link and whether it is late. Kinds that wait on purpose and events the receiver has no code for do not count as late. */
  private static Map<String,Object> link(Connection c,TrustedAccessContext a,Instant now,Duration late,ClinicalOutboxRunner r)throws SQLException{
   var m=new LinkedHashMap<String,Object>();
   m.put("aggregates",new ArrayList<Object>(new TreeSet<>(r.aggregateTypes())));

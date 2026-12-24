@@ -1,3 +1,7 @@
+/**
+ * Consent for care: the choices, the words and what is sent for each answer.
+ * Types only: the code and the reasons are in care-consent.mjs; a change there is made here too.
+ */
 import type {Result} from "./client";
 export type ConsentChoice="given"|"relative"|"notpossible"|"refused";
 export type CareConsent={subjectRef:string;state:"RECORDED"|"EMERGENCY"|"REFUSED"|"WAITING_APPROVAL"|"EMERGENCY_ENDED"|"NOT_RECORDED";allowed:boolean;required?:boolean;mayRecord?:boolean;

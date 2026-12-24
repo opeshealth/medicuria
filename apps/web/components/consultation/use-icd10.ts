@@ -1,4 +1,6 @@
 "use client";
+/** Diagnosis code search of the consultation page and its drawers, from the content service (lib/content/client). The page must always say whether the
+ * hospital's own list or the short common list is shown. */
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {call} from "../../lib/content/client";
 import {icd10Of,type CodeSystem,type Concept} from "../../lib/print-lists/administration";

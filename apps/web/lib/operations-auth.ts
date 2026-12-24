@@ -1,3 +1,8 @@
+/**
+ * Staff sign-in for the web server: configuration of the sign-in service, session cookies, and the origin and CSRF checks that every
+ * staff route makes before it forwards a write. Used by all proxy routes under app/api.
+ * Rules: only https addresses, the token stays in an HttpOnly cookie, and the job sign-in options work only when they are configured.
+ */
 import {createHash, randomBytes, timingSafeEqual} from "node:crypto";
 import {NextResponse,type NextRequest} from "next/server";
 import {demoLoginEnabled,demoReviewersOnly} from "./demo-login.mjs";
@@ -22,6 +27,7 @@ function secureOrigin(value:string):string{
   throw new Error("operations_secure_origin_required");
  return url.origin;
 }
+/** Reads the sign-in settings of this installation. Throws when one is missing or not https, so no route works half configured. */
 export function opsConfig():OpsConfig{
  installSyntheticPreviewFetch();
  const issuer=process.env.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"");
@@ -36,6 +42,7 @@ export function opsConfig():OpsConfig{
  return {issuer,clientId,webOrigin:secureOrigin(web),apiOrigin:secureOrigin(api),
   clientSecret:process.env.MEDICURIA_OPS_OIDC_CLIENT_SECRET};
 }
+/** Compares two secrets in constant time, so that the answer time tells nothing about them. */
 export function opsEqual(a:string,b:string):boolean{
  const one=new TextEncoder().encode(a),two=new TextEncoder().encode(b);
  return one.length===two.length && timingSafeEqual(one,two);
@@ -59,6 +66,7 @@ export async function opsDiscovery(config:OpsConfig):Promise<OidcDiscovery>{
  discoveryKept.set(config.issuer,{value,at:Date.now()});
  return value;
 }
+/** Reads the sign-in service's own description. Its addresses must be https and on the issuer's own origin; anything else throws. */
 async function fetchOpsDiscovery(config:OpsConfig):Promise<OidcDiscovery>{
  installSyntheticPreviewFetch();
  const endpoint=config.issuer+"/.well-known/openid-configuration";

@@ -3,7 +3,10 @@ package org.medicuria.scheduling;
 import java.sql.*;
 import java.util.regex.*;
 
-/** Bounded, transaction-local PostgreSQL timeout configuration with server echo verification. */
+/**
+ * Bounded, transaction-local PostgreSQL timeout configuration with server echo verification.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentSqlBudget {
     private AppointmentSqlBudget() {}
     public static final String SQL = "SELECT set_config('lock_timeout', ?, true), "
@@ -22,6 +25,10 @@ public final class AppointmentSqlBudget {
             default -> throw new SQLException("SQL timeout echo unit invalid", "42501");
         };
     }
+    /**
+     * Limits how long this transaction may wait for a lock, run a statement or stand idle.
+     * The values are read back, because PostgreSQL may show 5000ms as 5s.
+     */
     public static void install(Connection c, int lockMs, int statementMs, int idleMs) throws SQLException {
         AppointmentWriteFence.require(c);
         if(lockMs<250||lockMs>10000||statementMs<1000||statementMs>30000||idleMs<statementMs

@@ -41,6 +41,7 @@ public class ServerHealth {
   String origin=env.getProperty("medicuria.reliability.notify.origin","");
   if(origin.startsWith("https://"))tls=URI.create(origin);
  }
+ /** Checks the addresses to watch at start-up; a wrong one stops it. Redirects are never followed. */
  public ServerHealth(Db db,BackupConfig cfg,List<Probe> probes){
   for(Probe p:probes){
    if(p.name()==null||!p.name().matches("[a-z][a-z0-9-]{1,59}")||p.url()==null)throw new IllegalStateException("server_health_probe_invalid");
@@ -51,6 +52,10 @@ public class ServerHealth {
   this.http=HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build();
  }
 
+ /**
+  * The state of the server for administrators: machine, services, database, certificate and the errors of the last day. The services are asked at the
+  * same time, so one that hangs does not hold the others.
+  */
  public Map<String,Object> view(Actor a){
   a.require(Perm.SERVER_HEALTH_READ);
   List<CompletableFuture<Map<String,Object>>> checks=probes.stream().map(this::probe).toList();
@@ -95,6 +100,7 @@ public class ServerHealth {
   }).exceptionally(x->null);
  }
 
+ /** Asks one service. Any answer below 500 counts as up, a refusal too, because the service is running. */
  CompletableFuture<Map<String,Object>> probe(Probe p){
   long t0=System.nanoTime();
   HttpRequest r=HttpRequest.newBuilder(URI.create(p.url())).timeout(TIMEOUT).GET().build();

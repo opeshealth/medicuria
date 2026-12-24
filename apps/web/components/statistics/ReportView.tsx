@@ -30,6 +30,10 @@ const APPROVED=new Set(["APPROVED","SUBMITTED","ACKNOWLEDGED","SUPERSEDED"]);
 const none=():Promise<{ok:true;status:number;data:StatTemplate|null}>=>Promise.resolve({ok:true,status:200,data:null});
 type Mode="return"|"submit"|"acknowledge"|"revise"|null;
 
+/**
+ * One report from draft to acknowledgement: refresh, ready, approve or return, submit, revise. Once submitted it is never changed; a revision is a
+ * new report.
+ */
 export function ReportView({id,onOpen,onBack}:{id:string;onOpen:(id:string)=>void;onBack:()=>void}){
  const {t,lang,zone,facility,facilityCode,who}=useStat();
  const r=(key:RKey,vars?:Record<string,string|number>)=>rt(lang,key,vars);

@@ -1,3 +1,8 @@
+/**
+ * A failed sign-in opened as a page shows a plain page in English or French, keeps the error status and clears the one-time cookies.
+ * Scripts still get JSON.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";

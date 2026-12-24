@@ -1,3 +1,8 @@
+/**
+ * Permission to read a visit is bound to one patient, visit, person and kind of record. Any mismatch or an expired decision refuses
+ * before the chart is read.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readLongitudinal} from "../apps/web/lib/longitudinal-cell.mjs";

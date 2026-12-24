@@ -75,6 +75,10 @@ public class PackageService {
   });
  }
 
+ /**
+  * Saves a new version of a rule package as a draft, with its test cases. Which of the two author rights was used is kept with the row. Limits on size
+  * and number of cases protect the service.
+  */
  public Reply create(Actor a,UUID cmd,PackageRequest r){
   requireEither(a,Perm.PKG_AUTHOR,Perm.PKG_AUTHOR_SHARED);
   return db.command(a,cmd,"PKG_CREATE",r,()->{
@@ -126,6 +130,11 @@ public class PackageService {
   return out;
  }
 
+ /**
+  * Checks a draft: the form of the rules, the hospital's test cases, the code systems it needs and every code it names. Without test cases it fails.
+  * Changes against the previous version are reported but do not fail it. The fingerprint that passed is stored, so later steps can tell that the content
+  * is the one tested.
+  */
  @SuppressWarnings("unchecked")
  public Reply validate(Actor a,UUID cmd,UUID id,Transition t){
   requireEither(a,Perm.PKG_VALIDATE,Perm.PKG_VALIDATE_SHARED);
@@ -184,6 +193,7 @@ public class PackageService {
   });
  }
 
+ /** Sends a package that passed its checks to review. */
  public Reply submit(Actor a,UUID cmd,UUID id,Transition t){
   requireEither(a,Perm.PKG_AUTHOR,Perm.PKG_AUTHOR_SHARED);
   return db.command(a,cmd,"PKG_SUBMIT|"+id,t,()->{
@@ -281,6 +291,7 @@ public class PackageService {
   });
  }
 
+ /** One package with its test cases, checks, approvals and history. */
  public Map<String,Object> get(Actor a,UUID id){
   a.require(Perm.PKG_READ);
   return db.scoped(a,()->{
@@ -292,6 +303,7 @@ public class PackageService {
    return p;
   });
  }
+ /** The packages, by status or key. */
  public Map<String,Object> list(Actor a,String status,String key,int page,int size){
   a.require(Perm.PKG_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

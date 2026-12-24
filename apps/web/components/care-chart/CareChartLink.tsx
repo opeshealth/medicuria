@@ -1,4 +1,6 @@
 "use client";
+/** Button that opens a patient's care chart from the bed board, the ward round and the consultation. The patient is handed over in memory and never
+ * written in the address. */
 import Link from "next/link";
 import {ClipboardList} from "lucide-react";
 import {CARE_CHART_PATH} from "../../lib/care-chart/care-chart.mjs";

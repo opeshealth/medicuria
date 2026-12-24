@@ -46,6 +46,7 @@ public final class PharmacyQuestionRelay implements ClinicalOutboxDispatcher.Sin
    "title",urgent?"Urgent: question from the pharmacist on your prescription / Urgent : question du pharmacien sur votre ordonnance":"Question from the pharmacist on your prescription / Question du pharmacien sur votre ordonnance",
    "body","Open your orders to read it and answer. / Ouvrez vos prescriptions pour la lire et répondre.","severity",urgent?"HIGH":"MEDIUM","locale","en","link",PAGE);
  }
+ /** Sends one question to M37. An outage leaves the event waiting; an answer that does not match what was sent is an error, tried again up to the attempt limit. */
  @Override public void publish(Event e) throws Exception {
   var body=request(e);
   ServiceReader.Reply reply;

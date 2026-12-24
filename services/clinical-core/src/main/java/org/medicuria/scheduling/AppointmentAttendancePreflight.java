@@ -1,9 +1,13 @@
 package org.medicuria.scheduling;
 import org.medicuria.security.TrustedAccessContext;import org.medicuria.reliability.OutboxIntent;import java.util.*;
-/** Arrival, no-show and fulfillment require trusted facility operator and current revision. */
+/**
+ * Arrival, no-show and fulfillment require trusted facility operator and current revision.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentAttendancePreflight {
  public enum Outcome { READY_FOR_RESTRICTED_TRANSACTION, DENIED_NOT_DISCLOSED, STALE, INVALID_TRANSITION, INVALID_REASON }
  public record Decision(Outcome outcome,AppointmentAggregate proposed,OutboxIntent event){public Decision{if(outcome!=Outcome.READY_FOR_RESTRICTED_TRANSACTION&&(proposed!=null||event!=null))throw new IllegalArgumentException("leak");}}
+ /** Checks an arrival, a no-show (needs a reason) or a completed visit, and prepares its event. */
  public Decision prepare(TrustedAccessContext ctx,AppointmentAggregate current,long expected,AppointmentAggregate.State next,String reason){
   if(!new AppointmentAccessPolicy().permits(ctx,current,AppointmentAccessPolicy.Action.MANAGE))return deny(Outcome.DENIED_NOT_DISCLOSED);
   if(current.revision()!=expected)return deny(Outcome.STALE);

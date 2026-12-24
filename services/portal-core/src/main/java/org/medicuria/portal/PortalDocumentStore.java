@@ -34,6 +34,7 @@ public final class PortalDocumentStore implements PortalDocumentPort {
  private final Map<Scope,Token> tokens=new ConcurrentHashMap<>();
  PortalDocumentStore(Map<String,String> connection,Clock clock,HttpClient http){this.connection=connection;this.clock=clock;this.http=http;}
 
+ /** Reads the connection to the document store. No settings means no file exchange; a half-filled connection stops the start-up. */
  public static Optional<PortalDocumentStore> from(Map<String,String> env,Clock clock){
   Map<String,String> c=new HashMap<>();
   for(String k:KEYS){String v=env.get("MEDICURIA_PORTAL_DOCUMENTS_"+k);if(v!=null&&!v.isBlank())c.put(k,v.strip());}
@@ -51,6 +52,7 @@ public final class PortalDocumentStore implements PortalDocumentPort {
  private String base(){return connection.get("BASE_URL").replaceAll("/+$","")+"/api/v1/operations/documents";}
  private static String q(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
 
+ /** Saves one file of a conversation. The command id makes a retry the same stored file. */
  @Override public Map<String,Object> store(UUID cell,UUID facility,UUID thread,UUID commandId,String fileName,String mediaType,String base64,String sha256){
   Map<String,Object> body=new LinkedHashMap<>();
   body.put("commandId",commandId.toString());body.put("owner","portal-message");body.put("subject",thread.toString());
@@ -69,6 +71,7 @@ public final class PortalDocumentStore implements PortalDocumentPort {
  private static Map<String,Object> json(HttpResponse<byte[]> r){
   try{return JSON.readValue(r.body(),Map.class);}catch(RuntimeException e){throw new Problem("document_store_unavailable");}
  }
+ /** One call to the document store. Only the listed refusal codes reach the patient; anything else becomes "document_store_unavailable". */
  private HttpResponse<byte[]> send(Scope s,java.util.function.Function<HttpRequest.Builder,HttpRequest.Builder> req,long maxBytes){
   try{
    HttpResponse<byte[]> r=http.send(req.apply(HttpRequest.newBuilder()).header("Authorization","Bearer "+token(s,clock.instant()))
@@ -82,6 +85,7 @@ public final class PortalDocumentStore implements PortalDocumentPort {
   }catch(InterruptedException e){Thread.currentThread().interrupt();throw new Problem("document_store_unavailable");}
   catch(IOException e){throw new Problem("document_store_unavailable");}
  }
+ /** The service token for this hospital, kept until one minute before it ends. */
  private String token(Scope s,Instant now)throws IOException,InterruptedException{
   Token t=tokens.get(s);
   if(t!=null&&now.isBefore(t.renewAt()))return t.value();

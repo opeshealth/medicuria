@@ -1,3 +1,5 @@
+// The register of staff screens: address, name and module label of each, in both languages.
+// Types only: the code and the reasons are in workforce-routes.mjs; a change there is made here too.
 export interface WorkforceScreen {id:string;en:string;fr:string;route:string;legacyRoute?:string}
 export const screens:readonly WorkforceScreen[];
 export const roleHomes:Readonly<Record<string,string>>;

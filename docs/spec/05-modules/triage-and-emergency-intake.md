@@ -1,20 +1,31 @@
 # Triage and emergency intake
 
-**State:** Built; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/02-queue-and-triage.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built; not accepted. Step by step: [workflow page](../../workflows/02-queue-and-triage.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Receives walk-in and emergency patients, records the triage assessment and priority, and puts the patient in the right doctor's queue.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Triage nurse.
-- Users named in the source architecture: Triage nurse; emergency clinician.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Triage nurses and nurses assess. Reception sees the queue. Doctors call patients from it.
+- Jobs with its pages in their menu: Doctor, Medical records officer, Nurse, Pharmacist, Receptionist, Triage nurse.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- Reception sends the patient to a consultation point. The nurse sees the patient waiting and opens the card.
+- The consultation fee is asked when the card opens. A routine patient pays before being called (`workflowRules.triage.payment_before_consultation`, on).
+- The nurse records vital signs, chooses the priority from the hospital's approved levels and signs. A second check of the priority is off by default (`orderFlow.triageSecondCheck`).
+- The patient enters the doctor's queue. Call next, missed call and call again are recorded.
+- An emergency patient never waits for payment. Care opens at once, even without a name. The doctor on duty is alerted (`m03.emergency.arrivalAlert`).
+- An emergency patient pays later: at the longest after 72 hours (`m03.emergency.paysLaterHours`), and pays first again 12 hours after the doctor finished (`m03.emergency.endsAfterFinishHours`).
+- If billing does not answer, the patient goes on and this is recorded (`m03.payment.whenBillingDoesNotAnswer`).
+- The emergency room has its own pages: ambulance pre-alerts, resuscitation, observation beds, shift handover and mass casualty.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -24,84 +35,61 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Triage reassessment | `/workforce/triage/triage-reassessment` | Previous assessment, changed observations, reason, new approved priority | Record reassessment |
 | Queue assignment and handover | `/workforce/triage/queue-assignment-and-handover` | Destination, receiving clinician, readiness, acknowledgement | Assign and request handover |
 
-## Main workflows
-
-- Life cycle: waiting → assessed → prioritized → assigned → handed-over; reassessment/escalation; priority rules clinically approved.
-- Identify patient or create provisional identity, assess, assign approved priority, hand over; reassessment and overdue escalation remain explicit.
-- This is the owner's first delivery: triage, then the doctor's queue, then the consultation, proven end to end before other workflows expand.
-- Routine patients follow the hospital's triage rules (triage first, signed assessment, first look, payment cleared); each rule is a setting. Emergency patients never wait for payment.
-- Priority (acuity) rules come from an approved acuity policy, which is hospital content.
-- QR self check-in feeds this queue (see Patient registration).
+Other pages in the menus: Emergency patients, Resuscitation, Observation beds, Leaving the department, Mass casualty, New arrival.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (32 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+32 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `emergency.arrival_modes` | Emergency arrival modes (codes) | `["WALK_IN", "AMBULANCE", "PRIVATE_VEHICLE", "POLICE", "RE...` | Yes |
-| `emergency.common_concerns` | Common presenting concerns offered at arrival | `[]` | Yes |
-| `emergency.observation_beds` | Emergency observation beds (labels) | `["OBS 1", "OBS 2", "OBS 3", "OBS 4"]` | Yes |
-| `emergency.observation_review_minutes` | Next observation review after (minutes) | `60` | Yes |
-| `emergency.pre_alert_max_minutes` | Longest ambulance pre-alert delay (minutes) | `600` | Yes |
-| `emergency.settings_two_person` | Emergency settings changes need a second person | On | Yes |
-| `m03.acuityPolicy` | Triage acuity policy | none (entered by the hospital) | No |
-| `m03.checkInPoints.staffOnDutyOnly` | Check-in point team: list only staff on duty today | On | Yes |
-| `m03.consultation.closeVisitAtFinish` | End the outpatient visit when the consultation is finished | Off | Yes |
-| `m03.consultation.followUpDays` | Days in which a return to the same consultation is proposed as a follow-up | `15` | Yes |
-| `m03.consultation.holdExpiryHours` | Hours a patient waiting for payment or triage stays held for a doctor | none (entered by the hospital) | Yes |
-| `m03.consultation.openTicketHours` | Hours after which an unfinished consultation no longer holds the patient | `24` | Yes |
-| `m03.doctorHome.orderLookback` | Days a doctor's tests and scans are followed on "Awaiting investigations" | `30` | Yes |
-| `m03.doctorHome.showAllWorkflows` | Show the "All workflows" link on the doctor's My work | Off | Yes |
-| `m03.emergency.arrivalAlert` | Tell the doctor on duty when an emergency patient arrives | On | Yes |
-| `m03.emergency.endsAfterFinishHours` | Hours after the doctor finished until an emergency patient pays first again | `12` | Yes |
-| `m03.emergency.paysLaterHours` | Hours an emergency patient is treated before paying, at the longest | `72` | Yes |
-| `m03.payment.whenBillingDoesNotAnswer` | While billing does not answer, a routine patient | `CONTINUE` | Yes |
-| `m03.queueDisplay.earlierCount` | Earlier numbers shown on the waiting-room display ("Earlier · Déjà appelés") | `6` | Yes |
-| `m03.reception.appointmentPoints` | Check-in point of each appointment service | `[]` | Yes |
-| `m03.reception.emergencyVisitBypassesPayment` | Emergency visit at reception does not wait for the cashier | On | Yes |
-| `m03.reception.openArrivalHours` | Hours an unfinished arrival of the day before stays on the lists | `24` | Yes |
-| `m03.triage.glucoseUnit` | Unit shown by the hospital's glucose meters | `MMOL_L` | Yes |
-| `m03.triage.reassessmentAlert` | Tell the triage nurses when a waiting patient is due for a new assessment | On | Yes |
-| `m03.triage.vitalRanges` | Usual ranges of vital signs by age, for example HR:0:3:100:180 (sign, from month, to month, low, high); in pregnancy: sign:PREGNANT:low:high | `[]` | Yes |
-| `orderFlow.triageSecondCheck` | Second clinician sets the triage priority | Off | Yes |
-| `workflowRules.emergency.outcome_second_person` | Another person must confirm the outcome of an emergency case | Off | Yes |
-| `workflowRules.triage.emergency_handover_same_person` | The person who sent an emergency handover may also accept it | On | Yes |
-| `workflowRules.triage.first_look_before_call` | First look before a routine patient is called | On | Yes |
-| `workflowRules.triage.payment_before_consultation` | Payment cleared before a routine patient is called and sees the doctor | On | Yes |
-| `workflowRules.triage.signed_assessment_before_consultation` | Signed triage assessment before the doctor's queue | On | Yes |
-| `workflowRules.triage.triage_before_consultation` | Triage before the doctor's queue | On | Yes |
+| `emergency.arrival_modes` | Emergency arrival modes (codes) | `["WALK_IN", "AMBULANCE", "PRIVATE_VEHICLE", "POLICE", "RE...` | on a page |
+| `emergency.common_concerns` | Common presenting concerns offered at arrival | `[]` | on a page |
+| `emergency.observation_beds` | Emergency observation beds (labels) | `["OBS 1", "OBS 2", "OBS 3", "OBS 4"]` | on a page |
+| `emergency.observation_review_minutes` | Next observation review after (minutes) | `60` | on a page |
+| `emergency.pre_alert_max_minutes` | Longest ambulance pre-alert delay (minutes) | `600` | on a page |
+| `emergency.settings_two_person` | Emergency settings changes need a second person | on | on a page |
+| `m03.acuityPolicy` | Triage acuity policy | none (the hospital enters it) | on a page |
+| `m03.checkInPoints.staffOnDutyOnly` | Check-in point team: list only staff on duty today | on | on a page |
+| `m03.consultation.closeVisitAtFinish` | End the outpatient visit when the consultation is finished | off | on a page |
+| `m03.consultation.followUpDays` | Days in which a return to the same consultation is proposed as a follow-up | `15` | on a page |
+| `m03.consultation.holdExpiryHours` | Hours a patient waiting for payment or triage stays held for a doctor | none (the hospital enters it) | on a page |
+| `m03.consultation.openTicketHours` | Hours after which an unfinished consultation no longer holds the patient | `24` | on a page |
+| `m03.doctorHome.orderLookback` | Days a doctor's tests and scans are followed on "Awaiting investigations" | `30` | on a page |
+| `m03.doctorHome.showAllWorkflows` | Show the "All workflows" link on the doctor's My work | off | on a page |
+| `m03.emergency.arrivalAlert` | Tell the doctor on duty when an emergency patient arrives | on | on a page |
+| `m03.emergency.endsAfterFinishHours` | Hours after the doctor finished until an emergency patient pays first again | `12` | on a page |
+| `m03.emergency.paysLaterHours` | Hours an emergency patient is treated before paying, at the longest | `72` | on a page |
+| `m03.payment.whenBillingDoesNotAnswer` | While billing does not answer, a routine patient | `CONTINUE` | at installation |
+| `m03.queueDisplay.earlierCount` | Earlier numbers shown on the waiting-room display ("Earlier · Déjà appelés") | `6` | on a page |
+| `m03.reception.appointmentPoints` | Check-in point of each appointment service | `[]` | on a page |
+| `m03.reception.emergencyVisitBypassesPayment` | Emergency visit at reception does not wait for the cashier | on | on a page |
+| `m03.reception.openArrivalHours` | Hours an unfinished arrival of the day before stays on the lists | `24` | on a page |
+| `m03.triage.glucoseUnit` | Unit shown by the hospital's glucose meters | `MMOL_L` | on a page |
+| `m03.triage.reassessmentAlert` | Tell the triage nurses when a waiting patient is due for a new assessment | on | on a page |
+| `m03.triage.vitalRanges` | Usual ranges of vital signs by age, for example HR:0:3:100:180 (sign, from month, to month, low, high); in pregnancy: sign:PREGNANT:low:high | `[]` | on a page |
+| `orderFlow.triageSecondCheck` | Second clinician sets the triage priority | off | on a page |
+| `workflowRules.emergency.outcome_second_person` | Another person must confirm the outcome of an emergency case | off | on a page |
+| `workflowRules.triage.emergency_handover_same_person` | The person who sent an emergency handover may also accept it | on | on a page |
+| `workflowRules.triage.first_look_before_call` | First look before a routine patient is called | on | on a page |
+| `workflowRules.triage.payment_before_consultation` | Payment cleared before a routine patient is called and sees the doctor | on | on a page |
+| `workflowRules.triage.signed_assessment_before_consultation` | Signed triage assessment before the doctor's queue | on | on a page |
+| `workflowRules.triage.triage_before_consultation` | Triage before the doctor's queue | on | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| Triage before the doctor's queue | `workflowRules.triage.triage_before_consultation` | On | already a setting | Owner's first workflow (12 Dec). |
-| Signed triage assessment before the doctor's queue | `workflowRules.triage.signed_assessment_before_consultation` | On | already a setting | Owner's first workflow (12 Dec). |
-| First look before a routine patient is called | `workflowRules.triage.first_look_before_call` | On | already a setting | Owner's first workflow (12 Dec). |
-| Payment cleared before a routine patient sees the doctor (emergency never waits) | `workflowRules.triage.payment_before_consultation` | On | already a setting | Approved routine-payment rule; emergency bypass is fixed. |
-| A second clinician sets the triage priority | `orderFlow.triageSecondCheck` | Off | already a setting | Shortest real path. |
+## Connections
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
+- Service: clinical-core. Contract: 13 files, 67 operations.
+- Uses patients (M01), encounters (M04), vital signs (M06), laboratory (M11) and imaging (M12).
+- Asks billing (M19) whether the consultation is paid.
+- Alerts go out through notifications (M37).
 
-## Safety
+## Not built or not proven
 
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: clinical-core. Contract: 13 files, 66 operations, 62 with a described answer.
-- Acceptance: 0 of 41 items in `registers/acceptance/modules/triage-and-emergency-intake.json` are verified. Engineering accepted: no.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Refusal for another facility is proven in database tests only, not in the browser.
-- About 25 clinical-core routes (queue calls, arrivals, nurse assignments) have no contract.
-- The triage queue makes one consent, decrypt and billing call per patient on each read; the plan adds a small read model.
-
-## Open decisions for the owner
-
-None recorded.
+- The priority levels are hospital content: the hospital enters and approves them.
+- The path from triage to consultation is tested in a browser with fictional patients. It is not proven in hospital use.
+- None of the 41 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

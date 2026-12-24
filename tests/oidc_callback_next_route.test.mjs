@@ -1,3 +1,7 @@
+/**
+ * The sign-in callback route only hands over to the checked identity runtime and answers "unavailable" without it.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

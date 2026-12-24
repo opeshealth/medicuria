@@ -25,6 +25,7 @@ public final class TriageWorklistHttpHandler implements HttpHandler {
     this.bearer=Objects.requireNonNull(bearer);this.proof=Objects.requireNonNull(proof);
     this.reader=Objects.requireNonNull(reader);this.clock=Objects.requireNonNull(clock);
   }
+  /** The patient and the view of the path, or null. */
   public static Route route(URI uri){
     if(uri==null||uri.getRawQuery()!=null||uri.getRawFragment()!=null)return null;
     String path=uri.getRawPath();
@@ -47,6 +48,7 @@ public final class TriageWorklistHttpHandler implements HttpHandler {
   private static void fail(HttpExchange x,int code,String reason,UUID request)throws IOException{
     ClinicalResponse.send(x,code,ClinicalResponse.problem(code,reason),request);
   }
+  /** One request: route, headers, bearer, case ids, evidence for the patient, then the view. */
   @Override public void handle(HttpExchange x)throws IOException{
     UUID request=UUID.randomUUID();
     try{

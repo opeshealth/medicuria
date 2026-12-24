@@ -75,6 +75,7 @@ function band(startsAt:string,zone:string|undefined):string{
  const h=Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hour12:false,timeZone:zone}).format(new Date(startsAt)));
  return h>=7&&h<15?"morning":h>=15&&h<23?"afternoon":"night";
 }
+/** Asks to swap an own published shift with a colleague. It sends a request to human resources; the roster itself does not change here. */
 export function AskSwapButton({lang}:{lang:L}){
  const [open,setOpen]=useState(false);const t=SWAP[lang];
  const profile=useFacilityProfile();const zone=profile.timeZone||undefined;

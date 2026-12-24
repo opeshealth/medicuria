@@ -23,6 +23,10 @@ public class PolicyService {
 
  static final String SEL="SELECT id,basis_ref,rpo_objective_seconds,rto_objective_seconds,max_verified_backup_age_seconds,drill_interval_seconds,status,created_by,approved_by,retired_by,version,created_at,updated_at FROM medicuria_reliability.backup_policies";
 
+ /**
+  * Drafts the hospital's backup rules: how much data and time may be lost, how old a backup may be and how often a restore is practised. Needs the
+  * policy right.
+  */
  public Reply create(Actor a,UUID cmd,PolicyRequest p){
   a.require(Perm.POLICY_MANAGE);ObservabilityService.req(p);
   if(p.basisRef()==null||p.basisRef().isBlank()||p.basisRef().length()>160||p.basisRef().strip().length()<3||p.rpoObjectiveSeconds()<=0||p.rtoObjectiveSeconds()<=0
@@ -35,6 +39,7 @@ public class PolicyService {
    return new Reply(201,db.one(SEL+" WHERE id=?",id));
   });
  }
+ /** Puts a draft in force. Needs the approve right and never its author. */
  public Reply approve(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.POLICY_APPROVE);ObservabilityService.req(t);
   return db.command(a,cmd,"POLICY_APPROVE|"+id,t,()->{
@@ -46,6 +51,7 @@ public class PolicyService {
    return new Reply(200,db.one(SEL+" WHERE id=?",id));
   });
  }
+ /** Takes backup rules out of force; the row is kept. */
  public Reply retire(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.POLICY_APPROVE);ObservabilityService.req(t);
   return db.command(a,cmd,"POLICY_RETIRE|"+id,t,()->{

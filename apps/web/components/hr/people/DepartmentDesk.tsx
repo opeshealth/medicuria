@@ -49,6 +49,7 @@ export function RostersWaitingCard(){
    <table><thead><tr><th>{t("Date","Date")}</th><th>{t("Shift","Vacation")}</th><th>{t("Hours","Horaires")}</th><th>{t("Employee","Employé")}</th></tr></thead>
     <tbody>{r.data.shifts.map(s=><tr key={s.id}><td>{fmtDate(facilityDayOf(s.startsAt)??"",lang)}</td><td>{s.templateCode}</td><td>{showTime(s.startsAt).split(" ").pop()} → {showTime(s.endsAt).split(" ").pop()}</td><td>{s.familyName?`${s.familyName} · ${s.staffNumber??""}`:t("Nobody yet","Personne encore")}</td></tr>)}</tbody></table>});
  };
+ /** Approves a roster, or returns it with a reason to the head who sent it. */
  const decide=(x:Waiting,approve:boolean)=>p.openForm({title:approve?t("Approve the roster","Approuver le planning"):t("Return the roster","Renvoyer le planning"),ok:approve?t("Approve","Approuver"):t("Return","Renvoyer"),
   intro:`${x.departmentName} · ${week(x)}. ${approve?t("The staff see it as soon as it is approved.","Le personnel le voit dès qu’il est approuvé."):t("The head reads your reason, corrects the roster and sends it again.","Le chef lit votre motif, corrige le planning et le renvoie.")}${approve&&x.vacancies?" "+t(`${x.vacancies} shift(s) have nobody yet.`,`${x.vacancies} vacation(s) sans personne.`):""}`,
   fields:approve?[]:[{k:"note",label:t("Reason","Motif"),type:"area",req:true}],

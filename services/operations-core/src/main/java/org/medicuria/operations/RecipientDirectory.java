@@ -28,6 +28,7 @@ public interface RecipientDirectory {
  final class Scoped implements RecipientDirectory {
   private final JdbcTemplate jdbc;private final PatientContactResolver patients;
   public Scoped(JdbcTemplate jdbc,PatientContactResolver patients){this.jdbc=jdbc;this.patients=patients;}
+  /** Empty when this person may be contacted on the channel, else the reason they may not. An error while asking counts as a refusal. */
   public Optional<String> refusal(OperationWorkflow.Actor s,String ref,String channel){
    if(ref==null||ref.length()>160)return Optional.of("recipient_unresolved");
    if(ref.startsWith("staff:")){

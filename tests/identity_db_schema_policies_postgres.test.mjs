@@ -1,3 +1,8 @@
+/**
+ * The identity tables and policies checked against a real PostgreSQL: a policy added, widened or removed is found.
+ * Needs psql and a throw-away PostgreSQL with the identity migrations, and MEDICURIA_POSTGRES_INTEGRATION=1. Never point it at a hospital
+ * database.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -72,6 +72,7 @@ public final class RestrictedRecords {
   }
  }
 
+ /** The hospital's rule in force, or the installation default with version 0. */
  public static Settings settings(Connection c,TrustedAccessContext a)throws SQLException{
   try(PreparedStatement q=c.prepareStatement("SELECT version,ask_reason,reason_hours FROM restricted_record_settings WHERE tenant_id=? AND facility_id=? ORDER BY version DESC LIMIT 1")){
    q.setQueryTimeout(5);q.setObject(1,a.tenantId());q.setObject(2,a.facilityId());

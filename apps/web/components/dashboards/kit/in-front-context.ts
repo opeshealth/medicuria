@@ -1,4 +1,5 @@
 "use client";
+/** Context between InFrontDialog and the forms and controls inside it, kept in its own file so that either side can use it without importing the other. */
 import {createContext,useContext} from "react";
 
 /** A yes/no question asked inside the open dialog (an inline bar, never a second modal: v2.2 "no stacked modal"). */

@@ -1,4 +1,5 @@
 "use client";
+/** Frame shared by the hospital settings page and the review page. Display only; it shows the state it is given. */
 import {LogIn,RefreshCw,Settings} from "lucide-react";
 import type {ReactNode} from "react";
 import {OutsideShell} from "../app-shell/ShellControls";

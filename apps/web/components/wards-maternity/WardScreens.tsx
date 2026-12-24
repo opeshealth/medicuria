@@ -49,6 +49,7 @@ const SPECS:Record<"handover"|"orders"|"registers"|"stock",PageSpec>={
   missing:"no ward register or report service exists yet."},"aucun service de registre ou de rapport de service n'existe encore.","Documents d'abord, puis chiffres."),
 };
 
+/** Chooses the ward page that belongs to the address. */
 export function WardViewScreen({view}:{view:"patients"|"handover"|"orders"|"registers"|"newborn"|"stock"}){
  const [lang]=useShellLanguage();const l=lang==="fr"?"fr":"en";
  if(view==="newborn")return <MaternityDrawn view="newborn"/>;
@@ -164,6 +165,7 @@ async function wardPatients():Promise<WardPatient[]|null>{
  *  M11 and imaging M12, limited by the server to the reader's care scope and the module switches) and the blood bank requests (M15). A part
  *  the server refuses is said; nothing is invented. New orders are placed with the drawn buttons (laboratory order form, Send, Attach). */
 const ORDER_COLS:[string,string][]=[["Patient record","Dossier"],["Kind","Type"],["What is asked","Demande"],["State","État"]];
+/** Open orders of the patients in the ward: laboratory, imaging and blood. */
 function WardOrders({l}:{l:"en"|"fr"}){
  type Row={key:string;what:string;where:string;state:string;patientId:string;bed:string;at:string};
  const [rows,setRows]=useState<Row[]|null>(null);const [notes,setNotes]=useState<string[]>([]);

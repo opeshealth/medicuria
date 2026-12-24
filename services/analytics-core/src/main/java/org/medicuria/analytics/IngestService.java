@@ -29,6 +29,7 @@ public class IngestService {
  static final long CREDENTIAL_SECONDS=3600;
  private static final java.security.SecureRandom RANDOM=new java.security.SecureRandom();
 
+ /** Locks a source and refuses a version that has moved on since the screen was opened. */
  private Map<String,Object> lockSource(UUID id,long expected){
   List<Map<String,Object>> r=db.rows("SELECT * FROM medicuria_analytics.sources WHERE id=? FOR UPDATE",id);
   if(r.isEmpty())throw new Violation("not_found");
@@ -49,6 +50,7 @@ public class IngestService {
    "maxLatenessMinutes",r.maxLatenessMinutes(),"maxStalenessMinutes",r.maxStalenessMinutes());
  }
 
+ /** Registers a data source. No data is taken from it before another person verifies it. */
  public Reply register(Actor a,UUID cmd,SourceRequest r){
   a.require(Perm.SOURCE_MANAGE);
   return db.command(a,cmd,"SOURCE_REGISTER",r,()->{
@@ -61,6 +63,7 @@ public class IngestService {
    return new Reply(201,source(id));
   });
  }
+ /** Another person verifies or refuses the source. A refusal needs a reason. */
  public Reply verify(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.SOURCE_VERIFY);
   return db.command(a,cmd,"SOURCE_VERIFY|"+id,d,()->{
@@ -74,6 +77,7 @@ public class IngestService {
    return new Reply(200,source(id));
   });
  }
+ /** Stops taking data from a source, with a reason. The facts already received stay. */
  public Reply suspend(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.SOURCE_MANAGE);
   return db.command(a,cmd,"SOURCE_SUSPEND|"+id,d,()->{
@@ -104,6 +108,7 @@ public class IngestService {
    return new Reply(200,source(id));
   });
  }
+ /** The sources. The last fact and the end of the credential are shown only to those who manage or verify sources. */
  public List<Map<String,Object>> sources(Actor a){
   a.require(Perm.REPORT_READ);
   boolean steward=a.has(Perm.SOURCE_MANAGE)||a.has(Perm.SOURCE_VERIFY);
@@ -119,6 +124,7 @@ public class IngestService {
   a.require(Perm.INGEST);
   return db.scoped(a,()->m("sources",db.rows("SELECT id,source_key,status,version FROM medicuria_analytics.sources ORDER BY source_key"),"settings",settings()));
  }
+ /** The rhythm of the feed; the defaults while the hospital has set none. */
  private Map<String,Object> settings(){
   List<Map<String,Object>> r=db.rows("SELECT run_interval_seconds,overlap_minutes,batch_size,max_pages,version,updated_by,updated_at FROM medicuria_analytics.feed_settings");
   return r.isEmpty()?m("runIntervalSeconds",30,"overlapMinutes",5,"batchSize",200,"maxPages",100,"version",0L,"updatedBy",null,"updatedAt",null):r.getFirst();
@@ -166,6 +172,7 @@ public class IngestService {
   ((Map<?,?>)stored.body()).forEach((k,v)->body.put((String)k,v));body.put("credential",secret);
   return new Reply(201,body);
  }
+ /** The credential must belong to this source and this caller, be in time and not revoked. Only its hash is stored. */
  private void requireCredential(Actor a,UUID sourceId,String credential){
   if(credential==null||credential.length()>100||!Boolean.TRUE.equals(db.jdbc.queryForObject(
     "SELECT EXISTS(SELECT 1 FROM medicuria_analytics.source_credentials WHERE source_id=? AND secret_hash=? AND issued_to=? AND revoked_at IS NULL AND expires_at>?)",
@@ -200,6 +207,10 @@ public class IngestService {
   return "SUPERSEDED";                                                  // older than the current state: kept as evidence, not applied
  }
 
+ /**
+  * Takes at most 500 events from a verified source. A repeated event changes nothing, an older version does not replace a newer one, and an event
+  * that breaks the contract is kept in quarantine.
+  */
  public Reply ingest(Actor a,UUID cmd,UUID sourceId,String credential,IngestRequest r){
   a.require(Perm.INGEST);
   return db.command(a,cmd,"INGEST|"+sourceId,r,()->{
@@ -244,6 +255,7 @@ public class IngestService {
    return new Reply(200,m("applied",applied,"superseded",superseded,"quarantined",quarantined,"duplicates",duplicates,"conflicts",conflicts,"late",lateCount,"quarantine",quarantineList.stream().limit(50).toList()));
   });
  }
+ /** The events in quarantine, oldest first. */
  public Map<String,Object> quarantine(Actor a,int page,int size){
   a.require(Perm.QUARANTINE_MANAGE);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
@@ -284,6 +296,7 @@ public class IngestService {
    return new Reply(200,m("status",outcome));
   });
  }
+ /** Gives up an event in quarantine, with a reason. The event stays recorded as DISCARDED. */
  public Reply discard(Actor a,UUID cmd,UUID eventId,DiscardRequest d){
   a.require(Perm.QUARANTINE_MANAGE);
   return db.command(a,cmd,"DISCARD|"+eventId,d,()->{
@@ -313,6 +326,7 @@ public class IngestService {
    return new Reply(200,m("facts",n,"digestBefore",before,"digestAfter",after,"identical",before.equals(after)));
   });
  }
+ /** A fingerprint of every fact of a source in a fixed order, to compare two states of it. */
  String digest(UUID sourceId){
   StringBuilder b=new StringBuilder();
   for(Map<String,Object> f:db.rows("SELECT entity_key,source_version,occurred_at,data FROM medicuria_analytics.facts WHERE source_id=? ORDER BY entity_key",sourceId))
@@ -326,6 +340,7 @@ public class IngestService {
   return freshness(a,null);
  }
 
+ /** How up to date each source is, for the areas the caller may read. A source without facts counts as stale. */
  List<Map<String,Object>> freshness(Actor a,String domain){
   if(domain!=null)a.require(Perm.readFor(domain));
   return db.scoped(a,()->{

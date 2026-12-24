@@ -3,7 +3,10 @@ package org.medicuria.longitudinal;
 import java.time.Instant;
 import java.util.*;
 
-/** Canonicalized inputs are STRICTLY clinical facts entered by a trusted staff member, not medical advice. */
+/**
+ * Checks and orders the inputs of a clinical action. {@link EncounterActions}, {@link NoteActions} and {@link ObservationActions} use it. The values are
+ * facts a member of staff entered; nothing here adds or guesses one.
+ */
 final class ClinicalActionInput {
     private ClinicalActionInput(){}
     static Map<String,String> validate(Map<String,String> values,String... permitted){
@@ -21,6 +24,10 @@ final class ClinicalActionInput {
             throw new IllegalArgumentException("missing or unexpected action field");
         return copy;
     }
+    /**
+     * The same inputs always give the same text: sorted by name, with the length of each part in front. The fingerprint of a command is made from it, so
+     * a repeat is recognised and two different inputs never look alike.
+     */
     static String canonical(Map<String,String> fields){
         StringBuilder b=new StringBuilder();
         new TreeMap<>(fields).forEach((k,v)->b.append(k.length()).append(':').append(k).append(v.length()).append(':').append(v));

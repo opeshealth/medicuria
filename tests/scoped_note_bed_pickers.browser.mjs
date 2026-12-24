@@ -1,3 +1,8 @@
+/**
+ * Choosing a note or a bed, in a real browser with invented answers: only those of the chosen patient or ward, and never a bed that is
+ * not free.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp, readFile, writeFile, rm} from "node:fs/promises";

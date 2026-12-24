@@ -12,6 +12,9 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {Commands,SigningError,clinical} from "../../lib/signing/client";
 import {WORK_BY_JOB_REASONS,WORK_BY_JOB_TEXT,actsToCheck,reasonWord,refusalWord,type WorkByJob} from "../../lib/signing/work-by-job";
 
+/**
+ * Hospital setting: whether staff may work by their approved job before their registration is recorded. A change needs a reason and a confirmation.
+ */
 export function WorkByJobSetting({lang,headingLevel=2}:{lang:"en"|"fr";headingLevel?:2|3}){
  useFacilityProfile(); // times are shown in the hospital's own time zone
  const c=WORK_BY_JOB_TEXT[lang],directory=useStaffDirectory(),commands=useRef(new Commands());

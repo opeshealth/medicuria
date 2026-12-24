@@ -1,3 +1,8 @@
+/**
+ * Clocking in from the phone: only the hospital's codes are read, a lost answer repeats the same command, and a foreign receipt is not
+ * accepted.
+ * Needs no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recordCrossing, scanKind } from '../src/attendance.ts';

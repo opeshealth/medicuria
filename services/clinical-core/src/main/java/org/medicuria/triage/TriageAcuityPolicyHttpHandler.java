@@ -87,6 +87,7 @@ public final class TriageAcuityPolicyHttpHandler implements HttpHandler {
  }
  private static void send(HttpExchange x,int st,String body,UUID id)throws IOException{ClinicalResponse.send(x,st,body,id);}
 
+ /** One request: route, headers, bearer, then read, propose, activate or reject. The store checks the permission. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

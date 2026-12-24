@@ -1,21 +1,29 @@
 # Medication prescribing
 
-**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/07-prescription-payment-and-pharmacy.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/07-prescription-payment-and-pharmacy.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Lets the doctor prescribe, checks the order against allergies, interactions and dose rules, and sends it straight to the pharmacy queue.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Doctor, Pharmacist.
-- The department-head tick adds this module's approval powers for: Doctor, Pharmacist.
-- Users named in the source architecture: Prescriber; authorized medication reviewer.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Doctors, specialists and anaesthetists prescribe. Nurses, pharmacists and ward managers read.
+- Jobs with its pages in their menu: Anaesthetist, Doctor, Nurse, Pharmacist, Specialist doctor, Ward manager.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- The doctor chooses the medicine, dose, route, times and length, and signs. The pharmacy sees it at once. No other person authorises it by default.
+- Allergy, interaction and dose checks run before signing. A match asks for a written reason.
+- Doses fall at round times. If the first dose was missed, one new time can be set.
+- A medicine can be prescribed again, changed, held or stopped. Stops reach the pharmacy and the ward.
+- A second check of high-alert prescriptions is a setting (`workflowRules.medication.high_alert_second_check`, off).
+- Printed here: prescription.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -27,68 +35,39 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Medication hold and cancellation | `/workforce/prescriptions/medication-hold-and-cancellation` | Reason, effective time, pending dispensing, already released doses | Submit hold or cancellation |
 | Medication reassessment queue | `/workforce/prescriptions/medication-reassessment-queue` | Changed inputs, affected active orders, priority and responsible prescriber | Reassess affected order |
 
-## Main workflows
-
-- Life cycle: draft → authorized → held/completed/discontinued; cancellation separate from fulfilment.
-- Reconcile history, draft order, evaluate current safety inputs, review and authorize; hold/cancel and reassessment are explicit branches.
-- Shortest real path (owner, 10 December): the doctor prescribes and the pharmacy sees it. No separate authorising person by default.
-- Allergy, interaction and dose checks stay on. An override needs a reason.
-- High-alert medicines keep an independent check by default; the owner is told before it is switched off.
-- Cross-module journey led from here: Medication.
-- Printed output owned here: prescription.
-
 ## Settings
 
-Made from the settings register on 23 December 2026 (12 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+12 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m08.ruleAndReleasePolicy` | Prescribing rule package and release policy | none (entered by the hospital) | Yes |
-| `medication.review_after_hours` | Hours after which an authorised medicine order is due for review | `72` | Yes |
-| `medication.roundTimes.bedtime` | Medication round times: at bedtime | `22:00` | Yes |
-| `medication.roundTimes.daysAhead` | Days of doses made at once when an order has no end | `14` | Yes |
-| `medication.roundTimes.fourTimesDaily` | Medication round times: four times a day | `00:00,06:00,12:00,18:00` | Yes |
-| `medication.roundTimes.onceDaily` | Medication round times: once a day | `08:00` | Yes |
-| `medication.roundTimes.threeTimesDaily` | Medication round times: three times a day | `06:00,14:00,22:00` | Yes |
-| `medication.roundTimes.twiceDaily` | Medication round times: twice a day | `08:00,20:00` | Yes |
-| `workflowRules.medication.high_alert_second_check` | Another person must check a high-alert prescription before it is signed | Off | Yes |
-| `workflowRules.medication.reconciliation_second_person` | Another person must confirm a medicines reconciliation | Off | Yes |
-| `workflowRules.prescription.allergies_read_before_signing` | The prescriber confirms having read the allergies before signing a prescription | On | Yes |
-| `workflowRules.prescription.unknown_inputs_doctor_may_proceed` | The prescriber may go on when safety information cannot be known | On | Yes |
+| `m08.ruleAndReleasePolicy` | Prescribing rule package and release policy | none (the hospital enters it) | on a page |
+| `medication.review_after_hours` | Hours after which an authorised medicine order is due for review | `72` | on a page |
+| `medication.roundTimes.bedtime` | Medication round times: at bedtime | `22:00` | on a page |
+| `medication.roundTimes.daysAhead` | Days of doses made at once when an order has no end | `14` | on a page |
+| `medication.roundTimes.fourTimesDaily` | Medication round times: four times a day | `00:00,06:00,12:00,18:00` | on a page |
+| `medication.roundTimes.onceDaily` | Medication round times: once a day | `08:00` | on a page |
+| `medication.roundTimes.threeTimesDaily` | Medication round times: three times a day | `06:00,14:00,22:00` | on a page |
+| `medication.roundTimes.twiceDaily` | Medication round times: twice a day | `08:00,20:00` | on a page |
+| `workflowRules.medication.high_alert_second_check` | Another person must check a high-alert prescription before it is signed | off | on a page |
+| `workflowRules.medication.reconciliation_second_person` | Another person must confirm a medicines reconciliation | off | on a page |
+| `workflowRules.prescription.allergies_read_before_signing` | The prescriber confirms having read the allergies before signing a prescription | on | on a page |
+| `workflowRules.prescription.unknown_inputs_doctor_may_proceed` | The prescriber may go on when safety information cannot be known | on | on a page |
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+How settings work: [configuration](../04-configuration.md).
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| High-alert medicine order needs an independent check by a third person | `workflowRules.medication.high_alert_independent_check` | On | hardcoded | ISMP recommendation. Protects patients: tell the owner before switching off. |
-| Medication reconciliation decided by someone other than the preparer | `workflowRules.medication.reconciliation_second_person` | Off | hardcoded | Single-clinician reconciliation is the norm. |
+## Connections
 
-Refuses until configured (installation must supply a value):
+- Service: clinical-core. Contract: 2 files, 39 operations.
+- Prescriptions, changes and stops go to pharmacy (M13) and to the ward's dose list (M09).
+- Uses allergies (M07) and the formulary and rules of clinical content (M30).
+- Leads this path across modules: medication.
 
-- No prescribing rule package or evaluator: prescribing refused; formulary entry not active. The installation supplies: clinical: national formulary loaded through clinical content; rule package approved by the clinical content owner.
+## Not built or not proven
 
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
-
-## Safety
-
-- Hazards this module helps control (architecture hazard register): Stale allergy/order.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: clinical-core. Contract: 2 files, 39 operations, 39 with a described answer.
-- Acceptance: 0 of 51 items in `registers/acceptance/modules/medication-prescribing.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- No recorded end-to-end proof that a prescription reaches the pharmacy queue.
-- Needs real formulary and interaction content through Terminology and clinical content (Issue #71 input).
-- Prescribing is refused until a rule package is active.
-
-## Open decisions for the owner
-
-None recorded.
+- A new hospital must load its formulary and approve a rule package and a release time. Until then prescribing is refused. The first-day clinical set-up page shows what is missing and who approves it.
+- The clinical rules have no clinical approval from this project. The hospital approves its own.
+- None of the 51 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

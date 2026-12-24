@@ -24,6 +24,7 @@ public final class CellEdgeController {
  private final CellEdgeForwarder forwarding;
  public CellEdgeController(CellEdgeForwarder forwarding){this.forwarding=forwarding;}
 
+ /** Takes a staff request for one hospital, checks its size and hands it to the forwarder. */
  @RequestMapping("/edge/{routeKey}/**")
  public ResponseEntity<byte[]> clinical(
   @PathVariable String routeKey,
@@ -59,6 +60,7 @@ public final class CellEdgeController {
 
  @RestControllerAdvice
  public static class Errors {
+  /** Turns a refusal code into its HTTP status. Codes not listed answer 503. */
   @ExceptionHandler(CellEdgeForwarder.Denied.class)
   public ResponseEntity<Map<String,String>> denied(CellEdgeForwarder.Denied e){
    String code=e.getMessage();

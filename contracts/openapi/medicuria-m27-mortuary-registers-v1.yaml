@@ -4,7 +4,8 @@ info:
   version: 1.0.0
   description: >
     Intake, register (identification, police notice), storage and custody moves, release review and handover record, as drawn.
-    Records are never deleted. A move is confirmed by another person; a release is authorised or refused by someone other than who asked
+    Records are never deleted. A move is confirmed by the person who recorded it, or by another person when the setting M27
+    custody_move_second_person is 1 (stamped on the move when it is confirmed, checked by the database); a release is authorised or refused by someone other than who asked
     for it and who checked the documents (database-enforced). A handover needs an authorised release, once. Settings M27 cold_places and
     daily_storage_fee. Every write takes a commandId; a retry returns the same record.
 servers:
@@ -94,6 +95,7 @@ components:
         storagePlace: {type: [string, 'null'], description: Destination of the latest confirmed move of the intake.}
         daysHeld: {type: [integer, 'null'], description: "RELEASE only: whole days from receipt to authorisation (or now), at least 1."}
         feesOwed: {type: [integer, 'null'], description: RELEASE only, daysHeld x dailyStorageFee.}
+        secondPersonRequired: {type: [boolean, 'null'], description: "MOVE only: another person than createdBy confirms it. Until it is confirmed, the hospital's setting in force; afterwards, the rule it was confirmed under."}
         createdBy: {type: string, format: uuid}
         checkedBy: {type: [string, 'null'], format: uuid}
         decidedBy: {type: [string, 'null'], format: uuid}

@@ -1,3 +1,5 @@
+# The check of the encrypted triage migration: each protection removed from the SQL text makes it fail.
+# Needs no database, browser or running service.
 import sys,pathlib,tempfile,unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))

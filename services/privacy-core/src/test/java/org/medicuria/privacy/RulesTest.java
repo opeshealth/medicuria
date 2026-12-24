@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.medicuria.privacy.Rules.*;
 
+/** The consent rules: refused by default, allowed only inside the exact consent, and no unsafe step. Needs no database. */
 class RulesTest {
  @Test void defaultDenyOutsideExactConsentWindow(){
   Instant now=Instant.parse("2026-11-07T10:00:00Z");

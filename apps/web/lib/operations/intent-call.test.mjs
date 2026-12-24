@@ -1,3 +1,7 @@
+/**
+ * A command sent again after a failure keeps its number, so the service does it once. After success it is a new command.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {intentCall,intentKey} from "./intent-call.mjs";

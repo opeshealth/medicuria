@@ -32,6 +32,7 @@ public final class M31TemplateDefinitions {
  /** @param encode serializes a value to JSON; the input must already be key-sorted */
  public static Parsed parse(Map<String,Object> raw,Function<Object,String> encode){
   check(raw!=null);
+  // Keys are sorted first: the same definition then always gives the same digest, whatever order the client sent.
   Map<String,Object> definition=canonical(raw);
   String canonical=encode.apply(definition);
   check(canonical.getBytes(StandardCharsets.UTF_8).length<=MAX_BYTES);

@@ -1,3 +1,5 @@
+// Proves that a backup set with any missing, changed or unsigned part is refused and listed with its reason. Needs only the Go tools.
+
 package sedm
 
 import (

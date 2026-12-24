@@ -30,6 +30,10 @@ function Text({id,label,value,onChange,disabled=false}:{id:string;label:string;v
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} disabled={disabled} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export type AttributeLeaveGuard=(proceed:()=>void)=>void;
+/**
+ * Further identifiers and contacts of a patient. An answer that belongs to another patient is thrown away, and unsaved input is asked about before
+ * changing patient.
+ */
 export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{patientId:string;lang:Lang;editable:boolean;onGuardReady?:(guard:AttributeLeaveGuard)=>void}){
  const t=dict[lang];
  const copy=lang==="fr"?{dirty:"Attributs non enregistrés",help:"Enregistrez avec Ajouter, poursuivez la saisie ou abandonnez les modifications avant de changer de patient.",keep:"Continuer la saisie",discard:"Abandonner les modifications",save:"Enregistrer et continuer",retry:"Réessayer le chargement",unknown:"Enregistrement non confirmé. Conservez les valeurs et réessayez."}:{dirty:"Unsaved patient attributes",help:"Save with Add, keep editing, or discard the changes before switching patient.",keep:"Keep editing",discard:"Discard changes",save:"Save attribute and continue",retry:"Retry loading attributes",unknown:"Save not confirmed. Keep these values and retry."};
@@ -125,6 +129,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
  </div>;
 }
 export type SearchHit={patientId:string;identityStatus:string;revision:number;basis:string};
+/** Search by name and birth date. */
 export function PatientSearchForm({lang,onPick}:{lang:Lang;onPick:(id:string)=>void}){
  const t=dict[lang];
  const [name,setName]=useState(""),[dob,setDob]=useState(""),[hits,setHits]=useState<SearchHit[]|null>(null),[msg,setMsg]=useState(""),[busy,setBusy]=useState(false);
@@ -143,6 +148,7 @@ export function PatientSearchForm({lang,onPick}:{lang:Lang;onPick:(id:string)=>v
   <div aria-live="polite">{msg&&<p role="alert">{msg}</p>}{hits&&(!hits.length?<p role="status">{t.noResult}</p>:<ul>{hits.map(h=><li key={h.patientId}><HitName id={h.patientId} lang={lang}/> · {stateLabel(h.identityStatus,lang)} · r{h.revision} <button className={act.secondary} type="button" onClick={()=>onPick(h.patientId)}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.select}</button></li>)}</ul>)}</div>
  </div>;
 }
+/** The kinds of identifier and contact the hospital uses: propose, approve, retire. */
 export function AttributeCodeGovernance({lang}:{lang:Lang}){
  const t=dict[lang];
  const [codes,setCodes]=useState<GovernedCode[]|null>(null),[failed,setFailed]=useState(false),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);

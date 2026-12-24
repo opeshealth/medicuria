@@ -78,6 +78,7 @@ async function readBounded(request,max){
  try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));}catch{return null;}
 }
 
+/** Reads or adds the events of an emergency case. A write needs the right origin, CSRF and a known body before the right is checked. */
 export async function caseEvents(request,segments,options={}){
  const env=options.env??process.env;
  const route=caseEventsUpstream(request.method,segments,new URL(request.url).search.slice(1));

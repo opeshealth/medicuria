@@ -78,6 +78,7 @@ public class StoresJournalImportService {
   });
  }
 
+ /** The oldest stores postings the ledger has not imported yet, one batch. Call inside the scoped transaction. */
  @SuppressWarnings("unchecked")
  private List<Map<String, Object>> waiting(OperationWorkflow.Actor a) {
   var rows = core.jdbc.queryForList("SELECT o.event_id,o.payload::text AS payload FROM " + S + "outbox o"
@@ -102,6 +103,7 @@ public class StoresJournalImportService {
   m.put("currency", e.get("currency")); m.put("totalMinor", e.get("total"));
   return m;
  }
+ /** Two ledger lines for each stores line, so the journal always balances. */
  @SuppressWarnings("unchecked")
  private static List<Line> lines(Map<String, Object> e) {
   List<Line> out = new ArrayList<>();

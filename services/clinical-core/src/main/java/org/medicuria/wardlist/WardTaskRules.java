@@ -24,6 +24,7 @@ public final class WardTaskRules {
  public record Outcome(boolean replayed,UUID ruleId,String state,long version){}
 
  static void need(TrustedAccessContext a,String cap){if(!a.capabilities().contains(cap)&&!a.capabilities().contains(CHANGE))throw new WardListSettings.Refused("permission_denied");}
+ /** Refuses a proposal before any SQL. A critical task always needs a time after which it is escalated. */
  public static void checkProposal(TrustedAccessContext a,UUID command,Proposal p){
   need(a,CHANGE);
   if(command==null||p==null||p.categoryCode()==null||!CATEGORY.matcher(p.categoryCode()).matches()||p.minutesBeforeOverdue()<1||p.minutesBeforeOverdue()>MAX_MINUTES
@@ -31,6 +32,7 @@ public final class WardTaskRules {
     ||p.policyReference()==null||p.policyReference().isBlank()||p.policyReference().length()>200)throw new WardListSettings.Refused("invalid_settings");
  }
 
+ /** The facility's rules, at most 200, with who proposed, decided and retired each. Needs bed:read. */
  public static List<Map<String,Object>> list(Connection c,TrustedAccessContext a)throws SQLException{
   need(a,READ);
   List<Map<String,Object>> out=new ArrayList<>();
@@ -51,6 +53,10 @@ public final class WardTaskRules {
  private static String ts(ResultSet r,int i)throws SQLException{var v=r.getObject(i,OffsetDateTime.class);return v==null?null:v.toInstant().toString();}
  private static String id(ResultSet r,int i)throws SQLException{var v=r.getObject(i,UUID.class);return v==null?null:v.toString();}
 
+ /**
+  * The stored result when this command ran before. The same id for another rule, action or person is refused.
+  * An approval sent again as a decline (or the reverse) also answers the stored decision.
+  */
  private static Optional<Outcome> replay(Connection c,TrustedAccessContext a,UUID command,String action,UUID rule)throws SQLException{
   try(PreparedStatement s=c.prepareStatement("SELECT e.action,e.rule_id,e.actor_id,t.state,t.version FROM ward_task_rule_events e JOIN ward_task_rules t ON t.tenant_id=e.tenant_id AND t.facility_id=e.facility_id AND t.rule_id=e.rule_id"
     +" WHERE e.tenant_id=? AND e.facility_id=? AND e.command_id=?")){
@@ -73,6 +79,7 @@ public final class WardTaskRules {
   }
  }
 
+ /** Proposes a rule for one task category. It has no effect until somebody else approves it. */
  public static Outcome propose(Connection c,TrustedAccessContext a,UUID command,Proposal p,Instant now)throws SQLException{
   checkProposal(a,command,p);
   lock(c,a);
@@ -92,6 +99,10 @@ public final class WardTaskRules {
   need(a,CHANGE);
   if(command==null||rule==null||version<1||!("APPROVE".equals(decision)||"DECLINE".equals(decision)))throw new WardListSettings.Refused("invalid_settings");
  }
+ /**
+  * Approves or declines a proposed rule. The proposer may not decide.
+  * An approved rule retires the active rule of the same category in the same transaction.
+  */
  public static Outcome decide(Connection c,TrustedAccessContext a,UUID command,UUID rule,long version,String decision,Instant now)throws SQLException{
   checkDecision(a,command,rule,version,decision);
   lock(c,a);
@@ -118,6 +129,7 @@ public final class WardTaskRules {
   need(a,CHANGE);
   if(command==null||rule==null||version<1||reason==null||reason.isBlank()||reason.length()>500)throw new WardListSettings.Refused("invalid_settings");
  }
+ /** Ends an active rule, with a reason. The row and its events are kept. */
  public static Outcome retire(Connection c,TrustedAccessContext a,UUID command,UUID rule,long version,String reason,Instant now)throws SQLException{
   checkRetire(a,command,rule,version,reason);
   lock(c,a);
@@ -137,6 +149,7 @@ public final class WardTaskRules {
    try(ResultSet r=s.executeQuery()){if(!r.next())throw new WardListSettings.Refused("not_found");return new Row(r.getString(1),r.getLong(2),r.getObject(3,UUID.class),r.getString(4));}
   }
  }
+ /** Changes the state of one rule, only when it still has the version that was read. */
  private static void update(Connection c,TrustedAccessContext a,UUID rule,long version,String state,Instant now,String reason)throws SQLException{
   String sql="RETIRED".equals(state)
    ?"UPDATE ward_task_rules SET state='RETIRED',retired_by=?,retired_at=?,retire_reason=?,version=version+1 WHERE tenant_id=? AND facility_id=? AND rule_id=? AND version=?"

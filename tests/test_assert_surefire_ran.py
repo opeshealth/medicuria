@@ -1,3 +1,5 @@
+# The check that required Java tests really ran: a skipped, missing or failed class is reported, and an exception needs a reason.
+# Needs no database, browser or running service.
 import importlib.util
 import tempfile
 from pathlib import Path

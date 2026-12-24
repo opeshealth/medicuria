@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.*;import java.lang.reflect.*;import java.util.*;
+/**
+ * Every appointment table must force row-level security and must not belong to the runtime role. Plain program with a
+ * main method; the database connection is a fake.
+ */
 public final class AppointmentTableRoleFenceTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  static Object zero(Class<?> t){if(t==boolean.class)return false;return null;}

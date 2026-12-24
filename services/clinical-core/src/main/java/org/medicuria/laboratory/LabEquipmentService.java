@@ -36,6 +36,7 @@ public final class LabEquipmentService {
   catch (DateTimeParseException e) { throw new Refused("invalid_equipment"); }
  }
 
+ /** Adds an analyser. Needs lab:config_propose. */
  public Result register(TrustedAccessContext a, UUID command, String code, String display, String location, String nextServiceOn, Instant now) {
   String ref = k.guard(a, "lab:config_propose");
   if (code == null || !CODE.matcher(code).matches()) throw new Refused("invalid_equipment");
@@ -78,6 +79,7 @@ public final class LabEquipmentService {
  private static void move(Connection c, String sql, Object... binds) throws java.sql.SQLException {
   if (exec(c, sql, binds) != 1) throw new Refused("unavailable");
  }
+ /** Records a service, fault or return of an analyser. Needs lab:result_enter. After a failed control the machine stays out of use, whatever is recorded here. */
  private Result event(TrustedAccessContext a, UUID command, UUID analyzerId, String kind, Boolean usable, String note,
                       String nextServiceOn, String op, Instant now) {
   String ref = k.guard(a, "lab:result_enter");

@@ -41,6 +41,7 @@ public final class M02AppointmentReader implements ImagingPorts.SchedulingReadCo
   if(!tokenDirectory.isAbsolute())throw new IllegalArgumentException("token directory");
  }
 
+ /** Without settings, or with wrong ones, the service still starts: linking an appointment is then refused. */
  public static ImagingPorts.SchedulingReadContract configured(Function<String,String> env,UUID cell,UUID tenant,Clock clock){
   if(KEYS.stream().allMatch(k->env.apply(PREFIX+k)==null))return new ImagingPorts.RefusingSchedulingReadContract();
   try{return new M02AppointmentReader(env,cell,tenant,clock,HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build());}
@@ -63,6 +64,10 @@ public final class M02AppointmentReader implements ImagingPorts.SchedulingReadCo
  private record Credential(String bearer,long until){
   @Override public String toString(){return "M02 appointment credential";}
  }
+ /**
+  * Reads the token of this hospital and checks its claims here: right issuer, receiver, person, hospital and exactly the rights this read needs, and not
+  * expired.
+  */
  private Credential credential(UUID facility,long now)throws IOException{
   byte[] bytes;
   try(var input=Files.newInputStream(tokenDirectory.resolve(facility+".jwt"))){bytes=input.readNBytes(8195);}
@@ -78,6 +83,7 @@ public final class M02AppointmentReader implements ImagingPorts.SchedulingReadCo
   return new Credential(token,Math.min(exp,grant));
  }
 
+ /** Empty only when scheduling itself says there is no such appointment here. An outage or an odd answer is a refusal, so it is never taken for "no appointment". */
  @Override public Optional<AppointmentView> appointment(TrustedAccessContext actor,UUID appointmentId){
   // Clinical admission already bound the staff member, the facility and the tenant of this cell. Another tenant or facility never reaches M02.
   if(actor==null||appointmentId==null||!tenant.equals(actor.tenantId()))throw unavailable();

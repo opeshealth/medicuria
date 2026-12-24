@@ -1,4 +1,6 @@
 "use client";
+/** Medicine field of the prescribing screens and the consultation: only approved entries of the hospital's medicine list (content service,
+ * /api/content/proxy/formulary). */
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {routeWords} from "../../lib/medication/route-words.mjs";
 import {useEffect,useState} from "react";

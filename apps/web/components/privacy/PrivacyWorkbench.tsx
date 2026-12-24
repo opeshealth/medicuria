@@ -1,4 +1,6 @@
 "use client";
+/** The privacy office: patient consents, disclosures and privacy cases. It shows no clinical content, and an expired session asks for sign-in
+   again. */
 import {SIGN_IN_AGAIN,stayOpen} from "../../lib/ui/forget-on-new-person";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
@@ -108,6 +110,7 @@ const wordsOk=(v:string)=>code.test(toCode(v));
 const OPEN_STATES=["DRAFT","VERIFIED","PENDING","REVIEW_REQUIRED","OPEN"];
 const when=(v:string|null|undefined)=>v?showTime(v):"—";
 
+/** The privacy screens. When the session ends while a page is open, the page stays with a request to sign in, so no work is lost. */
 export function PrivacyWorkbench({screen}:{screen:Screen}){
  const [expired,setExpired]=useState(false),opened=useRef(false);
  useFacilityProfile();
@@ -123,6 +126,10 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
  }
  return <PrivacySessionExpired.Provider value={expire}><PrivacyContent screen={screen}/></PrivacySessionExpired.Provider>;
 }
+/**
+ * Consents, directives and privacy cases: list, create, verify, activate, revoke or close. The privacy service checks every step and the version it
+ * was based on.
+ */
 function PrivacyContent({screen}:{screen:Screen}){
  const call=usePrivacyRequest();
  const [lang]=useShellLanguage();

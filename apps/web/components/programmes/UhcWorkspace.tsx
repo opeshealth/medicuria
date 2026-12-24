@@ -26,6 +26,7 @@ export function Coverage({c,patient}:{c:Ctx;patient:string}){
  if(!rows)return <StateMessage kind="loading" message={c.w("loading")}/>;
  return <Table c={c} rows={rows} cols={[["payerId","Payer","Payeur"],["policyRef","Policy","Police"],["memberRef","Member","Adhérent"],["coverageFrom","From","Du"],["coverageTo","To","Au"],["status","Status","Statut"]]}/>;
 }
+/** Finds a patient and the coverage identities linked to them. */
 function BeneficiarySearch({c}:{c:Ctx}){
  const [patient,setPatient]=useState("");
  const links=useData<{items:Row[]}>(patient?"identity-links?patient="+patient:null);
@@ -45,6 +46,7 @@ function BeneficiarySearch({c}:{c:Ctx}){
 /** Requests for a patient (UHC-F-P03, P09, P10, P11). The requester never decides; the decision carries the authority or committee reference. */
 const APP_COLS:[string,string,string][]=[["createdAt","Submitted","Soumis"],["patientRef","Patient","Patient"],["schemeRef","Scheme","Régime"],["subject","Subject","Objet"],["amountMinor","Amount","Montant"],["currency","Currency","Devise"],
  ["status","Status","Statut"],["authorityAnswer","Authority answer","Réponse de l'autorité"],["authorityRef","Authority reference","Référence de l'autorité"],["ownerRecordRef","Billing record","Enregistrement de facturation"]];
+/** Applications of one kind (enrolment, subsidy, grievance and so on), with the form for a new one. */
 function Applications({c,kind,money,owner}:{c:Ctx;kind:string;money?:boolean;owner?:boolean}){
  const {r,reload}=useData<{items:Row[]}>("uhc/applications?kind="+kind);
  const [patient,setPatient]=useState("");const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
@@ -63,6 +65,7 @@ function Applications({c,kind,money,owner}:{c:Ctx;kind:string;money?:boolean;own
    <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!patient} onClick={()=>void cmd.run("uhc/applications",{kind,patientRef:patient,schemeRef:f.scheme,subject:f.subject,
     evidenceRefs:lines(f.evidence??""),amountMinor:money&&f.amount?Number(f.amount):null,currency:money?f.cur:null,reason:f.reason})}><Send aria-hidden="true"/>{c.w("submit2")}</button></div>{cmd.view}</section></>;
 }
+/** The next steps of one application, according to its state. A decision carries the reference of the authority. */
 function AppActions({c,x,after,owner}:{c:Ctx;x:Row;after:()=>void;owner?:boolean}){
  const [ref,setRef]=useState("");const base="uhc/applications/"+String(x.id);
  const ask=x.kind!=="GRIEVANCE"&&(x.status==="SUBMITTED"||x.status==="UNDER_REVIEW")?<AskAuthority c={c} x={x} after={after}/>:null;
@@ -180,6 +183,7 @@ function Benefits({c}:{c:Ctx}){
   <PatientCoverage c={c}><div className={styles.actions}><button type="button" className="button-secondary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{c.w("print")}</button></div>
    <p>{c.w("emergency")}</p></PatientCoverage></>;
 }
+/** The coverage pages. An eligibility shown here does not bind the insurer, and the page says so. */
 const BODY:Record<UhcSlug,(p:{c:Ctx})=>ReactNode>={
  dashboard:({c})=><><OwnerScreens c={c} ids={["M20-S01"]}/><Dashboard c={c}/><Adapters c={c}/></>,
  "beneficiary-search":BeneficiarySearch,
@@ -195,6 +199,7 @@ const BODY:Record<UhcSlug,(p:{c:Ctx})=>ReactNode>={
  grievances:({c})=><><OwnerScreens c={c} ids={["M20-S06"]}/><Applications c={c} kind="GRIEVANCE"/></>,
  reports:({c})=><IndicatorsPanel c={c} page="UHC-F-P12"/>
 };
+/** Frame of the coverage pages; the address chooses the page. */
 export function UhcWorkspace({slug}:{slug:UhcSlug}){
  const [lang,setLang]=useShellLanguage();
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);

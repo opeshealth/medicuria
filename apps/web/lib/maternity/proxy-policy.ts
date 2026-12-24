@@ -34,6 +34,7 @@ export function policy(method: "GET" | "POST", segments: string[]) {
 export function upstreamRoute(segments: string[]) {
   return "/api/v1/clinical/maternity/" + segments.join("/");
 }
+/** The question a browser may send with a maternity route, or null to refuse it. A command carries none. */
 export function scopedQuery(method: "GET" | "POST", segments: string[], search: URLSearchParams) {
   if (search.size === 0) return new URLSearchParams();
   if (method !== "GET" || segments.length !== 1) return null;

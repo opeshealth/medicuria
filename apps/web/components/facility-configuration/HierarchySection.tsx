@@ -1,4 +1,6 @@
 "use client";
+/** Hospital settings, Organisation: departments, wards and rooms as a tree. Reads the facility service through lib/facility-configuration/hierarchy;
+ * changes to it are published on the review page (M29Impact.tsx). */
 import {ArrowRight,ChevronsDownUp,ChevronsUpDown,Minus,Plus} from "lucide-react";
 import Link from "next/link";
 import {useEffect,useMemo,useRef,useState} from "react";

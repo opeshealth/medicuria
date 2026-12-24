@@ -21,6 +21,7 @@ public final class TriageAudit {
   for(Object v:List.of(c.id(),c.tenant(),c.facility(),c.patient(),revision,previous,state,op,actor,commandId,now))append(b,v);
   return hash(b.toString());
  }
+ /** The audit entry of one change. It covers the previous entry and the whole new state of the case. */
  public static TriageCase.Change next(TriageCase original,TriageCase candidate,String operation,TriageCommand command){
    if(original==null||candidate==null||command==null||!TriageCase.safe(operation,80)||candidate.revision()!=original.revision()+1)throw new IllegalArgumentException("audit input invalid");
    String previous=original.changes().isEmpty()?(original.genesis()==null?"0".repeat(64):original.genesis().digest()):original.changes().get(original.changes().size()-1).digest();
@@ -28,6 +29,7 @@ public final class TriageAudit {
    return new TriageCase.Change(candidate.revision(),operation,command.actor(),command.commandId(),command.trustedNow(),previous,state,
       eventDigest(candidate,previous,state,operation,command.actor(),command.commandId(),command.trustedNow(),candidate.revision()));
  }
+ /** Recomputes the chain. False means the case was changed outside this code and must not be used. */
  public static boolean verify(TriageCase c){
    if(c==null||c.changes().size()!=c.revision()-1)return false;
    String previous="0".repeat(64);int sequence=2; Set<UUID> commands=new HashSet<>();

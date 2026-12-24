@@ -1,3 +1,8 @@
+/**
+ * All parts of staff sign-in together with signed test tokens: one-use check, provider, duty roster, encrypted session, audit and
+ * sign-out.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync,sign} from "node:crypto";

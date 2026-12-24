@@ -12,6 +12,7 @@ type Cmd={id:string;deviceId:string;deviceLabel:string;clientCommandId:string;de
  payloadHash:string;createdLocalAt:string;expiresAt:string;receivedAt:string;status:string;outcomeCode:string;appliedVersion:number|null;payload?:Record<string,unknown>};
 const STATUSES=["ACCEPTED_PENDING_DOMAIN","APPLIED","CONFLICT","REJECTED","EXPIRED","RESOLVED"];
 
+/** Commands received from offline devices, with their state and detail. Read only. */
 function Body(){
  const {t,lang}=useOf();
  const [status,setStatus]=useState("");

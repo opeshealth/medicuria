@@ -3,7 +3,10 @@ package org.medicuria.scheduling;
 import java.sql.*;
 import java.util.UUID;
 
-/** Same-transaction consistency proof: appointment, audit, outbox and idempotency must agree. */
+/**
+ * Same-transaction consistency proof: appointment, audit, outbox and idempotency must agree.
+ * Reference code: nothing in the running service calls it. Appointments are served by the scheduling service (M02).
+ */
 public final class AppointmentCommitProof {
     private AppointmentCommitProof() {}
     public static final String APPOINTMENT = "SELECT count(*) FROM medicuria_appointment_reservations_quarantine "
@@ -29,6 +32,7 @@ public final class AppointmentCommitProof {
                                UUID eventId, long revision, String lifecycle) throws SQLException {
         require(c,scope,appointmentId,eventId,revision,lifecycle,null);
     }
+    /** Last check before the commit: appointment, audit, outbox and idempotency rows must each exist exactly once. */
     public static void require(Connection c, AppointmentTenantContext scope, UUID appointmentId,
                                UUID eventId, long revision, String lifecycle, String expectedCommandDigest) throws SQLException {
         AppointmentWriteFence.require(c);

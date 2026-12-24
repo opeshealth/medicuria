@@ -61,6 +61,7 @@ def source(root):
     return registry,sha(raw),{x['packageCode']:x['sha256'] for x in expected}
 
 
+# Refuses a specialty draft whose fields, stages or status differ from the reviewed design. A draft is for review and approves nothing.
 def verify_draft(d,p,registry_sha,legacy):
     strict_keys(d,ROOT_KEYS)
     predecessor=legacy.get(p['code'],'')

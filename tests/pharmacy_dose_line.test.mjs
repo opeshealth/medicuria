@@ -1,3 +1,8 @@
+/**
+ * The words on a medicine label: dose, way, times and days as prescribed. What is missing is said to be missing, and an unknown pregnancy
+ * is never "no".
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ageWords,doseLine,doseParts,pregnancyWords,splitOverBatches,stillToGive,weightInKg} from "../apps/web/lib/pharmacy/dose-line.mjs";

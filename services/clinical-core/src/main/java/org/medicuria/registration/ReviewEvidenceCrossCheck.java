@@ -1,9 +1,13 @@
 package org.medicuria.registration;
 import java.sql.*;import java.util.*;import java.security.MessageDigest;import java.nio.charset.StandardCharsets;
-/** Internal evidence reconciliation, read-only, under a SERIALIZABLE restricted transaction.
- * Does NOT grant a reviewer decision or establish PostgreSQL RLS. */
+/**
+ * Internal evidence reconciliation, read-only, under a SERIALIZABLE restricted transaction.
+ * Does NOT grant a reviewer decision or establish PostgreSQL RLS.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class ReviewEvidenceCrossCheck {
  private ReviewEvidenceCrossCheck(){}
+ /** True when event, audit row and outbox row all exist, point to each other and carry this digest. */
  public static boolean consistent(Connection c,UUID tenant,UUID facility,UUID review,UUID event,UUID audit,UUID outbox,String digest)throws SQLException {
   if(!ReviewTransactionFence.eligible(c)||tenant==null||facility==null||review==null||event==null||audit==null||outbox==null||digest==null||!digest.matches("[a-f0-9]{64}"))return false;
   String sql="SELECT e.event_digest_sha256 FROM patient_registration_review_events e "

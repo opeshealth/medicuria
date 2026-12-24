@@ -80,6 +80,7 @@ public class BillingPrintService {
  }
 
  // ------------------------------------------------------------------ template configuration (maker-checker)
+ /** Proposes the hospital's own wording for one document and language (DRAFT). Needs m19:config; it prints nothing until approved. */
  public Map<String,Object> createTemplate(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:config");
   Body b=Body.of(raw,"docCode","locale","issuerName","issuerTaxId","issuerAddress","seriesLabel","footerText","legalNoticeText");
@@ -95,6 +96,7 @@ public class BillingPrintService {
    return Map.of("templateId",id.toString(),"status","DRAFT");
   });
  }
+ /** Puts a template in force. Needs m19:config_approve, never its author. The one in force must be retired first. */
  public Map<String,Object> approveTemplate(Cmd c,UUID id){
   OperationWorkflow.Actor a=c.actor();a.require("m19:config_approve");
   return core.command(c,BillingCore.fingerprint("print.template.approve","id",id),()->{
@@ -110,6 +112,7 @@ public class BillingPrintService {
    return Map.of("templateId",id.toString(),"status","ACTIVE");
   });
  }
+ /** Takes a template out of force. Needs m19:config. Until another is approved, the documents that need it are refused. */
  public Map<String,Object> retireTemplate(Cmd c,UUID id){
   OperationWorkflow.Actor a=c.actor();a.require("m19:config");
   return core.command(c,BillingCore.fingerprint("print.template.retire","id",id),()->{
@@ -120,6 +123,7 @@ public class BillingPrintService {
    return Map.of("templateId",id.toString(),"status","RETIRED");
   });
  }
+ /** All templates, newest first, at most 200. Needs m19:read. */
  public List<Map<String,Object>> templates(OperationWorkflow.Actor a){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT template_id AS \"templateId\",doc_code AS \"docCode\",locale,issuer_name AS \"issuerName\",issuer_tax_id AS \"issuerTaxId\",issuer_address AS \"issuerAddress\","+
@@ -131,6 +135,7 @@ public class BillingPrintService {
   if(r.isEmpty())throw BillingException.notFound("not_found");
   return r.getFirst();
  }
+ /** The approved template of a document in this language, or a refusal that names what is missing. */
  private Map<String,Object> activeTemplate(OperationWorkflow.Actor a,String docCode,String locale){
   if("bi".equals(locale)){
    // One bilingual copy: the French template is primary (the drawing's first language choice), English the other when approved.
@@ -159,6 +164,10 @@ public class BillingPrintService {
  }
 
  // ------------------------------------------------------------------ P10 invoice
+ /**
+  * Prints an invoice as it stands now, with its payments and what is left to pay. Needs m19:print, like every document below. A draft or a
+  * cancelled invoice is refused; a later print is a new copy, never a change of an earlier one.
+  */
  public Map<String,Object> printInvoice(Cmd c,UUID invoiceId,String loc){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   return printing(c,BillingCore.fingerprint("print.invoice","id",invoiceId,"loc",locale),()->{
@@ -220,6 +229,7 @@ public class BillingPrintService {
  }
 
  // ------------------------------------------------------------------ DOC-M19-07 statement of account
+ /** Statement of one account, for a period or for all of it: from is included, until is not. */
  public Map<String,Object> printStatement(Cmd c,UUID accountId,String loc,java.time.Instant from,java.time.Instant until){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   if(from!=null&&until!=null&&!from.isBefore(until))throw BillingException.bad("invalid_period");
@@ -259,6 +269,7 @@ public class BillingPrintService {
  }
 
  // ------------------------------------------------------------------ DOC-M19-03 cashier shift reconciliation
+ /** Close-out sheet of a CLOSED shift: takings by way of paying, refunds paid out, cash counted and the difference. */
  public Map<String,Object> printShift(Cmd c,UUID shiftId,String loc){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   return printing(c,BillingCore.fingerprint("print.shift","id",shiftId,"loc",locale),()->{
@@ -283,6 +294,7 @@ public class BillingPrintService {
  }
 
  // ------------------------------------------------------------------ DOC-M19-04 service charge request
+ /** What the patient is asked to pay for before a bill exists: the charges not yet on an invoice. */
  public Map<String,Object> printChargeRequest(Cmd c,UUID accountId,String loc){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   return printing(c,BillingCore.fingerprint("print.chargerequest","id",accountId,"loc",locale),()->{
@@ -339,6 +351,7 @@ public class BillingPrintService {
  /** Authorization of a CASH refund pay-out: needs an independent approval already on record (APPROVED or SETTLED) and an original tender of kind CASH. */
  public Map<String,Object> printCashAuthorization(Cmd c,UUID refundId,String loc){return printRefund(c,refundId,loc,"DOC-M19-08");}
 
+ /** One refund as the cash payment authorization (approved, cash only) or as the refund and credit note (only once it was paid out). */
  private Map<String,Object> printRefund(Cmd c,UUID refundId,String loc,String docCode){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   return printing(c,BillingCore.fingerprint("print.refund","id",refundId,"loc",locale,"doc",docCode),()->{
@@ -399,6 +412,7 @@ public class BillingPrintService {
    return store(c,a,"DOC-M19-09","FACILITY_PERIOD",periodId,locale,t,s,f,u,2,"");
   });
  }
+ /** Adds to each row how many decimals its currency has: XAF has none, so a fixed two would print a wrong amount. */
  private List<Map<String,Object>> withDigits(OperationWorkflow.Actor a,List<Map<String,Object>> rows){
   List<Map<String,Object>> out=new ArrayList<>();
   Map<String,Integer> cache=new HashMap<>();
@@ -520,6 +534,10 @@ public class BillingPrintService {
   * financial statements view has no served report in this service yet and is refused ("ledger_statements_not_available").
   */
  public Map<String,Object> printLedgerReport(Cmd c,String view,String loc){return printLedgerReport(c,view,loc,null,null,null,null);}
+ /**
+  * Prints a ledger view: trial balance, general ledger, balance sheet, income statement or journal. More than 1000 journal lines are cut and
+  * the copy says so.
+  */
  public Map<String,Object> printLedgerReport(Cmd c,String view,String loc,String currency,String accountCode,java.time.Instant from,java.time.Instant until){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   String v=view==null?"trial":view;
@@ -620,6 +638,7 @@ public class BillingPrintService {
    return store(c,a,"DOC-M19-16","ACCOUNT_PREVIEW",setId,locale,t,s,null,null,dg,cur);
   });
  }
+ /** The figures of a credit or exemption document, with the account as it is now. */
  private Map<String,Object> coverageSnapshot(OperationWorkflow.Actor a,UUID coverageId,String expectKind){
   List<Map<String,Object>> cr=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_coverages WHERE cell_id=? AND facility_id=? AND coverage_id=? FOR UPDATE",a.cell(),a.facility(),coverageId);
   if(cr.isEmpty())throw BillingException.notFound("not_found");
@@ -664,6 +683,7 @@ public class BillingPrintService {
   });
  }
  private static int dgOf(Map<String,Object> s){return ((Number)s.get("minorDigits")).intValue();}
+ /** The figures of a shift for the documents that do not need it closed. */
  private Map<String,Object> shiftSnapshot(OperationWorkflow.Actor a,UUID shiftId){
   List<Map<String,Object>> sr=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND shift_id=? FOR UPDATE",a.cell(),a.facility(),shiftId);
   if(sr.isEmpty())throw BillingException.notFound("not_found");
@@ -817,6 +837,7 @@ public class BillingPrintService {
    return store(c,a,"DOC-M19-24","RECONCILIATION",reconciliationId,locale,t,s,null,null,dg,cur);
   });
  }
+ /** What one payer carries, allocated and settled. Totals are given only when every share is in one currency. */
  private Map<String,Object> payerBatchSnapshot(OperationWorkflow.Actor a,String payerRef,String docCode){
   List<Map<String,Object>> allocs=core.jdbc.queryForList("SELECT al.allocation_id,al.invoice_id,al.claim_ref,al.amount_minor,al.currency,al.status,al.settlement_ref,i.invoice_number,ac.patient_ref::text AS patient_ref "+
    "FROM medicuria_operations.m19_payer_allocations al JOIN medicuria_operations.m19_invoices i ON i.cell_id=al.cell_id AND i.facility_id=al.facility_id AND i.invoice_id=al.invoice_id "+
@@ -853,6 +874,7 @@ public class BillingPrintService {
    return store(c,a,"DOC-M20-07","PAYER_BATCH",batchId,locale,t,s,null,null,dg,s.get("currency")==null?"":String.valueOf(s.get("currency")));
   });
  }
+ /** One payer share with the lines of its invoice, for the claim documents. */
  private Map<String,Object> allocationSnapshot(OperationWorkflow.Actor a,UUID allocationId){
   List<Map<String,Object>> ar=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND allocation_id=? FOR UPDATE",a.cell(),a.facility(),allocationId);
   if(ar.isEmpty())throw BillingException.notFound("not_found");
@@ -927,6 +949,7 @@ public class BillingPrintService {
  private static String str(Object o){return o==null?null:o.toString();}
 
  // ------------------------------------------------------------------ stored copies
+ /** A stored copy exactly as it was printed. Needs m19:read; opening a copy that names a patient is recorded as a read of the bill. */
  public Map<String,Object> document(OperationWorkflow.Actor a,UUID documentId){
   a.require("m19:read");
   return core.scoped(a,()->{
@@ -944,6 +967,7 @@ public class BillingPrintService {
    return out;
   });
  }
+ /** The stored copies, optionally of one record, newest first, without their content. Needs m19:read. */
  public List<Map<String,Object>> documents(OperationWorkflow.Actor a,String sourceType,UUID sourceId){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",locale,source_type AS \"sourceType\",source_id AS \"sourceId\",copy_no AS \"copyNo\",official,"+
@@ -1027,6 +1051,10 @@ public class BillingPrintService {
    return out;
   });
  }
+ /**
+  * Answers a check by document number. VALID only when the code given belongs to a stored copy of that record; without a code the answer is
+  * FOUND, with a wrong one MISMATCH.
+  */
  private Map<String,Object> numbered(OperationWorkflow.Actor a,Numbered k,Map<String,Object> record,long number,String sig){
   UUID source=(UUID)record.get("id");
   // Every copy printed for this record; the drawn document for this number first, then the newest copy.
@@ -1102,6 +1130,7 @@ public class BillingPrintService {
   return Boolean.TRUE.equals(core.jdbc.queryForObject("PAYMENT".equals(type)?"SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND payment_id=?)":
    "SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?)",Boolean.class,a.cell(),a.facility(),id));
  }
+ /** Replaces the stored snapshot of a row by the few fields the check page shows; the rest never leaves the service. */
  private void readSnapshot(Map<String,Object> row){
   Object snap=row.remove("snapshot");
   if(snap==null)return;
@@ -1144,6 +1173,10 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    return new PrintRender.Letterhead(b.name()!=null?b.name():tName,alt,b.address()!=null?b.address():tAddr,b.phone(),b.email(),b.taxNumber()!=null?b.taxNumber():tTax,b.authorisationNumber(),txt(t.get("series_label")),b.emblem());
   }
  private static String txt(Object o){if(o==null)return null;String s=String.valueOf(o).strip();return s.isEmpty()?null:s;}
+ /**
+  * Renders the copy, gives it the next copy number of this record and stores HTML, digest and snapshot (m19_print_documents), with its audit row.
+  * The figures are frozen here: nothing reads the live tables for this copy again.
+  */
  private Map<String,Object> store(Cmd c,OperationWorkflow.Actor a,String docCode,String sourceType,UUID sourceId,String locale,Map<String,Object> t,Map<String,Object> snapshot,
    Timestamp from,Timestamp until,int digits,String currency){
   Long prior=core.jdbc.queryForObject("SELECT GREATEST(count(*)+(SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE ?='P11' AND cell_id=? AND facility_id=? AND entity_type='RECEIPT' AND entity_id=? AND action='PRINTED'),COALESCE(max(copy_no),0)) "+

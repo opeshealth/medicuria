@@ -10,6 +10,10 @@ import org.junit.jupiter.api.*;
 import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.security.TrustedAccessContext;
 
+/**
+ * Follow-up of an expected laboratory result: who may read, accept, redirect and chase a missing report, also after a
+ * transfer. Needs a PostgreSQL 18 admin login and MEDICURIA_CC_PG_TEST (see LabFixture); skipped without it.
+ */
 final class LabExpectedResultPgIntegrationTest {
  private final LabFixture fx = new LabFixture();
  private final Instant ordered = Instant.now().minusSeconds(3600), now = Instant.now();

@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public final class ProcurementBatchCosts {
  private ProcurementBatchCosts(){}
  public record Delivery(String supplierRef,String receiptRef,String receivedAt,String description,String unit,Long unitCostMinor,String currency,Long accepted){}
+ /** At most 50 deliveries of the batch; an empty {@code product} means any product. */
  public static List<Delivery> deliveries(JdbcTemplate jdbc,UUID cell,UUID facility,String lot,String product){
   String p=product==null?"":product;
   return jdbc.query(

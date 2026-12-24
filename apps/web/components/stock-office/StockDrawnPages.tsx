@@ -19,6 +19,7 @@ import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {ArrowRight,Ban,CircleCheck,ClipboardCheck,Eye,FileText,MessageSquareWarning,OctagonAlert,Plus,Printer,SlidersHorizontal,Thermometer,X,type LucideIcon} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
+import {commandOnce} from "../../lib/operations/command-once";
 import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,createRequest,newCommandId} from "../../lib/stock-requests/api";
@@ -76,7 +77,8 @@ async function readRows(path: string, words = ""): Promise<Read> {
   return {state: "failed", kind: f.kind, code: f.code};
  }
 }
-async function post(path: string, body: unknown) { return call<Row>(path, {method: "POST", body}); }
+/** A repeated press after a lost answer sends the first command again (command-once.ts), so nothing is recorded twice. */
+async function post(path: string, body: Row) { return commandOnce<Row>(path, body); }
 
 const OFFICE = "M22/stores/office/";
 const BUY = "M21/procurement/office/";
@@ -350,6 +352,7 @@ const DETAIL_LABELS: Record<string, [string, string]> = {
  temperatureCelsius: ["Temperature (°C)", "Température (°C)"], method: ["Method", "Méthode"], certificateRef: ["Certificate", "Certificat"],
 };
 const DATE_KEYS = new Set(["dueDate", "expiryDate", "receivedAt", "createdAt", "occurredAt", "recordedAt", "validFrom", "validUntil"]);
+/** All known facts of a row in the side panel. */
 function DetailPanel({row, lang, w, onClose, children, kind}: {row: Row; lang: Lang; w: Words; onClose: () => void; children?: ReactNode; kind?: string}) {
  const kv = Object.entries(row).filter(([k, v]) => DETAIL_LABELS[k] && v !== null && v !== "" && typeof v !== "object");
  // Panel title: the kind of record and its number, as drawn.
@@ -363,6 +366,7 @@ function DetailPanel({row, lang, w, onClose, children, kind}: {row: Row; lang: L
 }
 
 type FormField = {key: string; label: [string, string]; kind?: "text" | "number" | "date" | "select" | "items" | "suppliers" | "orders" | "check"; options?: [string, string][]; wide?: boolean};
+/** The entry form of each page: its fields, and the command made from them. A form with a missing or wrong value makes no command. */
 const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Record<string, string>) => {path: string; body: Row} | null; note?: [string, string]}>> = {
  "cold-chain": {fields: [
    {key: "unitCode", label: ["Unit", "Unité"]}, {key: "temperatureCelsius", label: ["Temperature (°C)", "Température (°C)"], kind: "number"},
@@ -483,6 +487,7 @@ function toMinorUnits(vals: Record<string, string>): Record<string, string> {
  }
  return out;
 }
+/** Shows the entry form of a page and reads the choices it needs (items, suppliers or orders). */
 function RegisterForm({page, lang, w, onDone, onClose}: {page: StockSpecPage; lang: Lang; w: Words; onDone: () => void; onClose?: () => void}) {
  const form = FORMS[page]; const [vals, setVals] = useState<Record<string, string>>({});
  const [items, setItems] = useState<Row[]>([]); const [busy, setBusy] = useState(false);
@@ -531,6 +536,7 @@ const FORM_BUTTON: Partial<Record<StockSpecPage, [string, string]>> = {kits: ["N
 /** Icon of the drawn head button of a page; a plus where the drawing adds something. */
 const HEAD_ICON: Partial<Record<StockSpecPage, LucideIcon>> = {"cold-chain": Thermometer, "store-inspections": ClipboardCheck, "quality-complaints": MessageSquareWarning, "recall-and-quarantine": OctagonAlert};
 
+/** One drawn page of the stock office: list, filters, entry form and row actions, set up in CFG. */
 export function StockDrawnPage({page}: {page: StockSpecPage}) {
  const [raw] = useShellLanguage(); const lang: Lang = raw === "fr" ? "fr" : "en"; const w = W[lang];
  const spec = STOCK_SPEC[page][lang]; const cfg = CFG[page];
@@ -705,6 +711,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  </StockShell>;
 }
 
+/** Accept or refuse a record that waits for a decision. */
 function DecisionButtons({label, path, lang, onDone}: {label: string; path: string; lang: Lang; onDone: () => void}) {
  const [busy, setBusy] = useState(false); const [problem, setProblem] = useState<string | null>(null);
  const go = async (accept: boolean) => { setBusy(true); setProblem(null); try { await post(path, {accept, commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); } };
@@ -712,6 +719,7 @@ function DecisionButtons({label, path, lang, onDone}: {label: string; path: stri
   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy} onClick={() => void go(true)}>{label}</button>
   <button type="button" className={cx("button-secondary", css.rowBtn)} disabled={busy} onClick={() => void go(false)}>{lang === "fr" ? "Refuser" : "Refuse"}</button></div></div>;
 }
+/** The next steps of a loan or consignment, according to its state. */
 function LoanActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => void}) {
  const id = str(row.loanId); const status = str(row.status);
  const btn = (label: string, suffix: string) => <button key={suffix} type="button" className={cx("button-secondary", css.rowBtn)} onClick={async () => { try { await post(OFFICE + "loans/" + id + "/" + suffix, {commandId: uuidV4()}); onDone(); } catch { /* server refusal shown on reload */ } }}>{label}</button>;
@@ -719,6 +727,7 @@ function LoanActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => v
   {status === "OPEN" && btn(lang === "fr" ? "Marquer rendu" : "Mark returned", "return")}
   {status === "PENDING_APPROVAL" && btn(lang === "fr" ? "Annuler" : "Cancel", "cancel")}</div>;
 }
+/** Approves a disposal, then records its certificate. */
 function DisposalActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => void}) {
  const id = str(row.disposalId); const [cert, setCert] = useState(""); const [problem, setProblem] = useState<string | null>(null);
  if (str(row.status) === "REQUESTED") return <DecisionButtons label={lang === "fr" ? "Approuver la destruction" : "Approve disposal"} path={OFFICE + "disposals/" + id + "/decision"} lang={lang} onDone={onDone}/>;
@@ -727,12 +736,14 @@ function DisposalActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () 
   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!cert.trim()} onClick={async () => { try { await post(OFFICE + "disposals/" + id + "/complete", {certificateRef: cert.trim(), commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } }}>{lang === "fr" ? "Terminer et sortir du stock" : "Complete and remove from stock"}</button></div>;
  return null;
 }
+/** Records how much a ward's cupboard holds now. */
 function CupboardAction({parId, lang, onDone}: {parId: string; lang: Lang; onDone: () => void}) {
  const [qty, setQty] = useState(""); const [problem, setProblem] = useState<string | null>(null);
  return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <label className={css.filter}>{lang === "fr" ? "En armoire maintenant" : "In cupboard now"}<input className={css.select} type="number" min={0} value={qty} onChange={e => setQty(e.target.value)}/></label>
   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!/^\d+$/.test(qty.trim())} onClick={async () => { try { await post(OFFICE + "par-levels/" + parId + "/cupboard", {quantity: Number(qty), commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } }}>{lang === "fr" ? "Enregistrer" : "Record"}</button></div>;
 }
+/** Puts a supplier category in use or out of use. */
 function CategoryAction({id, state, lang, onDone}: {id: string; state: string; lang: Lang; onDone: () => void}) {
  const [problem, setProblem] = useState("");
  return <>{problem && <p className={css.crit} role="alert">{officeRefusal(lang, problem)}</p>}<button type="button" className={cx("button-secondary", css.rowBtn)} onClick={async () => { try { await post(BUY + "supplier-categories/" + id + "/state", {state: state === "ACTIVE" ? "RETIRED" : "ACTIVE", commandId: uuidV4()}); setProblem(""); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } }}>
@@ -761,6 +772,7 @@ function ColdChainChart({rows, lang}: {rows: Row[]; lang: Lang}) {
   })}
  </section>;
 }
+/** Checks a return from a ward: condition, and back to stock or not. */
 function ReturnActions({movementId, lang, onDone}: {movementId: string; lang: Lang; onDone: () => void}) {
  const [unit, setUnit] = useState(""), [cond, setCond] = useState("SERVICEABLE"), [outcome, setOutcome] = useState("RESTOCK"), [ref, setRef] = useState(""), [narr, setNarr] = useState("");
  const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState(false);
@@ -778,6 +790,7 @@ function ReturnActions({movementId, lang, onDone}: {movementId: string; lang: La
    <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!ref.trim() || narr.trim().length < 5} onClick={() => void run(() => post("M22/stores/returns/" + movementId + "/disposition", {outcome, referenceCode: ref.trim(), narrative: narr.trim(), commandId: uuidV4()}))}>{L.decide}</button>
   </div></div>;
 }
+/** Orders that are still to be delivered. */
 function ReceivingSecondList({lang, w}: {lang: Lang; w: Words}) {
  const [orders, setOrders] = useState<Read>({state: "loading"});
  useEffect(() => { void readRows(BUY + "orders?limit=100").then(setOrders); }, []);
@@ -791,6 +804,7 @@ function ReceivingSecondList({lang, w}: {lang: Lang; w: Words}) {
    : <Table caption={lang === "fr" ? "Commandes" : "Orders"} cols={[lang === "fr" ? "Commande" : "Order", lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Échéance" : "Due", ""]} rows={waiting.map((r, i) => ({key: rk(r, i), cells: [<b key="p">{str(r.purchaseRef)}</b>, str(r.supplierTitle) || str(r.supplierRef), (r.dueDate ?? r.dueOn) ? dayOf(r.dueDate ?? r.dueOn, lang) : "—", <Link key="a" className={cx("button-secondary", css.rowBtn)} href={"/workforce/procurement/purchase-orders/" + str(r.itemId)}>{w.open}</Link>]}))}/>}
  </section>;
 }
+/** Monthly closing: checklist, close, sign and export. */
 function PeriodPanel({lang, w, onDone}: {lang: Lang; w: Words; onDone: () => void}) {
  const [periods, setPeriods] = useState<Read>({state: "loading"});
  const [selMonth, setSelMonth] = useState(""); const [check, setCheck] = useState<Row | null>(null);
@@ -837,6 +851,7 @@ function PeriodPanel({lang, w, onDone}: {lang: Lang; w: Words; onDone: () => voi
    : <Empty>{selMonth ? w.nothing : (lang === "fr" ? "Choisissez un mois." : "Choose a month.")}</Empty>}
  </section></>;
 }
+/** The printable stock reports. */
 function ReportsDocuments({lang, w}: {lang: Lang; w: Words}) {
  const [hasValue, setHasValue] = useState(false);
  useEffect(() => { let live = true; void (async () => {
@@ -910,6 +925,7 @@ function ListSheet({page, title, lang, w, onClose}: {page: StockSpecPage; title:
  </DrawnDialog>;
 }
 type SettingRow = {key: string; labelEn?: string; labelFr?: string; type?: string; value?: unknown; version?: number; default?: unknown};
+/** Settings of stores and purchasing. A change needs a reason and the version that was read. */
 function SettingsPanel({lang, w}: {lang: Lang; w: Words}) {
  const [m22, setM22] = useState<SettingRow[] | null>(null); const [m21, setM21] = useState<SettingRow[] | null>(null);
  const [bins, setBins] = useState<Row[]>([]); const [reorder, setReorder] = useState<Row[]>([]); const [items, setItems] = useState<Row[]>([]);
@@ -977,6 +993,7 @@ function TopUpRequestAction({row, lang}: {row: Row; lang: Lang}) {
   {done ? <p role="status"><CircleCheck aria-hidden="true"/> {(lang === "fr" ? "Demande créée : " : "Request created: ") + done}</p>
    : <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy} onClick={() => void go()}>{lang === "fr" ? "Demander le complément" : "Request top-up"}</button>}</div>;
 }
+/** The receiving store confirms a transfer; until then the goods are in transit. */
 function ReceiveTransferAction({transferId, lang, onDone}: {transferId: string; lang: Lang; onDone: () => void}) {
  const [busy, setBusy] = useState(false); const [problem, setProblem] = useState<string | null>(null);
  return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
@@ -986,6 +1003,7 @@ function ReceiveTransferAction({transferId, lang, onDone}: {transferId: string; 
    catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); }
   }}>{lang === "fr" ? "Confirmer la réception" : "Confirm receipt"}</button></div>;
 }
+/** Records the supplier's credit note for returned goods. */
 function CreditAction({returnId, lang, onDone}: {returnId: string; lang: Lang; onDone: () => void}) {
  const [ref, setRef] = useState(""); const [state, setState] = useState("RECEIVED"); const [problem, setProblem] = useState<string | null>(null); const [busy, setBusy] = useState(false);
  const L = lang === "fr" ? {ref: "Référence de l’avoir", go: "Enregistrer l’avoir"} : {ref: "Credit note reference", go: "Record credit note"};

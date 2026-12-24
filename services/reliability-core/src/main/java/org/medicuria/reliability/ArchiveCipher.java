@@ -79,6 +79,7 @@ final class ArchiveCipher {
    pending=in.read();
    if(pending<0)throw new Violation("backup_tampered");
   }
+  /** Decrypts the next block. The position and the "last block" mark are part of the check, so a cut, reordered or changed archive is refused. */
   private boolean next()throws IOException{
    if(done)return false;
    block[0]=(byte)pending;

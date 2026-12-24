@@ -30,6 +30,7 @@ public class SchedulingApi {
  public ResponseEntity<Map<String,UUID>> selectPatient(@AuthenticationPrincipal Jwt jwt,@RequestBody PatientSelection request){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.selectPatient(a(jwt),request));
  }
+ /** Takes the signed proof that a patient was identified; each proof is accepted once. */
  @PostMapping("/patient-proofs")
  public ResponseEntity<Object> redeemProof(@AuthenticationPrincipal Jwt jwt,
    @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody ProofToken request){

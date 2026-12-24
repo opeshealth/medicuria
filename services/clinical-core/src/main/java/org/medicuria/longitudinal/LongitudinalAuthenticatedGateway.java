@@ -184,6 +184,10 @@ public final class LongitudinalAuthenticatedGateway {
        !Set.of("observation.timeline","observation.correction_lineage").contains(op))return "observation.write";
     throw new IllegalArgumentException("unsupported clinical action");
   }
+  /**
+   * Runs one command on a visit. The right and its evidence are checked first, and the time is always the server's. For a signature the signing right is
+   * checked again inside the transaction, in case it was withdrawn in between.
+   */
   public Result command(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,Command command,
                         String operation,Map<String,String> inputs,Instant serverNow){
     Objects.requireNonNull(command);Objects.requireNonNull(inputs);
@@ -235,6 +239,7 @@ public final class LongitudinalAuthenticatedGateway {
       s.notes.size(),s.observations.size(),s.events.isEmpty()?"0".repeat(64):s.events.get(s.events.size()-1).hash(),
       s.admissionApproved,s.bedReservation!=null,s.transferRequested,s.transferAccepted,s.transferDestination,recordedTransferWard(s.location));
   }
+  /** The steps of a visit. Needs encounter.audit.read; at most 100 lines a page. */
   public AuditPage history(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
                            long afterRevision,int limit,Instant now){
     if(afterRevision<0||limit<1||limit>100)throw new IllegalArgumentException("invalid history page");
@@ -245,6 +250,7 @@ public final class LongitudinalAuthenticatedGateway {
     return new AuditPage(shown.stream().map(e->new AuditRow(e.revision(),e.action(),e.at(),e.hash(),e.actor())).toList(),
       more?shown.get(shown.size()-1).revision():null);
   }
+  /** One note. A confidential note needs note.read.confidential as well. */
   public NoteView note(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,UUID noteId,Instant now){
     Objects.requireNonNull(noteId);State s=read(caller,proof,scope,"note.read",now);
     Note n=ClinicalCaseCore.note(s,noteId);

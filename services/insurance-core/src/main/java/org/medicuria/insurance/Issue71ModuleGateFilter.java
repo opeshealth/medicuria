@@ -43,6 +43,7 @@ public final class Issue71ModuleGateFilter implements Filter, Ordered {
   for(var e:GATED.entrySet())if(path.equals(e.getKey())||path.startsWith(e.getKey()+"/"))return e.getValue();
   return "";
  }
+ /** Lets a request through only when its module is switched on and has its authorisation reference; otherwise answers 503 before any handler runs. */
  @Override public int getOrder(){return Ordered.HIGHEST_PRECEDENCE;}
  @Override public void doFilter(ServletRequest request,ServletResponse response,FilterChain chain)throws IOException,ServletException{
   String module=moduleFor(((HttpServletRequest)request).getRequestURI());

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import org.medicuria.operations.domain.WorkflowViolation;
 
+/** Search and paging of lists: words are never treated as wildcards, and limits are bounded. Needs no database. */
 class ListPageTest {
  @Test void a_page_without_words_only_adds_its_limits() {
   var p = ListPage.of(200, 400, " ");

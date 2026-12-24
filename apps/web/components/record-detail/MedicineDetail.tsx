@@ -47,6 +47,7 @@ const STATUS_TONE:Record<string,Tone|undefined>={APPROVED:"good",SUBMITTED:"info
 const words=(v:unknown)=>{const t=s(v).replace(/[_.-]+/g," ").trim().toLowerCase();return t?t.charAt(0).toUpperCase()+t.slice(1):"";};
 const today=()=>new Date().toISOString().slice(0,10);
 
+/** One medicine of the formulary: its versions, code and pharmacy stock. */
 export function MedicineDetail({entryId}:{entryId:string}){
  const {lang,t:d}=useDetailText();
  const x=TEXT[lang];

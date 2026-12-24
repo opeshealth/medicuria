@@ -17,6 +17,7 @@ const LOADED=100,PAGE=10;
 /** The print and export counts of a row: read, being read, or not available. Never a zero that was not counted. */
 type Counts=ReportOutputs|"loading"|"failed";
 
+/** Earlier reports by kind and period. */
 function Body(){
  const {t,lang}=useStat();
  const [type,setType]=useState("");

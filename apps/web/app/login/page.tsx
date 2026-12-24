@@ -1,3 +1,7 @@
+/**
+ * /login: the sign-in page of the hospital, for every member of staff. It chooses which ways to sign in are offered; the sign-in service decides who
+ * gets in.
+ */
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bilingualTitle} from "../../lib/app-shell/page-title";
 import Link from "next/link";

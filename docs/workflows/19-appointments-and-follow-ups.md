@@ -15,7 +15,7 @@ flowchart TD
 
 ## Steps
 
-1. **Doctor and room availability**, `/workforce/scheduling/doctor-and-room-availability`: publish the free times.
+1. **Doctor and room availability**, `/workforce/scheduling/doctor-and-room-availability` (in "All my pages"): publish the free times.
 2. **Appointments**, `/workforce?desk=appointments`: reception books, moves or cancels.
 3. The doctor sees them on **Appointments**, `/workforce/appointments/appointment-calendar`.
 4. A follow-up asked by the doctor is on **Follow-ups**, `/workforce/appointments/waitlist-and-rescheduling`. **Waiting list and moves**, `/workforce/scheduling/waiting-list-and-moves`, holds patients who wait for a time.

@@ -56,6 +56,10 @@ type Step={operation:string;inputs:Record<string,string>};
 export type ObservationSelection={patient:string;encounter:string};
 export type ObservationPaneProps={initialContext?:ObservationSelection|null;embedded?:boolean;externalBusy?:boolean;onBusyChange?:(busy:boolean)=>void;onCommandComplete?:()=>void;onAccessDenied?:()=>void;onClearContext?:()=>void;onContextGuard?:(guard:(()=>boolean|Promise<boolean>)|null)=>void};
 
+/**
+ * One chosen visit with its readings and commands. An answer that arrives after another patient was chosen is thrown away, and an answer about
+ * another patient or visit is refused.
+ */
 function useEncounter(props:ObservationPaneProps={},lang="en"){
  const [patient,setPatientValue]=useState(""),[encounter,setEncounterValue]=useState(""),[revision,setRevision]=useState<number|null>(null);
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState(""),[loadedFor,setLoadedFor]=useState(""),[generation,setGeneration]=useState(0);
@@ -121,6 +125,7 @@ function useEncounter(props:ObservationPaneProps={},lang="en"){
  return {patient,setPatient,encounter,setEncounter,revision,setRevision,phase,setPhase,message,setMessage,ids,load,run,inspect,loaded,generation,cancelInspect,changeContext,guard,props,pending};
 }
 
+/** Asks before unsaved input is lost by a link, a reload or another patient. While a save is running the change is refused. */
 function useDraftGuard(e:ReturnType<typeof useEncounter>,dirty:boolean,lang:"en"|"fr"){
  const latest=useRef({dirty,busy:false,lang});latest.current={dirty,busy:e.phase==="saving"||e.phase==="loading"||!!e.props.externalBusy,lang};
  const confirmChange=useCallback(():Promise<boolean>=>{
@@ -134,6 +139,7 @@ function useDraftGuard(e:ReturnType<typeof useEncounter>,dirty:boolean,lang:"en"
  useEffect(()=>{e.props.onContextGuard?.(confirmChange);return()=>e.props.onContextGuard?.(null);},[e.props.onContextGuard,confirmChange]);
  useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(latest.current.dirty||latest.current.busy){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=linkAddress(anchor);if(next.origin===location.origin&&next.pathname===fullAddress().pathname&&next.search===fullAddress().search&&next.hash)return;if(e.pending.current||latest.current.busy){event.preventDefault();event.stopImmediatePropagation();return;}if(latest.current.dirty){event.preventDefault();event.stopImmediatePropagation();const href=anchor.href;void confirmChange().then(ok=>{if(ok)window.location.assign(href);});}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[confirmChange,e.pending]);
 }
+/** The patient and visit choice, shown only when no page above has already chosen them. */
 function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lang:"en"|"fr"}){
  const {embedded}=e.props,{ids,phase,loaded,load}=e;
  // Standing alone, the visit loads as soon as a patient and a visit are chosen. Embedded, the reader above supplies both.
@@ -185,6 +191,7 @@ function Lineage({rows,x,lang="en"}:{rows:Row[];x:typeof t.en;lang?:string}){
   <tbody>{rows.map(r=><tr key={r.id}><td>{measureName(r.code,lang)}</td><td>{r.value}</td><td>{r.unit}</td><td><time dateTime={r.measuredAt}>{showTime(r.measuredAt)}</time></td><td>{stateLabel(r.status,lang)}</td><td>{r.replaces?x.isCorrection:"—"}</td></tr>)}</tbody></table></div>;
 }
 
+/** Verifies readings that were entered but not yet confirmed. The clinical service decides who may verify. */
 export function ObservationVerification(props:ObservationPaneProps={}){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
  const e=useEncounter(props,lang);
@@ -221,6 +228,7 @@ export function ObservationVerification(props:ObservationPaneProps={}){
  </section>;
 }
 
+/** Corrects a reading or marks it as invalid, always with a reason. The first value is kept in the history; nothing is overwritten. */
 export function ObservationCorrection(props:ObservationPaneProps={}){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
  const e=useEncounter(props,lang);

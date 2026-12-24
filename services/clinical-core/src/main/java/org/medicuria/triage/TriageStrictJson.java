@@ -10,6 +10,7 @@ import java.util.*;
 public final class TriageStrictJson {
  private TriageStrictJson() {}
  private static final Set<String> FIELDS=Set.of("commandId","expectedRevision","action","text","reference","rationale","appointment","observation","caseIds","stationOrClinician","after");
+ /** Parses one flat object, at most 16 KB. A repeated key, bad UTF-8 or trailing text is refused. */
  public static Map<String,Object> parse(byte[] input) {
   if(input==null||input.length==0||input.length>16384)throw new IllegalArgumentException("invalid triage JSON size");
   try {
@@ -54,6 +55,7 @@ public final class TriageStrictJson {
    }
    return List.copyOf(result);
   }
+  /** The measurement object, the only nested value allowed. All values are text, so no number is rounded on the way. */
   Object observation(){
    need('{');Map<String,Object> o=new LinkedHashMap<>();
    Set<String> fields=Set.of("id","code","value","unit","takenAt","replaces");

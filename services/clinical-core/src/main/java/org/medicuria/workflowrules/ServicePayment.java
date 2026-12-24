@@ -82,6 +82,10 @@ public final class ServicePayment {
  }
  /** References in one question: the address stays well under the 8 KB a server accepts. */
  private static final int MOST=80;
+ /**
+  * Asks billing (M19) for the payment states of these services. Null means billing is down, and then the service goes on.
+  * An answer that cannot be read confirms no payment, so the service waits.
+  */
  public static Billing over(ServiceReader m19){
   return (a,kind,refs,patients)->{
    if(refs.isEmpty())return new Answer(Map.of(),Set.of());
@@ -99,6 +103,7 @@ public final class ServicePayment {
    }
   };
  }
+ /** One question to billing, within its limit per request. An answer of another shape is an error, never "paid". */
  private static void ask(ServiceReader m19,TrustedAccessContext a,String kind,List<UUID> refs,List<UUID> patients,Map<UUID,String> states,Set<UUID> later){
   StringBuilder q=new StringBuilder("/api/v1/operations/M19/billing/payment-states?kind=").append(kind);
   refs.forEach(r->q.append("&ref=").append(r));patients.forEach(p->q.append("&patient=").append(p));
@@ -140,6 +145,7 @@ public final class ServicePayment {
  }
  /** In a bed now, the newborn of a mother in a bed now, or an emergency (V1249, V1388). */
  public static boolean paysLater(Connection c,TrustedAccessContext a,UUID patient)throws SQLException{return paysLater(c,a,List.of(patient)).contains(patient);}
+ /** The patients of this list who are treated first and pay later: the database function decides, on the hospital's own day. */
  public static Set<UUID> paysLater(Connection c,TrustedAccessContext a,Collection<UUID> patients)throws SQLException{
   Set<UUID> out=new HashSet<>();
   if(patients.isEmpty())return out;

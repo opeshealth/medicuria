@@ -63,11 +63,16 @@ public class OperationsStatisticsService {
   }));
  }
 
+ /** The areas this service can report on. */
  public Map<String,Object> areas(Actor a){
   a.require(StatisticsAdmission.PERMISSION);
   return Map.of("areas",AREAS);
  }
 
+ /**
+  * The figures of one area for a period. Needs ops:statistics_read. Indicators are declared before the figures, so an area that is switched off
+  * still says what it would report.
+  */
  public Map<String,Object> report(Actor a,String area,String from,String to,String zone){
   a.require(StatisticsAdmission.PERMISSION);
   if(area==null||!AREAS.contains(area))throw StatisticsException.unknownArea();
@@ -168,6 +173,7 @@ public class OperationsStatisticsService {
    .notCaptured("surgery.cancellations_by_reason","Cancellations by reason (the reason is free text, not a coded value; cancellations are given by the stage the case had reached)",
     "Annulations par motif (le motif est un texte libre, non codé ; les annulations sont données selon l'étape atteinte par le dossier)",Reason.NO_SOURCE_FIELD);
  }
+ /** Theatre figures: scheduled, done, cancelled and moved cases, theatre minutes and recovery handovers. Minutes are whole minutes, rounded down. */
  private void surgery(StatResult r,Actor a,StatPeriod p,Instant cutoff){
   Object[] in={a.cell(),a.facility(),Timestamp.from(p.start()),Timestamp.from(p.end())};
   List<String> by=List.of("priority","code","category");
@@ -248,6 +254,7 @@ public class OperationsStatisticsService {
    .notCaptured("blood.discards_by_reason","Discarded units by reason (the reason code is checked when the unit is discarded but not stored; discards are given by the stage the unit had reached, and expired discards separately)",
     "Poches détruites par motif (le code du motif est vérifié à la destruction mais n'est pas conservé ; les destructions sont données selon l'étape atteinte par la poche, et les destructions de poches périmées à part)",Reason.NO_SOURCE_FIELD);
  }
+ /** Blood bank figures: units by step, discards, reservations, stock at the cut-off, transfusions and reactions. */
  private void blood(StatResult r,Actor a,StatPeriod p,Instant cutoff){
   Object[] in={a.cell(),a.facility(),Timestamp.from(p.start()),Timestamp.from(p.end())};
   Timestamp now=Timestamp.from(cutoff);
@@ -327,6 +334,7 @@ public class OperationsStatisticsService {
    .notCaptured("finance.charges_by_department","Charges by department (a charge carries its service kind, charge code and revenue account, which are given; no department is recorded)",
     "Frais par service hospitalier (un frais porte son type de prestation, son code et son compte de produits, qui sont fournis ; aucun service hospitalier n'est enregistré)",Reason.NO_SOURCE_FIELD);
  }
+ /** Billing figures, each amount in its own currency and never added across currencies. Amounts count on the day the money or bill became final. */
  private void finance(StatResult r,Actor a,StatPeriod p,Instant cutoff){
   Object[] in={a.cell(),a.facility(),Timestamp.from(p.start()),Timestamp.from(p.end())};
   List<String> cur=List.of("currency");

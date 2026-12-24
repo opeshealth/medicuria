@@ -1,4 +1,5 @@
 "use client";
+/** Search field with a pick list, used on the one-page consultation (2-doctor.html) for diagnoses, medicines and tests. Presentation only. */
 import {useEffect,useId,useRef,useState,type ReactNode} from "react";
 import {Check,ChevronDown,Plus,type LucideIcon} from "lucide-react";
 

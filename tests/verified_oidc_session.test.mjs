@@ -1,3 +1,8 @@
+/**
+ * The check of a signed session token: issuer, audience, hospital, facility, person, time and rights. An unknown key or a wrong address
+ * refuses.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync,sign as rsaSign} from "node:crypto";

@@ -47,6 +47,7 @@ def reference(path: str, text: str, offset: int = 0) -> dict:
     return {"path": path, "line": text.count("\n", 0, offset) + 1}
 
 
+# The tracked text files to scan, and those left out with the reason, so that a gap in the inventory can be seen.
 def source_files(root: Path) -> tuple[list[str], dict[str, str], list[dict]]:
     paths = sorted(path for path in git(root, "ls-files", "-z").split("\0") if path)
     texts = {}
@@ -163,6 +164,7 @@ def spi_contracts(component: str, texts: dict[str, str]) -> list[dict]:
     return contracts
 
 
+# The migrations of one component in number order. A number used twice or a name that does not fit is listed for review.
 def migrations(component: str, texts: dict[str, str]) -> dict:
     prefix = component + "/db/"
     ordered = []
@@ -241,6 +243,7 @@ def image_declarations(component: str, texts: dict[str, str]) -> list[dict]:
     return images
 
 
+# Finds the deployable services and the libraries, with their ports, dependencies and migrations, each with its source line.
 def components(paths: list[str], texts: dict[str, str], chart: dict[str, dict]) -> tuple[list[dict], list[dict]]:
     roots = {"/".join(Path(path).parts[:2]) for path in paths if len(Path(path).parts) >= 3 and Path(path).parts[0] in {"services", "apps", "packages"}}
     roots.update(str(Path(path).parent).replace("\\", "/") for path in paths if path.startswith("tools/") and Path(path).name == "go.mod")
@@ -335,6 +338,7 @@ def components(paths: list[str], texts: dict[str, str], chart: dict[str, dict]) 
     return deployables, libraries
 
 
+# Builds the whole inventory. It says what is in the source and never that it was tested.
 def scan_repository(root: Path | str) -> dict:
     root = Path(root).resolve()
     if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root:

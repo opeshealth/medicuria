@@ -92,6 +92,7 @@ def string_literals(java: str) -> str:
     return "\n".join(blocks + plain)
 
 
+# Reads which module owns which package and table, then finds every use of another module that does not go through its api package.
 def collect(root: Path) -> tuple[set[str], list[str]]:
     violations: set[str] = set()
     notes: list[str] = []
@@ -178,6 +179,7 @@ def collect(root: Path) -> tuple[set[str], list[str]]:
     return violations, notes
 
 
+# Fails on a new breach, and on a repaired one still in the baseline: the baseline only shrinks.
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=str(Path(__file__).resolve().parents[1]))

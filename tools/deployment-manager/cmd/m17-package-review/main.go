@@ -1,3 +1,7 @@
+// Checks one signed specialty package before a hospital considers it, and can store a review receipt in a private folder.
+// It verifies the signature against a key that was supplied separately. A receipt is only evidence of the check: it installs and approves
+// nothing.
+
 package main
 
 import (
@@ -51,6 +55,7 @@ func within(parent, child string) bool {
 	rel, err := filepath.Rel(parent, child)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)) && !filepath.IsAbs(rel)
 }
+// readBounded reads a regular file within a size limit and refuses one that is exchanged or grows while it is read.
 func readBounded(path string, limit int) ([]byte, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -74,6 +79,7 @@ func readBounded(path string, limit int) ([]byte, error) {
 	}
 	return data, nil
 }
+// readInput reads the three files of a release. One more file in the folder refuses it, because nothing signs that file.
 func readInput(dir string) ([]byte, []byte, []byte, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -177,6 +183,7 @@ type outcome struct {
 	Staging string        `json:"staging"`
 }
 
+// run checks the package and, when asked, stores the receipt. Input, key and receipt folder must lie apart from each other.
 func run(args []string, out io.Writer) error {
 	f := flag.NewFlagSet("m17-package-review", flag.ContinueOnError)
 	f.SetOutput(io.Discard)

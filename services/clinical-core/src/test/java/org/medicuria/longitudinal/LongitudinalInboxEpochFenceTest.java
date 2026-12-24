@@ -1,5 +1,6 @@
 package org.medicuria.longitudinal;
 import java.time.*;import java.util.*;
+/** A stale or foreign claim on an event is refused. Plain program with a main method; needs no database. */
 public class LongitudinalInboxEpochFenceTest {
  public static void main(String[] args){UUID c=UUID.randomUUID(),e=UUID.randomUUID(),t=UUID.randomUUID();Instant n=Instant.now();
  var x=new LongitudinalInboxEpochFence.Claim(c,e,t,42,n.plusSeconds(20));

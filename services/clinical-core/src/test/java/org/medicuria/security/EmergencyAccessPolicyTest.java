@@ -1,5 +1,9 @@
 package org.medicuria.security;
 import java.time.Instant;import java.util.*;
+/**
+ * Which emergency access requests can be put to review: own scope, a life-threatening reason, and still valid. Plain
+ * program with a main method; needs no database.
+ */
 public class EmergencyAccessPolicyTest {
  static int n;static void yes(boolean b){if(!b)throw new AssertionError();n++;}
  public static void main(String[] args){

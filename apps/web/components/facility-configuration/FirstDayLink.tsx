@@ -1,4 +1,5 @@
 "use client";
+/** Link to the first-day clinical set-up page (FirstDaySetup.tsx), placed on the settings pages of the jobs that prepare it. */
 import {ClipboardCheck} from "lucide-react";
 import Link from "next/link";
 /**

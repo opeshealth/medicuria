@@ -1,3 +1,7 @@
+/**
+ * Staff addresses are plain words: all different, old coded bookmarks redirect once, and other parts of the address are kept.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";

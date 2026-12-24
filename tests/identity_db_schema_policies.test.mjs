@@ -1,3 +1,8 @@
+/**
+ * Before the identity service starts, its tables and row-security policies must be exactly the expected ones; one more, one less or a
+ * wider one refuses. Uses a simulated database client.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {IDENTITY_SCHEMA_POLICY_SQL,verifyIdentitySchemaPolicies,IdentitySchemaPolicyError}

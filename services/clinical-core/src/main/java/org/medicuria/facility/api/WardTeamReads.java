@@ -15,6 +15,7 @@ public final class WardTeamReads {
  public record Member(UUID staff,boolean nurse){}
  /** Most nurses told about one result: a longer list is a wrong shift plan, not a team. */
  private static final int MOST=12;
+ /** Who answers for the patient's ward now, the doctor first. A person who is both doctor and nurse there is listed once. */
  public static List<Member> onDutyFor(Connection c,UUID tenant,UUID facility,UUID patient,Instant now)throws SQLException{
   Map<UUID,Member> out=new LinkedHashMap<>();
   try(PreparedStatement p=c.prepareStatement("SELECT DISTINCT i.responsible_clinician FROM bed_assignments a JOIN encounter_worklist_index i"

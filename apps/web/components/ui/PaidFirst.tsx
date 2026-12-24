@@ -11,6 +11,10 @@ import css from "./paid-first.module.css";
 export type PaidFirstRow={state:string|null;paymentState?:unknown;paysLater?:unknown;paymentHolds?:unknown};
 type Pair=readonly [string,string];
 export type PaidFirstWords={title:Pair;plan:Pair;start:Pair;waiting:Pair;started:Pair};
+/**
+ * The "paid first" step before a service: paid, or a reason to start unpaid. Nothing is shown when the hospital has switched the rule off and the row
+ * has no such state.
+ */
 export function PaidFirst({lang,words,on,row,busy,onPlan,onStart,onCancel,children}:{lang:"en"|"fr";words:PaidFirstWords;on:boolean;row:PaidFirstRow|null;busy:boolean;
  onPlan:()=>void;onStart:(unpaidReason:string|null)=>void;onCancel:(reason:string)=>void;children?:ReactNode}){
  const i=lang==="fr"?1:0;

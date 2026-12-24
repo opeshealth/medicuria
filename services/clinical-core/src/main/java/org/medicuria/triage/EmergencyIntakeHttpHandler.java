@@ -45,6 +45,7 @@ public final class EmergencyIntakeHttpHandler implements HttpHandler {
  private static String text(Map<String,Object> b,String k){
   Object v=b.get(k);if(v==null)return null;if(!(v instanceof String s))throw new IllegalArgumentException(k);return s;
  }
+ /** One request: route, headers, bearer, body, then the intake service. A retry of the command answers the first patient and case. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

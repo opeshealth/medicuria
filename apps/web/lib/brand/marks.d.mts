@@ -1,3 +1,5 @@
+// The Medicuria mark, logo and hospital seal as SVG text.
+// Types only: the code and the reasons are in marks.mjs; a change there is made here too.
 export declare const BRAND:Readonly<{navy:string;blue:string;teal:string;mist:string;white:string}>;
 export declare const SERIF:string;
 export declare const SEAL_FONT:string;

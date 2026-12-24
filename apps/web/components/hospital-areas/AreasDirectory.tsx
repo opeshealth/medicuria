@@ -1,4 +1,6 @@
 "use client";
+/** /workforce/hospital-areas: the areas of the hospital with links to each (AreaPage.tsx). The list comes from the hospital settings; an area grants no
+ * right to its patients. */
 import Link from "next/link";
 import {MapPin,UserCheck} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

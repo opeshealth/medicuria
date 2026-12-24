@@ -31,12 +31,14 @@ public class TransferService {
   if(((Number)t.get("version")).longValue()!=expected)throw new Violation("stale_version");
   return t;
  }
+ /** Changes the status of a move and writes its audit row. */
  void move(Actor a,UUID cmd,UUID id,Map<String,Object> t,String to,String action,String extraSql,Object... extra){
   Object[] args=new Object[extra.length+2];System.arraycopy(extra,0,args,0,extra.length);args[extra.length]=to;args[extra.length+1]=id;
   db.jdbc.update("UPDATE medicuria_offline.ownership_transfers SET "+extraSql+(extraSql.isEmpty()?"":",")+"status=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",args);
   db.audit(a,cmd,"TRANSFER",id,action,(String)t.get("status"),to,((Number)t.get("version")).longValue()+1,m());
  }
 
+ /** Proposes that another place becomes the owner of a record, with a reason. One open move for each record. */
  public Reply propose(Actor a,UUID cmd,Propose p){
   a.require(Perm.TRANSFER_PROPOSE);SyncService.req(p);
   if(p.headId()==null||p.toOwner()==null||p.reason()==null||p.reason().trim().length()<5)throw new Violation("invalid_transfer");
@@ -76,6 +78,7 @@ public class TransferService {
    return new Reply(200,view(id));
   });
  }
+ /** Approves or refuses a move, once writing has stopped on the old side. Never by the person who proposed it. A refusal ends the move. */
  public Reply decide(Actor a,UUID cmd,UUID id,Decide d){
   a.require(Perm.TRANSFER_APPROVE);SyncService.req(d);
   if(!d.approve()&&(d.reason()==null||d.reason().trim().length()<5))throw new Violation("reason_required");
@@ -92,6 +95,7 @@ public class TransferService {
   db.jdbc.update("UPDATE medicuria_offline.record_heads SET frozen=false,version=version+1 WHERE id=? AND frozen",t.get("headId"));
   move(a,cmd,id,t,"ABORTED","ABORT","abort_reason=?",reason.trim());
  }
+ /** Ends a move that is not finished, with a reason. */
  public Reply abort(Actor a,UUID cmd,UUID id,Abort r){
   a.require(Perm.TRANSFER_OPERATE);SyncService.req(r);
   if(r.reason()==null||r.reason().trim().length()<5)throw new Violation("reason_required");
@@ -119,6 +123,7 @@ public class TransferService {
    return new Reply(200,view(id));
   });
  }
+ /** The moves, by status, newest first. */
  public Map<String,Object> list(Actor a,String status,int page,int size){
   a.require(Perm.SYNC_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

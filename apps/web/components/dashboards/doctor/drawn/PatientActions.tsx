@@ -16,7 +16,7 @@
 import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {Check,FileHeart,Flag,LockOpen,Search,Signature,UserPlus,UserX,X} from "lucide-react";
+import {Check,FileHeart,Flag,LockOpen,RefreshCw,Search,Signature,UserPlus,UserX,X} from "lucide-react";
 import {call as privacyCall} from "../../../../lib/privacy/client";
 import {failureText} from "../../../../lib/privacy/strings";
 import {toCode} from "../../../privacy/people";
@@ -43,7 +43,7 @@ const T={
   evidence:"Where the signed consent is filed",interpreter:"Interpreter reference (when used)",withdrawal:"Withdrawal information reference",save:"Save consent",
   consentNote:"The consent is saved as a draft; a second authorised person verifies it against its proof before it applies.",invalid:"Check the fields marked as required.",
   consentDone:"Consent recorded as a draft. It applies once verified.",window:"The end must be after the start.",
-  givenBy:"Given by",decision:"Decision",signed:"Signed",refused:"Refused",witness:"Witness",explained:"What was explained: procedure, risks, alternatives",unknownPt:"Unknown emergency patient",unknownNc:"Unknown patient: leave the name empty, choose the sex you see, then Register. The record is marked provisional (unidentified emergency patient) and goes to identity reconciliation.",unknownOn:"Registering an unknown emergency patient",unknownReason:"Registered, but the provisional reason was not recorded: ",languageUsed:"Language used",langEn:"English",langFr:"French",
+  givenBy:"Given by",decision:"Decision",signed:"Signed",refused:"Refused",witness:"Witness",explained:"What was explained: procedure, risks, alternatives",unknownPt:"Unknown emergency patient",unknownNc:"Unknown patient: leave the name empty, choose the sex you see, then Register. The record is marked provisional (unidentified emergency patient) and goes to identity reconciliation.",unknownOn:"Registering an unknown emergency patient",retry:"Try again",unknownReason:"Registered, but the provisional reason was not recorded: ",languageUsed:"Language used",langEn:"English",langFr:"French",
   noField:"Not stored yet: the consent record has no place for this yet, so it is written on the signed form filed as evidence.",
   refusalNote:"A refusal is not saved by this form yet: the consent record has no decision field. Record the refusal on the signed form and file it as evidence; a second person verifies signed consents as drafts above.",
   recorded:"Recorded for this patient",recordedNone:"No consent recorded for this patient yet.",recordedFailed:"The recorded consents could not be read.",statusWord:"State",expiresWord:"Valid until",
@@ -64,7 +64,7 @@ const T={
   evidence:"Où le consentement signé est classé",interpreter:"Référence de l’interprète (le cas échéant)",withdrawal:"Référence de l’information sur le retrait",save:"Enregistrer le consentement",
   consentNote:"Le consentement est enregistré comme brouillon ; une seconde personne habilitée le vérifie avec sa preuve avant qu’il s’applique.",invalid:"Vérifiez les champs obligatoires.",
   consentDone:"Consentement enregistré comme brouillon. Il s’applique une fois vérifié.",window:"La fin doit être après le début.",
-  givenBy:"Donné par",decision:"Décision",signed:"Signé",refused:"Refusé",witness:"Témoin",explained:"Ce qui a été expliqué : intervention, risques, alternatives",unknownPt:"Patient d’urgence inconnu",unknownNc:"Patient inconnu : laissez le nom vide, choisissez le sexe constaté, puis Enregistrer. Le dossier est marqué provisoire (patient d’urgence non identifié) et part au rapprochement d’identité.",unknownOn:"Enregistrement d’un patient d’urgence inconnu",unknownReason:"Enregistré, mais le motif provisoire n’a pas été enregistré : ",languageUsed:"Langue utilisée",langEn:"Anglais",langFr:"Français",
+  givenBy:"Donné par",decision:"Décision",signed:"Signé",refused:"Refusé",witness:"Témoin",explained:"Ce qui a été expliqué : intervention, risques, alternatives",unknownPt:"Patient d’urgence inconnu",unknownNc:"Patient inconnu : laissez le nom vide, choisissez le sexe constaté, puis Enregistrer. Le dossier est marqué provisoire (patient d’urgence non identifié) et part au rapprochement d’identité.",unknownOn:"Enregistrement d’un patient d’urgence inconnu",retry:"Réessayer",unknownReason:"Enregistré, mais le motif provisoire n’a pas été enregistré : ",languageUsed:"Langue utilisée",langEn:"Anglais",langFr:"Français",
   noField:"Pas encore enregistré : le dossier de consentement n’a pas encore de place pour ceci ; il s’écrit sur le formulaire signé classé comme preuve.",
   refusalNote:"Un refus n’est pas encore enregistré par ce formulaire : le dossier de consentement n’a pas de champ de décision. Inscrivez le refus sur le formulaire signé et classez-le comme preuve ; une seconde personne vérifie les consentements signés comme brouillons ci-dessus.",
   recorded:"Enregistrés pour ce patient",recordedNone:"Aucun consentement enregistré pour ce patient pour l’instant.",recordedFailed:"Les consentements enregistrés n’ont pas pu être lus.",statusWord:"État",expiresWord:"Valable jusqu’au",
@@ -108,6 +108,7 @@ export function ConsentDrawer({lang,patients,onClose,onDone}:{lang:Lang;patients
  const windowOk=!!f.from&&!!f.until&&Date.parse(f.until)>Date.parse(f.from);
  const ref=(v:string)=>!v.trim()||v.trim().length>=3&&v.length<=160;
  const ok=!!f.patient&&[f.purpose,f.recipient,f.operation].every(w=>CODE.test(toCode(w)))&&windowOk&&ref(f.evidence)&&ref(f.interpreter)&&ref(f.withdrawal);
+ /** Saves a consent directive at the privacy service. A refusal by the patient cannot be recorded with this form; the message says so. */
  const save=async()=>{setTried(true);if(decision==="REFUSED"){setError(t.refusalNote);return;}if(!ok){setError(t.invalid);return;}
   setBusy(true);setError("");
   const r=await privacyCall<{id:string;status:string}>("POST","directives",{body:{subjectRef:f.patient,purpose:toCode(f.purpose),recipient:toCode(f.recipient),operation:toCode(f.operation),
@@ -150,11 +151,15 @@ export function ConsentDrawer({lang,patients,onClose,onDone}:{lang:Lang;patients
 
 /* ---------- Register patient ---------- */
 type Dup=null|"checking"|"failed"|"noName"|{patientId:string;name:string|null;dob:string|null}[];
+/** Registers a patient. A named patient must first pass the duplicate search; an unknown emergency patient is registered without a name and marked
+ * provisional. */
 export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void;onDone:(m:string)=>void}){
  const t:W=T[lang];
  const [v,setV]=useState({name:"",birth:"KNOWN" as "KNOWN"|"ESTIMATED_AGE"|"UNKNOWN",dob:"",age:"",sex:"" as ""|"male"|"female",language:lang as string,cleared:false});
  const [unknown,setUnknown]=useState(false);
  const [dup,setDup]=useState<Dup>(null),[errors,setErrors]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[failure,setFailure]=useState(""),[done,setDone]=useState<string|null>(null);
+ /** Registered as unknown, but the reason is not recorded yet: the patient and the one command id of that reason. */
+ const [owed,setOwed]=useState<{patientId:string;commandId:string}|null>(null);
  const run=useRef(0),command=useRef<{key:string;id:string}|null>(null);
  // The identity document: the type is compulsory (hospital setting), except for an unknown patient, whose document is completed later.
  const {identityDocumentRequired}=useReceptionSettings();
@@ -165,6 +170,8 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
  const DOC_FIELD={type:"idType",number:"idNumber",issuer:"idIssuer"} as const;
  const set=<K extends keyof typeof v>(k:K)=>(value:(typeof v)[K])=>{const identity=k==="name"||k==="dob"||k==="birth";
   if(identity){run.current++;setDup(null);}if(k==="name"&&value)setUnknown(false);setV(s=>({...s,[k]:value,...(identity?{cleared:false}:{})}));setErrors(e=>({...e,[k]:""}));};
+ /** Searches the registry for the same person before anything is created. An answer to earlier words is dropped, and a failed search never counts as "no
+  * duplicate". */
  const check=async()=>{const name=v.name.trim();if(name.length<2||/\d/.test(name)){setDup("noName");return;}
   const n=++run.current;setDup("checking");setV(s=>({...s,cleared:false}));
   const dob=v.birth==="KNOWN"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dob)?v.dob:"";
@@ -190,16 +197,23 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
   const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:command.current.id,...payload}});
   setBusy(false);
   if(!r.ok){const doc=documentRefusal(r.error,lang);if(r.error==="administrative_sex_required")setErrors({sex:t.sexNeeded});else if(doc)setErrors({[DOC_FIELD[doc.field]]:doc.text});else setFailure(t.notRegistered+r.error);return;}
-  if(unknown){// Same commandId rule as Registry: one key per patient and reason, so a retry never records the reason twice.
-   const reasonKey=uuidV4();const pr=await bff("registry","POST","provisional-reason/"+r.data.patientId,{body:{commandId:reasonKey,reason:"UNIDENTIFIED"},idempotencyKey:reasonKey});
-   if(!pr.ok)setFailure(t.unknownReason+pr.error);}
+  if(unknown){const next={patientId:r.data.patientId,commandId:uuidV4()};setOwed(next);await recordReason(next);return;}
   setDone(r.data.patientId);onDone(t.registered);};
+ /** Records why an unknown patient is registered without an identity. When it fails the drawer stays open with the message, and a retry sends the
+  * same command: the patient is not registered again and the reason is never recorded twice. */
+ const recordReason=async(x:{patientId:string;commandId:string})=>{
+  setBusy(true);setFailure("");
+  const pr=await bff("registry","POST","provisional-reason/"+x.patientId,{body:{commandId:x.commandId,reason:"UNIDENTIFIED"},idempotencyKey:x.commandId});
+  setBusy(false);
+  if(!pr.ok){setFailure(t.unknownReason+pr.error);return;}
+  setOwed(null);setDone(x.patientId);onDone(t.registered);};
  return <Drawer title={t.registerTitle} onClose={onClose} lang={lang}>
   <Acts><Btn icon={UserX} onClick={()=>{setUnknown(true);setV(s=>({...s,name:"",birth:"UNKNOWN",cleared:false}));setDup(null);}}>{t.unknownPt}</Btn></Acts>
   <p role="status">{unknown?t.unknownOn+". ":""}{t.unknownNc}</p>
   {done?<><p role="status">{t.registered}</p><Acts>
    <PatientTaskLink screen="M01-S03" patient={done} className={cx.sm+" "+cx.p}>{t.openProfile}</PatientTaskLink>
    <Btn icon={X} onClick={onClose}>{t.cancel}</Btn></Acts></>:
+  owed?<><Err text={failure}/><Acts><Btn primary icon={RefreshCw} busy={busy} onClick={()=>void recordReason(owed)}>{t.retry}</Btn></Acts></>:
   <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();void send();}}>
    <div className={cx.full}><Field label={t.name} id="pa-r-name"><input id="pa-r-name" className={cx.in} maxLength={200} value={v.name} onChange={e=>set("name")(e.target.value)}/></Field></div>
    <Field label={t.birth+" *"} id="pa-r-birth"><select id="pa-r-birth" className={cx.in} value={v.birth} onChange={e=>set("birth")(e.target.value as typeof v.birth)}>
@@ -222,7 +236,7 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
      <label><input type="checkbox" checked={v.cleared} onChange={e=>setV(s=>({...s,cleared:e.target.checked}))}/> {dup.length?t.cleared:t.clearedNone}</label></>}
    </fieldset>
    <div className={cx.full}><Err text={failure}/><Acts><Btn icon={X} onClick={onClose}>{t.cancel}</Btn>
-    <Btn primary type="submit" icon={UserPlus} busy={busy} why={!Array.isArray(dup)||!v.cleared?t.dupNote:null}>{t.register}</Btn></Acts></div>
+    <Btn primary type="submit" icon={UserPlus} busy={busy} why={!unknown&&(!Array.isArray(dup)||!v.cleared)?t.dupNote:null}>{t.register}</Btn></Acts></div>
   </form>}
  </Drawer>;
 }

@@ -39,6 +39,10 @@ public final class NewbornPatients implements NewbornRegistration {
   catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
 
+ /**
+  * Creates the provisional patient of a newborn, with the reason that names the mother.
+  * Writes on the caller's connection and never commits: the birth and the patient stand or fall together.
+  */
  @Override public UUID register(Connection c,TrustedAccessContext a,UUID command,UUID mother,int babyNumber,String sex,Instant bornAt,Instant now) throws SQLException {
   String motherName=null,language=null;
   try(PreparedStatement s=c.prepareStatement("SELECT legal_name,preferred_language FROM patient_registration_demographics WHERE patient_id=?")){
@@ -55,6 +59,10 @@ public final class NewbornPatients implements NewbornRegistration {
   return patient;
  }
 
+ /**
+  * Corrects the baby's name, sex or birth time while the record is still provisional.
+  * False means reception owns the record now and nothing was changed.
+  */
  @Override public boolean correct(Connection c,TrustedAccessContext a,UUID command,UUID patient,String name,String sex,Instant bornAt,Instant now) throws SQLException {
   try{
    var master=identity.lock(c,patient);

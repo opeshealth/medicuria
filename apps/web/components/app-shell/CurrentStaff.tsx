@@ -1,4 +1,6 @@
 "use client";
+/** Contexts set by the app shell: who is signed in and in which facility. Screens use them to hide a button from the person who made a proposal. For
+ * display only: every service checks the person again. */
 import {createContext,useContext} from "react";
 
 /**

@@ -59,6 +59,8 @@ export function InteractionPanel({orderId,orderVersion,lang,mode,onChoice,onRevi
   onChoice({ready:true});
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[screen,state,ack,reason]);
+ /** Records that the prescriber saw the interactions of this order version. An acknowledgement or an override reason is required when the service asks
+  * for one, so a warning cannot be passed in silence. */
  const review=async()=>{
   if(!screen)return;
   const body:Record<string,unknown>={ifVersion:screen.orderVersion};

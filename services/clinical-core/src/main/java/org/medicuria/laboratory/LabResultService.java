@@ -124,6 +124,10 @@ public final class LabResultService {
   return insertResult(c, a, command, specimenId, e, "MANUAL_ENTRY", null, null, null, null, null, null, now);
  }
 
+ /**
+  * The one way a result enters, by hand or from a machine. The sample must be received, the test ordered and the patient in scope. The result stays
+  * unverified until another step verifies it.
+  */
  private UUID insertResult(Connection c, TrustedAccessContext a, UUID command, UUID specimenId, Entry e, String source, String sourceSystem, String sourceMessageId,
                            String machineNote, UUID supersedes, UUID amends, String amendReason, Instant now) throws SQLException {
   Object[] sp = one(c, "SELECT status, order_id, patient_id FROM lab_specimens WHERE specimen_id = ?", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getObject(3, UUID.class)}, specimenId);
@@ -169,6 +173,7 @@ public final class LabResultService {
   return one(c, "SELECT 1 FROM lab_critical_notifications WHERE result_id = ?", r -> 1, resultId) != null;
  }
 
+ /** A result typed by a person. Needs lab:result_enter. */
  public Result enter(TrustedAccessContext a, UUID command, UUID specimenId, Entry e, Instant now) {
   String ref = k.guard(a, "lab:result_enter");
   validate(e);

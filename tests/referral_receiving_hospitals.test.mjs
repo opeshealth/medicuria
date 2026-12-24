@@ -1,3 +1,7 @@
+/**
+ * The list of hospitals patients are referred to: chosen by name in both forms and printed on the letter.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

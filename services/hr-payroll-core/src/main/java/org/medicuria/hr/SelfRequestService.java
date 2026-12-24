@@ -32,6 +32,7 @@ public class SelfRequestService {
  /** V1461: a PAY_QUERY ("Ask HR about my pay") is answered by payroll staff. */
  private static String permFor(String kind){return "CARD_LOST".equals(kind)?Perm.STAFF_MANAGE:"PAY_QUERY".equals(kind)?Perm.PAYROLL_PREPARE:Perm.ATTENDANCE_REVIEW;}
 
+ /** The person files a request about themselves. The staff record comes from the account, never from the request. */
  public Reply file(Actor a,UUID cmd,SelfRequestIn r){
   a.require(Perm.SELF_PROFILE);
   return db.command(a,cmd,"SELF_REQUEST",r,()->{
@@ -52,6 +53,7 @@ public class SelfRequestService {
    return new Reply(201,db.one("SELECT "+COLS+" FROM medicuria_hr.staff_self_requests WHERE id=?",id));
   });
  }
+ /** The caller's own latest 50 requests. */
  public Map<String,Object> mine(Actor a){
   a.require(Perm.SELF_PROFILE);
   return db.scoped(a,()->{
@@ -69,6 +71,7 @@ public class SelfRequestService {
    "FROM medicuria_hr.staff_self_requests r JOIN medicuria_hr.staff s ON s.id=r.staff_id WHERE r.status='SUBMITTED' AND r.kind=ANY(?::text[]) ORDER BY r.requested_at LIMIT 200",
    "{"+String.join(",",kinds)+"}")));
  }
+ /** Another person approves or refuses it. The right that is needed depends on the kind of request. A refusal needs a reason. */
  public Reply decide(Actor a,UUID cmd,UUID id,SelfRequestDecision d){
   return db.command(a,cmd,"SELF_REQUEST_DECIDE|"+id,d,()->{
    if(d==null)throw new Violation("malformed_request");

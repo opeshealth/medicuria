@@ -48,6 +48,7 @@ async function readBounded(request,max){
  try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));}catch{return null;}
 }
 
+/** Reads or adds the phone calls made to a patient. Needs triage:read; a write also needs the right origin and CSRF. */
 export async function patientCalls(request,segments,options={}){
  const env=options.env??process.env;
  const route=patientCallUpstream(request.method,segments,new URL(request.url).search.slice(1));

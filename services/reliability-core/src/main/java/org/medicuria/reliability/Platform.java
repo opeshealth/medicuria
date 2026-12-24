@@ -78,6 +78,7 @@ public class Platform {
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }
+  /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
   @Bean JwtDecoder hrJwtDecoder(@Value("${medicuria.reliability.issuer}")String issuer,
     @Value("${medicuria.reliability.audience}")String audience){
    if(!issuer.startsWith("https://")||issuer.length()>512||audience.isBlank()||audience.length()>180)
@@ -94,6 +95,7 @@ public class Platform {
 
  @RestControllerAdvice
  public static class Errors {
+  /** The HTTP status of each refusal code. A code not listed here answers 422. */
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;

@@ -26,6 +26,8 @@ export type ClinicalScoreResult = {
  clinicalResponse: { en: string; fr: string };
 };
 
+/** NEWS2 early warning score of an adult. A reading that is missing adds no points, so the caller must say when the set is incomplete. One reading that
+ * scores 3 is reported on its own (hasExtremeSingleParameter). */
 export function calculateNews2(input: VitalsInput): ClinicalScoreResult {
  const breakdown: { parameter: string; value: string; score: number }[] = [];
  let extreme = false;
@@ -124,6 +126,7 @@ export function calculateNews2(input: VitalsInput): ClinicalScoreResult {
  };
 }
 
+/** Paediatric early warning score from three observed scores (0 to 3), plus 2 for persistent nebulisers or vomiting. */
 export function calculatePews(input: {
  behaviorScore: 0 | 1 | 2 | 3;
  cardiovascularScore: 0 | 1 | 2 | 3;

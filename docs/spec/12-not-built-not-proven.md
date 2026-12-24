@@ -1,6 +1,6 @@
 # What is not built, and what is not proven
 
-State of the code on 23 December 2026. "Built" means it is in the code. "Proven" means somebody ran it and saw it work. Nothing here is a clinical, legal or production approval.
+State of the code on 24 December 2026. "Built" means it is in the code. "Proven" means somebody ran it and saw it work. Nothing here is a clinical, legal or production approval.
 
 ## Not approved
 
@@ -15,11 +15,17 @@ State of the code on 23 December 2026. "Built" means it is in the code. "Proven"
 | FHIR server, partner sign-up, partner keys | Not built |
 | Settings chosen in the installer, export and import of a hospital's settings, starting profiles | Not built. Settings are entered on the screens after installation |
 | Merge of the services into six programs | Decided, not started. The services run separately |
-| Administration of jobs in a Java service | Not built. The web app does it |
+| Administration of rights in a Java service | Decided on 19 December. Staff accounts have moved, the rights have not |
 | A second step at sign-in for administrators | Not decided |
 | Who may read a ward's handover, as a setting | Not built. All ward nurses may read it |
 | General immunisation register | Child vaccines are recorded with the birth record only |
-| Settings without a screen | About 30. The [module pages](05-modules/README.md) mark them "No" |
+| Settings without a form | 25 of 700. They are chosen at installation ([configuration](04-configuration.md)) |
+| Staff phone app: staying signed in | The person signs in again after 15 minutes |
+| Staff phone app: some buttons | No service behind them yet. The button says so ([list](../../apps/workforce-mobile/SERVICE-NEEDS.md)) |
+| Alerts to a phone whose app is closed | Not built |
+| Saving in the web pages without a connection | Not built. Staff use paper sheets and enter them later |
+| Deletion of clinical data after an approved privacy request | Not automatic. The department does it and records the proof |
+| Waiting times at reception, laboratory and pharmacy | Not measured |
 | Jobs for midwife, chief nursing officer, dentist, physiotherapist | Not among the jobs of the installation |
 
 ## Built, waiting for a partner, a machine or content
@@ -50,9 +56,10 @@ State of the code on 23 December 2026. "Built" means it is in the code. "Proven"
 
 ## Target, not reached everywhere
 
-- About 940 of the 2,400 operations in the contracts have no described answer. Devices and specialty packages have no contract.
+- 945 of the 2,425 operations in the contracts have no described answer ([how counted](02-api.md)). Devices have no contract; specialty packages have one for planned sessions only.
 - 240 places cross a module boundary (`registers/module-boundaries-baseline.json`). The list may only get shorter.
-- Parts of the backend do not run fully on Spring Boot (`registers/backend-runtimes-baseline.json`).
+- 67 exceptions to the Spring Boot rule (`registers/backend-runtimes-baseline.json`).
+- Parity with the drawings, compared as text and not on the screen (`registers/drawing-parity/`, figures in the [handover](../handover/HANDOVER-2026-12-13.md)): some drawn items are not connected or not found.
 
 ## Keep this page true
 

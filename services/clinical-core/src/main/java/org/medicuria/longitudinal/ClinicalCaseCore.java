@@ -189,6 +189,7 @@ public final class ClinicalCaseCore {
         return new Result(revision,digest,false);
         });
     }
+    /** Every revision has one event, one outbox entry and one receipt, the chain of hashes is unbroken and the last digest is the digest of this state. */
     public static boolean auditValid(State state){
         if(state.events.size()!=state.revision||state.outbox.size()!=state.revision||state.receipts.size()!=state.revision)return false;
         String prev="0".repeat(64);long i=0;
@@ -207,6 +208,10 @@ public final class ClinicalCaseCore {
         for(Object raw:values){if(raw==null){b.append("-1:");continue;}
             String value=raw.toString();b.append(value.length()).append(':').append(value);}
     }
+    /**
+     * The order and the names of the parts are in every stored chain. Never reorder or rename one: existing cases would no longer open. A new fact is
+     * added only when it is present.
+     */
     private static String stateDigest(State s){
         StringBuilder b=new StringBuilder();
         encode(b,"clinical-state-v2",s.scope.tenant(),s.scope.facility(),s.scope.patient(),s.scope.encounter(),

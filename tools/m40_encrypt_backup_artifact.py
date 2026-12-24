@@ -259,6 +259,7 @@ def decrypt(
             temp.unlink(missing_ok=True)
 
 
+# Decrypting needs the fingerprint and size from the catalogue, so that a changed or exchanged file is refused.
 def main() -> int:
     parser = argparse.ArgumentParser(description="M40 authenticated backup envelope (not KMS or offsite storage)")
     parser.add_argument("action", choices=["encrypt", "decrypt"])

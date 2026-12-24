@@ -37,6 +37,7 @@ public class BackupConfig {
    Binder.get(env).bind("medicuria.reliability.backup.targets",Bindable.listOf(Target.class)).orElse(List.of()));
   Binder.get(env).bind("medicuria.reliability.facility-zone",String.class).ifBound(z->this.zone=java.time.ZoneId.of(z));
  }
+ /** Checks the databases to back up at start-up. Names are limited to plain characters because they become part of file names and SQL. */
  public BackupConfig(String archiveDir,String secretsDir,List<Target> targets){
   this.archiveDir=archiveDir==null||archiveDir.isBlank()?null:Path.of(archiveDir).toAbsolutePath().normalize();
   this.secretsDir=secretsDir==null||secretsDir.isBlank()?null:Path.of(secretsDir).toAbsolutePath().normalize();
@@ -110,6 +111,7 @@ public class BackupConfig {
  }
  /** Files that carry no version number name their order in this file of the same folder, one file name per line. */
  static final String ORDER_FILE="restore-order.txt";
+ /** The database scripts used to rebuild an empty copy before a restore, in the order of the order file, or by number when there is none. */
  List<Path> migrations(Target t){
   if(t.migrationsDir()==null||t.migrationsDir().isBlank())throw new Violation("restore_target_unavailable");
   Path order=Path.of(t.migrationsDir(),ORDER_FILE);

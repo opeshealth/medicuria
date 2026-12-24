@@ -86,6 +86,7 @@ function useChoices(need:{staff:boolean;dept:boolean}){
  return {staff,org};
 }
 
+/** The one form dialog of the HR pages. Its command key lives as long as the dialog, and the first missing field is named before anything is sent. */
 function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
  const {lang,t,say}=usePeople();
  const ref=useRef<HTMLDialogElement>(null);

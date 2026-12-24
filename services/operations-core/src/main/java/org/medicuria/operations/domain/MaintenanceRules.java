@@ -60,6 +60,7 @@ public final class MaintenanceRules {
   LocalDate warranty=assetDate(fields,"warrantyExpiresOn","invalid_asset_warranty_date");
   if(installed!=null&&warranty!=null&&warranty.isBefore(installed))throw new WorkflowViolation("warranty_before_installation");
  }
+ /** An optional calendar date of an asset between 1980 and 2100, else the given refusal. */
  private static LocalDate assetDate(Map<String,Object> fields,String key,String code){
   Object v=fields.get(key);
   if(v==null)return null;

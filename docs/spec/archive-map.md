@@ -1,6 +1,6 @@
 # Archive map
 
-Where the content of every older specification document now lives, and what happens to the old file. **Nothing has been moved yet (23 December 2026)**; the older pages that are wrong now carry a line at the top that points here; the moves are a separate pull request (step 4 of the plan), and any deletion needs the owner's yes first.
+Where the content of every older specification document now lives, and what happens to the old file. **Nothing has been moved yet (24 December 2026)**; the older pages that are wrong now carry a line at the top that points here; the moves are a separate pull request (step 4 of the plan), and any deletion needs the owner's yes first.
 
 Actions:
 
@@ -103,7 +103,7 @@ All stay where they are; the spec references them by ID.
 | Register | Role | Action |
 |---|---|---|
 | `registers/canonical-modules.json` | The 40 modules | Keep, CI reads it |
-| `registers/canonical-screens.json` | The 272 screens | Keep, CI reads it |
+| `registers/canonical-screens.json` | The 273 screens | Keep, CI reads it |
 | `registers/acceptance/specifications/*.json` | Extracted requirements (the "no loss" ledger) | Keep, CI reads it |
 | `registers/acceptance/modules/*.json` | Acceptance matrices | Keep, CI reads it |
 | `registers/facility-settings.json` and `facility-settings.d/` | Settings catalogue | Keep, CI reads it |

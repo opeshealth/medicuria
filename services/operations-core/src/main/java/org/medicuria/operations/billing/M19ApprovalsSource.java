@@ -42,6 +42,7 @@ public class M19ApprovalsSource implements ApprovalsSource {
   });
  }
 
+ /** One line of the inbox in the shape all modules share; decidePermission tells the screen which right the decision needs. */
  private static Map<String,Object> item(String kind,Object id,String title,Object amount,Object currency,Object since,Object version,String perm,Object requestedBy,Object reason){
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("source","M19");m.put("kind",kind);m.put("id",String.valueOf(id));m.put("title",title);

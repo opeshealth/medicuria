@@ -22,6 +22,7 @@ public class ConsultationFeeSetup {
  private final ChargeCaptureWorker clinical;
  public ConsultationFeeSetup(BillingCore core,ChargeCaptureWorker clinical){this.core=core;this.clinical=clinical;}
 
+ /** The setup screen in one answer: does a missing fee hold the patient, the fees set or proposed, and the consultation points. Needs m19:read. */
  public Map<String,Object> read(OperationWorkflow.Actor a){
   a.require("m19:read");
   Map<String,Object> out=new LinkedHashMap<>();

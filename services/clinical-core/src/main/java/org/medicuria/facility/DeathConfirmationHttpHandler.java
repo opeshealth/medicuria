@@ -127,6 +127,7 @@ public final class DeathConfirmationHttpHandler {
   }catch(BedOccupancyJdbc.Refused rf){int st=statusFor(rf.code());send(x,st,ClinicalResponse.problem(st,rf.code()),rid);}
  }
 
+ /** The order of the checks matters: path, method, headers, sign-in, body, then the service. */
  public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

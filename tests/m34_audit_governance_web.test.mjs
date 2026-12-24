@@ -1,3 +1,7 @@
+/**
+ * Audit holds and origin search: reachable routes, limits, confirmation, and an archive that is not connected says so.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

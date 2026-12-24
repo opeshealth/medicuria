@@ -60,7 +60,7 @@ export function SupportHomeIn({Dw,workArea,user}:{Dw:DrawingWrap;workArea?:strin
 function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:string|null}){
  const [lang]=useShellLanguage();const l:Lang=lang==="fr"?"fr":"en",w=W[l];
  const {reads,reload}=useSupportHome(spec);
- const fp=useFacilityProfile() as {values?:{sealBase64?:string|null;sealMediaType?:string|null}};
+ const fp=useFacilityProfile() as {timeZone?:string|null;values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
  const data=useMemo(()=>{const d:Data={};for(const s of spec.sources){const r=reads[s.id];if(r?.phase==="ready"&&r.rows)d[s.id]=r.rows;}return d;},[reads,spec]);
  const unread=spec.sources.filter(s=>reads[s.id]&&reads[s.id].phase!=="ready"&&reads[s.id].phase!=="loading");
@@ -82,7 +82,7 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
    {/* The drawing has no visible page title: the one h1 still names the page "My work", as on the other drawn homes (UI rules 1.5, 2.1). */}
    <h1 id="my-work" className="visually-hidden">{HOME_TEXT[l].title}</h1>
    <div className="hero">
-    <div className="greet"><span>{w.welcome}</span><b>{user||spec.role[l]}</b><span>{spec.role[l]} · {showDate(new Date(),l)}</span></div>
+    <div className="greet"><span>{w.welcome}</span><b>{user||spec.role[l]}</b><span>{spec.role[l]} · {showDate(new Date(),l,fp?.timeZone??null)}</span></div>
     <Link className={cx("button-primary","b",css.lnk)} href={first?open(first.a):open(spec.areas[0])}><Play aria-hidden="true"/><span>{first?w.next:spec.areas[0].label[l]}</span></Link>
     {second.map(a=><Link key={a.id} className={cx("button-secondary","b",css.lnk)} href={open(a)}><a.icon aria-hidden="true"/><span>{a.label[l]}</span></Link>)}
    </div>

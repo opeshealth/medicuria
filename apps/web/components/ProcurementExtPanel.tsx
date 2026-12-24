@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Procurement parts shared by the buying screens (M21), and the panels for supplier documents, goods returns and matching. The service decides every
+ * step; the reads and lists here also serve ProcurementPanel and ProcurementGovernancePanel.
+ */
 import {DateInput} from "./ui/DateInput";
 import {uuidV4} from "../lib/uuid";
 import {serverMessage,stateLabel} from "../lib/clinical/server-message";
@@ -44,6 +48,7 @@ export function useItems(call:Call,moduleId:"M21"|"M22"){
  for(const item of items)if(item.fields?.title)names[item.id]=String(item.fields.title);
  return {...read,items,names};
 }
+/** Runs one command at a time and keeps its result: a notice when it worked, the refusal in words when it did not. */
 export function useRun(){
  const {t}=useT();
  const [notice,setNotice]=useState("");

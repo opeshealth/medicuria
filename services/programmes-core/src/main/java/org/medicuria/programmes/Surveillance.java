@@ -40,6 +40,7 @@ public class Surveillance {
  }
  private static String[] array(Collection<String> v){return v.toArray(String[]::new);}
  private static String optional(String v,String field){return v==null||v.isBlank()?null:code(v,field);}
+ /** The active definition of a condition; refused when the hospital has not approved it. */
  private Map<String,Object> condition(String code){
   var l=db.rows("SELECT * FROM "+S+"sur_conditions WHERE code=? AND status='ACTIVE'",code(code,"condition"));
   if(l.isEmpty())throw new Violation("condition_not_approved",List.of(code));
@@ -53,6 +54,7 @@ public class Surveillance {
   a.require(Perm.SURVEILLANCE_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM "+S+"sur_conditions ORDER BY code,revision DESC LIMIT 400")));
  }
+ /** Proposes a new revision of a condition with its time limit for notification. The diagnosis codes of the last revision are kept. */
  public Reply proposeCondition(Actor a,UUID cmd,ConditionRequest q){
   a.require(Perm.SURVEILLANCE_COMMAND);
   code(q.code(),"code");text(q.labelEn(),"labelEn",2,160);text(q.labelFr(),"labelFr",2,160);code(q.definitionVersion(),"definitionVersion");code(q.approvalRef(),"approvalRef");
@@ -111,6 +113,7 @@ public class Surveillance {
  // ================================================================== SUR-F-P02 signals
  public record SignalRequest(String sourceRef,Integer sourceVersion,String condition,String ruleRef,UUID patient,UUID encounter,Instant observedAt,String signalType,List<String> evidence,Boolean synthetic){}
  public record Review(Long expectedVersion,String decision,String reason){}
+ /** The surveillance signals, newest first, page by page. */
  public Map<String,Object> signals(Actor a,String status,int page,int size){
   a.require(Perm.SURVEILLANCE_READ);
   if(page<0||page>10000||size<1||size>100)throw new Violation("invalid_field",List.of("page"));
@@ -162,6 +165,7 @@ public class Surveillance {
    return new Reply(200,db.one("SELECT * FROM "+S+"sur_signals WHERE id=?",id));
   });
  }
+ /** Adds the signal to the patient's open case of this condition, or opens a new case. The lock keeps two signals from opening two cases. */
  @SuppressWarnings("unchecked")
  private UUID joinOrOpen(Actor a,UUID cmd,Map<String,Object> c,Map<String,Object> s,String why){
   UUID patient=(UUID)s.get("patientRef");
@@ -182,6 +186,7 @@ public class Surveillance {
   db.audit(a,cmd,"SUR_CASE",caseId,"OPENED",null,"under_review",1,m("condition",c.get("code")));
   return caseId;
  }
+ /** Adds a line to the history of a case. Joining a signal and notifying do not raise the revision number. */
  @SuppressWarnings("unchecked")
  private void revision(Actor a,Map<String,Object> k,String action,String state,String classification,List<String> evidence,String why,UUID event,String fallback){
   int rev=integer(k,"revision")+("JOINED".equals(action)||"NOTIFIED".equals(action)?0:1);
@@ -191,6 +196,7 @@ public class Surveillance {
 
  // ================================================================== SUR-F-P04 case list and correction
  public record CaseRevision(Long expectedVersion,String action,String classification,LocalDate onsetDate,String residenceArea,String exposureArea,List<String> evidence,String reason){}
+ /** One page of cases. A case is overdue when it was not notified in time and is neither under review, discarded nor retracted. */
  public Map<String,Object> cases(Actor a,String condition,String state,String programme,int page,int size){
   a.require(Perm.SURVEILLANCE_READ);
   if(page<0||page>10000||size<1||size>100)throw new Violation("invalid_field",List.of("page"));
@@ -206,6 +212,7 @@ public class Surveillance {
    return db.pageOf(rows,page,size,db.jdbc.queryForObject("SELECT count(*) FROM "+S+"sur_cases c "+where,Long.class,w));
   });
  }
+ /** One case with all its revisions and the signals it was made from. */
  public Map<String,Object> caseDetail(Actor a,UUID id){
   a.require(Perm.SURVEILLANCE_READ);
   return db.scoped(a,()->{
@@ -282,6 +289,7 @@ public class Surveillance {
  }
  @SuppressWarnings("unchecked")
  private UUID notifyNow(Actor a,UUID cmd,Map<String,Object> k,Map<String,Object> c,String area,String operation,String why,String fallback){return notifyNow(a,cmd,k,c,area,operation,why,fallback,Map.of());}
+ /** Puts the notification of a case into the outbox. A second one names the message it replaces. */
  @SuppressWarnings("unchecked")
  private UUID notifyNow(Actor a,UUID cmd,Map<String,Object> k,Map<String,Object> c,String area,String operation,String why,String fallback,Map<String,Object> attribution){
   if(area==null)throw new Violation("invalid_field",List.of("reportingArea"));
@@ -367,6 +375,7 @@ public class Surveillance {
    return new Reply(201,db.one("SELECT * FROM "+S+"sur_report_roster WHERE id=?",id));
   });
  }
+ /** Count and newest change of the cases in a report. Another value later means that the source has changed. */
  @SuppressWarnings("unchecked")
  private String watermark(Map<String,Object> roster){
   return db.jdbc.queryForObject("SELECT 'cases:'||count(*)||':'||coalesce(max(v.recorded_at)::text,'none') FROM "+S+"sur_case_revisions v JOIN "+S+"sur_cases c ON c.id=v.case_id "+

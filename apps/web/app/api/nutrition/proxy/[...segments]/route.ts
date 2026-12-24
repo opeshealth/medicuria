@@ -12,6 +12,10 @@ import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/nutrition/p
  */
 type RouteContext={params:Promise<{segments:string[]}>};
 function send(error:string,status:number){return NextResponse.json({error,details:[]},{status,headers:{"Cache-Control":"no-store"}});}
+/**
+ * The address of the service, from the server's settings. Only a plain https origin is accepted, so a wrong setting is answered as "not configured"
+ * and never receives a token.
+ */
 function apiOrigin():string{
  const raw=process.env.MEDICURIA_NUTRITION_API_ORIGIN;
  if(!raw)throw new Error("nutrition_not_configured");
@@ -19,6 +23,11 @@ function apiOrigin():string{
  if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||url.pathname!=="/")throw new Error("nutrition_not_configured");
  return url.origin;
 }
+/**
+ * Carries one call to the service. The address must be on the fixed list; the session token is exchanged for one the service accepts ("nutrition"); a
+ * change also needs origin and form token. A change without an idempotency key is refused, because a repeat could then write twice. A status the
+ * service is not expected to give becomes 503.
+ */
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"){
  let config,origin;
  try{config=opsConfig();origin=apiOrigin();}catch{return send("nutrition_not_configured",503);}

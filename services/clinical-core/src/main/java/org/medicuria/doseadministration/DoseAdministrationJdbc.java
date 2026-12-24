@@ -98,6 +98,10 @@ public final class DoseAdministrationJdbc {
   SafetySql.exec(c,"INSERT INTO medication_admin_policy (tenant_id,policy_version,status,payload,evidence_ref,authorization_ref,proposed_by,proposed_at) VALUES (?,?,'DRAFT',?::jsonb,?,?,?,?)",a.tenantId(),next,SafetyJson.render(payload),evidenceRef,auth,a.actorId(),now);
   return next;
  }
+ /**
+  * Puts a drafted set of rules for giving medicines into force. The approver is another person than the author. The rules in force before are retired in
+  * the same transaction, so one set applies at any time.
+  */
  public void approvePolicy(Connection c,TrustedAccessContext a,int version,Instant now) throws SQLException {
   gate.authorizationRef();need(a,DoseAdministrationModel.CAP_APPROVE);
   var d=SafetySql.one(c,"SELECT proposed_by,status,payload::text FROM medication_admin_policy WHERE tenant_id=? AND policy_version=? FOR UPDATE",r->new Object[]{r.getObject(1,UUID.class),r.getString(2),r.getString(3)},a.tenantId(),version).orElseThrow(()->new SafetyRefused("not_found"));
@@ -579,6 +583,7 @@ public final class DoseAdministrationJdbc {
  private static Optional<Map<String,Object>> record(Connection c,TrustedAccessContext a,UUID dose) throws SQLException {
   return SafetySql.one(c,"SELECT "+REC+" FROM medication_dose_records WHERE tenant_id=? AND dose_id=?",DoseAdministrationJdbc::recordMap,a.tenantId(),dose);
  }
+ /** The corrections of one dose, oldest first. The dose record itself is never edited. */
  private static List<Map<String,Object>> corrections(Connection c,TrustedAccessContext a,UUID dose) throws SQLException {
   return SafetySql.query(c,"SELECT correction_id,correction_seq,kind,reason_code,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,witness_id,actor_id,recorded_at FROM medication_dose_corrections WHERE tenant_id=? AND dose_id=? ORDER BY correction_seq",r->{
    Map<String,Object> m=new LinkedHashMap<>();m.put("correctionId",r.getString(1));m.put("correctionSeq",r.getInt(2));m.put("kind",r.getString(3));m.put("reasonCode",r.getString(4));BigDecimal v=plain(r.getBigDecimal(5));m.put("doseValue",v==null?null:v.toPlainString());m.put("doseUnitSystem",r.getString(6));m.put("doseUnitCode",r.getString(7));m.put("routeSystem",r.getString(8));m.put("routeCode",r.getString(9));m.put("siteSystem",r.getString(10));m.put("siteCode",r.getString(11));
@@ -604,6 +609,7 @@ public final class DoseAdministrationJdbc {
   }
   static String key(UUID patient,String system,String code){return patient+"|"+system+"|"+code;}
  }
+ /** Reads what the round shows beside the doses (record number, bed, prescription, last dose given) once for the whole answer. Display only: no decision uses it. */
  private static RoundContext roundContext(Connection c,TrustedAccessContext a,Set<UUID> patients,List<DoseOrder> doses) throws SQLException {
   Map<String,Instant> last=new HashMap<>();Set<String> late=new HashSet<>();
   // The last time each medicine was given here: the corrected time where the nurse corrected it, and never a record entered in error.
@@ -651,6 +657,10 @@ public final class DoseAdministrationJdbc {
 
  /** The orders of the round that have no dose to come (no times yet, times ended) and the as-needed ones, at most 200: display only. A source that cannot answer refuses, so the round never looks empty by mistake. */
  private static final int WITHOUT_TIMES_CAP=200;
+ /**
+  * Adds the orders of the caller's patients that have no scheduled time, up to a limit, and says when the list was cut, so that a missing line is never
+  * taken for "nothing to give".
+  */
  private static void putWithoutTimes(Map<String,Object> out,Connection c,TrustedAccessContext a,DoseOrderPort source,Set<UUID> patients,Instant now) throws SQLException {
   var rows=source.withoutTimes(c,a,patients,now,WITHOUT_TIMES_CAP+1);
   var shown=rows.stream().limit(WITHOUT_TIMES_CAP).filter(o->MedicationModel.inScope(a,o.patientId())).toList();

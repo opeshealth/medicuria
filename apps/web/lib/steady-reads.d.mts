@@ -1,3 +1,5 @@
+// Repeats a read that failed for a moment and keeps the last good list on the screen, with its time.
+// Types only: the code and the reasons are in steady-reads.mjs; a change there is made here too.
 export declare const PAUSES_MS:readonly number[];
 export declare const LONGEST_WAIT_MS:number;
 export declare const KEEP_LAST_MS:number;

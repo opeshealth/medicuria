@@ -1,3 +1,7 @@
+/**
+ * The separate triage tasks (observations, queue, stations): each needs its right and a valid shift, and draws no clinical conclusion.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {TriageAuthorizedTasks,TriageObservationDesk,TriageQueueDesk,TriageHandoverDesk,
  TriageEscalationDesk,TriageSafetyDesk,TriageTransportError}=require('../dist');

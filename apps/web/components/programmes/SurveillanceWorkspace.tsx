@@ -83,6 +83,7 @@ function CaseList({c,notify,programme,readOnly}:{c:Ctx;notify?:boolean;programme
     <Pager c={c} p={d} set={setPage}/></>}</Loaded></section>
   <InFrontDialog open={open!==null} onClose={()=>setOpen(null)} title={c.w("details")} icon={Eye} size="wide" lang={c.lang} initialFocus="close">{open&&<CaseDetail key={open} c={c} id={open} notify={notify} readOnly={readOnly} after={reload}/>}</InFrontDialog></>;
 }
+/** One reported case with its history and signals, and the next step. */
 function CaseDetail({c,id,notify,readOnly,after}:{c:Ctx;id:string;notify?:boolean;readOnly?:boolean;after:()=>void}){
  const {r,reload}=useData<Row>("sur/cases/"+id);const done=()=>{reload();after();};
  return <section><Loaded c={c} r={r} reload={reload}>{k=><>
@@ -94,6 +95,7 @@ function CaseDetail({c,id,notify,readOnly,after}:{c:Ctx;id:string;notify?:boolea
   <Table c={c} rows={(k.signals as Row[])??[]} cols={[["observedAt","Signal","Signal"],["signalType","Type","Type"],["sourceRef","Source","Source"],["status","Status","Statut"]]}/>
  </>}</Loaded></section>;
 }
+/** Classifies, corrects, retracts or reopens a reported case. The earlier version stays in the history. */
 function ReviseForm({c,k,after}:{c:Ctx;k:Row;after:()=>void}){
  const {r}=useData<{items:Row[]}>("sur/conditions");
  const allowedClasses=r&&r.ok?list(r.data.items.find(x=>x.code===k.conditionCode&&x.status==="ACTIVE")?.classifications):[];
@@ -127,6 +129,7 @@ function NotifyForm({c,k,after}:{c:Ctx;k:Row;after:()=>void}){
 // ---- SUR-F-P10
 /** A period of one week (the end is exclusive): the service sets its due day from the hospital setting when none is typed. */
 const oneWeek=(start?:string,end?:string)=>!!start&&!!end&&Date.parse(end)-Date.parse(start)===7*86400000;
+/** The reports due for each period, and the form to add one to the list. */
 function Reports({c,programme}:{c:Ctx;programme?:string}){
  const {r,reload}=useData<{items:Row[]}>("sur/reports"+(programme?"?programme="+programme:""));
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
@@ -141,6 +144,7 @@ function Reports({c,programme}:{c:Ctx;programme?:string}){
    <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!f.due&&!oneWeek(f.start,f.end)} onClick={()=>void cmd.run("sur/reports/roster",{reportCode:f.reportCode,orgUnit:f.orgUnit,periodStart:f.start,periodEnd:f.end,
     dueAt:f.due?new Date(facilityInputToIso(f.due)).toISOString():null,conditions:lines(f.conditions??""),routeId:f.route||null,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section></>;
 }
+/** One due report with its revisions. "Nothing to report" is recorded on purpose and is not the same as an empty report. */
 function RosterRow({c,x,after}:{c:Ctx;x:Row;after:()=>void}){
  const [zero,setZero]=useState(false),[reason,setReason]=useState("");const cmd=useCommand(c,after);
  const revs=(x.revisions as Row[])??[];const draft=revs.find(v=>v.status==="DRAFT");
@@ -173,6 +177,7 @@ export function MalariaWorkspace({slug}:{slug:MalSlug}){
 export function SurveillanceWorkspace({slug}:{slug:SurSlug}){
  return <Frame pages={SUR_PAGES} base="/workforce/programmes/surveillance/" slug={slug} nav="surNav" Body={BODY[slug]}/>;
 }
+/** Frame shared by the programme pages: title, introduction and tabs. */
 export function Frame({pages,base,slug,nav,Body}:{pages:{slug:string;id:string;en:string;fr:string;introEn:string;introFr:string}[];base:string;slug:string;nav:string;Body:(p:{c:Ctx})=>ReactNode}){
  const [lang,setLang]=useShellLanguage();
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);

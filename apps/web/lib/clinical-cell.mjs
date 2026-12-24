@@ -37,6 +37,10 @@ async function refusalCode(r,allowed){
   const code=JSON.parse(text)?.code;return allowed.includes(code)?code:null;
  }catch{return null;}finally{reader.releaseLock();}
 }
+/**
+ * One call to clinical-core with a limit on time and size, and without redirects. It never throws: a doubtful answer is status 503. A 403
+ * is given back as 404, so that nobody learns whether a patient exists.
+ */
 export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,timeoutMs=7000,requireNoStore=process.env.MEDICURIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false,extraHeaders={}}={}){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),Math.min(Math.max(Number(timeoutMs)||7000,1000),25000));
@@ -95,6 +99,10 @@ function writeFromWebOrigin(request,env){
   return request.headers.get("origin")===expected.origin;
  }catch{return false;}
 }
+/**
+ * The gate of every clinical route: request origin, session, right hospital and rights, then the facility as clinical-core itself reports
+ * it. Gives {error} with the answer to send, or the person, origin and facility for the next reads. A missing right answers 404.
+ */
 export async function admission(request,{env=process.env,fetcher=fetch,capability="patient:view",additionalCapabilities=[],sessionResolver=null,auditWriter}={},{boundRuntime=false}={}){
  if(!writeFromWebOrigin(request,env))return {error:reject(403,"request_provenance_denied")};
  if(env?.MEDICURIA_REQUIRE_CLINICAL_SAME_ORIGIN==="1"){
@@ -153,6 +161,10 @@ export async function readFacility(request,options={}){
  if(scope.error)return scope.error;
  return ok({facilityId:scope.facility.facilityId,revision:scope.facility.revision});
 }
+/**
+ * Confirms one patient for the person asking. Needs patient:view. Where disclosure control is on, a refusal answers 404 like an unknown
+ * patient.
+ */
 export async function readPatient(request,patientId,options={}){
  if(!validUuid(patientId))return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"patient:view"},{boundRuntime:true});
@@ -177,6 +189,7 @@ export async function readPatient(request,patientId,options={}){
  if(!verifyPatient(result.body,patientId))return reject(503,"invalid_source_record");
  return ok({patientId,identityStatus:result.body.identityStatus,revision:result.body.revision,facilityId:scope.staff.facilityId});
 }
+/** Reads one triage case. Needs triage:read and patient:view. The patient is verified before the case is read. */
 export async function readTriageCase(request,patientId,caseId,options={}){
  if(!validUuid(patientId)||!validUuid(caseId))return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"triage:read",additionalCapabilities:["patient:view"]});
@@ -229,6 +242,10 @@ async function readBoundedJsonRequest(request,maxBytes=4096){
   return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));
  }catch{return null;}
 }
+/**
+ * Reads up to 50 named triage cases of one patient. Needs triage:read and patient:view. An answer with a case that was not asked for is
+ * refused.
+ */
 export async function readTriageWorklist(request,patientId,options={}){
  if(!validUuid(patientId))return reject(400,"invalid_request");
  const originHeader=request.headers.get("origin");
@@ -275,6 +292,7 @@ export async function readTriageWorklist(request,patientId,options={}){
 const auditOperation=/^[A-Z_]{2,80}$/;
 const auditDigest=/^[0-9a-f]{64}$/;
 const auditInstant=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
+/** Accepts a page of triage history only when its revisions rise after the one asked for. Anything else is null and is not shown. */
 export function validateTriageAuditPage(raw,afterRevision){
  if(!Number.isSafeInteger(afterRevision)||afterRevision<0||afterRevision>2147483647)return null;
  if(!raw||typeof raw!=="object"||Array.isArray(raw)||
@@ -297,6 +315,7 @@ export function validateTriageAuditPage(raw,afterRevision){
  if(next!==null&&(!Number.isSafeInteger(next)||next!==prior||result.length!==100||prior===afterRevision))return null;
  return {history:result,nextAfterRevision:next};
 }
+/** Reads one page of a triage case's history. Needs triage:read and patient:view. The patient and the case are verified first. */
 export async function readTriageAudit(request,patientId,caseId,options={}){
  if(!validUuid(patientId)||!validUuid(caseId))return reject(400,"invalid_request");
  let afterRevision;

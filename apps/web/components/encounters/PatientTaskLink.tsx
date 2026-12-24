@@ -1,4 +1,6 @@
 "use client";
+/** The link used everywhere to open a patient, visit, note or order on another screen. The identifiers are handed over in memory; an address that would
+ * carry one is refused, because addresses end up in histories and logs. */
 import Link from "next/link";
 import type {MouseEvent as ReactMouseEvent,ReactNode} from "react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";

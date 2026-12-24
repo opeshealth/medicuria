@@ -1,3 +1,4 @@
+/* Small corrections for the transport page, placed around the shared operations workbench instead of changing it. */
 .workspace{font-size:var(--type-body);line-height:1.5;min-width:0;overflow-wrap:anywhere}
 /* M25: preserve the operations workbench hierarchy without blanket typography overrides. */
 .workspace :is(input,select,textarea){font-family:inherit;font-size:var(--type-body);min-height:var(--control-height);max-width:100%;min-width:0}

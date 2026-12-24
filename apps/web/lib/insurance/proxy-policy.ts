@@ -25,6 +25,7 @@ const postMap:Record<string,string>={"payer-status":"/payers/#/status","payer-re
  "adjudication-confirm":"/adjudications/#/confirm","appeal-decision":"/appeals/#/decision"};
 const getMap:Record<string,string>={"rules":"/payers/#/rules","terms":"/payers/#/terms","eligibility":"/coverages/#/eligibility","authorization":"/authorizations/#",
  "auth-history":"/authorizations/#/history","claim":"/claims/#","claim-history":"/claims/#/history"};
+/** The address of an insurance route in the insurance service, or null for a route it does not know. */
 export function upstreamRoute(route:string):string|null{
  if(["payers","coverages","eligibility","authorizations","claims"].includes(route))return base+"/"+route;
  const plain:Record<string,string>={"payer-create":"/payers","coverage-create":"/coverages","eligibility-record":"/eligibility","auth-create":"/authorizations","claim-prepare":"/claims"};
@@ -48,6 +49,7 @@ export function upstreamRoute(route:string):string|null{
  return null;
 }
 const ALLOWED_GET=new Set(["limit","status","patientRef"]);
+/** The question a browser may send with an insurance route, or null to refuse it. A command carries none. */
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  const keys=[...search.keys()];

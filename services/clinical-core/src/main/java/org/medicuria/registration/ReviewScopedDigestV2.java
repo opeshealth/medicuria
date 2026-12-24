@@ -4,9 +4,13 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
-/** P05-B0043. V2 digest binds all scope and command IDs; no clinical release authority. */
+/**
+ * P05-B0043. V2 digest binds all scope and command IDs; no clinical release authority.
+ * Reference code: nothing in the running service calls it. Registration runs through PatientRegistryHttpHandler and RegistrationJdbc.
+ */
 public final class ReviewScopedDigestV2 {
  private ReviewScopedDigestV2(){}
+ /** One digest over scope, command, version and previous digest, so an event cannot be moved to another review. */
  public static String digest(UUID tenant,UUID facility,UUID review,UUID command,long version,
    ReviewEventTransition.Kind kind,String binding,String previous){
   if(tenant==null||facility==null||review==null||command==null||kind==null||version<1

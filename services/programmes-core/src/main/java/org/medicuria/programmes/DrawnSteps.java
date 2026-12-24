@@ -128,6 +128,7 @@ public class DrawnSteps {
   return out.toArray();
  }
 
+ /** Takes one step of a programme record. A second-person step needs the approval right. The record itself is not changed: the step is kept beside it. */
  public Reply step(Actor a,UUID cmd,String screen,UUID id,String stepId,DrawnStep q){
   Source s=source(screen);Step st=s.steps().get(stepId);
   if(st==null)throw new Violation("not_found");

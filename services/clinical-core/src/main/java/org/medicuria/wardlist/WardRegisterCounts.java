@@ -20,6 +20,7 @@ public final class WardRegisterCounts {
   if(!a.capabilities().contains(READ))throw new StayDetails.Refused("permission_denied");
   if(days<1||days>MAX_DAYS)throw new StayDetails.Refused("invalid_input");
  }
+ /** All counts of the ward register, read in one transaction. Every bed state and outcome is present, with 0 when nothing was counted. */
  public static Map<String,Object> read(Connection c,TrustedAccessContext a,int days,Instant now)throws SQLException{
   checkRead(a,days);
   UUID t=a.tenantId(),f=a.facilityId();

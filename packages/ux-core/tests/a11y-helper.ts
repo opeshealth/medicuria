@@ -1,3 +1,4 @@
+/** Helper of the component tests: runs the automatic accessibility check on a rendered part and words what it finds. */
 import axe, { type RunOptions, type Result } from 'axe-core';
 
 export const WCAG_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] as const;

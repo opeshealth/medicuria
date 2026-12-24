@@ -45,6 +45,7 @@ async function referralsOf(patient:string,signal:AbortSignal):Promise<Rec[]>{
  return list.filter(r=>str(r.patient_ref).toLowerCase()===patient.toLowerCase()&&uuid.test(str(r.id))).sort((a,b)=>str(b.created_at).localeCompare(str(a.created_at)));
 }
 const day=(v:unknown)=>{const s=str(v);return s?showTime(s):"—";};
+/** Reads the choices of a list, and keeps "refused" apart from "failed". */
 function useOptions(key:string,loader:((signal:AbortSignal)=>Promise<Option[]>)|null){
  const [state,setState]=useState<Load>({kind:"idle",options:[]});
  const [attempt,setAttempt]=useState(0);
@@ -60,6 +61,7 @@ function useOptions(key:string,loader:((signal:AbortSignal)=>Promise<Option[]>)|
  },[key,attempt]);
  return {state,retry:useCallback(()=>setAttempt(n=>n+1),[])};
 }
+/** A choice list with its loading, empty and failed states. */
 function PickerField({id,label,lang,value,onChange,state,retry,emptyText,idleText,required,optional}:{id:string;label:string;lang:Locale;value:string;onChange:(v:string)=>void;
  state:Load;retry:()=>void;emptyText:string;idleText:string;required?:boolean;optional?:boolean}){
  const t=T[lang];
@@ -95,6 +97,7 @@ export function TransferFacilityPicker({id,patient,value,onChange,lang,label}:{i
 /** Department + record type pairs that can be chosen from a list today. Every other pair is shown as not available. */
 export const PICKABLE:Record<string,string[]>={M11:["ORDER","RESULT"],M14:["ORDER"],M16:["REFERRAL"]};
 export function pickable(owner:string,kind:string){return (PICKABLE[owner]??[]).includes(kind);}
+/** Records of the patient in the module that owns them (referral, laboratory, theatre), offered as choices. */
 async function ownerRecords(owner:string,kind:string,patient:string,lang:Locale,signal:AbortSignal):Promise<Option[]>{
  const t=T[lang];
  if(owner==="M16")return (await referralsOf(patient,signal)).map(r=>({value:str(r.id),label:`${t.referralOf} ${day(r.created_at)} · ${stateLabel(r.reason_code,lang)} · ${stateLabel(r.status,lang)}`}));

@@ -1,2 +1,3 @@
+/* A button with the reason under it when it cannot be used. */
 .action{display:inline-grid;gap:var(--space-1);min-width:0}
 .note{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted);overflow-wrap:anywhere}

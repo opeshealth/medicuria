@@ -1,3 +1,8 @@
+/**
+ * Who receives a critical alert: the published duty rota is read, an unanswered alert is passed on, and the settings page says who
+ * answers and when nobody is on duty.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

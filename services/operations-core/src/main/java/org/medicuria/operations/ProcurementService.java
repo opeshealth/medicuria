@@ -52,6 +52,7 @@ public final class ProcurementService {
   catch(NoSuchAlgorithmException e){throw new IllegalStateException("sha256_unavailable",e);}
  }
  record Req(String status,long version,UUID createdBy,String currency){}
+ /** Loads and locks a requisition, so two people cannot change its receipts or invoice at the same time. */
  Req requisition(OperationWorkflow.Actor actor,UUID itemId){
   if(itemId==null)throw new WorkflowViolation("invalid_reference");
   var rows=jdbc.queryForList(
@@ -63,6 +64,7 @@ public final class ProcurementService {
   return new Req((String)r.get("status"),((Number)r.get("version")).longValue(),
    (UUID)r.get("created_by"),(String)r.get("currency"));
  }
+ /** Audit row and outbox event for evidence added to a requisition; the requisition keeps its status and version. */
  void audit(OperationWorkflow.Actor actor,UUID command,UUID itemId,Req req,String action,String digest){
   UUID event=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_operations.audit_events "+
@@ -157,6 +159,11 @@ public final class ProcurementService {
   try{return recordReceiptOnce(actor,itemId,request);}
   catch(org.springframework.dao.DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
+ /**
+  * Records goods received against an order. Needs m21:receive. Refuses more than was ordered, a refused or cancelled order, expired goods, and
+  * short-dated goods without a reason and another person's approval. When it creates stock, the receiver may be neither the requester nor the
+  * person who ordered.
+  */
  private Map<String,Object> recordReceiptOnce(OperationWorkflow.Actor actor,UUID itemId,ReceiptRequest request){
   actor.require("m21:receive");
   if(request==null||request.lines()==null||request.lines().isEmpty()||request.lines().size()>200)
@@ -186,6 +193,7 @@ public final class ProcurementService {
     .append(':').append(l.packagingOk()).append(':').append(l.labelOk()).append(':').append(l.lotOk())
     .append(':').append(l.expiryOk()).append(':').append(l.temperatureOk()).append(':').append(l.coaOk())
     .append(':').append(l.shortDatedReason()).append(':').append(l.shortDatedApprovedBy());
+   // Receipts stored before the stock fields existed carry this shorter digest; a retry of one of them must still be recognised.
    legacy.append('|').append(l.lineNo()).append(':').append(l.quantityReceived()).append(':')
     .append(l.quantityAccepted()).append(':').append(l.condition());
   });
@@ -244,6 +252,7 @@ public final class ProcurementService {
        throw new WorkflowViolation("receiver_is_orderer");
      }
     }
+    // New stock waits in quarantine only when the facility asks for it; the receiver may release a line, never add the rule.
     boolean quarantined=createsStock&&!Boolean.FALSE.equals(l.quarantine())
      &&FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_quarantine_on_receipt")!=0;
     java.time.LocalDate expiry=l.expiryDate()==null?null:java.time.LocalDate.parse(l.expiryDate());
@@ -359,6 +368,10 @@ public final class ProcurementService {
   try{return recordInvoiceOnce(actor,itemId,request);}
   catch(org.springframework.dao.DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
+ /**
+  * Records the one supplier invoice of a requisition. Needs m21:order, after the goods are received and in the currency of the order. The same
+  * invoice again returns the summary.
+  */
  private Map<String,Object> recordInvoiceOnce(OperationWorkflow.Actor actor,UUID itemId,InvoiceRequest request){
   actor.require("m21:order");
   if(request==null||request.amountMinor()<0||request.currency()==null||!request.currency().matches("[A-Z]{3}"))
@@ -396,6 +409,10 @@ public final class ProcurementService {
   actor.require("m21:read");
   return store.scoped(actor,()->{requisition(actor,itemId);return summary(actor,itemId);});
  }
+ /**
+  * Lines, receipts, invoice, match and budget of one requisition. Amounts are exact minor units, never rounded. "threeWayAgrees" is strict
+  * equality; "withinTolerance" applies the hospital's percentage to the ordered amount.
+  */
  private Map<String,Object> summary(OperationWorkflow.Actor actor,UUID itemId){
   Map<String,Object> out=new LinkedHashMap<>();
   var item=jdbc.queryForMap("SELECT status,version,fields->>'costCentre' AS cc,fields->>'currency' AS cur "+

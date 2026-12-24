@@ -19,6 +19,10 @@ import {blockerText} from "./blockers";
 import "../../app/documents/document-print.css";
 import {printWithRelease} from "../print/print-release";
 type State={k:"loading"}|{k:"ready";records:Record<string,unknown>;readAt:string}|{k:"refused";reason:Reason};
+/**
+ * One printed document filled from the real record it belongs to. The record is read again here; nothing on the paper comes from the page that opened
+ * it.
+ */
 export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentTemplate;reference:string|null}){
  const [lang,setLang]=useShellLanguage();const t=STRINGS[lang];
  const [state,setState]=useState<State>({k:"loading"});

@@ -1,3 +1,8 @@
+/**
+ * Which fields and buttons of the operations workbench can be used, in a real browser with invented answers: a read-only person cannot
+ * save, and a running command never replaces another record.
+ * Needs Chrome and the installed web packages; it builds the page itself and contacts no service.
+ */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp,readFile,writeFile,rm} from "node:fs/promises";

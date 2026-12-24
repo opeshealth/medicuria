@@ -1,4 +1,6 @@
 "use client";
+/** Prescribing screens of the clinical area (module M08). Calls the medicine service through /api/medication/proxy, which runs the allergy, interaction
+ * and dose checks. The screen never rounds, converts or fills in a dose. */
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {RecordLink} from "../record-detail/RecordDetail";

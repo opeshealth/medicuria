@@ -1,3 +1,8 @@
+/**
+ * The specialty clinical panel has no filled-in values and no calculators, follows the page language, and shows typed fields only when
+ * they are commissioned.
+ * Needs no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

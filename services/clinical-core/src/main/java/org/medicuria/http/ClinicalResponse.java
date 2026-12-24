@@ -3,7 +3,10 @@ import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-/** JSON only, no patient details in logs, no caching or redirects. */
+/**
+ * Every JSON answer of the clinical service goes out here. It sets the headers against storing and misreading the answer and gives the answer its
+ * request id. Patient details never go to the log.
+ */
 public final class ClinicalResponse {
  private ClinicalResponse() {}
  public static void send(HttpExchange x,int status,String json) throws IOException {send(x,status,json,UUID.randomUUID());}

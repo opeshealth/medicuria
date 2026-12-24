@@ -1,4 +1,7 @@
 "use client";
+/**
+ * The messages of the signed-in person (M37), with a link to the screen where the work is done. The record itself is read on its own screen, with its own rights.
+ */
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";

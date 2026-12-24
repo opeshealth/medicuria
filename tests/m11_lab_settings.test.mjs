@@ -1,3 +1,7 @@
+/**
+ * A laboratory setting is proposed with only the fields of its kind, and never with a value filled in by the page.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {labSettingBody} from "../apps/web/lib/lab/settings.ts";

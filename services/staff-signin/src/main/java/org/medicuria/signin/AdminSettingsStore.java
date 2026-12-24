@@ -155,6 +155,7 @@ final class AdminSettingsStore {
     }
   }
 
+  /** The newest proposal that has no decision yet, or null. "changes" is passed on as the JSON the database keeps. */
   private static Map<String, Object> pending(Connection c, UUID cell) throws SQLException {
     try (var q = c.prepareStatement("SELECT p.proposal_id,p.proposed_by,p.changes::text,p.reason,p.proposed_at FROM medicuria_signin.settings_proposals p "
         + "WHERE p.cell_id=? AND NOT EXISTS(SELECT 1 FROM medicuria_signin.settings_decisions d WHERE d.proposal_id=p.proposal_id) "
@@ -242,6 +243,10 @@ final class AdminSettingsStore {
     }
   }
 
+  /**
+   * Runs inside the caller's transaction: writes the decision and its audit row, and on approval the new values. A proposal already decided is not
+   * found.
+   */
   private String decide(Connection c, UUID cell, UUID proposal, UUID actor, UUID command, boolean approve, String note, Instant at) throws Exception {
     String changes;
     try (var q = c.prepareStatement("SELECT p.changes::text FROM medicuria_signin.settings_proposals p WHERE p.cell_id=? AND p.proposal_id=? "
@@ -306,6 +311,7 @@ final class AdminSettingsStore {
     if ("false".equals(to.getOrDefault("rcs", now.get("rcs"))) && "false".equals(to.getOrDefault("rci", now.get("rci")))) throw new Refused("invalid_value", 422);
   }
 
+  /** One row in the sign-in audit table, in the caller's transaction. The reason is cut to the length of the column. */
   private static void audit(Connection c, UUID cell, String kind, UUID actor, String reason, Instant at) throws SQLException {
     exec(c, "INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,method,actor_id,reason,occurred_at) VALUES (?,?,?,?,?,?,?)",
         cell, null, kind, null, actor, reason.length() > 300 ? reason.substring(0, 300) : reason, Timestamp.from(at));

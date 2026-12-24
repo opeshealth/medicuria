@@ -26,6 +26,7 @@ def strict_json(text: str):
         return obj
     return json.loads(text, object_pairs_hook=pairs, parse_constant=lambda x: (_ for _ in ()).throw(ValueError(f"invalid constant: {x}")))
 
+# Checks the specialty register: exactly the known fields, twenty packages in order, and no claim that one is in use.
 def validate(catalog: dict) -> tuple[str, ...]:
     if type(catalog) is not dict or set(catalog) != ROOT_KEYS:
         raise ValueError("invalid catalog fields")

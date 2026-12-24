@@ -1,20 +1,31 @@
 # Pharmacy dispensing
 
-**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. How the work goes, step by step: [workflow page](../../workflows/07-prescription-payment-and-pharmacy.md). All modules: [module table](README.md).
+**State on 24 December 2026:** built, runs only when the Issue #71 gate is set (see [quality and release](../06-quality-and-release.md)); not accepted. Step by step: [workflow page](../../workflows/07-prescription-payment-and-pharmacy.md). All modules: [module table](README.md).
 
-## Purpose
+## What it is for
 
 Shows prescriptions in the pharmacy queue, reserves stock, dispenses and hands over, and keeps batch and expiry traceable.
 
 ## Who uses it
 
-- Jobs (approved job-roles mapping, 10 December): Pharmacist, Pharmacy technician.
-- Users named in the source architecture: Pharmacist; pharmacy stock officer.
-- A person sees only the menu items, panels and records their job and assignment allow.
+- Pharmacists and pharmacy technicians.
+- Jobs with its pages in their menu: Pharmacist, Pharmacy technician.
+- A person sees only what their job and rights allow. The server checks this at every request.
+
+## How the work goes
+
+- The prescription arrives by itself. The pharmacist checks it, prepares it and releases it.
+- An outpatient pays before the medicine is handed over (`m13.dispensing.medicinesWaitForPayment`, on). Admitted and emergency patients never wait.
+- A part supply leaves the rest owed. A medicine given in error is recorded as such.
+- A controlled medicine needs a second person before release and a witness at handover.
+- Returns wait in quarantine. Counts and corrections keep their reason.
+- A recalled batch stays held and cannot be released.
+- Medicine lists are never deleted; an administrator changes their status.
+- If the reply to a release is lost, the medicine is not given twice: the case goes to reconciliation.
 
 ## Screens
 
-Names and addresses from `registers/canonical-screens.json`. Every screen below must stay reachable from at least one job.
+Main pages:
 
 | Screen | Address | What it holds | Main action |
 |---|---|---|---|
@@ -26,75 +37,44 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 | Medication stock and expiry | `/workforce/pharmacy/medication-stock-and-expiry` | Product, batch, location, available and reserved quantity, expiry | Open batch record |
 | Medication receipt return and adjustment | `/workforce/pharmacy/medication-receipt-return-and-adjustment` | Movement type, batch, quantity, source, reason and approval | Submit stock movement |
 
-## Main workflows
-
-- Life cycle: reserve → authorize release → prepare → hand over → reconcile; batch/expiry and quantity traceable.
-- Reserve stock, request clinical release, prepare, consume valid ticket then hand over; unknown consume response blocks repeat and enters reconciliation.
-- A lost reply when releasing a dispense never leads to a repeat dispense; the case goes to reconciliation.
-- Hospital drug and stock lists are never deleted by an agent; removal is a status change by an administrator.
+Other pages in the menus: Inventory, Reports, Settings.
 
 ## Settings
 
-Made from the settings register on 23 December 2026 (16 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
+16 settings, from the settings register.
 
-| Setting key | Meaning | Default | On screen |
+| Setting | Meaning | Default | Changed |
 |---|---|---|---|
-| `m13.counselling.blocksHandover` | Counselling must be done before the hand-over | Off | Yes |
-| `m13.counselling.requiredFor` | Patients put on the Counselling page when stock is reserved | `["NEW_MEDICINE", "CONTROLLED"]` | Yes |
-| `m13.dispensing.medicinesWaitForPayment` | Medicines wait for payment: an outpatient pays before the medicine is handed over | On | Yes |
-| `m13.dispensing.notSuppliedReasons` | Reasons for not supplying a prescription | `["BOUGHT_OUTSIDE", "NO_MONEY", "PATIENT_REFUSED", "OUT_OF...` | Yes |
-| `m13.dispensing.partialReasonRequired` | Giving less than ordered needs a reason | On | Yes |
-| `m13.dispensing.partialReasons` | Reasons allowed for giving less than ordered | `["LOW_STOCK", "PATIENT_ASKED_PART", "DOCTOR_CHANGED", "AL...` | Yes |
-| `m13.dispensing.quarantinePlaces` | Places that may receive expired or recalled stock | `[]` | Yes |
-| `m13.dispensing.recipientNameRequired` | Name of the person who collects the medicine | `CONTROLLED` | Yes |
-| `m13.dispensing.returnDefault` | A medicine brought back by a patient | `DESTROY` | Yes |
-| `m13.dispensing.secondCheckScope` | Medicines that need a second person before release | `["CONTROLLED"]` | Yes |
-| `m13.dispensing.substitutionSecondPerson` | A change of medicine needs a second person | `NOT_APPROVED_SUBSTITUTE` | Yes |
-| `m13.dispensing.technicianMayDispense` | Pharmacy technicians may dispense ordinary medicines | On | Yes |
-| `m13.facilityTimeZone` | Pharmacy time zone (from M02) | none (entered by the hospital) | Yes |
-| `m13.governedConfig` | Controlled medicine rules, reasons and checks | none (entered by the hospital) | Yes |
-| `m13.handover.witnessJobs` | Jobs that may witness a controlled medicine at the pharmacy | `["jobnurse", "jobtriagenurse", "jobtheatrenurse", "jobwar...` | No |
-| `m13.queue.prescriptionGroupMinutes` | Minutes apart medicines of one patient may arrive and share a prescription number | `60` | Yes |
+| `m13.counselling.blocksHandover` | Counselling must be done before the hand-over | off | on a page |
+| `m13.counselling.requiredFor` | Patients put on the Counselling page when stock is reserved | `["NEW_MEDICINE", "CONTROLLED"]` | on a page |
+| `m13.dispensing.medicinesWaitForPayment` | Medicines wait for payment: an outpatient pays before the medicine is handed over | on | on a page |
+| `m13.dispensing.notSuppliedReasons` | Reasons for not supplying a prescription | `["BOUGHT_OUTSIDE", "NO_MONEY", "PATIENT_REFUSED", "OUT_OF...` | on a page |
+| `m13.dispensing.partialReasonRequired` | Giving less than ordered needs a reason | on | on a page |
+| `m13.dispensing.partialReasons` | Reasons allowed for giving less than ordered | `["LOW_STOCK", "PATIENT_ASKED_PART", "DOCTOR_CHANGED", "AL...` | on a page |
+| `m13.dispensing.quarantinePlaces` | Places that may receive expired or recalled stock | `[]` | on a page |
+| `m13.dispensing.recipientNameRequired` | Name of the person who collects the medicine | `CONTROLLED` | on a page |
+| `m13.dispensing.returnDefault` | A medicine brought back by a patient | `DESTROY` | on a page |
+| `m13.dispensing.secondCheckScope` | Medicines that need a second person before release | `["CONTROLLED"]` | on a page |
+| `m13.dispensing.substitutionSecondPerson` | A change of medicine needs a second person | `NOT_APPROVED_SUBSTITUTE` | on a page |
+| `m13.dispensing.technicianMayDispense` | Pharmacy technicians may dispense ordinary medicines | on | on a page |
+| `m13.facilityTimeZone` | Pharmacy time zone (from M02) | none (the hospital enters it) | on a page |
+| `m13.governedConfig` | Controlled medicine rules, reasons and checks | none (the hospital enters it) | on a page |
+| `m13.handover.witnessJobs` | Jobs that may witness a controlled medicine at the pharmacy | `["jobnurse", "jobtriagenurse", "jobtheatrenurse", "jobwar...` | at installation |
+| `m13.queue.prescriptionGroupMinutes` | Minutes apart medicines of one patient may arrive and share a prescription number | `60` | on a page |
 
-Partial-dispense defaults (2026-12-20): basis is the drawn pharmacy screen (5-pharmacy.html give-less reasons) and good dispensing practice that a short supply is explained and traceable. Changes are maker-checker governed configuration (one proposes, another approves, V562 widens the kind list). Until a version is approved the defaults apply, so behaviour is unchanged. Switching the reason off is the pharmacy administrator's audited decision; a reason that is given must still be in the list.
+How settings work: [configuration](../04-configuration.md).
 
-Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
+## Connections
 
-| Rule | Proposed setting | Proposed default | On 13 December | Reason |
-|---|---|---|---|---|
-| Dispensed stock reconciled by someone other than the person who handed over | `workflowRules.pharmacy.reconcile_second_person` | Off | hardcoded | Shortest real path. |
-| A generic substitution approved by a second person | `workflowRules.pharmacy.substitution_second_approval` | Off | hardcoded | Pharmacist substitutes generically (Cameroon practice); audited. |
-| A dispensing exception resolved by a second person | `workflowRules.pharmacy.exception_second_person` | Off | hardcoded | Shortest real path. |
-| Quarantined stock released by a second person | `workflowRules.pharmacy.quarantine_release_second_person` | On | hardcoded | Good distribution practice for recalled or suspect stock. |
-| Every stock movement needs a request approved by a second person | `workflowRules.pharmacy.stock_movement_second_approval` | Off | hardcoded | Shortest real path. |
-| Handover witness per product | `pharmacy governed config witnessRequired` | Per product; always on for products marked controlled | already a setting | Already a governed setting. Controlled-drug witness is fixed. |
+- Service: pharmacy-core. Contract: 5 files, 100 operations.
+- Prescriptions, changes and stops come from prescribing (M08).
+- Billing (M19) charges the medicine once, when the prescription reaches the pharmacy, and says whether it is paid.
+- New stock comes from stores (M22) and procurement (M21).
 
-Refuses until configured (installation must supply a value):
+## Not built or not proven
 
-- No product control rule, preparation checks or recipient checks: dispensing refused. The installation supplies: non-clinical default per product (not controlled, no witness, limit = ordered quantity); controlled list chosen by the pharmacist.
-
-Also applies: the cross-module configuration-approval settings and the fixed rules in [04-configuration.md](../04-configuration.md).
-
-## Safety
-
-- Hazards this module helps control (architecture hazard register): Duplicate dose/dispense/payment.
-- Server-side permission checks, row-level security, same-transaction audit and outbox, as in [01-architecture.md](../01-architecture.md).
-
-## Current state
-
-- Service: pharmacy-core. Contract: 5 files, 100 operations, 12 with a described answer.
-- Acceptance: 0 of 50 items in `registers/acceptance/modules/pharmacy-dispensing.json` are verified. Engineering accepted: no.
-- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
-
-## Known gaps (noted on 13 December, not all checked again)
-
-- Release authority needs an issuer token exchange (synthetic in the demo).
-- Every product needs a control rule before it can be dispensed (fail-closed).
-- Needs real formulary and stock codes (Issue #71 input).
-
-## Open decisions for the owner
-
-None recorded.
+- Each medicine needs a control rule (controlled or not, largest quantity). Without one, dispensing is refused. The first-day clinical set-up page lists the medicines without a rule.
+- None of the 50 acceptance items of this module is accepted. Automatic tests on GitHub use fictional data; they are not hospital approval.
 
 ## Traceability
 

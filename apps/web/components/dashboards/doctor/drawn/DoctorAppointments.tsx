@@ -259,6 +259,8 @@ function BookAppointment({lang,zone,days,diary,first,asked,clinics,staff,onClose
   if(step===2&&!slot){setError(t.needTime);return;}
   setStep(step+1);
  };
+ /** Books the chosen free time, or moves the appointment to it with the version read. On a conflict the diary is read again and another time is asked
+  * for, so a time taken by somebody else is not booked twice. */
  const save=async()=>{
   if(!slot)return;
   setBusy(true);setError("");
@@ -323,6 +325,8 @@ function AppointmentDetailDrawn({lang,zone,appts,who,onChanged}:{lang:Lang;zone:
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[error,setError]=useState("");
  const x=appts.find(y=>y.id===id);
  const pick=(v:string)=>{setId(v);setMsg("");setError("");const y=appts.find(z=>z.id===v);setDate(y?facilityDay(y.startsAt,zone):"");setTime(y?facilityClockIn(y.startsAt,zone):"");};
+ /** The chosen step of the appointment panel: keep, cancel with a reason, or move to a free time of the same doctor or room. A changed appointment is
+  * refused by the service and read again. */
  const save=async()=>{
   setMsg("");setError("");
   if(!x){setError(t.needAppt);return;}

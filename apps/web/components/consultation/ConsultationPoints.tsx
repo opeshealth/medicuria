@@ -1,4 +1,6 @@
 "use client";
+/** Hospital settings, consultation points: the rooms and desks where patients queue, their staff, door place and QR poster. Calls the consultation
+ * administration through lib/consultation/admin. The service refuses anybody who may not manage points. */
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import {clientIntents,requestIntent} from "../../lib/uuid";
@@ -119,6 +121,7 @@ export function ConsultationPoints({locale,departments=[]}:{locale:Lang;departme
  </section>;
 }
 
+/** Creates or edits one point. The code is fixed once the point exists, because printed posters and queues use it. */
 function PointForm({lang,send,point}:{lang:Lang;send:Send;point?:Point}){
  const t=TEXT[lang];
  const empty:Draft={code:"",nameEn:"",nameFr:"",department:""};
@@ -155,6 +158,7 @@ function PointForm({lang,send,point}:{lang:Lang;send:Send;point?:Point}){
 }
 
 type Ask={text:string;path:string;body:unknown};
+/** One point with its staff, place, poster and QR code. The code can be renewed; the old poster then stops working. */
 function PointCard({point:p,lang,canManage,send,staff,onRegistered,origin}:{point:Point;lang:Lang;canManage:boolean;send:Send;staff:Staff;onRegistered:()=>Promise<void>;origin:string|null}){
  const t=TEXT[lang];
  const [ask,setAsk]=useState<Ask|null>(null);

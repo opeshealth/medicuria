@@ -1,3 +1,7 @@
+/**
+ * The nursing workspace: changing patient drops the old details, unsaved work asks first, and the way back leads to the list.
+ * Needs the installed web packages. The browser part runs only with MEDICURIA_M10_BROWSER_TESTS set, and Chrome.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

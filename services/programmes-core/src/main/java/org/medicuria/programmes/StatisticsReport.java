@@ -20,6 +20,7 @@ public final class StatisticsReport{
  /** Inclusive local dates in {@code zone}; the instants are the half-open range [from 00:00, (to+1 day) 00:00). */
  public record Period(LocalDate from,LocalDate to,String zone,Instant start,Instant end){}
 
+ /** Reads a period of whole days in a named time zone, UTC when none is given. */
  public static Period period(String from,String to,String zone){
   String name=zone==null||zone.isBlank()?"UTC":zone.strip();
   if(!ZoneId.getAvailableZoneIds().contains(name))throw new Refused("invalid_zone",400);
@@ -61,6 +62,7 @@ public final class StatisticsReport{
   if(indicators.putIfAbsent(key,m)!=null)throw new IllegalArgumentException("statistics_duplicate_indicator:"+key);
   return this;
  }
+ /** Adds one figure. An unknown indicator or breakdown is a programming error and stops the report. */
  private void row(String indicator,Map<String,String> breakdown,String value,String numerator,String denominator,String status){
   if(!indicators.containsKey(indicator))throw new IllegalArgumentException("statistics_unknown_indicator:"+indicator);
   Map<String,String> b=new TreeMap<>();
@@ -112,6 +114,7 @@ public final class StatisticsReport{
   by.forEach((d,values)->values.forEach((v,n)->count(indicator,Map.of(d,v),n)));
   return this;
  }
+ /** Says that a figure cannot be given and why, so a missing figure is never read as zero. */
  public StatisticsReport notCaptured(String key,String en,String fr,String reason){
   if(!REASONS.contains(reason))throw new IllegalArgumentException("statistics_reason:"+reason);
   Map<String,Object> m=new LinkedHashMap<>();

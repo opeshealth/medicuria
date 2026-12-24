@@ -1,3 +1,8 @@
+/**
+ * Staff sessions in the database: encrypted, found only by fingerprint, limited in time, and refused when a row was changed. Uses a
+ * simulated database client.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";

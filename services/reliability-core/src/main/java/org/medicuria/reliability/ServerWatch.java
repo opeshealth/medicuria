@@ -65,6 +65,7 @@ public class ServerWatch {
   return sent;
  }
 
+ /** Sends each finding at most once a day. */
  int tell(UUID facility,List<Finding> found,LocalDate day){
   int sent=0;
   for(Finding f:found){
@@ -87,6 +88,7 @@ public class ServerWatch {
   return out;
  }
 
+ /** Findings for disks with less free space than the limit. */
  @SuppressWarnings("unchecked")
  static List<Finding> disks(Map<String,Object> host,long warnFreePct){
   List<Finding> out=new ArrayList<>();
@@ -104,6 +106,7 @@ public class ServerWatch {
   return List.of(new Finding("certificate","The server certificate ends on "+LocalDate.ofInstant(ends,ZoneOffset.UTC)+"; sign-in stops then / Le certificat du serveur prend fin à cette date ; la connexion s'arrêtera"));
  }
 
+ /** A finding when too many of the database connections are in use. */
  private List<Finding> connections(Actor a,long warnPct){
   var r=db.scoped(a,()->db.rows("SELECT (SELECT count(*) FROM pg_stat_activity) AS used,current_setting('max_connections')::int AS most").getFirst());
   long used=((Number)r.get("used")).longValue(),most=((Number)r.get("most")).longValue();
@@ -136,6 +139,7 @@ public class ServerWatch {
   }
   return newest;
  }
+ /** A finding when there is no new nightly backup within the allowed hours. Zero hours switches this off. */
  static List<Finding> nightly(Instant newest,Instant now,long maxAgeHours){
   if(maxAgeHours==0||newest==null||newest.isAfter(now.minus(Duration.ofHours(maxAgeHours))))return List.of();
   return List.of(new Finding("nightly-set",newest.equals(Instant.EPOCH)

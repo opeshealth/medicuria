@@ -1,3 +1,7 @@
+/**
+ * A diagnosis or laboratory result on the hospital's list proposes a report to the health authority. Only a person's press sends it.
+ * Needs no database, browser or running service.
+ */
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

@@ -1,3 +1,7 @@
+/**
+ * The health-programme pages for surveillance and data exchange: own addresses, both languages, only allowed reads and commands.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";

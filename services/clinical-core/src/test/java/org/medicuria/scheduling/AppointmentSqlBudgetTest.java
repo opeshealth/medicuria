@@ -1,5 +1,9 @@
 package org.medicuria.scheduling;
 import java.sql.*;import java.lang.reflect.*;import java.util.*;
+/**
+ * The database time limits are set, read back and refused when they differ or make no sense. Plain program with a main
+ * method; the database connection is a fake.
+ */
 public final class AppointmentSqlBudgetTest {
  static int checks;static void ok(boolean b){checks++;if(!b)throw new AssertionError("check "+checks);}
  static Object zero(Class<?> t){if(t==boolean.class)return false;if(t==int.class)return 0;return null;}

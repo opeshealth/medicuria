@@ -1,3 +1,8 @@
+/**
+ * The shared components and style sheets: names for screen readers, labels tied to fields, contrast, touch sizes, one layer scale and a
+ * flat look.
+ * Needs no database, browser or running service.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

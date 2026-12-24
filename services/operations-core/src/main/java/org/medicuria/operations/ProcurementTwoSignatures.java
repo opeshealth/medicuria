@@ -31,6 +31,10 @@ public final class ProcurementTwoSignatures {
   });
  }
 
+ /**
+  * Records the first of two signatures on a submitted requisition above the hospital limit. Needs m21:approve. Refuses the requester, a person
+  * with a declared conflict, and an amount that needs one signature only.
+  */
  public Map<String,Object> firstSignature(Actor a,UUID itemId,Map<String,Object> body){
   a.require("m21:approve");
   UUID cmd=DirectorGovernance.uuid(body==null?null:body.get("commandId"),"idempotency_key_required");

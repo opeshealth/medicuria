@@ -13,6 +13,10 @@ public final class JdbcTypedRecordStore implements TypedRecordService.Store {
  private static final String META="id,cell_id,facility_id,actor_id,command_id,binding_id,episode_id,patient_ref,stage,content_revision,definition_sha256,request_sha256,recorded_at";
  private final DataSource source;
  public JdbcTypedRecordStore(DataSource source){this.source=Objects.requireNonNull(source);}
+ /**
+  * Runs one record step in its own transaction, as the restricted role and with short time limits. If the end of the transaction cannot be confirmed the
+  * outcome is "unknown", never a success: the caller repeats the same command.
+  */
  @Override public <T>T inScope(Actor actor,TypedRecordService.TxWork<T> work){
   boolean committed=false;
   try(Connection c=source.getConnection()){
@@ -32,6 +36,7 @@ public final class JdbcTypedRecordStore implements TypedRecordService.Store {
   }catch(SQLException e){throw committed?reject("typed_outcome_unknown"):dbError(e);}
  }
  static void rollback(Connection c){try{c.rollback();}catch(SQLException ignored){}}
+ /** Turns a database error into a refusal code that shows no database detail. */
  static Refused dbError(SQLException e){String state=e.getSQLState();
   if("42501".equals(state))return reject("typed_db_permission_denied");
   if(Set.of("23505","23514","23503").contains(state==null?"":state))return reject("typed_integrity_conflict");
@@ -52,6 +57,7 @@ public final class JdbcTypedRecordStore implements TypedRecordService.Store {
     scope(s);s.setObject(3,a.id());s.setObject(4,command);try(var r=s.executeQuery()){return r.next()?Optional.of(row(r)):Optional.empty();}
    }catch(SQLException e){throw dbError(e);}
   }
+  /** The package version this episode was started with; its records are always checked against that version. Null when there is none. */
   public Binding binding(UUID episode){
    String sql="SELECT b.id,b.episode_id,b.patient_ref,b.package_code,b.definition_revision,b.definition_sha256,b.installation_id,b.activation_ref,d.package_id,d.definition_utf8,e.status FROM medicuria_specialty.typed_episode_bindings b JOIN medicuria_specialty.episodes e ON (e.cell_id,e.facility_id,e.id)=(b.cell_id,b.facility_id,b.episode_id) JOIN medicuria_specialty.compiled_definition_installations d ON (d.cell_id,d.facility_id,d.id)=(b.cell_id,b.facility_id,b.installation_id) WHERE b.cell_id=? AND b.facility_id=? AND b.episode_id=?";
    try(var s=c.prepareStatement(sql)){scope(s);s.setObject(3,episode);try(var r=s.executeQuery()){if(!r.next())return null;return new Binding(a.scope(),r.getObject("id",UUID.class),r.getObject("episode_id",UUID.class),r.getObject("patient_ref",UUID.class),r.getString("package_id"),r.getString("package_code"),r.getInt("definition_revision"),r.getString("definition_sha256"),r.getObject("installation_id",UUID.class),r.getObject("activation_ref",UUID.class),r.getString("status"),r.getString("definition_utf8").getBytes(java.nio.charset.StandardCharsets.UTF_8));}}
@@ -61,11 +67,13 @@ public final class JdbcTypedRecordStore implements TypedRecordService.Store {
    try(var s=c.prepareStatement("SELECT coalesce(max(content_revision),0) FROM "+TABLE+" WHERE cell_id=? AND facility_id=? AND binding_id=? AND stage=?")){scope(s);s.setObject(3,b.id());s.setString(4,stage);try(var r=s.executeQuery()){if(!r.next())throw reject("typed_head_unavailable");return r.getInt(1);}}
    catch(SQLException e){throw dbError(e);}
   }
+  /** A record can be corrected once: it must belong to this episode and stage and have no newer record in its place. */
   public boolean correctionAvailable(Binding b,String stage,UUID target){
    String sql="SELECT EXISTS(SELECT 1 FROM "+TABLE+" r WHERE r.cell_id=? AND r.facility_id=? AND r.binding_id=? AND r.stage=? AND r.id=? AND NOT EXISTS(SELECT 1 FROM "+TABLE+" newer WHERE (newer.cell_id,newer.facility_id,newer.binding_id,newer.stage,newer.supersedes_id)=(r.cell_id,r.facility_id,r.binding_id,r.stage,r.id)))";
    try(var s=c.prepareStatement(sql)){scope(s);s.setObject(3,b.id());s.setString(4,stage);s.setObject(5,target);try(var r=s.executeQuery()){return r.next()&&r.getBoolean(1);}}
    catch(SQLException e){throw dbError(e);}
   }
+  /** Adds one record. A record is never changed; a correction is a new record that names the old one. */
   public TypedRecordService.Receipt append(TypedRecordService.Write w){
    if(!a.equals(w.actor()))throw reject("typed_db_scope_denied");var b=w.binding();var r=w.request();var p=w.proof();
    // Server-issued ID and DB time. No mutable update. Trigger rechecks stream and patient lineage.

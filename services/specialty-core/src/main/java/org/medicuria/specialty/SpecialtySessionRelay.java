@@ -100,6 +100,10 @@ public final class SpecialtySessionRelay{
   }
   return done;
  }
+ /**
+  * Takes the finished sessions due for billing, for a limited time. Rows held by another worker are skipped, so a session is not sent twice at the same
+  * moment.
+  */
  private List<Work> lease(Scope s){
   Instant now=clock.instant();
   return store.scoped(actor(s),()->{
@@ -119,6 +123,7 @@ public final class SpecialtySessionRelay{
    return out;
   });
  }
+ /** Puts a session back for later, waiting longer after each attempt (up to ten times the base delay). Only the holder of the current lease may do it. */
  private void retry(Scope s,Work w,String code,boolean counts){
   int attempts=w.attempts()+(counts?1:0);
   Instant next=clock.instant().plus(settings.retry().multipliedBy(Math.max(1,Math.min(attempts,10))));
@@ -142,6 +147,7 @@ public final class SpecialtySessionRelay{
    if(http.followRedirects()!=HttpClient.Redirect.NEVER)throw new IllegalStateException("m17_session_relay_redirects");
    this.origin=origin;this.token=token;this.http=http;this.json=json;this.timeout=timeout;
   }
+  /** Posts one session to billing with its own idempotency key, so a repeat makes no second charge. */
   @Override public int post(UUID facility,Map<String,Object> body,UUID key)throws IOException{return send(PATH,facility,body,key);}
   @Override public int cancel(UUID facility,Map<String,Object> body,UUID key)throws IOException{return send(PATH+"/cancellations",facility,body,key);}
   private int send(String path,UUID facility,Map<String,Object> body,UUID key)throws IOException{
@@ -159,6 +165,10 @@ public final class SpecialtySessionRelay{
   private static final String STATES="/api/v1/operations/M19/billing/payment-states?kind=SPECIALTY&ref=";
   private final URI origin;private final Function<UUID,String> token;private final HttpClient http;private final JsonMapper json;private final Duration timeout;
   public Question(URI origin,Function<UUID,String> token,HttpClient http,JsonMapper json,Duration timeout){this.origin=origin;this.token=token;this.http=http;this.json=json;this.timeout=timeout;}
+  /**
+   * Asks billing whether the session is paid. No answer returns null and the patient is treated; an answer that cannot be understood makes the session
+   * wait.
+   */
   @Override public SpecialtyPlannedSessions.Answer read(UUID facility,UUID session,UUID patient){
    String bearer=token.apply(facility);
    if(bearer==null||bearer.isBlank())return null;
@@ -173,6 +183,7 @@ public final class SpecialtySessionRelay{
    LOG.log(System.Logger.Level.WARNING,"payment of a session not understood, it waits: "+r.statusCode());
    return new SpecialtyPlannedSessions.Answer(null,null,false,false);
   }
+  /** Reads the payment state of this session, and whether this patient pays later, from billing's answer. */
   static SpecialtyPlannedSessions.Answer answer(Map<?,?> m,UUID session,UUID patient){
    String state=null;boolean later=m.get("paysLater") instanceof List<?> who&&who.contains(patient.toString());
    for(Object x:(List<?>)m.get("items"))if(x instanceof Map<?,?> i&&session.toString().equals(i.get("ref"))){state=(String)i.get("paymentState");later|=Boolean.TRUE.equals(i.get("paysLater"));}
@@ -188,6 +199,7 @@ public final class SpecialtySessionRelay{
    this.endpoint=endpoint;this.clientId=clientId;this.clientSecret=clientSecret;this.audience=audience;this.http=http;this.json=json;this.timeout=timeout;this.clock=clock;
   }
   private static String enc(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+  /** The service token for this hospital, kept for at most ten minutes. Null when no token can be had. */
   public String forFacility(UUID facility){
    Instant now=clock.instant();
    Cached c=cache.get(facility);

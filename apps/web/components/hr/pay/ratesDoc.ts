@@ -18,6 +18,7 @@ function bands(text:string){
   return up?{upTo:money(up),rate:rate(b)}:{rate:rate(b)};});
 }
 
+/** Builds the payroll rules document from the drawn rates form, on top of the rules in use, so that components the form does not show are kept. */
 export function ratesDocument(current:Pick<RuleSet,"rules"|"currency">|undefined,v:Record<string,string>):Record<string,unknown>{
  const base=(current?.rules as Record<string,unknown>|null)??JSON.parse(exampleRules(String(current?.currency??"").trim()));
  const comps=new Map<string,Comp>(((base.components as Comp[]|undefined)??[]).map(c=>[String(c.code),c]));

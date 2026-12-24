@@ -52,6 +52,7 @@ public class SpecialtyStatisticsSettings{
   canRead(a);key(key);
   return store.scoped(a,()->viewOf(a,key));
  }
+ /** The setting as the screen shows it; version 0 means the hospital has not set it yet. */
  private Map<String,Object> viewOf(Actor a,String key){
   var rows=jdbc.queryForList("SELECT version,value::text AS value,reason,changed_at FROM medicuria_specialty.statistics_settings WHERE setting_key=? ORDER BY version DESC LIMIT 1",key);
   Map<String,Object> m=new LinkedHashMap<>();
@@ -68,6 +69,10 @@ public class SpecialtyStatisticsSettings{
   return m;
  }
 
+ /**
+  * Saves a new version of the setting, with a reason. Needs the edit right. Older versions stay, the same command sent again changes nothing, and a
+  * screen that shows an older version is refused.
+  */
  public Map<String,Object> change(Actor a,String key,Change c){
   a.require(EDIT);key(key);
   if(c==null||c.commandId()==null)throw new Problem("idempotency_key_required");

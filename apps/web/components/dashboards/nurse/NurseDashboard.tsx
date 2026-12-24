@@ -263,6 +263,7 @@ const wardTitle=(w:{ward:string;name?:string},lang:Lang)=>{
  const number=resolveWardInfo(w,lang).wardNumber?.trim();
  return number||w.ward;
 };
+/** The ward chosen last on this browser; a convenience only, the server decides which wards may be read. */
 const storedWard=()=>{try{return window.localStorage.getItem(WARD_KEY);}catch{return null;}};
 const storeWard=(id:string)=>{try{window.localStorage.setItem(WARD_KEY,id);}catch{/* private mode: the choice lasts for this page only */}};
 
@@ -1949,6 +1950,7 @@ function taskColumns(t:T,lang:Lang,screen:string,nameOf:(id:string|null|undefine
   {key:"go",label:t.open,render:x=><Go screen={screen} patientId={x.patientId} encounterId={x.encounterId} taskId={x.taskId} className="button-open" showArrow={false}><FolderOpen aria-hidden="true"/>{t.open}</Go>},
  ];
 }
+/** Works out the early warning score for a patient in a bed and can save the readings to the visit. The score helps the nurse; it orders nothing. */
 function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onSelectBedKey,onSaved,t}:{lang:Lang;recordLabel:string;occupiedBeds:(BoardRow&{patientId:string;encounterId:string})[];nameOf:(id:string|null|undefined)=>string;selectedBedKey:string;onSelectBedKey:(k:string)=>void;onSaved?:()=>void;t:T}){
  const [rr,setRr]=useState("");
  const [spo2,setSpo2]=useState("");
@@ -1987,6 +1989,8 @@ function News2QuickCard({lang,recordLabel,occupiedBeds,nameOf,selectedBedKey,onS
   setRr("");setSpo2("");setSbp("");setHr("");setTemp("");setO2(false);setSpo2Scale2(false);setAvpu("");setSaveMsg(null);setReview(false);attempt.current=null;
  };
 
+ /** Saves the complete set of readings to the patient's visit. The ids stay with the attempt, so a retry resumes it. When somebody else signed in
+  * meanwhile nothing is sent, and the nurse is asked to look at the chart first. */
  const saveToObservations=async()=>{
   if(!target||!complete||review||writing.current)return;
   const base=`/api/clinical/longitudinal/${encodeURIComponent(target.patientId)}/${encodeURIComponent(target.encounterId)}`;

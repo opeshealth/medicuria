@@ -1,3 +1,8 @@
+/**
+ * "Prescribe again" fills the form from an earlier order with today's approved version; a medicine no longer approved must be chosen
+ * anew.
+ * Needs no database, browser or running service.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import {prescribeAgain} from "../apps/web/lib/medication/prescribe-again.mjs";

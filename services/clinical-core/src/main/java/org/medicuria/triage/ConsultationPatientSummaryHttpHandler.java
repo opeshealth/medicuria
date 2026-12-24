@@ -51,6 +51,7 @@ public final class ConsultationPatientSummaryHttpHandler implements HttpHandler 
   return proof!=null&&proof.isPresent();
  }
 
+ /** One request: route, headers, bearer, then the patient behind the queue entry. Anything out of scope is not_found. */
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

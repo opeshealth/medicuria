@@ -91,6 +91,10 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
    "fields",Map.of("title",title,"recipientRef",recipient,"templateRef",template,"channel","internal","severity",severity,"escalationRef",reference)));
  }
 
+ /**
+  * Hands one message to notifications (M37). A critical result that nobody has acknowledged is tried without end; any other refused message is given up
+  * after its attempts.
+  */
  @Override public void publish(Event e) throws Exception {
   try{send(e);}
   catch(Exception x){

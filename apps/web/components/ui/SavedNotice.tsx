@@ -1,4 +1,5 @@
 "use client";
+/** "Saved" and "refused" messages in one form for every page, also for screen readers. */
 import {useEffect,useMemo,useState} from "react";
 import {X} from "lucide-react";
 import {createNotice,type NoticeControl,type NoticeState} from "../../lib/saved-notice.mjs";

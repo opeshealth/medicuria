@@ -31,6 +31,7 @@ import org.medicuria.security.TrustedAccessContext;
    return UNCONFIGURED;
   }
  }
+ /** Reads over the M02 API. An answer that misses a field counts as an outage, not as "no appointment". */
  static AppointmentReads over(ServiceReader m02){
   return (actor,appointment)->{
    Object answer;

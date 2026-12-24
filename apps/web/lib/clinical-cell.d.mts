@@ -1,3 +1,5 @@
+// The checked reads from clinical-core that the web server makes for a signed-in person: facility, patient, triage.
+// Types only: the code and the reasons are in clinical-cell.mjs; a change there is made here too.
 export function configuredCellOrigin(env?:Record<string,string|undefined>):string|null;
 export function validUuid(value:unknown):boolean;
 export function verifyPatient(dto:unknown,id:string):boolean;

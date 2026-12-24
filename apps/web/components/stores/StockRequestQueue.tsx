@@ -49,6 +49,7 @@ const WORDS={
   urgentIssue:"Sortie urgente ou hors heures",noRequests:"Aucune demande",partReceived:"Reçue en partie",createBack:"Créer le reliquat",newRequest:"Nouvelle demande",pick:"Prélever",issue:"Sortie",approve:"Approuver",confirm:"Confirmer la réception",notBuilt:"Pas encore disponible : aucun service n’enregistre cette étape."},
 };
 
+/** Requests of the wards, as the store or the ward sees them. */
 export function StockRequestQueue({view}:{view:QueueView}){
  const {lang,t}=useStockText();const w=WORDS[lang];
  const {day,when}=useDates();
@@ -149,6 +150,10 @@ export function UrgentIssue({lang}:{lang:"en"|"fr"}){
  return <><button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setOpen(true)}><Zap aria-hidden="true"/>{w.urgentIssue}</button>
   {open&&<UrgentIssueDialog lang={lang} onClose={()=>setOpen(false)}/>}</>;
 }
+/**
+ * Issues an item at once without a request: reserve, issue, name the receiving unit, then record it. Each step has its own command id, so a repeat
+ * goes on at the step that failed.
+ */
 function UrgentIssueDialog({lang,onClose}:{lang:"en"|"fr";onClose:()=>void}){
  const fr=lang==="fr";const {day}=useDates();
  const [units,setUnits]=useState<UnitDirectoryEntry[]|null>(null);

@@ -1,5 +1,9 @@
 package org.medicuria.security;
 import java.util.*;
+/**
+ * Error answers use fixed texts and codes and never contain patient details. Plain program with a main method; needs no
+ * database.
+ */
 public final class SafeApiProblemTest {
  static int n=0;static void ok(boolean yes){if(!yes)throw new AssertionError("Problem "+n);n++;}
  public static void main(String[]args){var id=UUID.randomUUID();var statuses=Map.of(

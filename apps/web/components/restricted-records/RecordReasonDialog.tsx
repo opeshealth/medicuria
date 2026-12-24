@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Asks for a reason before a restricted patient record is opened. Shown over any staff page when a service asks for it; the reason is stored first,
+ * then the record is read.
+ */
 import {useEffect,useId,useRef,useState,type FormEvent} from "react";
 import {Check,CircleHelp,ClipboardList,FlaskConical,PenLine,RotateCw,Siren,Stethoscope,UserRound,X,type LucideIcon} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -22,6 +26,7 @@ function Sheet({title,onClose,lang,children}:{title:string;onClose:()=>void;lang
  },[]);
  return <dialog ref={box} className={styles.sheet} aria-labelledby={id} lang={lang} onCancel={e=>{e.preventDefault();close.current();}}><h2 id={id}><CircleHelp aria-hidden="true"/>{title}</h2>{children}</dialog>;
 }
+/** Asks why a restricted record is opened. The reason is sent to the service before the record is read. */
 function Ask({question,lang}:{question:Question;lang:Lang}){
  const t=TEXT[lang],[own,setOwn]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [name,setName]=useState<string|null>(()=>{const n=rememberedName(question.patient)?.legalName;return typeof n==="string"?n:null;});

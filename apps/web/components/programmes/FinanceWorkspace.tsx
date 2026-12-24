@@ -78,6 +78,7 @@ function CostCentres({c}:{c:Ctx}){
    <Text id="cc-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
    <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("fin/cost-centres",{code:f.code,labelEn:f.en,labelFr:f.fr,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section></>;
 }
+/** Drafts the costs of a cost centre for a period, with their sources. */
 function Snapshot({c,centre,after}:{c:Ctx;centre:string;after:()=>void}){
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,after);
  const field=(k:string,label:string,type="text")=><Text key={k} id={"sn-"+k+centre} label={c.w(label)} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={type} area={k==="sources"||k==="reason"}/>;
@@ -120,6 +121,7 @@ function Closes({c}:{c:Ctx}){
     onClick={()=>void cmd.run("fin/closes",{periodMonth:f.month,reports,reason:f.reason})}><Send aria-hidden="true"/>{c.w("propose2")}</button></div>{cmd.view}</section></>;
 }
 
+/** The health financing pages. Billing and insurance keep their own screens; these pages link to them. */
 const BODY:Record<FinSlug,(p:{c:Ctx})=>ReactNode>={
  dashboard:({c})=><><OwnerScreens c={c} ids={["M28-S03","M19-S01","M20-S05"]}/><Exceptions c={c}/></>,
  "charge-capture":({c})=><OwnerScreens c={c} ids={["M19-S02"]}/>,

@@ -1,3 +1,7 @@
+/**
+ * Answers to triage commands: not stored, JSON only, limited in bytes, and dropped when the patient changed meanwhile.
+ * Needs the package compiled to dist first; no browser or database.
+ */
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {triageClient}=require('../dist');const U=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const scope={patientId:U(2),caseId:U(3),expectedRevision:1};const ID=U(4);
