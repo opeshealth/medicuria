@@ -825,6 +825,7 @@ services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql
 services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql
 services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql
 services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql
+services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql
 services/offline-sync-core/db/migration/V001__m38_offline_sync.sql
 services/offline-sync-core/db/migration/V002__m38_device_lifecycle.sql
 services/offline-sync-core/db/migration/V003__m38_device_enrollment_verification.sql

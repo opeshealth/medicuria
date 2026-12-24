@@ -21,6 +21,17 @@ const frenchHeadings = ["Se connecter", homeWithoutSignIn, homeWithoutSignIn,
   homeWithoutSignIn, homeWithoutSignIn, homeWithoutSignIn,
   "Calendrier des rendez-vous", "File de triage", "Catalogue des modèles"];
 
+/** Waits until the page says it is in this language. Asked from here again and again: the site's own security rule refuses the polling of waitForFunction. */
+async function waitForLanguage(page, language) {
+  const until = Date.now() + 10000;
+  for (;;) {
+    const now = await page.evaluate(() => document.documentElement.lang).catch(() => null); // null: the page is just being replaced
+    if (now === language) return;
+    if (Date.now() > until) throw Error(`the page stayed in "${now}" instead of "${language}"`);
+    await new Promise(done => setTimeout(done, 100));
+  }
+}
+
 async function scanCatalogue(page, language) {
   const entries = screens.map(({id, route}) => ({id, route}));
   return page.evaluate(async ({entries, language}) => {
@@ -61,7 +72,7 @@ async function scan(page, language, results) {
         heading: (main?.querySelector("[data-login-gate] .gform h2") ?? main?.querySelector("h1"))?.textContent?.trim() || null
       };
     }, markup);
-    await page.waitForFunction(lang => document.documentElement.lang === lang, language, {timeout: 10000}).catch(() => {});
+    await waitForLanguage(page, language).catch(() => {});
     const hydrated = await page.evaluate(() => document.documentElement.lang);
     results.push({path, language, status: response.status(), ...observed, hydrated});
   }
@@ -94,7 +105,7 @@ async function readPreferenceCases(browser, page) {
   try {
     const oldPage = await legacy.newPage();
     await oldPage.goto(new URL("/workforce/workspace/sign-in", origin).href);
-    await oldPage.waitForFunction(() => document.documentElement.lang === "fr");
+    await waitForLanguage(oldPage, "fr");
     const markup = await (await oldPage.reload()).text();
     const migrated = await oldPage.evaluate(html => {
       const doc = new DOMParser().parseFromString(html, "text/html");
@@ -125,7 +136,7 @@ async function run() {
   try {
     await page.goto(new URL("/login", origin).href);
     await page.getByRole("link", {name: "Passer en français"}).click();
-    await page.waitForFunction(() => document.documentElement.lang === "fr");
+    await waitForLanguage(page, "fr");
     // The page saves the choice once it runs. Leaving in the same instant would lose it, and every page below would rightly arrive in English.
     // Asked from outside the page: its security rules refuse a check that is sent in as text.
     for (let i = 0; i < 120 && (await page.context().cookies(origin.origin)).find(c => c.name === "synq_lang")?.value !== "fr"; i++) await page.waitForTimeout(250);
@@ -136,7 +147,7 @@ async function run() {
     const languages = page.locator("header details").filter({has: page.locator('button[lang="en"]')});
     await languages.locator("summary").click();
     await languages.locator('button[lang="en"]').click();
-    await page.waitForFunction(() => document.documentElement.lang === "en");
+    await waitForLanguage(page, "en");
     await scan(page, "en", cases);
     if (process.argv.includes("--all-routes")) catalogue.push(...await scanCatalogue(page, "en"));
     const preferences = await readPreferenceCases(browser, page);
