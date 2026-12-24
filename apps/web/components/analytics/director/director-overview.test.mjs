@@ -20,8 +20,8 @@ test("the acting director and the deputy read the audit log only; the director a
  for(const j of ["hospitaldirector","actingdirector","deputydirector"]){
   const lines=catalog.split("\n").filter(l=>l.startsWith(j+"|"));
   const audit=lines.filter(l=>l.split("|")[1]==="audit").flatMap(l=>l.trim().split("|")[3].split(",")).sort();
-  // Drawing 15 gives the hospital director these registers (24 December 2026); the two others only read.
-  assert.deepEqual(audit,["m34:read","m34:search","m34:activity_all",...(j==="hospitaldirector"?["m34:manifest_read","m34:export_review","m34:hold_read","m34:hold_place","m34:hold_rescind","m34:retention_review"]:[])].sort(),j);
+  // Drawing 15 gives the hospital director these registers (24 December 2026); the two others only read, the acting director the evidence and hold registers too.
+  assert.deepEqual(audit,["m34:read","m34:search","m34:activity_all",...(j==="hospitaldirector"?["m34:manifest_read","m34:export_review","m34:hold_read","m34:hold_place","m34:hold_rescind","m34:retention_review"]:j==="actingdirector"?["m34:manifest_read","m34:hold_read"]:[])].sort(),j);
   assert.ok(lines.some(l=>l.includes("gov:read")),j);
   assert.ok(!lines.some(l=>/m34:(retention_request|export_request)/.test(l)),j);
  }

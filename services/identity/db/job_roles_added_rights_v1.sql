@@ -36,6 +36,10 @@
 --   JOB_BLOOD_BANK_SCIENTIST  m15:second_check             checks a colleague's result, never their own.
 --   JOB_TRANSPORT_OFFICER  m25:respond, m25:resolve        answers and closes an exception, never one they opened.   JOB_DRIVER  m25:escalate
 --   JOB_RECORDS_OFFICER    m19:merge_check                 how many open bills a record holds before a merge is decided. Numbers only.
+--   JOB_HOSPITAL_DIRECTOR  the registers of every department: practitioners, deaths sent to the mortuary, caesarean calls, the nursing, observation and
+--                          triage rules, theatre, blood bank, transport, mortuary, devices, prices (owner, 24 December 2026: no register is closed to the
+--                          head of the hospital). They read; m14:read and m25:read also let the reader ask theatre or transport for something.
+--                          gov:director marks the director by office and opens nothing: without it these rights would show another job's menu.
 --
 -- A job nobody has edited receives them from init/job-access.sh, as any other right. A job an administrator has edited keeps its own list there, so it
 -- receives them here, once: only when no version the job ever had held the right. A right the administrator took away is never given back.
@@ -49,7 +53,9 @@ DECLARE j record; v_add text[];
 BEGIN
  FOR j IN SELECT r.cell_id,r.facility_id,r.profile_code,n.rights,r.permissions FROM medicuria_identity.role_profiles r
    JOIN (VALUES('JOB_HOSPITAL_DIRECTOR',ARRAY['m19:read','maternity:read','m19:refund_approve','m19:discount_approve','m19:coverage_approve',
-                                               'gov:account_read','m22:disposal_approve','m19:price_approve','m33:read','m33:access_review']),
+                                               'gov:account_read','m22:disposal_approve','m19:price_approve','m33:read','m33:access_review',
+                                               'authority:read','death:mortuary_read','maternity:caesarean_calls_read','nursing_policy:read','observation:policy_read','triage:policy_read','facility:view',
+                                               'm14:read','m15:read','m15:audit','m19:lab_price_read','m19:medicine_price_read','m23:audit_read','m25:read','m27:read','m27:audit','m36:read','m36:audit','gov:director']),
                ('JOB_TRIAGE_NURSE',ARRAY['allergy:record','allergy:assess','m25:request','m23:read','m23:create']),
                ('JOB_LABORATORY_MANAGER',ARRAY['lab:outside_request']),('JOB_LABORATORY_SCIENTIST',ARRAY['lab:outside_request']),
                ('JOB_DOCTOR',ARRAY['m22:request','patient:identity-proof','nursing_policy:read','observation:alert_acknowledge','observation:alert_act',

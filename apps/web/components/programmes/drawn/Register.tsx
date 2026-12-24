@@ -12,7 +12,8 @@ import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {SPEC,type Step} from "../../../lib/programmes/drawn/spec.generated.ts";
 import {WHY_ATTACH,WHY_CORRECT,connectorOf,stateLabel,stepWrite,whyNoCreate,whyNoRead,whyNoStep,type Item} from "../../../lib/programmes/drawn/connectors.ts";
 import {canCreate,csvOf,fieldLabel,pick,searchText,showValue,stateCounts,stepLabel,stepsFor,titleField,type Lang} from "../../../lib/programmes/drawn/logic.ts";
-import {canOpen,hrefOf,type RoleId} from "../../../lib/programmes/drawn/routes.ts";
+import {useLooksOnly} from "../../../lib/app-shell/viewer-access";
+import {canOpen,hrefOf,looksOf,type RoleId} from "../../../lib/programmes/drawn/routes.ts";
 import {W} from "../../../lib/programmes/drawn/words";
 import {call,writeVia} from "../../../lib/programmes/client";
 import {errorText} from "../../../lib/programmes/pages";
@@ -84,8 +85,10 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  const cols=s.f.slice(0,3);
  const sentRows=(r:Item)=>{const x=sentOf(r.raw);return x&&r.st!=="READY"?SENT_FIELDS.map((f,i)=>[fieldLabel(f,lang),showValue(f,x[i],lang,w)] as [string,string]):[];};
  const titleOf=(r:Item)=>showValue(titleField(s),r.v[titleField(s).k],lang,w);
- const stepsOf=(r:Item)=>known?stepsFor(s,r.st,role):s.acts.filter(a=>a.from.includes(r.st));
- const may=known?canCreate(s,role):!!s.create;
+ /** A person outside the programme jobs who holds reading rights only (the hospital director) is offered no step. */
+ const looks=useLooksOnly(looksOf(id))&&!known;
+ const stepsOf=(r:Item)=>looks?[]:known?stepsFor(s,r.st,role):s.acts.filter(a=>a.from.includes(r.st));
+ const may=!looks&&(known?canCreate(s,role):!!s.create);
  // Presentation only (the service still refuses with second_person_required): a second-person step is shown disabled to the person who
  // created the record, unless the hospital allowed one person for this row (single_person_allowed stamped on it).
  const me=useCurrentStaff();
@@ -151,7 +154,7 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  const toolRow=<div className="listtools">
   <button type="button" className="button-secondary b" onClick={()=>exportCsv(shown)} disabled={!shown.length} title={shown.length?undefined:w.nothingHere}><Download aria-hidden="true"/><span>{w.export}</span></button>
   <button type="button" className="button-secondary b" onClick={()=>preview.open(registerDoc(s,shown,lang))} disabled={!shown.length} title={shown.length?undefined:w.noRow}><Printer aria-hidden="true"/><span>{w.printList}</span></button></div>;
- const detailedLink=detailedHref?<Link className="button-secondary b" href={detailedHref}><span>{w.detailed}</span></Link>:null;
+ const detailedLink=detailedHref&&!looks?<Link className="button-secondary b" href={detailedHref}><span>{w.detailed}</span></Link>:null;
 
  // ---------- record ----------
  if(recordKey){
@@ -176,7 +179,7 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
    <SavedNotice notice={said} className={css.busy}/>
    <Card title={w.details}><Kv rows={[[w.state,<Pill key="s" st={item.st} lang={lang}/>],...s.f.map(f=>[fieldLabel(f,lang),showValue(f,item.v[f.k],lang,w)] as [string,string]),
     ...(orderKind&&item.src==="register"?[[ORDER_WORDS[orderKind][lang].label,ORDER_WORDS[orderKind][lang][item.raw.ownerRef?"kept":"missing"]] as [string,string]]:[]),...sentRows(item)]}/></Card>
-   <Card title={w.attachments} extra={<button type="button" className="button-secondary b" onClick={openAttach}><Paperclip aria-hidden="true"/><span>{w.attach}</span></button>}><Empty text={w.noFile}/></Card>
+   <Card title={w.attachments} extra={looks?undefined:<button type="button" className="button-secondary b" onClick={openAttach}><Paperclip aria-hidden="true"/><span>{w.attach}</span></button>}><Empty text={w.noFile}/></Card>
    <Card title={w.history}>{CASE_SCREENS.includes(id)
     ?<Timeline items={history??[]} empty={w.noneRecorded}/>
     :<><NotConnected lang={lang} why={lang==="en"?"No service gives the history of this record yet.":"Aucun service ne donne encore l'historique de cet enregistrement."}/></>}</Card>

@@ -10,6 +10,7 @@ Registers and screens blood units, keeps inventory, crossmatches, issues units a
 
 - Blood bank scientists. Doctors ask for blood. Nurses and ward managers receive and give it.
 - Jobs with its pages in their menu: Blood bank scientist, Doctor, Nurse, Ward manager.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes

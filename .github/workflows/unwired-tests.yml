@@ -289,6 +289,7 @@ jobs:
             tests/blood_second_check.test.mjs \
             tests/director_second_half_works.test.mjs \
             tests/web_points_joined.test.mjs \
+            tests/director_all_registers.test.mjs \
             tests/imaging_arrival_safety.test.mjs \
             tests/m18_portal_opens_what_was_released.test.mjs \
             tests/m18_requests_name_the_patient.test.mjs \

@@ -6,6 +6,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {Ban,ShieldCheck} from "lucide-react";
 import {call} from "../../lib/patient-portal/client";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {Steps} from "../ui/Steps";
 import {Badge,Button,Panel,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
@@ -45,11 +46,11 @@ export function ProxyRequestsPanel({lang}:{lang:"en"|"fr"}){
    <tbody>{pending.map(r=><tr key={r.id}>
     <td data-primary>{name(r.subject_ref)}</td><td>{r.person_name}</td><td>{stateLabel(r.relationship_code,lang)}</td><td>{r.evidence_text}</td>
     <td>{r.scopes.map(s=>stateLabel(s,lang)).join(", ")}</td><td data-time>{r.until_date}</td><td><Badge tone="warning">{stateLabel(r.status,lang)}</Badge></td>
-    <td data-action>
+    <td data-action><Steps of="M18">
      <label><input type="checkbox" checked={!!checked[r.id]} onChange={e=>setChecked(c=>({...c,[r.id]:e.target.checked}))}/> {t.checked}</label>
      <Button icon={ShieldCheck} disabled={busy||!who[r.subject_ref]?.name||!checked[r.id]} onClick={()=>void decide(r,true)}>{t.accept}</Button>
      <input aria-label={t.reason} placeholder={t.reason} value={reason[r.id]||""} onChange={e=>setReason(x=>({...x,[r.id]:e.target.value}))}/>
      <Button icon={Ban} disabled={busy||(reason[r.id]||"").trim().length<3} onClick={()=>void decide(r,false)}>{t.refuse}</Button>
-    </td></tr>)}</tbody></table>}
+    </Steps></td></tr>)}</tbody></table>}
  </Panel>;
 }

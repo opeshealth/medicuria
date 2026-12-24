@@ -16,7 +16,7 @@ import static org.medicuria.hr.Db.m;
 /**
  * Staff self-service requests HR acts on (V1161, drawing 20 staff phone): "Report the card lost" and "Ask a correction" of a clock-in.
  * The member of staff files their own request (staff:self_profile); another person decides it: CARD_LOST needs m24:staff_manage,
- * ATTENDANCE_CORRECTION needs m24:attendance_review. Nobody decides their own request (Java and the database CHECK). Every change runs in
+ * ATTENDANCE_CORRECTION needs m24:attendance_review, PAY_QUERY m24:payroll_prepare; m24:self_request_decide (hospital director) decides all. Nobody decides their own request (Java and the database CHECK). Every change runs in
  * Db.command: idempotency record, state change, audit event and outbox event in one transaction.
  */
 @Component
@@ -31,6 +31,8 @@ public class SelfRequestService {
 
  /** V1461: a PAY_QUERY ("Ask HR about my pay") is answered by payroll staff. */
  private static String permFor(String kind){return "CARD_LOST".equals(kind)?Perm.STAFF_MANAGE:"PAY_QUERY".equals(kind)?Perm.PAYROLL_PREPARE:Perm.ATTENDANCE_REVIEW;}
+
+ private static boolean decides(Actor a,String kind){return a.has(Perm.SELF_REQUEST_DECIDE)||a.has(permFor(kind));}
 
  /** The person files a request about themselves. The staff record comes from the account, never from the request. */
  public Reply file(Actor a,UUID cmd,SelfRequestIn r){
@@ -65,7 +67,7 @@ public class SelfRequestService {
  }
  /** HR worklist: open requests of the kinds the caller may decide. */
  public Map<String,Object> open(Actor a){
-  List<String> kinds=KINDS.stream().filter(k->a.grants().contains(permFor(k))).sorted().toList();
+  List<String> kinds=KINDS.stream().filter(k->decides(a,k)).sorted().toList();
   if(kinds.isEmpty())throw new Violation("permission_denied");
   return db.scoped(a,()->m("items",db.rows("SELECT r.id,r.staff_id,s.staff_number,s.given_name,s.family_name,r.kind,r.work_date,r.clock_in,r.clock_out,r.reason,r.status,r.requested_at,r.version,r.pay_period "+
    "FROM medicuria_hr.staff_self_requests r JOIN medicuria_hr.staff s ON s.id=r.staff_id WHERE r.status='SUBMITTED' AND r.kind=ANY(?::text[]) ORDER BY r.requested_at LIMIT 200",
@@ -78,7 +80,7 @@ public class SelfRequestService {
    List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.staff_self_requests WHERE id=? FOR UPDATE",id);
    if(rows.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=rows.getFirst();
-   a.require(permFor(String.valueOf(x.get("kind"))));
+   if(!decides(a,String.valueOf(x.get("kind"))))throw new Violation("permission_denied");
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"SUBMITTED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("requestedBy")))throw new Violation("decider_must_be_independent");
@@ -99,12 +101,11 @@ public class SelfRequestService {
   UUID person=(UUID)x.get("staffId");
   if("ATTENDANCE_CORRECTION".equals(x.get("kind")))time.captureOwnRequest(a,cmd,person,LocalDate.parse(String.valueOf(x.get("workDate"))),at(x.get("clockIn")),at(x.get("clockOut")),(String)x.get("reason"));
   if(!"CARD_LOST".equals(x.get("kind")))return;
-  if(!db.rows("SELECT 1 FROM medicuria_hr.staff_badges WHERE staff_id=? AND badge_hash IS NOT NULL",person).isEmpty())staff.revokeBadge(a,part(cmd,"badge"),person);
+  staff.revokeReportedBadge(a,cmd,person);
   for(Map<String,Object> c:db.rows("UPDATE medicuria_hr.staff_cards SET status='REVOKED',revoked_at=clock_timestamp(),revoked_by=? WHERE staff_id=? AND status='ACTIVE' RETURNING revision",a.id(),person))
    db.audit(a,cmd,"STAFF_CARD",person,"REVOKE","ACTIVE","REVOKED",((Number)c.get("revision")).longValue(),m("reportedLost",true));
  }
  private static LocalTime at(Object v){return v==null?null:LocalTime.parse(String.valueOf(v));}
- private static UUID part(UUID cmd,String name){return UUID.nameUUIDFromBytes((cmd+"|"+name).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
 
  /** Routes, /api/v1/hr. Contract: contracts/openapi/medicuria-m24-hr-v1.yaml (me/requests, self-requests). */
  @RestController

@@ -1,6 +1,7 @@
 "use client";
 // M30-S02 laboratory tests this hospital offers, picked from the Cameroon national laboratory reference.
 // Institutional data: a selection is never clinical content and is never deleted, only marked removed.
+import {useLooksOnly} from "../../lib/app-shell/viewer-access";
 import {CheckSquare,RefreshCw,Square} from "lucide-react";
 import {useState} from "react";
 import {call} from "../../lib/content/client";
@@ -15,6 +16,8 @@ type TestPage=Page<Test>&{selectedCount:number;disciplines:string[];categories?:
 const subs=(c:Category):Sub[]=>{try{return (JSON.parse(c.subcategories) as Sub[]).filter(s=>s.key).sort((a,b)=>a.key.localeCompare(b.key));}catch{return [];}};
 
 export function LabList(){
+ /** Who only reads the lists sees what is chosen; choosing is for the people who keep them. */
+ const looks=useLooksOnly("formulary");
  const {t,lang}=useContent();
  const [q,setQ]=useState("");const [category,setCategory]=useState("");const [only,setOnly]=useState("");const [page,setPage]=useState(0);
  const [busy,setBusy]=useState(false);const [failure,setFailure]=useState<Failure|null>(null);
@@ -44,7 +47,7 @@ export function LabList(){
    {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<Empty/>}
    {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.refCode}>
-     <button type="button" className={styles.row} role="checkbox" aria-checked={x.selected} disabled={busy} onClick={()=>void toggle(x)}>
+     <button type="button" className={styles.row} role="checkbox" aria-checked={x.selected} disabled={busy||looks} onClick={()=>void toggle(x)}>
       <span>{x.selected?<CheckSquare aria-hidden="true"/>:<Square aria-hidden="true"/>} <strong>{lang==="en"&&x.testEn?x.testEn:x.testFr}</strong>{x.sectionFr&&<> — {x.sectionFr}</>}</span>
       <span className={styles.hint}>{x.categoryKey?<Badge tone="info">{lang==="fr"?x.categoryFr:x.categoryEn}</Badge>:x.disciplineFr&&<Badge tone="info">{x.disciplineFr}</Badge>}{x.subcategoryKey&&<> {lang==="fr"?x.subcategoryFr:x.subcategoryEn}</>}{x.labLevels.length>0&&<> {t("lb.levels",{l:x.labLevels.join(", ")})}</>}
        {x.specimenFr&&<> · {x.specimenFr}</>}{x.referralNote&&<> · <Badge tone="warn">{t("lb.referral")}</Badge></>}{x.needsClarification&&<> <Badge tone="warn">{t("lb.clarify")}</Badge></>}

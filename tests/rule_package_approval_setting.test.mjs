@@ -25,7 +25,9 @@ test("the administrators save the setting from Hospital settings; their right op
  for(const who of ["hospitaldirector","orgeditor","itadmin"]){assert.ok(grants(who).includes("m30:governance_settings"),who);
   // The hospital director confirms a competency (drawing 15); that is a right of its own.
   assert.equal(grants(who).includes("m30:competency_verify"),who==="hospitaldirector",who+" m30:competency_verify");
-  for(const p of ["m30:governance_decide","m30:review_policy_shared","m30:package_read","m30:package_author_shared"])assert.ok(!grants(who).includes(p),who+" "+p);}
+  for(const p of ["m30:governance_decide","m30:review_policy_shared","m30:package_author_shared"])assert.ok(!grants(who).includes(p),who+" "+p);
+  // The hospital director reads every register, the rule packages too (owner, 24 December 2026); the other two do not.
+  assert.equal(grants(who).includes("m30:package_read"),who==="hospitaldirector",who+" m30:package_read");}
  for(const who of ["contentauthor","contentclinicalreviewer","contentpolicyreviewer"])assert.ok(!grants(who).includes("m30:governance_settings"),who);
  const service=read(J+"GovernanceService.java");
  assert.equal(service.split("Perm.GOV_SETTINGS").length-1,2,"the read and the save of the settings only");

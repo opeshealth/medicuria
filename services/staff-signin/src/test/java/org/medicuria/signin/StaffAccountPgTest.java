@@ -388,7 +388,10 @@ class StaffAccountPgTest {
     refusal(403, "maker_checker_required", api.endJob(form(it, UUID.randomUUID(), "reason", "I am leaving"), own));
     String nurse = owner("SELECT assignment_id FROM medicuria_identity.staff_assignments WHERE cell_id=? AND actor_id=? AND status='ACTIVE'", cell, UUID.fromString(person));
     refusal(403, "authority_denied", api.endJob(form(UUID.fromString(person), UUID.randomUUID(), "reason", "Not a colleague's step"), own));
-    refusal(403, "authority_denied", api.endJob(form(hr, UUID.randomUUID(), "reason", "Not needed any more"), nurse));
+    // Who approves jobs (Human Resources, by the hospital's setting) may end one too, never their own (access_decisions_v1: access_may_end).
+    ok(api.endJob(form(hr, UUID.randomUUID(), "reason", "Not needed any more"), nurse));
+    String hrJob = owner("SELECT assignment_id FROM medicuria_identity.staff_assignments WHERE cell_id=? AND actor_id=? AND status='ACTIVE'", cell, hr);
+    refusal(403, "maker_checker_required", api.endJob(form(hr, UUID.randomUUID(), "reason", "I am leaving"), hrJob));
     // The job ends: so does the authority.
     ok(api.endJob(form(maker, UUID.randomUUID(), "reason", "Contract ended"), own));
     refusal(403, "authority_denied", create(it, UUID.randomUUID()));
@@ -426,7 +429,8 @@ class StaffAccountPgTest {
     refusal(403, "human_resources_approves", api.decideJob(form(checker, UUID.randomUUID(), "approve", "true"), job.toString()));
     refusal(422, "reason_required", api.decideJob(form(hr, UUID.randomUUID(), "approve", "false"), job.toString()));
     assertEquals("ACTIVE", field(ok(api.decideJob(form(hr, UUID.randomUUID(), "approve", "true"), job.toString())), "status"));
-    refusal(403, "authority_denied", api.endJob(form(hr, UUID.randomUUID(), "reason", "Not needed any more"), job.toString()));
+    // They approved it, so they may end it; the person who holds the job is told by the ordinary notice.
+    ok(api.endJob(form(hr, UUID.randomUUID(), "reason", "Not needed any more"), job.toString()));
   }
 
   @Test void nobodyInHumanResourcesDecidesTheirOwnRequestOrAfterTheirJobEnded() throws Exception {

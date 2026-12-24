@@ -97,6 +97,20 @@ test("the menu follows the confirmed persona, and the granted permissions lead t
  for(const r of DEMO_ROLES)if(SHARED.has(r.id))assert.notEqual(r.menu,first.get(r.persona).menu,r.id+" has its own menu");
 });
 
+// The owner, 24 December 2026: no register is closed to the director. The reading rights must never turn the menu into another job's.
+test("the director, the acting director and the deputy keep their own menu with every register open to them",()=>{
+ const members=readFileSync(new URL("deploy/synthetic/init/job-accounts.catalog",root),"utf8").split(/\r?\n/).find(l=>l.startsWith("jobhospitaldirector|")).split("|")[2].split(/[;,]/).filter(Boolean);
+ const installed=new Set(members.flatMap(m=>[...personas.get(m).permissions]));
+ assert.equal(profileFromPermissions([...installed]),"R38","the installed director job");
+ for(const [who,menu] of [["hospitaldirector","R38"],["actingdirector","R38A"],["deputydirector","R38D"]])assert.equal(profileFromPermissions([...personas.get(who).permissions]),menu,who);
+ const registers=["m14:read","m15:read","m16:read","m17:read","m18:read","m20:read","m25:read","m26:order_read","m27:read","m30:formulary_read","m36:read","m38:sync_read","authority:read","death:mortuary_read"];
+ for(const who of ["hospitaldirector","actingdirector"])for(const right of registers)assert.ok(personas.get(who).permissions.has(right),who+" reads "+right);
+ // The medical record of a named patient is not part of the order.
+ for(const who of ["hospitaldirector","actingdirector"])for(const right of ["patient:read","patient:search","note.read","observation.read","lab:read","diagnosis:read","allergy:read","medication:read","statistics:detail","programmes:followup:read","m17:restricted_specialty","m24:confidential_read"])assert.ok(!personas.get(who).permissions.has(right),who+" "+right);
+ // Reading never brings the change with it.
+ for(const who of ["hospitaldirector","actingdirector"])for(const right of ["m02:waitlist","m14:readiness","m14:checklist","m15:issue","m25:dispatch","m27:release","m36:manage"])assert.ok(!personas.get(who).permissions.has(right),who+" "+right);
+});
+
 test("grants that must stay split or narrow",()=>{
  const has=(k,p)=>personas.get(k).permissions.has(p);
  assert.ok(!has("hospitaldirector","statistics:detail"),"the director reads aggregate statistics only");

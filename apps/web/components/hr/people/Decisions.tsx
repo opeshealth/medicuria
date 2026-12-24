@@ -33,15 +33,15 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
  const [posts,setPosts]=useState<Posts[]>([]);
  const [own,setOwn]=useState<OwnRequest[]>([]);
  const [failed,setFailed]=useState(false);
- // The rights behind a lost card, a clock correction and a question about pay (SelfRequestService.permFor).
- const decidesOwn=[M24.staffManage,M24.attendanceReview,M24.payrollPrepare].some(x=>p.caps.can(x)===true);
+ // The rights behind a lost card, a clock correction and a question about pay (SelfRequestService.permFor); the director decides all three.
+ const decidesOwn=[M24.selfRequestDecide,M24.staffManage,M24.attendanceReview,M24.payrollPrepare].some(x=>p.caps.can(x)===true);
  const load=useCallback(()=>{
   const c=new AbortController();
   void call<{items:Step[]}>("GET","domain-steps",{signal:c.signal,query:{status:"PROPOSED"}}).then(r=>{if(c.signal.aborted)return;setSteps(old=>r.ok?r.data.items??[]:old??[]);if(!r.ok)setFailed(true);});
   if(!headcount)setPlans([]);
   else void call<{proposals:Plan[]}>("GET","establishment",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;setPlans(old=>r.ok?r.data.proposals??[]:old??[]);if(!r.ok)setFailed(true);});
   void call<{items:Posts[]}>("GET","departments/heads",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setPosts(r.data.items??[]);else setFailed(true);});
-  // Asked only by a job that decides one of the three kinds; the director, for example, decides none of them.
+  // Asked only by a job that decides one of the three kinds.
   if(!decidesOwn){setOwn([]);if(p.caps.phase==="unknown")setFailed(true);}
   else void call<{items:OwnRequest[]}>("GET","self-requests",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setOwn(r.data.items??[]);else setFailed(true);});
   return()=>c.abort();

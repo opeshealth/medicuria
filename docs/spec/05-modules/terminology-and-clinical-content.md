@@ -10,6 +10,7 @@ Holds formularies, terminologies and clinical rule packages with versions, appro
 
 - The medical director, records office and IT administrator. Pharmacists propose and approve medicine content.
 - Jobs with its pages in their menu: IT administrator, Medical director, Medical records officer.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes

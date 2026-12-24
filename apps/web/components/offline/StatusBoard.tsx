@@ -3,6 +3,7 @@
 import {useState} from "react";
 import {Ban,Eye,MonitorSmartphone,RefreshCw} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,fmtTime,styles,toneFor,useLoad,useOf} from "./ui";
+import {useLooksOnly} from "../../lib/app-shell/viewer-access";
 import DevicePanel from "./DevicePanel";
 import OfflineAdmin from "./OfflineAdmin";
 import {call} from "../../lib/offline/client";
@@ -16,6 +17,8 @@ type Status={devices:Dev[];openConflicts:number;frozenRecords:number;openTransfe
 function Body(){
  const {t,lang}=useOf();
  const s=useLoad<Status>(sig=>call<Status>("GET","status",{signal:sig}),[]);
+ /** A person who only follows the offline work (the hospital director) sees the devices; blocking one and the set-up lists are for IT. */
+ const looks=useLooksOnly("M38");
  const [target,setTarget]=useState("");
  const [reason,setReason]=useState("");
  const [fail,setFail]=useState<Failure|null>(null);
@@ -62,15 +65,14 @@ function Body(){
     </li>)}</ul>
    </>}
   </section>
-  <section className={styles.panel} aria-labelledby="rev-h">
+  {!looks&&<section className={styles.panel} aria-labelledby="rev-h">
    <h2 id="rev-h">{t("st.revoke")}{picked?`: ${picked.label}`:""}</h2>
    <Field id="rev-reason" label={t("st.revokeReason")}><input id="rev-reason" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
    <div className={styles.actions}><ActionButton label={t("st.revoke")} icon={Ban} tone="danger" busy={busy} reason={why} onClick={revoke}/></div>
    <ActionError failure={fail} onReload={s.reload}/>
    {msg&&<Notice>{msg}</Notice>}
-  </section>
-  <DevicePanel/>
-  <OfflineAdmin/>
+  </section>}
+  {!looks&&<><DevicePanel/><OfflineAdmin/></>}
  </>;
 }
 export default function StatusBoard(){return <OfFrame active="status" intro="st.intro"><Body/></OfFrame>;}

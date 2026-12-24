@@ -2206,7 +2206,7 @@ class HrPgIntegrationTest {
  }
 
  /** 22 December 2026: a colleague's staff_read gives name, number, department and job. Birth date, address, telephone, next of kin and notes are for
-  *  Human Resources, for m24:staff_private_read (hospital director, identity number masked) and for the person; each reading of someone else is audited. */
+  *  Human Resources, for m24:staff_private_read (hospital director) and for the person; each reading of someone else is audited. */
  @Test void privateStaffFieldsAreForHumanResourcesTheDirectorAndThePerson(){
   ProfileService prof=new ProfileService(db);StaffRecordService records=new StaffRecordService(db);
   UUID s=activeStaff("PRV01","1000");
@@ -2231,7 +2231,7 @@ class HrPgIntegrationTest {
 
   Map<?,?> idn=(Map<?,?>)staff.get(director,s).get("identity");
   assertEquals("1990-04-02",idn.get("birthDate"));
-  assertEquals("••••••••321",idn.get("idCard"),"the director sees the last three characters");
+  assertEquals("CNI-7654321",idn.get("idCard"),"the director reads the whole file (owner, 24 December 2026)");
   assertEquals("+237 699 000 333",((Map<?,?>)prof.staffProfile(director,s).get("profile")).get("personalPhone"));
   assertEquals(1L,((Number)records.list(director,"note",s,null,0,25).get("total")).longValue());
   assertEquals(before+3,reads.getAsLong(),"each reading of another person is audited");
@@ -2306,7 +2306,8 @@ class HrPgIntegrationTest {
   assertEquals("missions",((Map<?,?>)items.getFirst()).get("kind"));assertEquals("ADDED",((Map<?,?>)items.getFirst()).get("change"));
   assertTrue(items.stream().noneMatch(x->"cnps-registration".equals(((Map<?,?>)x).get("kind"))),"pay records are left out");
   assertEquals(Set.of("id","type","kind","reference","change","at","byName"),new HashSet<>(((Map<?,?>)items.getFirst()).keySet()));
-  for(Actor other:List.of(nurse,desk,a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ)))assertEquals("permission_denied",code(()->reads.activity(other,5)));
+  assertFalse(((List<?>)reads.activity(a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),5).get("items")).isEmpty(),"the director sees what HR sees");
+  for(Actor other:List.of(nurse,desk))assertEquals("permission_denied",code(()->reads.activity(other,5)));
   assertEquals("invalid_pagination",code(()->reads.activity(hr,51)));
   assertEquals(List.of(),reads.activity(new Actor(hr.id(),cell,k(),hr.grants()),5).get("items"),"another hospital's activity is not seen");
  }
@@ -2650,6 +2651,42 @@ class HrPgIntegrationTest {
   assertEquals("REJECTED",body(ok(sr.decide(attReviewer,k(),id(fix),new SelfRequestService.SelfRequestDecision(1,false,"gate log shows 08:10")))).get("status"));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.staff_self_requests SET status='SUBMITTED',decided_by=NULL,decided_at=NULL WHERE id=?",id(lost)));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.staff_self_requests WHERE id=?",id(fix)));
+ }
+
+ /** The hospital director sees and decides everything staff ask HR, also for a confidential file, and never an own request (24 December 2026). */
+ @Test void theDirectorSeesAndDecidesEverythingStaffAskHr(){
+  hideConfidentialFromHr();
+  UUID me=UUID.randomUUID(),boss=UUID.randomUUID();
+  UUID mine=activeStaff("DR301","300000"),his=activeStaff("DR302","300000");
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=?,classification='CONFIDENTIAL' WHERE id=?",me,mine);
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",boss,his);
+  Actor self=a(me,Perm.SELF_PROFILE);
+  Actor director=a(boss,Perm.SELF_PROFILE,Perm.SELF_REQUEST_DECIDE,Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ,Perm.ATTENDANCE_READ,Perm.ROSTER_READ,Perm.LEAVE_READ);
+  SelfRequestService sr=new SelfRequestService(db,time,staff);
+  admin.update("INSERT INTO medicuria_hr.staff_badges(cell_id,facility_id,staff_id,badge_hash,revision) VALUES (?,?,?,repeat('a',64),1)",cell,facility,mine);
+  UUID lost=id(body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","lost on the bus",null,null,null,null)))));
+  UUID fix=id(body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("ATTENDANCE_CORRECTION","reader was down",LocalDate.parse("2026-11-06"),java.time.LocalTime.parse("07:30"),null,null)))));
+  UUID pay=id(body(ok(sr.file(self,k(),new SelfRequestService.SelfRequestIn("PAY_QUERY","overtime is missing",null,null,null,"2026-11")))));
+  UUID own=id(body(ok(sr.file(director,k(),new SelfRequestService.SelfRequestIn("CARD_LOST","my own card",null,null,null,null)))));
+  assertEquals("permission_denied",code(()->sr.open(reader)));
+  assertEquals("permission_denied",code(()->sr.decide(reader,k(),lost,new SelfRequestService.SelfRequestDecision(1,true,null))));
+  assertEquals(4,((List<?>)sr.open(director).get("items")).size(),"all three kinds, also of a confidential file");
+  assertEquals("decider_must_be_independent",code(()->sr.decide(director,k(),own,new SelfRequestService.SelfRequestDecision(1,true,null))));
+  assertEquals("permission_denied",code(()->staff.revokeBadge(director,k(),mine)),"the director gets no right to manage staff files");
+  UUID key=k();
+  for(int i=0;i<2;i++)assertEquals("APPROVED",body(ok(sr.decide(director,key,lost,new SelfRequestService.SelfRequestDecision(1,true,null)))).get("status"),"a retry replays");
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.staff_badges WHERE staff_id=? AND badge_hash IS NULL AND revision=2",mine),"the lost card stopped once");
+  ok(sr.decide(director,k(),fix,new SelfRequestService.SelfRequestDecision(1,true,null)));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.attendance_records WHERE staff_id=? AND status='CAPTURED'",mine),"a second person still approves the hours");
+  ok(sr.decide(director,k(),pay,new SelfRequestService.SelfRequestDecision(1,true,"Paid with November")));
+  // reading: nothing HR sees is refused to the director, except occupational health
+  assertEquals("DR301",staff.get(director,mine).get("staffNumber"));
+  assertEquals("not_found",code(()->staff.get(reader,mine)));
+  ProfileService prof=new ProfileService(db);
+  assertEquals(false,prof.pendingReviews(director).get("canDecide"));
+  time.attendanceOverlaps(director);time.listAttendanceImports(director,0,25);
+  StaffRecordService records=new StaffRecordService(db);
+  assertEquals("permission_denied",code(()->records.list(director,"medical",null,null,0,25)));
  }
 
  /** V800: the drawn steps on records the service owns. Freeze/unfreeze, retire/activate and lock are direct and audited; contract end and

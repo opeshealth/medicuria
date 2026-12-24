@@ -21,6 +21,8 @@ import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {showTime} from "../../../lib/facility-profile";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {useCapabilities} from "../../ui/ActionButton";
+import {useLooksOnly} from "../../../lib/app-shell/viewer-access";
+import {AREA_OF} from "./routes";
 import {PAYMENT_REFUSALS,UNPAID_WHY} from "../../../lib/payment-state";
 import {usePreview} from "../DualPreview";
 import type {Lang} from "../support-text";
@@ -85,13 +87,16 @@ export function RegisterScreen({id,recordKey}:{id:string;recordKey?:string|null}
  return <RegisterView spec={spec} screen={screen} recordKey={recordKey??null}/>;
 }
 
+const LOOKS={blood:"M15",mortuary:"M27",insurance:"M20",referrals:"M16",transport:"M25"} as const;
 function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;recordKey:string|null}){
  const lang=useLang(),r=R[lang],Dw=DW[spec.dw];
  const conn=CONNECTORS[screen.id];
  const {state,reload,refresh}=useRegisterRows(conn);
  const {can}=useCapabilities("operations",[conn?.rights?.create,...Object.values(conn?.rights?.act??{})]);
  /** Unknown rights leave the step to the service; only a right the person surely lacks hides it. */
- const mayCreate=can(conn?.rights?.create)!==false;
+ /** A person with reading rights only (the hospital director) sees the register without its steps. */
+ const looks=useLooksOnly(LOOKS[AREA_OF[screen.id]]);
+ const mayCreate=!looks&&can(conn?.rights?.create)!==false;
  const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sort,setSort]=useState("");
  const router=useRouter(),pathname=usePathname(),params=useSearchParams();
  // The open record is part of the address (?record=): the back button, a reload and a shared link land on the same page.
@@ -108,7 +113,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  /** What the register's create form starts with for this row, when the connector gives it (a donor's bag waiting to be received). */
  const fillOf=(x:RegRow)=>(state.ctx as {fill?:Record<string,Record<string,string>>}|null|undefined)?.fill?.[x.key];
  /** The reader may only ask: the steps belong to the people who answer. */
- const ownOnly=(state.ctx as {ownOnly?:boolean}|null|undefined)?.ownOnly===true;
+ const ownOnly=(state.ctx as {ownOnly?:boolean}|null|undefined)?.ownOnly===true||looks;
  const [fetched,setFetched]=useState<RegRow|null>(null);
  const inList=key?state.rows.find(x=>x.id===key||x.key===key)??null:null;
  const row=inList??(key&&fetched&&(fetched.id===key||fetched.key===key)?fetched:null);
@@ -172,7 +177,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
     <Pill spec={spec} st={row.st} lang={lang}/>{row.mark&&<span className="pill warn">{row.mark[lang]}</span>}
     {acts.map(stepBtn)}
     {screen.create&&mayCreate&&fillOf(row)&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create",fill:fillOf(row)})}><Plus aria-hidden="true"/><span>{screen.create.l[lang]}</span></button>}
-    {screen.create&&conn?.correct&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"correct",row})}><Pencil aria-hidden="true"/><span>{r.correct}</span></button>}
+    {screen.create&&conn?.correct&&!looks&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"correct",row})}><Pencil aria-hidden="true"/><span>{r.correct}</span></button>}
     <button type="button" className="button-secondary b" onClick={()=>printRecord(row)}><Printer aria-hidden="true"/><span>{r.print}</span></button>
     {classic}
    </>)}
@@ -181,7 +186,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
     <dl className="cx-kv">{[[r.docNumber,row.id] as [string,string],...screen.f.map(f=>[f.l[lang],shown(row,f)] as [string,string]),...more(row)].map(([k,v],i)=><div key={i} style={{display:"contents"}}><dt>{k}</dt><dd>{v||"—"}</dd></div>)}</dl>
    </div>
    <div className="cx-card"><div className="ch"><h2>{r.attachments}</h2>
-    {attachable(screen.id)&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"attach",row})}><Paperclip aria-hidden="true"/><span>{r.attach}</span></button>}</div>
+    {!looks&&attachable(screen.id)&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"attach",row})}><Paperclip aria-hidden="true"/><span>{r.attach}</span></button>}</div>
     <Files screenId={screen.id} rowKey={row.key} turn={docTurn} lang={lang}/></div>
    <div className="cx-card"><div className="ch"><h2>{r.history}</h2></div>
     {log.length?<ul className="tl">{[...log].reverse().map((l,i)=><li key={i}><b>{l.what[lang]}</b><small>{l.at?showTime(l.at):""}{l.by?" · "+l.by:""}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>

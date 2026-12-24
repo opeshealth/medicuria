@@ -10,6 +10,7 @@ Keeps staff records, gives staff IDs, runs rosters, attendance and leave, and ca
 
 - Human resources and payroll officers. Ward managers and heads plan rosters. Every person sees their own shifts, leave and pay.
 - Jobs with its pages in their menu: Billing officer, Doctor, Finance manager, Gate attendant, HR officer, Hospital director, IT administrator, Medical records officer, Nurse, Payroll officer, Statistician, Ward manager.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes
@@ -20,6 +21,7 @@ Keeps staff records, gives staff IDs, runs rosters, attendance and leave, and ca
 - Attendance shows lateness. Nobody approves their own leave, overtime or attendance.
 - Payroll is calculated, checked, approved and paid. A pay line of the person who approves is held for another approver. Pay can be held, and continues across a renewed contract.
 - Recruitment, training, discipline and licences have their own pages. The hospital director decides vacancies, posts, the staffing plan and job offers (`recruitment_approver`); payroll makes the finance check of the plan.
+- The hospital director reads every staff file, also a confidential one, and decides lost cards, clock corrections and pay questions, never an own one. Occupational health entries stay closed.
 - The leave of a head or assistant is decided by the director or human resources (`head_leave_approver`).
 - Approved leave can be ended early or cancelled, with a reason, by whoever may decide it and never by the person on leave. The days not taken come back.
 - Whoever may decide is told that a request waits, and the asker is told the answer. After a transfer the administrators are asked to check the person's job.

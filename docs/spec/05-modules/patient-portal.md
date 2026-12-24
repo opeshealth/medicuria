@@ -10,6 +10,7 @@ Gives patients and the people they authorise access to their own records and ser
 
 - Patients and their authorised proxies. Reception, the records office and the privacy officer manage access. A portal account is not a staff job.
 - Jobs with its pages in their menu: Medical records officer, Nurse, Privacy and audit officer, Receptionist.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes

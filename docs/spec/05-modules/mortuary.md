@@ -10,6 +10,7 @@ Receives the deceased, confirms identity, keeps custody and storage records, and
 
 - Mortuary attendants. The records office reviews and authorises.
 - Jobs with its pages in their menu: Medical records officer, Mortuary attendant.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes

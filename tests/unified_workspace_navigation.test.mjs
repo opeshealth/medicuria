@@ -360,7 +360,7 @@ const SEE_ALL=["Staff list","Beds and wards","Former system records"],// 24 Dece
  DIRECTOR_REGISTERS=["Configuration changes","Access reviews","Data erasure requests","Module competency","Audit evidence exports","Retention, holds and disposal","Recovery","IT incidents"],
  ADMIN_ADDED=["Requests from the pharmacy","Employment record","Audit search","Prices","Insurance payers and plans","Hospital catalogues"],
  IT_ADDED=["Message templates","System checks before opening","Move a site to another system","System settings","System activity log"],
- OWNER_EXTRA={R38:[...SEE_ALL,...DIRECTOR_REGISTERS,"Document template approval","New hospital set-up"],R39:[...SEE_ALL,...ADMIN_ADDED],R47:["Staff accounts","Add staff"]}; // several jobs share these two menus
+ OWNER_EXTRA={R38:[...SEE_ALL,"All registers",...DIRECTOR_REGISTERS,"Document template approval","New hospital set-up"],R39:[...SEE_ALL,...ADMIN_ADDED],R47:["Staff accounts","Add staff"]}; // several jobs share these two menus
 test("the IT administrator has the drawn System administrator menu, then the IT engineer lines: no access administrator job (owner, 22 December 2026)",()=>{
  const labels=plan=>plan.sections.flatMap(s=>s.items.map(i=>i.en)),foot=["Reports","Settings","Notifications","Help"];
  const admin=labels(nav.drawn.R39),engineer=labels(nav.drawn.R47).filter(l=>!foot.includes(l)&&!["Staff accounts","Add staff","Staff list","Beds and wards"].includes(l));

@@ -9,6 +9,7 @@ import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel} from "../../lib/content/i18n";
 import type {Key} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,humanize,StaffName,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {Steps} from "../ui/Steps";
 import {ConceptPicker} from "./pickers";
 import {StockList} from "./StockList";
 import {LabList} from "./LabList";
@@ -84,7 +85,7 @@ function Inner(){
   </section>
 
   <div>
-   <section className={styles.panel} aria-label={t("fm.new")}>
+   <Steps of="formulary"><section className={styles.panel} aria-label={t("fm.new")}>
     <h2>{mode==="new"?t("fm.new"):t("fm.save")}</h2>
     <form onSubmit={ev=>{ev.preventDefault();}} noValidate>
      <div className={styles.formGrid}>
@@ -102,7 +103,7 @@ function Inner(){
     </form>
     <ActionError failure={failure} onReload={()=>{detail.reload();list.reload();setFailure(null);}}/>
     {done&&<Notice>{done}</Notice>}
-   </section>
+   </section></Steps>
 
    <section className={styles.panel} aria-label={t("common.details")} aria-live="polite">
     {!sel&&<p>{t("fm.select")}</p>}
@@ -120,13 +121,13 @@ function Inner(){
       {e.supersedesId&&e.versionNo>1&&<><dt>{t("fm.supersedes")}</dt><dd>{e.entryKey} v{e.versionNo-1}</dd></>}
       {e.decisionNote&&<><dt>{t("common.note")}</dt><dd>{e.decisionNote}</dd></>}
      </dl>
-     <div className={styles.actions}>
+     <Steps of="formulary"><div className={styles.actions}>
       <ActionButton icon={Send} label={t("fm.submit")} tone={e.status==="DRAFT"?"primary":"secondary"} reason={why(["DRAFT"])} busy={busy} onClick={()=>void step("submit",{expectedVersion:e.version})}/>
       <ActionButton icon={Check} label={t("fm.approve")} tone={e.status==="SUBMITTED"?"primary":"secondary"} reason={why(["SUBMITTED"])} busy={busy} onClick={()=>void step("decision",{expectedVersion:e.version,approve:true})}/>
       <ActionButton icon={Pencil} label={t("fm.save")} tone="secondary" reason={why(["DRAFT"])} onClick={startEdit}/>
       <ActionButton icon={Undo2} label={t("fm.withdraw")} tone="secondary" reason={why(["DRAFT","APPROVED"])} busy={busy} onClick={()=>void step("withdraw",{expectedVersion:e.version})}/>
       <ActionButton icon={X} label={t("fm.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
-     </div>
+     </div></Steps>
      {rejecting&&<div className={styles.formGrid}>
       <Field id="fm-note" label={t("fm.rejectReason")} wide><input id="fm-note" className={styles.input} autoFocus maxLength={300} value={note} onChange={ev=>setNote(ev.target.value)}/></Field>
       <div className={styles.actions}><ActionButton icon={X} label={t("fm.reject")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")} onClick={()=>void step("decision",{expectedVersion:e.version,approve:false,note:note.trim()})}/>

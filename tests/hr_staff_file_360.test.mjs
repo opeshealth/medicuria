@@ -43,7 +43,7 @@ test("the proxies let exactly these two reads through",()=>{
 });
 test("the task counts are a right of the director and the administrator, and both services keep their own check",()=>{
  const roles=read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>!l.startsWith("#")&&l.includes("nursing_task:staff_totals")).map(l=>l.split("|")[0]);
- assert.deepEqual(roles.sort(),["hospitaldirector","orgeditor"]);
+ assert.deepEqual(roles.sort(),["actingdirector","hospitaldirector","orgeditor"]);
  assert.match(read("services/clinical-core/src/main/java/org/medicuria/nursing/StaffTaskTotalsJdbc.java"),/NursingDb\.need\(a,READ\);/);
  assert.match(read("services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java"),/if\(!own\)db\.auditPrivateRead\(a,staffId,full\?"work":"roster,leave"\);/);
 });

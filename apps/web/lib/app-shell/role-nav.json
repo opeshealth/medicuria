@@ -310,6 +310,14 @@
    "patient.self"
   ],
   [
+   "R38",
+   "gov:director"
+  ],
+  [
+   "R38A",
+   "gov:acting"
+  ],
+  [
    "R22R",
    "m14:handover",
    "!m14:readiness",
@@ -8622,6 +8630,13 @@
        "icon": "Archive",
        "href": "/workforce/former-records",
        "area": "M28"
+      },
+      {
+       "en": "All registers",
+       "fr": "Tous les registres",
+       "icon": "LayoutGrid",
+       "href": "/workforce/registers",
+       "area": "M28"
       }
      ]
     },
@@ -13963,6 +13978,13 @@
        "fr": "Rapports",
        "icon": "ChartColumn",
        "href": "/workforce/analytics/director?view=reports",
+       "area": "M28"
+      },
+      {
+       "en": "All registers",
+       "fr": "Tous les registres",
+       "icon": "LayoutGrid",
+       "href": "/workforce/registers",
        "area": "M28"
       },
       {

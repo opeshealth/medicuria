@@ -9,6 +9,7 @@ Links hospital care to the national health programmes (malaria, disease surveill
 ## Who uses it
 
 - The medical director, statistician, finance manager and hospital director. Doctors and specialist doctors read surveillance, coverage and the inbox and may signal a case.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes

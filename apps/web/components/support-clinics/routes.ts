@@ -10,6 +10,8 @@ export const ROUTES_18:Record<string,string>={
  catalogue:C+"report-catalogue",history:C+"report-exports",areas:C+"reporting-areas",quality:C+"data-needing-attention",submissions:C+"prepare-and-submit-reports",
  archive:C+"report-archive",reportforms:C+"report-forms",
 };
+/** Whose rights the steps of a screen need: diets and kitchen, equipment, or the specialty clinics. The other screens have rights of their own. */
+export const looksOf_18=(id:string)=>{const path=ROUTES_18[id]??"";return path.startsWith(N)?"M26":path.startsWith(M)?"M23":path.startsWith(S)?"M17":null;};
 /** The last segment of an address to the screen id. */
 export const SLUGS_18:Record<string,string>=Object.fromEntries(Object.entries(ROUTES_18).map(([id,path])=>[path.slice(path.lastIndexOf("/")+1),id]));
 SLUGS_18["support-clinics"]="home";

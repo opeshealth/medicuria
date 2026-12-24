@@ -6,6 +6,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {Ban,Check} from "lucide-react";
 import {call} from "../../lib/patient-portal/client";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {Steps} from "../ui/Steps";
 import {Badge,Button,Panel,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
@@ -43,10 +44,10 @@ export function ProfileRequestsPanel({lang}:{lang:"en"|"fr"}){
    <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.what}</th><th scope="col">{t.value}</th><th scope="col">{t.why}</th><th scope="col">{t.state}</th><th scope="col"><span className="visually-hidden">{t.done}</span></th></tr></thead>
    <tbody>{pending.map(r=><tr key={r.id}>
     <td data-primary>{name(r.subject_ref)}</td><td>{stateLabel(r.field_code,lang)}</td><td>{r.new_text}</td><td>{r.reason||"—"}</td><td><Badge tone="warning">{stateLabel(r.status,lang)}</Badge></td>
-    <td data-action>
+    <td data-action><Steps of="M18">
      <Button icon={Check} disabled={busy||!who[r.subject_ref]?.name} onClick={()=>void decide(r,true)}>{t.done}</Button>
      <input aria-label={t.reason} placeholder={t.reason} value={reason[r.id]||""} onChange={e=>setReason(x=>({...x,[r.id]:e.target.value}))}/>
      <Button icon={Ban} disabled={busy||(reason[r.id]||"").trim().length<3} onClick={()=>void decide(r,false)}>{t.refuse}</Button>
-    </td></tr>)}</tbody></table>}
+    </Steps></td></tr>)}</tbody></table>}
  </Panel>;
 }

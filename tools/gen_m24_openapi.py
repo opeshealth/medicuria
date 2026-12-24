@@ -329,7 +329,7 @@ doc = {
         "schemas": {"Error": {"type": "object", "required": ["error", "details"], "properties": {"error": {"type": "string"}, "details": {"type": "array", "items": {"type": "string"}}}}, **schemas},
     },
     "x-permissions": {"vocabulary": perms, "checker": sorted(re.findall(r'"(m24:[a-z_]+)"', "")) or sorted(
-        PERM_CONST[c] for c in ("STAFF_APPROVE", "CONTRACT_APPROVE", "ROSTER_REVIEW", "LEAVE_DECIDE", "RULES_APPROVE", "PAYROLL_APPROVE", "PAYMENT_CONFIRM", "ATTENDANCE_REVIEW", "RECRUITMENT_DECIDE"))},
+        PERM_CONST[c] for c in ("STAFF_APPROVE", "CONTRACT_APPROVE", "ROSTER_REVIEW", "LEAVE_DECIDE", "RULES_APPROVE", "PAYROLL_APPROVE", "PAYMENT_CONFIRM", "ATTENDANCE_REVIEW", "RECRUITMENT_DECIDE", "SELF_REQUEST_DECIDE"))},
 }
 out = ROOT / "contracts/openapi/medicuria-m24-hr-v1.yaml"
 out.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=140), encoding="utf-8")

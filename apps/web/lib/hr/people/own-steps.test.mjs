@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import {registerHooks} from "node:module";
 registerHooks({resolve(name,context,next){try{return next(name,context);}catch(e){if(!name.startsWith("."))throw e;try{return next(name+".ts",context);}catch{return next(name+".tsx",context);}}}});
 const {actionSpec,createSpec,ownReport}=await import("../../../components/hr/people/forms.ts");
-const {col}=await import("./model.ts");
+const {col,listed}=await import("./model.ts");
+const {COLLECTIONS}=await import("./catalogue.ts");
 const env=role=>({lang:"en",t:en=>en,role,openForm(){},say(){}});
 
 test("a blood exposure is always the person's own, whatever the job",()=>{
@@ -45,4 +46,8 @@ test("a payment of a final settlement carries amount, day and reference",async()
 test("nothing says a bonus, a call-back or a deduction was sent to pay: payroll enters it",()=>{
  for(const [key,k] of [["bonuses","PAID"],["callbacks","PAID"],["absences","DEDUCTED"]])
   assert.match(col(key).statuses.find(x=>x.k===k).l[0],/to enter in pay/i,key);
+});
+test("the hospital director has every list HR has, except occupational health",()=>{
+ const missing=COLLECTIONS.filter(c=>listed(c,"officer")&&!listed(c,"director")).map(c=>c.key).sort();
+ assert.deepEqual(missing,["dosimetry","exposures","medical"]);
 });

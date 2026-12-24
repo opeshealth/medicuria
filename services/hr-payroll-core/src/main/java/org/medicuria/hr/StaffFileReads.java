@@ -75,7 +75,7 @@ public class StaffFileReads {
  }
  /** The last things done on HR records, from the audit records: the kind of record, what was done, when and by whom; never whose record or any value. */
  public Map<String,Object> activity(Actor a,int size){
-  if(!a.humanResources())throw new Violation("permission_denied");
+  if(!a.readsPrivate())throw new Violation("permission_denied");
   if(size<1||size>50)throw new Violation("invalid_pagination");
   Set<String> hidden=new TreeSet<>(StaffRecordService.CONFIDENTIAL);hidden.addAll(StaffRecordService.PRIVATE);hidden.addAll(StaffRecordService.PAY);
   return db.scoped(a,()->{

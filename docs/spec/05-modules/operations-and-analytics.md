@@ -16,6 +16,7 @@ Produces hospital statistics, monthly activity reports for the ministry and mana
 
 - Services send their events to the report data at short intervals. Each figure shows its time.
 - The director's pages show approvals, money, activity, staff, quality and complaints.
+- **All registers** leads the hospital director and the acting director to every register of the hospital, by department, with a search. It holds links only and no figure.
 - The statistician prepares the monthly report. The hospital director approves it before it leaves.
 - Notifiable diseases are listed as drafts for the weekly report.
 - Exports are asked for, approved and recorded. Small numbers are hidden.
@@ -40,7 +41,7 @@ Main pages:
 | Patient records behind a figure | `/workforce/statistics/patient-records` | figure, period, reason, patient records | Open records |
 | Report forms | `/workforce/statistics/report-forms` | form versions, cells, DHIS2 mapping | Add form version |
 
-Other pages in the menus: Approvals, Money, Hospital activity, Departments, Staff, Supplies, Quality and safety, Action follow-up, Announcements, Delegation, Reports, Hospital settings, Director’s account, Hospital operations, Clinical analytics, Indicators, Report schedules, Report catalogue, Report exports, Data needing attention.
+Other pages in the menus: All registers, Approvals, Money, Hospital activity, Departments, Staff, Supplies, Quality and safety, Action follow-up, Announcements, Delegation, Reports, Hospital settings, Director’s account, Hospital operations, Clinical analytics, Indicators, Report schedules, Report catalogue, Report exports, Data needing attention.
 
 ## Settings
 

@@ -199,6 +199,8 @@ public class StaffService {
    return new Reply(200,m("status","REVOKED","revision",revision));
   });
  }
+ /** The badge a person reported lost stops working, as part of the decision on that report (SelfRequestService): that decision holds the right. */
+ void revokeReportedBadge(Actor a,UUID cmd,UUID staffId){db.lockAttendance(staffId);disableBadge(a,cmd,staffId);}
  /** Returns the new revision, or null when the employee holds no current badge. */
  private Object disableBadge(Actor a,UUID cmd,UUID staffId){
   var rows=db.rows("UPDATE medicuria_hr.staff_badges SET badge_hash=NULL,revision=revision+1 WHERE staff_id=? AND badge_hash IS NOT NULL RETURNING revision",staffId);

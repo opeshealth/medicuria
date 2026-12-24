@@ -21,6 +21,7 @@ import {icon} from "./icons";
 import {http,itemsOf,newKey,refusal,str} from "./http";
 import {pick,wordsFor,type Words} from "./words";
 import {lg} from "./text";
+import {useLooksOnly,type ActsName} from "../../../lib/app-shell/viewer-access";
 import type {ActCheck,ActDef,Conn,Conns,DrawnSpec,FieldDef,Lang,Phase,Row,ScreenDef,SettingToggle,Tone} from "./types";
 import css from "./register.module.css";
 
@@ -37,6 +38,8 @@ export type WorkspaceProps={
  settingsWhy:readonly [string,string];
  /** Settings toggles a service stores, by row key (optional). */
  toggles?:Record<string,SettingToggle>;
+ /** The part whose rights a register's steps need: a person who only reads it is offered none. */
+ looks?:(screen:string)=>ActsName|null;
 };
 type Read={phase:"loading"|"ready"|"noconn"|Phase;rows:Row[];cut?:"more"|"end"};
 const empty:Read={phase:"loading",rows:[]};
@@ -130,6 +133,7 @@ const LIST_NAMES=2000;
 function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const {spec,conns,id,lang,w,href}=p;
  const scr=spec.screens[id],conn=conns[id];
+ const looks=useLooksOnly(p.looks?.(id));
  const {read,reload,again,readMore}=useRead(conn);
  const names=usePatientNames(read.rows.flatMap(r=>[r.patientRef,...Object.values(r.refs??{})]),LIST_NAMES);
  const formTurn=useRef(0);   // the form open now: an answer for one closed meanwhile is dropped
@@ -203,23 +207,23 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   ...(history&&history.length?[{heading:w.history,rows:history.map(l=>[[showTime(l.at),l.by].filter(Boolean).join(" · "),lg(l.what,lang)+(l.note?" : "+l.note:"")] as [string,string])}]:[])]});
  const exportCsv=()=>csv(id,[[...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],...rows.map(r=>[...cols.map((c,i)=>i?cell(c,r):titleOf(r)),stateName(r.state)])]);
 
- const createBtn=scr.create?<Btn kind="p" ic="plus" label={pick([scr.create.en,scr.create.fr],lang)} onClick={openCreate} href={conn?.createHref}/>:null;
+ const createBtn=scr.create&&!looks?<Btn kind="p" ic="plus" label={pick([scr.create.en,scr.create.fr],lang)} onClick={openCreate} href={conn?.createHref}/>:null;
  const dialogs=<>{form&&<FormDialog form={form} lang={lang} onClose={()=>{formTurn.current++;setForm(null);}}/>}{preview.node}<SavedNotice notice={notice} className={css.toast}/></>;
 
  if(p.recordId){
   if(read.phase!=="ready")return <><ReadNote read={read} w={w} reason={conn?pick(conn.why,lang):""} retry={reload}/>{dialogs}</>;
   if(!selected)return <><Empty text={w.nothingHere}/><Btn ic="arrow-back-up" label={pick(scr.n,lang)} href={href(id)}/>{dialogs}</>;
-  const acts=actsFor(scr,selected,conn,p.role);
+  const acts=looks?[]:actsFor(scr,selected,conn,p.role);
   return <>
    <p className="crumb"><Link className="lnk" href={href(id)}>{pick(scr.n,lang)}</Link> / {refOf(selected)}</p>
    <Head title={titleOf(selected)} sub={refOf(selected)+(selected.by?" · "+w.by+" "+selected.by:"")} ic={scr.icon}
     acts={<><Pill spec={spec} state={selected.state} lang={lang}/>
      {acts.map((a,i)=><Btn key={a.id} kind={i===0?"p":"s"} ic={a.icon} label={pick([a.en,a.fr],lang)} onClick={()=>openAct(a,selected)}/>)}
-     {scr.create&&<Btn ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}
+     {scr.create&&!looks&&<Btn ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}
      <Btn ic="printer" label={w.print} onClick={()=>recordPreview(selected)}/></>}/>
    {acts.some(a=>!conn?.acts?.[a.id])&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{off(undefined)}{conn?.link&&<> <Link className="lnk" href={conn.link}>{w.openRecord}</Link></>}</span></div>}
    <Card title={w.details}><dl className="cx-kv">{scr.f.map((f,i)=><div key={f.k} style={{display:"contents"}}><dt>{lang==="fr"?f.fr:f.en}</dt><dd>{i===0?titleOf(selected):cell(f,selected)}</dd></div>)}</dl></Card>
-   <Card title={w.attachments} extra={<Btn ic="paperclip" label={w.attach} onClick={()=>openAttach(selected)}/>}><Empty text={w.noFile}/></Card>
+   <Card title={w.attachments} extra={looks?undefined:<Btn ic="paperclip" label={w.attach} onClick={()=>openAttach(selected)}/>}><Empty text={w.noFile}/></Card>
    <Card title={w.history}>{history===undefined?<p className={css.state} role="status">{w.loading}</p>
     :history&&history.length?<ul className="tl">{[...history].reverse().map((l,i)=><li key={i}><b>{lg(l.what,lang)}</b><small>{[showTime(l.at),l.by].filter(Boolean).join(" · ")}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
     :<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{history===null?(lang==="fr"?"Ce service ne fournit pas l'historique de cet enregistrement.":"This service does not give the history of this record."):w.nothingHere}</span></div>}</Card>
@@ -242,7 +246,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
    </div>
    {rows.length?<div className="cx-tb"><table className="list-rows"><thead><tr>
     {cols.map(c=><th key={c.k} scope="col">{lang==="fr"?c.fr:c.en}</th>)}<th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
-    <tbody>{rows.map(r=>{const a0=actsFor(scr,r,conn,p.role)[0];return <tr key={r.id} className={r.urgent||toneOf(spec,r.state)==="urg"?css.rurg:undefined}>
+    <tbody>{rows.map(r=>{const a0=looks?undefined:actsFor(scr,r,conn,p.role)[0];return <tr key={r.id} className={r.urgent||toneOf(spec,r.state)==="urg"?css.rurg:undefined}>
      {cols.map((c,i)=><td key={c.k} data-l={lang==="fr"?c.fr:c.en}><div>{i?cell(c,r):<><b>{titleOf(r)}</b><small>{refOf(r)}</small></>}</div></td>)}
      <td data-l={w.state}><div><Pill spec={spec} state={r.state} lang={lang}/></div></td>
      <td data-l={w.open}><div><Btn ic="eye" label={w.open} href={href(id,r.id)}/>{a0&&<Btn kind="p" ic={a0.icon} label={pick([a0.en,a0.fr],lang)} onClick={()=>openAct(a0,r)}/>}</div></td></tr>;})}</tbody></table></div>

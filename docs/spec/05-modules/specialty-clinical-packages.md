@@ -10,6 +10,7 @@ Gives specialty clinics their own workspaces, records and follow-up, using the s
 
 - Doctors and specialist doctors.
 - Jobs with its pages in their menu: Doctor, Specialist doctor.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes

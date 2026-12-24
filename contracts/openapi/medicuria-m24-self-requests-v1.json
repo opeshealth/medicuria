@@ -3,7 +3,7 @@
  "info": {
   "title": "Medicuria M24 staff self-service requests",
   "version": "1.1.0",
-  "description": "A member of staff asks HR for something about themselves (V1161 CARD_LOST, ATTENDANCE_CORRECTION; V1461 PAY_QUERY 'Ask HR about my pay'). Own requests only; decided by somebody else (CARD_LOST m24:staff_manage, ATTENDANCE_CORRECTION m24:attendance_review, PAY_QUERY m24:payroll_prepare); decided requests are frozen. Idempotency-Key header on writes; each change writes its audit and outbox event in one transaction."
+  "description": "A member of staff asks HR for something about themselves (V1161 CARD_LOST, ATTENDANCE_CORRECTION; V1461 PAY_QUERY 'Ask HR about my pay'). Own requests only; decided by somebody else (CARD_LOST m24:staff_manage, ATTENDANCE_CORRECTION m24:attendance_review, PAY_QUERY m24:payroll_prepare; m24:self_request_decide, the hospital director, sees and decides all three); decided requests are frozen. Idempotency-Key header on writes; each change writes its audit and outbox event in one transaction."
  },
  "paths": {
   "/api/v1/hr/me/requests": {

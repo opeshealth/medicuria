@@ -133,10 +133,11 @@ test("REC-7: the two laboratory jobs may report a notifiable disease, and hold n
   for (const menu of ["JOB-LABORATORYMANAGER", "JOB-LABORATORYSCIENTIST"]) assert.doesNotMatch(JSON.stringify(nav.roles[menu]), /programmes\/surveillance/);
 });
 
-test("visitor passes: the guard, reception and the HR officer read and give them; only the guard refuses a person entry", () => {
+test("visitor passes: the guard, reception and the HR officer read and give them, the director reads them; only the guard refuses a person entry", () => {
   const holders = (right) => rows.map((r) => r.key).filter((job) => heldIn(job, "hr").has(right)).sort();
   const pages = ["jobgateattendant", "jobhrofficer", "jobreceptionist"];
-  assert.deepEqual(holders("m24:visitor_read"), pages);
+  // The hospital director reads every register of the hospital (owner, 24 December 2026) and gives no pass.
+  assert.deepEqual(holders("m24:visitor_read"), [...pages, "jobhospitaldirector"].sort());
   assert.deepEqual(holders("m24:visitor_issue"), pages);
   assert.deepEqual(holders("m24:visitor_block"), ["jobgateattendant"]);
   assert.ok(!heldIn("jobreceptionist", "hr").has("m24:gate_record"), "letting a visitor in stays with the guard");

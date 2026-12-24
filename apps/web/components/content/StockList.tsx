@@ -8,6 +8,7 @@ import {call} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {readStockFile} from "../../lib/content/stock-upload";
 import type {StockLine} from "../../lib/content/stock-upload";
+import {useLooksOnly} from "../../lib/app-shell/viewer-access";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,Loading,Notice,Pager,styles,useContent,useLoad} from "./ui";
 
 type Ref={refCode:string;sourceKind:"LNME"|"AMM";innFr:string;innEn:string|null;brandPresentation:string|null;strength:string|null;form:string|null;
@@ -35,6 +36,8 @@ function RefMeta({r}:{r:Ref}){
 }
 
 export function StockList(){
+ /** Who only reads the lists sees what is chosen; choosing is for the people who keep them. */
+ const looks=useLooksOnly("formulary");
  const {t,lang}=useContent();
  const [q,setQ]=useState("");const [kind,setKind]=useState("");const [tier,setTier]=useState("");const [category,setCategory]=useState("");const [only,setOnly]=useState("");const [page,setPage]=useState(0);
  const [busy,setBusy]=useState(false);const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);
@@ -97,7 +100,7 @@ export function StockList(){
    <p className={styles.hint}>{t("sl.intro")}</p>
    {list.data&&<p><strong>{t("sl.selectedCount",{n:list.data.selectedCount})}</strong> · {t("sl.draftedCount",{n:list.data.draftedCount})}</p>}
    <div className={styles.actions}>
-    <ActionButton icon={FilePlus2} label={t("sl.prepareDrafts")} busy={busy} reason={pending>0?null:t("sl.nothingToDraft")} onClick={()=>void drafts()}/>
+    {!looks&&<ActionButton icon={FilePlus2} label={t("sl.prepareDrafts")} busy={busy} reason={pending>0?null:t("sl.nothingToDraft")} onClick={()=>void drafts()}/>}
    </div>
    <p className={styles.hint}>{t("sl.draftsNote")}</p>
    <ActionError failure={failure} onReload={()=>{setFailure(null);list.reload();}}/>
@@ -125,7 +128,7 @@ export function StockList(){
      {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<Empty/>}
      {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
       <ul className={styles.list}>{list.data.items.map(r=><li key={r.refCode}>
-       <button type="button" className={styles.row} role="checkbox" aria-checked={!!r.selected} disabled={busy} onClick={()=>void toggle(r)}>
+       <button type="button" className={styles.row} role="checkbox" aria-checked={!!r.selected} disabled={busy||looks} onClick={()=>void toggle(r)}>
         <span>{r.selected?<CheckSquare aria-hidden="true"/>:<Square aria-hidden="true"/>} <strong>{label(r,lang)}</strong>
          {r.formularyEntryId&&<> <Badge tone="ok">{t("sl.inFormulary")}</Badge></>}</span>
         <RefMeta r={r}/>
@@ -134,7 +137,7 @@ export function StockList(){
     </div>
    </section>
 
-   <section className={styles.panel} aria-label={t("sl.upload")}>
+   {!looks&&<section className={styles.panel} aria-label={t("sl.upload")}>
     <h2>{t("sl.upload")}</h2>
     <p className={styles.hint}>{t("sl.uploadHint")}</p>
     <input ref={fileRef} id="sl-file" type="file" accept=".csv,.txt,.tsv,.xlsx" hidden onChange={e=>{void onFile(e.target.files?.[0]);e.target.value="";}}/>
@@ -162,7 +165,7 @@ export function StockList(){
       <ActionButton icon={CheckSquare} label={t("sl.confirmUpload",{n:chosen})} busy={busy} reason={chosen?null:t("sl.nothingChosen")} onClick={()=>void confirmUpload()}/>
      </div>
     </>}
-   </section>
+   </section>}
   </div>
  </div>;
 }

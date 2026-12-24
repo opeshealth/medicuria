@@ -21,6 +21,8 @@ import {Badge,Button,CheckField,ConfirmDialog,FacilityDateTimeInput,Field,FormAc
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {PortalStaffDesk,useIntentKey,type DeskSection} from "./PortalStaffDesk";
+import {Steps} from "../ui/Steps";
+import {useLooksOnly} from "../../lib/app-shell/viewer-access";
 import {DetailPanel} from "../ui/DetailPanel";
 import {Dw20} from "../drawn/Dw20";
 import {Head} from "./portal-kit";
@@ -33,6 +35,7 @@ type Phase="loading"|"ready"|"error"|"signin"|"forbidden";
 type Tab="TODO"|"ACTIVE"|"ENDED"|"ALL";
 /** Care-team sections of the portal on this page; ACCESS is the family and carer access below. */
 type Section="ACCESS"|"INSTALLER"|"PORTAL"|"INVITES"|DeskSection;
+const READABLE:readonly Section[]=["ACCOUNTS","ACCESS","BOOKINGS","RELEASES","CORRECTIONS"];
 const dict={
  en:{
   intro:"Let one person see and manage the portal record of another, for example a parent for a child.",
@@ -96,6 +99,8 @@ export function ProxyAccessWorkbench(){
  const [confirmRevokeOpen,setConfirmRevokeOpen]=useState(false);
  const [tab,setTab]=useState<Tab>("TODO");const [query,setQuery]=useState("");
  const [offline,setOffline]=useState(false);
+ /** A person with the reading right only (the hospital director) is offered the lists that right opens; messages, invitations and the settings need more. */
+ const looks=useLooksOnly("M18");
  const [section,setSection]=useState<Section>("ACCESS");
  // The drawn menu items open this screen on their own section: "Portal invitations" with ?section=invitations,
  // "Installer" with ?section=installer and "Settings" with ?section=portal; the work that waits for staff can be linked to as well.
@@ -191,7 +196,7 @@ export function ProxyAccessWorkbench(){
  return <div className={styles.workbench} lang={lang} data-screen-id="M18-S07">
   <Dw20>
    <Head icon="users" title={screenLabel("M18-S07",lang)} sub={t.intro}/>
-   <div className="cx-chips bare" role="group" aria-label={t.sections}>{[{key:"INVITES" as const,label:invitationsWords(lang).name},{key:"ACCOUNTS" as const,label:t.accounts},{key:"ACCESS" as const,label:t.access},{key:"MESSAGES" as const,label:t.messages},{key:"BOOKINGS" as const,label:t.bookings},{key:"RELEASES" as const,label:t.releases},{key:"CORRECTIONS" as const,label:t.corrections},{key:"INSTALLER" as const,label:installerWords(lang).name},{key:"SETTINGS" as const,label:t.settings},{key:"PORTAL" as const,label:portalSettingsWords(lang).name}].map(tab=>
+   <div className="cx-chips bare" role="group" aria-label={t.sections}>{[{key:"INVITES" as const,label:invitationsWords(lang).name},{key:"ACCOUNTS" as const,label:t.accounts},{key:"ACCESS" as const,label:t.access},{key:"MESSAGES" as const,label:t.messages},{key:"BOOKINGS" as const,label:t.bookings},{key:"RELEASES" as const,label:t.releases},{key:"CORRECTIONS" as const,label:t.corrections},{key:"INSTALLER" as const,label:installerWords(lang).name},{key:"SETTINGS" as const,label:t.settings},{key:"PORTAL" as const,label:portalSettingsWords(lang).name}].filter(x=>!looks||READABLE.includes(x.key)).map(tab=>
     <button key={tab.key} id={"m18-section-tab-"+tab.key} type="button" aria-pressed={section===tab.key} onClick={()=>{setSection(tab.key);setMessage(null);}}>{tab.label}</button>)}</div>
   </Dw20>
   <div className={styles.head}>
@@ -230,7 +235,7 @@ export function ProxyAccessWorkbench(){
    <DetailPanel open={selected!==null} onClose={()=>setSelected(null)} title={t.selected+(selected?": "+name(selected.subject_ref):"")} closeLabel={lang==="fr"?"Fermer":"Close"}>
     {message&&<p role={message.good?"status":"alert"} className={styles.banner} data-tone={message.good?"good":"danger"}>{message.text}</p>}
     {selected&&<div className="form-stack">
-     <FormSection legend={t.checkTitle}>
+     <Steps of="M18"><FormSection legend={t.checkTitle}>
       <Field label={t.verifyRef} lang={lang}><input value={form.verifyRef} onChange={e=>set("verifyRef")(e.target.value)} spellCheck={false} autoComplete="off"/></Field>
       <div className="form-actions">
        <Button icon={ShieldCheck} disabled={busy||offline||selected.status!=="DRAFT"} onClick={()=>act("verify")}>{t.verify}</Button>
@@ -240,10 +245,10 @@ export function ProxyAccessWorkbench(){
      <FormSection legend={t.revoke}>
       <Field label={t.revokeReason} lang={lang} hint={t.revokeHint}><input value={form.reason} maxLength={64} onChange={e=>set("reason")(e.target.value)} autoComplete="off"/></Field>
       <div className="form-actions"><Button variant="danger" icon={Ban} disabled={busy||offline||selected.status==="REVOKED"} onClick={()=>act("revoke")}>{t.revoke}</Button></div>
-     </FormSection>
+     </FormSection></Steps>
     </div>}
    </DetailPanel>
-   <Panel title={t.newGrant}>
+   <Steps of="M18"><Panel title={t.newGrant}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();create();}}>
      <FormError message={accounts===null?t.accountsFail:config===null?t.configFail:null}/>
      {config&&(!relationships.length||!scopeCodes.length)&&<StateMessage kind="empty" message={t.noConfig}/>}
@@ -264,7 +269,7 @@ export function ProxyAccessWorkbench(){
      </FormSection>
      <FormActions primary={t.submit} icon={<FilePlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={offline||!accounts||!config}/>
     </form>
-   </Panel>
+   </Panel></Steps>
   </>}
   <ProxyRequestsPanel lang={lang}/>
   <ProfileRequestsPanel lang={lang}/>

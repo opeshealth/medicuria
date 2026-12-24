@@ -733,6 +733,7 @@ services/hr-payroll-core/db/migration/V1550__m24_advances_taken_by_pay_run.sql
 services/hr-payroll-core/db/migration/V1551__m24_suspension_reaches_sign_in.sql
 services/hr-payroll-core/db/migration/V1552__m24_final_settlement_paid.sql
 services/hr-payroll-core/db/migration/V1553__m24_leave_reason_and_cover.sql
+services/hr-payroll-core/db/migration/V1554__m24_director_reads_confidential_files.sql
 services/hr-payroll-core/db/migration/V365__m24_staff_self_profile.sql
 services/hr-payroll-core/db/migration/V366__m24_self_staff_id.sql
 services/hr-payroll-core/db/migration/V502__m24_visitor_passes.sql
@@ -767,6 +768,7 @@ services/hr-payroll-core/db/undo/U1550__m24_advances_taken_by_pay_run.sql
 services/hr-payroll-core/db/undo/U1551__m24_suspension_reaches_sign_in.sql
 services/hr-payroll-core/db/undo/U1552__m24_final_settlement_paid.sql
 services/hr-payroll-core/db/undo/U1553__m24_leave_reason_and_cover.sql
+services/hr-payroll-core/db/undo/U1554__m24_director_reads_confidential_files.sql
 services/identity/db/access_decisions_v1.sql
 services/identity/db/access_review_viewer_v1.sql
 services/identity/db/administration_settings_v1.sql

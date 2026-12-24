@@ -205,15 +205,16 @@ analyticschecker|specialty||m17:statistics_read
 # Patient records behind a figure (statistics:detail): the statistician only, never the approver or the submitter. A reason is asked for and
 # every read is audited by the service. Scope "aggregate": the grant still lists no patient.
 # Assigned report templates: the facility administrator creates a template version and puts it in force. Reading needs only m28:stat_read.
-# Hospital director (hospitaldirector): sees every list of the hospital (owner, 23 December 2026): medicines and batches, prices and money, staff and
-# attendance, appointments, births. Reading only: no approval of money, change or prescription comes with it. Never statistics:detail (the patient records behind a figure stay with the
-# statistician), never an approval, export or settings grant.
+# Hospital director (hospitaldirector): the head of the hospital. No list or register of the hospital is closed to the director (owner, 24 December 2026): theatre, blood
+# bank, transport, mortuary, devices, meals, insurance, referrals, clinics, portal, programmes, visitors, prices and money, staff and pay, medicines, births. These rights
+# read; m14:read and m25:read also let the reader ask theatre or transport for something, and change no register. What still waits for the owner's word: the medical record of a named
+# patient (notes, results, prescriptions), statistics:detail (the records behind a figure) and the HIV and tuberculosis follow-up, which an administrator gives by hand.
 # The director also decides the hospital order-flow switches (laboratory auto-accept, imaging without an appointment) in the settings panel: a policy choice, not a patient record.
 # Likewise the hospital workflow rules (V504: first look, payment, triage and signed assessment before the doctor's queue), each on or off in the settings panel.
-hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage,bed:read,authority:work_by_job,nursing_task:staff_totals,incident:report,incident:read,maternity:read
+hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage,bed:read,authority:work_by_job,nursing_task:staff_totals,incident:report,incident:read,maternity:read,authority:read,death:mortuary_read,maternity:caesarean_calls_read,nursing_policy:read,observation:policy_read,triage:policy_read,facility:view
 # Hospital director, owner's decision of 24 December 2026: decides refunds, discounts, credit and exemptions (the drawn page Approvals), never their own request.
 # The administrator switches it off on Roles and permissions; a right taken away there is not given back by a later release.
-hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,m37:inbox,m19:read,m19:refund_approve,m19:discount_approve,m19:coverage_approve,gov:director,gov:account_read,m22:disposal_approve,m19:price_approve,m33:read,m33:access_review
+hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,m37:inbox,m19:read,m19:refund_approve,m19:discount_approve,m19:coverage_approve,gov:director,gov:account_read,m22:disposal_approve,m19:price_approve,m33:read,m33:access_review,m14:read,m15:read,m15:audit,m19:lab_price_read,m19:medicine_price_read,m23:audit_read,m25:read,m27:read,m27:audit,m36:read,m36:audit
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.
 # The doctor on duty (clinician) and the nurse in charge (wardmanager) may start or raise it at night (m29:emergency_start); standing down stays with the two directors.
@@ -224,9 +225,9 @@ contentclinicalreviewer|operations||m29:emergency_declare,m37:inbox,ops:statisti
 triagenurse|operations||m29:casualty_record,m37:inbox,m37:create,documents:read,documents:attach,documents:kind_ed_case,documents:kind_incident,documents:kind_ward_record,m25:request,m23:read,m23:create
 hospitaldirector|pharmacy||pharmacy.statistics_read,pharmacy.read
 hospitaldirector|scheduling||m02:statistics_read,m02:read,m02:read_patient
-hospitaldirector|referrals||m16:statistics_read
-hospitaldirector|programmes||programmes:statistics:read
-hospitaldirector|specialty||m17:statistics_read
+hospitaldirector|referrals||m16:statistics_read,m16:read
+hospitaldirector|programmes||programmes:statistics:read,programmes:connection:read,programmes:exceptions:read,programmes:identity:read,programmes:mapping:read,programmes:policy:read,programmes:reconciliation:read,programmes:surveillance:read,programmes:coverage:read,programmes:finance:read,programmes:inbox:read,programmes:outbox:read
+hospitaldirector|specialty||m17:statistics_read,m17:read
 # Statistics report submitter (statsubmitter): records that an approved report was sent and may reopen it for revision (personas.catalog).
 # It checks the report against the same facility aggregates, never patient details.
 statsubmitter|clinical|aggregate|statistics:read
@@ -350,7 +351,9 @@ dietitian|clinical|care|patient:read,allergy:read,encounter.read,incident:report
 # Medical records officer: finds the patient a document is for (identity changes and merges stay with reception and the identity verifier).
 docauthor|clinical|care|patient:read,patient:search
 # Hospital director: reads the staff files, attendance and rosters; changes and approves none of them.
-hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_private_read,m24:staff_read,m24:attendance_read,m24:recruitment_decide
+# m24:self_request_decide: the director decides what staff ask of human resources (card lost, clock-in correction, pay question), never their own request. The acting
+# director reads only here: human resources does not know the days the director named them for.
+hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_private_read,m24:staff_read,m24:attendance_read,m24:recruitment_decide,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read,m24:self_request_decide
 contentclinicalreviewer|hr||m24:on_duty_read,m24:roster_read
 # Privacy reviewer: reads family and carer access grants; verifying them stays with the portal verifier.
 privacyreviewer|portal||m18:read
@@ -419,10 +422,10 @@ payrollofficer|hr||m24:roster_read,m24:attendance_read
 payrollaccountant|hr||m24:staff_read,m24:roster_read
 payrolldirector|hr||m24:staff_read
 payrollstaff|hr||m24:staff_read,m24:payroll_read
-actingdirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_read
+actingdirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_read,m24:staff_private_read,m24:attendance_read,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read
 # gov:acting: the acting director decides only on the days the director named them for (ActingDirector.java); on other days they read. gov:director marks
 # the director by office, whom that never limits.
-actingdirector|operations||m29:read,m23:read,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,gov:acting,m22:disposal_approve,m37:inbox,m19:read,m19:price_approve,m19:refund_approve,m19:discount_approve,m19:coverage_approve
+actingdirector|operations||m29:read,m23:read,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,gov:acting,m22:disposal_approve,m37:inbox,m19:read,m19:price_approve,m19:refund_approve,m19:discount_approve,m19:coverage_approve,ops:statistics_read,m31:read,m33:read,m37:read,gov:account_read,m14:read,m15:read,m15:audit,m19:lab_price_read,m19:medicine_price_read,m23:audit_read,m25:read,m27:read,m27:audit,m36:read,m36:audit
 deputydirector|hr||m24:roster_read
 # The deputy confirms what waits for a second person: an entry of the director's account, a purchase the director signed first. They never approve alone.
 deputydirector|operations||m29:read,m23:read,gov:read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,gov:account_confirm,m21:second_signature,m37:inbox
@@ -444,7 +447,7 @@ pharmacychecker|content||m30:formulary_read
 medconfigchecker|content||m30:package_read,m30:review_policy_shared
 # The hospital director, the facility administrator and the IT administrator change that setting and the review periods (Hospital settings, Clinical).
 # The right opens the settings only: no competency, no review and no rule package. The two administrators have it in their content lines above.
-hospitaldirector|content||m30:governance_settings,m30:governance_read,m30:competency_verify
+hospitaldirector|content||m30:governance_settings,m30:governance_read,m30:competency_verify,m30:activation_read,m30:catalogue_read,m30:formulary_read,m30:package_read,m30:terminology_read
 # 19 Dec (V613/V614): doctors give a task to a doctor or nurse colleague, follow what they gave, record what was given to them; reminders reach them in the M37 inbox.
 # Director overview (drawing 12-director, Quality and safety + Action follow-up): the director job reads the facility audit log
 # and runs the governance registers (complaints, follow-up actions, budgets). Acting director the same; the deputy
@@ -453,7 +456,7 @@ hospitaldirector|content||m30:governance_settings,m30:governance_read,m30:compet
 # holds, confirms a competency, and keeps or removes an access. Never their own request, which each service refuses. The acting director does not get these.
 hospitaldirector|privacy||m32:read,m32:erasure_review
 hospitaldirector|audit||m34:read,m34:search,m34:activity_all,m34:manifest_read,m34:export_review,m34:hold_read,m34:hold_place,m34:hold_rescind,m34:retention_review
-actingdirector|audit||m34:read,m34:search,m34:activity_all
+actingdirector|audit||m34:read,m34:search,m34:activity_all,m34:manifest_read,m34:hold_read
 deputydirector|audit||m34:read,m34:search,m34:activity_all
 # Director cards (drawing 12-director): daily till closings (M19 shifts), items below the agreed level (M22 par levels) and staff on leave today.
 # 19 Dec: laboratory test prices on the Test Catalog (drawing 6-laboratory.html) through the narrow billing read GET lab-test-prices.
@@ -532,3 +535,27 @@ identityadmin|scheduling||m02:merge_check
 identityadmin|operations||m19:merge_check
 identityadmin|insurance||m20:merge_check
 identityadmin|pharmacy||pharmacy.merge_check.read
+# The rest of the registers of the hospital director, and the same reading for the acting director on every day. What the acting director decides stays bound to the days the
+# director named them for (gov:acting). role-nav.json puts gov:director and gov:acting first, so these rights never turn the director's menu into another job's.
+hospitaldirector|portal||m18:read
+hospitaldirector|insurance||m20:read,m20:cover_read
+hospitaldirector|nutrition||m26:order_read,m26:delivery_read,m26:worklist_read
+hospitaldirector|offline||m38:history_read,m38:sync_read
+hospitaldirector|reliability||m40:server_health_read,m40:health_read,m40:backup_read,m40:recovery_read,m40:telemetry_read
+hospitaldirector|integration||m35:read
+hospitaldirector|fleet||m39:fleet_read,m39:route_read
+actingdirector|clinical|aggregate|statistics:read,incident:read_unit,incident:report,incident:read,bed:read,nursing_task:staff_totals,maternity:read,authority:read,death:mortuary_read,maternity:caesarean_calls_read,nursing_policy:read,observation:policy_read,triage:policy_read,facility:view
+actingdirector|pharmacy||pharmacy.statistics_read,pharmacy.read
+actingdirector|scheduling||m02:statistics_read,m02:read,m02:read_patient
+actingdirector|referrals||m16:statistics_read,m16:read
+actingdirector|specialty||m17:statistics_read,m17:read
+actingdirector|programmes||programmes:statistics:read,programmes:connection:read,programmes:exceptions:read,programmes:identity:read,programmes:mapping:read,programmes:policy:read,programmes:reconciliation:read,programmes:surveillance:read,programmes:coverage:read,programmes:finance:read,programmes:inbox:read,programmes:outbox:read
+actingdirector|content||m30:governance_read,m30:activation_read,m30:catalogue_read,m30:formulary_read,m30:package_read,m30:terminology_read
+actingdirector|privacy||m32:read
+actingdirector|portal||m18:read
+actingdirector|insurance||m20:read,m20:cover_read
+actingdirector|nutrition||m26:order_read,m26:delivery_read,m26:worklist_read
+actingdirector|offline||m38:history_read,m38:sync_read
+actingdirector|reliability||m40:server_health_read,m40:health_read,m40:backup_read,m40:recovery_read,m40:telemetry_read
+actingdirector|integration||m35:read
+actingdirector|fleet||m39:fleet_read,m39:route_read

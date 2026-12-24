@@ -896,7 +896,7 @@ public class TimeService {
  }
  /** Approved records of one person that share time. Payroll counts such time once; this list shows them so they can be corrected. */
  public Map<String,Object> attendanceOverlaps(Actor a){
-  a.require(Perm.ATTENDANCE_REVIEW);
+  if(!a.has(Perm.ATTENDANCE_READ))a.require(Perm.ATTENDANCE_REVIEW);
   return db.scoped(a,()->{
    String f=" FROM medicuria_hr.attendance_records x JOIN medicuria_hr.attendance_records y ON y.staff_id=x.staff_id AND y.status='APPROVED' "+
     "AND (y.clock_in,y.id)>(x.clock_in,x.id) AND y.clock_in<x.clock_out JOIN medicuria_hr.staff s ON s.id=x.staff_id WHERE x.status='APPROVED'";
@@ -1264,7 +1264,7 @@ public class TimeService {
   * imported, and how far review has gone. Derived from the capture audit trail; nothing is stored for this read.
   */
  public Map<String,Object> listAttendanceImports(Actor a,int page,int size){
-  if(!a.has(Perm.ATTENDANCE_REVIEW))a.require(Perm.ATTENDANCE_CAPTURE);
+  if(!a.has(Perm.ATTENDANCE_REVIEW)&&!a.has(Perm.ATTENDANCE_READ))a.require(Perm.ATTENDANCE_CAPTURE);
   ReadQueries.page(page,size);
   return db.scoped(a,()->{
    String f=" FROM medicuria_hr.audit_events e JOIN medicuria_hr.attendance_records r ON r.id=e.aggregate_id "+

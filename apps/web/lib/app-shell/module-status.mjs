@@ -125,8 +125,8 @@ const READS=Object.freeze({
  "read.hrStaff":["hr",["m24:staff_read"]],
  "read.hrRosters":["hr",["m24:roster_read"]],
  "read.hrAttendance":["hr",["m24:attendance_review","m24:attendance_read"]],
- "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture"]],
- "read.hrProfileReviews":["hr",["m24:staff_approve"]],
+ "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture","m24:attendance_read"]],
+ "read.hrProfileReviews":["hr",["m24:staff_approve","m24:staff_private_read"]],
  "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],
  "read.referrals":["referrals",["m16:read"]],
  "read.transport":["operations",["m25:read"]],
@@ -162,6 +162,29 @@ function settingStatuses(exchange){
   return ["set."+right,result?.status===403?STATUS.ROLE:STATUS.CHECK];
  }));
 }
+/**
+ * "acts.<name>": "role" when the service listed the person's rights in that part and every one of them only reads. The registers then show their lists
+ * without the steps, which the service would refuse. No right at all is the area's own refusal, and an unknown answer leaves the steps to the service.
+ * Worked out for the hospital director and the acting director only, who look into every department; the pages of the other jobs stay as they are.
+ */
+const ACTS=Object.freeze({
+ M15:["operations",["m15:"]],M16:["referrals",["m16:"]],M17:["specialty",["m17:"]],M18:["portal",["m18:"]],M20:["insurance",["m20:"]],M23:["operations",["m23:"]],
+ M25:["operations",["m25:"]],M26:["nutrition",["m26:"]],M27:["operations",["m27:"]],M36:["operations",["m36:"]],M38:["offline",["m38:"]],
+ terminology:["content",["m30:terminology","m30:mapping"]],formulary:["content",["m30:formulary","m30:stocklist","m30:catalogue"]],
+ "programmes.surveillance":["programmes",["programmes:surveillance:"]],"programmes.coverage":["programmes",["programmes:coverage:"]],"programmes.finance":["programmes",["programmes:finance:"]],
+ "programmes.exchange":["programmes",["programmes:connection:","programmes:policy:","programmes:mapping:","programmes:outbox:","programmes:exceptions:","programmes:reconciliation:","programmes:identity:"]],
+ // The answers of the national platform are decided with rights of their own, which a director's job may hold.
+ "programmes.feedback":["programmes",["programmes:inbox:","programmes:exceptions:"]],
+});
+const READS_ONLY=/[:_](?:read|audit|read_patient)$/;
+const DIRECTORS=["gov:director","gov:acting"];
+function actStatuses(exchange){
+ const governs=exchange?.operations?.ok&&Array.isArray(exchange.operations.permissions)&&DIRECTORS.some(p=>exchange.operations.permissions.includes(p));
+ return Object.fromEntries(Object.entries(ACTS).map(([id,[service,prefixes]])=>{
+  const answer=exchange?.[service],held=governs&&answer?.ok&&Array.isArray(answer.permissions)?answer.permissions.filter(p=>prefixes.some(x=>p.startsWith(x))):[];
+  return ["acts."+id,held.length&&held.every(p=>READS_ONLY.test(p))?STATUS.ROLE:STATUS.CHECK];
+ }));
+}
 /** "available" only when the service's token carries the permission; anything else is "role" (not offered). The reads above may also be "check". */
 export function featureStatuses(exchange){
  const answer=([service,prefixes],unknown)=>{
@@ -169,7 +192,7 @@ export function featureStatuses(exchange){
   if(result?.ok&&Array.isArray(result.permissions))return holds(result.permissions,prefixes)?STATUS.AVAILABLE:STATUS.ROLE;
   return result?.status===403?STATUS.ROLE:unknown;
  };
- return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(settingStatuses(exchange)),...Object.entries(workStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
+ return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(actStatuses(exchange)),...Object.entries(settingStatuses(exchange)),...Object.entries(workStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
 }
 
 /** True when a code means the screen cannot serve anyone in this state, as opposed to a business rule on one action. */
