@@ -758,7 +758,8 @@ class Enumerations(unittest.TestCase):
         self.assertEqual(re.findall(r"'([A-Z_]+)'", current.group(1)), self.schemas["QueueAction"]["enum"])
         self.assertIn("ALTER TABLE consultation_queue_entries ADD COLUMN started_by uuid;", migration)
         # a move: the earlier ticket is closed with this reason and a new ticket waits, answered as not created and moved
-        self.assertIn("SET state='REMOVED',ended_at=?,end_reason='moved to another consultation point',revision=revision+1", store)
+        self.assertIn('static final String MOVED="moved to another consultation point";', store)
+        self.assertIn("""SET state='REMOVED',ended_at=?,end_reason='"+MOVED+"',revision=revision+1""", store)
         self.assertIn('return new Enqueued(id,false,"WAITING",true,e.pointId());', store)
         self.assertIn("public record Enqueued(UUID entryId,boolean created,String state,boolean moved,UUID pointId){}", store)
         send = SPEC["paths"]["/triage/consultation-queue"]["post"]
@@ -772,7 +773,7 @@ class Enumerations(unittest.TestCase):
         # the patient's own check-in never moves a ticket: the store answers the ticket the patient has, before the move
         scan = 'if(e.source().equals("SCAN"))return new Enqueued(elsewhere.entryId(),false,elsewhere.state(),false,elsewhere.pointId());'
         self.assertEqual(store.count(scan), 1)
-        self.assertLess(store.index(scan), store.index("SET state='REMOVED',ended_at=?,end_reason='moved to another consultation point',revision=revision+1"))
+        self.assertLess(store.index(scan), store.index("""SET state='REMOVED',ended_at=?,end_reason='"+MOVED+"',revision=revision+1"""))
         eligibility = java("triage/ConsultationEligibility.java")
         self.assertIn('if(live.isPresent()&&!live.get().pointId().equals(e.pointId()))return new ConsultationJdbc.Enqueued(live.get().entryId(),false,live.get().state(),false,live.get().pointId());', eligibility)
         self.assertIn('if(!held.point().equals(e.pointId())&&!held.source().equals("SCAN"))return new ConsultationJdbc.Enqueued(null,false,waitingNow(a,held,null),false,held.point());', eligibility)

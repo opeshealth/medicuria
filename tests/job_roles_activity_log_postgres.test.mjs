@@ -51,9 +51,9 @@ test("rights added to an installed job reach an edited job once",async()=>{
  const held=()=>run(`SELECT array_to_string(permissions,',') FROM medicuria_identity.role_profiles WHERE cell_id='${cell}' AND profile_code='JOB_HOSPITAL_DIRECTOR';`).split(",");
  install([job("JOB_HOSPITAL_DIRECTOR",false,"operations","m21:read")]);
  run(`UPDATE medicuria_identity.role_profiles SET updated_by='${maker}',version=version+1 WHERE cell_id='${cell}' AND profile_code='JOB_HOSPITAL_DIRECTOR';`);
- run(file);assert.deepEqual(held().sort(),["m19:read","m21:read","maternity:read"]);
- run(`UPDATE medicuria_identity.role_profiles SET permissions=array_remove(permissions,'m19:read'),version=version+1 WHERE cell_id='${cell}' AND profile_code='JOB_HOSPITAL_DIRECTOR';`);
- run(file);assert.deepEqual(held().sort(),["m21:read","maternity:read"]);
+ run(file);assert.deepEqual(held().sort(),["m19:coverage_approve","m19:discount_approve","m19:read","m19:refund_approve","m21:read","maternity:read"]);
+ run(`UPDATE medicuria_identity.role_profiles SET permissions=array_remove(array_remove(permissions,'m19:read'),'m19:refund_approve'),version=version+1 WHERE cell_id='${cell}' AND profile_code='JOB_HOSPITAL_DIRECTOR';`);
+ run(file);assert.deepEqual(held().sort(),["m19:coverage_approve","m19:discount_approve","m21:read","maternity:read"]);
 });
 test("the doctor, the nurse and the theatre nurse may ask for stock; no other job, and no right to issue or approve",async()=>{
  const {readFileSync}=await import("node:fs");

@@ -389,7 +389,7 @@ try {
       const reviewResponse=page.waitForResponse(response=>/M22\/items\/[^/]+$/.test(new URL(response.url()).pathname));
       reviewGate.release.resolve();await reviewResponse;
       await page.waitForFunction(()=>!document.querySelector("#record-detail-heading"));
-      assert.equal(state.posts.length,1);assert.equal(await page.getByRole("button",{name:reviewLabel}).count(),0);
+      assert.equal(state.posts.length,1);await page.getByRole("button",{name:reviewLabel}).waitFor({state:"detached",timeout:5000});
     }
     return {recovery:observations,emptyFieldCreate,panelMetrics,additionalAuthorizationCases:expectFixed?12:0,fixturesOnly:true,liveHospitalIntegration:false};
 
