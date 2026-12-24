@@ -58,7 +58,8 @@ function Body(){
   setBusy(false);
   if(r.ok){setNote(t("rp.requested")+" "+t("rp.queuedNote"));runs.reload();setOpen(r.data.id);}else setFail(r);
  };
- const process=async()=>{
+ // Never named "process": the server has a global of that name, and a build may mix the two up ("Cannot access before initialization").
+ const processRuns=async()=>{
   setBusy(true);setFail(null);setNote(null);
   const r=await call("POST","runs/process",{query:{limit:10}});
   setBusy(false);
@@ -110,7 +111,7 @@ function Body(){
    </ul>}
    <div className={styles.actions}>
     <ActionButton icon={Play} label={t("rp.run")} reason={reason} busy={busy} onClick={run}/>
-    <ActionButton icon={RefreshCw} label={t("rp.process")} tone="secondary" busy={busy} onClick={process}/>
+    <ActionButton icon={RefreshCw} label={t("rp.process")} tone="secondary" busy={busy} onClick={processRuns}/>
    </div>
    <ActionError failure={fail}/>
    {note&&<Notice>{note}</Notice>}

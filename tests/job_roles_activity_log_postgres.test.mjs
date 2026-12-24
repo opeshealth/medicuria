@@ -63,7 +63,7 @@ test("the doctor, the nurse and the theatre nurse may ask for stock; no other jo
  run(file);run(file);
  assert.deepEqual(held("JOB_DOCTOR"),["m21:read","m22:request","nursing_policy:read","observation:alert_acknowledge","observation:alert_act","observation:quarantine_read","observation:quarantine_reenter","observation:quarantine_resolve"]);
  assert.deepEqual(held("JOB_NURSE"),["m21:read","m22:request","nursing_task:write","observation:alert_acknowledge","observation:alert_act","observation:alert_escalate","observation:quarantine_read","observation:quarantine_reenter","patient:search"]);assert.deepEqual(held("JOB_THEATRE_NURSE"),["m21:read","m22:request"]);
- assert.deepEqual(held("JOB_WARD_MANAGER"),["m21:read","nursing_task:write","observation:alert_acknowledge","observation:alert_act","observation:alert_escalate","observation:quarantine_read","observation:quarantine_reenter","observation:quarantine_resolve","patient:search"]);
+ assert.deepEqual(held("JOB_WARD_MANAGER"),["m21:read","nursing_policy:read","nursing_task:cancel","nursing_task:write","observation:alert_acknowledge","observation:alert_act","observation:alert_escalate","observation:quarantine_read","observation:quarantine_reenter","observation:quarantine_resolve","patient:search"]);
  assert.deepEqual(held("JOB_SURGEON"),["m21:read","patient:search"]);
  assert.deepEqual(held("JOB_CASHIER"),["m21:read"]);
 });

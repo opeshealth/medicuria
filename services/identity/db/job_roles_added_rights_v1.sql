@@ -11,6 +11,7 @@
 --   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR, JOB_NURSE, JOB_WARD_MANAGER  observation:alert_acknowledge, alert_act  answer a critical alert of the ward; the
 --                          nurse and the ward manager may also pass it on (alert_escalate). An alert nobody answers is sent again.
 --   JOB_IT_ADMINISTRATOR   observation:settings_manage     who is told about a critical alert and how often. No patient in them.
+--   JOB_WARD_MANAGER       nursing_task:cancel, nursing_policy:read  cancels a task, always with a reason, and reads the reasons offered.
 --   JOB_NURSE, JOB_WARD_MANAGER  nursing_task:write         the checks and the wound, drip and fall entries of the ward round.
 --   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR, JOB_NURSE, JOB_WARD_MANAGER  observation:quarantine_*  readings a rule of the hospital held back: seen and
 --                          entered again; released or discarded by the doctor and the ward manager only, never by the person who held the reading back.
@@ -38,7 +39,7 @@ BEGIN
                                               'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter']),
                ('JOB_NURSE',ARRAY['m22:request','patient:search','observation:alert_acknowledge','observation:alert_act','observation:alert_escalate',
                                   'nursing_task:write','observation:quarantine_read','observation:quarantine_reenter']),('JOB_THEATRE_NURSE',ARRAY['m22:request']),
-               ('JOB_WARD_MANAGER',ARRAY['patient:search','observation:alert_acknowledge','observation:alert_act','observation:alert_escalate','nursing_task:write',
+               ('JOB_WARD_MANAGER',ARRAY['nursing_task:cancel','nursing_policy:read','patient:search','observation:alert_acknowledge','observation:alert_act','observation:alert_escalate','nursing_task:write',
                                          'observation:quarantine_read','observation:quarantine_resolve','observation:quarantine_reenter']),
                ('JOB_IT_ADMINISTRATOR',ARRAY['observation:settings_manage']),
                ('JOB_BLOOD_BANK_SCIENTIST',ARRAY['m15:policy_propose','patient:read']),('JOB_MORTUARY_ATTENDANT',ARRAY['m27:audit']),('JOB_SURGEON',ARRAY['patient:search'])) n(code,rights) ON n.code=r.profile_code
