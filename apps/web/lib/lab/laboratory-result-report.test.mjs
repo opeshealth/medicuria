@@ -26,7 +26,7 @@ test("P04 is refused when no report has been released",async()=>{
 });
 
 test("P04 shows the clinical review only when the server recorded it",async()=>{
- const base={["orders/"+ORDER]:{orderId:ORDER,patientId:PAT,specimens:[]},["orders/"+ORDER+"/results"]:{results:[]},critical:{notifications:[]},["read/"+PAT]:{legalName:"Test Patient"}};
+ const base={["orders/"+ORDER]:{orderId:ORDER,patientId:PAT,specimens:[]},["orders/"+ORDER+"/results"]:{results:[]},["orders/"+ORDER+"/critical"]:{notifications:[]},["read/"+PAT]:{legalName:"Test Patient"}};
  const notSigned=await loadP04(ORDER,reader({...base,["orders/"+ORDER+"/reports"]:{reports:[{reportVersion:1,releasedAt:"2026-12-01T10:00:00Z",resultIds:[]}]}}));
  assert.ok("records" in notSigned);
  const text=JSON.stringify(presentP04(notSigned.records,"en"));
@@ -52,7 +52,7 @@ test("the lab and imaging workspaces do not print the screen and the lab does no
 
 test("P04 specimen fields come from the order's own specimens; what the service does not return stays missing",async()=>{
  const reports={["orders/"+ORDER+"/reports"]:{reports:[{reportVersion:1,releasedAt:"2026-12-01T10:00:00Z",resultIds:[]}]}};
- const base={["orders/"+ORDER+"/results"]:{results:[]},critical:{notifications:[]},["read/"+PAT]:{legalName:"Test Patient"},...reports};
+ const base={["orders/"+ORDER+"/results"]:{results:[]},["orders/"+ORDER+"/critical"]:{notifications:[]},["read/"+PAT]:{legalName:"Test Patient"},...reports};
  const one={accessionNo:"L-0001",collectedBy:"44444444-4444-4444-8444-444444444444",specimenTypeCode:"SERUM",containerCode:"SST",collectedAt:"2026-12-01T08:00:00Z",receivedAt:"2026-12-01T08:30:00Z",status:"RECEIVED"};
  const r=await loadP04(ORDER,reader({...base,["orders/"+ORDER]:{orderId:ORDER,patientId:PAT,specimens:[one]}}));
  const f=presentP04(r.records,"en").fields;
@@ -69,7 +69,7 @@ test("P04 specimen fields come from the order's own specimens; what the service 
 });
 
 test("P04 names the collector from the server's registered name only",async()=>{
- const base={["orders/"+ORDER+"/reports"]:{reports:[{reportVersion:1,releasedAt:"2026-12-01T10:00:00Z",resultIds:[]}]},["orders/"+ORDER+"/results"]:{results:[]},critical:{notifications:[]}};
+ const base={["orders/"+ORDER+"/reports"]:{reports:[{reportVersion:1,releasedAt:"2026-12-01T10:00:00Z",resultIds:[]}]},["orders/"+ORDER+"/results"]:{results:[]},["orders/"+ORDER+"/critical"]:{notifications:[]}};
  const r=await loadP04(ORDER,reader({...base,["orders/"+ORDER]:{orderId:ORDER,patientId:PAT,specimens:[{accessionNo:"L-0001",collectedByName:"Synthetic Nurse",status:"COLLECTED"}]}}));
  assert.deepEqual(presentP04(r.records,"en").fields.specimen_4,{value:"Synthetic Nurse"});
 });

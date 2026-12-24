@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Linking, View } from 'react-native';
 import { AppText, Badge, Button, Card } from '../components';
 import { space } from '../theme';
-import { Choices, Field } from '../g5/ui';
+import { Choices, Field } from '../triage/ui';
 import { idempotencyKey } from '../medicuria/gateway';
 import { P, usePermissions } from '../medicuria/permissions';
 import { useSession } from '../shell/session';
@@ -46,6 +46,7 @@ function Message({ msg }: { msg: Msg }) {
   return msg ? <AppText accessibilityRole={msg.ok ? undefined : 'alert'} weight="semibold">{msg.text}</AppText> : null;
 }
 
+/** One imaging request, with the form of each step this person may take. */
 export function ImagingPanel({ requestId }: { requestId: string }) {
   const t = useImagingT();
   const lang = useLang();
@@ -149,6 +150,7 @@ function ReportCard({ t, r }: { t: ImagingStrings; r: ReportVersion }) {
   );
 }
 
+/** Decide on the safety questions before the examination. */
 function ReviewForm({ t, d, onDone }: { t: ImagingStrings; d: ImagingDetail; onDone: () => void }) {
   const cmd = useCommand(t, onDone);
   const [decision, setDecision] = useState<string | null>(null);
@@ -159,15 +161,16 @@ function ReviewForm({ t, d, onDone }: { t: ImagingStrings; d: ImagingDetail; onD
   };
   return (
     <Card style={{ gap: space(2) }}>
-      <AppText variant="headline" accessibilityRole="header">{t.review}</AppText>
+      <AppText variant="headline" accessibilityRole="header">{t.reviewTitle}</AppText>
       <Choices<string> label={t.decision} value={decision ? [decision] : []} onChange={(v) => setDecision(v[0] ?? null)} options={REVIEW_DECISIONS.map((x) => ({ value: x, label: t.decisions[x] }))} />
       <Choices<string> label={t.reason} value={reason ? [reason] : []} onChange={(v) => setReason(v[0] ?? null)} options={REVIEW_REASONS.map((x) => ({ value: x, label: t.reasons[x] }))} />
       <Message msg={cmd.msg} />
-      <Button label={cmd.pending ? t.resume : t.review} onPress={send} loading={cmd.busy} disabled={cmd.busy} />
+      <Button note={cmd.pending ? t.resume : null} label={cmd.pending ? t.sendAgain : t.review} onPress={send} loading={cmd.busy} disabled={cmd.busy} />
     </Card>
   );
 }
 
+/** Give the examination a time and a machine. */
 function BookForm({ t, d, onDone }: { t: ImagingStrings; d: ImagingDetail; onDone: () => void }) {
   const cmd = useCommand(t, onDone);
   const lang = useLang();
@@ -196,11 +199,12 @@ function BookForm({ t, d, onDone }: { t: ImagingStrings; d: ImagingDetail; onDon
       {slots && !slots.length ? <AppText variant="caption">{t.noAppointment}</AppText> : null}
       {slots?.length ? <Choices<string> label={t.appointmentRef} value={ref ? [ref] : []} onChange={(v) => setRef(v[0] ?? '')} options={slots} /> : null}
       <Message msg={cmd.msg} />
-      <Button label={cmd.pending ? t.resume : t.book} onPress={send} loading={cmd.busy} disabled={cmd.busy || !slots?.length} />
+      <Button note={cmd.pending ? t.resume : null} label={cmd.pending ? t.sendAgain : t.book} onPress={send} loading={cmd.busy} disabled={cmd.busy || !slots?.length} />
     </Card>
   );
 }
 
+/** Record that the pictures were taken. */
 function AcquireForm({ t, d, onDone }: { t: ImagingStrings; d: ImagingDetail; onDone: () => void }) {
   const cmd = useCommand(t, onDone);
   const [outcome, setOutcome] = useState<(typeof ACQUISITION_OUTCOMES)[number] | null>(null);
@@ -233,11 +237,12 @@ function AcquireForm({ t, d, onDone }: { t: ImagingStrings; d: ImagingDetail; on
         options={[{ value: 'yes', label: t.yes }, { value: 'no', label: t.no }]} />
       {contrast === 'yes' ? <><Field label={t.contrastAgent} value={agent} onChange={setAgent} /><Field label={t.contrastVolume} value={volume} onChange={setVolume} numeric /></> : null}
       <Message msg={cmd.msg} />
-      <Button label={cmd.pending ? t.resume : t.acquire} onPress={send} loading={cmd.busy} disabled={cmd.busy} />
+      <Button note={cmd.pending ? t.resume : null} label={cmd.pending ? t.sendAgain : t.acquire} onPress={send} loading={cmd.busy} disabled={cmd.busy} />
     </Card>
   );
 }
 
+/** Opens the pictures in the hospital's viewer. */
 function ViewerButton({ t, requestId }: { t: ImagingStrings; requestId: string }) {
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
@@ -263,6 +268,7 @@ function ViewerButton({ t, requestId }: { t: ImagingStrings; requestId: string }
   );
 }
 
+/** Write the report. */
 function ReportForm({ t, d, draft, amends, onDone }: { t: ImagingStrings; d: ImagingDetail; draft?: ReportVersion; amends?: ReportVersion; onDone: () => void }) {
   const save = useCommand(t, onDone);
   const sub = useCommand(t, onDone);
@@ -299,17 +305,18 @@ function ReportForm({ t, d, draft, amends, onDone }: { t: ImagingStrings; d: Ima
       {critical && defs && defs.length === 0 ? <AppText variant="caption">{t.noCriticalDefs}</AppText> : null}
       {critical && defs && defs.length ? <Choices<string> label={t.criticalDef} value={defId ? [defId] : []} onChange={(v) => setDefId(v[0] ?? null)} options={defs.map((c) => ({ value: c.configId, label: label(c) }))} /> : null}
       <Message msg={save.msg} />
-      <Button label={save.pending ? t.resume : t.saveDraft} onPress={doSave} loading={save.busy} disabled={save.busy || sub.busy} />
+      <Button note={save.pending ? t.resume : null} label={save.pending ? t.sendAgain : t.saveDraft} onPress={doSave} loading={save.busy} disabled={save.busy || sub.busy} />
       {draft && draft.status === 'DRAFT' ? (
         <>
           <Message msg={sub.msg} />
-          <Button label={sub.pending ? t.resume : t.submit} variant="secondary" onPress={() => void sub.run((k) => submitReport(draft.versionId, draft.rowVersion, k), t.submittedOk)} loading={sub.busy} disabled={save.busy || sub.busy} />
+          <Button note={sub.pending ? t.resume : null} label={sub.pending ? t.sendAgain : t.submit} variant="secondary" onPress={() => void sub.run((k) => submitReport(draft.versionId, draft.rowVersion, k), t.submittedOk)} loading={sub.busy} disabled={save.busy || sub.busy} />
         </>
       ) : null}
     </Card>
   );
 }
 
+/** Confirm the report or send it back. */
 function VerifyForm({ t, r, onDone }: { t: ImagingStrings; r: ReportVersion; onDone: () => void }) {
   const { id } = useSession();
   const ver = useCommand(t, onDone);
@@ -322,10 +329,10 @@ function VerifyForm({ t, r, onDone }: { t: ImagingStrings; r: ReportVersion; onD
       {mine ? <AppText variant="caption">{t.selfVerifyNote}</AppText> : null}
       <Message msg={ver.msg} />
       {/* Not hidden for the author: the service decides, and its separation-of-duties refusal is shown. */}
-      <Button label={ver.pending ? t.resume : t.verify} onPress={() => void ver.run((k) => verifyReport(r.versionId, r.rowVersion, k), t.verifiedOk)} loading={ver.busy} disabled={ver.busy || ret.busy} />
+      <Button note={ver.pending ? t.resume : null} label={ver.pending ? t.sendAgain : t.verify} onPress={() => void ver.run((k) => verifyReport(r.versionId, r.rowVersion, k), t.verifiedOk)} loading={ver.busy} disabled={ver.busy || ret.busy} />
       <Choices<string> label={t.returnReason} value={reason ? [reason] : []} onChange={(v) => setReason(v[0] ?? null)} options={RETURN_REASONS.map((x) => ({ value: x, label: t.reasons[x] }))} />
       <Message msg={ret.msg} />
-      <Button label={ret.pending ? t.resume : t.returnIt} variant="secondary" disabled={ver.busy || ret.busy} loading={ret.busy}
+      <Button note={ret.pending ? t.resume : null} label={ret.pending ? t.sendAgain : t.returnIt} variant="secondary" disabled={ver.busy || ret.busy} loading={ret.busy}
         onPress={() => (reason ? void ret.run((k) => returnReport(r.versionId, reason, r.rowVersion, k), t.returnedOk) : ret.fail(t.needChoice))} />
     </Card>
   );

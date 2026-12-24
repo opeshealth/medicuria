@@ -84,10 +84,15 @@ PERM_OVERRIDES = {
     **{("TimeService", _m): (PERM_CONST["ROSTER_READ"], None) for _m in ("templates", "check", "getRoster", "listRosters", "listSwaps")},
     ("TimeService", "listLeave"): (PERM_CONST["LEAVE_READ"], None),
     ("TimeService", "balances"): (PERM_CONST["LEAVE_READ"], None),
+    ("TimeService", "endLeave"): (PERM_CONST["LEAVE_DECIDE"], None),
     ("TimeService", "review"): (PERM_CONST["DEPARTMENT_HEAD_MANAGE"], None),
     # The checker's right, or the reading right alone (hospital director).
     ("TimeService", "listAttendance"): (PERM_CONST["ATTENDANCE_REVIEW"], {"reading only": PERM_CONST["ATTENDANCE_READ"], "review": PERM_CONST["ATTENDANCE_REVIEW"]}),
     ("TimeService", "decideSwap"): (PERM_CONST["ROSTER_REVIEW"], None),
+    # Who decides is a setting of the hospital (DecisionRules); the right named here is the one of the shipped setting.
+    ("TimeService", "decideLeave"): (PERM_CONST["LEAVE_DECIDE"], None),
+    ("StaffService", "decideHeadcount"): (PERM_CONST["RECRUITMENT_DECIDE"], None),
+    ("StaffRecordService", "step"): (PERM_CONST["STAFF_APPROVE"], None),
 }
 for _k, (_p, _) in PERM_OVERRIDES.items():
     perm_by_method.setdefault(_k, _p)
@@ -204,11 +209,14 @@ _LEAD_WRITE = ("The head of the department may do this for the own department wi
 _LEAD_READ = "The head and the assistant of a department may read the own department without that permission; lists then contain only that department."
 _PAY = "Another person's pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare, approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`."
 _OWN_PAY = "With `m24:payroll_read` alone only the caller's own records are returned; another person's answers `404 not_found`."
+_RECRUITS = ("Who decides recruitment is the setting `recruitment_approver`: DIRECTOR (default, `m24:recruitment_decide`), HR (`m24:staff_approve`) or EITHER; anybody else gets `403 permission_denied` with the detail `RECRUITMENT_APPROVER_<setting>`. "
+             "Never the person who asked (`403 decider_must_be_independent`).")
 READ_NOTES = {
     "organisation": "Each department carries `staffIdLetters`, the letters a new staff ID of the department starts with (setting `staff_id_department_letters`).",
     "shiftAuthority": ("`shifts` lists the published shifts, `withheld` the published shifts that give no authority. `notAllowedToWork` lists `{actor_id, reason}` for every "
                        "account whose person HR has stopped, with or without a shift - SUSPENDED, LEFT or LICENCE_EXPIRED (the last verified licence or registration ran "
-                       "out and no renewal is waiting for a check)."),
+                       "out and no renewal is waiting for a check). `absences` lists `{leave_id, actor_id, from_date, to_date}` for every approved leave that is not over, "
+                       "whatever `horizonMinutes` (1 to 44640) asks for."),
     "staffList": "With `includeSex=true` each item carries `sex` (MALE, FEMALE, or null when it is not recorded) for `m24:staff_manage`, `m24:staff_approve` and `m24:staff_private_read`, and each such reading writes an audit record. "
                  "Otherwise `sex` is always null and `sexShown` of the page is false, so an empty value is never taken for \"not recorded\".",
     "staffGet": "`identity` (sex, birth date, nationality, identity card and `idDocumentType`, marital status) and the `reason` of a change are returned to the person, to `m24:staff_manage` or `m24:staff_approve`, and to `m24:staff_private_read`; "
@@ -224,7 +232,7 @@ READ_NOTES = {
                  "Needs no linked sign-in account (`accountLinked`). Each reading of another person writes an audit record. `422 invalid_range` for a missing, reversed or longer period.",
     "myProfile": "`employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not be shown. `identity` is the caller's own birth date, nationality, identity card and marital status.",
     "staffRecords": "Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a list that names no kind. "
-                    "Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or are the caller's own. Reading them writes an audit record. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`.",
+                    "Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or are the caller's own. Reading them writes an audit record. Each item carries `may`, the steps the reader can take on it now. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`.",
     "roster": _LEAD_WRITE, "shiftRemove": _LEAD_WRITE,
     "shift": _LEAD_WRITE + " A head or assistant plans only staff of the own department (`409 roster_conflict`, detail `STAFF_NOT_IN_DEPARTMENT`).",
     "rosterCopyWeek": _LEAD_WRITE,
@@ -234,12 +242,20 @@ READ_NOTES = {
     "heldPayApproval": "Approves the one line held out because it is the pay of the person who approved the run. Refused for that person (`403 decider_is_subject`) and for the preparer or sender of the run (`403 approver_must_be_independent`). Until then the line is not in the payment file, is not instructed (`409 own_pay_waiting` when nothing else is left), is no payslip, and the run cannot be reconciled.",
     "rosterReview": "Who may decide is the setting `department_roster_approver`: DIRECTOR (default, holder of `m24:department_head_manage`), REVIEWER (`m24:roster_review`) or EITHER; anybody else gets `403 permission_denied` with the detail `ROSTER_APPROVER_<setting>`. "
                     "Never a person who opened, filled, changed or submitted the roster (`403 reviewer_must_be_independent`, repeated by the database). Returning it needs a note (`422 reason_required`).",
+    "leaveDecision": "The leave of a head of department or assistant is decided by whom the setting `head_leave_approver` names: DIRECTOR (`m24:department_head_manage`), HR (`m24:leave_decide`) or EITHER (default); anybody else gets `403 permission_denied` with the detail `HEAD_LEAVE_APPROVER_<setting>`. "
+                     "Other leave needs `m24:leave_decide`. Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`). The person and whoever asked get a message.",
+    "leaveEnd": "Ends approved leave early (`lastDay`) or cancels it (no `lastDay`), with a reason, by whoever may decide that leave; never one's own (`403 decider_is_subject`). The days not taken come back and the earlier dates stay in the history. Refused for leave that is over (`409 invalid_transition`) and for unpaid leave already in a live payroll run (`409 run_already_live`). List items carry `canEnd` and `endReason`.",
+    "headcountDecide": _RECRUITS + " The asker gets a message.",
+    "establishment": "Each proposal carries `canDecide`, true when the reader can decide it now.",
+    "myStaffRecordStep": "The person's own steps only: claim (missions), selfSend, ack and appeal (appraisals), reply and appeal (discipline), explain (absences), ack (assets). selfSend, reply and appeal need a `note` (1 to 300 characters), kept as lastNote. Except for the claim, whoever raised the record is refused (`403 decider_must_be_independent`).",
+    "domainSteps": "Each item carries `canDecide`, true when the reader can decide it now.",
+    "staffRecordStep": _RECRUITS + " This covers approve and reject of `vacancies` and `workforce-plan`, approve, freeze and thaw of `establishment`, and approve of `offers`. The finance check (`fin`) of a plan is also open to `m24:payroll_prepare`; every other step needs `m24:staff_approve`. The asker of these four kinds gets a message when it is approved or rejected.",
+    "onDutyNow": "Counts each person once: an open clock-in, or an entry at the gate without an exit, in the last 24 hours.",
     "rosterGet": _LEAD_READ + " Adds `createdByMe`, `preparedByMe` and `canApprove`.",
     "rosters": _LEAD_READ, "swaps": _LEAD_READ,
-    "leaves": _LEAD_READ + " Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read` reads that one person's leave.", "templates": "The head and the assistant of any department may read it too.",
+    "leaves": _LEAD_READ + " Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read` reads that one person's leave. Each item carries `post` (HEAD, ASSISTANT or null) and `canDecide`, true when the reader can decide it now.", "templates": "The head and the assistant of any department may read it too.",
     "swapDecision": "Also open to whoever approves rosters, and, once the roster is PUBLISHED, to the head of its department or the assistant acting for the head (setting `department_head_decides_swaps`). Never the requester (`403 decider_must_be_independent`) or a person taking part in the swap (`403 decider_is_subject`).",
     "attDecision": "Nobody decides hours about themselves, whoever entered them (`403 decider_is_subject`), nor hours they entered (`403 reviewer_must_be_independent`).",
-    "leaveDecision": "Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`).",
     "overtime": "Nobody authorises their own overtime (`403 decider_is_subject`).",
     "myWorkday": "Besides the caller's shifts and attendance, `onCall` lists who is on call that day (confirmed on-call duties of the facility, the caller's own department first): givenName, familyName, department, hours. No telephone number.",
     "rosterCheck": "Returns ok, problems, vacancies and cover (every day and shift below the department minimum, with day, templateCode, onDuty and minimum). " + _LEAD_READ,
@@ -313,7 +329,7 @@ doc = {
         "schemas": {"Error": {"type": "object", "required": ["error", "details"], "properties": {"error": {"type": "string"}, "details": {"type": "array", "items": {"type": "string"}}}}, **schemas},
     },
     "x-permissions": {"vocabulary": perms, "checker": sorted(re.findall(r'"(m24:[a-z_]+)"', "")) or sorted(
-        PERM_CONST[c] for c in ("STAFF_APPROVE", "CONTRACT_APPROVE", "ROSTER_REVIEW", "LEAVE_DECIDE", "RULES_APPROVE", "PAYROLL_APPROVE", "PAYMENT_CONFIRM", "ATTENDANCE_REVIEW"))},
+        PERM_CONST[c] for c in ("STAFF_APPROVE", "CONTRACT_APPROVE", "ROSTER_REVIEW", "LEAVE_DECIDE", "RULES_APPROVE", "PAYROLL_APPROVE", "PAYMENT_CONFIRM", "ATTENDANCE_REVIEW", "RECRUITMENT_DECIDE", "SELF_REQUEST_DECIDE"))},
 }
 out = ROOT / "contracts/openapi/medicuria-m24-hr-v1.yaml"
 out.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=140), encoding="utf-8")

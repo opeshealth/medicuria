@@ -18,7 +18,8 @@ import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {showDate} from "../../../../lib/facility-profile";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
-import {useJsonRead} from "../DrawnMore";
+import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
+import {steady,useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {ConsentDrawer,EmergencyDrawer,RecordDrawer,RegisterDrawer} from "./PatientActions";
 import {PatientIdentityPanel} from "../../../registry/PatientIdentityPanel";
@@ -52,8 +53,9 @@ export const PATIENT_SCREENS:readonly GenericScreen[]=[
 export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?:number}){
  const lang=useLang(asked),t=TEXT[lang];
  const [sub,setSub]=useState(initialSub);
- const queue=useJsonRead<QueueTicket[]>(QUEUE_API,parseQueue);
- const mine=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-mine",parseVisits);
+ const [again,setAgain]=useState(0);
+ const queue=steady(useJsonRead<QueueTicket[]>(QUEUE_API,parseQueue,again));
+ const mine=steady(useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-mine",parseVisits,again));
  const today=useMemo(()=>{const seen=new Map<string,string|null>();
   for(const e of queue.data??[])if(!seen.has(e.patientId))seen.set(e.patientId,e.queuedAt??null);
   for(const v of mine.data??[])if(!seen.has(v.patientId))seen.set(v.patientId,v.startedAt);
@@ -76,6 +78,7 @@ export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?
  const rows=searching?hits.rows.map(h=>({id:h.id,at:null as string|null,mrn:h.mrn})):today;
  const who=usePatientIdentities(rows.map(r=>r.id));
  const [open,setOpen]=useState<null|"consent"|"register"|"record"|"emergency">(null);
+ useAutoRefresh(()=>setAgain(n=>n+1),!open&&!q&&sub===0);
  const [toast,say]=useToast();
  const choices=rows.filter(r=>UUID.test(r.id)).map(r=>({id:r.id,name:patientLabel(who[r.id]?{...who[r.id],age:null}:undefined,lang)+(r.mrn?" · "+r.mrn:"")}));
  const phase=queue.phase==="ready"||mine.phase==="ready"?"ready":queue.phase==="reading"||mine.phase==="reading"?"reading":queue.phase;

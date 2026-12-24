@@ -10,7 +10,7 @@ import org.medicuria.security.TrustedAccessContext;
  * How the hand-offs of the clinical service to the other services stand at one facility: each running link with its oldest waiting event and its last
  * delivery, and the events another service refused until the dispatcher gave up (V1244). Identifiers, times and error codes only, never the content of an
  * event. "Send again" puts one given-up event back in line; the request (who, when, which failure) and the change are one transaction, and the request row
- * is append-only, so the table is its own audit trail. The caller binds the connection to the actor's facility.
+ * is append-only, so the table is its own audit trail. "Told another way" (V1450) takes a line off the list with the reason, and the event stays given up. The caller binds the connection to the actor's facility.
  */
 public final class HandoffStatus {
  /** Reads the list and sends again. A person without it is refused by the service, whatever the screen shows. */
@@ -27,6 +27,8 @@ public final class HandoffStatus {
   public String code(){return code;}
  }
  public record Resent(UUID eventId,boolean replayed){}
+ /** Nobody passed this failure on by telephone or in person: only then is it still open. */
+ static final String OPEN=" AND NOT EXISTS(SELECT 1 FROM clinical_outbox_told_another_way w WHERE w.tenant_id=clinical_outbox.tenant_id AND w.facility_id=clinical_outbox.facility_id AND w.event_id=clinical_outbox.event_id AND w.dead_lettered_at=clinical_outbox.dead_lettered_at)";
  private HandoffStatus(){}
 
  /** A value outside 1..1440 falls back to the default: a typing error must not stop the service. */
@@ -49,13 +51,20 @@ public final class HandoffStatus {
   for(ClinicalOutboxRunner r:ordered)links.add(link(c,a,now,late,r));
   var out=new LinkedHashMap<String,Object>();
   out.put("lateAfterMinutes",late.toMinutes());out.put("links",links);
-  try(PreparedStatement s=c.prepareStatement("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND dead_lettered_at IS NOT NULL")){
+  out.put("notConnected",KnownLinks.notConnected(runners).stream().map(l->(Object)new LinkedHashMap<String,Object>(Map.of("aggregates",List.of(l.aggregate()),"events",l.event()==null?List.of():List.of(l.event())))).toList());
+  // A copy that leaves the timed work to another copy knows nothing about it.
+  out.put("timers",!BackgroundWorkGate.active()?List.of():BackgroundTimers.of(a.facilityId()).stream().map(t->{
+   var m=new LinkedHashMap<String,Object>();
+   m.put("kind",t.kind());m.put("everySeconds",t.period().toSeconds());m.put("lastRunAt",t.last()==null?null:t.last().toString());m.put("late",t.late(now,late));
+   return (Object)m;
+  }).toList());
+  try(PreparedStatement s=c.prepareStatement("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND dead_lettered_at IS NOT NULL"+OPEN)){
    s.setQueryTimeout(10);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
    try(ResultSet r=s.executeQuery()){r.next();out.put("undeliveredTotal",r.getLong(1));}
   }
   var rows=new ArrayList<Object>();
   try(PreparedStatement s=c.prepareStatement("SELECT event_id,event_type,aggregate_type,aggregate_id,created_at,dead_lettered_at,last_error_class,delivery_attempts FROM clinical_outbox "+
-    "WHERE tenant_id=? AND facility_id=? AND dead_lettered_at IS NOT NULL ORDER BY dead_lettered_at DESC,event_id LIMIT "+LIST)){
+    "WHERE tenant_id=? AND facility_id=? AND dead_lettered_at IS NOT NULL"+OPEN+" ORDER BY dead_lettered_at DESC,event_id LIMIT "+LIST)){
    s.setQueryTimeout(10);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
    try(ResultSet r=s.executeQuery()){
     while(r.next()){
@@ -97,12 +106,14 @@ public final class HandoffStatus {
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,command);
    try(ResultSet r=s.executeQuery()){if(r.next()){if(!event.equals(r.getObject(1,UUID.class)))throw new Refused("command_id_reused");return new Resent(event,true);}}
   }
+  lock(c,a,event);
   Timestamp dead;String reason;
   try(PreparedStatement s=c.prepareStatement("SELECT dead_lettered_at,last_error_class FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND event_id=?")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,event);
    try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");dead=r.getTimestamp(1);reason=r.getString(2);}
   }
   if(dead==null)throw new Refused("already_sent_again");
+  if(toldAnotherWay(c,a,event,dead))throw new Refused("already_told_another_way");
   // The unique key (event, failure) lets one of two people win; the other reads "already sent again".
   try(PreparedStatement s=c.prepareStatement("INSERT INTO clinical_outbox_resends(tenant_id,facility_id,resend_id,event_id,dead_lettered_at,error_class,requested_by) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,command);s.setObject(4,event);s.setTimestamp(5,dead);s.setString(6,reason);s.setObject(7,a.actorId());
@@ -111,6 +122,40 @@ public final class HandoffStatus {
   try(PreparedStatement s=c.prepareStatement("UPDATE clinical_outbox SET dead_lettered_at=NULL,next_attempt_at=NULL WHERE tenant_id=? AND facility_id=? AND event_id=? AND dead_lettered_at=?")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,event);s.setTimestamp(4,dead);
    if(s.executeUpdate()!=1)throw new Refused("already_sent_again");
+  }
+  return new Resent(event,false);
+ }
+
+ /** Two people may act on one line at the same moment, one sends again and one notes it as told: the second waits here and then reads what the first did. */
+ private static void lock(Connection c,TrustedAccessContext a,UUID event)throws SQLException{
+  try(PreparedStatement s=c.prepareStatement("SELECT event_id FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND event_id=? AND dead_lettered_at IS NOT NULL FOR UPDATE")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,event);s.executeQuery().close();
+  }
+ }
+ private static boolean toldAnotherWay(Connection c,TrustedAccessContext a,UUID event,Timestamp dead)throws SQLException{
+  try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM clinical_outbox_told_another_way WHERE tenant_id=? AND facility_id=? AND event_id=? AND dead_lettered_at=?")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,event);s.setTimestamp(4,dead);
+   try(ResultSet r=s.executeQuery()){return r.next();}
+  }
+ }
+
+ /** Notes that the content reached the other service by telephone or in person. The line leaves the list; the event stays given up. The same command answers again. */
+ static Resent tellAnotherWay(Connection c,TrustedAccessContext a,UUID command,UUID event,String reason)throws SQLException{
+  need(a);
+  try(PreparedStatement s=c.prepareStatement("SELECT event_id,reason FROM clinical_outbox_told_another_way WHERE tenant_id=? AND facility_id=? AND command_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,command);
+   try(ResultSet r=s.executeQuery()){if(r.next()){if(!event.equals(r.getObject(1,UUID.class))||!reason.equals(r.getString(2)))throw new Refused("command_id_reused");return new Resent(event,true);}}
+  }
+  lock(c,a,event);
+  Timestamp dead;
+  try(PreparedStatement s=c.prepareStatement("SELECT dead_lettered_at FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND event_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,event);
+   try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");dead=r.getTimestamp(1);}
+  }
+  if(dead==null)throw new Refused("already_sent_again");
+  try(PreparedStatement s=c.prepareStatement("INSERT INTO clinical_outbox_told_another_way(tenant_id,facility_id,command_id,event_id,dead_lettered_at,reason,told_by) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,command);s.setObject(4,event);s.setTimestamp(5,dead);s.setString(6,reason);s.setObject(7,a.actorId());
+   if(s.executeUpdate()!=1)throw new Refused("already_told_another_way");
   }
   return new Resent(event,false);
  }

@@ -112,7 +112,7 @@ class StaffAccountController {
       return v;
     }
   }
-  private static final class Bad extends RuntimeException {
+  static final class Bad extends RuntimeException {
     final int status;
     Bad(int status, String code) { super(code, null, false, false); this.status = status; }
   }

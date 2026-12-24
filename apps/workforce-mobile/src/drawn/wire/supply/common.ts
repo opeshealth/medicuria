@@ -7,9 +7,10 @@ import { mx, seg } from '../../../medicuria/gateway';
 import { CODES } from '../../../stores/codes';
 import { createItem as create, oneLine, REF, settingCodes, transitionItem as transition } from '../../../stores/ops';
 import type { Bi } from '../../spec';
-import type { Ctx, DocData, FormWire, Lang, MissingWire, Option, Outcome, Tone, Values, WireField, WireRow } from '../types';
+import type { Ctx, DocData, FormWire, Lang, MissingWire, Option, Outcome, ScreenWire, Tone, Values, WireField, WireRow } from '../types';
+import { rememberRow } from '../rows';
 import { explain, minorOf, refusalCode } from '../money/kit';
-import { fcfa, join, num, showDate } from '../util';
+import { fcfa, join, num, showDate, showNumber } from '../util';
 
 export type Rec = Record<string, unknown>;
 export const S = 'operations/M22/stores', SO = `${S}/office`, P = 'operations/M21/procurement', PO = `${P}/office`, PF = `${P}/forms`;
@@ -52,7 +53,7 @@ export const missing = (why: Bi): MissingWire => ({ kind: 'missing', why });
 export const money = (n: unknown, currency: unknown, lang: Lang): string => {
   if (n === null || n === undefined || n === '') return '';
   const cur = String(currency ?? '').trim();
-  return cur && cur !== 'XAF' ? `${new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB').format(Number(n))} ${cur}` : fcfa(String(n), lang);
+  return cur && cur !== 'XAF' ? `${showNumber(Number(n), lang)} ${cur}` : fcfa(String(n), lang);
 };
 
 export type Words = Record<string, { label: Bi; tone?: Tone }>;
@@ -115,6 +116,28 @@ export const refFrom = (prefix: string, key: string) => `${prefix}-${key.replace
 export const step = (path: (r: Rec) => string, body: (r: Rec) => Rec, message: Bi, more: Partial<FormWire> = {}): FormWire => ({
   fields: [], ...more, submit: async ({ row, key }) => { const r = rec(row); await post(path(r), body(r), key); return sent(message); },
 });
+
+/**
+ * A paper of one record, asked for from a page's button: the person chooses the record, then its own paper opens. `screen` and `button` say which
+ * paper; the choices are the lines of `page` that have it, or `rows` when they come from elsewhere. Nothing is sent to the hospital.
+ */
+export const paperOf = (screen: string, button: string, what: Bi, page: () => ScreenWire, rows?: (ctx: Ctx) => Promise<WireRow[]>): FormWire => {
+  const load = async (ctx: Ctx): Promise<WireRow[]> => {
+    if (rows) return rows(ctx);
+    const w = page(), when = Object.entries(w.rowActions ?? {}).find(([k]) => k.split('|')[0] === button)?.[1].when;
+    return (await w.list!.load(ctx)).filter((r) => !r.notice && (!when || when(r)));
+  };
+  return {
+    title: 'Choose the paper|Choisir le document', submitLabel: 'Show paper|Voir le document',
+    fields: [{ l: what, ty: 'select', req: true, options: async (ctx) => (await load(ctx)).map((r) => ({ value: r.id, label: join(r.title, r.sub) })) }],
+    submit: async ({ values: v, ctx }) => {
+      const row = (await load(ctx)).find((r) => r.id === v[0]);
+      if (!row) throw new Error(say('This line is no longer in the list. Choose again.|Cette ligne n’est plus dans la liste. Choisissez de nouveau.', ctx.lang));
+      rememberRow(row);
+      return { kind: 'sent', message: 'The paper is ready to see and print.|Le document est prêt à voir et à imprimer.', open: `/(staff)/desk/doc?screen=${encodeURIComponent(screen)}&a=${encodeURIComponent(button)}&of=record&row=${encodeURIComponent(row.id)}` };
+    },
+  };
+};
 
 /** What we owe a supplier: totals per currency and the payments recorded. */
 export async function supplierStatement(supplierId: string, title: string, lang: Lang): Promise<DocData> {

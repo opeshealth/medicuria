@@ -746,7 +746,10 @@ public final class ImagingJdbc {
    return new Result(versionId,false);
   });
  }
- /** Sends a report back to its author with a reason instead of verifying it. Needs imaging:verify; not the author while the hospital asks for a second reader. */
+ /**
+  * Sends a report back to its author with a reason instead of verifying it. Needs imaging:verify; not the author while the hospital asks for a second reader.
+  * On a draft its author left behind, a colleague closes it the same way and writes the next version (V1420): the text stays under the name of who wrote it.
+  */
  public Result returnReport(TrustedAccessContext a,UUID command,UUID versionId,String reasonCode,Integer expectedRowVersion,Instant now){
   need(a,"imaging:verify");
   if(reasonCode==null||!REASON.matcher(reasonCode).matches())throw new ImagingRefusal("invalid_reason");
@@ -755,12 +758,13 @@ public final class ImagingJdbc {
    if(seen(c,a,command,"REPORT_RETURNED",v.requestId())!=null)return new Result(versionId,true);
    Req r=lockRequest(c,v.requestId());
    if(a.actorId().equals(v.authorId())&&org.medicuria.workflowrules.WorkflowRules.on(c,a,WorkflowRule.IMAGING_REPORT_SECOND_READER))throw new ImagingRefusal("separation_of_duties");
-   if(!"SUBMITTED".equals(v.status()))throw new ImagingRefusal(Set.of("VERIFIED","RETURNED").contains(v.status())?"report_already_decided":"illegal_state");
+   boolean takenOver="DRAFT".equals(v.status())&&!a.actorId().equals(v.authorId());
+   if(!"SUBMITTED".equals(v.status())&&!takenOver)throw new ImagingRefusal(Set.of("VERIFIED","RETURNED").contains(v.status())?"report_already_decided":"illegal_state");
    if(expectedRowVersion==null||expectedRowVersion!=v.rowVersion())throw new ImagingRefusal("stale_version");
    int rv=v.rowVersion()+1;
-   if(exec(c,"UPDATE imaging_report_versions SET status='RETURNED',returned_by=?,returned_at=?,return_reason_code=?,row_version=? WHERE version_id=? AND status='SUBMITTED' AND row_version=?",
-      a.actorId(),now,reasonCode,rv,versionId,v.rowVersion())!=1)throw new ImagingRefusal("report_already_decided");
-   event(c,a,ref,v.requestId(),command,"REPORT_RETURNED",now,m("versionId",versionId.toString(),"reasonCode",reasonCode));
+   if(exec(c,"UPDATE imaging_report_versions SET status='RETURNED',returned_by=?,returned_at=?,return_reason_code=?,row_version=? WHERE version_id=? AND status=? AND row_version=?",
+      a.actorId(),now,reasonCode,rv,versionId,v.status(),v.rowVersion())!=1)throw new ImagingRefusal("report_already_decided");
+   event(c,a,ref,v.requestId(),command,"REPORT_RETURNED",now,m("versionId",versionId.toString(),"reasonCode",reasonCode,"draftTakenOver",takenOver));
    outbox(c,a,ref,versionId,rv,"imaging.report_returned",command,m("requestId",v.requestId().toString(),"reportVersionId",versionId.toString(),"accessionNumber",r.accession(),"reasonCode",reasonCode));
    return new Result(versionId,false);
   });
@@ -1055,7 +1059,7 @@ public final class ImagingJdbc {
   return tx((c,ref)->{
    backfillCriticalAlerts(c,a,ref);escalateDueAlerts(c,a,ref,now);
    String sql="SELECT "+ALERT_COLS+ALERT_JOIN+" WHERE (a.recipient_id=? OR a.patient_id=ANY(?) OR (a.escalated_at IS NOT NULL AND ?))"
-    +("open".equals(state)?" AND a.status='OPEN'":"")+" ORDER BY a.raised_at,a.alert_id LIMIT 200";
+    +("open".equals(state)?" AND a.status='OPEN'":"")+" ORDER BY (a.status='OPEN') DESC,a.raised_at DESC,a.alert_id LIMIT 200";
    var found=rows(c,sql,a.actorId(),c.createArrayOf("uuid",a.permittedPatientIds().toArray()),escalatedTo(a,true));
    return alertRows(c,found,a);
   });
@@ -1544,11 +1548,11 @@ public final class ImagingJdbc {
    case "modality-worklist"->rows(c,"SELECT w.request_id,r.accession_number,r.procedure_display,w.wanted,w.attempts,w.last_reason,w.updated_at FROM imaging_worklist_entries w JOIN imaging_requests r ON r.tenant_id=w.tenant_id AND r.facility_id=w.facility_id AND r.request_id=w.request_id WHERE w.confirmed_revision<w.revision ORDER BY w.updated_at,w.request_id LIMIT 200");
    case "patient-identifiers"->mine(rows(c,"SELECT mapping_id,patient_id,issuer,external_id,status,proposed_by,proposed_at,approved_by,approved_at,retired_at FROM imaging_patient_identifiers ORDER BY (status='PROPOSED') DESC,proposed_at DESC,mapping_id LIMIT 200"),"proposedBy","proposedByMe",a);
    // 08-H6, 08-H7: each request also says where its latest report stands, so a returned report or an unfinished amendment is found by its author.
-   // Reports waiting for their author come first, or an old one would fall behind the 200 newest requests.
-   case "requests"->mine(rows(c,"SELECT "+REQ_COLS+",l.report_version_id,l.report_kind,l.report_status,l.report_author_id,l.report_return_reason_code,l.report_returned_at FROM imaging_requests r"
+   // The caller's own requests come first, so a busy department never pushes a doctor's request out of the list. Then reports waiting for their author, then every request still to finish: an old one must not fall behind 200 newer finished ones.
+   case "requests"->mine(mine(rows(c,"SELECT "+REQ_COLS+",(SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1) AS arrival_screening,l.report_version_id,l.report_kind,l.report_status,l.report_author_id,l.report_return_reason_code,l.report_returned_at FROM imaging_requests r"
      +" LEFT JOIN LATERAL (SELECT v.version_id AS report_version_id,v.kind AS report_kind,v.status AS report_status,v.author_id AS report_author_id,v.return_reason_code AS report_return_reason_code,v.returned_at AS report_returned_at"
      +" FROM imaging_report_versions v WHERE v.tenant_id=r.tenant_id AND v.facility_id=r.facility_id AND v.request_id=r.request_id ORDER BY v.version_no DESC LIMIT 1) l ON true"
-     +" ORDER BY (l.report_status IS NOT NULL AND l.report_status IN ('DRAFT','RETURNED')) DESC,r.created_at DESC,r.request_id LIMIT 200"),"reportAuthorId","reportByMe",a);
+     +" ORDER BY (r.requester_id=?) DESC,(l.report_status IS NOT NULL AND l.report_status IN ('DRAFT','RETURNED')) DESC,(r.cancelled_at IS NULL AND r.released_at IS NULL) DESC,r.created_at DESC,r.request_id LIMIT 200",a.actorId()),"reportAuthorId","reportByMe",a),"requesterId","requestedByMe",a);
    // Item 118: the review queue also holds requests whose arrival screening waits for review (arrivalScreeningReview=true).
    case "screening"->rows(c,"SELECT "+REQ_COLS+",(screening_state<>'PENDING_REVIEW') AS arrival_screening_review FROM imaging_requests r WHERE cancelled_at IS NULL AND (screening_state='PENDING_REVIEW'"
      +" OR (SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1)='REVIEW')"

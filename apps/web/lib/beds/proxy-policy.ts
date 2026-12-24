@@ -21,6 +21,8 @@ const NURSE_ASSIGNMENTS=new RegExp("^nurse-assignments/"+U+"$","i");
 const NURSE_ASSIGNMENT_END=new RegExp("^nurse-assignment-end/"+U+"$","i");
 const GET_ADT=new RegExp("^(?:census|outcomes-pending|(?:throughput|length-of-stay|outcomes-confirmed)/(?:[1-9]|[1-8][0-9]|90)|(?:outcome|consent)/"+U+")$","i");
 const OPEN_ORDERS=new RegExp("^open-orders/("+U+")/("+U+")$","i");
+/** Work still open when a stay ends (V1446): the lines, and cancel or keep for each. */
+const STAY_WORK=new RegExp("^stay-work/("+U+")/("+U+")$","i");
 /** One calendar year of the deaths register, and the civil registration of one signed death (V1330). */
 const DEATHS_OF_YEAR=/^death-confirmations\/((?:19|20)[0-9]{2})$/;
 const DEATH_CIVIL=new RegExp("^death-civil-registration/("+U+")$","i");
@@ -62,11 +64,14 @@ export function policy(method:"GET"|"POST",route:string){
  if(route==="result-reviews"||route==="doctor-desk-settings")return true;
  // What is still open for a patient before a discharge is signed: read only, information only.
  if(OPEN_ORDERS.test(route))return method==="GET";
+ if(STAY_WORK.test(route))return true;
  // V1163 admission requests: the list "Waiting for a bed" (encounter.worklist or bed:read), and the ward asked with the reason (encounter.write).
  if(route==="admission-requests")return method==="GET";
  if(new RegExp("^admission-request/"+U+"$","i").test(route))return method==="POST";
  // V1176 doctor's round of the day: when a doctor last saw each of the caller's stays (encounter.worklist); a ward round note was saved (encounter.write and medication:prescribe on the server).
  if(route==="doctor-rounds")return method==="GET";
+ // The ward rounds and notes of one stay (bed:read on the server).
+ if(new RegExp("^stay-rounds/"+U+"$","i").test(route))return method==="GET";
  if(new RegExp("^doctor-round/"+U+"$","i").test(route))return method==="POST";
  // V1164 bodies sent to the mortuary: read only (death:mortuary_read on the server), no cause of death.
  if(route==="death-confirmations/sent-to-mortuary")return method==="GET";
@@ -92,6 +97,7 @@ export function upstreamRoute(route:string){
  if(route==="order-search")return base+"/orders/search";
  if(route==="result-reviews")return base+"/orders/result-reviews";
  {const o=route.match(OPEN_ORDERS);if(o)return base+"/orders/open/"+o[1].toLowerCase()+"/"+o[2].toLowerCase();}
+ {const o=route.match(STAY_WORK);if(o)return base+"/orders/stay-work/"+o[1].toLowerCase()+"/"+o[2].toLowerCase();}
  if(route==="doctor-desk-settings")return base+"/orders/desk-settings";
  if(route==="ward")return base+"/wards";
  if(route==="death-confirmations")return base+"/death-confirmations";
@@ -100,6 +106,7 @@ export function upstreamRoute(route:string){
  if(route==="death-confirmations/sent-to-mortuary")return base+"/death-confirmations/sent-to-mortuary";
  if(route==="admission-requests")return base+"/adt/admission-requests";
  if(route==="doctor-rounds")return base+"/adt/doctor-rounds";
+ {const r=route.match(new RegExp("^stay-rounds/("+U+")$","i"));if(r)return base+"/adt/encounters/"+r[1].toLowerCase()+"/rounds";}
  {const r=route.match(new RegExp("^doctor-round/("+U+")$","i"));if(r)return base+"/adt/encounters/"+r[1].toLowerCase()+"/doctor-round";}
  {const q=route.match(new RegExp("^admission-request/("+U+")$","i"));if(q)return base+"/adt/encounters/"+q[1].toLowerCase()+"/admission-request";}
  if(route===GET_MY_ASSIGNMENTS)return base+"/nurse-assignments/mine";

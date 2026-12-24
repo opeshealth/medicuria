@@ -8,6 +8,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.medicuria.operations.api.DirectorDays;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 
@@ -21,7 +22,13 @@ public final class BillingAdmission {
  private static final Pattern GRANT=Pattern.compile("m19:[a-z_]{1,40}");
  private final JdbcTemplate jdbc;
  private final TransactionTemplate tx;
- public BillingAdmission(JdbcTemplate jdbc,PlatformTransactionManager manager){this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);}
+ private final java.util.function.BiFunction<UUID,UUID,Optional<java.time.ZoneId>> zones;
+ public BillingAdmission(JdbcTemplate jdbc,PlatformTransactionManager manager){this(jdbc,manager,"");}
+ @org.springframework.beans.factory.annotation.Autowired
+ public BillingAdmission(JdbcTemplate jdbc,PlatformTransactionManager manager,
+   @org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.zones=org.medicuria.operations.api.FacilityClock.zones(facilityZone);
+ }
 
  /**
   * What the token claims: person, cell, facility and the rights this path owns. A token without an expiry, expired, or valid for more than
@@ -49,6 +56,9 @@ public final class BillingAdmission {
   OperationWorkflow.Actor candidate=candidate(jwt);
   Number revision=jwt.getClaim("medicuria_grant_revision");
   if(revision==null||revision.longValue()<1)throw new WorkflowViolation("workforce_revision_required");
+  // Read before the transaction: it may ask the scheduling service over the network.
+  java.time.LocalDate today=!DirectorDays.asks(candidate)?null
+   :java.time.LocalDate.now(zones.apply(candidate.cell(),candidate.facility()).orElse(java.time.ZoneOffset.UTC));
   return Objects.requireNonNull(tx.execute(status->{
    if(!"medicuria_operations_runtime".equals(jdbc.queryForObject("SELECT current_user",String.class)))throw new WorkflowViolation("database_role_denied");
    jdbc.queryForObject("SELECT set_config('medicuria.cell',?,true)",String.class,candidate.cell().toString());
@@ -62,7 +72,7 @@ public final class BillingAdmission {
    if(!(Boolean)g[2]||(Long)g[0]!=revision.longValue()||!current.containsAll(candidate.permissions()))throw new WorkflowViolation("workforce_grant_not_current");
    Instant now=Instant.now();
    if(now.isBefore((Instant)g[3])||!now.isBefore((Instant)g[4])||!now.isBefore((Instant)g[5]))throw new WorkflowViolation("workforce_shift_inactive");
-   return candidate;
+   return today==null?candidate:DirectorDays.today(today,candidate,current,jdbc);
   }));
  }
 }

@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { AppText, Icon } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space } from '../theme';
+import { ScanField } from '../transfusion/ScanField';
 import { fieldIconFor } from './icons';
 import { Choice, Note } from './parts';
 import { tr } from './spec';
@@ -36,7 +37,8 @@ export function FormField({ f, id, value, onChange, problem, options, find, disa
         <AppText color={palette.nightNavy} style={{ flex: 1 }}>{label}</AppText>
       </Pressable>
     );
-  } else {
+  } else if (f.ty === 'scan') control = <ScanField label={label} value={value} onChange={onChange} />;
+  else {
     control = (
       <TextInput accessibilityLabel={label} accessibilityLabelledBy={id} value={value} onChangeText={onChange} multiline={f.ty === 'textarea'} keyboardType={KEYBOARD[f.ty] ?? 'default'} autoComplete="off"
         placeholder={HINT[f.ty]?.[fr ? 1 : 0]} placeholderTextColor={palette.slate}
@@ -46,7 +48,7 @@ export function FormField({ f, id, value, onChange, problem, options, find, disa
   }
   return (
     <View pointerEvents={disabled ? 'none' : 'auto'} accessibilityElementsHidden={disabled} style={{ gap: 4, opacity: disabled ? 0.6 : 1 }}>
-      {f.ty === 'checkbox' && !f.o ? null : (
+      {(f.ty === 'checkbox' && !f.o) || f.ty === 'scan' ? null : (
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
           <Icon name={fieldIconFor(f.l, f.ty)} size={16} color={palette.clinicalNavy} />
           <AppText nativeID={id} weight="bold" style={{ fontSize: 13, flex: 1 }} color={palette.nightNavy}>{label}</AppText>

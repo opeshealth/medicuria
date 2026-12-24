@@ -8,7 +8,7 @@ import { AppText, Button, Card } from '../components';
 import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
 import { idempotencyKey } from '../medicuria/gateway';
-import { Chip, Field, SectionTitle, g8styles, useAnnounce } from '../g8/ui';
+import { Chip, Field, SectionTitle, doctorStyles, useAnnounce } from '../doctor/ui';
 import {
   allergies, allergiesReady, allergyCheck, allergyName, allergyTickAsked, codeOf, codeSystems, concepts, consultScope, decimal, dispenseUnitNeeded, entryName, labCatalogue, liveAllergies, missingWords, offeredImaging, orderImaging, orderLabTests,
   prescribeMedication, PRIORITIES, protocolQuestions, screeningProtocols, searchApprovedFormulary, SCREEN_OUTCOMES, tickedFor,
@@ -49,7 +49,7 @@ function PriorityChips({ value, onChange, t }: { value: Priority; onChange: (p: 
   return (
     <View style={{ gap: space(1) }}>
       <AppText variant="secondary" weight="semibold">{t.priority}</AppText>
-      <View style={g8styles.wrap}>{PRIORITIES.map((p) => <Chip key={p} label={t[p]} selected={value === p} onPress={() => onChange(p)} />)}</View>
+      <View style={doctorStyles.wrap}>{PRIORITIES.map((p) => <Chip key={p} label={t[p]} selected={value === p} onPress={() => onChange(p)} />)}</View>
     </View>
   );
 }
@@ -106,7 +106,7 @@ export function LabOrderCard({ visitId, indication: initialIndication }: { visit
       <LoadState s={catalogue} t={t} onRetry={reload} />
       {catalogue.kind === 'ok' && catalogue.value.length === 0 ? <AppText>{t.labEmpty}</AppText> : null}
       {catalogue.kind === 'ok' ? (
-        <View style={g8styles.wrap}>
+        <View style={doctorStyles.wrap}>
           {catalogue.value.map((x) => {
             const on = picked.includes(x.testCode);
             const name = x.display || x.testCode;
@@ -174,7 +174,7 @@ export function ImagingOrderCard({ visitId }: { visitId: string }) {
       {exams.kind === 'ok' ? (
         <View style={{ gap: space(1) }}>
           <AppText variant="secondary" weight="semibold">{t.exam}</AppText>
-          <View style={g8styles.wrap}>
+          <View style={doctorStyles.wrap}>
             {exams.value.map((e) => (
               <Chip key={e.refCode} label={`${e.modality} · ${name(e)}`} selected={exam?.refCode === e.refCode}
                 onPress={() => { setExam(e); setAnswers({}); setOutcome(''); setClearedWhy(null); }} />
@@ -193,7 +193,7 @@ export function ImagingOrderCard({ visitId }: { visitId: string }) {
             <Field key={q.code} label={q.label} value={answers[q.code] ?? ''} onChangeText={(v) => { setAnswers({ ...answers, [q.code]: v }); setClearedWhy(null); }} maxLength={200} />
           ))}
           <AppText variant="secondary" weight="semibold">{t.outcome}</AppText>
-          <View style={g8styles.wrap}>{SCREEN_OUTCOMES.map((o) => <Chip key={o} label={t[o]} selected={outcome === o} onPress={() => { setOutcome(o); setClearedWhy(null); }} />)}</View>
+          <View style={doctorStyles.wrap}>{SCREEN_OUTCOMES.map((o) => <Chip key={o} label={t[o]} selected={outcome === o} onPress={() => { setOutcome(o); setClearedWhy(null); }} />)}</View>
           {clearedWhy !== null ? <Field label={t.clearedWhy} value={clearedWhy} onChangeText={setClearedWhy} maxLength={500} /> : null}
         </View>
       ) : null}
@@ -221,13 +221,13 @@ function CodePicker({ label, systems, value, onChange, t }: {
   return (
     <View style={{ gap: space(1) }}>
       <AppText variant="secondary" weight="semibold">{label}</AppText>
-      <View style={g8styles.wrap}>
+      <View style={doctorStyles.wrap}>
         {systems.map((s) => <Chip key={s.id} label={s.name} selected={chosen?.id === s.id} a11yLabel={`${t.list}: ${s.name}`} onPress={() => { setChosen(s); setItems({ kind: 'loading' }); onChange({ system: s.systemUri, code: '' }); }} />)}
       </View>
       {items?.kind === 'loading' ? <AppText>{t.loading}</AppText> : null}
       {items?.kind === 'fail' ? <AppText accessibilityRole="alert" color={palette.danger}>{items.message}</AppText> : null}
       {items?.kind === 'ok' && chosen ? (
-        <View style={g8styles.wrap}>
+        <View style={doctorStyles.wrap}>
           {items.value.map((c) => {
             const word = (t.lang === 'fr' && c.displayFr) || c.displayEn || c.code;
             return <Chip key={c.code} label={word} selected={value.system === chosen.systemUri && value.code === c.code} a11yLabel={`${label}: ${word}`} onPress={() => onChange({ system: chosen.systemUri, code: c.code })} />;
@@ -240,6 +240,7 @@ function CodePicker({ label, systems, value, onChange, t }: {
 
 const EMPTY = { system: '', code: '' };
 
+/** Write a prescription, with the allergy and interaction check before it is sent. */
 export function PrescribeCard({ visitId }: { visitId: string }) {
   const t = useConsultText();
   const announce = useAnnounce();
@@ -365,7 +366,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
         ? <AppText accessibilityRole="alert">{t.recordAllergies}</AppText>
         : <Chip label={check.allergies.length ? t.tickAllergies : t.tickAllergiesUnknown} selected={readTicked} onPress={() => setReadTicked(!readTicked)} />) : null}
       {entry ? (
-        <View style={[g8styles.row, { borderColor: palette.silverMist }]}>
+        <View style={[doctorStyles.row, { borderColor: palette.silverMist }]}>
           <AppText weight="semibold">{entryName(entry, t.lang)}</AppText>
           <Chip label={t.change} selected={false} onPress={() => { setEntry(null); forget(); }} />
         </View>
@@ -376,7 +377,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
           {found?.length === 0 ? <AppText>{t.noMatch}</AppText> : null}
           {found?.map((f) => (
             <Pressable key={`${f.id}-${f.versionNo}`} onPress={() => { setEntry(f); setFound(null); }} accessibilityRole="button" accessibilityLabel={`${t.medicine}: ${entryName(f, t.lang)}`}
-              style={[g8styles.row, { borderColor: palette.silverMist }]}>
+              style={[doctorStyles.row, { borderColor: palette.silverMist }]}>
               <AppText>{entryName(f, t.lang)}</AppText>
               {f.route ? <AppText variant="caption">{f.route}</AppText> : null}
             </Pressable>
@@ -385,7 +386,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
       )}
       {entry ? (
         <>
-          <View style={g8styles.wrap}>
+          <View style={doctorStyles.wrap}>
             <Chip label={t.ROUTINE} selected={rxPriority === 'routine'} onPress={() => setRxPriority('routine')} />
             <Chip label={t.URGENT} selected={rxPriority === 'urgent'} onPress={() => setRxPriority('urgent')} />
           </View>
@@ -418,7 +419,7 @@ export function PrescribeCard({ visitId }: { visitId: string }) {
       {reasons.length ? (
         <View style={{ gap: space(1) }}>
           <AppText accessibilityRole="alert" weight="bold" color={palette.danger}>{t.ruleWhy}</AppText>
-          <View style={g8styles.wrap}>{reasons.map((r) => <Chip key={r} label={ruleReason(r, t.lang)} selected={ruleWhy === r} onPress={() => setRuleWhy(ruleWhy === r ? '' : r)} />)}</View>
+          <View style={doctorStyles.wrap}>{reasons.map((r) => <Chip key={r} label={ruleReason(r, t.lang)} selected={ruleWhy === r} onPress={() => setRuleWhy(ruleWhy === r ? '' : r)} />)}</View>
         </View>
       ) : null}
       {unknown.length ? <Chip label={t.tickUnknown.replace('{what}', missingWords(unknown, t.lang === 'fr'))} selected={unknownTicked} onPress={() => setUnknownTicked(!unknownTicked)} /> : null}

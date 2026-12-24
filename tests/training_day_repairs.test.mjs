@@ -113,6 +113,6 @@ test("the rights added for drawn pages only read",()=>{
  const c=read("deploy/synthetic/init/pilot-roles.catalog");
  for(const l of ["itadmin|content||m30:governance_read,m30:governance_settings","payrollofficer|hr||m24:roster_read,m24:attendance_read","payrollaccountant|hr||m24:staff_read,m24:roster_read"])assert.ok(c.includes("\n"+l+"\n"),l);
  const init=read("deploy/synthetic/init/identity-init.sh");
- assert.match(init,/for k in jobitadministrator jobitadministrator2; do\n.*can_view_queue\) VALUES\('\$CELL','\$FAC','\$a',false,false,true,\$V,true\)/);
+ assert.match(init,/for k in jobitadministrator jobitadministrator2 orgeditor; do\n.*can_view_queue\) VALUES\('\$CELL','\$FAC','\$a',false,false,true,\$V,true\)/);
  assert.match(read("apps/web/components/wards-maternity/WardsHome.tsx"),/if\(!mayOutcomes\)return;/);
 });

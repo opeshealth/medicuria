@@ -1,3 +1,4 @@
+/** Reading patients' names when a list is refused. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, hospital } from './bench.mjs';

@@ -7,6 +7,8 @@ import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_7
 import { A11yProvider, useA11y } from '../src/a11y/A11yProvider';
 import { hydrateSession, getSession, setExpired, signOut, SessionCover, StartLock } from '../src/shell';
 import { offline } from '../src/offline/runtime';
+import { keepRole } from '../src/medicuria/switchRole';
+import { isLocked } from '../src/shell/locked';
 import { API_CONFIG_ERROR, onUnauthorized } from '../src/api/client';
 import { initMonitoring, wrapRoot, ErrorBoundary, ConfigErrorScreen, OfflineBanner, UpdateBanners, UpdateRequiredScreen, useServerVersion, isBelowMinimum } from '../src/release';
 import { colors } from '../src/theme';
@@ -18,6 +20,8 @@ initMonitoring();
 onUnauthorized(async () => {
   const kind = getSession().kind;
   // Staff: the page and everything typed on it stay; a cover asks the same person to sign in again (SessionCover).
+  // A reviewer's open job goes on by itself while their own sign-in runs; behind the lock page nothing is renewed.
+  if (kind === 'staff' && getSession().owner && !isLocked() && await keepRole()) return;
   if (kind === 'staff') { await offline.expire().catch(() => undefined); setExpired(true); return; }
   await signOut({ expired: true }).catch(() => undefined);
   try {

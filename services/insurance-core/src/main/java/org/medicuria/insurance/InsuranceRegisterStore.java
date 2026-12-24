@@ -19,7 +19,10 @@ import static org.medicuria.insurance.InsuranceStore.*;
 @Component
 public class InsuranceRegisterStore{
  public record CreateRequest(String screen,Map<String,String> fields,UUID patientRef,Long amountMinor,String currency){}
- public record StepRequest(long expectedVersion,String step,String note){}
+ /** outcome (APPROVED, REFUSED) and the limit (amountMinor, currency) belong to the payer's answer; every other step leaves them empty. */
+ public record StepRequest(long expectedVersion,String step,String note,String outcome,Long amountMinor,String currency){
+  public StepRequest(long expectedVersion,String step,String note){this(expectedVersion,step,note,null,null,null);}
+ }
  private static final String S="medicuria_insurance.";
  private final InsuranceStore store;private final JdbcTemplate jdbc;private final JsonMapper json;private final boolean singlePersonAllowed;
  public InsuranceRegisterStore(InsuranceStore store,JdbcTemplate jdbc,JsonMapper json,
@@ -100,12 +103,14 @@ public class InsuranceRegisterStore{
    }).toList();
  }
  private static final java.util.regex.Pattern NUMBER=java.util.regex.Pattern.compile("\\b([0-9a-fA-F]{8})(?:-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?\\b");
- /** The authorisation request a typed number names (its first 8 characters, as the lists show it). Null unless exactly one matches. */
- private Map<String,Object> request(Actor a,String typed){
+ /** The record that a new one follows, by screen: tracking an authorisation request, a submission and an appeal their claim. */
+ private static final Map<String,String> FOLLOWS=Map.of("tracking","preauth","submissions","claims","appeals","claims");
+ /** The record of that screen a typed number names (its first 8 characters, as the lists show it). Null unless exactly one matches. */
+ private Map<String,Object> numbered(Actor a,String screen,String typed){
   var m=NUMBER.matcher(typed==null?"":typed);
   if(!m.find())return null;
-  var l=jdbc.queryForList("SELECT id,patient_ref FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND screen='preauth' AND left(id::text,8)=? LIMIT 2",
-   a.cell(),a.facility(),m.group(1).toLowerCase(Locale.ROOT));
+  var l=jdbc.queryForList("SELECT id,patient_ref,payer_id FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND screen=? AND left(id::text,8)=? LIMIT 2",
+   a.cell(),a.facility(),screen,m.group(1).toLowerCase(Locale.ROOT));
   return l.size()==1?l.getFirst():null;
  }
  /** A key of its own for a record that a step makes on the next page, so a retry of the step never makes a second one. */
@@ -170,12 +175,14 @@ public class InsuranceRegisterStore{
    String amountField=(String)d.get("amount_field");
    if(amountField!=null&&f.containsKey(amountField)&&r.amountMinor()==null)throw new Problem("invalid_amount");
    UUID payer=null;
-   if(f.containsKey("f1")&&!"tracking".equals(sc)){
+   // On a record that follows another, f1 is a date or a version, never the insurer.
+   if(f.containsKey("f1")&&!FOLLOWS.containsKey(sc)){
     var p=jdbc.queryForList("SELECT id FROM "+S+"payers WHERE cell_id=? AND facility_id=? AND status='ACTIVE' AND lower(name)=lower(?)",a.cell(),a.facility(),f.get("f1"));
     if(p.size()==1)payer=(UUID)p.getFirst().get("id");
    }
-   // "Follow a request" names the authorisation request by its number: join the two, so the limit written here is the request's.
-   var follows="tracking".equals(sc)?request(a,f.get("f0")):null;
+   // The form names the record it follows by its number: join the two, so nothing is typed twice and the limit written here is the request's.
+   var follows=FOLLOWS.containsKey(sc)?numbered(a,FOLLOWS.get(sc),f.get("f0")):null;
+   if(follows!=null)payer=(UUID)follows.get("payer_id");
    UUID patient=r.patientRef()!=null||follows==null?r.patientRef():(UUID)follows.get("patient_ref");
    UUID id=UUID.randomUUID();String start=(String)d.get("start_status");
    jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,payer_id,amount_minor,currency,created_by,command_id,last_actor,source_case) "+
@@ -192,34 +199,76 @@ public class InsuranceRegisterStore{
   if(r==null||r.step()==null||!r.step().matches("a[0-9]"))throw new Problem("invalid_transition");
   String note=r.note()==null||r.note().isBlank()?null:r.note().strip();
   if(note!=null&&(note.length()>500||note.chars().anyMatch(c->c<32&&c!='\n')))throw new Problem("invalid_reason");
-  return command(a,key,"register.step",Map.of("id",id.toString(),"v",r.expectedVersion(),"s",r.step(),"n",note==null?"":note),()->{
-   Map<String,Object> c;
-   try{c=jdbc.queryForMap("SELECT * FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);}
-   catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
+  if(r.outcome()!=null&&!r.outcome().matches("APPROVED|REFUSED"))throw new Problem("invalid_request");
+  if(r.amountMinor()!=null&&(r.amountMinor()<0||"REFUSED".equals(r.outcome())||r.currency()==null||!r.currency().matches("[A-Z]{3}")))throw new Problem("invalid_amount");
+  Map<String,Object> payload=new TreeMap<>(Map.of("id",id.toString(),"v",r.expectedVersion(),"s",r.step(),"n",note==null?"":note));
+  if(r.outcome()!=null)payload.put("o",r.outcome());
+  if(r.amountMinor()!=null)payload.put("m",r.amountMinor()+r.currency());
+  return command(a,key,"register.step",payload,()->{
+   // An answer moves the request and its tracking together. The request is always locked first, so two people answering at once wait for each other.
+   var source=jdbc.queryForList("SELECT source_case FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=? AND screen='tracking' AND source_case IS NOT NULL",UUID.class,a.cell(),a.facility(),id);
+   Map<String,Object> request=source.isEmpty()?null:locked(a,source.getFirst());
+   Map<String,Object> c=locked(a,id);
    if(((Number)c.get("version")).longValue()!=r.expectedVersion())throw new Problem("stale_version");
    String sc=(String)c.get("screen"),from=(String)c.get("status");
    var t=jdbc.queryForList("SELECT to_status,second_person,reason_required,outward,permission FROM "+S+"register_transitions WHERE screen=? AND step=? AND from_status=?",sc,r.step(),from);
    if(t.isEmpty())throw new Problem("invalid_transition");
    var tr=t.getFirst();
    a.require((String)tr.get("permission"));
+   boolean answers="tracking".equals(sc)&&"a1".equals(r.step()),decides="preauth".equals(sc)&&Set.of("a1","a2").contains(r.step());
+   if((r.outcome()!=null&&!answers)||(r.amountMinor()!=null&&!answers&&!(decides&&"a1".equals(r.step()))))throw new Problem("invalid_request");
    boolean second=Boolean.TRUE.equals(tr.get("second_person"));
    if(Boolean.TRUE.equals(tr.get("reason_required"))&&note==null)throw new Problem("reason_required");
    UUID creator=(UUID)c.get("created_by"),previous=(UUID)c.get("last_actor");
    boolean single=singlePersonNow(a);
    if(second&&!single&&(a.id().equals(creator)||a.id().equals(previous)))throw new Problem("independent_checker_required");
    String to=(String)tr.get("to_status");long v=r.expectedVersion()+1;
-   jdbc.update("UPDATE "+S+"register_cases SET status=?,version=?,last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
-    to,v,a.id(),a.cell(),a.facility(),id);
+   if(answers)sameLimit(c,r);
+   jdbc.update("UPDATE "+S+"register_cases SET status=?,version=?,last_actor=?,updated_at=clock_timestamp(),amount_minor=COALESCE(amount_minor,?),currency=COALESCE(currency,?) WHERE cell_id=? AND facility_id=? AND id=?",
+    to,v,a.id(),answers&&c.get("amount_minor")==null?r.amountMinor():null,answers&&c.get("amount_minor")==null&&r.amountMinor()!=null?r.currency():null,a.cell(),a.facility(),id);
    jdbc.update("INSERT INTO "+S+"register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version) "+
     "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.id(),creator,previous,second,single,note,v);
    event(a,key,id,sc,r.step(),to,v,Boolean.TRUE.equals(tr.get("outward")));
    if("preauth".equals(sc)&&"a0".equals(r.step()))track(a,key,id,c);
+   if(answers&&request!=null&&r.outcome()!=null){
+    boolean yes="APPROVED".equals(r.outcome());String was=String.valueOf(request.get("status"));
+    if("SENT".equals(was)){follow(a,key,request,yes?"a1":"a2",note,null,null);closeTracking(a,key,(UUID)request.get("id"),id,note,null,null);}
+    // The request was answered before: the same answer is recorded, another one is refused rather than leaving two answers.
+    else if(!(yes?"OK":"REJECTED").equals(was))throw new Problem("invalid_transition");
+   }
+   if(decides)closeTracking(a,key,id,null,note,r.amountMinor(),r.currency());
    if("eligibility".equals(sc)&&"a0".equals(r.step())){
     var done=shape(jdbc.queryForMap("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id));
     done.put("coverage",cover(a,key,c));return new Reply(200,done);
    }
    return new Reply(200,shape(jdbc.queryForMap("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id)));
   });
+ }
+
+ private Map<String,Object> locked(Actor a,UUID id){
+  try{return jdbc.queryForMap("SELECT * FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);}
+  catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
+ }
+ /** The limit is written once: an answer never replaces the one already on the record. */
+ private static void sameLimit(Map<String,Object> c,StepRequest r){
+  if(r.amountMinor()!=null&&c.get("amount_minor")!=null&&(((Number)c.get("amount_minor")).longValue()!=r.amountMinor()||!r.currency().equals(String.valueOf(c.get("currency")).trim())))
+   throw new Problem("invalid_amount");
+ }
+ /** The step that an answer causes on the record joined to it: its own step row, audit and outbox, under the same right and in the same transaction. */
+ private void follow(Actor a,UUID key,Map<String,Object> c,String step,String note,Long amount,String currency){
+  UUID id=(UUID)c.get("id");String sc=(String)c.get("screen"),from=(String)c.get("status");long v=((Number)c.get("version")).longValue()+1;
+  var t=jdbc.queryForMap("SELECT to_status,second_person,permission FROM "+S+"register_transitions WHERE screen=? AND step=? AND from_status=?",sc,step,from);
+  a.require((String)t.get("permission"));String to=(String)t.get("to_status");boolean second=Boolean.TRUE.equals(t.get("second_person")),single=singlePersonNow(a);
+  jdbc.update("UPDATE "+S+"register_cases SET status=?,version=?,last_actor=?,updated_at=clock_timestamp(),amount_minor=COALESCE(amount_minor,?),currency=COALESCE(currency,?) WHERE cell_id=? AND facility_id=? AND id=?",
+   to,v,a.id(),c.get("amount_minor")==null?amount:null,c.get("amount_minor")==null&&amount!=null?currency:null,a.cell(),a.facility(),id);
+  jdbc.update("INSERT INTO "+S+"register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version) "+
+   "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,step,from,to,a.id(),c.get("created_by"),c.get("last_actor"),second,single,note,v);
+  event(a,derived(key,"answer|"+id),id,sc,step,to,v,false);
+ }
+ /** Every open tracking record of an answered request is closed with the same answer, so nobody chases a payer who has answered. */
+ private void closeTracking(Actor a,UUID key,UUID request,UUID except,String note,Long amount,String currency){
+  for(UUID t:jdbc.queryForList("SELECT id FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND screen='tracking' AND status='PROGRESS' AND source_case=? ORDER BY created_at,id",UUID.class,a.cell(),a.facility(),request))
+   if(!t.equals(except))follow(a,key,locked(a,t),"a1",note,amount,currency);
  }
 
  // ---------------------------------------------------------------- setting register_single_person_allowed (V538), two-person change

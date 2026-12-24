@@ -11,6 +11,7 @@ import {CircleCheck,Clock,Eye,RotateCw,Search} from "lucide-react";
 import {Dw18} from "../../drawn/Dw18";
 import {Dw21} from "../../drawn/Dw21";
 import {usePreview} from "../../drawn-support/DualPreview";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {showDate,showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -20,7 +21,8 @@ import {icon} from "./icons";
 import {http,itemsOf,newKey,refusal,str} from "./http";
 import {pick,wordsFor,type Words} from "./words";
 import {lg} from "./text";
-import type {ActDef,Conn,Conns,DrawnSpec,FieldDef,Lang,Phase,Row,ScreenDef,SettingToggle,Tone} from "./types";
+import {useLooksOnly,type ActsName} from "../../../lib/app-shell/viewer-access";
+import type {ActCheck,ActDef,Conn,Conns,DrawnSpec,FieldDef,Lang,Phase,Row,ScreenDef,SettingToggle,Tone} from "./types";
 import css from "./register.module.css";
 
 const DW:Record<18|21,ComponentType<{children:ReactNode;className?:string}>>={18:Dw18,21:Dw21};
@@ -36,22 +38,27 @@ export type WorkspaceProps={
  settingsWhy:readonly [string,string];
  /** Settings toggles a service stores, by row key (optional). */
  toggles?:Record<string,SettingToggle>;
+ /** The part whose rights a register's steps need: a person who only reads it is offered none. */
+ looks?:(screen:string)=>ActsName|null;
 };
-type Read={phase:"loading"|"ready"|"noconn"|Phase;rows:Row[]};
+type Read={phase:"loading"|"ready"|"noconn"|Phase;rows:Row[];cut?:"more"|"end"};
 const empty:Read={phase:"loading",rows:[]};
 
 /* ---------- reading ---------- */
 function useRead(conn:Conn|undefined){
- const [turn,setTurn]=useState(0);
- const [read,setRead]=useState<Read>(empty);
+ const [turn,setTurn]=useState(0),[more,setMore]=useState(1);
+ const [read,setRead]=useState<Read>(empty),timed=useRef(false);
  useEffect(()=>{
+  const quiet=timed.current;timed.current=false;
   if(!conn?.list){setRead({phase:"noconn",rows:[]});return;}
   const ac=new AbortController();
-  setRead(r=>({phase:"loading",rows:r.rows}));
-  void conn.list({signal:ac.signal}).then(r=>{if(!ac.signal.aborted)setRead(r.ok?{phase:"ready",rows:r.rows}:{phase:r.phase,rows:[]});});
+  if(!quiet)setRead(r=>({phase:"loading",rows:r.rows}));
+  void conn.list({signal:ac.signal,more}).then(r=>{if(!ac.signal.aborted)setRead(old=>r.ok?{phase:"ready",rows:r.rows,cut:r.cut}:quiet&&old.phase==="ready"&&r.phase!=="denied"&&r.phase!=="login"?old:{phase:r.phase,rows:[]});});
   return()=>ac.abort();
- },[conn,turn]);
- return {read,reload:useCallback(()=>setTurn(n=>n+1),[])};
+ },[conn,turn,more]);
+ /** The timed read: the rows stay on screen while it runs and when it fails. */
+ const again=()=>{timed.current=true;setTurn(n=>n+1);};
+ return {read,reload:useCallback(()=>setTurn(n=>n+1),[]),again,readMore:()=>setMore(n=>n+1)};
 }
 function useMulti(ids:readonly string[],conns:Conns){
  const [data,setData]=useState<Record<string,Read>>({});
@@ -63,7 +70,7 @@ function useMulti(ids:readonly string[],conns:Conns){
   for(const id of key?key.split(","):[]){
    const c=conns[id];
    if(!c?.list){setData(d=>({...d,[id]:{phase:"noconn",rows:[]}}));continue;}
-   void c.list({signal:ac.signal}).then(r=>{if(!ac.signal.aborted)setData(d=>({...d,[id]:r.ok?{phase:"ready",rows:r.rows}:{phase:r.phase,rows:[]}}));});
+   void c.list({signal:ac.signal}).then(r=>{if(!ac.signal.aborted)setData(d=>({...d,[id]:r.ok?{phase:"ready",rows:r.rows,cut:r.cut}:{phase:r.phase,rows:[]}}));});
   }
   return()=>ac.abort();
  },[key,conns,turn]);
@@ -86,7 +93,8 @@ function show(f:FieldDef,v:string|undefined,lang:Lang):string{
  if(f.type==="select"){const o=f.opts.find(x=>x[0]===v);return o?pick(o,lang):v;}
  return v;
 }
-const actsFor=(scr:ScreenDef,row:Row)=>scr.acts.filter(a=>a.from.includes(row.state));
+const actsFor=(scr:ScreenDef,row:Row,conn:Conn|undefined,role:string|null|undefined)=>[...scr.acts,...(conn?.moreActs??[])].filter(a=>a.from.includes(row.state)&&
+ (!conn?.jobs||(conn.jobs[a.id]??a.by).includes(role??"")));
 function csv(name:string,rows:string[][]){
  const cell=(x:string)=>{let v=x.replace(/\s+/g," ").trim();if(/^[=+\-@]/.test(v))v="'"+v;return "\""+v.replace(/"/g,"\"\"")+"\"";};
  const blob=new Blob(["\ufeff"+rows.map(r=>r.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});
@@ -119,13 +127,18 @@ function ReadNote({read,w,reason,retry,name}:{read:Read;w:Words;reason:string;re
  return <p className={cx(css.state,css.bad)} role="status">{name?name+": ":""}{phaseWords(read.phase,w)} <button type="button" className="button-secondary b" onClick={retry}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>;
 }
 
+/** The most patients named on one register, asked for fifty at a time. */
+const LIST_NAMES=2000;
 /* ---------- one register: list and record ---------- */
 function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const {spec,conns,id,lang,w,href}=p;
  const scr=spec.screens[id],conn=conns[id];
- const {read,reload}=useRead(conn);
- const names=usePatientNames(read.rows.map(r=>r.patientRef));
+ const looks=useLooksOnly(p.looks?.(id));
+ const {read,reload,again,readMore}=useRead(conn);
+ const names=usePatientNames(read.rows.flatMap(r=>[r.patientRef,...Object.values(r.refs??{})]),LIST_NAMES);
+ const formTurn=useRef(0);   // the form open now: an answer for one closed meanwhile is dropped
  const [tab,setTab]=useState("All"),[q,setQ]=useState(""),[sortName,setSortName]=useState(false),[form,setForm]=useState<FormSpec|null>(null);
+ useAutoRefresh(again,!!conn?.list&&!form&&read.phase!=="loading"&&read.phase!=="denied");
  const notice=useSavedNotice();
  const keys=useRef(new Map<string,string>());
  const preview=usePreview(lang);
@@ -142,7 +155,8 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  },[selected?.id,selected?.version,conn]);// eslint-disable-line react-hooks/exhaustive-deps
  const titleOf=(r:Row)=>r.patientRef?names(r.patientRef):lg(r.values[scr.f[0].k]||"",lang)||refOf(r);
  const cols=scr.f.slice(0,3);
- const text=(r:Row)=>(refOf(r)+" "+titleOf(r)+" "+Object.values(r.values).map(v=>lg(v,lang)).join(" ")).toLowerCase();
+ const cell=(f:FieldDef,r:Row)=>r.refs?.[f.k]?names(r.refs[f.k]):show(f,r.values[f.k],lang);
+ const text=(r:Row)=>(refOf(r)+" "+titleOf(r)+" "+Object.values(r.refs??{}).map(names).join(" ")+" "+Object.values(r.values).map(v=>lg(v,lang)).join(" ")).toLowerCase();
  const order=Object.keys(spec.st);
  const kinds=[...new Set(read.rows.map(r=>r.state))].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
  let rows=read.rows.filter(r=>(tab==="All"||r.state===tab)&&(!q||text(r).includes(q.toLowerCase())));
@@ -163,9 +177,14 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  };
  const openAct=(a:ActDef,row:Row)=>{
   const step=conn?.acts?.[a.id];
-  setForm({title:pick([a.en,a.fr],lang),intro:titleOf(row),fields:conn?.actFields?.[a.id]??[],reason:a.reason,confirm:a.confirm,second:a.second,submit:pick([a.en,a.fr],lang),off:off(step),
+  const check=step&&conn?.actCheck?.[a.id],fields=conn?.actFields?.[a.id]??[],mine=++formTurn.current;
+  if(check){
+   const told=(c:ActCheck)=>{if(mine===formTurn.current)setForm(f=>f&&{...f,notes:c.notes,fields:[...fields,...(c.fields??[])],stop:c.stop??null});};
+   void check(row,lang,{}).then(told,()=>told({notes:[],stop:w.unread}));
+  }
+  setForm({title:pick([a.en,a.fr],lang),intro:titleOf(row),fields,stop:check?w.checking:null,reason:a.reason&&!conn?.noReason?.includes(a.id),confirm:a.confirm,second:a.second,submit:pick([a.en,a.fr],lang),off:off(step),
    run:async v=>{const r=await step!(row,v,keyFor("act|"+id+"|"+row.id+"|"+a.id+"|"+JSON.stringify(v)));
-    if(!r.ok)return refusal(r.error,lang);
+    if(!r.ok){if(r.status===409)reload();return refusal(r.error,lang);}
     keys.current.clear();setForm(null);reload();notice.say(w.saved);return null;}});
  };
  const openEdit=(row:Row)=>{
@@ -181,32 +200,32 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const openAttach=(row:Row)=>setForm({title:w.attach,intro:titleOf(row),fields:[{k:"file",en:w.file,fr:w.file,type:"file",opts:[],req:true}],submit:w.attach,off:w.attachOff,run:async()=>w.attachOff});
 
  const listPreview=()=>preview.open({title:pick(scr.n,lang),landscape:true,
-  table:{columns:[...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],rows:rows.map(r=>[...cols.map((c,i)=>i?show(c,r.values[c.k],lang):titleOf(r)),stateName(r.state)])}});
+  table:{columns:[...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],rows:rows.map(r=>[...cols.map((c,i)=>i?cell(c,r):titleOf(r)),stateName(r.state)])}});
  const recordPreview=(r:Row)=>preview.open({title:pick(scr.n,lang)+" · "+refOf(r),sections:[
-  {heading:w.details,rows:scr.f.map((f,i)=>[lang==="fr"?f.fr:f.en,i===0?titleOf(r):show(f,r.values[f.k],lang)] as [string,string])},
+  {heading:w.details,rows:scr.f.map((f,i)=>[lang==="fr"?f.fr:f.en,i===0?titleOf(r):cell(f,r)] as [string,string])},
   {heading:w.state,rows:[[w.state,stateName(r.state)]]},
-  ...(history&&history.length?[{heading:w.history,rows:history.map(l=>[l.at+" · "+l.by,l.what+(l.note?" : "+l.note:"")] as [string,string])}]:[])]});
- const exportCsv=()=>csv(id,[[...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],...rows.map(r=>[...cols.map((c,i)=>i?show(c,r.values[c.k],lang):titleOf(r)),stateName(r.state)])]);
+  ...(history&&history.length?[{heading:w.history,rows:history.map(l=>[[showTime(l.at),l.by].filter(Boolean).join(" · "),lg(l.what,lang)+(l.note?" : "+l.note:"")] as [string,string])}]:[])]});
+ const exportCsv=()=>csv(id,[[...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],...rows.map(r=>[...cols.map((c,i)=>i?cell(c,r):titleOf(r)),stateName(r.state)])]);
 
- const createBtn=scr.create?<Btn kind="p" ic="plus" label={pick([scr.create.en,scr.create.fr],lang)} onClick={openCreate}/>:null;
- const dialogs=<>{form&&<FormDialog form={form} lang={lang} onClose={()=>setForm(null)}/>}{preview.node}<SavedNotice notice={notice} className={css.toast}/></>;
+ const createBtn=scr.create&&!looks?<Btn kind="p" ic="plus" label={pick([scr.create.en,scr.create.fr],lang)} onClick={openCreate} href={conn?.createHref}/>:null;
+ const dialogs=<>{form&&<FormDialog form={form} lang={lang} onClose={()=>{formTurn.current++;setForm(null);}}/>}{preview.node}<SavedNotice notice={notice} className={css.toast}/></>;
 
  if(p.recordId){
   if(read.phase!=="ready")return <><ReadNote read={read} w={w} reason={conn?pick(conn.why,lang):""} retry={reload}/>{dialogs}</>;
   if(!selected)return <><Empty text={w.nothingHere}/><Btn ic="arrow-back-up" label={pick(scr.n,lang)} href={href(id)}/>{dialogs}</>;
-  const acts=actsFor(scr,selected);
+  const acts=looks?[]:actsFor(scr,selected,conn,p.role);
   return <>
    <p className="crumb"><Link className="lnk" href={href(id)}>{pick(scr.n,lang)}</Link> / {refOf(selected)}</p>
    <Head title={titleOf(selected)} sub={refOf(selected)+(selected.by?" · "+w.by+" "+selected.by:"")} ic={scr.icon}
     acts={<><Pill spec={spec} state={selected.state} lang={lang}/>
      {acts.map((a,i)=><Btn key={a.id} kind={i===0?"p":"s"} ic={a.icon} label={pick([a.en,a.fr],lang)} onClick={()=>openAct(a,selected)}/>)}
-     {scr.create&&<Btn ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}
+     {scr.create&&!looks&&<Btn ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}
      <Btn ic="printer" label={w.print} onClick={()=>recordPreview(selected)}/></>}/>
    {acts.some(a=>!conn?.acts?.[a.id])&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{off(undefined)}{conn?.link&&<> <Link className="lnk" href={conn.link}>{w.openRecord}</Link></>}</span></div>}
-   <Card title={w.details}><dl className="cx-kv">{scr.f.map((f,i)=><div key={f.k} style={{display:"contents"}}><dt>{lang==="fr"?f.fr:f.en}</dt><dd>{i===0?titleOf(selected):show(f,selected.values[f.k],lang)}</dd></div>)}</dl></Card>
-   <Card title={w.attachments} extra={<Btn ic="paperclip" label={w.attach} onClick={()=>openAttach(selected)}/>}><Empty text={w.noFile}/></Card>
+   <Card title={w.details}><dl className="cx-kv">{scr.f.map((f,i)=><div key={f.k} style={{display:"contents"}}><dt>{lang==="fr"?f.fr:f.en}</dt><dd>{i===0?titleOf(selected):cell(f,selected)}</dd></div>)}</dl></Card>
+   <Card title={w.attachments} extra={looks?undefined:<Btn ic="paperclip" label={w.attach} onClick={()=>openAttach(selected)}/>}><Empty text={w.noFile}/></Card>
    <Card title={w.history}>{history===undefined?<p className={css.state} role="status">{w.loading}</p>
-    :history&&history.length?<ul className="tl">{[...history].reverse().map((l,i)=><li key={i}><b>{l.what}</b><small>{showTime(l.at)} · {l.by}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
+    :history&&history.length?<ul className="tl">{[...history].reverse().map((l,i)=><li key={i}><b>{lg(l.what,lang)}</b><small>{[showTime(l.at),l.by].filter(Boolean).join(" · ")}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
     :<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{history===null?(lang==="fr"?"Ce service ne fournit pas l'historique de cet enregistrement.":"This service does not give the history of this record."):w.nothingHere}</span></div>}</Card>
    {dialogs}
   </>;
@@ -216,6 +235,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   <Head title={pick(scr.n,lang)} sub={pick(scr.sub,lang)} ic={scr.icon} acts={createBtn}/>
   {scr.note&&<div className="crit" role="alert"><Eye aria-hidden="true"/><div><b>{w.rule}</b><span>{pick(scr.note,lang)}</span></div></div>}
   <ReadNote read={read} w={w} reason={conn?pick(conn.why,lang):""} retry={reload}/>
+  {conn?.also&&<p><Link className="lnk" href={conn.also.href}>{pick(conn.also.label,lang)}</Link></p>}
   {conn?.link&&read.phase==="noconn"&&<p><Link className="lnk" href={conn.link}>{w.openRecord}</Link></p>}
   <div className="cx-card">
    {read.rows.length>0&&<div className={cx("cx-chips")}>{["All",...kinds].map(s=><button key={s} type="button" aria-pressed={tab===s} onClick={()=>setTab(s)}>{s==="All"?w.all:stateName(s)}<em>{s==="All"?read.rows.length:read.rows.filter(r=>r.state===s).length}</em></button>)}</div>}
@@ -226,12 +246,13 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
    </div>
    {rows.length?<div className="cx-tb"><table className="list-rows"><thead><tr>
     {cols.map(c=><th key={c.k} scope="col">{lang==="fr"?c.fr:c.en}</th>)}<th scope="col">{w.state}</th><th scope="col"><span className="visually-hidden">{w.open}</span></th></tr></thead>
-    <tbody>{rows.map(r=>{const a0=actsFor(scr,r)[0];return <tr key={r.id} className={r.urgent||toneOf(spec,r.state)==="urg"?css.rurg:undefined}>
-     {cols.map((c,i)=><td key={c.k} data-l={lang==="fr"?c.fr:c.en}><div>{i?show(c,r.values[c.k],lang):<><b>{titleOf(r)}</b><small>{refOf(r)}</small></>}</div></td>)}
+    <tbody>{rows.map(r=>{const a0=looks?undefined:actsFor(scr,r,conn,p.role)[0];return <tr key={r.id} className={r.urgent||toneOf(spec,r.state)==="urg"?css.rurg:undefined}>
+     {cols.map((c,i)=><td key={c.k} data-l={lang==="fr"?c.fr:c.en}><div>{i?cell(c,r):<><b>{titleOf(r)}</b><small>{refOf(r)}</small></>}</div></td>)}
      <td data-l={w.state}><div><Pill spec={spec} state={r.state} lang={lang}/></div></td>
      <td data-l={w.open}><div><Btn ic="eye" label={w.open} href={href(id,r.id)}/>{a0&&<Btn kind="p" ic={a0.icon} label={pick([a0.en,a0.fr],lang)} onClick={()=>openAct(a0,r)}/>}</div></td></tr>;})}</tbody></table></div>
    :read.phase==="ready"?<Empty text={w.nothingHere}/>:read.phase==="noconn"?<Empty text={w.notConnected}/>:null}
   </div>
+  {read.cut&&<p className={css.state} role="status">{w.onlyFirst(read.rows.length)}{read.cut==="more"&&<> <button type="button" className="button-secondary b" disabled={read.phase==="loading"} onClick={readMore} data-register-more><span>{w.showMore}</span></button></>}</p>}
   {read.phase==="ready"&&<div className="listtools"><Btn ic="download" label={w.export} onClick={()=>{/* An empty list is not exported as an empty file: the drawing says so instead. */if(!rows.length){notice.fail(w.nothingToExport);return;}exportCsv();notice.say(w.downloaded);}}/><Btn ic="printer" label={w.printList} onClick={()=>{if(!rows.length){notice.fail(w.nothingToPrint);return;}listPreview();}}/></div>}
   {dialogs}
  </>;
@@ -246,7 +267,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
  const fp=useFacilityProfile() as {timeZone?:string|null;values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?"url(data:"+fp.values.sealMediaType+";base64,"+fp.values.sealBase64+")":null;
  const loading=ids.some(i=>!data[i]||data[i].phase==="loading");
- const todo=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>!spec.done.includes(r.state)&&actsFor(spec.screens[id],r).length).map(r=>({id,r})));
+ const todo=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>!spec.done.includes(r.state)&&actsFor(spec.screens[id],r,conns[id],p.role).length).map(r=>({id,r})));
  const names=usePatientNames(todo.map(x=>x.r.patientRef));
  const title=(id:string,r:Row)=>r.patientRef?names(r.patientRef):lg(r.values[spec.screens[id].f[0].k]||"",lang)||refOf(r);
  const unread=ids.filter(i=>data[i]&&data[i].phase!=="ready"&&data[i].phase!=="loading"&&data[i].phase!=="noconn"&&data[i].phase!=="denied");
@@ -254,7 +275,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
  const denied=ids.filter(i=>data[i]?.phase==="denied"),usable=ids.filter(i=>!denied.includes(i));
  const notConn=ids.filter(i=>data[i]?.phase==="noconn");
  const first=todo[0],two=(usable.length?usable:ids).slice(0,2);
- const count=(id:string)=>{const d=data[id];return !d||d.phase==="loading"?"…":d.phase==="ready"?String(d.rows.length):d.phase==="noconn"?w.notConnected:d.phase==="denied"?w.notGiven:w.notRead;};
+ const count=(id:string)=>{const d=data[id];return !d||d.phase==="loading"?"…":d.phase==="ready"?d.rows.length+(d.cut?"+":""):d.phase==="noconn"?w.notConnected:d.phase==="denied"?w.notGiven:w.notRead;};
  const latest=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>r.at).map(r=>({id,r}))).sort((a,b)=>String(b.r.at).localeCompare(String(a.r.at))).slice(0,6);
  const bars=ids.map(id=>[pick(spec.screens[id].n,lang),todo.filter(x=>x.id===id).length] as [string,number]).filter(x=>x[1]);
  return <div style={seal?{"--hospital-seal":seal} as CSSProperties:undefined} className={css.glass}>

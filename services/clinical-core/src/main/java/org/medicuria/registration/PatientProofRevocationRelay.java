@@ -22,7 +22,7 @@ public final class PatientProofRevocationRelay implements ClinicalOutboxDispatch
  static final Set<String> PERMISSIONS=Set.of("m02:proof_revoke");
  /** A patient was marked as having died (V1241): scheduling cancels the future appointments, the waiting list entries and with them the reminders. */
  static final String DEATH="patient.death_marked";
- /** The mark was taken back. Only the portal uses it: cancelled appointments stay cancelled. */
+ /** The mark was taken back: scheduling asks reception to book the cancelled appointments again, and the portal opens the account again. */
  static final String DEATH_CORRECTED="patient.death_mark_corrected";
  /** The patient portal (M18) closes the account and the family's access after a death, and opens them again when the mark is taken back. Optional. */
  public static final String PORTAL_PREFIX="MEDICURIA_M01_PORTAL_";
@@ -56,27 +56,26 @@ public final class PatientProofRevocationRelay implements ClinicalOutboxDispatch
  static ClinicalOutboxRunner runner(ServiceReader scheduling,ClinicalOutboxDispatcher.Connections dispatcher,Clock clock){return runner(scheduling,null,dispatcher,clock);}
  static ClinicalOutboxRunner runner(ServiceReader scheduling,ServiceReader portal,ClinicalOutboxDispatcher.Connections dispatcher,Clock clock){
   return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(5)),Set.of("patient","patient_death"),null,
-   new PatientProofRevocationRelay(scheduling,portal),clock,null,()->{},portal==null?Set.of(EVENT,DEATH):Set.of(EVENT,DEATH,DEATH_CORRECTED));
+   new PatientProofRevocationRelay(scheduling,portal),clock,null,()->{},Set.of(EVENT,DEATH,DEATH_CORRECTED));
  }
 
  /**
-  * Tells scheduling to revoke its copies, and the portal when a death is marked or corrected.
+  * Tells scheduling what changed, and the portal when a death is marked or corrected.
   * No answer keeps the event waiting. Every retry carries the same event id.
   */
  @Override public void publish(ClinicalOutboxDispatcher.Event e) throws Exception {
-  if(portal!=null&&DEATH_CORRECTED.equals(e.eventType())&&"patient_death".equals(e.aggregateType())){tellPortal(e,false);return;}
-  boolean death=DEATH.equals(e.eventType())&&"patient_death".equals(e.aggregateType());
-  if(!death&&(!EVENT.equals(e.eventType())||!"patient".equals(e.aggregateType())))throw new IllegalStateException("not an identity proof revocation");
+  boolean mark="patient_death".equals(e.aggregateType()),death=mark&&DEATH.equals(e.eventType()),corrected=mark&&DEATH_CORRECTED.equals(e.eventType());
+  if(!death&&!corrected&&(!EVENT.equals(e.eventType())||!"patient".equals(e.aggregateType())))throw new IllegalStateException("not an identity proof revocation");
   ServiceReader.Reply reply;
   try{
    reply=scheduling.command(new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of()),PATH,e.eventId(),
-    Map.of("patientRef",e.aggregateId().toString(),"reason",death?"DECEASED":"IDENTITY_CHANGED","sourceEventId",e.eventId().toString()));
+    Map.of("patientRef",e.aggregateId().toString(),"reason",death?"DECEASED":corrected?"DEATH_CORRECTED":"IDENTITY_CHANGED","sourceEventId",e.eventId().toString()));
   }catch(SafetyRefused r){
    LOG.log(System.Logger.Level.WARNING,"M02 unavailable for identity proof revocation (event "+e.eventId()+", attempt "+e.attempt()+"); it is retried");
    throw new ClinicalOutboxDispatcher.Unavailable("M02_UNAVAILABLE");
   }
   if(reply.status()!=200)throw new IllegalStateException("M02 refused the revocation");
-  if(death&&portal!=null)tellPortal(e,true);
+  if((death||corrected)&&portal!=null)tellPortal(e,death);
  }
  /** After an outage the whole event is sent again; scheduling recognises the repeat by the event id. */
  private void tellPortal(ClinicalOutboxDispatcher.Event e,boolean deceased) throws Exception {

@@ -67,7 +67,7 @@ final class FacilityDisplayAccessTest {
   @Bean WorkforceAdmission admission(){return new WorkforceAdmission(mock(JdbcTemplate.class),mock(PlatformTransactionManager.class));}
   @Bean FacilityProfileService service(){return service;}
   @Bean FacilityDisplayApi display(FacilityProfileService s){return new FacilityDisplayApi(s,"Africa/Douala");}
-  @Bean FacilityProfileApi profile(WorkforceAdmission a,FacilityProfileService s){return new FacilityProfileApi(a,s);}
+  @Bean FacilityProfileApi profile(WorkforceAdmission a,FacilityProfileService s){return new FacilityProfileApi(a,s,mock(FacilityProfileChanges.class));}
  }
 
  AnnotationConfigWebApplicationContext ctx;MockMvc mvc;

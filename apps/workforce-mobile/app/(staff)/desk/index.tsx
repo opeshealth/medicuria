@@ -16,6 +16,7 @@ import { deskIcon, iconFor } from '../../../src/drawn/icons';
 import { IOS } from '../../../src/drawn/look';
 import { HospitalSeal } from '../../../src/hospital/HospitalSeal';
 import { useDeskMenu } from '../../../src/drawn/menu';
+import { shortLabel } from '../../../src/drawn/words';
 import { ButtonGrid, Card, Credit, MenuGroup, SectionTitle } from '../../../src/drawn/ui';
 import { discardPausedForm, hydratePausedForm, usePausedForms } from '../../../src/drawn/paused';
 import { useOpenDrawn } from '../../../src/drawn/useOpenDrawn';
@@ -85,7 +86,7 @@ export default function DeskHome() {
   const first = d.bar.map(sid).find(maySee);
   const titleOf = (id: string) => tr(screenOf(desk, id)?.title ?? id, language);
   const small = (['w-colours', 'w-gate-code'] as const).filter((id) => screenOf(desk, id) && maySee(id))
-    .map((id) => ({ label: titleOf(id), icon: iconFor(screenOf(desk, id)!.title), onPress: () => open(id) }));
+    .map((id) => ({ label: tr(shortLabel(screenOf(desk, id)!.title), language), icon: iconFor(screenOf(desk, id)!.title), onPress: () => open(id) }));
 
   return (
     <Screen>

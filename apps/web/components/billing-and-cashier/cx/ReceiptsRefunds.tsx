@@ -6,7 +6,7 @@
  * A deposit (or a direct payment kept as an advance) is a receipt of this list too, as drawn: category Deposit, its own deposit receipt, and the
  * same refund steps through the deposit routes; what it still holds can be used on a bill of the same account.
  */
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import qrcode from "qrcode-generator";
 import {Banknote,Clock,FileMinus,FileText,PiggyBank,Printer,ReceiptText,Search,Send,Undo2} from "./icons";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -18,27 +18,18 @@ import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Btn,Card,Line,Note,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {mainTotals,totalsOf} from "../../../lib/billing-and-cashier/totals";
-import {CAT_ICON,CATS,isToday,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
+import {CAT_ICON,CATS,isToday,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useSeek,useTenders} from "./data";
 import type {Cat,Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
-import {WAITING_FOR_OPERATOR,moneyRefusal,refusal} from "./CashierDesk";
+import {givenBack,oneList,receiptState} from "../../../lib/billing-and-cashier/receipt-state";
+import {moneyRefusal,refusal} from "./CashierDesk";
 import {checkPaymentActs} from "./CheckPayment";
 import {askDepositRefundAct,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
 import {Brand,Items} from "./Paper";
 import {usePrint} from "./Preview";
 import {frenchWords} from "./words-fr-number";
 import {useW} from "./words";
-
-/** The drawn receipt state of a payment, from its refunds: Paid, Refund requested, Refund approved, Refunded. Waiting = the operator has not confirmed it, so there is no receipt yet. */
-export function receiptState(p:R,refunds:R[]){
- const r=refunds.find(x=>str(x.paymentId)===str(p.paymentId)&&str(x.status)!=="REJECTED");
- if(r&&str(r.kind)==="NOT_RECEIVED")return "Not received";
- if(WAITING_FOR_OPERATOR.includes(str(p.status)))return "Waiting";
- if(str(p.status)==="REVERSED"||str(p.status)==="CANCELLED")return "Cancelled";
- if(!r)return "Paid";
- return str(r.status)==="REQUESTED"?"Refund requested":str(r.status)==="APPROVED"?"Refund approved":str(r.status)==="SETTLED"?"Refunded":"Paid";
-}
 
 /** The drawn state of a deposit receipt: its refund that is under way, Refunded once everything was given back, otherwise Paid. */
 function depositState(d:R,refunds:R[]){
@@ -54,14 +45,19 @@ const catsOf=(p:R):[Cat,number][]=>shareByCategory(p.categories,numv(p.amountMin
 export function ReceiptsRefunds(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const tenders=useTenders();const toast=useToast();
  const [tick,setTick]=useState(0);
- const pays=useGet<R[]>("payments",{status:"CONFIRMED"},[tick]);
+ const pays=usePaged("payments",{status:"CONFIRMED"},[tick],200);
+ // A receipt of any day and any state is found by its number, the transaction number or the patient.
+ const paySeek=useSeek("payments",[tick]),depSeek=useSeek("deposits",[tick]);
  // Payments sent to the operator that have no answer yet are in this list too, so the cashier can ask again; they are never counted as received.
  const unknown=useGet<R[]>("payments",{status:"UNKNOWN_PENDING_LOOKUP"},[tick]);const sent=useGet<R[]>("payments",{status:"INITIATED"},[tick]);
  const refunds=useGet<R[]>("refunds",undefined,[tick]);
  const deps=usePaged("deposits",{},[tick],200);const depRefunds=useGet<R[]>("deposit-refunds",undefined,[tick]);const drf=listOf(depRefunds.data);
- const [sel,setSel]=useState<string|null>(flow.carry.paymentId??null);const [open,setOpen]=useState<string|null>(null);
+ const [sel,setSel]=useState<string|null>(flow.carry.paymentId??null);const printed=useRef(!flow.carry.print);const [open,setOpen]=useState<string|null>(null);
  // Payments and deposits in one list, newest first; a deposit row is marked, and its key can never be a payment's.
- const rows:R[]=[...listOf(unknown.data),...listOf(sent.data),...listOf(pays.data),...deps.items.map(d=>({...d,isDeposit:true,paymentId:"DEP-"+str(d.depositId),createdAt:d.issuedAt}) as R)].sort((x,y)=>Date.parse(str(y.createdAt))-Date.parse(str(x.createdAt)));
+ const keyOf=(p:R)=>str(p.paymentId),asRow=(d:R)=>({...d,isDeposit:true,paymentId:"DEP-"+str(d.depositId),createdAt:d.issuedAt}) as R;
+ const read=oneList(keyOf,listOf(unknown.data),listOf(sent.data),pays.items,deps.items.map(asRow));const found=[...paySeek.items,...depSeek.items.map(asRow)],foundKeys=new Set(found.map(keyOf));
+ const rows=oneList(keyOf,read,found).sort((x,y)=>Date.parse(str(y.createdAt))-Date.parse(str(x.createdAt)));
+ const both=(a:{has:boolean;load:()=>void;busy?:boolean},b:{has:boolean;load:()=>void;busy?:boolean})=>({has:a.has||b.has,load:()=>{if(a.has)a.load();if(b.has)b.load();},busy:a.busy||b.busy});
  const stateOf=(p:R)=>p.isDeposit===true?depositState(p,drf):receiptState(p,rf);
  const rf=listOf(refunds.data);
  // The registry is asked only for the rows the billing service sent without a name.
@@ -78,14 +74,15 @@ export function ReceiptsRefunds(){
   <Head icon={<ReceiptText/>} title={w("Receipts & refunds")} sub={w("Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person.")}/>
   {pays.failure&&<div role="alert" className="cx-note urg">{w("The billing service is not answering")}</div>}
   {(deps.failure||depRefunds.failure)&&<Note tone="warn">{w("The deposits could not be read, so they are missing from this list.")}</Note>}
-  <List label={w("Receipts & refunds")} rows={rows} total={rows.length+Math.max(0,deps.total-deps.items.length)} more={deps.more} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+receiptNo(p.receiptNumber,p.isDeposit===true)+" "+str(p.externalRef)+" "+nameOf(p)}
+  <List label={w("Receipts & refunds")} rows={rows} total={pays.more.has||deps.more.has?undefined:read.length} more={both(pays.more,deps.more)}
+   seek={{onQ:q=>{paySeek.onQ(q);depSeek.onQ(q);},q:paySeek.q||depSeek.q,hit:p=>foundKeys.has(keyOf(p)),busy:paySeek.busy||depSeek.busy,failed:!!paySeek.failure||!!depSeek.failure,more:both(paySeek.more,depSeek.more)}} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+receiptNo(p.receiptNumber,p.isDeposit===true)+" "+str(p.externalRef)+" "+nameOf(p)}
    /* Drawn chips end at Maternity. Deposit and Refund approved join them only while the list holds such a receipt, so the cashier still finds it. */
    chips={[...CATS.filter(k=>k!=="Other"),...(rows.some(p=>p.isDeposit===true)?["Deposit"]:[]),...(rows.some(p=>stateOf(p)==="Refund approved")?["Refund approved"]:[]),...(rows.some(p=>stateOf(p)==="Waiting")?["Waiting"]:[])].map(k=>({key:k,label:w(k)}))} chipIcons={{...CAT_ICON,Deposit:<PiggyBank aria-hidden="true"/>,"Refund approved":<Undo2 aria-hidden="true"/>,Waiting:<Clock aria-hidden="true"/>}}
    chipOf={p=>[...(p.isDeposit===true?["Deposit"]:catsOf(p).map(c=>c[0])),...(["Refund approved","Waiting"].includes(stateOf(p))?[stateOf(p)]:[])]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("No receipts")}
-   panel={p=>p.isDeposit===true?<DepositPanel key={str(p.paymentId)} d={p} name={nameOf(p)} refund={openDepositRefund(p,drf)} state={stateOf(p)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>:stateOf(p)==="Waiting"?<WaitingPanel key={"W"+str(p.paymentId)} p={p} name={nameOf(p)} done={m=>{setTick(x=>x+1);toast.show(m);}}/>:<ReceiptPanel key={str(p.paymentId)} p={p} name={nameOf(p)} refund={rf.find(x=>str(x.paymentId)===str(p.paymentId)&&str(x.status)!=="REJECTED")} state={receiptState(p,rf)} open={open} setOpen={setOpen}
+   panel={p=>p.isDeposit===true?<DepositPanel key={str(p.paymentId)} d={p} name={nameOf(p)} refund={openDepositRefund(p,drf)} state={stateOf(p)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>:stateOf(p)==="Waiting"?<WaitingPanel key={"W"+str(p.paymentId)} p={p} name={nameOf(p)} done={m=>{setTick(x=>x+1);toast.show(m);}}/>:<ReceiptPanel key={str(p.paymentId)} p={p} name={nameOf(p)} back={givenBack(p,rf)} printNow={()=>{const now=!printed.current&&str(p.paymentId)===flow.carry.paymentId;if(now)printed.current=true;return now;}} state={receiptState(p,rf)} open={open} setOpen={setOpen}
     done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>
   <CancelledServices tick={tick} done={m=>{setTick(x=>x+1);toast.show(m);}} fail={toast.fail}/>
-  <ReceiptCharts rows={rows.filter(p=>stateOf(p)!=="Waiting")} tick={tick}/>
+  <ReceiptCharts rows={read.filter(p=>stateOf(p)!=="Waiting")} tick={tick}/>
   {toast.node}
  </Page>;
 }
@@ -179,8 +176,9 @@ function WaitingPanel({p,name,done}:{p:R;name:string;done:(m:string)=>void}){
 }
 
 /** One receipt with the bill it paid and its journal entry in the ledger. */
-function ReceiptPanel({p,name,refund,state,open,setOpen,done}:{p:R;name:string;refund?:R;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
+function ReceiptPanel({p,name,back,printNow,state,open,setOpen,done}:{p:R;name:string;/** True once, for the payment just taken at the desk. */printNow:()=>boolean;back:ReturnType<typeof givenBack>;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const tenders=useTenders();
+ const refund=back.open??back.last;
  const rec=useGet<R>("payments/"+str(p.paymentId)+"/receipt");const r=rec.data??{};const dir=useStaffDirectory();
  // The items are those of the bill this receipt paid; the entry is the payment's own journal in the ledger.
  const inv=useGet<R>(p.invoiceId?"invoices/"+str(p.invoiceId):null);const lines=listOf(inv.data?.lines);
@@ -189,10 +187,14 @@ function ReceiptPanel({p,name,refund,state,open,setOpen,done}:{p:R;name:string;r
  const pr=usePrint();const [err,setErr]=useState("");
  const cur=str(p.currency);const dec=decimalsFor(digits,cur);
  const print=async(path:string,title:string)=>{setErr("");const e=await pr.print(path,title);if(e)setErr(refusal(w,e));};
+ // The first print is the original; only the next ones carry DUPLICATE.
+ const copies=useGet<R[]>("print/documents",{sourceId:str(p.paymentId)});const again=listOf(copies.data).some(x=>str(x.docCode)==="P11");
+ const printReceipt=async()=>{await print("payments/"+str(p.paymentId)+"/receipt/print",w("Payment receipt"));copies.reload();};
+ useEffect(()=>{if(printNow())void printReceipt();},[]); // eslint-disable-line react-hooks/exhaustive-deps
  const ask:Act={id:"refund",label:w("Ask for a refund"),icon:<Undo2 aria-hidden="true"/>,disabled:flow.can("m19:refund_request")?undefined:w("Your job does not ask for refunds."),
   form:{title:w("Ask for a refund"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w("For a cancelled service, a wrong amount or a returned medicine, the bill goes down by the same amount when the money is given back."),
    fields:[{k:"amt",label:w("Amount to give back"),type:"money"},{k:"why",label:w("Why"),type:"select",options:["Service cancelled","Charged too much","Medicine returned","Other"].map(x=>({v:x,l:w(x)}))}],
-   run:async v=>{const m=toMinor(v.amt,dec);if(!m.ok||m.minor<=0||m.minor>numv(p.amountMinor))return w("No more than the payment");
+   run:async v=>{const m=toMinor(v.amt,dec);if(!m.ok||m.minor<=0||m.minor>back.left)return w("No more than")+" "+f.money(back.left,cur);
     const res=await call("POST","payments/"+str(p.paymentId)+"/refunds",{body:{amountMinor:m.minor,reason:w(v.why),correctBill:v.why!=="Other"}});if(!res.ok)return refusal(w,res.code);done(w("Saved"));return "";}}};
  const settle:Act={id:"settle",label:w("Pay back"),icon:<Banknote aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not pay money out."),
   form:{title:w("Pay back an approved refund"),ok:w("Record refund paid"),info:w("Give the money, then record how it left the hospital."),
@@ -219,11 +221,12 @@ function ReceiptPanel({p,name,refund,state,open,setOpen,done}:{p:R;name:string;r
    <p className="c"><small>Conservez ce reçu · Keep this receipt. Merci.</small></p>
    {state!=="Paid"&&<div className="stamp">{w(state)}</div>}
   </div>
-  <Actions items={[state==="Paid"&&ask,state==="Refund approved"&&settle,...(state==="Paid"&&p.verified===false&&flow.can("m19:payment_verify")?checkPaymentActs({checkId:p.paymentId,externalRef:p.externalRef},w,true):[])]} open={open} setOpen={setOpen} onDone={done}/>
+  {back.back>0&&<Line a={w("Refunded")} b={f.money(back.back,cur)}/>}
+  <Actions items={[(state==="Paid"||state==="Partly refunded")&&back.left>0&&ask,state==="Refund approved"&&settle,...(state==="Paid"&&p.verified===false&&flow.can("m19:payment_verify")?checkPaymentActs({checkId:p.paymentId,externalRef:p.externalRef},w,true):[])]} open={open} setOpen={setOpen} onDone={done}/>
   <Row>
-   <Btn label={w("Print copy (marked DUPLICATE)")} icon={<Printer aria-hidden="true"/>} onClick={()=>void print("payments/"+str(p.paymentId)+"/receipt/print",w("Payment receipt"))}/>
-   {state==="Refunded"&&refund&&<><Btn label={w("Print credit note")} icon={<FileMinus aria-hidden="true"/>} onClick={()=>void print("print/credit-notes/"+str(refund.refundId),w("Credit note and refund"))}/>
-    <Btn label={w("Print cash pay-out slip")} icon={<FileText aria-hidden="true"/>} onClick={()=>void print("print/cash-authorizations/"+str(refund.refundId),w("Cash payment authorization"))}/></>}
+   <Btn label={again?w("Print copy (marked DUPLICATE)"):w("Print receipt")} icon={<Printer aria-hidden="true"/>} onClick={()=>void printReceipt()}/>
+   {(state==="Refunded"||state==="Partly refunded")&&back.last&&<><Btn label={w("Print credit note")} icon={<FileMinus aria-hidden="true"/>} onClick={()=>void print("print/credit-notes/"+str(back.last?.refundId),w("Credit note and refund"))}/>
+    <Btn label={w("Print cash pay-out slip")} icon={<FileText aria-hidden="true"/>} onClick={()=>void print("print/cash-authorizations/"+str(back.last?.refundId),w("Cash payment authorization"))}/></>}
    {numv(r.balanceAfterMinor)>0&&<Btn label={w("Print part-payment slip")} icon={<FileText aria-hidden="true"/>} onClick={()=>void print("print/advance-acknowledgments/"+str(p.paymentId),w("Advance acknowledgment"))}/>}
    <RecordLink href={recordPath("payment",str(p.paymentId))} label={w("Open record")}/>
   </Row>

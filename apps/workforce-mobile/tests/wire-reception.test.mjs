@@ -1,3 +1,4 @@
+/** The reception, gate and appointment drawn pages with the hospital's services. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, ctx, hospital, KEY } from './bench.mjs';
@@ -318,7 +319,7 @@ test('my leave: the precise reason of the HR service ({error}) is read', async (
   assert.equal(codeOf(new ApiError(409, '', { code: 'not_found' })), 'not_found');
 });
 test('visitor desk: a try whose answer was lost is sent again with the same key and body; a new entry gets its own', async () => {
-  const g7 = await app('src/g7/api.ts'), V = 'hr/hr/visitors', p = { id: 'v1', code: 'ABCD2345', visitorName: 'Test Visitor', phone: null, patientRef: null, wardLabel: null, validUntil: '2099-01-01T00:00:00Z', status: 'ISSUED', checkedInAt: null, checkedOutAt: null };
+  const g7 = await app('src/console/api.ts'), V = 'hr/hr/visitors', p = { id: 'v1', code: 'ABCD2345', visitorName: 'Test Visitor', phone: null, patientRef: null, wardLabel: null, validUntil: '2099-01-01T00:00:00Z', status: 'ISSUED', checkedInAt: null, checkedOutAt: null };
   const pass = { id: 'v1', pass_code: 'ABCD2345' }, block = { id: 'b1', name: 'Test', phone: '1', reason: 'x', status: 'ACTIVE', blockedAt: startsAt };
   for (const [path, answer, go] of [[`${V}/passes`, p, () => g7.issuePass({ visitorName: 'Test Visitor', hours: 4 })], [`${V}/blocked`, block, () => g7.blockVisitor({ phone: '1', reason: 'x' })],
     [`${V}/passes/ABCD2345/check-in`, p, () => g7.checkIn(pass)], [`${V}/passes/ABCD2345/check-out`, p, () => g7.checkOut(pass)], [`${V}/blocked/b1/remove`, block, () => g7.unblockVisitor('b1')]]) {

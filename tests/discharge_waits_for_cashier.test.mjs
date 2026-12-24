@@ -28,7 +28,7 @@ test("going on without the cashier needs a reason",()=>{
 test("the doctor's discharge succeeds while the bed waits, and both desks read the shared answer",()=>{
  assert.match(read("apps/web/components/dashboards/doctor/drawn/ward-handoffs.ts"),/waiting:[^}]*isDischargeWait\(done\.code\)/);
  for(const f of ["billing-and-cashier/cx/CashierDesk.tsx","dashboards/office/OfficeDashboard.tsx"])assert.match(read("apps/web/components/"+f),/dischargeStatus\(/);
- for(const f of ["dashboards/office/OfficeDashboard.tsx","analytics/director/DirectorWorkspace.tsx"])assert.match(read("apps/web/components/"+f),/<DischargesWaiting /);
+ for(const f of ["dashboards/office/OfficeDashboard.tsx","analytics/director/Home.tsx"])assert.match(read("apps/web/components/"+f),/<DischargesWaiting /);
  for(const f of ["beds/AdtPanel.tsx","beds/BedBoard.tsx"]){const s=read("apps/web/components/"+f);assert.match(s,/<PaymentWait /);assert.doesNotMatch(s,/forceEmergencyOverride/);}
 });
 test("a transfer is not a release, and a plain discharge is no urgent transfer",()=>{

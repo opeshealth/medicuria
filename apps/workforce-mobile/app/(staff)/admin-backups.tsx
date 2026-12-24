@@ -7,7 +7,7 @@ import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { AppText } from '../../src/components';
 import { space } from '../../src/theme';
-import { KButton, KField, KMessage, KPanel, KScreen, useKit } from '../../src/g7/kit';
+import { KButton, KField, KMessage, KPanel, KScreen, useKit } from '../../src/console/kit';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { backupCreate, backupList, backupSchedule, codeWord, KEY_REF, oneSend } from '../../src/admin/api';
 import { failText, Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';

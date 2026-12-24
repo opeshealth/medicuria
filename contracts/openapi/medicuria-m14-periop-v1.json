@@ -264,7 +264,7 @@
       "post": {
         "operationId": "recordM14OperativeNotes",
         "summary": "Write the operation record",
-        "description": "Procedure done, findings, blood loss (mL, 0 to 20000), orders after the operation, counted at closing. Once the operation has started. Permission: m14:intraop.",
+        "description": "Procedure done, findings, blood loss (mL, 0 to 20000), orders after the operation, counted at closing. Once the operation has started. Permission: m14:perform or m14:intraop.",
         "security": [
           {
             "staffBearer": []
@@ -554,7 +554,7 @@
       "post": {
         "operationId": "signM14OperativeNote",
         "summary": "Sign record",
-        "description": "The surgeon signs their own operation record, once (m14_sign_own_record_only 422, m14_record_already_signed 409). It locks that note; a correction stays a new row, signed in its turn. No second signature. Permission: m14:intraop. V1077.",
+        "description": "The surgeon signs their own operation record, once (m14_sign_own_record_only 422, m14_record_already_signed 409). It locks that note; a correction stays a new row, signed in its turn. No second signature. Permission: m14:perform or m14:intraop. V1077.",
         "security": [
           {
             "staffBearer": []

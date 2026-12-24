@@ -16,6 +16,7 @@ export function SessionCover() {
   return expired ? <Cover /> : null;
 }
 
+/** Covers the page when the session ended; the page stays as it was under it. */
 function Cover() {
   const { language } = useA11y();
   const fr = language === 'fr';

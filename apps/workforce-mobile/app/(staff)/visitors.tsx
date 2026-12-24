@@ -3,14 +3,14 @@ import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { AppText } from '../../src/components';
 import { radius, space, colors, type as typeScale } from '../../src/theme';
-import { blockVisitor, checkOut, issuePass, listBlocked, onSite, OnSite, unblockVisitor, Visitor } from '../../src/g7/api';
+import { blockVisitor, checkOut, issuePass, listBlocked, onSite, OnSite, unblockVisitor, Visitor } from '../../src/console/api';
 import { passRefusal } from '../../src/drawn/wire/reception/gate';
 import { showDate } from '../../src/drawn/wire/util';
 import { errorWords } from '../../src/drawn/useLoad';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { useAnnounce } from '../../src/g7/ui';
-import { elapsed, KAvatar, KButton, KField, KIcon, KMessage, KPill, KScreen, KTabs, toneColors, useKit , usePoll } from '../../src/g7/kit';
-import { useT } from '../../src/i18n/g7';
+import { useAnnounce } from '../../src/console/ui';
+import { elapsed, KAvatar, KButton, KField, KIcon, KMessage, KPill, KScreen, KTabs, toneColors, useKit , usePoll } from '../../src/console/kit';
+import { useT } from '../../src/i18n/cashier';
 import { P, useCan } from '../../src/medicuria/permissions';
 
 type Tab = 'inside' | 'blocked';
@@ -77,7 +77,7 @@ export default function Visitors() {
     <View style={{ gap: space(2) }}>
       {!canIssue ? null : issuing ? (
         <View style={{ backgroundColor: k.panel, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: k.hc ? 2 : 0, borderColor: colors.ink }}>
-          <AppText weight="semibold" accessibilityRole="header" color={k.text}>{t.issuePass}</AppText>
+          <AppText weight="semibold" accessibilityRole="header" color={k.text}>{t.issuePassTitle}</AppText>
           <AppText variant="caption" weight="regular" color={k.muted}>{t.issuePassHint}</AppText>
           <KField k={k} label={t.visitorName} value={vName} onChangeText={setVName} />
           <KField k={k} label={t.phoneNumber} value={vPhone} onChangeText={setVPhone} keyboardType="phone-pad" />
@@ -142,7 +142,7 @@ export default function Visitors() {
       })}
       {!canBlock ? null : adding ? (
         <View style={{ backgroundColor: k.panel, borderRadius: radius.lg, padding: space(4), gap: space(3), borderWidth: k.hc ? 2 : 0, borderColor: colors.ink }}>
-          <AppText weight="semibold" accessibilityRole="header" color={k.text}>{t.addBlocked}</AppText>
+          <AppText weight="semibold" accessibilityRole="header" color={k.text}>{t.addBlockedTitle}</AppText>
           <KField k={k} label={t.fullName} value={name} onChangeText={setName} />
           <KField k={k} label={t.phoneNumber} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
           <KField k={k} label={t.idNumber} value={idNo} onChangeText={setIdNo} />

@@ -1670,7 +1670,8 @@ paths:
     post:
       operationId: recoveryAbort
       summary: Recovery abort
-      description: Requires `m40:recovery_operate`.
+      description: Requires `m40:recovery_operate`. A holder of `m40:recovery_authorize` may refuse a recovery that is still PLANNED and that
+        somebody else planned, with a reason; it is then ABORTED and the audit names the action REFUSE.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id

@@ -3,6 +3,7 @@ package org.medicuria.hr;
 import static org.medicuria.hr.Db.m;
 
 import java.util.*;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.medicuria.hr.Db.Reply;
 import org.medicuria.hr.domain.Domain.*;
@@ -25,8 +26,8 @@ public class FacilitySettings {
   SettingSpec.text("staff_id_prefix","Hospital letters at the start of a new staff ID when the department has none (2 to 6 capital letters)","Lettres de l’hôpital au début d’un nouvel identifiant quand le service n’en a pas (2 à 6 majuscules)","STF",2,6,"[A-Z]{2,6}"),
   // Pay calendar (drawn payroll settings). Industry defaults for Cameroon: salaries paid at month end (day 28 is safe in every month),
   // changes for the month accepted until the 20th, and no 13th month unless the employer's agreement grants one. Each hospital sets its own.
-  SettingSpec.number("pay_day_of_month","Day of the month salaries are paid","Jour du mois où les salaires sont payés",28,1,31),
-  SettingSpec.number("payroll_cutoff_day","Last day of the month on which changes are taken into that month's pay","Dernier jour du mois où les changements entrent dans la paie du mois",20,1,31),
+  SettingSpec.number("pay_day_of_month","Day of the month salaries are paid (not in use yet)","Jour du mois où les salaires sont payés (pas encore utilisé)",28,1,31),
+  SettingSpec.number("payroll_cutoff_day","Last day of the month on which changes are taken into that month's pay (not in use yet)","Dernier jour du mois où les changements entrent dans la paie du mois (pas encore utilisé)",20,1,31),
   // Look-ahead of the HR home's "expiring soon" card: contracts ending and licences expiring within this many days. 90 days is usual HR notice practice.
   SettingSpec.number("hr_expiry_warning_days","Days ahead the HR home warns of contracts ending and licences expiring","Nombre de jours d’avance pour signaler les contrats et autorisations qui arrivent à échéance",90,1,3650),
   // Drawing 9 Leave settings (Entitlement and notice; Cover on duty). Defaults follow the drawing and Cameroon practice:
@@ -34,7 +35,7 @@ public class FacilitySettings {
   SettingSpec.number("leave_days_earned_per_year","Days earned a year","Jours acquis par an",18,0,60),
   SettingSpec.number("leave_notice_days","Notice before leave (days)","Préavis (jours)",15,0,180),
   SettingSpec.number("leave_min_on_duty_per_shift","Minimum on duty per shift (the roster warns below this)","Effectif minimum par poste (le planning alerte en dessous)",1,0,500),
-  SettingSpec.number("thirteenth_month_enabled","Pay a 13th month (1 = yes, 0 = no)","Verser un 13e mois (1 = oui, 0 = non)",0,0,1),
+  SettingSpec.number("thirteenth_month_enabled","Pay a 13th month (1 = yes, 0 = no) (not in use yet)","Verser un 13e mois (1 = oui, 0 = non) (pas encore utilisé)",0,0,1),
   // Payroll registers (V525-V529): advances and court deductions, part-month pay, final settlement. Cameroon-standard defaults; each hospital sets its own.
   SettingSpec.number("advance_max_months","Longest repayment of an advance or deduction, in months","Durée maximale de remboursement d’une avance ou retenue, en mois",12,1,120),
   SettingSpec.number("advance_max_percent_of_base","Most that may be taken each month, as a percentage of the monthly base salary","Retenue mensuelle maximale, en pourcentage du salaire de base",33,1,100),
@@ -75,7 +76,7 @@ public class FacilitySettings {
   SettingSpec.number("pay_run_approval_steps","Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director)","Étapes d’approbation d’une paie (2 = gestionnaire et directeur, 3 = gestionnaire, comptable et directeur)",3,2,3),
   SettingSpec.number("pay_bank_transfer_enabled","Pay by bank transfer file (1 = yes, 0 = no)","Payer par fichier de virement (1 = oui, 0 = non)",1,0,1),
   SettingSpec.number("pay_mobile_money_enabled","Pay by mobile money file (1 = yes, 0 = no); a file only, no live link","Payer par fichier mobile money (1 = oui, 0 = non) ; fichier seulement",1,0,1),
-  SettingSpec.number("pay_hours_per_month","Hours in a working month","Heures dans un mois de travail",173,1,744),
+  SettingSpec.number("pay_hours_per_month","Hours in a working month (not in use yet)","Heures dans un mois de travail (pas encore utilisé)",173,1,744),
   // V1500 drawing 11 ACT.r_attach: largest file attached to a pay record (registers/facility-settings.d/hr-pay-attachments.json)
   SettingSpec.number("pay_attachment_max_bytes","Largest file attached to a pay record, in bytes","Taille maximale d’un fichier joint à un dossier de paie, en octets",5242880,1024,52428800),
   // The kinds of file a pay record accepts, one code per kind (PayAttachmentService.KINDS); ANY accepts every kind.
@@ -87,7 +88,7 @@ public class FacilitySettings {
   SettingSpec.number("cnps_family_employer_bp","CNPS family allowances, employer, in hundredths of a percent (confirm with your accountant)","Prestations familiales CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",700,0,10000),
   SettingSpec.number("cnps_accident_employer_bp","CNPS work accident risk, employer, in hundredths of a percent (confirm with your accountant)","Risques professionnels CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",175,0,10000),
   SettingSpec.number("cnps_ceiling","Monthly salary ceiling for CNPS pension contributions","Plafond mensuel de salaire pour la pension CNPS",750000,0,100000000),
-  SettingSpec.text("pay_currency","Payroll currency (ISO code)","Devise de la paie (code ISO)","XAF",3,3,"[A-Z]{3}"),
+  SettingSpec.text("pay_currency","Payroll currency (ISO code) (not in use yet)","Devise de la paie (code ISO) (pas encore utilisé)","XAF",3,3,"[A-Z]{3}"),
   SettingSpec.text("payslip_language","Payslip language: EN, FR or BOTH","Langue du bulletin : EN, FR ou BOTH","BOTH",2,4,"EN|FR|BOTH"),
   SettingSpec.text("acct_salaries","Account for gross salaries (SYSCOHADA)","Compte des rémunérations brutes (SYSCOHADA)","661",2,10,"[0-9]{2,10}"),
   SettingSpec.text("acct_employer_charges","Account for employer social charges (SYSCOHADA)","Compte des charges sociales patronales (SYSCOHADA)","664",2,10,"[0-9]{2,10}"),
@@ -95,7 +96,7 @@ public class FacilitySettings {
   SettingSpec.text("acct_social_bodies","Account for CNPS owed (SYSCOHADA)","Compte de la CNPS due (SYSCOHADA)","431",2,10,"[0-9]{2,10}"),
   SettingSpec.text("acct_tax_withheld","Account for taxes withheld on pay (SYSCOHADA)","Compte des impôts retenus sur salaires (SYSCOHADA)","447",2,10,"[0-9]{2,10}"),
   SettingSpec.text("cnps_component_codes","Payslip codes counted on the CNPS return (comma separated)","Codes du bulletin comptés dans la déclaration CNPS (séparés par des virgules)","CNPS,CNPS_PV,CNPS_EMP,CNPS_PF,CNPS_AT",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*"),
-  SettingSpec.text("tax_component_codes","Payslip codes counted on the tax return, DIPE (comma separated)","Codes du bulletin comptés dans la DIPE (séparés par des virgules)","IRPP,CAC,CFC,FNE,RAV,TDL",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*")).stream(),LeavingSettings.SPECS.stream()).toList();
+  SettingSpec.text("tax_component_codes","Payslip codes counted on the tax return, DIPE (comma separated)","Codes du bulletin comptés dans la DIPE (séparés par des virgules)","IRPP,CAC,CFC,FNE,RAV,TDL",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*")).stream(),Stream.concat(LeavingSettings.SPECS.stream(),DecisionRules.SPECS.stream())).toList();
  public record Change(Object value,Long expectedVersion,String reason){}
  public record Decision(UUID proposalId,String decision,String note){}
  private final Db db;

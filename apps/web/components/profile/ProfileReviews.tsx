@@ -17,7 +17,7 @@ import styles from "./profile.module.css";
 
 type Link={id:string;staffNumber:string;requestedAt:string;version:number;givenName:string|null;familyName:string|null;alreadyLinked:boolean|null;own:boolean};
 type Pending=Credential&{staffNumber:string;givenName:string;familyName:string;own:boolean};
-type Queue={links:Link[];credentials:Pending[]};
+type Queue={links:Link[];credentials:Pending[];/** false: this person reads the queue and decides nothing in it (hospital director) */canDecide?:boolean};
 
 const copy={en:{title:"Waiting for a second person",links:"Account link requests",linksNote:"Check in person that the requester holds the request code and is the staff member named.",
   credentials:"Entries to verify",code:"Request code",none:"Nothing is waiting.",unknown:"No staff record has this staff ID",taken:"This record is already linked",
@@ -47,12 +47,12 @@ export function ProfileReviews({lang}:{lang:Lang}){
  const {links,credentials}=state.data;
  return <Panel title={t.title}>
   {links.length===0&&credentials.length===0&&<StateMessage kind="empty" message={t.none}/>}
-  {links.length>0&&<><h3>{t.links}</h3><p>{t.linksNote}</p><ul className={styles.list}>{links.map(l=><Decision key={l.id} lang={lang} path={"account-links/"+l.id+"/decision"} version={l.version} own={l.own}
+  {links.length>0&&<><h3>{t.links}</h3><p>{t.linksNote}</p><ul className={styles.list}>{links.map(l=><Decision key={l.id} lang={lang} path={"account-links/"+l.id+"/decision"} version={l.version} own={l.own} readOnly={state.data.canDecide===false}
     cannotApprove={!l.familyName||l.alreadyLinked===true} onDone={reload}>
     <strong>{l.familyName?l.givenName+" "+l.familyName:t.unknown} ({l.staffNumber})</strong>
     <p>{t.code}: {l.id.slice(0,8).toUpperCase()}{l.alreadyLinked?" · "+t.taken:""}</p>
    </Decision>)}</ul></>}
-  {credentials.length>0&&<><h3>{t.credentials}</h3><ul className={styles.list}>{credentials.map(c=><Decision key={c.id} lang={lang} path={"credentials/"+c.id+"/decision"} version={c.version} own={c.own} onDone={reload}>
+  {credentials.length>0&&<><h3>{t.credentials}</h3><ul className={styles.list}>{credentials.map(c=><Decision key={c.id} lang={lang} path={"credentials/"+c.id+"/decision"} version={c.version} own={c.own} readOnly={state.data.canDecide===false} onDone={reload}>
     <strong>{c.givenName} {c.familyName} ({c.staffNumber}) · {c.title}</strong>
     <Facts rows={[[COPY[lang].kind,KIND_LABEL[c.kind]?.[lang]],[COPY[lang].number,c.number],[COPY[lang].issuer,c.issuer],[COPY[lang].issuedOn,day(c.issuedOn)],[COPY[lang].expiresOn,day(c.expiresOn)],[COPY[lang].documentRef,c.documentRef]]}/>
    </Decision>)}</ul></>}
@@ -60,13 +60,13 @@ export function ProfileReviews({lang}:{lang:Lang}){
 }
 
 /** Approve or refuse one request with a note. A person's own request is shown without the buttons, because nobody decides for themselves. */
-function Decision({lang,path,version,own,cannotApprove,onDone,children}:{lang:Lang;path:string;version:number;own:boolean;cannotApprove?:boolean;onDone:()=>void;children:React.ReactNode}){
+function Decision({lang,path,version,own,readOnly,cannotApprove,onDone,children}:{lang:Lang;path:string;version:number;own:boolean;readOnly?:boolean;cannotApprove?:boolean;onDone:()=>void;children:React.ReactNode}){
  const t=copy[lang];
  const [note,setNote]=useState("");
  const {busy,failure,send}=useSubmit();
  const decide=(approve:boolean)=>void send(path,{expectedVersion:version,approve,note:note.trim()||null},onDone);
  return <li className={styles.item}>{children}
-  {own?<p>{t.own}</p>:<>
+  {readOnly?null:own?<p>{t.own}</p>:<>
    <Field label={t.reason} lang={lang}><input value={note} maxLength={300} onChange={e=>setNote(e.target.value)}/></Field>
    <div className={styles.actions}>
     <button type="button" className={styles.secondary} disabled={busy||cannotApprove} onClick={()=>decide(true)}><Check aria-hidden="true" className="icon-md"/>{t.approve}</button>

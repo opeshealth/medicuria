@@ -5,7 +5,7 @@
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { space } from '../../src/theme';
-import { KScreen, KTabs, useKit } from '../../src/g7/kit';
+import { KScreen, KTabs, useKit } from '../../src/console/kit';
 import { codeWord, privacyCases, privacyKind } from '../../src/admin/api';
 import { Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';
 

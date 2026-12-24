@@ -11,7 +11,7 @@ import type { Ctx, DocWire, FormWire, HomeWire, Option, ScreenMap, Tone, Values,
 import { hospitalToday, join, num, showDate, showTime, stepKey } from '../util';
 import { ANSWER, ANSWER_CODE, HOW, HOW_CODE } from './bench';
 import {
-  NO_PHONE, PRIORITY, REASON_CHECK, WHOLE, YES_NO, digits, home, instant, label, missing, n, notFuture, nowTyped, only, pack, patientNames, goesFirst, priorityTone, rawOf, reasonCode,
+  NO_PROFILE, PRIORITY, REASON_CHECK, WHOLE, YES_NO, digits, home, instant, label, missing, n, notFuture, nowTyped, only, pack, patientNames, goesFirst, priorityTone, rawOf, reasonCode,
   payment, WAITS_PAYMENT, s, say, saying, sent, shortRef, staffNames, staffOptions, stop, tick, unpack, when, whole, words, type R,
 } from './common';
 
@@ -303,6 +303,25 @@ const report: DocWire = { needs: ['imaging:read'],
   },
 };
 
+/** The newest text while no doctor has verified it. */
+const unverified = (r: WireRow) => ['DRAFT', 'RETURNED', 'SUBMITTED'].includes(s(rawOf(r).reportStatus));
+const reportDraft: DocWire = { needs: ['imaging:report', 'imaging:verify'],
+  kind: 'doc',
+  async load(ctx, row) {
+    const x = rawOf(row), d = await requestDetail(s(x.requestId)), v = newest(d.reports), [name, staff] = await Promise.all([patientNames([d.patientId ?? x.patientId], ctx.lang), staffNames()]);
+    const open = v && ['DRAFT', 'RETURNED', 'SUBMITTED'].includes(v.status);
+    return {
+      number: s(d.accessionNumber), head: ['Item|Rubrique', 'Finding|Résultat'],
+      facts: [
+        ['Patient', name(d.patientId ?? x.patientId)], ['Examination|Examen', s(d.procedureDisplay) || examOf(x, ctx)], ['Clinical question|Question clinique', s(d.indication)], ['Examination done|Examen fait', when(d.acquisition?.performedAt, ctx.lang)],
+        ...(open ? [['Written by|Rédigé par', staff(v.authorId)]] as [Bi, string][] : []),
+      ],
+      text: [say(open ? 'DRAFT, NOT VERIFIED. Do not use it to treat the patient.|BROUILLON NON VALIDÉ. Ne l’utilisez pas pour soigner le patient.' : 'No draft is open for this examination. Print the “Ultrasound report” instead.|Aucun brouillon n’est ouvert pour cet examen. Imprimez plutôt le « Compte rendu d’échographie ».', ctx.lang)],
+      lines: open ? [[say('Findings|Constatations', ctx.lang), v.findings ?? ''], ['Conclusion', v.impression ?? '']] : [],
+    };
+  },
+};
+
 // ---------------------------------------------------------------- critical findings
 const criticalList = () => items('critical-alerts?state=open');
 const phone: FormWire = { needs: ['imaging:verify', 'imaging:acquire'],
@@ -357,6 +376,7 @@ const schedule: ScreenMap[string] = {
     },
   },
   rowActions: {
+    ...NO_PROFILE,
     Reschedule: {
       // The time belongs to the calendar of reception: moving or freeing it needs that right as well.
       needs: ['imaging:schedule+m02:book'],
@@ -598,6 +618,9 @@ const studies = (doc: string): ScreenMap[string] => ({
 const scanTags = (x: R) => (missed(x) ? [] : scanned(x) ? ['Scanned'] : x.arrivedAt ? ['Arrived'] : ['Expected']);
 const equipmentCount = async (ctx: Ctx) => (await machineRows(ctx)).filter((m) => s(m.stateCode) === 'OUT_OF_SERVICE').length;
 
+/** Not written as maintenance of the machine: that list holds 200 lines, and a cleaning after each patient would push open faults out of it. */
+const NO_CLEANING = missing('The hospital’s system has no cleaning register yet. Use the paper register.|Le système de l’hôpital n’a pas encore de registre de désinfection. Utilisez le registre papier.');
+
 export const IMAGING: ScreenMap = {
   'w-request-queue-radiology': { needs: ['imaging:read'],
     list: { load: (ctx) => byRequest(ctx, (x) => s(x.lifecycleState) === 'REQUESTED' && s(x.vettingState) !== 'RETURNED', (x) => ({ status: s(x.vettingState) === 'VETTED' && heldForPayment(x) ? WAITS_PAYMENT : s(x.vettingState) === 'VETTED' ? { label: 'Accepted|Acceptée', tone: 'ok' } : s(x.priority) !== 'ROUTINE' ? { label: label(PRIORITY, x.priority), tone: priorityTone(x.priority) } : { label: 'New|Nouvelle', tone: 'info' } })), empty: 'No imaging request waits.|Aucune demande d’imagerie en attente.' },
@@ -605,7 +628,7 @@ export const IMAGING: ScreenMap = {
   },
   'w-reporting-queue': { needs: ['imaging:report'],
     list: { load: (ctx) => byRequest(ctx, toWrite, (x) => ({ status: s(x.reportStatus) === 'RETURNED' ? { label: 'Sent back|Renvoyé', tone: 'bad' } : s(x.reportStatus) === 'DRAFT' ? { label: 'Started|Commencé', tone: 'info' } : stateOf(x) })), empty: 'No report to write.|Aucun compte rendu à rédiger.' },
-    rowActions: { 'Write report': write, 'Imaging report': report, 'Open the examination|Ouvrir l’examen': openRequest },
+    rowActions: { ...NO_PROFILE, 'Write report': write, 'Imaging report': report, 'Open the examination|Ouvrir l’examen': openRequest },
   },
   'w-verification-queue': { needs: ['imaging:verify'],
     list: {
@@ -617,11 +640,11 @@ export const IMAGING: ScreenMap = {
         }));
       }, empty: 'No report waits to be verified.|Aucun compte rendu à vérifier.',
     },
-    rowActions: { 'Verify and release': verify, 'Send back to the author|Renvoyer à l’auteur': sendBack, 'Read the report and images|Lire le compte rendu et les images': openRequest, 'Imaging report': report },
+    rowActions: { ...NO_PROFILE, 'Verify and release': verify, 'Send back to the author|Renvoyer à l’auteur': sendBack, 'Read the report and images|Lire le compte rendu et les images': openRequest, 'Imaging report': report },
   },
   'w-screening-review': { needs: ['imaging:screening-review'],
     list: { load: async (ctx) => rowsOf(await queue(ctx, 'screening'), ctx, (x) => ({ status: { label: x.arrivalScreeningReview === true ? 'Asked on arrival|Posé à l’arrivée' : 'To decide|À décider', tone: 'warn' } })), empty: 'No questionnaire waits for a decision.|Aucun questionnaire en attente.' },
-    rowActions: { Decide: decide, 'Read the answers|Lire les réponses': openRequest },
+    rowActions: { ...NO_PROFILE, Decide: decide, 'Read the answers|Lire les réponses': openRequest },
   },
   'w-critical-findings': { needs: ['imaging:verify', 'imaging:acquire'],
     list: {
@@ -639,7 +662,7 @@ export const IMAGING: ScreenMap = {
   'w-radiation-dose-log': { needs: ['imaging:read'],
     list: { load: doseRows, empty: 'No dose is recorded.|Aucune dose enregistrée.' },
     rowActions: {
-      'Add a dose': missing('The dose is written with the examination and then never changed. Record it in “Arrivals and scanning”.|La dose est notée avec l’examen et ne change plus. Notez-la dans « Arrivées et examens ».'),
+      ...NO_PROFILE, 'Add a dose': missing('The dose is written with the examination and then never changed. Record it in “Arrivals and scanning”.|La dose est notée avec l’examen et ne change plus. Notez-la dans « Arrivées et examens ».'),
       'Print dose log': table(['Date', 'Patient', 'Examination|Examen', 'Dose', 'Machine|Appareil'], doseRows, (r, ctx) => { const x = rawOf(r); return [when(x.performedAt, ctx.lang), r.title, examOf(x, ctx), doseText(x, ctx), s(x.machineName)]; }),
     },
   },
@@ -647,8 +670,8 @@ export const IMAGING: ScreenMap = {
   'w-scanning': { needs: ['imaging:read'],
     list: { load: (ctx) => byRequest(ctx, (x) => expected(x) || scannable(x) || missed(x) || s(x.lifecycleState) === 'ACQUIRED', (x) => ({ tags: scanTags(x), ...(held(x) ? { status: HELD } : {}) }), withArrival), empty: 'No patient is expected.|Aucun patient attendu.' },
     actions: {
-      'Check in': checkIn(), 'Safety screening': ARRIVAL_ANSWERS_KEPT ? screening : NO_PHONE, 'Record the scan': recordScan(), 'Patient did not come': noShow, 'Vet and set protocol': vetPage,
-      'Attach images': missing('Images come from the machine by themselves. They cannot be attached from a phone yet.|Les images viennent de l’appareil. Elles ne peuvent pas encore être jointes depuis un téléphone.'),
+      'Check in': checkIn(), 'Safety screening': ARRIVAL_ANSWERS_KEPT ? screening : missing('The hospital’s system cannot keep these answers yet. Use the paper questionnaire and tell the radiologist.|Le système de l’hôpital ne peut pas encore garder ces réponses. Utilisez le questionnaire papier et prévenez le radiologue.'), 'Record the scan': recordScan(), 'Patient did not come': noShow, 'Vet and set protocol': vetPage,
+      'Attach images': missing('Images come from the machine by themselves. Add any other picture on the hospital computer.|Les images viennent de l’appareil. Ajoutez toute autre image sur l’ordinateur de l’hôpital.'),
       'Register an order': missing('The doctor asks for the examination in the patient’s visit, and it arrives here.|Le médecin demande l’examen dans la visite du patient, et la demande arrive ici.'),
     },
     rowActions: {
@@ -658,7 +681,13 @@ export const IMAGING: ScreenMap = {
   },
   'w-results-release': { needs: ['imaging:read'],
     list: { load: (ctx) => byRequest(ctx, (x) => s(x.lifecycleState) === 'VERIFIED', (x) => ({ status: x.releasedAt ? { label: 'Released|Remis', tone: 'ok' } : { label: 'To hand over|À remettre', tone: 'warn' } })), empty: 'No verified result to hand over.|Aucun résultat vérifié à remettre.' },
-    actions: { 'Send to cashier': NO_PHONE, 'Change a verified report': amend(), 'Ask for a price change': NO_PHONE },
+    actions: {
+      // Billing takes every requested examination by itself (ChargeCaptureWorker, IMAGING).
+      'Send to cashier': missing('The examination goes on the patient’s bill by itself. Send the patient to the cashier.|L’examen s’ajoute tout seul à la facture du patient. Envoyez le patient à la caisse.'),
+      'Change a verified report': amend(),
+      'Ask for a price change': missing('This desk cannot see the prices yet. Ask the finance office directly.|Ce poste ne voit pas encore les tarifs. Adressez-vous directement au service financier.'),
+      'Print tariff list': missing('This desk cannot see the prices yet. Ask the cashier for the price list.|Ce poste ne voit pas encore les tarifs. Demandez la liste des tarifs à la caisse.'),
+    },
     rowActions: { 'Hand over the result|Remettre le résultat': { ...release, title: 'Hand over the result|Remettre le résultat', submitLabel: 'Save|Enregistrer', when: releasable }, 'Change this report|Modifier ce compte rendu': { ...amend('Change a verified report|Modifier un compte rendu validé'), when: (r) => s(rawOf(r).reportStatus) === 'VERIFIED' }, 'Imaging report|Compte rendu d’imagerie': report },
   },
   'w-machines': { needs: ['imaging:read'],
@@ -676,7 +705,7 @@ export const IMAGING: ScreenMap = {
   'w-arrival-queue': { needs: ['imaging:read'],
     list: { load: (ctx) => byRequest(ctx, (x) => waiting(x) && (expected(x) || !!x.arrivedAt), (x) => (held(x) ? { status: HELD } : {}), withArrival), empty: 'No patient is expected.|Aucun patient attendu.' },
     actions: { 'Preparation and identity check': checkIn() },
-    rowActions: { 'Record arrival': { ...arrival, when: (r) => expected(rawOf(r)) }, 'Safety questions|Questions de sécurité': { ...screening, title: 'Safety questions|Questions de sécurité', when: (r) => ARRIVAL_ANSWERS_KEPT && mayAsk(rawOf(r)) } },
+    rowActions: { ...NO_PROFILE, 'Record arrival': { ...arrival, when: (r) => expected(rawOf(r)) }, 'Safety questions|Questions de sécurité': { ...screening, title: 'Safety questions|Questions de sécurité', when: (r) => ARRIVAL_ANSWERS_KEPT && mayAsk(rawOf(r)) } },
   },
   'w-scanning-queue': { needs: ['imaging:read'],
     list: {
@@ -688,8 +717,8 @@ export const IMAGING: ScreenMap = {
         }));
       }, empty: 'No examination waits.|Aucun examen en attente.',
     },
-    actions: { 'Record probe cleaning': NO_PHONE },
-    rowActions: { 'Record exam': { ...recordScan(), when: (r) => scannable(rawOf(r)) && rawOf(r).readyToScan !== false }, 'Repeat or reject an image': { ...repeat, when: (r) => scanned(rawOf(r)) }, 'Ultrasound report': report },
+    actions: { 'Record probe cleaning': NO_CLEANING, 'Print cleaning log': NO_CLEANING },
+    rowActions: { ...NO_PROFILE, 'Record exam': { ...recordScan(), when: (r) => scannable(rawOf(r)) && rawOf(r).readyToScan !== false }, 'Repeat or reject an image': { ...repeat, when: (r) => scanned(rawOf(r)) }, 'Ultrasound report': report },
   },
   'w-rooms-and-machines': { needs: ['imaging:read'], list: { load: machines, empty: 'No machine is registered.|Aucun appareil enregistré.' }, rowActions: { 'Report a fault': rowFault } },
   'w-maintenance-and-qc': { needs: ['imaging:read'],
@@ -709,8 +738,11 @@ export const IMAGING: ScreenMap = {
   'w-staff-dose-badges': { needs: ['imaging:read'], list: { load: badges, empty: 'No dose reading is recorded.|Aucune lecture enregistrée.' }, rowActions: { 'Record reading': badgeForm(true) } },
   'w-so-report': { needs: ['imaging:read'],
     list: { load: (ctx) => byRequest(ctx, scanned, (x) => ({ tags: [toWrite(x) ? 'To write' : s(x.lifecycleState) === 'REPORTED' ? 'To verify' : 'Released'] })), empty: 'No scan report yet.|Aucun compte rendu pour l’instant.' },
-    actions: { 'Obstetric scan report': obstetric, 'General scan report': general, 'Urgent finding': urgent },
-    rowActions: { 'Write this report|Rédiger ce compte rendu': { ...write, title: 'Write this report|Rédiger ce compte rendu', submitLabel: 'Send|Envoyer', when: canWrite }, 'Ultrasound report|Compte rendu d’échographie': report },
+    actions: {
+      'Obstetric scan report': obstetric, 'General scan report': general, 'Urgent finding': urgent,
+      'Print report draft': missing('Open the examination in the list below, then choose “Report draft”.|Ouvrez l’examen dans la liste ci-dessous, puis choisissez « Brouillon du compte rendu ».'),
+    },
+    rowActions: { 'Write this report|Rédiger ce compte rendu': { ...write, title: 'Write this report|Rédiger ce compte rendu', submitLabel: 'Send|Envoyer', when: canWrite }, 'Ultrasound report|Compte rendu d’échographie': report, 'Report draft|Brouillon du compte rendu': { ...reportDraft, when: unverified } },
   },
 };
 

@@ -1,3 +1,8 @@
+/**
+ * Nurse ward list: each occupied bed with the doses due/overdue from the M09 worklist; tap to open the ward patient screen.
+ * The bed rows carry ids only; the names come from the service's own read of names (usePatientLines). No per-row early-warning score: the server
+ * computes none and reading every patient's observations here would cost seven calls per bed (shown on the patient screen instead).
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -9,11 +14,6 @@ import { useWardT, wardError } from '../../src/ward/i18n';
 import { usePatientLines } from '../../src/ward/names';
 import { showDateTime } from '../../src/drawn/wire/util';
 
-/**
- * Nurse ward list: each occupied bed with the doses due/overdue from the M09 worklist; tap to open the ward patient screen.
- * The bed rows carry ids only; the names come from the service's own read of names (usePatientLines). No per-row early-warning score: the server
- * computes none and reading every patient's observations here would cost seven calls per bed (shown on the patient screen instead).
- */
 export default function WardPatients() {
   const t = useWardT();
   const router = useRouter();

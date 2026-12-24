@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rememberPatientNumbers} from "../apps/web/lib/registry/patient-number.mjs";
-import {holdForName,patientNameOf,patientTitle} from "../apps/web/lib/pharmacy/patient-name.mjs";
+import {holdForName,patientNameOf,patientTitle,rowName,withCopy} from "../apps/web/lib/pharmacy/patient-name.mjs";
 const web="../apps/web/components/",read=p=>readFileSync(new URL(web+p,import.meta.url),"utf8");
 const ID="aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
@@ -34,4 +34,27 @@ test("the queue pills of the pharmacy home use the shared 14px type below the dr
  const css=read("dashboards/diagnostics/pharmacy-home.module.css"),small=css.slice(css.indexOf("@media(max-width:1199px)"));
  // Four classes: globals.css sets the drawn .pill with three classes and one element, and that rule won over a lighter one on 23 December.
  for(const pill of ["pillP","pillS","pillA"])assert.match(small,new RegExp("\\.phHome (?:\\."+pill+"){3,}[,{][^}]*font-size:var\\(--type-helper\\)"),pill);
+});
+test("the patient record's present name comes first; the prescription's copy is used only without it, and says so",()=>{
+ globalThis.window??={};rememberPatientNumbers({patientId:ID,patientNumber:"SPH-0000123"});delete globalThis.window;
+ const row={patientRef:ID,patientLabel:"Old Name"};
+ assert.equal(rowName(row,()=>"New Name · SPH-0000123","en"),"New Name · SPH-0000123");
+ for(const unread of ["SPH-0000123","—"]){
+  assert.equal(rowName(row,()=>unread,"en"),"Old Name (from the prescription, not confirmed)");
+  assert.equal(rowName(row,()=>unread,"fr"),"Old Name (selon l’ordonnance, non confirmé)");
+  assert.equal(rowName({...row,patientLabel:ID},()=>unread,"en"),unread,"a reference is not a name");
+ }
+});
+test("a copied name keeps the drawer usable when the record cannot be read, never while it is being read",()=>{
+ assert.equal(holdForName("copied","en"),"");
+ assert.deepEqual(withCopy({state:"failed",name:""},"Old Name"),{state:"copied",name:"Old Name"});
+ assert.deepEqual(withCopy({state:"refused",name:""},"Old Name"),{state:"copied",name:"Old Name"});
+ assert.deepEqual(withCopy({state:"reading",name:""},"Old Name"),{state:"reading",name:""});
+ assert.deepEqual(withCopy({state:"known",name:"New Name"},"Old Name"),{state:"known",name:"New Name"});
+ assert.deepEqual(withCopy({state:"failed",name:""},""),{state:"failed",name:""});
+ assert.match(patientTitle({state:"copied",name:"Old Name"},ID,"en"),/^Old Name \(from the prescription, not confirmed\) · /);
+});
+test("no pharmacy page puts the copied name before the patient record",()=>{
+ for(const f of ["drawn/data.ts","drawn/prints-data.ts","drawn/NotReceived.tsx","PharmacyDetailPages.tsx","PharmacyStockPages.tsx","PharmacyWorkbench.tsx"]){
+  const src=read("pharmacy/"+f);assert.doesNotMatch(src,/&&![^\n;]{0,60}\.test\((?:l|label|s\(r\.patientLabel\))\)\?(?:l|label|s\(r\.patientLabel\)):/,f);assert.match(src,/rowName\(|nameOf[(;]/,f);}
 });

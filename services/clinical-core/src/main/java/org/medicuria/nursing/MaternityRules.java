@@ -91,6 +91,13 @@ public final class MaternityRules {
   if(given.isAfter(now))throw new Refused(code);
   return given.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
  }
+ /** True when a page still shows the birth as first written although it was corrected since: confirming that would undo the correction. */
+ static boolean staleNewborn(java.time.Instant bornAt,String sex,long weight,java.time.Instant firstBornAt,String firstSex,long firstWeight,java.time.Instant correctedBornAt,String correctedSex,Long correctedWeight){
+  if(correctedBornAt==null)return false;
+  boolean asFirst=bornAt.equals(firstBornAt)&&sex.equals(firstSex)&&weight==firstWeight;
+  boolean asCorrected=bornAt.equals(correctedBornAt)&&sex.equals(correctedSex)&&weight==correctedWeight;
+  return asFirst&&!asCorrected;
+ }
  /** Second person (drawn flag "2"): the clerk who confirms is not the one who checked the tag, unless the hospital allows one person. */
  public static boolean secondPersonOk(java.util.UUID actor,java.util.UUID tagCheckedBy,boolean singlePersonAllowed){
   return singlePersonAllowed||!actor.equals(tagCheckedBy);

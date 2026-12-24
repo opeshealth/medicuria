@@ -7,6 +7,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ArrowLeft,BookOpen,Landmark,Printer,RefreshCw,Save} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {facilityToday,showDate,showTime} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {uuidV4} from "../../lib/uuid";
@@ -35,6 +36,10 @@ export function DeathRegister({lang,open,onClose}:{lang:Lang;open:boolean;onClos
  useEffect(()=>{if(!open)return;let live=true;setData(null);
   void bff<Answer>("beds","GET","death-confirmations/"+year).then(r=>{if(live)setData(r.ok&&Array.isArray(r.data?.items)?r.data:!r.ok&&r.status===403?"refused":"failed");});
   return()=>{live=false;};},[open,year,tick]);
+ // Other people sign deaths while the register is open. The timed read never blanks it, and waits while one death is being written down.
+ const shown=useRef("");shown.current=open?year+"."+tick:"";
+ useAutoRefresh(async()=>{const asked=shown.current,r=await bff<Answer>("beds","GET","death-confirmations/"+year);
+  if(asked===shown.current&&r.ok&&Array.isArray(r.data?.items))setData(r.data);},open&&chosen===null&&!preview&&data!==null&&data!=="refused");
  const ready=data&&typeof data==="object"?data:null;
  const who=usePatientIdentities((ready?.items??[]).map(d=>d.patientId)),staff=useStaffDirectory();
  const name=useCallback((id:string)=>patientLabel(who[id],lang),[who,lang]);

@@ -17,6 +17,8 @@ public final class TransportRegisterApi {
 
  @GetMapping("/{screen}")
  public List<Map<String,Object>> list(@PathVariable String screen,@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){return service.list(actor(jwt),screen,limit);}
+ @GetMapping("/cases/{id}")
+ public Map<String,Object> get(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return service.get(actor(jwt),id);}
  @GetMapping("/cases/{id}/steps")
  public List<Map<String,Object>> steps(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return service.steps(actor(jwt),id);}
  @PostMapping("/cases") @ResponseStatus(HttpStatus.CREATED)

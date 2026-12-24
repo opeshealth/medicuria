@@ -11,12 +11,12 @@ import { Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { useT, type G8Strings } from '../../src/i18n/g8';
-import { ICON, Icon, T, useConsole } from '../../src/g8/console';
+import { useT, type DoctorStrings } from '../../src/i18n/doctor';
+import { ICON, Icon, T, useConsole } from '../../src/doctor/console';
 import { getWardBoard, type BoardWard as Ward } from '../../src/ward/board';
 import { usePatientLines } from '../../src/ward/names';
 import { P, useCan } from '../../src/medicuria/permissions';
-import { addBed, createWard, deleteBed, setBedStatus } from '../../src/g8/adminApi';
+import { addBed, createWard, deleteBed, setBedStatus } from '../../src/doctor/adminApi';
 import { errorText } from '../../src/consult/text';
 import { confirmBox } from '../../src/bloodBank/ui';
 import { useBbT } from '../../src/bloodBank/i18n';
@@ -25,7 +25,7 @@ import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 const STATES = ['occupied', 'free', 'cleaning', 'out_of_service'] as const;
 type BedState = (typeof STATES)[number];
 
-function stateWord(s: string, t: G8Strings) {
+function stateWord(s: string, t: DoctorStrings) {
   const m: Record<BedState, string> = { occupied: t.dr.bedOccupied, free: t.dr.bedFree, cleaning: t.dr.bedCleaning, out_of_service: t.dr.bedOut };
   return m[s as BedState] ?? s.replace(/_/g, ' ');
 }

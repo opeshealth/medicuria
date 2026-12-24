@@ -17,7 +17,7 @@ import { SPEC, deskFor, screenOf, sid, tr } from './spec';
 import { useOpenDrawn } from './useOpenDrawn';
 import { menuLabel } from './words';
 
-const HIDDEN = new Set(['/desk/form', '/desk/doc', '/desk/workspace']);
+const HIDDEN = new Set(['/desk/form', '/desk/doc', '/desk/workspace', '/desk/switch-role']);
 const pathOf = (route: string) => route.replace('/(staff)', '').split('?')[0];
 
 export function DeskNav() {

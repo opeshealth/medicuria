@@ -77,6 +77,7 @@ export const payWaiting = (ctx: Ctx): Promise<WireRow[]>[] => (['runs', 'adjustm
 export const isDecision = (r: WireRow) => !!raw(r).what && !isWaiting('declaration')(r);
 export const recordFiling: FormWire = {
   title: 'Record the filing|Enregistrer le dépôt', submitLabel: 'Save|Enregistrer', fields: [field('Receipt number|Numéro du récépissé', 'text'), maybe('Note|Note', 'textarea')],
+  check: (v) => [...(v[0].trim().length < 2 ? ['Write the whole receipt number.|Indiquez le numéro complet du récépissé.' as Bi] : []), ...short(v[0], 120), ...short(v[1])],
   async submit({ values: v, row: r, key, ctx }) { await post(ctx, 'hr', path('hr/declarations', raw(r).id, 'filing'), { expectedVersion: raw(r).version, filed: true, receiptRef: v[0], ...(opt(v[1]) ? { note: v[1] } : {}) }, key); return sent(); },
 };
 /** Publishes a roster or sends it back. The hospital chooses who may: a refusal of the rights is explained, not only stated. */
@@ -99,8 +100,8 @@ export const checkRun: FormWire = {
 };
 export const isWaiting = (...what: What[]) => (r: WireRow) => what.includes(raw(r).what as What);
 /** Sends one decision to the register that holds it. */
-export async function decide(ctx: Ctx, what: What, r: Rec, approve: boolean, note: string | undefined, key: string): Promise<void> {
-  const body = { expectedVersion: r.version, approve, ...(note ? { note } : {}) };
+export async function decide(ctx: Ctx, what: What, r: Rec, approve: boolean, note: string | undefined, key: string, notPaidHere = false): Promise<void> {
+  const body = { expectedVersion: r.version, approve, ...(note ? { note } : {}), ...(notPaidHere ? { notPaidHere } : {}) };
   const send = (p: string) => post(ctx, 'hr', p, body, key);
   if (what === 'leaving') await post(ctx, 'hr', path('hr/leavings', r.id, 'decision'), { approve, note: note ?? null }, key);
   else if (what === 'roster') await reviewRoster(ctx, r, approve, note, key);
@@ -114,16 +115,25 @@ export async function decide(ctx: Ctx, what: What, r: Rec, approve: boolean, not
 
 const DECISION = field('Decision|Décision', 'select', { o: ['Approve|Approuver', 'Refuse|Refuser'] });
 const REASON = maybe('Reason|Motif', 'textarea', { hint: 'Needed for a refusal|Obligatoire pour un refus' });
+const OWN_PAY = field('Is your own pay in this run?|Votre propre salaire est-il dans cette paie ?', 'select', { o: ['No|Non', 'Yes|Oui'], when: (v) => v[3] === 'ask' && v[0] === 'Approve', hint: 'Your sign-in is not linked to a staff record. Your answer is kept with the approval.|Votre compte n’est pas relié à un dossier du personnel. Votre réponse est gardée avec l’approbation.' });
+/** Never shown: `initial` marks here that the question above must be asked. */
+const ASK_OWN_PAY = maybe('Own pay|Propre salaire', 'text', { when: () => false });
 const needsReason = (approve: boolean, reason: string): Bi[] => (approve || reason.trim().length >= 5 ? short(reason) : ['Write why it is refused (at least five letters).|Indiquez le motif du refus (cinq lettres au moins).']);
 const done = (approve: boolean) => sent(approve ? 'Approved and recorded.|Approuvé et enregistré.' : 'Refused and recorded.|Refusé et enregistré.');
 
 /** Decide the opened record. `what` is fixed for pages that hold one kind only. */
 export const decideRow = (what?: What): FormWire => ({
-  title: 'Approve or refuse|Approuver ou refuser', submitLabel: 'Save|Enregistrer', fields: [DECISION, REASON],
-  check: (v) => needsReason(v[0] === 'Approve', v[1] ?? ''),
+  title: 'Approve or refuse|Approuver ou refuser', submitLabel: 'Save|Enregistrer', fields: [DECISION, REASON, OWN_PAY, ASK_OWN_PAY],
+  // Only for a pay run, and only when the service cannot tell by itself whether it pays the person who approves.
+  async initial(_ctx, r) {
+    const rec = (r?.raw ?? {}) as Waiting;
+    if ((what ?? rec.what) !== 'run') return {};
+    return (await mx.get<Rec>('hr', path('hr/runs', rec.id))).ownPayUnknown === true ? { 3: 'ask' } : {};
+  },
+  check: (v) => (v[3] === 'ask' && v[0] === 'Approve' && v[2] === 'Yes' ? ['Nobody approves their own pay. Another authorised person must approve this pay run.|Personne n’approuve sa propre paie. Une autre personne autorisée doit approuver cette paie.'] : needsReason(v[0] === 'Approve', v[1] ?? '')),
   async submit({ values, row: r, key, ctx }) {
     const rec = (r?.raw ?? {}) as Waiting, approve = values[0] === 'Approve';
-    await decide(ctx, what ?? rec.what, rec, approve, opt(values[1]), key);
+    await decide(ctx, what ?? rec.what, rec, approve, opt(values[1]), key, approve && values[2] === 'No');
     return done(approve);
   },
 });

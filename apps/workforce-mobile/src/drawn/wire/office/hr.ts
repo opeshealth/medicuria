@@ -118,7 +118,7 @@ const renewCertificate: FormWire = {
     field('Name|Nom', 'select', { options: async (ctx, row): Promise<Option[]> => (await items('hr', 'hr/credentials', { staffId: raw(row).id, status: 'VERIFIED', size: 100 })).map((c) => ({ value: c.id, label: join(t(c.title), day(c.expiresOn, ctx.lang)) })) }),
     field('Number on the certificate|Numéro du certificat', 'text'), field('Issued on|Délivré le', 'date'), field('Expiry date|Date d’expiration', 'date'),
   ],
-  check: (v) => ((iso(v[3]) ?? '') > (iso(v[2]) ?? '') ? [] : ['The expiry date must be after the issue date.|La date d’expiration doit suivre la date de délivrance.']),
+  check: (v) => ((iso(v[3]) ?? '') > (iso(v[2]) ?? '') ? short(v[1], 80) : ['The expiry date must be after the issue date.|La date d’expiration doit suivre la date de délivrance.']),
   async submit({ values: v, key, ctx }) {
     await post(ctx, 'hr', path('hr/credentials', v[0], 'renew'), { number: v[1], issuedOn: iso(v[2]), expiresOn: iso(v[3]) }, key);
     return sent('Recorded. Another person checks it before it counts.|Enregistré. Une autre personne le vérifie avant qu’il compte.');

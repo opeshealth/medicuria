@@ -9,9 +9,10 @@ import { freeBed, moveToBed, beds as bedsOfWard, wards as allWards, type Bed } f
 import type { Bi } from '../../spec';
 import { recordNo } from '../shared/common';
 import { doc, freeBeds, missing, onVisit, opens, people, profile, rawOf, rows, say, sent, str, visitOptions, wardOptions, words, type Raw } from '../doctor/common';
+import { giveBed as reserveAndGive } from '../doctor/ward';
 import type { Ctx, FormWire, HomeWire, Option, ScreenMap, ScreenWire, Tone, Values, WireField, WireRow } from '../types';
 import { hospitalToday, join, showDateTime, showTime, stepKey } from '../util';
-import { VITAL_LIMITS as LIMIT } from '../../../g5/vitalLimits';
+import { VITAL_LIMITS as LIMIT } from '../../../triage/vitalLimits';
 import { asked, bedName, bedside, inpatientOptions, inpatients, orNone, pair, post, pressure, pressureProblem, ranges, readings, tellDoctor, todayAt, wardReadings, YES_NO } from './common';
 import { unreadOf } from '../unread';
 
@@ -164,6 +165,7 @@ export const MEDICINES: ScreenWire = {
   actions: {
     'Tell the doctor': tellWard,
     'Ask pharmacy': missing('The hospital’s system has no message to the pharmacy yet. Call them.|Le système de l’hôpital n’a pas encore de message vers la pharmacie. Appelez-la.'),
+    'Print controlled drug register': missing('The hospital’s system does not list the controlled doses already given for a phone yet. Print the register on the hospital computer.|Le système de l’hôpital ne donne pas encore au téléphone la liste des stupéfiants administrés. Imprimez le registre sur l’ordinateur de l’hôpital.'),
   },
   // One of the two, as the service says for this dose; both when it does not say. The bedside check asks for the witness in every case.
   rowActions: { 'Give dose': { ...give, when: (r) => rawOf(r).witnessRequired !== true }, 'Give with witness': { ...give, when: (r) => rawOf(r).witnessRequired !== false }, 'Not given': give },
@@ -171,6 +173,7 @@ export const MEDICINES: ScreenWire = {
 
 type OrderRaw = Raw & { task?: NursingTask & { acceptedAt?: string | null; assignedBy?: string | null } };
 const taskOf = (row: WireRow | null) => (rawOf(row) as OrderRaw).task!;
+/** Nursing tasks and running prescriptions of the ward's patients. */
 async function orders(ctx: Ctx): Promise<WireRow[]> {
   const [tasks, meds, beds] = await Promise.all([getMyTasks(), orNone(mx.get<Raw>('clinical', 'medication/worklists/orders').then((r) => rows(r.items)), []), orNone(getWardPatients(), [])]);
   const at = new Map(beds.map((b) => [b.patientId, b])), live = meds.filter((m) => str(m.status) === 'AUTHORIZED' && at.has(str(m.patientId).toLowerCase()));
@@ -312,17 +315,38 @@ const waiting = async (ctx: Ctx): Promise<Option[]> => {
   const list = rows((await mx.get<Raw>('clinical', 'clinical/adt/admission-requests')).items).filter((x) => ['WAITING_FOR_BED', 'AWAITING_APPROVAL'].includes(str(x.state))), who = await people(list.map((x) => x.patientId), ctx);
   return list.map((x) => ({ value: `${str(x.patientId)}~${str(x.encounterId)}${str(x.state) === 'AWAITING_APPROVAL' ? '~approve' : ''}`, label: join(who(x.patientId).name, str(x.state) === 'AWAITING_APPROVAL' ? say('admission not approved yet|hospitalisation pas encore approuvée', ctx) : '', str(x.wardAsked), str(x.reason)) }));
 };
+/** Gives a bed to a patient of the list above; an admission still to be approved is approved with the bed by someone who may (as on the web). */
+async function giveBed(ctx: Ctx, picked: string, bedId: string, key: string): Promise<ReturnType<typeof sent>> {
+  const [patientId, encounterId, state] = picked.split('~');
+  if (state === 'approve') try {
+    await onVisit(ctx, patientId, encounterId, (visit) => (visit.admissionRequested === true && visit.admissionApproved === false ? [['encounter.approve_admission', {}]] : []), stepKey(key, 30));
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 403) throw e;
+    throw new Error(say('The doctor must approve this admission first.|Le médecin doit d’abord approuver cette hospitalisation.', ctx));
+  }
+  // The service gives only the bed reserved for this visit, so the bed is reserved in the same press.
+  await asked(ctx, () => reserveAndGive(ctx, `${patientId}~${encounterId}`, bedId, key));
+  return sent('The patient has this bed.|Le patient a ce lit.');
+}
+/** Whom one may admit: one's own open visits, and the patients who already wait for a bed (all a ward manager has). The second kind carries a third part. */
+const toAdmit = async (ctx: Ctx): Promise<Option[]> => {
+  const [mine, wait] = await Promise.all([visitOptions(ctx), waiting(ctx).catch((e: unknown) => { if (e instanceof ApiError && e.status === 403) return []; throw e; })]);
+  const asked = wait.map((o) => ({ value: o.value.split('~').length > 2 ? o.value : `${o.value}~bed`, label: join(o.label, say('waits for a bed|attend un lit', ctx)) })), visit = (o: Option) => o.value.split('~')[1].toLowerCase();
+  return [...asked, ...mine.filter((m) => !asked.some((a) => visit(a) === visit(m)))];
+};
 const isMove = (v: Values) => v[0] === 'Transfer', isAdmit = (v: Values) => v[0] === 'Admit';
+const waits = (v: Values) => isAdmit(v) && (v[1] ?? '').split('~').length > 2, asks = (v: Values) => isAdmit(v) && !waits(v);
 const admitOrMove: FormWire = {
   fields: [
     { l: 'Action', ty: 'select', req: true, o: ['Admit|Hospitaliser', 'Transfer|Transférer'] },
-    { l: 'Patient', ty: 'select', req: true, options: visitOptions, when: isAdmit, hint: 'Your patients with an open visit.|Vos patients dont la visite est ouverte.' },
+    { l: 'Patient', ty: 'select', req: true, options: toAdmit, when: isAdmit, hint: 'Patients waiting for a bed, and your patients with an open visit.|Patients qui attendent un lit, et vos patients dont la visite est ouverte.' },
     { l: 'Patient on a ward|Patient hospitalisé', ty: 'select', req: true, options: inpatientOptions, when: isMove },
-    { l: 'Ward (free beds)|Service (lits libres)', ty: 'select', options: () => wardOptions(), when: isAdmit }, { l: 'New bed|Nouveau lit', ty: 'select', req: true, options: () => freeBeds(), when: isMove },
-    { l: 'Reason|Motif', ty: 'textarea', req: true, when: isAdmit }, { l: 'Why|Motif', ty: 'select', req: true, o: ['Change of bed|Changement de lit', 'Moved to another ward|Transfert dans un autre service'], when: isMove },
+    { l: 'Ward (free beds)|Service (lits libres)', ty: 'select', options: () => wardOptions(), when: asks }, { l: 'New bed|Nouveau lit', ty: 'select', req: true, options: () => freeBeds(), when: (v) => isMove(v) || waits(v) },
+    { l: 'Reason|Motif', ty: 'textarea', req: true, when: asks }, { l: 'Why|Motif', ty: 'select', req: true, o: ['Change of bed|Changement de lit', 'Moved to another ward|Transfert dans un autre service'], when: isMove },
   ],
   submit: async ({ values: v, key, ctx }) => {
     if (isMove(v)) { await asked(ctx, () => moveToBed(pair(v[2])[1], v[4], v[6] === 'Change of bed' ? 'BED_CHANGE' : 'TRANSFERRED', key)); return sent('The patient is moved.|Le patient est déplacé.'); }
+    if (waits(v)) return giveBed(ctx, v[1], v[4], key);
     const [patientId, encounterId] = pair(v[1]), reason = v[5].slice(0, 500), id = stepKey(key, 10);
     // The visit itself asks for the admission; the ward and the reason are kept beside that request.
     await asked(ctx, () => onVisit(ctx, patientId, encounterId, (visit) => (visit.admissionRequested === true ? [] : [['encounter.request_admission', { reason }]]), key));
@@ -333,18 +357,7 @@ const admitOrMove: FormWire = {
 const admitHere: FormWire = {
   note: 'Patients whose admission was asked for and who wait for a bed.|Patients dont l’hospitalisation est demandée et qui attendent un lit.',
   fields: [{ l: 'Patient', ty: 'select', req: true, options: waiting }],
-  submit: async ({ values, row, key, ctx }) => {
-    const [patientId, encounterId, approve] = values[0].split('~');
-    // An admission still to be approved is approved with the bed by someone who may (as on the web); the visit refuses anyone else.
-    if (approve) try {
-      await onVisit(ctx, patientId, encounterId, (visit) => (visit.admissionRequested === true && visit.admissionApproved === false ? [['encounter.approve_admission', {}]] : []), stepKey(key, 20));
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== 403) throw e;
-      throw new Error(say('The doctor must approve this admission first.|Le médecin doit d’abord approuver cette hospitalisation.', ctx));
-    }
-    await post(ctx, `clinical/beds/${seg(row!.id)}/assignments`, { commandId: key, encounterId, patientId }, key);
-    return sent('The patient has this bed.|Le patient a ce lit.');
-  },
+  submit: ({ values, row, key, ctx }) => giveBed(ctx, values[0], row!.id, key),
 };
 
 export const WARD: ScreenMap = {

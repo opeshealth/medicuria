@@ -15,7 +15,9 @@ const GET_ROUTES = [
  // Pharmacy prescription payment and cover (PharmacyCoverApi, contract medicuria-operations-m19-pharmacy-cover-v1); m19:read.
  "pharmacy-cover",
  // Inpatients whose bed waits for the cashier (V1325); billing readers, and the jobs that may release a patient.
- "discharges/waiting"
+ "discharges/waiting",
+ // What a patient record still holds before a merge closes it (MergeCheckApi, contract medicuria-merge-check-v1); numbers only, m19:merge_check.
+ `merge-check/${uuid}`
 ].map(re);
 const POST_ROUTES = [
  `discharges/${uuid}/release`,
@@ -24,7 +26,7 @@ const POST_ROUTES = [
  `payments/${uuid}/(?:lookup|refunds|receipt/print|verification|not-received)`, `print/invoices/${uuid}`, `print/shifts/${uuid}`, `print/credit-notes/${uuid}`, "print/statements",
  "print/charge-requests", `print/advance-acknowledgments/${uuid}`, `print/cash-authorizations/${uuid}`, "print/daily-reports", `refunds/${uuid}/(?:decision|settle)`,
  "settings/[a-z][a-z0-9_]{1,63}", `consultation-fees/${uuid}/collect`, "folios/census-accrue", `folios/${uuid}/(?:bed-accrual|deposits|interim-bill)`,
- `invoices/${uuid}/allocations`, "ledger/journals", "expenses", `expenses/${uuid}/(?:approve|pay)`, "reconciliations", `reconciliations/${uuid}/close`,
+ `invoices/${uuid}/allocations`, "ledger/journals", "expenses", `expenses/${uuid}/(?:first-signature|approve|refuse|pay)`, "reconciliations", `reconciliations/${uuid}/close`,
  `print/deposits/${uuid}`, `print/refunds/${uuid}`, `print/accounts/${uuid}/(?:statement|preview-summary|discharge-receipt)`, "print/ledger/statements", `print/expenses/${uuid}`,
  `deposits/${uuid}/(?:applications|refunds|verification|not-received)`, `deposit-refunds/${uuid}/(?:decision|settle)`,
  `accounts/${uuid}/discount-requests`, `invoices/${uuid}/cancellation-requests`, `invoices/${uuid}/credit-note`, `cancellation-requests/${uuid}/decision`, `correction-requests/${uuid}/decision`, "payments/manual",

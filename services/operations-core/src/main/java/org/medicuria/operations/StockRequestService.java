@@ -34,8 +34,11 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class StockRequestService {
  private final OperationsStore store;
  private final JdbcTemplate jdbc;
- public StockRequestService(OperationsStore store, JdbcTemplate jdbc) {
-  this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc);
+ private final org.medicuria.operations.api.SystemMessages messages;
+ public StockRequestService(OperationsStore store, JdbcTemplate jdbc) { this(store, jdbc, null); }
+ @org.springframework.beans.factory.annotation.Autowired
+ public StockRequestService(OperationsStore store, JdbcTemplate jdbc, org.medicuria.operations.api.SystemMessages messages) {
+  this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc); this.messages = messages;
  }
 
  static final Set<String> STATUSES = Set.of("DRAFT", "HEAD_APPROVAL", "SUBMITTED", "APPROVED", "REJECTED",
@@ -93,16 +96,16 @@ public final class StockRequestService {
   if (expected < 1) throw new WorkflowViolation("invalid_stock_request");
  }
  /** A required reason: real words, not a blank. The database CHECK repeats the length rule. */
- private static String reason(String v, String refusal) {
+ static String reason(String v, String refusal) {
   if (v == null) throw new WorkflowViolation(refusal);
-  String t = v.strip();
+  String t = OperationWorkflow.oneLine(v).strip();
   if (t.length() < 5 || t.length() > 500 || t.chars().anyMatch(c -> c < 32)) throw new WorkflowViolation(refusal);
   return t;
  }
  /** An optional note: blank becomes null. */
- private static String note(String v) {
+ static String note(String v) {
   if (v == null) return null;
-  String t = v.strip();
+  String t = OperationWorkflow.oneLine(v).strip();
   if (t.isEmpty()) return null;
   if (t.length() > 500 || t.chars().anyMatch(c -> c < 32)) throw new WorkflowViolation("invalid_stock_request");
   return t;
@@ -922,6 +925,7 @@ public final class StockRequestService {
     event(a, requestId, "HEAD_REJECTED", "HEAD_APPROVAL", "REJECTED", why, req.commandId());
     claimCommand(a, req.commandId(), hash, no, "HEAD_REJECTED");
     audit(a, "STOCK_REQUEST_HEAD_REJECTED", "HEAD_APPROVAL", "REJECTED", req.commandId(), no, hash);
+    tellAsker(a, r, no, false, why, req.commandId());
    }
    return view(a, no, officeCaller(a));
   });
@@ -1146,8 +1150,13 @@ public final class StockRequestService {
    event(a, requestId, "APPROVED", "SUBMITTED", "APPROVED", whole, req.commandId());
    claimCommand(a, req.commandId(), hash, no, "APPROVED");
    audit(a, "STOCK_REQUEST_APPROVED", "SUBMITTED", "APPROVED", req.commandId(), no, hash);
+   tellAsker(a, r, no, true, whole, req.commandId());
    return view(a, no, true);
   });
+ }
+ /** Tells the person who asked, in the transaction of the decision. Runs after the replay check, so a repeated command sends nothing. */
+ private void tellAsker(OperationWorkflow.Actor a, Map<String, Object> request, String no, boolean approved, String note, UUID commandId) {
+  DecisionNotices.tell(messages, a, "M22", commandId, (UUID) request.get("requested_by"), approved, "Stock request / Demande de stock " + no, note);
  }
  /** The stock office rejects a request with a reason. Needs m22:approve; never on their own request. */
  public Map<String, Object> rejectRequest(OperationWorkflow.Actor a, String requestNo, RejectRequest req) {
@@ -1172,6 +1181,7 @@ public final class StockRequestService {
    event(a, requestId, "REJECTED", "SUBMITTED", "REJECTED", why, req.commandId());
    claimCommand(a, req.commandId(), hash, no, "REJECTED");
    audit(a, "STOCK_REQUEST_REJECTED", "SUBMITTED", "REJECTED", req.commandId(), no, hash);
+   tellAsker(a, r, no, false, why, req.commandId());
    return view(a, no, true);
   });
  }

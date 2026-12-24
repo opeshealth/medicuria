@@ -52,6 +52,8 @@ public class Api {
  // ---- S01 queue, S02 workbench
  @GetMapping("/queue")
  public ResponseEntity<List<Map<String,Object>>> queue(@AuthenticationPrincipal Jwt jwt){return ok(dispense.queue(actor(jwt)));}
+ @GetMapping("/patients/{patient}/dispenses")
+ public ResponseEntity<List<Map<String,Object>>> patientDispenses(@PathVariable UUID patient,@AuthenticationPrincipal Jwt jwt){return ok(dispense.patientDispenses(actor(jwt),patient));}
  @GetMapping("/orders/{order}/dispenses")
  public ResponseEntity<List<Map<String,Object>>> dispensesOf(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.dispensesOf(actor(jwt),order));}
  @GetMapping("/orders/{order}/substitutions")

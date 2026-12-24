@@ -1,3 +1,4 @@
+/** Words of the pages about the person's own work, in English and French. */
 import { useA11y } from '../a11y/A11yProvider';
 import { ApiError } from '../api/client';
 import { codeOf } from './api';

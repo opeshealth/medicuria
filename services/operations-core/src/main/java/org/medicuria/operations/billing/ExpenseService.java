@@ -4,21 +4,25 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.stereotype.Service;
+import org.medicuria.operations.api.FacilitySettingValues;
 import org.medicuria.operations.billing.BillingCore.Cmd;
 import org.medicuria.operations.billing.BillingCore.Line;
 import org.medicuria.operations.domain.OperationWorkflow;
 
 /**
  * Vendor bills and operating expenses (V506). DRAFT (recorded, m19:post) -> APPROVED (a different person, m19:refund_approve: the same money-out
- * approval as refunds) -> PAID (m19:cashier). Paying posts one balanced journal through {@link BillingCore#post}: Dr the EXPENSE account of the
+ * approval as refunds) -> PAID (m19:cashier). A DRAFT may be REFUSED instead, with a reason, by that second person (V1410). Paying posts one balanced journal through {@link BillingCore#post}: Dr the EXPENSE account of the
  * bill for its total (net + tax), Cr the ledger account of the tender used. All reads and writes are scoped to the caller's cell and facility.
+ * Above the hospital's limit for two signatures (the one of purchases, off as shipped) a first person signs and a different one approves.
  * The VAT of a bill (V1280) is the hospital's rate, exempt, or the bill's own where the hospital allows it; the rule used is stamped on the bill.
  */
 @Service
 public class ExpenseService {
- static final Set<String> STATUSES=Set.of("DRAFT","APPROVED","PAID"),VAT_MODES=Set.of("STANDARD","EXEMPT","CUSTOM");
+ static final Set<String> STATUSES=Set.of("DRAFT","APPROVED","PAID","REFUSED"),VAT_MODES=Set.of("STANDARD","EXEMPT","CUSTOM");
  /** Governed M19 settings: the hospital's VAT rate in basis points, whether a bill may carry its own VAT, and which bills a cashier sees. */
  static final String VAT_RATE="expense_vat_rate_bp",CUSTOM_VAT="expense_allow_custom_vat",CASHIER_LIST="expense_cashier_can_list";
+ /** The limit above which money leaving the hospital needs two signatures: one setting (M21) for purchases and supplier bills; 0 = off. */
+ static final String TWO_SIGNATURES="two_signatures_above_minor";
  private final BillingCore core;
  public ExpenseService(BillingCore core){this.core=core;}
 
@@ -28,7 +32,9 @@ public class ExpenseService {
   "e.net_minor AS \"netMinor\",e.tax_minor AS \"taxMinor\",(e.net_minor+e.tax_minor) AS \"totalMinor\",e.vat_mode AS \"vatMode\",e.vat_rate_bp AS \"vatRateBp\",e.currency,e.status,e.version,"+
   "e.created_by AS \"createdBy\",e.created_at AS \"createdAt\",e.approved_by AS \"approvedBy\",e.approved_at AS \"approvedAt\","+
   "e.paid_by AS \"paidBy\",e.paid_at AS \"paidAt\",e.paid_tender_code AS \"paidTenderCode\",e.payment_ref AS \"paymentRef\",e.shift_id AS \"shiftId\",e.journal_id AS \"journalId\",e.accrual_journal_id AS \"accrualJournalId\",e.accrued_by AS \"accruedBy\",e.accrued_at AS \"accruedAt\","+
+  "e.refused_by AS \"refusedBy\",e.refused_at AS \"refusedAt\",e.refusal_reason AS \"refusalReason\",sg.signer AS \"firstSignedBy\",sg.signed_at AS \"firstSignedAt\","+
   "(e.created_by=?) AS \"recordedByMe\" FROM medicuria_operations.m19_expenses e "+
+  "LEFT JOIN medicuria_operations.m19_expense_signatures sg ON sg.cell_id=e.cell_id AND sg.facility_id=e.facility_id AND sg.expense_id=e.expense_id "+
   "LEFT JOIN medicuria_operations.m19_ledger_accounts l ON l.cell_id=e.cell_id AND l.facility_id=e.facility_id AND l.code=e.category_code ";
 
  static Map<String,Object> clean(Map<String,Object> r){
@@ -39,15 +45,20 @@ public class ExpenseService {
  private Map<String,Object> row(OperationWorkflow.Actor a,UUID id){
   List<Map<String,Object>> r=core.jdbc.queryForList(SELECT+"WHERE e.cell_id=? AND e.facility_id=? AND e.expense_id=?",a.actor(),a.cell(),a.facility(),id);
   if(r.isEmpty())throw BillingException.notFound("not_found");
-  return view(a,r.getFirst());
+  return view(a,r.getFirst(),limit(core,a));
  }
  /**
-  * One bill as the caller sees it, with the step the service will accept from them: a person who may approve, never the one who recorded the bill,
-  * and a person who may pay once it is approved. The screen offers only that step; {@link #approve} and {@link #pay} check it again.
+  * One bill as the caller sees it, with the steps the service will accept from them: a person who may sign, approve or refuse, never the one who
+  * recorded the bill, and a person who may pay once it is approved. The screen offers only those steps; every command checks them again.
   */
- private static Map<String,Object> view(OperationWorkflow.Actor a,Map<String,Object> r){
+ private static Map<String,Object> view(OperationWorkflow.Actor a,Map<String,Object> r,long limit){
   Map<String,Object> m=clean(r);
-  m.put("canApprove","DRAFT".equals(m.get("status"))&&!Boolean.TRUE.equals(m.get("recordedByMe"))&&a.permissions().contains("m19:refund_approve"));
+  boolean draft="DRAFT".equals(m.get("status")),decides=draft&&!Boolean.TRUE.equals(m.get("recordedByMe"))&&a.permissions().contains("m19:refund_approve");
+  String stage=draft?stage(limit,((Number)m.get("totalMinor")).longValue(),m.get("firstSignedBy")):null;
+  m.put("stage",stage);
+  m.put("canSign",decides&&"FIRST_SIGNATURE".equals(stage));
+  m.put("canApprove",decides&&!"FIRST_SIGNATURE".equals(stage)&&!a.actor().equals(m.get("firstSignedBy")));
+  m.put("canRefuse",decides);
   m.put("canPay","APPROVED".equals(m.get("status"))&&a.permissions().contains("m19:cashier"));
   return m;
  }
@@ -66,6 +77,26 @@ public class ExpenseService {
   String scope=readScope(core,a);
   return "ALL".equals(scope)||("OWN".equals(scope)&&(Boolean.TRUE.equals(r.get("recordedByMe"))||a.actor().equals(r.get("paidBy"))));
  }
+ /** The hospital's limit for two signatures, 0 while it asks for one only. Call inside the scoped transaction. */
+ static long limit(BillingCore core,OperationWorkflow.Actor a){return FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M21",TWO_SIGNATURES);}
+ /** What a recorded bill waits for, in the words the purchases use too: APPROVE (one is enough), FIRST_SIGNATURE or SECOND_SIGNATURE. */
+ static String stage(long limit,long total,Object firstSigner){
+  if(limit==0||total<=limit)return "APPROVE";
+  return firstSigner==null?"FIRST_SIGNATURE":"SECOND_SIGNATURE";
+ }
+ private static long total(Map<String,Object> r){return ((Number)r.get("net_minor")).longValue()+((Number)r.get("tax_minor")).longValue();}
+ private UUID firstSigner(OperationWorkflow.Actor a,UUID id){
+  return core.jdbc.queryForList("SELECT signer FROM medicuria_operations.m19_expense_signatures WHERE cell_id=? AND facility_id=? AND expense_id=?",UUID.class,a.cell(),a.facility(),id)
+   .stream().findFirst().orElse(null);
+ }
+ /** The bill, locked, when this person may decide it now: still a DRAFT, unchanged since it was read, and recorded by somebody else. */
+ private Map<String,Object> undecided(OperationWorkflow.Actor a,UUID id,Body b){
+  Map<String,Object> r=lock(a,id);
+  expected(b,r);
+  if(!"DRAFT".equals(r.get("status")))throw BillingException.conflict("invalid_state");
+  if(a.actor().equals(r.get("created_by")))throw BillingException.denied("self_approval_refused");
+  return r;
+ }
  private Map<String,Object> lock(OperationWorkflow.Actor a,UUID id){
   List<Map<String,Object>> r=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_expenses WHERE cell_id=? AND facility_id=? AND expense_id=? FOR UPDATE",a.cell(),a.facility(),id);
   if(r.isEmpty())throw BillingException.notFound("not_found");
@@ -80,18 +111,18 @@ public class ExpenseService {
   * GET expenses: newest first, at most 200; {@code currency} is given only when every listed bill is in one currency. A cashier limited to OWN gets
   * the bills they recorded or paid; one limited to NONE is refused. {@code scope} says which of the three applied.
   */
- public Map<String,Object> list(OperationWorkflow.Actor a,String status,int limit){
-  a.require("m19:read");
-  if(status!=null&&status.isBlank())status=null;
-  if(status!=null&&!STATUSES.contains(status))throw BillingException.bad("invalid_status");
-  if(limit<1||limit>200)throw BillingException.bad("invalid_limit");
-  String st=status;
+ public Map<String,Object> list(OperationWorkflow.Actor a,String status,int limit){return list(a,status,0,limit);}
+ /** One page; {@code status} may name several states with commas, so the bills still open can be read to the oldest. */
+ public Map<String,Object> list(OperationWorkflow.Actor a,String status,int offset,int limit){
+  a.require("m19:read");BillingService.page(offset,limit);
+  String st=status==null||status.isBlank()?null:status;
+  if(st!=null&&!STATUSES.containsAll(List.of(st.split(",",-1))))throw BillingException.bad("invalid_status");
   return core.scoped(a,()->{
    String scope=readScope(a);
    if("NONE".equals(scope))throw BillingException.denied("expense_list_not_allowed");
-   UUID own="OWN".equals(scope)?a.actor():null;
-   List<Map<String,Object>> items=core.jdbc.queryForList(SELECT+"WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?::text) AND (?::uuid IS NULL OR e.created_by=?::uuid OR e.paid_by=?::uuid) "+
-    "ORDER BY e.created_at DESC,e.voucher_number DESC LIMIT ?",a.actor(),a.cell(),a.facility(),st,st,own,own,own,limit).stream().map(r->view(a,r)).toList();
+   UUID own="OWN".equals(scope)?a.actor():null;long signatures=limit(core,a);
+   List<Map<String,Object>> items=core.jdbc.queryForList(SELECT+"WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=ANY(string_to_array(?::text,','))) AND (?::uuid IS NULL OR e.created_by=?::uuid OR e.paid_by=?::uuid) "+
+    "ORDER BY e.created_at DESC,e.voucher_number DESC LIMIT ? OFFSET ?",a.actor(),a.cell(),a.facility(),st,st,own,own,own,limit,offset).stream().map(r->view(a,r,signatures)).toList();
    Set<String> cur=new TreeSet<>();for(Map<String,Object> i:items)cur.add(String.valueOf(i.get("currency")));
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("currency",cur.size()==1?cur.iterator().next():"");
@@ -165,7 +196,8 @@ public class ExpenseService {
     String.class,a.cell(),a.facility(),category);
    if(type.isEmpty())throw BillingException.notConfigured("ledger_account_not_active");
    if(!"EXPENSE".equals(type.getFirst()))throw BillingException.bad("not_an_expense_account");
-   if(billNo!=null&&Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_expenses WHERE cell_id=? AND facility_id=? AND lower(vendor_name)=lower(?) AND bill_number=?)",
+   // A refused bill was never owed, so the supplier's number may be recorded again, corrected.
+   if(billNo!=null&&Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_expenses WHERE cell_id=? AND facility_id=? AND lower(vendor_name)=lower(?) AND bill_number=? AND status<>'REFUSED')",
      Boolean.class,a.cell(),a.facility(),vendor,billNo)))throw BillingException.conflict("duplicate_vendor_bill");
    int hospitalRate=(int)org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",VAT_RATE);
    boolean customAllowed=org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",CUSTOM_VAT)==1;
@@ -183,20 +215,59 @@ public class ExpenseService {
   });
  }
 
- /** POST expenses/{id}/approve: a second person approves; the recorder never approves their own bill. */
+ /**
+  * POST expenses/{id}/first-signature {expectedVersion?}: the first of two signatures on a bill above the hospital's limit, never by the person who
+  * recorded it. A different person then approves. Refused when one approval is enough or when the bill is already signed.
+  */
+ public Map<String,Object> firstSignature(Cmd c,UUID id,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:refund_approve");
+  Body b=Body.of(raw==null?Map.of():raw,"expectedVersion");
+  return core.command(c,BillingCore.fingerprint("expense.sign","id",id,"body",new TreeMap<>(raw==null?Map.of():raw)),()->{
+   Map<String,Object> r=undecided(a,id,b);
+   long limit=limit(core,a),total=total(r);
+   if("APPROVE".equals(stage(limit,total,null)))throw BillingException.conflict("second_signature_not_needed");
+   if(firstSigner(a,id)!=null)throw BillingException.conflict("already_signed");
+   core.jdbc.update("INSERT INTO medicuria_operations.m19_expense_signatures(cell_id,facility_id,expense_id,signer,amount_minor,threshold_minor) VALUES(?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,a.actor(),total,limit);
+   core.event(c,"EXPENSE",id,"FIRST_SIGNATURE","DRAFT","DRAFT","m19.expense.first_signature",Map.of("voucherNumber",r.get("voucher_number"),"totalMinor",total,"limitMinor",limit));
+   return Map.of("expense",row(a,id));
+  });
+ }
+
+ /** POST expenses/{id}/refuse {reason, expectedVersion?}: a second person refuses the bill. Nothing is booked and nothing will be paid. */
+ public Map<String,Object> refuse(Cmd c,UUID id,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:refund_approve");
+  Body b=Body.of(raw==null?Map.of():raw,"reason","expectedVersion");
+  String reason=b.optText("reason",240);
+  if(reason==null)throw BillingException.bad("reason_required");
+  return core.command(c,BillingCore.fingerprint("expense.refuse","id",id,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> r=undecided(a,id,b);
+   core.jdbc.update("UPDATE medicuria_operations.m19_expenses SET status='REFUSED',refused_by=?,refused_at=clock_timestamp(),refusal_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND expense_id=?",
+    a.actor(),reason,a.cell(),a.facility(),id);
+   core.event(c,"EXPENSE",id,"REFUSED","DRAFT","REFUSED","m19.expense.refused",Map.of("voucherNumber",r.get("voucher_number")));
+   AskerNotice.tell(core,c,r.get("created_by"),AskerNotice.Subject.EXPENSE,false,(String)r.get("vendor_name"),total(r),r.get("currency"),reason);
+   return Map.of("expense",row(a,id));
+  });
+ }
+
+ /**
+  * POST expenses/{id}/approve: a second person approves; the recorder never approves their own bill. Above the hospital's limit for two signatures
+  * another person must have signed first.
+  */
  public Map<String,Object> approve(Cmd c,UUID id,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:refund_approve");
   Body b=Body.of(raw==null?Map.of():raw,"expectedVersion");
   return core.command(c,BillingCore.fingerprint("expense.approve","id",id,"body",new TreeMap<>(raw==null?Map.of():raw)),()->{
-   Map<String,Object> r=lock(a,id);
-   expected(b,r);
-   if(!"DRAFT".equals(r.get("status")))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(r.get("created_by")))throw BillingException.denied("self_approval_refused");
+   Map<String,Object> r=undecided(a,id,b);
+   UUID signer=firstSigner(a,id);
+   String stage=stage(limit(core,a),total(r),signer);
+   if("FIRST_SIGNATURE".equals(stage))throw BillingException.conflict("second_signature_required");
+   if("SECOND_SIGNATURE".equals(stage)&&a.actor().equals(signer))throw BillingException.denied("same_person_cannot_sign_twice");
    // Fault 3 (V512): the bill is recognised when approved (Dr expense / Cr SUPPLIER_PAYABLE 4011), unless the hospital turned
    // the accrual setting off; paying then settles the payable instead of posting the expense for the first time.
    UUID accrual=null;
    if(org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","expense_accrual_on_approve")==1){
-    long total=((Number)r.get("net_minor")).longValue()+((Number)r.get("tax_minor")).longValue();
+    long total=total(r);
     String currency=r.get("currency").toString().trim();
     accrual=core.post(a,"EXPENSE_ACCRUAL","EXPENSE",id,currency,null,
      List.of(new Line((String)r.get("category_code"),total,0),new Line(core.systemAccount(a,"SUPPLIER_PAYABLE"),0,total)));
@@ -205,6 +276,7 @@ public class ExpenseService {
     "accrual_journal_id=?,accrued_by=CASE WHEN ? IS NULL THEN NULL ELSE ? END,accrued_at=CASE WHEN ? IS NULL THEN NULL ELSE clock_timestamp() END,version=version+1 WHERE cell_id=? AND facility_id=? AND expense_id=?",
     a.actor(),accrual,accrual,a.actor(),accrual,a.cell(),a.facility(),id);
    core.event(c,"EXPENSE",id,"APPROVED","DRAFT","APPROVED","m19.expense.approved",Map.of("voucherNumber",r.get("voucher_number")));
+   AskerNotice.tell(core,c,r.get("created_by"),AskerNotice.Subject.EXPENSE,true,(String)r.get("vendor_name"),total(r),r.get("currency"),null);
    return Map.of("expense",row(a,id));
   });
  }

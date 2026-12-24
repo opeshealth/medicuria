@@ -4,3 +4,4 @@ LabHttpPgIntegrationTest
 LabNotificationRelayPgIntegrationTest
 LabOrderingDoctorPgIntegrationTest
 LabPgIntegrationTest
+LabFollowersPgIntegrationTest

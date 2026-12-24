@@ -48,6 +48,7 @@ const GONE: Record<string, Bi> = {
 };
 const pointName = (p: { nameEn: string; nameFr: string }, ctx: Ctx) => pick(ctx, p.nameEn, p.nameFr);
 
+/** One arrival as a line: who, where, since when and at which step. */
 export function arrivalRow(a: Arrival, e: Entry | null, names: Map<string, Person>, ctx: Ctx, today?: string): WireRow {
   const step = stepOf(a, e), urgent = a.visitType === 'EMERGENCY', patientId = a.patientId;
   const service = pick(ctx, a.pointNameEn, a.pointNameFr);

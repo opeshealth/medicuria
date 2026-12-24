@@ -8,7 +8,9 @@ export const ROLES:Role[]=["clerk","triage","nurse","doctor","charge","director"
 export const ROLE_TITLE:Record<Role,[string,string]>={clerk:["Emergency reception","Accueil des urgences"],triage:["Triage nurse","Infirmier de tri"],nurse:["Emergency nurse","Infirmière des urgences"],doctor:["Emergency doctor","Médecin urgentiste"],charge:["Charge nurse","Infirmière-cheffe"],director:["Medical director","Directrice médicale"]};
 /** role-nav profiles whose own sidebar already carries the drawn menu (so the page does not repeat it as tabs). */
 export const SIDEBAR_PROFILES=new Set(["R04","R05"]);
-const FROM_PROFILE:Record<string,Role>={R05:"triage",R04:"doctor",R06:"nurse",R07:"charge",R08:"clerk",R38:"director",R39:"director"};
+const FROM_PROFILE:Record<string,Role>={R05:"triage",R04:"doctor",R06:"nurse",R07:"charge",R08:"clerk",R38:"director",R39:"director",
+ // Every doctor and the medical director work here too: without their line they were given the charge nurse's page.
+ R01:"doctor",R02:"doctor",R03:"doctor",R20:"doctor",R40:"director"};
 export const roleOf=(profile:string|null|undefined,asked?:string|null):Role=>{
  if(asked&&(ROLES as string[]).includes(asked))return asked as Role;
  return (profile&&FROM_PROFILE[profile])||"charge";

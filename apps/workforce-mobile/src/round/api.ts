@@ -1,3 +1,4 @@
+/** Reads the patients of the doctor's ward round. */
 import { mx } from '../medicuria/gateway';
 
 /**

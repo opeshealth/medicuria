@@ -7,7 +7,7 @@ import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
 import { canResend, continueSetUp, openStaffSession, signInHere, signInWords, type HereResult, type SetUp } from '../medicuria/staffSession';
 import { getSession, staffHome } from '../shell';
-import { useT as useG9 } from '../i18n/g9';
+import { useT as useProfileT } from '../i18n/profile';
 import { useDemo } from '../demo/useDemo';
 import { demoStaffSignIn } from '../demo/api';
 import { DemoLoginSelect } from '../demo/DemoLoginSelect';
@@ -21,7 +21,7 @@ import { SIGN_IN_TEXT } from './words';
 export function SignInPage({ keepPage }: { keepPage?: boolean }) {
   const router = useRouter();
   const { palette, language, set } = useA11y();
-  const g = useG9();
+  const g = useProfileT();
   const lang = language === 'fr' ? 'fr' : 'en', fr = lang === 'fr';
   const w = SIGN_IN_TEXT[lang];
   const { short } = useFrame();

@@ -34,7 +34,8 @@ def build() -> dict:
     perms = dict(re.findall(r'\b([A-Z_]+)="(programmes:[a-z:_]+)"', domain))
     schemas = {'Error': {'type': 'object', 'required': ['error', 'details'], 'properties': {'error': {'type': 'string'}, 'details': {'type': 'array', 'items': {'type': 'string'}}}}}
     for text in code.values():
-        for name, parts in re.findall(r'public record (\w+)\((.*?)\)\{\}', text, re.S):
+        # A record may have a body (a shorter constructor for older callers); its fields are read the same way.
+        for name, parts in re.findall(r'public record (\w+)\(([^{}]*?)\)\s*\{', text):
             pairs = [p.strip().rsplit(' ', 1) for p in re.split(r',(?![^<]*>)', parts)]
             schemas[name] = {'type': 'object', 'additionalProperties': False, 'properties': {n: schema(t.strip()) for t, n in pairs}}
     paths: dict = {}

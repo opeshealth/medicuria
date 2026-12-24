@@ -60,7 +60,7 @@ const dict={
  en:{hoNotesTitle:"Shift handover: notes to accept",hoNightTitle:"Night shift handover: notes to accept",hoFrom:"From",hoState:"State",hoAction:"Action",hoSearch:"Search patient or note",writeHandover:"Write handover",
   tWaiting:"Waiting for me",tUnstable:"Unstable patients",tSentOpen:"Sent, not accepted",tAccepted:"Accepted",tilesLabel:"Handover figures",noFigure:"No list yet",
   hoForMe:"For me",hoSentByMe:"Sent by me",hoHistory:"History",hoTabs:"Handover lists",hoList:"Handovers",hoNumber:"Number",hoShift:"Shift",hoTo:"To",hoPatients:"Patients",hoProgress:"Progress",hoOpen:"Open",me:"Me",
-  stWritten:"Written",stSent:"Sent",stRead:"Read",stAccepted:"Accepted",sentPickStay:"Choose a patient with Write handover to see the handovers sent for that stay. The service has no list of every handover you sent yet.",
+  stWritten:"Written",stSent:"Sent",stRead:"Read",stAccepted:"Accepted",
   historyNotYet:"The history of past handovers is not listed yet: the service has no list of them.",sendBackTitle:"Send this note back",sendBackReason:"Reason",chooseReasonFirst:"Choose a reason first.",
   dTasks:"Tasks",reportIncident:"Report incident",dHandover:"Handover",accept:"Accept",sendBack:"Send back",notesToAccept:"Notes to accept",acceptSub:"Accept each note, or send it back with a reason",sheetTitle:"Handover sheet",colNote:"Note",colReceived:"Received",colState:"State",waitingAccept:"Waiting",
   sub01:"What you must do, and what you asked others to do",sub04:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",kForMe:"For me",kToVerify:"To verify",kMissed:"Missed",kDone:"Completed",byState:"Tasks by state",byPerson:"Tasks by person",allTasks:"All",inboxSub:"Accept each note, or send it back with a reason",printSheet:"Print handover sheet",
@@ -84,7 +84,7 @@ const dict={
  fr:{hoNotesTitle:"Transmission de l’équipe : notes à accepter",hoNightTitle:"Transmission de nuit : notes à accepter",hoFrom:"De",hoState:"État",hoAction:"Action",hoSearch:"Chercher un patient ou une note",writeHandover:"Écrire la transmission",
   tWaiting:"À accepter",tUnstable:"Patients instables",tSentOpen:"Envoyées, non acceptées",tAccepted:"Acceptées",tilesLabel:"Chiffres des transmissions",noFigure:"Pas encore de liste",
   hoForMe:"Pour moi",hoSentByMe:"Envoyées par moi",hoHistory:"Historique",hoTabs:"Listes de transmissions",hoList:"Transmissions",hoNumber:"Numéro",hoShift:"Équipe",hoTo:"À",hoPatients:"Patients",hoProgress:"Avancement",hoOpen:"Ouvrir",me:"Moi",
-  stWritten:"Écrite",stSent:"Envoyée",stRead:"Lue",stAccepted:"Acceptée",sentPickStay:"Choisissez un patient avec « Écrire la transmission » pour voir les transmissions envoyées pour ce séjour. Le service n’a pas encore la liste de toutes vos transmissions envoyées.",
+  stWritten:"Écrite",stSent:"Envoyée",stRead:"Lue",stAccepted:"Acceptée",
   historyNotYet:"L’historique des transmissions n’est pas encore listé : le service n’en a pas la liste.",sendBackTitle:"Renvoyer cette note",sendBackReason:"Motif",chooseReasonFirst:"Choisissez d’abord un motif.",
   dTasks:"Tâches",reportIncident:"Déclarer un incident",dHandover:"Transmissions",accept:"Accepter",sendBack:"Renvoyer",notesToAccept:"Notes à accepter",acceptSub:"Acceptez chaque note ou renvoyez-la avec un motif",sheetTitle:"Fiche de transmission",colNote:"Note",colReceived:"Reçue",colState:"État",waitingAccept:"En attente",
   sub01:"Ce que vous devez faire et ce que vous avez demandé",sub04:"Transmettez vos patients en sécurité. Rien n'est transmis avant acceptation.",kForMe:"Pour moi",kToVerify:"À vérifier",kMissed:"En retard",kDone:"Terminées",byState:"Tâches par état",byPerson:"Tâches par personne",allTasks:"Toutes",inboxSub:"Acceptez chaque note, ou renvoyez-la avec un motif",printSheet:"Imprimer la fiche de transmission",
@@ -393,6 +393,8 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const policies=useList(view==="M10-S02"&&ok(f.encounter)?"policies":null,"policies",tick,fail);
  const stayTasks=useList(view==="M10-S04"&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/tasks":null,"tasks",tick,fail,"limit=100");
  const stayHandovers=useList(view==="M10-S04"&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/handovers":null,"handovers",tick,fail);
+ // Every handover this person sent, whichever the patient, newest first (V515).
+ const sentByMe=useList(view==="M10-S04"?"handovers":null,"handovers",tick,fail,"scope=mine&limit=100");
  const received=useList(view==="M10-S04"?"my-handovers":null,"handovers",tick,fail);
  opened.current||=[toVerify,planList,reviewQueue,policies,stayTasks,stayHandovers,received].some(list=>list.rows!==null);
  const allergyStatus=usePatientAllergyStatus(f.patient,lang);
@@ -646,7 +648,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
      <li key={label} className={d2.tile}><span aria-hidden="true"><Icon/></span><div><small>{label}</small><b>{value??"—"}</b>{value===null&&<span className="visually-hidden">{t.noFigure}</span>}</div></li>)}
    </ul>
    <div className={d2.boxTabs} role="tablist" aria-label={t.hoTabs}>
-    {([["me",t.hoForMe,LayoutGrid,received.rows?.length],["sent",t.hoSentByMe,Send,f.encounter?stayHandovers.rows?.length:undefined],["history",t.hoHistory,History,undefined]] as const).map(([k,label,Icon,n])=>
+    {([["me",t.hoForMe,LayoutGrid,received.rows?.length],["sent",t.hoSentByMe,Send,f.encounter?stayHandovers.rows?.length:sentByMe.rows?.length],["history",t.hoHistory,History,undefined]] as const).map(([k,label,Icon,n])=>
      <button key={k} id={"ho-tab-"+k} type="button" role="tab" aria-selected={hoTab===k} aria-controls="ho-panel" className={d2.boxTab} onClick={()=>setHoTab(k)}><Icon aria-hidden="true"/>{label}{typeof n==="number"?" ("+n+")":""}</button>)}
    </div>
    <section id="ho-panel" role="tabpanel" aria-labelledby={"ho-tab-"+hoTab} className={d2.hoCard} data-handover-list="">
@@ -666,7 +668,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
      <div className="form-stack"><FormSection legend={t.reject+" / "+t.withdraw}>{reasonField("handover")}</FormSection></div>
      {side(stayHandovers,t.noSent,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><p>{display(h.status)} · {t.submittedAt} {when(h.submittedAt)}{unverified(h)}</p>{progress(h)}{sbar(h)}
       {h.status==="SUBMITTED"&&<div className={styles.actions}><button type="button" disabled={busy||!why("handover")} onClick={()=>void sure(t.withdraw,f.patient,()=>void act("ho-withdraw-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/withdraw",{reasonCode:f.reason}),true)}><Undo2 aria-hidden="true"/>{t.withdraw}</button></div>}</li>)}</ul>)}
-    </>:<p className={d2.quiet} role="status">{t.sentPickStay}</p>)
+    </>:side(sentByMe,t.noSent,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><p><b>{patientName(h.patientId)}</b> · {display(h.status)} · {t.submittedAt} {when(h.submittedAt)}{unverified(h)}</p>{progress(h)}{sbar(h)}</li>)}</ul>))
     :<p className={d2.quiet} role="status">{t.historyNotYet}</p>}
    </section>
    {/* "Open": the whole note (SBAR, what is carried over), with Accept, Send back, the chart and printing. */}

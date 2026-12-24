@@ -109,7 +109,7 @@ How settings work: [configuration](../04-configuration.md).
 | Module ID | M01 |
 | File stem | patient-registration |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | `medicuria-m01-identity-extensions-fail-closed-v1.json`, `medicuria-m01-patient-attributes-v1.json`, `medicuria-m01-patient-registry-v1.json`, `medicuria-registration-draft.yaml`, `medicuria-registration-release-gate.yaml` |
+| Contracts (`contracts/openapi/`) | `medicuria-m01-identity-extensions-fail-closed-v1.json`, `medicuria-m01-patient-attributes-v1.json`, `medicuria-m01-patient-registry-v1.json`, `medicuria-merge-check-v1.yaml`, `medicuria-registration-draft.yaml`, `medicuria-registration-release-gate.yaml` |
 | Screens | M01-S01, M01-S02, M01-S03, M01-S04, M01-S05, M01-S06, G-S05 |
 | Requirement IDs (`registers/acceptance/specifications/patient-registration.json`) | M01-SPEC-LIFECYCLE, M01-UX-PERSONAS, M01-UX-WORKFLOW, M01-S01-FIELDS, M01-S01-ACTION, M01-S02-FIELDS, M01-S02-ACTION, M01-S03-FIELDS, M01-S03-ACTION, M01-S04-FIELDS, M01-S04-ACTION, M01-S05-FIELDS, M01-S05-ACTION, M01-S06-FIELDS, M01-S06-ACTION, M01-FLOW-W01, M01-PRINT-P01, M01-SAFETY-H01, M01-UX01, M01-UX02, M01-UX03, M01-UX04, M01-UX05, M01-UX06, M01-UX07, M01-UX08, M01-UX09, M01-UX10, M01-ARCH-001 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W01, PLATFORM-P01, PLATFORM-H01 |

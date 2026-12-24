@@ -113,6 +113,8 @@ final class OperationsAuthorityPgIntegrationTest {
   var maker=actor(makerId,"m29:create","m29:publish");
   var reviewer=actor(checkerId,"m29:review");
   var publisher=actor(checkerId,"m29:publish");
+  // the hospital chose that the records office approves the impact; as installed the publisher confirms it
+  new JdbcTemplate(owner()).update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M29','approval_covers_impact','0'::jsonb,?) ON CONFLICT DO NOTHING",maker.cell(),maker.facility(),checkerId);
   var draft=service.create(maker,"M29",new OperationsApi.NewItem("CONFIGURATION",
    Map.of("title","Order probe","locationRef","ORDER-"+UUID.randomUUID(),"schemaVersion","v1","changeImpact","Directory"),UUID.randomUUID()));
   var reviewed=service.transition(reviewer,"M29",draft.id(),new OperationsApi.TransitionItem("REVIEW",1,Map.of(),UUID.randomUUID()));

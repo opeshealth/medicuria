@@ -5,6 +5,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import org.medicuria.events.BackgroundTimers;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -41,19 +42,21 @@ public final class ImagingEscalationWorker {
  private static boolean blank(String s){return s==null||s.isBlank();}
  /** One round over every facility. A facility that fails does not stop the others. Returns the rounds that ran; none while the module is off. */
  public int runOnce(){
-  if(!gate.open())return 0;
+  if(!gate.open()){waiting();return 0;}
   int ran=0;
   for(TrustedAccessContext a:identities){
-   try{sweep.accept(a);ran++;}
+   try{sweep.accept(a);ran++;BackgroundTimers.done(BackgroundTimers.IMAGING,a.facilityId());}
    catch(RuntimeException e){System.getLogger(ImagingEscalationWorker.class.getName()).log(System.Logger.Level.WARNING,"M12 critical-finding escalation failed for one facility; it is tried again on the next round");}
   }
   return ran;
  }
+ /** While the module is off, or another copy does the work, the time of this timer has not begun. */
+ private void waiting(){for(var a:identities)BackgroundTimers.waiting(BackgroundTimers.IMAGING,PERIOD,a.facilityId());}
  /** Daemon loop; closing the result stops it. */
  public AutoCloseable start(){
-  long ms=PERIOD.toMillis();
+  long ms=PERIOD.toMillis();waiting();
   var pool=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"m12-critical-escalation");t.setDaemon(true);return t;});
-  pool.scheduleWithFixedDelay(()->{if(org.medicuria.events.BackgroundWorkGate.active())runOnce();},ms,ms,TimeUnit.MILLISECONDS);
+  pool.scheduleWithFixedDelay(()->{if(org.medicuria.events.BackgroundWorkGate.active())runOnce();else waiting();},ms,ms,TimeUnit.MILLISECONDS);
   return pool::shutdownNow;
  }
 }

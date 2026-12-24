@@ -1,3 +1,4 @@
+/** Reads who signed in from the sign-in token. */
 import { readClaims } from '../../../../packages/mobile-runtime/src/oidc.ts';
 import { MEDICURIA } from './config';
 

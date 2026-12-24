@@ -36,6 +36,7 @@ identity|staff_request_people *audit* *authorities bg_eligible_permissions *cata
 identity|*|clear||accounts, grants, sessions and emergency access made by use
 insurance|audit_events|keep||audit history
 insurance|payers payer_rules payer_term_proposals register_screens register_transitions register_setting_changes transition_reasons|keep||payer contracts, register definitions and settings
+insurance|claim_shares|clear||the insurer's part of the removed claims that waited for billing
 insurance|*|clear||claims, authorisations and register cases
 integration|audit_events|keep||audit history
 integration|commands dead_letters delivery_attempts delivery_schedules messages outbox replay_requests|clear||messages and repeat-protection
@@ -86,7 +87,7 @@ operations|workforce_grants|keep||permissions of the sign-in accounts
 operations|staff_job_holders|keep||who holds which job, for the urgent alerts to hospital management
 operations|items|where|NOT (x.module_id='M22' AND x.record_type='STOCK_ITEM' AND coalesce(x.fields->>'title','') NOT LIKE 'SYNTHETIC-DEMO %' AND NOT EXISTS (SELECT 1 FROM medicuria_operations.audit_events e WHERE e.item_id=x.id AND e.event_id=md5(concat('SYNTHETIC-DEMO:event:',x.id))::uuid))|demo beds, departments and messages; the stock item list stays
 operations|facility_settings|where|setting_key='hospital_areas'|areas that point at removed wards, rooms and departments
-operations|*_settings *_settings_decisions facility_setting_proposals facility_profile_versions|keep||settings and the hospital profile
+operations|*_settings *_settings_decisions facility_setting_proposals facility_profile_versions facility_profile_proposals|keep||settings and the hospital profile; a saved version points at its proposal
 operations|m19_currencies m19_ledger_accounts m19_charge_codes m19_service_tariffs m19_tariff_prices m19_tax_rates m19_tender_types m19_system_accounts m19_print_templates m19_clearance_policies m19_relay_consumers|keep||price list, chart of accounts and billing templates
 operations|m19_capture_cursors|keep||time-based position: nothing old is billed again
 operations|notification_templates notification_role_routes notification_role_route_decisions notification_provider_allocations *_register_screens *_register_transitions|keep||templates, message routes and register definitions

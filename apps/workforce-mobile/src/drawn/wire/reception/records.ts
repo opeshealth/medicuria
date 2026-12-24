@@ -2,8 +2,10 @@
 import { mx, seg } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, ScreenWire, Tone, Values, WireField, WireRow } from '../types';
+import { recentPatients, registrySearch, type Found } from '../shared/registry';
 import { hospitalToday, isoDate, join, num, serviceCode, showDate, showDateTime, showSex } from '../util';
 import { missing, nameOf, noOf, once, patientCard, patientPath, people, pick, plain, recordByNumber, recordNo, refuse, RIGHT, statusOf, words, type Person } from './common';
+import { mergeRegister, printCopy } from './papers';
 
 /* ---- corrections ---- */
 type Patient = Person & { revision: number; birthInformation: string; language: string };
@@ -44,7 +46,7 @@ export const correctDetails: FormWire = { ...correctForm(false), title: 'Correct
 const noRequests = 'Corrections are made at once by the person allowed to correct, so there is no list of requests to approve.|Les corrections sont faites tout de suite par la personne autorisée : il n’y a donc pas de liste de demandes à approuver.' as const;
 export const corrections: ScreenWire = {
   needs: ['patient:correct'], noList: noRequests, actions: { 'New correction request': correctForm(true) },
-  rowActions: { Approve: missing(noRequests), Reject: missing(noRequests), 'Record correction notice': missing('The notice is printed from the patient’s record on the hospital computer.|L’avis s’imprime depuis le dossier du patient, sur l’ordinateur de l’hôpital.') },
+  rowActions: { Approve: missing(noRequests), Reject: missing(noRequests), 'Record correction notice': missing('Open the patient under “Patients”, then “Record correction notice”.|Ouvrez le patient dans « Patients », puis « Avis de correction du dossier ».') },
 };
 
 /* ---- duplicates and merges ---- */
@@ -77,6 +79,7 @@ async function readBoth() {
   if (a.status === 'rejected' && b.status === 'rejected') throw b.reason;
   return { pairs: (a.status === 'fulfilled' && a.value.pairs) || [], merges: (b.status === 'fulfilled' && b.value.merges) || [] };
 }
+/** Records that may belong to the same patient. */
 async function loadDuplicates(ctx: Ctx): Promise<WireRow[]> {
   const { pairs, merges } = await readBoth(), shownPairs = pairs.slice(0, 60);
   const names = await people([...merges.slice(0, 30).flatMap((m) => [m.sourcePatientId, m.targetPatientId]), ...shownPairs.flatMap((p) => [p.firstPatientId, p.secondPatientId])]);
@@ -141,6 +144,16 @@ export const duplicates: ScreenWire = {
     },
   },
 };
+const chosen = (ctx: Ctx, p: Found) => ({ value: p.patientId.toLowerCase(), label: join(recordNo(p.patientId, p.patientNumber), p.legalName, showDate(p.dateOfBirth, ctx.lang), p.administrativeSex && showSex(p.administrativeSex, ctx.lang)) });
+/** Both records are looked up and chosen, so no code is typed (the administrator's page app/(staff)/admin-patients.tsx). The label begins with the record number: duplicates bear the same name. */
+const pickRecord = (l: Bi): WireField => ({ l, ty: 'select', req: true, options: async (ctx) => (await recentPatients()).map((p) => chosen(ctx, p)), find: async (ctx, text) => (await registrySearch(ctx, text)).map((p) => chosen(ctx, p)) });
+export const mergeByChoice: FormWire = {
+  needs: ['patient:merge-request+patient:search'],
+  note: 'One person registered twice? Choose both records. Another person decides; nothing is merged until then.|Une personne enregistrée deux fois ? Choisissez les deux dossiers. Une autre personne décide ; rien n’est fusionné avant.',
+  fields: [pickRecord('Record to keep|Dossier à conserver'), pickRecord('Duplicate record|Dossier en double'), ...proofFields],
+  check: (v) => (v[0] === v[1] ? ['Choose two different records.|Choisissez deux dossiers différents.'] : []),
+  submit: ({ values: v, key, ctx }) => askMerge(ctx, v[0], v[1], evidence(ctx, v[2], v[3]), key),
+};
 export const requestMerge: ScreenWire = {
   needs: ASK,
   noList: 'Requests waiting for a decision are in Duplicate records.|Les demandes en attente de décision sont dans Doublons.',
@@ -175,21 +188,20 @@ export async function loadDocuments(ctx: Ctx, status?: string): Promise<WireRow[
     raw: { ...d, patientId: d.patientRef ?? null },
   }));
 }
-const copy = missing('A numbered copy is printed from the hospital computer, so each copy is counted.|Une copie numérotée s’imprime depuis l’ordinateur de l’hôpital, pour que chaque copie soit comptée.');
 export const recordDocuments: ScreenWire = {
   needs: RIGHT.documents,
   list: { noTabs: ['To file'], load: (ctx) => loadDocuments(ctx), empty: 'No document in the archive.|Aucun document dans les archives.' },
   actions: {
-    'File a document': missing('The hospital’s system cannot take a scanned document from a phone yet.|Le système de l’hôpital ne peut pas encore recevoir un document numérisé depuis un téléphone.'),
+    'File a document': missing('The hospital’s system cannot take a scanned document from a phone yet. Keep the paper in the patient’s paper file.|Le système de l’hôpital ne peut pas encore recevoir un document numérisé depuis un téléphone. Gardez le papier dans le dossier papier du patient.'),
     'Ask the author to sign': missing('The hospital’s system has no reminder to an author yet. Tell the author yourself.|Le système de l’hôpital n’a pas encore de rappel à l’auteur. Prévenez l’auteur vous-même.'),
   },
 };
 export const patientDocuments: ScreenWire = {
   needs: RIGHT.documents,
   list: { load: (ctx) => loadDocuments(ctx, 'DOCUMENT_SIGNED'), empty: 'No signed document yet.|Aucun document signé pour l’instant.' },
-  rowActions: { 'Print or share': copy, 'Patient card': { needs: RIGHT.card, kind: 'doc', load: (ctx, row) => patientCard(ctx, (row!.raw as { patientId: string | null }).patientId) } },
+  rowActions: { 'Print or share': printCopy, 'Patient card': { needs: RIGHT.card, kind: 'doc', load: (ctx, row) => patientCard(ctx, (row!.raw as { patientId: string | null }).patientId) } },
 };
-export const recordsClinicalDocuments: ScreenWire = { needs: RIGHT.documents, list: { load: (ctx) => loadDocuments(ctx), empty: 'No document in the archive.|Aucun document dans les archives.' }, rowActions: { 'Print or share': copy } };
+export const recordsClinicalDocuments: ScreenWire = { needs: RIGHT.documents, list: { load: (ctx) => loadDocuments(ctx), empty: 'No document in the archive.|Aucun document dans les archives.' }, rowActions: { 'Print or share': printCopy } };
 
 type Note = { patientId: string; noteId: string; status: string | null; documentNumber: number; writtenAt: string; signedAt: string | null };
 const NOTE: Record<string, { label: Bi; tone: Tone }> = {
@@ -211,11 +223,12 @@ export const clinicalDocuments: ScreenWire = {
   },
   rowActions: { 'Print or share': missing('Open the note in the patient’s record to read it; it is printed from the hospital computer.|Ouvrez la note dans le dossier du patient pour la lire ; elle s’imprime depuis l’ordinateur de l’hôpital.') },
 };
-const noRegister = 'The hospital’s system does not keep this register yet. Use the paper register.|Le système de l’hôpital ne tient pas encore ce registre. Utilisez le registre papier.' as const;
+export const noRegister = 'The hospital’s system does not keep this register yet. Use the paper register.|Le système de l’hôpital ne tient pas encore ce registre. Utilisez le registre papier.' as const;
 export const release: ScreenWire = {
-  noList: noRegister,
+  needs: ['patient:read'],
+  noList: 'Copies given out and paper files are written in the paper registers for now. The merge register is printed here.|Les copies remises et les dossiers papier s’écrivent dans les registres papier pour l’instant. Le registre des fusions s’imprime ici.',
   actions: { 'Release a copy': missing(noRegister), 'Move a paper file': missing(noRegister), 'Print copies register': missing(noRegister), 'Print file movements': missing(noRegister),
-    'Print merge register': missing('Merges already decided cannot be listed yet. Those to decide are in Duplicate records.|Les fusions déjà décidées ne peuvent pas encore être listées. Celles à décider sont dans Doublons.') },
+    'Print merge register': mergeRegister },
 };
 export const recordsHome = async () => {
   const { pairs, merges } = await readBoth();

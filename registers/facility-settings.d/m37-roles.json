@@ -189,7 +189,7 @@
   "screenId": "M37-S03",
   "permission": "m37:approve",
   "effect": "immediate",
-  "basis": "The people of these jobs who are on the rota HR published receive the alert; when the rota names none of them, every holder does. The other alert roles are set on the same page. Stored in notification_settings.role_jobs (V1333), audited by the V194 trigger.",
+  "basis": "The people of these jobs who are on the rota HR published receive the alert; when the rota names none of them, every holder does. The other alert roles are set on the same page, and so are who answers patients' messages (PATIENT_PORTAL_DESK, as installed the records officer), who reviews a critical limit (CRITICAL_LIMIT_REVIEWER, the medical director) and the jobs of each announcement group (STAFF_ and its code). Stored in notification_settings.role_jobs (V1333), audited by the V194 trigger.",
   "helpEn": "Choose the jobs, not the people: the published rota decides who is on duty.",
   "helpFr": "Choisissez des postes, pas des personnes : le planning publié décide qui est de garde.",
   "table": "medicuria_operations.notification_settings",

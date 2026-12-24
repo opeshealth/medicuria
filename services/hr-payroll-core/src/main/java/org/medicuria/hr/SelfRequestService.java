@@ -16,21 +16,23 @@ import static org.medicuria.hr.Db.m;
 /**
  * Staff self-service requests HR acts on (V1161, drawing 20 staff phone): "Report the card lost" and "Ask a correction" of a clock-in.
  * The member of staff files their own request (staff:self_profile); another person decides it: CARD_LOST needs m24:staff_manage,
- * ATTENDANCE_CORRECTION needs m24:attendance_review. Nobody decides their own request (Java and the database CHECK). Every change runs in
+ * ATTENDANCE_CORRECTION needs m24:attendance_review, PAY_QUERY m24:payroll_prepare; m24:self_request_decide (hospital director) decides all. Nobody decides their own request (Java and the database CHECK). Every change runs in
  * Db.command: idempotency record, state change, audit event and outbox event in one transaction.
  */
 @Component
 public class SelfRequestService {
  private static final Set<String> KINDS=Set.of("CARD_LOST","ATTENDANCE_CORRECTION","PAY_QUERY");
  private static final String COLS="id,staff_id,kind,work_date,clock_in,clock_out,reason,status,requested_at,decided_at,decision_note,version,pay_period";
- private final Db db;
- public SelfRequestService(Db db){this.db=db;}
+ private final Db db;private final TimeService time;private final StaffService staff;
+ public SelfRequestService(Db db,TimeService time,StaffService staff){this.db=db;this.time=time;this.staff=staff;}
 
  public record SelfRequestIn(String kind,String reason,LocalDate workDate,LocalTime clockIn,LocalTime clockOut,String payPeriod){}
  public record SelfRequestDecision(long expectedVersion,boolean approve,String note){}
 
  /** V1461: a PAY_QUERY ("Ask HR about my pay") is answered by payroll staff. */
  private static String permFor(String kind){return "CARD_LOST".equals(kind)?Perm.STAFF_MANAGE:"PAY_QUERY".equals(kind)?Perm.PAYROLL_PREPARE:Perm.ATTENDANCE_REVIEW;}
+
+ private static boolean decides(Actor a,String kind){return a.has(Perm.SELF_REQUEST_DECIDE)||a.has(permFor(kind));}
 
  /** The person files a request about themselves. The staff record comes from the account, never from the request. */
  public Reply file(Actor a,UUID cmd,SelfRequestIn r){
@@ -65,7 +67,7 @@ public class SelfRequestService {
  }
  /** HR worklist: open requests of the kinds the caller may decide. */
  public Map<String,Object> open(Actor a){
-  List<String> kinds=KINDS.stream().filter(k->a.grants().contains(permFor(k))).sorted().toList();
+  List<String> kinds=KINDS.stream().filter(k->decides(a,k)).sorted().toList();
   if(kinds.isEmpty())throw new Violation("permission_denied");
   return db.scoped(a,()->m("items",db.rows("SELECT r.id,r.staff_id,s.staff_number,s.given_name,s.family_name,r.kind,r.work_date,r.clock_in,r.clock_out,r.reason,r.status,r.requested_at,r.version,r.pay_period "+
    "FROM medicuria_hr.staff_self_requests r JOIN medicuria_hr.staff s ON s.id=r.staff_id WHERE r.status='SUBMITTED' AND r.kind=ANY(?::text[]) ORDER BY r.requested_at LIMIT 200",
@@ -78,11 +80,12 @@ public class SelfRequestService {
    List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.staff_self_requests WHERE id=? FOR UPDATE",id);
    if(rows.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=rows.getFirst();
-   a.require(permFor(String.valueOf(x.get("kind"))));
+   if(!decides(a,String.valueOf(x.get("kind"))))throw new Violation("permission_denied");
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"SUBMITTED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("requestedBy")))throw new Violation("decider_must_be_independent");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
+   if(d.approve())carryOut(a,cmd,x);
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.staff_self_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",
     to,a.id(),d.note()==null?null:d.note().strip(),id);
@@ -90,6 +93,19 @@ public class SelfRequestService {
    return new Reply(200,db.one("SELECT "+COLS+" FROM medicuria_hr.staff_self_requests WHERE id=?",id));
   });
  }
+ /**
+  * What an approval does, in the same transaction. A card reported lost stops working at once. Corrected times become an attendance record that
+  * a second reviewer still approves before they are paid. A pay question has nothing to carry out.
+  */
+ private void carryOut(Actor a,UUID cmd,Map<String,Object> x){
+  UUID person=(UUID)x.get("staffId");
+  if("ATTENDANCE_CORRECTION".equals(x.get("kind")))time.captureOwnRequest(a,cmd,person,LocalDate.parse(String.valueOf(x.get("workDate"))),at(x.get("clockIn")),at(x.get("clockOut")),(String)x.get("reason"));
+  if(!"CARD_LOST".equals(x.get("kind")))return;
+  staff.revokeReportedBadge(a,cmd,person);
+  for(Map<String,Object> c:db.rows("UPDATE medicuria_hr.staff_cards SET status='REVOKED',revoked_at=clock_timestamp(),revoked_by=? WHERE staff_id=? AND status='ACTIVE' RETURNING revision",a.id(),person))
+   db.audit(a,cmd,"STAFF_CARD",person,"REVOKE","ACTIVE","REVOKED",((Number)c.get("revision")).longValue(),m("reportedLost",true));
+ }
+ private static LocalTime at(Object v){return v==null?null:LocalTime.parse(String.valueOf(v));}
 
  /** Routes, /api/v1/hr. Contract: contracts/openapi/medicuria-m24-hr-v1.yaml (me/requests, self-requests). */
  @RestController

@@ -182,6 +182,20 @@ class PayRegistersPgIntegrationTest {
   Map<String,Object> done=body(ok(regs.approveSettlement(approver2,k(),id(f),new RegisterDecision(2,true,null))));
   assertEquals("APPROVED",done.get("status"));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.final_settlements SET end_of_service_pay=1 WHERE id=?",id(f)));
+  // the payment: once, never above the figure, never by who entered it, and the settlement itself does not change
+  Actor cashier=a(UUID.randomUUID(),Perm.PAYMENT_INSTRUCT,Perm.PAYROLL_READ),enteredIt=a(prep.id(),Perm.PAYMENT_INSTRUCT);
+  LocalDate paidOn=LocalDate.parse("2026-11-07");
+  assertEquals("permission_denied",code(()->regs.paySettlement(prep,k(),id(f),new SettlementPaidRequest(3,"900000",paidOn,"TR-1"))));
+  assertEquals("approver_must_be_independent",code(()->regs.paySettlement(enteredIt,k(),id(f),new SettlementPaidRequest(3,"900000",paidOn,"TR-1"))));
+  assertEquals("invalid_field",code(()->regs.paySettlement(cashier,k(),id(f),new SettlementPaidRequest(3,"950001",paidOn,"TR-1"))));
+  assertEquals("invalid_field",code(()->regs.paySettlement(cashier,k(),id(f),new SettlementPaidRequest(3,"900000",paidOn.plusDays(1),"TR-1"))));
+  UUID key=k();SettlementPaidRequest pay=new SettlementPaidRequest(3,"900000",paidOn,"TR-1");
+  Map<String,Object> paid=body(ok(regs.paySettlement(cashier,key,id(f),pay)));
+  assertEquals("900000",paid.get("paidAmount"));assertEquals("2026-11-07",paid.get("paidOn"));assertEquals("APPROVED",paid.get("status"));
+  ok(regs.paySettlement(cashier,key,id(f),pay));
+  assertEquals("duplicate_record",code(()->regs.paySettlement(cashier,k(),id(f),pay)));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.final_settlement_payments",Long.class));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.final_settlement_payments SET amount=1"));
   // resignation: no severance and no notice by default; serious misconduct refuses notice pay
   UUID s2=activeStaff("FS2","200000");
   Map<String,Object> r=body(ok(regs.enterSettlement(prep,k(),new SettlementRequest(s2,"RESIGNATION",LocalDate.parse("2026-11-10"),"200000","0","0",null,"9",null,null))));

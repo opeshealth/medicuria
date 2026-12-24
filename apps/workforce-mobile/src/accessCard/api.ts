@@ -1,3 +1,4 @@
+/** Patient access cards: checks a card code and joins its holder to the triage list. */
 import { notYet } from '../medicuria/gateway';
 
 /** Response `data` of POST /access-cards/{code}/redeem (201, or 409 when a visit is already open). */

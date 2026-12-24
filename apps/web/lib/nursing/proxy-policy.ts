@@ -24,7 +24,7 @@ const GET_ROUTES=[
  // V515/V519: scoped handover lists and the tasks the caller completed (my-completed-tasks)
  "my-completed-tasks","handovers","handover-notes","handover-settings",
  // V507 shared ward round: the checks of a stay, and the hospital's ward-round settings
- "encounters/"+U+"/ward-checks","ward-round-settings",
+ "encounters/"+U+"/ward-check-entries","encounters/"+U+"/ward-checks","ward-round-settings",
  // The Inpatients page: ward checks and open care plans of every stay it lists, one read each (?encounters=a,b)
  "ward-checks","care-plans",
  // V600 every round of a repeating task; V601 the effect checks after a dose

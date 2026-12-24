@@ -2,6 +2,7 @@
 // M30-S02 hospital-operations references this hospital uses: appointment services, fee labels, staff titles and
 // historical consultation keys, from the Cameroon 2026 master catalogue. No prices or payers are set here.
 // Institutional data: a selection is never deleted, only marked removed.
+import {useLooksOnly} from "../../lib/app-shell/viewer-access";
 import {CheckSquare,RefreshCw,Square} from "lucide-react";
 import {useState} from "react";
 import {call} from "../../lib/content/client";
@@ -14,6 +15,8 @@ type Item={refCode:string;refKind:Kind;labelEn:string;labelFr:string|null;catego
 type ItemPage=Page<Item>&{selectedCount:number;categories:string[]};
 
 export function OperationsList(){
+ /** Who only reads the lists sees what is chosen; choosing is for the people who keep them. */
+ const looks=useLooksOnly("formulary");
  const {t,lang}=useContent();
  const [kind,setKind]=useState<Kind>("SERVICE");const [q,setQ]=useState("");const [category,setCategory]=useState("");const [only,setOnly]=useState("");const [page,setPage]=useState(0);
  const [busy,setBusy]=useState(false);const [failure,setFailure]=useState<Failure|null>(null);
@@ -46,7 +49,7 @@ export function OperationsList(){
    {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<Empty/>}
    {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.refCode}>
-     <button type="button" className={styles.row} role="checkbox" aria-checked={x.selected} disabled={busy} onClick={()=>void toggle(x)}>
+     <button type="button" className={styles.row} role="checkbox" aria-checked={x.selected} disabled={busy||looks} onClick={()=>void toggle(x)}>
       <span>{x.selected?<CheckSquare aria-hidden="true"/>:<Square aria-hidden="true"/>} <strong>{lang==="fr"&&x.labelFr?x.labelFr:x.labelEn}</strong></span>
       <span className={styles.hint}>{x.category&&<Badge tone="info">{x.category}</Badge>}{x.organisation&&<> {t("op.source",{o:x.organisation})}</>}
        {x.detail&&<> · {x.detail}</>}{x.reviewNote&&<> · {x.reviewNote}</>}</span>

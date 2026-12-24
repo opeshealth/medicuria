@@ -38,9 +38,6 @@ export const lineHeight = { display: 40, title: 32, headline: 28, body: 24, butt
 /** Corner radii used by the designs. */
 export const radius = { sm: 8, md: 10, lg: 8, card: 9, hero: 16, sheet: 16, pill: 999 };
 
-/** No shadows or glows anywhere (product rule). Kept as an empty style so old imports still compile. */
-export const shadow = {} as const;
-
 /** Light tint borders for badges/pills (from the spec). */
 export const tintBorder = { primary: '#759BC6', success: '#72A483', warning: '#B28A48', danger: '#C47B7B' };
 

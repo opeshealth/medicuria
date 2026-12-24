@@ -52,7 +52,8 @@ export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|
  const ok=status!==null&&typeof status!=="string"?status:null;
  const boss=!!ok?.canDeclare;
  const kinds=KINDS.map(k=>[k,t.kinds[k]] as [string,string]);
- const errText=(r:{status:number;code:string})=>r.status===0?tr("The service could not be reached. Nothing was saved; send it again.","Le service n’a pas pu être joint. Rien n’a été enregistré ; renvoyez la demande."):tr("The change was refused ("+r.code+"). Nothing was saved.","Le changement a été refusé ("+r.code+"). Rien n’a été enregistré.");
+ const [told,setTold]=useState("");
+ const errText=(r:{status:number;code:string})=>r.code==="incident_closed"?tr("The incident is over: a casualty can only be identified or described now.","L’incident est terminé : une victime peut seulement être identifiée ou décrite."):r.status===0?tr("The service could not be reached. Nothing was saved; send it again.","Le service n’a pas pu être joint. Rien n’a été enregistré ; renvoyez la demande."):tr("The change was refused ("+r.code+"). Nothing was saved.","Le changement a été refusé ("+r.code+"). Rien n’a été enregistré.");
 
  /** Changes the hospital's emergency status with a reason. The version read is sent, so two people cannot declare over each other; the operations
   * service checks the right. */
@@ -60,8 +61,9 @@ export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|
   if(!ok)return tr("The status was not read.","Le statut n’a pas été lu.");
   const body:Record<string,unknown>={level,expectedVersion:ok.version,reason:(v.reason??"").trim()};
   if(level!=="NORMAL"){body.kind=v.kind;body.incident=(v.incident??"").trim();body.location=(v.location??"").trim();if((v.expected??"").trim())body.expectedCasualties=Number(v.expected);}
-  const r=await send(level+"|"+JSON.stringify(body),"emergency-status",body);
+  const r=await send<{told?:number}>(level+"|"+JSON.stringify(body),"emergency-status",body);
   if(!r.ok)return errText(r);
+  setTold(typeof r.data.told!=="number"?"":r.data.told===0?tr("No one on duty could be told by message: tell the staff yourself.","Personne n’a pu être prévenu par message : prévenez vous-même le personnel."):tr(r.data.told+" people were told by a message in Medicuria.",r.data.told+" personnes ont été prévenues par un message dans Medicuria."));
   mass.reload();
  };
  const spec=(id:"declareAlert"|"declareMass"):FormSpec=>edForm(id,tr,{levels:[],kinds,run:boss?{[id]:declare(id==="declareAlert"?"ALERT":"MASS_CASUALTY")}:{}});
@@ -85,9 +87,9 @@ export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|
   fields:[{k:"record",label:tr("Name and record number","Nom et numéro de dossier"),type:"select",req:true,options:patientOpts},{k:"how",label:tr("How it was checked","Comment c’est vérifié"),type:"textarea",req:true}],
   run:async v=>{const body={action:"IDENTIFY",patientId:v.record,expectedVersion:c.version};
    const r=await send("row|"+c.casualtyId+JSON.stringify(body),"casualties/"+c.casualtyId+"/commands",body);if(!r.ok)return errText(r);
-   const how=(v.how??"").trim().slice(0,500);
+   const how=(v.how??"").trim().replace(/\s+/g," ").slice(0,500);
    if(how){const d={action:"DESCRIBE",description:((c.description?c.description+" · ":"")+how).slice(0,200),expectedVersion:c.version+1};
-    const r2=await send("row|"+c.casualtyId+JSON.stringify(d),"casualties/"+c.casualtyId+"/commands",d);if(!r2.ok){mass.reload();return errText(r2);}}
+    const r2=await send("row|"+c.casualtyId+JSON.stringify(d),"casualties/"+c.casualtyId+"/commands",d);if(!r2.ok){mass.reload();return tr("The casualty is linked to the patient, but how it was checked was not saved. Close this form: do not identify again.","La victime est reliée au patient, mais la façon dont c’est vérifié n’a pas été enregistrée. Fermez ce formulaire : n’identifiez pas une seconde fois.");}}
    mass.reload();}});
 
  const listDoc=()=>doc(tr("Casualty list","Liste des victimes"),<DocTable head={[tr("No.","N°"),tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Identity","Identité"),tr("Where","Lieu")]}
@@ -107,7 +109,7 @@ const bd=board&&board!=="denied"?board:null;
    <Card title={tr("Actions","Actions")} id="mc-act"><Row>
     <Btn icon={Tag} label={tr("Change tag","Changer l’étiquette")} onClick={()=>forms.open(change(detail,"tag"))} why={bd?.canRecord?undefined:t.mcCannot}/>
     <Btn icon={ArrowRightLeft} label={tr("Record move","Enregistrer le transfert")} onClick={()=>forms.open(change(detail,"where"))} why={bd?.canRecord?undefined:t.mcCannot}/>
-    <Btn icon={IdCard} label={tr("Identify","Identifier")} onClick={()=>forms.open(identify(detail))} why={bd?.canRecord?undefined:t.mcCannot}/>
+    <Btn icon={IdCard} label={tr("Identify","Identifier")} onClick={()=>forms.open(identify(detail))} why={bd?.canRecord||bd?.canIdentify?undefined:t.mcCannot}/>
     {/* 10-H7: once identified, the casualty's emergency file opens from here (the patient's case in the department). */}
     {(()=>{const r=detail.patientId?queue.find(q=>q.patientId===detail.patientId):undefined;
      return <Btn icon={FileText} label={tr("Open the emergency file","Ouvrir le dossier d’urgence")} onClick={()=>r&&go("patients",{case:r.caseId,patient:r.patientId})}
@@ -136,6 +138,8 @@ const bd=board&&board!=="denied"?board:null;
    <Btn icon={Printer} label={tr("Casualty list","Liste des victimes")} onClick={listDoc}/>
   </Head>
   {state}
+  {told&&<p className="note" role="status">{told}</p>}
+  {ok?.level==="NORMAL"&&casualties.length>0&&<p className="note" role="note">{tr("These are the casualties of the last incident. Open one to identify the person.","Voici les victimes du dernier incident. Ouvrez une fiche pour identifier la personne.")}</p>}
   {ok&&!boss&&<p className="note"><Info aria-hidden="true" width={14} height={14}/> {t.mcCannot}</p>}
   {ok&&(casualties.length>0||ok.level==="MASS_CASUALTY")&&board&&board!=="denied"&&<Kpis items={TAGS.map(k=>({label:t.tags[k],value:board.byTriageTag?.[k]??0,icon:Tag,tone:k==="IMMEDIATE"?"urg" as const:k==="DELAYED"?"warn" as const:k==="MINIMAL"?"ok" as const:undefined}))}/>}
   {ok&&<div className="cx-card">{board===null?<StateMessage kind="loading" message={t.loading} lang={L}/>:board==="denied"?<StateMessage kind="denied" message={tr("You do not have access to the casualty list.","Vous n’avez pas accès à la liste des victimes.")} lang={L}/>

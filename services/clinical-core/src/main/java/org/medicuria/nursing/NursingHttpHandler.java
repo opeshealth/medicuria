@@ -64,7 +64,7 @@ public final class NursingHttpHandler implements HttpHandler {
   r("GET","/encounters/("+U+")/ward-checks","ward.checks"),r("POST","/encounters/("+U+")/ward-checks","ward.addCheck"),
   // The Inpatients page: the same two reads for every stay it lists, in one request each
   r("GET","/ward-checks","ward.checksTogether"),r("GET","/care-plans","plan.listTogether"),
-  r("POST","/encounters/("+U+")/ward-check-entries","ward.entry"),r("GET","/ward-round-settings","ward.settings"),r("POST","/ward-round-settings","ward.changeSettings"),
+  r("POST","/encounters/("+U+")/ward-check-entries","ward.entry"),r("GET","/encounters/("+U+")/ward-check-entries","ward.entries"),r("GET","/ward-round-settings","ward.settings"),r("POST","/ward-round-settings","ward.changeSettings"),
   // V613 task reminders (lead time setting, sweep) and V614 the signed-in person's own activity
   r("GET","/task-reminder-settings","remind.settings"),r("POST","/task-reminder-settings","remind.changeSettings"),r("POST","/tasks/reminder-sweep","remind.sweep"),
   // V1153: who may reopen a performed task (facility setting m10.taskReopen.allowedBy)
@@ -350,8 +350,9 @@ public final class NursingHttpHandler implements HttpHandler {
      case "ho.get"->send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).get(a,id)),rid);
      case "ho.submit"->{
       allow(body,Set.of("commandId","patientId","receiverId","situation","background","assessment","recommendation"),Set.of("outstandingTaskIds","dueDoseIds","sendId","shiftLabel","generalMessage","wardId","waitingFor"));
-      List<UUID> tasks=new ArrayList<>(),doses=new ArrayList<>();
-      if(body.get("outstandingTaskIds")!=null){if(!(body.get("outstandingTaskIds") instanceof List<?> l))throw new IllegalArgumentException("outstandingTaskIds");for(Object o:l)tasks.add(uuid(o));}
+      // No list is not an empty list: without one the sender's open tasks of the stay are handed over.
+      List<UUID> tasks=body.get("outstandingTaskIds")==null?null:new ArrayList<>(),doses=new ArrayList<>();
+      if(tasks!=null){if(!(body.get("outstandingTaskIds") instanceof List<?> l))throw new IllegalArgumentException("outstandingTaskIds");for(Object o:l)tasks.add(uuid(o));}
       if(body.get("dueDoseIds")!=null){if(!(body.get("dueDoseIds") instanceof List<?> l))throw new IllegalArgumentException("dueDoseIds");for(Object o:l)doses.add(uuid(o));}
       var res=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).submit(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),uuid(body.get("receiverId")),
        new NursingHandoverJdbc.Sbar(text(body,"situation"),text(body,"background"),text(body,"assessment"),text(body,"recommendation")),tasks,doses,
@@ -370,8 +371,8 @@ public final class NursingHttpHandler implements HttpHandler {
         if(!(o instanceof Map<?,?>))throw new IllegalArgumentException("patients");
         @SuppressWarnings("unchecked") Map<String,Object> pb=(Map<String,Object>)o;
         allow(pb,Set.of(),Set.of("encounterId","patientId","stability","situation","background","assessment","recommendation","todos","waitingFor","outstandingTaskIds"));
-        List<UUID> ptasks=new ArrayList<>();
-        if(pb.get("outstandingTaskIds")!=null){if(!(pb.get("outstandingTaskIds") instanceof List<?> tl))throw new IllegalArgumentException("outstandingTaskIds");for(Object t:tl)ptasks.add(uuid(t));}
+        List<UUID> ptasks=pb.get("outstandingTaskIds")==null?null:new ArrayList<>();
+        if(ptasks!=null){if(!(pb.get("outstandingTaskIds") instanceof List<?> tl))throw new IllegalArgumentException("outstandingTaskIds");for(Object t:tl)ptasks.add(uuid(t));}
         patients.add(new NursingHandoverJdbc.WardPatient(pb.get("encounterId")==null?null:uuid(pb.get("encounterId")),pb.get("patientId")==null?null:uuid(pb.get("patientId")),optText(pb,"stability"),optText(pb,"situation"),optText(pb,"background"),optText(pb,"assessment"),optText(pb,"recommendation"),strList(pb,"todos"),optText(pb,"waitingFor"),ptasks));
        }
       }
@@ -424,6 +425,7 @@ public final class NursingHttpHandler implements HttpHandler {
       allow(body,Set.of("commandId","expectedVersion","kind","reason"),Set.of());
       var res=new WardRoundJdbc(conn,beds,ref).addCheck(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),text(body,"kind"),text(body,"reason"),now);
       send(x,res.replayed()?200:201,ok(res.body()),rid);}
+     case "ward.entries"->send(x,200,ok(new WardRoundJdbc(conn,beds,ref).entries(a,id)),rid);
      case "ward.entry"->{
       allow(body,Set.of("commandId","kind","recordedAt","answers"),Set.of());
       Instant at;try{at=Instant.parse(text(body,"recordedAt"));}catch(RuntimeException e){throw new IllegalArgumentException("recordedAt");}

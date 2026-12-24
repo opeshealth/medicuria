@@ -45,7 +45,7 @@ public class StaffFileReads {
     "FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.payroll_runs r ON r.id=l.run_id JOIN medicuria_hr.pay_periods p ON p.id=r.period_id "+
     "WHERE l.staff_id=? AND r.status IN ('APPROVED','RECONCILED') AND (r.held_staff_id IS DISTINCT FROM l.staff_id OR r.held_approved_by IS NOT NULL) ORDER BY p.period_start DESC,r.run_no DESC LIMIT 24",staffId):List.of();
    if(!own)db.auditPrivateRead(a,staffId,slips?"cnps-registration,payslips":"cnps-registration");
-   return m("registration",registration,"masked",!full,"payslipsShown",slips,"payslips",lines);
+   return m("slipLanguage",FacilitySettings.current(db).get("payslip_language"),"registration",registration,"masked",!full,"payslipsShown",slips,"payslips",lines);
   });
  }
 
@@ -75,7 +75,7 @@ public class StaffFileReads {
  }
  /** The last things done on HR records, from the audit records: the kind of record, what was done, when and by whom; never whose record or any value. */
  public Map<String,Object> activity(Actor a,int size){
-  if(!a.humanResources())throw new Violation("permission_denied");
+  if(!a.readsPrivate())throw new Violation("permission_denied");
   if(size<1||size>50)throw new Violation("invalid_pagination");
   Set<String> hidden=new TreeSet<>(StaffRecordService.CONFIDENTIAL);hidden.addAll(StaffRecordService.PRIVATE);hidden.addAll(StaffRecordService.PAY);
   return db.scoped(a,()->{

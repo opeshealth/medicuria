@@ -34,15 +34,16 @@ class InsurancePgIntegrationTest{
  private DriverManagerDataSource runtimeDs;private JdbcTemplate admin;
  private final AtomicInteger postings=new AtomicInteger();
  private final List<String> sent=new CopyOnWriteArrayList<>();
- private volatile boolean ledgerUp=true,gatewayUp=true;
+ private volatile boolean ledgerUp=true,gatewayUp=true,shareUp=true;private volatile int scans=2;private final List<Long> shares=new CopyOnWriteArrayList<>();
  private InsuranceStore store;
  private final BillingLedgerPort ledger=new BillingLedgerPort(){
   @Override public EncounterCharges chargesForEncounter(UUID c,UUID f,UUID e){
    if(!ledgerUp)throw new Problem("billing_ledger_unavailable");
    return new EncounterCharges(CUR,"SNAP-"+e,List.of(
     new Charge(UUID.nameUUIDFromBytes((e+"1").getBytes()),"LOCAL","CONSULT",  "Consultation",1,5000,5000),
-    new Charge(UUID.nameUUIDFromBytes((e+"2").getBytes()),"LOCAL","SCAN",     "Imaging",2,7500,15000)));
+    new Charge(UUID.nameUUIDFromBytes((e+"2").getBytes()),"LOCAL","SCAN",     "Imaging",scans,7500,scans*7500L)));
   }
+  @Override public long shareClaim(UUID c,UUID f,UUID claim,UUID enc,String payer,long amount,String cur,UUID cmd){if(!shareUp)throw new Problem("billing_ledger_unavailable");shares.add(amount);return amount;}
   @Override public String postPayerSettlement(UUID c,UUID f,UUID claim,long amount,String cur,String pay,UUID cmd){postings.incrementAndGet();return "LEDGER-"+cmd;}
  };
  private final PayerGateway gateway=(kind,payer,agg,sha,cmd)->{
@@ -68,15 +69,16 @@ class InsurancePgIntegrationTest{
    try(var files=Files.list(Path.of("db","migration"))){for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted(java.util.Comparator.comparingInt((Path p)->Integer.parseInt(p.getFileName().toString().replaceAll("^V(\\d+)__.*$","$1")))).toList())s.execute(Files.readString(f));}
   }
   runtimeDs=ds("medicuria_insurance_runtime","m20-ci-only");
-  ledgerUp=true;gatewayUp=true;postings.set(0);sent.clear();
+  ledgerUp=true;gatewayUp=true;shareUp=true;scans=2;shares.clear();postings.set(0);sent.clear();
   store=newStore(ledger,gateway);
  }
  private InsuranceStore newStore(BillingLedgerPort l,PayerGateway g){
   return new InsuranceStore(new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),new DataSourceTransactionManager(runtimeDs),Clock.systemUTC(),"medicuria_insurance_runtime",l,g);
  }
  // ---- fixtures
- private UUID activePayer(boolean withRules){
-  UUID payer=id(store.createPayer(who(ADMIN),key(),"Synthetic Payer"));
+ private UUID activePayer(boolean withRules){return activePayer(withRules,InsuranceStore.PayerTerms.NONE);}
+ private UUID activePayer(boolean withRules,InsuranceStore.PayerTerms terms){
+  UUID payer=id(store.createPayer(who(ADMIN),key(),"Synthetic Payer",terms));
   if(withRules){
    for(String c:List.of("CONSULT","SCAN"))store.addRule(who(ADMIN),key(),payer,"CODE","LOCAL",c,null,null);
    store.addRule(who(ADMIN),key(),payer,"CODE","CURRENCY",CUR,null,null);
@@ -120,6 +122,27 @@ class InsurancePgIntegrationTest{
   return adj;
  }
 
+ @Test void aBillThatChangedIsNeitherCheckedNorSentUntilTheClaimIsPreparedAgain(){
+  UUID enc=UUID.randomUUID(),cov=coverage(activePayer(true)),au=approvedAuth(eligible(cov),enc);
+  UUID claim=id(store.prepareClaim(who(CLERK),key(),enc,cov,List.of(au),List.of(new Evidence("EV-1",SHA))));
+  scans=1;assertEquals("bill_changed",code(()->store.validateClaim(who(CHECKER),key(),claim,1)));
+  scans=2;store.validateClaim(who(CHECKER),key(),claim,1);
+  scans=1;assertEquals("bill_changed",code(()->store.submitClaim(who(PEER),key(),claim,2)));
+  store.reviseClaim(who(CLERK),key(),claim,2,List.of(au),List.of(new Evidence("EV-1",SHA)));
+  store.validateClaim(who(CHECKER),key(),claim,3);store.submitClaim(who(PEER),key(),claim,4);
+  assertEquals("SUBMITTED",admin.queryForObject("SELECT status FROM medicuria_insurance.claims WHERE id=?",String.class,claim));
+ }
+ @Test void anInsurerShareThatBillingCouldNotTakeWaitsAndReachesTheBillOnce(){
+  UUID enc=UUID.randomUUID(),cov=coverage(activePayer(true,new InsuranceStore.PayerTerms(null,null,null,java.math.BigDecimal.valueOf(20),null,null))),au=approvedAuth(eligible(cov),enc);
+  shareUp=false;UUID claim=submittedClaim(cov,enc,au);
+  assertEquals(Boolean.TRUE,store.claims(who(CLERK),null,10).getFirst().get("share_waiting"));
+  Duration wait=Duration.ofMinutes(5);assertEquals(0,store.retryShares(who(CLERK),wait));shareUp=true;
+  assertEquals(0,store.retryShares(who(CLERK),wait),"not due yet");
+  admin.update("UPDATE medicuria_insurance.claim_shares SET next_attempt_at=clock_timestamp()-interval '1 second'");
+  assertEquals(1,store.retryShares(who(CLERK),wait));assertEquals(0,store.retryShares(who(CLERK),wait));
+  assertEquals(List.of(16000L),shares);assertEquals(Boolean.FALSE,store.claims(who(CLERK),null,10).getFirst().get("share_waiting"));
+  assertEquals(3,claimVersion(claim),"the claim itself did not change");
+ }
  @Test void shippedSchemaIsEmptyAndPayerCannotActivateWithoutConfiguredRulesOrIndependentChecker(){
   assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.payer_rules",Integer.class));
   assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.payers",Integer.class));
@@ -267,11 +290,12 @@ class InsurancePgIntegrationTest{
   assertEquals("not_found",code(()->store.claim(foreign,UUID.randomUUID())));
   assertEquals(0,new JdbcTemplate(runtimeDs).queryForObject("SELECT count(*) FROM medicuria_insurance.payers",Integer.class));
   // V138/V139 (transition reasons, payer term proposals) and V537-V540 (drawn register screens, transitions, cases, steps, setting
-  // changes, reminders) added FORCE RLS tables; V1286 added the claim write-off requests.
-  assertEquals(26,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  // changes, reminders) added FORCE RLS tables; V1286 added the claim write-off requests, V1289 the insurer shares that wait.
+  assertEquals(27,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.claim_versions','UPDATE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.audit_events','DELETE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.payers','DELETE')",Boolean.class));
+  assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.claim_shares','DELETE')",Boolean.class));
   // a superuser-style or owner connection is refused by the store
   var owner=ds(System.getenv("MEDICURIA_M20_TEST_ADMIN_USER"),System.getenv("MEDICURIA_M20_TEST_ADMIN_PASSWORD"));
   assertThrows(IllegalStateException.class,()->new InsuranceStore(new JdbcTemplate(owner),JsonMapper.builder().build(),new DataSourceTransactionManager(owner),Clock.systemUTC(),"postgres",ledger,gateway));
@@ -360,5 +384,13 @@ class InsurancePgIntegrationTest{
   store.decideTerms(who(CHECKER),key(),prop,"APPROVED",null);
   assertEquals(60,admin.queryForObject("SELECT claim_days FROM medicuria_insurance.payers WHERE id=?",Integer.class,payer));
   assertEquals("invalid_transition",code(()->store.decideTerms(who(CHECKER),key(),prop,"REFUSED","late")));
+ }
+ /** What insurance answers before a patient record is closed by a merge: numbers only, for one narrow right. */
+ @Test void aMergeCheckCountsCoversAndOpenClaims(){
+  coverage(activePayer(true));
+  var api=new MergeCheckApi(store,new JdbcTemplate(runtimeDs),Clock.systemUTC());
+  assertEquals(Map.of("COVER",1L,"CLAIM",0L),api.counts(new Actor(CLERK,CELL,FAC,Set.of(MergeCheckApi.RIGHT)),PATIENT));
+  assertEquals(Map.of("COVER",0L,"CLAIM",0L),api.counts(new Actor(CLERK,CELL,FAC,Set.of(MergeCheckApi.RIGHT)),UUID.randomUUID()));
+  assertEquals("permission_denied",code(()->api.counts(new Actor(CLERK,CELL,FAC,Set.of("m20:read")),PATIENT)));
  }
 }

@@ -58,14 +58,17 @@ public final class FacilityProfileService {
  }
 
  public Profile change(OperationWorkflow.Actor actor,ChangeRequest request){
-  actor.require("m29:settings_manage");
+  // The administrator saves the profile. An approver (the director) may save it too where the hospital chose so; the setting is read below.
+  boolean administers=actor.permissions().contains("m29:settings_manage");
+  if(!administers&&!actor.permissions().contains("m29:publish"))actor.require("m29:settings_manage");
   if(request==null||request.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   if(request.expectedVersion()==null||request.expectedVersion()<0)throw new WorkflowViolation("invalid_facility_profile");
   String reason=text(request.reason(),3,200,true);
   Values next=validate(request.values());
   String digest=store.sha(store.encode(List.of(request.expectedVersion(),reason,next)));
   return store.scoped(actor,()->{
-   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))::text","m29profile|"+actor.cell()+"|"+actor.facility());
+   lock(actor);
+   if(!administers&&M29Approvals.directorMayChangeProfile(jdbc,actor)!=M29Approvals.DIRECTOR_SAVES)throw new WorkflowViolation("permission_denied");
    var replay=jdbc.queryForList("SELECT version,request_digest FROM medicuria_operations.facility_profile_versions "+
     "WHERE cell_id=? AND facility_id=? AND changed_by=? AND command_id=?",actor.cell(),actor.facility(),actor.actor(),request.commandId());
    Profile before=load(actor);
@@ -74,27 +77,48 @@ public final class FacilityProfileService {
     if(before.version()!=((Number)replay.getFirst().get("version")).longValue())throw new WorkflowViolation("idempotency_result_superseded");
     return before;
    }
-   if(before.version()!=request.expectedVersion())throw new WorkflowViolation("stale_version");
-   List<String> changed=changedFields(before.configured()?before.values():new Values(null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,true),next);
-   if(changed.isEmpty())throw new WorkflowViolation("facility_profile_unchanged");
-   // the audit row is written by a trigger in this transaction
-   jdbc.update(c->{
-    var s=c.prepareStatement("INSERT INTO medicuria_operations.facility_profile_versions(cell_id,facility_id,version,hospital_name,default_currency,"+
-     "default_language,date_format,time_format,address,phone,email,logo_media_type,logo_base64,city,seal_media_type,seal_base64,tax_number,authorisation_number,opening_hours,confidentiality_line,seal_watermark,"+
-     "change_reason,command_id,request_digest,changed_by,changed_fields) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
-    Object[] v={actor.cell(),actor.facility(),before.version()+1,next.hospitalName(),next.defaultCurrency(),next.defaultLanguage(),next.dateFormat(),
-     next.timeFormat(),next.address(),next.phone(),next.email(),next.logoMediaType(),next.logoBase64(),
-     next.city(),next.sealMediaType(),next.sealBase64(),next.taxNumber(),next.authorisationNumber(),
-     next.openingHours(),next.confidentialityLine(),next.sealWatermark(),reason,request.commandId(),digest,actor.actor()};
-    for(int i=0;i<v.length;i++)s.setObject(i+1,v[i]);
-    s.setArray(v.length+1,c.createArrayOf("text",changed.toArray()));
-    return s;
-   });
+   if(M29Approvals.profileNeedsSecondPerson(jdbc,actor))throw new WorkflowViolation("second_person_required");
+   List<String> changed=changedSince(before,request.expectedVersion(),next);
+   insert(actor,new Accepted(before.version()+1,next,changed,reason,request.commandId(),digest,actor.actor(),null,null));
    return load(actor);
   });
  }
 
- private Profile load(OperationWorkflow.Actor actor){
+ /** One change of the profile at a time in a facility: saving, proposing and deciding all wait for this lock. */
+ void lock(OperationWorkflow.Actor actor){
+  jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))::text","m29profile|"+actor.cell()+"|"+actor.facility());
+ }
+ /** The fields a change touches. Refuses a change made on an older version and one that changes nothing. */
+ static List<String> changedSince(Profile before,long expectedVersion,Values next){
+  if(before.version()!=expectedVersion)throw new WorkflowViolation("stale_version");
+  List<String> changed=changedFields(inForce(before),next);
+  if(changed.isEmpty())throw new WorkflowViolation("facility_profile_unchanged");
+  return changed;
+ }
+ /** The values to compare with: before the first save nothing is in force, so the defaults are not taken for the hospital's own values. */
+ static Values inForce(Profile p){
+  return p.configured()?p.values():new Values(null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,true);
+ }
+ /** A change ready to become a version. proposal and approvedBy are set when it waited for another person, null when it was saved at once. */
+ record Accepted(long version,Values values,List<String> changed,String reason,UUID commandId,String digest,UUID changedBy,UUID proposal,UUID approvedBy){}
+ /** Writes the next version inside the caller's transaction. The audit row is written by a trigger; the database checks the second person (V1421). */
+ void insert(OperationWorkflow.Actor actor,Accepted a){
+   Values next=a.values();
+   jdbc.update(c->{
+    var s=c.prepareStatement("INSERT INTO medicuria_operations.facility_profile_versions(cell_id,facility_id,version,hospital_name,default_currency,"+
+     "default_language,date_format,time_format,address,phone,email,logo_media_type,logo_base64,city,seal_media_type,seal_base64,tax_number,authorisation_number,opening_hours,confidentiality_line,seal_watermark,"+
+     "change_reason,command_id,request_digest,changed_by,proposal_id,approved_by,changed_fields) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+    Object[] v={actor.cell(),actor.facility(),a.version(),next.hospitalName(),next.defaultCurrency(),next.defaultLanguage(),next.dateFormat(),
+     next.timeFormat(),next.address(),next.phone(),next.email(),next.logoMediaType(),next.logoBase64(),
+     next.city(),next.sealMediaType(),next.sealBase64(),next.taxNumber(),next.authorisationNumber(),
+     next.openingHours(),next.confidentialityLine(),next.sealWatermark(),a.reason(),a.commandId(),a.digest(),a.changedBy(),a.proposal(),a.approvedBy()};
+    for(int i=0;i<v.length;i++)s.setObject(i+1,v[i]);
+    s.setArray(v.length+1,c.createArrayOf("text",a.changed().toArray()));
+    return s;
+   });
+ }
+
+ Profile load(OperationWorkflow.Actor actor){
   var rows=jdbc.query("SELECT * FROM medicuria_operations.facility_profile_versions WHERE cell_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",
    (rs,i)->row(rs),actor.cell(),actor.facility());
   return rows.isEmpty()?new Profile(false,0,DEFAULTS,null,null):rows.getFirst();
@@ -118,7 +142,7 @@ public final class FacilityProfileService {
   return out;
  }
  private static WorkflowViolation invalid(){return new WorkflowViolation("invalid_facility_profile");}
- private static String text(String value,int min,int max,boolean required){
+ static String text(String value,int min,int max,boolean required){
   if(value==null||value.isBlank()){if(required)throw invalid();return null;}
   String clean=value.strip();
   if(clean.length()<min||clean.length()>max||clean.chars().anyMatch(ch->ch<32&&ch!='\n'))throw invalid();

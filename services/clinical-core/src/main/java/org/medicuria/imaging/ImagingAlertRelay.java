@@ -7,6 +7,7 @@ import java.util.*;
 import org.medicuria.events.ClinicalOutboxDispatcher;
 import org.medicuria.events.ClinicalOutboxDispatcher.Event;
 import org.medicuria.events.ClinicalOutboxRunner;
+import org.medicuria.facility.api.VisitDoctorReads;
 import org.medicuria.facility.api.WardTeamReads;
 import org.medicuria.safety.*;
 import org.medicuria.security.TrustedAccessContext;
@@ -18,7 +19,8 @@ import org.medicuria.security.TrustedAccessContext;
  *  - imaging.critical_finding: to the doctor who ordered the examination and, for a patient in a bed, to the responsible doctor;
  *  - imaging.critical_finding_escalated: to the hospital's escalation role (imaging settings), or to the doctors on duty when none is set;
  *  - imaging.report_verified and imaging.report_amended: to the doctor who ordered the examination and, for a patient in a
- *    bed, to the responsible doctor and the nurses on duty. A report older than a day is not announced.
+ *    bed, to the responsible doctor and the nurses on duty. A report older than a day is not announced;
+ *  - imaging.order_returned, and a safety review that declined the examination: to the doctor who asked, because the examination now waits for them.
  * The message is a fixed bilingual sentence, never a name, an examination or a finding: the alert itself is read on the imaging screen, where the
  * permissions apply. A finding acknowledged meanwhile sends nothing. The outbox event id is the M37 command id, so a retry after a lost answer finds
  * the same message. A failed hand-over is tried again; the local alert (V509) stays open whatever happens here.
@@ -26,8 +28,11 @@ import org.medicuria.security.TrustedAccessContext;
 public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
  /** The existing alert connection to M37 (the one CriticalAlertRelay uses). */
  public static final String PREFIX="MEDICURIA_M06_ALERTS_";
- static final String FINDING="imaging.critical_finding",ESCALATED="imaging.critical_finding_escalated",VERIFIED="imaging.report_verified",AMENDED="imaging.report_amended";
- private static final Set<String> REPORTS=Set.of(VERIFIED,AMENDED);
+ static final String FINDING="imaging.critical_finding",ESCALATED="imaging.critical_finding_escalated",VERIFIED="imaging.report_verified",AMENDED="imaging.report_amended",
+  RETURNED="imaging.order_returned",REVIEWED="imaging.screening_reviewed",ARRIVAL_REVIEWED="imaging.arrival_screening_reviewed";
+ private static final Set<String> REPORTS=Set.of(VERIFIED,AMENDED),SENT_BACK=Set.of(RETURNED,REVIEWED,ARRIVAL_REVIEWED);
+ /** Older news is not announced: it is still on the doctor's lists. */
+ private static final String FRESH="now()-interval '1 day'";
  static final Set<String> PERMISSIONS=Set.of("m37:create");
  static final String PATH="/api/v1/operations/connectors/M37/compose";
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000012d0");
@@ -42,7 +47,7 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
   try{
    if(env.keySet().stream().anyMatch(k->k.startsWith(PREFIX))){
     var relay=new ImagingAlertRelay(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock),connections,clock);
-    return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),Set.of("imaging","imaging_critical"),null,relay,clock,null,()->{},Set.of(FINDING,ESCALATED,VERIFIED,AMENDED));
+    return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),Set.of("imaging","imaging_critical"),null,relay,clock,null,()->{},Set.of(FINDING,ESCALATED,VERIFIED,AMENDED,RETURNED,REVIEWED,ARRIVAL_REVIEWED));
    }
    warnings.add(PREFIX+"* is not configured"+effect);
   }catch(IllegalArgumentException e){warnings.add(PREFIX+"* is invalid"+effect);}
@@ -67,6 +72,13 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
     return Map.of("commandId",event.toString(),"recipientRef",to,"title",title,"body","Open your results inbox to read it. / Ouvrez vos résultats pour le lire.","severity",AMENDED.equals(type)?"HIGH":"MEDIUM","locale","en",
      "link",DOCTOR_PAGE+UUID.fromString(String.valueOf(payload.get("requestId"))));
    }
+   case RETURNED,REVIEWED,ARRIVAL_REVIEWED->{
+    to=UUID.fromString(String.valueOf(payload.get("requestingClinicianId"))).toString();
+    boolean returned=RETURNED.equals(type);
+    return Map.of("commandId",event.toString(),"recipientRef",to,"title",returned?"Imaging request sent back to you / Demande d’imagerie renvoyée vers vous":"Imaging examination refused at the safety check / Examen d’imagerie refusé au contrôle de sécurité",
+     "body",returned?"Imaging has a question. Open the request, answer and send it again. / L’imagerie a une question. Ouvrez la demande, répondez et renvoyez-la."
+      :"The examination will not be done as asked. Open the request to read why. / L’examen ne sera pas fait tel que demandé. Ouvrez la demande pour lire la raison.","severity","HIGH","locale","en","link",NURSE_PAGE);
+   }
    default->throw new IllegalStateException("unmapped imaging event");
   }
   return Map.of("commandId",event.toString(),"recipientRef",to,"title",title,
@@ -79,18 +91,36 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
   if(nurse){out.put("link",NURSE_PAGE);out.put("body","Open the imaging requests to read it. / Ouvrez les demandes d’imagerie pour le lire.");}
   return out;
  }
+ /** The visit the examination was asked for; its responsible doctor may have changed since. */
+ private static UUID visit(Connection c,Map<String,Object> p) throws SQLException {
+  try(var s=c.prepareStatement("SELECT encounter_id FROM imaging_requests WHERE request_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,UUID.fromString(String.valueOf(p.get("requestId"))));
+   try(var r=s.executeQuery()){return r.next()?r.getObject(1,UUID.class):null;}
+  }
+ }
  private List<WardTeamReads.Member> ward(TrustedAccessContext a,Map<String,Object> p) throws SQLException {
   try(Connection c=connections.forActor(a).open()){
-   try{return WardTeamReads.onDutyFor(c,a.tenantId(),a.facilityId(),UUID.fromString(String.valueOf(p.get("patientId"))),clock.instant());}
+   try{return VisitDoctorReads.withWard(c,a.tenantId(),a.facilityId(),UUID.fromString(String.valueOf(p.get("patientId"))),visit(c,p),clock.instant());}
    finally{c.rollback();}
   }
  }
  /** Nothing to announce: the report was read already, or it was verified more than a day ago (it is still in the results inbox). */
  private boolean settled(TrustedAccessContext a,Map<String,Object> p) throws SQLException {
   try(Connection c=connections.forActor(a).open()){
-   try(var s=c.prepareStatement("SELECT v.verified_at<now()-interval '1 day' OR EXISTS (SELECT 1 FROM imaging_events e WHERE e.request_id=v.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text) FROM imaging_report_versions v WHERE v.version_id=?")){
+   try(var s=c.prepareStatement("SELECT v.verified_at<"+FRESH+" OR EXISTS (SELECT 1 FROM imaging_events e WHERE e.request_id=v.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text) FROM imaging_report_versions v WHERE v.version_id=?")){
     s.setQueryTimeout(5);s.setObject(1,UUID.fromString(String.valueOf(p.get("reportVersionId"))));
     try(var r=s.executeQuery()){return r.next()&&r.getBoolean(1);}
+   }finally{c.rollback();}
+  }
+ }
+ /** Only a refusal is told: a review that lets the examination go ahead asks nothing of the doctor. */
+ static boolean refusal(String type,Map<String,Object> payload){return RETURNED.equals(type)||"DECLINED".equals(payload.get("decision"));}
+ /** The doctor who asked, while the request still waits for them; null when it was answered or cancelled, or the step is more than a day old (it is on their returned work). */
+ private UUID waitingFor(TrustedAccessContext a,String type,Map<String,Object> p) throws SQLException {
+  try(Connection c=connections.forActor(a).open()){
+   try(var s=c.prepareStatement("SELECT requester_id FROM imaging_requests WHERE request_id=? AND cancelled_at IS NULL AND updated_at>"+FRESH+(RETURNED.equals(type)?" AND vetting_state='RETURNED'":""))){
+    s.setQueryTimeout(5);s.setObject(1,UUID.fromString(String.valueOf(p.get("requestId"))));
+    try(var r=s.executeQuery()){return r.next()?r.getObject(1,UUID.class):null;}
    }finally{c.rollback();}
   }
  }
@@ -113,6 +143,11 @@ public final class ImagingAlertRelay implements ClinicalOutboxDispatcher.Sink {
   var sender=new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of());
   try{
    var payload=ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8)));
+   if(SENT_BACK.contains(e.eventType())){
+    UUID doctor=refusal(e.eventType(),payload)?waitingFor(sender,e.eventType(),payload):null;
+    if(doctor==null)return;
+    payload=new HashMap<>(payload);payload.put("requestingClinicianId",doctor.toString());
+   }
    var message=message(e.eventId(),e.eventType(),payload);
    if(REPORTS.contains(e.eventType())?settled(sender,payload):acknowledged(sender,e,payload))return;
    // The doctor who asked first: a problem with a ward message must not hold theirs back.

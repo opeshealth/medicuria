@@ -2,7 +2,8 @@
 import type { Ctx, DocData, HomeWire, Option, ScreenMap, ScreenWire, Tone, WireField, WireRow } from '../types';
 import { join, num, showDate, showDateTime } from '../util';
 import { invoiceDoc } from './cashier';
-import { PATIENT, amount, bill, codeWords, currency, docNo, missing, money, n, nameOf, nameless, onePatient, people, pick, rawOf, readable, refuse, rowsOf, s, say, seg, send, tenderName, type Money, type Person, type Rec } from './kit';
+import { NO_PROFILE, PATIENT, amount, bill, codeWords, currency, docNo, missing, money, n, nameOf, nameless, onePatient, people, pick, rawOf, readable, refuse, rowsOf, s, say, seg, send, tenderName, type Money, type Person, type Rec } from './kit';
+import { numbered } from './print';
 import { unreadIn } from '../unread';
 
 const asked = (r: Rec, done: string) => ({ kind: 'sent' as const, message: r.status === 'REQUESTED' ? 'Asked. Another person decides.|Demandé. Une autre personne décide.' : done });
@@ -132,13 +133,16 @@ const tariff = async (ctx: Ctx): Promise<DocData> => {
   const total = n((r as Rec).total), rows = rowsOf(r);
   return { lines: rows.map((p) => [s(p.chargeCode), itemName(p, ctx), m.show(p.unitPriceMinor, p.currency)]), text: total > rows.length ? [say(ctx, `The first ${rows.length} of ${total} prices. The whole list is printed on the hospital computer.`, `Les ${rows.length} premiers tarifs sur ${total}. La liste entière s’imprime sur l’ordinateur de l’hôpital.`)] : [] };
 };
-const QUOTE = missing('The hospital’s system makes an estimate only from the charges on a patient’s account, on the hospital computer.|Le système de l’hôpital ne fait un devis qu’à partir des frais du compte d’un patient, sur l’ordinateur de l’hôpital.');
+const QUOTE = missing('The hospital’s system keeps no list of services for a quote. Add the services to the patient’s account, then use “Proforma estimate”.|Le système de l’hôpital ne garde pas de liste de prestations pour un devis. Ajoutez les prestations au compte du patient, puis utilisez « Facture proforma ».');
+const PROFORMA = numbered('Proforma estimate|Facture proforma', (_row, v) => `proformas/${seg(v[0])}`, {
+  fields: [ACCOUNT], note: 'An estimate from what is on the patient’s account now. It is not an invoice. The hospital’s system numbers and keeps this copy.|Une estimation d’après ce qui est au compte du patient en ce moment. Ce n’est pas une facture. Le système de l’hôpital numérote et garde cet exemplaire.',
+});
 const PRICES: ScreenWire = {
   list: { load: (ctx) => readPrices(ctx), search: { label: 'Service or medicine|Prestation ou médicament', min: 2, load: (ctx, q) => readPrices(ctx, q) }, empty: 'No price found.|Aucun tarif trouvé.' },
-  actions: { 'New quotation for a patient': QUOTE, 'Preview quotation': QUOTE },
+  actions: { 'New quotation for a patient': QUOTE, 'Preview quotation': PROFORMA },
   rowActions: {
     'Price list': { kind: 'doc', load: (ctx) => tariff(ctx) }, 'Print price list': { kind: 'doc', load: (ctx) => tariff(ctx) },
-    'Proforma estimate': QUOTE, 'New quotation for a patient': QUOTE, 'Preview quotation': QUOTE,
+    'Proforma estimate': PROFORMA, 'New quotation for a patient': QUOTE, 'Preview quotation': PROFORMA,
     'Ask to change a price': {
       when: (r) => rawOf(r).status === 'ACTIVE',
       fields: [{ l: 'New price FCFA|Nouveau tarif FCFA', ty: 'number', req: true }, { l: 'Reason|Motif', ty: 'textarea', req: true }],
@@ -152,12 +156,15 @@ const PRICES: ScreenWire = {
     },
   },
 };
+/** The cash desk and finance have the prices without the quote buttons, which only the billing office is drawn with. */
+const PLAIN = Object.fromEntries(Object.entries(PRICES.rowActions!).filter(([k]) => !['Proforma estimate', 'New quotation for a patient', 'Preview quotation'].includes(k)));
+const PRICES_ONLY: ScreenWire = { ...PRICES, actions: undefined, rowActions: PLAIN };
 /** The same entry sent again must carry the same time, or the service would take it for another request. */
 const starts = new Map<string, string>();
 const startOf = (key: string) => { const t = starts.get(key) ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'); starts.set(key, t); return t; };
 
 export const SCREENS: ScreenMap = {
-  'w-price-list': PRICES,
+  'w-price-list': PRICES, 'cashier:w-price-list': PRICES_ONLY, 'finance:w-price-list': PRICES_ONLY,
   'w-patient-accounts': {
     list: { load: accounts, empty: 'No open account.|Aucun compte ouvert.' },
     actions: {
@@ -183,7 +190,7 @@ export const SCREENS: ScreenMap = {
     rowActions: {
       'Account statement': { kind: 'doc', load: statement }, 'Print statement': { kind: 'doc', load: statement }, 'Hospital invoice': { kind: 'doc', load: newestInvoice },
       'Interim bill': { kind: 'doc', load: interim },
-      'Deposit receipt': { kind: 'doc', load: advanceDoc },
+      'Deposit receipt': { kind: 'doc', load: advanceDoc }, 'Open full profile': NO_PROFILE,
       'Raise invoice': {
         fields: [], note: 'Puts every posted charge of this account on a draft invoice. To add a service first, use Add a charge on the Charges page.|Met tous les frais validés de ce compte sur une facture en brouillon. Pour ajouter une prestation, utilisez Ajouter une prestation sur la page Prestations.',
         submit: ({ row, key, ctx }) => draft(ctx, row!.id, key),

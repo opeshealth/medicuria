@@ -14,10 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * GET /api/v1/hr/pending-decisions (contracts/openapi/medicuria-m24-hr-v1.yaml): the HR items waiting for a decision the caller may make,
  * read by the operations approvals inbox ("Waiting for you") with the caller's own HR token. Read-only, no state change.
- * Filtered by the caller's own permissions (m24:leave_decide for leave, m24:payroll_approve for payroll runs) and never an item the
- * caller asked for, prepared or submitted (the same independence rules as TimeService.decideLeave and PayrollService.decide).
+ * Filtered by the caller's own permissions and the hospital's choice of who decides (DecisionRules), and never an item the caller asked
+ * for, prepared or submitted (the same independence rules as TimeService.decideLeave, StaffRecordService.step and PayrollService.decide).
  * The pay of an approver, held out of the run that person approved (V1546), waits here for every other approver, never for its owner.
- * A caller with neither permission gets an empty list, not an error, so the combined inbox still answers.
+ * A caller with none of these permissions gets an empty list, not an error, so the combined inbox still answers.
  */
 @RestController
 public class PendingDecisionsApi {
@@ -31,78 +31,138 @@ public class PendingDecisionsApi {
   return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("items",items(a)));
  }
 
+ /** Sign-in account of the asker, to their name for the inbox; empty when the account has no staff file or the file is confidential. */
+ private static final String NAME_OF="(SELECT s.given_name||' '||s.family_name FROM medicuria_hr.staff s WHERE s.user_ref=%s LIMIT 1)";
+ /** The recruitment records that wait for the hospital's decision: record kind, status that waits, kind shown in the inbox, and whether a refusal is drawn. */
+ private record Waiting(String record,String status,String kind,boolean refusable){}
+ private static final List<Waiting> RECRUITMENT=List.of(new Waiting("vacancies","SUBMITTED","VACANCY",true),new Waiting("establishment","PROPOSED","POSTS",false),
+  new Waiting("workforce-plan","FINANCE","WORKFORCE_PLAN",true),new Waiting("offers","DRAFT","OFFER",false));
+
  /** Collects the waiting items the caller may decide, oldest first and at most LIMIT of each kind. The services check every rule again at the decision. */
  List<Map<String,Object>> items(Actor a){
-  if(!a.has(Perm.LEAVE_DECIDE)&&!a.has(Perm.PAYROLL_APPROVE))return List.of();
+  boolean leave=a.has(Perm.LEAVE_DECIDE),heads=a.has(Perm.DEPARTMENT_HEAD_MANAGE),recruits=a.has(Perm.RECRUITMENT_DECIDE)||a.has(Perm.STAFF_APPROVE),pay=a.has(Perm.PAYROLL_APPROVE);
+  if(!leave&&!heads&&!recruits&&!pay)return List.of();
   return db.scoped(a,()->{
    List<Map<String,Object>> out=new ArrayList<>();
-   if(a.has(Perm.LEAVE_DECIDE)){
-    for(var r:db.jdbc.queryForList(
-     "SELECT l.id,l.requested_by,s.family_name AS who,t.code AS leave_type,l.from_date,l.to_date,l.days,l.created_at,l.version FROM medicuria_hr.leave_requests l "+
-     "JOIN medicuria_hr.staff s ON s.id=l.staff_id JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id "+
-     "WHERE l.status='SUBMITTED' AND l.requested_by<>? ORDER BY l.created_at,l.id LIMIT ?",a.id(),LIMIT)){
-     Map<String,Object> m=new LinkedHashMap<>();
-     m.put("source","M24");m.put("kind","LEAVE");m.put("id",String.valueOf(r.get("id")));
-     m.put("title",r.get("leave_type")+" "+r.get("from_date")+" – "+r.get("to_date"));
-     m.put("who",r.get("who"));m.put("requestedBy",String.valueOf(r.get("requested_by")));m.put("days",r.get("days"));m.put("since",r.get("created_at"));m.put("version",r.get("version"));
-     m.put("decidePermission",Perm.LEAVE_DECIDE);
-     out.add(m);
-    }
-   }
-   if(a.has(Perm.PAYROLL_APPROVE)){
-    for(var r:db.jdbc.queryForList(
-     "SELECT r.id,r.run_no,r.period_id,r.submitted_at,r.version,r.prepared_by FROM medicuria_hr.payroll_runs r "+
-     "WHERE r.status='SUBMITTED' AND r.prepared_by<>? AND (r.submitted_by IS NULL OR r.submitted_by<>?) ORDER BY r.submitted_at NULLS LAST,r.id LIMIT ?",
-     a.id(),a.id(),LIMIT)){
-     Map<String,Object> m=new LinkedHashMap<>();
-     m.put("source","M24");m.put("kind","PAYROLL_RUN");m.put("id",String.valueOf(r.get("id")));
-     m.put("title","Payroll run "+r.get("run_no"));m.put("requestedBy",String.valueOf(r.get("prepared_by")));m.put("periodId",String.valueOf(r.get("period_id")));
-     m.put("since",r.get("submitted_at"));m.put("version",r.get("version"));
-     m.put("decidePermission",Perm.PAYROLL_APPROVE);
-     out.add(m);
-    }
-    // Same people as PayrollService.approveHeldPay. The title names the run, not the person: the file may be confidential.
-    for(var r:db.jdbc.queryForList(
-     "SELECT r.id,r.run_no,r.period_id,r.approved_by,r.approved_at,r.version FROM medicuria_hr.payroll_runs r "+
-     "WHERE r.status='APPROVED' AND r.held_staff_id IS NOT NULL AND r.held_approved_by IS NULL AND r.approved_by<>? AND r.prepared_by<>? "+
-     "AND (r.submitted_by IS NULL OR r.submitted_by<>?) AND NOT medicuria_hr.leaving_is_own(r.held_staff_id) ORDER BY r.approved_at,r.id LIMIT ?",
-     a.id(),a.id(),a.id(),LIMIT)){
-     Map<String,Object> m=new LinkedHashMap<>();
-     m.put("source","M24");m.put("kind","PAYROLL_HELD_PAY");m.put("id",String.valueOf(r.get("id")));
-     m.put("title","Held pay "+r.get("run_no"));m.put("requestedBy",String.valueOf(r.get("approved_by")));m.put("periodId",String.valueOf(r.get("period_id")));
-     m.put("since",r.get("approved_at"));m.put("version",r.get("version"));
-     m.put("decidePermission",Perm.PAYROLL_APPROVE);
-     out.add(m);
-    }
-   }
+   if(leave||heads)leave(a,out);
+   if(recruits&&DecisionRules.decidesRecruitment(db,a))recruitment(a,out);
+   if(pay)payroll(a,out);
    return out;
   });
  }
+ private static Map<String,Object> item(String kind,Object id,String title,Object requestedBy,Object requestedByName,Object since,Object version,String permission){
+  Map<String,Object> m=new LinkedHashMap<>();
+  m.put("source","M24");m.put("kind",kind);m.put("id",String.valueOf(id));m.put("title",title);m.put("requestedBy",String.valueOf(requestedBy));m.put("requestedByName",requestedByName);
+  m.put("since",since);m.put("version",version);m.put("decidePermission",permission);
+  return m;
+ }
+ /** Leave of a head or assistant goes to whom the hospital chose, other leave to m24:leave_decide; never one's own leave or request. */
+ private void leave(Actor a,List<Map<String,Object>> out){
+  Map<String,String> posts=DepartmentService.posts(db,a);
+  boolean others=a.has(Perm.LEAVE_DECIDE),heads=DecisionRules.decidesHeadLeave(db,a);
+  for(var r:db.rows("SELECT l.id,l.staff_id,l.requested_by,"+NAME_OF.formatted("l.requested_by")+" AS asker,s.family_name AS who,t.code AS leave_type,l.from_date,l.to_date,l.days,l.created_at,l.version FROM medicuria_hr.leave_requests l "+
+    "JOIN medicuria_hr.staff s ON s.id=l.staff_id JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id "+
+    "WHERE l.status='SUBMITTED' AND l.requested_by<>? AND s.user_ref IS DISTINCT FROM ? AND CASE WHEN l.staff_id::text=ANY(?) THEN ? ELSE ? END ORDER BY l.created_at,l.id LIMIT ?",
+    a.id(),a.id(),posts.keySet().toArray(new String[0]),heads,others,LIMIT)){
+   String post=posts.get(r.get("staffId").toString());
+   Map<String,Object> m=item("LEAVE",r.get("id"),r.get("leaveType")+" "+r.get("fromDate")+" – "+r.get("toDate"),r.get("requestedBy"),r.get("asker"),r.get("createdAt"),r.get("version"),
+    others?Perm.LEAVE_DECIDE:Perm.DEPARTMENT_HEAD_MANAGE);
+   m.put("who",r.get("who"));m.put("days",r.get("days"));m.put("post",post);
+   out.add(m);
+  }
+ }
+ /** Vacancies, posts, the staffing plan and offers. An offer names no candidate, and is left out for a person who may not read private matters. */
+ private void recruitment(Actor a,List<Map<String,Object>> out){
+  String permission=a.has(Perm.RECRUITMENT_DECIDE)?Perm.RECRUITMENT_DECIDE:Perm.STAFF_APPROVE;
+  for(Waiting w:RECRUITMENT){
+   if(w.record().equals("offers")&&!a.readsPrivate())continue;
+   for(var r:db.rows("SELECT r.id,r.fields,r.requested_by,"+NAME_OF.formatted("r.requested_by")+" AS asker,r.created_at,r.version FROM medicuria_hr.staff_records r "+
+     "WHERE r.kind=? AND r.status=? AND r.requested_by<>? ORDER BY r.created_at,r.id LIMIT ?",w.record(),w.status(),a.id(),LIMIT)){
+    @SuppressWarnings("unchecked") Map<String,Object> f=(Map<String,Object>)r.get("fields");
+    Map<String,Object> m=item(w.kind(),r.get("id"),title(f),r.get("requestedBy"),r.get("asker"),r.get("createdAt"),r.get("version"),permission);
+    m.put("who",f.getOrDefault("dept",null));m.put("record",w.record());m.put("refusable",w.refusable());m.put("reason",f.getOrDefault("why",f.get("reason")));
+    m.put("amount",amount(a,f));
+    out.add(m);
+   }
+  }
+  for(var r:db.rows("SELECT h.id,h.planned_headcount,h.reason,h.proposed_by,"+NAME_OF.formatted("h.proposed_by")+" AS asker,h.proposed_at,h.version,p.title,d.name AS department FROM medicuria_hr.position_headcount_plans h "+
+    "JOIN medicuria_hr.positions p ON p.id=h.position_id JOIN medicuria_hr.departments d ON d.id=p.department_id WHERE h.status='PROPOSED' AND h.proposed_by<>? ORDER BY h.proposed_at,h.id LIMIT ?",a.id(),LIMIT)){
+   Map<String,Object> m=item("HEADCOUNT",r.get("id"),r.get("title")+" × "+r.get("plannedHeadcount"),r.get("proposedBy"),r.get("asker"),r.get("proposedAt"),r.get("version"),permission);
+   m.put("who",r.get("department"));m.put("refusable",true);m.put("reason",r.get("reason"));
+   out.add(m);
+  }
+ }
+ /** The person's own words of the request: the post, and how many. Never the name of a candidate. */
+ private static String title(Map<String,Object> f){return f.get("job")+(f.get("count")==null?"":" × "+f.get("count"));}
+ /** The yearly cost of a plan, or the pay of an offer, only for a person who may read pay. */
+ private static Object amount(Actor a,Map<String,Object> f){
+  if(f.get("cost")!=null)return f.get("cost");
+  return a.readsPay()?f.get("base"):null;
+ }
+ private void payroll(Actor a,List<Map<String,Object>> out){
+  // A 3-step run that the accountant has not checked yet cannot be approved, and the checker is not the approver, so neither is offered here
+  for(var r:db.rows("SELECT r.id,r.run_no,r.period_id,r.submitted_at,r.version,r.prepared_by,"+NAME_OF.formatted("r.prepared_by")+" AS asker,r.total_net,r.currency FROM medicuria_hr.payroll_runs r "+
+    "WHERE r.status='SUBMITTED' AND r.prepared_by<>? AND (r.submitted_by IS NULL OR r.submitted_by<>?) AND r.checked_by IS DISTINCT FROM ? AND (r.approval_steps IS DISTINCT FROM 3 OR r.checked_by IS NOT NULL) "+
+    "ORDER BY r.submitted_at NULLS LAST,r.id LIMIT ?",a.id(),a.id(),a.id(),LIMIT)){
+   Map<String,Object> m=item("PAYROLL_RUN",r.get("id"),"Payroll run "+r.get("runNo"),r.get("preparedBy"),r.get("asker"),r.get("submittedAt"),r.get("version"),Perm.PAYROLL_APPROVE);
+   m.put("periodId",String.valueOf(r.get("periodId")));m.put("amount",r.get("totalNet"));m.put("currency",r.get("currency"));
+   // true: the approval needs notPaidHere=true, so the form asks "none of these lines is my pay"
+   m.put("ownPayUnknown",PayrollService.ownPayUnknown(db,a,(UUID)r.get("id")));
+   out.add(m);
+  }
+  // Same people as PayrollService.approveHeldPay. The title names the run, not the person: the file may be confidential.
+  for(var r:db.rows("SELECT r.id,r.run_no,r.period_id,r.approved_by,"+NAME_OF.formatted("r.approved_by")+" AS asker,r.approved_at,r.version FROM medicuria_hr.payroll_runs r "+
+    "WHERE r.status='APPROVED' AND r.held_staff_id IS NOT NULL AND r.held_approved_by IS NULL AND r.approved_by<>? AND r.prepared_by<>? "+
+    "AND (r.submitted_by IS NULL OR r.submitted_by<>?) AND NOT medicuria_hr.leaving_is_own(r.held_staff_id) ORDER BY r.approved_at,r.id LIMIT ?",a.id(),a.id(),a.id(),LIMIT)){
+   Map<String,Object> m=item("PAYROLL_HELD_PAY",r.get("id"),"Held pay "+r.get("runNo"),r.get("approvedBy"),r.get("asker"),r.get("approvedAt"),r.get("version"),Perm.PAYROLL_APPROVE);
+   m.put("periodId",String.valueOf(r.get("periodId")));
+   out.add(m);
+  }
+ }
 
  /**
-  * GET /api/v1/hr/decisions/mine?from&to: the HR decisions the caller made in [from,to) (leave decided, payroll runs approved or
-  * rejected), for the director's register of decisions. Read-only; only the caller's own decisions, so no extra permission is needed.
+  * GET /api/v1/hr/decisions/mine?from&to: the HR decisions the caller made in [from,to) (leave, payroll runs, posts,
+  * vacancies, staffing plans and offers), for the director's register of decisions. Read-only; only the caller's own decisions, so no extra permission is needed.
   */
  @GetMapping("/api/v1/hr/decisions/mine")
  public ResponseEntity<Map<String,Object>> mine(@RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@AuthenticationPrincipal Jwt j){
   Actor a=Platform.actorFrom(j,clock.instant());
   if(!to.isAfter(from))return ResponseEntity.badRequest().body(Map.of("error","invalid_range"));
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("items",decided(a,from,to)));
+ }
+ List<Map<String,Object>> decided(Actor a,java.time.Instant from,java.time.Instant to){
   java.sql.Timestamp f=java.sql.Timestamp.from(from),t=java.sql.Timestamp.from(to);
-  List<Map<String,Object>> out=db.scoped(a,()->{
+  return db.scoped(a,()->{
    List<Map<String,Object>> l=new ArrayList<>();
-   for(var r:db.jdbc.queryForList("SELECT l.id,t.code AS leave_type,l.from_date,l.to_date,l.status,l.decided_at FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id "+
-     "WHERE l.decided_by=? AND l.decided_at>=? AND l.decided_at<? ORDER BY l.decided_at LIMIT 500",a.id(),f,t))
-    l.add(row("LEAVE",r.get("id"),r.get("leave_type")+" "+r.get("from_date")+" – "+r.get("to_date"),r.get("status"),r.get("decided_at")));
-   for(var r:db.jdbc.queryForList("SELECT r.id,r.run_no,r.status,r.approved_at FROM medicuria_hr.payroll_runs r WHERE r.approved_by=? AND r.approved_at>=? AND r.approved_at<? ORDER BY r.approved_at LIMIT 500",a.id(),f,t))
-    l.add(row("PAYROLL_RUN",r.get("id"),"Payroll run "+r.get("run_no"),"REJECTED".equals(r.get("status"))?"REJECTED":"APPROVED",r.get("approved_at")));
-   for(var r:db.jdbc.queryForList("SELECT r.id,r.run_no,r.held_approved_at FROM medicuria_hr.payroll_runs r WHERE r.held_approved_by=? AND r.held_approved_at>=? AND r.held_approved_at<? ORDER BY r.held_approved_at LIMIT 500",a.id(),f,t))
-    l.add(row("PAYROLL_HELD_PAY",r.get("id"),"Held pay "+r.get("run_no"),"APPROVED",r.get("held_approved_at")));
+   for(var r:db.rows("SELECT l.id,t.code AS leave_type,l.from_date,l.to_date,l.days,l.status,l.decided_at,l.decision_note,l.requested_by,"+NAME_OF.formatted("l.requested_by")+" AS asker FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id "+
+     "WHERE l.decided_by=? AND l.decided_at>=? AND l.decided_at<? ORDER BY l.decided_at LIMIT 500",a.id(),f,t)){
+    var x=row("LEAVE",r,r.get("leaveType")+" "+r.get("fromDate")+" – "+r.get("toDate"),"REJECTED".equals(r.get("status"))?"REJECTED":"APPROVED",r.get("decidedAt"),r.get("requestedBy"));x.put("days",r.get("days"));l.add(x);
+   }
+   for(var r:db.rows("SELECT r.id,r.run_no,r.status,r.approved_at,r.decision_note,r.prepared_by,"+NAME_OF.formatted("r.prepared_by")+" AS asker,r.total_net,r.currency FROM medicuria_hr.payroll_runs r WHERE r.approved_by=? AND r.approved_at>=? AND r.approved_at<? ORDER BY r.approved_at LIMIT 500",a.id(),f,t)){
+    var x=row("PAYROLL_RUN",r,"Payroll run "+r.get("runNo"),"REJECTED".equals(r.get("status"))?"REJECTED":"APPROVED",r.get("approvedAt"),r.get("preparedBy"));
+    x.put("amount",r.get("totalNet"));x.put("currency",r.get("currency"));l.add(x);
+   }
+   for(var r:db.rows("SELECT r.id,r.run_no,r.held_approved_at,r.approved_by,"+NAME_OF.formatted("r.approved_by")+" AS asker FROM medicuria_hr.payroll_runs r WHERE r.held_approved_by=? AND r.held_approved_at>=? AND r.held_approved_at<? ORDER BY r.held_approved_at LIMIT 500",a.id(),f,t))
+    l.add(row("PAYROLL_HELD_PAY",r,"Held pay "+r.get("runNo"),"APPROVED",r.get("heldApprovedAt"),r.get("approvedBy")));
+   for(var r:db.rows("SELECT h.id,h.planned_headcount,h.status,h.decided_at,h.decision_note,h.reason,h.proposed_by,"+NAME_OF.formatted("h.proposed_by")+" AS asker,p.title FROM medicuria_hr.position_headcount_plans h JOIN medicuria_hr.positions p ON p.id=h.position_id "+
+     "WHERE h.decided_by=? AND h.decided_at>=? AND h.decided_at<? ORDER BY h.decided_at LIMIT 500",a.id(),f,t)){
+    var x=row("HEADCOUNT",r,r.get("title")+" × "+r.get("plannedHeadcount"),"REFUSED".equals(r.get("status"))?"REJECTED":"APPROVED",r.get("decidedAt"),r.get("proposedBy"));x.put("reason",r.get("reason"));l.add(x);
+   }
+   // From the audit trail: a later step (an offer sent, a vacancy closed) replaces the last action on the record itself, and its note with it
+   for(Waiting w:RECRUITMENT)for(var r:db.rows("SELECT r.id,r.fields,r.requested_by,"+NAME_OF.formatted("r.requested_by")+" AS asker,e.action,e.occurred_at,CASE WHEN r.last_actor=e.actor_id AND upper(r.last_action)=e.action THEN r.last_note END AS decision_note "+
+     "FROM medicuria_hr.audit_events e JOIN medicuria_hr.staff_records r ON r.id=e.aggregate_id WHERE e.aggregate_type='STAFFRECORD' AND e.action IN ('APPROVE','REJECT') AND e.actor_id=? AND e.occurred_at>=? AND e.occurred_at<? AND r.kind=? "+
+     "ORDER BY e.occurred_at LIMIT 500",a.id(),f,t,w.record())){
+    @SuppressWarnings("unchecked") Map<String,Object> v=(Map<String,Object>)r.get("fields");
+    var x=row(w.kind(),r,title(v),"REJECT".equals(r.get("action"))?"REJECTED":"APPROVED",r.get("occurredAt"),r.get("requestedBy"));
+    x.put("record",w.record());x.put("reason",v.getOrDefault("why",v.get("reason")));x.put("amount",amount(a,v));l.add(x);
+   }
    return l;
   });
-  return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("items",out));
  }
- private static Map<String,Object> row(String kind,Object id,String title,Object decision,Object at){
-  Map<String,Object> m=new LinkedHashMap<>();m.put("source","M24");m.put("kind",kind);m.put("id",String.valueOf(id));m.put("title",title);
-  m.put("decision",String.valueOf(decision));m.put("decidedAt",String.valueOf(at));return m;
+ /** One line of the register: what was decided, when, who asked and the words given with the decision. */
+ private static Map<String,Object> row(String kind,Map<String,Object> r,String title,Object decision,Object at,Object requestedBy){
+  Map<String,Object> m=new LinkedHashMap<>();m.put("source","M24");m.put("kind",kind);m.put("id",String.valueOf(r.get("id")));m.put("title",title);
+  m.put("decision",String.valueOf(decision));m.put("decidedAt",String.valueOf(at));
+  m.put("requestedBy",String.valueOf(requestedBy));m.put("requestedByName",r.get("asker"));m.put("note",r.get("decisionNote"));return m;
  }
 }

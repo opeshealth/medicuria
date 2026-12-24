@@ -87,7 +87,7 @@ export function RegisterForm({med}:{med:MedicineNames}){
  const {lang,say}=useSay();const {get}=useIo();const today=facilityToday();
  const [from,setFrom]=useState(today.slice(0,8)+"01"),[to,setTo]=useState(today),[err,setErr]=useState(""),[busy,setBusy]=useState(false),[register,setRegister]=useState<Row|null>(null);const asked=useRef(0);
  const lines=register?(register.medicines as Row[]).flatMap(m=>m.lines as Row[]):[];
- const names=usePatientNames(lines.map(l=>s(l.patientRef)).filter(isId));
+ const names=usePatientNames(lines.map(l=>s(l.patientRef)).filter(isId),lines.length);
  const show=async()=>{
   if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||from>to)return setErr(say("Choose two dates, the first before the second.","Choisissez deux dates, la première avant la seconde."));
   const turn=++asked.current;setBusy(true);setErr("");

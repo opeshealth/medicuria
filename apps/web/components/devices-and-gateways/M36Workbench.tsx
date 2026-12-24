@@ -3,6 +3,7 @@
  * here, and an identifier is never shown in place of a device name. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
+import {Steps} from "../ui/Steps";
 import {uuidV4} from "../../lib/uuid";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -69,6 +70,7 @@ const T={
   errKey:"This gateway has no approved signing key. Propose a key and have another person approve it first.",
   errOpen:"A diagnostic is already open for this gateway. Wait for its result or for it to time out.",
   errRole:"Your role is not authorized to run gateway diagnostics.",
+  errArriving:"Your new rights are arriving. Wait a few seconds and try again.",
   keys:"Gateway signing keys",publicKey:"Ed25519 public key (base64)",proposeKey:"Propose key",
   invalidKey:"Enter the gateway's Ed25519 public key in base64 (60 characters). Never enter a private key."},
  fr:{language:"Langue",loading:"Chargement de la liste",signin:"Connectez-vous avec votre compte hospitalier pour voir cette liste.",signIn:"Se connecter",forbidden:"Votre rôle ne permet pas de voir ces enregistrements. Adressez-vous à un administrateur si nécessaire.",
@@ -106,6 +108,7 @@ const T={
   errKey:"Cette passerelle n'a pas de clé de signature approuvée. Proposez une clé et faites-la approuver par une autre personne.",
   errOpen:"Un diagnostic est déjà en cours pour cette passerelle. Attendez son résultat ou l'expiration du délai.",
   errRole:"Votre rôle n'autorise pas le diagnostic des passerelles.",
+  errArriving:"Vos nouveaux droits arrivent. Attendez quelques secondes et réessayez.",
   keys:"Clés de signature de la passerelle",publicKey:"Clé publique Ed25519 (base64)",proposeKey:"Proposer la clé",
   invalidKey:"Saisissez la clé publique Ed25519 de la passerelle en base64 (60 caractères). Ne saisissez jamais une clé privée."}
 } as const;
@@ -188,11 +191,11 @@ type Runner=ReturnType<typeof useRunner>;
 /** Approve, reject or retire one proposal; each is confirmed by name. */
 function Decision({row,route,name,r,t,retire=true}:{row:Row;route:string;name:string;r:Runner;t:Dict;retire?:boolean}){
  const decide=(decision:string,label:string,danger=false)=>void r.run(route,{decision},{label,name,danger,text:decision==="RETIRE"?t.confirmRetire:undefined});
- return <span className={styles.actions}>
+ return <Steps of="M36"><span className={styles.actions}>
   {row.decision==="PENDING"&&<><Button icon={Check} disabled={r.busy} onClick={()=>decide("APPROVE",t.approve)}>{t.approve}</Button>
    <Button icon={X} disabled={r.busy} onClick={()=>decide("REJECT",t.reject,true)}>{t.reject}</Button></>}
   {retire&&row.decision==="APPROVED"&&<Button icon={Archive} variant="danger" disabled={r.busy} onClick={()=>decide("RETIRE",t.retireModel,true)}>{t.retireModel}</Button>}
- </span>;
+ </span></Steps>;
 }
 
 function Fleet({t,lang}:Shared){
@@ -234,7 +237,7 @@ function Fleet({t,lang}:Shared){
    title={sel?str(sel.serial_ref):t.device} description={sel?<StateBadge lang={lang} code={sel.state}/>:undefined}>
   {sel&&<div className={styles.stack}>
     {r.bridge}{r.feedback}
-    <FormSection legend={t.device} columns={2}>
+    <Steps of="M36"><FormSection legend={t.device} columns={2}>
      <Field lang={lang} label={t.reason} value={reason} onChange={setReason}/>
      <Field lang={lang} label={t.newLocation} value={loc} onChange={setLoc}/></FormSection>
     <div className={styles.actions}>
@@ -244,7 +247,7 @@ function Fleet({t,lang}:Shared){
      {s!=="RETIRED"&&<Button icon={MapPin} disabled={r.busy} onClick={()=>act("RELOCATE",t.relocate)}>{t.relocate}</Button>}
      {s==="ACTIVE"&&<Button icon={ShieldAlert} variant="danger" disabled={r.busy} onClick={()=>act("QUARANTINE",t.quarantine,t.confirmQuarantine,true)}>{t.quarantine}</Button>}
      {s!=="RETIRED"&&<Button icon={Archive} variant="danger" disabled={r.busy} onClick={()=>act("RETIRE",t.retire,t.confirmRetire,true)}>{t.retire}</Button>}
-    </div>
+    </div></Steps>
    </div>}
   </InFrontDialog>
   {r.feedback}
@@ -277,16 +280,16 @@ function Enrolment({t,lang}:Shared){
      render={m=>[str(m.vendor_ref),str(m.model_ref),str(m.protocol_ref),<StateBadge key="d" lang={lang} code={m.decision}/>,
       <Decision key="a" row={m} route={"models/"+m.model_id+"/decision"} name={modelName(m)} r={r} t={t}/>]}/></Gate>
   </Panel>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+  <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    if(![vendor,modelRef,proto].every(v=>ref.test(v))){r.setNotice(t.invalid);return;}
    void r.run("models",{vendorRef:vendor,modelRef,protocolRef:proto});}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.proposeModel} columns={2}><Field lang={lang} label={t.vendor} value={vendor} onChange={setVendor} required/>
     <Field lang={lang} label={t.modelRef} value={modelRef} onChange={setModelRef} required/>
     <Field lang={lang} label={t.protocol} value={proto} onChange={setProto} required/></FormSection>
-   <FormActions primary={t.proposeModel} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>
+   <FormActions primary={t.proposeModel} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>
   {models.state==="ready"&&(!approved.length?<Panel title={t.enrol}><StateMessage kind="empty" message={t.noModels}/></Panel>:
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+  <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    if(!uuid.test(modelId)||!ref.test(serial)||(loc&&!ref.test(loc))||(fw&&!ref.test(fw))||(cred&&!ref.test(cred))){r.setNotice(t.invalid);return;}
    void r.run("devices",{modelId,serialRef:serial,locationRef:loc||null,firmwareRef:fw||null,credentialRef:cred||null,gatewayId:null});}}>
    <FormSection legend={t.enrol} columns={2}>
@@ -296,7 +299,7 @@ function Enrolment({t,lang}:Shared){
     <Field lang={lang} label={t.location} value={loc} onChange={setLoc}/>
     <Field lang={lang} label={t.firmware} value={fw} onChange={setFw}/>
     <Field lang={lang} label={t.credentialRef} value={cred} onChange={setCred}/></FormSection>
-   <FormActions primary={t.enrol} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>)}
+   <FormActions primary={t.enrol} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>)}
   <Panel title={t.mappings} description={t.mapNote}>
    <Gate list={devs} t={t} lang={lang}><div className={styles.stack}>
     <KitField lang={lang} label={t.device}><select value={devId} onChange={e=>setDevId(e.target.value)}>
@@ -308,15 +311,15 @@ function Enrolment({t,lang}:Shared){
        <Decision key="a" row={m} route={"mappings/"+m.mapping_id+"/decision"} name={str(m.source_code)+" → "+str(m.observation_code)} r={r} t={t}/>]}/></Gate>}
    </div></Gate>
   </Panel>
-  {devId&&<InFrontDisclosure label={t.proposeMapping} icon={Send} variant="primary" title={t.proposeMapping} description={deviceName(devs.rows,devId)} lang={lang} busy={r.busy} closeSignal={mapSaved}>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+  {devId&&<Steps of="M36"><InFrontDisclosure label={t.proposeMapping} icon={Send} variant="primary" title={t.proposeMapping} description={deviceName(devs.rows,devId)} lang={lang} busy={r.busy} closeSignal={mapSaved}>
+   <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    if(!ref.test(src)||!ref.test(obs)||!unitRe.test(unit)){r.setNotice(t.invalid);return;}
    void r.run("devices/"+devId+"/mappings",{sourceCode:src,observationCode:obs,unit}).then(ok=>{if(ok)setMapSaved(n=>n+1);});}}>
    <FormSection legend={t.proposeMapping+" · "+deviceName(devs.rows,devId)} columns={2}><Field lang={lang} label={t.source} value={src} onChange={setSrc} required/>
     <Field lang={lang} label={t.observation} value={obs} onChange={setObs} required/>
     <Field lang={lang} label={t.unit} value={unit} onChange={setUnit} required/></FormSection>
    {r.feedback}
-   <FormActions primary={t.proposeMapping} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></InFrontDisclosure>}
+   <FormActions primary={t.proposeMapping} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps></InFrontDisclosure></Steps>}
   {r.feedback}
   {r.dialog}
  </>;
@@ -338,7 +341,7 @@ function Associations({t,lang}:Shared){
  return <>
   <Gate list={devs} t={t} lang={lang}>
    {!devs.rows.length?<Panel title={t.assocNew}><StateMessage kind="empty" message={t.noActive}/></Panel>:
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+   <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
     const when_=start?new Date(facilityInputToIso(start)):null;
     if(!uuid.test(devId)||!uuid.test(patient)||!ref.test(loc)||!when_||Number.isNaN(when_.getTime())){r.setNotice(t.invalid);return;}
     void r.run("associations",{deviceId:devId,patientRef:patient,locationRef:loc,startsAt:when_.toISOString()});}}>
@@ -349,17 +352,17 @@ function Associations({t,lang}:Shared){
      <div className="field-wide"><PatientPicker id="m36-patient" lang={lang} value={patient} onChange={setPatient} label={t.patient}/></div>
      <Field lang={lang} label={t.location} value={loc} onChange={setLoc} required/>
      <Field lang={lang} label={t.startsAt} type="datetime-local" value={start} onChange={setStart} required/></FormSection>
-    <FormActions primary={t.assocNew} icon={<Link2 aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>}</Gate>
+    <FormActions primary={t.assocNew} icon={<Link2 aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>}</Gate>
   {r.feedback}
   <Panel title={t.association}>
    <Gate list={as} t={t} lang={lang}>
     <DataTable t={t} caption={t.association} idKey="association_id" rows={as.rows} head={[t.device,t.patient,t.location,t.startsAt,t.ends,t.state,t.verifier,t.actions]}
      render={a=>[deviceName(all.rows,a.device_id),patientOf(a),str(a.location_ref),when(a.starts_at),when(a.ends_at),
       <StateBadge key="s" lang={lang} code={a.state}/>,a.verified_by?personName(staff,a.verified_by,lang):"—",
-      <span className={styles.actions} key="a">
+      <Steps of="M36" key="a"><span className={styles.actions}>
        {a.state==="PENDING_VERIFICATION"&&<><Button icon={ShieldCheck} disabled={r.busy} onClick={()=>step(a,"VERIFY",t.verify)}>{t.verify}</Button>
         <Button icon={X} disabled={r.busy} onClick={()=>step(a,"REJECT",t.rejectAssoc,true)}>{t.rejectAssoc}</Button></>}
-       {a.state==="ACTIVE"&&<Button icon={Unlink} variant="danger" disabled={r.busy} onClick={()=>step(a,"END",t.end,true,t.confirmEnd)}>{t.end}</Button>}</span>]}/></Gate>
+       {a.state==="ACTIVE"&&<Button icon={Unlink} variant="danger" disabled={r.busy} onClick={()=>step(a,"END",t.end,true,t.confirmEnd)}>{t.end}</Button>}</span></Steps>]}/></Gate>
   </Panel>
   {r.dialog}
  </>;
@@ -404,7 +407,7 @@ function Review({t,lang}:Shared){
   {sel&&<div className={styles.stack}>
     {r.bridge}{r.feedback}
     {releasable&&as.state!=="ready"&&<Gate list={as} t={t} lang={lang}>{null}</Gate>}
-    <FormSection legend={t.readings} columns={2}>
+    <Steps of="M36"><FormSection legend={t.readings} columns={2}>
      {releasable&&<KitField lang={lang} label={t.assocPick}><select value={assocId} onChange={e=>setAssocId(e.target.value)}>
       <option value="">{t.select}</option>{covering.map(a=><option key={String(a.association_id)} value={String(a.association_id)}>
        {str(a.location_ref)} · {when(a.starts_at)}</option>)}</select></KitField>}
@@ -416,7 +419,7 @@ function Review({t,lang}:Shared){
      <Button icon={X} variant="danger" disabled={r.busy} onClick={()=>{
       if(!ref.test(note)){r.setNotice(t.invalid);return;}
       void r.run("readings/"+sel.reading_id+"/review",{decision:"REJECT",associationId:null,noteCode:note},{label:t.rejectReading,name:readingName(sel),text:t.confirmReject,danger:true});}}>{t.rejectReading}</Button>
-    </div>
+    </div></Steps>
    </div>}
   </InFrontDialog>
   {r.feedback}{r.dialog}
@@ -424,7 +427,7 @@ function Review({t,lang}:Shared){
 }
 
 const diagState:Record<string,keyof Dict>={REQUESTED:"stREQUESTED",PICKED_UP:"stPICKED_UP",OBSERVED:"stOBSERVED",FAILED:"stFAILED",TIMED_OUT:"stTIMED_OUT"};
-const diagError:Record<string,keyof Dict>={gateway_key_required:"errKey",diagnostic_already_open:"errOpen",capability_denied:"errRole",workforce_grant_not_current:"errRole"};
+const diagError:Record<string,keyof Dict>={gateway_key_required:"errKey",diagnostic_already_open:"errOpen",capability_denied:"errRole",workforce_grant_not_current:"errArriving"};
 /** Operator request and its outcome. Mounted per gateway (key=gateway_id), so a pending command never crosses gateways. */
 function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayId:string;gatewayName:string;onClosed:()=>void}){
  const {ask,dialog,bridge}=useInFrontAwareConfirm(lang);
@@ -463,7 +466,7 @@ function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayI
  return <>
   <Panel title={t.diagnostics+" · "+gatewayName} description={t.diagNote}>
    <div className={styles.stack}>
-    <div className={styles.actions}><Button icon={Activity} disabled={busy||open} onClick={()=>void request()}>{t.runDiagnostic}</Button></div>
+    <Steps of="M36"><div className={styles.actions}><Button icon={Activity} disabled={busy||open} onClick={()=>void request()}>{t.runDiagnostic}</Button></div></Steps>
     {failed?<FormError message={notice}/>:notice&&<p className={styles.status} role="status" aria-live="polite">{notice}</p>}
     <Gate list={runs} t={t} lang={lang}>
      <DataTable t={t} caption={t.diagnostics} idKey="diagnostic_id" rows={runs.rows} head={[t.requested,t.outcome,t.answerBy,t.reported,t.state,t.queue,t.retry,t.drift,t.lastDelivery,t.error]}
@@ -478,12 +481,12 @@ function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayI
      render={x=>[str(x.public_key),<StateBadge key="d" lang={lang} code={x.decision}/>,
       <Decision key="a" row={x} route={"gateway-keys/"+x.key_id+"/decision"} name={gatewayName} r={k} t={t}/>]}/></Gate>
   </Panel>
-  {keys.state==="ready"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+  {keys.state==="ready"&&<Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    if(!gatewayKey.test(pk)){k.setNotice(t.invalidKey);return;}
    void k.run("gateways/"+gatewayId+"/keys",{publicKey:pk});}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.proposeKey+" · "+gatewayName}><Field lang={lang} label={t.publicKey} value={pk} onChange={setPk} required/></FormSection>
-   <FormActions primary={t.proposeKey} icon={<Send aria-hidden="true"/>} busy={k.busy} busyLabel={t.busy}/></form>}
+   <FormActions primary={t.proposeKey} icon={<Send aria-hidden="true"/>} busy={k.busy} busyLabel={t.busy}/></form></Steps>}
   {k.feedback}
   {k.dialog}{dialog}{bridge}{k.bridge}
  </>;
@@ -517,13 +520,13 @@ function Diagnostics({t,lang}:Shared){
   {sel&&<DiagnosticRuns key={String(sel.gateway_id)} gatewayId={String(sel.gateway_id)} gatewayName={str(sel.gateway_ref)} t={t} lang={lang}
    onClosed={()=>{void gws.reload();void reps.reload();}}/>}
   </InFrontDialog>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+  <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    if(!ref.test(gref)||!ref.test(gloc)){r.setNotice(t.invalid);return;}
    void r.run("gateways",{gatewayRef:gref,locationRef:gloc});}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.register} columns={2}><Field lang={lang} label={t.gatewayRef} value={gref} onChange={setGref} required/>
     <Field lang={lang} label={t.location} value={gloc} onChange={setGloc} required/></FormSection>
-   <FormActions primary={t.register} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>
+   <FormActions primary={t.register} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>
   <Panel title={t.policy} description={t.pendingHint}>
    <Gate list={pol} t={t} lang={lang}><div className={styles.stack}>
     {!pol.rows.some(p=>p.decision==="APPROVED")&&<p className={styles.note} role="status">{t.policyNone}</p>}
@@ -532,13 +535,13 @@ function Diagnostics({t,lang}:Shared){
       <Decision key="a" row={p} route={"policy/"+p.policy_id+"/decision"} name={t.policy} r={r} t={t} retire={false}/>]}/>
    </div></Gate>
   </Panel>
-  {pol.state==="ready"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+  {pol.state==="ready"&&<Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    const a=Number(skew),b=Number(stale);
    if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||a>86400||b<1||b>604800){r.setNotice(t.invalid);return;}
    void r.run("policy",{maxClockSkewSeconds:a,heartbeatStaleSeconds:b});}}>
    <FormSection legend={t.proposePolicy} columns={2}><Field lang={lang} label={t.maxSkew} type="number" value={skew} onChange={setSkew} required/>
     <Field lang={lang} label={t.stale} type="number" value={stale} onChange={setStale} required/></FormSection>
-   <FormActions primary={t.proposePolicy} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>}
+   <FormActions primary={t.proposePolicy} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>}
   {r.feedback}
   {r.dialog}
  </>;

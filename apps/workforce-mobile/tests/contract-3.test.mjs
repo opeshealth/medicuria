@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, hospital, KEY } from './bench.mjs';
 
-const flow = await app('src/g5/triageFlow.ts');
-const g5 = await app('src/g5/api.ts');
+const flow = await app('src/triage/triageFlow.ts');
+const g5 = await app('src/triage/api.ts');
 const CASE = 'POST clinical/triage/patients/p/cases/c/commands';
 const names = (steps) => steps.map((s) => s.action);
 const temp = { action: 'OBSERVATION_RECORD', observation: { id: 'o1', code: 'BODY_TEMPERATURE', value: '37', unit: '°C', takenAt: '2026-12-23T08:00:00Z' } };

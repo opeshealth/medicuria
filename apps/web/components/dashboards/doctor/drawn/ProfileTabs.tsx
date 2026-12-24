@@ -199,11 +199,11 @@ export function DrawnPay({lang,pay}:{lang:Lang;pay:Pay|undefined}){
  const c=pay?.contract;
  // The signed-in doctor's own approved payslips (GET /api/v1/hr/me/payslips); amounts stay hidden until "Show" like the contract above.
  const [slips,setSlips]=useState<MyPayslip[]|"failed"|null>(null);
- // Ask HR about my pay: a PAY_QUERY self-request (POST /api/v1/hr/me/requests, V1461); payroll answers it, never the person themselves.
+ // Ask HR about my pay: a pay question (POST /api/v1/hr/pay-questions), the list payroll answers. Without a month it is about the present one.
  const [asking,setAsking]=useState(false),[pq,setPq]=useState({reason:"",period:""}),[pqChecked,setPqChecked]=useState(false),[pqDone,setPqDone]=useState("");
  const ask=useSubmit();
  const sendPq=()=>{setPqChecked(true);if(pq.reason.trim().length<3)return;
-  void ask.send("me/requests",{kind:"PAY_QUERY",reason:pq.reason.trim(),...(pq.period?{payPeriod:pq.period}:{})},()=>{setAsking(false);setPq({reason:"",period:""});setPqChecked(false);setPqDone(t.pqSent);});};
+  void ask.send("pay-questions",{month:`${pq.period||facilityToday().slice(0,7)}-01`,question:pq.reason.trim()},()=>{setAsking(false);setPq({reason:"",period:""});setPqChecked(false);setPqDone(t.pqSent);});};
  useEffect(()=>{let live=true;void call<MyPayslips>("GET","me/payslips").then(r=>{if(live)setSlips(r.ok?(r.data.items??[]):"failed");});return()=>{live=false;};},[]);
  return <div className={p.stack}>
   <Sheet icon={Wallet} title={t.payTitle} id="dp-pay">

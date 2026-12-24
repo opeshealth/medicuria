@@ -35,6 +35,8 @@ export type RegRow={
  raw?:unknown;
  /** The patient the row is about, when the server gives one: the engine shows the name, never the id. */
  patientRef?:string;
+ /** More facts of the row itself, shown on its page and to the second person who decides. */
+ facts?:Extra;
  /** A second tag beside the state, when something else holds the record (not paid yet). */
  mark?:Bi;
  /** The hospital lets one person finish this row: the drawn "Another person must do this" is not said. */
@@ -44,6 +46,10 @@ export type RegRow={
 export type Phase="loading"|"ready"|"login"|"denied"|"off"|"unavailable";
 export type ReadResult={phase:"ready";rows:RegRow[];ctx?:unknown;/** Part of the list could not be read: said above the rows. */warn?:Bi}|{phase:Exclude<Phase,"loading"|"ready">};
 export type ActResult={ok:true}|{ok:false;error:string;status:number};
+/** More lines of one record: the label, and a value as recorded or in words of both languages. */
+export type Extra=[Bi,string|Bi][];
+/** Values offered for a field of the create form, others allowed. list null: they could not be read. other: what is said about a value outside the list. */
+export type Choices=Record<string,{list:{v:string;l:Bi}[]|null;other:Bi;unread:Bi}>;
 export type Input=Record<string,string|boolean>;
 export type ActFn=(row:RegRow,input:Input,ctx:unknown)=>Promise<ActResult>;
 export type CreateFn=(input:Input,ctx:unknown)=>Promise<ActResult>;
@@ -57,10 +63,14 @@ export type Connector={
  /** What a step must also ask for this one row (for example a sex the hospital has not recorded). */
  actFields?:(row:RegRow,step:string)=>Field[];
  create?:CreateFn;
+ /** Questions the create form asks after the drawn ones (a reason that only some records need). */
+ createFields?:Field[];
+ /** The right the service asks for each step and for the create form. A step whose right the person lacks is not offered. */
+ rights?:{create?:string;act?:Record<string,string>};
  /** Why the screen's list, or its steps, are not connected. */
  reasonRead?:Bi;reasonAct?:Bi;reasonCreate?:Bi;
  /** More about one open record: its history and extra details (read when a record is opened). */
- detail?:(row:RegRow)=>Promise<{log?:RegRow["log"];extra?:[Bi,string][]}|null>;
+ detail?:(row:RegRow)=>Promise<{log?:RegRow["log"];extra?:Extra}|null>;
  /** One record by its key, for an address that names a record the list did not carry. */
  one?:(key:string)=>Promise<RegRow|null>;
  /** The route of the working screen that does what the drawn step cannot yet (keeps every existing action reachable). */

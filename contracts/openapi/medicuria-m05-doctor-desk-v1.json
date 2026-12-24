@@ -279,6 +279,152 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/orders/stay-work/{patientId}/{encounterId}": {
+   "get": {
+    "operationId": "listStayWork",
+    "summary": "What is still open when a stay ends (discharge or death): laboratory, imaging and nursing tasks, line by line. Reading changes nothing. A kind that was not read is named in unavailable. Theatre and blood are read from their own services.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "OrderSearchHttpHandler",
+    "x-required-permission": "adt:outcome:propose | adt:outcome:confirm (and the reading right of each kind)",
+    "parameters": [
+     {
+      "name": "patientId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The open work, this visit first; at most 100 of each kind.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StayWork"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "405": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "503": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "decideStayWork",
+    "summary": "Cancel or keep, decided by a person for each line. A cancellation is the owner's ordinary one with the person's own right and the reason STAY_ENDED; work that has started stays open (STAYS_OPEN). Theatre and blood were asked by the page first and are recorded as ASKED. The same commandId with the same lines finishes what is left (NOT_DONE_YET) and doubles nothing. Ending the stay never waits for this.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "OrderSearchHttpHandler",
+    "x-required-permission": "adt:outcome:propose | adt:outcome:confirm; for a cancellation also lab:order, imaging:cancel or nursing_task:cancel",
+    "parameters": [
+     {
+      "name": "patientId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StayWorkDecision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "What happened to each line.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StayWorkOutcome"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "405": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "409": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "413": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "415": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "503": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -421,7 +567,10 @@
       "format": "uuid"
      },
      "recordNumber": {
-      "type": ["string", "null"],
+      "type": [
+       "string",
+       "null"
+      ],
       "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
      },
      "resultName": {
@@ -777,6 +926,233 @@
           "forbidden",
           "module_not_authorized"
          ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "StayWork": {
+    "type": "object",
+    "required": [
+     "patientId",
+     "encounterId",
+     "items",
+     "truncated",
+     "unavailable"
+    ],
+    "properties": {
+     "patientId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "encounterId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "kind",
+        "id",
+        "state",
+        "display",
+        "at",
+        "thisVisit",
+        "mayCancel",
+        "cancellable",
+        "keptAt"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "lab",
+          "imaging",
+          "task"
+         ]
+        },
+        "id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "state": {
+         "type": "string",
+         "enum": [
+          "RESULT_AWAITED",
+          "RESULT_NOT_READ",
+          "TASK_OPEN"
+         ]
+        },
+        "display": {
+         "type": "string"
+        },
+        "at": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "thisVisit": {
+         "type": "boolean"
+        },
+        "mayCancel": {
+         "type": "boolean",
+         "description": "This person may cancel it now."
+        },
+        "cancellable": {
+         "type": "boolean",
+         "description": "false once the result is back."
+        },
+        "keptAt": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "date-time",
+         "description": "When somebody last decided to keep it."
+        }
+       }
+      }
+     },
+     "truncated": {
+      "type": "boolean"
+     },
+     "unavailable": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "kind",
+        "reason"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "lab",
+          "imaging",
+          "task"
+         ]
+        },
+        "reason": {
+         "type": "string",
+         "enum": [
+          "module_not_authorized",
+          "forbidden"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "StayWorkDecision": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "commandId",
+     "lines"
+    ],
+    "properties": {
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 400,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "kind",
+        "id",
+        "decision"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "lab",
+          "imaging",
+          "task",
+          "theatre",
+          "blood"
+         ]
+        },
+        "id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "decision": {
+         "type": "string",
+         "enum": [
+          "CANCEL",
+          "KEEP"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "StayWorkOutcome": {
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "kind",
+        "id",
+        "decision",
+        "outcome",
+        "reason"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "lab",
+          "imaging",
+          "task",
+          "theatre",
+          "blood"
+         ]
+        },
+        "id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "decision": {
+         "type": "string",
+         "enum": [
+          "CANCEL",
+          "KEEP"
+         ]
+        },
+        "outcome": {
+         "type": "string",
+         "enum": [
+          "KEPT",
+          "CANCELLED",
+          "STAYS_OPEN",
+          "ASKED",
+          "NOT_DONE_YET"
+         ]
+        },
+        "reason": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "The owner's own code when it did not cancel."
         }
        }
       }

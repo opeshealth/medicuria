@@ -55,6 +55,7 @@ public final class LabCriticalService {
    a.tenantId(), a.facilityId(), id, resultId, orderId, patientId, recipient, interpretation, created, timer == null ? null : timer[0], secs, timer == null ? ON_DUTY : timer[4], created.plusSeconds(secs), markReason == null ? null : a.actorId(), markReason);
   k.outbox(c, a, "lab_critical", id, 1, "lab.critical.created", correlation, Map.of("notificationId", id.toString(), "resultId", resultId.toString(), "orderId", orderId.toString(),
    "patientId", patientId.toString(), "recipientId", recipient.toString(), "interpretation", interpretation, "validated", String.valueOf(validated)));
+  LabFollowers.critical(c, k, a, id, orderId, patientId, validated, correlation);
  }
 
  static final String MARKED = "CRITICAL_MARKED";
@@ -230,13 +231,20 @@ public final class LabCriticalService {
  }
 
  /**
-  * Open and escalated notifications first (S08), oldest first; closed ones stay readable by id. Each row carries its calls (attemptLog, oldest first) and
+  * Open and escalated notifications first (S08); the open list is oldest first, the full list newest first. Each row carries its calls (attemptLog, oldest first) and
   * what this reader may record, so the page offers only a button the service will accept: canRecordCall, canRecordPhoneAcknowledgement, canAcknowledge, callNeedsColleague.
   */
- public List<Map<String, Object>> list(TrustedAccessContext a, boolean openOnly) {
+ public List<Map<String, Object>> list(TrustedAccessContext a, boolean openOnly) { return list(a, openOnly, null); }
+ /** Every notification of one order, for its report: a busy hospital's other alerts never push it off the list. */
+ public List<Map<String, Object>> ofOrder(TrustedAccessContext a, UUID orderId) { return list(a, false, orderId); }
+ private List<Map<String, Object>> list(TrustedAccessContext a, boolean openOnly, UUID orderId) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
-   List<Map<String, Object>> rows = query(c, "SELECT n.notification_id,n.result_id,n.order_id,n.patient_id,n.recipient_id,n.interpretation,n.status,n.version,n.created_at,n.due_at,n.escalate_to_role_code,n.escalated_at,n.acknowledged_by,n.acknowledged_at,n.read_back_confirmed,"
+   // Open alerts beyond the limit: the longest waiting and the newest take turns, so neither the most overdue nor the one just called falls off. Shown oldest first.
+   String from = openOnly ? "SELECT * FROM (" : "", rank = openOnly
+     ? "LEAST(row_number() OVER (ORDER BY coalesce(n.due_at, n.created_at), n.notification_id), row_number() OVER (ORDER BY n.created_at DESC, n.notification_id))"
+     : "(n.status = 'OPEN') DESC, n.created_at DESC";
+   List<Map<String, Object>> rows = query(c, from + "SELECT n.notification_id,n.result_id,n.order_id,n.patient_id,n.recipient_id,n.interpretation,n.status,n.version,n.created_at,n.due_at,n.escalate_to_role_code,n.escalated_at,n.acknowledged_by,n.acknowledged_at,n.read_back_confirmed,"
     + "(SELECT count(*) FROM lab_critical_attempts t WHERE t.notification_id = n.notification_id), r.test_code, r.analyte_code, coalesce(r.value_numeric::text, r.value_text), r.unit, n.ack_channel, n.told_staff_id, "
     + "CASE r.status WHEN 'ENTERED' THEN 'NOT_VALIDATED' WHEN 'VERIFIED' THEN 'VALIDATED' ELSE 'REPLACED' END, r.verified_at, nv.val, nv.unit, nv.kind, o.outside_doctor_name, o.outside_doctor_phone FROM lab_critical_notifications n "
     // A paper request (V1250): the doctor to telephone does not work here, so the row carries the name and number.
@@ -245,9 +253,10 @@ public final class LabCriticalService {
     // The value that took its place, when it was corrected or withdrawn after the alert.
     + "LEFT JOIN LATERAL (SELECT coalesce(x.value_numeric::text, x.value_text) AS val, x.unit, x.value_kind AS kind FROM lab_results x WHERE x.tenant_id = r.tenant_id AND x.facility_id = r.facility_id AND x.order_id = r.order_id "
     + "AND (x.supersedes_id = r.result_id OR x.amends_result_id = r.result_id) AND x.status IN ('ENTERED','VERIFIED') ORDER BY x.entered_at DESC, x.result_id LIMIT 1) nv ON true "
-    + "WHERE (? OR n.patient_id = ANY(?) OR n.recipient_id = ? OR (? AND n.escalated_at IS NOT NULL)) " + (openOnly ? "AND n.status = 'OPEN' " : "") + "ORDER BY n.created_at, n.notification_id LIMIT 200",
+    + "WHERE (? OR n.patient_id = ANY(?) OR n.recipient_id = ? OR (? AND n.escalated_at IS NOT NULL)) " + (openOnly ? "AND n.status = 'OPEN' " : "") + "AND (?::uuid IS NULL OR n.order_id = ?::uuid) "
+    + "ORDER BY " + rank + ", n.notification_id LIMIT 200" + (openOnly ? ") shown ORDER BY created_at, notification_id" : ""),
     LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts", "testCode", "analyteCode", "value", "unit", "ackChannel", "toldStaffId", "resultState", "validatedAt", "replacedByValue", "replacedByUnit", "replacedByKind", "outsideDoctorName", "outsideDoctorPhone"),
-    facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId(), a.capabilities().contains("lab:critical_ack"));
+    facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId(), a.capabilities().contains("lab:critical_ack"), orderId, orderId);
    if (rows.isEmpty()) return rows;
    Map<String, List<Map<String, Object>>> calls = new HashMap<>();
    Object[] ids = rows.stream().map(m -> UUID.fromString((String) m.get("notificationId"))).toArray();

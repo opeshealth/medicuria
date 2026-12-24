@@ -185,10 +185,11 @@ public final class EmergencyCaseEvents {
     if(!("ARRIVAL_MODE".equals(kind)?set.arrivalModes():set.observationBeds()).contains(code))throw new ConsultationJdbc.Refused("not_a_setting");
    }
    if("OBS_BED".equals(kind)){
-    // One patient per observation bed: another open case whose latest bed is this one holds it.
+    // One patient per observation bed: another open case whose latest bed is this one holds it, until that patient goes on to treatment or to leave.
     SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"emergency-bed|"+a.tenantId()+"|"+a.facilityId()+"|"+code);
     var held=SafetySql.one(c,"SELECT b.case_id FROM (SELECT DISTINCT ON (case_id) case_id,code FROM emergency_case_events WHERE kind='OBS_BED' ORDER BY case_id,recorded_at DESC,event_id DESC) b "
-      +"WHERE b.code=? AND b.case_id<>? AND NOT EXISTS (SELECT 1 FROM emergency_case_events o WHERE o.case_id=b.case_id AND o.kind='OUTCOME') LIMIT 1",r->r.getObject(1,UUID.class),code,caseId);
+      +"WHERE b.code=? AND b.case_id<>? AND NOT EXISTS (SELECT 1 FROM emergency_case_events o WHERE o.case_id=b.case_id AND o.kind='OUTCOME') "
+      +"AND COALESCE((SELECT s.code FROM emergency_case_events s WHERE s.case_id=b.case_id AND s.kind='STAGE' ORDER BY s.recorded_at DESC,s.event_id DESC LIMIT 1),'OBSERVATION')='OBSERVATION' LIMIT 1",r->r.getObject(1,UUID.class),code,caseId);
     if(held.isPresent())throw new ConsultationJdbc.Refused("bed_in_use");
    }
    UUID id=UUID.randomUUID();

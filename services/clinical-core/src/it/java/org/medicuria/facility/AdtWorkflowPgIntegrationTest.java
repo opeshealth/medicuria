@@ -437,4 +437,42 @@ final class AdtWorkflowPgIntegrationTest {
   assertEquals("bed.in_service",str("SELECT last_event_type FROM bed_state_projection WHERE bed_id=? AND facility_id=?",bed,fac2));
   assertThrows(IllegalStateException.class,()->consumerOther.consume(tenant,fac,UUID.randomUUID(),"bed",bed,9,"bed.assigned",now),"the role cannot write another facility's scope");
  }
+ /** A note a nurse writes must not take the patient off the doctor's list of the day, nor restart the ward's round clock. */
+ @Test void onlyTheTreatingDoctorsNoteIsADoctorsVisitAndANoteAloneIsNotARound()throws Exception{
+  ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);var nurse=who(Set.of("bed:assign","bed:read","observation.write"));
+  UUID p=patient(nurse),enc=UUID.randomUUID();var g=new FakeGateway();g.set(enc,p,Stage.ACTIVE,true,w.b1(),false,false);
+  guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now);
+  var doctor=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),Set.of("bed:read","observation.write","encounter.worklist"),Set.of(p));
+  try(Connection c=admin()){
+   exec(c,"INSERT INTO medicuria_longitudinal_cases_quarantine(tenant_id,facility_id,patient_id,encounter_id,revision,key_id,encrypted_snapshot,audit_head) VALUES(?,?,?,?,0,'test-key',?,?)",tenant,fac,p,enc,new byte[32],"0".repeat(64));
+   exec(c,"INSERT INTO encounter_worklist_index(tenant_id,facility_id,patient_id,encounter_id,stage,revision,updated_at,responsible_clinician) VALUES(?,?,?,?,'ACTIVE',1,now(),?)",tenant,fac,p,enc,doctor.actorId());
+  }
+  var nurseBoard=new WardBoardJdbc(scoped(nurse));boolean[] none=new boolean[6],pain={true,false,false,false,false,false};
+  Function<TrustedAccessContext,Object> visit=a->((Map<?,?>)((List<?>)adt(a,g).doctorRounds(a).get("items")).get(0)).get("lastDoctorRoundAt");
+  nurseBoard.recordRound(nurse,w.ward(),new WardBoardJdbc.Round(UUID.randomUUID(),w.b1(),"MULTIDISCIPLINARY",none,null,null,false,"Slept well"),now);
+  assertNull(visit.apply(doctor),"a nurse's note is not the doctor's visit");
+  assertNull(nurseBoard.boardExtras(nurse,w.ward()).get(w.b1().toString()).get("lastRoundAt"),"a note without a check is not a round");
+  nurseBoard.recordRound(nurse,w.ward(),new WardBoardJdbc.Round(UUID.randomUUID(),w.b1(),"MULTIDISCIPLINARY",pain,null,null,false,"Pain asked"),now.plusSeconds(60));
+  assertEquals(now.plusSeconds(60).toString(),nurseBoard.boardExtras(nurse,w.ward()).get(w.b1().toString()).get("lastRoundAt"));
+  assertNull(visit.apply(doctor));
+  new WardBoardJdbc(scoped(doctor)).recordRound(doctor,w.ward(),new WardBoardJdbc.Round(UUID.randomUUID(),w.b1(),"MULTIDISCIPLINARY",none,null,null,false,"Better, go on"),now.plusSeconds(120));
+  assertEquals(now.plusSeconds(120).toString(),visit.apply(doctor));
+  // the notes of one stay, whatever the rest of the ward wrote; another facility sees none of them
+  assertEquals(List.of("Better, go on","Pain asked","Slept well"),nurseBoard.roundsOfStay(nurse,enc).stream().map(r->r.get("note")).toList());
+  assertEquals(List.of(),nurseBoard.roundsOfStay(nurse,UUID.randomUUID()));
+  var away=who(tenant,fac2,Set.of("bed:read"));assertEquals(List.of(),new WardBoardJdbc(scoped(away)).roundsOfStay(away,enc));
+  var noRight=who(Set.of());refused("permission_denied",()->new WardBoardJdbc(scoped(noRight)).roundsOfStay(noRight,enc));
+ }
+ /** A death taken back by the records office: the mortuary no longer waits for a living patient. */
+ @Test void aCorrectedDeathLeavesTheMortuarysExpectedList()throws Exception{
+  ready();fixtures();var reader=who(Set.of("death:mortuary_read"));UUID dead=patient(reader),alive=patient(reader);
+  try(Connection c=admin()){
+   for(UUID p:List.of(dead,alive))exec(c,"INSERT INTO death_confirmations(tenant_id,facility_id,confirmation_id,encounter_id,patient_id,command_id,identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,manner_code,witness_name,content_digest,confirmed_by,confirmed_at,sent_to_mortuary) VALUES(?,?,?,?,?,?,true,true,true,'Pneumonia','NATURAL','A. Witness','digest',?,?,true)",
+    tenant,fac,UUID.randomUUID(),UUID.randomUUID(),p,UUID.randomUUID(),UUID.randomUUID(),Timestamp.from(now.minusSeconds(600)));
+   // the signed confirmation marked both patients itself (V1241): the correction is the next revision
+   for(UUID p:List.of(dead,alive))assertEquals("1 DECEASED DEATH_CONFIRMATION",str("SELECT string_agg(revision||' '||state||' '||source,',') FROM patient_death_marks WHERE tenant_id=? AND patient_id=?",tenant,p));
+   exec(c,"INSERT INTO patient_death_marks (tenant_id,facility_id,patient_id,revision,state,source,source_id,reason,occurred_at,recorded_by,recorded_at) VALUES (?,?,?,2,'CORRECTED','RECORDS',?,'Synthetic correction',?,?,?)",tenant,fac,alive,UUID.randomUUID(),Timestamp.from(now.minusSeconds(700)),UUID.randomUUID(),Timestamp.from(now));
+  }
+  assertEquals(List.of(dead),adt(reader,new FakeGateway()).sentToMortuary(reader,now.minusSeconds(86400)).stream().map(AdtWorkflowJdbc.MortuaryEntry::patientId).toList());
+ }
 }

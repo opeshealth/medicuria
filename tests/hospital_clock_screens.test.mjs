@@ -25,9 +25,11 @@ test("a time typed on a screen is read in the hospital's zone on every computer 
  }
 });
 test("no office screen starts from the UTC day or reads a typed time on the computer's clock",()=>{
- const DAY=["hr/Attendance.tsx","hr/Directory.tsx","hr/Employment.tsx","hr/HrPrint.tsx","hr/pay/Runs.tsx","hr/pay/Deductions.tsx","hr/pay/RegisterLive.tsx","hr/people/DepartmentRole.tsx","hr/people/Frame.tsx","hr/people/HireDates.tsx",
+ const DAY=["hr/Attendance.tsx","hr/Directory.tsx","hr/Employment.tsx","hr/HrPrint.tsx","hr/pay/Runs.tsx","hr/pay/Deductions.tsx","hr/pay/data.ts","hr/people/DepartmentRole.tsx","hr/people/Frame.tsx","hr/people/HireDates.tsx",
   "hr/people/forms.ts","hr/people/Home.tsx","nutrition/Production.tsx","profile/profile-ui.tsx","analytics/Analytics.tsx","analytics/Reports.tsx","scheduling/SchedulingWorkbench.tsx"];
  for(const f of DAY){const s=read("components/"+f);assert.ok(!/new Date\(\)\.to(ISOString|LocaleDateString)\(/.test(s)&&s.includes("facilityToday"),f);}
+ // The pay registers take the present month from hr/pay/data.ts.
+ const pay=read("components/hr/pay/RegisterLive.tsx");assert.ok(!/new Date\(\)\.to(ISOString|LocaleDateString)\(/.test(pay)&&pay.includes("monthFromToday"));
  const TIME=["audit/AuditWorkbench.tsx","content/Packages.tsx","content/Terminology.tsx","hr/Attendance.tsx","hr/pay/Payments.tsx","identity-and-access/GrantAdminWorkbench.tsx","identity-and-access/ScreensWorkbench.tsx","nutrition/Orders.tsx",
   "nutrition/Production.tsx","privacy/GovernancePanels.tsx","privacy/PrivacyWorkbench.tsx","programmes/CareWorkspace.tsx","programmes/SurveillanceWorkspace.tsx","programmes/ExchangeWorkspace.tsx","reliability/Recovery.tsx","reliability/Telemetry.tsx",
   "scheduling/SchedulingWorkbench.tsx","transport/TransportActionsPanel.tsx","devices-and-gateways/M36Workbench.tsx","maintenance/AssetDetailScreens.tsx","notifications/NotificationWorkbench.tsx","referrals/ReferralWorkbench.tsx","signing/PractitionerRegistry.tsx"];

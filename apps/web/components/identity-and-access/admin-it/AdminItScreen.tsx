@@ -16,16 +16,19 @@ import {RegisterPage} from "./Register";
 import {StaffAccountsPage} from "./StaffAccounts";
 import {StaffOnboardingPage} from "./StaffOnboarding";
 import {OlderFormsProvider} from "./OlderForms";
+import {MessagesStopped} from "../../notifications/MessagesStopped";
 import css from "./admin-it.module.css";
 
-export function AdminItScreen({page,role,record,user,below}:{page:string;role:RoleKey;record?:string|null;user?:string|null;below?:ReactNode}){
+/** Who is signed in, for the words and the extent of the pages: the name, the role profile (one job may do two parts of the drawing) and the job's title in both languages. */
+export type Person={user?:string|null;profile?:string|null;job?:readonly [string,string]|null};
+export function AdminItScreen({page,role,record,user,profile,job,below}:Person&{page:string;role:RoleKey;record?:string|null;below?:ReactNode}){
  const [shell]=useShellLanguage();const lang=shell==="fr"?"fr":"en";const t=TEXT[lang];
  if(!canOpen(role,page))return <Dw15 className={css.root}><Head icon="ban" title={t.denied} sub={t.deniedNote}/><PhaseMessage phase="forbidden" lang={lang}/></Dw15>;
- if(page==="home")return <HomePage role={role} user={user}/>;
- if(page==="reports")return <ReportsPage role={role}/>;
+ if(page==="home")return <HomePage role={role} user={user} profile={profile} job={job}/>;
+ if(page==="reports")return <ReportsPage role={role} profile={profile}/>;
  if(page==="settings")return <SettingsPage role={role}/>;
  if(page==="notices")return <NoticesPage/>;
- if(page==="help")return <HelpPage role={role}/>;
+ if(page==="help")return <HelpPage role={role} profile={profile}/>;
  if(page==="accounts")return <StaffAccountsPage role={role} user={user} record={record} below={below}/>;
  if(page==="onboarding")return <StaffOnboardingPage staffId={record}/>;
  if(isRegister(page))return <RegisterPage page={page} role={role} record={record} below={below} user={user}/>;
@@ -39,12 +42,12 @@ export function StaffPageFromAddress({page}:{page:"accounts"|"onboarding"}){
 }
 
 /** `profile` is the shell's role profile (R-code); `role` names the drawing's role directly. Either one is enough. */
-export function AdminItFromAddress({screenId,profile,role,user,below}:{screenId:string;profile?:string|null;role?:RoleKey;user?:string|null;below?:(page:string)=>ReactNode}){
+export function AdminItFromAddress({screenId,profile,role,user,job,below}:Person&{screenId:string;role?:RoleKey;below?:(page:string)=>ReactNode}){
  const q=useSearchParams();
  const page=pageFor(screenId,q.get("view"));
  const r=role??roleForProfile(profile,page);
  if(!r||!page)return null;
  const forms=canOpen(r,page)?below?.(page):null;
- const drawn=<AdminItScreen page={page} role={r} record={q.get("record")} user={user} below={forms}/>;
- return forms?<OlderFormsProvider>{drawn}</OlderFormsProvider>:drawn;
+ const drawn=<AdminItScreen page={page} role={r} record={q.get("record")} user={user} profile={profile} job={job} below={forms}/>;
+ return <><MessagesStopped/>{forms?<OlderFormsProvider>{drawn}</OlderFormsProvider>:drawn}</>;
 }

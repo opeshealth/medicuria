@@ -69,6 +69,7 @@ public class HrPendingDecisions {
    for(JsonNode i:items){
     Map<String,Object> m=new LinkedHashMap<>();
     for(String k:List.of("source","kind","id","title","who","since","decidePermission","periodId"))if(i.hasNonNull(k))m.put(k,i.path(k).asString());
+    for(String k:DETAILS)if(i.hasNonNull(k))m.put(k,plain(i.path(k)));
     if(i.hasNonNull("version"))m.put("version",i.path("version").asLong());
     if(i.hasNonNull("days"))m.put("days",i.path("days").asString());
     m.put("source","M24");
@@ -76,6 +77,14 @@ public class HrPendingDecisions {
    }
    return out;
   });
+ }
+ /** What the director needs to decide without opening HR. A field HR did not send stays out, so the page can tell "not known" from zero or no. */
+ private static final List<String> DETAILS=List.of("requestedBy","requestedByName","amount","currency","reason","post","record","refusable","ownPayUnknown");
+ /** Numbers and booleans keep their type; an amount with decimals stays exact. */
+ private static Object plain(JsonNode v){
+  if(v.isBoolean())return v.asBoolean();
+  if(v.isIntegralNumber()&&v.canConvertToLong())return v.asLong();
+  return v.isNumber()?v.decimalValue():v.asString();
  }
  /** The items of one HR answer, or empty when it could not be read. */
  private Optional<JsonNode> read(String path,String hrToken){

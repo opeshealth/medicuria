@@ -67,6 +67,62 @@ final class FolioPgTest {
   assertTrue(unpriced.stream().anyMatch(x->"BED_DAY".equals(x.get("sourceKind"))&&patient.toString().equals(String.valueOf(x.get("patientRef")))&&"service_not_mapped".equals(x.get("reason"))));
  }
 
+ /** The items of a patient as "ward outcome", outcome being LIVE while the service was not taken back. */
+ private static List<String> items(Ward w,String kind,UUID patient){
+  return w.f.core.scoped(w.reader,()->w.f.core.jdbc.queryForList("SELECT source_code||' '||COALESCE(cancel_outcome,'LIVE') FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind=? AND patient_ref=? ORDER BY 1",
+   String.class,w.f.cell,w.f.fac,kind,patient));
+ }
+ private static void again(Ward w,UUID stay,UUID patient,UUID encounter,String ward,Instant in,Instant out,String reason){
+  w.folios.copyStay(w.f.cell,w.f.fac,new FolioService.StayCopy(stay,patient,encounter,ward,"Ward "+ward,"B1",null,null,in,out,reason));
+ }
+ @Test void aBedGivenInErrorTakesItsFeeAndItsDaysBack(){
+  ready();var w=new Ward().mapBedDay("MED");var f=w.f;UUID patient=UUID.randomUUID(),enc=UUID.randomUUID();Instant in=w.now.minus(Duration.ofHours(49));
+  UUID stay=w.admit(patient,enc,"MED",in,null,null);
+  w.capture.record(f.cell,f.fac,new ChargeCaptureService.Item("BED",stay,"MED","Ward MED",patient,enc,java.math.BigDecimal.ONE,in));
+  w.folios.censusAccrue(f.c(w.biller));
+  // Two or three counts lie in 49 hours, depending on the time this test runs.
+  int days=items(w,"BED_DAY",patient).size();assertTrue(days>=2);
+  again(w,stay,patient,enc,"MED",in,w.now,"ASSIGNED_IN_ERROR");
+  w.folios.censusAccrue(f.c(w.biller));w.folios.censusAccrue(f.c(w.biller));
+  assertEquals(Collections.nCopies(days,"MED REMOVED"),items(w,"BED_DAY",patient));assertEquals(List.of("MED REMOVED"),items(w,"BED",patient));
+  assertEquals(0L,f.core.scoped(w.reader,()->f.core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_charges c JOIN medicuria_operations.m19_accounts a ON a.cell_id=c.cell_id AND a.facility_id=c.facility_id AND a.account_id=c.account_id "+
+   "WHERE a.cell_id=? AND a.facility_id=? AND a.patient_ref=? AND c.status<>'REVERSED'",Long.class,f.cell,f.fac,patient)),"nothing is left to pay");
+ }
+ @Test void aWrongWardIsChargedOnceAtTheRightWardsPrice(){
+  ready();var w=new Ward().mapBedDay("MED");var f=w.f;UUID patient=UUID.randomUUID(),enc=UUID.randomUUID();Instant in=w.now.minus(Duration.ofHours(49));
+  UUID wrong=w.admit(patient,enc,"SURG",in,null,null);w.folios.censusAccrue(f.c(w.biller));int days=items(w,"BED_DAY",patient).size();
+  again(w,wrong,patient,enc,"SURG",in,w.now,"ASSIGNED_IN_ERROR");UUID right=w.admit(patient,enc,"MED",in,null,null);
+  w.folios.censusAccrue(f.c(w.biller));w.folios.censusAccrue(f.c(w.biller));
+  List<String> once=new ArrayList<>(Collections.nCopies(days,"MED LIVE"));once.addAll(Collections.nCopies(days,"SURG REMOVED"));
+  assertEquals(once,items(w,"BED_DAY",patient),"each day once, at the ward of the right bed");
+  // The second bed was an error too: a third reference, never a day charged twice.
+  again(w,right,patient,enc,"MED",in,w.now,"ASSIGNED_IN_ERROR");w.admit(patient,enc,"MED",in,null,null);w.folios.censusAccrue(f.c(w.biller));w.folios.censusAccrue(f.c(w.biller));
+  assertEquals(days,items(w,"BED_DAY",patient).stream().filter(x->x.endsWith("LIVE")).count());
+ }
+ @Test void theRightBedRecordedAfterTheCountTakesOverThatDay(){
+  ready();var w=new Ward().mapBedDay("MED");var f=w.f;UUID patient=UUID.randomUUID(),enc=UUID.randomUUID();
+  // The count is at the hour of the setting: yesterday's, whatever the time this test runs.
+  int hour=f.core.scoped(w.reader,()->(int)FolioService.numberSetting(f.core,w.reader,"bed_day_census_hour"));
+  Instant count=w.now.atZone(ZONE).toLocalDate().minusDays(1).atTime(hour,0).atZone(ZONE).toInstant();
+  w.admit(patient,enc,"SURG",count.minusSeconds(600),count.plusSeconds(600),"ASSIGNED_IN_ERROR");
+  // Billing had counted the day before the ward said that it was an error.
+  w.capture.record(f.cell,f.fac,new ChargeCaptureService.Item("BED_DAY",BedDays.ref(patient,LocalDate.ofInstant(count,ZONE)),"SURG","Bed day",patient,enc,java.math.BigDecimal.ONE,count));
+  w.admit(patient,enc,"MED",count.plusSeconds(600),count.plusSeconds(3000),"DISCHARGED");
+  w.folios.censusAccrue(f.c(w.biller));w.folios.censusAccrue(f.c(w.biller));
+  assertEquals(List.of("MED LIVE","SURG REMOVED"),items(w,"BED_DAY",patient));
+ }
+ @Test void aPaidBedDayOfACancelledAdmissionIsListedForCorrection(){
+  ready();var w=new Ward().mapBedDay("MED");var f=w.f;UUID patient=UUID.randomUUID(),enc=UUID.randomUUID();Instant in=w.now.minus(Duration.ofHours(25));
+  UUID stay=w.admit(patient,enc,"MED",in,null,null);w.folios.censusAccrue(f.c(w.biller));
+  UUID account=UUID.fromString(w.debtRow("INPATIENTS",patient).get("accountId").toString());
+  UUID invoice=UUID.fromString(String.valueOf(((Map<?,?>)w.folios.interimBill(f.c(w.biller),account).get("invoice")).get("invoiceId")));
+  f.billing.issueInvoice(f.c(f.actor("m19:issue")),invoice,f.m());f.openShift(f.cashierA,0);
+  long due=((Number)f.invoice(invoice).get("patientDueMinor")).longValue();f.pay(f.cashierA,invoice,"CASH",due,"bed-1","receivedMinor",due);
+  again(w,stay,patient,enc,"MED",in,w.now,"ASSIGNED_IN_ERROR");w.folios.censusAccrue(f.c(w.biller));
+  assertTrue(items(w,"BED_DAY",patient).stream().allMatch("MED TO_CORRECT"::equals));
+  assertEquals(items(w,"BED_DAY",patient).size(),((Number)new CancelledServices(f.core,f.billing).toCorrect(w.reader,0,50).get("total")).intValue());assertEquals(due,((Number)f.invoice(invoice).get("paidMinor")).longValue(),"no money moves by itself");
+ }
+
  @Test void aStayAssignedInErrorIsNeverChargedAndBedAccrualNeedsAnAdmission(){
   ready();var w=new Ward().mapBedDay("MED");var f=w.f;
   UUID patient=UUID.randomUUID();

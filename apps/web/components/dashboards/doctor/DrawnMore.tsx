@@ -57,6 +57,8 @@ export function CountRing({rows,label,total:totalWord}:{rows:readonly Count[];la
 
 /** While a list reads itself again its last answer stays on screen: it is still "ready", not a blank "reading". */
 export const shownPhase=(r:{phase:ReadPhase;data:unknown}):ReadPhase=>r.phase==="reading"&&r.data!==null?"ready":r.phase;
+/** The same read for a page that reads itself again: "reading" only until the first answer, so nothing blinks. */
+export const steady=<R extends {phase:ReadPhase;data:unknown}>(r:R):R=>({...r,phase:shownPhase(r)});
 export type ReadPhase="off"|"reading"|"ready"|"denied"|"login"|"failed";
 /** One GET of a same-origin list. A refusal or a failure is said as such, never as an empty list. Panels that ask for the same list in the same
  * instant share one request; nothing is kept, and a later `again` always reads again. */

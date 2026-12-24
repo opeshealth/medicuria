@@ -3,11 +3,12 @@
 import {orderSearchUrl,parseOrderSearch} from "../../lib/dashboards/order-search";
 import {findPatients,type FoundPatient,type PatientSearch} from "../../lib/registry/find-patients";
 import {matchOwn,OWN_SEARCH_WORDS,readOwnPatients,type OwnList,type OwnPatients} from "../../lib/registry/own-patients";
+import {matchRecords,readOwnRecords,RECORD_WORDS,type OwnRecords,type RecordKind} from "../../lib/app-shell/own-records.ts";
 import {searchAddress} from "../../lib/app-shell/search-words.ts";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {useEffect,useId,useMemo,useRef,useState,type KeyboardEvent} from "react";
 import {useRouter} from "next/navigation";
-import {ArrowRight,LayoutGrid,Search,UserRound,X} from "lucide-react";
+import {ArrowRight,FileText,LayoutGrid,Search,UserRound,X} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
 import styles from "./app-shell.module.css";
@@ -21,6 +22,7 @@ export type SearchableScreen = {
 
 type ResultItem =
  | { kind: "patient"; key: string; title: string; subtitle: string; href: string; patientId: string }
+ | { kind: "record"; key: string; title: string; subtitle: string; href: string }
  | { kind: "screen"; key: string; title: string; subtitle: string; href: string };
 
 const T = {
@@ -93,6 +95,7 @@ export function GlobalSearchModal({
  patientSearchHref,
  canSearchPatients,
  ownPatients = null,
+ records = null,
  lang,
  drawnFind = false,
  patientsDesk = null,
@@ -106,6 +109,8 @@ export function GlobalSearchModal({
  canSearchPatients: boolean;
  /** The lists of this job's own work to look in, when it may not search the registry. */
  ownPatients?: OwnList | null;
+ /** The records of this job's own work (requests to decide, staff accounts) to look in beside the pages. */
+ records?: RecordKind | null;
  lang: "en" | "fr";
  /** Drawing 8 (8-F13): titled "Find a patient or order" dialog from the drawn top-bar search. */
  drawnFind?: boolean;
@@ -152,6 +157,16 @@ export function GlobalSearchModal({
   void readOwnPatients(ownPatients, { signal: ctrl.signal }).catch((): OwnPatients => ({ state: "failed", whole: false, patients: [] })).then((read) => { if (!ctrl.signal.aborted) setOwn(read); });
   return () => ctrl.abort();
  }, [open, ownPatients]);
+ /** The job's own records, read once each time the box is opened. */
+ const [ownRecords, setOwnRecords] = useState<OwnRecords | null>(null);
+ useEffect(() => {
+  setOwnRecords(null);
+  if (!open || !records) return;
+  const ctrl = new AbortController();
+  void readOwnRecords(records, lang, { signal: ctrl.signal }).then((read) => { if (!ctrl.signal.aborted) setOwnRecords(read); });
+  return () => ctrl.abort();
+ }, [open, records, lang]);
+ const foundRecords = useMemo(() => (ownRecords ? matchRecords(ownRecords.records, query) : []), [ownRecords, query]);
  const ownPart = Boolean(ownPatients && own?.state === "ready" && !own.whole && query.trim().length >= 2);
  const [activeIndex, setActiveIndex] = useState(0);
 
@@ -230,6 +245,7 @@ export function GlobalSearchModal({
     patientId: p.id,
    });
   }
+  for (const r of foundRecords) out.push({ kind: "record", key: `r-${r.id}`, title: r.title, subtitle: r.detail, href: r.href });
   for (const s of matchingScreens) {
    out.push({
     kind: "screen",
@@ -240,11 +256,11 @@ export function GlobalSearchModal({
    });
   }
   return out;
- }, [patients, matchingScreens, screens, patientSearchHref, patientsDesk, ownPatients, t]);
+ }, [patients, foundRecords, matchingScreens, screens, patientSearchHref, patientsDesk, ownPatients, t]);
 
  useEffect(() => {
   setActiveIndex(0);
- }, [query, patients.length]);
+ }, [query, patients.length, foundRecords.length]);
 
  const go = (href: string, patientId?: string) => {
   if (patientId) handOffActivePatient({ patient: patientId });
@@ -270,9 +286,15 @@ export function GlobalSearchModal({
 
  /** The list of pages can match while no patient does: that is said on its own line, so pages alone never read as "the patient is missing". */
  const nobody = !allPages && !loading && !problem && answered !== "" && answered === query.trim() && patients.length === 0;
+ // A job with records of its own is told about those records, never about patients. A refused list is not this job's: then only pages are found.
+ const recordWords = records && ownRecords?.state !== "denied" ? RECORD_WORDS[records] : null;
+ const recordLine = !recordWords || !ownRecords || query.trim().length < 2 ? null
+  : ownRecords.state === "failed" ? recordWords.failed[lang] : ownRecords.state === "signin" ? recordWords.signin[lang]
+  : !ownRecords.whole ? recordWords.part[lang] : foundRecords.length === 0 ? recordWords.none[lang] : null;
  // A job that may search no patient at all is told so, instead of being shown pages as the answer to a name.
- const mayNot = !allPages && limitedToPages && query.trim().length >= 2;
+ const mayNot = !allPages && limitedToPages && !recordWords && query.trim().length >= 2;
  const patientResults = allResults.filter((r) => r.kind === "patient");
+ const recordResults = allResults.filter((r) => r.kind === "record");
  const screenResults = allResults.filter((r) => r.kind === "screen");
  // The quick search shows one list of screens; "All my pages" one list for each work area, in the order of the menu.
  const screenGroups = allPages
@@ -281,7 +303,7 @@ export function GlobalSearchModal({
  // A job that may not search the registry is told what this box does look in, never "search patients".
  const limited = !allPages && !canSearchPatients;
  const title = allPages ? t.allTitle : limited ? t.title : drawnFind ? t.findTitle : t.title;
- const placeholder = allPages ? t.allPlaceholder : limited ? OWN_SEARCH_WORDS[ownPatients ?? "none"][lang] : drawnFind ? t.findPlaceholder : t.placeholder;
+ const placeholder = allPages ? t.allPlaceholder : limited ? (recordWords && !ownPatients ? recordWords.search[lang] : OWN_SEARCH_WORDS[ownPatients ?? "none"][lang]) : drawnFind ? t.findPlaceholder : t.placeholder;
  // Two of these dialogs can be on one page (search and all pages), so their lists have their own ids.
  const listId = allPages ? "all-pages-listbox" : "global-search-listbox", optionId = allPages ? "ap-opt-" : "gs-opt-";
 
@@ -327,6 +349,7 @@ export function GlobalSearchModal({
     {nobody && !ownPart && <p className={styles.searchDialogMeta} role="status" data-patient-search="none">{ownPatients ? t.nobodyOwn : t.nobody}</p>}
     {mayNot && <p className={styles.searchDialogMeta} role="status" data-patient-search="pages-only">{t.problem.denied}</p>}
     {!loading && ownPart && <p className={styles.searchDialogMeta} role="status" data-patient-search="part">{t.ownPart}</p>}
+    {recordLine && <p className={styles.searchDialogMeta} role="status" data-record-search={ownRecords?.state}>{recordLine}</p>}
     {allResults.length > 0 && (
      <div id={listId} role="listbox" aria-label={title}>
       {patientResults.length > 0 && (
@@ -350,6 +373,35 @@ export function GlobalSearchModal({
             <span>
              <strong>{item.title}</strong>
              <small>{item.subtitle}</small>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
+           </li>
+          );
+         })}
+        </ul>
+       </div>
+      )}
+      {recordResults.length > 0 && recordWords && (
+       <div className={styles.searchGroup} role="group" aria-label={recordWords.heading[lang]}>
+        <p className={styles.searchGroupLabel} aria-hidden="true">{recordWords.heading[lang]}</p>
+        <ul className={styles.searchList} role="presentation">
+         {recordResults.map((item) => {
+          const idx = allResults.indexOf(item);
+          return (
+           <li
+            key={item.key}
+            id={optionId + idx}
+            role="option"
+            aria-selected={idx === activeIndex}
+            className={styles.searchItem}
+            data-active={idx === activeIndex ? "true" : undefined}
+            onMouseEnter={() => setActiveIndex(idx)}
+            onClick={() => go(item.href)}
+           >
+            {records === "accounts" ? <UserRound size={18} aria-hidden="true" /> : <FileText size={18} aria-hidden="true" />}
+            <span>
+             <strong>{item.title}</strong>
+             {item.subtitle && <small>{item.subtitle}</small>}
             </span>
             <ArrowRight size={16} aria-hidden="true" />
            </li>
@@ -389,7 +441,7 @@ export function GlobalSearchModal({
       ))}
      </div>
     )}
-    {!loading && !problem && allResults.length === 0 && !mayNot && (!nobody || ownPart) && (
+    {!loading && !problem && allResults.length === 0 && !mayNot && !recordLine && (!nobody || ownPart) && (
      <p className={styles.searchDialogMeta}>{allPages ? t.noPage : limited ? (query.trim() ? (ownPatients ? t.ownNone : t.noScreen) : t.ownEmpty) : query.trim() ? t.noMatch : t.empty}</p>
     )}
    </div>

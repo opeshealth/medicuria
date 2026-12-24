@@ -33,7 +33,27 @@ class IncidentAlertRelayTest {
   assertEquals(seen.get(0),seen.get(1),"a retry is the same message");
   var sent=seen.getFirst();
   assertEquals("CRITICAL",sent.get("severity"));assertEquals("role:HOSPITAL_MANAGEMENT",sent.get("recipientRef"));assertEquals(E.toString(),sent.get("commandId"));
-  for(String word:List.of("FALL","DEATH",INCIDENT.toString()))assertFalse(sent.toString().contains(word),word);
+  assertEquals("/workforce/incidents/"+INCIDENT,sent.get("link"),"the notice opens the incident");
+  var words=sent.get("title")+" "+sent.get("body");
+  for(String word:List.of("FALL","DEATH",INCIDENT.toString()))assertFalse(words.contains(word),word);
+  for(String word:List.of("FALL","DEATH"))assertFalse(sent.toString().contains(word),word);
+ }
+ /** The person named to follow it up is told, and nobody else; the words say nothing about the incident. */
+ @Test void thePersonAssignedIsToldWithALinkToTheIncident()throws Exception{
+  var seen=new ArrayList<Map<String,Object>>();UUID person=UUID.randomUUID();
+  var event=event("nursing_incident.assigned","{\"revision\":2,\"assigneeId\":\""+person+"\",\"tellAssignee\":true}");
+  new IncidentAlertRelay(m37(seen,accepted())).publish(event);
+  new IncidentAlertRelay(m37(seen,new ServiceReader.Reply(409,Map.of("error","idempotency_collision")))).publish(event);
+  assertEquals(seen.get(0),seen.get(1),"a retry is the same message");
+  var sent=seen.getFirst();
+  assertEquals("staff:"+person,sent.get("recipientRef"));assertEquals("HIGH",sent.get("severity"));assertEquals(E.toString(),sent.get("commandId"));
+  assertEquals("/workforce/incidents/"+INCIDENT,sent.get("link"));
+ }
+ @Test void anAssignmentToOneselfOrFromBeforeThisRelayIsFinishedWithoutAMessage()throws Exception{
+  var seen=new ArrayList<Map<String,Object>>();
+  for(String payload:List.of("{\"revision\":2}","{\"revision\":2,\"assigneeId\":\""+UUID.randomUUID()+"\",\"tellAssignee\":false}"))
+   new IncidentAlertRelay(m37(seen,accepted())).publish(event("nursing_incident.assigned",payload));
+  assertTrue(seen.isEmpty());
  }
  @Test void anOrdinaryOrOlderReportIsFinishedWithoutAMessage()throws Exception{
   var seen=new ArrayList<Map<String,Object>>();

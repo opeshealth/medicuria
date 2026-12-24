@@ -69,7 +69,7 @@ test("doctor, nurse and theatre nurse may ask for stock for their own department
  assert.ok(pilot.includes("storesrequester|operations||m22:request"));
  assert.match(pilot.find(l=>l.startsWith("clinician|clinical|")),/,nursing_policy:read/);
  assert.deepEqual(jobs.filter(l=>/[|,;]storesrequester([,;]|$)/.test(l)).map(l=>l.split("|")[0]).sort(),["jobdoctor","jobnurse","jobtheatrenurse"]);
- assert.match(sql,/\('JOB_DOCTOR',ARRAY\['m22:request','nursing_policy:read'[^\]]*\]\),[\s\S]*\('JOB_NURSE',ARRAY\['m22:request','patient:search'[^\]]*\]\),\('JOB_THEATRE_NURSE',ARRAY\['m22:request'\]\)/);
+ assert.match(sql,/\('JOB_DOCTOR',ARRAY\['m22:request',(?:'[^']+',)*'nursing_policy:read'[^\]]*\]\),[\s\S]*\('JOB_NURSE',ARRAY\['m22:request','patient:search'[^\]]*\]\),\('JOB_THEATRE_NURSE',ARRAY\['m22:request'[^\]]*\]\)/);
  assert.doesNotMatch(sql.replace(/^--.*$/gm,""),/m22:(issue|approve|adjust|reorder)/);
  const office=read("services/operations-core/src/main/java/org/medicuria/operations/StockOfficeService.java"),cupboard=office.slice(office.indexOf("> setCupboard("),office.indexOf("> retireParLevel("));
  assert.match(cupboard,/not_unit_member/);

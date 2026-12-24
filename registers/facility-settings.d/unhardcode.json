@@ -860,7 +860,7 @@
   "readApi": "GET /api/v1/nutrition/facility-settings",
   "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
   "screenId": "M26-S03",
-  "permission": "m26:plan_release",
+  "permission": "m26:settings_manage",
   "effect": "immediate",
   "basis": "Value fixed in code before this change; unchanged until an administrator saves another one"
  },
@@ -878,7 +878,7 @@
   "readApi": "GET /api/v1/nutrition/facility-settings",
   "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
   "screenId": "M26-S03",
-  "permission": "m26:plan_release",
+  "permission": "m26:settings_manage",
   "effect": "immediate",
   "basis": "Owner's rule of 22 December 2026: nobody waits for a second person unless the hospital asks for one. The allergy check of the order is unchanged"
  },

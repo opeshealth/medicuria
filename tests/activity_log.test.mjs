@@ -128,7 +128,8 @@ test("the web server asks names only for the people and the facility the audit s
 test("the page is reached from the name menu, My department and the director's page, only with the right",()=>{
  assert.match(read("apps/web/components/app-shell/AppShell.tsx"),/state\.statuses\["M34\.activity"\]==="available"&&<li><Link[^>]*href="\/workforce\/activity-log"/);
  assert.match(read("apps/web/components/hr/people/MyDepartment.tsx"),/seesLog&&[\s\S]{0,500}href="\/workforce\/activity-log"/);
- assert.match(read("apps/web/components/analytics/director/DirectorWorkspace.tsx"),/href:"\/workforce\/activity-log",module:"M34\.activity"/);
+ // The director has one way in, the card on Quality and safety: the same line under "More" repeated it (24 December 2026).
+ assert.match(read("apps/web/components/analytics/director/Quality.tsx"),/allowedModule\("M34\.activity"\)&&<Card[\s\S]{0,900}href="\/workforce\/activity-log"/);
  const src=read("apps/web/components/audit/ActivityLog.tsx");assert.match(src,/className="list-rows"/);
  assert.match(src,/Human resources can link it/);assert.match(src,/Les ressources humaines peuvent le lier/);
 });

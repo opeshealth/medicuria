@@ -1,3 +1,4 @@
+/** Says how many entries wait to be sent or were refused, and lets the person send them again or clear them. */
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '../components';

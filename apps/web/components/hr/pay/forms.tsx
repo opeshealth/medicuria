@@ -3,13 +3,14 @@
  * The forms of 11-payroll.html that no service receives yet. Each is drawn in full, field for field, in English and French; Save stays off with the
  * reason written in the dialog, and nothing is sent anywhere. A form that a service does receive lives next to its screen.
  */
+import {monthFromToday} from "./data";
 import {useStaffOptions} from "./hooks";
 import {PayForm,usePay,type FieldSpec,type Values} from "./kit";
 import {localiseCurrency} from "../../../lib/facility-currency";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 
 export type NcKind="gradeNew"|"gradeChange"|"stepChange"|"typeNew"|"allowanceGive"|"overtime"|"loan"|"rates"|"accountNew"|"partAdd"|"partCorrect"|"settlementNew"
- |"finalSettle"|"bankAdd"|"answer"|"ask"|"attach"|"check"|"putInUse"|"advanceAsk";
+ |"finalSettle"|"bankAdd"|"answer"|"ask"|"attach"|"check"|"putInUse"|"advanceAsk"|"settlementPaid";
 
 /** `onSend`: when a service receives this form, the caller passes the call; Save is then on and nothing else about the form changes. */
 export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,initial}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string;onSend?:(v:Values)=>Promise<string|null>;
@@ -45,7 +46,7 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,init
     ["union",l("Union dues","Cotisation syndicale")],["loan",l("Loan","Prêt")]]),n("amount",l("Total amount","Montant total")),n("monthly",l("Taken each month","Retenu par mois")),
    {name:"ref",label:l("Court order or reference","Référence du tribunal ou autre")}],reason:t("nc.advances")},
   advanceAsk:{title:l("Advance or deduction","Avance ou saisie"),submit:send,fields:[sel("kind",l("Kind","Type"),[["advance",l("Salary advance","Avance sur salaire")]]),n("amount",l("Total amount","Montant total")),
-   n("monthly",l("Taken each month","Retenu par mois"))],reason:t("nc.advances")},
+   n("monthly",l("Taken each month","Retenu par mois")),sel("first",l("First month","Premier mois"),Array.from({length:6},(_,i)=>monthFromToday(i)).map(m=>[m,m] as [string,string])),why]},
   rates:{title:l("Propose new rates","Proposer des taux"),submit:send,intro:t("forms.ratesIntro"),reason:t("nc.rates"),fields:[
    n("cnpsEmp",`CNPS ${l("employee %","salarié %")}`),n("cnpsEr",`CNPS ${l("employer %","employeur %")}`),n("family",l("Family %","Famille %")),n("accident",l("Accident %","Accidents %")),
    n("cfcEmp",`CFC ${l("employee %","salarié %")}`),n("cfcEr",`CFC ${l("employer %","employeur %")}`),n("fne","FNE %"),n("cac","CAC %"),n("cnpsCap",l("CNPS ceiling","Plafond CNPS")),
@@ -71,6 +72,7 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,init
   answer:{title:l("Answer","Répondre"),submit:l("Send","Envoyer"),fields:[{name:"answer",label:l("Answer","Réponse"),type:"area",required:true}],reason:t("nc.questions")},
   ask:{title:l("Ask about my pay","Question sur ma paie"),submit:l("Send","Envoyer"),fields:[months,{name:"text",label:l("Your question","Votre question"),type:"area",required:true}],reason:t("nc.questions")},
   attach:{title:l("Attach a file","Joindre un fichier"),submit:l("Attach","Joindre"),fields:[{name:"file",label:l("File","Fichier"),type:"file",required:true}],reason:t("nc.attach")},
+  settlementPaid:{title:l("Record the payment","Enregistrer le paiement"),submit:save,fields:[],reason:t("nc.settlement")},
   check:{title:l("Check","Contrôler"),submit:l("Check","Contrôler"),fields:[{name:"ok",label:l("I have checked this","J’ai vérifié"),type:"check"}],reason:off},
   putInUse:{title:l("Put into use","Mettre en service"),submit:l("Put into use","Mettre en service"),fields:[{name:"ok",label:l("I have checked this","J’ai vérifié"),type:"check"}],reason:t("nc.bank")},
  };

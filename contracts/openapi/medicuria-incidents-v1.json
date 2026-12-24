@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Medicuria patient-safety incident reports (clinical-core, M10 gate)",
-    "version": "1.2.0",
-    "description": "Engineering contract for org.medicuria.incidents.IncidentHttpHandler (services/clinical-core). Reports are append-only: a report is never edited or deleted. Tenant, facility and actor come only from the verified bearer. The handler rides the M10 release gate (MEDICURIA_M10_ENABLED=true AND MEDICURIA_M10_AUTHORIZATION_REF configured), like the V507 ward-round incident entries; otherwise every route answers 503 module_not_authorized. Capabilities: incident:report to report, incident:read to list one's own reports, incident:read_unit to list the facility (unit) scope, clinical:workflow_rules to change the incident settings."
+    "version": "1.3.0",
+    "description": "Engineering contract for org.medicuria.incidents.IncidentHttpHandler (services/clinical-core). Reports are append-only: a report is never edited or deleted. Tenant, facility and actor come only from the verified bearer. The handler rides the M10 release gate (MEDICURIA_M10_ENABLED=true AND MEDICURIA_M10_AUTHORIZATION_REF configured), like the V507 ward-round incident entries; otherwise every route answers 503 module_not_authorized. Capabilities: incident:report to report, incident:read to list one's own reports, incident:read_unit to list the facility (unit) scope, incident:manage to assign and close, clinical:workflow_rules to change the incident settings."
   },
   "components": {
     "securitySchemes": {
@@ -314,9 +314,9 @@
         }
       },
       "get": {
-        "description": "A closed report also carries closedAt; its closingNote and closedById are given only to holders of incident:read_unit, null for everybody else.",
+        "description": "A closed report also carries closedAt; its closingNote and closedById are given only to holders of incident:read_unit, null for everybody else. assignedToMe says whether the caller follows the incident up now; assignmentNote (what was asked with the latest assignment) is given to that person and to holders of incident:read_unit, null for everybody else.",
         "operationId": "listIncidents",
-        "summary": "List incident reports. ?scope=mine (default; reports by the caller; needs incident:read or incident:report) or ?scope=unit (every report of the caller's facility; needs incident:read_unit). ?limit=1..100 (default 50). Newest first.",
+        "summary": "List incident reports. ?scope=mine (default; reports by the caller; needs incident:read or incident:report) or ?scope=unit (every report of the caller's facility; needs incident:read_unit) or ?scope=assigned (the reports given to the caller to follow up, whoever wrote them; needs incident:read or incident:report). ?limit=1..100 (default 50). Newest first.",
         "security": [
           {
             "bearerAuth": []
@@ -331,7 +331,8 @@
               "type": "string",
               "enum": [
                 "mine",
-                "unit"
+                "unit",
+                "assigned"
               ],
               "default": "mine"
             }
@@ -350,7 +351,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{scope, incidents:[{incidentId, number (integer, unique in the hospital, shown as IN-<number>), category, severity, harm, description, immediateAction, place, unitId, encounterId, patientId, patientRef, occurredAt, reportedAt, reportedById (null when hidden), reportedByMe, hideReporter, witness, status, reviewDueAt, immediateAlert, settingsVersion, whyItHappened, affectedPerson, sequenceOfEvents, injuryAfter, vitalsAfter, examinedBy, whoWasTold, contributingFactors, prevention}]}"
+            "description": "{scope, incidents:[{incidentId, number (integer, unique in the hospital, shown as IN-<number>), category, severity, harm, description, immediateAction, place, unitId, encounterId, patientId, patientRef, occurredAt, reportedAt, reportedById (null when hidden), reportedByMe, hideReporter, witness, status, reviewDueAt, immediateAlert, settingsVersion, whyItHappened, affectedPerson, sequenceOfEvents, injuryAfter, vitalsAfter, examinedBy, whoWasTold, contributingFactors, prevention, version, assigneeId, assignedToMe, assignmentNote, closingNote, closedAt, closedById}]}"
           },
           "400": {
             "description": "Malformed request or invalid scope/limit"
@@ -473,7 +474,7 @@
       "parameters": [{"name": "incidentId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
       "get": {
         "operationId": "listIncidentAdditions",
-        "summary": "Information added to a report after it was sent (V1180), oldest first: additionId, text, recordedAt, recordedByMe. For the person who reported it (incident:read or incident:report) or a reader of the hospital list (incident:read_unit).",
+        "summary": "Information added to a report after it was sent (V1180), oldest first: additionId, text, recordedAt, recordedByMe. For the person who reported it or the person it is assigned to now (incident:read or incident:report), or a reader of the hospital list (incident:read_unit).",
         "security": [{"bearerAuth": []}],
         "responses": {
           "200": {"description": "additions"},
@@ -485,7 +486,7 @@
       },
       "post": {
         "operationId": "addIncidentInformation",
-        "summary": "Add information to an open report (V1180). Append-only: the report itself never changes. Idempotent by commandId, audited and outboxed in the same transaction. Needs incident:report.",
+        "summary": "Add information to an open report (V1180): by its reporter, the person it is assigned to now, or a reader of the hospital list. Append-only: the report itself never changes. Idempotent by commandId, audited and outboxed in the same transaction. Needs incident:report.",
         "security": [{"bearerAuth": []}],
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["commandId", "text"], "properties": {"commandId": {"type": "string", "format": "uuid"}, "text": {"type": "string", "minLength": 1, "maxLength": 1000, "description": "One line, no control characters"}}}}}},
         "responses": {
@@ -504,7 +505,7 @@
     "/api/v1/clinical/incidents/{incidentId}/assign": {
       "post": {
         "operationId": "assignIncident",
-        "summary": "Name who follows an incident up (V1120). Append-only event, versioned by the incident revision (the report is 1), idempotent by commandId, audit chain and outbox in the same transaction. Needs incident:manage.",
+        "summary": "Name who follows an incident up (V1120). That person receives one M37 message with a link to /workforce/incidents/{incidentId}, unless they assigned it to themselves, and can then read it (scope=assigned) and add information; closing still needs incident:manage. Append-only event, versioned by the incident revision (the report is 1), idempotent by commandId, audit chain and outbox in the same transaction. Needs incident:manage.",
         "security": [
           {
             "bearerAuth": []

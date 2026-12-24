@@ -5,11 +5,15 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.medicuria.operations.api.SystemMessages;
 import org.medicuria.operations.domain.OperationWorkflow;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -26,17 +30,24 @@ public class BillingCore {
  public record Line(String account,long debit,long credit){}
  final JdbcTemplate jdbc;
  private final JsonMapper json;
- private final TransactionTemplate tx;
+ private final TransactionTemplate tx,nested;
+ /** M37's staff messages; looked up when one is sent, because M37 itself is built after billing. Null where no M37 runs (a unit test). */
+ private ObjectProvider<SystemMessages> messages;
  private final String expectedRole;
  /** Refuses to start with any database role other than the restricted runtime role, so row-level security can never be bypassed by configuration. */
  public BillingCore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
   @Value("${medicuria.ops.db-runtime-role}") String expectedRole){
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);
+  this.nested=new TransactionTemplate(manager);this.nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
   if(!"medicuria_operations_runtime".equals(expectedRole))
    throw new IllegalStateException("operations_db_role_must_be_least_privileged");
   this.expectedRole=expectedRole;
  }
  JdbcTemplate jdbc(){return jdbc;}
+ @Autowired void messages(ObjectProvider<SystemMessages> messages){this.messages=messages;}
+ Optional<SystemMessages> messages(){return messages==null?Optional.empty():Optional.ofNullable(messages.getIfAvailable());}
+ /** Runs a step that may fail without undoing the rest of the caller's transaction (a savepoint). */
+ void nested(Runnable step){nested.executeWithoutResult(t->step.run());}
 
  /**
   * Runs {@code operation} in one transaction bound to the caller's cell and facility (row-level security reads both). A call inside another

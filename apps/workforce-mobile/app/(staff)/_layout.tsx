@@ -1,10 +1,12 @@
+/** The frame of every staff page: who is signed in, the lock, and the one shell around the page. */
 import React, { useEffect } from 'react';
 
 import { Alert, Text, useWindowDimensions } from 'react-native';
 import { Stack } from 'expo-router';
 import { fonts } from '../../src/theme';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { HeaderLeft, HeaderRight, IdleLock, useSession } from '../../src/shell';
+import { HeaderLeft, HeaderRight, IdleLock, isLocked, useSession } from '../../src/shell';
+import { keepRole } from '../../src/medicuria/switchRole';
 import SyncBanner from '../../src/offline/SyncBanner';
 import { usePushRegistration } from '../../src/push';
 import EmergencyMonitor from '../../src/emergency/EmergencyMonitor';
@@ -107,6 +109,7 @@ const TITLES: Record<string, [string, string]> = {
   'registration-preview': ['Patient registration', 'Enregistrement du patient'],
   'change-pin': ['Change my PIN', 'Changer mon PIN'],
   'desk/workspace': ['Change desk', 'Changer de poste'],
+  'desk/switch-role': ['Switch role', 'Changer de rôle'],
   'desk/index': ['Medicuria', 'Medicuria'],
   'desk/[screen]': ['Medicuria', 'Medicuria'],
   'desk/form': ['Form', 'Formulaire'],
@@ -120,6 +123,13 @@ export default function StaffLayout() {
   const { width } = useWindowDimensions();
   // Every page, also one opened from a notification, shows the hospital's own time.
   useEffect(() => { if (session.kind === 'staff') void followHospitalZone(); }, [session.kind]);
+  // A reviewer's open job: its next short session is asked for before this one ends, so no page is refused in between.
+  const switches = session.kind === 'staff' && !!session.owner;
+  useEffect(() => {
+    if (!switches) return;
+    const timer = setInterval(() => { if (!isLocked()) void keepRole(); }, 10 * 60_000);
+    return () => clearInterval(timer);
+  }, [switches]);
   // Back after a lost answer: what became of a payment or an order is asked and said before anyone makes it again.
   const back = session.hydrated && session.kind === 'staff' && !session.expired ? session.id : null;
   useEffect(() => {

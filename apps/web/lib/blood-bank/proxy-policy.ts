@@ -9,6 +9,8 @@ const decision=new RegExp("^policy-decision/"+uuid+"$");
 const labDecision=new RegExp("^lab-decision/"+uuid+"$");
 /** Doctor blood requests (V600): list and send (m15:request), acknowledge or cancel. */
 const requestDecision=new RegExp("^request-decision/"+uuid+"$");
+/** Another doctor ended the stay: the bank is told, the request is not changed (m15:request). */
+const requestStayEnded=new RegExp("^request-stay-ended/"+uuid+"$");
 /** Emergency release of blood (V1334): a doctor signs with a reason; another person reviews it afterwards. */
 const requestEmergency=new RegExp("^request-emergency-(release|review)/"+uuid+"$");
 /** Blood donors and collection (V621): list (m15:read), register and step (m15:intake). */
@@ -24,7 +26,7 @@ export function validSegments(parts:unknown):parts is string[]{
 }
 export function policy(method:"GET"|"POST",route:string){
  return method==="GET"?route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||route==="custody-receivers"||route==="lab-results"||route==="open-reactions"||route==="requests"||route==="donors"||route==="facility-settings"||reads.test(route)
-  :route==="receive"||route==="policy-proposals"||route==="lab-results"||writes.test(route)||decision.test(route)||labDecision.test(route)||route==="requests"||requestDecision.test(route)||requestEmergency.test(route)||route==="donors"||donorStep.test(route)||settingChange.test(route)||settingDecision.test(route)||donorCorrection.test(route);
+  :route==="receive"||route==="policy-proposals"||route==="lab-results"||writes.test(route)||decision.test(route)||labDecision.test(route)||route==="requests"||requestDecision.test(route)||requestStayEnded.test(route)||requestEmergency.test(route)||route==="donors"||donorStep.test(route)||settingChange.test(route)||settingDecision.test(route)||donorCorrection.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/operations/M15";
@@ -49,6 +51,8 @@ export function upstreamRoute(route:string){
  if(ds)return base+"/donors/"+ds[1]+"/step";
  const q=route.match(new RegExp("^request-decision/("+uuid+")$"));
  if(q)return base+"/requests/"+q[1]+"/decision";
+ const x=route.match(new RegExp("^request-stay-ended/("+uuid+")$"));
+ if(x)return base+"/requests/"+x[1]+"/stay-ended";
  const e=route.match(new RegExp("^request-emergency-(release|review)/("+uuid+")$"));
  if(e)return base+"/requests/"+e[2]+"/emergency-"+e[1];
  const l=route.match(new RegExp("^lab-decision/("+uuid+")$"));

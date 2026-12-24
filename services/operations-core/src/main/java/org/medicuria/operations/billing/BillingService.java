@@ -38,6 +38,23 @@ public class BillingService implements BillingLedgerPort {
   "i.drafted_by AS \"draftedBy\",i.issued_by AS \"issuedBy\",i.issued_at AS \"issuedAt\",i.settled_at AS \"settledAt\" "+
   "FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id ";
 
+ // ------------------------------------------------------------------ searching the lists
+ /** The patient of account {@code a} has this text in the name billing keeps. One parameter. Searched as written: % and _ are ordinary signs. */
+ static final String PATIENT_NAMED="EXISTS(SELECT 1 FROM medicuria_operations.m19_patient_labels pl WHERE pl.cell_id=a.cell_id AND pl.facility_id=a.facility_id AND pl.patient_ref=a.patient_ref AND strpos(lower(pl.display_name),lower(?))>0) ";
+ /** The text to look for in small letters, or null for no search. */
+ static String search(String q){
+  if(q==null||q.isBlank())return null;
+  if(q.strip().length()>80)throw BillingException.bad("invalid_search");
+  return q.strip().toLowerCase(Locale.ROOT);
+ }
+ static void page(int offset,int limit){if(offset<0)throw BillingException.bad("invalid_limit");limit(limit);}
+ /** A search by name tells whose bill a row is, so it is recorded like a list that shows the names. */
+ private List<Map<String,Object>> searched(OperationWorkflow.Actor a,String list,String find,List<Map<String,Object>> rows){
+  List<String> patients=find==null?List.of():rows.stream().map(r->String.valueOf(r.get("patientRef"))).distinct().sorted().toList();
+  if(!patients.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list",list,"patients",patients));
+  return rows;
+ }
+
  // ------------------------------------------------------------------ accounts
  /**
   * Opens the bill of one patient (optionally one admission or one visit) in one configured currency. Needs m19:capture; refuses a second
@@ -85,12 +102,17 @@ public class BillingService implements BillingLedgerPort {
   });
  }
  /** Accounts, newest first, with what has been charged to each. Needs m19:read. */
- public List<Map<String,Object>> accounts(OperationWorkflow.Actor a,String status,int limit){
-  a.require("m19:read");limit(limit);
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\",a.visit_ref AS \"visitRef\",a.currency,a.status,a.version,a.created_at AS \"createdAt\","+
+ public List<Map<String,Object>> accounts(OperationWorkflow.Actor a,String status,int limit){return accounts(a,status,null,0,limit);}
+ /** The same list, one page at a time; {@code q} finds an invoice number, a whole visit or stay reference (a part would match almost any short number), or the patient's name as billing keeps it. */
+ public List<Map<String,Object>> accounts(OperationWorkflow.Actor a,String status,String q,int offset,int limit){
+  a.require("m19:read");page(offset,limit);String find=search(q);
+  return core.scoped(a,()->searched(a,"ACCOUNTS",find,core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\",a.visit_ref AS \"visitRef\",a.currency,a.status,a.version,a.created_at AS \"createdAt\","+
    "(SELECT COALESCE(sum(c.net_minor+c.tax_minor),0) FROM medicuria_operations.m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('POSTED','INVOICED')) AS \"chargedMinor\" "+
-   "FROM medicuria_operations.m19_accounts a WHERE a.cell_id=? AND a.facility_id=? AND (?::text IS NULL OR a.status=?) ORDER BY a.created_at DESC,a.account_id LIMIT ?",
-   a.cell(),a.facility(),status,status,limit));
+   "FROM medicuria_operations.m19_accounts a WHERE a.cell_id=? AND a.facility_id=? AND (?::text IS NULL OR a.status=?) "+
+   "AND (?::text IS NULL OR ? IN(a.encounter_ref::text,a.visit_ref::text) OR "+PATIENT_NAMED+
+   "OR EXISTS(SELECT 1 FROM medicuria_operations.m19_invoices n WHERE n.cell_id=a.cell_id AND n.facility_id=a.facility_id AND n.account_id=a.account_id AND strpos(n.invoice_number::text,?)>0)) "+
+   "ORDER BY a.created_at DESC,a.account_id LIMIT ? OFFSET ?",
+   a.cell(),a.facility(),status,status,find,find,find,find,limit,offset)));
  }
  /** One account with its charges and invoices, for m19:read. Used inside this service; a screen a person opens goes through {@link #openedAccount}. */
  public Map<String,Object> accountDetail(OperationWorkflow.Actor a,UUID accountId){
@@ -205,6 +227,7 @@ public class BillingService implements BillingLedgerPort {
     core.jdbc.update("UPDATE medicuria_operations.m19_charges SET discount_request_status='REJECTED',discount_decided_by=?,discount_decided_at=clock_timestamp(),discount_decision_note=?,version=version+1 "+
      "WHERE cell_id=? AND facility_id=? AND charge_id=?",a.actor(),note,a.cell(),a.facility(),chargeId);
     core.event(c,"CHARGE",chargeId,"DISCOUNT_REJECTED","CALCULATED","CALCULATED","m19.charge.discount_rejected",Map.of());
+    AskerNotice.tell(core,c,ch.get("discount_requested_by"),AskerNotice.Subject.DISCOUNT,false,(String)ch.get("description"),ch.get("discount_requested_minor"),ch.get("currency"),note);
     return Map.of("chargeId",chargeId.toString(),"status","CALCULATED","discountRequestStatus","REJECTED","version",version);
    }
    long gross=Math.multiplyExact(((Number)ch.get("quantity")).longValue(),((Number)ch.get("unit_price_minor")).longValue());
@@ -217,6 +240,7 @@ public class BillingService implements BillingLedgerPort {
     "discount_request_status='APPROVED',discount_decided_by=?,discount_decided_at=clock_timestamp(),discount_decision_note=?,version=version+1 "+
     "WHERE cell_id=? AND facility_id=? AND charge_id=?",disc,a.actor(),net,tax,a.actor(),note,a.cell(),a.facility(),chargeId);
    core.event(c,"CHARGE",chargeId,"DISCOUNT_APPLIED","CALCULATED","CALCULATED",null,Map.of("discountMinor",disc));
+   AskerNotice.tell(core,c,ch.get("discount_requested_by"),AskerNotice.Subject.DISCOUNT,true,(String)ch.get("description"),disc,ch.get("currency"),note);
    clearance.recalculate(c,(UUID)ch.get("account_id"));
    return Map.of("chargeId",chargeId.toString(),"status","CALCULATED","discountRequestStatus","APPROVED","netMinor",net,"taxMinor",tax,"version",version);
   });
@@ -459,10 +483,13 @@ public class BillingService implements BillingLedgerPort {
   }
  }
  /** Invoices of the facility, newest first. Needs m19:read. */
- public List<Map<String,Object>> invoices(OperationWorkflow.Actor a,String status,int limit){
-  a.require("m19:read");limit(limit);
-  return core.scoped(a,()->core.jdbc.queryForList(INVOICE_SQL+"WHERE i.cell_id=? AND i.facility_id=? AND (?::text IS NULL OR i.status=?) ORDER BY i.drafted_at DESC,i.invoice_id LIMIT ?",
-   a.cell(),a.facility(),status,status,limit));
+ public List<Map<String,Object>> invoices(OperationWorkflow.Actor a,String status,int limit){return invoices(a,status,null,0,limit);}
+ /** The same list, one page at a time; {@code q} as in {@link #accounts(OperationWorkflow.Actor,String,String,int,int)}. */
+ public List<Map<String,Object>> invoices(OperationWorkflow.Actor a,String status,String q,int offset,int limit){
+  a.require("m19:read");page(offset,limit);String find=search(q);
+  return core.scoped(a,()->searched(a,"INVOICES",find,core.jdbc.queryForList(INVOICE_SQL+"WHERE i.cell_id=? AND i.facility_id=? AND (?::text IS NULL OR i.status=?) "+
+   "AND (?::text IS NULL OR strpos(i.invoice_number::text,?)>0 OR ? IN(a.encounter_ref::text,a.visit_ref::text) OR "+PATIENT_NAMED+") ORDER BY i.drafted_at DESC,i.invoice_id LIMIT ? OFFSET ?",
+   a.cell(),a.facility(),status,status,find,find,find,find,limit,offset)));
  }
  /** One invoice with its lines, payer shares and payments, for m19:read. A screen a person opens goes through {@link #openedInvoice}. */
  public Map<String,Object> invoiceDetail(OperationWorkflow.Actor a,UUID invoiceId){
@@ -580,12 +607,14 @@ public class BillingService implements BillingLedgerPort {
     // Why this entry takes no reversing entry from this reader; null when it does (the same rules as LedgerReportService.reverseJournal).
     "CASE WHEN j.reverses_journal_id IS NOT NULL THEN 'IS_REVERSAL' WHEN j.kind<>'MANUAL_JOURNAL' THEN 'OTHER_DOCUMENT' "+
     "WHEN EXISTS(SELECT 1 FROM medicuria_operations.m19_journals r WHERE r.cell_id=j.cell_id AND r.facility_id=j.facility_id AND r.reverses_journal_id=j.journal_id) THEN 'REVERSED' "+
-    "WHEN j.posted_by=? THEN 'SAME_PERSON' END AS \"reversalBlock\" "+
+    "WHEN j.posted_by=? THEN 'SAME_PERSON' END AS \"reversalBlock\","+
+    // Ticked in a finished reconciliation of the account asked for; null when no account was named, because an entry is cleared per account.
+    "CASE WHEN ?::text IS NOT NULL THEN EXISTS(SELECT 1 FROM medicuria_operations.m19_reconciliations rc WHERE rc.cell_id=j.cell_id AND rc.facility_id=j.facility_id AND rc.account_code=? AND rc.status='CLOSED' AND j.journal_id=ANY(rc.cleared_entry_ids)) END AS \"cleared\" "+
     "FROM medicuria_operations.m19_journals j WHERE j.cell_id=? AND j.facility_id=? AND (?::text IS NULL OR j.source_type=?) AND (?::uuid IS NULL OR j.source_id=?) "+
     "AND (?::text IS NULL OR j.kind=?) AND (?::text IS NULL OR EXISTS(SELECT 1 FROM medicuria_operations.m19_journal_lines l WHERE l.cell_id=j.cell_id AND l.facility_id=j.facility_id AND l.journal_id=j.journal_id AND l.account_code=?)) "+
     "AND (?::timestamptz IS NULL OR j.posted_at>=?::timestamptz) AND (?::timestamptz IS NULL OR j.posted_at<?::timestamptz) "+
     "ORDER BY j.posted_at DESC,j.journal_id LIMIT ? OFFSET ?",
-    a.actor(),a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId,kind,kind,accountCode,accountCode,span.from(),span.from(),span.until(),span.until(),limit,offset);
+    a.actor(),accountCode,accountCode,a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId,kind,kind,accountCode,accountCode,span.from(),span.from(),span.until(),span.until(),limit,offset);
    return withLines(a,rows);
   });
  }
@@ -1004,6 +1033,8 @@ public class BillingService implements BillingLedgerPort {
    core.jdbc.update("UPDATE medicuria_operations.m19_cancellation_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND request_id=?",
     next,a.actor(),note,a.cell(),a.facility(),requestId);
    core.event(c,"CANCELLATION_REQUEST",requestId,decision,"REQUESTED",next,"m19.cancellation."+next.toLowerCase(Locale.ROOT),Map.of("invoiceId",invoiceId.toString()));
+   Map<String,Object> bill=core.jdbc.queryForMap("SELECT total_minor,currency FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
+   AskerNotice.tell(core,c,r.get("requested_by"),AskerNotice.Subject.INVOICE_CANCELLATION,next.equals("APPROVED"),null,bill.get("total_minor"),bill.get("currency"),note);
    clearance.recalculateInvoice(c,invoiceId);
    return Map.of("requestId",requestId.toString(),"status",next,"invoiceId",invoiceId.toString(),"version",((Number)r.get("version")).longValue()+1);
   });

@@ -565,7 +565,48 @@
     "x-browser-reachable": true,
     "x-java-service-method": "billing.accounts",
     "x-required-permission": "m19:read",
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Only accounts in this state."
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "description": "Finds an invoice number, a whole visit or stay reference or the patient's name (who was found is recorded). Capital or small letters are the same; signs are searched as written."
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 50
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -2543,7 +2584,6 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "config.approve",
-    "x-required-permission": "m19:config_approve",
     "parameters": [
      {
       "name": "kind",
@@ -2596,13 +2636,35 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
+    },
+    "description": "A proposal comes into force. A tariff price may also be approved with m19:price_approve alone. replacesCurrent=true (tariff-prices only) ends the price in force on the moment the new one starts; without it an overlap answers 409 m19_tariff_window_overlap. Never the person who proposed it.",
+    "x-required-permission-any": [
+     "m19:config_approve",
+     "m19:price_approve"
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "replacesCurrent": {
+          "type": "boolean",
+          "default": false
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
     }
    }
   },
   "/api/v1/operations/M19/billing/config/{kind}/{key}/retire": {
    "post": {
     "operationId": "BillingApi_post_config_kind_key_retire",
-    "description": "Ends an entry in use, or refuses a proposal: a DRAFT entry becomes RETIRED without an approver and may be proposed again under the same name.",
+    "description": "Ends an entry in use, or refuses a proposal: a DRAFT entry becomes RETIRED without an approver and may be proposed again under the same name. With m19:price_approve alone: only a tariff price still in DRAFT.",
     "tags": [
      "BillingApi"
     ],
@@ -2616,7 +2678,6 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "config.retire",
-    "x-required-permission": "m19:config_approve",
     "parameters": [
      {
       "name": "kind",
@@ -2668,6 +2729,28 @@
      },
      "422": {
       "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-required-permission-any": [
+     "m19:config_approve",
+     "m19:price_approve"
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "reason": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Why a proposed price is refused (tariff-prices in DRAFT only). Required from a person who holds only m19:price_approve; the proposer reads it."
+         }
+        },
+        "additionalProperties": false
+       }
+      }
      }
     }
    }
@@ -3073,7 +3156,39 @@
     "x-browser-reachable": true,
     "x-java-service-method": "folios.deposits",
     "x-required-permission": "m19:read",
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "description": "Finds a receipt number, an outside reference or the patient's name; total counts what was found."
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 50
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -3812,7 +3927,48 @@
     "x-browser-reachable": true,
     "x-java-service-method": "billing.invoices",
     "x-required-permission": "m19:read",
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Only invoices in this state."
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "description": "Finds an invoice number, a whole visit or stay reference or the patient's name (who was found is recorded). Capital or small letters are the same; signs are searched as written."
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 50
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -5052,7 +5208,7 @@
     "x-browser-reachable": true,
     "x-java-service-method": "billing.journals",
     "x-required-permission": "m19:read",
-    "description": "Journals with their lines, newest first, one page at a time.",
+    "description": "Journals with their lines, newest first, one page at a time. cleared, only when accountCode is given (else null): the entry is ticked in a finished reconciliation of that account.",
     "parameters": [
      {
       "name": "sourceType",
@@ -5419,7 +5575,7 @@
     }
    },
    "get": {
-    "description": "Payments, newest first. categories [{category, amountMinor}] and orderCategory say what the paid bill is for, with the bill's own amounts. patientName is the billing office's own label of the patient, or null; the names shown are recorded.",
+    "description": "Payments, newest first. categories [{category, amountMinor}] and orderCategory say what the paid bill is for, with the bill's own amounts. patientName is the billing office's own label of the patient, or null; the names shown are recorded. refundedMinor is what was given back and paid out for that payment (a transfer that never arrived is not counted).",
     "operationId": "BillingApi_get_payments",
     "tags": [
      "BillingApi"
@@ -5445,6 +5601,46 @@
        "default": false
       },
       "description": "Only payments without cash that nobody has checked yet, oldest first."
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Only payments in this state."
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "description": "Finds a receipt number, an outside reference, the payment's own key or the patient's name, in every state. Capital or small letters are the same; signs are searched as written."
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 200
+      }
      }
     ],
     "responses": {
@@ -7301,7 +7497,7 @@
     }
    },
    "get": {
-    "description": "Shifts, newest first, with shiftNumber (SH-0001), closedBy and paidOutMinor. A shift not closed yet also has expectedCashMinor, takenByTender [{tenderCode, amountMinor}] and receiptsCount (confirmed payments and folio deposits).",
+    "description": "Shifts, newest first, with shiftNumber (SH-0001), closedBy and paidOutMinor. A shift not closed yet also has expectedCashMinor, takenByTender [{tenderCode, amountMinor}] and receiptsCount (confirmed payments and folio deposits). Every shift also has the cash that passed through its drawer: cashReceivedMinor (payments and deposits; cashDepositsMinor is the deposit part), cashPaidOutMinor (cashRefundsMinor plus cashBillsMinor, supplier bills), cashMovedMinor (handed on; cashToBankMinor is the part taken to the bank) and closingDay, the hospital day of the closing. Opening float + received - paid out - moved = expected cash. Without from and to: the last 100 shifts. With them: every shift closed in the period, status=CLOSED only (400 period_needs_closed_shifts); above 5000 shifts 409 period_too_long, never a cut list.",
     "operationId": "BillingApi_get_shifts",
     "tags": [
      "BillingApi"
@@ -7334,6 +7530,26 @@
        ]
       },
       "description": "Holders of m19:closings_read only (without m19:read) must send status=CLOSED."
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "First hospital day of closing, included."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Last hospital day of closing, included."
      }
     ],
     "responses": {
@@ -8486,7 +8702,38 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "expenses.list",
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "One state or several with commas, for example DRAFT,APPROVED for the bills still open."
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 200
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -8510,7 +8757,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Supplier bills, newest first: {currency, scope, items}. M19 setting expense_cashier_can_list limits a cashier who does not approve bills: ALL (default), OWN (bills recorded or paid by the caller) or NONE (403 expense_list_not_allowed); scope says which applied. Each item has vatMode, vatRateBp, canApprove (never true for the person who recorded the bill) and canPay.",
+    "description": "Supplier bills, newest first: {currency, scope, items}. M19 setting expense_cashier_can_list limits a cashier who does not approve bills: ALL (default), OWN (bills recorded or paid by the caller) or NONE (403 expense_list_not_allowed); scope says which applied. Status is DRAFT, APPROVED, PAID or REFUSED. Each item has vatMode, vatRateBp, canApprove (never true for the person who recorded the bill) and canPay. Also stage (APPROVE, FIRST_SIGNATURE or SECOND_SIGNATURE while DRAFT, else null), canSign, canRefuse, firstSignedBy, firstSignedAt, refusedBy, refusedAt and refusalReason.",
     "x-required-permission": "m19:read"
    },
    "post": {
@@ -8732,7 +8979,178 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "x-required-permission": "m19:refund_approve"
+    "x-required-permission": "m19:refund_approve",
+    "description": "A person other than the recorder approves. Above the hospital's limit for two signatures: 409 second_signature_required until somebody signed first, 403 same_person_cannot_sign_twice for that person. The person who recorded the bill is told."
+   }
+  },
+  "/api/v1/operations/M19/billing/expenses/{id}/first-signature": {
+   "post": {
+    "operationId": "ExpenseApi_post_expenses_id_first_signature",
+    "tags": [
+     "ExpenseApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ExpenseApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "expenses.firstSignature",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "expectedVersion": {
+          "type": "integer",
+          "description": "The version that was read; another one answers 409 stale_version."
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-required-permission": "m19:refund_approve",
+    "description": "The first of two signatures on a supplier bill above the hospital's limit (setting M21 two_signatures_above_minor, the one of purchases; 0 = off). The bill stays DRAFT with stage SECOND_SIGNATURE and a different person then approves. 403 self_approval_refused for the person who recorded it; 409 second_signature_not_needed or already_signed."
+   }
+  },
+  "/api/v1/operations/M19/billing/expenses/{id}/refuse": {
+   "post": {
+    "operationId": "ExpenseApi_post_expenses_id_refuse",
+    "tags": [
+     "ExpenseApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ExpenseApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "expenses.refuse",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "expectedVersion": {
+          "type": "integer",
+          "description": "The version that was read; another one answers 409 stale_version."
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "reason"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-required-permission": "m19:refund_approve",
+    "description": "Refuses a DRAFT supplier bill with a reason: status REFUSED, nothing booked, nothing payable, and the person who recorded it is told. The same vendor bill number may be recorded again. 400 reason_required; 403 self_approval_refused; 409 invalid_state."
    }
   },
   "/api/v1/operations/M19/billing/expenses/{id}/pay": {

@@ -654,7 +654,7 @@ test('registered at reception: readings typed at once open the case first', asyn
   assert.ok(open && s.observations.length >= 6);
 });
 test('registered at reception: the older triage page lists them too, and opening one starts the triage', async () => {
-  const g5 = await app('src/g5/api.ts');
+  const g5 = await app('src/triage/api.ts');
   let open = false;
   const calls = hospital(front([arrival()], [], { 'GET clinical/triage/facility-queue': ({ query }) => ({ items: open && query.view === 'FACILITY_QUEUE' ? [triage('ARRIVED', { arrivedAt: today })] : [] }),
     [INTAKE]: () => { open = true; return [409, {}]; } }));

@@ -66,8 +66,9 @@ final class LabAlertBacklog {
  }
  /** False when it cannot be read: an alert is then kept, not given up. */
  boolean acknowledged(ClinicalOutboxDispatcher.Event e){
-  try(Connection c=connections.open();var s=c.prepareStatement("SELECT 1 FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND aggregate_id=? AND event_type='lab.critical.acknowledged'")){
-   s.setQueryTimeout(10);s.setObject(1,e.tenantId());s.setObject(2,e.facilityId());s.setObject(3,e.aggregateId());
+  // The team's copy of an alert has its own id; it names the alert in its payload.
+  try(Connection c=connections.open();var s=c.prepareStatement("SELECT 1 FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND aggregate_id=COALESCE((?::jsonb->>'notificationId')::uuid,?) AND event_type='lab.critical.acknowledged'")){
+   s.setQueryTimeout(10);s.setObject(1,e.tenantId());s.setObject(2,e.facilityId());s.setString(3,e.payload());s.setObject(4,e.aggregateId());
    try(var r=s.executeQuery()){boolean found=r.next();c.rollback();return found;}
   }catch(SQLException x){return false;}
  }

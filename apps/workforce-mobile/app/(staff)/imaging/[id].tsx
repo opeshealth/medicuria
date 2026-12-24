@@ -1,3 +1,4 @@
+/** One imaging request, with the steps this person may take. */
 import React from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';

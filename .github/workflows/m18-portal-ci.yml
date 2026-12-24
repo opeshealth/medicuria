@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'services/portal-core/**'
+      - 'deploy/synthetic/compose.yaml'
+      - 'deploy/synthetic/compose.e2e.yaml'
       - 'apps/web/lib/patient-portal/**'
       - 'apps/web/components/patient-portal/**'
       - 'apps/web/app/api/patient-portal/**'
@@ -14,6 +16,8 @@ on:
   pull_request:
     paths:
       - 'services/portal-core/**'
+      - 'deploy/synthetic/compose.yaml'
+      - 'deploy/synthetic/compose.e2e.yaml'
       - 'apps/web/lib/patient-portal/**'
       - 'apps/web/components/patient-portal/**'
       - 'apps/web/app/api/patient-portal/**'

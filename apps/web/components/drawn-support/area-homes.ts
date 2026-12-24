@@ -69,14 +69,14 @@ const INTAKES:Source={id:"intakes",url:"/api/operations/proxy/M27/registers?kind
 const MOVES:Source={id:"moves",url:"/api/operations/proxy/M27/registers?kind=MOVE&limit=200"};
 const RELEASES:Source={id:"releases",url:"/api/operations/proxy/M27/registers?kind=RELEASE&limit=200"};
 const HANDOVERS:Source={id:"handovers",url:"/api/operations/proxy/M27/registers?kind=HANDOVER&limit=200"};
-const registered=(r:Row,state:Both,tone:Tone,needs:boolean):Item=>({key:str(r.recordId),title:str((r.fields as Row|null|undefined)?.name)||str(r.recordRef),ref:str(r.recordRef)||undefined,state,tone,needs,at:str(r.updatedAt)||null});
+const registered=(r:Row,state:Both,tone:Tone,needs:boolean):Item=>({key:str(r.recordId),title:str(r.identifiedName)||str((r.fields as Row|null|undefined)?.name)||str(r.recordRef),ref:str(r.recordRef)||undefined,state,tone,needs,at:str(r.updatedAt)||null});
 /** Releases that already have a handover record. */
 const handedOver=(d:Data)=>new Set(d.handovers.map(h=>str(h.releaseRecordId)));
 const mortuary:HomeSpec={id:"M27",dw:16,role:b("Mortuary attendant","Agent de la morgue"),first:b("Mortuary register","Registre de la morgue"),sources:[CASES,INTAKES,MOVES,RELEASES,HANDOVERS],areas:[
  {id:"register",label:b("Mortuary register","Registre de la morgue"),icon:BookOpen,target:"M27-S01",sources:["cases","intakes"],
   pick:d=>d.cases.filter(c=>upper(c.state)!=="RELEASED").map(c=>{const s=upper(c.state);
    return body(c,s==="RECEIVED"?b("Received","Reçu"):s==="IDENTIFIED"?b("Identified","Identifié"):s==="STORED"?b("Stored","En case"):s==="RELEASE_REVIEWED"?b("Release reviewed","Remise examinée"):b("Release authorised","Remise autorisée"),s==="RECEIVED"?"warn":s==="STORED"?"ok":"rou",s==="RECEIVED");}).concat(
-   d.intakes.filter(r=>upper(r.status)==="DONE"&&upper(r.identification)==="UNIDENTIFIED").map(r=>registered(r,b("In progress","En cours"),"rou",true)))},
+   d.intakes.filter(r=>upper(r.status)==="DONE"&&upper(r.identification)==="UNIDENTIFIED"&&!str(r.handedOverAt)).map(r=>registered(r,b("In progress","En cours"),"rou",true)))},
  // Second line of the drawn menu. A new intake is counted here only, so it shows once in Work waiting.
  {id:"intake",label:b("Mortuary intake","Admission à la morgue"),icon:FilePlus,target:"M27-S02",sources:["intakes"],
   pick:d=>d.intakes.filter(r=>upper(r.status)==="NEW").map(r=>registered(r,b("New","Nouveau"),"warn",true))},
@@ -85,7 +85,7 @@ const mortuary:HomeSpec={id:"M27",dw:16,role:b("Mortuary attendant","Agent de la
  {id:"release",label:b("Release review","Autorisation de sortie"),icon:ShieldCheck,target:"M27-S04",sources:["cases","releases"],
   pick:d=>d.cases.filter(c=>upper(c.state)==="RELEASE_REVIEWED").map(c=>body(c,b("Waiting for a second person","En attente d’une deuxième personne"),"warn",true)).concat(
    d.releases.filter(r=>upper(r.status)==="PENDING").map(r=>registered(r,b("Documents to check","Pièces à vérifier"),"warn",true)),
-   d.releases.filter(r=>upper(r.status)==="PROGRESS").map(r=>registered(r,b("Waiting for the director","En attente du directeur"),"warn",true)))},
+   d.releases.filter(r=>upper(r.status)==="PROGRESS").map(r=>registered(r,b("Waiting for a second person","En attente d’une deuxième personne"),"warn",true)))},
  {id:"handover",label:b("Handover record","Remise du corps"),icon:FileBadge,target:"M27-S05",sources:["cases","releases","handovers"],
   pick:d=>d.cases.filter(c=>upper(c.state)==="RELEASE_AUTHORIZED").map(c=>body(c,b("Ready to hand over","Prêt à remettre"),"warn",true)).concat(
    d.releases.filter(r=>upper(r.status)==="OK"&&!handedOver(d).has(str(r.recordId))).map(r=>registered(r,b("Ready to hand over","Prêt à remettre"),"warn",true)),
@@ -258,9 +258,9 @@ const payersOffArea:Area={id:"payers",label:b("Payers and plans","Assureurs et r
 const insuranceDirector:HomeSpec={id:"M20-director",dw:17,role:b("Hospital director","Directeur"),first:b("Trip costs","Coûts des trajets"),sources:[COSTS,PAYERS,CLAIMS,F_CLAIMS,F_APPEALS],areas:[costsArea(true),payersOffArea,claimArea,appealArea]};
 const referralsDoctor:HomeSpec={id:"M16-doctor",dw:17,role:b("Doctor","Médecin"),first:b("Authorisation requests","Demandes de prise en charge"),sources:[REFERRALS,AUTHS,RECEIVED,F_RPREP,F_RACCEPT,F_RFOLLOW],
  areas:[authArea,area(referrals,"toSend"),area(referrals,"worklist"),area(referrals,"waiting"),area(referrals,"followup")]};
-const transportCrew:HomeSpec={id:"M25-crew",dw:17,role:b("Ambulance crew","Équipage"),first:b("Dispatch board","Tableau de régulation"),sources:[TRANSPORT,F_TRIPS,F_EXC,CHECKS,COSTS],
- // Crew menu of drawing 17: board trips exceptions checks tripcost.
- areas:[area(transport,"requested"),area(transport,"active"),area(transport,"history"),checksArea,costsArea(false)]};
+const transportCrew:HomeSpec={id:"M25-crew",dw:17,role:b("Ambulance crew","Équipage"),first:b("Dispatch board","Tableau de régulation"),sources:[TRANSPORT,F_ASSIGN,F_TRIPS,F_EXC,CHECKS,COSTS],
+ // Crew menu of drawing 17: board trips exceptions checks tripcost. The first place is the crew's own step: an ambulance leaves only after "Equipment checked".
+ areas:[{id:"assign",label:b("Dispatch assignment","Affectation"),icon:Route,target:"/workforce/transport/dispatch-assignment",sources:["form-assign"],pick:d=>forms(d["form-assign"],["NEW"],"f1",always)},area(transport,"active"),area(transport,"history"),checksArea,costsArea(false)]};
 
 // Roles of drawings 18 and 19 whose job differs from their area's default home: the kitchen lead (not the dietitian), the coverage officer and the finance officer (not the programme lead).
 const kitchen:HomeSpec={id:"M26-kitchen",dw:18,role:b("Kitchen lead","Chef de cuisine"),first:b("Meal production","Production des repas"),sources:[WORKLIST,SUBSTS,INCIDENTS],areas:[

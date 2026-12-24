@@ -7,6 +7,34 @@ export const setWireZone = (z: string) => { zone = z; };
 export const wireZone = () => zone;
 
 const pad = (n: number) => String(n).padStart(2, '0');
+type Wall = { y: number; mo: number; d: number; h: number; mi: number };
+/** What the hospital's clock shows at an instant. Phones differ in what they know of dates: one way after the other is tried, so no page stops on it. */
+function wallClock(ms: number, tz: string): Wall {
+  const o: Intl.DateTimeFormatOptions = { hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' };
+  const good = (y: number, mo: number, d: number, h: number, mi: number): Wall | null => ([y, mo, d, h, mi].every(Number.isFinite) && y > 1900 && mo >= 1 && mo <= 12 && d >= 1 ? { y, mo, d, h: h % 24, mi } : null);
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { ...o, timeZone: tz }).formatToParts(new Date(ms)).map((x) => [x.type, Number(x.value)]));
+    const w = good(p.year, p.month, p.day, p.hour, p.minute); if (w) return w;
+  } catch { /* the next way */ }
+  try {
+    const [d, mo, y, h, mi] = (new Intl.DateTimeFormat('en-GB', { ...o, timeZone: tz }).format(new Date(ms)).match(/\d+/g) ?? []).map(Number);
+    const w = good(y, mo, d, h, mi); if (w) return w;
+  } catch { /* the next way */ }
+  // Cameroon is one hour ahead all year. For another zone no time is better than a wrong one.
+  const ahead = ({ UTC: 0, 'Africa/Douala': 60 } as Record<string, number | undefined>)[tz];
+  if (ahead === undefined) throw new Error('This phone does not know the hospital’s time zone.');
+  const t = new Date(ms + ahead * 60_000);
+  return { y: t.getUTCFullYear(), mo: t.getUTCMonth() + 1, d: t.getUTCDate(), h: t.getUTCHours(), mi: t.getUTCMinutes() };
+}
+/** A number as it is written in the person's language, also on a phone that cannot do it by itself. */
+export function showNumber(n: number, lang: Lang, digits: { min?: number; max?: number } = {}): string {
+  const max = digits.max ?? Math.max(3, digits.min ?? 0);
+  try { return new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: digits.min ?? 0, maximumFractionDigits: max }).format(n); }
+  catch {
+    const [w, f = ''] = Math.abs(n).toFixed(max).split('.'), cut = f.replace(/0+$/, '').padEnd(digits.min ?? 0, '0');
+    return `${n < 0 ? '-' : ''}${w.replace(/\B(?=(\d{3})+$)/g, lang === 'fr' ? '\u202f' : ',')}${cut ? (lang === 'fr' ? ',' : '.') + cut : ''}`;
+  }
+}
 /** "24/12/2026" → "2026-12-24"; null when it is not a real date. */
 export function isoDate(v: string): string | null {
   const m = /^\s*(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})\s*$/.exec(v ?? '');
@@ -31,10 +59,7 @@ export function hospitalInstant(date: string, time: string, tz = zone): string |
   const d = isoDate(date), t = isoTime(time);
   if (!d || !t) return null;
   const guess = Date.parse(`${d}T${t}:00Z`);
-  const wall = (ms: number) => {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-    return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`);
-  };
+  const wall = (ms: number) => { const w = wallClock(ms, tz); return Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi); };
   const first = guess - (wall(guess) - guess);
   return new Date(first - (wall(first) - guess)).toISOString();
 }
@@ -59,7 +84,13 @@ const fmt = (iso: string | null | undefined, o: Intl.DateTimeFormatOptions, lang
   if (!iso) return '';
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);
   const t = new Date(dateOnly ? iso + 'T12:00:00Z' : iso);
-  return Number.isNaN(t.getTime()) ? '' : new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { ...o, timeZone: dateOnly ? 'UTC' : zone }).format(t);
+  if (Number.isNaN(t.getTime())) return '';
+  try { return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { ...o, timeZone: dateOnly ? 'UTC' : zone }).format(t); }
+  catch {
+    const w = wallClock(t.getTime(), dateOnly ? 'UTC' : zone);
+    const date = [o.day && pad(w.d), o.month && pad(w.mo), o.year && w.y].filter(Boolean).join('/'), time = o.hour || o.minute ? `${pad(w.h)}:${pad(w.mi)}` : '';
+    return [date, time].filter(Boolean).join(' ') || `${pad(w.d)}/${pad(w.mo)}/${w.y}`;
+  }
 };
 /** Any other shape of a date or time on a page: always the hospital's clock, never the phone's (tests/hospital-clock.test.mjs). */
 export const showAs = (at: string | Date | null | undefined, o: Intl.DateTimeFormatOptions, lang: Lang) => fmt(at instanceof Date ? at.toISOString() : at, o, lang);
@@ -71,8 +102,8 @@ export const showDate = (iso: string | null | undefined, lang: Lang) => fmt(iso,
 export const showTime = (iso: string | null | undefined, lang: Lang) => fmt(iso, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, lang);
 export const showDateTime = (iso: string | null | undefined, lang: Lang) => fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, lang);
 /** Today on the hospital's clock, "2026-12-24". */
-export const hospitalToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-export const fcfa = (n: number | string | null | undefined, lang: Lang) => (n === null || n === undefined || n === '' ? '' : `${new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 0 }).format(Number(n))} FCFA`);
+export const hospitalToday = (now = new Date()) => { const w = wallClock(now.getTime(), zone); return `${w.y}-${pad(w.mo)}-${pad(w.d)}`; };
+export const fcfa = (n: number | string | null | undefined, lang: Lang) => (n === null || n === undefined || n === '' ? '' : `${showNumber(Number(n), lang, { max: 0 })} FCFA`);
 /** Parts that exist, joined with " · ". */
 export const join = (...x: (string | number | null | undefined | false)[]) => x.filter((v) => v !== null && v !== undefined && v !== false && String(v).trim() !== '').join(' · ');
 /** Male and female are the only two; not yet recorded is said, never chosen. */

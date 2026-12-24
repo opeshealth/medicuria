@@ -130,6 +130,46 @@
    "reason": "The in-process preview issuer has no hospital settings; it uses the default of m33.session.maxHours."
   },
   {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/DecisionNoticeWorker.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Connect timeout of the message service call inside the software."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/DecisionNoticeWorker.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Request timeout for the service token."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/DecisionNoticeWorker.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Request timeout of the message service call; an unanswered message is sent again."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/DecisionNoticeWorker.java",
+   "kind": "duration",
+   "text": "interval '1 minute'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "First wait before an undelivered message is sent again; the decision itself already shows on its page, so it is not a hospital choice."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/DecisionNoticeWorker.java",
+   "kind": "duration",
+   "text": "interval '15 minutes'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait between two tries of an undelivered message."
+  },
+  {
    "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(4)",
@@ -149,9 +189,9 @@
    "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(10)",
-   "count": 1,
+   "count": 2,
    "category": "technical_timeout",
-   "reason": "Request timeout of the message service call; an unanswered message is sent again."
+   "reason": "Request timeout of the message service call; an unanswered message is sent again. Also the reading of the hospital profile (name, language, time zone) for the message."
   },
   {
    "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
@@ -1349,7 +1389,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 16,
+   "count": 17,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
@@ -1661,7 +1701,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 16,
+   "count": 17,
    "category": "technical_timeout",
    "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
@@ -1773,9 +1813,9 @@
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
    "kind": "duration",
    "text": "plusDays(1)",
-   "count": 6,
+   "count": 8,
    "category": "protocol_constant",
-   "reason": "Calendar arithmetic (next or previous day), not a chosen duration. The staff work reading (22 December 2026) adds three: the end of the last day, the walk over the days, and the clock record made after midnight."
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration. The staff work reading (22 December 2026) adds three: the end of the last day, the walk over the days, and the clock record made after midnight. A corrected night shift ends on the next day. The days not taken begin the day after the last day of leave."
   },
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
@@ -2389,15 +2429,15 @@
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(900)",
-   "count": 1,
+   "count": 2,
    "category": "technical_timeout",
-   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software. One of the two is the time after which a silent relay counts as hung."
   },
   {
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelayMain.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(30)",
-   "count": 1,
+   "count": 2,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
@@ -4345,14 +4385,6 @@
   {
    "file": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
    "kind": "duration",
-   "text": "2*86400000",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Read window of open slots around one chosen date (time-zone slack); no hospital rule depends on it."
-  },
-  {
-   "file": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
-   "kind": "duration",
    "text": "30*86400000",
    "count": 1,
    "category": "validation_bound",
@@ -4799,14 +4831,6 @@
    "reason": "Clock-skew tolerance between the browser and the server for the nurse's 'time found' on a death report (V602 keeps the same bound): a validation bound against a time in the future, not a hospital choice."
   },
   {
-   "file": "apps/web/components/nursing/NurseDrawnForms.tsx",
-   "kind": "duration",
-   "text": "5*60_000",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Clock-skew tolerance between the browser and the server for the nurse's 'time found' on a death report (V602 keeps the same bound): a validation bound against a time in the future, not a hospital choice."
-  },
-  {
    "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminders.java",
    "kind": "duration",
    "text": "DEFAULT_LEAD_MINUTES=15",
@@ -4893,14 +4917,6 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "End of one calendar month of the stores journal (posted per month, like the stock period close); a calendar step, not a hospital choice."
-  },
-  {
-   "file": "apps/web/components/wards-maternity/InpatientRecord.tsx",
-   "kind": "duration",
-   "text": "5*60_000",
-   "count": 1,
-   "category": "technical_timeout",
-   "reason": "Clock-skew tolerance (5 minutes) when refusing a death report timed in the future, same as the nurse's Report a death; the server validates again."
   },
   {
    "file": "apps/web/lib/emergency-case-events.test.mjs",
@@ -5031,7 +5047,7 @@
    "reason": "Connect and request timeouts of the service-to-service M32 consent read; a slow or absent privacy service refuses the release (fail closed) instead of holding the request. Technical, not a hospital choice; same values as SchedulingAppointmentHistory."
   },
   {
-   "file": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+   "file": "apps/web/components/analytics/director/data.tsx",
    "kind": "duration",
    "text": "expiringWithinDays=90",
    "count": 1,
@@ -5138,9 +5154,9 @@
    "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalDocumentStore.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 1,
+   "count": 3,
    "category": "technical_timeout",
-   "reason": "Request timeout of listing a thread's files in the operations document store; a slow store refuses (fail closed)."
+   "reason": "Request timeout of listing a thread's files in the operations document store; a slow store refuses (fail closed). Also the list and the opening of the signed documents of one patient."
   },
   {
    "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalEventRelay.java",
@@ -5557,6 +5573,22 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network limit for the answer with the hospital's public name and seal; the page shows without it."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/AccessOrders.java",
+   "kind": "duration",
+   "text": "interval '15 seconds'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "First wait before an unanswered suspension or its end is sent to sign-in again; no hospital choice, the order is always sent."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/AccessOrders.java",
+   "kind": "duration",
+   "text": "interval '15 minutes'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait between two tries to send a suspension or its end to sign-in."
   },
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/LeavingService.java",
@@ -5997,6 +6029,254 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Calendar arithmetic (the backup time of the day before), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/WorkerHealth.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Technical limit after which a background worker that shows no progress counts as hung; no hospital choice."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/WorkerHealth.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Technical limit after which a background worker that shows no progress counts as hung; no hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/nutrition/WorkerHealth.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Technical limit after which a background worker that shows no progress counts as hung; no hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/nutrition/NutritionDeliveryMain.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Pause between two rounds of the delivery worker."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Default of the registered installation setting handOffs.lateAfterMinutes (MEDICURIA_HAND_OFF_LATE_MINUTES)."
+  },
+  {
+   "file": "services/referrals-core/src/main/java/org/medicuria/referrals/RegisterFaults.java",
+   "kind": "duration",
+   "text": "DEFAULT_LATE_MINUTES=15",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Default of the registered installation setting handOffs.lateAfterMinutes (MEDICURIA_HAND_OFF_LATE_MINUTES)."
+  },
+  {
+   "file": "services/referrals-core/src/main/java/org/medicuria/referrals/RegisterFaults.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Technical limit: an older fault is not announced again after a restart; no hospital choice."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/RegisterFaults.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Technical limit: an older fault is not announced again after a restart; no hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/nutrition/AllergyNews.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(12)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often the same allergy list is sent to the kitchen again, so one lost message heals itself; a change is sent at once. No hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/nutrition/AllergyNews.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Time between two looks at the ward, and before a refused message is tried again."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/observation/PolicyProposalRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "First wait before a refused outbox message is sent again."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/observation/PolicyProposalRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait between two tries of the same outbox message."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalStaffNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Technical limit: an older request is not announced when the notices are switched on; no hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalStaffNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "First wait before a refused outbox message is sent again."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalStaffNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait between two tries of the same outbox message."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalStore.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Room for two clocks that differ, used only when the hospital set no delay (m18.resultsReleaseHours is the setting)."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/SchedulingAppointmentHistory.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Request timeout of the internal call to the scheduling service."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/DeskNotices.java",
+   "kind": "duration",
+   "text": "interval '1 minute'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "First wait before an unsent desk message is tried again; it doubles."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/DeskNotices.java",
+   "kind": "duration",
+   "text": "interval '15 minutes'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait between two tries of the same desk message."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/DeskNotices.java",
+   "kind": "duration",
+   "text": "interval '7 days'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Technical limit: a desk message that could not be sent for a week is no longer tried."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/DeskNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Request timeout for the service token."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/DeskNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Request timeout of the message service call; an unanswered call is tried again."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/DeskNotices.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Connect timeout of the internal message service call."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "duration",
+   "text": "2*86400",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Read window of shifts already received, so a late copy of the roster is recognised; no rule of the hospital depends on it."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long the hospital profile is kept in memory for messages."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Wait before the hospital profile is asked for again after a failure."
+  },
+  {
+   "file": "apps/web/lib/maternity/birth-reading.ts",
+   "kind": "duration",
+   "text": "42*86_400_000",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "The postnatal period of six weeks (42 days) as WHO defines it; it only decides when an old alert leaves the list."
+  },
+  {
+   "file": "apps/web/lib/dashboards/doctor-day.test.mjs",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Test input for the day window; never shown."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 3,
+   "category": "example_text",
+   "reason": "Test input for the price of a new service; not a default and never shown."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
+   "kind": "price",
+   "text": "price: \"5",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test input: a fee the form must refuse."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
+   "kind": "price",
+   "text": "price: \"5000",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test input for the price of a new service."
   }
  ]
 }

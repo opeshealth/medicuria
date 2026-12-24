@@ -47,7 +47,8 @@ public class RegisterReminderRelayConfig{
    @Value("${medicuria.referrals.reminders.client-id:}")String clientId,@Value("${medicuria.referrals.reminders.client-secret-file:}")String secretFile,
    @Value("${medicuria.referrals.reminders.audience:}")String audience,@Value("${medicuria.referrals.reminders.service-actor-id:}")String actor,@Value("${medicuria.referrals.reminders.scopes:}")String scopes,
    @Value("${medicuria.referrals.reminders.max-attempts:}")String maxAttempts,@Value("${medicuria.referrals.reminders.retry-seconds:}")String retry,@Value("${medicuria.referrals.reminders.lease-seconds:}")String lease,
-   @Value("${medicuria.referrals.reminders.batch:}")String batch,@Value("${medicuria.referrals.reminders.timeout-seconds:}")String timeoutSetting)throws java.io.IOException{
+   @Value("${medicuria.referrals.reminders.batch:}")String batch,@Value("${medicuria.referrals.reminders.timeout-seconds:}")String timeoutSetting,
+   @Value("${MEDICURIA_HAND_OFF_LATE_MINUTES:}")String late)throws java.io.IOException{
   long timeout=number(timeoutSetting);
   String secret=Files.readString(Path.of(required(secretFile))).strip();
   if(secret.isEmpty()||timeout<1)throw new IllegalStateException("m16_reminder_relay_incomplete");
@@ -56,7 +57,7 @@ public class RegisterReminderRelayConfig{
   var http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(timeout)).followRedirects(HttpClient.Redirect.NEVER).build();
   var bearer=new ServicePrincipalBearer(URI.create(required(tokenEndpoint)),required(clientId),secret,required(audience),http,clock::instant);
   return new RegisterReminderRelay(store,registers,jdbc,new RegisterReminderRelay.Https(URI.create(baseUrl.strip()),bearer::forFacility,http,json,Duration.ofSeconds(timeout)),
-   new RegisterReminderRelay.Settings(serviceActor,scopes(scopes),(int)number(maxAttempts),Duration.ofSeconds(number(retry)),Duration.ofSeconds(number(lease)),(int)number(batch)),clock);
+   new RegisterReminderRelay.Settings(serviceActor,scopes(scopes),(int)number(maxAttempts),Duration.ofSeconds(number(retry)),Duration.ofSeconds(number(lease)),(int)number(batch)),RegisterFaults.late(late),clock);
  }
  @Bean(destroyMethod="shutdownNow") ScheduledExecutorService registerReminderWorker(RegisterReminderRelay relay,@Value("${medicuria.referrals.reminders.interval-seconds:}")String intervalSetting){
   long interval=number(intervalSetting);

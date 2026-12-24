@@ -3,7 +3,7 @@
  * Display only. The menu grants nothing, and each step is refused or accepted by the service that owns the record.
  */
 import {SPEC} from "./spec.ts";
-import type {ActDef,FieldDef,ScreenDef} from "./spec-types.ts";
+import type {ActDef,Bi,FieldDef,ScreenDef} from "./spec-types.ts";
 
 export type Lang="en"|"fr";
 export type RoleKey="admin"|"security"|"content"|"it"|"director";
@@ -19,7 +19,17 @@ export type Row={key:string;st:string;v:Record<string,string>;title?:string;at?:
  /** Shorter words for a cell of the list; the opened record, the search, the file and the paper keep the full text of `v`. */
  short?:Record<string,string>;
  /** The record's steps are taken elsewhere: this page offers none. */
- fixed?:boolean};
+ fixed?:boolean;
+ /** Other pages where this record is worked on. */
+ links?:{label:string;href:string}[];
+ /** Drawn steps that make no sense for this record, so they are not offered. */
+ without?:readonly string[];
+ /** Steps the service says another person takes, and who. */
+ decides?:Record<string,Bi>;
+ /** A change of this record waits for a decision, taken here. */
+ change?:boolean;
+ /** Kept from an older form that only wrote a note: no service knows this record. */
+ note?:boolean};
 
 /** "12 permissions" in place of twelve names, in a list. The word is the same in French. */
 export const permissionCount=(n:number)=>n+(n===1?" permission":" permissions");
@@ -91,6 +101,9 @@ export const bi=(p:readonly [string,string]|undefined,lang:Lang)=>p?p[lang==="en
 /** Drawing 15 "Fee (XAF)": the currency comes from the hospital setting defaultCurrency, never hardcoded. */
 export const fieldLabel=(f:FieldDef,lang:Lang,currency?:string|null)=>(lang==="fr"?f.fr:f.en)+(f.money&&currency?" ("+currency+")":"");
 export const actLabel=(a:{en:string;fr:string},lang:Lang)=>lang==="fr"?a.fr:a.en;
+/** Drawn words that would name two different things: "Reset PIN" also stands above, on the staff account, where it does something else. */
+const STEP_WORDS:Record<string,Bi>={"accounts.pin":["Give a recovery code","Donner un code de récupération"]};
+export const stepLabel=(page:string,a:{id:string;en:string;fr:string},lang:Lang)=>bi(STEP_WORDS[page+"."+a.id],lang)||actLabel(a,lang);
 export const optionPairs=(f:FieldDef,lang:Lang):[string,string][]=>f.opts.split(";").filter(Boolean).map(o=>[o,L2(o,lang)]);
 /** The English half of an option, which is what a service takes ("Nurse|Infirmier" is sent as "Nurse"). */
 export const optionCode=(v:string)=>{const i=v.indexOf("|");return i<0?v:v.slice(0,i);};
@@ -111,7 +124,7 @@ export function stateLook(code:string):StateLook{
 export const stateWord=(code:string,lang:Lang)=>{const s=stateLook(code);return lang==="fr"?s.fr:s.en;};
 export const isDone=(st:string)=>SPEC.done.includes(st);
 
-export const actsFor=(s:ScreenDef,row:Row,role:RoleKey):ActDef[]=>row.fixed?[]:s.acts.filter(a=>a.from.includes(row.st)&&allowed(a.by,role));
+export const actsFor=(s:ScreenDef,row:Row,role:RoleKey):ActDef[]=>row.fixed?[]:s.acts.filter(a=>a.from.includes(row.st)&&allowed(a.by,role)&&!row.without?.includes(a.id));
 export const canCreate=(s:ScreenDef,role:RoleKey)=>!!s.create&&allowed(s.create.by,role);
 
 /** What the person must still give before a form can be sent; null when it is complete. */

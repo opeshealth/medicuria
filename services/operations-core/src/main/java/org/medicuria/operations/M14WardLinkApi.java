@@ -23,6 +23,7 @@ public final class M14WardLinkApi {
  @PostMapping("/cases/{caseId}/ward-preparation") public ResponseEntity<Map<String,Object>> prepare(@PathVariable UUID caseId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.recordPreparation(actor(jwt),caseId,body));}
  @GetMapping("/theatre-requests") public ResponseEntity<Map<String,Object>> requests(@AuthenticationPrincipal Jwt jwt){return ok(service.openRequests(actor(jwt)));}
  @PostMapping("/theatre-requests") public ResponseEntity<Map<String,Object>> request(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.request(actor(jwt),body));}
+ @PostMapping("/theatre-requests/withdraw") public ResponseEntity<Map<String,Object>> withdraw(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.withdrawRequest(actor(jwt),body));}
  @PostMapping("/theatre-requests/{requestId}/close") public ResponseEntity<Map<String,Object>> close(@PathVariable UUID requestId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.closeRequest(actor(jwt),requestId,body));}
 
  static HttpStatus status(String c){

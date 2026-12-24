@@ -50,8 +50,15 @@ class Blocked extends Error {}
 function awaitResponse(page, match) { const p = page.waitForResponse(match); p.catch(() => {}); return p; }
 const results = [];
 function record(lang, id, status, detail) { results.push({ lang, id, status, detail }); console.log(`[${lang}] ${id}: ${status}${detail ? " - " + detail : ""}`); }
+// A step that never answers (for example a reply that belongs to a page already left) must fail by itself, not hold the whole run.
+const STEP_LIMIT_MS = 4 * 60 * 1000;
+async function withinLimit(fn) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no end after ${STEP_LIMIT_MS / 1000} s`)), STEP_LIMIT_MS); });
+  try { return await Promise.race([fn(), limit]); } finally { clearTimeout(timer); }
+}
 async function step(lang, id, fn) {
-  try { await fn(); record(lang, id, "PASS", ""); }
+  try { await withinLimit(fn); record(lang, id, "PASS", ""); }
   catch (e) { if (e instanceof Blocked) record(lang, id, "BLOCKED", e.message); else record(lang, id, "FAIL", String(e.message).slice(0, 300)); }
 }
 
@@ -151,7 +158,7 @@ async function M02(page, lang) {
   await proveIdentity(form, t, dob);
   await form.getByLabel(t.service, { exact: true }).selectOption(resourceId);
   await form.getByLabel(t.date, { exact: true }).fill(day);
-  await form.getByLabel(t.time, { exact: true }).fill("09:00");
+  await form.getByLabel(t.time, { exact: true }).selectOption("09:00");
   await form.getByLabel(t.reason, { exact: true }).fill("SYNTHETIC-E2E booking");
   const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
   await form.locator("[data-reception-run]").click();
@@ -349,11 +356,11 @@ async function M04admission(page, lang) {
   const { patient, encounter } = await provision(page, lang, "wardclerk");
   await M04start(page, lang, { patient, encounter });
   await signIn(page, "wardmanager");
-  const occupancy = awaitResponse(page, r => /\/api\/beds\/proxy\/occupancy$/.test(new URL(r.url()).pathname));
   await open(page, "M04-S04", lang);
-  const occ = await occupancy;
-  if (occ.status() !== 200) throw new Error(`occupancy answered ${occ.status()}`);
-  const wardId = (await occ.json()).wards?.find(w => w.ward === "SYN-W1")?.wardId;
+  // Asked from the page that is open now: the first reply may belong to the page that the change of language left, and its body is then gone.
+  const occ = await page.evaluate(async () => { const r = await fetch("/api/beds/proxy/occupancy"); return { status: r.status, body: r.ok ? await r.json() : null }; });
+  if (occ.status !== 200) throw new Error(`occupancy answered ${occ.status}`);
+  const wardId = occ.body.wards?.find(w => w.ward === "SYN-W1")?.wardId;
   if (!wardId) throw new Error("seeded ward not visible to the ward manager");
   await page.locator("button", { hasText: "SYN-W1" }).first().click();
   const bedCode = `SYN-${lang}-${uniq}`.toUpperCase();

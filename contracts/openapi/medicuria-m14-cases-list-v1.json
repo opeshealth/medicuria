@@ -10,7 +10,7 @@
       "get": {
         "operationId": "listM14Cases",
         "summary": "Theatre cases",
-        "description": "Cases ordered by scheduled start (no start last), then creation time and case id. Needs m14:read.",
+        "description": "Open cases first, by scheduled start (no start last), then creation time and case id; completed and cancelled cases after them, newest first. Needs m14:read.",
         "parameters": [
           {
             "name": "state",

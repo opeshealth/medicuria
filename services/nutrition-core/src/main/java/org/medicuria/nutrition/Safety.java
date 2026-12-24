@@ -51,7 +51,7 @@ public class Safety {
   @SuppressWarnings("unchecked") List<String> timing=o==null||skipMealTiming?null:(List<String>)o.get("mealTiming");
   Long av=al.isEmpty()?null:((Number)al.getFirst().get("sourceVersion")).longValue();
   @SuppressWarnings("unchecked") List<String> codes=al.isEmpty()?null:(List<String>)al.getFirst().get("allergenCodes");
-  Instant verified=al.isEmpty()?null:Instant.parse((String)al.getFirst().get("verifiedAt"));
+  Instant verified=al.isEmpty()?null:allergiesAsOf(db,al.getFirst());
   SafetyInput in=new SafetyInput(
    o==null?null:OrderStatus.valueOf((String)o.get("status")),
    o!=null&&Objects.equals(current,o.get("id")),
@@ -67,6 +67,18 @@ public class Safety {
  }
 
  private List<String> evaluateWithTiming(SafetyInput in,boolean timingSkipped){return Domain.evaluate(in);}
+
+ /**
+  * The moment from which the age of a patient's allergies counts: the last check, or the ward's later news that the same list still stands, where the
+  * hospital accepts it. A patient without a recorded list has no row, so news never replaces a first check.
+  */
+ static Instant allergiesAsOf(Db db,Map<String,Object> snapshot){
+  Instant checked=Instant.parse((String)snapshot.get("verifiedAt"));
+  if(snapshot.get("wardNewsAt")==null||!acceptsWardNews(db))return checked;
+  Instant news=Instant.parse((String)snapshot.get("wardNewsAt"));
+  return news.isAfter(checked)?news:checked;
+ }
+ static boolean acceptsWardNews(Db db){return FacilitySettings.number(FacilitySettings.current(db),"accept_daily_allergy_news")==1;}
 
  /** Convenience: gate for an existing meal service row (map from the generic mapper). */
  public List<String> forMeal(Actor a,Map<String,Object> meal){

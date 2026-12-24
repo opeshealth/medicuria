@@ -7,9 +7,9 @@
  */
 import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {DateInput} from "../../ui/DateInput";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {ChevronLeft,ChevronRight} from "lucide-react";
-import {ArrowLeftRight,BookOpen,Building2,Calculator,CalendarClock,Download,Eye,FileCheck,FileText,Flag,Landmark,Lock,Plus,Printer,Send,Smartphone,Undo2,Wallet,Checks as CheckCheck,Banknote} from "./icons";
+import {ArrowLeftRight,BookOpen,Building2,Calculator,CalendarClock,Download,Eye,FileCheck,FileText,Flag,Landmark,Lock,Plus,Printer,Send,Smartphone,Undo2,Wallet,Checks as CheckCheck,Banknote,X} from "./icons";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {api as insApi} from "../../../lib/insurance/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
@@ -23,12 +23,15 @@ import {Actions,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,No
 import type {Act,Col} from "./Kit";
 import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Row as R} from "./data";
+import {expenseState as st,oneList,sameBill,stillOwed} from "../../../lib/billing-and-cashier/receipt-state";
 import {refusal} from "./CashierDesk";
 import {usePrint} from "./Preview";
 import {useW} from "./words";
 
 const sumBy=<T,>(rows:T[],key:(r:T)=>string,val:(r:T)=>number)=>Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=key(r);m[k]=(m[k]??0)+val(r);return m;},{})).sort((a,b)=>b[1]-a[1]);
 const day=(iso:unknown)=>str(iso).slice(0,10);
+/** The most records a page reads to add up or to tick; past it the page says that it is cut. */
+const READ_ALL=2000;
 /** One M19 facility setting by key; undefined while it is not read, or while the billing service does not have it yet. */
 export function useSetting(){const g=useGet<{settings?:R[]}>("settings");return (key:string)=>(g.data?.settings??[]).find(x=>x.key===key)?.value;}
 /** The first instant of a hospital day; `plus` moves whole days, so the end of a day is the start of the next one. */
@@ -292,8 +295,10 @@ const band=(e:R)=>{const d=str(e.dueDate);if(!d||str(e.status)==="PAID")return "
 export function Expenses(){
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const toast=useToast();const tenders=useTenders();const pr=usePrint();const setting=useSetting();
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);
- const list=useGet<{items?:R[]}>("expenses",{limit:200},[tick]);const accounts=listOf(useGet<R[]>("config/ledger-accounts").data);
- const rows=listOf(list.data);const cur=str(rows[0]?.currency)||(Object.keys(digits).length===1?Object.keys(digits)[0]:"");
+ const list=usePaged("expenses",{},[tick],200);
+ // Every bill still to be paid is read apart, so that the ages and the duplicate check never lose the oldest ones.
+ const owed=usePaged("expenses",{status:"DRAFT,APPROVED"},[tick],READ_ALL);const twice=useRef("");const accounts=listOf(useGet<R[]>("config/ledger-accounts").data);
+ const rows=oneList(e=>str(e.expenseId),owed.items,list.items).sort((a,b)=>str(b.createdAt).localeCompare(str(a.createdAt)));const cur=str(rows[0]?.currency)||(Object.keys(digits).length===1?Object.keys(digits)[0]:"");
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
  // The hospital's own active expense accounts, and its VAT rate in hundredths of a percent (setting expense_vat_rate_bp, 1925 = 19.25%): the rate a
  // bill starts from. Another amount stays possible unless the hospital switched it off (expense_allow_custom_vat). The service checks the tax again.
@@ -309,29 +314,38 @@ export function Expenses(){
    live:o=>{if(o.vat!=="rate")return null;const n=toMinor(o.amt??"",decimalsFor(digits,cur));return n.ok&&n.minor>0?<Line a={w("VAT")} b={f.money(vatOf(n.minor),cur)}/>:null;},
    run:async o=>{const dec=decimalsFor(digits,cur);const n=toMinor(o.amt,dec);const t=o.vat==="custom"?toMinor(o.vatamt||"0",dec):{ok:true as const,minor:o.vat==="rate"&&n.ok?vatOf(n.minor):0};
     if(!n.ok||n.minor<=0)return w("Fill in:")+" "+w("Amount");if(!t.ok||t.minor<0)return w("Fill in:")+" "+w("VAT amount");
-    if(rows.some(e=>str(e.vendorName).toLowerCase()===o.v.trim().toLowerCase()&&numv(e.netMinor)===n.minor&&str(e.status)!=="PAID"))return w("This bill is already recorded");
+    // Two months of rent are two bills: the same number is a duplicate; the same amount without a number only asks again.
+    const same=sameBill(rows,{vendor:o.v,number:o.sinv,netMinor:n.minor}),numbered=!!o.sinv.trim()&&str(same?.vendorBillNumber).trim().toLowerCase()===o.sinv.trim().toLowerCase();
+    if(same&&numbered)return w("This bill is already recorded");
+    const asked=[o.v.trim().toLowerCase(),o.sinv.trim(),n.minor].join("|");
+    if(same&&twice.current!==asked){twice.current=asked;return w("A bill of this supplier for the same amount is already recorded. Press again to save it all the same.");}
     const r=await call("POST","expenses",{body:{vendorName:o.v.trim(),billNumber:o.sinv.trim()||undefined,categoryCode:o.acc,billDate:o.bd+"T08:00:00Z",dueDate:o.due+"T17:00:00Z",description:o.w.trim(),netMinor:n.minor,taxMinor:t.minor,
      ...(setting("expense_vat_rate_bp")!=null?{vatMode:o.vat==="rate"?"STANDARD":o.vat==="custom"?"CUSTOM":"EXEMPT"}:{}),currency:cur}});
-    if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
- const st=(e:R)=>{const s=str(e.status);return s==="PAID"?"Paid":s==="APPROVED"?"Approved":"Draft";};
+    if(!r.ok)return refusal(w,r.code);twice.current="";done(w("Saved"));return "";}}};
  const cols:Col<R>[]=[{t:w("Bill"),f:e=><b>{str(e.voucherNumber)||str(e.billNumber)||str(e.expenseId).slice(0,8)}</b>},{t:w("Supplier"),f:e=><><b>{str(e.vendorName)}</b><small>{str(e.description)}</small></>,sort:e=>str(e.vendorName)},
   {t:w("Due"),f:e=><>{f.day(e.dueDate)}<small>{w(band(e))}</small></>,sort:e=>str(e.dueDate)},{t:w("Amount"),num:true,f:e=>f.money(e.totalMinor,e.currency),sort:e=>numv(e.totalMinor)},{t:w("State"),f:e=><Badge s={st(e)}/>}];
- const openBills=rows.filter(e=>str(e.status)!=="PAID");
+ const openBills=owed.items.filter(stillOwed);const cut=owed.items.length>=READ_ALL;
  return <Page>
   <Head icon={<Wallet aria-hidden="true"/>} title={w("Expenses")} sub={w("Supplier bills: record, approve, pay")}><Actions items={[newBill]} open={open} setOpen={setOpen} onDone={done}/></Head>
-  <Kpis items={["Not due","1–30 days","31–60 days","Over 60 days"].map((b,k)=>({t:w(b),v:f.money(openBills.filter(e=>band(e)===b).reduce((s,e)=>s+numv(e.totalMinor),0),cur),icon:<CalendarClock/>,tone:k===3?"urg" as const:k?"warn" as const:undefined}))}/>
+  <Kpis items={["Not due","1–30 days","31–60 days","Over 60 days"].map((b,k)=>({t:w(b),v:owed.failure||owed.loading&&!owed.items.length?"—":f.money(openBills.filter(e=>band(e)===b).reduce((s,e)=>s+numv(e.totalMinor),0),cur),icon:<CalendarClock/>,tone:k===3?"urg" as const:k?"warn" as const:undefined}))}/>
   {list.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
-  <List label={w("Expenses")} rows={rows} cols={cols} rowKey={e=>str(e.expenseId)} search={e=>str(e.billNumber)+" "+str(e.vendorName)+" "+str(e.description)} chips={["Draft","Approved","Paid"].map(k=>({key:k,label:w(k)}))} chipOf={e=>[st(e)]}
+  {cut&&<Note tone="warn">{w("There are more unpaid bills than this page adds up. The four amounts are not complete.")}</Note>}
+  <List label={w("Expenses")} rows={rows} more={list.more} cols={cols} rowKey={e=>str(e.expenseId)} search={e=>str(e.billNumber)+" "+str(e.vendorName)+" "+str(e.description)} chips={["Draft","Approved","Paid",...(rows.some(e=>st(e)==="Refused")?["Refused"]:[])].map(k=>({key:k,label:w(k)}))} chipOf={e=>[st(e)]}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("Nothing to show.")} panel={e=>{
-    const appr:Act={id:"appr",label:w("Approve"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:e.recordedByMe===true?w("You recorded it: another person must approve"):flow.can("m19:refund_approve")?undefined:w("Your job does not approve bills."),
+    const appr:Act={id:"appr",label:w("Approve"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",disabled:e.recordedByMe===true?w("You recorded it: another person must approve"):!flow.can("m19:refund_approve")?w("Your job does not approve bills."):e.canApprove===false?w("Another person must give the second signature."):undefined,
      form:{title:w("Approve"),ok:w("Approve"),info:w("Never your own expense."),fields:[{k:"c",label:w("Bill and delivery checked"),type:"check"}],
       run:async o=>{if(o.c!=="1")return w("Fill in:")+" "+w("Bill and delivery checked");const r=await call("POST","expenses/"+str(e.expenseId)+"/approve",{body:{}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+    // Above the hospital's limit two people sign: the first signature is its own step.
+    const sign:Act={id:"signex",label:w("Sign first"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",form:{title:w("Sign first"),ok:w("Sign first"),info:w("This amount needs two signatures. Another person approves it after you."),fields:[{k:"c",label:w("Bill and delivery checked"),type:"check"}],
+     run:async o=>{if(o.c!=="1")return w("Fill in:")+" "+w("Bill and delivery checked");const r=await call("POST","expenses/"+str(e.expenseId)+"/first-signature",{body:{}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+    const refuse:Act={id:"refex",label:w("Refuse"),icon:<X aria-hidden="true"/>,form:{title:w("Refuse"),ok:w("Refuse"),info:w("Nothing is booked and nothing will be paid."),fields:[{k:"why",label:w("Why"),type:"area"}],
+     run:async o=>{const r=await call("POST","expenses/"+str(e.expenseId)+"/refuse",{body:{reason:o.why.trim()}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
     const pay:Act={id:"payex",label:w("Pay"),icon:<Banknote aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:cashier")?undefined:w("Your job does not pay bills."),
      form:{title:w("Record payment"),ok:w("Record and print voucher"),icon:<Printer aria-hidden="true"/>,fields:[{k:"how",label:w("Paid by"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Reference"),type:"text"}],
       run:async o=>{const r=await call("POST","expenses/"+str(e.expenseId)+"/pay",{body:{tenderCode:o.how,paymentRef:o.ref.trim()}});if(!r.ok)return refusal(w,r.code);
        const p=await pr.print("print/expenses/"+str(e.expenseId),w("Payment voucher"));done(p?refusal(w,p):w("Saved"));return "";}}};
-    return <><h2>{str(e.vendorName)}</h2><KV rows={[[w("Number"),str(e.voucherNumber)||str(e.billNumber)||"—"],[w("For"),str(e.description)],[w("Amount"),f.money(e.totalMinor,e.currency)],[w("Due"),f.day(e.dueDate)||"—"],[w("Age"),w(band(e))],[w("Recorded by"),e.recordedByMe===true?w("You"):str(e.createdByName)||w("Another person")],[w("State"),<Badge key="s" s={st(e)}/>]]}/>
-     <Actions items={[st(e)==="Draft"&&appr,st(e)==="Approved"&&pay]} open={open} setOpen={setOpen} onDone={done}/>
+    return <><h2>{str(e.vendorName)}</h2><KV rows={[[w("Number"),str(e.voucherNumber)||str(e.billNumber)||"—"],[w("For"),str(e.description)],[w("Amount"),f.money(e.totalMinor,e.currency)],[w("Due"),f.day(e.dueDate)||"—"],[w("Age"),w(band(e))],[w("Recorded by"),e.recordedByMe===true?w("You"):str(e.createdByName)||w("Another person")],[w("State"),<Badge key="s" s={st(e)}/>],...(str(e.refusalReason)?[[w("Why"),str(e.refusalReason)] as [string,string]]:[])]}/>
+     <Actions items={[st(e)==="Draft"&&(e.canSign===true?sign:appr),e.canRefuse===true&&refuse,st(e)==="Approved"&&pay]} open={open} setOpen={setOpen} onDone={done}/>
      {st(e)==="Paid"&&<Row><Btn label={w("Print voucher")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy} reason={w("Working…")} onClick={()=>void pr.print("print/expenses/"+str(e.expenseId),w("Payment voucher")).then(x=>{if(x)toast.fail(refusal(w,x));})}/></Row>}</>;}}/>
   <Card title={w("What patients and insurers owe, by age")}>{aging.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
    :<table className="list-rows cx-tb"><caption className="sr">{w("What patients and insurers owe, by age")}</caption><thead><tr>{["Who","0–30 days","31–60","61–90","Over 90",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
@@ -350,16 +364,17 @@ export function BankReconciliation(){
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);const [acct,setAcct]=useState("");
  const rec=useGet<{items?:R[];ledgerAccounts?:R[]}>("reconciliations",undefined,[tick]);
  const rows=listOf(rec.data);const accts=listOf(rec.data?.ledgerAccounts);
- const jr=useGet<unknown>(acct?"ledger/journals":null,{accountCode:acct},[acct,tick]);
- const ents=journalItems(jr.data).map(x=>toJournalEntry(x)).map(e=>({e,net:netOnAccount(e,acct)})).filter(x=>x.net!==0);
+ // Every movement not cleared before can be ticked, however many the month had.
+ const jr=usePaged(acct?"ledger/journals":null,{accountCode:acct},[tick],READ_ALL);
+ const ents=jr.items.filter(x=>x.cleared!==true).map(x=>toJournalEntry(x)).map(e=>({e,net:netOnAccount(e,acct)})).filter(x=>x.net!==0);
  const cur=Object.keys(digits).length===1?Object.keys(digits)[0]:str(rows[0]?.currency);
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
  const can=flow.can("m19:post");
  // As drawn, a reconciliation is started with the account only and the statement comes later (setting reconciliation_statement_at_start = 0). The whole
  // statement is asked at the start when the hospital chose so (1), or while the service has no such setting and so needs the statement at once.
  const atStart=setting("reconciliation_statement_at_start")==null||numv(setting("reconciliation_statement_at_start"))===1;
- const shown=ents.slice(0,40);const ticked=(v:Record<string,string>)=>shown.filter((_,i)=>v["l"+i]==="1");
- const live=(v:Record<string,string>)=><p className="cx-big" aria-live="polite">{w("Ticked as cleared:")} {f.money(ticked(v).reduce((s,x)=>s+x.net,0),cur)}</p>;
+ const shown=ents;const ticked=(v:Record<string,string>)=>shown.filter((_,i)=>v["l"+i]==="1");
+ const live=(v:Record<string,string>)=><>{(jr.failure||jr.items.length>=READ_ALL)&&<Note tone="warn">{jr.failure?w("The billing service is not answering"):w("Only the newest movements are listed here.")}</Note>}<p className="cx-big" aria-live="polite">{w("Ticked as cleared:")} {f.money(ticked(v).reduce((s,x)=>s+x.net,0),cur)}</p></>;
  const lineFields=shown.map((x,i)=>({k:"l"+i,label:w("Cleared:")+" "+f.day(x.e.postedAt)+" · "+wordOf(x.e)+" · "+f.money(x.net,cur),type:"check" as const,optional:true}));
  const accField={k:"a",label:w("Account"),type:"select" as const,options:accts.map(a=>({v:str(a.code),l:str(a.code)+" "+str(a.name)}))};
  const isOpen=(code:string)=>rows.some(r=>str(r.accountCode)===code&&str(r.status)==="OPEN");

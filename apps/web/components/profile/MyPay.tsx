@@ -64,7 +64,7 @@ function MyPayslipList({lang,visible}:{lang:Lang;visible:boolean}){
   {key:"gross",label:p.gross,numeric:true,render:x=>amount(x.gross,x)},
   {key:"deductions",label:p.deductions,numeric:true,render:x=>amount(x.totalDeductions,x)},
   {key:"net",label:p.net,numeric:true,render:x=>amount(x.net,x)},
-  {key:"open",label:p.document,render:x=><button type="button" className={styles.secondary} onClick={()=>{const {run,line}=payslipParts(x,mine?.staff);preview.open(payslipDoc(lang,run,line));}}><Printer size={18} aria-hidden="true"/>{p.open}</button>},
+  {key:"open",label:p.document,render:x=><button type="button" className={styles.secondary} onClick={()=>{const {run,line}=payslipParts(x,mine?.staff,mine?.slipLanguage);preview.open(payslipDoc(lang,run,line));}}><Printer size={18} aria-hidden="true"/>{p.open}</button>},
  ];
  return <Panel title={p.payslips} icon={FileText} headingLevel={2}>
   {!state&&<StateMessage kind="loading" message={p.reading}/>}

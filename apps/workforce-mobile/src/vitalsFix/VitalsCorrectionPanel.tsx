@@ -8,16 +8,16 @@ import { AppText, Card, CriticalAlert, ListRow, RowAction, StateView } from '../
 import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
 import { P, useCan } from '../medicuria/permissions';
-import { Field } from '../g8/ui';
+import { Field } from '../doctor/ui';
 import { errorText } from '../consult/text';
-import { num } from '../g5/ui';
+import { num } from '../triage/ui';
 import { correctReading, markInError, readings, verifyCorrection, type Reading } from './api';
 import { showDateTime } from '../drawn/wire/util';
 
 const TEXT = {
   en: {
     title: 'Recorded vital signs', loading: 'Loading readings…', none: 'No vital signs recorded for this visit.', retry: 'Retry',
-    correct: 'Correct', error: 'Entered in error', verify: 'Verify correction', value: 'Corrected value', reason: 'Reason', cancel: 'Cancel',
+    correct: 'Correct', error: 'Entered in error', verify: 'Verify', value: 'Corrected value', reason: 'Reason', cancel: 'Cancel',
     saveCorrection: 'Save correction', confirmError: 'Mark this reading as entered in error? It stays in the record, struck out.',
     saved: 'Saved. A second person must verify a correction.', verified: 'Correction verified.', corrected: 'correction',
     codes: { BODY_TEMPERATURE: 'Temperature', HEART_RATE: 'Pulse', BP_SYSTOLIC: 'Systolic BP', BP_DIASTOLIC: 'Diastolic BP', RESPIRATORY_RATE: 'Breathing rate', BODY_WEIGHT: 'Weight', BODY_HEIGHT: 'Height', SPO2_ROOM_AIR: 'Oxygen (room air)', SPO2_ON_OXYGEN: 'Oxygen (on oxygen)' } as Record<string, string>,
@@ -25,8 +25,8 @@ const TEXT = {
   },
   fr: {
     title: 'Constantes enregistrées', loading: 'Chargement des mesures…', none: 'Aucune constante enregistrée pour cette visite.', retry: 'Réessayer',
-    correct: 'Corriger', error: 'Saisie erronée', verify: 'Vérifier la correction', value: 'Valeur corrigée', reason: 'Motif', cancel: 'Annuler',
-    saveCorrection: 'Enregistrer la correction', confirmError: 'Marquer cette mesure comme saisie erronée ? Elle reste au dossier, barrée.',
+    correct: 'Corriger', error: 'Saisie erronée', verify: 'Vérifier', value: 'Valeur corrigée', reason: 'Motif', cancel: 'Annuler',
+    saveCorrection: 'Enregistrer', confirmError: 'Marquer cette mesure comme saisie erronée ? Elle reste au dossier, barrée.',
     saved: 'Enregistré. Une deuxième personne doit vérifier la correction.', verified: 'Correction vérifiée.', corrected: 'correction',
     codes: { BODY_TEMPERATURE: 'Température', HEART_RATE: 'Pouls', BP_SYSTOLIC: 'PA systolique', BP_DIASTOLIC: 'PA diastolique', RESPIRATORY_RATE: 'Fréquence respiratoire', BODY_WEIGHT: 'Poids', BODY_HEIGHT: 'Taille', SPO2_ROOM_AIR: 'Oxygène (air ambiant)', SPO2_ON_OXYGEN: 'Oxygène (sous oxygène)' } as Record<string, string>,
     status: { CAPTURED: 'Enregistrée', PENDING: 'En attente de vérification', VERIFIED: 'Vérifiée', REJECTED: 'Rejetée', INVALIDATED: 'Saisie erronée', CORRECTED: 'Remplacée par une correction' } as Record<string, string>,

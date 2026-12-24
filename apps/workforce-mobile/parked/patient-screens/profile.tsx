@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { VerifyGate } from '../../src/g4/VerifyGate';
-import { useT as useGateT , useT } from '../../src/i18n/g4';
+import { VerifyGate } from '../patient-code/booking/VerifyGate';
+import { useT as useGateT , useT } from '../patient-code/words/booking';
 import { Image, Pressable, Share, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Badge, Button, Card, Screen, Watermark } from '../../src/components';
@@ -9,14 +9,14 @@ import type { BadgeTone } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { signOut as shellSignOut } from '../../src/shell';
 import { minTarget, space } from '../../src/theme';
-import { Icon, IconName } from '../../src/g4/icons';
+import { Icon, IconName } from '../patient-code/booking/icons';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
   addFamilyMember, ConsentItem, exportMyData, FamilyMember, FamilyRelationship, getConsents, getFamily, getHealthCard, getReceipts, HealthCard, Receipt,
   removeFamilyMember, setConsent,
-} from '../../src/g4/api';
-import { Chip, ErrorCard, errMsg, Field, isoDate, Toggle, useAnnounce } from '../../src/g4/ui';
+} from '../patient-code/booking/api';
+import { Chip, ErrorCard, errMsg, Field, isoDate, Toggle, useAnnounce } from '../patient-code/booking/ui';
 
 const RELATIONSHIPS: FamilyRelationship[] = ['child', 'parent', 'spouse', 'sibling', 'grandparent', 'other'];
 const SEXES = ['male', 'female'] as const;

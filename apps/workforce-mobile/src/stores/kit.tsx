@@ -1,3 +1,4 @@
+/** Shared words, fields and notices for stores, maintenance, transport and mortuary. */
 import React, { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Badge, StateView } from '../components';

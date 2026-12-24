@@ -2,7 +2,8 @@ import React from 'react';
 import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { Watermark } from '../../src/components';
-import { PatientBackBar, PatientTabBar, useSession } from '../../src/shell';
+import { useSession } from '../../src/shell';
+import { PatientBackBar, PatientTabBar } from '../patient-code/shared/PatientTabBar';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { usePushRegistration } from '../../src/push';
 

@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Button } from '../components';
 import { space } from '../theme';
-import { Field } from '../g5/ui';
+import { Field } from '../triage/ui';
 import { useA11y } from '../a11y/A11yProvider';
 import { P, useCan } from '../medicuria/permissions';
 import { labError, useLabT } from '../lab/i18n';
@@ -30,6 +30,7 @@ const fr: typeof en = {
 };
 function useAmendT() { return useA11y().language === 'fr' ? fr : en; }
 
+/** Correct a laboratory result that was already given out. */
 export function AmendResultForm({ result, all, onDone }: { result: AmendableResult; all: AmendableResult[]; onDone: (msg: string) => void }) {
   const t = useAmendT();
   const lt = useLabT();
@@ -69,6 +70,7 @@ export function AmendResultForm({ result, all, onDone }: { result: AmendableResu
   );
 }
 
+/** Correct an imaging report that was already given out. */
 export function AmendReportForm({ orderId, onDone }: { orderId: string; onDone: (msg: string) => void }) {
   const t = useAmendT();
   const lt = useLabT();

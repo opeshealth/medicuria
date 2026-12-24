@@ -1,4 +1,5 @@
 // Shapes the payroll service returns (the GET responses used by the drawn payroll screens) and small pure helpers. Money is a decimal string.
+import {facilityToday} from "../../../lib/facility-profile.ts";
 import type {PillTone} from "../dw/Dw";
 
 export type Component={kind:string;code:string;amount:string};
@@ -13,13 +14,18 @@ export type Run={id:string;runNo:number;periodId:string;employerCode:string;coun
  approvalSteps?:number|null;checkedBy?:string|null;checkedAt?:string|null;
  /** V1546: nobody approves their own pay. paysMe: this run pays the reader; heldPayWaiting: the approver's own line still waits for another approver; heldPayIsMine: that line is the reader's. */
  paysMe?:boolean;/** The reader has no staff file, so the service cannot tell whether a line is theirs. */ownPayUnknown?:boolean;heldPayWaiting?:boolean;heldPayIsMine?:boolean;heldStaffId?:string|null;heldApprovedBy?:string|null;heldApprovedAt?:string|null;
- submittedAt?:string|null;approvedAt?:string|null;reversedAt?:string|null;createdAt?:string|null;decisionNote?:string|null;lines?:Line[];adjustments?:Adjustment[];variance?:Variance};
+ submittedAt?:string|null;approvedAt?:string|null;reversedAt?:string|null;createdAt?:string|null;decisionNote?:string|null;lines?:Line[];adjustments?:Adjustment[];variance?:Variance;
+ /** Before the approval: who has not left but has no line, and how many approved advances were never marked as paid out. */
+ leftOut?:{people:{staffId:string;staffNumber:string;givenName?:string;familyName:string;status:string}[];advancesNotPaidOut:number};
+ /** False when the hospital switched off both payment files. */paymentFile?:boolean;/** Language of the payslip: EN, FR or BOTH. */slipLanguage?:string|null};
 /** What a first month or a first rate form starts from: the approved rule set, else the one waiting, so nobody types a code that then matches nothing. */
 export function payHome(rules:readonly RuleSet[]):{employer:string;country:string;currency:string}{
  const by=(status:string)=>[...rules].filter(x=>x.status===status).sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom)||b.ruleVersion-a.ruleVersion)[0];
  const r=by("APPROVED")??by("DRAFT");
  return {employer:r?.employerCode??"",country:r?.countryCode??"",currency:String(r?.currency??"").trim()};
 }
+/** The month (YYYY-MM) that lies n months from the hospital's present month. */
+export const monthFromToday=(n:number)=>{const [y,m]=facilityToday().split("-").map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);};
 /** First and last day of the month of a date, "YYYY-MM-DD"; `add` months later. */
 export function monthDays(day:string,add=0):{start:string;end:string}{
  const [y,m]=day.split("-").map(Number),iso=(d:number,x:number)=>new Date(Date.UTC(y,m-1+x,d)).toISOString().slice(0,10);

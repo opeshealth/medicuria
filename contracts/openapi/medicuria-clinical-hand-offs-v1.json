@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "info": {
     "title": "Medicuria clinical hand-offs",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Links between the clinical service and the other services: what waits, what was not received, and sending it again."
   },
   "servers": [
@@ -230,7 +230,158 @@
             }
           },
           "409": {
-            "description": "Codes: command_id_reused, already_sent_again.",
+            "description": "Codes: command_id_reused, already_sent_again, already_told_another_way.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/hand-offs/{eventId}/told-another-way": {
+      "parameters": [
+        {
+          "name": "eventId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "tellHandOffAnotherWay",
+        "tags": [
+          "Hand-offs"
+        ],
+        "summary": "Note that an undelivered message was told another way",
+        "description": "Somebody passed the content on by telephone or in person. The line leaves the list and the daily message, with the reason, the caller and the time recorded in the same transaction; the message itself stays given up and is not sent. The same commandId answers the first result again.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "clinical:hand_offs"
+          ]
+        },
+        "x-retry": {
+          "strategy": "commandId",
+          "afterLostReply": "Send the same request with the same commandId."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToldAnotherWay"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The same command was already stored.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToldAnotherWayReceipt"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The reason is recorded and the line has left the list.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToldAnotherWayReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: permission_denied.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No undelivered message with this id at this facility. Codes: not_found.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: command_id_reused, already_sent_again, already_told_another_way.",
             "headers": {
               "X-Request-ID": {
                 "$ref": "#/components/headers/X-Request-ID"
@@ -427,6 +578,70 @@
             "items": {
               "$ref": "#/components/schemas/Undelivered"
             }
+          },
+          "notConnected": {
+            "type": "array",
+            "description": "Links this service can have and this hospital has not connected. Their messages wait and nobody receives them.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "aggregates",
+                "events"
+              ],
+              "properties": {
+                "aggregates": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "timers": {
+            "type": "array",
+            "description": "The timed checks of unanswered critical values, findings and tasks. Empty when another copy of the service does this work.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "everySeconds",
+                "lastRunAt",
+                "late"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "LAB_CRITICAL",
+                    "IMAGING_CRITICAL",
+                    "NURSING_TASKS"
+                  ]
+                },
+                "everySeconds": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "lastRunAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "late": {
+                  "type": "boolean"
+                }
+              }
+            }
           }
         }
       },
@@ -456,6 +671,45 @@
           },
           "status": {
             "const": "WAITING"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ToldAnotherWay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "reason"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300,
+            "description": "Who was told and how, in one line. No patient name."
+          }
+        }
+      },
+      "ToldAnotherWayReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eventId",
+          "status",
+          "replayed"
+        ],
+        "properties": {
+          "eventId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "status": {
+            "const": "TOLD_ANOTHER_WAY"
           },
           "replayed": {
             "type": "boolean"

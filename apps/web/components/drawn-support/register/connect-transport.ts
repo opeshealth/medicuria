@@ -5,7 +5,7 @@
  * recorded against a trip identifier and coded values the drawn forms do not carry. Fleet, vehicle checks and trip cost decisions use V622.
  */
 import {b,first,getRows,phaseOf,short,str,upper,words} from "./connect-util";
-import type {ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
+import type {ActResult,Bi,Choices,Connector,Connectors,Extra,Field,Input,ReadResult,RegRow} from "./types";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
@@ -187,9 +187,44 @@ const returnToService=async(row:RegRow,input:Record<string,string|boolean>):Prom
  }
  return fleetStep("BACK")(row,input);
 };
+/** The record a case is joined to. Null: it is joined to none, or could not be read. */
+async function joined(raw:Record<string,unknown>|null):Promise<Record<string,unknown>|null>{
+ const id=str(raw?.source_case);
+ if(!id)return null;
+ const r=await caseCall("cases/"+id);
+ return r.ok&&r.data&&typeof r.data==="object"?r.data as Record<string,unknown>:null;
+}
+const NOT_READ=b("Not read","Non lu");
+const REQUEST_LINES:[string,Bi][]=[["f1",b("Pickup","Lieu de prise en charge")],["f2",b("Destination","Destination")],["f3",b("Clinical needs","Besoins cliniques")],
+ ["f4",b("Time wanted","Heure souhaitée")],["f5",b("Requester","Demandeur")]];
+/** What the crew must know of the request: a line that could not be read is said, never left out. An emergency nobody answered counts as one. */
+const requestLines=(request:Record<string,unknown>|null):Extra=>{
+ const f=request?(request.fields??{}) as Record<string,unknown>:null,urgent=str(f?.f6);
+ return [...REQUEST_LINES.map(([k,l]):[Bi,string|Bi]=>[l,f?str(f[k]):NOT_READ]),
+  [b("Emergency","Urgence"),!f?NOT_READ:urgent==="No"?b("No","Non"):urgent==="Yes"?b("Yes","Oui"):b("Yes (not answered on the request)","Oui (sans réponse sur la demande)")]];
+};
+const rawOf=(row:RegRow)=>row.raw as Record<string,unknown>;
+const assignmentFacts=async(row:RegRow):Promise<Extra>=>rawOf(row).screen==="assign"?requestLines(await joined(rawOf(row))):[];
+const tripFacts=async(row:RegRow):Promise<Extra>=>{
+ const given=await joined(rawOf(row)),f=given?(given.fields??{}) as Record<string,unknown>:null;
+ return [[b("Vehicle","Véhicule"),f?str(f.f1):NOT_READ],[b("Crew","Équipage"),f?str(f.f2):NOT_READ],...requestLines(await joined(given))];
+};
+/** Who received the patient and when: kept on the handover step itself. */
+const HANDOVER:Field[]=[{k:"h1",l:b("Received by","Reçu par"),t:"text",r:true},{k:"h2",l:b("Time","Heure"),t:"time",r:true}];
+const handoverNote=(step:string,input:Input)=>step==="a2"?"Received by / Reçu par : "+str(input.h1).trim().slice(0,400)+", "+str(input.h2).trim():null;
+/** The vehicles offered for an assignment, those in service first. Another plate may be typed: the form then says that nothing is checked for it. */
+const vehicleChoices=(list:ReadResult):Choices=>({f1:{
+ list:list.phase==="ready"?[...list.rows].sort((x,y)=>Number(x.st==="OFF")-Number(y.st==="OFF")).map(x=>({v:x.v.f0,l:x.st==="OFF"?b("Out of service","Hors service"):x.v.f1==="Ambulance"?b("Ambulance","Ambulance"):b("Utility","Utilitaire")})):null,
+ other:b("This vehicle is not in the fleet: its service state and faults are not checked.","Ce véhicule n’est pas dans le parc : son état et ses pannes ne sont pas contrôlés."),
+ unread:b("The fleet could not be read. Type the registration carefully.","Le parc n’a pas pu être lu. Saisissez l’immatriculation avec soin.")}});
+/** Asking is open to the wards; the dispatch board is not. A person who only asks sees the own requests and no dispatcher's step. */
+const askers=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const [own,desk]=await Promise.all([conn.read!(),trequest.read!()]);
+ return own.phase==="ready"&&desk.phase==="denied"?{...own,ctx:{ownOnly:true}}:own;
+}});
 /** Accepted requests that have no assignment yet, on the page where the dispatcher assigns: the number to write, the route and the destination. */
 const assignWaiting:Connector={...assign,read:async()=>{
- const [base_,asked,given]=await Promise.all([assign.read!(),caseCall("trequest?limit=100"),caseCall("assign?limit=100")]);
+ const [base_,asked,given,vehicles]=await Promise.all([assign.read!(),caseCall("trequest?limit=100"),caseCall("assign?limit=100"),rows("vehicles?limit=100",vehicleRow)]);
  if(base_.phase!=="ready")return base_;
  if(!asked.ok||!given.ok||!Array.isArray(asked.data)||!Array.isArray(given.data))return {phase:"unavailable"};
  const taken=new Set((given.data as Record<string,unknown>[]).map(r=>str(r.source_case)));
@@ -198,15 +233,17 @@ const assignWaiting:Connector={...assign,read:async()=>{
   return {id:short(r.id),key:str(r.id),st:"PROGRESS",raw:r,at:str(r.updated_at)||null,log:[],patientRef:str(r.patient_ref)||undefined,
    v:{f0:short(r.id),f1:"",f2:"",f3:[str(f.f1),str(f.f2)].filter(Boolean).join(" \u2192 "),f4:str(f.f2)}};
  });
- return {...base_,rows:[...waiting,...base_.rows]};
+ // "New assignment" on a waiting request starts with its number, route and destination, so nothing is typed again.
+ const fill=Object.fromEntries(waiting.map(x=>[x.key,{f0:x.v.f0,f3:x.v.f3,f4:x.v.f4}]));
+ return {...base_,rows:[...waiting,...base_.rows],ctx:{fill,choices:vehicleChoices(vehicles)}};
 }};
 /** Mark busy / Back and free: a manual availability (V921), with a reason when one is typed, shown on the board until the vehicle's next trip event. */
 const availability=(value:"BUSY"|"FREE")=>async(row:RegRow,input:Record<string,string|boolean>):Promise<ActResult>=>
  send("vehicles/"+row.key+"/availability",{availability:value,reason:note(input)});
 const boardWired:Connector={...board_,act:{a0:availability("BUSY"),a1:availability("FREE"),a2:fleetStep("OUT"),a3:returnToService}};
 export const TRANSPORT:Connectors={board:boardWired,
- trequest:withPatient(withCases(trequest,"trequest",io,{patient:linkedPatient}),"f0"),
- assign:withCases(assignWaiting,"assign",io),
- trips:withCases(trips,"trips",io),
+ trequest:askers(withPatient(withCases(trequest,"trequest",io,{patient:linkedPatient}),"f0")),
+ assign:withCases(assignWaiting,"assign",io,{facts:assignmentFacts}),
+ trips:{...withCases(trips,"trips",io,{facts:tripFacts,note:handoverNote}),actFields:(_row,step)=>step==="a2"?HANDOVER:[]},
  exceptions:withCases(exceptions,"exceptions",io),
  fleet,checks,tripcost};

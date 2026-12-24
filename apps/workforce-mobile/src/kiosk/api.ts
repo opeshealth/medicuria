@@ -1,3 +1,4 @@
+/** Calls of the self-service kiosk. The hospital has no kiosk service yet, so each one answers "not available yet". */
 import { notYet } from '../medicuria/gateway';
 import { readKey, writeKey } from '../shell/storage';
 

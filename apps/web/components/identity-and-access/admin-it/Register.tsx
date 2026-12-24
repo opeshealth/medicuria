@@ -15,14 +15,17 @@ import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {attachFile,correctRecord,fileHref,readTrail,trailLines,type Trail} from "../../../lib/identity-and-access/admin-it/record-trail";
 import {showTime} from "../../../lib/facility-profile";
 import {pageOf} from "../../../lib/list-output";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
-import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,LIST_PAGE,readerWords,registerText,savedWord,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import {bi,canCreate,csvText,fieldLabel,LIST_PAGE,readerWords,registerText,savedWord,stepLabel,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import {stepsFor,type Rights} from "../../../lib/identity-and-access/admin-it/who-decides";
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
-import {OlderFormsButton} from "./OlderForms";
+import {OlderFormsButton,useOpenOlderForms} from "./OlderForms";
 import {pageHref} from "./nav";
 import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pages,PhaseMessage,Pill,Timeline,Toast,stateText} from "./ui";
 import {useAdminData,type AdminData} from "./useAdminData";
+import {useAuthorities,useMayWork} from "./use-work";
 import css from "./admin-it.module.css";
 
 type Dlg=FormSpec|null;
@@ -47,16 +50,23 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  const binding=BINDINGS[page];
  const why=bi(binding?.why??UNCONNECTED[page],lang)||(lang==="fr"?"Aucun service n’enregistre encore cette étape.":"No service records this step yet.");
  const base=(title:string,submit:string,x:Partial<FormSpec>):FormSpec=>({title,submit,fields:[],wire:null,why,...x});
- const create=()=>{const make=binding?.create;setDlg(base(lang==="fr"?s.create!.fr:s.create!.en,t.save,{fields:[...s.f,...(make?.add??[])],
-  create:make?async(values,c)=>{const bad=make.check?.(values as Values,c);if(bad)return {ok:false as const,code:bad};const r=await make.run(values as Values,c);return r.ok?{ok:true as const,text:t.done}:{ok:false as const,code:r.code};}:undefined}));};
- const act=(a:ActDef,row:Row)=>setDlg(base(actLabel(a,lang)+(binding?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:""),actLabel(a,lang),{
-  subject:row.title,fields:a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:[binding?.acts?.[a.id]?.recordOnly?t.recordOnlyWhy:"",bi(binding?.acts?.[a.id]?.recordOnlyWhy,lang),a.second?t.secondPerson:""].filter(Boolean).join(" ")||undefined}));
- /* Record pages (V1240): a correction and an attachment are added to the record's history in the operations service. */
+ const older=useOpenOlderForms();
+ /** The page's working forms, when this register has them and no service takes the drawn form itself. */
+ const working=binding?.forms?older:null;
+ const create=()=>{const make=binding?.create;if(!make&&working){working();return;}const noteOnly=make?.recordOnly;
+  setDlg(base((lang==="fr"?s.create!.fr:s.create!.en)+(noteOnly?" — "+t.recordOnly:""),t.save,{fields:[...s.f,...(make?.add??[])],load:make?.load,
+  intro:noteOnly?[t.createNote,bi(make?.recordOnlyWhy,lang)].filter(Boolean).join(" "):undefined,
+  create:make?async(values,c)=>{const bad=make.check?.(values as Values,c);if(bad)return {ok:false as const,code:bad};const r=await make.run(values as Values,c);return r.ok?{ok:true as const,text:noteOnly?t.noted:t.done}:{ok:false as const,code:r.code};}:undefined}));};
+ const act=(a:ActDef,row:Row)=>!binding?.acts?.[a.id]&&working?working():setDlg(base(stepLabel(page,a,lang)+(binding?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:""),stepLabel(page,a,lang),{
+  done:binding?.acts?.[a.id]?.recordOnly?t.noted:undefined,
+  subject:row.title,fields:a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:[binding?.acts?.[a.id]?.recordOnly?t.recordOnlyWhy:"",bi(binding?.acts?.[a.id]?.recordOnlyWhy,lang),bi(binding?.acts?.[a.id]?.about,lang),a.second?t.secondPerson:""].filter(Boolean).join(" ")||undefined}));
+ /* Record pages (V1240): a correction and an attachment are added to the record's history in the operations service. A correction changes no value,
+    so it is called a note and asks only for what was wrong. */
  const [trailVersion,setTrailVersion]=useState(0);
- const correct=(row:Row)=>setDlg(base(t.correct,t.save,{subject:row.title,fields:s.f,reason:true,reasonLabel:t.correctReason,row,
+ const correct=(row:Row)=>setDlg(base(t.correct,t.save,{subject:row.title,intro:t.correctNote,done:t.noted,fields:s.f.map(f=>({...f,req:false})),reason:true,reasonLabel:t.correctReason,row,
   wire:{run:async(r,v)=>{
    /* The drawing refuses a correction that changes nothing: the history can never be edited, so an empty correction line would stay for ever. */
-   if(!s.f.some(f=>savedWord(f,String(v[f.k]??"").trim(),lang)!==String(r.v[f.k]??"").trim()))return {ok:false,code:"nothing_changed"};
+   if(!s.f.some(f=>{const typed=String(v[f.k]??"").trim();return typed&&savedWord(f,typed,lang)!==String(r.v[f.k]??"").trim();}))return {ok:false,code:"nothing_changed"};
    const x=await correctRecord(page,r.key,v,typeof v.why==="string"?v.why:"");if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
  const attach=(row:Row,maxBytes?:number)=>setDlg(base(t.attachAFile,t.attach,{subject:row.title,fields:[{k:"file",en:"File",fr:"Fichier",type:"file",opts:"",req:true}],row,
   wire:{noReason:true,run:async(r,v)=>{const f=v.file;if(!(f instanceof File))return {ok:false,code:"file"};const x=await attachFile(page,r.key,f,maxBytes);if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
@@ -94,10 +104,11 @@ export function RegisterPage({page,role,record,below,user,under}:{under?:boolean
  const why=bi(binding?.why??UNCONNECTED[page],lang);
  const name=bi(s.n,lang);
  const row=record?rows.find(r=>r.key===record):undefined;
+ const may=useMayWork(),authorities=useAuthorities(),rights:Rights={may,authorities};
  return <>
   <Dw15 className={css.root}>
-  {record&&row?<RecordView s={s} page={page} role={role} user={user} row={row} data={data} forms={forms} preview={preview} under={under} onBack={()=>router.push(pageHref(page))}/>
-   :under?null:<ListView s={s} page={page} role={role} user={user} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
+  {record&&row?<RecordView s={s} page={page} role={role} user={user} row={row} rights={rights} data={data} forms={forms} preview={preview} under={under} onBack={()=>router.push(pageHref(page))}/>
+   :under?null:<ListView s={s} page={page} role={role} user={user} rights={rights} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
      onOpen={r=>router.push(pageHref(page,r.key))}/>}
   {forms.node}{preview.node}
   <span className="visually-hidden" aria-live="polite">{record&&!row&&read.phase==="ready"?t.nothing:""}</span>
@@ -106,7 +117,7 @@ export function RegisterPage({page,role,record,below,user,under}:{under?:boolean
  </>;
 }
 
-function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;user?:string|null;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
+function ListView({s,page,role,user,rights,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;user?:string|null;rights:Rights;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
  preview:ReturnType<typeof usePreview>;name:string;why:string;onOpen:(r:Row)=>void}){
  const {lang}=data,t=TEXT[lang];
  const [tab,setTab]=useState("");const [q,setQ]=useState("");const [sort,setSort]=useState("");const [shownPage,setPage]=useState(0);
@@ -139,6 +150,8 @@ function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpe
   {ready&&data.reads[page]?.stepsUnread&&<p className="fnote" role="status">{data.reads[page].stepsUnread==="forbidden"
    ?lang==="fr"?"Cette liste montre ce que le service a enregistré. Les suites notées à la main sur un dossier sont lues par l’administrateur informatique : demandez-lui si un dossier a été clos ainsi.":"This list shows what the service recorded. Follow-ups noted by hand on a record are read by the IT administrator: ask them whether a record was closed that way."
    :lang==="fr"?"Les étapes enregistrées sur ces dossiers n’ont pas pu être lues ; un état peut avoir changé depuis.":"The steps recorded on these records could not be read; a state may have changed since."}</p>}
+  {ready&&page==="audit"&&<p className="fnote">{lang==="fr"?"Cette page montre les 100 dernières écritures. Une recherche vide ici ne prouve rien : pour chercher plus loin, ouvrez ":"This page shows the latest 100 entries. Finding nothing here proves nothing: to search further back, open "}
+   <Link className="lnk" href="/workforce/activity-log">{lang==="fr"?"le journal d’activité":"the activity log"}</Link>.</p>}
   <div className="cx-card">
    {states.length>1&&<div className="cx-chips" role="group" aria-label={name}>
     {[["",t.all,rows.length] as const,...states.map(k=>[k,stateText(k,lang),rows.filter(r=>r.st===k).length] as const)].map(([k,l,n])=>
@@ -152,13 +165,13 @@ function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpe
    {shown.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{name}</caption>
     <thead><tr>{head.map((c,i)=><th key={i} scope="col">{c}</th>)}<th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
     <tbody>{at.rows.map(r=>{
-     const list=actsFor(s,r,role);const first=list[0];
+     const first=stepsFor(page,s,r,role,rights).offered[0];
      return <tr key={r.key} className={r.urgent?css.urgRow:undefined}>
       {cols.map((c,i)=><td key={c.k} data-l={fieldLabel(c,lang)}><div>{i?((r.short?.[c.k]??cell(r,c))||"—"):<b>{cell(r,c)||r.title||"—"}</b>}</div></td>)}
       <td data-l={t.state}><div><Pill code={r.st} lang={lang}/></div></td>
       <td><div>
        <Btn label={t.open} icon="eye" onClick={()=>onOpen(r)}/>
-       {first&&<Btn primary label={actLabel(first,lang)+(BINDINGS[page]?.acts?.[first.id]?.recordOnly?" — "+t.recordOnly:"")} icon={first.icon} haspopup
+       {first&&<Btn primary label={stepLabel(page,first,lang)+(BINDINGS[page]?.acts?.[first.id]?.recordOnly?" — "+t.recordOnly:"")} icon={first.icon} haspopup
         disabled={secondBlocked(first,r,user)} title={secondBlocked(first,r,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(first,r)}/>}
       </div></td></tr>;})}</tbody></table></div>
     :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} holder={readerWords(page,lang)} onRetry={()=>void data.reloadAll()}/>
@@ -172,10 +185,17 @@ function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpe
  </>;
 }
 
-function RecordView({s,page,role,user,row,data,forms,preview,onBack,under}:{under?:boolean;s:ScreenDef;page:string;role:RoleKey;user?:string|null;row:Row;data:AdminData;forms:ReturnType<typeof useForms>;preview:ReturnType<typeof usePreview>;onBack:()=>void}){
+function RecordView({s,page,role,user,row,rights,data,forms,preview,onBack,under}:{under?:boolean;s:ScreenDef;page:string;role:RoleKey;user?:string|null;row:Row;rights:Rights;data:AdminData;forms:ReturnType<typeof useForms>;preview:ReturnType<typeof usePreview>;onBack:()=>void}){
  const {lang}=data,t=TEXT[lang];
+ // A correction and a file are kept by the operations service; without its right both would be refused after the person typed them.
+ const mayAdd=useMayRead("recordTrail");
  const name=bi(s.n,lang);
- const acts=actsFor(s,row,role).filter(a=>!under||!ABOVE.includes(a.id));
+ const steps=stepsFor(page,s,row,role,rights);
+ // Under the account page its own approval stands above; a waiting change of a working account is decided here only.
+ const here=(a:ActDef)=>!under||Boolean(row.change)||!ABOVE.includes(a.id);
+ const acts=steps.offered.filter(here);
+ const others=steps.others.map(o=>({who:bi(o.who,lang),names:o.acts.filter(here).map(a=>stepLabel(page,a,lang)).join(", ")})).filter(o=>o.names);
+ const whoTakes=others.map(o=><p key={o.who} className="fnote" role="status">{t.whoTakes(o.who,o.names)}</p>);
  const title=row.title||row.v[s.f[0].k]||"—";
  const [trail,setTrail]=useState<Trail|null>(null);
  useEffect(()=>{let live=true;void readTrail(page,row.key).then(r=>{if(live)setTrail(r.ok?r.trail:null);});return ()=>{live=false;};},[page,row.key,forms.trailVersion]);
@@ -187,24 +207,25 @@ function RecordView({s,page,role,user,row,data,forms,preview,onBack,under}:{unde
  const print=()=>preview.open({title:name+" · "+title,sections:[
   {heading:t.details,rows:details.map(([k,v])=>[k,typeof v==="string"?v:""] as [string,string])},
   {heading:t.history,rows:log.map(l=>[[l.at,l.by].filter(Boolean).join(" · "),l.what+(l.note?" : "+l.note:"")] as [string,string])}]});
- const steps=acts.map(a=><Btn key={a.id} label={actLabel(a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup
+ const buttons=acts.map(a=><Btn key={a.id} label={stepLabel(page,a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup
   disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>);
  return <>
-  {under?<Card title={lang==="fr"?"Accès de ce compte":"Access of this account"} extra={<Pill code={row.st} lang={lang}/>}><div className="cx-row">{steps}
-   {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}<Btn label={t.print} icon="printer" haspopup onClick={print}/></div></Card>:<>
+  {under?<Card title={lang==="fr"?"Accès de ce compte":"Access of this account"} extra={<Pill code={row.st} lang={lang}/>}><div className="cx-row">{buttons}
+   {mayAdd&&canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}<Btn label={t.print} icon="printer" haspopup onClick={print}/></div>{whoTakes}</Card>:<>
   <p className="crumb"><button type="button" className="lnk" onClick={onBack}>{name}</button> / {title}</p>
   <Head icon={s.icon} title={title} sub={[row.by&&(lang==="fr"?"par ":"by ")+row.by,row.at&&row.at.slice(0,10)].filter(Boolean).join(" · ")||undefined} id="admin-it-h"
    acts={<>
     <Pill code={row.st} lang={lang}/>
-    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={actLabel(a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup
+    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={stepLabel(page,a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup
      disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>)}
-    {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
+    {mayAdd&&canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
     <Btn label={t.print} icon="printer" haspopup onClick={print}/>
     <OlderFormsButton lang={lang}/>
    </>}/>
-  <Card title={t.details}><Kv rows={details} missing="—"/>
-   {row.link&&<div className="cx-row"><Link className="button-secondary b" href={row.link.href}><Ico name="arrow-right"/><span>{row.link.label}</span></Link></div>}</Card></>}
-  <Card title={t.attachments} extra={<Btn label={t.attach} icon="paperclip" haspopup onClick={()=>forms.attach(row,trail?.maxBytes)}/>}>
+  <Card title={t.details}>{whoTakes}<Kv rows={details} missing="—"/>
+   {row.link&&<div className="cx-row"><Link className="button-secondary b" href={row.link.href}><Ico name="arrow-right"/><span>{row.link.label}</span></Link></div>}
+   {row.links&&<div className="cx-row">{row.links.map(l=><Link key={l.href} className="button-secondary b" href={l.href}><Ico name="arrow-right"/><span>{l.label}</span></Link>)}</div>}</Card></>}
+  <Card title={t.attachments} extra={mayAdd&&<Btn label={t.attach} icon="paperclip" haspopup onClick={()=>forms.attach(row,trail?.maxBytes)}/>}>
    {row.files.length||files.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{t.file}</th></tr></thead><tbody>
     {files.map(f=><tr key={f.id}><td><div><a href={fileHref(page,row.key,f.id)} download={f.name}>{f.name}</a> · {data.ctx.who(f.by)} · {showTime(f.at)}</div></td></tr>)}
     {row.files.map(f=><tr key={f}><td><div>{f}</div></td></tr>)}</tbody></table></div>:<Empty text={t.noFile}/>}

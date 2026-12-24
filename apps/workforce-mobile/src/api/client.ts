@@ -1,3 +1,4 @@
+/** The one way the app calls the hospital: address, sign-in token, time limit and errors. */
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { reportNetwork } from '../release/network';
@@ -77,6 +78,7 @@ async function handleUnauthorized(): Promise<void> {
   }
 }
 
+/** Sends one call to the hospital, and turns every failure into an ApiError the pages can say in words. */
 async function request<T>(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
   const cleanPath = path.replace(/^\/+/, '');
   if (API_CONFIG_ERROR) throw new ApiError(0, API_CONFIG_ERROR);

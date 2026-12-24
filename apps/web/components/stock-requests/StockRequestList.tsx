@@ -5,8 +5,9 @@
  */
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,ClipboardList,Plus,Search} from "lucide-react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {StateMessage} from "../dashboards/kit";
 import {failure,getRequestUnits,listRequests,type RequestStatus,type RequestUnit,type StockRequestSummary} from "../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TABS,PRIORITY} from "../../lib/stock-requests/labels";
@@ -37,6 +38,9 @@ export function StockRequestList(){
   listRequests({scope:"mine",unit:unit||null}).then(value=>setRows({state:"ok",value}),e=>setRows({state:"failed",f:failure(e)}));
  },[unit]);
  useEffect(load,[load]);
+ // The store's answer appears by itself; a timed read that fails leaves the list as it is. A list that never came is asked for again.
+ const wanted=useRef(unit);wanted.current=unit;
+ useAutoRefresh(()=>listRequests({scope:"mine",unit:unit||null}).then(value=>{if(wanted.current===unit)setRows({state:"ok",value});},()=>{}),rows.state!=="loading");
  // The list carries no reason, so the words are also asked of the server (number, unit, reason, any item on the request); what it finds is added to the matches on screen.
  const [found,setFound]=useState<ReadonlySet<string>>(new Set());
  useEffect(()=>{

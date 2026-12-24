@@ -21,7 +21,8 @@ import {facilityToday} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Who,Btn} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useTenders} from "./data";
+import {isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useFmt,useGet,usePaged,useSeek,useTenders} from "./data";
+import {oneList} from "../../../lib/billing-and-cashier/receipt-state";
 import type {Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
@@ -69,7 +70,7 @@ export function PatientAccounts(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const toast=useToast();const setting=useSetting();const finder=usePatientFind();const {digits,lang}=useBilling();
  const [censusDay,setCensusDay]=useState("");
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);const [headOpen,setHeadOpen]=useState<string|null>(null);
- const accts=usePaged("accounts",{},[tick]);
+ const accts=usePaged("accounts",{},[tick]);const seek=useSeek("accounts",[tick]);const seen=oneList(a=>str(a.accountId),accts.items,seek.items);
  const debt=useGet<{items?:R[]}>("worklists/patient-debt",{kind:"ALL",limit:200},[tick]);
  // The patient chosen in the top search: their account opens once, when the list has it.
  const [asked,setAsked]=useState<string|null>(null);
@@ -79,7 +80,7 @@ export function PatientAccounts(){
  const byAcct=useMemo(()=>new Map(listOf(debt.data).map(d=>[str(d.accountId),d])),[debt.data]);
  // The registry is asked only for the accounts the billing service names nowhere.
  const billedName=(a:R)=>str(a.patientName)||str(byAcct.get(str(a.accountId))?.patientName);
- const names=usePatientNames(accts.items.filter(a=>!billedName(a)).map(a=>str(a.patientRef)));
+ const names=usePatientNames(seen.filter(a=>!billedName(a)).map(a=>str(a.patientRef)));
  const rowName=(a:R)=>billedName(a)||names(a.patientRef);
  const balance=(a:R)=>{const d=byAcct.get(str(a.accountId));return d?netOwed(d):null;};
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
@@ -118,7 +119,7 @@ export function PatientAccounts(){
  return <Page>
   <Head icon={<FolderPlus/>} title={w("Patient accounts")} sub={w("One running account for each visit or stay")}><Actions items={[newac,census]} open={headOpen} setOpen={setHeadOpen} onDone={done}/></Head>
   {accts.failure&&<Note tone="urg">{accts.failure.kind==="forbidden"?w("You do not have permission"):w("The billing service is not answering")}</Note>}
-  <List label={w("Patient accounts")} rows={accts.items} total={accts.more.has?undefined:accts.total} cols={cols} rowKey={a=>str(a.accountId)} search={a=>rowName(a)+" "+str(a.accountId)+" "+str(a.patientRef)}
+  <List label={w("Patient accounts")} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:a=>seek.items.some(x=>x.accountId===a.accountId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={accts.more.has?undefined:accts.total} cols={cols} rowKey={a=>str(a.accountId)} search={a=>rowName(a)+" "+str(a.accountId)+" "+str(a.patientRef)}
    chips={["Outpatient","Inpatient","Emergency"].map(k=>({key:k,label:w(k)}))} chipOf={a=>[kindOf(a,byAcct.get(str(a.accountId)))]} more={accts.more}
    sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={a=><AccountPanel key={str(a.accountId)} a={a} kind={kindOf(a,byAcct.get(str(a.accountId)))} name={rowName(a)} open={open} setOpen={setOpen} done={done}/>}/>
   {/* Who waits for a release, and who is gone and still owes; draws nothing when there is nobody. */}
@@ -280,7 +281,7 @@ function ChargePanel({r,name,open,setOpen,done}:{r:R;name:string;open:string|nul
 export function Invoices(){
  const w=useW();const f=useFmt();const toast=useToast();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
- const list=usePaged("invoices",{},[tick]);const names=usePatientNames(list.items.filter(r=>!r.patientName).map(r=>str(r.patientRef)));const payers=usePayers();
+ const list=usePaged("invoices",{},[tick]);const seek=useSeek("invoices",[tick]);const seen=oneList(i=>str(i.invoiceId),list.items,seek.items);const names=usePatientNames(seen.filter(r=>!r.patientName).map(r=>str(r.patientRef)));const payers=usePayers();
  const st=invoiceState;const rows=list.items;const cur=str(rows[0]?.currency);const one=rows.every(i=>str(i.currency)===cur);
  const issuedUnpaid=rows.filter(i=>str(i.status)==="ISSUED");
  const cols:Col<R>[]=[{t:w("Invoice"),f:i=><b>{str(i.invoiceNumber)||short(i.invoiceId)}</b>,sort:i=>str(i.invoiceNumber)},{t:w("Patient"),f:i=><Who n={nameOf(names,i)}/>,sort:i=>nameOf(names,i)},
@@ -291,7 +292,7 @@ export function Invoices(){
    {t:w("Issued, unpaid"),v:list.more.has||!one?"—":f.money(issuedUnpaid.reduce((s,i)=>s+numv(i.patientDueMinor),0),cur),icon:<Clock/>,tone:"warn"},
    {t:w("Disputed"),v:list.more.has?"—":String(rows.filter(i=>str(i.status)==="DISPUTED"||i.disputeOpen===true).length),icon:<MessageSquareWarning/>,tone:"urg"}]}/>
   {list.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
-  <List label={w("Invoices")} rows={rows} total={list.total} cols={cols} rowKey={i=>str(i.invoiceId)} search={i=>str(i.invoiceNumber)+" "+nameOf(names,i)} more={list.more}
+  <List label={w("Invoices")} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:i=>seek.items.some(x=>x.invoiceId===i.invoiceId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={list.total} cols={cols} rowKey={i=>str(i.invoiceId)} search={i=>str(i.invoiceNumber)+" "+nameOf(names,i)} more={list.more}
    chips={["Draft","Issued","Disputed","Paid","Cancelled"].map(k=>({key:k,label:w(k)}))} chipOf={i=>[st(i)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}}
    panel={i=><InvoicePanel key={str(i.invoiceId)} i={i} payers={payers} name={nameOf(names,i)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>
   <Grid2 insight>

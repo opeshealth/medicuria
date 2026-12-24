@@ -10,6 +10,7 @@ Prepares referrals to other hospitals or services, records acceptance and handov
 
 - Doctors refer. Reception, nurses and the records office send and follow up.
 - Jobs with its pages in their menu: Doctor, Medical records officer, Nurse, Pharmacist, Receptionist, Specialist doctor.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes

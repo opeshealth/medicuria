@@ -7,6 +7,7 @@ import { Image, Linking, Pressable, StyleSheet, useWindowDimensions, View } from
 import { AppText, Icon, Screen, Watermark } from '../../src/components';
 import type { IconName } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
+import { lastProblems } from '../../src/drawn/useLoad';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 
 const S = {
@@ -159,6 +160,7 @@ export default function About() {
           <ContactRow icon="clock" label={s.hours} value={s.hoursValue} />
           <ContactRow icon="globe" label={s.site} value={s.siteValue} a11y={s.openSite} onPress={() => open('https://medicuria.com')} />
         </Section>
+        {lastProblems().length ? <AppText variant="caption" selectable>{`${language === 'fr' ? 'Pages non lues, pour l’équipe Medicuria' : 'Pages that could not be read, for the Medicuria team'}${'\n'}${lastProblems().join('\n')}`}</AppText> : null}
         <AppText variant="caption" center color={highContrast ? colors.ink : palette.slate}>{s.footer}</AppText>
       </View>
     </Screen>

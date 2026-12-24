@@ -2,9 +2,10 @@
 import { listItems, type OpsItem } from '../../../stores/ops';
 import type { Bi } from '../../spec';
 import { refreshHospitalZone } from '../../../hospital/zone';
-import type { Ctx, DocWire, FormWire, Lang, Option, ScreenMap, WireRow } from '../types';
+import type { Ctx, DocData, DocWire, FormWire, Lang, Option, ScreenMap, ScreenWire, WireRow } from '../types';
 import { hospitalInstant, hospitalToday, isoDate, join, showDate, showDateTime, stepKey, typedDate, wireZone } from '../util';
 import { explain, refusalCode } from '../money/kit';
+import { SCREENS as LAB } from '../lab';
 import { S, codeOptions, createItem, get, post, quantityAt, reasonAt, refAt, refFrom, say, seg, sent, state, text, tick, transitionItem, whole, type Rec, type Words } from './common';
 
 const M = 'operations/M23/maintenance';
@@ -40,6 +41,8 @@ const step = (from: string, action: string, message: Bi, fields: FormWire['field
   ...more, when: at(from), fields, submit: async ({ values: v, row, key, ctx }) => { await move(it(row), action, values(v, ctx, row!), key, ctx.lang).catch((e) => { if (!already(e)) throw e; }); return sent(message); },
 });
 const reason = [{ l: 'Reason|Motif' as Bi, ty: 'textarea' as const, req: true }];
+/** Both tests passed (the form refuses a failed one): written on the equipment, after what is already there. */
+const testsDone = (before: string, lang: Lang) => `${before ? `${before.slice(0, 1800)} ` : ''}${say('Electrical safety: passed. Function test: passed.|Sécurité électrique : conforme. Essai de fonctionnement : conforme.', lang)}`;
 const PASS_FAIL: Bi[] = ['Pass|Conforme', 'Fail|Non conforme'];
 
 const holds = () => get(`${M}/holds`, { activeOnly: true });
@@ -65,7 +68,57 @@ const EVERY: Record<string, number> = { '1 month': 30, '3 months': 90, '6 months
 const myUnits = async (ctx: Ctx): Promise<Option[]> => (await get(`${S}/request-units`)).map((u) => ({ value: text(u, 'unitCode'), label: text(u, ctx.lang) || text(u, 'en') }));
 const parts = async (ctx: Ctx): Promise<Option[]> => (await get(`${S}/request-catalogue`, { limit: 200 })).map((p) => ({ value: text(p, 'stockItemId'), label: join((ctx.lang === 'fr' && text(p, 'titleFr')) || text(p, 'title'), text(p, 'unit')) }));
 
+const workPaper = (w: OpsItem, a: OpsItem | undefined, lang: Lang): DocData => ({
+  facts: [['Work|Travail', f(w, 'title')], ['Equipment|Équipement', f(a, 'title')], ['Serial number|Numéro de série', f(a, 'serial')], ['Place|Lieu', f(a, 'locationRef') || f(w, 'locationRef')], ['Due|Échéance', showDateTime(f(w, 'dueAt'), lang)],
+    ['Step|Étape', say(WORK[w.status]?.label ?? '|', lang)], ['Description|Description', f(w, 'description')], ['Test report|Rapport d’essai', f(w, 'inspectionRef')]],
+});
+const CALIBRATION_REFUSED: Record<string, string> = {
+  trusted_evidence_required: 'Nothing was saved. The certificate must first be registered by the records office, under the same number.|Rien n’a été enregistré. Le certificat doit d’abord être enregistré par le bureau des documents, sous le même numéro.',
+  calibration_interval_exceeds_policy: 'The next date is too far away for this equipment. Choose an earlier date.|La prochaine date est trop éloignée pour cet appareil. Choisissez une date plus proche.',
+  evidence_already_used: 'This certificate was already used for a calibration.|Ce certificat a déjà servi pour un étalonnage.',
+  asset_not_calibratable: 'New equipment is tested first, and retired equipment is not calibrated.|Un appareil neuf est d’abord testé ; un appareil réformé ne s’étalonne pas.',
+  asset_safety_class_required: 'Nothing was saved: the risk class of this equipment is not set. Set it on the hospital computer.|Rien n’a été enregistré : la classe de risque de cet appareil n’est pas définie. Définissez-la sur l’ordinateur de l’hôpital.',
+};
+/** The three buttons of one piece of equipment that belong to maintenance; the register itself is the page the laboratory file already gives. */
+const EQUIPMENT: ScreenWire['rowActions'] = {
+  'Work order': {
+    kind: 'doc', load: async (ctx, row) => {
+      const mine = (await all('WORK_ORDER')).filter((w) => f(w, 'assetRef') === row?.id), w = mine.find((x) => x.status !== 'WORK_VERIFIED') ?? mine[0];
+      if (!w) throw new Error(say('No recent work order for this equipment. Report a fault first.|Aucun ordre de travail récent pour cet appareil. Signalez d’abord une panne.', ctx.lang));
+      return workPaper(w, it(row), ctx.lang);
+    },
+  },
+  'Record calibration': {
+    when: at('COMMISSIONED', 'ACTIVE', 'MAINTENANCE'),
+    fields: [{ l: 'Result|Résultat', ty: 'select', req: true, o: ['Passed|Conforme', 'Failed|Non conforme'] }, { l: 'Certificate or reference|Certificat ou référence', ty: 'text', req: true, hint: 'The number registered by the records office.|Le numéro enregistré par le bureau des documents.' },
+      { l: 'Next due date|Prochaine échéance', ty: 'date', req: true }, { l: 'Calibrated on|Étalonné le', ty: 'date', req: true }],
+    check: (v) => {
+      if (v[0] === 'Failed') return ['It must not be used: choose “Mark unsafe” under “Commissioning and safety”.|Il ne doit pas servir : choisissez « Déclarer dangereux » sous « Mise en service et sécurité ».'];
+      const day = isoDate(v[3] ?? '') ?? '', next = isoDate(v[2] ?? '') ?? '';
+      return [...refAt(1)(v), ...(day > hospitalToday() ? ['The calibration date is in the future.|La date d’étalonnage est dans le futur.' as Bi] : []), ...(next <= hospitalToday() ? ['The next date must still be ahead.|La prochaine échéance doit être à venir.' as Bi] : [])];
+    },
+    submit: async ({ values: v, row, key, ctx }) => {
+      if (v[0] !== 'Passed') throw new Error('calibration failed');
+      await post(`${M}/assets/${seg(it(row).id)}/calibrations`, { performedAt: hospitalInstant(v[3], '00:00'), nextDueAt: hospitalInstant(v[2], '00:00'), evidenceRef: v[1] }, key).catch((e: unknown): never => explain(e, ctx.lang, CALIBRATION_REFUSED));
+      return sent('The calibration is recorded.|L’étalonnage est enregistré.');
+    },
+  },
+  Retire: {
+    when: at('ACTIVE', 'MAINTENANCE'),
+    fields: [{ l: 'Why|Motif', ty: 'textarea', req: true }, { l: 'What becomes of it|Ce qu’il devient', ty: 'select', req: true, options: codeOptions('M23', 'disposal_methods') }, { l: 'Disposal paper number|Numéro du bon de réforme', ty: 'text', req: true },
+      tick('I understand that it can never be put back in use|Je comprends qu’il ne pourra plus être remis en service')],
+    note: 'Another person than the one who registered it.|Une autre personne que celle qui l’a enregistré.', check: (v) => [...reasonAt(0)(v), ...refAt(2)(v)],
+    submit: async ({ values: v, row, key, ctx }) => {
+      const x = it(row), before = f(x, 'description');
+      await move(x, 'RETIRE', { disposalMethod: v[1], disposalRef: v[2], description: `${before ? `${before.slice(0, 1200)} ` : ''}${say('Retired|Réformé', ctx.lang)}: ${v[0].slice(0, 500)}` }, key, ctx.lang).catch((e) => { if (!already(e)) throw e; });
+      return sent('It is out of use for good.|Il est réformé.');
+    },
+  },
+};
+
 export const MAINTENANCE: ScreenMap = {
+  // The laboratory file holds the register, "Add equipment", "Report a fault" and "Log maintenance"; the maintenance steps are added to it here.
+  'biomedical:w-equipment': { ...LAB['biomedical:w-equipment'], rowActions: { ...LAB['biomedical:w-equipment'].rowActions, ...EQUIPMENT } },
   'w-work-orders': {
     list: {
       load: async (ctx) => {
@@ -121,11 +174,7 @@ export const MAINTENANCE: ScreenMap = {
       'Verify the repair|Vérifier la réparation': step('WORK_COMPLETE_PENDING_VERIFICATION', 'VERIFY_WORK', 'The repair is verified. The equipment can be put back in use.|La réparation est vérifiée. L’appareil peut être remis en usage.', [tick('I have tested the equipment and it is safe|J’ai essayé l’appareil et il est sûr')],
         (_v, _ctx, row) => ({ workOrderRef: row.id }), { note: 'Another person than the one who did the work.|Une autre personne que celle qui a fait le travail.' }),
       'Work order': {
-        when: (row) => it(row).recordType === 'WORK_ORDER', kind: 'doc', load: async (ctx, row) => {
-          const w = it(row), a = (await all('ASSET')).find((x) => x.id === f(w, 'assetRef'));
-          return { facts: [['Work|Travail', f(w, 'title')], ['Equipment|Équipement', f(a, 'title')], ['Serial number|Numéro de série', f(a, 'serial')], ['Place|Lieu', f(a, 'locationRef') || f(w, 'locationRef')], ['Due|Échéance', showDateTime(f(w, 'dueAt'), ctx.lang)],
-            ['Step|Étape', say(WORK[w.status]?.label ?? '|', ctx.lang)], ['Description|Description', f(w, 'description')], ['Test report|Rapport d’essai', f(w, 'inspectionRef')]] };
-        },
+        when: (row) => it(row).recordType === 'WORK_ORDER', kind: 'doc', load: async (ctx, row) => workPaper(it(row), (await all('ASSET')).find((x) => x.id === f(it(row), 'assetRef')), ctx.lang),
       },
       'Start work': step('WORK_OPEN', 'ASSIGN_WORK', 'This work is yours.|Ce travail est à vous.', [], (_v, ctx) => ({ technicianRef: ctx.userId ?? '' }), { note: 'You are named as the technician for this work.|Vous êtes le technicien de ce travail.' }),
       'Close work order': {
@@ -152,7 +201,7 @@ export const MAINTENANCE: ScreenMap = {
         return assets.map((a) => {
           const x = held.get(a.id), tags = [...(['REGISTERED', 'COMMISSIONED'].includes(a.status) ? ['New'] : []), ...(x || a.status === 'COMMISSION_REJECTED' ? ['Unsafe'] : []), ...(x || ['REGISTERED', 'MAINTENANCE'].includes(a.status) ? ['To check'] : [])];
           return { id: a.id, title: f(a, 'title'), sub: join(f(a, 'serial'), f(a, 'locationRef')), raw: a, tags, status: x ? { label: 'Unsafe, do not use|Dangereux, ne pas utiliser', tone: 'bad' as const } : state(ASSET, a.status),
-            facts: [['State|État', say(ASSET[a.status]?.label ?? '|', ctx.lang)], ['Risk class|Classe de risque', say(SEVERITY[f(a, 'safetyClass')] ?? '|', ctx.lang)], ['Stopped since|Arrêté depuis', showDateTime(text(x, 'placedAt'), ctx.lang)], ['Maker|Fabricant', f(a, 'manufacturer')], ['Model|Modèle', f(a, 'model')]] };
+            facts: [['State|État', say(ASSET[a.status]?.label ?? '|', ctx.lang)], ['Risk class|Classe de risque', say(SEVERITY[f(a, 'safetyClass')] ?? '|', ctx.lang)], ['Stopped since|Arrêté depuis', showDateTime(text(x, 'placedAt'), ctx.lang)], ['Maker|Fabricant', f(a, 'manufacturer')], ['Model|Modèle', f(a, 'model')], ['Details|Détails', f(a, 'description')], ['Test report|Rapport d’essai', f(a, 'inspectionRef')]] };
         });
       }, empty: 'No equipment is registered yet.|Aucun équipement n’est encore enregistré.',
     },
@@ -181,8 +230,8 @@ export const MAINTENANCE: ScreenMap = {
     },
     rowActions: {
       'Record the tests|Noter les essais': step('REGISTERED', 'COMMISSION', 'The tests are recorded. It can be put in use.|Les essais sont notés. Il peut être mis en service.',
-        [{ l: 'Electrical safety|Sécurité électrique', ty: 'select', req: true, o: PASS_FAIL }, { l: 'Function test|Essai de fonctionnement', ty: 'select', req: true, o: PASS_FAIL }, report], (v, _ctx, row) => ({ serial: f(it(row), 'serial'), locationRef: f(it(row), 'locationRef'), inspectionRef: v[2] }),
-        { check: (v) => (v[0] === 'Fail' || v[1] === 'Fail' ? ['It must not be used: choose “Refuse this equipment”.|Il ne doit pas servir : choisissez « Refuser cet appareil ».'] : refAt(2)(v)) }),
+        [{ l: 'Electrical safety|Sécurité électrique', ty: 'select', req: true, o: PASS_FAIL }, { l: 'Function test|Essai de fonctionnement', ty: 'select', req: true, o: PASS_FAIL }, report], (v, ctx, row) => ({ serial: f(it(row), 'serial'), locationRef: f(it(row), 'locationRef'), inspectionRef: v[2], description: testsDone(f(it(row), 'description'), ctx.lang) }),
+        { note: 'Your name is kept with these tests. Another person puts the equipment in use.|Votre nom est gardé avec ces essais. Une autre personne met l’appareil en service.', check: (v) => (v[0] === 'Fail' || v[1] === 'Fail' ? ['It must not be used: choose “Refuse this equipment”.|Il ne doit pas servir : choisissez « Refuser cet appareil ».'] : refAt(2)(v)) }),
       'Refuse this equipment|Refuser cet appareil': step('REGISTERED', 'REJECT_COMMISSIONING', 'Refused. It is not used.|Refusé. Il ne sert pas.', reason, (v) => ({ stepReason: v[0] })),
       'Put in use|Mettre en usage': step('COMMISSIONED', 'ACTIVATE', 'It is in use.|Il est en service.'),
       'Put in maintenance|Mettre en maintenance': step('ACTIVE', 'TAKE_OFFLINE', 'It is in maintenance and not used.|Il est en maintenance et ne sert pas.'),

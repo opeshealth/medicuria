@@ -28,6 +28,7 @@ clinical-core does not use this copy. In production it reads the same feed live 
 | `grantSync.deactivateRowsNotInFeed` | `false` | Off, because a hospital may still have seeded service principals |
 | `grantSync.feed.host`, `.database`, `.username` | `database.host`, none, none | Identity database and reader login |
 | `grantSync.operations.username` | none | Writer login for `medicuria_operations` |
+| `grantSync.clinical.username` | none | Optional login for `medicuria_clinical`. With it, ended access also closes the person's ward and professional grants. Empty: they stay open and the log says `grant_sync_clinical_not_connected` once |
 
 These are deployment settings of one hospital cell. They are not on an admin screen, because the limit protects the revocation path.
 
@@ -47,6 +48,15 @@ GRANT CONNECT ON DATABASE medicuria_identity TO site_grant_feed;
 CREATE ROLE site_grant_writer LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS;
 GRANT medicuria_operations_grant_sync TO site_grant_writer WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
 GRANT CONNECT ON DATABASE medicuria_operations TO site_grant_writer;
+```
+
+5. Optional, for `grantSync.clinical.username`: create the role below in the server, then apply `services/clinical-core/db/runtime-authority/R208__m33_clinical_grant_sync_scope.sql` to `medicuria_clinical` as `medicuria_clinical_migrator`. R208 does nothing when the role is missing, so a server that was migrated before the role existed needs it once more. The password is at `grant-sync/clinical-db-password`.
+
+```sql
+CREATE ROLE medicuria_clinical_grant_sync NOLOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS;
+CREATE ROLE site_grant_closer LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS;
+GRANT medicuria_clinical_grant_sync TO site_grant_closer WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
+GRANT CONNECT ON DATABASE medicuria_clinical TO site_grant_closer;
 ```
 
 On a first installation the operations tables exist only after the migration jobs. Until step 3 is done the worker restarts. That is expected.
@@ -69,7 +79,7 @@ Its clinical-core reads the people of the TEST-ONLY `SyntheticRoster` file first
 
 Checked 3 December 2026 by searching the repository for production writers. No service other than operations-core keeps a copy of the M33 grants. The tables that hold other authority, what stays closed while each is empty and who fills it are in [M33 connections and first administrators](M33_AUTHORITY_COMMISSIONING.md).
 
-Two tables have an API but nothing sends to it automatically. `medicuria_schedule.roster_shifts` is filled through the M02 roster ingest. No process sends it the M24 roster. `professional_authority_grants` (M05) and `ward_staff_grants` (M04) in clinical-core are entered on their own. An M33 revocation does not close them, but clinical-core still refuses the person, because it reads the M33 feed live.
+Two tables have an API but nothing sends to it automatically. `medicuria_schedule.roster_shifts` is filled through the M02 roster ingest. No process sends it the M24 roster. `professional_authority_grants` (M05) and `ward_staff_grants` (M04) in clinical-core are entered on their own. An M33 revocation closes them when the clinical login is set, a suspension too: after the return they are given again. Without that login they stay open, but clinical-core still refuses the person, because it reads the M33 feed live.
 
 ## Not proven
 

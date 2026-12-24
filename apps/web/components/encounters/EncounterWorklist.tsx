@@ -9,6 +9,7 @@ import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {joinFirstPage} from "../../lib/app-shell/first-page.mjs";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -72,18 +73,24 @@ export function EncounterWorklist(){
   setAwaiting({AWAIT_ADMISSION:a,AWAIT_TRANSFER:b});
  },[]);
  useEffect(()=>{void loadAwaiting();},[loadAwaiting]);
- const load=useCallback(async(after?:string)=>{
+ const shown=useRef<Item[]>([]);shown.current=items;
+ /** Reads the visits. A timed read (quiet) that fails leaves the list as it is. */
+ const load=useCallback(async(after?:string,quiet=false)=>{
   const request=++sequence.current;
   const r=await bff<Page>("beds","GET",after?"encounter-worklist/"+after:"encounter-worklist");
   if(request!==sequence.current)return;
-  if(r.ok&&r.data&&Array.isArray(r.data.items)&&r.data.items.every(x=>uuid.test(x.patientId)&&uuid.test(x.encounterId)&&Number.isSafeInteger(x.revision))){setItems(p=>after?[...p,...r.data.items.filter(x=>!p.some(y=>y.encounterId===x.encounterId))]:r.data.items);setNext(r.data.nextAfter);setView("ready");return;}
+  if(r.ok&&r.data&&Array.isArray(r.data.items)&&r.data.items.every(x=>uuid.test(x.patientId)&&uuid.test(x.encounterId)&&Number.isSafeInteger(x.revision))){
+   const old=shown.current,page=r.data.items;
+   const list=after?{rows:[...old,...page.filter(x=>!old.some(y=>y.encounterId===x.encounterId))],joined:false}:joinFirstPage(page,quiet?old:[],25,(x:Item)=>x.encounterId);
+   setItems(list.rows);if(!list.joined)setNext(r.data.nextAfter);setView("ready");return;}
+  if(quiet&&r.status!==401&&r.status!==403)return;
   if(!after)setItems([]);
   setNext(null);setView(r.status===401?"signin":r.status===403?"forbidden":"error");
  },[]);
  useEffect(()=>{void load();return()=>{sequence.current++;};},[load]);
  useEffect(()=>{const block=(event:MouseEvent)=>{if(pending.current&&(event.target as Element)?.closest?.("a[href]")){event.preventDefault();event.stopPropagation();}};document.addEventListener("click",block,true);return()=>document.removeEventListener("click",block,true);},[]);
- // Only a first page refreshes by itself: replacing the list would drop the visits added with "Show more visits".
- useAutoRefresh(()=>{void load();void loadAwaiting();},view==="ready"&&items.length<=25&&provision!=="saving");
+ // Goes on after a failed first read, so a wall screen comes back with the service. Visits added with "Show more visits" stay.
+ useAutoRefresh(()=>{void load(undefined,view==="ready");void loadAwaiting();},(view==="ready"||view==="error")&&provision!=="saving");
  const awaitRows=(k:Awaiting)=>{const v=awaiting[k];return Array.isArray(v)?v:[];};
  const patientName=usePatientNames([...items,...awaitRows("AWAIT_ADMISSION"),...awaitRows("AWAIT_TRANSFER")].map(x=>x.patientId));
  const valid=uuid.test(patient);

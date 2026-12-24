@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { AppText, CriticalAlert } from '../../src/components';
 import { space } from '../../src/theme';
-import { KButton, KField, KMessage, KPanel, KScreen, useKit } from '../../src/g7/kit';
+import { KButton, KField, KMessage, KPanel, KScreen, useKit } from '../../src/console/kit';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { codeWord, incidentAcknowledge, incidentEscalate, incidentGet, incidentNote, incidentStatus, oneSend, type ItIncident } from '../../src/admin/api';
 import { failText, Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';

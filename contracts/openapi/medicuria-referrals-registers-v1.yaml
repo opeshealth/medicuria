@@ -158,6 +158,12 @@ components:
         created_by: {type: string, format: uuid}
         last_actor: {type: string, format: uuid}
         source: {type: string, const: REGISTER}
+        transport_state:
+          type: [string, 'null']
+          enum: [PENDING, DELIVERED, DEAD_LETTERED, null]
+          description: >-
+            Whether the ambulance a departure handover asks for reached the transport desk. PENDING is tried again by itself; DEAD_LETTERED was refused for
+            good and hospital management is told. Null when the record asks for no transport.
     Step:
       type: object
       properties:

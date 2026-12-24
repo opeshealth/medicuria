@@ -3,6 +3,7 @@
 // Each token carries only the permissions of its issuer client (secrets.sh / init/clinical-peers.sh), for one facility, expires after 15 minutes
 // (its grant after 10) and is renewed every 4 minutes. A failed renewal leaves the old file to expire, so the reader then refuses (fail closed).
 import {readFileSync,writeFileSync,renameSync,mkdirSync} from "node:fs";
+import {workerHealth} from "./worker-health.mjs";
 const cfg=JSON.parse(readFileSync(process.env.MEDICURIA_PEER_TOKENS_CLIENT??"/run/medicuria/clients.json","utf8"));
 const out=process.env.MEDICURIA_PEER_TOKENS_DIR??"/out";
 if(!/^[0-9a-f-]{36}$/.test(cfg.facility))throw new Error("invalid facility id");
@@ -17,11 +18,13 @@ async function renew(t){
  const file=out+"/"+t.dir+"/"+cfg.facility+".jwt";
  writeFileSync(file+".tmp",token,{mode:0o644});renameSync(file+".tmp",file);
 }
+const health=workerHealth();
 for(;;){
  let wait=240_000;
  for(const t of cfg.targets){
   try{await renew(t);console.log("SYNTHETIC peer token renewed: "+t.dir);}
   catch(e){console.error("SYNTHETIC peer token not renewed ("+t.dir+"): "+e.message);wait=15_000;}
  }
+ if(wait===240_000)health.renewed(); // every token, not only one of them
  await new Promise(r=>setTimeout(r,wait));
 }

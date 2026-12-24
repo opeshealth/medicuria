@@ -1,3 +1,4 @@
+/** Knows from the last calls whether the hospital can be reached. */
 import { useSyncExternalStore } from 'react';
 
 /** Online state inferred from API requests (no NetInfo installed). */

@@ -3,8 +3,9 @@ import { mx } from '../../../medicuria/gateway';
 import { listClaims, listPayers } from '../../../director/claims';
 import type { Bi } from '../../spec';
 import type { Ctx, HomeMap, ScreenMap, WireRow } from '../types';
-import { hospitalInstant, hospitalToday, join, num, showTime, stepKey, typedDate } from '../util';
+import { hospitalInstant, hospitalToday, join, num, showNumber, showTime, stepKey, typedDate } from '../util';
 import { bi, counts, field, iso, items, maybe, missing, money, n, opt, own, path, post, raw, sent, short, staffField, status, t, total, when, word, day, type Rec, type Words } from './base';
+import { AUDIT } from './audit';
 import { confirmRepair, fiveLetters } from './incidents';
 import { readRecords, recordRow, step } from './records';
 
@@ -27,7 +28,7 @@ const BACKUP_KIND: Record<string, Bi> = { FULL: 'Full backup|Sauvegarde complèt
 const size = (v: unknown, ctx: Ctx) => {
   const x = n(v); if (x === null) return '';
   const big = x >= 1e6, unit = ctx.lang === 'fr' ? (big ? 'Mo' : 'Ko') : big ? 'MB' : 'KB';
-  return `${new Intl.NumberFormat(ctx.lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: big ? 1 : 0 }).format(x / (big ? 1e6 : 1e3))} ${unit}`;
+  return `${showNumber(x / (big ? 1e6 : 1e3), ctx.lang, { max: big ? 1 : 0 })} ${unit}`;
 };
 
 const CASE: Record<string, Bi> = { ACCESS: 'Copy of record|Copie du dossier', CORRECTION: 'Correction|Correction', COMPLAINT: 'Complaint|Réclamation', INCIDENT: 'Data incident|Incident de données', OBJECTION: 'Objection|Opposition', RESTRICTION: 'Limit the use|Limitation d’usage', PORTABILITY: 'Transfer of data|Transfert de données' };
@@ -136,22 +137,13 @@ export const ADMIN_SCREENS: ScreenMap = {
       },
     },
   },
-  'w-audit-search': {
-    list: {
-      load: async (ctx) => (await mx.get<Rec[]>('audit', 'audit/events', { limit: 50, offset: 0 })).map((r) => ({
-        id: r.id, title: own({}, t(r.action).replace(/[.:]/g, ' ')), sub: when(r.occurred_at, ctx.lang), status: status({ SUCCESS: ['Done|Fait', 'ok'], DENIED: ['Refused|Refusé', 'bad'], ERROR: ['Failed|Échec', 'bad'] }, r.outcome),
-        facts: [['Order in the trail|Rang dans le journal', t(r.sequence)], ['Recorded|Enregistré', when(r.recorded_at, ctx.lang)]], raw: r,
-      })),
-      empty: 'The audit trail is empty.|Le journal d’audit est vide.',
-    },
-    actions: { 'Search the audit trail': missing('The hospital’s system cannot search the audit trail by patient or staff number yet. The latest 50 events are listed here.|Le système ne peut pas encore chercher dans le journal d’audit par numéro de patient ou d’agent. Les 50 derniers événements sont listés ici.') },
-  },
+  'w-audit-search': AUDIT,
   'w-adm-access': {
     list: {
       load: async (ctx) => (await readRecords('privileges')).map((r) => recordRow(r, ctx, null, ['privilege', 'until'], ['PENDING', 'COMMITTEE'].includes(t(r.status)) ? ['Requests'] : ['EXPIRED', 'SUSPENDED'].includes(t(r.status)) ? ['Reviews'] : [])), empty: 'No clinical privilege is recorded.|Aucun privilège clinique enregistré.',
     },
     actions: {
-      'Grant or refuse access': missing(SIGN_IN), 'Change what a job can do': missing(SIGN_IN), 'Review an emergency access': missing(SIGN_IN), 'Print accounts list': missing(SIGN_IN), 'Print emergency access register': missing(SIGN_IN),
+      'Grant or refuse access': missing(SIGN_IN), 'Change what a job can do': missing(SIGN_IN), 'Review an emergency access': { kind: 'open', href: () => '/(staff)/admin-sessions' }, 'Print accounts list': missing(SIGN_IN), 'Print emergency access register': missing(SIGN_IN),
       'Clinical privilege': {
         note: 'The committee sees it, then another person approves it. The evidence file is added on the hospital computer.|Le comité l’examine, puis une autre personne l’approuve. La pièce justificative s’ajoute sur l’ordinateur de l’hôpital.',
         fields: [staffField(), field('Privilege|Privilège', 'text'), field('To|Jusqu’au', 'date'), maybe('Limits|Limites', 'text')],

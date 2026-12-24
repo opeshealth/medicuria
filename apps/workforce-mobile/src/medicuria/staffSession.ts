@@ -5,6 +5,8 @@ import { getSession, hydrateSession, setExpired, setSessionName, setStaffSession
 import { suggestDesk } from '../drawn/desks';
 import { clearWrongTries, countWrongTry, saveSignInName } from '../security/pin';
 import { jobOf } from './jobs';
+import { readPass, writePass } from './reviewerPass';
+import { endPass, keepRole } from './switchRole';
 import { medicuriaSignIn, SignInError, type SignedIn } from './signIn';
 import { nativeHereDeps, nativeSignInDeps } from './native';
 import { changePinHere as walkChangePin, signInHere as walkSignIn, type Here, type Method, type NewSecrets, type PinChange, type SetUp } from './signInHere';
@@ -30,25 +32,42 @@ export async function openStaffSession(language: 'en' | 'fr'): Promise<'same' | 
   return keepSession(await medicuriaSignIn(nativeSignInDeps, { language }));
 }
 
-type Keep = (s: SignedIn) => Promise<'same' | 'new'>;
-const isSame = (s: SignedIn) => { const b = getSession(); return b.kind === 'staff' && b.id != null && String(b.id) === s.sub; };
+type Keep = (s: SignedIn, clean?: boolean) => Promise<'same' | 'new'>;
+/** The person of this phone: a reviewer is the same person whichever job is open. */
+const isSame = (s: SignedIn) => { const b = getSession(); return b.kind === 'staff' && b.id != null && (b.owner?.id ?? String(b.id)) === s.sub; };
+const ownerOf = (s: SignedIn) => (s.pass && s.job ? { id: s.sub, job: s.job } : null);
 
-const keepSession: Keep = async (s) => {
+const keepSession: Keep = async (s, clean) => {
   await hydrateSession();
-  if (isSame(s)) return renew(s);
-  await signOut();
+  if (!clean && isSame(s)) return renew(s);
+  // `clean`: the same person's new sign-in goes on, with the pass it has by now; only the open job is left.
+  const pass = clean ? await readPass() : s.pass;
+  await signOut(clean ? { switching: true } : undefined);
   await setToken(s.token);
   await setOfflineToken(s.offlineToken);
-  setStaffSession(jobOf(s.job)?.desk ?? null, null, s.sub, s.job);
+  await writePass(pass);
+  setStaffSession(jobOf(s.job)?.desk ?? null, null, s.sub, s.job, ownerOf(s));
   return 'new';
 };
 /** The same person again: a fresh session, and the job as the hospital says it now. The page, the name and a chosen desk stay. */
 const renew: Keep = async (s) => {
-  const before = getSession();
+  const before = getSession(), left = await readPass();
+  await writePass(s.pass);
+  // The sign-in before this one is over.
+  if (left !== s.pass) void endPass(left);
+  // The reviewer's own PIN, with another job open: that job goes on. When the hospital does not open it again, they are back in their own account.
+  if (before.owner && String(before.id) !== s.sub) {
+    if (s.pass && await keepRole()) {
+      await clearWrongTries();
+      setStaffSession(before.desk, before.name, before.id, before.job, before.owner);
+      return 'same';
+    }
+    return keepSession(s, true);
+  }
   await setToken(s.token);
   await setOfflineToken(s.offlineToken);
   await clearWrongTries();
-  setStaffSession(s.job && s.job !== before.job ? jobOf(s.job)?.desk ?? null : before.desk, before.name, before.id, s.job);
+  setStaffSession(s.job && s.job !== before.job ? jobOf(s.job)?.desk ?? null : before.desk, before.name, before.id, s.job, ownerOf(s));
   setExpired(false);
   return 'same';
 };

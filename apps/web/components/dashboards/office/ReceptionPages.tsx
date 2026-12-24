@@ -21,6 +21,10 @@ import {activeCodes,attributeBody,EMPTY_FORM,type AttributeItem,type FamilyRecor
 import {DOCUMENT_TEXT,NO_DOCUMENT,STANDARD_DOCUMENT_TYPES,documentBody,documentProblem,documentRefusal,isDocument,problemText} from "../../../lib/registry/identity-document";
 import {identityCardPrintPath} from "../../../lib/print-bound/source-links";
 import {api as scheduling,serviceName} from "../../../lib/scheduling/client";
+import {byDueDay,readPages} from "../../../lib/scheduling/pages";
+import {readNamesTogether} from "../../../lib/registry/names-together";
+import {deskReadPhase} from "../../../lib/dashboards/reception-read.mjs";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {RECEPTION_QUEUE_API,REMOVE_CODES,postDeskAction,type DeskAction,type DeskBody,type DeskEntry} from "../../../lib/consultation/reception-queue-client";
 import {sendQueueCommand,type QueueCommand} from "../../../lib/consultation/queue-commands.mjs";
 import {PatientPicker,WardPicker} from "../../shared-pickers/pickers";
@@ -28,7 +32,7 @@ import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import type {Point} from "../../../lib/consultation/admin";
 import type {Loaded} from "../../../lib/dashboards/office.mjs";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
-import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState} from "./reception-kit";
+import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState,type ReadState} from "./reception-kit";
 import {call as privacyCall} from "../../../lib/privacy/client";
 import {ageFrom,careConsentText,consentFailure,consentRequest,guardianProblem,type CareConsent} from "../../../lib/privacy/care-consent.mjs";
 import {CareConsentNotice} from "../../privacy/CareConsentNotice";
@@ -85,7 +89,7 @@ const P={
   stale:"Someone changed this ticket. The list has been read again.",already:"This patient already holds a ticket at this point today.",inactive:"This point is closed.",
   scope:"This patient is not available to you.",forbidden:"Your role cannot do this.",unknown:"Not recorded. Try again: nothing is recorded twice.",answerRequired:"This point asks a question that must be answered first.",
   identify:"Confirm identity",arrivedBy:"arrived",by:"by",back:"Arrivals",step1:"1. Is this person already registered?",
-  askId:"Ask for name, date of birth and an identity document. Never pick a record on the name alone.",same:"Same person",linked:"Linked",
+  askId:"Ask for name, date of birth and an identity document. Never pick a record on the name alone.",same:"Same person",linked:"Linked",changeLink:"Change",searchCut:"Only the first 20 records are shown. Add the date of birth to find the others.",
   noMatch:"No matching record",searching:"Looking for records with this name…",searchFailed:"The patient list could not be read.",searchLimited:"Too many patient searches in one minute. Nothing was saved; what you typed is still here. Wait a moment, then press Save patient again.",searchWaiting:"Many patient searches were made in this minute. Medicuria tries again by itself in a few seconds. Leave this page open; nothing you typed is lost.",changedWhileChecking:"The details changed during the check. Nothing was saved. Press Save patient again.",notChecked:" The check for an existing record could not be made. Look for a second record when there is time.",other:"Search by other details",
   newPatient:"Register as a new patient",step2:"2. Visit and payment",visitType:"Visit type",visitTypes:["New problem","Follow-up","Emergency"],seenBefore:"Already seen at this consultation on {d} ({p}). A return within {n} days is a follow-up.",useFollowUp:"Set visit type to Follow-up",payUnknown:"payment not recorded",
   payments:["Send to cashier","Insurance card checked","Emergency: pay later"],payLater:"Reason for payment later (emergency only)",
@@ -99,15 +103,17 @@ const P={
   badDob:"Write the date of birth as day/month/year",badAge:"Enter an age from 0 to 130",saved:"Patient saved: {m}",partial:"Saved, but not all details were kept: ",
   refused:"Not saved: ",noContactType:"no contact type is approved for this",
   appointments:"Appointments",apptsSub:"Book, move, cancel, remind and check in",newAppt:"New appointment",addWait:"Add to waiting list",publishSlot:"Publish a slot",printApptList:"Print today's list",
+  aloneN:(n:string)=>n==="1"?"1 booked appointment has no doctor any more. Move it or call the patient.":n+" booked appointments have no doctor any more. Move them or call the patients.",
+  aloneShow:"Show only these",aloneAll:"Show all appointments",aloneFailed:"The appointments left without a doctor could not be read.",
   calendar:"Calendar",waitList:"Waiting list",slots:"Clinic slots",when:"When",today:"Today",requested:"Requested",confirmed:"Confirmed",arrivedS:"Arrived",completed:"Completed",cancelled:"Cancelled",missed:"Missed",
   apConfirm:"Confirm",reminderAsked:"Reminder requested",markDone:"Mark completed",move:"Move",cancelAppt:"Cancel appointment",noShow:"Did not come",remind:"Record a reminder",printSlip:"Print appointment slip",reminders:"Reminders",history:"History",
   reminderSaid:"Reminder recorded",apptList:"Appointment list of the day",
-  apptsToday:"Appointments today",byState:"By state",bookings:"Bookings by service",allDates:"All dates",noAppts:"No appointment",
+  apptsToday:"Appointments today",byState:"By state",bookings:"Bookings by service",allDates:"All dates",shownOnly:"Of the appointments shown",noAppts:"No appointment",
   priority:"Priority",wanted:"Wanted",offered:"Offered",booked:"Booked",expired:"Expired",offerTime:"Offer a time",accepts:"Patient accepts",offerExpired:"Offer expired",removeWait:"Remove from list",noWait:"Nobody is on the waiting list",
   date:"Date",time:"Time",doctor:"Doctor",noDoctor:"No doctor",openS:"Open",blocked:"Blocked",block:"Block",unblock:"Unblock",noSlots:"No clinic slot",answerBefore:"Answer before",
   queue:"Today's queue",queueSub:"Numbers in order. Calling shows the number and door on the waiting room screen.",screen:"Waiting room screen",printQueue:"Print queue list",
   byService:"Queue by service",byServiceSub:"Waiting or called now",byStateTitle:"Where today's arrivals are",byStateSub:"By step",empty:"Nobody in the queue",
-  patients:"Patients",patientsSub:"Search by name, phone, date of birth or record number. Contact and identity details only.",searchFirst:"Search by name to see records.",showMore:"Show more",
+  patients:"Patients",patientsSub:"Search by name, phone, date of birth or record number. Contact and identity details only.",searchFirst:"Search by name to see records.",followFailed:"The follow-ups asked by doctors could not be read.",followCut:"Not every follow-up asked by a doctor is shown.",showMore:"Show more",
   phoneNotYet:"Search by phone or record number is not available yet.",phoneReady:"Search also works by phone number or record number.",notRecorded:"Not recorded",healthId:"Health ID",verified:"Verified",provisional:"Provisional",merged:"Merged",linkedOhn:"Linked",proposed:"Proposed",notLinkedOhn:"Not linked",noPatient:"No patient found",
   byRecordState:"Records by state",byRecordSex:"Records by sex",everyRecord:"Every record",town2:"Town",kinShort:"Next of kin",healthIdOhn:"Health ID (OHN)",idDocument:"ID document",
   checkIn:"Check in today",bookFor:"Book appointment",correct:"Correct details",verify:"Verify identity",printCard:"Print patient card",printReg:"Print registration form",
@@ -152,7 +158,7 @@ const P={
   stale:"Quelqu’un a modifié ce ticket. La liste a été relue.",already:"Ce patient a déjà un ticket à ce point aujourd’hui.",inactive:"Ce point est fermé.",
   scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non enregistré. Réessayez : rien n’est enregistré deux fois.",answerRequired:"Ce point pose une question à laquelle il faut d’abord répondre.",
   identify:"Confirmer l’identité",arrivedBy:"arrivé(e) à",by:"par",back:"Arrivées",step1:"1. Cette personne est-elle déjà enregistrée ?",
-  askId:"Demandez le nom, la date de naissance et une pièce d’identité. Ne choisissez jamais un dossier sur le nom seul.",same:"Même personne",linked:"Lié",
+  askId:"Demandez le nom, la date de naissance et une pièce d’identité. Ne choisissez jamais un dossier sur le nom seul.",same:"Même personne",linked:"Lié",changeLink:"Changer",searchCut:"Seuls les 20 premiers dossiers sont affichés. Ajoutez la date de naissance pour trouver les autres.",
   noMatch:"Aucun dossier correspondant",searching:"Recherche des dossiers à ce nom…",searchFailed:"La liste des patients n’a pas pu être lue.",searchLimited:"Trop de recherches de patients en une minute. Rien n’a été enregistré ; votre saisie est toujours là. Patientez un instant, puis appuyez de nouveau sur Enregistrer le patient.",searchWaiting:"Beaucoup de recherches de patients ont été faites en une minute. Medicuria réessaie automatiquement dans quelques secondes. Laissez cette page ouverte ; votre saisie n’est pas perdue.",changedWhileChecking:"Les informations ont changé pendant la vérification. Rien n’a été enregistré. Appuyez de nouveau sur Enregistrer le patient.",notChecked:" La recherche d’un dossier existant n’a pas pu être faite. Cherchez un éventuel deuxième dossier dès que possible.",other:"Chercher par d’autres informations",
   newPatient:"Enregistrer comme nouveau patient",step2:"2. Visite et paiement",visitType:"Type de visite",visitTypes:["Nouveau problème","Suivi","Urgence"],seenBefore:"Déjà vu à cette consultation le {d} ({p}). Un retour dans les {n} jours est un suivi.",useFollowUp:"Choisir le type Suivi",payUnknown:"paiement non enregistré",
   payments:["Envoyer à la caisse","Carte d’assurance vérifiée","Urgence : payer plus tard"],payLater:"Motif du paiement différé (urgence seulement)",
@@ -166,15 +172,17 @@ const P={
   badDob:"Écrivez la date de naissance sous la forme jour/mois/année",badAge:"Saisissez un âge de 0 à 130",saved:"Patient enregistré : {m}",partial:"Enregistré, mais tous les détails n’ont pas été gardés : ",
   refused:"Non enregistré : ",noContactType:"aucun type de contact n’est approuvé pour cela",
   appointments:"Rendez-vous",apptsSub:"Réserver, déplacer, annuler, rappeler et enregistrer",newAppt:"Nouveau rendez-vous",addWait:"Ajouter à la liste d’attente",publishSlot:"Publier un créneau",printApptList:"Imprimer la liste du jour",
+  aloneN:(n:string)=>n==="1"?"1 rendez-vous n’a plus de médecin. Déplacez-le ou appelez le patient.":n+" rendez-vous n’ont plus de médecin. Déplacez-les ou appelez les patients.",
+  aloneShow:"Voir seulement ceux-ci",aloneAll:"Voir tous les rendez-vous",aloneFailed:"Les rendez-vous restés sans médecin n’ont pas pu être lus.",
   calendar:"Calendrier",waitList:"Liste d’attente",slots:"Créneaux de consultation",when:"Quand",today:"Aujourd’hui",requested:"Demandé",confirmed:"Confirmé",arrivedS:"Arrivé",completed:"Terminé",cancelled:"Annulé",missed:"Manqué",
   apConfirm:"Confirmer",reminderAsked:"Rappel demandé",markDone:"Marquer terminé",move:"Déplacer",cancelAppt:"Annuler le rendez-vous",noShow:"N’est pas venu",remind:"Noter un rappel",printSlip:"Imprimer la convocation",reminders:"Rappels",history:"Historique",
   reminderSaid:"Rappel noté",apptList:"Liste des rendez-vous du jour",
-  apptsToday:"Rendez-vous du jour",byState:"Par état",bookings:"Réservations par service",allDates:"Toutes les dates",noAppts:"Aucun rendez-vous",
+  apptsToday:"Rendez-vous du jour",byState:"Par état",bookings:"Réservations par service",allDates:"Toutes les dates",shownOnly:"Parmi les rendez-vous affichés",noAppts:"Aucun rendez-vous",
   priority:"Priorité",wanted:"Demandé",offered:"Proposé",booked:"Réservé",expired:"Périmé",offerTime:"Proposer un horaire",accepts:"Le patient accepte",offerExpired:"Offre expirée",removeWait:"Retirer de la liste",noWait:"Personne n’est sur la liste d’attente",
   date:"Date",time:"Heure",doctor:"Médecin",noDoctor:"Aucun médecin",openS:"Ouvert",blocked:"Bloqué",block:"Bloquer",unblock:"Débloquer",noSlots:"Aucun créneau",answerBefore:"Réponse avant",
   queue:"File du jour",queueSub:"Numéros dans l’ordre. L’appel affiche le numéro et la porte.",screen:"Écran de la salle d’attente",printQueue:"Imprimer la file",
   byService:"File par service",byServiceSub:"En attente ou appelé",byStateTitle:"Où en sont les arrivées du jour",byStateSub:"Par étape",empty:"Personne dans la file",
-  patients:"Patients",patientsSub:"Chercher par nom, téléphone, naissance ou dossier. Identité et contact seulement.",searchFirst:"Recherchez par nom pour voir les dossiers.",showMore:"Afficher plus",
+  patients:"Patients",patientsSub:"Chercher par nom, téléphone, naissance ou dossier. Identité et contact seulement.",searchFirst:"Recherchez par nom pour voir les dossiers.",followFailed:"Les suivis demandés par les médecins n’ont pas pu être lus.",followCut:"Tous les suivis demandés par les médecins ne sont pas affichés.",showMore:"Afficher plus",
   phoneNotYet:"La recherche par téléphone ou numéro de dossier n’est pas encore disponible.",phoneReady:"La recherche fonctionne aussi par téléphone ou numéro de dossier.",notRecorded:"Non renseigné",healthId:"Identifiant santé",verified:"Vérifié",provisional:"Provisoire",merged:"Fusionné",linkedOhn:"Lié",proposed:"Proposé",notLinkedOhn:"Non lié",noPatient:"Aucun patient trouvé",
   byRecordState:"Dossiers par état",byRecordSex:"Dossiers par sexe",everyRecord:"Tous les dossiers",town2:"Ville",kinShort:"Proche à prévenir",healthIdOhn:"Identifiant santé (OHN)",idDocument:"Pièce d’identité",
   checkIn:"Accueillir aujourd’hui",bookFor:"Prendre rendez-vous",correct:"Corriger les informations",verify:"Vérifier l’identité",printCard:"Imprimer la carte du patient",printReg:"Imprimer la fiche d’enregistrement",
@@ -601,9 +609,9 @@ function useRecent(status=""){
  return {rows,next,busy,more:()=>{if(next)void load(next);}};
 }
 const PHONE=/phone|mobile|t[eé]l/i,KIN=/kin|proche|next|emergency|urgence|guardian|tuteur/i;
-/** The patient's phone: the first contact whose approved type reads as a phone and not as a next of kin. */
-function phoneOf(items:AttributeItem[]|null):string|null{
- const c=items?.find(i=>i.kind==="CONTACT"&&PHONE.test(i.code??"")&&!KIN.test(i.code??""))??items?.find(i=>i.kind==="CONTACT"&&!KIN.test(i.code??""));
+/** The patient's phone: the newest contact whose approved type reads as a phone and not as a next of kin (the registry lists the oldest first). */
+export function phoneOf(items:AttributeItem[]|null):string|null{
+ const own=items?.filter(i=>i.kind==="CONTACT"&&!KIN.test(i.code??""))??[],c=own.filter(i=>PHONE.test(i.code??"")).at(-1)??own.at(-1);
  return c?.fields.value??null;
 }
 async function readMatch(id:string,status?:string|null):Promise<Match>{
@@ -612,6 +620,8 @@ async function readMatch(id:string,status?:string|null):Promise<Match>{
  return {patientId:id,name:d.ok?d.data.legalName:null,dob:d.ok?d.data.dateOfBirth:null,age:d.ok?d.data.estimatedAgeYears??null:null,sex:d.ok?d.data.administrativeSex??null:null,
   status:(d.ok?d.data.identityStatus:null)??status??null,phone:attr.ok&&Array.isArray(attr.data?.items)?phoneOf(attr.data.items):null};
 }
+/** The most records the registry answers to one search (its contract). */
+const SEARCH_MAX=20;
 /** refused: told the reason when the service does not answer the search (rate_limited: this person asked too often in one minute). */
 async function postSearch(body:Record<string,string>,refused?:(error:string)=>void):Promise<Match[]|null>{
  const r=await bff<{items:{patientId:string;identityStatus?:string}[]}>("registry","POST","search",{body});
@@ -724,8 +734,8 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
     :matches==="failed"?<p className="g" role="status">{t.searchFailed}</p>
     :matches&&matches.length?<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr><th scope="col">{t.record}</th><th scope="col">{t.born}</th><th scope="col">{t.phone}</th><th scope="col">{t.action}</th></tr></thead>
      <tbody>{matches.map(m=><tr key={m.patientId}><td data-label={t.record}><Who name={m.name||"—"} sub={[recordNumber(m.patientId),sexShort(m.sex,lang)].filter(Boolean).join(" · ")}/></td>
-      <td data-label={t.born}>{dmy(m.dob)}</td><td data-label={t.phone}>{m.phone||"—"}</td>
-      <td data-label={t.action}>{linked===m.patientId?<Pill tone="ok">{t.linked}</Pill>:<button type="button" className="button-primary" disabled={busy||done} onClick={()=>{setLinked(m.patientId);setError("");}} data-reception-same><Check aria-hidden="true"/><span>{t.same}</span></button>}</td></tr>)}</tbody></table></div>
+      <td data-label={t.born}>{m.dob?dmy(m.dob):m.age!=null?fill(t.estAge,{n:String(m.age)}):"—"}</td><td data-label={t.phone}>{m.phone||"—"}</td>
+      <td data-label={t.action}>{linked===m.patientId?<><Pill tone="ok">{t.linked}</Pill>{!done&&<button type="button" className="button-secondary" disabled={busy} onClick={()=>{setLinked(null);setPicked("");setError("");}} data-reception-unlink><RotateCcw aria-hidden="true"/><span>{t.changeLink}</span></button>}</>:<button type="button" className="button-primary" disabled={busy||done} onClick={()=>{setLinked(m.patientId);setError("");}} data-reception-same><Check aria-hidden="true"/><span>{t.same}</span></button>}</td></tr>)}</tbody></table>{matches.length>=SEARCH_MAX&&<Note>{t.searchCut}</Note>}</div>
     :<Note icon={UserRoundSearch} tone="warn">{t.noMatch}</Note>}
    {!linked&&<Row><Go href={register} icon={UserPlus}>{t.newPatient}</Go>
     <button type="button" className="button-secondary" aria-expanded={other} onClick={()=>setOther(!other)}><Search aria-hidden="true"/><span>{t.other}</span></button></Row>}
@@ -772,10 +782,15 @@ export function SavedNotice({arrival,lang}:{arrival:string;lang:Lang}){
   <Row end><button type="button" className="button-secondary" onClick={()=>{savedNotice=null;setText("");}} data-reception-saved-dismiss><X aria-hidden="true"/><span>{workflowText(lang).close}</span></button></Row></>;
 }
 /** "12/03/1992" to "1992-03-12", or null when it is not a real past date. */
-function isoOf(dmyText:string):string|null{
+export function isoOf(dmyText:string,today=facilityToday()):string|null{
  const m=/^(0[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])\/((?:19|20)\d\d)$/.exec(dmyText.trim());if(!m)return null;
  const iso=`${m[3]}-${m[2]}-${m[1]}`,d=new Date(iso+"T00:00:00Z");
- return d.toISOString().slice(0,10)===iso&&iso<=new Date().toISOString().slice(0,10)?iso:null;
+ return d.toISOString().slice(0,10)===iso&&iso<=today?iso:null;
+}
+/** The next of kin as one contact, "name (relationship) · phone"; whichever part was given is kept. */
+export function kinContact(name:string,relation:string,phone:string):string{
+ const n=name.trim(),r=relation.trim();
+ return [n&&r?n+" ("+r+")":n||r,phone.trim()].filter(Boolean).join(" · ");
 }
 /** The identifier kept for the number of the hospital's earlier paper file; it is not an identity document. */
 const OLD_FILE="OLD_FILE_NUMBER";
@@ -921,7 +936,8 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    const make=(label:string,f:Partial<typeof EMPTY_FORM>)=>extras.push([label,attributeBody({...EMPTY_FORM,...f},codes??[],"")]);
    if(v.al.trim())make(t.aka,{kind:"ALIAS",value:v.al});
    if(v.ph.trim())make(t.phone,{kind:"CONTACT",code:own?.code??"",value:v.ph});
-   if(v.kph.trim())make(t.kinPhone,{kind:"CONTACT",code:kinCode?.code??"",value:[v.kin.trim()+(v.rel.trim()?(v.kin.trim()?" ("+v.rel.trim()+")":v.rel.trim()):""),v.kph.trim()].filter(Boolean).join(" · ")});
+   const kin=kinContact(v.kin,v.rel,v.kph);
+   if(kin)make(v.kph.trim()?t.kinPhone:t.kin,{kind:"CONTACT",code:kinCode?.code??"",value:kin});
    if(v.old.trim())make(t.oldFile,{kind:"IDENTIFIER",code:OLD_FILE,value:v.old});
    if(v.addr.trim())make(t.town,{kind:"ADDRESS",locality:v.addr});
    if(v.parent)extras.push([PARENT_WORD[lang].label,{kind:"PARENT",value:v.parent}]);
@@ -995,15 +1011,47 @@ type SRow={id:string;status:string;version:number;starts_at?:string;ends_at?:str
 /** The service of a row, by name in this language, else its code, else a dash. */
 const svcOf=(r:SRow,l:Lang)=>serviceName(r,l)||"—";
 const isPage=(v:unknown):v is {items:SRow[]}=>!!v&&Array.isArray((v as {items?:unknown}).items);
-/** Patient names for the rows shown (at most 100 per page), read once each from the registry. */
+/** Patient names for the rows shown, fifty in one read of the registry. null: the registry gave none. */
 export function useNames(ids:string[]){
  const [names,setNames]=useState<Record<string,string|null>>({});
  const key=[...new Set(ids)].sort().join(",");
  useEffect(()=>{let live=true;const want=key?key.split(","):[];
-  void Promise.all(want.map(async id=>{const d=await bff<{legalName:string|null}>("registry","GET","read/"+id);return [id,d.ok?d.data.legalName:null] as const;}))
-   .then(l=>{if(live)setNames(Object.fromEntries(l));});return()=>{live=false;};},[key]);
+  // The rows keep the reference as scheduling wrote it; the registry answers in small letters.
+  const tell=(a:Record<string,{legalName?:unknown}|null|undefined>)=>{if(live)setNames(old=>({...old,...Object.fromEntries(want.filter(id=>id.toLowerCase() in a).map(id=>{const n=a[id.toLowerCase()]?.legalName;return [id,typeof n==="string"?n:null];}))}));};
+  void readNamesTogether(want,tell);return()=>{live=false;};},[key]);
  return names;
 }
+type Dated={state:ReadState<{items:SRow[]}>;more:boolean;read:()=>Promise<void>;readMore:()=>Promise<void>};
+const PAGE=100,WINDOW_PAGES=20;
+type SchedPage=(after?:string)=>ReturnType<typeof getJson<{items:SRow[];nextCursor?:string}>>;
+const newestPage=(table:"appointments"|"slots"|"waitlist"):SchedPage=>after=>getJson("/api/scheduling/proxy/"+table+"/page?limit="+PAGE+(after?"&after="+encodeURIComponent(after):""));
+/** Only appointments and clinic slots are read by date; the waiting list has no window. */
+const windowPage=(table:"appointments"|"slots",{from,to}:{from:string;to:string}):SchedPage=>after=>getJson("/api/scheduling/proxy/"+table+"/page?limit="+PAGE+"&from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to)+(after?"&after="+encodeURIComponent(after):""));
+/**
+ * A long list of scheduling: every row of the window `dated` reads (all its pages; kept by the caller between renders), and after them the newest entries, whatever their date.
+ * The service lists the newest booking first, so today's appointment booked weeks ago is found by its date, not by its place in that list.
+ */
+function useSchedList(table:"appointments"|"slots"|"waitlist",on:boolean,dated:SchedPage|null,firstPages=1):Dated{
+ const [state,setState]=useState<ReadState<{items:SRow[]}>>({phase:on?"loading":"off"}),[more,setMore]=useState(false);
+ const run=useRef(0),depth=useRef(firstPages);
+ const read=useCallback(async()=>{
+  const mine=++run.current;
+  if(!on){setState({phase:"off"});return;}
+  const [near,newest]=await Promise.all([dated?readPages(dated,WINDOW_PAGES):null,readPages(newestPage(table),depth.current)]);
+  if(mine!==run.current)return;
+  const bad=near&&!near.ok?near:!newest.ok?newest:null;
+  if(bad&&!bad.ok){setState(deskReadPhase(bad.status,bad.code??""));return;}
+  const rows=[...(near?.ok?near.rows:[]),...(newest.ok?newest.rows:[])];
+  setMore((newest.ok&&newest.more)||(near?.ok===true&&near.more));
+  setState({phase:"ready",data:{items:[...new Map(rows.map(r=>[r.id,r])).values()]}});
+ },[table,on,dated]);
+ useEffect(()=>{depth.current=firstPages;setState({phase:on?"loading":"off"});void read();},[read,on,firstPages]);
+ useAutoRefresh(()=>void read(),on,60000);
+ return {state,more,read,readMore:()=>{depth.current+=firstPages;return read();}};
+}
+/** Days around today, as the moments the service takes: `back` days before today's first minute, `span` days long (the service takes 31 at most). */
+const daysAround=(now:Date,timeZone:string|null|undefined,back:number,span:number)=>{const start=dayWindow(now,timeZone).start.getTime()-back*86400000;
+ return {from:new Date(start).toISOString(),to:new Date(start+span*86400000).toISOString()};};
 /** An appointment's state in the drawing's words. */
 const apptWords=(x:T):Record<string,string>=>({REQUESTED:x.requested,CONFIRMED:x.confirmed,ARRIVED:x.arrivedS,FULFILLED:x.completed,CANCELLED:x.cancelled,NO_SHOW:x.missed});
 /** The drawn list of the day: the day stands as its number, each language with its own state words, and the reception signature line. */
@@ -1025,17 +1073,23 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const [tab,setTab]=useState<"cal"|"wait"|"slots">("cal"),[sel,setSel]=useState<string|null>(null);
  // The drawn forms: the page head's New appointment / Add to waiting list / Publish a slot, and the panel's Move, Cancel appointment and Offer a time.
  const [form,setForm]=useState<""|"book"|"waitadd"|"slotadd"|"move"|"cancelap"|"offer">(bookFor?"book":"");
- const cal=useRead<{items:SRow[]}>(tab==="cal"?"/api/scheduling/proxy/appointments/page?limit=100":null,60000,isPage);
- const wait=useRead<{items:SRow[]}>(tab==="wait"?"/api/scheduling/proxy/waitlist/page?limit=100":null,60000,isPage);
+ // The windows move with the hospital day, not with every tick of the clock.
+ const [week,ahead]=useMemo(()=>[windowPage("appointments",daysAround(ctx.now,ctx.timeZone,7,31)),windowPage("slots",daysAround(ctx.now,ctx.timeZone,0,31))],[today,ctx.timeZone]);   // eslint-disable-line react-hooks/exhaustive-deps
+ const cal=useSchedList("appointments",tab==="cal",week),wait=useSchedList("waitlist",tab==="wait",null,10);
  // What the doctor asked for (V100): the reason and phone of a waiting row, and follow-ups asked at discharge, which have no waiting-list entry.
  type Asked={followUpId:string;version:number;patientRef:string;dueOn:string;reason:string|null;contactPhone:string|null;status:string;stands:string};
  const followFrom=facilityDay(new Date(new Date(ctx.now).getTime()-90*86400000),ctx.timeZone)??"";
- const follow=useRead<Asked[]>(tab==="wait"&&followFrom?"/api/scheduling/proxy/follow-ups?limit=100&from="+followFrom:null,60000,(v):v is Asked[]=>Array.isArray(v));
- const asked=follow.state.phase==="ready"?follow.state.data.filter(f=>f.status==="OPEN"):[];
+ const [followUps,setFollowUps]=useState<{rows:Asked[];more:boolean}|"failed"|null>(null);
+ const readFollowUps=useCallback(async()=>{if(tab!=="wait"||!followFrom)return;
+  const r=await byDueDay<Asked>(from=>getJson("/api/scheduling/proxy/follow-ups?limit="+PAGE+"&from="+from),followFrom,PAGE);
+  setFollowUps(r.ok?{rows:r.rows,more:r.more}:"failed");},[tab,followFrom]);
+ useEffect(()=>{void readFollowUps();},[readFollowUps]);
+ useAutoRefresh(()=>void readFollowUps(),tab==="wait",60000);
+ const asked=followUps&&followUps!=="failed"?followUps.rows.filter(f=>f.status==="OPEN"):[];
  const askedOf=(r:SRow)=>asked.find(f=>f.patientRef===r.patient_ref&&(!r.preferred_from||f.dueOn===facilityDay(new Date(r.preferred_from),ctx.timeZone)));
  /** The follow-up being booked from the waiting list: the booking form opens with its patient, and the new appointment is linked to it. */
  const [bookAsk,setBookAsk]=useState<Asked|null>(null);
- const slots=useRead<{items:SRow[]}>(tab==="slots"?"/api/scheduling/proxy/slots/page?limit=100":null,60000,isPage);
+ const slots=useSchedList("slots",tab==="slots",ahead);
  // Publish slot is offered only when the server says this viewer may publish: m02:slot_publish, or the hospital setting
  // m02.reception.mayPublishSlots is ON and the viewer books. The server holds the default and re-checks on save.
  const pub=useRead<{viewerMayPublish:boolean;viewerMayBlock?:boolean}>(tab==="slots"?"/api/scheduling/proxy/reception-publish-settings":null,60000,
@@ -1047,7 +1101,12 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  // Every row carries its service's code and names (V567). An older server sends slot and waiting-list rows with resource_id only: then the
  // service comes from the resources list.
  const resources=useResources();
- const rows=(cur.state.phase==="ready"?cur.state.data.items:[]).map((r):SRow=>{
+ // Booked appointments whose doctor is away or whose shift was taken back: one line above the calendar, only when there are any.
+ const gaps=useRead<{items:SRow[];hasMore?:boolean}>(tab==="cal"?"/api/scheduling/proxy/appointments/without-staff":null,60000,
+  (v):v is {items:SRow[];hasMore?:boolean}=>Array.isArray((v as {items?:unknown}|null)?.items));
+ const alone=gaps.state.phase==="ready"?gaps.state.data.items:[],aloneIds=new Set(alone.map(r=>r.id)),[onlyAlone,setOnlyAlone]=useState(false);
+ const listed=cur.state.phase==="ready"?cur.state.data.items:[],listedIds=new Set(listed.map(r=>r.id));
+ const rows=[...listed,...(cur.state.phase==="ready"&&tab==="cal"?alone.filter(r=>!listedIds.has(r.id)):[])].map((r):SRow=>{
   const x=r.resource_code||!r.resource_id?undefined:resources?.find(s=>s.id===r.resource_id);
   return x?{...r,resource_code:x.resource_code,resource_name_en:x.name_en,resource_name_fr:x.name_fr}:r;});
  const svc=(r:SRow)=>svcOf(r,lang);
@@ -1081,7 +1140,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   setActed(n=>n+1);
   const came=r.ok&&/^appointments\/[^/]+\/arrive$/.test(route)?route.split("/")[1]:"";
   if(came){await giveNumber(came);return;}
-  await cur.read();
+  await Promise.all([cur.read(),gaps.read()]);
  }
  /** Drawn: Arrived gives the person today's next number at the service's check-in point and opens Confirm identity (M03, V1157). The appointment is
   *  already marked when this fails, so the message says so and its panel offers Give a queue number. One command id per appointment and point: the
@@ -1107,9 +1166,9 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   }
   const row=rows.find(x=>x.id===id);
   setSaid(fill(t.arriveNumber,{p:row?nameOf(row):"—",n:ticketNo(r.data.queueNumber)}));
-  await cur.read();
+  await Promise.all([cur.read(),gaps.read()]);
  }
- const done=(saved:boolean)=>{setForm("");if(saved){setSaid(w.saved);setActed(n=>n+1);void cur.read();}};
+ const done=(saved:boolean)=>{setForm("");if(saved){setSaid(w.saved);setActed(n=>n+1);void cur.read();void gaps.read();}};
  /** After New appointment. When it answers a doctor's follow-up, the appointment is linked to it, so the doctor sees "Booked" and the desk no longer
   *  sees it as still to book. The service refuses the link when another patient was chosen in the form: the follow-up then stays on the list. */
  async function linkFollowUp(appointmentId:string){
@@ -1120,6 +1179,8 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  }
  const day=(iso?:string)=>iso?(facilityDay(new Date(iso),ctx.timeZone)===today?t.today:dmy(facilityDay(new Date(iso),ctx.timeZone))):"—";
  const nameOf=(r:SRow)=>r.patient_ref?names[r.patient_ref]||"—":"—";
+ /** A moment as its hospital day. */
+ const dayOnly=(at?:string|null)=>dmy(at?facilityDay(new Date(at),ctx.timeZone):null);
  const words=(x:T):Record<string,string>=>({...apptWords(x),
   WAITING:x.waiting,OFFERED:x.offered,BOOKED:x.booked,EXPIRED:x.expired,OPEN:x.openS,BLOCKED:x.blocked});
  const W=words(t);
@@ -1164,7 +1225,10 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  if(cur.state.phase!=="ready")body=<Card><Problem text={why(t,cur.state.phase)} retry={cur.state.phase==="failed"?()=>void cur.read():undefined} t={t}/></Card>;
  else if(tab==="cal"){
   const todays=rows.filter(isToday);
-  body=<><List rows={[...rows].sort((a,b)=>(a.starts_at??"").localeCompare(b.starts_at??""))} rowKey={r=>r.id} lang={lang} data="calendar" sel={sel} onSel={k=>{setSel(k);if(form==="move"||form==="cancelap")setForm("");}} panel={apptPanel}
+  body=<>{alone.length>0&&<Note tone="warn" role="status"><span data-appointments-alone>{t.aloneN(alone.length+(gaps.state.phase==="ready"&&gaps.state.data.hasMore?"+":""))} </span>
+    <button type="button" className="button-secondary" aria-pressed={onlyAlone} onClick={()=>{setOnlyAlone(x=>!x);setSel(null);}}><Calendar aria-hidden="true"/><span>{onlyAlone?t.aloneAll:t.aloneShow}</span></button></Note>}
+   {gaps.state.phase==="failed"&&<Note>{t.aloneFailed}</Note>}
+   <List rows={rows.filter(r=>!onlyAlone||!alone.length||aloneIds.has(r.id)).sort((a,b)=>(a.starts_at??"").localeCompare(b.starts_at??""))} rowKey={r=>r.id} lang={lang} data="calendar" sel={sel} onSel={k=>{setSel(k);if(form==="move"||form==="cancelap")setForm("");}} panel={apptPanel}
    chips={[["REQUESTED",t.requested],["CONFIRMED",t.confirmed],["ARRIVED",t.arrivedS],["FULFILLED",t.completed],["CANCELLED",t.cancelled],["NO_SHOW",t.missed]]} chipOf={r=>r.status}
    search={r=>[nameOf(r),r.patient_ref?recordNumber(r.patient_ref):"",svc(r),r.resource_code,r.reason??"",r.id].join(" ")}
    cols={[{t:t.when,f:r=><><b>{time(r.starts_at)}</b><small>{day(r.starts_at)}</small></>,sort:r=>r.starts_at??""},
@@ -1174,21 +1238,21 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
     {t:t.action,f:r=>live(r)&&isToday(r)?stepBtn(r,"arrive",t.arrivedS,UserCheck,true)
      :<button type="button" className="button-secondary" onClick={()=>{setSel(r.id);setForm("");}}><Eye aria-hidden="true"/><span>{t.open}</span></button>}]}/>
    {grid(<Chart key="s" title={t.apptsToday} sub={t.byState}><Donut rows={countBy(todays,r=>W[r.status]??r.status)} label={t.apptsToday} t={t}/></Chart>,
-    <Chart key="b" title={t.bookings} sub={t.allDates}><HBars rows={countBy(rows,svc)} t={t}/></Chart>)}</>;
+    <Chart key="b" title={t.bookings} sub={cur.more?t.shownOnly:t.allDates}><HBars rows={countBy(rows,svc)} t={t}/></Chart>)}</>;
  }else if(tab==="wait")body=<List rows={rows} rowKey={r=>r.id} lang={lang} data="waitlist" sel={sel} onSel={k=>{setSel(k);if(form==="offer")setForm("");}}
    chips={[["WAITING",t.waiting],["OFFERED",t.offered],["BOOKED",t.booked],["EXPIRED",t.expired],["CANCELLED",t.cancelled]]} chipOf={r=>r.status}
    search={r=>[nameOf(r),r.patient_ref?recordNumber(r.patient_ref):""].join(" ")}
    panel={r=><><h2>{nameOf(r)}</h2>{badge(r.status)}<Kv rows={[[t.number,r.id.slice(0,8).toUpperCase()],[t.service,svc(r)],[t.priority,String(r.priority??"—")],
-    [t.wanted,dmy(r.preferred_from?.slice(0,10)??null)+(lang==="fr"?" au ":" to ")+dmy(r.preferred_until?.slice(0,10)??null)],
+    [t.wanted,dayOnly(r.preferred_from)+(lang==="fr"?" au ":" to ")+dayOnly(r.preferred_until)],
     ...((a):[string,ReactNode][]=>a?[[lang==="fr"?"Motif":"Reason",a.reason||"—"],[lang==="fr"?"Téléphone":"Phone",a.contactPhone?<a key="tel" href={"tel:"+a.contactPhone}>{a.contactPhone}</a>:"—"]]:[])(askedOf(r)),
-    ...(r.offered_slot_id?[[t.offered,<OfferedAt key={r.offered_slot_id} slotId={r.offered_slot_id} timeZone={ctx.timeZone}/>] as [string,ReactNode]]:[]),...(r.offer_expires_at?[[t.answerBefore,dmy(r.offer_expires_at.slice(0,10))] as [string,string]]:[])]}/>
+    ...(r.offered_slot_id?[[t.offered,<OfferedAt key={r.offered_slot_id} slotId={r.offered_slot_id} timeZone={ctx.timeZone}/>] as [string,ReactNode]]:[]),...(r.offer_expires_at?[[t.answerBefore,dayOnly(r.offer_expires_at)] as [string,string]]:[])]}/>
     <Row>{r.status==="WAITING"&&toggle("offer",t.offerTime,Send,true)}
      {r.status==="OFFERED"&&<>{btn("waitlist/"+r.id+"/accept",t.accepts,Check,true,{expectedVersion:r.version})}{btn("waitlist/"+r.id+"/expire",t.offerExpired,Hourglass,false,{expectedVersion:r.version})}</>}
      {/* One press, as drawn. The service needs a governed closure reason: the desk takes a patient off the list at the patient's request. */}
      {(r.status==="WAITING"||r.status==="OFFERED")&&btn("waitlist/"+r.id+"/cancel",t.removeWait,X,false,{expectedVersion:r.version,reasonCode:"PATIENT_REQUEST"})}</Row>
     {form==="offer"&&r.status==="WAITING"&&<OfferForm key={r.id} r={r as WRow} t={w} timeZone={ctx.timeZone} onDone={done}/>}</>}
    cols={[{t:t.priority,f:r=><b>{r.priority??"—"}</b>,sort:r=>String(r.priority??9)},{t:t.patient,f:r=><Who name={nameOf(r)} sub={r.patient_ref?recordNumber(r.patient_ref):""}/>,sort:r=>nameOf(r)},
-    {t:t.service,f:svc},{t:t.wanted,f:r=>dmy(r.preferred_from?.slice(0,10)??null)+" – "+dmy(r.preferred_until?.slice(0,10)??null),sort:r=>r.preferred_from??""},
+    {t:t.service,f:svc},{t:t.wanted,f:r=>dayOnly(r.preferred_from)+" – "+dayOnly(r.preferred_until),sort:r=>r.preferred_from??""},
     {t:t.state,f:r=>badge(r.status)},{t:t.action,f:r=><button type="button" className="button-secondary" onClick={()=>{setSel(r.id);setForm("");}}><Eye aria-hidden="true"/><span>{t.open}</span></button>}]}/>;
  else body=<List rows={rows} rowKey={r=>r.id} rowIds lang={lang} data="slots"
    chips={[["OPEN",t.openS],["BLOCKED",t.blocked]]} chipOf={r=>r.status} search={r=>[svc(r),r.resource_code,day(r.starts_at)].join(" ")}
@@ -1215,6 +1279,8 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Tabs tabs={[["cal",t.calendar],["wait",t.waitList],["slots",t.slots]]} hooks={{cal:"calendar",wait:"waitlist",slots:"slots"}} value={tab} onChange={k=>{setTab(k);setSel(null);setError("");setForm("");setBookAsk(null);}}/>
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
   {body}
+  {tab==="wait"&&(followUps==="failed"||followUps?.more)&&<Note>{followUps==="failed"?t.followFailed:t.followCut}</Note>}
+  {cur.state.phase==="ready"&&cur.more&&<Row><button type="button" className="button-secondary" onClick={()=>void cur.readMore()} data-appointments-more><Plus aria-hidden="true"/><span>{t.showMore}</span></button></Row>}
   <Said text={said}/>
   {slip&&<SheetDialog make={slipSheet(slip,nameOf(slip),preparation,ctx.timeZone)} lang={lang} paper="A5" onClose={()=>setSlip(null)}/>}
  </>;
@@ -1406,7 +1472,7 @@ function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=
   {form==="correct"&&detail&&<CorrectForm key={detail.revision} patientId={p.patientId} detail={detail} phone={p.phone??""} t={w} onDone={done}/>}
   {form==="verify"&&detail&&<VerifyForm key={detail.revision} patientId={p.patientId} detail={detail} t={w} onDone={done}/>}
   <Said text={said}/>
-  <h3 className="cx-h">{t.dups}</h3><Duplicates patientId={p.patientId} t={w} who={who}/>
+  <h3 className="cx-h">{t.dups}</h3><Duplicates patientId={p.patientId} t={w} who={who} lang={lang}/>
   <h3 className="cx-h">{t.changes}</h3><ChangeHistory patientId={p.patientId} detail={d} t={w} lang={lang} nameOf={ref=>staff.find(ref)?.displayName??""}/>
   {card&&cardSrc&&<SheetDialog lang={lang} paper="A5" onClose={()=>setCard(false)}
    make={cardSheet({patientId:p.patientId,name:person.name,born:x=>bornText(x,person),sex:detail?.administrativeSex??p.sex,phone:p.phone,healthId,status})}/>}
@@ -1461,6 +1527,7 @@ function PatientsPage({ctx,t}:{ctx:DeskCtx;t:T}){
    noMatch={reading?t.loading:t.noPatient} onChip={c=>setChipState(c==="all"?"":c)} chipTotals={state===null&&counts.phase==="ready"?{...counts.data.byState,all:counts.data.total}:undefined}
    empty={state===null?(recent.rows==="loading"?t.loading:recent.rows==="failed"||(!chipState&&counts.phase==="ready"&&counts.data.total>0)?t.searchFirst+" "+t.phoneReady:t.noPatient):state==="loading"?t.loading:state==="failed"?t.searchFailed:t.noPatient} search={()=>""}
    chips={[["VERIFIED",t.verified],["PROVISIONAL",t.provisional],["MERGED",t.merged]]} chipOf={p=>p.status==="VERIFIED"||p.status==="MERGED"?p.status:"PROVISIONAL"}/>
+  {Array.isArray(state)&&state.length>=SEARCH_MAX&&<Note>{t.searchCut}</Note>}
   {state===null&&recent.next&&<Row><button type="button" className="button-secondary" disabled={recent.busy} onClick={recent.more} data-patients-more><Plus aria-hidden="true"/><span>{recent.busy?t.loading:t.showMore}</span></button></Row>}
   {grid(<RegistryCounts key="c" t={t} charts="both"/>)}
  </>;
@@ -1538,7 +1605,10 @@ function DaySheet({queue,ctx,t,onClose}:{queue:boolean;ctx:DeskCtx;t:T;onClose:(
 }
 /** The appointment list of the day, or the slip of the first confirmed appointment. */
 function ApptSheet({slip,ctx,t,onClose}:{slip:boolean;ctx:DeskCtx;t:T;onClose:()=>void}){
- const {state}=useRead<{items:SRow[]}>("/api/scheduling/proxy/appointments/page?limit=100",0,isPage),today=facilityDay(ctx.now,ctx.timeZone),{preparation}=useReceptionSettings();
+ const today=facilityDay(ctx.now,ctx.timeZone),{preparation}=useReceptionSettings();
+ // The printed list is the whole hospital day, every page of it; the slip is the newest confirmed appointment.
+ const window=useMemo(()=>slip?null:windowPage("appointments",daysAround(ctx.now,ctx.timeZone,0,1)),[slip,today,ctx.timeZone]);   // eslint-disable-line react-hooks/exhaustive-deps
+ const {state}=useSchedList("appointments",true,window);
  const all=state.phase==="ready"?state.data.items:[],first=all.find(r=>r.status==="CONFIRMED")??all[0];
  const rows=slip?(first?[first]:[]):all.filter(r=>!!r.starts_at&&facilityDay(new Date(r.starts_at),ctx.timeZone)===today);
  const names=useNames(rows.map(r=>r.patient_ref).filter((x):x is string=>!!x)),nameOf=(r:SRow)=>r.patient_ref?names[r.patient_ref]||"—":"—";
@@ -2015,6 +2085,13 @@ function TasksPage({ctx,t}:{ctx:DeskCtx;t:T}){
  * the next reception shift (the RECEPTION role). The service decides visibility and who may acknowledge;
  * a refusal is shown in its words.
  */
+/** The longest note the service keeps, in one line. */
+const NOTE_MAX=1000;
+/** The service keeps a note as one line: each new line becomes "; ", or ";" when the note would then be too long, so nothing typed is lost. */
+export function oneLineNote(text:string):string{
+ const lines=text.split(/[\r\n]+/).map(x=>x.replace(/[\x00-\x1f\x7f]/g," ").trim()).filter(Boolean),note=lines.join("; ");
+ return note.length>NOTE_MAX?lines.join(";"):note;
+}
 type HoNote={noteId:string;toRole:string;senderId:string;body:string;status:string;createdAt:string|null};
 /** Handover notes of reception: read them, acknowledge them, leave one for the next shift. */
 function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
@@ -2051,7 +2128,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
  }
  /** Leaves a handover note for reception; the same text keeps its command id until it is saved. */
  async function addNote(){
-  const bodyText=noteText.trim();
+  const bodyText=oneLineNote(noteText);
   if(!bodyText){failSaid(t.fillIn+t.note);return;}
   if(!addKey.current||addKey.current.key!==bodyText)addKey.current={key:bodyText,id:uuidV4()};
   setBusy("new");setError("");
@@ -2078,7 +2155,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {showForm&&<div data-reception-card="handover-add"><FormCard title={t.addNoteTitle} data="handover-add"
    actions={<><button type="button" className="button-secondary" onClick={()=>setShowForm(false)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
     <button type="button" className="button-primary" disabled={busy==="new"} onClick={()=>void addNote()} data-reception-handover-save><Check aria-hidden="true"/><span>{t.save}</span></button></>}>
-   <Field label={t.note} wide><textarea className="in" value={noteText} onChange={e=>{setNoteText(e.target.value);setError("");}} data-reception-handover-note/></Field>
+   <Field label={t.note} wide><textarea className="in" maxLength={NOTE_MAX} value={noteText} onChange={e=>{setNoteText(e.target.value);setError("");}} data-reception-handover-note/></Field>
   </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</div>}
   {!showForm&&error&&<p className="cx-note urg" role="alert">{error}</p>}
   {failed||!read?<StateCard phase={failed||"loading"} t={t} offline={t.stReadFailed} retry={()=>void load()}/>

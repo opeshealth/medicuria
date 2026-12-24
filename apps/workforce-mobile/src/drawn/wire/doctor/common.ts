@@ -61,9 +61,16 @@ const REFUSED: Record<string, Bi> = {
   allergy_reconciliation_required: 'The allergies of this patient have not been checked recently. Ask the ward to check them first.|Les allergies de ce patient n’ont pas été vérifiées récemment. Demandez d’abord au service de les vérifier.',
   allergen_not_excluded: 'This diet does not leave out every recorded allergy. Stop it and write a new one.|Ce régime n’exclut pas toutes les allergies du dossier. Arrêtez-le et écrivez-en un nouveau.',
   not_placed: 'This patient has no bed yet. Give the patient a bed first.|Ce patient n’a pas encore de lit. Attribuez-lui d’abord un lit.',
+  bed_occupied: 'Another patient has just taken this bed. Choose another one.|Un autre patient vient de prendre ce lit. Choisissez-en un autre.',
+  bed_not_clean: 'This bed is not marked clean yet. Have it cleaned, or choose another one.|Ce lit n’est pas encore noté comme nettoyé. Faites-le nettoyer ou choisissez-en un autre.',
+  bed_out_of_service: 'This bed is out of service. Choose another one.|Ce lit est hors service. Choisissez-en un autre.',
+  ward_closed: 'This ward is closed. Choose another one.|Ce service est fermé. Choisissez-en un autre.',
+  encounter_already_placed: 'This patient already has a bed. Use “Move to another bed”.|Ce patient a déjà un lit. Utilisez « Changer de lit ».',
+  same_bed: 'The patient is already in this bed.|Le patient est déjà dans ce lit.',
   encounter_not_in_bed: 'This patient is no longer in a bed. Refresh the list.|Ce patient n’est plus dans un lit. Actualisez la liste.',
   patient_not_admitted: 'This patient is not in a bed.|Ce patient n’est pas hospitalisé.',
   encounter_closed: 'This visit is already closed.|Cette visite est déjà terminée.',
+  invalid_transition: 'This was already answered or changed by somebody else. Refresh the list.|Quelqu’un y a déjà répondu ou l’a modifié. Actualisez la liste.',
   patient_identity_unverified: 'This patient’s identity has not been checked yet. Ask reception.|L’identité de ce patient n’est pas encore vérifiée. Demandez à l’accueil.',
 };
 export const codeOf = (e: unknown): string => {
@@ -79,6 +86,24 @@ export async function told<T>(ctx: Ctx, run: () => Promise<T>): Promise<T> {
     throw e;
   }
 }
+/** When to ask whether a message to the doctor has left, after it was kept. The service normally sends it within seconds. Tests shorten it. */
+export const ASK_AFTER_MS = [1500, 3000, 4500];
+/**
+ * The words for the sender of a message to the doctor. A report that is kept has not reached anybody yet: the app asks the service whether it was
+ * handed to the doctor on duty, and says so when it was not. From there on the service itself writes to the sender when nobody receives or answers it.
+ */
+export async function doctorTold(reportId: unknown): Promise<Outcome> {
+  if (str(reportId)) for (const ms of ASK_AFTER_MS) {
+    await new Promise<void>((done) => { setTimeout(done, ms); });
+    try {
+      if (str((await mx.get<Raw>('clinical', `clinical/nursing/doctor-reports/${seg(str(reportId))}`)).deliveredAt))
+        return sent('Sent to the doctor on duty. If nobody receives it, you get a message. If it is urgent, call as well.|Envoyé au médecin de garde. Si personne ne le reçoit, vous recevez un message. En cas d’urgence, appelez aussi.');
+    } catch (e) { if (e instanceof ApiError && [401, 403, 404].includes(e.status)) break; }
+  }
+  return sent('Saved, but NOT confirmed as sent to the doctor. Call the doctor now.|Enregistré, mais envoi au médecin NON confirmé. Appelez le médecin maintenant.');
+}
+/** For what only adds to a list: not being allowed to see it leaves the detail out. */
+export const quiet = <T,>(p: Promise<T>, none: T) => p.catch((e: unknown) => { if (e instanceof ApiError && [403, 404, 503].includes(e.status)) return none; throw e; });
 export const refuse = (ctx: Ctx, words: Bi): never => { throw new ApiError(422, say(words, ctx)); };
 
 // ---------------------------------------------------------------- people
@@ -243,3 +268,6 @@ export async function counted<T>(parts: (() => Promise<T>)[]): Promise<T[]> {
 }
 /** A code such as "FULL_BLOOD_COUNT" as words, when the service gives no name. */
 export const words = (code: unknown) => { const s = str(code).replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : ''; };
+/** A blood product in words. */
+const PRODUCT: Record<string, Bi> = { PACKED_RED_CELLS: 'Red cells|Globules rouges', WHOLE_BLOOD: 'Whole blood|Sang total', PLATELETS: 'Platelets|Plaquettes', PLASMA: 'Plasma|Plasma' };
+export const productName = (code: unknown, ctx: Ctx) => (PRODUCT[str(code)] ? say(PRODUCT[str(code)], ctx) : words(code));

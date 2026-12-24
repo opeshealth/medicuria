@@ -243,6 +243,35 @@ public final class DocumentPrintService {
    return out;
   });
  }
+ /** The one right of the patient portal's service client here. No staff job holds it: staff read documents through the archive. */
+ static final String PORTAL_READ="documents:patient_portal_read";
+ /** This patient's signed documents, title and date only. The portal shows those its own staff released and nothing else. */
+ public List<Map<String,Object>> portalDocuments(OperationWorkflow.Actor actor,UUID patient){
+  actor.require(PORTAL_READ);
+  return store.scoped(actor,()->jdbc.queryForList(ARCHIVE+"AND i.fields->>'patientRef'=? ORDER BY i.created_at DESC,i.id LIMIT 200",actor.cell(),actor.facility(),patient.toString())
+   .stream().filter(r->refusal(r)==null).map(DocumentPrintService::portalView).toList());
+ }
+ /**
+  * The signed page of one document, exactly as it was signed. Another patient's document, an unsigned or withdrawn one and an unknown number get the
+  * same answer, so nothing is learned from asking.
+  */
+ public Map<String,Object> portalDocument(OperationWorkflow.Actor actor,UUID patient,UUID id){
+  actor.require(PORTAL_READ);
+  return store.scoped(actor,()->{
+   var r=row(actor,id);
+   if(!patient.toString().equals(r.get("patient_ref"))||refusal(r)!=null)throw new WorkflowViolation("not_found");
+   String html=jdbc.queryForObject("SELECT body_html FROM medicuria_operations.document_renditions WHERE cell_id=? AND facility_id=? AND item_id=? AND item_version=?",
+    String.class,actor.cell(),actor.facility(),id,r.get("rendition_version"));
+   if(!store.sha(html).equals(r.get("content_digest")))throw new WorkflowViolation("not_found");
+   var out=portalView(r);out.put("html",html);return out;
+  });
+ }
+ private static Map<String,Object> portalView(Map<String,Object> r){
+  var out=new LinkedHashMap<String,Object>();
+  out.put("itemId",r.get("id").toString());out.put("title",r.get("title"));out.put("language",r.get("language"));
+  out.put("signedAt",instant(r.get("signed_at")).toString());
+  return out;
+ }
  /** One archived document with its last 50 versions and last 50 prints. Needs m31:read. */
  public Map<String,Object> document(OperationWorkflow.Actor actor,UUID id){
   actor.require("m31:read");

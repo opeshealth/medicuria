@@ -11,6 +11,7 @@
  "emergency:request": "Belongs to a class no route of the running service uses; emergency access is asked for and reviewed in the identity service.",
  "events:project": "Asked only by a background worker of the service, which runs under its own service account.",
  "imaging:critical_sweep": "Asked only by a background worker of the service, which runs under its own service account.",
+ "capability:adt:outcome": "Not asked of a person: the basis written in the audit journal when the laboratory or imaging answers. The route itself asks for adt:outcome:propose or adt:outcome:confirm.",
  "imaging_report:read": "Not asked of a person: the name of a reading in the audit journal. The route itself asks for imaging:read.",
  "lab_result:read": "Not asked of a person: the name of a reading in the audit journal. The route itself asks for lab:read.",
  "note:read": "Not asked of a person: the name of a reading in the audit journal. The route itself asks for note.read.",

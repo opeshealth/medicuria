@@ -3,7 +3,7 @@
  * discharge takes the visit first. Somebody already responsible stays (the service answers with a conflict, which is fine here).
  */
 import { ApiError } from '../api/client';
-import { encounterCommand, summary } from '../g8/consultEncounter';
+import { encounterCommand, summary } from '../doctor/consultEncounter';
 
 export async function takeCharge(patientId: string, encounterId: string, doctorId: string): Promise<void> {
   const visit = await summary(patientId, encounterId);

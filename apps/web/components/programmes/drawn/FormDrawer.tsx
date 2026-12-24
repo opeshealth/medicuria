@@ -9,6 +9,9 @@ import {Check,X} from "lucide-react";
 import type {Field} from "../../../lib/programmes/drawn/spec.generated.ts";
 import {L2,checkForm,fieldLabel,type Lang} from "../../../lib/programmes/drawn/logic.ts";
 import {W} from "../../../lib/programmes/drawn/words";
+import {isPatientField,type OrderKind} from "../../../lib/programmes/drawn/hospital-orders.ts";
+import {PatientCombobox} from "../../shared-pickers/pickers";
+import {HospitalOrder} from "./HospitalOrder";
 import css from "./drawn.module.css";
 
 export type FormSpec={
@@ -16,6 +19,8 @@ export type FormSpec={
  /** One line saying why the form cannot be sent; null when a service takes it. */
  notConnected:string|null;
  values?:Record<string,string>;
+ /** The hospital's own order that the line keeps: asked with the patient, whose name is already known when `patient` is given. */
+ order?:{kind:OrderKind;patient?:string};
  send:(vals:Record<string,string>)=>Promise<string|null>;
 };
 
@@ -53,6 +58,9 @@ export function FormDrawer({spec,lang,onClose}:{spec:FormSpec;lang:Lang;onClose:
   if(out)setErr(out);else onClose();
  };
  const star=(f:Field)=>f.req?" *":"";
+ const chosen=spec.order?spec.order.patient??vals[spec.fields.find(isPatientField)?.k??"patientRef"]??"":"";
+ // Another patient has other orders.
+ const setPatient=(k:string,v:string)=>setVals(x=>({...x,[k]:v,ownerRef:""}));
  const control=(f:Field)=>{
   const name=id+f.k,v=vals[f.k]??"";
   if(f.type==="select")return <select id={name} name={f.k} value={v} required={f.req} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{f.opts.map(o=><option key={o} value={o}>{L2(o,lang)}</option>)}</select>;
@@ -66,9 +74,13 @@ export function FormDrawer({spec,lang,onClose}:{spec:FormSpec;lang:Lang;onClose:
      <button type="button" className="button-secondary b" onClick={onClose}><X aria-hidden="true"/><span>{w.close}</span></button></div>
     {spec.intro&&<p className="fnote">{spec.intro}</p>}
     {spec.notConnected&&<p className={css.nc} role="status">{w.notConnectedLine}{spec.notConnected}</p>}
-    {spec.fields.map(f=>f.type==="check"
+    {spec.order&&!spec.order.patient&&!spec.fields.some(isPatientField)&&<PatientCombobox id={id+"patient"} value={vals.patientRef??""} onChange={v=>setPatient("patientRef",v)} lang={lang}/>}
+    {spec.fields.map(f=>isPatientField(f)
+     ?<PatientCombobox key={f.k} id={id+f.k} value={vals[f.k]??""} onChange={v=>setPatient(f.k,v)} lang={lang}/>
+     :f.type==="check"
      ?<label key={f.k} className="chk"><input type="checkbox" name={f.k} checked={vals[f.k]==="true"} onChange={e=>set(f.k,String(e.target.checked))}/> {fieldLabel(f,lang)}</label>
      :<label key={f.k} htmlFor={id+f.k}><span>{fieldLabel(f,lang)}{star(f)}</span>{control(f)}</label>)}
+    {spec.order&&chosen&&<HospitalOrder key={chosen} kind={spec.order.kind} patient={chosen} value={vals.ownerRef??""} onChange={v=>set("ownerRef",v)} lang={lang}/>}
     {spec.file&&<label htmlFor={id+"file"}><span>{w.file} *</span><input id={id+"file"} type="file" name="file" aria-required="true" onChange={e=>set("file",e.target.files?.[0]?.name??"")}/></label>}
     {spec.reason&&<label htmlFor={id+"why"}><span>{spec.reasonLabel??w.reasonNote} *</span><textarea id={id+"why"} name="why" rows={3} aria-required="true" value={vals.why??""} onChange={e=>set("why",e.target.value)}/></label>}
     {spec.confirm&&<label className="chk"><input type="checkbox" name="ok" checked={vals.ok==="true"} onChange={e=>set("ok",String(e.target.checked))}/> {w.checked}</label>}

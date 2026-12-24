@@ -23,6 +23,8 @@ final class DirectorGovernancePgTest {
  private OperationWorkflow.Actor dir(){return as(director,fac,"gov:read","gov:complaints_manage","gov:actions_manage","gov:budget_manage");}
  private static void denied(String code,Runnable r){assertEquals(code,assertThrows(WorkflowViolation.class,r::run).getMessage());}
  private static Map<String,Object> m(Object...kv){Map<String,Object> x=new HashMap<>();for(int i=0;i<kv.length;i+=2)x.put((String)kv[i],kv[i+1]);return x;}
+ /** A day counted from today: an action or a delegation for days already over is refused. */
+ private static String inDays(int n){return java.time.LocalDate.now(java.time.ZoneId.of("Africa/Douala")).plusDays(n).toString();}
  private Long admin(String sql,Object...a){return new JdbcTemplate(new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),
   System.getenv("MEDICURIA_OPS_TEST_ADMIN_USER"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_PASSWORD"))).queryForObject(sql,Long.class,a);}
 
@@ -54,7 +56,7 @@ final class DirectorGovernancePgTest {
  }
  @Test void actionIsMarkedDoneByItsOwnerOnlyOnce(){
   ready();var s=service();
-  var a=s.giveAction(dir(),m("commandId",UUID.randomUUID(),"title","Synthetic follow-up","ownerId",manager.toString(),"dueOn","2026-12-31"));
+  var a=s.giveAction(dir(),m("commandId",UUID.randomUUID(),"title","Synthetic follow-up","ownerId",manager.toString(),"dueOn",inDays(7)));
   UUID id=UUID.fromString((String)a.get("id"));
   denied("capability_denied",()->s.markDone(as(UUID.randomUUID(),fac,"gov:read"),id,m("commandId",UUID.randomUUID(),"expectedVersion",1)));
   assertEquals("DONE",s.markDone(as(manager,fac),id,m("commandId",UUID.randomUUID(),"expectedVersion",1,"note","done")).get("state"));
@@ -82,8 +84,8 @@ final class DirectorGovernancePgTest {
  }
  @Test void nobodyNamesThemselvesActingDirector(){
   ready();var s=service();
-  denied("self_delegation_refused",()->s.delegate(dir(),m("commandId",UUID.randomUUID(),"delegateId",director.toString(),"startsOn","2027-01-01","endsOn","2027-01-10")));
-  var d=s.delegate(dir(),m("commandId",UUID.randomUUID(),"delegateId",manager.toString(),"startsOn","2027-01-01","endsOn","2027-01-10"));
+  denied("self_delegation_refused",()->s.delegate(dir(),m("commandId",UUID.randomUUID(),"delegateId",director.toString(),"startsOn",inDays(8),"endsOn",inDays(17))));
+  var d=s.delegate(dir(),m("commandId",UUID.randomUUID(),"delegateId",manager.toString(),"startsOn",inDays(8),"endsOn",inDays(17)));
   UUID id=UUID.fromString((String)d.get("id"));
   assertEquals("ENDED",s.endDelegation(dir(),id,m("commandId",UUID.randomUUID(),"expectedVersion",1)).get("state"));
   denied("stale_version",()->s.endDelegation(dir(),id,m("commandId",UUID.randomUUID(),"expectedVersion",2)));
@@ -99,6 +101,22 @@ final class DirectorGovernancePgTest {
   denied("invalid_state",()->s.confirmEntry(as(manager,fac,"gov:budget_manage"),UUID.fromString((String)e.get("id")),m("commandId",UUID.randomUUID())));
   assertEquals(2,((List<?>)s.accountEntries(dir(),10).get("items")).size());
   assertThrows(RuntimeException.class,()->new JdbcTemplate(ds).update("UPDATE medicuria_operations.gov_account_entries SET amount_minor=1"),"entries are never edited");
+ }
+
+ /** ACC-01: the deputy answers what waits for a second person, and sees nothing else of the account. */
+ @Test void theDeputyConfirmsAWaitingEntryAndSeesOnlyThose(){
+  ready();var s=service();var deputy=as(manager,fac,"gov:read","gov:account_confirm");
+  s.recordEntry(dir(),m("commandId",UUID.randomUUID(),"kind","ADVANCE","amountMinor",9000,"currency","XAF","entryOn","2026-12-01","note","Synthetic settled entry"));
+  admin("WITH x AS (INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','director_account_second_person','1'::jsonb,?) RETURNING 1) SELECT count(*) FROM x",cell,fac,director);
+  UUID id=UUID.fromString((String)s.recordEntry(dir(),m("commandId",UUID.randomUUID(),"kind","ADVANCE","amountMinor",150000,"currency","XAF","entryOn","2026-12-01","note","Synthetic waiting entry")).get("id"));
+  assertEquals(1,((List<?>)s.accountEntries(deputy,10).get("items")).size());assertEquals(1L,s.accountEntries(deputy,10).get("total"));
+  denied("capability_denied",()->s.recordEntry(deputy,m("commandId",UUID.randomUUID(),"kind","ADVANCE","amountMinor",1,"currency","XAF","entryOn","2026-12-01","note","Synthetic")));
+  denied("capability_denied",()->s.accountStatement(deputy,java.time.LocalDate.of(2026,12,1),java.time.LocalDate.of(2026,12,31)));
+  denied("capability_denied",()->s.confirmEntry(as(manager,fac,"gov:read","gov:account_read"),id,m("commandId",UUID.randomUUID())));
+  denied("self_approval_refused",()->s.confirmEntry(as(director,fac,"gov:account_confirm"),id,m("commandId",UUID.randomUUID())));
+  assertEquals("CONFIRMED",s.confirmEntry(deputy,id,m("commandId",UUID.randomUUID())).get("state"));
+  assertEquals(0,((List<?>)s.accountEntries(deputy,10).get("items")).size());
+  denied("not_found",()->s.accountEntry(deputy,id));
  }
 
  /** DIR-E-28: a wrong entry that waits is refused by another person, once, with a reason; it can no longer be confirmed. */

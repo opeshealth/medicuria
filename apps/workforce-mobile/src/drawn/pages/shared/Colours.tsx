@@ -18,7 +18,7 @@ export function Colours({ ctx, title }: { ctx: Ctx; title: string }) {
   return (
     <>
       <PageHead icon="eye" title={title} sub={t('Never act on colour alone: read the word beside it|Ne jamais agir sur la couleur seule : lire le mot à côté')} />
-      <Vb icon="records" label={t('Preview and print poster|Aperçu et impression de l’affiche')} onPress={() => router.push({ pathname: '/(staff)/desk/doc', params: { screen: 'w-colours', a: 'Preview and print poster', of: 'page' } } as never)} />
+      <Vb icon="records" label={t('Print|Imprimer')} onPress={() => router.push({ pathname: '/(staff)/desk/doc', params: { screen: 'w-colours', a: 'Preview and print poster', of: 'page' } } as never)} />
       <Columns>
         {GUIDE.map((g) => (
           <Card key={g.heading}>

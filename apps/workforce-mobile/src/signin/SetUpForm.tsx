@@ -1,3 +1,4 @@
+/** First sign-in or reset: the person chooses a new password and PIN. */
 import React, { useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { AppText } from '../components';

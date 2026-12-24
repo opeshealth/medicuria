@@ -27,6 +27,8 @@ public final class FeedRelay {
  public record Policy(Duration captureOverlap,int batch,int leaseSeconds,Duration baseBackoff,Duration maxBackoff){
   public Policy{if(batch<1||batch>1000||leaseSeconds<15||leaseSeconds>600)throw new IllegalArgumentException("relay_policy");}
   /** Delivery mechanics only. No clinical timer lives here. */
+  /** Longer than any honest round, also one in which every call runs into its time limit: a relay silent for longer hangs. */
+  static final Duration HUNG=Duration.ofSeconds(900);
   public static Policy standard(){return new Policy(Duration.ofSeconds(900),200,60,Duration.ofSeconds(2),Duration.ofSeconds(300));}
  }
  public record Summary(boolean dark,int captured,int delivered,int skipped,int retrying,int blocked){}

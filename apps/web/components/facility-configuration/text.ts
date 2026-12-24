@@ -65,6 +65,11 @@ export const AREA={
   approveAsk:"Approve this change?",approveBody:"{what}, asked by {who}. It takes effect once approved and your name is recorded.",
   
   approved:"Approved.",approveFailed:"Not approved. Try again.",
+  refuse:"Refuse",refused:"Refused.",refuseFailed:"Not refused. Try again.",refuseAsk:"Refuse this change?",refuseBody:"{what}, asked by {who}. It is not used, and your name is recorded.",
+  approveLaterBody:"{what}, asked by {who}. It can then be published, and your name is recorded.",
+  directorDecides:"The hospital director decides.",otherDecides:"You asked for this change: another person decides.",
+  signInSettings:"Sign-in and access settings",templateChange:"Document template: {name}",
+  profileReadOnly:"You can read these values. The administrator changes them.",
   
   blocked:"Cannot be approved yet",noneWaiting:"Nothing is waiting for approval.",
   approvalsLoading:"Loading the changes awaiting approval…",approvalsFailed:"The changes awaiting approval could not all be loaded.",
@@ -128,6 +133,11 @@ export const AREA={
   approveAsk:"Approuver cette modification ?",approveBody:"{what}, demandé par {who}. Elle prend effet dès l'approbation et votre nom est enregistré.",
   
   approved:"Approuvé.",approveFailed:"Non approuvé. Réessayez.",
+  refuse:"Refuser",refused:"Refusé.",refuseFailed:"Non refusé. Réessayez.",refuseAsk:"Refuser cette modification ?",refuseBody:"{what}, demandé par {who}. Elle n’est pas appliquée et votre nom est enregistré.",
+  approveLaterBody:"{what}, demandé par {who}. Il pourra ensuite être publié et votre nom est enregistré.",
+  directorDecides:"La direction de l’hôpital décide.",otherDecides:"Vous avez demandé cette modification : une autre personne décide.",
+  signInSettings:"Paramètres de connexion et d’accès",templateChange:"Modèle de document : {name}",
+  profileReadOnly:"Vous pouvez lire ces valeurs. L’administrateur les modifie.",
   
   blocked:"Ne peut pas encore être approuvé",noneWaiting:"Rien n'attend d'approbation.",
   approvalsLoading:"Chargement des modifications en attente d'approbation…",approvalsFailed:"Les modifications en attente n'ont pas toutes pu être chargées.",

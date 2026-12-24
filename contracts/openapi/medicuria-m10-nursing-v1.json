@@ -745,6 +745,78 @@
       "type": "integer"
      }
     }
+   },
+   "WardCheckEntryList": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "encounterId",
+     "items",
+     "truncated"
+    ],
+    "properties": {
+     "encounterId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "truncated": {
+      "type": "boolean"
+     },
+     "items": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "entryId",
+        "kind",
+        "recordedAt",
+        "recordedBy",
+        "answers",
+        "worrying",
+        "reasons"
+       ],
+       "properties": {
+        "entryId": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "kind": {
+         "type": "string",
+         "enum": [
+          "WOUND",
+          "DRIP_LINE",
+          "FALLS_SKIN",
+          "INCIDENT"
+         ]
+        },
+        "recordedAt": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "recordedBy": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "answers": {
+         "$ref": "#/components/schemas/WardCheckAnswers"
+        },
+        "worrying": {
+         "type": "boolean"
+        },
+        "reasons": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "description": "Reason codes of the hospital's worrying-answer rules that matched, in rule order"
+        }
+       }
+      }
+     }
+    }
    }
   }
  },
@@ -2890,6 +2962,7 @@
           "maxLength": 1000
          },
          "outstandingTaskIds": {
+          "description": "Open tasks that move to the receiving nurse on acceptance. Left out: every open task the sender holds for this stay (at most 50, the soonest due first). A list, even an empty one, is kept as sent.",
           "type": "array",
           "maxItems": 50,
           "items": {
@@ -4040,6 +4113,57 @@
    }
   },
   "/api/v1/clinical/nursing/encounters/{encounterId}/ward-check-entries": {
+   "get": {
+    "operationId": "listWardCheckEntries",
+    "summary": "The wound, drip line, falls/skin and incident entries saved on a stay, newest first, at most 100. Needs nursing_task:read. truncated is true when older entries were left out.",
+    "x-kind": "ward.entries",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WardCheckEntryList"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, check already listed, encounter not in a bed, or the settings changed while recording"
+     },
+     "503": {
+      "description": "module_not_authorized (default) or unavailable (fail closed)"
+     }
+    }
+   },
    "post": {
     "operationId": "recordWardCheckEntry",
     "summary": "V507: record a wound, drip line, falls/skin or incident entry (append-only: never updated or deleted). Needs nursing_task:write. Whether it is worrying comes from the hospital's ward-round settings in force (stamped on the row, recomputed by the database). No observation alert exists for these entries, so alertId is always null and nothing is invented.",
@@ -4902,6 +5026,7 @@
              "maxLength": 500
             },
             "outstandingTaskIds": {
+             "description": "Open tasks that move to the receiving nurse on acceptance. Left out: every open task the sender holds for this stay (at most 50, the soonest due first). A list, even an empty one, is kept as sent.",
              "type": "array",
              "maxItems": 50,
              "items": {

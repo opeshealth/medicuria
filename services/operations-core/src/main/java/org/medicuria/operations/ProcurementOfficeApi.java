@@ -56,6 +56,8 @@ public final class ProcurementOfficeApi {
  public List<Map<String, Object>> returns(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
   return service.supplierReturns(actor(jwt), limit);
  }
+ @GetMapping("/supplier-debts")
+ public Map<String, Object> debts(@AuthenticationPrincipal Jwt jwt) { return service.supplierDebts(actor(jwt)); }
  @GetMapping("/supplier-statements")
  public List<Map<String, Object>> statements(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
   return service.supplierStatements(actor(jwt), limit);

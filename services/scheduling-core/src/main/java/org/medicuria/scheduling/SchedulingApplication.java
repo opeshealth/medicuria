@@ -37,6 +37,7 @@ public class SchedulingApplication {
   "m02:book","m02:confirm","m02:arrive","m02:fulfil","m02:cancel",
   "m02:no_show","m02:waitlist","m02:offer","m02:waitlist_accept","m02:link",
   "m02:read_patient","m02:facility_settings","m02:roster_ingest","m02:proof_revoke","m02:override_request","m02:remind","m02:slot_block",
+  MergeCheckApi.RIGHT, // whoever decides a merge of two patient records: how much the closed record still holds, numbers only
   "m02:statistics_read"); // facility aggregates only (hospital statistician); never implies m02:read or m02:read_patient
  public static final class Denied extends RuntimeException{
   public final String code;public Denied(String code){super(code);this.code=code;}

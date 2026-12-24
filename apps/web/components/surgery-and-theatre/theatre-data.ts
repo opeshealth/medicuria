@@ -5,7 +5,8 @@
  * phase says "dark". Roles, the case stage words and the case address are here so every drawn theatre page agrees.
  */
 import {useCallback,useEffect,useMemo,useState} from "react";
-import type {CaseRow,ConfigRow,Details} from "../../lib/surgery-and-theatre/theatre-workflow";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {theatreCases,type CaseRow,type ConfigRow,type Details} from "../../lib/surgery-and-theatre/theatre-workflow";
 
 export type TheatreRole="nurse"|"surgeon"|"anaesthetist"|"recovery"|"cssd"|"manager";
 export const THEATRE_ROLES:TheatreRole[]=["nurse","surgeon","anaesthetist","recovery","cssd","manager"];
@@ -37,6 +38,12 @@ export async function get<T>(path:string,signal?:AbortSignal):Promise<{ok:true;d
   if(!res.ok)return {ok:false,status:res.status,error:value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"unavailable"};
   return {ok:true,data:value as T};
  }catch{return {ok:false,status:0,error:"unavailable"};}
+}
+/** Every open case and the newest finished ones, or the refusal of the page that could not be read. */
+export async function readCases(signal?:AbortSignal):Promise<{ok:true;data:CaseRow[]}|{ok:false;status:number;error:string}>{
+ let refused:{ok:false;status:number;error:string}={ok:false,status:0,error:"unavailable"};
+ try{return {ok:true,data:await theatreCases(async path=>{const r=await get<CaseRow[]>(path,signal);if(!r.ok){refused=r;throw new Error(r.error);}return r.data;})};}
+ catch{return refused;}
 }
 /** Every case in the given states, read 100 at a time (the proxy cap) (offset paging), so a register is never cut at the first page. Stops at 50 pages. */
 export async function getAllCases(states:string[],signal?:AbortSignal):Promise<{ok:true;data:CaseRow[]}|{ok:false;status:number;error:string}>{
@@ -71,18 +78,21 @@ export function screenForState(state:string):string{
  }
 }
 
-/** Cases and configuration, read once and again on retry. */
+/** Cases and configuration, read again on the common beat and on retry. */
 export function useTheatreCases(){
  const [phase,setPhase]=useState<Phase>("loading");
  const [cases,setCases]=useState<CaseRow[]>([]);
  const [config,setConfig]=useState<ConfigRow[]>([]);
- const load=useCallback(async(signal?:AbortSignal)=>{
-  const [c,st]=await Promise.all([get<ConfigRow[]>("config",signal),get<CaseRow[]>("cases?limit=100",signal)]);
+ const load=useCallback(async(signal?:AbortSignal,quiet=false)=>{
+  const [c,st]=await Promise.all([get<ConfigRow[]>("config",signal),readCases(signal)]);
   if(signal?.aborted)return;
-  if(!c.ok||!st.ok){const bad=(!c.ok?c:st) as {ok:false;status:number;error:string};setPhase(phaseOf(bad.status,bad.error));return;}
+  if(!c.ok||!st.ok){const bad=(!c.ok?c:st) as {ok:false;status:number;error:string};
+   // A background read that fails for a passing reason keeps the list on screen; a refusal is shown.
+   if(!quiet||bad.status===401||bad.status===403)setPhase(phaseOf(bad.status,bad.error));return;}
   setConfig(Array.isArray(c.data)?c.data:[]);setCases(Array.isArray(st.data)?st.data:[]);setPhase("ready");
  },[]);
  useEffect(()=>{const ctl=new AbortController();void load(ctl.signal);return()=>ctl.abort();},[load]);
+ useAutoRefresh(()=>load(undefined,true),phase==="ready");
  const open=useMemo(()=>cases.filter(c=>OPEN_STATES.includes(c.state)),[cases]);
  return {phase,setPhase,cases,open,config,load};
 }
@@ -93,12 +103,14 @@ export type TheatreSummary={from:string;to:string;zone:string;byState:Record<str
  * so a page can keep its own count from the list it already has. Reads one day either side of now so the hospital day is always inside. */
 export function useTheatreSummary(today:string){
  const [summary,setSummary]=useState<TheatreSummary|null>(null);
- useEffect(()=>{
-  const ctl=new AbortController();const now=Date.now();
+ const load=useCallback((signal?:AbortSignal)=>{
+  const now=Date.now();
   const from=new Date(now-86400000).toISOString(),to=new Date(now+86400000).toISOString();
-  void get<TheatreSummary>(`cases/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,ctl.signal).then(r=>{if(!ctl.signal.aborted)setSummary(r.ok?r.data:null);});
-  return()=>ctl.abort();
- },[today]);
+  return get<TheatreSummary>(`cases/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,signal).then(r=>{if(signal?.aborted)return;if(r.ok)setSummary(r.data);else if(signal)setSummary(null);});
+ },[]);
+ useEffect(()=>{const ctl=new AbortController();void load(ctl.signal);return()=>ctl.abort();},[load,today]);
+ // Only while the counts are shown: a job that was refused them does not ask again. A background failure keeps them.
+ useAutoRefresh(()=>load(),summary!==null);
  return useMemo(()=>{
   if(!summary)return null;
   const day=summary.byDay.filter(d=>d.day===today);

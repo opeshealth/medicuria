@@ -289,7 +289,7 @@ public final class AdtWorkflowJdbc {
  }
  /**
   * When a doctor last saw each of the caller's own stays: the newest saved ward round note, or a physician or multidisciplinary round recorded
-  * at the bed (V481). lastDoctorRoundAt is null when there is none. The reader decides what "today" is, in the hospital's time zone. Same
+  * at the bed (V481) by the doctor responsible for the stay: what a nurse writes there never takes the patient off the doctor's list. lastDoctorRoundAt is null when there is none. The reader decides what "today" is, in the hospital's time zone. Same
   * right and care scope as the worklist "My patients". truncated says when there are more than 500 stays.
   */
  public Map<String,Object> doctorRounds(TrustedAccessContext a){
@@ -298,7 +298,7 @@ public final class AdtWorkflowJdbc {
    List<Map<String,Object>> items=new ArrayList<>();boolean truncated=false;
    if(!a.permittedPatientIds().isEmpty())try(PreparedStatement s=c.prepareStatement("SELECT i.encounter_id,GREATEST("
      +"(SELECT max(d.recorded_at) FROM ward_doctor_rounds d WHERE d.tenant_id=i.tenant_id AND d.facility_id=i.facility_id AND d.encounter_id=i.encounter_id),"
-     +"(SELECT max(w.recorded_at) FROM ward_rounds w WHERE w.tenant_id=i.tenant_id AND w.facility_id=i.facility_id AND w.encounter_id=i.encounter_id AND w.round_type IN ('PHYSICIAN_ROUND','MULTIDISCIPLINARY'))) "
+     +"(SELECT max(w.recorded_at) FROM ward_rounds w WHERE w.tenant_id=i.tenant_id AND w.facility_id=i.facility_id AND w.encounter_id=i.encounter_id AND w.round_type IN ('PHYSICIAN_ROUND','MULTIDISCIPLINARY') AND w.recorded_by=i.responsible_clinician)) "
      +"FROM encounter_worklist_index i WHERE i.tenant_id=? AND i.facility_id=? AND i.patient_id=ANY(?) AND i.stage IN ('ACTIVE','DISCHARGE_PLANNED') "
      +"AND (i.responsible_clinician=? OR ?::uuid=ANY(i.care_team)) ORDER BY i.encounter_id LIMIT 501")){
     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("uuid",a.permittedPatientIds().toArray()));s.setObject(4,a.actorId());s.setObject(5,a.actorId());
@@ -674,7 +674,8 @@ public final class AdtWorkflowJdbc {
  /** One body the doctor sent to the mortuary: who, from which ward and when. The cause of death is never part of it. */
  public record MortuaryEntry(UUID confirmationId,UUID patientId,String patientNumber,String administrativeSex,String ward,Instant confirmedAt,boolean belongingsListed){}
  /**
-  * The mortuary's list (V1164): signed deaths whose body was sent to it since {@code since}, newest first, at most 200. It has its own narrow
+  * The mortuary's list (V1164): signed deaths whose body was sent to it since {@code since}, newest first, at most 200;
+  * a death the records office took back is left out. It has its own narrow
   * right, because the deaths register also shows the cause and belongs to clinicians. The caller leaves out patients outside the reader's coverage.
   */
  public List<MortuaryEntry> sentToMortuary(TrustedAccessContext a,Instant since){
@@ -685,7 +686,7 @@ public final class AdtWorkflowJdbc {
      +"(SELECT w.ward_name FROM bed_assignments x JOIN ward_beds b ON b.tenant_id=x.tenant_id AND b.facility_id=x.facility_id AND b.bed_id=x.bed_id "
      +"JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id "
      +"WHERE x.tenant_id=d.tenant_id AND x.facility_id=d.facility_id AND x.encounter_id=d.encounter_id ORDER BY x.assigned_at DESC LIMIT 1),"
-     +"d.confirmed_at,d.belongings_listed FROM death_confirmations d WHERE d.tenant_id=? AND d.facility_id=? AND d.sent_to_mortuary AND d.confirmed_at>=? ORDER BY d.confirmed_at DESC,d.confirmation_id LIMIT 200")){
+     +"d.confirmed_at,d.belongings_listed FROM death_confirmations d WHERE d.tenant_id=? AND d.facility_id=? AND d.sent_to_mortuary AND d.confirmed_at>=? AND NOT "+DeathMarks.correctedSince("d","confirmed_at")+" ORDER BY d.confirmed_at DESC,d.confirmation_id LIMIT 200")){
     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setTimestamp(3,Timestamp.from(since));
     try(ResultSet r=s.executeQuery()){while(r.next()){
      UUID patient=r.getObject(2,UUID.class);

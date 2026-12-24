@@ -10,6 +10,7 @@ Receives the deceased, confirms identity, keeps custody and storage records, and
 
 - Mortuary attendants. The records office reviews and authorises.
 - Jobs with its pages in their menu: Medical records officer, Mortuary attendant.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes
@@ -38,11 +39,12 @@ Other pages in the menus: Reports.
 
 ## Settings
 
-5 settings, from the settings register.
+6 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
 | `cold_places` | Cold places in the mortuary (an intake is refused when all are taken) | `6` | on a page |
+| `custody_move_second_person` | A body move is confirmed by another person (1 = yes, 0 = no: the attendant who recorded the move may confirm it) | `0` | on a page |
 | `daily_storage_fee` | Daily storage fee (hospital currency), stamped on a release | `5000` | on a page |
 | `identity_max_age_seconds` | Seconds an identity check stays valid for a release step | `15` | on a page |
 | `m27.evidence.issuers` | Authorities accepted as issuers of mortuary death, identity, custody and release evidence | `[]` | on a page |

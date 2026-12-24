@@ -10,11 +10,13 @@ import {uuidV4} from "../../../../lib/uuid";
 
 export type Level="NORMAL"|"ALERT"|"MASS_CASUALTY";
 export type Status={level:Level;kind?:string;incident?:string;location?:string;expectedCasualties?:number|null;changedAt?:string;version:number;canDeclare:boolean;/** Only who may declare fully lowers the level; absent from an older service. */canStandDown?:boolean};
-export type Change=Status&{reason:string;recordedAt:string};
+export type Change=Status&{reason:string;recordedAt:string;/** The declaration this change belongs to; absent on a return to normal. */incidentId?:number|null};
 export type Casualty={casualtyId:string;tag:string;tagNumber:number;triageTag:string;sex:string|null;estimatedAge:number|null;description:string|null;disposition:string;version:number;registeredAt:string;
  /** 10-H7: the patient record the casualty was identified as (IDENTIFY command), when known. */
  patientId?:string|null};
-export type Board={casualties:Casualty[];byTriageTag:Record<string,number>;canRecord:boolean};
+export type Board={casualties:Casualty[];byTriageTag:Record<string,number>;canRecord:boolean;/** After the stand-down a casualty can still be identified and described, nothing else. */canIdentify?:boolean};
+/** The declaration whose casualties are shown: the active one (null), or after the stand-down the last one, so that unknown patients can still be named. */
+export const shownIncident=(level:Level,history:Change[]):number|null=>level!=="NORMAL"?null:history.find(h=>h.level!=="NORMAL"&&typeof h.incidentId==="number")?.incidentId??null;
 export const KINDS=["ROAD_TRAFFIC","FIRE","BUILDING_COLLAPSE","VIOLENCE","OUTBREAK","CHEMICAL","FLOOD","OTHER"];
 export const TAGS=["IMMEDIATE","DELAYED","MINIMAL","EXPECTANT","DEAD"];
 export const DISPOSITIONS=["IN_DEPARTMENT","THEATRE","WARD","INTENSIVE_CARE","TRANSFERRED","DISCHARGED","DIED"];
@@ -47,7 +49,8 @@ export function useMass(withBoard=true):MassState{
    if(!live)return;
    setStatus(st.ok?st.data:st.status===401||st.status===403?"denied":"unavailable");
    if(!st.ok||!withBoard)return;
-   const [h,b]=await Promise.all([call<{changes:Change[]}>("GET","emergency-status/history"),call<Board>("GET","casualties")]);
+   const h=await call<{changes:Change[]}>("GET","emergency-status/history"),last=shownIncident(st.data.level,h.ok&&Array.isArray(h.data.changes)?h.data.changes:[]);
+   const b=await call<Board>("GET","casualties"+(last===null?"":"?incident="+last));
    if(!live)return;
    setHistory(h.ok&&Array.isArray(h.data.changes)?h.data.changes:"unread");
    setBoard(b.ok?b.data:"denied");

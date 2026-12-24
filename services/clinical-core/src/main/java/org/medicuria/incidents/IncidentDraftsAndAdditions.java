@@ -86,8 +86,11 @@ public final class IncidentDraftsAndAdditions {
   });
  }
 
- /** The person who reported the incident, or a reader of the whole hospital list; anyone else gets the same answer as for an unknown report. */
+ /** The person who reported the incident, the person it is given to, or a reader of the whole hospital list; anyone else gets the same answer as for an unknown report. */
  private static void readable(Connection c,TrustedAccessContext a,UUID incident) throws SQLException {
+  // An incident somebody gave to a doctor stays open to them when doctors may not report: m10.doctor.mayReportIncidents is about reporting.
+  if(IncidentJdbc.assignedTo(c,a,incident))return;
+  IncidentJdbc.refuseDoctorWhenOff(c,a);
   try(PreparedStatement s=c.prepareStatement("SELECT reported_by FROM incident_reports WHERE incident_id=?")){
    s.setQueryTimeout(5);s.setObject(1,incident);
    try(ResultSet r=s.executeQuery()){
@@ -99,7 +102,6 @@ public final class IncidentDraftsAndAdditions {
  public Map<String,Object> additions(TrustedAccessContext a,UUID incident){
   if(!a.capabilities().contains("incident:read")&&!a.capabilities().contains("incident:report")&&!a.capabilities().contains("incident:read_unit"))throw new Refused("permission_denied");
   return NursingDb.tx(connections.forActor(a),c->{
-   IncidentJdbc.refuseDoctorWhenOff(c,a); // m10.doctor.mayReportIncidents
    readable(c,a,incident);
    List<Map<String,Object>> out=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT addition_id,body,recorded_at,recorded_by FROM incident_report_additions WHERE incident_id=? ORDER BY sequence_no")){
@@ -121,7 +123,6 @@ public final class IncidentDraftsAndAdditions {
   if(command==null||incident==null)throw new Refused("invalid_request");
   String text=note(raw);
   return NursingDb.tx(connections.forActor(a),c->{
-   IncidentJdbc.refuseDoctorWhenOff(c,a); // m10.doctor.mayReportIncidents
    readable(c,a,incident);
    lock(c,"incident:"+a.tenantId()+":"+a.facilityId()+":"+incident); // the same lock as the follow-up, so nothing slips in while it is closed
    try(PreparedStatement s=c.prepareStatement("SELECT addition_id,incident_id,body FROM incident_report_additions WHERE command_id=?")){

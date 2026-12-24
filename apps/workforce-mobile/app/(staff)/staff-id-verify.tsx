@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { AppText } from '../../src/components';
 import { space, colors, type as typeScale } from '../../src/theme';
-import { KButton, KField, KMessage, KScreen, useKit } from '../../src/g7/kit';
+import { KButton, KField, KMessage, KScreen, useKit } from '../../src/console/kit';
 import { staffList, type StaffRow } from '../../src/admin/api';
 import { words } from '../../src/drawn/wire/reception/common';
 import { failText, Heading, useLang } from '../../src/admin/ui';

@@ -14,7 +14,7 @@ const CODES=[
  ["OWN_JOB_RIGHT_FORBIDDEN",403,"own_job_right_forbidden"],
  ["SELF_GRANT_FORBIDDEN",403,"self_grant_forbidden"],["MAKER_CHECKER_VIOLATION",403,"maker_checker_violation"],
  ["UNKNOWN_PERMISSION",422,"unknown_permission"],["IDEMPOTENCY_CONFLICT",409,"idempotency_conflict"],
- ["INVALID_TRANSITION",409,"invalid_transition"],["REQUEST_EXPIRED",409,"request_expired"],
+ ["PERSON_HAS_A_JOB",409,"person_has_a_job"],["INVALID_TRANSITION",409,"invalid_transition"],["REQUEST_EXPIRED",409,"request_expired"],
  ["REQUEST_NOT_FOUND",404,"request_not_found"],["GRANT_NOT_FOUND",404,"grant_not_found"],
  ["REASON_REQUIRED",422,"reason_required"],["STALE_VERSION",409,"stale_version"],["administration_has_no_clinical_access",422,"administration_no_clinical"],["check constraint",422,"invalid_request"],
  ["invalid input",422,"invalid_request"],["violates",422,"invalid_request"],
@@ -24,6 +24,14 @@ export function mapDbError(e){
  const m=String(e?.message||"");
  for(const [needle,status,code] of CODES)if(m.includes(needle))return new GrantAdminError(code,status);
  return new GrantAdminError("grant_admin_unavailable",503);
+}
+/**
+ * The authorities this person holds, by a row or by an approved job: {screens,grants,emergencyAccess,approver}, the names the step functions
+ * check. Null when the database does not have access_decisions_v1.sql yet; the caller then goes by the row alone, as before.
+ */
+export async function authoritiesByJob(client,identity){
+ if((await client.query("SELECT to_regprocedure('medicuria_identity.access_authorities(uuid,uuid,uuid)') IS NOT NULL AS ready")).rows[0]?.ready!==true)return null;
+ return (await client.query("SELECT medicuria_identity.access_authorities($1,$2,$3) AS held",[identity.cell,identity.facility,identity.adminId])).rows[0]?.held??null;
 }
 function assertIdentity(id){
  if(!id||!UUID.test(id.adminId||"")||!UUID.test(id.cell||"")||!UUID.test(id.facility||""))
@@ -64,13 +72,21 @@ export function createGrantAdminService({pool}){
    const r=await c.query(`SELECT true AS ok FROM medicuria_identity.admin_authorities a
     WHERE a.cell_id=$1 AND a.facility_id=$2 AND a.admin_id=$3 AND a.active AND a.valid_until>clock_timestamp()
      AND (a.can_request OR a.can_approve OR a.can_revoke OR COALESCE((to_jsonb(a)->>'can_view_grants')::boolean,false)) LIMIT 1`,[identity.cell,identity.facility,identity.adminId]);
-   return r.rows.length===1&&r.rows[0].ok===true;
+   if(r.rows.length===1&&r.rows[0].ok===true)return true;
+   // An administrator hired through the system holds these authorities by their job, without a row (access_decisions_v1.sql).
+   return (await authoritiesByJob(c,identity))?.grants?.length>0;
   }),
   listRequests:(identity,{status}={})=>tx(identity,async c=>{
-   const r=await c.query(`SELECT request_id,actor_id,permissions,shift_from,shift_until,valid_until,requested_by,status,decided_by,decided_at,created_at
-    FROM medicuria_identity.grant_requests WHERE facility_id=$1 AND ($2::text IS NULL OR status=$2) ORDER BY created_at DESC,request_id LIMIT 200`,
+   // held: this request gives the person access now, alone or beside their job. The page may call an access ended only when it is false. The reason and the end are
+   // read by name, so an older database answers null.
+   const r=await c.query(`SELECT q.request_id,q.actor_id,q.permissions,q.shift_from,q.shift_until,q.valid_until,q.requested_by,q.status,q.decided_by,q.decided_at,q.created_at,
+     to_jsonb(q)->>'reason' AS reason,to_jsonb(q)->>'ended_by' AS ended_by,(to_jsonb(q)->>'ended_at')::timestamptz AS ended_at,
+     EXISTS(SELECT 1 FROM medicuria_identity.workforce_grants g WHERE g.cell_id=q.cell_id AND g.facility_id=q.facility_id AND g.actor_id=q.actor_id
+      AND g.active AND g.valid_until>clock_timestamp() AND (g.source_ref='maker-checker:'||q.request_id::text OR ((to_jsonb(q)->>'adds_to_job')::boolean
+       AND q.status='APPROVED' AND to_jsonb(q)->>'ended_at' IS NULL AND q.shift_from<=clock_timestamp() AND LEAST(q.shift_until,q.valid_until)>clock_timestamp()))) AS held
+    FROM medicuria_identity.grant_requests q WHERE q.facility_id=$1 AND ($2::text IS NULL OR q.status=$2) ORDER BY q.created_at DESC,q.request_id LIMIT 200`,
     [identity.facility,status??null]);
-   return r.rows.map(x=>({...x,shift_from:iso(x.shift_from),shift_until:iso(x.shift_until),valid_until:iso(x.valid_until),
+   return r.rows.map(x=>({...x,ended_at:iso(x.ended_at),shift_from:iso(x.shift_from),shift_until:iso(x.shift_until),valid_until:iso(x.valid_until),
     decided_at:iso(x.decided_at),created_at:iso(x.created_at)}));
   }),
   listGrants:identity=>tx(identity,async c=>{
@@ -96,8 +112,10 @@ export function createGrantAdminService({pool}){
    return r.rows.map(x=>({...x,occurred_at:iso(x.occurred_at)}));
   }),
   submit:(identity,b)=>tx(identity,async c=>{
-   const r=await c.query("SELECT medicuria_identity.submit_grant_request($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id",
-    [b.requestId,identity.cell,identity.facility,b.actorId,b.permissions,b.shiftFrom,b.shiftUntil,b.validUntil,identity.adminId]);
+   const values=[b.requestId,identity.cell,identity.facility,b.actorId,b.permissions,b.shiftFrom,b.shiftUntil,b.validUntil,identity.adminId];
+   const r=b.reason===undefined
+    ?await c.query("SELECT medicuria_identity.submit_grant_request($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id",values)
+    :await c.query("SELECT medicuria_identity.submit_grant_request_with_reason($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id",[...values,b.reason]);
    return {requestId:r.rows[0].id};
   }),
   installProfiles:identity=>tx(identity,async c=>{

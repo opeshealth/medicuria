@@ -4,9 +4,8 @@
  */
 import { useEffect, useState } from 'react';
 import { refreshHospitalZone } from '../hospital/zone';
-import { wireZone } from './wire/util';
+import { showAs, wireZone } from './wire/util';
 
-export const DEFAULT_HOSPITAL_TIME_ZONE = 'Africa/Douala';
 
 export function useHospitalTimeZone(): string {
   const [zone, setZone] = useState(wireZone());
@@ -20,5 +19,5 @@ export function useHospitalTimeZone(): string {
 
 export function formatHospitalDate(d: Date, zone: string, fr: boolean, opts: Intl.DateTimeFormatOptions): string {
   try { return new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { ...opts, timeZone: zone }).format(d); }
-  catch { return new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { ...opts, timeZone: DEFAULT_HOSPITAL_TIME_ZONE }).format(d); }
+  catch { return showAs(d, opts, fr ? 'fr' : 'en'); }
 }

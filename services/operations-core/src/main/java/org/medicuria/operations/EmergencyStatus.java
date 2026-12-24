@@ -1,9 +1,11 @@
 package org.medicuria.operations;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.medicuria.operations.api.StaffAnnouncements;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 import tools.jackson.databind.json.JsonMapper;
@@ -15,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * Stored as one versioned facility setting (V200 facility_settings, module M29, key emergency_status) with the same permanent history,
  * optimistic version, reason and command id as every other facility setting, so every declaration and stand-down stays on record with who
- * and why. The status holds no patient data.
+ * and why. The status holds no patient data. Every change of level is told to the staff through M37's internal inbox, never outside the hospital.
  */
 @Service
 public final class EmergencyStatus {
@@ -29,8 +31,45 @@ public final class EmergencyStatus {
 
  public record Change(String level,String kind,String incident,Integer expectedCasualties,String location,Long expectedVersion,String reason,UUID commandId){}
 
- private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;
- public EmergencyStatus(OperationsStore store,JdbcTemplate jdbc,JsonMapper json){this.store=store;this.jdbc=jdbc;this.json=json;}
+ private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;private final StaffAnnouncements staff;
+ public EmergencyStatus(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,StaffAnnouncements staff){this.store=store;this.jdbc=jdbc;this.json=json;this.staff=staff;}
+
+ /** Hospital setting: who is told when the level changes. A group is the holders of its jobs (M37); everybody until the hospital chooses. */
+ static final String AUDIENCE_KEY="emergency_status_audience";
+ static final List<String> AUDIENCES=List.of(StaffAnnouncements.ALL_STAFF,"ED","WRD","THR","EMERGENCY_TEAM");
+ /** stored is null until the hospital chooses a group: everybody is told. */
+ static String audienceOf(String stored){return stored!=null&&AUDIENCES.contains(stored)?stored:StaffAnnouncements.ALL_STAFF;}
+
+ /** urgent: a mass casualty, the one level that needs everybody at once. */
+ record Notice(String title,String body,boolean urgent){}
+ /** What the staff read about a change of level, English then French; null when the level stays the same. */
+ static Notice notice(String from,Map<String,Object> value,String reason){
+  String level=String.valueOf(value.get("level"));
+  if(level.equals(from))return null;
+  String title=switch(level){
+   case "MASS_CASUALTY"->"Mass casualty declared / Afflux massif déclaré";
+   case "ALERT"->"Major incident alert / Alerte incident majeur";
+   default->"Emergency over: back to normal / Fin de l’urgence : retour à la normale";
+  };
+  List<String> lines=new ArrayList<>();
+  if(value.get("incident") instanceof String s)lines.add("Incident / Incident : "+s);
+  if(value.get("location") instanceof String s&&!s.isEmpty())lines.add("Place / Lieu : "+s);
+  if(value.get("expectedCasualties") instanceof Number n)lines.add("Casualties expected / Victimes attendues : "+n);
+  lines.add("Reason / Motif : "+reason);
+  return new Notice(title,String.join("\n",lines),"MASS_CASUALTY".equals(level));
+ }
+ /** Tells the staff inside the hospital, in the transaction of the change. Returns how many were reached: nobody to tell never stops a declaration. */
+ private int tell(OperationWorkflow.Actor a,UUID command,Notice n){
+  if(n==null||staff==null)return 0;
+  var stored=jdbc.queryForList("SELECT value#>>'{}' FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",
+   String.class,a.cell(),a.facility(),MODULE,AUDIENCE_KEY);
+  String audience=audienceOf(stored.isEmpty()?null:stored.getFirst());
+  // A group without anybody would leave the alert unheard: then everybody is told.
+  if(staff.reach(a,audience)==0)audience=StaffAnnouncements.ALL_STAFF;
+  if(staff.reach(a,audience)==0)return 0;
+  UUID message=UUID.nameUUIDFromBytes((command+"|emergency-status").getBytes(StandardCharsets.UTF_8));
+  return (n.urgent()?staff.announceUrgently(a,MODULE,message,audience,n.title(),n.body()):staff.announce(a,MODULE,message,audience,n.title(),n.body())).recipients();
+ }
 
  private static String text(String s,int max,boolean required){
   String v=s==null?"":s.strip();
@@ -152,10 +191,8 @@ public final class EmergencyStatus {
    Map<String,Object> value;
    try{value=check(c,a.actor(),Instant.now());}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_setting_value");}
    // Who may only start an alert never lowers the level and never stands it down.
-   if(!full){
-    int from=now.isEmpty()?0:LEVELS.indexOf(String.valueOf(load(a).value().getOrDefault("level","NORMAL")));
-    if(LEVELS.indexOf(String.valueOf(value.get("level")))<=from)throw new WorkflowViolation("capability_denied");
-   }
+   String from=String.valueOf(load(a).value().getOrDefault("level","NORMAL"));
+   if(!full&&LEVELS.indexOf(String.valueOf(value.get("level")))<=LEVELS.indexOf(from))throw new WorkflowViolation("capability_denied");
    // The incident keeps one id from declaration to stand-down: escalating ALERT to MASS_CASUALTY or updating the details keeps it, so the
    // casualty board (CasualtyBoard) keeps its casualties and tag numbers. A new declaration after NORMAL gets the new version as its id.
    if(!"NORMAL".equals(value.get("level")))value.put("incidentId",previousIncident(now.isEmpty()?null:(String)now.getFirst().get("value")).orElse(version+1));
@@ -166,7 +203,8 @@ public final class EmergencyStatus {
      "WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",encoded,a.actor(),a.cell(),a.facility(),MODULE,KEY);
    jdbc.update("INSERT INTO medicuria_operations.facility_setting_history(change_id,cell_id,facility_id,module_id,setting_key,version,previous_value,value,reason,actor_id,command_id) "+
     "VALUES(?,?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),MODULE,KEY,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,reason,a.actor(),c.commandId());
-   return view(load(a),true);
+   int told=tell(a,c.commandId(),notice(from,value,reason));
+   var out=view(load(a),true);out.put("told",told);return out;
   });
  }
 }

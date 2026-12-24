@@ -35,9 +35,11 @@ public final class Domain {
    // pharmacy has not received, without the patient's name. Nothing else in the pharmacy opens with it.
    ADMIN_REQUEST_HANDLE="pharmacy.admin_request.handle",
    // Procurement follows approved returns and claims with the supplier and records the answer (05-H10). No stock, dispensing or patient data.
-   SUPPLIER_FOLLOW_UP="pharmacy.supplier.follow_up";
+   SUPPLIER_FOLLOW_UP="pharmacy.supplier.follow_up",
+   // Whoever decides a merge of two patient records: how many supplies the closed record holds. A number only.
+   MERGE_CHECK="pharmacy.merge_check.read";
   public static final Set<String> ALL=Set.of(READ,RESERVE,DISPENSE,RELEASE_REQUEST,RELEASE_CONSUME,RELEASE_READ,RELEASE_CONFIRM,STOCK_PROPOSE,STOCK_APPROVE,
-   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ,QUESTION_REPLY,ORDER_CARE_READ,ADMIN_REQUEST_HANDLE,SUPPLIER_FOLLOW_UP);
+   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ,QUESTION_REPLY,ORDER_CARE_READ,ADMIN_REQUEST_HANDLE,SUPPLIER_FOLLOW_UP,MERGE_CHECK);
  }
 
  /**

@@ -6,14 +6,16 @@ import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {drawnFixture,defer,web,ORIGIN} from "./drawn_browser_fixture.mjs";
 
-const O="11111111-1111-4111-8111-111111111111",D="22222222-2222-4222-8222-222222222222",D2="33333333-3333-4333-8333-333333333333";
+const O="11111111-1111-4111-8111-111111111111",D="22222222-2222-4222-8222-222222222222",D2="33333333-3333-4333-8333-333333333333",PATIENT="77777777-7777-4777-8777-777777777777";
 const source=web("components/pharmacy/PharmacyWorkbench.tsx");
-let assertions=0,readHold=null,postHold=null,denial=0,postFailure=0,status="AUTHORIZED",stopStatus="PENDING",stopAttempts=0;
+let assertions=0,readHold=null,listHold=null,postHold=null,denial=0,postFailure=0,status="AUTHORIZED",stopStatus="PENDING",stopAttempts=0;
 const pass=()=>{assertions++;};
 const quantityOf=id=>id===D?"2":"3";
 const dispense=id=>({orderRef:O,dispenseId:id,productCode:"SYNTHETIC_PRODUCT",batchNo:id===D?"SYNTHETIC_BATCH_A":"SYNTHETIC_BATCH_B",quantity:quantityOf(id),unit:"UNIT",status});
 const codes=(kind,...list)=>[{configKey:"DEFAULT",kind,status:"ACTIVE",body:{codes:list}}];
 const api=async({method,path})=>{
+ // The patient record holds the present name; the prescription still carries the older one, which the pages must not show.
+ if(path==="/api/registry/proxy/names")return [200,{items:[{patientId:PATIENT,legalName:"SYNTHETIC PATIENT"}]}];
  if(!path.startsWith("/api/pharmacy/proxy/"))return undefined;
  const rel=path.slice("/api/pharmacy/proxy/".length);
  if(denial)return [denial,{error:denial===401?"authentication_required":"role_not_allowed"}];
@@ -23,8 +25,8 @@ const api=async({method,path})=>{
   if(rel===`exceptions/${O}/resolution`){stopStatus=++stopAttempts===1?"PENDING":"CONFIRMED";return [200,{exceptionId:O,dispenseId:D,status:"RESOLVED",stopConfirmationStatus:stopStatus}];}
   return [200,{dispenseId:D,status:"RESERVED"}];
  }
- if(rel==="queue")return [200,[{orderRef:O,patientLabel:"SYNTHETIC PATIENT",productCode:"SYNTHETIC_PRODUCT",quantity:"2",unit:"UNIT",priority:"ROUTINE",latestDispenseStatus:"RESERVED",latestDispenseId:D}]];
- if(rel==="dispenses")return [200,[dispense(D),dispense(D2)]];
+ if(rel==="queue")return [200,[{orderRef:O,patientRef:PATIENT,patientLabel:"SYNTHETIC OLDER NAME",productCode:"SYNTHETIC_PRODUCT",quantity:"2",unit:"UNIT",priority:"ROUTINE",latestDispenseStatus:"RESERVED",latestDispenseId:D}]];
+ if(rel==="dispenses"){if(listHold)await listHold.promise;return [200,[dispense(D),dispense(D2)]];}
  if(rel===`orders/${O}/dispenses`)return [200,[dispense(D)]];
  if(rel===`dispenses/${D}`||rel===`dispenses/${D2}`){const id=rel.split("/")[1],snapshot={...dispense(id),orderVersion:1,tickets:[],decision:[{outcome:"AUTHORIZED"}],stopRequested:false};if(id===D&&readHold)await readHold.promise;return [200,snapshot];}
  if(rel==="config/PREPARATION_CHECKS")return [200,codes("PREPARATION_CHECKS","LABEL_CHECKED")];
@@ -44,7 +46,8 @@ try{
  const root=()=>page.locator('section[data-testid^="pharmacy-"]');
  const button=name=>page.getByRole("button",{name,exact:true}),link=name=>page.getByRole("link",{name,exact:true});
  // The fixture's links record where they lead; following one opens that pharmacy screen, as the application does.
- const follow=async locator=>{await locator.click();await page.evaluate(()=>window.__follow());};
+ // A press that does not reach the link is named here, not taken for the link followed before it.
+ const follow=async locator=>{const before=await page.evaluate(()=>window.__followed?.length??0);await locator.click();assert.equal(await page.evaluate(()=>window.__followed?.length??0),before+1,"the press reached the link");await page.evaluate(()=>window.__follow());};
  const go=async id=>{await page.evaluate(screen=>window.__go(screen),id);await page.locator(`section[data-testid="pharmacy-${id}"]`).waitFor();};
  const commands=()=>fixture.posts("/api/pharmacy/proxy/").map(c=>({...c,route:c.path.slice("/api/pharmacy/proxy/".length)}));
  // In-page confirmation: the last button confirms, the one before it cancels.
@@ -70,7 +73,10 @@ try{
  assert.equal(commands()[1].body.orderRef,O);pass();
  const shows=async id=>{await page.waitForFunction(([id,quantity])=>document.querySelector("#ph-id")?.value===id&&document.querySelector("#ph-q")?.value===quantity,[id,quantityOf(id)]);};
  // The dispense follows to the release review and to the handover.
- await follow(link("Review release").first());await link("Continue to handover").waitFor();assert.equal(await page.locator("#pr-id").inputValue(),D);pass();
+ // The list of dispenses may answer after the chosen dispense: the way on to the handover must not move under the finger then.
+ listHold=defer();await follow(link("Review release").first());const onward=link("Continue to handover");await onward.waitFor();assert.equal(await page.locator("#pr-id").inputValue(),D);
+ const top=()=>onward.evaluate(a=>Math.round(a.getBoundingClientRect().top+scrollY)),placed=await top();
+ listHold.resolve();listHold=null;await page.locator(`#pr-id option[value="${D2}"]`).waitFor({state:"attached"});assert.equal(await top(),placed,"the link stays where it was when the list arrives");pass();
  await follow(link("Continue to handover"));await shows(D);pass();
  // Choosing another dispense asks before what was typed is dropped.
  await page.locator("#ph-r").fill("SYNTHETIC RECIPIENT");await page.locator("#ph-id").selectOption(D2);await answer(false);

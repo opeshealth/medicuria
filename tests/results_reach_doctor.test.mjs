@@ -52,8 +52,12 @@ test("the link of a message is a page and form the notification service accepts"
 test("the database admits exactly the events the laboratory writes, and each has words in both languages",()=>{
  const notices=read(CORE+"laboratory/LabReadyNotices.java"),policy=read("services/clinical-core/db/runtime-authority/R1260__m11_results_ready_notices_runtime_scope.sql"),words=read("apps/web/lib/service-links.mjs");
  const events=[...new Set([...notices.matchAll(/"(lab\.notice\.[a-z_]+)"/g)].map(m=>m[1]))].sort();
- assert.equal(events.length,3);
- assert.deepEqual([...new Set([...policy.matchAll(/'(lab\.notice\.[a-z_]+)'/g)].map(m=>m[1]))].sort(),events);
+ const admitted=sql=>[...new Set([...sql.matchAll(/'(lab\.notice\.[a-z_]+)'/g)].map(m=>m[1]))].sort();
+ // The rejected sample, told to the ward nurses as well (C5), was admitted before, for the message to the doctor (R1168).
+ const before=admitted(read("services/clinical-core/db/runtime-authority/R1168__m11_lab_notices_outbox_scope.sql"));
+ assert.deepEqual(events.filter(e=>before.includes(e)),["lab.notice.specimen_rejected"]);
+ assert.deepEqual(admitted(policy),events.filter(e=>!before.includes(e)));
+ assert.equal(events.length,4);
  for(const e of events)assert.match(words,new RegExp('"'+e.replaceAll(".","\\.")+'":\\["[^"]+","[^"]+"\\]'));
 });
 test("validation tells the doctor; the release waits for that message and is then no second one",()=>{

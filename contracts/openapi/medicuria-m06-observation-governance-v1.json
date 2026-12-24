@@ -9,7 +9,7 @@
   "/api/v1/clinical/observation-policies": {
    "get": {
     "operationId": "observationPolicyHistory",
-    "summary": "Full version history for a code (every status)",
+    "summary": "Full version history for a code (every status), or with status=PROPOSED the proposals of every code that wait for a decision, oldest first. Exactly one of the two parameters.",
     "security": [
      {
       "bearerAuth": []
@@ -20,10 +20,19 @@
      {
       "name": "code",
       "in": "query",
-      "required": true,
+      "required": false,
       "schema": {
        "type": "string",
        "pattern": "^[A-Za-z0-9._:\\-]{1,128}$"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "const": "PROPOSED"
       }
      }
     ],

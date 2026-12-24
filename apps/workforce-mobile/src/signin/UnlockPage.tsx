@@ -37,7 +37,9 @@ export function UnlockPage({ note, head, headHeight = 0, onIn, onOut, askSignOut
   const { palette, language, textScale } = useA11y();
   const lang = language === 'fr' ? 'fr' : 'en', fr = lang === 'fr';
   const w = SIGN_IN_TEXT[lang];
-  const { id, name } = useSession();
+  const { id: open, name, owner } = useSession();
+  // A reviewer unlocks with their own PIN, whichever job is open.
+  const id = owner?.id ?? open;
   const insets = useSafeAreaInsets();
   const { height, seal, tablet, short } = useFrame();
   /** The staff ID or e-mail typed at sign-in; null when this phone does not have it, and the whole form is shown. */

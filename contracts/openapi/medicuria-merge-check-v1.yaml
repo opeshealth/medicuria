@@ -1,0 +1,58 @@
+openapi: 3.1.0
+info:
+  title: Medicuria - what a patient record still holds before a merge closes it
+  version: 1.0.0
+  description: >
+    Four services answer the same question for the person who decides a merge of two patient records (registry, patient:merge-decide): how much is
+    still held under the record that will be closed. Each path is served by its own service, with its own narrow right, and answers with numbers
+    only: no amount, insurer, medicine or date. Nothing is moved. A service that does not answer is shown as "Not read", never as nothing held.
+servers:
+  - url: https://api.invalid
+security:
+  - hospitalWorkforceBearer: []
+paths:
+  /api/v1/scheduling/merge-check/{patientRef}:
+    get:
+      operationId: schedulingMergeCheck
+      x-required-permission: m02:merge_check
+      parameters: [{$ref: '#/components/parameters/PatientRef'}]
+      responses:
+        '200': {description: 'Open appointments and waiting-list places', content: {application/json: {schema: {type: object, required: [APPOINTMENT, WAITING_PLACE], properties: {APPOINTMENT: {$ref: '#/components/schemas/Count'}, WAITING_PLACE: {$ref: '#/components/schemas/Count'}}}}}}
+        '401': {description: Authentication required}
+        '403': {description: permission_denied}
+  /api/v1/operations/M19/billing/merge-check/{patientRef}:
+    get:
+      operationId: billingMergeCheck
+      x-required-permission: m19:merge_check
+      parameters: [{$ref: '#/components/parameters/PatientRef'}]
+      responses:
+        '200': {description: 'Accounts with money owed or services not billed yet, and deposits not fully used or given back', content: {application/json: {schema: {type: object, required: [OPEN_BILL, DEPOSIT], properties: {OPEN_BILL: {$ref: '#/components/schemas/Count'}, DEPOSIT: {$ref: '#/components/schemas/Count'}}}}}}
+        '401': {description: Authentication required}
+        '403': {description: capability_denied}
+  /api/v1/insurance/merge-check/{patientRef}:
+    get:
+      operationId: insuranceMergeCheck
+      x-required-permission: m20:merge_check
+      parameters: [{$ref: '#/components/parameters/PatientRef'}]
+      responses:
+        '200': {description: 'Covers in force and claims not settled or cancelled', content: {application/json: {schema: {type: object, required: [COVER, CLAIM], properties: {COVER: {$ref: '#/components/schemas/Count'}, CLAIM: {$ref: '#/components/schemas/Count'}}}}}}
+        '401': {description: Authentication required}
+        '403': {description: permission_denied}
+        '503': {description: module_not_authorized}
+  /api/v1/pharmacy/merge-check/{patientRef}:
+    get:
+      operationId: pharmacyMergeCheck
+      x-required-permission: pharmacy.merge_check.read
+      parameters: [{$ref: '#/components/parameters/PatientRef'}]
+      responses:
+        '200': {description: 'Medicine supplies, without refused ones and reservations let go', content: {application/json: {schema: {type: object, required: [MEDICINE_SUPPLY], properties: {MEDICINE_SUPPLY: {$ref: '#/components/schemas/Count'}}}}}}
+        '401': {description: Authentication required}
+        '403': {description: permission_denied}
+        '503': {description: module_not_authorized}
+components:
+  securitySchemes:
+    hospitalWorkforceBearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    PatientRef: {name: patientRef, in: path, required: true, schema: {type: string, format: uuid}}
+  schemas:
+    Count: {type: integer, minimum: 0}

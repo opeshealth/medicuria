@@ -25,6 +25,7 @@
 .acting p{margin:0;flex:1 1 260px;min-width:0}
 
 .shell :global(.top) button:focus-visible,.shell :global(.top) select:focus-visible,.shell :global(#side) button:focus-visible,.shell :global(.cx-card) button:focus-visible,.shell :global(.cx-form) :focus-visible,.shell :global(.cx-chips) button:focus-visible,.shell :global(#mbar) button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.page{display:block;width:100%;height:70vh;border:1px solid var(--border);background:var(--surface)}
 .slot{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;justify-content:space-between;padding:var(--space-2) 0;border-bottom:1px solid var(--border)}
 .slotSelected{background:var(--selected-bg)}
 .threadList{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}

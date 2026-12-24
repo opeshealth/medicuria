@@ -1,6 +1,6 @@
 /**
  * Drawing 20, staff phone registers: the real lists and actions behind register20.tsx. Every call reuses an API the app's native screens
- * already use (src/ward/api, src/g9/api, src/round/api, src/self/api, src/consult/results), through the same gateway client, sign-in and
+ * already use (src/ward/api, src/profile/api, src/round/api, src/self/api, src/consult/results), through the same gateway client, sign-in and
  * Idempotency-Key. A write that cannot reach the server (no network) is kept in the phone's queue (src/api/offline.ts) with the SAME key,
  * so a replay after the network comes back can never make a duplicate; 409/422 are never replayed, they wait for a person.
  * What has no route on the server yet is answered by `unavailable`, with the reason; nothing is ever faked as sent.
@@ -10,8 +10,8 @@ import { enqueue, currentAuthor, countWaiting, listQueued, discardQueued, trigge
 import { mx, seg, type Service } from '../medicuria/gateway';
 import { hospitalToday, setWireZone, showTime } from './wire/util';
 import { getMyTasks, getStaffDirectory, type NursingTask } from '../ward/api';
-import { getAlerts, markRead, type StaffAlert } from '../g9/api';
-import { myRound, type RoundRow } from '../round/api';
+import { getAlerts, markRead, type StaffAlert } from '../profile/api';
+import { myRound } from '../round/api';
 import { myLeave, requestMyLeave, staffDirectory, type MyLeave } from '../self/api';
 import { acknowledgeCritical, acknowledgeImagingReport, criticalValue, imagingResults, openCritical } from '../consult/results';
 
@@ -247,4 +247,4 @@ export async function runCreate(id: string, v: string[], pick: number[], key: st
   }
 }
 
-export type { RoundRow };
+

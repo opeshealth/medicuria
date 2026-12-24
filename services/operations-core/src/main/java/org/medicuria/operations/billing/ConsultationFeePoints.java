@@ -93,7 +93,7 @@ public class ConsultationFeePoints {
   int hours=(int)(long)core.scoped(a,()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",ConsultationFeeService.WINDOW_SETTING));
   List<Map<String,Object>> items=core.scoped(a,()->core.jdbc.queryForList("SELECT b.source_ref,b.source_code,b.occurred_at FROM "+T+"m19_billable_items b "+
    "LEFT JOIN "+T+"m19_charges c ON c.cell_id=b.cell_id AND c.facility_id=b.facility_id AND c.charge_id=b.charge_id "+
-   "WHERE b.cell_id=? AND b.facility_id=? AND b.source_kind=? AND b.occurred_at>clock_timestamp()-make_interval(hours=>?) AND (b.status='UNPRICED' OR c.status<>'REVERSED') ORDER BY b.occurred_at,b.source_ref",
+   "WHERE b.cell_id=? AND b.facility_id=? AND b.source_kind=? AND b.occurred_at>clock_timestamp()-make_interval(hours=>?) AND b.service_cancelled_at IS NULL AND (b.status='UNPRICED' OR c.status<>'REVERSED') ORDER BY b.occurred_at,b.source_ref",
    s.cell(),s.facility(),ConsultationFeeService.KIND,hours));
   if(items.isEmpty())return 0;
   Map<UUID,String> stored=new HashMap<>();for(Map<String,Object> i:items)stored.put((UUID)i.get("source_ref"),(String)i.get("source_code"));
@@ -134,7 +134,7 @@ public class ConsultationFeePoints {
  boolean apply(UUID cell,UUID facility,Seen x){
   OperationWorkflow.Actor a=principal(cell,facility);
   return core.scoped(a,()->{
-   Map<String,Object> item=core.jdbc.queryForList("SELECT source_code,status,charge_id FROM "+T+"m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=? FOR UPDATE",
+   Map<String,Object> item=core.jdbc.queryForList("SELECT source_code,status,charge_id FROM "+T+"m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=? AND service_cancelled_at IS NULL FOR UPDATE",
     cell,facility,ConsultationFeeService.KIND,x.visitRef()).stream().findFirst().orElse(null);
    if(item==null)return false;
    String before=(String)item.get("source_code"),now=x.sourceCode()==null?before:x.sourceCode();
@@ -152,8 +152,8 @@ public class ConsultationFeePoints {
    Map<String,Object> ch=core.jdbc.queryForMap("SELECT charge_code,status,invoice_id,discount_minor,discount_request_status FROM "+T+"m19_charges WHERE cell_id=? AND facility_id=? AND charge_id=? FOR UPDATE",cell,facility,old);
    if("REVERSED".equals(ch.get("status")))return false;
    if(x.cancelled()){
-    // Reception cancelled the arrival. What was paid is given back through the ordinary refund, by people.
-    if(!open||!untouched(a,ch))return false;
+    // Reception cancelled the arrival. What was paid is given back through the ordinary refund, by people, from the list of cancelled services.
+    if(!open||!untouched(a,ch))return toCorrect(a,x,old,ch);
     takeBack(a,old,ch,"arrival cancelled before payment");
     core.event(cmd(a,"cancelled",old),"CONSULTATION_FEE",x.visitRef(),"CANCELLED_WITH_ARRIVAL",(String)ch.get("charge_code"),null,null,Map.of("chargeId",old.toString()));
     return true;
@@ -178,6 +178,16 @@ public class ConsultationFeePoints {
   });
  }
 
+ /**
+  * The cancelled arrival's fee is on a bill that carries money or a decision: it goes on the cashier's list of cancelled services
+  * ({@link CancelledServices#toCorrect}) until a refund or a credit note has corrected the bill. A fee not on an issued bill waits for the person working on it.
+  */
+ private boolean toCorrect(OperationWorkflow.Actor a,Seen x,UUID charge,Map<String,Object> ch){
+  if(ch.get("invoice_id")==null||!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT status IN('ISSUED','SETTLED') FROM "+T+"m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?",Boolean.class,a.cell(),a.facility(),ch.get("invoice_id"))))return false;
+  core.jdbc.update("UPDATE "+T+"m19_billable_items SET service_cancelled_at=clock_timestamp(),cancel_outcome='TO_CORRECT' WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=?",a.cell(),a.facility(),ConsultationFeeService.KIND,x.visitRef());
+  core.event(cmd(a,"to-correct",charge),"BILLABLE_ITEM",x.visitRef(),"SERVICE_CANCELLED","CHARGED","TO_CORRECT","m19.cancelled_service.to_correct",Map.of("kind",ConsultationFeeService.KIND,"chargeId",charge.toString()));
+  return true;
+ }
  /** True when nobody has acted on the fee: no discount, and no invoice or only the one this service drafted, with no money or decision on it. */
  private boolean untouched(OperationWorkflow.Actor a,Map<String,Object> ch){
   if(((Number)ch.get("discount_minor")).longValue()!=0||"PENDING".equals(ch.get("discount_request_status")))return false;

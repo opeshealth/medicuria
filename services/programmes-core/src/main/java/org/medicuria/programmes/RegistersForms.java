@@ -5,15 +5,17 @@ import org.medicuria.programmes.Registers.*;
 
 /**
  * Registers behind the remaining drawn create forms of drawing 19 (V104; parity 2026-12-19). Field names, option codes, states, reasons and
- * second-person marks are those of lib/programmes/drawn/spec.generated.ts. Generated; kept apart from Registers.java so part A stays as it is.
+ * second-person marks are those of lib/programmes/drawn/spec.generated.ts. Kept apart from Registers.java so part A stays as it is.
  */
 final class RegistersForms {
  private RegistersForms(){}
+ /** Keeps the reference of the hospital's own order, in any state of the line. */
+ private static final Step ORDER=Registers.step(Registers.ORDER_STEP,null,false,false,"NEW","PENDING","DONE");
  static List<Def> defs(){
   return List.of(
    new Def("mtest","prog_reg_mtest","PROG_MTEST",Area.SURVEILLANCE,"NEW",
-    List.of(Field.patient(),new Field("test","test",Kind.ENUM,true,0,0,List.of("RAPID_TEST","MICROSCOPY")),new Field("result","result",Kind.ENUM,true,0,0,List.of("AWAITED","POSITIVE","NEGATIVE","INVALID"))),
-    Registers.steps(Registers.step("a0","PENDING",true,false,"NEW"),Registers.step("a1","DONE",false,true,"PENDING"))),
+    List.of(Field.patient(),new Field("test","test",Kind.ENUM,true,0,0,List.of("RAPID_TEST","MICROSCOPY")),new Field("result","result",Kind.ENUM,true,0,0,List.of("AWAITED","POSITIVE","NEGATIVE","INVALID")),new Field("ownerRef","owner_ref",Kind.REF,false,0,0,List.of())),
+    Registers.steps(Registers.step("a0","PENDING",true,false,"NEW"),Registers.step("a1","DONE",false,true,"PENDING"),ORDER)),
    new Def("mcase","prog_reg_mcase","PROG_MCASE",Area.SURVEILLANCE,"OPEN",
     List.of(Field.patient(),new Field("episodeStart","episode_start",Kind.DATE,true,0,0,List.of()),Field.text("confirmedBy","confirmed_by",true,160),Field.text("species","species",false,160),new Field("severity","severity",Kind.ENUM,true,0,0,List.of("UNCOMPLICATED","SEVERE"))),
     Registers.steps(Registers.step("a0","CLOSED",true,false,"OPEN"))),
@@ -21,11 +23,11 @@ final class RegistersForms {
     List.of(Field.text("case","case_value",true,160),new Field("classification","classification",Kind.ENUM,true,0,0,List.of("SUSPECTED","CONFIRMED","RULED_OUT")),Field.text("reason","reason",true,1000)),
     Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","OK",false,true,"PENDING"),Registers.step("a2","NEW",true,false,"PENDING"))),
    new Def("plan","prog_reg_plan","PROG_PLAN",Area.SURVEILLANCE,"NEW",
-    List.of(Field.text("case","case_value",true,160),new Field("weightKg","weight_kg",Kind.INT,true,0,1000000000,List.of()),Field.text("medicineAndDose","medicine_and_dose",true,1000),new Field("followUp","follow_up",Kind.DATE,true,0,0,List.of())),
-    Registers.steps(Registers.step("a0","DONE",false,false,"NEW"),Registers.step("a1","DONE",true,false,"DONE"))),
+    List.of(Field.text("case","case_value",true,160),new Field("weightKg","weight_kg",Kind.INT,true,0,1000000000,List.of()),Field.text("medicineAndDose","medicine_and_dose",true,1000),new Field("followUp","follow_up",Kind.DATE,true,0,0,List.of()),new Field("patientRef","patient_ref",Kind.PATIENT,false,0,0,List.of()),new Field("ownerRef","owner_ref",Kind.REF,false,0,0,List.of())),
+    Registers.steps(Registers.step("a0","DONE",false,false,"NEW"),Registers.step("a1","DONE",true,false,"DONE"),ORDER)),
    new Def("severe","prog_reg_severe","PROG_SEVERE",Area.SURVEILLANCE,"NEW",
-    List.of(Field.text("case","case_value",true,160),Field.text("dangerSigns","danger_signs",true,1000),new Field("admitOrTransfer","admit_or_transfer",Kind.ENUM,true,0,0,List.of("ADMIT","TRANSFER")),Field.text("destination","destination",true,160)),
-    Registers.steps(Registers.step("a0","DONE",false,false,"NEW"))),
+    List.of(Field.text("case","case_value",true,160),Field.text("dangerSigns","danger_signs",true,1000),new Field("admitOrTransfer","admit_or_transfer",Kind.ENUM,true,0,0,List.of("ADMIT","TRANSFER")),Field.text("destination","destination",true,160),new Field("patientRef","patient_ref",Kind.PATIENT,false,0,0,List.of()),new Field("ownerRef","owner_ref",Kind.REF,false,0,0,List.of())),
+    Registers.steps(Registers.step("a0","DONE",false,false,"NEW"),ORDER)),
    new Def("outcome","prog_reg_outcome","PROG_OUTCOME",Area.SURVEILLANCE,"NEW",
     List.of(Field.text("case","case_value",true,160),new Field("outcome","outcome",Kind.ENUM,true,0,0,List.of("CURED","REFERRED","LOST","DIED")),new Field("date","date",Kind.DATE,true,0,0,List.of()),Field.text("note","note",false,1000)),
     Registers.steps(Registers.step("a0","DONE",false,false,"NEW"),Registers.step("a1","DONE",true,false,"DONE"))),
@@ -40,13 +42,13 @@ final class RegistersForms {
     Registers.steps(Registers.step("a0","PENDING",true,false,"NEW"),Registers.step("a1","DONE",false,true,"PENDING"))),
    new Def("mreport","prog_reg_mreport","PROG_MREPORT",Area.SURVEILLANCE,"NEW",
     List.of(Field.text("month","month",true,160),new Field("suspected","suspected",Kind.INT,true,0,1000000000,List.of()),new Field("tested","tested",Kind.INT,true,0,1000000000,List.of()),new Field("confirmed","confirmed",Kind.INT,true,0,1000000000,List.of()),new Field("deaths","deaths",Kind.INT,true,0,1000000000,List.of())),
-    Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","SENT",false,true,"PENDING"),Registers.step("a2","DONE",true,false,"SENT"),Registers.step("a3","NEW",true,false,"SENT"))),
+    Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","READY",false,true,"PENDING"),Registers.step(SentByHand.STEP,"SENT",false,false,"READY","SENT"),Registers.step("a2","DONE",true,false,"SENT"),Registers.step("a3","NEW",true,false,"SENT"))),
    new Def("signals","prog_reg_signals","PROG_SIGNALS",Area.SURVEILLANCE,"NEW",
     List.of(new Field("source","source",Kind.ENUM,true,0,0,List.of("AUTOMATIC","MANUAL")),Field.text("signal","signal",true,160),new Field("patientRef","patient_ref",Kind.PATIENT,false,0,0,List.of()),new Field("when","when_value",Kind.DATE,true,0,0,List.of())),
     Registers.steps(Registers.step("a0","DONE",false,false,"NEW"),Registers.step("a1","REJECTED",true,false,"NEW"))),
    new Def("notify","prog_reg_notify","PROG_NOTIFY",Area.SURVEILLANCE,"NEW",
     List.of(Field.text("disease","disease",true,160),Field.patient(),new Field("onset","onset",Kind.DATE,true,0,0,List.of()),new Field("classification","classification",Kind.ENUM,true,0,0,List.of("SUSPECTED","CONFIRMED")),Field.text("details","details",true,1000)),
-    Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","SENT",false,true,"PENDING"),Registers.step("a2","DONE",true,false,"SENT"),Registers.step("a3","NEW",true,false,"SENT"))),
+    Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","READY",false,true,"PENDING"),Registers.step(SentByHand.STEP,"SENT",false,false,"READY","SENT"),Registers.step("a2","DONE",true,false,"SENT"),Registers.step("a3","NEW",true,false,"SENT"))),
    new Def("caselist","prog_reg_caselist","PROG_CASELIST",Area.SURVEILLANCE,"OPEN",
     List.of(Field.text("disease","disease",true,160),Field.text("case","case_value",true,160),Field.text("classification","classification",true,160),Field.text("correction","correction",false,1000)),
     Registers.steps(Registers.step("a0","OPEN",true,false,"OPEN"),Registers.step("a1","CLOSED",true,false,"OPEN"))),
@@ -55,7 +57,7 @@ final class RegistersForms {
     Registers.steps(Registers.step("a0","DONE",false,false,"NEW"),Registers.step("a1","DONE",true,false,"DONE"))),
    new Def("idsr","prog_reg_idsr","PROG_IDSR",Area.SURVEILLANCE,"NEW",
     List.of(Field.text("week","week",true,160),new Field("cases","cases",Kind.INT,true,0,1000000000,List.of()),new Field("deaths","deaths",Kind.INT,true,0,1000000000,List.of()),new Field("zeroReport","zero_report",Kind.ENUM,true,0,0,List.of("NO","YES"))),
-    Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","SENT",false,true,"PENDING"),Registers.step("a2","DONE",true,false,"SENT"),Registers.step("a3","NEW",true,false,"SENT"),Registers.step("a4","PENDING",true,false,"ALERT"))),
+    Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","READY",false,true,"PENDING"),Registers.step(SentByHand.STEP,"SENT",false,false,"READY","SENT"),Registers.step("a2","DONE",true,false,"SENT"),Registers.step("a3","NEW",true,false,"SENT"),Registers.step("a4","PENDING",true,false,"ALERT"))),
    new Def("lookup","prog_reg_lookup","PROG_LOOKUP",Area.COVERAGE,"NEW",
     List.of(Field.text("healthId","health_id",true,160),Field.patient(),new Field("coverageFound","coverage_found",Kind.ENUM,true,0,0,List.of("YES","NO"))),
     Registers.steps(Registers.step("a0","DONE",false,false,"NEW"),Registers.step("a1","REJECTED",true,false,"NEW"))),
@@ -73,7 +75,7 @@ final class RegistersForms {
     Registers.steps(Registers.step("a0","PROGRESS",true,false,"OPEN"),Registers.step("a1","CLOSED",true,false,"PROGRESS"))),
    new Def("access","prog_reg_access","PROG_ACCESS",Area.COVERAGE,"NEW",
     List.of(Field.text("period","period",true,160),new Field("beneficiariesServed","beneficiaries_served",Kind.INT,true,0,1000000000,List.of()),new Field("refused","refused",Kind.INT,true,0,1000000000,List.of())),
-    Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","SENT",false,true,"PENDING"),Registers.step("a2","DONE",true,false,"SENT"),Registers.step("a3","NEW",true,false,"SENT"))),
+    Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","READY",false,true,"PENDING"),Registers.step(SentByHand.STEP,"SENT",false,false,"READY","SENT"),Registers.step("a2","DONE",true,false,"SENT"),Registers.step("a3","NEW",true,false,"SENT"))),
    new Def("remit","prog_reg_remit","PROG_REMIT",Area.FINANCE,"NEW",
     List.of(Field.text("payer","payer",true,160),new Field("received","received",Kind.INT,true,0,1000000000,List.of()),Field.text("matchedInvoice","matched_invoice",true,160),new Field("difference","difference",Kind.INT,true,0,1000000000,List.of())),
     Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","DONE",false,true,"PENDING"))),
@@ -88,7 +90,7 @@ final class RegistersForms {
     Registers.steps(Registers.step("a0","ACTIVE",false,true,"PENDING"),Registers.step("a1","REJECTED",true,false,"PENDING"),Registers.step("a2","OFF",true,false,"ACTIVE"))),
    new Def("expend","prog_reg_expend","PROG_EXPEND",Area.FINANCE,"NEW",
     List.of(Field.text("month","month",true,160),new Field("income","income",Kind.INT,true,0,1000000000,List.of()),new Field("spending","spending",Kind.INT,true,0,1000000000,List.of())),
-    Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","SENT",false,true,"PENDING"),Registers.step("a2","DONE",true,false,"SENT"),Registers.step("a3","NEW",true,false,"SENT"))),
+    Registers.steps(Registers.step("a0","PENDING",false,false,"NEW"),Registers.step("a1","READY",false,true,"PENDING"),Registers.step(SentByHand.STEP,"SENT",false,false,"READY","SENT"),Registers.step("a2","DONE",true,false,"SENT"),Registers.step("a3","NEW",true,false,"SENT"))),
    new Def("maps","prog_reg_maps","PROG_MAPS",Area.MAPPING,"ACTIVE",
     List.of(Field.text("localItem","local_item",true,160),Field.text("nationalCode","national_code",true,160),Field.text("versionF2","version_f2",true,160)),
     Registers.steps(Registers.step("a0","PENDING",true,false,"ACTIVE"),Registers.step("a1","ACTIVE",false,true,"PENDING"))),

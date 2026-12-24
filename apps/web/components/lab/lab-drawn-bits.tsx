@@ -36,6 +36,8 @@ export function ReadLine({failed,reload,inside,words}:{failed:boolean;reload:()=
  return failed?<EmptyLine kind="failed" inside={inside} onRetry={reload}>{words??t.listFailedTitle+". "+t.listFailed}</EmptyLine>:<EmptyLine kind="loading" inside={inside}>{t.loading}</EmptyLine>;
 }
 /** The rows on screen could not be read again: they stay, and this says they may be old. */
+/** Older finished orders the service did not send: said under the list, never a silent cut. */
+export function OlderHidden({count}:{count:number}){const {lang}=useLab();return <p role="note">{lang==="fr"?`${count} anciennes demandes terminées ne sont pas affichées ici. Ouvrez le patient pour les voir.`:`${count} older finished orders are not shown here. Open the patient to see them.`}</p>;}
 export function StaleLine({reload}:{reload:()=>void}){const {t}=useLab();return <EmptyLine kind="failed" onRetry={reload}>{t.refreshFailed}</EmptyLine>;}
 export function Tiles({values}:{values:[string,string][]}){
  return <div className={css.tiles}>{values.map(([v,l])=><div key={l} className={css.tile}><b>{v}</b><span>{l}</span></div>)}</div>;

@@ -88,8 +88,10 @@ final class OperationsM29SupersessionPgTest {
   var sup=admin().queryForMap("SELECT from_status,to_status,actor_id FROM medicuria_operations.audit_events WHERE item_id=? AND action='SUPERSEDE'",v1.id());
   assertEquals("PUBLISHED",sup.get("from_status"));assertEquals("SUPERSEDED",sup.get("to_status"));assertEquals(B,sup.get("actor_id"));
  }
+ /** This hospital chose that the records office approves the impact; as installed the publisher confirms it (M29 approval_covers_impact). */
+ private void recordsOfficeApprovesImpact(){admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M29','approval_covers_impact','0'::jsonb,?) ON CONFLICT DO NOTHING",CELL,FAC,B);}
  @Test void atomicPathKeepsMakerCheckerEvidenceAndRollsBackEverythingOnFailure(){
-  ready();var s=store();String key=uniq("GUARD");
+  ready();recordsOfficeApprovesImpact();var s=store();String key=uniq("GUARD");
   var v1=publish(s,key,"v1","2031-01-01T00:00:00Z",null);
   // maker cannot publish own draft
   var c=create(s,maker,key,"v2","2031-02-01T00:00:00Z");

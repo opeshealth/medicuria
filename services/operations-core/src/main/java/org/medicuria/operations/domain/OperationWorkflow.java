@@ -12,7 +12,7 @@ public final class OperationWorkflow {
  private OperationWorkflow(){}
  private static final Pattern CODE=Pattern.compile("[a-zA-Z0-9_.:/-]{1,160}");
  /** The staff page a message is about (routingRef "page:..."): an address inside the staff pages, never another site, and no query except the record number of one result or order. */
- private static final Pattern STAFF_PAGE=Pattern.compile("/workforce(/[A-Za-z0-9_-]{1,64}){1,6}(\\?(result|order)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?");
+ private static final Pattern STAFF_PAGE=Pattern.compile("/workforce(/[A-Za-z0-9_-]{1,64}){1,6}(\\?(result|order|record)=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?");
  public static boolean staffPage(String link){return link!=null&&link.length()<=155&&STAFF_PAGE.matcher(link).matches();}
  /**
   * The person who acts, with their cell, facility and current rights. Made only by an admission class from a verified token, never from a request
@@ -51,7 +51,9 @@ public final class OperationWorkflow {
  }
  private static Item createChecked(String moduleId,String type,UUID id,Actor actor,Map<String,Object> fields){
   ModuleCatalog.Module spec=ModuleCatalog.require(moduleId);
+  fields=proseOnOneLine(fields);
   validateFields(spec,fields);
+  OperationalRules.noteOnlyWithDecision(moduleId,"CREATE",fields);
   OperationalRules.validateNew(moduleId,type,fields);
   return new Item(Objects.requireNonNull(id),actor.cell,actor.facility,moduleId,type,
    spec.initial(type),1L,actor.actor,actor.actor,fields);
@@ -76,7 +78,9 @@ public final class OperationWorkflow {
   var step=spec.transition(current.status,action);
   authorize(current,step,actor);
   if(!evidence.proves(step.evidence()))throw new WorkflowViolation("trusted_evidence_required");
+  changedFields=proseOnOneLine(changedFields);
   validateFields(spec,changedFields);
+  OperationalRules.noteOnlyWithDecision(current.module,action,changedFields);
   var nextFields=new LinkedHashMap<>(current.fields);
   nextFields.putAll(changedFields);
   validateFields(spec,nextFields);
@@ -84,6 +88,15 @@ public final class OperationWorkflow {
   var next=new Item(current.id,current.cell,current.facility,current.module,current.recordType,
    step.to(),current.version+1,current.createdBy,actor.actor,nextFields);
   return new Next(next,step);
+ }
+ /** Text typed on several lines becomes one line, because stored notes hold no control characters. Any other control character stays refused. */
+ public static String oneLine(String text){return text==null?null:text.replaceAll("[ ]*[\\r\\n]+[ ]*"," ");}
+ /** The fields people write sentences in; a line break in a name or a code is still a mistake and refused. */
+ private static Map<String,Object> proseOnOneLine(Map<String,Object> fields){
+  if(fields==null)return null;
+  var out=new LinkedHashMap<>(fields);
+  for(String prose:List.of("description","decisionNote"))out.computeIfPresent(prose,(k,v)->v instanceof String s?oneLine(s):v);
+  return out;
  }
  /** Allows only the module's own fields, with short text, references without spaces and no negative number, so no free structure is ever stored. */
  public static void validateFields(ModuleCatalog.Module module,Map<String,Object> fields){

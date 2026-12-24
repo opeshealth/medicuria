@@ -5,7 +5,8 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {cachedGetJson,setRequestCacheScope} from "../../../lib/request-cache.mjs";
-import {LIMITS,SOURCES,homePatients,navigable,notReviewed,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,sourceUrl,viewSources,
+import {useFacilityProfile} from "../../../lib/facility-profile";
+import {LIMITS,SOURCES,homePatients,localDay,navigable,notReviewed,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,sourceUrl,viewSources,
  type Allergy,type Data,type DoctorView,type PatientName,type Phase,type Placement,type Result,type SourceId} from "../../../lib/dashboards/doctor.mjs";
 
 export type Loaded=Phase|"loading"|"off";
@@ -41,8 +42,8 @@ const LATER:readonly SourceId[]=["medication","referrals","triage"],LATER_WAIT_M
 const failed=(status:number)=>status===401||status===403||status===404?"denied" as const:"unavailable" as const;
 
 /** The instant whose calendar day the day lists (clinic, theatre) read: noon of a chosen YYYY-MM-DD day, or now. */
-export function dayInstant(day?:string|null):Date{
- if(typeof day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(day)){const [y,m,d]=day.split("-").map(Number);const at=new Date(y,m-1,d,12);if(!Number.isNaN(at.getTime()))return at;}
+export function dayInstant(day?:string|null,zone?:string|null):Date{
+ if(typeof day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(day)){const [y,m,d]=day.split("-").map(Number);const at=zone?new Date(Date.UTC(y,m-1,d,12)):new Date(y,m-1,d,12);if(!Number.isNaN(at.getTime()))return at;}
  return new Date();
 }
 
@@ -73,8 +74,11 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
  /** True when the person pressed Refresh: patient details are then read again instead of coming from memory. */
  const forced=useRef(false);
  useAutoRefresh(()=>setTick(n=>n+1));
+ const zone=useFacilityProfile().timeZone??null;
+ // The lists are read again when the hospital's zone arrives only if its day is not the one already read.
+ const dayFrom=localDay(dayInstant(day,zone),zone).from;
  useEffect(()=>{
-  const controller=new AbortController(),signal=controller.signal,now=dayInstant(day),fresh=forced.current;
+  const controller=new AbortController(),signal=controller.signal,now=dayInstant(day,zone),fresh=forced.current;
   forced.current=false;
   setRequestCacheScope(scope);
   // A refresh of the same session keeps what is on screen until each new answer arrives; a new session starts empty.
@@ -96,7 +100,7 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
    const reviews=sources.some(s=>s.id==="labResults")?getJson("/api/beds/proxy/result-reviews",signal):null;
    const results=await Promise.all(sources.map(async source=>{
     if(turn&&LATER.includes(source.id)){await turn;if(signal.aborted)return [source.id,null] as const;}
-    const {status,body}=await getJson(sourceUrl(source,now),signal);
+    const {status,body}=await getJson(sourceUrl(source,now,zone),signal);
     let rows=status>=200&&status<300?source.parse(body):null;
     if(rows&&reviews&&source.id==="labResults")rows=notReviewed(rows as Result[],(await reviews).body);
     const phase=readPhase(status,rows);
@@ -134,6 +138,6 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
   })();
   return ()=>controller.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[key,tick,day]);
+ },[key,tick,dayFrom]);
  return {phases,data,names,namesConnected,placements,allergies,allergiesConnected,settled,updatedAt,refresh:()=>{forced.current=true;setTick(n=>n+1);}};
 }

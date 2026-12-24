@@ -15,6 +15,7 @@ test("asked names are read for their own service only",()=>{
  assert.equal(askedPermissions(q("p=a&p=b"),"nutrition"),null);
  assert.equal(askedPermissions(q(""),"nutrition"),null);
  assert.equal(askedPermissions(q("p=m26:x"),"unknown"),null);
+ assert.deepEqual(askedPermissions(q("p=m15:intake"),"operations"),["m15:intake"]);
  assert.deepEqual(askedPermissions(q("p=m27:handover,m21:approve"),"operations"),["m27:handover","m21:approve"]);
 });
 

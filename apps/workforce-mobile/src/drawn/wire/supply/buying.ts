@@ -4,7 +4,7 @@ import type { Bi } from '../../spec';
 import type { Ctx, DocData, DocWire, FormWire, Lang, Option, ScreenMap, ScreenWire, Tone, WireField, WireList, WireRow } from '../types';
 import { hospitalToday, isoDate, join, showDate } from '../util';
 import {
-  P, PF, PO, SO, amount, batchOf, batchOptions, get, goodSupplierOptions, itemNames, itemOptions, missing, money, post, quantityAt, reasonAt, rec, refAt, refFrom, say, seg, sent, state, supplierOptions,
+  P, PF, PO, SO, amount, batchOf, batchOptions, get, goodSupplierOptions, itemNames, itemOptions, missing, money, paperOf, post, quantityAt, reasonAt, rec, refAt, refFrom, say, seg, sent, state, supplierOptions,
   supplierStatement, text, tick, transitionItem, unitNames, unitOptions, whole, type Rec, type Words,
 } from './common';
 
@@ -188,7 +188,13 @@ const quoteTable = (cheapestOnly: boolean): DocWire => ({
     };
   },
 });
-const OPEN_ONE: Bi = 'Open one purchase in the list, then print its paper.|Ouvrez un achat dans la liste, puis imprimez son papier.';
+/** The three papers of one purchase, under their own names. */
+export const rfqRows: Record<string, DocWire> = { 'Request for quotation|Demande de cotation': rfq, 'Quotation comparison|Comparatif des devis': quoteTable(false), 'Supplier quotation|Devis fournisseur': quoteTable(true) };
+/** A request for quotation goes out before any quotation is in: every purchase still open is offered, not only those with quotations. */
+export const RFQ = paperOf('w-print-documents', 'Request for quotation', 'Purchase|Achat', () => BUYING['w-purchase-requisitions'], async (ctx) =>
+  (await office('requisitions', 100)).filter((r) => ['DRAFT', 'SUBMITTED', 'APPROVED'].includes(text(r, 'status'))).map((r) => ({ id: text(r, 'itemId'), title: purchase(r), sub: say(REQUISITION[text(r, 'status')].label, ctx.lang), raw: r })));
+export const COMPARISON = paperOf('w-print-documents', 'Quotation comparison', 'Purchase|Achat', () => BUYING['w-quotations']);
+export const OFFER = paperOf('w-print-documents', 'Supplier quotation', 'Purchase|Achat', () => BUYING['w-quotations']);
 const NO_INVITE: Bi = 'The hospital’s system cannot invite suppliers yet. Print the request for quotation of a purchase and send it yourself.|Le système de l’hôpital ne peut pas encore consulter les fournisseurs. Imprimez la demande de cotation d’un achat et envoyez-la vous-même.';
 
 /** Paying what was received: only recorded after the service has checked the invoice against the goods. */
@@ -360,7 +366,7 @@ export const BUYING: ScreenMap = {
         facts: [['Lowest|Moins cher', money(r.lowestMinor, r.currency, ctx.lang)], ['Last valid until|Dernier valable jusqu’au', showDate(text(r, 'lastValidUntil'), ctx.lang)]],
       })); }, empty: 'No quotation is recorded yet.|Aucun devis n’est encore enregistré.',
     },
-    actions: { 'New quotation request': missing(NO_INVITE), 'Preview request for quotation': missing(OPEN_ONE), 'Preview comparison': missing(OPEN_ONE), 'Preview supplier quotation': missing(OPEN_ONE) },
+    actions: { 'New quotation request': missing(NO_INVITE), 'Preview request for quotation': RFQ, 'Preview comparison': COMPARISON, 'Preview supplier quotation': OFFER },
     rowActions: {
       'Purchase order': { ...purchaseOrder, when: () => false }, 'Preview request for quotation': rfq, 'Preview comparison': quoteTable(false), 'Preview supplier quotation': quoteTable(true),
       'Choose supplier': {
@@ -457,7 +463,7 @@ export const BUYING: ScreenMap = {
         fields: [{ l: 'Order number|Numéro de commande', ty: 'select', req: true, options: openOrders }, { l: 'What they said|Réponse reçue', ty: 'textarea', req: true }, { l: 'New date|Nouvelle date', ty: 'date', req: true }], check: future(2),
         submit: async ({ values: v, key }) => { await post(`${PO}/orders/${seg(v[0])}/delivery-dates`, { dueOn: isoDate(v[2]), reason: v[1] }, key); return sent('The new date is recorded.|La nouvelle date est notée.'); },
       },
-      'Print quote request': missing('Open the purchase under “Quotations” and print its request.|Ouvrez l’achat sous « Devis » et imprimez sa demande.'), 'Print purchase order': missing('Open one order in the list below and print it.|Ouvrez une commande dans la liste ci-dessous et imprimez-la.'),
+      'Print quote request': RFQ, 'Print purchase order': paperOf('w-buy-follow', 'Print purchase order', 'Order|Commande', () => BUYING['w-buy-follow']),
     },
     rowActions: { 'Print purchase order|Imprimer le bon de commande': purchaseOrder },
   },

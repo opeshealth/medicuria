@@ -94,4 +94,44 @@ class StaffNoticeSenderTest {
     assertEquals(StaffNoticeSender.Answer.UNREACHABLE, new StaffNoticeSender.Http(URI.create("http://127.0.0.1:1"), URI.create("http://127.0.0.1:1/token"), "c", "s", "a", HttpClient.newHttpClient())
         .send(notice("REQUEST", 1, "HUMAN_RESOURCES", "ACCOUNT", null, null), new StaffNoticeSender.Text("t", "b", "/workforce/hr/accounts"), "fr"));
   }
+
+  /** Language and time zone belong to the hospital profile and the appointments; the stored values stand in only when those cannot be read. */
+  @Test void theLanguageAndTheTimeZoneComeFromTheirOwners() throws Exception {
+    var status = new AtomicInteger(200); var asked = new AtomicInteger();
+    var body = new java.util.concurrent.atomic.AtomicReference<>("{\"configured\":true,\"values\":{\"address\":\"\\\"defaultLanguage\\\":\\\"fr\\\"\",\"defaultLanguage\":\"en\"},\"timeZone\":\"Africa/Lagos\"}");
+    var web = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    web.createContext("/token", x -> {
+      byte[] out = "{\"access_token\":\"aaa.bbb.ccc\",\"expires_in\":300}".getBytes(StandardCharsets.UTF_8);
+      x.sendResponseHeaders(200, out.length); x.getResponseBody().write(out); x.close();
+    });
+    web.createContext("/api/v1/operations/M29/facility-profile", x -> {
+      asked.incrementAndGet();
+      byte[] out = body.get().getBytes(StandardCharsets.UTF_8);
+      x.sendResponseHeaders(status.get(), out.length); x.getResponseBody().write(out); x.close();
+    });
+    web.start();
+    try {
+      URI base = URI.create("http://127.0.0.1:" + web.getAddress().getPort()); UUID facility = UUID.randomUUID();
+      java.util.function.Supplier<StaffNoticeSender.Http> fresh = () -> new StaffNoticeSender.Http(base, base.resolve("/token"), "c", "s", "ops", HttpClient.newHttpClient());
+      var channel = fresh.get(); var chosen = new StaffNoticeSender.Hospital("en", java.time.ZoneId.of("Africa/Lagos"));
+      assertEquals(chosen, channel.hospital(facility)); assertEquals(chosen, channel.hospital(facility));
+      assertEquals(1, asked.get(), "not read for every message");
+      body.set("{\"configured\":false,\"values\":{\"defaultLanguage\":\"en\"},\"timeZone\":null}");
+      assertEquals(new StaffNoticeSender.Hospital(null, null), fresh.get().hospital(facility), "a profile nobody filled in chose nothing");
+      status.set(403);
+      assertEquals(new StaffNoticeSender.Hospital(null, null), fresh.get().hospital(facility));
+    } finally { web.stop(0); }
+  }
+
+  /** An account to open again or a changed job (access_decisions_v1.sql): who asks, who is concerned, and the answer with its reason. */
+  @Test void aChangeOfAnAccountIsAskedForAndAnsweredInWords() {
+    var ask = StaffNoticeSender.text(notice("REQUEST", 1, "HUMAN_RESOURCES", "REACTIVATE", null, "Back from leave"), false);
+    assertEquals("Reactivation to approve: Awa Essai", ask.title());
+    assertEquals("Paul Test asks for your approval.\nReason: Back from leave", ask.body());
+    assertEquals("/workforce/hr/accounts", ask.link());
+    var no = StaffNoticeSender.text(notice("DECISION", 1, "HUMAN_RESOURCES", "CHANGE_JOB", "REFUSED", "Contrat non signé"), true);
+    assertEquals("Changement de fonction ou de service : demande refusée, Awa Essai", no.title());
+    assertEquals("Paul Test a répondu.\nMotif : Contrat non signé", no.body());
+    assertEquals("Reactivation: 3 requests to approve", StaffNoticeSender.text(notice("REQUEST", 3, "SECOND_ADMINISTRATOR", "REACTIVATE", null, null), false).title());
+  }
 }

@@ -89,3 +89,11 @@ CancelledServicesPgTest
 PrescriptionChargesPgTest
 ServicePaymentsPgTest
 SpecialtySessionPgTest
+ActingDirectorPgTest
+DirectorMessagesPgTest
+DirectorMoneyPgTest
+EmergencyStatusNoticePgTest
+FacilityProfileChangesPgTest
+MergeCheckPgTest
+MoneySearchPgTest
+AdminStepNotesPgTest

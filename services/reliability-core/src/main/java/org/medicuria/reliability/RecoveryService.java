@@ -168,14 +168,21 @@ public class RecoveryService {
    return new Reply(200,view(id));
   });
  }
- /** Stops a recovery that is not finished, with a reason. */
+ /**
+  * Stops a recovery that is not finished, with a reason. The person who authorizes recoveries uses it to refuse one that is only planned; once it is
+  * authorized, stopping it belongs to those who carry it out. Nobody refuses their own plan with the authorizing right alone.
+  */
  public Reply abort(Actor a,UUID cmd,UUID id,Abort x){
-  a.require(Perm.RECOVERY_OPERATE);ObservabilityService.req(x);
+  boolean operates=a.has(Perm.RECOVERY_OPERATE);
+  if(!operates&&!a.has(Perm.RECOVERY_AUTHORIZE))a.require(Perm.RECOVERY_OPERATE);
+  ObservabilityService.req(x);
   if(x.reason()==null||x.reason().trim().length()<5)throw new Violation("reason_required");
   return db.command(a,cmd,"RECOVERY_ABORT|"+id,x,()->{
    Map<String,Object> r=lock(id,x.expectedVersion());
    if(Set.of("REOPENED","ABORTED").contains(r.get("state")))throw new Violation("invalid_transition");
-   move(a,cmd,id,r,"ABORTED","ABORT","abort_reason=?",x.reason().trim());
+   if(!operates&&!"PLANNED".equals(r.get("state")))a.require(Perm.RECOVERY_OPERATE);
+   if(!operates&&a.id().equals(r.get("plannedBy")))throw new Violation("approver_must_be_independent");
+   move(a,cmd,id,r,"ABORTED",operates?"ABORT":"REFUSE","abort_reason=?",x.reason().trim());
    return new Reply(200,view(id));
   });
  }

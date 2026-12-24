@@ -50,6 +50,8 @@ const REFUSALS:Record<string,[string,string]>={
  authorization_reference_invalid:["An authorization ID is not valid for this claim.","Un identifiant d'autorisation n'est pas valable pour cette demande."],
  evidence_required:["Add at least one supporting document.","Ajoutez au moins une pièce justificative."],
  denied_lines_required:["List the refused lines for this decision.","Indiquez les lignes refusées pour cette décision."],
+ limit_on_a_refusal:["A refusal has no limit. Remove the amount or choose Approved.","Un refus n'a pas de plafond. Retirez le montant ou choisissez Accordé."],
+ bill_changed:["The bill changed: prepare again. Use Revise to take the bill as it is now.","La facture a changé : préparez de nouveau. Utilisez Réviser pour reprendre la facture actuelle."],
  validation_required:["Check the claim before sending it.","Vérifiez la demande avant de l'envoyer."],
  no_billable_charges:["Billing has no charges to claim for this visit.","La facturation n'a aucune prestation à réclamer pour cette visite."],
  not_appealable:["This decision cannot be appealed.","Cette décision ne peut pas faire l'objet d'un recours."],

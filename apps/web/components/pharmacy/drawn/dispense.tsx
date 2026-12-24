@@ -55,6 +55,7 @@ const OWN:Record<string,[string,string]>={...WITNESS_WORDS,...PAYMENT_REFUSALS,
  recipient_name_required:["Write the name of the person who collects the medicine.","Écrivez le nom de la personne qui retire le médicament."],
  release_reason_required:["Write why the stock is released.","Écrivez pourquoi le stock est libéré."],
  reservation_open:["Stock is still reserved for this prescription. Release it first.","Du stock est encore réservé pour cette ordonnance. Libérez-le d’abord."],
+ order_cancelled_by_pharmacy:["The pharmacy cancelled this prescription. Nothing more is given until the doctor sends a new version.","La pharmacie a annulé cette ordonnance. Plus rien n’est remis avant une nouvelle version du médecin."],
  already_supplied:["The whole quantity was already given.","La quantité entière a déjà été remise."],
  already_recorded:["This was already recorded.","Ceci a déjà été enregistré."],
  not_handed_over:["This medicine was not handed over.","Ce médicament n’a pas été remis."],
@@ -386,7 +387,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
   {techOff&&<Note tone="warn" icon={Users}>{refusalWords("technician_dispensing_off",lang)}</Note>}
   {nameHold&&<div role="status" data-patient-name-hold=""><Note tone="warn" icon={AlertTriangle}>{nameHold}</Note></div>}
   {safety}{line}{doseNote}{actions}{form}
-  {docSlip&&<DocPreview docId="slip" lang={lang} onClose={()=>setDocSlip(false)} data={{med,person:()=>patient,today:new Date().toISOString().slice(0,10),rx:{orderRef,patientLine:patient,prescriber:isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"",allergy:allergyWords(allergy,lang),items:[{medicine:med(product),dose:rxParts.dose,route:rxParts.route,frequency:rxParts.frequency,duration:rxParts.duration,how:rx?[doseLine(rx,"fr"),doseLine(rx,"en")].join(" · "):say("not read","non lu"),quantity:`${num(row.quantity)} ${s(row.unit)}`}]}}}/>}
+  {docSlip&&<DocPreview docId="slip" lang={lang} onClose={()=>setDocSlip(false)} data={{med,person:()=>patient,today:facilityToday(),rx:{orderRef,patientLine:patient,prescriber:isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"",allergy:allergyWords(allergy,lang),items:[{medicine:med(product),dose:rxParts.dose,route:rxParts.route,frequency:rxParts.frequency,duration:rxParts.duration,how:rx?[doseLine(rx,"fr"),doseLine(rx,"en")].join(" · "):say("not read","non lu"),quantity:`${num(row.quantity)} ${s(row.unit)}`}]}}}/>}
  </div>;
 }
 export const drawerTitle=(stage:string,say:(en:string,fr:string)=>string)=>(stage==="Awaiting second check"?say("Second check","Second contrôle"):stage==="Ready to hand over"?say("Hand over","Transmettre"):say("Give medicine","Remettre le médicament"));

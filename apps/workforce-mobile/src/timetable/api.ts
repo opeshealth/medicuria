@@ -1,7 +1,8 @@
+/** Reads the staff timetable and attendance. */
 import { mx, seg } from '../medicuria/gateway';
-import { USE_MOCKS } from '../medicuria/flags';
+
 import { currentRequestLanguage } from '../api/client';
-import { hospitalInstant, hospitalToday, showTime, typedDate, wireZone } from '../drawn/wire/util';
+import { hospitalToday, showTime, wireZone } from '../drawn/wire/util';
 
 export type AttendanceStatus = 'upcoming' | 'present' | 'late' | 'not_in_yet' | 'absent';
 export type Attendance = { status: AttendanceStatus; clocked_in_at: string | null; late_minutes: number };
@@ -37,36 +38,6 @@ function mondayOf(day: string) {
   const m = noon(day);
   m.setUTCDate(m.getUTCDate() - ((m.getUTCDay() + 6) % 7));
   return m;
-}
-
-function mock(week?: string): Timetable {
-  const mon = mondayOf(week ?? hospitalToday());
-  const days = Array.from({ length: 7 }, (_, i) => iso(new Date(mon.getTime() + i * 86400000)));
-  const at = (day: string, h: number) => hospitalInstant(typedDate(day), `${h}:00`)!;
-  const shift = (day: string, from: number, to: number, status: AttendanceStatus | null, late = 0): TimetableShift => ({
-    id: `${day}-${from}`, role: null, starts_at: at(day, from), ends_at: at(day, to), department: null, consult_point: null, notes: null,
-    night: from >= 18, attendance: status ? { status, clocked_in_at: null, late_minutes: late } : null,
-  });
-  const row = (id: number, name: string, role: string, place: string, plan: (TimetableShift | null)[]): TimetableRow => ({
-    user: { id, name }, role, place, days: Object.fromEntries(days.map((d, i) => [d, plan[i] ? [plan[i] as TimetableShift] : []])),
-  });
-  return {
-    week_start: days[0], timezone: 'Africa/Douala', days,
-    staff: [
-      row(1, 'Dr Ada Mbeki', 'doctor', 'Room 3', [shift(days[0], 7, 19, 'present'), shift(days[1], 7, 19, 'late', 18), null, shift(days[3], 7, 19, 'present'), shift(days[4], 7, 19, 'upcoming'), null, null]),
-      row(2, 'Grace Etuk', 'nurse', 'Triage', [shift(days[0], 19, 7, 'present'), shift(days[1], 19, 7, 'present'), null, shift(days[3], 7, 19, 'present'), shift(days[4], 7, 19, 'upcoming'), shift(days[5], 7, 19, 'upcoming'), null]),
-      row(3, 'Dr Kwame Osei', 'doctor', 'Room 5', [shift(days[0], 7, 19, 'present'), shift(days[1], 7, 19, 'absent'), shift(days[2], 7, 19, 'present'), shift(days[3], 7, 19, 'not_in_yet'), null, shift(days[5], 19, 7, 'upcoming'), shift(days[6], 19, 7, 'upcoming')]),
-    ],
-    totals: { on_duty: 14, scheduled_today: 22, attendance: 94, late: 3, late_avg_minutes: 14, absent: 1, not_in_yet: 1 },
-    month: {
-      label: 'October',
-      people: [
-        { user: { id: 3, name: 'Dr Kwame Osei' }, planned: 18, worked: 16, late: 1, absent: 1, hours: 171 },
-        { user: { id: 1, name: 'Dr Ada Mbeki' }, planned: 18, worked: 17, late: 2, absent: 0, hours: 198 },
-        { user: { id: 2, name: 'Grace Etuk' }, planned: 18, worked: 18, late: 0, absent: 0, hours: 216 },
-      ],
-    },
-  };
 }
 
 type RosterRow = { id: string; departmentCode: string | null; periodStart: string; periodEnd: string; status: string };
@@ -108,7 +79,6 @@ async function fromRosters(week?: string): Promise<Timetable> {
 
 /** Week timetable built from Medicuria rosters. */
 export async function getTimetable(week?: string): Promise<Timetable> {
-  if (USE_MOCKS) return mock(week);
   return fromRosters(week);
 }
 

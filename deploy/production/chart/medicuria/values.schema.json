@@ -69,6 +69,12 @@
      "required": ["username"],
      "properties": {"username": {"type":"string","pattern":"^$|^[a-z][a-z0-9_]{2,62}$"}}
     },
+    "clinical": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": ["username"],
+     "properties": {"username": {"type":"string","pattern":"^$|^[a-z][a-z0-9_]{2,62}$"}}
+    },
     "resources": {"type":"object"}
    }
   },

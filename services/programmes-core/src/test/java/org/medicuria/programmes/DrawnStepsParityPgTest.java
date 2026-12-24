@@ -81,7 +81,16 @@ class DrawnStepsParityPgTest {
   assertEquals(DrawnSteps.HELD,b(drawn.step(checker,cmd,"idsr",id,"a1",new DrawnSteps.DrawnStep(1L,null))).get("status"),"replay makes no duplicate");
   assertEquals(1L,count("SELECT count(*) FROM "+T+"programme_register_steps WHERE record_id=? AND step='a1'",id));
   assertEquals("invalid_transition",code(()->drawn.step(checker,k(),"idsr",id,"a2",new DrawnSteps.DrawnStep(2L,"receipt"))),"never SENT by this service");
-  assertThrows(DataAccessException.class,()->db.scoped(maker,()->db.jdbc.update("UPDATE "+T+"programme_signoffs SET status='SENT',version=version+1 WHERE record_id=?",id)),"database refuses SENT");
+  assertThrows(DataAccessException.class,()->db.scoped(maker,()->db.jdbc.update("UPDATE "+T+"programme_signoffs SET status='SENT',version=version+1 WHERE record_id=?",id)),"database refuses SENT that nobody wrote");
+  // It is Sent only once a person writes who sent it, when and by which way.
+  assertEquals("invalid_field",code(()->drawn.step(maker,k(),"idsr",id,"sent",new DrawnSteps.DrawnStep(2L,null))));
+  assertEquals("invalid_field",code(()->drawn.step(maker,k(),"idsr",id,"sent",new DrawnSteps.DrawnStep(2L,null,"Records office",LocalDate.now(ZoneOffset.UTC).plusDays(3).toString(),"PAPER"))),"not in the future");
+  assertEquals("invalid_field",code(()->drawn.step(maker,k(),"idsr",id,"sent",new DrawnSteps.DrawnStep(2L,null,"Records office",LocalDate.now(ZoneOffset.UTC).toString(),"PIGEON"))));
+  var sent=b(drawn.step(maker,k(),"idsr",id,"sent",new DrawnSteps.DrawnStep(2L,null,"Records office",LocalDate.now(ZoneOffset.UTC).toString(),"PAPER")));
+  assertEquals("SENT",sent.get("status"));assertEquals("Records office",sent.get("sentBy"));assertEquals("PAPER",sent.get("sentWay"));
+  assertEquals("Records office",items(drawn.list(maker,"idsr",0,100)).getFirst().get("drawnSentBy"));
+  var again=b(drawn.step(maker,k(),"idsr",id,"a3",new DrawnSteps.DrawnStep(3L,"The district asks for a correction")));
+  assertEquals("NEW",again.get("status"));assertNull(again.get("sentWay"),"a report to correct is not sent any more");
   var other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Perm.ALL);
   assertEquals("not_found",code(()->drawn.step(other,k(),"idsr",id,"a0",new DrawnSteps.DrawnStep(0L,null))),"another facility does not see it");
  }
@@ -165,7 +174,7 @@ class DrawnStepsParityPgTest {
 
  /** A valid synthetic value for each drawn field of a form register. */
  static Object sample(Registers.Field f){
-  return switch(f.kind()){case PATIENT->UUID.randomUUID().toString();case TEXT->"Synthetic "+f.name();case INT->"3";case TENTHS->"37.5";
+  return switch(f.kind()){case PATIENT,REF->UUID.randomUUID().toString();case TEXT->"Synthetic "+f.name();case INT->"3";case TENTHS->"37.5";
    case DATE->LocalDate.now(ZoneOffset.UTC).minusDays(1).toString();case ENUM->f.options().getFirst();};
  }
 
@@ -178,12 +187,47 @@ class DrawnStepsParityPgTest {
    assertEquals(String.valueOf(made.get("id")),String.valueOf(b(reg.create(maker,cmd,d.name(),new Registers.RegisterEntry(v))).get("id")),d.name()+": replay makes no duplicate");
    UUID id=UUID.fromString(String.valueOf(made.get("id")));
    assertEquals(1L,items(reg.list(maker,d.name(),null,0,100)).size(),d.name()+": reload");
-   var first=d.steps().values().stream().filter(x->x.from().contains(d.start())).findFirst().orElseThrow();
+   // The step that keeps the hospital's own order changes no state and needs that order: aMalariaLineKeepsTheHospitalsOwnOrder tests it.
+   var first=d.steps().values().stream().filter(x->x.from().contains(d.start())&&!x.id().equals(Registers.ORDER_STEP)).findFirst().orElseThrow();
    if(first.second())assertEquals("second_person_required",code(()->reg.step(maker,k(),d.name(),id,first.id(),new Registers.RegisterStep(1L,"Synthetic reason"))),d.name());
    var r=b(reg.step(checker,k(),d.name(),id,first.id(),new Registers.RegisterStep(1L,"Synthetic reason")));
    assertEquals(first.to(),r.get("status"),d.name());
    var other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Perm.ALL);
    assertEquals(0,items(reg.list(other,d.name(),null,0,100)).size(),d.name()+": another facility sees none");
+  }
+ }
+
+ @Test void aTypedReportIsReadyUntilAPersonWritesHowItWasSent(){
+  for(var name:List.of("mreport","notify","idsr","access","expend")){
+   var d=Registers.def(name);Map<String,Object> v=new LinkedHashMap<>();for(var f:d.fields())v.put(f.name(),sample(f));
+   UUID id=UUID.fromString(String.valueOf(b(reg.create(maker,k(),name,new Registers.RegisterEntry(v))).get("id")));
+   reg.step(maker,k(),name,id,"a0",new Registers.RegisterStep(1L,null));
+   assertEquals("READY",b(reg.step(checker,k(),name,id,"a1",new Registers.RegisterStep(2L,null))).get("status"),name);
+   assertEquals("invalid_transition",code(()->reg.step(maker,k(),name,id,"a2",new Registers.RegisterStep(3L,"receipt"))),name);
+   assertEquals("invalid_field",code(()->reg.step(maker,k(),name,id,"sent",new Registers.RegisterStep(3L,null))),name);
+   assertThrows(DataAccessException.class,()->db.scoped(maker,()->db.jdbc.update("UPDATE "+T+d.table()+" SET status='SENT',version=version+1 WHERE id=?",id)),name);
+   var sent=b(reg.step(maker,k(),name,id,"sent",new Registers.RegisterStep(3L,null,"Records office",LocalDate.now(ZoneOffset.UTC).toString(),"EMAIL",null)));
+   assertEquals("SENT",sent.get("status"),name);assertEquals("EMAIL",sent.get("sentWay"),name);
+   assertEquals("DONE",b(reg.step(maker,k(),name,id,"a2",new Registers.RegisterStep(4L,"Receipt 12"))).get("status"),name);
+  }
+ }
+
+ @Test void aMalariaLineKeepsTheHospitalsOwnOrder(){
+  UUID patient=k(),order=k();
+  for(var name:List.of("mtest","plan","severe")){
+   var d=Registers.def(name);Map<String,Object> v=new LinkedHashMap<>();for(var f:d.fields())if(!f.name().equals("ownerRef"))v.put(f.name(),sample(f));
+   v.put("patientRef",patient.toString());
+   var made=b(reg.create(maker,k(),name,new Registers.RegisterEntry(v)));
+   assertNull(made.get("ownerRef"),name+": no order yet, and the line says so");
+   UUID id=UUID.fromString(String.valueOf(made.get("id")));
+   assertEquals("invalid_field",code(()->reg.step(maker,k(),name,id,"order",new Registers.RegisterStep(1L,null))),name);
+   reg.owners=(a,kind,ref,p)->OwnerRecords.Answer.ABSENT;
+   assertEquals("owner_record_not_found",code(()->reg.step(maker,k(),name,id,"order",new Registers.RegisterStep(1L,null,null,null,null,order.toString()))),name);
+   reg.owners=(a,kind,ref,p)->OwnerRecords.Answer.FOUND;
+   var kept=b(reg.step(maker,k(),name,id,"order",new Registers.RegisterStep(1L,null,null,null,null,order.toString())));
+   assertEquals(order.toString(),String.valueOf(kept.get("ownerRef")),name);assertEquals(made.get("status"),kept.get("status"),name);
+   assertEquals("owner_record_linked",code(()->reg.step(maker,k(),name,id,"order",new Registers.RegisterStep(2L,null,null,null,null,k().toString()))),name+": kept once");
+   reg.owners=null;
   }
  }
 

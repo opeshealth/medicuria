@@ -6,8 +6,8 @@
  */
 import {createContext,useContext} from "react";
 
-export type ReadName="staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"bedOutcomes"|"maternity"|"imagingAudit"|"specialty"|"restrictedSpecialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
- |"bloodRequests"|"billing"|"medicinePrices"|"stockRequests"|"stockItems"|"hospitalIncidents"|"accessRequests"|"adminSteps"|"accessReviewSteps"|"inbox"|"hospitalSettings"|"backupSettings"|"offlineSettings"|"programmeCoverage"|"programmeFollowUp"|"programmeFinance"|"hrStaff"|"hrRosters"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList"|"competencies"|"referrals"|"transport";
+export type ReadName="statPrepare"|"statApprove"|"statSubmit"|"statReopen"|"staffNames"|"patients"|"patientSearch"|"duplicates"|"allergies"|"bedOutcomes"|"maternity"|"maternityForms"|"imagingAudit"|"specialty"|"restrictedSpecialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
+ |"transportRequests"|"bloodRequests"|"billing"|"medicinePrices"|"stockRequests"|"stockItems"|"hospitalIncidents"|"accessRequests"|"adminSteps"|"recordTrail"|"accessReviewSteps"|"inbox"|"hospitalSettings"|"backupSettings"|"offlineSettings"|"programmeCoverage"|"programmeFollowUp"|"programmeFinance"|"hrStaff"|"hrRosters"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList"|"competencies"|"referrals"|"transport";
 type Statuses=Readonly<Record<string,string>>;
 
 const allowed=(statuses:Statuses|null,read:ReadName)=>statuses?.["read."+read]!=="role";
@@ -19,6 +19,11 @@ export function useMayRead(read:ReadName):boolean{return allowed(useContext(View
 
 /** May this person change the settings behind that right? Only a right the service said is missing answers no; null (not a known right) is left to the service. */
 export function useMayChange(right:string|null):boolean{const statuses=useContext(ViewerAccess);return !right||statuses?.["set."+right]!=="role";}
+
+/** The parts whose steps can be told apart from reading (module-status.mjs, ACTS). */
+export type ActsName="M15"|"M16"|"M17"|"M18"|"M20"|"M23"|"M25"|"M26"|"M27"|"M36"|"M38"|"terminology"|"formulary"|"programmes.surveillance"|"programmes.coverage"|"programmes.finance"|"programmes.exchange"|"programmes.feedback";
+/** Does this person only look at this part? True only when the service listed nothing but reading rights; the page then leaves its steps out. */
+export function useLooksOnly(part:ActsName|null|undefined):boolean{const statuses=useContext(ViewerAccess);return !!part&&statuses?.["acts."+part]==="role";}
 
 // For loaders that are not components (they run in the browser only, after the shell has drawn).
 let current:Statuses|null=null;

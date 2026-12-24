@@ -104,6 +104,44 @@ class PatientScreensPgTest {
   assertThrows(Problem.class,()->ps.services(sess(strangerAcct),PATIENT));
   assertThrows(Problem.class,()->ps.teams(sess(strangerAcct),PATIENT));
  }
+ /** What the administrator sets on the portal settings screen is what patients meet: closed portal, delay before results, no requests. */
+ @Test void theHospitalsPortalSettingsAreObeyed(){
+  var admin2=new PortalAdminStore(store,new JdbcTemplate(runtime),true,0,true);
+  var rel=store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-REF-DELAY"));
+  store.approveRelease(who(B),key(),rid(rel),new Version(1));
+  assertEquals(1,((List<?>)ps.record(sess(patientAcct),null).get("items")).size());
+  apply(admin2,"m18.resultsReleaseHours",24);
+  assertEquals(0,((List<?>)ps.record(sess(patientAcct),null).get("items")).size());
+  assertEquals("result_not_released",code(()->ps.openRecord(sess(patientAcct),null,"RESULT-REF-DELAY")));
+  var tomorrow=new PortalStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.offset(Clock.systemUTC(),java.time.Duration.ofHours(25)),"medicuria_portal_runtime");
+  assertEquals("ALLOWED",tomorrow.scoped(who(A),()->tomorrow.decide(who(A),patientAcct,PATIENT,"VIEW_RECORD","RESULT-REF-DELAY")));
+  apply(admin2,"m18.patientAppointmentRequests",false);
+  assertEquals(List.of(),ps.services(sess(patientAcct),null));
+  assertEquals("appointment_requests_off",code(()->apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200))));
+  ps.touchSession(sess(patientAcct),"a".repeat(64),"Firefox");
+  apply(admin2,"m18.portalOpen",false);
+  assertEquals("portal_closed",code(()->ps.touchSession(sess(patientAcct),"a".repeat(64),"Firefox")));
+ }
+ private void apply(PortalAdminStore settings,String name,Object value){
+  var asked=settings.requestChange(who(A),key(),new PortalAdminStore.ChangeRequest(name,value,"Decided by the hospital"));
+  settings.approve(who(B),key(),rid(asked),new PortalAdminStore.Decision(1,null));
+ }
+ /** The portal says "cancelled" only after scheduling cancelled the booking; a refusal leaves the appointment confirmed. */
+ @Test void aConfirmedBookingIsCancelledAtSchedulingFirst(){
+  UUID booking=UUID.randomUUID(),id=rid(apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200)));
+  ps.decide(who(B),key(),id,confirm(1,booking.toString(),Instant.now().plusSeconds(1800),Instant.now().plusSeconds(7200)));
+  List<List<UUID>> asked=new ArrayList<>();String[] refusal={"booking_not_cancellable"};
+  ps.bookingCancelSource((c,f,s,a)->{asked.add(List.of(s,a));if(refusal[0]!=null)throw new Problem(refusal[0]);});
+  assertEquals("booking_not_cancellable",code(()->ps.cancelAppointment(sess(patientAcct),key(),null,id,new Cancel(2,"CHANGED_MIND"))));
+  assertEquals("CONFIRMED",ps.appointment(sess(patientAcct),null,id).get("status"));
+  assertThrows(Problem.class,()->ps.cancelAppointment(sess(strangerAcct),key(),null,id,new Cancel(2,"CHANGED_MIND")));
+  assertThrows(Problem.class,()->ps.cancelAppointment(sess(strangerAcct),key(),PATIENT,id,new Cancel(2,"CHANGED_MIND")));
+  assertEquals(1,asked.size(),"another person's request never reaches scheduling");
+  refusal[0]=null;UUID k=key();
+  assertEquals("CANCELLED",body(ps.cancelAppointment(sess(patientAcct),k,null,id,new Cancel(2,"CHANGED_MIND"))).get("status"));
+  assertEquals("CANCELLED",body(ps.cancelAppointment(sess(patientAcct),k,null,id,new Cancel(2,"CHANGED_MIND"))).get("status"));
+  assertEquals(List.of(List.of(PATIENT,booking),List.of(PATIENT,booking)),asked);
+ }
  @Test void appointmentLifecycleAndCheckIn(){
   assertEquals("service_not_configured",code(()->ps.requestAppointment(sess(patientAcct),key(),
    new Appointment(null,"UNKNOWN_SERVICE",null,Instant.now().plusSeconds(60),Instant.now().plusSeconds(3600),null))));
@@ -202,6 +240,51 @@ class PatientScreensPgTest {
   store.withdrawRelease(who(B),key(),rid(pending),new Reasoned(ver(released),"PATIENT_REQUEST"));
   assertTrue(((List<?>)ps.record(sess(patientAcct),null).get("items")).isEmpty());
   assertEquals("result_not_released",code(()->ps.openRecord(sess(patientAcct),null,"RESULT-REF-1")));
+ }
+ /** The document archive on this side: one signed page of PATIENT. It is asked only after the portal allowed the opening. */
+ private static final class Archive implements PortalDocumentPort {
+  final UUID document=UUID.randomUUID();final List<UUID> asked=new ArrayList<>();Runnable meanwhile=()->{};
+  public Map<String,Object> store(UUID c,UUID f,UUID t,UUID k,String n,String m,String b,String s){throw new Problem("document_store_not_configured");}
+  public Map<String,Object> list(UUID c,UUID f,UUID t){throw new Problem("document_store_not_configured");}
+  public PortalDocumentStore.FileBytes file(UUID c,UUID f,UUID d){throw new Problem("document_store_not_configured");}
+  @Override public List<Map<String,Object>> signed(UUID c,UUID f,UUID subject){return List.of(Map.of("itemId",document.toString(),"title","Discharge letter"));}
+  @Override public Map<String,Object> signed(UUID c,UUID f,UUID subject,UUID d){
+   asked.add(subject);meanwhile.run();
+   if(!subject.equals(PATIENT)||!d.equals(document))throw new Problem("document_store_unavailable");
+   return Map.of("title","Discharge letter","language","en","signedAt","2026-12-20T10:00:00Z","html","<p>Rest at home</p>");
+  }
+ }
+ private long opened(){return admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events WHERE aggregate_type='release' AND action='OPENED'",Long.class);}
+ /** A real page reaches the patient, and a relative only with the patient's consent in force; every opening is recorded, every doubt refused. */
+ @Test void aReleasedDocumentIsReadByThePatientAndARelativeWithConsentOnly(){
+  var jdbc=new JdbcTemplate(runtime);var archive=new Archive();String ref="m31-document:"+archive.document;
+  var own=new PatientStore(store,jdbc,Clock.systemUTC(),new RecordedConsent(jdbc),null,null);own.documentStore(archive);
+  assertEquals("result_not_released",code(()->own.openRecord(sess(patientAcct),null,ref)));
+  var rel=store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,ref));
+  assertEquals("result_not_released",code(()->own.openRecord(sess(patientAcct),null,ref)),"asked for is not approved");
+  store.approveRelease(who(B),key(),rid(rel),new Version(1));
+  assertEquals("Discharge letter",((Map<?,?>)((List<?>)own.record(sess(patientAcct),null).get("items")).getFirst()).get("title"));
+  assertEquals(0,opened());assertEquals(List.of(),archive.asked);
+  assertEquals("<p>Rest at home</p>",own.openRecord(sess(patientAcct),null,ref).get("html"));
+  assertEquals(1,opened());
+  // The wrong patient: neither in their own name nor in this patient's.
+  assertEquals("result_not_released",code(()->own.openRecord(sess(strangerAcct),null,ref)));
+  assertEquals("no_live_proxy_grant",code(()->own.openRecord(sess(strangerAcct),PATIENT,ref)));
+  // The same account number at another facility is nobody.
+  assertEquals("account_not_found",code(()->own.openRecord(new PatientSession(patientAcct,CELL,OTHER_FAC),null,ref)));
+  // A relative: the grant alone is not enough, the patient's consent is.
+  proxyGrant(List.of("VIEW_RECORD"));
+  assertEquals("consent_unverified",code(()->own.openRecord(sess(caregiverAcct),PATIENT,ref)));
+  own.chooseConsent(sess(patientAcct),key(),new ConsentChoice("FAMILY_SHARING",true));
+  assertEquals("Discharge letter",own.openRecord(sess(caregiverAcct),PATIENT,ref).get("title"));
+  assertEquals(2,opened());
+  // Withdrawn while the page was being fetched: it is not shown and no opening is recorded.
+  archive.meanwhile=()->{archive.meanwhile=()->{};own.chooseConsent(sess(patientAcct),key(),new ConsentChoice("FAMILY_SHARING",false));};
+  assertEquals("consent_withdrawn",code(()->own.openRecord(sess(caregiverAcct),PATIENT,ref)));
+  int before=archive.asked.size();
+  assertEquals("consent_withdrawn",code(()->own.openRecord(sess(caregiverAcct),PATIENT,ref)));
+  assertEquals("consent_withdrawn",code(()->own.record(sess(caregiverAcct),PATIENT)));
+  assertEquals(before,archive.asked.size(),"a refused opening never reaches the archive");assertEquals(2,opened());
  }
  @Test void consentPortThatThrowsFailsClosed(){
   var bad=new PatientStore(store,new JdbcTemplate(runtime),Clock.systemUTC(),

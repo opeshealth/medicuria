@@ -27,7 +27,8 @@ import type {CaseRow,ConfigRow,Details} from "../../lib/surgery-and-theatre/thea
 import {Card,Chips,Empty,Head,Kpis,Line,Pill,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {TheatreShell} from "./TheatreShell";
 import {w13} from "../drawn-work/words13";
-import {OPEN_STATES,URGENCY,csv,dash,get,phaseOf,screenForState,type Phase} from "./theatre-data";
+import {OPEN_STATES,URGENCY,csv,dash,get,phaseOf,readCases,screenForState,type Phase} from "./theatre-data";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 
 const T={
  en:{title:"Theatre — my work",sub:"Today's list, who is ready, and who is in recovery",
@@ -77,17 +78,19 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<"listed"|"name"|"time">("listed");
  const [nextDetail,setNextDetail]=useState<Details|null>(null);
  const sheetHook=useNurseSheet(locale);
- const load=useCallback(async(signal?:AbortSignal)=>{
-  const [c,st]=await Promise.all([get<ConfigRow[]>("config",signal),get<CaseRow[]>("cases?limit=100",signal)]);
+ const load=useCallback(async(signal?:AbortSignal,quiet=false)=>{
+  const [c,st]=await Promise.all([get<ConfigRow[]>("config",signal),readCases(signal)]);
   if(signal?.aborted)return;
   if(!c.ok||!st.ok){
    const bad=(!c.ok?c:st) as {ok:false;status:number;error:string};
+   if(quiet&&bad.status!==401&&bad.status!==403)return;
    setPhase(bad.status===401?stayOpen("ready","unauth"):phaseOf(bad.status,bad.error));
    return;
   }
   setConfig(Array.isArray(c.data)?c.data:[]); setCases(Array.isArray(st.data)?st.data:[]); setPhase("ready");
  },[]);
  useEffect(()=>{const ctl=new AbortController(); void load(ctl.signal); return()=>ctl.abort();},[load]);
+ useAutoRefresh(()=>load(undefined,true),phase==="ready");
  const openCases=useMemo(()=>cases.filter(c=>OPEN_STATES.includes(c.state)),[cases]);
  const identities=usePatientIdentities(openCases.map(c=>c.patientRef));
  const procLabel=(code:string)=>{const r=config.find(x=>x.kind==="PROCEDURE"&&x.code===code);return r?(locale==="fr"?r.labelFr:r.labelEn):dash(code);};

@@ -1,3 +1,7 @@
+/**
+ * "Awaiting my witness": bedside checks made by another nurse that need a second person (GET clinical/medication-witness-requests).
+ * Witnessing is done under my own session (POST clinical/medication-dose-witnesses); the server refuses a witness who is the checker.
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView } from 'react-native';
 import { AppText, Badge, ListRow, RowAction, Screen, StateView } from '../../src/components';
@@ -12,10 +16,6 @@ import { confirmBox } from '../../src/bloodBank/ui';
 import { useBbT } from '../../src/bloodBank/i18n';
 import { showTime } from '../../src/drawn/wire/util';
 
-/**
- * "Awaiting my witness": bedside checks made by another nurse that need a second person (GET clinical/medication-witness-requests).
- * Witnessing is done under my own session (POST clinical/medication-dose-witnesses); the server refuses a witness who is the checker.
- */
 export default function WitnessInbox() {
   const t = useWardT();
   const box = useBbT(); // the Confirm and Cancel words of the shared confirmation

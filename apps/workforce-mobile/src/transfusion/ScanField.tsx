@@ -1,3 +1,4 @@
+/** A field filled by the camera, or typed when there is no camera. */
 import React, { useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';

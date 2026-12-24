@@ -266,6 +266,10 @@
           "truncated": {
            "type": "boolean",
            "description": "True when older rows exist beyond the 200 shown."
+          },
+          "mayWrite": {
+           "type": "boolean",
+           "description": "False when this person may read but not record."
           }
          }
         }
@@ -333,7 +337,8 @@
        "format": "uuid"
       }
      }
-    ]
+    ],
+    "description": "Each row also says delivered: a birth of this pregnancy is recorded."
    },
    "post": {
     "summary": "Register a pregnancy (refused when the patient's recorded sex is male)",
@@ -965,6 +970,10 @@
           "truncated": {
            "type": "boolean",
            "description": "True when older rows exist beyond the 200 shown."
+          },
+          "mayWrite": {
+           "type": "boolean",
+           "description": "False when this person may read but not record."
           }
          }
         }
@@ -1776,7 +1785,7 @@
   "/births": {
    "get": {
     "summary": "Births with baby record number and notification",
-    "description": "A period of hospital days (from, to) or the births of one mother (patientId), never both.",
+    "description": "A period of hospital days (from, to) or the births of one mother (patientId), never both. Each row also carries lastCheckAt and lastCheckAlert: the mother's last measured check in this labour (null when there is none), which says whether she still needs a look.",
     "operationId": "listBirths",
     "x-capability": "maternity:read",
     "responses": {
@@ -1799,6 +1808,10 @@
           "truncated": {
            "type": "boolean",
            "description": "True when older rows exist beyond the 200 shown."
+          },
+          "mayWrite": {
+           "type": "boolean",
+           "description": "False when this person may read but not record."
           }
          }
         }
@@ -2056,6 +2069,10 @@
           "truncated": {
            "type": "boolean",
            "description": "True when older rows exist beyond the 200 shown."
+          },
+          "mayWrite": {
+           "type": "boolean",
+           "description": "False when this person may read but not record."
           }
          }
         }
@@ -2134,7 +2151,8 @@
        "format": "date"
       }
      }
-    ]
+    ],
+    "description": "confirmedBornAt, confirmedSex and confirmedWeightGrams are the details after a birth correction or a confirmation. Confirming the first details after a correction answers version_conflict."
    }
   },
   "/newborns/{newbornId}/tag-check": {

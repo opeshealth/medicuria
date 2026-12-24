@@ -1,3 +1,4 @@
+/** One line of a list: title, details, values and its buttons. */
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

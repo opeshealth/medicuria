@@ -59,7 +59,7 @@ class M22StoresContractTest(unittest.TestCase):
             "ReorderRequest": ("reorderPoint", "reorderQuantity", "maxLevel", "expectedVersion"),
             "AdjustmentRequest": ("lot", "bin", "direction", "quantity", "reasonCode", "narrative", "commandId"),
             "CountAdjustmentRequest": ("reasonCode", "narrative", "commandId"),
-            "Decision": ("accept",),
+            "Decision": ("accept", "note"),
             "TransferRequest": ("lot", "fromBin", "toBin", "quantity", "referenceCode", "commandId", "twoStep"),
             "CustodyRequest": ("unitRef", "conditionCode", "note", "commandId", "costCentre", "coolBoxRef", "minutesOut"),
             "DispositionRequest": ("outcome", "referenceCode", "narrative", "commandId"),

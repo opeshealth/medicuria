@@ -212,7 +212,13 @@ public class InsuranceStore{
    return m;
   });
  }
- public List<Map<String,Object>> claims(Actor a,String status,int lim){return list(a,"claims","status",status,lim,"created_at DESC");}
+ /** Claims, newest first. share_waiting: the insurer's part could not be put on the bill yet and is tried again. */
+ public List<Map<String,Object>> claims(Actor a,String status,int lim){
+  var out=list(a,"claims","status",status,lim,"created_at DESC");
+  Set<String> waiting=scoped(a,()->new HashSet<>(jdbc.queryForList("SELECT claim_id::text FROM medicuria_insurance.claim_shares WHERE cell_id=? AND facility_id=? AND state='WAITING'",String.class,a.cell(),a.facility())));
+  for(var c:out)c.put("share_waiting",waiting.contains(String.valueOf(c.get("id"))));
+  return out;
+ }
  /** One claim with every version, check, insurer's answer, appeal and its payment. Needs m20:read. */
  public Map<String,Object> claim(Actor a,UUID id){
   a.require("m20:read");
@@ -589,6 +595,28 @@ public class InsuranceStore{
   }
   return new Built(lines,total,charges.currency(),charges.snapshotRef());
  }
+ /**
+  * A claim is a picture of the bill when it was prepared. Before it is checked and before it is sent, that picture is compared with the bill now: a service
+  * cancelled or added since is never sent as it was. While billing does not answer nothing can be compared, and the claim goes on as before.
+  */
+ private void billUnchanged(Actor a,Map<String,Object> c,UUID claimId,int version){
+  Built now;
+  try{now=buildLines(a,(UUID)c.get("encounter_ref"));}
+  catch(Problem e){
+   if("no_billable_charges".equals(e.code))throw new Problem("bill_changed");
+   if("billing_ledger_unavailable".equals(e.code))return;
+   throw e;
+  }
+  var kept=one("SELECT lines,total_minor,currency FROM medicuria_insurance.claim_versions WHERE cell_id=? AND facility_id=? AND claim_id=? AND claim_version=?",a.cell(),a.facility(),claimId,version);
+  @SuppressWarnings("unchecked")List<Map<String,Object>> lines=(List<Map<String,Object>>)kept.get("lines");
+  if(!picture(lines).equals(picture(now.lines()))||((Number)kept.get("total_minor")).longValue()!=now.total()||!String.valueOf(kept.get("currency")).trim().equals(now.currency()))throw new Problem("bill_changed");
+ }
+ /** What makes two bills the same: each charge with its code, quantity and amount. Its order and its wording do not count. */
+ private static Set<String> picture(List<Map<String,Object>> lines){
+  Set<String> out=new HashSet<>();
+  for(var l:lines)out.add(l.get("chargeId")+"|"+l.get("codeSystem")+"|"+l.get("code")+"|"+l.get("quantity")+"|"+l.get("totalMinor"));
+  return out;
+ }
  private String versionSha(Built b,List<UUID> auths,List<Evidence> ev){
   Map<String,Object> m=new TreeMap<>();m.put("lines",b.lines());m.put("total",b.total());m.put("currency",b.currency());m.put("snapshot",b.snapshot());
   m.put("auths",auths.stream().map(UUID::toString).sorted().toList());m.put("evidence",ev);return sha(encode(m));
@@ -668,7 +696,7 @@ public class InsuranceStore{
    if(a.id().equals(c.get("prepared_by")))throw new Problem("independent_checker_required");
    UUID payer=(UUID)c.get("payer_id");payerActive(a,payer);
    if(countRules(a,payer,"CODE")==0)throw new Problem("payer_rules_not_configured");
-   int cv=((Number)c.get("claim_version")).intValue();
+   int cv=((Number)c.get("claim_version")).intValue();billUnchanged(a,c,claimId,cv);
    var ver=one("SELECT lines,authorization_ids FROM medicuria_insurance.claim_versions WHERE cell_id=? AND facility_id=? AND claim_id=? AND claim_version=?",a.cell(),a.facility(),claimId,cv);
    @SuppressWarnings("unchecked")List<Map<String,Object>> lines=(List<Map<String,Object>>)ver.get("lines");
    @SuppressWarnings("unchecked")List<String> authIds=(List<String>)ver.get("authorization_ids");
@@ -706,16 +734,54 @@ public class InsuranceStore{
  }
  /**
   * The insurer's part of the claim is billed to the insurer now, so the cashier asks the patient only for the patient's part. Only when the hospital recorded the
-  * patient's percentage for this insurer. The claim is sent whether or not billing answers: a share billing could not take now is made when the claim is settled.
+  * patient's percentage for this insurer. The claim is sent whether or not billing answers: a share billing could not take now waits and is tried again.
   */
  private void shareWithBilling(Actor a,Map<String,Object> c,UUID claimId){
   var percent=jdbc.queryForObject("SELECT patient_share_percent FROM medicuria_insurance.payers WHERE cell_id=? AND facility_id=? AND id=?",java.math.BigDecimal.class,a.cell(),a.facility(),c.get("payer_id"));
   if(percent==null)return;
   long insurer=java.math.BigDecimal.valueOf(((Number)c.get("total_minor")).longValue()).multiply(java.math.BigDecimal.valueOf(100).subtract(percent)).divide(java.math.BigDecimal.valueOf(100),0,java.math.RoundingMode.DOWN).longValueExact();
   if(insurer<=0)return;
-  try{ledger.shareClaim(a.cell(),a.facility(),claimId,(UUID)c.get("encounter_ref"),c.get("payer_id").toString(),insurer,((String)c.get("currency")).trim(),
-    UUID.nameUUIDFromBytes(("m20.share|"+a.cell()+"|"+a.facility()+"|"+claimId+"|"+insurer).getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
-  catch(Problem e){org.slf4j.LoggerFactory.getLogger(InsuranceStore.class).warn("m20 insurer share not billed when the claim was sent, left to its settlement: {}",e.code);}
+  try{share(a,c,claimId,insurer);}
+  catch(Problem e){
+   org.slf4j.LoggerFactory.getLogger(InsuranceStore.class).warn("m20 insurer share not billed when the claim was sent, it is tried again: {}",e.code);
+   jdbc.update("INSERT INTO medicuria_insurance.claim_shares(claim_id,cell_id,facility_id,amount_minor,currency,last_error,next_attempt_at) VALUES(?,?,?,?,?,?,?)",
+    claimId,a.cell(),a.facility(),insurer,((String)c.get("currency")).trim(),cut(e.code),Timestamp.from(clock.instant()));
+  }
+ }
+ private static String cut(String code){return code.length()>120?code.substring(0,120):code;}
+ /** The same command id every time, so billing puts the share on the bill once however often it is asked. */
+ private void share(Actor a,Map<String,Object> c,UUID claimId,long insurer){
+  ledger.shareClaim(a.cell(),a.facility(),claimId,(UUID)c.get("encounter_ref"),c.get("payer_id").toString(),insurer,((String)c.get("currency")).trim(),
+   UUID.nameUUIDFromBytes(("m20.share|"+a.cell()+"|"+a.facility()+"|"+claimId+"|"+insurer).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+ }
+ /**
+  * Tries the shares that wait, each in its own transaction; returns how many reached the bill. A claim settled or written off meanwhile needs none: its
+  * settlement made the share. It never gives up while the claim is open, and waits longer after each attempt (up to ten times the retry time).
+  */
+ public int retryShares(Actor a,Duration retry){
+  List<UUID> due=scoped(a,()->jdbc.queryForList("SELECT claim_id FROM medicuria_insurance.claim_shares WHERE cell_id=? AND facility_id=? AND state='WAITING' AND next_attempt_at<=? ORDER BY next_attempt_at,claim_id LIMIT 25",
+   UUID.class,a.cell(),a.facility(),Timestamp.from(clock.instant())));
+  int billed=0;
+  for(UUID id:due)if(scoped(a,()->retryShare(a,id,retry)))billed++;
+  return billed;
+ }
+ private boolean retryShare(Actor a,UUID claimId,Duration retry){
+  // The claim is locked first, as every command on it does, so a settlement and a retry never run together.
+  var c=lock(a,"claims",claimId);
+  var w=jdbc.queryForList("SELECT amount_minor,attempts FROM medicuria_insurance.claim_shares WHERE cell_id=? AND facility_id=? AND claim_id=? AND state='WAITING' FOR UPDATE",a.cell(),a.facility(),claimId);
+  if(w.isEmpty())return false;
+  boolean open=List.of("SUBMITTED","ADJUDICATED","APPEALED").contains(String.valueOf(c.get("status")));int attempts=((Number)w.getFirst().get("attempts")).intValue()+1;
+  if(open)try{share(a,c,claimId,((Number)w.getFirst().get("amount_minor")).longValue());}
+  catch(Problem e){
+   jdbc.update("UPDATE medicuria_insurance.claim_shares SET attempts=?,last_error=?,next_attempt_at=? WHERE cell_id=? AND facility_id=? AND claim_id=?",
+    attempts,cut(e.code),Timestamp.from(clock.instant().plus(retry.multipliedBy(Math.min(attempts,10)))),a.cell(),a.facility(),claimId);
+   return false;
+  }
+  jdbc.update("UPDATE medicuria_insurance.claim_shares SET state=?,attempts=?,last_error=NULL,finished_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND claim_id=?",open?"BILLED":"ENDED",attempts,a.cell(),a.facility(),claimId);
+  UUID ev=UUID.randomUUID();long v=((Number)c.get("version")).longValue();String action=open?"share_billed":"share_ended";
+  jdbc.update("INSERT INTO medicuria_insurance.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",ev,a.cell(),a.facility(),claimId,"claim."+action,v,a.id(),ev);
+  jdbc.update("INSERT INTO medicuria_insurance.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",ev,a.cell(),a.facility(),claimId,"m20.claim."+action,encode(Map.of("id",claimId.toString(),"kind","CLAIM","version",v)));
+  return open;
  }
  /**
   * Sends a checked claim to the insurer. Needs m20:claim_submit and a passed check of this exact version. Also queues the claim for the programmes relay
@@ -729,6 +795,7 @@ public class InsuranceStore{
    int cv=((Number)c.get("claim_version")).intValue();
    Long pass=jdbc.queryForObject("SELECT count(*) FROM medicuria_insurance.claim_validations WHERE cell_id=? AND facility_id=? AND claim_id=? AND claim_version=? AND outcome='PASS'",Long.class,a.cell(),a.facility(),claimId,cv);
    if(pass==null||pass<1)throw new Problem("validation_required");
+   billUnchanged(a,c,claimId,cv);
    UUID payer=(UUID)c.get("payer_id");payerActive(a,payer);
    String content=jdbc.queryForObject("SELECT content_sha256 FROM medicuria_insurance.claim_versions WHERE cell_id=? AND facility_id=? AND claim_id=? AND claim_version=?",String.class,a.cell(),a.facility(),claimId,cv);
    String receipt=req(gateway.send(PayerGateway.Kind.CLAIM,payer,claimId,content.trim(),key),160,"payer_gateway_failed");

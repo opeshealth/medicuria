@@ -27,6 +27,10 @@ for(const [from,to] of Object.entries(stubs)){
 const gate="../../../../../lib/issue71-module-gate.mjs";
 assert.ok(source.includes('"'+gate+'"'),"route still imports "+gate);
 source=source.replaceAll('"'+gate+'"','"'+pathToFileURL(resolve("apps/web/lib/issue71-module-gate.mjs")).href+'"');
+// So is the second try while new rights arrive: an answer that is not that refusal is passed on at once.
+const arriving="../../../../../lib/identity-and-access/arriving-rights.mjs";
+assert.ok(source.includes('"'+arriving+'"'),"route still imports "+arriving);
+source=source.replaceAll('"'+arriving+'"','"'+pathToFileURL(resolve("apps/web/lib/identity-and-access/arriving-rights.mjs")).href+'"');
 const dir=mkdtempSync(join(tmpdir(),"ops-proxy-route-"));
 writeFileSync(join(dir,"route.ts"),source);
 const route=await import(pathToFileURL(join(dir,"route.ts")).href);
@@ -122,4 +126,12 @@ test("every https-only staff BFF proxy has a TLS edge route, certificate name an
   assert.ok(edge.includes(`"${host}":`),host);
   assert.ok(secrets.includes("dns:"+host),host);
  }
+});
+
+// The director's follow-up: a person's own actions, the groups an announcement reaches, one account entry, the supplier debt.
+for(const path of ["governance/actions/mine","governance/announcement-audiences","governance/account-entries/"+uuidA,"M21/procurement/office/supplier-debts"])
+ test("reaches the upstream: "+path,()=>reaches("GET",path));
+test("an account statement without its two days is refused before the upstream",async()=>{
+ const r=await call("GET",["governance","account-statement"]);
+ assert.equal(r.status,400);assert.equal(r.upstream.length,0);
 });

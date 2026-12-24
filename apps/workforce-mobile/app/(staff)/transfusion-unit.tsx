@@ -1,3 +1,9 @@
+/**
+ * One blood unit at the bedside (M15-S05 then M15-S06), as the web BloodBankWorkbench does it:
+ * ISSUED: each of two different staff scans the bag and identifies the patient (wristband scan, or choosing the patient when it cannot be read;
+ * never a typed reference) -> BEDSIDE_CHECK. A mismatch is a hard stop recorded by the server. ADMINISTER only after two independent passes.
+ * ADMINISTERED: observations, reaction report (alerts a doctor), doctor review (not the reporter), completion with volume (blocked while a reaction is open).
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -20,12 +26,6 @@ import { usePatientNumberMap } from '../../src/reception/numbers';
 import { usePatientLines } from '../../src/ward/names';
 import { ScanField } from '../../src/transfusion/ScanField';
 
-/**
- * One blood unit at the bedside (M15-S05 then M15-S06), as the web BloodBankWorkbench does it:
- * ISSUED: each of two different staff scans the bag and identifies the patient (wristband scan, or choosing the patient when it cannot be read;
- * never a typed reference) -> BEDSIDE_CHECK. A mismatch is a hard stop recorded by the server. ADMINISTER only after two independent passes.
- * ADMINISTERED: observations, reaction report (alerts a doctor), doctor review (not the reporter), completion with volume (blocked while a reaction is open).
- */
 const clockMs = (): number => Date.now();
 
 export default function TransfusionUnit() {

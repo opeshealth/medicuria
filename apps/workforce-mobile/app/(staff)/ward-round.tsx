@@ -1,3 +1,4 @@
+/** The doctor's ward round: the admitted patients in their care. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';

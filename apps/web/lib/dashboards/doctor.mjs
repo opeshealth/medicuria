@@ -1,4 +1,5 @@
 import {shownPatientNumber} from "../registry/patient-number.mjs";
+import {dayWindow} from "./office.mjs";
 // Doctor / clinician role home (G-S04, UIUX v1.1 pattern H): urgent exceptions, quick actions, then worklists with real rows.
 // Every row comes from an existing authorised same-origin BFF read; each service re-authorises and limits the answer to the
 // verified clinician's care scope. Nothing here invents a patient, a count or a hospital value. A read that fails, is refused or
@@ -18,15 +19,18 @@ const str=v=>typeof v==="string"&&v.length>0&&v.length<=200?v:null;
 const time=v=>isTime(v)?v:null;
 export const camelKeys=r=>r&&typeof r==="object"?Object.fromEntries(Object.entries(r).map(([k,v])=>[k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase()),v])):r;
 const arr=(body,key)=>Array.isArray(body)?body:body&&typeof body==="object"&&Array.isArray(body[key])?body[key]:null;
-const iso=d=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
 
-/** The local calendar day as an ISO window the services accept. */
-export function localDay(now=new Date()){
- // Next local midnight, so a daylight-saving day is 23 or 25 hours long, as the calendar says.
- const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
- return {from:iso(start),to:iso(end)};
+/** The most rows each list of its service answers (laboratory, imaging, medication). A list this long may leave rows out, and the page says so. */
+export const LIST_LIMITS=Object.freeze({labResults:500,labCritical:200,imagingResults:200,imagingRequests:200,medication:200});
+/** Which of these lists (name: number of rows read, null when unread) came back full. */
+export const fullLists=counts=>Object.keys(counts).filter(k=>LIST_LIMITS[k]!==undefined&&counts[k]!==null&&counts[k]>=LIST_LIMITS[k]);
+
+/** The hospital's calendar day as an ISO window the services accept; the computer's own day until the hospital's time zone is known. */
+export function localDay(now=new Date(),zone){
+ const {from,to}=dayWindow(now,zone);
+ return {from,to};
 }
-const dayQuery=(now,limit)=>{const d=localDay(now);return "?from="+encodeURIComponent(d.from)+"&to="+encodeURIComponent(d.to)+(limit?"&limit="+limit:"");};
+const dayQuery=(now,zone,limit)=>{const d=localDay(now,zone);return "?from="+encodeURIComponent(d.from)+"&to="+encodeURIComponent(d.to)+(limit?"&limit="+limit:"");};
 
 const QUEUE_STATES=["WAITING","CALLED","IN_CONSULTATION"];
 // ---- parsers: body -> rows, or null when the body is not the documented contract (shown as unavailable)
@@ -101,7 +105,7 @@ export const SOURCES=Object.freeze([
  {id:"encounters",module:"M04",url:()=>"/api/beds/proxy/encounter-worklist",parse:P.encounters,target:"M04-S01"},
  // V492: the visits assigned to the signed-in clinician (responsible clinician or care team). The service takes "me" from the session.
  {id:"assigned",module:"M04",url:()=>"/api/beds/proxy/encounter-worklist-mine",parse:P.encounters,target:"M04-S01"},
- {id:"clinic",module:"M02",url:now=>"/api/scheduling/proxy/appointments/day"+dayQuery(now,50),parse:P.appointments,target:"M02-S01"},
+ {id:"clinic",module:"M02",url:(now,zone)=>"/api/scheduling/proxy/appointments/day"+dayQuery(now,zone,50),parse:P.appointments,target:"M02-S01"},
  {id:"labCritical",module:"M11",url:()=>"/api/lab/proxy/critical/open",parse:P.labCritical,target:"M11-S08"},
  {id:"labResults",module:"M11",url:()=>"/api/lab/proxy/orders/status/VERIFIED",parse:P.labResults,target:"M11-S09"},
  {id:"imagingResults",module:"M12",url:()=>"/api/imaging/proxy/worklists/results",parse:P.imagingResults,target:"M12-S07"},
@@ -109,13 +113,13 @@ export const SOURCES=Object.freeze([
  {id:"medication",module:"M08",url:()=>"/api/medication/proxy/worklist",parse:P.medication,target:"M08-S01"},
  {id:"reassessment",module:"M08",url:()=>"/api/medication/proxy/queue",parse:P.medication,target:"M08-S07"},
  {id:"referrals",module:"M16",url:()=>"/api/referrals/proxy/page?limit=50",parse:P.referrals,target:"M16-S01"},
- {id:"theatre",module:"M14",url:now=>"/api/operations/proxy/M14/cases"+dayQuery(now),parse:theatreParse,target:"M14-S01"},
+ {id:"theatre",module:"M14",url:(now,zone)=>"/api/operations/proxy/M14/cases"+dayQuery(now,zone),parse:theatreParse,target:"M14-S01"},
  {id:"triage",module:"M03",url:()=>"/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",parse:P.triage,target:"M03-S01"},
  {id:"alerts",module:"M06",url:()=>"/api/clinical/observation-governance/alerts?limit=50",parse:P.alerts,target:"M06-S02"},
 ]);
 /** The consultation queue rows as the home uses them, from the queue panel's own read (ConsultationQueue onRead): the home never reads the queue twice. */
 export const parseQueue=body=>P.queue(body);
-export const sourceUrl=(source,now=new Date())=>source.url(now);
+export const sourceUrl=(source,now=new Date(),zone)=>source.url(now,zone);
 export const navigable=status=>status==="available"||status==="check";
 /** Reads this session may attempt: the module must be one the server lets it open. */
 export function selectSources(statuses){return SOURCES.filter(s=>navigable(statuses?.[s.module]));}

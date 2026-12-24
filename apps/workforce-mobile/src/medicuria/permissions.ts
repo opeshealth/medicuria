@@ -300,7 +300,7 @@ export function usePermissions(): readonly string[] {
     let live = true;
     void getToken().then((t) => { if (live) setFromToken(tokenPermissions(t)); }).catch(() => undefined);
     return () => { live = false; };
-  }, [role]);
+  }, [role, job]);
   return fromToken ?? heldBy({ role, desk, job });
 }
 

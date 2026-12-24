@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { VerifyGate } from '../../src/g4/VerifyGate';
-import { useT as useGateT , useT } from '../../src/i18n/g3';
+import { VerifyGate } from '../patient-code/booking/VerifyGate';
+import { useT as useGateT , useT } from '../patient-code/words/records';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { AppText, Button, Card, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
-import { AppNotification, getNotifications, markRead } from '../../src/g3/api';
-import { useAnnounce } from '../../src/patient/hooks';
-import { Icon, IconName } from '../../src/g4/icons';
+import { AppNotification, getNotifications, markRead } from '../patient-code/records/api';
+import { useAnnounce } from '../patient-code/shared/hooks';
+import { Icon, IconName } from '../patient-code/booking/icons';
 
 /** Pick the design icon from the notification kind (falls back to a bell). */
 function iconFor(kind: string | null): IconName {

@@ -1,3 +1,10 @@
+/**
+ * One blood unit on the laboratory side (M15), as the web blood bank workbench:
+ * AVAILABLE -> RESERVE for a patient (server requires a verified grouping, an approved compatibility rule and, where the rule says so, a verified crossmatch);
+ * RESERVED -> RELEASE_RESERVATION or ISSUE to a different staff member on shift (server re-checks the live evidence);
+ * ISSUED -> RETURN with a condition code; RETURNED -> RETURN_REVIEW by a different person (back to approved storage, or discard).
+ * POST operations/M15/units/{id}/actions with the unit's version and a commandId (Idempotency-Key).
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -14,13 +21,6 @@ import { say, staffNames } from '../../src/drawn/wire/lab/common';
 import { showDateTime, showTime } from '../../src/drawn/wire/util';
 import { Chips, confirmBox, Field, NoticeView, useSender } from '../../src/bloodBank/ui';
 
-/**
- * One blood unit on the laboratory side (M15), as the web blood bank workbench:
- * AVAILABLE -> RESERVE for a patient (server requires a verified grouping, an approved compatibility rule and, where the rule says so, a verified crossmatch);
- * RESERVED -> RELEASE_RESERVATION or ISSUE to a different staff member on shift (server re-checks the live evidence);
- * ISSUED -> RETURN with a condition code; RETURNED -> RETURN_REVIEW by a different person (back to approved storage, or discard).
- * POST operations/M15/units/{id}/actions with the unit's version and a commandId (Idempotency-Key).
- */
 export default function BloodBankUnit() {
   const t = useBbT();
   const { language } = useA11y();
@@ -126,7 +126,7 @@ export default function BloodBankUnit() {
 
         {u.state === 'AVAILABLE' && canReserve && !u.expired ? (
           <View style={{ gap: space(2) }}>
-            <AppText variant="headline" accessibilityRole="header">{t.reserve}</AppText>
+            <AppText variant="headline" accessibilityRole="header">{t.reserveTitle}</AppText>
             <AppText variant="caption">{t.serverChecks}</AppText>
             <Field label={t.patientRef} value={scan} onChangeText={setScan} autoCapitalize="none" maxLength={512}
               hint={patientRef ? `${t.patientRead}: ${no(patientRef)}` : wrist.kind === 'empty' ? undefined : t.scanRefused} />
@@ -137,7 +137,7 @@ export default function BloodBankUnit() {
 
         {u.state === 'RESERVED' && canIssue ? (
           <View style={{ gap: space(2) }}>
-            <AppText variant="headline" accessibilityRole="header">{t.issue}</AppText>
+            <AppText variant="headline" accessibilityRole="header">{t.issueTitle}</AppText>
             <AppText variant="caption">{t.serverChecks}</AppText>
             <Field label={say(READ_BACK, language)} value={readBack} onChangeText={setReadBack} autoCapitalize="characters" autoComplete="off" maxLength={160} />
             <AppText variant="secondary" weight="medium">{t.receiver}</AppText>
@@ -163,7 +163,7 @@ export default function BloodBankUnit() {
 
         {u.state === 'RETURNED' && canReturnReview ? (
           <View style={{ gap: space(2) }}>
-            <AppText variant="headline" accessibilityRole="header">{t.review}</AppText>
+            <AppText variant="headline" accessibilityRole="header">{t.reviewTitle}</AppText>
             <Chips words={{ AVAILABLE: t.backToStock, DISCARD: t.discard }} value={disposition} onChange={(v) => setDisposition(v as 'AVAILABLE' | 'DISCARD')} />
             {disposition === 'AVAILABLE' ? <Field label={t.storage} value={storage} onChangeText={setStorage} autoCapitalize="characters" maxLength={160} /> : null}
             <Field label={t.reason} value={reason} onChangeText={setReason} autoCapitalize="characters" maxLength={160} />

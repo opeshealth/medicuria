@@ -18,6 +18,7 @@ import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {Activity,Printer,TestTubeDiagonal,ArrowLeftRight,ArrowRightLeft,Banknote,Barcode,BarChart3,Bed,BookOpen,Box,Building2,Calendar,ChartColumn,Clock,HeartPulse,History,Hospital,House,LayoutDashboard,Microscope,ChevronDown,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Keyboard,LayoutGrid,Link as LinkIcon,ListChecks,ListOrdered,Lock,LogIn,LogOut,Menu,MessageSquare,MessagesSquare,Monitor,Moon,OctagonAlert,Package,Pill,QrCode,Search,Settings,ShieldCheck,ShoppingCart,Smartphone,Stethoscope,Sun,TestTube,Truck,Tv,Undo2,User,UserCheck,UserPlus,Users,UsersRound,Wallet,Wifi,WifiOff,X,type LucideIcon,CheckCheck,FileBadge,Folders,Landmark,ReceiptText,Tags,BriefcaseMedical,Calculator,CalendarClock,CalendarDays,CirclePlus,ClipboardCheck,Diff,DoorOpen,Droplet,FileOutput,FilePlus,FileSpreadsheet,GitCompare,IdCard,Image as ImageIcon,Inbox,Layers,LockKeyhole,MessageSquareWarning,PackageCheck,PackageMinus,PiggyBank,Radiation,Repeat,Replace,Route as RouteIcon,Scale,ScanBarcode,ScanLine,Send,Shapes,ShoppingBasket,Signature,SlidersHorizontal,SquareCheck,Store,Tag,Thermometer,Trash2,TriangleAlert,Warehouse,Wrench} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {OWN_SEARCH_WORDS,patientSearchBy} from "../../lib/registry/own-patients.ts";
+import {isAdministrator,isDirector,recordsOf,RECORD_WORDS} from "../../lib/app-shell/own-records.ts";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
 import styles from "./app-shell.module.css";
 import {Seal} from "../brand/Brand";
@@ -123,6 +124,7 @@ const SCREEN_INDEX=new Map<string,{route:string;module:string;en:string;fr:strin
 /** Up to this many open pages, a menu made from permissions lists the pages; above it, one row for each area. A layout choice, not a hospital value. */
 const GENERATED_PAGES_MAX=24;
 const SCOPE_STORE="medicuria.roleScope";
+const DIRECTOR_PATHS:ReadonlySet<string>=new Set(["/workforce","/workforce/management","/workforce/analytics/director"]);
 // An account without a job profile gets the menu its own title names, the same on every page. First match wins.
 const TITLE_AREAS:[RegExp,string][]=[[/triage/,"M03"],[/\bnurse\b|ward nurse|infirmier|nursing/,"M10"],[/surgeon|chirurgien/,"M14"],[/specialist|spécialiste/,"M17"],[/general practitioner|doctor|physician|clinician|médecin/,"M05"],[/pharmacist|pharmacien/,"M13"],[/lab|laboratoire/,"M11"],[/radiograph|radiolog|imaging/,"M12"],[/blood bank|banque de sang/,"M15"],[/reception|réception/,"M01"],[/appointment|rendez-vous/,"M02"],[/accountant|comptable|billing|cashier/,"M19"],[/insurance|assurance/,"M20"],[/procurement|achats/,"M21"],[/storekeeper|magasinier/,"M22"],[/biomedical|biomédical/,"M23"],[/hr |ressources humaines/,"M24"],[/ambulance|transport/,"M25"],[/dietitian|diététicien|nutrition/,"M26"],[/mortuary|morgue/,"M27"],[/director|directeur|management/,"management"],[/hospital admin|facility admin|hierarchy editor|administrateur de l’(?:hôpital|établissement)/,"M29"],[/platform admin|infrastructure/,"M39"],[/security admin|sécurité/,"M33"],[/privacy|protection des données/,"M32"],[/auditor|auditeur/,"M34"],[/integration|informatique/,"M35"],[/device|dispositif/,"M36"],[/referral|référence/,"M16"],[/uhc|couverture santé|surveillance|programme|épidémiologique/,"programmes"],[/patient portal|portal support|portal verifier|portal activator|portail patient/,"M18"],[/clinical content|formulary|contenu clinique/,"M30"],[/medical records|dossiers médicaux|document/,"M31"],[/communications|agent de communication|notification/,"M37"],[/offline|hors ligne/,"M38"],[/reliability|fiabilité|backup|incident.*verifier/,"M40"]];
 const titleArea=(raw:string|null)=>{const title=(raw??"").toLowerCase();return title?TITLE_AREAS.find(([re])=>re.test(title))?.[1]??null:null;};
@@ -377,7 +379,12 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const here=new URL(currentHref,"https://medicuria.invalid");
  // A drawn desk page (?desk=patients) stays the current menu item when it is opened on a search or a record (&search=, &patient=).
  const sameDesk=(target:URL)=>[...target.searchParams.keys()].join()==="desk"&&target.searchParams.get("desk")===here.searchParams.get("desk");
- const linkActive=(href:string)=>{const target=new URL(href,"https://medicuria.invalid");return target.pathname===here.pathname&&(!target.hash||target.hash===here.hash)&&(!target.search||sameView(target.search,here.search)||sameDesk(target));};
+ const designed=dashboardProfile(effectiveRoleKey),director=isDirector(designed);
+ // The director's workspace has three addresses (My work, the management board, the menu's own): the open view decides the line, also on an opened record (&key=).
+ const viewOf=(url:URL)=>DIRECTOR_PATHS.has(url.pathname)?url.searchParams.get("view")??"home":null;
+ const linkActive=(href:string)=>{const target=new URL(href,"https://medicuria.invalid");
+  if(director&&viewOf(target)&&viewOf(here))return viewOf(target)===viewOf(here);
+  return target.pathname===here.pathname&&(!target.hash||target.hash===here.hash)&&(!target.search||sameView(target.search,here.search)||sameDesk(target));};
  // The pages of this role (role-nav.json roles) that this session can open; pages use the list to offer a link only where it opens.
  const roleGroups=effectiveRoleKey?ROLE_MENUS[effectiveRoleKey]?.groups??[]:[];
  const rolePages=roleGroups.filter(group=>!group.ids.includes("G-S04")).flatMap(group=>group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:MenuScreen}=>!!x.screen&&!ACCOUNT_SCREENS.includes(x.id)&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module))&&usable(x.id,x.screen.route)));
@@ -447,6 +454,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // "My department" belongs to the person, not to the job: it closes the menu of whoever heads or assists a department, and nobody else sees it.
  const myDepartment=useMyDepartmentLink(state.signedIn?state.staffId??null:null,lang,linkActive);
  if(myDepartment)drawnSections.push({key:"my-department",label:"",gap:6,items:[{...myDepartment,count:false,queue:false,gap:undefined}]});
+ // The director and the administrators have a Notifications page of their own in the menu: the bell's "See all notifications" opens that same page.
+ const noticesHref=director||isAdministrator(designed)?drawnSections.flatMap(section=>section.items).find(item=>item.key==="Notifications")?.href:undefined;
  // Items drawn below Help, shown by the same rule (hidden when this session may open none of their pages).
  const drawnAfter=drawn?.after?.flatMap(drawnItem)??[];
  // French sessions: the browser tab names the open drawn menu item in French when the page's own title is still English (handover 18 December).
@@ -488,7 +497,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // The home of some jobs is a page of its own (HR, emergency, payroll, programmes, the gate, administration): it is home too, but not its other views (?view=).
  const ownHome=state.homePage?new URL(state.homePage,"https://medicuria.invalid"):null;
  const onOwnHome=!!ownHome&&ownHome.pathname===here.pathname&&(sameView(ownHome.search,here.search)||!ownHome.search&&[...here.searchParams.keys()].every(key=>key==="lang"||key==="role"));
- const onHome=currentPath==="/workforce"||!!selectedHome;
+ const onHome=currentPath==="/workforce"||!!selectedHome||director&&viewOf(here)==="home";
  // Exactly one line of the menu is the current one: the open page's own line, else "My work" when the home is open. aria-current is set in the sidebar only;
  // the phone bar repeats two of its lines, so it shows the state (data-current) and says it in a description, never as a second current line.
  const homeCurrent=(onHome||onOwnHome||!!drawn?.home.href&&linkActive(drawn.home.href))&&!drawnActiveLabel&&activeScreenId!=="G-S11";
@@ -556,7 +565,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // drawnBar: the search and scan box of a drawing (pharmacy, laboratory). ownBar: the pharmacy drawing's own bar, the only one that really differs.
  const drawnBar=drawn?.bar??null,ownBar=drawnBar?.sideLogo?drawnBar:null;
  // The drawn words promise a patient search: a job whose service refuses it gets words for what the box does look in (its own lists, or pages).
- const searchBy=patientSearchBy(state.statuses,roleArea),ownWords=searchBy==="registry"?null:OWN_SEARCH_WORDS[searchBy??"none"][lang];
+ const searchBy=patientSearchBy(state.statuses,roleArea),records=state.signedIn?recordsOf(designed,state.statuses):null;
+ const ownWords=searchBy==="registry"?null:records&&!searchBy?RECORD_WORDS[records].search[lang]:OWN_SEARCH_WORDS[searchBy??"none"][lang];
  const searchHint=ownWords??drawn?.searchText?.[lang]??t.searchDrawn,barHint=ownWords??drawnBar?.search[lang]??searchHint;
  // Reception types in the bar itself: Enter opens Patients filtered by the words. Ctrl + K keeps the quick search over patients and screens.
  const findPatients=(words:string)=>{
@@ -764,7 +774,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
      </div>
     </details>
     {state.signedIn&&<button type="button" className={styles.barIcon} onClick={()=>void lockScreen()} aria-label={t.lock} title={t.lock} data-shell-lock data-lock-fallback={lockHref??undefined}><Lock size={24} aria-hidden="true"/></button>}
-    {notificationsHref&&<NotificationBell key={activeScope} href={notificationsHref} lang={lang} scopeKey={activeScope} onNavigate={href=>setCurrentHref(href)} reception={reception} canRead={state.statuses["read.inbox"]!=="role"}/>}
+    {notificationsHref&&<NotificationBell key={activeScope} href={notificationsHref} allHref={noticesHref} lang={lang} scopeKey={activeScope} onNavigate={href=>setCurrentHref(href)} reception={reception} canRead={state.statuses["read.inbox"]!=="role"}/>}
     {state.signedIn&&notificationsHref&&!ownBar&&<span className={styles.barRule+" "+styles.afterBell} aria-hidden="true" data-bar-rule/>}
     {/* The pharmacy drawing's hospital button: the hospital of the profile. Only one hospital is set up for an account, so it changes nothing and says so. */}
     {state.signedIn&&drawnBar?.hospitalPicker&&hospital&&<button type="button" className={styles.hospitalPick} aria-disabled="true" aria-label={t.hospitalWord+": "+hospital+". "+t.oneHospital} title={t.oneHospital} data-shell-hospital onClick={event=>event.preventDefault()}><Hospital size={28} aria-hidden="true"/><span>{hospital}</span><ChevronDown size={16} aria-hidden="true"/></button>}
@@ -775,10 +785,14 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
         <p className={styles.profileWho}><span>{t.user} <strong>{personName}</strong></span>{titleLine?<span>{titleLine}</span>:null}{hospital?<span>{hospital}</span>:null}</p>
         <ul>
          <li><Link href="/workforce/my-profile" onClick={event=>navigateIntent(event,"/workforce/my-profile")}><CircleUserRound size={20} aria-hidden="true"/>{t.myProfile}</Link></li>
+         {/* Anybody can be given an action, a question or an incident by management: this is where they find and close it. */}
+         <li><Link prefetch={false} href="/workforce/given-to-me" onClick={event=>navigateIntent(event,"/workforce/given-to-me")} data-shell-given-to-me><Inbox size={20} aria-hidden="true"/>{lang==="fr"?"Confié à moi":"Given to me"}</Link></li>
          <li><Link prefetch={false} href="/workforce/print-lists" onClick={event=>navigateIntent(event,"/workforce/print-lists")} data-shell-print-lists><Printer size={20} aria-hidden="true"/>{lang==="fr"?"Listes à imprimer":"Print lists"}</Link></li>
          {state.statuses["M34.activity"]==="available"&&<li><Link prefetch={false} href="/workforce/activity-log" onClick={event=>navigateIntent(event,"/workforce/activity-log")} data-shell-activity-log><History size={20} aria-hidden="true"/>{lang==="fr"?"Journal d’activité":"Activity log"}</Link></li>}
          {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/>{t.preferences}</Link></li>}
-         {helpHref&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{t.help}</Link></li>}
+         {/* The director's menu has its own Help page; the support page is another one, so it is named for what it is. */}
+         {helpHref&&director&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{lang==="fr"?"Assistance":"Support"}</Link></li>}
+         {helpHref&&!director&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{t.help}</Link></li>}
          {canListAreas&&<li><button type="button" className={styles.profileMenuAction} aria-haspopup="dialog" data-shell-all-areas onClick={()=>{setProfileOpen(false);setPagesOpen(true);}}><LayoutGrid size={20} aria-hidden="true"/>{t.allAreas}</button></li>}
          <li><button type="button" className={styles.profileMenuAction} onClick={()=>{setProfileOpen(false);setShortcutsOpen(true);}}><Keyboard size={20} aria-hidden="true"/>{t.shortcuts}</button></li>
          {DARK_THEME_PREVIEW&&<li><button type="button" className={styles.profileMenuAction} onClick={toggleThemePreview}>{themePreview==="dark"?<Sun size={20} aria-hidden="true"/>:<Moon size={20} aria-hidden="true"/>}{themePreview==="dark"?t.themeDarkOn:t.themeLightOn}</button></li>}
@@ -852,7 +866,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
     <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><CurrentFacility.Provider value={state.signedIn?state.facility??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}{state.signedIn&&isHelpAddress(currentHref)&&!drawn?.total&&<SupportLine lang={lang} maySet={state.statuses["read.hospitalSettings"]==="available"}/>}</main></CurrentFacility.Provider></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
    </div>
   </div>
-  {state.signedIn&&<GlobalSearchModal open={searchOpen&&!locked} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={searchBy==="registry"} ownPatients={searchBy==="registry"?null:searchBy} lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}
+  {state.signedIn&&<GlobalSearchModal open={searchOpen&&!locked} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={searchBy==="registry"} ownPatients={searchBy==="registry"?null:searchBy} records={records} lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}
   {state.signedIn&&canListAreas&&<GlobalSearchModal open={pagesOpen&&!locked} onClose={()=>setPagesOpen(false)} screens={everyPage} patientSearchHref={null} canSearchPatients={false} lang={lang} allPages onNavigate={setCurrentHref}/>}
   {state.signedIn&&<KeyboardShortcutsModal open={shortcutsOpen&&!locked} onClose={()=>setShortcutsOpen(false)} lang={lang}/>}
  </div>;

@@ -35,10 +35,10 @@ import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import {SHELL_SCAN_EVENT} from "../../app-shell/AppShell";
 
 type Blocked=""|"off"|"setup"|"signin"|"denied";
-type Step={kind:"order";id:string;reject?:boolean;correct?:boolean}|{kind:"critical";id:string}|{kind:"patient";id:string}|{kind:"register"}|null;
-/** openOrder(id,true) opens the Reject form at once (drawn row button "Reject"). lastId: the id the service gave the last saved command.
+type Step={kind:"order";id:string;reject?:boolean;correct?:boolean;bench?:boolean}|{kind:"critical";id:string}|{kind:"patient";id:string}|{kind:"register"}|null;
+/** openOrder options: reject opens the Reject form at once (drawn row button "Reject"), correct the correction form, bench the work on the sample that has arrived. lastId: the id the service gave the last saved command.
  *  setWide: the result report's paper needs the drawn 890px panel. followUp: the drawn switch between the results and the awaited results. */
-type Steps={openOrder:(id:string,reject?:boolean,correct?:boolean)=>void;openScan:()=>void;lastId:()=>string;setWide:(wide:boolean)=>void;followUp:boolean;toggleFollowUp:()=>void;openCritical:(id:string)=>void;openPatient:(id:string)=>void;/** The request panel; the patient (and visit) given here, or handed to this page, is already chosen in it. */openRegister:(who?:{patient:string;encounter?:string|null})=>void;close:()=>void;toast:(m:string)=>void;/** Where the page puts its More button: the end of the heading card. */headSlot:HTMLElement|null;changed:number};
+type Steps={openOrder:(id:string,open?:{reject?:boolean;correct?:boolean;bench?:boolean})=>void;openScan:()=>void;lastId:()=>string;setWide:(wide:boolean)=>void;followUp:boolean;toggleFollowUp:()=>void;openCritical:(id:string)=>void;openPatient:(id:string)=>void;/** The request panel; the patient (and visit) given here, or handed to this page, is already chosen in it. */openRegister:(who?:{patient:string;encounter?:string|null})=>void;close:()=>void;toast:(m:string)=>void;/** Where the page puts its More button: the end of the heading card. */headSlot:HTMLElement|null;changed:number};
 const StepContext=createContext<Steps|null>(null);
 export function useSteps():Steps{const x=useContext(StepContext);if(!x)throw new Error("Laboratory steps need LabDrawnScreen");return x;}
 
@@ -81,7 +81,8 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
    const r=await bff<unknown>("lab","POST",route,{body:{commandId,...body},idempotencyKey:commandId});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[intent];
    if(r.ok){const id=(r.data as {id?:unknown}|null)?.id;savedId.current=typeof id==="string"?id.toLowerCase():"";setChanged(n=>n+1);return true;}
-   if(!refuse(r.status,r.error))setProblem(t.notSaved+" "+(t.errors[r.error]??serverMessage(r.error,lang)));
+   // A refused action is said beside the page; only a refused read closes it.
+   if((r.status===403&&r.error==="permission_denied")||!refuse(r.status,r.error))setProblem(t.notSaved+" "+(t.errors[r.error]??serverMessage(r.error,lang)));
    return false;
   }finally{pending.current=false;setBusy(false);}
  },[refuse,t,lang]);
@@ -100,7 +101,7 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  // The patient handed to this page by the page before (chart, list, alert). Kept in memory for the request panel, never in the address.
  const handed=useRef<{patient:string;encounter?:string|null}|null>(null);
  const register=useCallback((who?:{patient:string;encounter?:string|null})=>{const known=who??handed.current;if(known)handOffActivePatient(known);setStep({kind:"register"});},[]);
- const steps=useMemo<Steps>(()=>({openOrder:(id,reject,correct)=>setStep({kind:"order",id,...(reject?{reject:true}:{}),...(correct?{correct:true}:{})}),openScan:()=>setScanOpen(true),lastId:()=>savedId.current,setWide,followUp,toggleFollowUp:()=>setFollowUp(x=>!x),
+ const steps=useMemo<Steps>(()=>({openOrder:(id,open)=>setStep({kind:"order",id,...open}),openScan:()=>setScanOpen(true),lastId:()=>savedId.current,setWide,followUp,toggleFollowUp:()=>setFollowUp(x=>!x),
   openCritical:id=>setStep({kind:"critical",id}),openPatient:id=>setStep({kind:"patient",id}),
   openRegister:register,close:()=>{setStep(null);setProblem("");},toast,changed,headSlot}),[toast,changed,followUp,headSlot,register]);
  // An order, a critical result or a patient handed over by the dashboard or another page, or an order named in the address, opens once.
@@ -150,7 +151,7 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
    {step&&<div ref={stepBox} className={f.veil} onClick={e=>{if(e.target===e.currentTarget)close();}}>
     <div className={f.box} style={wide?{width:890}:undefined} role="dialog" aria-modal="true" aria-labelledby="lab-step-title">
      <button type="button" className={f.close} aria-label={lang==="fr"?"Fermer":"Close"} onClick={close} autoFocus><X aria-hidden="true"/></button>
-     {step.kind==="order"?<OrderPanel key={step.id+changed} id={step.id} problem={problem} reject={step.reject} correct={step.correct}/>:step.kind==="critical"?<CriticalPanel key={step.id+changed} id={step.id} problem={problem}/>
+     {step.kind==="order"?<OrderPanel key={step.id+changed} id={step.id} problem={problem} reject={step.reject} correct={step.correct} bench={step.bench}/>:step.kind==="critical"?<CriticalPanel key={step.id+changed} id={step.id} problem={problem}/>
       :step.kind==="patient"?<PatientPanel id={step.id}/>:<RegisterPanel problem={problem}/>}
     </div></div>}
    {ask&&<div ref={askBox} className={f.veil}><div className={f.box} role="alertdialog" aria-modal="true" aria-labelledby="lab-ask-title"><h3 id="lab-ask-title">{ask.title}</h3><div className={f.m}>{ask.message}</div>

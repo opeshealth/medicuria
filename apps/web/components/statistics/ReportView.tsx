@@ -20,6 +20,7 @@ import {ReportDhis2} from "./ReportDhis2";
 import {DocActions,RmaLayout,RmaNote,RmaSections} from "./StatPrint";
 import {rt} from "./i18n-reports";
 import type {RKey} from "./i18n-reports";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {ActionAlert,Alert,Busy,Done,Fail,PageHead,Section,StatusBadge,areaName,fmtTime,periodWords,screenHref,styles,timesWords,typeName,useLoad,useStat} from "./ui";
 import type {Key} from "./i18n";
 
@@ -38,6 +39,8 @@ export function ReportView({id,onOpen,onBack}:{id:string;onOpen:(id:string)=>voi
  const {t,lang,zone,facility,facilityCode,who}=useStat();
  const r=(key:RKey,vars?:Record<string,string|number>)=>rt(lang,key,vars);
  const {ask,dialog}=useConfirmDialog(lang);
+ // The steps this person's job takes: a step that would only be refused is not offered.
+ const prepares=useMayRead("statPrepare"),approves=useMayRead("statApprove"),submits=useMayRead("statSubmit"),reopens=useMayRead("statReopen");
  // Not refreshed on a timer: the stored figures do not move, and a form may be open.
  const report=useLoad(s=>getReportWhole(id,{signal:s}),[id],false);
  const [mode,setMode]=useState<Mode>(null);
@@ -184,10 +187,10 @@ export function ReportView({id,onOpen,onBack}:{id:string;onOpen:(id:string)=>voi
   <Section id="rep-next" title={t("rep.next")}>
    {(x.status==="DRAFT"||x.status==="RETURNED")&&<>
     <p>{t(x.status==="RETURNED"?"rep.returnedExplain":"rep.draftExplain")}</p>
-    <div className={styles.rowActions}>
+    {prepares&&<div className={styles.rowActions}>
      {x.status==="DRAFT"&&<Button variant="primary" icon={Check} busy={busy} onClick={ready}>{t("rep.markReady")}</Button>}
      <Button variant={x.status==="RETURNED"?"primary":"secondary"} icon={RefreshCw} busy={busy} onClick={refresh}>{t("rep.refresh")}</Button>
-    </div>
+    </div>}
    </>}
    {x.status==="READY"&&<>
     <p>{t("rep.independent")}</p>
@@ -197,7 +200,7 @@ export function ReportView({id,onOpen,onBack}:{id:string;onOpen:(id:string)=>voi
       <Button variant="danger" icon={Undo2} busy={busy} disabled={!text.trim()} onClick={giveBack}>{t("rep.return")}</Button>
       <Button variant="quiet" icon={X} onClick={reset}>{t("common.cancel")}</Button>
      </div>
-    </div>:<div className={styles.rowActions}>
+    </div>:approves&&<div className={styles.rowActions}>
      <Button variant="primary" icon={BadgeCheck} busy={busy} onClick={approve}>{t("rep.approve")}</Button>
      <Button icon={Undo2} onClick={()=>{reset();setMode("return");}}>{t("rep.return")}</Button>
     </div>}
@@ -218,18 +221,18 @@ export function ReportView({id,onOpen,onBack}:{id:string;onOpen:(id:string)=>voi
       <Button variant="primary" icon={Send} busy={busy} disabled={!route||!recipient.trim()} onClick={submit}>{t("rep.recordSubmission")}</Button>
       <Button variant="quiet" icon={X} onClick={reset}>{t("common.cancel")}</Button>
      </div>
-    </div>:mode!=="revise"&&<><p>{t("rep.approvedExplain")}</p><div className={styles.rowActions}>
+    </div>:mode!=="revise"&&<><p>{t("rep.approvedExplain")}</p>{submits&&<div className={styles.rowActions}>
      <Button variant="primary" icon={Send} onClick={()=>{reset();setMode("submit");}}>{t("rep.recordSubmission")}</Button>
-    </div></>)}
+    </div>}</>)}
    {x.status==="SUBMITTED"&&(mode==="acknowledge"?<div className={styles.inlineForm}>
      <Field label={t("rep.receipt")} lang={lang} required hint={t("rep.ackHint")}><input value={receipt} maxLength={120} onChange={e=>setReceipt(e.target.value)}/></Field>
      <div className={styles.rowActions}>
       <Button variant="primary" icon={MailCheck} busy={busy} disabled={!receipt.trim()} onClick={acknowledge}>{t("rep.recordAck")}</Button>
       <Button variant="quiet" icon={X} onClick={reset}>{t("common.cancel")}</Button>
      </div>
-    </div>:mode!=="revise"&&<><p>{t("rep.submittedExplain")}</p><div className={styles.rowActions}>
+    </div>:mode!=="revise"&&<><p>{t("rep.submittedExplain")}</p>{submits&&<div className={styles.rowActions}>
      <Button variant="primary" icon={MailCheck} onClick={()=>{reset();setMode("acknowledge");}}>{t("rep.recordAck")}</Button>
-    </div></>)}
+    </div>}</>)}
    {x.status==="ACKNOWLEDGED"&&mode!=="revise"&&<p>{t("rep.acknowledgedExplain")}</p>}
    {x.status==="SUPERSEDED"&&<p>{t("rep.supersededExplain")}</p>}
    {SIGNED.has(x.status)&&(mode==="revise"?<div className={styles.inlineForm}>
@@ -241,7 +244,7 @@ export function ReportView({id,onOpen,onBack}:{id:string;onOpen:(id:string)=>voi
       <Button variant="primary" icon={FilePen} busy={busy} disabled={text.trim().length<10} onClick={revise}>{t("rep.revise")}</Button>
       <Button variant="quiet" icon={X} onClick={reset}>{t("common.cancel")}</Button>
      </div>
-    </div>:mode===null&&<div className={styles.rowActions}><Button icon={FilePen} onClick={()=>{reset();setMode("revise");}}>{t("rep.revise")}</Button></div>)}
+    </div>:mode===null&&reopens&&<div className={styles.rowActions}><Button icon={FilePen} onClick={()=>{reset();setMode("revise");}}>{t("rep.revise")}</Button></div>)}
   </Section>
 
   {(x.revisionNo??1)>1&&<Section id="rep-changes" title={t("rep.changes")}>

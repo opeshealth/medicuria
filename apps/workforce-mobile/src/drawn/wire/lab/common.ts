@@ -28,6 +28,8 @@ export const sent = (message: Bi): Outcome => ({ kind: 'sent', message });
 
 export const NO_PHONE: MissingWire = { kind: 'missing', why: 'The hospital’s system cannot take this from a phone yet.|Le système de l’hôpital ne peut pas encore recevoir ceci depuis un téléphone.' };
 export const missing = (why: Bi): MissingWire => ({ kind: 'missing', why });
+/** Drawn on the lines of these desks, whose jobs do not hold the rights the patient's record asks for (list of visits, notes). */
+export const NO_PROFILE = { 'Open full profile': missing('This job does not open the patient’s full record. The line shows what is needed for this work.|Ce poste n’ouvre pas le dossier complet du patient. La ligne montre ce qu’il faut pour ce travail.') };
 
 /** "FULL_BLOOD_COUNT" → "Full blood count": only for codes the hospital gave no name for. */
 export const words = (code: unknown): string => { const t = s(code).replace(/[_.:-]+/g, ' ').trim().toLowerCase(); return t ? t[0].toUpperCase() + t.slice(1) : ''; };

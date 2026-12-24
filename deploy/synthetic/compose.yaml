@@ -578,8 +578,11 @@ services:
     profiles: [workers]
     build: { context: ../../services/audit-relay, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/audit-relay
+    # The worker says itself whether it still finishes its rounds (WorkerHealth): it hangs = no 200 for 15 minutes.
+    healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8490 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200'"], interval: 60s, timeout: 5s, start_period: 120s, start_interval: 5s, retries: 3 }
     environment:
       MEDICURIA_AUDIT_RELAY_CONFIG: /run/medicuria/relay.json
+      MEDICURIA_WORKER_HEALTH_PORT: "8490"
       # Most records sent to the log per second, so a backlog never loads the server (registers/facility-settings.d/audit-activity-log.json).
       MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND: ${MEDICURIA_AUDIT_RELAY_DELIVERIES_PER_SECOND:-25}
       # Records that do not arrive are told to a person: its own service principal with m37:create (init/round3-links.sh). Without its secret the relay runs and says so.
@@ -602,8 +605,11 @@ services:
     profiles: [workers]
     build: { context: ../../services/analytics-feed, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/analytics-feed
+    # The worker says itself whether it still finishes its rounds (WorkerHealth): it hangs = no 200 for 15 minutes.
+    healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8490 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200'"], interval: 60s, timeout: 5s, start_period: 120s, start_interval: 5s, retries: 3 }
     environment:
       MEDICURIA_ANALYTICS_FEED_CONFIG: /run/medicuria/feed.json
+      MEDICURIA_WORKER_HEALTH_PORT: "8490"
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: analytics-feed } }
     depends_on:

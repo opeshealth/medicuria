@@ -98,6 +98,12 @@ function StaffHome(){
   const r=await call("POST","me/payment-account",{body:{accountToken:ref,accountMask:`****${ref.slice(-4)}`}});
   if(r.ok){setForm(null);return null;}return refusal(lang,r);
  };
+ /** The person's own advance; the service takes the person from the sign-in, and somebody else decides. */
+ const sendMyAdvance=async(v:Values)=>{
+  const r=await call("POST","me/advances",{body:{totalAmount:v.amount,monthlyAmount:v.monthly,firstMonth:`${v.first}-01`,reason:v.why}});
+  if(r.ok){setForm(null);return null;}return refusal(lang,r);
+ };
+ const send=form==="accountNew"?sendMyAccount:form==="advanceAsk"?sendMyAdvance:undefined;
  return <>
   <PayHead title={t("home.myPay")} icon={Banknote}/>
   <Payslips/>
@@ -109,6 +115,6 @@ function StaffHome(){
     <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={slips.phase==="ready"&&!(slips.data?.items.length)?t("staff.noRun"):null} onClick={cert}/></div>
   </DwCard>
   {prev.node}
-  {form&&<NcForm kind={form} onClose={()=>setForm(null)} staffId={form==="accountNew"?myId:undefined} onSend={form==="accountNew"?sendMyAccount:undefined}/>}
+  {form&&<NcForm kind={form} onClose={()=>setForm(null)} staffId={form==="accountNew"?myId:undefined} onSend={send}/>}
  </>;
 }

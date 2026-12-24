@@ -9,6 +9,7 @@ import {Activity,Ambulance,BedDouble,CircleHelp,ClipboardList,Download,Eye,Heart
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {CriticalAlert,StateMessage} from "../../kit";
 import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useDw,useForms,type PillTone,type SetSection} from "../../dw/dw";
+import {useMayChange} from "../../../../lib/app-shell/viewer-access";
 import {homeTime,showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {SCREENS,attentionStates,durationText,edBoard,hasRows,screenRoute,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
@@ -94,7 +95,8 @@ export function HomeView(){
     href={canArrival?"/workforce/emergency?view=arrival":undefined} actionLabel={canArrival?t.uOpen:undefined}/>)}</Alerts>}
   <div className="hero">
    <div className="greet"><span>{t.welcome}</span><b>{person??PAGE.home[L]}</b><span suppressHydrationWarning>{(L==="fr"?ROLE_FR:ROLE_EN)[role]} · {homeTime(now.toISOString())}</span></div>
-   {next?<OpenLink href={targetOf(next)} patientId={next.patientId} label={t.takeNext} primary icon={Play}/>:forDoctor[0]&&role!=="triage"&&role!=="director"?<Btn primary icon={Play} label={t.takeNext} onClick={()=>go("patients",{case:forDoctor[0].caseId,patient:forDoctor[0].patientId,tab:null,key:null})}/>:<Btn primary icon={Play} label={t.takeNext} why={queueState?queueState.message:laterWaiting&&role!=="triage"?t.loading:t.nothingWaiting}/>}
+   {/* The doctor starts from the emergency file: "Start treatment" there records the step that keeps the patient in the department lists. */}
+   {next&&role==="doctor"?<Btn primary icon={Play} label={t.takeNext} onClick={()=>go("patients",{case:next.caseId,patient:next.patientId,tab:null,key:null})}/>:next?<OpenLink href={targetOf(next)} patientId={next.patientId} label={t.takeNext} primary icon={Play}/>:forDoctor[0]&&role!=="triage"&&role!=="director"?<Btn primary icon={Play} label={t.takeNext} onClick={()=>go("patients",{case:forDoctor[0].caseId,patient:forDoctor[0].patientId,tab:null,key:null})}/>:<Btn primary icon={Play} label={t.takeNext} why={queueState?queueState.message:laterWaiting&&role!=="triage"?t.loading:t.nothingWaiting}/>}
    {canArrival?<Btn icon={UserPlus} label={t.newArrival} onClick={()=>go("arrival")}/>:<Btn icon={Search} label={t.findPatient} onClick={()=>go("patients")}/>}
    <Btn icon={History} label={tr("Resume","Reprendre")} onClick={()=>resumeRow&&go("patients",{case:resumeRow.caseId,patient:resumeRow.patientId})} why={resumeRow?undefined:tr("Nothing to resume","Rien à reprendre")}/>
   </div>
@@ -171,7 +173,7 @@ export function ArrivalView(){
   <Card title={t.ambulance} id="em-amb" extra={<Btn icon={Ambulance} label={tr("Record pre-alert","Noter une pré-alerte")} onClick={()=>f.open("prealert",{run:{prealert:recordPre}})}/>}>
    {Array.isArray(pre.value)?(pre.value.length?<Table cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} rows={pre.value.map(p=>({key:p.alertId,cells:[showTime(p.expectedAt),p.what,p.from,
      p.outcome?<Pill key="o" tone={p.outcome==="ARRIVED"?"ok":undefined}>{p.outcome==="ARRIVED"?tr("Arrived","Arrivé"):tr("Cancelled","Annulée")}</Pill>
-      :<Row key="a">{arrived?.alertId===p.alertId&&<Pill tone="warn">{tr("Arrived, not registered yet","Arrivé, pas encore enregistré")}</Pill>}<Btn primary icon={Check} label={tr("Has arrived","Est arrivé")} onClick={()=>arrive(p)}/><Btn icon={X} label={tr("Cancel","Annuler")} onClick={()=>void preCmd.close(p.alertId,"CANCELLED")}/></Row>]}))}/>
+      :<Row key="a">{arrived?.alertId===p.alertId&&<Pill tone="warn">{tr("Arrived, not registered yet","Arrivé, pas encore enregistré")}</Pill>}<Btn primary icon={Check} label={tr("Has arrived","Est arrivé")} onClick={()=>arrive(p)}/><Btn icon={X} label={tr("Cancel","Annuler")} onClick={()=>void preCmd.close(p.alertId,"CANCELLED").then(e=>setNotice(e?refusalText(e,L==="fr"):""))}/></Row>]}))}/>
      :<Empty>{tr("No ambulance announced.","Aucune ambulance annoncée.")}</Empty>)
     :<NcTable cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} why={pre.value===undefined?t.loading:t.unavailable}/>}
   </Card>
@@ -275,6 +277,8 @@ export function ObsView(){
 
 /* ====================================================== Shift handover ====================================================== */
 /** V640 (contract medicuria-m03-emergency-shift-handover-v1): the outgoing person writes, with the patients in the department; somebody else accepts. */
+/** The service takes at most this many patients on one handover. */
+const HANDOVER_MAX=100;
 export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>void}){
  const ed=useEd();const {t,L,queue}=ed;const tr=useTrEd();const f=useEdForms();const {doc}=useDw();
  const {list,reload}=useHandovers(true);const staff=useStaffNames();
@@ -285,7 +289,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
  const statusPill=(h:Handover)=><Pill tone={h.status==="WAITING"?"warn":"ok"}>{h.status==="WAITING"?tr("Waiting","En attente"):tr("Accepted","Acceptée")}</Pill>;
  const where=(caseId:string)=>{const r=queue.find(q=>q.caseId===caseId);return r?(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:""):tr("No longer in the queue","Plus dans la file");};
  const state=list===undefined?<StateMessage kind="loading" message={t.loading}/>:list==="denied"?<StateMessage kind="error" message={tr("Your role may not read shift handovers.","Votre rôle ne peut pas lire les relèves.")}/>:list==="unavailable"?<StateMessage kind="error" message={unav}/>:null;
- const inDept=queue.filter(r=>!hasLeft(r,ed.states.get(r.caseId))).slice(0,50);
+ const present=queue.filter(r=>!hasLeft(r,ed.states.get(r.caseId))),inDept=present.slice(0,HANDOVER_MAX);
  const writeRun=async(v:Record<string,string>)=>cmd.write(v.text??"",inDept.map(r=>({caseId:r.caseId,patientId:r.patientId})));
  if(keyId){
   const h=Array.isArray(list)?list.find(x=>x.reference===keyId||x.handoverId===keyId):undefined;
@@ -309,6 +313,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
   <div className="cx-card">{state??(Array.isArray(list)&&list.length?<Table cols={[tr("Reference","Référence"),tr("From","De"),tr("Patients","Patients"),tr("Status","Statut"),""]}
    rows={list.map(h=>({key:h.handoverId,urgent:h.status==="WAITING",cells:[h.reference,who(h.writtenBy)+" · "+showTime(h.writtenAt),String(h.patientCount),statusPill(h),<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>nav(h.reference)}/>]}))}/>
    :<Empty>{tr("No handover waiting or written today.","Aucune relève en attente ni rédigée aujourd’hui.")}</Empty>)}</div>
+  {present.length>inDept.length&&<p className="note" role="note">{tr("A handover lists "+HANDOVER_MAX+" patients. "+(present.length-inDept.length)+" more are in the department: name them in the message.","Une relève liste "+HANDOVER_MAX+" patients. "+(present.length-inDept.length)+" autres sont dans le service : citez-les dans le message.")}</p>}
   {/* Drawn: the handover list only. Patients handed over stay on Patients (chip "Handed over"); the second card was not drawn (W2, 18 Dec). */}
   {f.node}</>;
 }
@@ -358,7 +363,8 @@ export function StockView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>vo
 export function SettingsView(){
  const {t,labels,L,role}=useEd();const tr=useTrEd();
  const [at,setAt]=useState("levels");
- const boss=role==="charge"||role==="director";
+ // Offered to the two jobs that keep these settings, when their account holds the right the service asks for.
+ const mayChange=useMayChange("clinical:workflow_rules"),boss=(role==="charge"||role==="director")&&mayChange;
  // V711: observation beds, arrival modes and common concerns of this hospital; a change is a new version (author, time, reason), refused by the
  // service without clinical:workflow_rules. Target times are the priority policy's; the second person for an outcome is the rule emergency.outcome_second_person in the hospital settings.
  const set=useEdSettings();const save=useSaveSettings();const forms=useForms();
@@ -375,6 +381,8 @@ export function SettingsView(){
    {k:"two",label:tr("Changes need a second person","Les modifications exigent une seconde personne"),type:"select",req:true,options:[["yes",tr("Yes","Oui")],["no",tr("No","Non")]],value:cur.twoPerson===false?"no":"yes"}],
   run:async v=>{const e=await save(cur.version,lines(v.beds??""),lines(v.modes??""),lines(v.concerns??""),{preAlertMaxMinutes:Number(v.preMax??"600"),twoPerson:v.two!=="no",observationReviewMinutes:Number(v.review??"60")});if(e)return refusalText(e,L==="fr");set.reload();props.reload();}});
  const props=useSettingsProposals(boss);const decide=useDecideProposal();const names=useStaffNames();
+ const [refused,setRefused]=useState("");
+ const answer=async(id:string,decision:"APPROVED"|"REJECTED")=>{const e=await decide(id,decision);setRefused(e?refusalText(e,L==="fr"):"");set.reload();props.reload();};
  const pending=Array.isArray(props.value)?props.value:[];
  const sections:SetSection[]=[
   {id:"levels",name:tr("Priority levels","Niveaux de priorité"),icon:Siren,desc:tr("Longest wait before a patient must be seen.","Délai maximal avant prise en charge."),
@@ -388,9 +396,10 @@ export function SettingsView(){
   <SetupPage icon={Settings} title={t.v_settings} sub={tr("Samples, to be set and approved by the hospital’s clinicians. A change needs a second person.","À définir par les cliniciens. Un changement exige une seconde personne.")} sections={sections} at={at} onAt={setAt} off={off}/>
   {boss&&cur&&<ListTools><Btn icon={Pencil} label={tr("Change settings","Modifier les paramètres")} onClick={edit}/></ListTools>}
   {boss&&pending.length>0&&<Card title={tr("Changes waiting for a second person","Modifications en attente d’une seconde personne")} id="em-set-props">
+   {refused&&<StateMessage kind="error" message={refused}/>}
    <Table cols={[tr("Proposed","Proposée"),tr("By","Par"),tr("Change","Modification"),""]} rows={pending.map(p=>({key:p.proposalId,cells:[showTime(p.proposedAt),staffName(names,p.proposedBy,L==="fr"?"fr":"en"),
     [p.observationBeds.join(", ")||"—",p.arrivalModes.join(", "),tr("pre-alert ","pré-alerte ")+p.preAlertMaxMinutes+" min",tr("review every ","revue toutes les ")+(p.observationReviewMinutes??60)+" min",p.twoPerson?tr("two-person","deux personnes"):tr("one person","une personne")].join(" · "),
-    <Row key="d"><Btn icon={Check} label={tr("Approve","Approuver")} onClick={()=>void decide(p.proposalId,"APPROVED").then(()=>{set.reload();props.reload();})}/><Btn icon={X} label={tr("Reject","Rejeter")} onClick={()=>void decide(p.proposalId,"REJECTED").then(()=>props.reload())}/></Row>]}))}/>
+    <Row key="d"><Btn icon={Check} label={tr("Approve","Approuver")} onClick={()=>void answer(p.proposalId,"APPROVED")}/><Btn icon={X} label={tr("Reject","Rejeter")} onClick={()=>void answer(p.proposalId,"REJECTED")}/></Row>]}))}/>
   </Card>}
   {forms.node}
   {!boss&&<p className="note"><Info aria-hidden="true" width={14} height={14}/> {tr("You can read these settings. Your job cannot change them.","Lecture seule : votre poste ne permet pas de les modifier.")}</p>}

@@ -1,3 +1,7 @@
+/**
+ * Theatre schedule for today (M14-S01 worklist on a phone): cases whose scheduled start is today, plus cases still waiting for a room
+ * and time (state PROPOSED). GET operations/M14/cases?from&to and ?state=PROPOSED (m14:read).
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -12,10 +16,6 @@ import { patientLine } from '../../src/ward/i18n';
 import { getConfig, listCases, needsNewTime, type CaseRow, type ConfigRow } from '../../src/theatre/api';
 import { theatreError, useTheatreT } from '../../src/theatre/i18n';
 
-/**
- * Theatre schedule for today (M14-S01 worklist on a phone): cases whose scheduled start is today, plus cases still waiting for a room
- * and time (state PROPOSED). GET operations/M14/cases?from&to and ?state=PROPOSED (m14:read).
- */
 export default function TheatreToday() {
   const t = useTheatreT();
   const router = useRouter();

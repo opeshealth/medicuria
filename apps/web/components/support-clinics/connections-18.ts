@@ -11,6 +11,7 @@ import {bff} from "../../lib/clinical-bff";
 import {call as hr} from "../../lib/hr/client";
 import {loadArea} from "../../lib/statistics/client";
 import {facilityToday} from "../../lib/facility-profile";
+import {closingStop,episodeLines,offlineFirst,plannedVisits,visitLabel,wristbandPatient,type Episode} from "../../lib/support-clinics/steps";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bi} from "./register/text";
 import {codeWords,day,fail,failed,hhmm,http,itemsOf,short,str} from "./register/http";
@@ -48,26 +49,11 @@ async function staffChoices(signal?:AbortSignal):Promise<(readonly [string,strin
  for(const x of r.data.items)if(x.userRef)staffPick.set([x.displayName,x.role].filter(Boolean).join(" · "),x.userRef);
  return [...staffPick.keys()].map(x=>[x,x] as const);
 }
-/** The facility's patients as the registry lists them (the same list the shared patient picker shows), by the label shown in a choice. */
-const patientPick=new Map<string,string>();
-/** Up to 25 patients of the registry to choose from, without merged records. Null when they cannot be read. */
-async function registryPatients():Promise<(readonly [string,string])[]|null>{
- const r=await bff<{items:{patientId:string;identityStatus:string}[]}>("registry","GET","page",{query:{limit:25}});
- if(!r.ok||!Array.isArray(r.data?.items))return null;
- const rows=r.data.items.filter(x=>x.identityStatus!=="MERGED");
- const named=await Promise.all(rows.map(async x=>{
-  const d=await bff<{legalName:string|null}>("registry","GET","read/"+x.patientId);
-  return {id:x.patientId,label:[d.ok?d.data?.legalName??"":"",patientNumber(x.patientId)].filter(Boolean).join(" · ")};
- }));
- patientPick.clear();
- for(const p of named)patientPick.set(p.label,p.id);
- return named.map(p=>[p.label,p.label] as const);
-}
 
 /* ---------- nutrition (M26) ---------- */
 const NUT_WHY=b("The nutrition service did not give this list.","Le service de nutrition n'a pas fourni cette liste.");
 const ORDER_STATE:Record<string,string>={PRESCRIBED:"PENDING",APPROVED:"ACTIVE",SUPERSEDED:"CLOSED",EXPIRED:"CLOSED",CANCELLED:"REJECTED",REVOKED:"REJECTED"};
-const BATCH_STATE:Record<string,string>={DRAFT:"NEW",RELEASED:"PROGRESS",PREPARED:"DONE",DISPATCH_APPROVED:"DONE",CANCELLED:"REJECTED"};
+const BATCH_STATE:Record<string,string>={DRAFT:"NEW",RELEASED:"PROGRESS",PREPARED:"READY",DISPATCH_APPROVED:"DONE",CANCELLED:"REJECTED"};
 const TRAY_STATE:Record<string,string>={LOADED:"NEW",IN_TRANSIT:"NEW",DELIVERED:"DONE",ACKNOWLEDGED:"DONE",EXCEPTION:"ALERT",RETURNED:"REJECTED"};
 const INC_STATE:Record<string,string>={OPEN:"OPEN",ESCALATED:"ALERT",RESOLVED:"DONE"};
 
@@ -207,6 +193,8 @@ const production:Conn={
  acts:{
   a0:async(row,v,key)=>act(await nutrition("POST",`batches/${row.id}/release`,{body:{expectedVersion:row.version},key})),
   a1:async(row,v,key)=>act(await nutrition("POST",`batches/${row.id}/prepared`,{body:{expectedVersion:row.version},key})),
+  a2:async(row,v,key)=>act(await nutrition("POST",`batches/${row.id}/dispatch-approval`,{body:{expectedVersion:row.version},key})),
+  a3:async(row,v,key)=>act(await nutrition("POST",`batches/${row.id}/refresh`,{body:{expectedVersion:row.version},key})),
  },
 };
 /** The codes of the nutrition contract for a tray step (medicuria-m26-nutrition-v1.yaml, DeliverRequest and ExceptionRequest). */
@@ -214,45 +202,49 @@ const ID_METHODS=["WRISTBAND_SCAN","DUAL_VERBAL"] as const;
 const INC_TYPES=["DIET_MISMATCH","ALLERGEN_RISK","MISSING_TRAY","LATE","REFUSED","OTHER"] as const;
 const SEVERITIES=["LOW","MEDIUM","HIGH","CRITICAL"] as const;
 const trayRaw=new Map<string,Tray>();
+/** Meals allowed to leave the kitchen that have no tray yet, by the words shown in the choice. */
+const mealPick=new Map<string,string>();
 const delivery:Conn={
  why:NUT_WHY,link:link("M26-S04"),
  actWhy:b("Delivery is confirmed at the bedside by scanning the patient's wristband; the delivery screen of the nutrition workbench does that.","La livraison se confirme au lit en lisant le bracelet du patient ; l'écran de livraison du poste nutrition le fait."),
  list:({signal})=>nutList<Tray>("trays",{page:0,size:100},t=>{trayRaw.set(t.id,t);return {id:t.id,ref:t.trayCode,patientRef:t.patientLabel?undefined:t.patientRef,state:TRAY_STATE[t.status]??"NEW",version:t.version,urgent:t.status==="EXCEPTION",at:t.updatedAt,
   values:{f0:t.patientLabel||"",f1:codeWords(t.mealType),f2:[codeWords(t.dietCategory),t.texture&&t.texture!=="NONE"?codeWords(t.texture):""].filter(Boolean).join(", "),f3:hhmm(t.deliveredAt??"")}};},signal),
+ createFields:async()=>{
+  const r=await nutrition<Page<AwaitingMeal>|AwaitingMeal[]>("GET","trays/awaiting");
+  if(!r.ok)return null;
+  mealPick.clear();
+  for(const m of Array.isArray(r.data)?r.data:r.data?.items??[])mealPick.set([m.patientLabel,m.wardCode+" "+m.bedCode,codeWords(m.mealType),codeWords(m.dietCategory)].filter(Boolean).join(" · "),m.id);
+  return [fd("meal","Meal to put on a tray","Repas à mettre sur un plateau","select",true,[...mealPick.keys()].map(x=>[x,x] as const)),fd("tray","Tray code","Code du plateau","text",true)];
+ },
+ create:async(v,key)=>{
+  const meal=mealPick.get(v.meal??"");
+  return meal?act(await nutrition("POST","trays",{key,body:{mealServiceId:meal,trayCode:upper(v.tray)}})):bad("meal_not_awaiting");
+ },
+ /** The incident already says what was wrong; a replacement keeps no second reason. */
+ noReason:["a3"],
  actFields:{
-  a0:[fd("scan","Wristband scanned (patient reference)","Bracelet lu (référence du patient)","text",true),fd("method","How the patient was identified","Identification du patient","select",true,words(ID_METHODS))],
+  a0:[fd("scan","Scan the wristband","Lisez le bracelet","text",true),fd("method","How the patient was identified","Identification du patient","select",true,words(ID_METHODS))],
   a2:[fd("kind","What is wrong","Problème","select",true,words(INC_TYPES)),fd("severity","Severity","Gravité","select",true,words(SEVERITIES))],
   a3:[fd("tray","New tray code","Code du nouveau plateau","text",true)],
  },
  acts:{
   /** A loaded tray is sent out first; the bedside check then compares the scanned wristband with the tray's patient (the service refuses a mismatch). */
   a0:async(row,v,key)=>{
-   const t=trayRaw.get(row.id);
+   const t=trayRaw.get(row.id),patient=wristbandPatient(v.scan);
    if(!t)return bad("stale_version");
+   if(!patient)return bad("wristband_not_read");
    let version=t.version;
    if(t.status==="LOADED"){
     const d=await nutrition<Tray>("POST",`trays/${t.id}/dispatch`,{key:sub(key,1),body:{expectedVersion:version}});
     if(!d.ok)return act(d);
     version=d.data.version;
    }
-   return act(await nutrition("POST",`trays/${t.id}/deliver`,{key,body:{expectedVersion:version,scannedPatientRef:trim(v.scan),identityMethod:back(v.method,ID_METHODS)}}));
+   return act(await nutrition("POST",`trays/${t.id}/deliver`,{key,body:{expectedVersion:version,scannedPatientRef:patient,identityMethod:back(v.method,ID_METHODS)}}));
   },
   a1:async(row,v,key)=>act(await nutrition("POST",`trays/${row.id}/return`,{key,body:{expectedVersion:row.version}})),
   a2:async(row,v,key)=>act(await nutrition("POST",`trays/${row.id}/exceptions`,{key,body:{expectedVersion:row.version,incidentType:back(v.kind,INC_TYPES),severity:back(v.severity,SEVERITIES),description:trim(v.why)}})),
-  /** The stopped tray goes back to the kitchen and a new tray is loaded for the same patient's meal, which the service then shows as awaiting. */
-  a3:async(row,v,key)=>{
-   const t=trayRaw.get(row.id);
-   if(!t)return bad("stale_version");
-   if(t.status==="EXCEPTION"){
-    const r=await nutrition("POST",`trays/${t.id}/return`,{key:sub(key,1),body:{expectedVersion:t.version}});
-    if(!r.ok)return act(r);
-   }
-   const a=await nutrition<Page<AwaitingMeal>|AwaitingMeal[]>("GET","trays/awaiting",{query:{page:0,size:100}});
-   if(!a.ok)return act(a);
-   const meal=(Array.isArray(a.data)?a.data:a.data?.items??[]).find(m=>m.patientRef===t.patientRef&&m.mealType===t.mealType);
-   if(!meal)return bad("meal_not_awaiting");
-   return act(await nutrition("POST","trays",{key,body:{mealServiceId:meal.id,trayCode:trim(v.tray)}}));
-  },
+  /** The stopped tray goes back and a new one is loaded for the same meal, in one step of the service, after the diet and allergy check. */
+  a3:async(row,v,key)=>act(await nutrition("POST",`trays/${row.id}/replace`,{key,body:{expectedVersion:row.version,trayCode:upper(v.tray)}})),
  },
 };
 /** A drawn text turned into the service's code form (A-Z, 0-9, underscore; 2 to 40). */
@@ -451,18 +443,28 @@ const work:Conn={
   return opsPost("items",{recordType:"WORK_ORDER",fields:{...clean({title:(F(a,"title")+": "+trim(v.f1)).slice(0,160),assetRef:a.id,description:v.f1,severity:WORK_SEVERITY[v.f2??""],
    technicianRef:staffPick.get(v.f3??"")}),dueAt:instant(v.f4)}},key);
  },
+ actCheck:{a0:async(row,lang)=>{
+  const a=opsItem(row.id)&&opsItem(F(opsItem(row.id)!,"assetRef"));
+  return {notes:a&&offlineFirst(a.status)?[lang==="fr"?"L'équipement sera retiré du service pendant la réparation.":"The equipment is taken out of service during the repair."]:[]};
+ }},
  acts:{
   /** A draft is opened against its asset, then given to its technician: two commands of one step. */
   a0:async(row,v,key)=>{
    const i=opsItem(row.id);
    if(!i)return bad("stale_version");
    let version=row.version??i.version;
+   if(!F(i,"technicianRef"))return bad("technician_required");
+   // The service opens work only on a machine out of use, so nobody treats a patient with it meanwhile.
+   const asset=opsItem(F(i,"assetRef"));
+   if(asset&&offlineFirst(asset.status)){
+    const off=await move({id:asset.id,state:"",values:{},version:asset.version},"TAKE_OFFLINE",clean({description:(F(i,"description")||F(i,"title")).slice(0,500)}),sub(key,2));
+    if(!off.ok)return off;
+   }
    if(i.status==="WORK_DRAFT"){
     const r=await http<{version:number}>("POST","/api/operations/proxy/M23/items/"+row.id+"/transitions",{key:sub(key,1),body:{action:"OPEN_WORK",expectedVersion:version,fields:{},commandId:sub(key,1)}});
     if(!r.ok)return fail(r);
     version=Number(r.data?.version??version+1);
    }
-   if(!F(i,"technicianRef"))return bad("technician_required");
    return move({...row,version},"ASSIGN_WORK",{technicianRef:F(i,"technicianRef")},key);
   },
   a1:async(row,v,key)=>move(row,"HOLD_FOR_PARTS",{stepReason:trim(v.why).slice(0,500)},key),
@@ -545,21 +547,21 @@ function clinic(code:string,screen:string):Conn{
   why:b("The specialty service did not give the episodes of this clinic.","Le service des spécialités n'a pas fourni les épisodes de cette clinique."),
   actWhy:b("Enrolling and signing use the typed forms and the approved pathway of the specialty workbench.","L'inscription et la signature utilisent les formulaires typés et le parcours approuvé du poste des spécialités."),link:link(screen),
   list:async({signal})=>{
-   const r=await specialty<SpecRow[]>("GET","list",{query:{limit:100},signal});
+   const r=await specialty<SpecRow[]>("GET","list",{query:{limit:100,package:code},signal});
    if(!r.ok)return failed(r);
    if(!Array.isArray(r.data))return {ok:false,phase:"unavailable"};
-   return {ok:true,rows:r.data.filter(x=>x.package_code===code).map(x=>({id:x.id,ref:x.id.slice(0,8).toUpperCase(),patientRef:x.patient_ref,state:SPEC_STATE[x.status]??"NEW",version:x.version,at:x.created_at,
+   return {ok:true,cut:r.data.length>=100?"end":undefined,rows:r.data.filter(x=>x.package_code===code).map(x=>({id:x.id,ref:x.id.slice(0,8).toUpperCase(),patientRef:x.patient_ref,state:SPEC_STATE[x.status]??"NEW",version:x.version,at:x.created_at,
     values:{f0:"",f1:"",f2:"",f3:short(x.responsible_clinician),f7:day(x.next_followup_due)}}))};
   },
   /** Enrolling names the patient, the clinic's approved pathway and the responsible clinician (the service requires all three). The sex is the
    * one recorded in the patient's registry record; the referral and team are kept as the enrolment's team note. */
   createFields:async env=>{
-   const [who,staff,conf]=await Promise.all([registryPatients(),staffChoices(env.signal),specialty<SpecConfig>("GET","config",{signal:env.signal})]);
-   if(!who||!staff||!conf.ok)return null;
+   const [staff,conf]=await Promise.all([staffChoices(env.signal),specialty<SpecConfig>("GET","config",{signal:env.signal})]);
+   if(!staff||!conf.ok)return null;
    pathwayPick.clear();
-   for(const p of conf.data.pathways??[])if(p.package_code===code&&p.status==="ACTIVE")pathwayPick.set(bi(p.label_en,p.label_fr)+" · v"+p.pathway_version,p.id);
+   for(const p of conf.data.pathways??[])if(p.package_code===code&&p.status==="APPROVED")pathwayPick.set(bi(p.label_en,p.label_fr)+" · v"+p.pathway_version,p.id);
    return [
-    fd("f0","Patient record","Dossier","select",true,who),
+    fd("f0","Patient record","Dossier","patient",true),
     fd("f2","Referral","Référence","text",false),
     fd("f3","Team","Équipe","text",false),
     fd("pathway","Approved pathway","Parcours approuvé","select",true,[...pathwayPick.keys()].map(x=>[x,x] as const)),
@@ -568,17 +570,31 @@ function clinic(code:string,screen:string):Conn{
    ];
   },
   create:async(v,key)=>{
-   const patientRef=patientPick.get(v.f0??""),pathwayId=pathwayPick.get(v.pathway??""),clinician=staffPick.get(v.clinician??"");
+   const patientRef=trim(v.f0),pathwayId=pathwayPick.get(v.pathway??""),clinician=staffPick.get(v.clinician??"");
    if(!patientRef||!pathwayId||!clinician||!v.start)return bad("invalid_enrolment");
-   const team=[trim(v.f3),v.f2?"Referral: "+trim(v.f2):""].filter(Boolean).join(" | ").slice(0,500);
+   const team=[trim(v.f3),v.f2?"Referral: "+trim(v.f2):""].filter(Boolean).join(" | ").slice(0,240);
    return spec("enrol",{patientRef,packageCode:code,pathwayId,referralRef:null,responsibleClinician:clinician,teamNote:team||null,episodeStart:v.start},key);
   },
   actFields:{
    a0:[fd("content","Assessment","Évaluation","area",true)],
    a2:[fd("due","Next visit","Prochaine visite","date",true)],
-   a3:[fd("closure","Closure reason (as set by the hospital)","Motif de clôture (selon l'hôpital)","text",true)],
-   a4:[fd("closure","Closure reason (as set by the hospital)","Motif de clôture (selon l'hôpital)","text",true)],
   },
+  /** Earlier assessments, treatments and visits, so the next clinician reads what was found and done. */
+  history:async(row,env)=>{
+   const d=await specialty<Episode>("GET","detail/"+row.id,{signal:env.signal});
+   if(!d.ok)return null;
+   if(!staffPick.size)await staffChoices(env.signal);
+   const name=new Map([...staffPick].map(([label,id])=>[id,label]));
+   return episodeLines(d.data,x=>name.get(x)??"");
+  },
+  actCheck:{a3:closingCheck,a4:closingCheck,
+   a5:async(row,lang)=>{
+    const d=await specialty<Episode>("GET","detail/"+row.id),open=d.ok?plannedVisits(d.data):[];
+    if(!d.ok)return {notes:[],stop:lang==="fr"?"L'épisode n'a pas pu être lu.":"The episode could not be read."};
+    if(!open.length)return {notes:[],stop:lang==="fr"?"Aucune visite n'est prévue.":"No visit is planned."};
+    return {notes:[],fields:[{...fd("visit","Visit","Visite","select",true,open.map(x=>[visitLabel(x),visitLabel(x)] as const)),vals:open.map(x=>x.id)},
+     {...fd("result","What happened","Résultat","select",true,[["Done","Faite"],["Missed","Manquée"]]),vals:["COMPLETED","MISSED"]}]};
+   }},
   acts:{
    /** The first assessment signed moves the episode from registered to assessed (the service decides). */
    a0:async(row,v,key)=>spec("assess/"+row.id,{kindCode:"ASSESSMENT",content:{text:trim(v.content)},supersedesId:null},key),
@@ -587,10 +603,20 @@ function clinic(code:string,screen:string):Conn{
    a2:async(row,v,key)=>{const s=await started(row,key);return s.ok?spec("followup/"+row.id,{dueOn:v.due,purposeCode:specCode(v.why)||"FOLLOW_UP"},key):s;},
    a3:async(row,v,key)=>closeEpisode(row,v,key,false),
    a4:async(row,v,key)=>closeEpisode(row,v,key,true),
+   a5:async(row,v,key)=>spec("resolve/"+trim(v.visit),{result:v.result},key),
   },
  };
 }
 const pathwayPick=new Map<string,string>();
+/** Before closing or transferring: what must be done first, and the hospital's own reasons as a list. */
+const closingCheck:NonNullable<Conn["actCheck"]>[string]=async(row,lang)=>{
+ const [conf,d]=await Promise.all([specialty<SpecConfig>("GET","config"),specialty<Episode>("GET","detail/"+row.id)]);
+ if(!conf.ok||!d.ok)return {notes:[],stop:lang==="fr"?"L'épisode n'a pas pu être lu.":"The episode could not be read."};
+ const reasons=(conf.data.closureReasons??[]).filter(x=>x.active);
+ if(!reasons.length)return {notes:[],stop:lang==="fr"?"L'hôpital n'a pas encore enregistré de motif de clôture.":"The hospital has not recorded a closing reason yet."};
+ return {notes:[],stop:closingStop(d.data,lang)??undefined,
+  fields:[{...fd("closure","Closing reason","Motif de clôture","select",true,reasons.map(x=>[x.label_en,x.label_fr] as const)),vals:reasons.map(x=>x.code)}]};
+};
 const specCode=(t:string|undefined)=>code(t??"").replace(/^[^A-Z]+/,"").slice(0,64);
 /** A specialty command: the step's key is the command attempt's key, so a retry replays it. */
 async function spec(route:string,body:object,key:string):Promise<ActResult>{
@@ -675,10 +701,14 @@ const catalogue:Conn={
   return act(await analytics("POST","reports",{key,body:{reportKey,nameEn:name,nameFr:name,metricKeys,maxPeriodDays:max,requiredPermission:trim(v.f1)}}));
  },
  acts:{
-  /** Runs the report over the reporting period the registers show; the run is queued and its result appears in the runs of the analytics service. */
-  a0:async(row,v,key)=>{const p=periodOf();return act(await analytics("POST","reports/"+encodeURIComponent(row.id)+"/runs",{key,body:{periodStart:p.from,periodEnd:p.to}}));},
+  /** Runs the report over the period asked for; the run is queued and its figures are read on the results page offered above the list. */
+  a0:async(row,v,key)=>!v.from||!v.to||v.to<v.from?bad("invalid_period"):act(await analytics("POST","reports/"+encodeURIComponent(row.id)+"/runs",{key,body:{periodStart:v.from,periodEnd:v.to}})),
   a1:async(row,v,key)=>act(await analytics("POST","reports/"+encodeURIComponent(row.id)+"/retirement",{key,body:{expectedVersion:row.version,reason:trim(v.why)}})),
- }};
+ },
+ actFields:{a0:[fd("from","Period from","Période du","date",true),fd("to","Period to","Période au","date",true)]},
+ also:{label:b("See the results of the reports","Voir les résultats des rapports"),href:screenPath("M28-S04")},
+ jobs:{},
+};
 /** A drawn name as the service's key form: lower case letters, digits, dots and underscores (the same rule the indicator form uses). */
 const keyOf=(name:string)=>name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"_").replace(/^[^a-z]+|_+$/g,"").slice(0,64);
 type Exp={id:string;reportKey:string;periodStart:string;periodEnd:string;format:string;status:string;expiresAt?:string|null;version?:number};
@@ -716,7 +746,18 @@ const history_:Conn={
  acts:{
   a0:async(row,v,key)=>act(await analytics("POST","exports/"+encodeURIComponent(row.id)+"/decision",{key,body:{expectedVersion:row.version,approve:true,note:trim(v.why)}})),
   a1:async(row,v,key)=>act(await analytics("POST","exports/"+encodeURIComponent(row.id)+"/decision",{key,body:{expectedVersion:row.version,approve:false,note:trim(v.why)}})),
- }};
+  /** The approved file goes to the person's computer; the service records who fetched it. */
+  file:async(row,v,key)=>{
+   const r=await analytics<{filename:string;content:string}>("POST","exports/"+encodeURIComponent(row.id)+"/download",{key,body:{}});
+   if(!r.ok)return act(r);
+   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([r.data.content],{type:"text/csv;charset=utf-8"}));a.download=r.data.filename;
+   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+   return act(r);
+  },
+ },
+ moreActs:[{id:"file",en:"Download",fr:"Télécharger",icon:"download",from:["DONE"],to:"",by:["stat","chief","director"],second:false,reason:false,confirm:false}],
+ jobs:{},
+};
 type SRep={id:string;reportType:string;periodStart:string;periodEnd:string;status:string;version:number;revisionNo?:number;submittedAt?:string|null;recipient?:string|null;totalRows?:number|null};
 async function reports(signal?:AbortSignal):Promise<{ok:true;list:SRep[]}|{ok:false;res:ListResult}>{
  const r=await analytics<Page<SRep>>("GET","stat-reports",{query:{size:100},signal});
@@ -732,7 +773,7 @@ const submissions:Conn={
  why:b("The analytics service did not give the statistical reports.","Le service d'analyse n'a pas fourni les rapports statistiques."),
  actWhy:b("Submitting needs the route and recipient, and the receipt needs its reference; the statistics workbench records them with the signed figures.","La transmission demande la voie et le destinataire, l'accusé sa référence ; le poste de statistiques les saisit avec les chiffres signés."),
  list:async({signal})=>{const r=await reports(signal);return r.ok?{ok:true,rows:r.list.map(x=>({id:x.id,ref:x.reportType+" "+day(x.periodStart),state:REP_STATE[x.status]??"NEW",version:x.version,
-  values:{f0:codeWords(x.reportType),f1:day(x.periodStart)+" - "+day(x.periodEnd),f2:x.totalRows!=null?String(x.totalRows):""}}))}:r.res;},
+  values:{f0:codeWords(x.reportType),f1:day(x.periodStart)+" - "+day(x.periodEnd),f2:x.totalRows!=null?x.totalRows?x.totalRows+bi(" figures"," chiffres"):bi("No figures yet","Aucun chiffre pour le moment"):""}}))}:r.res;},
  acts:{
   a0:async(row,v,key)=>act(await analytics("POST","stat-reports/"+encodeURIComponent(row.id)+"/ready",{body:{expectedVersion:row.version},key})),
   a1:async(row,v,key)=>act(await analytics("POST","stat-reports/"+encodeURIComponent(row.id)+"/decision",{body:{expectedVersion:row.version,approve:true,note:v.why??""},key})),
@@ -743,27 +784,9 @@ const submissions:Conn={
   a5:async(row,v,key)=>act(await analytics("POST","stat-reports/"+encodeURIComponent(row.id)+"/revision",{key,body:{expectedVersion:row.version,reason:trim(v.why)}})),
  },
  actFields:{a3:[fd("route","How it is sent","Mode d'envoi","select",true,words(ROUTES)),fd("recipient","Recipient","Destinataire","text",true),fd("receipt","Receipt reference (if known)","Référence d'accusé (si connue)","text",false)]},
- /** A report is started for its type and period on the form version in force for that month; its content is the figures typed (JSON) or empty. */
- createFields:async env=>{
-  const t=await analytics<unknown>("GET","stat-report-types",{signal:env.signal});
-  if(!t.ok)return null;
-  typePick.clear();for(const x of itemsOf(t.data)??[])typePick.set(bi(str(x.en),str(x.fr))||str(x.key),str(x.key));
-  return [
-   fd("f0","Report type","Type de rapport","select",true,[...typePick.keys()].map(x=>[x,x] as const)),
-   fd("from","Period from","Période du","date",true),
-   fd("to","Period to","Période au","date",true),
-   fd("f2","Content","Contenu","area",false),
-  ];
- },
- create:async(v,key)=>{
-  const type=typePick.get(v.f0??"");
-  if(!type||!v.from||!v.to)return bad("invalid_period");
-  let content:unknown={};
-  if(trim(v.f2)){try{content=JSON.parse(trim(v.f2));}catch{return bad("invalid_content");}}
-  const tpl=await analytics<{id:string}>("GET","stat-templates/active",{query:{reportType:type,period:v.from.slice(0,7)}});
-  if(!tpl.ok)return act(tpl);
-  return act(await analytics("POST","stat-reports",{key,body:{reportType:type,periodStart:v.from,periodEnd:v.to,templateId:tpl.data.id,content}}));
- },
+ /** A report starts on the page that reads the hospital's figures into it; a report typed here would go out empty. */
+ createHref:screenPath("M28-S24"),
+ jobs:{},
 };
 const archive:Conn={
  why:submissions.why,actWhy:noMore,
@@ -807,7 +830,10 @@ const areas:Conn={
     registerName:str(x.registerName)||x.indicatorKey,value:trim(v.figure),coverage:"PARTIAL",note:trim(v.why)}}));
   },
   a1:async(row,v,key)=>act(await analytics("POST","stat-manual-entries/"+encodeURIComponent(row.id)+"/review",{key,body:{approve:true,note:""}})),
- }};
+ },
+ /** The service gives the check of a paper total to the director: nobody validates the figure they typed. */
+ jobs:{a1:["director"]},
+};
 /** The statistics areas the registers of this drawing read (the same list as the operations, clinical and financial registers). */
 const STAT_AREAS=["OUTPATIENT","INPATIENT","APPOINTMENTS","TRIAGE","MORTALITY","MATERNITY","LABORATORY","IMAGING","QUALITY","FINANCE"] as const;
 const manualRaw=new Map<string,Manual>();
@@ -883,7 +909,11 @@ const reportforms:Conn={
  acts:{
   /** Retire: the form version is taken out of use with its reason; the version itself is kept unchanged. */
   a0:async(row,v,key)=>trim(v.why)?act(await analytics("POST","stat-templates/"+encodeURIComponent(row.id)+"/retirement",{key,body:{reason:trim(v.why)}})):bad("reason_required"),
+  /** From this month on, new reports use this version; reports already made keep theirs. */
+  use:async(row,v,key)=>/^\d{4}-\d{2}-\d{2}$/.test(v.from??"")?act(await analytics("POST","stat-templates/"+encodeURIComponent(row.id)+"/activation",{key,body:{effectiveFrom:v.from.slice(0,7)}})):bad("invalid_effective_from"),
  },
+ moreActs:[{id:"use",en:"Put in force",fr:"Mettre en vigueur",icon:"check",from:["NEW"],to:"ACTIVE",by:["stat"],second:false,reason:false,confirm:false}],
+ actFields:{use:[fd("from","In force from the month of","En vigueur à partir du mois de","date",true)]},
 };
 
 /** A numerator or denominator as written in the drawn form: "COUNT", "SUM field", optionally "WHERE field = value", or the service's JSON term. */

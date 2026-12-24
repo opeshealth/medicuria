@@ -24,6 +24,8 @@ public final class BedDays {
  static Instant census(LocalDate date,ZoneId zone,int hour){return date.atTime(hour,0).atZone(zone).toInstant();}
  /** Stable reference of the bed day of a patient on a date: once per patient per day. */
  static UUID ref(UUID patient,LocalDate date){return UUID.nameUUIDFromBytes(("m19-bed-day|"+patient+"|"+date).getBytes(StandardCharsets.UTF_8));}
+ /** The reference of the same day charged again, after its first charge was taken back because the bed was given in error. */
+ static UUID again(UUID ref){return UUID.nameUUIDFromBytes(("m19-bed-day-again|"+ref).getBytes(StandardCharsets.UTF_8));}
 
  /**
   * The bed days due up to {@code now} for these stays, none before {@code floor} (nothing before the start of automatic capture is billed).

@@ -7,7 +7,7 @@ import React, { useCallback } from 'react';
 import { View } from 'react-native';
 import { AppText } from '../../src/components';
 import { radius, space } from '../../src/theme';
-import { KScreen, useKit, type Kit } from '../../src/g7/kit';
+import { KScreen, useKit, type Kit } from '../../src/console/kit';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { backupList, codeWord, incidentList, reportList, staffList } from '../../src/admin/api';
 import { Heading, useLang, useLoad, when, type Lang } from '../../src/admin/ui';
@@ -17,13 +17,13 @@ const S = {
     eyebrow: 'IT administrator', title: 'Overview', loading: 'Loading…', open: 'Open',
     staff: 'Staff records', incidents: 'Open IT incidents', backup: 'Last backup', reports: 'Reports available',
     none: 'None recorded', overdue: (n: number) => `${n} past acknowledgement time`,
-    audit: 'Audit search', privacy: 'Privacy requests', verify: 'Verify a Staff ID',
+    audit: 'Audit search', privacy: 'Privacy requests', verify: 'Verify ID',
   },
   fr: {
     eyebrow: 'Administrateur informatique', title: 'Vue d’ensemble', loading: 'Chargement…', open: 'Ouvrir',
     staff: 'Dossiers du personnel', incidents: 'Incidents informatiques ouverts', backup: 'Dernière sauvegarde', reports: 'Rapports disponibles',
     none: 'Aucune enregistrée', overdue: (n: number) => `${n} en retard d’acquittement`,
-    audit: 'Recherche d’audit', privacy: 'Demandes de confidentialité', verify: 'Vérifier un ID du personnel',
+    audit: 'Recherche d’audit', privacy: 'Demandes de confidentialité', verify: 'Vérifier l’ID',
   },
 };
 

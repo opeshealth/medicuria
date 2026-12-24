@@ -6,18 +6,17 @@ import { AppText, Button, PresencePill, StateView, Watermark } from '../../src/c
 import { errorText } from '../../src/consult/text';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
-import { errorMessage, getRooms, transfer, USE_MOCKS } from '../../src/staff/api';
+import { errorMessage, getRooms, transfer } from '../../src/staff/api';
 import { ApiError } from '../../src/api/client';
 import type { RoomCard, TransferRecord, WaitingPatient } from '../../src/staff/types';
 import { AcuityBadge, acuityWord } from '../../src/staff/AcuityBadge';
 import { useSession } from '../../src/shell';
-import { useT } from '../../src/i18n/g5';
-import { getDepartments, type Department } from '../../src/g5/api';
-import { getOverview, type Overview } from '../../src/g8/api';
-import { FEATURE_READY } from '../../src/medicuria/features';
-import { Icon as PathIcon } from '../../src/g5/icons';
+import { useT } from '../../src/i18n/triage';
+import { getDepartments, type Department } from '../../src/triage/api';
+
+import { Icon as PathIcon } from '../../src/triage/icons';
 import { deptIconPath } from '../../src/icons/departments';
-import { Choices } from '../../src/g5/ui';
+import { Choices } from '../../src/triage/ui';
 import { showTime } from '../../src/drawn/wire/util';
 
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
@@ -33,10 +32,9 @@ export default function NurseRooms() {
   const session = useSession();
   const params = useLocalSearchParams<{ department_id?: string }>();
   const [depts, setDepts] = useState<Department[]>([]);
-  const [ov, setOv] = useState<Overview | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   // department_id (uuid) is required by GET /triage/rooms; from the route param, else chosen here.
-  const departmentId = params.department_id ?? chosen[0] ?? (USE_MOCKS ? 'mock' : undefined);
+  const departmentId = params.department_id ?? chosen[0];
   const [rooms, setRooms] = useState<RoomCard[] | null>(null);
   // Recent transfers are kept client-side for this session (no server list).
   const [moves, setMoves] = useState<TransferRecord[]>([]);
@@ -47,15 +45,6 @@ export default function NurseRooms() {
   const [deptError, setDeptError] = useState<string | null>(null);
   const loadDepts = useCallback(() => getDepartments().then((d) => { setDepts(d); setDeptError(null); }, (e) => setDeptError(errorText(e, language))), [language]);
   useEffect(() => { void loadDepts(); }, [loadDepts]);
-  useEffect(() => {
-    // getOverview ends in notYet(): no polling and no overview card until FEATURE_READY.roomOverview is on.
-    if (!FEATURE_READY.roomOverview) return;
-    let live = true;
-    const loadOv = () => getOverview().then((o) => { if (live) setOv(o); }).catch(() => undefined);
-    loadOv();
-    const h = setInterval(loadOv, 30_000);
-    return () => { live = false; clearInterval(h); };
-  }, []);
 
   const load = useCallback(async () => {
     if (!departmentId) return;
@@ -76,11 +65,6 @@ export default function NurseRooms() {
 
   const maxWaiting = Math.max(6, ...(rooms?.map((r) => r.waitingCount) ?? [0]));
   const deptName = depts.find((d) => d.id === departmentId)?.name;
-  const totalWaitingRooms = rooms?.reduce((s, r) => s + (r.waitingCount || 0), 0) ?? 0;
-  const totalWaitingAll = ov?.departments.reduce((s, d) => s + (d.waiting || 0), 0) ?? totalWaitingRooms;
-  const busiestDept = ov?.departments.reduce((a, b) => (a && a.waiting >= b.waiting ? a : b), ov?.departments[0]);
-  const avgWait = ov && ov.departments.length ? Math.round(ov.departments.reduce((s, d) => s + (d.oldest_wait_minutes || 0), 0) / ov.departments.length) : 0;
-  const maxDeptWaiting = Math.max(1, ...(ov?.departments.map((d) => d.waiting) ?? [1]));
   const busiestRoom = rooms && rooms.length ? rooms.reduce((a, b) => (a.waitingCount >= b.waitingCount ? a : b)) : null;
   const line = highContrast ? colors.ink : palette.silverMist;
 
@@ -225,26 +209,6 @@ export default function NurseRooms() {
         {!departmentId ? <AppText>{t.noDept}</AppText> : null}
 
         {/* Summary header card (facility overview figures: hidden until wired) */}
-        {FEATURE_READY.roomOverview ? (
-        <View accessible accessibilityLabel={`${t.totalWaiting}: ${totalWaitingAll}. ${t.busiestDepartment}: ${busiestDept?.department ?? '—'}. ${t.avgWaitTime}: ${avgWait} ${t.min}.`}
-          style={[styles.summaryCard, { borderColor: line, backgroundColor: palette.white }]}>
-          <AppText accessibilityRole="header" weight="bold" style={{ fontSize: typeScale.body * textScale }}>{t.roomBalanceSummary}</AppText>
-          <View style={styles.summaryRow}>
-            <View style={styles.summaryItem}>
-              <AppText variant="caption" color={palette.slate}>{t.totalWaiting}</AppText>
-              <AppText weight="bold" style={{ fontSize: typeScale.title * textScale }}>{totalWaitingAll}</AppText>
-            </View>
-            <View style={styles.summaryItem}>
-              <AppText variant="caption" color={palette.slate}>{t.busiestDepartment}</AppText>
-              <AppText weight="bold" style={{ fontSize: typeScale.body * textScale }}>{busiestDept?.department ?? '—'}</AppText>
-            </View>
-            <View style={styles.summaryItem}>
-              <AppText variant="caption" color={palette.slate}>{t.avgWaitTime}</AppText>
-              <AppText weight="bold" style={{ fontSize: typeScale.title * textScale }}>{avgWait}</AppText>
-            </View>
-          </View>
-        </View>
-        ) : null}
 
         {/* Busiest room highlight card */}
         {busiestRoom ? (
@@ -270,39 +234,6 @@ export default function NurseRooms() {
         {departmentId && !rooms && !error ? <StateView kind="loading" /> : null}
         {departmentId && rooms && rooms.length === 0 && !error ? (
           <AppText accessibilityRole="text" color={palette.slate} style={{ fontSize: typeScale.body * textScale }}>{t.noRooms}</AppText>
-        ) : null}
-
-        {/* Horizontal bar chart by department */}
-        {ov && ov.departments.length ? (
-          <View style={[styles.chartCard, { borderColor: line, backgroundColor: palette.white }]}>
-            <AppText accessibilityRole="header" weight="bold" style={{ fontSize: typeScale.body * textScale }}>{t.waitingByDepartment}</AppText>
-            <View style={{ gap: space(2) }}>
-              {ov.departments.map((d, i) => {
-                const pct = (100 * d.waiting) / maxDeptWaiting;
-                const targetDept = depts.find((x) => x.name === d.department);
-                return (
-                  <Pressable
-                    key={i}
-                    onPress={() => { if (targetDept && !params.department_id) { setChosen([targetDept.id]); setPicked(null); setRooms(null); } }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${d.department ?? '—'}: ${d.waiting} ${t.waiting}, ${t.oldest ?? 'longest wait'} ${d.oldest_wait_minutes} ${t.min}`}
-                    style={styles.barRow}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: 120 }}>
-                      <PathIcon d={deptIconPath(d.department)} size={16} color={highContrast ? colors.ink : palette.techBlue} />
-                      <AppText variant="secondary" style={{ flex: 1 }} numberOfLines={1}>{d.department ?? '—'}</AppText>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={[styles.barTrack, { backgroundColor: palette.silverMist, borderWidth: highContrast ? 1 : 0 }]}>
-                        <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: d.waiting >= 4 ? palette.warning : palette.techBlue }]} />
-                      </View>
-                    </View>
-                    <AppText weight="semibold" style={{ width: 36, textAlign: 'right' }}>{d.waiting}</AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
         ) : null}
 
         <View style={tablet ? styles.grid : { gap: space(3) }}>{rooms?.map(roomCard)}</View>
@@ -336,8 +267,5 @@ const styles = StyleSheet.create({
   patient: { minHeight: minTarget, borderWidth: 2, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
   log: { borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, gap: 6 },
   summaryCard: { borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, gap: 8 },
-  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  summaryItem: { flexGrow: 1, flexBasis: 90, gap: 2 },
   chartCard: { borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, gap: 8 },
-  barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: minTarget },
 });

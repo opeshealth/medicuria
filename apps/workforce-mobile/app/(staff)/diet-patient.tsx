@@ -1,3 +1,8 @@
+/**
+ * One patient's diet orders, allergies, fasting and recent meals (GET nutrition/worklist/{patient}); an approved order can be changed with
+ * POST nutrition/orders/{id}/amend, which creates a PRESCRIBED replacement that an independent person approves. Nutrition assessments have
+ * no server function in nutrition-core, so none is offered.
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -11,11 +16,6 @@ import { maybeRecorded } from '../../src/ward/answers';
 import { codeList, nutError, useNutT, word } from '../../src/nutrition/i18n';
 import { showDate } from '../../src/drawn/wire/util';
 
-/**
- * One patient's diet orders, allergies, fasting and recent meals (GET nutrition/worklist/{patient}); an approved order can be changed with
- * POST nutrition/orders/{id}/amend, which creates a PRESCRIBED replacement that an independent person approves. Nutrition assessments have
- * no server function in nutrition-core, so none is offered.
- */
 export default function DietPatient() {
   const t = useNutT();
   const { patient } = useLocalSearchParams<{ patient: string }>();

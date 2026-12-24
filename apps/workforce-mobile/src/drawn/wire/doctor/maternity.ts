@@ -4,8 +4,9 @@ import { mx, seg } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, FormWire, Option, ScreenMap, ScreenWire, Values, WireField, WireRow } from '../types';
 import { afterSend, hospitalInstant, hospitalToday, isoDate, join, num, showDate, showDateTime, showSex, showTime, stepKey, typedDate } from '../util';
-import { doc, int, lines, missing, NOTE_SAVED, openVisit, paper, PATIENT, people, profile, rawOf, refuse, rows, say, sent, str, told, findWomen, women, writeNote, YES_NO, type Raw } from './common';
+import { doc, int, lines, missing, NOTE_SAVED, openVisit, paper, PATIENT, people, profile, rawOf, readOnce, refuse, rows, say, sent, str, told, findWomen, women, writeNote, YES_NO, type Raw } from './common';
 import { quiet, reportToDoctor } from './ward';
+import { chooseGrowth, chooseVaccines, findChildren, growthPaper, ultrasoundPaper, vaccinePaper, vaccinesDue } from './papers';
 
 type When = { when?: (row: WireRow) => boolean };
 const M = 'clinical/maternity';
@@ -22,7 +23,7 @@ const weeks = (due: unknown): number | null => (/^\d{4}-\d{2}-\d{2}/.test(str(du
 /** Beyond 45 weeks the figure says nothing any more: the service stops counting there too. */
 const shownWeeks = (due: unknown): number | null => { const w = weeks(due); return w !== null && w >= 0 && w <= 45 ? w : null; };
 /** "120/80", "12/8" is not accepted: the service needs mmHg. */
-const pressure = (v: string) => { const m = /^\s*(\d{2,3})\s*[/ ]\s*(\d{2,3})\s*$/.exec(v ?? ''); return m && Number(m[1]) >= 50 && Number(m[1]) <= 300 && Number(m[2]) >= 20 && Number(m[2]) <= 200 && Number(m[1]) > Number(m[2]) ? `${Number(m[1])}/${Number(m[2])}` : null; };
+const pressure = (v: string) => { const m = /^\s*(\d{2,3})\s*[/ ]\s*(\d{2,3})\s*$/.exec(v ?? ''); return m && Number(m[1]) >= 40 && Number(m[1]) <= 300 && Number(m[2]) >= 20 && Number(m[2]) <= 200 && Number(m[1]) > Number(m[2]) ? `${Number(m[1])}/${Number(m[2])}` : null; };
 const badPressure = 'Write the blood pressure as 120/80.|Écrivez la tension ainsi : 120/80.';
 const inside = (v: string, min: number, max: number, whole = true) => { const n = num(v); return n !== null && n >= min && n <= max && (!whole || Number.isInteger(n)); };
 
@@ -103,7 +104,7 @@ const recordVisit: FormWire & When = {
   when: (row) => stands(row) !== 'DELIVERED',
   fields: visitFields,
   check: (v) => [
-    ...(inside(v[0], 25, 300, false) ? [] : ['Check the weight.|Vérifiez le poids.' as Bi]), ...(emptyOr(v[1], 0, 60) ? [] : ['The fundal height is a whole number, 0 to 60.|La hauteur utérine est un nombre entier, de 0 à 60.' as Bi]),
+    ...(inside(v[0], 20, 300, false) ? [] : ['Check the weight.|Vérifiez le poids.' as Bi]), ...(emptyOr(v[1], 0, 60) ? [] : ['The fundal height is a whole number, 0 to 60.|La hauteur utérine est un nombre entier, de 0 à 60.' as Bi]),
     ...(emptyOr(v[3], 0, 260) ? [] : ['Check the baby’s heart rate.|Vérifiez le cœur du bébé.' as Bi]),
     ...(pressure(v[2]) ? [] : [badPressure as Bi]), ...((isoDate(v[4]) ?? '') < hospitalToday() ? ['The next visit is today or later.|La prochaine visite est aujourd’hui ou plus tard.' as Bi] : []),
   ],
@@ -157,7 +158,7 @@ const partograph: FormWire = {
     { l: 'Blood pressure, top|Tension, maximum', ty: 'number', req: true }, { l: 'Blood pressure, bottom|Tension, minimum', ty: 'number', req: true }, { l: 'Waters|Liquide', ty: 'select', req: true, o: ['Intact|Intact', 'Clear|Clair', 'Meconium|Méconium', 'Blood|Sang'] },
   ],
   check: (v) => [
-    ...(inside(v[0], 0, 250) ? [] : ['Check the baby’s heart rate.|Vérifiez le cœur du bébé.' as Bi]), ...(inside(v[1], 0, 10, false) ? [] : ['The cervix is between 0 and 10 cm.|Le col est entre 0 et 10 cm.' as Bi]),
+    ...(inside(v[0], 0, 260) ? [] : ['Check the baby’s heart rate.|Vérifiez le cœur du bébé.' as Bi]), ...(inside(v[1], 0, 10, false) ? [] : ['The cervix is between 0 and 10 cm.|Le col est entre 0 et 10 cm.' as Bi]),
     ...(inside(v[2], 0, 15) ? [] : ['Contractions are between 0 and 15.|Les contractions sont entre 0 et 15.' as Bi]), ...(pressure(`${v[3]}/${v[4]}`) ? [] : ['Check the blood pressure.|Vérifiez la tension.' as Bi]),
   ],
   async submit({ values, row, key, ctx }) {
@@ -166,7 +167,7 @@ const partograph: FormWire = {
     return r.alert || r.lastAlert ? sent('Recorded. This reading is outside the safe range: call the doctor.|Enregistré. Cette mesure est hors des limites : appelez le médecin.') : sent('Partograph updated.|Partogramme mis à jour.');
   },
 };
-const callDoctor: FormWire = { title: 'Call the doctor|Appeler le médecin', fields: [{ l: 'What you see|Ce que vous voyez', ty: 'textarea', req: true }], note: 'This only records a message. Call the doctor by phone as well.|Ceci enregistre seulement un message. Appelez aussi le médecin par téléphone.', submit: ({ values, row, key, ctx }) => reportToDoctor(ctx, str(rawOf(row).patientId), '', values[0], key) };
+const callDoctor: FormWire = { title: 'Call the doctor|Appeler le médecin', fields: [{ l: 'What you see|Ce que vous voyez', ty: 'textarea', req: true }], note: 'This sends a message to the doctor on duty. Call the doctor by phone as well.|Ceci envoie un message au médecin de garde. Appelez aussi le médecin par téléphone.', submit: ({ values, row, key, ctx }) => reportToDoctor(ctx, str(rawOf(row).patientId), '', values[0], key) };
 const bornAt = (time: string) => { const d = typedDate(hospitalToday()), t = hospitalInstant(d, time); if (!t) return null; return t <= new Date().toISOString() ? t : new Date(Date.parse(t) - day).toISOString(); };
 const recordBirth: FormWire & When = {
   title: 'Record the birth|Enregistrer la naissance',
@@ -373,18 +374,42 @@ const childVaccine: FormWire = {
     return sent('Vaccine recorded.|Vaccin enregistré.');
   },
 };
+const growth: FormWire = {
+  fields: [
+    CHILD, { l: 'Weight (kg)|Poids (kg)', ty: 'number' }, { l: 'Height (cm)|Taille (cm)', ty: 'number' }, { l: 'Head size (cm)|Périmètre crânien (cm)', ty: 'number' }, { l: 'Arm band (mm)|Périmètre brachial (mm)', ty: 'number' },
+    { l: 'Swelling of both feet|Œdèmes des deux pieds', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui'] },
+  ],
+  note: 'Give at least the weight, the height or the head size.|Indiquez au moins le poids, la taille ou le périmètre crânien.',
+  check: (v) => [
+    ...([1, 2, 3].some((i) => v[i]?.trim()) ? [] : ['Give the weight, the height or the head size.|Indiquez le poids, la taille ou le périmètre crânien.' as Bi]), ...(!v[1]?.trim() || inside(v[1], 0.2, 300, false) ? [] : ['Check the weight.|Vérifiez le poids.' as Bi]),
+    ...(!v[2]?.trim() || inside(v[2], 15, 250, false) ? [] : ['Check the height.|Vérifiez la taille.' as Bi]), ...(!v[3]?.trim() || inside(v[3], 10, 80, false) ? [] : ['Check the head size.|Vérifiez le périmètre crânien.' as Bi]),
+    ...(emptyOr(v[4], 50, 500) ? [] : ['Check the arm band.|Vérifiez le périmètre brachial.' as Bi]),
+  ],
+  async submit({ values, key, ctx }) {
+    const weight = num(values[1] ?? ''), note = lines(ctx, [[growth.fields![4].l, values[4]], [growth.fields![5].l, both(ctx, growth.fields!, 5, values)]]).replace(/\n/g, '; ');
+    await post(ctx, `children/${seg(values[0])}/measurements`, {
+      measuredOn: await readOnce(key, () => hospitalToday()), ...(values[1]?.trim() ? { weightKg: Math.round(weight! * 1000) / 1000 } : {}), ...(values[2]?.trim() ? { heightCm: oneDecimal(values[2]) } : {}), ...(values[3]?.trim() ? { headCm: oneDecimal(values[3]) } : {}), note,
+    }, key);
+    return sent('Measures recorded in the child’s growth record.|Mesures enregistrées dans la fiche de croissance.');
+  },
+};
+/** The whole ward on one sheet, whoever's record it was opened from. */
+const labourSheet = doc(async (ctx) => ({
+  facts: [['Date|Date', showDate(hospitalToday(), ctx.lang)]], head: ['Bed|Lit', 'Patient|Patiente', 'Reason|Motif', 'To check|À contrôler'],
+  lines: (await labourRows(ctx)).map((r) => [str(rawOf(r).bed), r.title, join(say('In labour since|En travail depuis', ctx), showDateTime(str(rawOf(r).startedAt), ctx.lang)), r.status?.tone === 'bad' ? say(r.status.label, ctx) : '']),
+}));
 
 const antenatal: ScreenWire = {
   list: { load: pregnancyRows, empty: 'No pregnancy is followed here yet.|Aucune grossesse n’est encore suivie ici.' },
   actions: { 'Register a pregnancy': registerPregnancy },
-  rowActions: { 'Open full profile': profile, 'Record visit': recordVisit, 'Admit to labour|Entrée en travail': startLabour, 'Ultrasound report': paper },
+  rowActions: { 'Open full profile': profile, 'Record visit': recordVisit, 'Admit to labour|Entrée en travail': startLabour, 'Ultrasound report': ultrasoundPaper },
 };
 export const MATERNITY: ScreenMap = {
   'w-antenatal-anc-': antenatal,
   'w-labour-ward': {
     list: { load: (ctx) => labourRows(ctx), empty: 'Nobody is in labour now.|Personne n’est en travail en ce moment.' },
     rowActions: {
-      'Open full profile': profile, 'Record partograph': partograph, 'Call the doctor': callDoctor, 'Decide delivery': decideDelivery, 'Record the birth': recordBirth, 'Birth notification': birthPaper, 'Wristband label': paper, 'Ward round sheet': paper,
+      'Open full profile': profile, 'Record partograph': partograph, 'Call the doctor': callDoctor, 'Decide delivery': decideDelivery, 'Record the birth': recordBirth, 'Birth notification': birthPaper, 'Wristband label': paper, 'Ward round sheet': labourSheet,
       'Postnatal check': missing('Open “Births” to check the mother and baby after the birth.|Ouvrez « Naissances » pour contrôler la mère et le bébé après la naissance.'),
     },
   },
@@ -411,11 +436,12 @@ export const MATERNITY: ScreenMap = {
     rowActions: { 'Postnatal check|Contrôle après la naissance': { ...postnatal, title: 'Postnatal check|Contrôle après la naissance' }, 'Open full profile|Ouvrir le dossier complet': profile },
   },
   'w-ped-growth': {
-    noList: NO_CHILD_LIST,
+    list: { load: vaccinesDue, search: { label: 'Child’s name or record number|Nom de l’enfant ou n° de dossier', min: 2, load: findChildren }, empty: 'No recorded vaccine is due. Search for a child by name.|Aucun vaccin enregistré n’est à faire. Cherchez un enfant par son nom.' },
     actions: {
-      'Growth and nutrition': asNote('Growth and nutrition|Croissance et nutrition', [CHILD, { l: 'Weight (kg)|Poids (kg)', ty: 'number', req: true }, { l: 'Height (cm)|Taille (cm)', ty: 'number', req: true }, { l: 'Head size (cm)|Périmètre crânien (cm)', ty: 'number' }, { l: 'Arm band (mm)|Périmètre brachial (mm)', ty: 'number' }, { l: 'Swelling of both feet|Œdèmes des deux pieds', ty: 'select', req: true, o: ['No|Non', 'Yes|Oui'] }]),
-      'Record a vaccine': childVaccine, 'Print growth record': paper, 'Print vaccination card': paper,
+      'Growth and nutrition': growth,
+      'Record a vaccine': childVaccine, 'Print growth record': chooseGrowth, 'Print vaccination card': chooseVaccines,
     },
+    rowActions: { 'Growth record|Fiche de croissance': growthPaper, 'Vaccination card|Carnet de vaccination': vaccinePaper, 'Open full profile|Ouvrir le dossier complet': profile },
   },
   'w-ped-sick': {
     noList: NO_CHILD_LIST,

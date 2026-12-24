@@ -96,9 +96,9 @@ public final class M14PeriopService {
   "(SELECT g.signed_at FROM "+S+"m14_operative_note_signatures g WHERE g.cell_id=t.cell_id AND g.facility_id=t.facility_id AND g.note_id=t.note_id) AS \"signedAt\"";
  /** The operation records of a case, newest first. */
  public Map<String,Object> operativeNotes(Actor a,UUID caseId){return list(a,caseId,"m14_operative_notes",NOTE_COLS,"t.recorded_at DESC,t.note_id");}
- /** Records the operation as the surgeon wrote it, or a correction with its reason. Needs m14:intraop, from the procedure onwards. */
+ /** Records the operation as the surgeon wrote it, or a correction with its reason. Needs m14:perform or m14:intraop, from the procedure onwards. */
  public Map<String,Object> recordOperativeNote(Actor a,UUID caseId,Map<String,Object> b){
-  a.require("m14:intraop");
+  M14Service.operationRight(a);
   String done=text(b.get("procedureDone"),"invalid_procedure_done",3,500),findings=text(b.get("findings"),"invalid_findings",3,4000);
   int loss=whole(b.get("bloodLossMl"),"invalid_blood_loss",0,20000);
   String orders=text(b.get("postOpOrders"),"invalid_post_op_orders",3,4000);boolean counted=flag(b.get("countedAtClosing"),"invalid_counted_at_closing");
@@ -152,7 +152,7 @@ public final class M14PeriopService {
  }
  /** "Sign record" (V1077): the surgeon signs their own operation record, once; it locks that note. A correction stays a new row, signed in its turn. */
  public Map<String,Object> signOperativeNote(Actor a,UUID caseId,UUID noteId,Map<String,Object> b){
-  a.require("m14:intraop");
+  M14Service.operationRight(a);
   var req=new TreeMap<String,Object>(Map.of("case",caseId.toString(),"note",noteId.toString()));
   return theatre.cmd(a,b.get("commandId"),"OPERATIVE_NOTE_SIGN",req,()->{
    var c=theatre.lockCase(a,caseId,true);

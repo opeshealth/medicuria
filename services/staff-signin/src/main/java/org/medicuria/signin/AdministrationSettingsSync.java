@@ -6,8 +6,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
- * Two approved values of the settings page act in the identity database: how long an emergency access lasts and how often all access is reviewed
- * (services/identity/db/administration_settings_v1.sql). That is another database, so they are copied there: at the start and then every 15
+ * Approved values of the settings page that act in the identity database: how long an emergency access lasts, how often all access is reviewed
+ * (services/identity/db/administration_settings_v1.sql), who approves, and whether the director reviews emergency accesses (access_decisions_v1.sql). That is another database, so they are copied there: at the start and then every 15
  * seconds, and nothing is written when they are the same. The settings page stays the only place where they are changed. While a copy fails, the
  * identity database works with the values it had.
  */
@@ -25,9 +25,30 @@ final class AdministrationSettingsSync {
     return "true".equals(identity.inTx(c, db -> {
       try (var s = db.prepareStatement("SELECT medicuria_identity.set_administration_settings(?,?,?)")) {
         s.setObject(1, c); s.setInt(2, v[0]); s.setInt(3, v[1]);
-        try (var r = s.executeQuery()) { r.next(); return String.valueOf(r.getBoolean(1)); }
+        try (var r = s.executeQuery()) { r.next(); return String.valueOf(r.getBoolean(1) | deciders(db, c)); }
       }
     }));
+  }
+
+  /** Who approves accounts and access, and whether the director reviews emergency accesses. An identity database without the function works as before. */
+  private boolean deciders(java.sql.Connection db, UUID c) throws java.sql.SQLException {
+    if (!"true".equals(StaffAdminController.one(db, "SELECT (to_regprocedure('medicuria_identity.set_access_deciders(uuid,text,boolean)') IS NOT NULL)::text"))) return false;
+    try { return "true".equals(StaffAdminController.one(db, "SELECT medicuria_identity.set_access_deciders(?,?,?)::text", c, store.accountApprover(c), new AdminSettingsStore(store.connections()).directorReviews(c))); }
+    catch (java.sql.SQLException e) { throw e; }
+    catch (Exception e) { throw new java.sql.SQLException("settings not read", e); }
+  }
+
+  /**
+   * A job or an approved request that has reached its end: the identity database builds the person's access again from what is left, or closes it,
+   * without waiting for their next sign-in. An identity database without the function works as before.
+   */
+  void renewEndedAccess() throws java.sql.SQLException {
+    UUID c = cell.get();
+    identity.inTx(c, db -> {
+      if ("true".equals(StaffAdminController.one(db, "SELECT (to_regprocedure('medicuria_identity.renew_ended_access(uuid)') IS NOT NULL)::text")))
+        StaffAdminController.one(db, "SELECT medicuria_identity.renew_ended_access(?)::text", c);
+      return "";
+    });
   }
 
   /**
@@ -41,6 +62,8 @@ final class AdministrationSettingsSync {
     timer.scheduleWithFixedDelay(() -> {
       try { if (sync.run()) LOG.log(System.Logger.Level.INFO, "emergency access length and access review copied to the identity database"); }
       catch (Exception e) { LOG.log(System.Logger.Level.WARNING, "emergency access length and access review not copied this time (" + e.getClass().getSimpleName() + ")"); }
+      try { sync.renewEndedAccess(); }
+      catch (Exception e) { LOG.log(System.Logger.Level.WARNING, "ended access not renewed this time (" + e.getClass().getSimpleName() + ")"); }
     }, 0, 15, TimeUnit.SECONDS);
   }
 }

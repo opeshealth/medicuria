@@ -22,6 +22,7 @@ import act from "../shared-pickers/actions.module.css";
 import {setEncounterContext,isEncounterNavigation,type EncounterContext} from "./encounter-context";
 import {WaitingForBed} from "../wards-maternity/WardLists";
 import {OpenOrdersNotice} from "./OpenOrdersNotice";
+import {StayOpenWork} from "./StayOpenWork";
 import {PatientContextBar,takeHandedPatient} from "./PatientContext";
 
 /** Arrival and start of a visit, admission, transfer and discharge. Each action goes through the existing routes; an action that is not possible yet is
@@ -293,6 +294,7 @@ export function DischargeAuthorityWorkbench(){
   <div className={styles.panel}><h2>{t.authTitle}</h2>
    <p className="form-note">{t.authNote}</p>
    <OpenOrdersNotice patient={e.patient} encounter={e.encounter} lang={lang}/>
+   <StayOpenWork patient={e.patient} encounter={e.encounter} lang={lang}/>
    <Field lang={lang} label={t.authority} required wide><input id="da-authority" disabled={e.busy} value={authority} maxLength={256} autoComplete="off" onChange={v=>setAuthority(v.target.value)}/></Field>
    <div className={styles.actions}><Action icon={ShieldCheck} id="da-submit" label={t.authorize} reason={planned||(authority.trim()?"":t.needAuthority)} busy={e.busy} onClick={()=>{void confirmAccessible(t.authNote,lang,{title:t.confirmTitle,confirmLabel:t.authorize,tone:"danger"}).then(ok=>{if(ok)void e.command("adt-commands","encounter.authorize_discharge",{authority:authority.trim()});});}}/></div>
   </div>

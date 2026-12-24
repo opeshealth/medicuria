@@ -56,6 +56,9 @@ export function readWardChecks(call:NursingCall,encounterId:string):Promise<Plan
 export function readWardChecksTogether(call:NursingCall,encounterIds:readonly string[]):Promise<Record<string,Plan>|null>;
 export function addWardCheck(call:NursingCall,encounterId:string,body:{commandId:string;expectedVersion:number;kind:CheckId;reason:string}):Promise<{ok:true;plan:ReadyPlan}|{ok:false;failure:Failure;definite:boolean}>;
 export function recordWardCheckEntry(call:NursingCall,encounterId:string,body:{commandId:string;kind:CheckId;recordedAt:string;values:Values}):Promise<{ok:true;entry:EntryResult}|{ok:false;failure:Failure;definite:boolean}>;
+export type StayEntry={entryId:string;kind:CheckId;recordedAt:string;recordedBy:string|null;answers:Record<string,unknown>;worrying:boolean;reasons:string[]};
+export function readWardCheckEntries(call:NursingCall,encounterId:string):Promise<{items:StayEntry[];more:boolean}|null>;
+export function madeToday(plan:Plan|null|undefined,made:readonly {kind:string;day:string}[],today:string):Set<string>;
 export function readWardRoundSettings(call:NursingCall):Promise<{phase:"ready";version:number;worryingRules:unknown[]}|{phase:Failure}>;
 export function reasonWords(code:string,lang:Lang):string;
 export function requestDoctorCall(encounterId:string,body:{reason:string;observationIds:string[];commandId:string}):Promise<{ok:false;error:string}>;

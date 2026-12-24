@@ -98,7 +98,7 @@ export function ConsentDrawer({lang,patients,onClose,onDone}:{lang:Lang;patients
  const [recorded,setRecorded]=useState<{phase:"idle"|"reading"|"ready"|"failed";rows:{purpose?:string;recipient?:string;operation?:string;status:string;expires_at?:string}[]}>({phase:"idle",rows:[]});
  useEffect(()=>{if(!f.patient){setRecorded({phase:"idle",rows:[]});return;}
   let live=true;setRecorded({phase:"reading",rows:[]});
-  void privacyCall<{subject_ref?:string;purpose?:string;recipient?:string;operation?:string;status:string;expires_at?:string}[]>("GET","directives",{query:{limit:100}}).then(r=>{
+  void privacyCall<{subject_ref?:string;purpose?:string;recipient?:string;operation?:string;status:string;expires_at?:string}[]>("GET","directives",{query:{limit:100,subjectRef:f.patient.toLowerCase()}}).then(r=>{
    if(!live)return;
    if(!r.ok||!Array.isArray(r.data)){setRecorded({phase:"failed",rows:[]});return;}
    setRecorded({phase:"ready",rows:r.data.filter(x=>typeof x.subject_ref==="string"&&x.subject_ref.toLowerCase()===f.patient.toLowerCase())});});

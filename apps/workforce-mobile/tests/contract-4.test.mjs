@@ -49,7 +49,7 @@ test('laboratory: the sample list says why a test waits, and lets an admitted pa
 });
 
 test('laboratory board: unpaid only while the service holds the sample', async () => {
-  const { getLabOrder } = await app('src/g6/api.ts');
+  const { getLabOrder } = await app('src/orders/api.ts');
   const read = async (x) => { hospital({ [`GET clinical/clinical/lab/orders/${O1}`]: { orderId: O1, patientId: P1, priority: 'ROUTINE', status: 'ACCEPTED', testCodes: ['FBC'], ...x } }); return (await getLabOrder(O1)).payment_status; };
   assert.equal(await read(held), 'unpaid'); assert.equal(await read(later), null); assert.equal(await read({ paymentState: 'PAID', paymentHolds: false }), 'paid'); assert.equal(await read({}), null);
 });

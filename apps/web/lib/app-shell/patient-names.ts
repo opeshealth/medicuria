@@ -12,10 +12,10 @@ const MAX_NAMES=100,GATHER_MS=30;
 const nameOf=(v:unknown)=>typeof v==="string"?v.trim().slice(0,120):"";
 /** Names for the patients on a worklist, from the M01 registry read. The server decides per session and patient: a refused read
  * leaves a dash in place and is not asked again. A name read a few minutes ago is drawn at once while it is read again. */
-export function usePatientNames(ids:readonly (string|null|undefined)[]){
+export function usePatientNames(ids:readonly (string|null|undefined)[],most=MAX_NAMES){
  const [names,setNames]=useState<Record<string,string>>({});
  const settled=useRef(new Set<string>());
- const key=[...new Set(ids.filter((id):id is string=>typeof id==="string"&&uuid.test(id)).map(id=>id.toLowerCase()))].slice(0,MAX_NAMES).join(",");
+ const key=[...new Set(ids.filter((id):id is string=>typeof id==="string"&&uuid.test(id)).map(id=>id.toLowerCase()))].slice(0,most).join(",");
  useEffect(()=>{
   const queue=key?key.split(",").filter(id=>!settled.current.has(id)):[];
   if(!queue.length)return;

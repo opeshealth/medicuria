@@ -10,6 +10,7 @@ Takes diet orders, checks them against allergies and fasting, plans meals, and r
 
 - Dietitians and kitchen staff. Doctors and nurses see the diet.
 - Jobs with its pages in their menu: Dietitian, Kitchen staff.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes
@@ -19,6 +20,10 @@ Takes diet orders, checks them against allergies and fasting, plans meals, and r
 - The kitchen plans the meals and prepares trays. A tray that meets an allergy or a fasting period is blocked.
 - The tray is delivered and confirmed. It can be returned after delivery, with a reason.
 - A move to another bed or a new fasting period asks for a review.
+- After the kitchen has cooked, the dietitian allows the meals to leave; the kitchen then loads one tray for each patient. A patient who comes after the plan was made is added with "Add late patients" until the meals are cooked.
+- A wrong tray is replaced in one step: it goes back and a new tray is loaded for the same meal, after a new diet and allergy check.
+- A name corrected at reception is sent to the kitchen at once.
+- For a patient in a bed, the clinical service tells the kitchen twice a day that the allergy list is unchanged, read from the record at that moment. The age of the list counts from that news (setting "Kitchen accepts the daily allergy news of the ward", on by default). Without news the tray is refused and the page says why. A patient whose allergies nobody recorded stays refused.
 
 ## Screens
 
@@ -35,15 +40,18 @@ Other pages in the menus: Patients and diets, Diet orders, Meal production, Meal
 
 ## Settings
 
-5 settings, from the settings register.
+6 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
+| `accept_daily_allergy_news` | Kitchen accepts the daily allergy news of the ward (1: yes, 0: somebody confirms the allergies again) | `1` | on a page |
 | `allergy_max_age_hours` | Longest time since allergies were last verified before a tray is blocked, in hours | none (the hospital enters it) | on a page |
 | `diet_order_people` | People needed to put a diet order in force (1: the person who wrote it may do it alone) | `1` | on a page |
 | `incident_escalation_roles` | Roles a delivery incident can be escalated to | `["DIETITIAN", "NUTRITION_MANAGER", "KITCHEN_SUPERVISOR", ...` | on a page |
 | `meal_cutoff_hours` | Hours until the order cutoff suggested for a new meal batch | `4` | on a page |
 | `meal_window_minutes` | Length of a meal service checked against fasting periods, in minutes | none (the hospital enters it) | on a page |
+
+Changing them needs the right m26:settings_manage. Releasing the kitchen's plan is a separate right, m26:plan_release, and the person who made the plan may release it.
 
 How settings work: [configuration](../04-configuration.md).
 

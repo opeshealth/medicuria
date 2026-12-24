@@ -1,3 +1,4 @@
+/** The desks of the phone drawing, and the one that fits a job title. */
 import { SPEC } from './spec';
 import { deskForTitle } from './deskTitle';
 

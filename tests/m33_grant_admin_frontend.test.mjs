@@ -54,7 +54,7 @@ test("access reviews are read a page at a time, with the number of permissions a
  const last=pageOf(Array.from({length:150},(_,i)=>i),2,LIST_PAGE);
  assert.deepEqual([last.pages,last.from,last.to,last.rows.length],[3,101,150,50]);
  for(const s of ["rows={grantsAt.rows}","rows={auditAt.rows}","<Pages at={grantsAt} total={grantList.shown.length}","<Pages at={auditAt} total={audit.length}","<details><summary>{permissionCount(g.permissions.length)}</summary>{g.permissions.join"])assert.ok(ui.includes(s),s);
- const register=read("apps/web/components/identity-and-access/admin-it/Register.tsx"),bindings=read("apps/web/lib/identity-and-access/admin-it/bindings.ts");
+ const register=read("apps/web/components/identity-and-access/admin-it/Register.tsx"),bindings=read("apps/web/lib/identity-and-access/admin-it/bindings/reviews.ts");
  assert.ok(register.includes("at.rows.map(r=>")&&register.includes("<Pages at={at} total={shown.length}"));
  // The file, the paper and the opened record still take the whole text of the whole list.
  assert.ok(register.includes("rows:shown.map(r=>[...cols.map(c=>cell(r,c))"));

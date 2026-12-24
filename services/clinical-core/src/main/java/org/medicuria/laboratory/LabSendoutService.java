@@ -154,6 +154,7 @@ public final class LabSendoutService {
    if ("REVIEWED".equals(kind)) {
     UUID doctor = one(c, "SELECT ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), row[2]);
     k.outbox(c, a, "lab_notice", UUID.randomUUID(), 1, "lab.notice.outside_result", command, Map.of("orderId", row[2].toString(), "sendoutId", sendoutId.toString(), "recipientId", doctor.toString()));
+    LabFollowers.also(c, k, a, (UUID) row[2], "lab.notice.outside_result", command, Map.of("orderId", row[2].toString(), "sendoutId", sendoutId.toString()));
    }
    k.audit(c, a, ref, command, op, "lab_sendout", sendoutId, id, d);
    return new Result(id, false);

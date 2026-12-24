@@ -7,12 +7,13 @@ import {clientIntents,requestIntent} from "../../lib/uuid";
 import {stateWord} from "../reliability/state-words";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {joinFirstPage} from "../../lib/app-shell/first-page.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {AlarmClock,BellRing,MessagesSquare,CalendarClock,Check,CheckCheck,ChevronDown,Eye,FilePlus,RefreshCw,RotateCcw,Save,Send} from "lucide-react";
 import {PersonalInbox} from "./PersonalInbox";
 import {DeliveryLimits,ProviderShare} from "./ProviderShare";
@@ -110,17 +111,19 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
  const [checkedIds,setCheckedIds]=useState<string[]>([]);
  // the filter is always valid for the current screen: the failures view offers only failure states and defaults to the one needing a person
  const eff=failuresView?((FAILURE_STATES as readonly string[]).includes(filter)?filter:"DEAD_LETTERED"):((STATES as readonly string[]).includes(filter)?filter:"");
+ const onScreen=useRef<Job[]>([]);onScreen.current=rows;
  const load=useCallback(async(after?:Job,quiet=false)=>{
   const q:Record<string,string|number>={limit:25};
   if(eff)q.state=eff;
   if(after){q.afterAt=new Date(after.created_at).toISOString();q.afterId=after.item_id;}
   const r=await api<Job[]>("GET","connectors/M37/queue",undefined,q);
-  if(r.ok){setRows(p=>after?[...p,...r.data]:r.data);setState("ready");if(!after)setCheckedIds([]);}
+  if(r.ok){
+   setRows(after?[...onScreen.current,...r.data]:joinFirstPage(r.data,quiet?onScreen.current:[],25,(j:Job)=>j.item_id).rows);setState("ready");if(!after)setCheckedIds([]);}
   else if(r.status===401){setNotice(r.error);setState(stayOpen("ready","signin"));}
   else if(!quiet||r.status===403){setRows([]);setNotice(r.error);setState(r.status===403?"forbidden":"error");}
  },[eff]);
  // The list keeps itself fresh. A timed read never drops ticked rows or pages already shown, and a passing failure leaves the list as it is.
- useAutoRefresh(()=>load(undefined,true),screen!=="M37-S03"&&state==="ready"&&!busy&&checkedIds.length===0&&rows.length<=25);
+ useAutoRefresh(()=>load(undefined,state==="ready"),screen!=="M37-S03"&&(state==="ready"||state==="error")&&!busy&&checkedIds.length===0);
  const loadSettings=useCallback(async()=>{
   const r=await api<Settings>("GET","connectors/M37/settings");
   if(r.ok){setCfg(r.data);setState("ready");}

@@ -57,6 +57,9 @@ public class Api {
  @PostMapping("/patients/{patient}/diet-closure")
  public ResponseEntity<Object> closeDiet(@PathVariable UUID patient,@RequestHeader(value="Idempotency-Key",required=false)String k,
    @RequestBody OrderService.DietClosure b,@AuthenticationPrincipal Jwt jwt){return out(orders.closeDiet(actor(jwt),key(k),patient,req(b)));}
+ @PutMapping("/feed/patients/{patient}/allergy-news")
+ public ResponseEntity<Object> feedAllergyNews(@PathVariable UUID patient,@RequestHeader(value="Idempotency-Key",required=false)String k,
+   @RequestBody OrderService.AllergyNews b,@AuthenticationPrincipal Jwt jwt){return out(orders.feedAllergyNews(actor(jwt),key(k),patient,req(b)));}
  @PutMapping("/feed/fasting/{instruction}")
  public ResponseEntity<Object> feedFasting(@PathVariable UUID instruction,@RequestHeader(value="Idempotency-Key",required=false)String k,
    @RequestBody OrderService.FastingFeed b,@AuthenticationPrincipal Jwt jwt){return out(orders.feedFasting(actor(jwt),key(k),instruction,req(b)));}
@@ -121,6 +124,9 @@ public class Api {
  @PostMapping("/batches/{id}/dispatch-approval")
  public ResponseEntity<Object> dispatchApproval(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,
    @RequestBody ProductionService.Transition b,@AuthenticationPrincipal Jwt jwt){return out(production.approveDispatch(actor(jwt),key(k),id,req(b)));}
+ @PostMapping("/batches/{id}/refresh")
+ public ResponseEntity<Object> refreshBatch(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,
+   @RequestBody ProductionService.Transition b,@AuthenticationPrincipal Jwt jwt){return out(production.refresh(actor(jwt),key(k),id,req(b)));}
  @PostMapping("/batches/{id}/cancel")
  public ResponseEntity<Object> cancelBatch(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,
    @RequestBody ProductionService.Transition b,@AuthenticationPrincipal Jwt jwt){return out(production.cancel(actor(jwt),key(k),id,req(b)));}
@@ -161,6 +167,9 @@ public class Api {
  @PostMapping("/trays/{id}/return")
  public ResponseEntity<Object> returnTray(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,
    @RequestBody DeliveryService.Transition b,@AuthenticationPrincipal Jwt jwt){return out(delivery.returnTray(actor(jwt),key(k),id,req(b)));}
+ @PostMapping("/trays/{id}/replace")
+ public ResponseEntity<Object> replaceTray(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,
+   @RequestBody DeliveryService.ReplaceRequest b,@AuthenticationPrincipal Jwt jwt){return out(delivery.replace(actor(jwt),key(k),id,req(b)));}
  @PostMapping("/trays/{id}/exceptions")
  public ResponseEntity<Object> exception(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,
    @RequestBody DeliveryService.ExceptionRequest b,@AuthenticationPrincipal Jwt jwt){return out(delivery.reportException(actor(jwt),key(k),id,req(b)));}

@@ -1,9 +1,8 @@
+/** What the other folders may use from the shell. */
 export * from './session';
-export { staffMenu, staffHome, PATIENT_TABS } from './routes';
-export type { MenuItem } from './routes';
+export { staffMenu, staffHome } from './routes';
 export { SessionCover } from './SessionCover';
 export { IdleLock } from './IdleLock';
 export { StartLock } from './StartLock';
-export { isLocked, setLocked, useCloseOnLock } from './locked';
+export { isLocked, setLocked } from './locked';
 export { HeaderLeft, HeaderRight } from './StaffMenu';
-export { PatientTabBar, PatientBackBar, isPatientTabScreen } from './PatientTabBar';

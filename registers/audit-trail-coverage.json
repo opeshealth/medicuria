@@ -4,6 +4,9 @@
   "clinical_outbox_resends": {
    "recordedIn": "safety_command_audit"
   },
+  "clinical_outbox_told_another_way": {
+   "recordedIn": "safety_command_audit"
+  },
   "emergency_case_events": {
    "recordedIn": "consultation_audit"
   },

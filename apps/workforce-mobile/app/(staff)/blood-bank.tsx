@@ -1,3 +1,8 @@
+/**
+ * Blood bank laboratory worklist (M15), as the web /workforce/blood-bank screens: stock by group (AVAILABLE units), results waiting for the
+ * second check, reserved units to issue, issued units not yet started, returned units to review.
+ * GET operations/M15/units?state=…, lab-results, policy-status.
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -10,11 +15,6 @@ import { usePatientNumbers } from '../../src/reception/numbers';
 import { productName } from '../../src/drawn/wire/lab/blood';
 import { showDate, showDateTime } from '../../src/drawn/wire/util';
 
-/**
- * Blood bank laboratory worklist (M15), as the web /workforce/blood-bank screens: stock by group (AVAILABLE units), results waiting for the
- * second check, reserved units to issue, issued units not yet started, returned units to review.
- * GET operations/M15/units?state=…, lab-results, policy-status.
- */
 export default function BloodBank() {
   const t = useBbT();
   const router = useRouter();

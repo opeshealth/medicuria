@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.medicuria.hr.Db.Reply;
 import org.medicuria.hr.domain.Domain;
 import org.medicuria.hr.domain.Domain.*;
+import org.medicuria.hr.domain.PayRecovery;
 
 /**
  * M24-S05/S06: versioned country/employer rule sets, period control, exact-decimal calculation, maker-checker approval,
@@ -215,7 +216,7 @@ public class PayrollService {
    if(staff.isEmpty())throw new Violation("contract_missing",List.of("NO_PAYABLE_STAFF"));
    UUID runId=UUID.randomUUID();
    int runNo=db.jdbc.queryForObject("SELECT coalesce(max(run_no),0)+1 FROM medicuria_hr.payroll_runs WHERE period_id=?",Integer.class,periodId);
-   List<Object[]> lines=new ArrayList<>();List<String[]> hashRows=new ArrayList<>();
+   List<Object[]> lines=new ArrayList<>(),taken=new ArrayList<>();List<String[]> hashRows=new ArrayList<>();
    BigDecimal totalGross=BigDecimal.ZERO,totalNet=BigDecimal.ZERO,totalEmployer=BigDecimal.ZERO;int severalContracts=0;
    for(PaidPerson s:staff){
     UUID sid=s.id();
@@ -277,6 +278,9 @@ public class PayrollService {
     PayLine line;
     try{
      line=Domain.calculate(spec,(String)p.get("currency"),parts,workingDays,adj);
+     PayRecovery.Result back=PayRecovery.take(line,debts(sid,from),spec.scale(),spec.mode());
+     line=back.line();
+     for(var d:back.taken().entrySet())taken.add(new Object[]{UUID.randomUUID(),a.cell(),a.facility(),runId,d.getKey(),Date.valueOf(from.withDayOfMonth(1)),d.getValue()});
     }catch(Violation v){throw new Violation(v.code(),List.of("STAFF:"+s.number()));}
     List<Map<String,Object>> items=line.items().stream().map(i->m("code",i.code(),"kind",i.kind(),"amount",i.amount().toPlainString())).toList();
     lines.add(new Object[]{UUID.randomUUID(),a.cell(),a.facility(),runId,sid,contractId,line.currency(),line.gross(),line.totalDeductions(),line.net(),line.employerCharges(),db.encode(items)});
@@ -287,9 +291,40 @@ public class PayrollService {
    db.jdbc.update("INSERT INTO medicuria_hr.payroll_runs(id,cell_id,facility_id,period_id,rule_set_id,run_no,status,currency,staff_count,total_gross,total_net,total_employer_charges,batch_hash,prepared_by,version,attendance_counted_once) VALUES (?,?,?,?,?,?,'CALCULATED',?,?,?,?,?,?,?,1,true)",
     runId,a.cell(),a.facility(),periodId,rule.get("id"),runNo,p.get("currency"),lines.size(),totalGross,totalNet,totalEmployer,hash,a.id());
    db.jdbc.batchUpdate("INSERT INTO medicuria_hr.payroll_lines(id,cell_id,facility_id,run_id,staff_id,contract_id,currency,gross,total_deductions,net,employer_charges,breakdown) VALUES (?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",lines);
-   db.audit(a,cmd,"PAYROLLRUN",runId,"CALCULATE",null,"CALCULATED",1,m("periodId",periodId.toString(),"staffCount",lines.size(),"batchHash",hash,"ruleSetId",rule.get("id").toString(),"paidFromSeveralContracts",severalContracts));
+   db.jdbc.batchUpdate("INSERT INTO medicuria_hr.pay_advance_deductions(id,cell_id,facility_id,run_id,advance_id,repay_month,amount) VALUES (?,?,?,?,?,?,?)",taken);
+   db.audit(a,cmd,"PAYROLLRUN",runId,"CALCULATE",null,"CALCULATED",1,m("periodId",periodId.toString(),"staffCount",lines.size(),"batchHash",hash,"ruleSetId",rule.get("id").toString(),"paidFromSeveralContracts",severalContracts,"debtsTaken",taken.size()));
    return new Reply(201,runView(runId,false));
   });
+ }
+
+ /**
+  * What a person still owes that this month's pay may take: approved debts from their first month, once a month. An advance or a loan counts only
+  * after the money was handed over. The rows stay locked, so two runs never take the same amount.
+  */
+ private List<PayRecovery.Debt> debts(UUID staff,LocalDate periodStart){
+  Date month=Date.valueOf(periodStart.withDayOfMonth(1));
+  return db.rows("SELECT v.id,v.kind,v.monthly_amount,v.total_amount-medicuria_hr.advance_in_open_runs(v.id)-coalesce((SELECT sum(p.amount) FROM medicuria_hr.pay_advance_repayments p WHERE p.advance_id=v.id),0) AS left_amount "+
+    "FROM medicuria_hr.pay_advances v WHERE v.staff_id=? AND v.status='APPROVED' AND v.first_month<=? AND (v.kind NOT IN ('ADVANCE','LOAN') OR v.paid_out_at IS NOT NULL) "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.pay_advance_repayments p WHERE p.advance_id=v.id AND p.repay_month=?) "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.pay_advance_deductions d JOIN medicuria_hr.payroll_runs r ON r.id=d.run_id WHERE d.advance_id=v.id AND d.repay_month=? AND r.status IN ('CALCULATED','SUBMITTED','APPROVED')) "+
+    "ORDER BY v.created_at,v.id FOR UPDATE OF v",staff,month,month,month)
+   .stream().map(x->new PayRecovery.Debt((UUID)x.get("id"),(String)x.get("kind"),(BigDecimal)x.get("monthlyAmount"),(BigDecimal)x.get("leftAmount"))).toList();
+ }
+ /** True when a debt this run takes was stopped after the calculation. */
+ private boolean takesStoppedDebt(UUID run){
+  return !db.rows("SELECT 1 FROM medicuria_hr.pay_advance_deductions d JOIN medicuria_hr.pay_advances v ON v.id=d.advance_id WHERE d.run_id=? AND v.status<>'APPROVED' LIMIT 1",run).isEmpty();
+ }
+ /** Records what a reconciled run took as repayments, and closes a debt with nothing left. Only now, because a run can no longer be reversed. */
+ private void recordRepayments(Actor a,UUID cmd,UUID run){
+  for(Map<String,Object> d:db.rows("SELECT d.advance_id,d.repay_month,d.amount,v.status,v.version,v.total_amount-coalesce((SELECT sum(p.amount) FROM medicuria_hr.pay_advance_repayments p WHERE p.advance_id=v.id),0)-d.amount AS left_after "+
+    "FROM medicuria_hr.pay_advance_deductions d JOIN medicuria_hr.pay_advances v ON v.id=d.advance_id WHERE d.run_id=? ORDER BY v.id FOR UPDATE OF v",run)){
+   UUID id=(UUID)d.get("advanceId");BigDecimal left=(BigDecimal)d.get("leftAfter");
+   db.jdbc.update("INSERT INTO medicuria_hr.pay_advance_repayments(id,cell_id,facility_id,advance_id,repay_month,amount,left_after,recorded_by,run_id) VALUES (?,?,?,?,?,?,?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),id,Date.valueOf((String)d.get("repayMonth")),d.get("amount"),left,a.id(),run);
+   String was=(String)d.get("status");boolean closes=left.signum()==0&&"APPROVED".equals(was);long version=((Number)d.get("version")).longValue();
+   if(closes)db.jdbc.update("UPDATE medicuria_hr.pay_advances SET status='REPAID',version=version+1 WHERE id=?",id);
+   db.audit(a,cmd,"PAYADVANCE",id,"REPAY",was,closes?"REPAID":was,closes?version+1:version,m("month",d.get("repayMonth"),"runId",run.toString()));
+  }
  }
 
  /** Locks the run and refuses a version that has moved on since the screen was opened. */
@@ -314,6 +349,7 @@ public class PayrollService {
    int steps=(int)FacilitySettings.number(FacilitySettings.current(db),"pay_run_approval_steps");
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='SUBMITTED',submitted_at=clock_timestamp(),submitted_by=?,approval_steps=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),steps,id);
    db.audit(a,cmd,"PAYROLLRUN",id,"SUBMIT","CALCULATED","SUBMITTED",t.expectedVersion()+1,m());
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR));
    return new Reply(200,runView(id,false));
   });
  }
@@ -347,6 +383,7 @@ public class PayrollService {
    if(a.id().equals(run.get("preparedBy"))||a.id().equals(run.get("submittedBy")))throw new Violation("reviewer_must_be_independent");
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET checked_by=?,checked_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
    db.audit(a,cmd,"PAYROLLRUN",id,"CHECK","SUBMITTED","SUBMITTED",t.expectedVersion()+1,m("step","CHECKED"));
+   DecisionNotices.ask(db,a,cmd,DecisionNotices.RUN,"/workforce/hr/payroll",List.of(DecisionNotices.Job.DIRECTOR));
    return new Reply(200,runView(id,false));
   });
  }
@@ -368,20 +405,24 @@ public class PayrollService {
     if(d.note()==null||d.note().isBlank()||d.note().length()>300)throw new Violation("reason_required");
     db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='REJECTED',decision_note=?,approved_by=?,approved_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",d.note().strip(),a.id(),id);
     db.audit(a,cmd,"PAYROLLRUN",id,"REJECT","SUBMITTED","REJECTED",d.expectedVersion()+1,m());
+    DecisionNotices.tell(db,a,cmd,DecisionNotices.RUN,false,"/workforce/hr/payroll",run.get("preparedBy"),run.get("submittedBy"));
     return new Reply(200,runView(id,false));
    }
    if(!storedHash(run).equals(((String)run.get("batchHash")).trim()))throw new Violation("evidence_mismatch",List.of("BATCH_HASH"));
    if(doubleCounts(id,null))throw new Violation("attendance_overlap",List.of("RECALCULATE_RUN"));
+   // A court order lifted or a debt stopped after the calculation: refuse this run with a reason, then calculate again.
+   if(takesStoppedDebt(id))throw new Violation("run_takes_stopped_debt",List.of("RECALCULATE_RUN"));
    // Nobody approves their own pay (never a setting): the approver's own line is held out and waits for another approver (V1546 enforces it too)
    List<Map<String,Object>> own=db.rows("SELECT staff_id FROM medicuria_hr.payroll_lines WHERE run_id=? AND medicuria_hr.leaving_is_own(staff_id)",id);
    if(own.size()>1)throw new Violation("decider_is_subject",List.of("SEVERAL_OWN_LINES"));
    // Own pay is recognised through the staff file of the sign-in. Without that link the approver says for the record that no line is theirs.
-   boolean unknown=ownPayUnknown(a,id);
+   boolean unknown=ownPayUnknown(db,a,id);
    if(unknown&&!Boolean.TRUE.equals(d.notPaidHere()))throw new Violation("own_pay_unknown");
    UUID held=own.isEmpty()?null:(UUID)own.getFirst().get("staffId");
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='APPROVED',held_staff_id=?,approved_by=?,approved_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",held,a.id(),id);
    db.jdbc.update("UPDATE medicuria_hr.pay_periods SET status='LOCKED',version=version+1 WHERE id=?",run.get("periodId"));
    db.audit(a,cmd,"PAYROLLRUN",id,"APPROVE","SUBMITTED","APPROVED",d.expectedVersion()+1,m("batchHash",run.get("batchHash"),"ownPayHeldOut",held!=null,"declaredNotPaidHere",unknown));
+   DecisionNotices.tell(db,a,cmd,DecisionNotices.RUN,true,"/workforce/hr/payroll",run.get("preparedBy"),run.get("submittedBy"));
    return new Reply(200,runView(id,false));
   });
  }
@@ -396,13 +437,14 @@ public class PayrollService {
    if(!storedHash(run).equals(((String)run.get("batchHash")).trim()))throw new Violation("evidence_mismatch",List.of("BATCH_HASH"));
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET held_approved_by=?,held_approved_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
    db.audit(a,cmd,"PAYROLLRUN",id,"APPROVE_HELD_PAY","APPROVED","APPROVED",t.expectedVersion()+1,m("staffId",run.get("heldStaffId").toString()));
+   DecisionNotices.tell(db,a,cmd,DecisionNotices.HELD_PAY,true,"/workforce/hr/payroll",run.get("approvedBy"));
    return new Reply(200,runView(id,false));
   });
  }
  /** True while the line held out of the approval still waits for another approver: it is not exported, paid, reconciled or shown as a payslip. */
  static boolean heldOut(Map<String,Object> run){return run.get("heldStaffId")!=null&&run.get("heldApprovedBy")==null;}
  /** True when nobody can tell whether the run pays this person: their sign-in has no staff file, and the run has lines of staff without a sign-in. */
- private boolean ownPayUnknown(Actor a,UUID run){
+ static boolean ownPayUnknown(Db db,Actor a,UUID run){
   if(!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE user_ref=? LIMIT 1",a.id()).isEmpty())return false;
   // A confidential file is not visible here (s.id is null). It counts as unknown, unless it is the reader's own, which leaving_is_own recognises.
   return !db.rows("SELECT 1 FROM medicuria_hr.payroll_lines l LEFT JOIN medicuria_hr.staff s ON s.id=l.staff_id WHERE l.run_id=? AND s.user_ref IS NULL LIMIT 1",run).isEmpty()
@@ -455,14 +497,33 @@ public class PayrollService {
    r.put("preparedByMe",a.id().equals(r.get("preparedBy"))||a.id().equals(r.get("submittedBy")));
    // Approving a run that pays the reader leaves their own line out; a line already held out needs another person than its subject.
    r.put("paysMe",!db.rows("SELECT 1 FROM medicuria_hr.payroll_lines WHERE run_id=? AND medicuria_hr.leaving_is_own(staff_id) LIMIT 1",id).isEmpty());
-   r.put("ownPayUnknown",ownPayUnknown(a,id));
+   r.put("ownPayUnknown",ownPayUnknown(db,a,id));
    r.put("heldPayWaiting",heldOut(r));
    r.put("heldPayIsMine",heldOut(r)&&ownPay(r.get("heldStaffId")));
    r.put("adjustments",db.rows("SELECT id,staff_id,kind,amount,reason,status,requested_by,approved_by,version,corrects_run_id FROM medicuria_hr.pay_adjustments WHERE period_id=? ORDER BY created_at",r.get("periodId")));
+   if(Set.of("CALCULATED","SUBMITTED").contains(r.get("status")))r.put("leftOut",leftOut(r));
+   Map<String,Object> settings=FacilitySettings.current(db);
+   r.put("paymentFile",filesOff(settings).size()<2);
+   r.put("slipLanguage",settings.get("payslip_language"));
    r.put("variance",variance(r));
    r.put("history",db.rows("SELECT event_id,action,from_status,to_status,aggregate_version,actor_id,occurred_at FROM medicuria_hr.audit_events WHERE aggregate_type='PAYROLLRUN' AND aggregate_id=? ORDER BY occurred_at,event_id",id));
    return r;
   });
+ }
+ /**
+  * Who this run does not pay although they have not left: suspended, not started, or without a contract in this month; and advances approved but
+  * not yet handed over, which are not taken back. Said before the approval, because a missing person has no line to look at.
+  */
+ private Map<String,Object> leftOut(Map<String,Object> run){
+  Map<String,Object> p=db.one("SELECT period_start,period_end,employer_code,country_code FROM medicuria_hr.pay_periods WHERE id=?",run.get("periodId"));
+  Date from=Date.valueOf((String)p.get("periodStart")),to=Date.valueOf((String)p.get("periodEnd"));
+  // Somebody under contract with another employer of the group is paid by that employer's run.
+  List<Map<String,Object>> people=db.rows("SELECT s.id AS staff_id,s.staff_number,s.given_name,s.family_name,s.status FROM medicuria_hr.staff s WHERE s.status<>'TERMINATED' "+
+   "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.payroll_lines l WHERE l.run_id=? AND l.staff_id=s.id) "+
+   "AND NOT EXISTS(SELECT 1 FROM medicuria_hr.contracts c WHERE c.staff_id=s.id AND c.status IN ('ACTIVE','SUPERSEDED','ENDED') AND c.effective_from<=? AND (c.effective_to IS NULL OR c.effective_to>=?) AND (c.employer_code,c.country_code)<>(?,?)) "+
+   "ORDER BY s.staff_number LIMIT 200",run.get("id"),to,from,p.get("employerCode"),p.get("countryCode"));
+  Long waiting=db.jdbc.queryForObject("SELECT count(*) FROM medicuria_hr.pay_advances WHERE status='APPROVED' AND kind IN ('ADVANCE','LOAN') AND paid_out_at IS NULL AND first_month<=?",Long.class,from);
+  return m("people",people,"advancesNotPaidOut",waiting==null?0L:waiting);
  }
  /** Hard cap on the per-employee variance list so a very large run cannot produce an unbounded response. */
  static final int VARIANCE_LINE_LIMIT=500;
@@ -505,19 +566,38 @@ public class PayrollService {
   if(s.contains(",")||s.contains("\"")||s.contains("\n")||s.contains("\r"))s="\""+s.replace("\"","\"\"")+"\"";
   return s;
  }
- /** The payment file of an approved run. Pay that still waits for another approver is left out. Every export is audited. */
+ /** The ways of paying whose file this hospital has switched off (pay_bank_transfer_enabled, pay_mobile_money_enabled). */
+ static Set<String> filesOff(Map<String,Object> settings){
+  Set<String> off=new TreeSet<>();
+  if(FacilitySettings.number(settings,"pay_bank_transfer_enabled")!=1)off.add("BANK");
+  if(FacilitySettings.number(settings,"pay_mobile_money_enabled")!=1)off.add("MOBILE_MONEY");
+  return off;
+ }
+ /**
+  * The payment file of an approved run. Pay that still waits for another approver is left out, and so is everybody paid in a way whose file the
+  * hospital switched off: the answer names them. With both switched off there is no file. Every export is audited.
+  */
  public Reply exportRun(Actor a,UUID cmd,UUID id){
   a.require(Perm.EXPORT);a.require(Perm.PAYROLL_READ);
   return db.command(a,cmd,"EXPORT|"+id,m("id",id.toString()),()->{
+   Set<String> off=filesOff(FacilitySettings.current(db));
+   if(off.size()==2)throw new Violation("payment_file_off");
    Map<String,Object> run=runView(id,true);
    if(!List.of("APPROVED","RECONCILED").contains(run.get("status")))throw new Violation("invalid_transition");
    StringBuilder b=new StringBuilder("staff_number,family_name,given_name,currency,gross,total_deductions,net\r\n");
    @SuppressWarnings("unchecked") List<Map<String,Object>> ls=(List<Map<String,Object>>)run.get("lines");
    if(heldOut(run))ls=ls.stream().filter(l->!run.get("heldStaffId").equals(l.get("staffId"))).toList();   // held-out pay is not in the payment file
+   List<String> leftOut=new ArrayList<>();
+   if(!off.isEmpty()){
+    Set<Object> without=new HashSet<>();
+    for(var x:db.rows("SELECT staff_id FROM medicuria_hr.payment_accounts WHERE method = ANY(?)",(Object)off.toArray(new String[0])))without.add(x.get("staffId"));
+    for(var l:ls)if(without.contains(l.get("staffId")))leftOut.add((String)l.get("staffNumber"));
+    ls=ls.stream().filter(l->!without.contains(l.get("staffId"))).toList();
+   }
    for(Map<String,Object> l:ls)b.append(String.join(",",csvCell((String)l.get("staffNumber")),csvCell((String)l.get("familyName")),csvCell((String)l.get("givenName")),
     csvCell(((String)l.get("currency")).trim()),((BigDecimal)l.get("gross")).toPlainString(),((BigDecimal)l.get("totalDeductions")).toPlainString(),((BigDecimal)l.get("net")).toPlainString())).append("\r\n");
-   db.audit(a,cmd,"PAYROLLRUN",id,"EXPORT",(String)run.get("status"),(String)run.get("status"),((Number)run.get("version")).longValue(),m("rows",ls.size(),"batchHash",run.get("batchHash")));
-   return new Reply(200,m("filename","payroll-"+id.toString().substring(0,8)+".csv","batchHash",run.get("batchHash"),"content",b.toString()));
+   db.audit(a,cmd,"PAYROLLRUN",id,"EXPORT",(String)run.get("status"),(String)run.get("status"),((Number)run.get("version")).longValue(),m("rows",ls.size(),"leftOut",leftOut.size(),"batchHash",run.get("batchHash")));
+   return new Reply(200,m("leftOut",leftOut,"filename","payroll-"+id.toString().substring(0,8)+".csv","batchHash",run.get("batchHash"),"content",b.toString()));
   });
  }
 
@@ -618,6 +698,7 @@ public class PayrollService {
    Map<String,Object> rec=reconciliation(runId);
    if(!Boolean.TRUE.equals(rec.get("reconciled")))return new Reply(409,m("error","reconciliation_incomplete","details",rec.get("discrepancies"),"report",rec));
    db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='RECONCILED',version=version+1,updated_at=clock_timestamp() WHERE id=?",runId);
+   recordRepayments(a,cmd,runId);
    db.audit(a,cmd,"PAYROLLRUN",runId,"RECONCILE","APPROVED","RECONCILED",t.expectedVersion()+1,m("confirmedTotal",rec.get("confirmedTotal")));
    return new Reply(200,rec);
   });
@@ -646,7 +727,7 @@ public class PayrollService {
    if(own.size()!=1)return m("linked",false,"items",List.of());
    Map<String,Object> me=own.getFirst();
    UUID staff=UUID.fromString(String.valueOf(me.get("id")));
-   return m("linked",true,"staff",m("staffNumber",me.get("staffNumber"),"givenName",me.get("givenName"),"familyName",me.get("familyName")),"items",db.rows("SELECT l.id,l.run_id,r.status AS run_status,p.period_start,p.period_end,l.currency,l.gross,l.total_deductions,l.net,l.breakdown "+
+   return m("slipLanguage",FacilitySettings.current(db).get("payslip_language"),"linked",true,"staff",m("staffNumber",me.get("staffNumber"),"givenName",me.get("givenName"),"familyName",me.get("familyName")),"items",db.rows("SELECT l.id,l.run_id,r.status AS run_status,p.period_start,p.period_end,l.currency,l.gross,l.total_deductions,l.net,l.breakdown "+
     "FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.payroll_runs r ON r.id=l.run_id JOIN medicuria_hr.pay_periods p ON p.id=r.period_id "+
     "WHERE l.staff_id=? AND r.status IN ('APPROVED','RECONCILED') AND (r.held_staff_id IS DISTINCT FROM l.staff_id OR r.held_approved_by IS NOT NULL) ORDER BY p.period_start DESC,r.run_no DESC LIMIT 24",staff));
   });

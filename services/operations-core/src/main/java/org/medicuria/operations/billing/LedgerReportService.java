@@ -563,7 +563,7 @@ public class LedgerReportService {
      "SELECT e.vendor_name AS \"vendorName\","+
      "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='APPROVED'),0) AS \"unpaidMinor\","+
      "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='PAID'),0) AS \"paidMinor\","+
-     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='DRAFT'),0) AS \"draftMinor\",count(*) AS \"bills\" "+
+     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE e.status='DRAFT'),0) AS \"draftMinor\",count(*) FILTER(WHERE e.status<>'REFUSED') AS \"bills\" "+
      "FROM "+S+"m19_expenses e WHERE e.cell_id=? AND e.facility_id=? AND e.currency=? GROUP BY e.vendor_name ORDER BY \"unpaidMinor\" DESC LIMIT 500",a.cell(),a.facility(),cur);
    };
    out.put("items",rows);

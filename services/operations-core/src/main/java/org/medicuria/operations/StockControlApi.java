@@ -50,7 +50,7 @@ public final class StockControlApi {
  @PostMapping("/adjustments/{adjustmentId}/decision")
  public Map<String,Object> decide(@PathVariable UUID adjustmentId,@RequestBody StockControlService.Decision d,@AuthenticationPrincipal Jwt jwt){
   if(d==null)throw new WorkflowViolation("invalid_stock_adjustment");
-  return service.decideAdjustment(admission.requireAuthoritativeGrant(jwt),adjustmentId,d.accept());
+  return service.decideAdjustment(admission.requireAuthoritativeGrant(jwt),adjustmentId,d.accept(),d.note());
  }
  @GetMapping("/adjustments")
  public List<Map<String,Object>> adjustments(@RequestParam(required=false)String state,@RequestParam(defaultValue="50")int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q,

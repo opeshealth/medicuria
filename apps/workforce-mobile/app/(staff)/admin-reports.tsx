@@ -6,7 +6,7 @@ import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, StateView } from '../../src/components';
 import { space } from '../../src/theme';
-import { KButton, KMessage, KScreen, KTabs, useKit } from '../../src/g7/kit';
+import { KButton, KMessage, KScreen, KTabs, useKit } from '../../src/console/kit';
 import { codeWord, reportList, runGet, runList, type ReportRun } from '../../src/admin/api';
 import { Heading, LoadView, Row, useLang, useLoad, when } from '../../src/admin/ui';
 import { P, useCan } from '../../src/medicuria/permissions';

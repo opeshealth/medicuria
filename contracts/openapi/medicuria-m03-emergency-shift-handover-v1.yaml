@@ -58,9 +58,9 @@ paths:
                 message: {type: string, minLength: 1, maxLength: 4000, description: Trimmed; control characters other than line breaks and tabs refused}
                 patients:
                   type: string
-                  maxLength: 3700
+                  maxLength: 7400
                   pattern: '^$|^[0-9a-f-]{36}:[0-9a-f-]{36}(,[0-9a-f-]{36}:[0-9a-f-]{36}){0,49}$'
-                  description: Up to 50 "caseId:patientId" pairs separated by commas, in the order shown; empty for none. Each must be an open emergency case of that patient.
+                  description: Up to 100 "caseId:patientId" pairs separated by commas, in the order shown; empty for none. Each must be an open emergency case of that patient.
       responses:
         "200": {$ref: "#/components/responses/One"}
         "201": {$ref: "#/components/responses/One"}

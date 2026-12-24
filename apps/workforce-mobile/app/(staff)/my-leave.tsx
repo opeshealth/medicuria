@@ -9,7 +9,7 @@ import { Stack } from 'expo-router';
 import { AppText, Badge, Button, Icon, ListRow, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { Chip, Field, SectionTitle, useAnnounce } from '../../src/g8/ui';
+import { Chip, Field, SectionTitle, useAnnounce } from '../../src/doctor/ui';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { myLeave, requestMyLeave, type MyLeave } from '../../src/self/api';
 import { selfError, useSelfText } from '../../src/self/text';

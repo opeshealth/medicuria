@@ -1,3 +1,4 @@
+/** What the sign-in needs from the phone itself: random numbers, hashing and the in-app steps. */
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { fetch as stepFetch } from 'expo/fetch';

@@ -148,8 +148,10 @@ test("every control is wired or disabled with a visible reason; no dead links", 
   const src = readFileSync(join(compDir, f), "utf8");
   assert.ok(!/href="#"|onClick=\{\(\)=>\{\}\}|onClick=\{undefined\}/.test(src), `${f}: dead control`);
   for (const m of src.matchAll(/<button\b[^>]*>/g)) {
-   assert.match(m[0], /type="button"|type=\{/, `${f}: button without type`);
-   if (!/aria-pressed/.test(m[0])) assert.match(m[0], /onClick=/, `${f}: button without handler: ${m[0].slice(0, 80)}`);
+   // The button that sends a form has no handler of its own: the form has it.
+   const sends = /type="submit"/.test(m[0]) && /<form\b[^>]*onSubmit=\{/.test(src);
+   assert.ok(sends || /type="button"|type=\{/.test(m[0]), `${f}: button without type`);
+   if (!sends && !/aria-pressed/.test(m[0])) assert.match(m[0], /onClick=/, `${f}: button without handler: ${m[0].slice(0, 80)}`);
   }
   for (const m of src.matchAll(/<ActionButton\b[^>]*?\/?>/gs)) assert.match(m[0], /onClick=/, `${f}: ActionButton without handler`);
  }

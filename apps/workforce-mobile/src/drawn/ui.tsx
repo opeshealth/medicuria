@@ -11,6 +11,7 @@ import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space } from '../theme';
 import { useLayout } from './layout';
 import { IOS, R, TEXT } from './look';
+import { shortest } from './words';
 
 export { R };
 
@@ -60,7 +61,7 @@ export function Steps({ steps, now = 0 }: { steps: string[]; now?: number }) {
   );
 }
 
-export type VbProps = { /** A page action (.cta): full width, under each other. */ cta?: boolean; /** Alone on its line: 15px, two on a line: 14px. */ alone?: boolean; outlined?: boolean; label: string; icon?: IconName; onPress: () => void; go?: boolean; danger?: boolean; disabled?: boolean; hint?: string; /** The full label, read by a screen reader, when the button shows a short one. */ say?: string };
+export type VbProps = { /** Opens a paper to print. */ print?: boolean; /** A page action (.cta): full width, under each other. */ cta?: boolean; /** Alone on its line: 15px, two on a line: 14px. */ alone?: boolean; outlined?: boolean; label: string; icon?: IconName; onPress: () => void; go?: boolean; danger?: boolean; disabled?: boolean; hint?: string; /** The full label, read by a screen reader, when the button shows a short one. */ say?: string };
 
 /** A small heading over a list or a group (h2). */
 export function SectionTitle({ children }: { children: string }) {
@@ -97,9 +98,10 @@ export function Vb({ label, icon, onPress, go, danger, outlined, disabled, hint,
 }
 
 /** Page actions stand under each other (.cta); other buttons sit two per row, and with an odd number the first spans the row (.vbgrid). */
-export function ButtonGrid({ items, wide }: { items: VbProps[]; /** Full page width: three or four in a row on tablets and iPad. */ wide?: boolean }) {
-  const layout = useLayout();
-  if (!items.length) return null;
+export function ButtonGrid({ items: given, wide }: { items: VbProps[]; /** Full page width: three or four in a row on tablets and iPad. */ wide?: boolean }) {
+  const layout = useLayout(), lang = useA11y().language === 'fr' ? 'fr' : 'en';
+  if (!given.length) return null;
+  const words = shortest(given, lang), items = given.map((b, k) => ({ ...b, label: words[k], say: b.say ?? b.label }));
   if (wide && layout.wide) {
     return (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>

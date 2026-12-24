@@ -5,8 +5,8 @@ import { AppText, Button, Card, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import type { TextSize } from '../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../src/theme';
-import { getAccessibility, saveAccessibility } from '../../src/patient/api';
-import { useT } from '../../src/patient/hooks';
+import { getAccessibility, saveAccessibility } from '../patient-code/shared/api';
+import { useT } from '../patient-code/shared/hooks';
 
 export default function AccessibilitySettings() {
   const router = useRouter();

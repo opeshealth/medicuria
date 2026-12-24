@@ -2764,7 +2764,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Invalid:
-      description: Semantic validation failure
+      description: Semantic validation failure, or report_empty for a report without a single figure
       content:
         application/json:
           schema:

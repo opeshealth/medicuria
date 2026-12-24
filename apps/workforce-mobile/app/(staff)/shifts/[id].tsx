@@ -4,15 +4,15 @@
  * All / Shifts / Day off / Time off.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppText, Button, Screen, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { space } from '../../../src/theme';
-import { Duty, getMyShifts, jobName, setDuty, Shift } from '../../../src/g9/api';
-import { FEATURE_READY } from '../../../src/medicuria/features';
-import { keepsDay, ShiftFilterBar, type ShiftFilter } from '../../../src/g9/shiftFilter';
-import { useT } from '../../../src/i18n/g9';
+import { Duty, getMyShifts, jobName, Shift } from '../../../src/profile/api';
+
+import { keepsDay, ShiftFilterBar, type ShiftFilter } from '../../../src/profile/shiftFilter';
+import { useT } from '../../../src/i18n/profile';
 import { useT as useTT } from '../../../src/i18n/timetable';
 import { hm, isNight, StatusLine, statusText } from '../../../src/timetable/ui';
 import { daysAfter, hospitalHour, hospitalToday, showAs } from '../../../src/drawn/wire/util';
@@ -34,14 +34,13 @@ export default function ShiftDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
-  const { palette, language, highContrast, textScale, haptic, readAloud, speak } = useA11y();
+  const { palette, language, highContrast, textScale } = useA11y();
 
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [recent, setRecent] = useState<Shift[]>([]);
   const [weekKnown, setWeekKnown] = useState(false);
   const [duty, setDutyState] = useState<Duty | null>(null);
   const [filter, setFilter] = useState<ShiftFilter>('all');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -61,25 +60,6 @@ export default function ShiftDetail() {
 // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
-
-  async function toggle() {
-    if (!duty) return;
-    setBusy(true);
-    try {
-      const d = await setDuty(!duty.on_duty);
-      setDutyState(d);
-      const msg = d.on_duty ? t.clockedIn : t.clockedOut;
-      AccessibilityInfo.announceForAccessibility(msg);
-      if (readAloud) speak(msg);
-      haptic('tap');
-      load();
-    } catch {
-      setError(t.dutyError);
-      AccessibilityInfo.announceForAccessibility(t.dutyError);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const all = [...(shifts ?? []), ...recent];
   const shift = all.find((s) => s.id === id) ?? null;
@@ -183,16 +163,6 @@ export default function ShiftDetail() {
             <AppText weight="semibold">{duty.on_duty ? t.onDuty : tt.notOnDuty}</AppText>
             {duty.clocked_in_at && duty.on_duty ? <AppText variant="secondary" color={palette.slate}>{t.clockedAt(hm(duty.clocked_in_at))}</AppText> : null}
             {/* Clock in/out hidden: setDuty ends in notYet() (attendance is recorded at the gate). */}
-            {FEATURE_READY.dutyToggle ? <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={duty.on_duty ? t.clockOut : t.clockIn}
-              accessibilityState={{ disabled: busy, busy }}
-              disabled={busy}
-              onPress={toggle}
-              style={({ pressed }) => [styles.clock, { backgroundColor: highContrast ? '#000000' : pressed ? palette.imperial : palette.techBlue, borderWidth: highContrast ? 2 : 0, borderColor: '#FFFFFF', opacity: busy ? 0.7 : 1 }]}
-            >
-              {busy ? <ActivityIndicator color="#FFFFFF" /> : <AppText weight="bold" color="#FFFFFF">{duty.on_duty ? t.clockOut : t.clockIn}</AppText>}
-            </Pressable> : null}
             <AppText variant="secondary" color={palette.slate}>{language === 'fr' ? 'Votre présence est enregistrée au portail du personnel.' : 'Your attendance is recorded at the staff gate.'}</AppText>
             <Button variant="secondary" label={language === 'fr' ? 'Pointage' : 'Attendance'} onPress={() => router.push('/(staff)/gate-attendance' as never)} />
           </Card>
@@ -203,7 +173,6 @@ export default function ShiftDetail() {
           <View accessibilityRole="list" style={{ gap: space(2) }}>
             {dayEntries.map(({ d, list }) => {
               if (!keepsDay(filter, list)) return null;
-              const isCurrent = list.some((s) => s.id === shift.id);
               if (!list.length) {
                 return (
                   <View key={`off-${d}`} accessible accessibilityLabel={`${dayLong(d)}. ${t.noShiftPublished}`}

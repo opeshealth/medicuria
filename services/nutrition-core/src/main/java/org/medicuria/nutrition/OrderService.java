@@ -128,12 +128,35 @@ public class OrderService {
     "source_version,verified_at,source_event_id,withdrawal_state) VALUES (?,?,?,?,?,?,?,?,?) "+
     "ON CONFLICT(cell_id,facility_id,patient_ref) DO UPDATE SET allergen_codes=EXCLUDED.allergen_codes, "+
     "no_known_allergies=EXCLUDED.no_known_allergies, source_version=EXCLUDED.source_version, verified_at=EXCLUDED.verified_at, "+
-    "source_event_id=EXCLUDED.source_event_id, withdrawal_state=EXCLUDED.withdrawal_state,updated_at=clock_timestamp()",
+    "source_event_id=EXCLUDED.source_event_id, withdrawal_state=EXCLUDED.withdrawal_state,ward_news_at=NULL,updated_at=clock_timestamp()",
     a.cell(),a.facility(),patient,codes.toArray(new String[0]),"NO_KNOWN".equals(state),r.sourceVersion(),Timestamp(r.verifiedAt()),
     r.sourceEventId(),withdrawn?state:null);
    db.audit(a,cmd,"ALLERGY_SNAPSHOT",patient,"FEED_APPLIED",null,state,r.sourceVersion(),
     m("sourceEventId",r.sourceEventId().toString(),"allergenCount",codes.size()));
    reviewOpenMeals(a,cmd,patient,withdrawn?"ALLERGY_UNKNOWN":null);
+   return new Reply(200,m("status","applied","sourceVersion",r.sourceVersion()));
+  });
+ }
+
+ /** The ward's news that a list already sent still stands: the version, the codes and the moment they were read from the patient's record. */
+ public record AllergyNews(long sourceVersion,List<String> allergenCodes,Instant readAt){}
+ /**
+  * Notes that the allergy list of a patient in a bed was read again and is unchanged. It never changes a list: another version, other codes, an unknown
+  * list or a patient who is not in a bed is refused, and the tray then waits for a check as before.
+  */
+ public Reply feedAllergyNews(Actor a,UUID cmd,UUID patient,AllergyNews r){
+  a.require(Perm.CLINICAL_FEED);
+  return db.command(a,cmd,"FEED_ALLERGY_NEWS|"+patient,r,()->{
+   requireFresh(r.readAt(),db.clock.instant());
+   if(r.allergenCodes()==null)throw new Violation("invalid_allergy_feed");
+   var bed=db.rows("SELECT admitted FROM medicuria_nutrition.patient_context WHERE patient_ref=? FOR UPDATE",patient);
+   if(bed.isEmpty())throw new Violation("patient_unknown");
+   if(!Boolean.TRUE.equals(bed.getFirst().get("admitted")))throw new Violation("patient_not_admitted");
+   var now=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL FOR UPDATE",patient);
+   if(now.isEmpty()||((Number)now.getFirst().get("sourceVersion")).longValue()!=r.sourceVersion())throw new Violation("stale_source_version");
+   if(!Set.copyOf(Domain.codes(r.allergenCodes(),64,"allergen_codes")).equals(Set.copyOf((List<?>)now.getFirst().get("allergenCodes"))))throw new Violation("source_event_conflict");
+   db.jdbc.update("UPDATE medicuria_nutrition.allergy_snapshots SET ward_news_at=GREATEST(ward_news_at,?),updated_at=clock_timestamp() WHERE patient_ref=?",Timestamp(r.readAt()),patient);
+   db.audit(a,cmd,"ALLERGY_SNAPSHOT",patient,"STILL_THE_SAME",null,"LISTED_AGAIN",r.sourceVersion(),m("readAt",r.readAt().toString()));
    return new Reply(200,m("status","applied","sourceVersion",r.sourceVersion()));
   });
  }
@@ -308,7 +331,7 @@ public class OrderService {
    UUID patient=(UUID)cur.get("patientRef");
    List<Map<String,Object>> al=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL FOR SHARE",patient);
    if(al.isEmpty())throw new Violation("allergy_reconciliation_required",List.of("ALLERGY_UNKNOWN"));
-   if(Instant.parse((String)al.getFirst().get("verifiedAt")).plus(java.time.Duration.ofHours(FacilitySettings.governed(db,"allergy_max_age_hours"))).isBefore(db.clock.instant()))
+   if(Safety.allergiesAsOf(db,al.getFirst()).plus(java.time.Duration.ofHours(FacilitySettings.governed(db,"allergy_max_age_hours"))).isBefore(db.clock.instant()))
     throw new Violation("allergy_reconciliation_required",List.of("ALLERGY_OUTDATED"));
    @SuppressWarnings("unchecked") List<String> allergens=(List<String>)al.getFirst().get("allergenCodes");
    @SuppressWarnings("unchecked") List<String> excluded=(List<String>)cur.get("excludedAllergens");

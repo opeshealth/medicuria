@@ -9,9 +9,10 @@ import {csrfHeader} from "./clinical-bff";
 import {cachedGetJson,invalidateRequests} from "./request-cache.mjs";
 import {uuidV4} from "./uuid";
 import {showTime} from "./facility-profile";
+import {markNoticesRead,noticeFacts} from "./app-shell/notice-read";
 
 const BASE="/api/operations/proxy/connectors/M37/";
-export type M37Item={id:string;title:string;urgent:boolean;critical?:boolean;read:boolean;at:string|null;link:string|null};
+export type M37Item={id:string;title:string;urgent:boolean;critical?:boolean;/** Marked read by this person, or acknowledged. */read:boolean;/** Acknowledged. Reading never sets it. */acked:boolean;at:string|null;link:string|null};
 export type M37Phase="loading"|"ready"|"denied"|"failed";
 const INBOX=BASE+"inbox";
 /** One read of the person's own inbox, shared by the bell and the home page that ask at the same time. Nothing is kept from it. */
@@ -30,12 +31,12 @@ export function parseM37Inbox(body:unknown):M37Item[]|null{
   const sev=String(str(x.severity)??str(x.priority)??"").toUpperCase(),link=str(x.deep_link)??str(x.deepLink);
   return {id:String(x.item_id??x.itemId??x.notificationId??x.id??""),title:String(x.title??x.subject??x.template_ref??x.templateKey??x.message??""),
    critical:sev==="CRITICAL",urgent:["CRITICAL","HIGH","URGENT"].includes(sev),
-   read:x.acknowledged===true||x.read===true||x.state==="ACKNOWLEDGED"||x.status==="ACKNOWLEDGED"||x.status==="READ",
+   read:noticeFacts(x).read,acked:noticeFacts(x).acked,
    at:str(x.created_at)??str(x.createdAt),link:link&&/^\/workforce\/[A-Za-z0-9/_?=&.-]*$/.test(link)?link:null};
  }).filter(n=>n.id);
 }
 
-/** The signed-in person's inbox with acknowledge and mark-all-read. */
+/** The signed-in person's inbox with acknowledge, mark read and mark all read. Reading is not acknowledging: an urgent message stays open. */
 export function useM37Inbox(){
  const [state,setState]=useState<{phase:M37Phase;items:M37Item[]}>(()=>({phase:"loading",items:lastInbox}));
  const [again,setAgain]=useState(0);
@@ -59,13 +60,14 @@ export function useM37Inbox(){
    return r.ok;
   }catch{return false;}
  },[]);
- /** Acknowledges every unread item; returns how many failed. */
- const markAll=useCallback(async()=>{
-  let bad=0;
-  for(const n of state.items.filter(x=>!x.read))if(!(await ack(n.id)))bad++;
-  reload();return bad;
- },[state.items,ack,reload]);
- return {...state,reload,ack,markAll};
+ /** Marks messages read; returns how many the service did not confirm. The bell and the home follow at once. */
+ const markRead=useCallback(async(ids:readonly string[])=>{
+  const done=await markNoticesRead(ids);
+  if(done.size)window.dispatchEvent(new Event("medicuria:inbox-updated"));
+  reload();return ids.length-done.size;
+ },[reload]);
+ const markAll=useCallback(()=>markRead(state.items.filter(x=>!x.read).map(x=>x.id)),[state.items,markRead]);
+ return {...state,reload,ack,markRead,markAll};
 }
 
 export type M37Pref={type:string;enabled:boolean};

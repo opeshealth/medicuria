@@ -57,6 +57,7 @@ NOTES = {
                         "A RETURN without dispenseId needs patientRef and returnCondition (409 return_details_required). returnCondition SEALED_GOOD, DAMAGED or UNKNOWN; only SEALED_GOOD may go "
                         "BACK_TO_STOCK (409 return_not_for_stock), the others go to QUARANTINE or DESTROY. refundAsked (with dispenseId): once approved, billing takes the charge off or shows it to refund."),
     "proposeTransfer": "409 batch_expired, batch_recalled or batch_quarantined, unless the destination is a quarantine place (setting DISPENSING/QUARANTINE_PLACES).",
+    "patientDispenses": "Every dispense of one patient in this facility, newest first. The whole list, or 409 list_too_long; never cut.",
     "batchDispenses": "Every patient who had this batch, also from a ward's stock (status WARD_USE). The whole list, or 409 list_too_long; never cut.",
     "releaseQuarantine": ("Returns a batch to use; a different person from the one who quarantined it. reason (3 to 200 letters) is kept on the batch and in the "
                           "audit record; the drawn screen asks for it."),
@@ -200,6 +201,10 @@ def build():
         if method == "sweep":
             op["description"] = ("Escalate governed timers and retry at most five locally reconciled stops in this scope. "
                                  "Return stopConfirmationsAttempted and stopConfirmationsConfirmed.")
+        if method == "reviewDecision":
+            op["responses"]["200"]["description"] = (
+                "Recorded. CANCEL also releases every open reservation, writes what is still to give as not supplied (PHARMACY_CANCELLED) and refuses a new "
+                "reservation of this version (order_cancelled_by_pharmacy). For CANCEL and ASK: questionId, and doctorTold (false when the message to the prescriber did not leave).")
         if method in NOTES:
             op["description"] = NOTES[method]
         if method == "queue":
@@ -226,6 +231,7 @@ def build():
                     "waiting": {"type": "boolean", "description": "still to give, or a stop to settle"},
                     "waitingTotal": {"type": "integer", "description": "all prescriptions still to give; more than the waiting rows means the list is cut"},
                     "suppliedQuantity": {"type": ["string", "number"], "description": "handed over so far"},
+                    "latestDispenseAt": {"type": ["string", "null"], "format": "date-time", "description": "when the latest dispense was reserved; a review decided before it is asked again"},
                     "suppliedAt": {"type": ["string", "null"], "format": "date-time"},
                     "notSuppliedReason": {"type": ["string", "null"]},
                     "substitutionWaiting": {"type": "boolean", "description": "a proposed change of medicine waits for its approver"},

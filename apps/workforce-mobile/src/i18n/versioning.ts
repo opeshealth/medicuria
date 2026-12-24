@@ -1,3 +1,4 @@
+/** Words about the app's version, in English and French. */
 const en = {
   updateReady: 'Update ready',
   updateReadyBody: 'A new version of the app has been downloaded. Restart to use it. Any unsaved form will be lost.',
@@ -5,7 +6,7 @@ const en = {
   later: 'Later',
   updateRequired: 'Update required',
   updateRequiredBody: 'This version of Medicuria is no longer supported. Please install the latest version to continue.',
-  download: 'Download the update',
+  download: 'Update',
   currentVersion: 'Your version',
   newVersion: 'A new version is available',
   newVersionBody: 'Install the latest app from the download page for new features and fixes.',
@@ -19,7 +20,7 @@ const fr: typeof en = {
   later: 'Plus tard',
   updateRequired: 'Mise à jour requise',
   updateRequiredBody: "Cette version d'Medicuria n'est plus prise en charge. Installez la dernière version pour continuer.",
-  download: 'Télécharger la mise à jour',
+  download: 'Mettre à jour',
   currentVersion: 'Votre version',
   newVersion: 'Une nouvelle version est disponible',
   newVersionBody: 'Installez la dernière application depuis la page de téléchargement pour profiter des nouveautés et corrections.',

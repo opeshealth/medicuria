@@ -143,4 +143,22 @@ final class NursingTaskDirectionPgIntegrationTest {
   assertEquals(1L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='nursing_task.handed_over'",mineT.taskId()));
   assertEquals(List.of(mineT.taskId().toString()),f.handovers(receiver).get(receiver,h.handoverId()).get("transferredTaskIds"));
  }
+ /** The drawn handover pages name no tasks: the sender's own open tasks must not stay with a nurse who has gone home. */
+ @Test void aHandoverThatNamesNoTasksStillMovesTheSendersOpenTasks()throws Exception{
+  var f=fixture();var st=f.admitted();var head=f.who(HEAD);var sender=f.who(NURSE);var receiver=f.who(NURSE);var third=f.who(NURSE);
+  f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());f.shifts.put(third.actorId());
+  f.activate("HO-OPEN",60,false,false,null);
+  java.util.function.Function<UUID,UUID> task=to->f.tasks(head).create(head,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("HO-OPEN"),"synthetic","ROUTINE",f.now.plusSeconds(600),null,null,to),f.now).taskId();
+  UUID mine=task.apply(sender.actorId()),others=task.apply(third.actorId()),cmd=UUID.randomUUID();
+  var h=f.handovers(sender).submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),null,List.of(),f.now);
+  assertEquals(List.of(mine.toString()),f.handovers(receiver).get(receiver,h.handoverId()).get("outstandingTaskIds"));
+  // a task given to the sender meanwhile does not turn the retry into another handover
+  task.apply(sender.actorId());
+  assertTrue(f.handovers(sender).submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),null,List.of(),f.now).replayed());
+  assertEquals(List.of(mine.toString()),f.handovers(receiver).acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now).transferredTaskIds());
+  assertEquals(third.actorId().toString(),f.tasks(head).get(head,others).get("assignedTo"));
+  // an empty list is the sender's choice
+  var none=f.handovers(sender).submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),List.of(),f.now);
+  assertEquals(List.of(),f.handovers(receiver).get(receiver,none.handoverId()).get("outstandingTaskIds"));
+ }
 }

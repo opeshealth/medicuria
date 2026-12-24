@@ -143,7 +143,7 @@ class DomainRulesTest {
  @Test void kitchenRolesNeverHoldClinicalPermissions(){
   Set<String> kitchen=Set.of(Perm.PLAN_MANAGE,Perm.PLAN_RELEASE,Perm.PREP_RECORD,Perm.DISPATCH_APPROVE,Perm.SUBST_PROPOSE,
    Perm.DELIVERY_RECORD,Perm.WORKLIST_READ);
-  assertTrue(kitchen.stream().noneMatch(Perm.CLINICAL_ONLY::contains));
+  assertTrue(kitchen.stream().noneMatch(Perm.CLINICAL_ONLY::contains));assertTrue(Perm.ALL.contains(Perm.SETTINGS_MANAGE));
   Actor a=new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),kitchen);
   assertEquals("permission_denied",assertThrows(Violation.class,()->a.require(Perm.ORDER_PRESCRIBE)).code());
  }

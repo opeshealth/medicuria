@@ -10,6 +10,7 @@ Enrols analysers, monitors and bedside devices, maps them to patients and checks
 
 - The biomedical technician, IT administrator, finance manager and hospital director.
 - Jobs with its pages in their menu: Biomedical and facilities technician, Finance manager, Hospital director, IT administrator.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes

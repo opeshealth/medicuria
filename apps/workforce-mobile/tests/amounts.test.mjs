@@ -1,10 +1,11 @@
+/** Money: amounts are read, shown and sent without error. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, hospital } from './bench.mjs';
 
 const B = 'operations/operations/M19/billing', list = (rows) => ({ [`GET ${B}/config/currencies`]: rows });
 const invoice = { invoiceId: 'a0000000-0000-4000-8000-000000000001', invoiceNumber: 'F-1', status: 'ISSUED', currency: 'XAF', totalMinor: 5000, paidMinor: 0, patientDueMinor: 5000 };
-const { getInvoice, recordPayment } = await app('src/g7/api.ts');
+const { getInvoice, recordPayment } = await app('src/console/api.ts');
 const { forgetUnits, money, toMinor } = await app('src/money/units.ts');
 const plain = (s) => s.replace(/\s/g, ' ');
 
@@ -44,7 +45,7 @@ test('a payment without an answer is repeated as the same payment; the next one 
 });
 
 const XAF = list([{ code: 'XAF', minor_digits: 0, status: 'ACTIVE' }]), DRAWER = 'b0000000-0000-4000-8000-000000000001', PAID = 'c0000000-0000-4000-8000-000000000001';
-const desk = await app('src/cashier/api.ts'), g7 = await app('src/g7/api.ts');
+const desk = await app('src/cashier/api.ts'), g7 = await app('src/console/api.ts');
 const posts = (calls) => calls.filter((c) => c.method === 'POST');
 const lostOnce = (ok) => { let turn = 0; return () => (turn++ ? ok : 'no answer'); };
 const tender = (code, kind, gateway = false) => ({ code, kind, requires_gateway: gateway, status: 'ACTIVE' });

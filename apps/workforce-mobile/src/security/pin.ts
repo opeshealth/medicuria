@@ -1,3 +1,4 @@
+/** Rules for PINs, the kiosk's PIN and the sign-in name kept for the lock. */
 import { readKey, writeKey } from '../shell/storage';
 
 /**

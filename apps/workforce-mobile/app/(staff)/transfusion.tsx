@@ -1,3 +1,7 @@
+/**
+ * Bedside transfusion worklist (M15-S05 / M15-S06): units issued and waiting for the two bedside checks, transfusions running, and open
+ * reactions waiting for a doctor. GET operations/M15/units?state=ISSUED|ADMINISTERED and operations/M15/open-reactions.
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -12,10 +16,6 @@ import { usePatientNumbers } from '../../src/reception/numbers';
 import { productName } from '../../src/drawn/wire/lab/blood';
 import { usePatientLines } from '../../src/ward/names';
 
-/**
- * Bedside transfusion worklist (M15-S05 / M15-S06): units issued and waiting for the two bedside checks, transfusions running, and open
- * reactions waiting for a doctor. GET operations/M15/units?state=ISSUED|ADMINISTERED and operations/M15/open-reactions.
- */
 export default function TransfusionList() {
   const t = useTxT();
   const router = useRouter();

@@ -4,6 +4,7 @@
  * An amount whose currency is unknown is shown as a dash and cannot be sent, because a wrong guess is wrong by a hundred times.
  */
 import { ApiError } from '../api/client';
+import { showNumber } from '../drawn/wire/util';
 import { minorOf } from '../drawn/wire/money/kit';
 import { mx } from '../medicuria/gateway';
 
@@ -34,7 +35,7 @@ const at = (currency: string) => digits[currency.trim()];
 /** "5 000", or a dash when the currency is not in the hospital's list. */
 export function figure(minor: number, currency = 'XAF'): string {
   const d = at(currency);
-  return d === undefined ? '—' : (minor / 10 ** d).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  return d === undefined ? '—' : showNumber(minor / 10 ** d, 'fr', { min: d, max: d });
 }
 export const money = (minor: number, currency = 'XAF') => `${figure(minor, currency)} ${currency}`;
 /** A typed amount as the service keeps it, "25.000" and "25 000" being twenty-five thousand; null when it cannot be read, is not positive, or the currency is unknown. */

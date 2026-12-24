@@ -352,6 +352,22 @@ class ReliabilityPgIntegrationTest {
   assertEquals("ABORTED",ab.get("state"));assertEquals(0L,count("SELECT count(*) FROM medicuria_reliability.rpo_rto_measurements"));
   assertEquals("PLANNED",body(ok(rec.plan(ops,k(),plan(base,false)))).get("state"),"after an abort a new real recovery may be planned");
  }
+ /** The person who authorizes may also say no: to a planned recovery only, with a reason, and never to their own plan. */
+ @Test void theAuthorizerRefusesAPlannedRecoveryButStopsNothingThatIsAuthorized(){
+  UUID base=okBase();
+  Map<String,Object> planned=body(ok(rec.plan(ops,k(),plan(base,true))));
+  assertEquals("reason_required",code(()->rec.abort(authorizer,k(),id(planned),new Abort(ver(planned)," "))));
+  assertEquals("permission_denied",code(()->rec.abort(verifier,k(),id(planned),new Abort(ver(planned),"Not this week"))));
+  UUID command=k();Abort no=new Abort(ver(planned),"Not this week, the ward is full");
+  assertEquals("ABORTED",body(ok(rec.abort(authorizer,command,id(planned),no))).get("state"));
+  assertEquals("ABORTED",body(ok(rec.abort(authorizer,command,id(planned),no))).get("state"),"a repeated request refuses it once");
+  Map<String,Object> second=body(ok(rec.plan(ops,k(),plan(base,true))));
+  Map<String,Object> authorized=body(ok(rec.authorize(authorizer,k(),id(second),new Authorize(ver(second)))));
+  assertEquals("permission_denied",code(()->rec.abort(authorizer,k(),id(authorized),new Abort(ver(authorized),"Changed my mind"))));
+  Actor both=actor(cell,facility,Perm.RECOVERY_PLAN,Perm.RECOVERY_AUTHORIZE,Perm.RECOVERY_READ);
+  Map<String,Object> own=body(ok(rec.plan(both,k(),plan(base,true))));
+  assertEquals("approver_must_be_independent",code(()->rec.abort(both,k(),id(own),new Abort(ver(own),"My own plan"))));
+ }
  @Test void onlyOneOpenRealRecoveryPerCellButExercisesAreIndependent(){
   UUID base=okBase();
   ok(rec.plan(ops,k(),plan(base,false)));

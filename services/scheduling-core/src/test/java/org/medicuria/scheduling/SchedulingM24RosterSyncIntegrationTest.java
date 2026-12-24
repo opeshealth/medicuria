@@ -74,4 +74,18 @@ class SchedulingM24RosterSyncIntegrationTest {
   assertEquals(0,live(ward));
  }
  private static Map<String,Object> with(Map<String,Object> m,String k,Object v){var c=new HashMap<>(m);c.put(k,v);return c;}
+ @Test void aShiftGivenAgainOrWithOtherHoursIsLiveAgainAlsoAMonthAhead(){
+  UUID ward=resource(),s=key();store.setStaffResource(admin2,key(),new StaffResource(nurse,ward,true,0L));
+  Instant start=Instant.now().plus(Duration.ofDays(20)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+  var on=with(feed(Instant.now(),List.of(shift(nurse,s,start,8))),"horizonMinutes",44640);var off=with(feed(Instant.now(),List.of()),"horizonMinutes",44640);
+  assertEquals(new RosterSync(1,0,0,0,0),store.syncPublishedRoster(worker,on));
+  assertEquals(new RosterSync(0,0,0,0,1),store.syncPublishedRoster(worker,off));
+  assertEquals(new RosterSync(1,0,0,0,0),store.syncPublishedRoster(worker,on),"leave ended early: the shift counts again");
+  assertEquals(new RosterSync(0,1,0,0,0),store.syncPublishedRoster(worker,on));assertEquals(1,live(ward));
+  assertEquals(new RosterSync(1,0,0,0,1),store.syncPublishedRoster(worker,with(on,"shifts",List.of(shift(nurse,s,start,6)))),"other hours replace the old ones");assertEquals(1,live(ward));
+  assertEquals("roster_feed_invalid",code(()->store.syncPublishedRoster(worker,with(on,"horizonMinutes",44641))));
+  // Times finer than PostgreSQL keeps are still the same shift at the next pass.
+  var fine=with(on,"shifts",List.of(shift(nurse,key(),start.plus(Duration.ofDays(1)).plusNanos(123_456_789),8)));
+  store.syncPublishedRoster(worker,fine);assertEquals(new RosterSync(0,1,0,0,0),store.syncPublishedRoster(worker,fine));
+ }
 }

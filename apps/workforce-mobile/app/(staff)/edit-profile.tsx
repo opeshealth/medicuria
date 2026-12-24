@@ -1,3 +1,4 @@
+/** A person changes their own contact details, as human resources keeps them. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -5,11 +6,11 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { AppText, Button, Icon, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
-import { useT } from '../../src/i18n/g9';
-import { ErrorCard, errMsg } from '../../src/g4/ui';
+import { useT } from '../../src/i18n/profile';
+import { ErrorCard, errMsg } from '../../src/components/ErrorCard';
 import { errorText } from '../../src/consult/text';
-import { PatientField } from '../../src/patient/form';
-import { getStaffProfile, NotLinkedToHr, updateStaffProfile } from '../../src/g9/api';
+import { LabelledField } from '../../src/components/LabelledField';
+import { getStaffProfile, NotLinkedToHr, updateStaffProfile } from '../../src/profile/api';
 
 /** HR keeps no field for these yet (about, marital status, religion, years, photo): asking for them would lose what the person types. Turn on when it does. */
 const HR_KEEPS_PERSONAL = false;
@@ -170,19 +171,19 @@ export default function StaffEditProfile() {
       <View style={{ width: '100%', maxWidth: wide ? 560 : undefined, alignSelf: 'center', gap: 14, flexGrow: 1, paddingTop: space(2) }}>
         <AppText variant="title" style={{ fontSize: typeScale.title * textScale }} accessibilityRole="header">{t.profile}</AppText>
         <View style={{ gap: 14, paddingTop: space(1) }}>
-          <PatientField label={t.fullName} value={name} onChangeText={setName} autoComplete="name" maxLength={120} />
-          <PatientField label={t.phoneNumber} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} />
-          <PatientField label={t.address} value={address} onChangeText={setAddress} maxLength={200} />
+          <LabelledField label={t.fullName} value={name} onChangeText={setName} autoComplete="name" maxLength={120} />
+          <LabelledField label={t.phoneNumber} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} />
+          <LabelledField label={t.address} value={address} onChangeText={setAddress} maxLength={200} />
           {HR_KEEPS_PERSONAL ? <>
-          <PatientField label={t.about} value={about} onChangeText={setAbout} multiline />
+          <LabelledField label={t.about} value={about} onChangeText={setAbout} multiline />
           <Chips label={t.maritalStatus} value={marital} options={MARITAL as unknown as readonly string[]} words={t.maritalWords} onPick={setMarital} />
-          <PatientField label={t.religion} value={religion} onChangeText={setReligion} />
+          <LabelledField label={t.religion} value={religion} onChangeText={setReligion} />
           </> : null}
-          <PatientField label={t.profField} value={field} onChangeText={setField} editable={HR_KEEPS_PERSONAL} />
-          <PatientField label={t.specialty} value={specialty} onChangeText={setSpecialty} editable={HR_KEEPS_PERSONAL} />
-          <PatientField label={t.licenseNumber} value={license} onChangeText={setLicense} editable={HR_KEEPS_PERSONAL} />
+          <LabelledField label={t.profField} value={field} onChangeText={setField} editable={HR_KEEPS_PERSONAL} />
+          <LabelledField label={t.specialty} value={specialty} onChangeText={setSpecialty} editable={HR_KEEPS_PERSONAL} />
+          <LabelledField label={t.licenseNumber} value={license} onChangeText={setLicense} editable={HR_KEEPS_PERSONAL} />
           {HR_KEEPS_PERSONAL ? <>
-          <PatientField label={t.yearsExp} value={years} onChangeText={(v) => setYears(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" />
+          <LabelledField label={t.yearsExp} value={years} onChangeText={(v) => setYears(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" />
           <View style={{ gap: 8 }}>
             <AppText variant="secondary" color={palette.slate}>{t.optionalPhoto}</AppText>
             <Pressable accessibilityRole="button" accessibilityLabel={photo ? t.changePhoto : t.addPhoto} onPress={() => setCamera(true)}

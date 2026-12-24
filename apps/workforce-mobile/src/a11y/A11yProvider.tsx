@@ -1,3 +1,4 @@
+/** Display choices for the whole app: language, text size, contrast, light or dark, reading aloud and vibration. */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, PixelRatio, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -85,6 +86,7 @@ async function writePrefs(p: A11yPrefs) {
 
 const A11yContext = createContext<A11yContextValue | null>(null);
 
+/** Holds the person's display choices and gives them to every page. */
 export function A11yProvider({ children }: { children: React.ReactNode }) {
   const [prefs, setPrefs] = useState<A11yPrefs>(DEFAULTS);
   const [reduceMotion, setReduceMotion] = useState(false);

@@ -21,7 +21,7 @@ const REFUSED: Record<string, string> = {
   meal_not_dispatch_approved: 'These meals may not leave the kitchen yet.|Ces repas ne peuvent pas encore quitter la cuisine.',
   tray_already_issued: 'This tray number or this meal is already used.|Ce numéro de plateau ou ce repas est déjà utilisé.',
   batch_already_planned: 'This meal is already planned for this ward.|Ce repas est déjà prévu pour ce service.',
-  batch_empty: 'No patient of this ward has a diet order for this meal.|Aucun patient de ce service n’a de régime prescrit pour ce repas.',
+  batch_empty: 'No meal can be cooked for this ward: a patient needs a diet in force for this meal, and allergies checked recently.|Aucun repas possible pour ce service : il faut un régime en vigueur pour ce repas et des allergies vérifiées récemment.',
   cutoff_passed: 'The closing time has passed.|L’heure de clôture est passée.',
   substitutions_pending: 'A replacement is still waiting for a decision.|Un remplacement attend encore une décision.',
   invalid_transition: 'This was already done. Refresh the list.|C’est déjà fait. Actualisez la liste.',

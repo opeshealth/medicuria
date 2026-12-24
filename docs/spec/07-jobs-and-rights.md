@@ -9,6 +9,9 @@ Checked against the code on 24 December 2026. Who may do what, how a person gets
 - The **service** checks the right on every request. The menu and the page only hide what the service would refuse. A menu line gives no right.
 - Nobody approves their own request, whatever rights they hold.
 - The hospital director decides refunds, discounts, credit and exemptions. The administrator can take this right away on **Roles and permissions**.
+- No list or register of the hospital is closed to the hospital director. The page **All registers** (`/workforce/registers`) leads to them by department. The acting director reads the same registers every day, and decides only on the days the director named them for. Reading gives no step: a page offers only what the reader may do.
+- Not given to the director in advance: the medical record of a named patient, the patients behind a figure, and the HIV and tuberculosis follow-up. Occupational health entries keep their own rule.
+- The hospital director also decides what staff ask of human resources (lost card, clock-in correction, pay question), never their own request.
 - A person with two jobs gets one home page that holds both.
 
 ## The 37 jobs an installation starts with

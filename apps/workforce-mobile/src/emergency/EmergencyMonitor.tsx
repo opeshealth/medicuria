@@ -12,7 +12,7 @@ import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, radius, space } from '../theme';
 import { writeKey } from '../shell/storage';
 import { useSession } from '../shell/session';
-import { useT } from '../i18n/g9';
+import { useT } from '../i18n/profile';
 import { getEmergencyStatus, type EmergencyIncident } from './api';
 import { showDateTime } from '../drawn/wire/util';
 

@@ -58,6 +58,8 @@ async function takeOver(moment,lang){
   const reported=[],box=window.document.getElementById("page"),say=e=>reported.push(e.message);
   const tree=app("react-dom/client").hydrateRoot(box,page(side(),lang),{onRecoverableError:say,onUncaughtError:say,onCaughtError:say});
   await new Promise(done=>setTimeout(done,150));
+  // On a busy machine the correction comes later than that.
+  for(let i=0;i<100&&lang==="en"&&!box.textContent.includes("HR manager");i++)await new Promise(done=>setTimeout(done,50));
   const after=box.textContent;tree.unmount();await new Promise(done=>setTimeout(done,20));window.close();
   return {html,after,reported};
  }finally{

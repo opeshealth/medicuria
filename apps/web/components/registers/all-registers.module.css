@@ -1,0 +1,7 @@
+/* All registers: the three columns keep the same width in every department, so the page reads as one list. Tokens from app/globals.css only. */
+.search{flex:1 1 auto;min-inline-size:0}
+.rows{table-layout:fixed}
+.rows th:first-child{inline-size:36%}
+.rows th:last-child{inline-size:8rem}
+.rows svg{inline-size:var(--icon-md);block-size:var(--icon-md);vertical-align:text-bottom}
+.rows td{overflow-wrap:anywhere}

@@ -9,7 +9,7 @@
   "min": 1,
   "max": 1440,
   "scope": "facility",
-  "ownerService": "clinical-core, pharmacy-core, operations-core, specialty-core and audit-relay",
+  "ownerService": "clinical-core, pharmacy-core, operations-core, referrals-core, specialty-core and audit-relay",
   "readApi": "GET /api/v1/clinical/hand-offs (lateAfterMinutes); GET /api/v1/pharmacy/order-deliveries (lateAfterMinutes)",
   "screenId": "M40-S01",
   "permission": "deployment (MEDICURIA_HAND_OFF_LATE_MINUTES)",
@@ -17,7 +17,7 @@
   "state": "working",
   "clinical": false,
   "allowed": "1 to 1440 whole minutes; anything else is the default.",
-  "basis": "Common practice for interface monitoring in hospitals: an interface queue older than a quarter of an hour is looked at. The clinical service also sends one message a day per link to the hospital management. A charge capture that fails, specialty sessions that do not reach billing and records that do not reach the activity log are told to them once per fault after the same time.",
+  "basis": "Common practice for interface monitoring in hospitals: an interface queue older than a quarter of an hour is looked at. The clinical service also sends one message a day per link to the hospital management. A charge capture that fails, specialty sessions that do not reach billing and records that do not reach the activity log are told to them once per fault after the same time. The ambulance requests of the referral service and the messages to staff use the same time.",
   "writeApi": ""
  },
  {

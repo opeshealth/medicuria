@@ -4,17 +4,18 @@
  */
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {Check,CheckCheck,ChevronDown,ExternalLink,RefreshCw} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {notificationHref} from "../../lib/notification-links";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {joinFirstPage} from "../../lib/app-shell/first-page.mjs";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./notification-actions.module.css";
 import {stateWord} from "../reliability/state-words";
 import type {NotificationApi} from "./NotificationWorkbench";
-export type InboxRow={item_id:string;title:string|null;severity:string|null;reference:string|null;template_ref:string|null;channel:string;state:string;local_escalated_at?:string|null;ack_deadline_at:string|null;created_at:string};
+export type InboxRow={item_id:string;title:string|null;body?:string|null;deep_link?:string|null;acknowledged?:boolean;noteRequired?:boolean;severity:string|null;reference:string|null;template_ref:string|null;channel:string;state:string;local_escalated_at?:string|null;ack_deadline_at:string|null;created_at:string};
 type Row=InboxRow;
 
 const PAGE=25;
@@ -32,15 +33,18 @@ export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"
  const t=dict[lang];
  const [rows,setRows]=useState<Row[]|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[more,setMore]=useState(false);
  const [checkedIds,setCheckedIds]=useState<string[]>([]);
+ const shown=useRef<Row[]|null>(null);shown.current=rows;
  const load=useCallback(async(before?:Row,quiet=false)=>{
   const q:Record<string,string|number>={limit:PAGE};
   if(before){q.beforeAt=new Date(before.created_at).toISOString();q.beforeId=before.item_id;}
   const r=await api<Row[]>("GET","connectors/M37/inbox",undefined,q);
-  if(r.ok){setRows(p=>before&&p?[...p,...r.data]:r.data);setMore(r.data.length===PAGE);setError("");onAvailable(true);if(!before)setCheckedIds([]);}
+  if(r.ok){
+   const list=before?{rows:[...(shown.current??[]),...r.data],joined:false}:joinFirstPage(r.data,quiet?shown.current??[]:[],PAGE,(m:Row)=>m.item_id);
+   setRows(list.rows);if(!list.joined)setMore(r.data.length===PAGE);setError("");onAvailable(true);if(!before)setCheckedIds([]);}
   else{const none=r.status===401||r.status===403;if(quiet&&!none)return;setRows(null);setError(none?"":r.error);onAvailable(!none);}
  },[api,onAvailable]);
- // The inbox keeps itself fresh; a timed read never drops ticked rows or pages already shown.
- useAutoRefresh(()=>load(undefined,true),rows!==null&&!busy&&checkedIds.length===0&&rows.length<=PAGE);
+ // The inbox keeps itself fresh; a timed read never drops ticked rows or pages already shown. It goes on after a failure, so it comes back with the service.
+ useAutoRefresh(()=>load(undefined,true),(rows!==null||error!=="")&&!busy&&checkedIds.length===0);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{
   const changed=()=>{void load();};

@@ -4,32 +4,48 @@
  * - Contract end and unit close proposals (V800, GET /domain-steps, POST /domain-steps/{id}/decision).
  * - Establishment headcount proposals (GET /establishment, POST /establishment/proposals, POST /establishment/proposals/{id}/decision).
  * - "My requests": the letters, data requests, missions and safety reports a person raised for themselves (GET /me/staff-records).
- * The service refuses a decision by the proposer; a refusal needs a note. Nothing here holds a rule.
+ * - A change of head or assistant that waits for a second person (GET /departments/heads, setting department_head_two_person).
+ * - Requests of staff about a lost badge, their clock times or their pay (GET /self-requests, POST /self-requests/{id}/decision).
+ * The service says which items this person can decide (canDecide) and checks it again; a refusal needs a note. Nothing here holds a rule.
  */
-import {Check,Plus,X} from "lucide-react";
+import {Check,Plus,ReceiptText,X} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import {call} from "../../../lib/hr/client";
+import {M24} from "../ui";
+import type {Posts} from "./DepartmentDesk";
 import {col,pick,statusOf} from "../../../lib/hr/people/model";
 import {DwCard,DwEmpty,DwTable} from "../dw/Dw";
 import {Btn,Pill} from "./blocks";
 import {usePeople} from "./Frame";
 import {fmtDate,useOrg} from "./lists";
 
-type Step={id:string;kind:string;targetId:string;effectiveDate?:string|null;reason:string;status:string;version:number;createdAt:string};
-type Plan={id:string;positionId:string;plannedHeadcount:number;reason?:string|null;status:string;version:number;proposedAt:string};
+type Step={id:string;kind:string;targetId:string;effectiveDate?:string|null;reason:string;status:string;version:number;createdAt:string;canDecide?:boolean};
+type Plan={id:string;positionId:string;plannedHeadcount:number;reason?:string|null;status:string;version:number;proposedAt:string;canDecide?:boolean};
+/** A person's own request. The service sends only those this job decides. */
+type OwnRequest={id:string;familyName:string;givenName:string;kind:string;workDate?:string|null;clockIn?:string|null;clockOut?:string|null;reason:string;requestedAt:string;version:number};
 
-export function DecisionsCard(){
+/** headcount false: the page already lists the headcount proposals (the director’s approvals), so they are not shown a second time. */
+export function DecisionsCard({headcount=true}:{headcount?:boolean}){
  const p=usePeople();const {t,lang}=p;
  const org=useOrg();
  const [steps,setSteps]=useState<Step[]|null>(null);
  const [plans,setPlans]=useState<Plan[]|null>(null);
+ const [posts,setPosts]=useState<Posts[]>([]);
+ const [own,setOwn]=useState<OwnRequest[]>([]);
  const [failed,setFailed]=useState(false);
+ // The rights behind a lost card, a clock correction and a question about pay (SelfRequestService.permFor); the director decides all three.
+ const decidesOwn=[M24.selfRequestDecide,M24.staffManage,M24.attendanceReview,M24.payrollPrepare].some(x=>p.caps.can(x)===true);
  const load=useCallback(()=>{
   const c=new AbortController();
   void call<{items:Step[]}>("GET","domain-steps",{signal:c.signal,query:{status:"PROPOSED"}}).then(r=>{if(c.signal.aborted)return;setSteps(old=>r.ok?r.data.items??[]:old??[]);if(!r.ok)setFailed(true);});
-  void call<{proposals:Plan[]}>("GET","establishment",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;setPlans(old=>r.ok?r.data.proposals??[]:old??[]);if(!r.ok)setFailed(true);});
+  if(!headcount)setPlans([]);
+  else void call<{proposals:Plan[]}>("GET","establishment",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;setPlans(old=>r.ok?r.data.proposals??[]:old??[]);if(!r.ok)setFailed(true);});
+  void call<{items:Posts[]}>("GET","departments/heads",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setPosts(r.data.items??[]);else setFailed(true);});
+  // Asked only by a job that decides one of the three kinds.
+  if(!decidesOwn){setOwn([]);if(p.caps.phase==="unknown")setFailed(true);}
+  else void call<{items:OwnRequest[]}>("GET","self-requests",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setOwn(r.data.items??[]);else setFailed(true);});
   return()=>c.abort();
- },[]);
+ },[headcount,decidesOwn,p.caps.phase]);
  useEffect(()=>load(),[load]);
  const position=(id:string)=>org?.positions.find(x=>x.id===id)?.title??id.slice(0,8);
  const decide=(path:string,version:number,approve:boolean,title:string)=>p.openForm({title,ok:approve?t("Approve","Approuver"):t("Refuse","Refuser"),
@@ -40,38 +56,52 @@ export function DecisionsCard(){
    {k:"count",label:t("Approved posts","Postes autorisés"),type:"number",req:true},{k:"reason",label:t("Reason","Motif"),type:"area"}],
   run:(v,key)=>call("POST","establishment/proposals",{key,body:{positionId:v.position,plannedHeadcount:Number(v.count),reason:(v.reason??"").trim()||undefined}})});
  const kindLabel=(k:string)=>k==="CONTRACT_END"?t("End of contract","Fin de contrat"):k==="UNIT_CLOSE"?t("Close a unit","Fermeture d’un service"):k;
+ const ownLabel=(k:string)=>k==="CARD_LOST"?t("Card reported lost","Badge déclaré perdu"):k==="ATTENDANCE_CORRECTION"?t("Clock correction","Correction de pointage"):t("Question about pay","Question sur la paie");
+ const ownTimes=(x:OwnRequest)=>x.workDate?`${fmtDate(x.workDate,lang)}${x.clockIn||x.clockOut?` ${x.clockIn?.slice(0,5)??"—"}–${x.clockOut?.slice(0,5)??"—"}`:""}`:null;
  const rows=[
   ...(steps??[]).map(s=>({key:"s"+s.id,what:kindLabel(s.kind),detail:s.reason+(s.effectiveDate?` · ${fmtDate(s.effectiveDate,lang)}`:""),at:s.createdAt,
-   path:`domain-steps/${s.id}/decision`,version:s.version})),
+   path:`domain-steps/${s.id}/decision`,version:s.version,can:s.canDecide!==false})),
   ...(plans??[]).map(x=>({key:"h"+x.id,what:t("Headcount","Effectif"),detail:`${position(x.positionId)} · ${x.plannedHeadcount}${x.reason?` · ${x.reason}`:""}`,at:x.proposedAt,
-   path:`establishment/proposals/${x.id}/decision`,version:x.version}))];
+   path:`establishment/proposals/${x.id}/decision`,version:x.version,can:x.canDecide!==false})),
+  // The person who named the head cannot confirm it, so it is shown here only to somebody who can.
+  ...posts.filter(d=>d.pendingId&&d.pendingCanDecide).map(d=>({key:"c"+d.pendingId,what:t("Head of department","Chef de service"),detail:`${d.name} · ${d.pendingHeadName??t("Name not shown","Nom non affiché")}`,at:undefined,
+   path:`department-head-changes/${d.pendingId}/decision`,version:d.pendingVersion??1,can:true})),
+  ...posts.filter(d=>d.assistantPendingId&&d.assistantPendingCanDecide).map(d=>({key:"a"+d.assistantPendingId,what:d.assistantPendingAction==="END"?t("End of an assistant’s post","Fin de fonction d’un adjoint"):t("Assistant head of department","Adjoint au chef de service"),
+   detail:`${d.name} · ${d.assistantPendingName??t("Name not shown","Nom non affiché")}`,at:undefined,path:`department-assistant-changes/${d.assistantPendingId}/decision`,version:d.assistantPendingVersion??1,can:true})),
+  ...own.map(x=>({key:"q"+x.id,what:ownLabel(x.kind),detail:[`${x.familyName} ${x.givenName}`,ownTimes(x),x.reason].filter(Boolean).join(" · "),at:x.requestedAt,
+   path:`self-requests/${x.id}/decision`,version:x.version,can:true}))];
  return <DwCard title={t("Decisions for a second person","Décisions pour une seconde personne")}>
   {steps===null||plans===null?<p className="fnote" role="status" style={{minBlockSize:"8rem"}}>{t("Loading…","Chargement…")}</p>:
    rows.length?<DwTable cols={[t("What","Objet"),t("Detail","Détail"),t("Proposed","Proposé le"),""]} keys={rows.map(r=>r.key)} label={t("Decisions for a second person","Décisions pour une seconde personne")}
     rows={rows.map(r=>[<b key="w">{r.what}</b>,<span key="d">{r.detail}</span>,<span key="a">{fmtDate(r.at,lang)}</span>,
-     <span key="b" className="cx-row"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(r.path,r.version,true,r.what)}/>
-      <Btn label={t("Refuse","Refuser")} icon={X} onClick={()=>decide(r.path,r.version,false,r.what)}/></span>])}/>
+     r.can?<span key="b" className="cx-row"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(r.path,r.version,true,r.what)}/>
+      <Btn label={t("Refuse","Refuser")} icon={X} onClick={()=>decide(r.path,r.version,false,r.what)}/></span>:<small key="b">{t("Waits for another person","Attend une autre personne")}</small>])}/>
    :<DwEmpty>{t("No proposal is waiting for a decision.","Aucune proposition n’attend de décision.")}</DwEmpty>}
   {failed&&<p className="fnote">{t("Some proposals could not be read for your role.","Certaines propositions n’ont pas pu être lues pour votre rôle.")}</p>}
-  <Btn label={t("Propose a headcount","Proposer un effectif")} icon={Plus} onClick={propose}/>
+  {p.caps.can(M24.staffManage)===true&&<Btn label={t("Propose a headcount","Proposer un effectif")} icon={Plus} onClick={propose}/>}
  </DwCard>;
 }
 
-type Mine={id:string;kind:string;status:string;createdAt:string;fields?:Record<string,string>};
-/** The person's own requests and where each one stands. */
+type Mine={id:string;kind:string;status:string;version:number;createdAt:string;fields?:Record<string,string>};
+/** The person's own requests and where each one stands. After a mission the person claims here what they spent. */
 export function MyRequestsCard(){
- const {t,lang}=usePeople();
+ const {t,lang,openForm}=usePeople();
  const [items,setItems]=useState<Mine[]|null>(null);
  const [failed,setFailed]=useState(false);
- useEffect(()=>{const c=new AbortController();
+ const load=useCallback(()=>{const c=new AbortController();
   void call<{items:Mine[]}>("GET","me/staff-records",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setItems(r.data.items??[]);else setFailed(true);});
   return()=>c.abort();},[]);
+ useEffect(()=>load(),[load]);
+ const claim=(x:Mine)=>openForm({title:t("Claim expenses","Demander le remboursement"),ok:t("Save and send","Enregistrer et envoyer"),onDone:load,
+  fields:[{k:"spent",label:t("Amount spent","Montant dépensé"),type:"number",req:true}],
+  run:(v,key)=>call("POST",`me/staff-records/${x.id}/steps`,{key,body:{expectedVersion:x.version,action:"claim",fields:{spent:String(v.spent)}}})});
  return <DwCard title={t("My requests","Mes demandes")}>
   {failed?<p className="fnote">{t("Your requests could not be read.","Vos demandes n’ont pas pu être lues.")}</p>:
    items===null?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:
-   items.length?<DwTable cols={[t("Request","Demande"),t("Date","Date"),t("Status","Statut")]} keys={items.map(x=>x.id)} label={t("My requests","Mes demandes")}
+   items.length?<DwTable cols={[t("Request","Demande"),t("Date","Date"),t("Status","Statut"),""]} keys={items.map(x=>x.id)} label={t("My requests","Mes demandes")}
     rows={items.map(x=>{const c=col(x.kind);const st=c?statusOf(c,x.status):{tone:"n" as const,l:[x.status,x.status] as [string,string]};
-     return [<b key="k">{c?pick(c.one,lang):x.kind}</b>,<span key="d">{fmtDate(x.createdAt,lang)}</span>,<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>];})}/>
+     return [<b key="k">{c?pick(c.one,lang):x.kind}</b>,<span key="d">{fmtDate(x.createdAt,lang)}</span>,<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>,
+      x.kind==="missions"&&x.status==="ORDERED"?<Btn key="b" label={t("Claim expenses","Demander le remboursement")} icon={ReceiptText} onClick={()=>claim(x)}/>:null];})}/>
    :<DwEmpty>{t("You have not raised any request.","Vous n’avez fait aucune demande.")}</DwEmpty>}
  </DwCard>;
 }

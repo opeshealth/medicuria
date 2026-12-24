@@ -108,7 +108,7 @@ function PayCards({s}:{s:Staff}){
   <DwCard title={t("Payslips","Bulletins")}>{wait??(!x!.payslipsShown?<p className="fnote">{t("Your job does not show payslips.","Votre poste n’affiche pas les bulletins.")}</p>
    :x!.payslips.length?<DwTable cols={[t("Period","Période"),t("Net","Net"),""]} keys={x!.payslips.map(p=>p.id)} label={t("Payslips","Bulletins")}
     rows={x!.payslips.map(p=>[<b key="p">{fmtDate(p.periodStart,lang)} – {fmtDate(p.periodEnd,lang)}</b>,<span key="n" className="tnum">{showMoney(p.net,lang)} {p.currency}</span>,
-     <Btn key="b" label={t("Payslip","Bulletin")} icon={Printer} onClick={()=>{const {run,line}=payslipParts(p,s);preview.open(payslipDoc(lang,run,line));}}/>])}/>
+     <Btn key="b" label={t("Payslip","Bulletin")} icon={Printer} onClick={()=>{const {run,line}=payslipParts(p,s,x!.slipLanguage);preview.open(payslipDoc(lang,run,line));}}/>])}/>
    :<DwEmpty>{t("No payslip yet.","Aucun bulletin.")}</DwEmpty>)}</DwCard>{preview.node}</>;
 }
 

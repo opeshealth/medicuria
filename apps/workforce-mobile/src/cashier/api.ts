@@ -40,10 +40,6 @@ export async function submitShift(s: Shift): Promise<{ status: string; expectedC
 
 // ---------- shift totals by payment method (GET payments?status=CONFIRMED, filtered to the shift) ----------
 export type MxPaymentRow = { paymentId: string; invoiceId: string; shiftId?: string | null; tenderCode: string; amountMinor: number; currency: string; status: string; receiptNumber?: string | null; createdAt?: string };
-export async function shiftPayments(shiftId: string): Promise<MxPaymentRow[]> {
-  const rows = await mx.get<MxPaymentRow[]>('operations', `${B}/payments`, { status: 'CONFIRMED' });
-  return rows.filter((p) => p.shiftId === shiftId);
-}
 
 // ---------- receipts (CashierService.receipt, BillingPrintService.printReceipt) ----------
 export type Receipt = {
@@ -106,16 +102,6 @@ export async function findInvoices(query: string): Promise<InvoiceHit[]> {
   if (!q) return [];
   const rows = await mx.get<InvoiceHit[]>('operations', `${B}/invoices`, { limit: 200 });
   return rows.filter((r) => (r.invoiceNumber ?? '').toLowerCase().includes(q) || (r.patientRef ?? '').toLowerCase().includes(q) || r.invoiceId.toLowerCase() === q);
-}
-export type Allocation = { allocationId: string; payerRef: string; claimRef?: string | null; amountMinor: number; status: string };
-export type InvoiceDetail = {
-  invoiceId: string; invoiceNumber?: string | null; currency: string; totalMinor: number; patientDueMinor: number;
-  lines?: { chargeId?: string | null; description?: string; discountMinor?: number | null }[]; allocations?: Allocation[];
-};
-/** GET invoices/{id}: payer allocations (insurer share) next to the patient share. Read-only. */
-export async function invoiceDetail(invoiceId: string): Promise<InvoiceDetail> {
-  const d = await mx.get<InvoiceDetail>('operations', `${B}/invoices/${seg(invoiceId)}`);
-  return { ...d, currency: cur(d.currency) };
 }
 
 // ---------- refunds (CashierService.requestRefund / refunds / settleRefund; decision by a second person) ----------

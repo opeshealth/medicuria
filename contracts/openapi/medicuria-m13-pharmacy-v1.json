@@ -3629,7 +3629,7 @@
     },
     "responses": {
      "200": {
-      "description": "OK"
+      "description": "Recorded. CANCEL also releases every open reservation, writes what is still to give as not supplied (PHARMACY_CANCELLED) and refuses a new reservation of this version (order_cancelled_by_pharmacy). For CANCEL and ASK: questionId, and doctorTold (false when the message to the prescriber did not leave)."
      },
      "401": {
       "description": "identity_denied"
@@ -3796,6 +3796,42 @@
    "get": {
     "operationId": "overdueReleases",
     "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
+  "/api/v1/pharmacy/patients/{patient}/dispenses": {
+   "get": {
+    "description": "Every dispense of one patient in this facility, newest first. The whole list, or 409 list_too_long; never cut.",
+    "operationId": "patientDispenses",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "patient",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "OK"
@@ -4019,6 +4055,14 @@
            "counsellingRequired": {
             "description": "the patient has counselling WAITING at the pharmacy (drawn chip Counselling)",
             "type": "boolean"
+           },
+           "latestDispenseAt": {
+            "description": "when the latest dispense was reserved; a review decided before it is asked again",
+            "format": "date-time",
+            "type": [
+             "string",
+             "null"
+            ]
            },
            "notSuppliedReason": {
             "type": [

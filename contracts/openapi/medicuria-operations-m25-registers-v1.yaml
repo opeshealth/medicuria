@@ -7,7 +7,7 @@ info:
     person and the reason are read from the register transition table that the database also checks. A second-person step is refused for
     the person who created the case or took the previous step unless the hospital setting register_single_person_allowed allows it.
     Every write is idempotent (commandId in the body) and writes its step, audit and outbox rows in one transaction; FORCE row-level security per cell
-    and facility. No step reaches an outside party.
+    and facility. No step reaches an outside party. m25:read reads every case. m25:request creates a transport request and reads only the requests the caller made.
 servers:
   - url: https://operations.invalid
 security:
@@ -30,6 +30,16 @@ paths:
         '201': {description: Recorded, or the first answer replayed, content: {application/json: {schema: {$ref: '#/components/schemas/Case'}}}}
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M25/transport/registers/cases/{id}:
+    get:
+      operationId: m25GetRegisterCase
+      summary: One case. A trip names its assignment, and an assignment its request, in source_case. Needs m25:read, or m25:request for a request the caller made.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The case, content: {application/json: {schema: {$ref: '#/components/schemas/Case'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
   /api/v1/operations/M25/transport/registers/cases/{id}/step:
     post:
       operationId: m25TakeRegisterStep
@@ -109,6 +119,7 @@ components:
         status: {type: string}
         fields: {$ref: '#/components/schemas/Fields'}
         patient_ref: {type: [string, 'null'], format: uuid}
+        source_case: {type: [string, 'null'], format: uuid}
         version: {type: integer}
         created_by: {type: string, format: uuid}
         last_actor: {type: string, format: uuid}

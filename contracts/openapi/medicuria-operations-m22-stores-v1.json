@@ -514,12 +514,17 @@
                 "properties": {
                   "accept": {
                     "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
             }
           }
-        }
+        },
+        "description": "The optional note is kept with the decision and returned as reviewNote on the adjustment."
       }
     },
     "/api/v1/operations/M22/stores/adjustments": {
@@ -950,7 +955,8 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "description": "Returns to receive or decide. A department's return the store has not received yet comes first: waiting true, formId, reason, movementId null, referenceCode RET- and the form id. It is received with the RETURN movement under that reference."
       }
     },
     "/api/v1/operations/M22/stores/reports/classification-review": {
@@ -3927,6 +3933,11 @@
                   "accept": {
                     "type": "string"
                   },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Optional reason, kept with the decision (decisionNote, decidedAt) and told to the person who asked."
+                  },
                   "commandId": {
                     "type": "string"
                   }
@@ -3935,6 +3946,7 @@
             }
           }
         },
+        "description": "Allows or refuses a disposal somebody else asked for. The narrower right for a director who approves and does not correct stock is enough too: disposal_approve of M22.",
         "x-required-permission": "m22:adjust"
       }
     },
@@ -6251,7 +6263,7 @@
             }
           }
         },
-        "description": "DESTRUCTION with subjectId completes that approved disposal (existing complete step, stock decreases); QUARANTINE and BATCH_RECALL hold the batch (existing steps of kind QUARANTINE and RECALL; quantity and value stay) and need m22:receive or m22:adjust; ending the hold needs m22:adjust and another person. Same transaction: a refused stock step records nothing. The returned row (and the sign reply) carries stockEffect: STOCK_MOVED when this call ran a stock step, RECORD_ONLY when the form is a record only and the stock step is taken on its own screen; the screen words its message from it."
+        "description": "DESTRUCTION with subjectId completes that approved disposal (existing complete step, stock decreases); QUARANTINE and BATCH_RECALL hold the batch (existing steps of kind QUARANTINE and RECALL; quantity and value stay) and need m22:receive or m22:adjust; ending the hold needs m22:adjust and another person. Same transaction: a refused stock step records nothing. The returned row (and the sign reply) carries stockEffect: STOCK_MOVED when this call ran a stock step, RECORD_ONLY when the form is a record only and the stock step is taken on its own screen; the screen words its message from it. RETURN with fields itemId, bin, q and dept waits in the returns list and moves no stock. SUPPLIER_RETURN with itemId, bin and q holds the batch and records the purchase return when the person has m21:receive and an order delivered the batch; the answer has batchHeld and purchaseReturnRecorded."
       }
     },
     "/api/v1/operations/M22/stores/office/forms/{formId}/sign": {

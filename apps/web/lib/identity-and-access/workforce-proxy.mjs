@@ -4,7 +4,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const code = /^[a-z][a-z0-9_.:-]{1,63}$/;
 const jobCode = /^JOB_[A-Z0-9_]{1,56}$/;
 /** The drawing-15 settings keys the service takes (AdminSettingsStore.KEYS). */
-const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp"];
+const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp", "drv"];
 const FORBIDDEN = ["actor_ref", "facility_id", "actorRef", "facilityId", "cell", "cellId"];
 
 /** The staff-signin path for a browser path and method, or null when not allowed. */
@@ -13,7 +13,7 @@ export function target(method, segments) {
   const [a, b, c] = segments;
   // Drawing 15 Settings page (V434): read the values, the change waiting and the history.
   // Staff accounts (owner order, 22 December 2026): the jobs that can be given, the accounts made on screen, one account.
-  if (method === "GET" && segments.length === 1 && (a === "staff-jobs" || a === "staff-accounts")) return `/internal/workforce/${a}`;
+  if (method === "GET" && segments.length === 1 && ["staff-jobs", "staff-accounts", "people", "sign-ins"].includes(a)) return `/internal/workforce/${a}`;
   if (method === "GET" && segments.length === 2 && a === "staff-accounts" && uuid.test(b)) return `/internal/workforce/staff-accounts/${b}`;
   if (method === "GET") return segments.length === 1 && (a === "lifecycle" || a === "settings") ? `/internal/workforce/${a}` : null;
   if (method !== "POST") return null;
@@ -25,6 +25,8 @@ export function target(method, segments) {
   if (a === "staff-accounts" && uuid.test(b ?? "") && ["decision", "one-time-password", "jobs", "unlock", "pin-reset"].includes(c)) return `/internal/workforce/staff-accounts/${b}/${c}`;
   if (a === "staff-job-assignments" && uuid.test(b ?? "") && ["decision", "end"].includes(c)) return `/internal/workforce/staff-job-assignments/${b}/${c}`;
   if (a === "accounts" && uuid.test(b ?? "") && c === "changes") return `/internal/workforce/accounts/${b}/changes`;
+  // End what a person holds: all access, the access of one request, one clinical privilege, or their sign-ins.
+  if (uuid.test(b ?? "") && ((c === "end" && ["access", "access-requests", "sign-ins"].includes(a)) || (a === "privileges" && c === "withdrawal"))) return `/internal/workforce/${a}/${b}/${c}`;
   if (a === "account-changes" && uuid.test(b ?? "") && c === "decision") return `/internal/workforce/account-changes/${b}/decision`;
   if (a === "roles" && segments.length === 1) return "/internal/workforce/roles";
   if (a === "devices" && b === "block" && segments.length === 2) return "/internal/workforce/devices/block";
@@ -89,6 +91,10 @@ export function formBody(path, body, identity) {
     f.set("reason", body.reason);
   } else if (path.startsWith("/internal/workforce/staff-job-assignments/") && path.endsWith("/end")) {
     if (typeof body.reason !== "string" || body.reason.trim().length < 5 || body.reason.length > 500) return { error: "reason_required" };
+    f.set("reason", body.reason);
+  } else if (/^\/internal\/workforce\/(access|access-requests|sign-ins|privileges)\//.test(path)) {
+    // The database takes 500 characters; the end of a sign-in 300, as its audit does.
+    if (typeof body.reason !== "string" || body.reason.trim().length < 5 || body.reason.length > (path.includes("/sign-ins/") ? 300 : 500)) return { error: "reason_required" };
     f.set("reason", body.reason);
   } else if (path.endsWith("/changes")) {
     if (!["SUSPEND", "CLOSE", "REACTIVATE", "CHANGE_JOB"].includes(body.kind)) return { error: "invalid_request" };

@@ -3,7 +3,7 @@
 import {useRef,useState} from "react";
 import {CircleAlert,Save} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentRefusal,incidentsCall} from "../../lib/nursing/incidents";
+import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentRefusal,incidentsCall} from "../../lib/nursing/incidents";
 import {uuidV4} from "../../lib/uuid";
 import {InFrontDialog} from "../dashboards/kit";
 const texts={
@@ -39,7 +39,7 @@ export function ReportIncident(){
    <label>{t.kind+" *"}<select value={form.category} aria-required="true" onChange={e=>set({category:e.target.value})}><option value="">{t.choose}</option>{INCIDENT_CATEGORIES.map(c=><option key={c.code} value={c.code}>{c[lang]}</option>)}</select></label>
    <label>{t.harm+" *"}<select value={form.severity} aria-required="true" onChange={e=>set({severity:e.target.value})}><option value="">{t.choose}</option>{INCIDENT_SEVERITIES.map(c=><option key={c.code} value={c.code}>{c[lang]}</option>)}</select></label>
    <label>{t.where}<input value={form.place} maxLength={120} autoComplete="off" onChange={e=>set({place:e.target.value})}/></label>
-   <label>{t.what+" *"}<textarea rows={5} value={form.description} maxLength={2000} aria-required="true" onChange={e=>set({description:e.target.value})}/></label>
+   <label>{t.what+" *"}<textarea rows={5} value={form.description} maxLength={INCIDENT_DESCRIPTION_MAX} aria-required="true" onChange={e=>set({description:e.target.value})}/></label>
    <label>{t.did}<textarea rows={3} value={form.immediateAction} maxLength={1000} onChange={e=>set({immediateAction:e.target.value})}/></label>
    <label><input type="checkbox" checked={form.hideReporter} onChange={e=>set({hideReporter:e.target.checked})}/>{t.hide}</label>
    {said&&<p role={said.ok?"status":"alert"}>{said.text}</p>}

@@ -35,7 +35,7 @@ export function Payslips(){
   const items=mine.phase==="ready"?(mine.data?.items??[]):[];
   const me=mine.phase==="ready"?mine.data?.staff:null;
   const who=me?`${me.familyName} ${me.givenName??""}`.trim():"";
-  const rows:PayRow[]=items.map(p=>{const {run,line}=payslipParts(p,me);return {key:p.id,search:`${runPeriod(run)} ${who} ${line.staffNumber}`,
+  const rows:PayRow[]=items.map(p=>{const {run,line}=payslipParts(p,me,mine.data?.slipLanguage);return {key:p.id,search:`${runPeriod(run)} ${who} ${line.staffNumber}`,
    status:{key:run.status,label:enumLabel(lang,"run",run.status),tone:runTone(run.status)},
    plain:[runPeriod(run),`${who} ${line.staffNumber}`.trim(),showMoney(p.net,lang),enumLabel(lang,"run",run.status)],
    cells:[runPeriod(run),<DwWho name={who} sub={line.staffNumber}/>,showMoney(p.net,lang),<DwPill tone={runTone(run.status)}>{enumLabel(lang,"run",run.status)}</DwPill>,
@@ -120,6 +120,8 @@ export function Reports(){
 }
 
 /* ---------------------------------------------------------------- settings */
+/** Kept for later: no calculation reads these yet, and the page says so. */
+const NOT_USED=new Set(["day","cut","m13","cur","hours"]);
 const SETTINGS:{id:string;icon:typeof Settings;en:string;fr:string;descEn?:string;descFr?:string;rows:{k:string;type:"number"|"toggle"|"select"|"lock"|"text";en:string;fr:string;unit?:[string,string];helpEn?:string;helpFr?:string}[]}[]=[
  {id:"cal",icon:CalendarDays,en:"Pay calendar",fr:"Calendrier de paie",rows:[
   {k:"day",type:"number",en:"Pay day of the month",fr:"Jour de paie"},{k:"cut",type:"number",en:"Changes accepted until day",fr:"Changements jusqu’au jour"},
@@ -175,7 +177,7 @@ export function PaySettings(){
     {cur.rows.map(r=>{
      const label=l(r.en,r.fr);
      const live=!!SETTING_OF[r.k]&&held!==null;
-     return <div className="su-row" key={r.k}><div><b>{label}</b><small>{r.helpEn?l(r.helpEn,r.helpFr??""):""}</small></div>
+     return <div className="su-row" key={r.k}><div><b>{label}</b><small>{NOT_USED.has(r.k)?l("Not in use yet: changing it has no effect.","Pas encore utilisé : le changer n’a aucun effet."):r.helpEn?l(r.helpEn,r.helpFr??""):""}</small></div>
       {r.type==="lock"?<span className="su-lock"><Lock aria-hidden="true"/>{t("settings.always")}</span>
        :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled={!live} aria-label={label} checked={valOf(r.k)==="1"} onChange={e=>set(r.k,e.target.checked?"1":"0")}/><span/><em>{valOf(r.k)===""?"—":valOf(r.k)==="1"?l("Yes","Oui"):l("No","Non")}</em></label>
        :r.type==="select"?<select disabled={!live} aria-label={label} value={r.k==="zone"?zone:valOf(r.k)} onChange={e=>set(r.k,e.target.value)}>

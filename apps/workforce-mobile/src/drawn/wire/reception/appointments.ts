@@ -3,7 +3,7 @@ import { allowedAppt, appointmentAction, type ApptAction } from '../../../clinic
 import { mx, seg } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, Option, ScreenWire, Tone, WireField, WireRow } from '../types';
-import { hospitalInstant, hospitalToday, isoDate, join, serviceCode, showDate, showTime, stepKey, typedDate } from '../util';
+import { hospitalInstant, hospitalToday, isoDate, join, serviceCode, showDate, showTime, stepKey } from '../util';
 import { addDays, CHECKED_WITH, dayBounds, nameOf, noOf, once, optional, people, pick, plain, recordBy, refuse, statusOf, words } from './common';
 import { pointOptions, ticketNo } from './queue';
 
@@ -36,6 +36,7 @@ async function freeToday(res: Resource[], day: { from: string; to: string }) {
   return got.flat().sort((a, b) => Date.parse(a.slot.startsAt) - Date.parse(b.slot.startsAt));
 }
 
+/** Appointments of three days, the waiting list and the free times of today. */
 async function load(ctx: Ctx): Promise<WireRow[]> {
   const today = hospitalToday(), day = dayBounds(today);
   const [now, next, after, waits, { res, free }] = await Promise.all([
@@ -137,10 +138,30 @@ const openTimes: FormWire = {
 };
 const pushed = new Set<string>();
 
+/** The identity check made when booking lasts only some days (hospital setting m01.identityProof.provisionalDays): the service then asks for a new one. */
+const checkEnded = (e: unknown) => statusOf(e) === 409 && serviceCode(e) === 'evidence_unavailable';
+/** Checks the person again on arrival. The date of birth is the one they said: the registry compares it, the phone never fills it in. */
+async function checkAgain(ctx: Ctx, a: Appt, birth: string | undefined, key: string) {
+  const dateOfBirth = birth ? isoDate(birth) : null;
+  if (!dateOfBirth) throw refuse(ctx, 'The identity check of this booking has ended. Ask the person their date of birth, fill it in and send again.', 'Le contrôle d’identité de ce rendez-vous a expiré. Demandez à la personne sa date de naissance, saisissez-la et renvoyez.');
+  const p = a.patientRef ? (await people([a.patientRef])).get(a.patientRef) : undefined;
+  if (!p?.legalName) throw refuse(ctx, 'The name on this record cannot be read, so the identity cannot be checked here. Use the desk computer.', 'Le nom de ce dossier ne peut pas être lu : l’identité ne peut pas être contrôlée ici. Utilisez l’ordinateur de l’accueil.');
+  const proof = await mx.command<{ token: string }>('clinical', 'POST', `clinical/patients/${seg(p.patientId)}/identity-proofs`, { commandId: stepKey(key, 3), purpose: 'ARRIVAL', evidenceKind: 'DEMOGRAPHICS', legalName: p.legalName, dateOfBirth }, stepKey(key, 3)).catch(plain(ctx));
+  await mx.command('scheduling', 'POST', `${S}/patient-proofs`, { token: proof.token }, stepKey(key, 4)).catch(plain(ctx));
+}
+
 /** Marks the appointment arrived (confirming it first when it was only asked for), then asks for today's ticket. */
-export async function arrive(ctx: Ctx, a: Appt, pointId: string | undefined, key: string): Promise<{ queueNumber: number | null; deceased?: boolean }> {
+export async function arrive(ctx: Ctx, a: Appt, pointId: string | undefined, key: string, birth?: string): Promise<{ queueNumber: number | null; deceased?: boolean }> {
   if (a.status !== 'ARRIVED') {
-    await appointmentAction(a.appointmentId, 'arrive', a.version, null, key, a.status).catch((e: unknown) => {
+    // A refused step is not kept by the service, so the same keys are good for the second try.
+    const mark = () => appointmentAction(a.appointmentId, 'arrive', a.version, null, key, a.status);
+    await mark().catch(async (e: unknown) => {
+      if (!checkEnded(e)) throw e;
+      await checkAgain(ctx, a, birth, key);
+      return mark().catch((again: unknown) => {
+        throw checkEnded(again) ? refuse(ctx, 'The identity on this booking is no longer valid. Cancel it and book again.', 'L’identité de ce rendez-vous n’est plus valable. Annulez-le et reprenez un rendez-vous.') : again;
+      });
+    }).catch((e: unknown) => {
       if (a.status !== 'NO_SHOW' || serviceCode(e) !== 'invalid_transition') throw e;
       throw refuse(ctx, 'This appointment was marked “did not come” and cannot be opened again. Add the person as a walk-in, or book a new time.', 'Ce rendez-vous a été noté « absent » et ne peut plus être rouvert. Ajoutez la personne sans rendez-vous, ou réservez une nouvelle heure.');
     });
@@ -189,9 +210,10 @@ export const appointments: ScreenWire = {
     'Patient has arrived': {
       needs: ['m02:arrive'],
       when: may('arrive'),
-      fields: [CHECKED_WITH, { l: 'Check-in point for the ticket|Point d’enregistrement pour le ticket', ty: 'select', options: (ctx) => optional(pointOptions(ctx), []), hint: 'Needed only when the hospital has not linked this service to a point.|Utile seulement si l’hôpital n’a pas lié ce service à un point.' }],
+      fields: [CHECKED_WITH, { l: 'Check-in point for the ticket|Point d’enregistrement pour le ticket', ty: 'select', options: (ctx) => optional(pointOptions(ctx), []), hint: 'Needed only when the hospital has not linked this service to a point.|Utile seulement si l’hôpital n’a pas lié ce service à un point.' },
+        { l: 'Date of birth the person says|Date de naissance donnée par la personne', ty: 'date', hint: 'Needed only when the booking was made some days ago.|Utile seulement si le rendez-vous a été pris il y a plusieurs jours.' }],
       async submit({ values: v, row, key, ctx }) {
-        const { queueNumber: n, deceased } = await arrive(ctx, appt(row), v[1] || undefined, key);
+        const { queueNumber: n, deceased } = await arrive(ctx, appt(row), v[1] || undefined, key, v[2] || undefined);
         if (deceased) return { kind: 'sent', message: 'No ticket was given: this record says the patient has died. Check the patient number; if the record is wrong, tell the records office.|Aucun ticket n’a été donné : ce dossier indique que le patient est décédé. Vérifiez le numéro du patient ; si le dossier est faux, prévenez les archives.' };
         return { kind: 'sent', message: n === null ? 'Arrival recorded, but no ticket was given. Add the person in Arrivals.|Arrivée enregistrée, mais aucun ticket n’a été donné. Ajoutez la personne dans Arrivées.'
           : `Arrival recorded. Ticket ${ticketNo(n)}. Confirm the person in Arrivals.|Arrivée enregistrée. Ticket ${ticketNo(n)}. Confirmez la personne dans Arrivées.` };
@@ -212,9 +234,12 @@ export const appointments: ScreenWire = {
     'Did not come|Patient absent': {
       needs: ['m02:no_show'], title: 'Did not come|Patient absent', submitLabel: 'Did not come|Patient absent', fields: [],
       when: may('no-show'),
-      async submit({ row, key }) {
+      async submit({ row, key, ctx }) {
         const a = appt(row);
-        await appointmentAction(a.appointmentId, 'no-show', a.version, 'PATIENT_DID_NOT_ATTEND', key, a.status);
+        // One that was only asked for is confirmed first, and that needs an identity check that still stands: nobody is here to make a new one.
+        await appointmentAction(a.appointmentId, 'no-show', a.version, 'PATIENT_DID_NOT_ATTEND', key, a.status).catch((e: unknown) => {
+          throw checkEnded(e) ? refuse(ctx, 'This booking was never confirmed and its identity check has ended. Use “Cancel appointment”.', 'Ce rendez-vous n’a jamais été confirmé et son contrôle d’identité a expiré. Utilisez « Annuler le rendez-vous ».') : e;
+        });
         return { kind: 'sent', message: 'Recorded: the patient did not come.|Noté : le patient n’est pas venu.' };
       },
     },

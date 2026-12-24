@@ -4,6 +4,8 @@
  * (no prices, no doses, no reasons the record does not carry). Pure, so it is unit tested without a browser.
  */
 import {stateLabel} from "../../../lib/clinical/server-message";
+import {withMedicineTotals} from "../../../lib/pharmacy/medicine-totals";
+import {rowName} from "../../../lib/pharmacy/patient-name.mjs";
 export type Row=Record<string,unknown>;
 export const s=(v:unknown)=>v==null?"":String(v);
 /** The drawn part-supply reasons (dispense drawer), in both languages for the bilingual printout; a hospital's own code is shown as recorded. */
@@ -100,9 +102,9 @@ export function docTable(id:DocId,d:DocData):DocTable{
    const when=s(x?.handedOverAt)||s(hand?.occurredAt),given=["HANDED_OVER","RECONCILED"].includes(s(x?.status));
    return {lead:x&&s(x.patientRef)?d.person(x.patientRef):undefined,banner:x&&!given?"NON REMIS · NOT YET HANDED OVER":undefined,head:["Médicament · Medicine","Qté · Qty","Lot · Batch","Exp. · Expiry"],rows:x?[[d.med(x.productCode),s(x.quantity)+" "+s(x.unit),s(x.batchNo)||"—",s(x.expiryDate)||"—"]]:[],second:x&&d.how!==undefined?{head:["Comment prendre · How to take"],rows:d.how?[[d.how.fr],[d.how.en]]:[["Consignes non lues, demandez au pharmacien · Instructions not read, ask the pharmacist"]]}:undefined,note:x?(given?`Délivré · Dispensed ${at(d,when)} par · by ${by(d,x.handedOverBy??hand?.handedOverBy??hand?.actorId)}`:`Préparé · Prepared par · by ${by(d,x.preparedBy)}`)+` · Réf. ${short(x.dispenseId)}`:"Aucune dispensation remise · No handed-over dispense"};}
   case "restock":{
-   const stock=d.stock??[];
+   const stock=withMedicineTotals(d.stock??[],d.today);
    const hasLevel=stock.some(r=>s(r.reorderLevel)!==""&&Number.isFinite(Number(s(r.reorderLevel))));
-   const rows=stock.filter(r=>{const days=daysUntil(r.expiryDate,d.today);const expired=days!==null&&days<0;return expired||!hasLevel||num(r.available)<=num(r.reorderLevel);});
+   const rows=stock.filter(r=>{const days=daysUntil(r.expiryDate,d.today);const expired=days!==null&&days<0;return expired||!hasLevel||r.medicineAvailable<=num(r.reorderLevel);});
    return {head:["Produit · Product","Lot · Batch","Lieu · Location","Dispo. · Available","Réservé · Reserved","Exp.","Seuil · Level","État · State"],
     rows:rows.map(r=>[d.med(r.productCode),s(r.batchNo),s(r.locationCode)||"—",s(r.available),s(r.reserved),s(r.expiryDate)||"—",s(r.reorderLevel)||"—",batchState(r,d.today)]),
     note:hasLevel?undefined:"Aucun seuil de réapprovisionnement défini · No reorder level is set. The list shows the stock read."};}
@@ -120,7 +122,7 @@ export function docTable(id:DocId,d:DocData):DocTable{
    const rows=(d.summary?.partials as Row[]|undefined)??[];
    // Last column as drawn: the reason recorded with the part supply (reports/summary partials.partialReasonCode); none recorded says so.
    return {head:["Patient","Médicament · Medicine","Remis / demandé · Given / ordered","Motif · Reason"],
-    rows:rows.map(r=>[s(r.patientLabel)&&!/^[0-9a-f-]{36}$/i.test(s(r.patientLabel))?s(r.patientLabel):d.person(r.patientRef),d.med(r.productCode),`${s(r.given)} / ${s(r.ordered)} ${s(r.unit)}`,partialReason(r.partialReasonCode)])};}
+    rows:rows.map(r=>[rowName(r,d.person,"both"),d.med(r.productCode),`${s(r.given)} / ${s(r.ordered)} ${s(r.unit)}`,partialReason(r.partialReasonCode)])};}
   case "slip":{
    const items=d.rx?.items??[];
    return {lead:d.rx?.patientLine||undefined,head:["Médicament · Medicine","Comment · How"],rows:items.map(i=>[i.medicine,i.how||[i.dose,i.route,i.frequency,i.duration].filter(Boolean).join(" · ")||"—"]),

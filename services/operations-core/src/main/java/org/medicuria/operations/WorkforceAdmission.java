@@ -20,14 +20,21 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class WorkforceAdmission implements org.medicuria.operations.api.WorkforceGrantAdmission {
  private final JdbcTemplate jdbc;
  private final TransactionTemplate tx;
- public WorkforceAdmission(JdbcTemplate jdbc,PlatformTransactionManager manager){
-  this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);
+ private final java.util.function.BiFunction<UUID,UUID,Optional<java.time.ZoneId>> zones;
+ public WorkforceAdmission(JdbcTemplate jdbc,PlatformTransactionManager manager){this(jdbc,manager,"");}
+ @org.springframework.beans.factory.annotation.Autowired
+ public WorkforceAdmission(JdbcTemplate jdbc,PlatformTransactionManager manager,
+   @org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.zones=org.medicuria.operations.api.FacilityClock.zones(facilityZone);
  }
  @Override public OperationWorkflow.Actor requireAuthoritativeGrant(Jwt verifiedJwt) {
   OperationWorkflow.Actor candidate=OperationsActor.fromVerifiedJwt(verifiedJwt);
   Number revision=verifiedJwt.getClaim("medicuria_grant_revision");
   if(revision==null||revision.longValue()<1)
    throw new WorkflowViolation("workforce_revision_required");
+  // Today at the hospital, only for an acting director. Read before the transaction: it may ask the scheduling service over the network.
+  java.time.LocalDate today=!ActingDirector.depends(candidate)?null
+   :java.time.LocalDate.now(zones.apply(candidate.cell(),candidate.facility()).orElse(java.time.ZoneOffset.UTC));
   return Objects.requireNonNull(tx.execute(status->{
    String current=jdbc.queryForObject("SELECT current_user",String.class);
    if(!"medicuria_operations_runtime".equals(current))
@@ -55,7 +62,7 @@ public final class WorkforceAdmission implements org.medicuria.operations.api.Wo
       !now.isBefore(grant.validUntil))
     throw new WorkflowViolation("workforce_shift_inactive");
    // JWT may grant a SUBSET of the current workforce permissions, not a superset.
-   return candidate;
+   return today==null?candidate:ActingDirector.on(today,candidate,jdbc);
   }));
  }
  record Grant(long revision,Set<String>permissions,boolean active,Instant shiftFrom,Instant shiftUntil,Instant validUntil){}

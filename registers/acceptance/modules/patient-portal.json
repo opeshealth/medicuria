@@ -722,7 +722,9 @@
     "Engineering only, 23 December 2026 (last round, screens): the patient home has a heading for screen readers. No requirement status changed; not built, not seen in a browser.",
     "Engineering only, 23 December 2026 (last round, icons): the receipt icon has plain lines, no dollar sign (tests/no_dollar_receipt_icon.test.mjs). No requirement status changed; not built, not seen in a browser.",
     "Engineering only, 23 December 2026 (portal access after a death): the synthetic stack connects the death mark of registration to the portal with a service principal that holds m18:death_mark only. Test: tests/portal_consent_relay.test.mjs. No requirement status changed; not built, not run on PostgreSQL, not seen in a browser.",
-    "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed."
+    "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed.",
+    "Engineering only, 24 December 2026: The staff are told of waiting portal requests inside the platform (PortalStaffNotices, off without its connection); a confirmed booking is cancelled at scheduling first; the hospital's portal settings, the release delay included, are obeyed; a released document opens for the patient, or a relative while the consent is in force, and each opening is audited; staff lists put waiting rows first. Java tests, browser and hospital checks are still to run. No requirement status changed.",
+    "Engineering only, 24 December 2026 (the director reads every register): the hospital director and the acting director hold the reading rights of this module; its pages offer a reader no step the service would refuse. Test: director_all_registers.test.mjs. No requirement status changed; not seen in a browser, not deployed; not a clinical, legal or production approval."
   ],
   "navigationContractReview": {
     "status": "PENDING_EXACT_HEAD_RUNTIME_EVIDENCE",

@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { VerifyGate } from '../../src/g4/VerifyGate';
-import { useT as useGateT , useT } from '../../src/i18n/g4';
+import { VerifyGate } from '../patient-code/booking/VerifyGate';
+import { useT as useGateT , useT } from '../patient-code/words/booking';
 import { Image, Pressable, Share, useWindowDimensions, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { AppText, Badge, Button, Card, ReadAloudButton, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { fonts, minTarget, space } from '../../src/theme';
-import { confirmHealthIdLink, ConsentItem, getConsents, getHealthCard, HealthCard, setConsent, startHealthIdLink } from '../../src/g4/api';
-import { ErrorCard, errMsg, Field, Toggle, useAnnounce } from '../../src/g4/ui';
-import { Icon } from '../../src/g4/icons';
+import { confirmHealthIdLink, ConsentItem, getConsents, getHealthCard, HealthCard, setConsent, startHealthIdLink } from '../patient-code/booking/api';
+import { ErrorCard, errMsg, Field, Toggle, useAnnounce } from '../patient-code/booking/ui';
+import { Icon } from '../patient-code/booking/icons';
 
 const MONO = 'Courier';
 

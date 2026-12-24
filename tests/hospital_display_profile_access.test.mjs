@@ -154,7 +154,8 @@ test("operations-core admits a permission-less member on the display route only"
  assert.ok(membership.includes('jwt.getClaimAsString("medicuria_cell")')&&membership.includes('jwt.getClaimAsString("medicuria_facility")'));
  // the full profile, its history and its change keep the workforce grant and their permissions
  const api=java("FacilityProfileApi.java"),service=java("FacilityProfileService.java");
- assert.equal(api.split("admission.requireAuthoritativeGrant(jwt)").length-1,3);
+ const routes=api.match(/@(Get|Post|Put|Delete|Patch)Mapping\(/g).length;
+ assert.ok(routes>=3);assert.equal(api.split("admission.requireAuthoritativeGrant(jwt)").length-1,routes,"every route, the proposed changes too");
  assert.ok(!api.includes("FacilityMembership"));
  assert.ok(service.includes('actor.require("m29:read")')&&service.includes('actor.require("m29:settings_manage")'));
  // signed out: the filter chain still needs a verified token on every route but the two HMAC callbacks
@@ -182,6 +183,7 @@ export const opsConfig=()=>({apiOrigin:"https://ops.example.test"});
 export const opsCheckOrigin=()=>true;
 export const opsCheckCsrf=()=>true;`),
  "../../../../../lib/issue71-module-gate.mjs":pathToFileURL(resolve("apps/web/lib/issue71-module-gate.mjs")).href,
+ "../../../../../lib/identity-and-access/arriving-rights.mjs":pathToFileURL(resolve("apps/web/lib/identity-and-access/arriving-rights.mjs")).href,
 };
 let source=readFileSync(resolve("apps/web/app/api/operations/proxy/[...segments]/route.ts"),"utf8");
 for(const [from,to] of Object.entries(stubs)){

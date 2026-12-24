@@ -4,12 +4,14 @@ import { mx, seg } from '../../../medicuria/gateway';
 import { activeOf, getConfig, listCases, needsNewTime, type CaseRow, type ConfigRow } from '../../../theatre/api';
 import { getStaffDirectory } from '../../../ward/api';
 import type { Bi } from '../../spec';
-import { by, doc, int, opens, findPatients, patientOptions, people, profile, rawOf, rows, say, sent, str, words, type Raw } from '../doctor/common';
+import { by, doc, int, missing, opens, findPatients, patientOptions, people, profile, rawOf, rows, say, sent, str, words, type Raw } from '../doctor/common';
 import { recordNo } from '../shared/common';
 import type { Ctx, FormWire, HomeWire, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
 import { hospitalInstant, hospitalToday, join, num, showDate, showDateTime, showTime, stepKey, typedDate } from '../util';
 import { asked, orNone, pressure, pressureProblem, ranges, refused, todayAt } from './common';
-import { lines } from './ward';
+import { beforeTheatre, consentForm, operationRecord } from './papers';
+import { sendToWard } from './toWard';
+import { lines, WARD } from './ward';
 
 const M = 'operations/M14', C = `${M}/cssd`;
 const op = (ctx: Ctx, path: string, body: Raw, key: string) => asked(ctx, () => mx.command<Raw>('operations', 'POST', path, { commandId: key, ...body }, key));
@@ -51,8 +53,8 @@ const listPaper = doc(async (ctx) => {
 
 /** An empty list says what the hospital must set up first. */
 const NONE_SET_UP: Record<string, Bi> = {
-  PROCEDURE: 'No operation is set up at this hospital yet. The theatre manager adds the list on the hospital computer.|Aucune intervention n’est encore réglée dans cet hôpital. Le responsable du bloc ajoute la liste sur l’ordinateur de l’hôpital.',
-  ROOM: 'No theatre room is set up at this hospital yet. The theatre manager adds it on the hospital computer.|Aucune salle de bloc n’est encore réglée dans cet hôpital. Le responsable du bloc l’ajoute sur l’ordinateur de l’hôpital.',
+  PROCEDURE: 'No operation is set up at this hospital yet. A theatre nurse or the head of surgery adds the list on the hospital computer, in Theatre settings.|Aucune intervention n’est encore réglée dans cet hôpital. Un infirmier de bloc ou le chef de chirurgie ajoute la liste sur l’ordinateur de l’hôpital, dans Paramètres du bloc.',
+  ROOM: 'No theatre room is set up at this hospital yet. A theatre nurse or the head of surgery adds it on the hospital computer, in Theatre settings.|Aucune salle de bloc n’est encore réglée dans cet hôpital. Un infirmier de bloc ou le chef de chirurgie l’ajoute sur l’ordinateur de l’hôpital, dans Paramètres du bloc.',
   STERILISER: 'No steriliser is set up yet. The theatre manager adds it on the hospital computer.|Aucun stérilisateur n’est encore enregistré. Le responsable du bloc l’ajoute sur l’ordinateur de l’hôpital.',
 };
 const some = (ctx: Ctx, list: Option[], none?: Bi): Option[] => { if (!list.length && none) throw new ApiError(422, say(none, ctx)); return list; };
@@ -193,10 +195,13 @@ const startCycle: FormWire = {
   },
 };
 const test: FormWire = {
-  fields: [{ l: 'Steriliser|Stérilisateur', ty: 'select', req: true, options: sterilisers }, { l: 'Test', ty: 'select', req: true, o: ['Daily|Quotidien', 'Biological|Biologique'] }, { l: 'Result|Résultat', ty: 'select', req: true, o: ['Pass|Réussi', 'Fail|Échoué'] }],
+  fields: [{ l: 'Steriliser|Stérilisateur', ty: 'select', req: true, options: sterilisers }, { l: 'Test', ty: 'select', req: true, o: ['Daily|Quotidien', 'Biological|Biologique'] }, { l: 'Result|Résultat', ty: 'select', req: true, o: ['Pass|Réussi', 'Fail|Échoué'] }, { l: 'Note', ty: 'textarea' }],
+  check: (v) => ((v[3] ?? '').trim().length > 500 ? ['Note: 500 characters at most.|Note : 500 caractères au plus.'] : []),
   submit: async ({ values: v, key, ctx }) => {
-    const result = v[2] === 'Pass' ? 'PASS' : 'FAIL';
-    if (v[1] === 'Daily') await op(ctx, `${C}/sterilisers/${seg(v[0])}/daily-test`, { result }, key); else await op(ctx, `${C}/biological-tests`, { sterilizerId: v[0], result }, key);
+    const note = (v[3] ?? '').trim(), body = { result: v[2] === 'Pass' ? 'PASS' : 'FAIL', ...(note ? { note } : {}) };
+    const r = v[1] === 'Daily' ? await op(ctx, `${C}/sterilisers/${seg(v[0])}/daily-test`, body, key) : await op(ctx, `${C}/biological-tests`, { sterilizerId: v[0], ...body }, key);
+    // The service answers with the note it kept. An older hospital server keeps none: never say that it did.
+    if (note && !r.note) return sent('Test recorded, but the note was not kept. Write it in the paper register.|Test enregistré, mais la note n’a pas été gardée. Écrivez-la dans le registre papier.');
     return sent('Test recorded.|Test enregistré.');
   },
 };
@@ -233,10 +238,14 @@ const result: FormWire = {
   },
 };
 
+/** The doctors' drawing of "Wards and beds" has two papers more than the ward's own page. */
+const doctorsBeds: ScreenMap[string] = { ...WARD['w-ward-beds'], actions: { ...WARD['w-ward-beds'].actions, 'Theatre list': listPaper,
+  'Death record': missing('A death record belongs to one patient and carries the doctor’s signature and stamp. Print it from the patient’s record on the hospital computer.|Un constat de décès concerne un seul patient et porte la signature et le cachet du médecin. Imprimez-le depuis son dossier sur l’ordinateur de l’hôpital.') } };
 export const THEATRE: ScreenMap = {
-  'w-theatre-list': { list: { load: (ctx) => cases(ctx, OPEN, today), empty: 'No operation is planned today.|Aucune intervention prévue aujourd’hui.' }, rowActions: { 'Open full profile': profile, 'Sign in': { ...checklist, when: inState('BOOKED', 'PRE_OP_VERIFIED') } } },
+  'doctor:w-ward-beds': doctorsBeds, 'obstetrician:w-ward-beds': doctorsBeds, 'pediatrician:w-ward-beds': doctorsBeds,
+  'w-theatre-list': { list: { load: (ctx) => cases(ctx, OPEN, today), empty: 'No operation is planned today.|Aucune intervention prévue aujourd’hui.' }, rowActions: { 'Open full profile': profile, 'Consent form': consentForm, 'Operation and anaesthesia record': operationRecord, 'Pre-theatre checklist': beforeTheatre, 'Sign in': { ...checklist, when: inState('BOOKED', 'PRE_OP_VERIFIED') } } },
   'w-sterilisation': { list: { load: cycles, empty: 'No cycle recorded.|Aucun cycle enregistré.' }, rowActions: { 'Record result': { ...result, when: inState('RUNNING', 'CHECK') } } },
-  'w-anaesthesia-records': { list: { load: (ctx) => cases(ctx, CHART), empty: 'No operation is open.|Aucune intervention en cours.' }, actions: { 'Add a chart note': chartNote }, rowActions: { 'Open full profile': profile, 'Record observation': observation, 'Recovery score|Score de réveil': recoveryScore } },
+  'w-anaesthesia-records': { list: { load: (ctx) => cases(ctx, CHART), empty: 'No operation is open.|Aucune intervention en cours.' }, actions: { 'Add a chart note': chartNote }, rowActions: { 'Open full profile': profile, 'Record observation': observation, 'Recovery score|Score de réveil': recoveryScore, 'Send to the ward|Transférer en salle': sendToWard, 'Operation and anaesthesia record': operationRecord } },
   'w-th-booking': { list: { load: (ctx) => cases(ctx), empty: 'No operation is booked.|Aucune intervention programmée.' }, actions: { 'Book a procedure': book, 'Readiness check': checklist, 'Print theatre list': listPaper }, rowActions: { 'Readiness check|Vérifier la préparation': checklist, 'Open full profile|Ouvrir le dossier': profile } },
   'w-th-sets': { list: { load: setRows, empty: 'No instrument set yet.|Aucune boîte pour l’instant.' }, actions: { 'Move a set': move, 'New set': newSet, 'Start a cycle': startCycle, 'Record a test': test, 'Take out of service': outOfService } },
 };

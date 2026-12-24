@@ -30,7 +30,7 @@ type Ctx={lang:Lang;setLang:(l:string)=>void;t:(k:string,v?:Record<string,string
 const BillingContext=createContext<Ctx>({lang:"en",setLang:()=>{},t:(k,v)=>translate("en",k,v),online:true,digits:{},digitsState:"loading",reloadDigits:()=>{},currencyName:c=>c});
 export function useBilling(){return useContext(BillingContext);}
 /** What one billing step hands to the next: the invoice to pay, payment to print, or printed document to verify. Held in memory only. */
-export type Carry={invoiceId?:string;paymentId?:string;docNumber?:string;signature?:string};
+export type Carry={invoiceId?:string;paymentId?:string;/** The payment has just been taken: its receipt opens ready to print. */print?:boolean;docNumber?:string;signature?:string};
 /** `can`: whether the person holds a billing permission (true while unknown); used to offer only the actions they can take. The service still checks. */
 export type BillingFlowCtx={carry:Carry;go:(tab:string,carry?:Carry)=>void;newQueueIds:string[];ackQueueAlerts:(id?:string)=>void;refreshQueue:()=>void;can:(permission:string)=>boolean};
 export const BillingFlow=createContext<BillingFlowCtx>({carry:{},go:()=>{},newQueueIds:[],ackQueueAlerts:()=>{},refreshQueue:()=>{},can:()=>true});

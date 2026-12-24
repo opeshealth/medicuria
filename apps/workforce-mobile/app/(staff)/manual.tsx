@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { AppText, Button, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space, colors, type as typeScale } from '../../src/theme';
-import { useT } from '../../src/i18n/g9';
+import { useT } from '../../src/i18n/profile';
 import { useSession } from '../../src/shell';
 
 const MANUAL = {

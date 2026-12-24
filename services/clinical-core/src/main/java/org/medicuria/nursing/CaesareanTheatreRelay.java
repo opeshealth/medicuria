@@ -14,13 +14,12 @@ import org.medicuria.security.TrustedAccessContext;
  * A caesarean call reaches theatre by itself: the call writes one event in its own transaction, and this relay sends the theatre request, which puts the
  * woman on the list "waiting for theatre" and alerts the theatre staff on shift. The outbox event id is the command id and the call id is the source,
  * so a retry after a lost answer finds the same request. An outage keeps the event pending; once theatre has it, the labour ward sees when it was told.
- * A call that was withdrawn, or whose baby is already born, is not sent.
+ * A call that was withdrawn, or whose baby is already born, is not sent. A withdrawal is sent too, so that theatre stands down.
  */
 public final class CaesareanTheatreRelay implements ClinicalOutboxDispatcher.Sink {
  public static final String PREFIX="MEDICURIA_M14_REQUESTS_";
- static final String AGGREGATE="maternity_caesarean",CALLED="nursing_maternity.caesarean_called",PATH="/api/v1/operations/M14/theatre-requests";
- /** The other events of a call, which theatre is not sent: marked delivered here because one relay owns the aggregate. */
- static final Set<String> NOT_SENT=Set.of("nursing_maternity.caesarean_withdrawn");
+ static final String AGGREGATE="maternity_caesarean",CALLED="nursing_maternity.caesarean_called",WITHDRAWN="nursing_maternity.caesarean_withdrawn",
+  PATH="/api/v1/operations/M14/theatre-requests",WITHDRAW_PATH=PATH+"/withdraw";
  static final Set<String> PERMISSIONS=Set.of("m14:request");
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000014a1");
  private final ServiceReader writer;
@@ -46,11 +45,21 @@ public final class CaesareanTheatreRelay implements ClinicalOutboxDispatcher.Sin
   String why="Caesarean / Césarienne: "+indication;if(why.length()>1000)why=why.substring(0,999)+"…";
   return Map.of("commandId",event.toString(),"source","MATERNITY","sourceRef",call.toString(),"patientRef",patient.toString(),"reason",why);
  }
+ /** Named by the call, like the request: theatre finds the request itself, or answers that it never had one. */
+ static Map<String,Object> withdrawal(UUID event,UUID call){
+  return Map.of("commandId",event.toString(),"source","MATERNITY","sourceRef",call.toString());
+ }
  /** Sends one call to theatre and writes back when theatre has it. Skips a call that was withdrawn, already told or already born. */
  @Override public void publish(Event e) throws Exception {
-  if(NOT_SENT.contains(e.eventType()))return;
-  if(!CALLED.equals(e.eventType()))throw new IllegalStateException("unmapped caesarean event");
   var relay=new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of());
+  if(WITHDRAWN.equals(e.eventType())){
+   ServiceReader.Reply reply;
+   try{reply=writer.command(relay,WITHDRAW_PATH,e.eventId(),withdrawal(e.eventId(),e.aggregateId()));}
+   catch(SafetyRefused r){throw new ClinicalOutboxDispatcher.Unavailable("M14_UNAVAILABLE");}
+   if(reply.status()!=200)throw new IllegalStateException("theatre refused the withdrawal");
+   return;
+  }
+  if(!CALLED.equals(e.eventType()))throw new IllegalStateException("unmapped caesarean event");
   MaternityJdbc.TheatreCall call;
   try{call=maternity.theatreCall(relay,e.aggregateId());}catch(NursingDb.Refused r){throw new ClinicalOutboxDispatcher.Unavailable("MATERNITY_UNAVAILABLE");}
   if(call==null)throw new IllegalStateException("the caesarean call is not there");

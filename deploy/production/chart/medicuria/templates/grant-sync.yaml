@@ -7,9 +7,14 @@
 {{- $feedUser := required "grantSync.feed.username is required" $v.feed.username }}
 {{- $opsUser := required "grantSync.operations.username is required" $v.operations.username }}
 {{- if eq $feedUser $opsUser }}{{ fail "grantSync needs two different database logins" }}{{ end }}
+{{- /* Optional: ended access also closes the ward and professional grants of the person in clinical-core. */}}
+{{- $clinUser := $v.clinical.username }}
+{{- if and $clinUser (or (eq $clinUser $feedUser) (eq $clinUser $opsUser)) }}{{ fail "grantSync.clinical needs its own database login" }}{{ end }}
+{{- $items := list (dict "key" "feed-db-password" "remote" "grant-sync/feed-db-password") (dict "key" "operations-db-password" "remote" "grant-sync/operations-db-password") (dict "key" "db-ca.pem" "remote" "shared/db-ca-pem") }}
+{{- if $clinUser }}{{ $items = append $items (dict "key" "clinical-db-password" "remote" "grant-sync/clinical-db-password") }}{{ end }}
 {{- $main := "/app/services/identity/sync/workforce_grant_sync_main.mjs" }}
 ---
-{{ include "medicuria.externalSecret" (dict "root" . "name" $secret "items" (list (dict "key" "feed-db-password" "remote" "grant-sync/feed-db-password") (dict "key" "operations-db-password" "remote" "grant-sync/operations-db-password") (dict "key" "db-ca.pem" "remote" "shared/db-ca-pem"))) }}
+{{ include "medicuria.externalSecret" (dict "root" . "name" $secret "items" $items) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -48,6 +53,13 @@ spec:
             - {name: MEDICURIA_GRANT_SYNC_OPERATIONS_DATABASE, value: medicuria_operations}
             - {name: MEDICURIA_GRANT_SYNC_OPERATIONS_USER, value: {{ $opsUser | quote }}}
             - {name: MEDICURIA_GRANT_SYNC_OPERATIONS_PASSWORD_FILE, value: /run/medicuria/grant-sync/operations-db-password}
+            {{- if $clinUser }}
+            - {name: MEDICURIA_GRANT_SYNC_CLINICAL_HOST, value: {{ .Values.database.host | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_CLINICAL_PORT, value: {{ .Values.database.port | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_CLINICAL_DATABASE, value: medicuria_clinical}
+            - {name: MEDICURIA_GRANT_SYNC_CLINICAL_USER, value: {{ $clinUser | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_CLINICAL_PASSWORD_FILE, value: /run/medicuria/grant-sync/clinical-db-password}
+            {{- end }}
             {{- include "medicuria.cellPlacementEnv" . | nindent 12 }}
           # No port. "status" fails until the first pass succeeds and whenever the last success is older than maxAgeSeconds.
           startupProbe:

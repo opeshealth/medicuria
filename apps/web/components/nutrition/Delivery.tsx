@@ -5,13 +5,13 @@ import {BedMark} from "../ui/BedMark";
 import {useRef,useState} from "react";
 import {call,keyFor,settle,newKey} from "../../lib/nutrition/client";
 import type {AwaitingMeal,Failure,Incident,Page,Tray} from "../../lib/nutrition/client";
+import {wristbandPatient} from "../../lib/support-clinics/steps";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 import {NutritionPrintPreview} from "./PrintPreview";
 import {CheckCheck,CircleArrowUp,CircleCheck,ClipboardCheck,PackageCheck,PackagePlus,TriangleAlert,Truck,Undo2} from "lucide-react";
 import {ActionButton,M26,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useStaffLabel} from "./ui";
 
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Tab="trays"|"load"|"incidents";
 
 /**
@@ -61,7 +61,7 @@ function Inner(){
   return run<Tray>(once(`tray|${tray!.id}|${path}|${JSON.stringify(body)}`,key=>call("POST",`trays/${tray!.id}/${path}`,{body,key})));};
  const why=(allowed:string[]):string|null=>!tray?t("disabled.select"):allowed.includes(tray.status)?null:t("disabled.status",{status:enumLabel(lang,"tray",tray.status)});
  const loadReason=!load.meal?t("disabled.select"):!/^[A-Z0-9_-]{3,40}$/.test(load.code.trim().toUpperCase())?t("err.malformed_request"):null;
- const deliverReason=why(["IN_TRANSIT"])??(!UUID.test(scan.ref.trim())?t("err.identity_confirmation_required"):null);
+ const deliverReason=why(["IN_TRANSIT"])??(!wristbandPatient(scan.ref)?t("err.identity_confirmation_required"):null);
  const excReason=why(["LOADED","IN_TRANSIT","DELIVERED"])??(!exc.description.trim()?t("err.reason_required"):null);
 
  return <>
@@ -116,13 +116,13 @@ function Inner(){
      </div>
      <h3>{t("dl.deliver")}</h3>
      <p className={styles.actionNote}>{t("dl.identityWarning")}</p>
-     <form onSubmit={e=>{e.preventDefault();void step("deliver",{scannedPatientRef:scan.ref.trim(),identityMethod:scan.method});}} noValidate>
+     <form onSubmit={e=>{e.preventDefault();void step("deliver",{scannedPatientRef:wristbandPatient(scan.ref),identityMethod:scan.method});}} noValidate>
       <div className={styles.formGrid}>
        <Field id="dl-scan" label={t("dl.scan")}><input id="dl-scan" className={`${styles.input} ${styles.mono}`} autoComplete="off" value={scan.ref} onChange={e=>setScan({...scan,ref:e.target.value})}/></Field>
        <Field id="dl-method" label={t("dl.method")}><select id="dl-method" className={styles.input} value={scan.method} onChange={e=>setScan({...scan,method:e.target.value})}>
         {["WRISTBAND_SCAN","DUAL_VERBAL"].map(m=><option key={m} value={m}>{enumLabel(lang,"identity",m)}</option>)}</select></Field>
       </div>
-      <div className={styles.actions}><ActionButton icon={PackageCheck} label={t("dl.deliver")} need={M26.deliveryRecord} onClick={()=>void step("deliver",{scannedPatientRef:scan.ref.trim(),identityMethod:scan.method})} reason={deliverReason} busy={busy}/></div>
+      <div className={styles.actions}><ActionButton icon={PackageCheck} label={t("dl.deliver")} need={M26.deliveryRecord} onClick={()=>void step("deliver",{scannedPatientRef:wristbandPatient(scan.ref),identityMethod:scan.method})} reason={deliverReason} busy={busy}/></div>
      </form>
      <h3>{t("dl.exception")}</h3>
      <form onSubmit={e=>{e.preventDefault();void step("exceptions",{incidentType:exc.type,severity:exc.severity,description:exc.description.trim()});}} noValidate>

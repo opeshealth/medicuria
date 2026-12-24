@@ -1,3 +1,8 @@
+/**
+ * Ambulance and transport trips (M25 TRIP items, operations-core). Request -> ASSIGN (available vehicle and driver; the server checks the
+ * vehicle/driver qualification evidence) -> DISPATCH -> ARRIVE -> HANDOVER (handover proof) -> COMPLETE; CANCEL while not yet arrived.
+ * The assigned driver accepts or declines a dispatched trip (dispatch-response). Every grant and proof is re-checked by the server.
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Badge, Button, ListRow, RowAction, Screen, StateView } from '../../src/components';
@@ -8,11 +13,6 @@ import { Chips, errorText, Field, NoticeView, useSender, useWords } from '../../
 import { ItemSteps, type StepDef } from '../../src/stores/steps';
 import { availableVehicles, board, driverDirectory, driverMatches, respond, type BoardRow, type Driver, type Vehicle } from '../../src/transport/api';
 
-/**
- * Ambulance and transport trips (M25 TRIP items, operations-core). Request -> ASSIGN (available vehicle and driver; the server checks the
- * vehicle/driver qualification evidence) -> DISPATCH -> ARRIVE -> HANDOVER (handover proof) -> COMPLETE; CANCEL while not yet arrived.
- * The assigned driver accepts or declines a dispatched trip (dispatch-response). Every grant and proof is re-checked by the server.
- */
 const W = {
   title: { en: 'Transport', fr: 'Transport' },
   noAccess: { en: 'Your job does not include transport.', fr: 'Votre poste ne comprend pas le transport.' },

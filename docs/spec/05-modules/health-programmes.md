@@ -9,6 +9,7 @@ Links hospital care to the national health programmes (malaria, disease surveill
 ## Who uses it
 
 - The medical director, statistician, finance manager and hospital director. Doctors and specialist doctors read surveillance, coverage and the inbox and may signal a case.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes
@@ -48,6 +49,9 @@ State of the 24 workflows of the specification, as noted on 13 December in the s
 | Durable delivery, retry and reconciliation | facility side built |
 | Identity and authority cutover | facility side built |
 | Privacy request and incident handling | facility side partly built |
+
+- Malaria tests, treatment and admission use the hospital's own orders, prescriptions and admissions. The programme line keeps the reference. A person who may not order is told to ask the doctor.
+- Nothing is sent outside the hospital. A typed report is "Ready to send"; it is "Sent" only when a person writes who sent it, when and how.
 
 ## Screens
 

@@ -1,3 +1,4 @@
+/** Tells the person that an update is ready, or that the app is too old. */
 import React, { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

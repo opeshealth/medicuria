@@ -11,15 +11,17 @@
  * entry Reception wrote without a follow-up. Where it stands (Asked, Booked, Came, Closed) comes from the linked appointment.
  */
 import {DateInput} from "../../../ui/DateInput";
-import {useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,CircleCheck,Clock,DoorOpen,Eye,FolderOpen,LogOut,MessageSquare,MousePointerClick,Loader,Phone,Stethoscope,TriangleAlert,User,X} from "lucide-react";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {DischargeAuthorisationDrawn,DischargePlanningDrawn} from "./DoctorAdtForms";
 import {confirmAccessible} from "../../kit";
-import {useJsonRead} from "../DrawnMore";
+import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
+import {steady,useJsonRead} from "../DrawnMore";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {facilityDay} from "../../../../lib/facility-format";
+import {takeActivePatient} from "../../../../lib/patient-context/active-patient";
 import {facilityInstant,facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {Acts,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,ListBar,Page,Panel,PatientWho,Ring,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,matches,useLang,useToast,type Lang} from "./Kit";
 import {api as schedulingApi,uuid as uuidRe} from "../../../../lib/scheduling/client";
@@ -98,14 +100,16 @@ const wordOf=(w:Wait,t:Words,now:number):string=>{const at=stepAt(w);
 export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub?:number}){
  const lang=useLang(asked),t=TEXT[lang];
  const [sub,setSub]=useState(initialSub);
- const [tab,setTab]=useState<Tab>("today"),[q,setQ]=useState(""),[booking,setBooking]=useState(false);
+ const [tab,setTab]=useState<Tab>("today"),[q,setQ]=useState(""),[booking,setBooking]=useState(false),[bookFor,setBookFor]=useState("");
+ // Opened from a result: the form opens for that patient.
+ useEffect(()=>{const handed=initialSub===0?takeActivePatient():null;if(handed){setBookFor(handed.patient);setBooking(true);}},[initialSub]);
  const hospital=useFacilityProfile();
  const zone=hospital.timeZone??null,today=facilityToday();
  const [tick,setTick]=useState(0),[toast,say]=useToast();
- const read=useWholeList<Wait>(WAITLIST,parseWaitlist,nextWaits,waitKey,tick);
+ const read=steady(useWholeList<Wait>(WAITLIST,parseWaitlist,nextWaits,waitKey,tick));
  // The follow-ups of the last year and every later one; the Missed and Done lists say from which day.
  const [since]=useState(()=>addDays(facilityToday(),-365));
- const fus=useWholeList<FollowUp>(FOLLOW_UPS+since,parseFollowUps,nextFollowUps,followUpKey,tick);
+ const fus=steady(useWholeList<FollowUp>(FOLLOW_UPS+since,parseFollowUps,nextFollowUps,followUpKey,tick));
  // One row per follow-up. An entry of the waiting list joins the follow-up that names it; an older pair, written before V569, is known by its
  // patient and the day first asked for. An entry that was taken off the list leaves the follow-up as a row of its own.
  const all=useMemo(()=>{
@@ -121,6 +125,7 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
  const who=usePatientIdentities(all.map(w=>w.patientId).filter((x):x is string=>!!x));
  const [now]=useState(()=>Date.now());
  const [openId,setOpenId]=useState<string|null>(null);
+ useAutoRefresh(()=>setTick(n=>n+1),!booking&&!openId&&sub===0);
  /** The day a row is due: its appointment's day once booked, else the follow-up's date, else the first day of the wished window. */
  const due=(w:Wait)=>stepAt(w)>0&&w.followUp?.appointmentAt?facilityDay(w.followUp.appointmentAt,zone):w.followUp?.dueOn??(w.from?facilityDay(w.from,zone):null);
  const tabOf=(w:Wait):Tab=>{const at=stepAt(w),d=due(w);
@@ -169,7 +174,7 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
    {key:"today",label:t.today,value:groups.today.length,tone:"navy"},{key:"up",label:t.upcoming,value:groups.upcoming.length,tone:"blue"},
    {key:"missed",label:t.missed,value:groups.missed.length,tone:"green"},{key:"done",label:t.done,value:groups.done.length,tone:"amber"}]}/>:<Unread phase={fus.phase==="ready"?read.phase:fus.phase} lang={lang} what={t.what}/>}</Chart></Charts>
   <div className={cx.end}/>
-  {booking&&<BookFollowUp lang={lang} zone={zone} onClose={()=>setBooking(false)} onListed={()=>setTick(n=>n+1)} onDone={()=>{setBooking(false);setTab("upcoming");say(t.bookSaid);setTick(n=>n+1);}}/>}
+  {booking&&<BookFollowUp lang={lang} zone={zone} patient={bookFor} onClose={()=>{setBooking(false);setBookFor("");}} onListed={()=>setTick(n=>n+1)} onDone={()=>{setBooking(false);setBookFor("");setTab("upcoming");say(t.bookSaid);setTick(n=>n+1);}}/>}
   {chosen&&<FollowUpPanel key={chosen.id} w={chosen} t={t} lang={lang} name={name(chosen)} due={dueWords(chosen)} word={wordOf(chosen,t,now)} today={today} done={tabOf(chosen)==="done"} who={who}
    onClose={()=>setOpenId(null)} onDone={m=>{setOpenId(null);say(m);setTick(n=>n+1);}} onStale={()=>setTick(n=>n+1)}/>}
  </Page>;
@@ -236,7 +241,7 @@ function FollowUpPanel({w,t,lang,name,due,word,today,done,who,onClose,onDone,onS
  * Reason. The rest is under More details with its default: the doctor's own clinic, priority 5, the whole chosen day. A doctor linked to no
  * clinic is asked for it. First the waiting-list entry, then the follow-up that names it; when only the second fails, Book sends that one alone.
  */
-function BookFollowUp({lang,zone,onClose,onListed,onDone}:{lang:Lang;zone:string|null;onClose:()=>void;onListed:()=>void;onDone:()=>void}){
+function BookFollowUp({lang,zone,patient,onClose,onListed,onDone}:{lang:Lang;zone:string|null;/** Handed over by another page, or "". */patient:string;onClose:()=>void;onListed:()=>void;onDone:()=>void}){
  const t=TEXT[lang],today=facilityToday();
  const [patientRef,setPatientRef]=useState(""),[proofId,setProofId]=useState(""),[date,setDate]=useState(""),[reason,setReason]=useState("");
  const [clinic,setClinic]=useState(""),[priority,setPriority]=useState("5"),[fromTime,setFromTime]=useState(""),[until,setUntil]=useState(""),[phone,setPhone]=useState("");
@@ -269,7 +274,7 @@ function BookFollowUp({lang,zone,onClose,onListed,onDone}:{lang:Lang;zone:string
  const clinicField=<ResourceSelect label={t.clinic} lang={lang} list={clinics} value={resourceId} required onChange={setClinic}/>;
  const askClinic=diary.phase!=="reading"&&!mine;
  return <Drawer title={t.book} onClose={onClose} lang={lang}>
-  <IdentityProofIssue id="bf-proof" lang={lang} purpose="WAITLIST" onProof={(pid,pref)=>{setProofId(pid);setPatientRef(pref);}}/>
+  <IdentityProofIssue id="bf-proof" lang={lang} purpose="WAITLIST" initialPatient={patient||undefined} onProof={(pid,pref)=>{setProofId(pid);setPatientRef(pref);}}/>
   <Field id="bf-date" label={t.date}><DateInput id="bf-date" type="date" className={cx.in} min={today} value={date} onChange={e=>setDate(e.target.value)}/></Field>
   <Field id="bf-r" label={t.reason}><input id="bf-r" className={cx.in} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
   {askClinic&&clinicField}

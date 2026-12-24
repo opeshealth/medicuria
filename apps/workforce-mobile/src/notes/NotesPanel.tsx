@@ -9,10 +9,10 @@ import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
 import { P, useCan } from '../medicuria/permissions';
 import { getSession } from '../shell/session';
-import { Field } from '../g8/ui';
+import { Field } from '../doctor/ui';
 import { errorText } from '../consult/text';
 import { idempotencyKey } from '../medicuria/gateway';
-import { visitFor } from '../g8/consultEncounter';
+import { visitFor } from '../doctor/consultEncounter';
 import {
   amendNote, createNote, enteredInError, noteOf, notesOf, readyToSign, requestReview, requestRevision, signAmendment, signNote,
   type NoteIndexRow, type NoteRead,
@@ -22,6 +22,7 @@ import { useNotesText } from './text';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type Mode = 'none' | 'new' | 'review' | 'revise' | 'amend' | 'error' | 'sign';
 
+/** The notes of a visit: read, write, sign and add to. */
 export function NotesPanel({ patientId, encounterId }: { patientId: string; encounterId: string }) {
   const t = useNotesText();
   const { language, palette } = useA11y();

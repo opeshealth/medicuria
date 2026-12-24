@@ -131,6 +131,7 @@ public class CorrectionRequestService {
    core.jdbc.update("UPDATE "+S+"m19_correction_requests SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND request_id=?",
     next,a.actor(),note,a.cell(),a.facility(),requestId);
    core.event(c,"CORRECTION_REQUEST",requestId,next,"REQUESTED",next,null,Map.of("kind",kind,"subjectId",r.get("subject_id").toString()));
+   AskerNotice.tell(core,c,r.get("requested_by"),AskerNotice.Subject.valueOf(kind),next.equals("APPROVED"),null,r.get("amount_minor"),r.get("currency"),note);
    if(next.equals("APPROVED")){
     UUID subject=(UUID)r.get("subject_id");Map<String,Object> body=core.decode((String)r.get("body_text"));
     Cmd step=new Cmd(new OperationWorkflow.Actor((UUID)r.get("requested_by"),a.cell(),a.facility(),Set.of("m19:read",PERMISSION.get(kind))),

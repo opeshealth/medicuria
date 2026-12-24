@@ -283,3 +283,17 @@ test("the device-reading rule: second-person mode (default off) and approve/reje
  r=await deviceVerification(mk(web+"/x",{body:{},caps:["observation:settings_manage"]}),{env,now:stamp,fetcher:upstream([],async()=>json(state))},{proposalId:prop,decision:"delete"});
  assert.equal(r.status,404);
 });
+
+test("the proposals that wait are read without knowing a code; two questions at once are refused",async()=>{
+ const calls=[],caps=["observation:policy_read"],o={env,fetcher:upstream(calls,()=>json({policies:[policy]}))};
+ const get=q=>listPolicies(mk(web+"/api/clinical/observation-governance/policies"+q,{method:"GET",caps}),o);
+ const r=await get("?status=PROPOSED");
+ assert.equal(r.status,200);assert.equal((await r.json()).policies.length,1);
+ assert.ok(calls.at(-1).url.endsWith("/api/v1/clinical/observation-policies?status=PROPOSED"));
+ for(const q of ["","?status=ACTIVE","?status=PROPOSED&code=X-CODE","?code=X-CODE&code=Y"])assert.equal((await get(q)).status,400,q);
+ // An answer with anything already decided is not shown as waiting.
+ const wrong=await listPolicies(mk(web+"/api/clinical/observation-governance/policies?status=PROPOSED",{method:"GET",caps}),{env,fetcher:upstream([],()=>json({policies:[{...policy,status:"ACTIVE"}]}))});
+ assert.equal(wrong.status,503);
+ const ui=readFileSync("apps/web/components/observations/ObservationGovernance.tsx","utf8");
+ assert.match(ui,/policies\?status=PROPOSED/);assert.match(ui,/table\(x\.waiting,waiting\)/);
+});

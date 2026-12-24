@@ -49,9 +49,11 @@ final class FeedRelayMain {
   if(mode.equals("source-authority")){System.out.print(FeedRelay.sourceAuthoritySql());return 0;}
   if(!Set.of("run","run-once","status").contains(mode))throw new IllegalStateException("relay_unknown_mode");
   JsonMapper json=JsonMapper.builder().build();
+  // Before the gate: a relay that waits for its module to be opened is well.
+  WorkerHealth health=WorkerHealth.start(mode.equals("run")?env.apply(WorkerHealth.PORT):null);
   if(gate.authorizationRef().isEmpty()){
    if(!mode.equals("run"))throw new IllegalStateException("module_not_authorized");
-   while(!Thread.currentThread().isInterrupted()&&gate.authorizationRef().isEmpty())Thread.sleep(Duration.ofSeconds(30));
+   while(!Thread.currentThread().isInterrupted()&&gate.authorizationRef().isEmpty()){health.moved(Duration.ofSeconds(30));Thread.sleep(Duration.ofSeconds(30));}
    if(Thread.currentThread().isInterrupted())return 0;
   }
   String path=env.apply(CONFIG_ENV);
@@ -80,6 +82,7 @@ final class FeedRelayMain {
      FeedRelay.Summary pass=relay.runOnce();
      System.out.println(json.writeValueAsString(pass));
      wait=FeedRelay.nextPollDelay(pass,wait,pollBase,idleMax);
+     health.moved(wait);
      Thread.sleep(wait);
     }
     return 0;

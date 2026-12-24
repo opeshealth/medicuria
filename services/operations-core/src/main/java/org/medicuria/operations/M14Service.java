@@ -301,8 +301,9 @@ public final class M14Service {
    // case team is told, since the time they planned for has changed.
    boolean again=!"PROPOSED".equals(c.get("state"));
    audit(a,b.get("commandId"),caseId,null,again?"CASE_RESCHEDULED":"CASE_BOOKED",(String)c.get("state"),next,v+1,req);
-   if(again)tell(a,caseTeamAnd(a,caseId,"m14:intraop","m14:anaesthesia"),"Theatre case rescheduled / Intervention reprogrammée",
-    "Open the theatre schedule to see the new room and time. / Ouvrez le programme opératoire pour voir la nouvelle salle et l’heure.");
+   tell(a,caseTeamAnd(a,caseId,"m14:intraop","m14:anaesthesia"),again?"Theatre case rescheduled / Intervention reprogrammée":"Theatre case scheduled / Intervention programmée",
+    again?"Open the theatre schedule to see the new room and time. / Ouvrez le programme opératoire pour voir la nouvelle salle et l’heure."
+     :"Open the theatre schedule to see the room and time. / Ouvrez le programme opératoire pour voir la salle et l’heure.");
    return Map.of("caseId",caseId.toString(),"state",next,"version",v+1,"displacedCases",displaced);
   });
  }
@@ -352,6 +353,8 @@ public final class M14Service {
    jdbc.update("UPDATE medicuria_operations.m14_cases SET state='CANCELLED',version=version+1,cancel_reason=? WHERE cell_id=? AND facility_id=? AND case_id=?",reason,a.cell(),a.facility(),caseId);
    releaseReservedSets(a,b.get("commandId"),caseId);
    audit(a,b.get("commandId"),caseId,null,"CASE_CANCELLED",(String)c.get("state"),"CANCELLED",v+1,req);
+   // The team stands down. The reason stays in the case: it can be clinical.
+   tell(a,caseTeamAnd(a,caseId,"m14:intraop","m14:anaesthesia"),"Theatre case cancelled / Intervention annulée","Open the case to read why."+inRoom(c)+" / Ouvrez le dossier pour lire le motif."+inRoom(c));
    return Map.of("caseId",caseId.toString(),"state","CANCELLED","version",v+1);
   });
  }
@@ -372,7 +375,7 @@ public final class M14Service {
   audit(a,commandId,caseId,"set:"+setId,"CSSD_SET_UNRESERVED","STERILE","STERILE",v+1,Map.of("set",setId.toString(),"case",caseId.toString()));
  }
  public List<Map<String,Object>> listCases(Actor a,String state,Instant from,Instant to,int limit){return listCases(a,state,from,to,limit,0);}
- /** Pages past the first 200 cases (the operation register reads every operated case): offset 0..1 000 000, same order as before. */
+ /** Pages past the first 200 cases: offset 0..1 000 000. Open cases come first, so a long history of finished ones never pushes today's work off the page. */
  public List<Map<String,Object>> listCases(Actor a,String state,Instant from,Instant to,int limit,int offset){
   a.require("m14:read");
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
@@ -383,7 +386,8 @@ public final class M14Service {
    "medicuria_operations.m14_phase_status(c.cell_id,c.facility_id,c.case_id,'SIGN_IN') AS \"signIn\","+
    "EXISTS(SELECT 1 FROM medicuria_operations.m14_readiness_reviews r WHERE r.cell_id=c.cell_id AND r.facility_id=c.facility_id AND r.case_id=c.case_id) AS \"readinessConfirmed\" "+
    "FROM medicuria_operations.m14_cases c WHERE c.cell_id=? AND c.facility_id=? AND (?::text IS NULL OR c.state=?) AND (?::timestamptz IS NULL OR c.scheduled_start>=?) AND (?::timestamptz IS NULL OR c.scheduled_start<?) "+
-   "ORDER BY c.scheduled_start NULLS LAST,c.created_at,c.case_id LIMIT ? OFFSET ?",a.cell(),a.facility(),state,state,
+   "ORDER BY (c.state IN('COMPLETED','CANCELLED')),CASE WHEN c.state IN('COMPLETED','CANCELLED') THEN COALESCE(c.scheduled_start,c.created_at) END DESC,"+
+   "c.scheduled_start NULLS LAST,c.created_at,c.case_id LIMIT ? OFFSET ?",a.cell(),a.facility(),state,state,
    from==null?null:java.sql.Timestamp.from(from),from==null?null:java.sql.Timestamp.from(from),to==null?null:java.sql.Timestamp.from(to),to==null?null:java.sql.Timestamp.from(to),limit,offset));
  }
  /**
@@ -418,6 +422,17 @@ public final class M14Service {
    return m;
   });
  }
+ /** The operation record and the end of the operation: written by the theatre nurse, or by the surgeon who operates. */
+ static void operationRight(Actor a){if(!a.permissions().contains("m14:perform"))a.require("m14:intraop");}
+ /** What this person may do on a case, so the page offers no form the service would refuse. Each command still checks its own right. */
+ private static Map<String,Object> may(Actor a){
+  var p=a.permissions();Map<String,Object> m=new LinkedHashMap<>();
+  m.put("schedule",p.contains("m14:schedule"));m.put("cancel",p.contains("m14:cancel"));m.put("consent",p.contains("m14:book"));
+  m.put("readiness",p.contains("m14:readiness"));m.put("checklist",p.contains("m14:checklist"));m.put("start",p.contains("m14:perform"));
+  m.put("intraop",p.contains("m14:intraop"));m.put("outcome",p.contains("m14:intraop")||p.contains("m14:perform"));
+  m.put("recovery",p.contains("m14:recovery"));
+  return m;
+ }
  public Map<String,Object> details(Actor a,UUID caseId){
   a.require("m14:read");
   return store.scoped(a,()->{
@@ -444,6 +459,7 @@ public final class M14Service {
    m.put("outcome",rows("SELECT completed_at AS \"completedAt\",summary,recorded_by AS \"recordedBy\" FROM medicuria_operations.m14_operative_outcomes"+w,k).stream().findFirst().orElse(null));
    m.put("recovery",rows("SELECT criterion_code AS \"criterionCode\",met,observation,aldrete_score AS \"aldreteScore\",assessed_by AS \"assessedBy\",assessed_at AS \"assessedAt\" FROM medicuria_operations.m14_recovery_assessments"+w+"ORDER BY assessed_at",k));
    m.put("canRequestHandover",a.permissions().contains("m14:handover"));
+   m.put("may",may(a));
    m.put("handoverRequest",latestHandover(a,caseId).orElse(null));
    m.put("handoverHistory",rows("SELECT revision,destination_code AS \"destinationCode\",receiver_id AS \"receiverId\",receiver_name AS \"receiverName\",submitted_by AS \"submittedBy\",submitted_at AS \"submittedAt\",reassign_reason AS \"reassignReason\" FROM medicuria_operations.m14_handover_requests"+w+"ORDER BY revision",k));
    // The accepted handover keeps the four SBAR parts of the request it answers: the case page and the printed sheet read them here.
@@ -648,7 +664,7 @@ public final class M14Service {
  }
  /** Records the operative outcome and moves IN_PROCEDURE -> RECOVERY; DB gates require counts and the SIGN_OUT checklist (or an approved exception). */
  public Map<String,Object> recordOutcome(Actor a,UUID caseId,Map<String,Object> b){
-  a.require("m14:intraop");
+  operationRight(a);
   Instant done=instant(b.get("completedAt"),"invalid_time");String summary=text(b.get("summary"),"invalid_summary",2000,true);
   Map<String,Object> req=Map.of("case",caseId.toString(),"at",done.toString(),"summary",summary,"v",version(b.get("expectedVersion")));
   return cmd(a,b.get("commandId"),"OUTCOME",req,()->{

@@ -129,6 +129,18 @@ const DRAWN:Connectors={
  rfollow:{...common,classic:base+"referral-follow-up-and-closure?classic=1",
   read:as(s=>s==="CLOSED"?"CLOSED":"OPEN",["TRANSFERRED","ATTENDED","CLOSED"],(_x,raw)=>({f1:["ATTENDED","CLOSED"].includes(upper(raw.status))?"Yes":"",f0:"",f2:"",f3:""}))},
 } satisfies Record<string,Connector>;
+/** The ambulance a departure asks for goes to the transport desk by itself. Until it is there, the row says so: the patient must not wait for nobody. */
+const AMBULANCE:Record<string,Bi>={
+ PENDING:b("Ambulance request on its way","Demande d’ambulance en cours d’envoi"),
+ DEAD_LETTERED:b("Ambulance not requested: call the transport desk","Ambulance non demandée : appelez le service de transport"),
+};
+const withAmbulance=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const r=await conn.read!();
+ return r.phase!=="ready"?r:{...r,rows:r.rows.map(x=>{
+  const state=str((x.raw as {transport_state?:unknown}|undefined)?.transport_state),mark=AMBULANCE[state];
+  return mark?{...x,mark}:state==="DELIVERED"?{...x,facts:[...(x.facts??[]),[b("Ambulance","Ambulance"),b("Requested at the transport desk","Demandée au service de transport")]]}:x;
+ })};
+}});
 export const REFERRALS:Connectors={
  rworklist:withPatient(withCases(withIncoming({...DRAWN.rworklist,act:{a0:tell(()=>({kind:"RECEIVED"}))}},
   r=>["CLOSED"].includes(upper(r.status))||r.receiver_answer==="DECLINED"?"CLOSED":r.received_at||r.receiver_answer||upper(r.status)!=="SENT"?"PROGRESS":"NEW",
@@ -137,6 +149,6 @@ export const REFERRALS:Connectors={
  raccept:withCases(withIncoming({...DRAWN.raccept,act:{a0:acceptIncoming,a1:tell(why=>({kind:"DECLINED",message:why}))}},
   r=>upper(r.status)==="REJECTED"||r.receiver_answer==="DECLINED"?"REJECTED":r.receiver_answer==="ACCEPTED"||["ACCEPTED","TRANSFERRED","ATTENDED"].includes(upper(r.status))?"OK":upper(r.status)==="SENT"?"PENDING":null,
   r=>({f0:(short(r.id)+" "+str(r.from_facility)).trim(),f1:"",f2:""})),"raccept",io),
- rhandover:withPatient(withCases(DRAWN.rhandover,"rhandover",io,{patient:linkedPatient}),"f0"),
+ rhandover:withPatient(withAmbulance(withCases(DRAWN.rhandover,"rhandover",io,{patient:linkedPatient})),"f0"),
  rfollow:withCases(DRAWN.rfollow,"rfollow",io),
 };

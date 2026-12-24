@@ -1,3 +1,4 @@
+/** The menu of the older pages and the first page of each job. */
 import { asStaffRole, getSession, type StaffRole } from './session';
 import { hasAny, P } from '../medicuria/permissions';
 import { desksOf, jobOf } from '../medicuria/jobs';
@@ -142,11 +143,3 @@ export function staffHome(role: StaffRole | null, permissions?: readonly string[
   // A job without a drawn desk opens its own working page.
   return jobOf(getSession().job)?.home ?? '/(staff)/desk';
 }
-
-/** Patient tabs; "Visits" opens appointments (book and see upcoming visits). */
-export const PATIENT_TABS: MenuItem[] = [
-  item('home', 'home', '/(patient)/home', 'Home', 'Accueil'),
-  item('visits', 'calendar', '/(patient)/book', 'Visits', 'Visites'),
-  item('records', 'records', '/(patient)/records', 'Records', 'Dossier'),
-  item('profile', 'profile', '/(patient)/profile', 'Profile', 'Profil'),
-];

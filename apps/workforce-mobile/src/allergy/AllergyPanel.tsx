@@ -9,7 +9,7 @@ import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
 import { idempotencyKey } from '../medicuria/gateway';
 import { P, useCan } from '../medicuria/permissions';
-import { Chip, Field } from '../g8/ui';
+import { Chip, Field } from '../doctor/ui';
 import { errorText } from '../consult/text';
 import {
   allergyName, allergySummary, assessAllergies, CATEGORIES, CLINICAL, CONTEXTS, CORRECT_VERIFICATION, CRITICALITY, correctAllergy, DECLARED,
@@ -32,6 +32,7 @@ export function Pick({ label, options, value, onChange, names }: { label: string
   );
 }
 
+/** The allergies of one patient, with the forms to add, change or check them. */
 export function AllergyPanel({ patientId }: { patientId: string }) {
   const t = useAllergyText();
   const { palette, language } = useA11y();
@@ -111,6 +112,7 @@ function Actions({ busy, onCancel, onSave, saveLabel }: { busy: boolean; onCance
   );
 }
 
+/** Write a new allergy, or change one already recorded. */
 function EntryForm({ entry, busy, onCancel, onSave }: { entry?: AllergyEntry; busy: boolean; onCancel: () => void; onSave: (e: Parameters<typeof recordAllergy>[1], key: string) => void }) {
   const t = useAllergyText();
   const { palette } = useA11y();
@@ -166,6 +168,7 @@ function AssessForm({ what, busy, onCancel, onSave }: { what: 'NO_KNOWN_ALLERGIE
   );
 }
 
+/** Go through the known allergies with the patient. */
 function ReconForm({ entries, busy, onCancel, onSave }: {
   entries: AllergyEntry[]; busy: boolean; onCancel: () => void;
   onSave: (ctx: string, declared: string, source: string, lines: { allergyId: string; observedVersion: number; disposition: string; reasonCode?: string }[], key: string) => void;
@@ -206,6 +209,7 @@ function ReconForm({ entries, busy, onCancel, onSave }: {
   );
 }
 
+/** A check of the allergies that waits for a decision: confirm, refuse or cancel. */
 function OpenRecon({ r, canCheck, canCancel, busy, onDecide }: { r: Reconciliation; canCheck: boolean; canCancel: boolean; busy: boolean; onDecide: (d: 'CONFIRM' | 'REJECT' | 'CANCEL', reason: string | undefined, key: string) => void }) {
   const t = useAllergyText();
   const { language } = useA11y();

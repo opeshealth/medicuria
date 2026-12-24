@@ -3,7 +3,7 @@ import React from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen, StateView, Watermark } from '../../../src/components';
-import { LabOrderPanel } from '../../../src/g6/LabOrderPanel';
+import { LabOrderPanel } from '../../../src/orders/LabOrderPanel';
 import { SpecimenPanel } from '../../../src/lab/SpecimenPanel';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 

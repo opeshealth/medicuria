@@ -1,3 +1,4 @@
+/** One patient on the ward: allergies, observations, medicine doses, care plans and handover. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { NotesPanel } from '../../../src/notes/NotesPanel';
 import { VitalsCorrectionPanel } from '../../../src/vitalsFix/VitalsCorrectionPanel';
@@ -6,8 +7,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { AppText, Badge, Button, Card, Screen } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { space } from '../../../src/theme';
-import { Choices, Field } from '../../../src/g5/ui';
-import { featureReady } from '../../../src/medicuria/features';
+import { Choices, Field } from '../../../src/triage/ui';
 import { idempotencyKey } from '../../../src/medicuria/gateway';
 import {
   administerDose, allergyName, bandTone, checkDose, checkWitness, getInpatient, getPickLists, getStaffDirectory, news2Preview, pickLabel,
@@ -122,7 +122,7 @@ export default function WardPatient() {
           )}
         </Card>
 
-        {featureReady('wardObservations') ? (
+        {(
           <Card>
             <AppText variant="headline" accessibilityRole="header">{t.observations}</AppText>
             <Field label={t.rr} value={f.rr} onChange={(v) => setF({ ...f, rr: v })} numeric />
@@ -138,7 +138,7 @@ export default function WardPatient() {
             {obsProblem ? <AppText accessibilityRole="alert" color={palette.danger}>{obsProblem}</AppText> : null}
             <Button label={t.save} onPress={saveObs} loading={busy} disabled={busy || !anyVital} />
           </Card>
-        ) : null}
+        )}
 
         <Card>
           <AppText variant="headline" accessibilityRole="header">{t.mar}</AppText>
@@ -154,8 +154,8 @@ export default function WardPatient() {
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                     <Badge tone={d.late ? 'danger' : 'neutral'} label={`${time(d.scheduledAt)} · ${d.late ? t.late : t.status[d.status] ?? d.status}`} />
                   </View>
-                  {featureReady('wardMar') && open !== d.doseId ? <Button label={`${t.give} / ${t.notGiven}`} onPress={() => setOpen(d.doseId)} accessibilityLabel={`${t.give}: ${d.medicationDisplay ?? ''}`} /> : null}
-                  {featureReady('wardMar') && open === d.doseId
+                  {open !== d.doseId ? <Button label={`${t.give} / ${t.notGiven}`} onPress={() => setOpen(d.doseId)} accessibilityLabel={`${t.give}: ${d.medicationDisplay ?? ''}`} /> : null}
+                  {open === d.doseId
                     ? <DoseAction dose={d} name={name} patientId={rec.patientId} pick={pick.data} lang={lang} onClose={() => setOpen(null)} onDone={(text) => { setOpen(null); haptic('tap'); announce(text); load(); }} onError={(e) => announce(wardError(t, e))} />
                     : null}
                 </View>
@@ -173,7 +173,7 @@ export default function WardPatient() {
             : rec.carePlans.data.map((p) => <AppText key={p.planId}>{t.states[p.status] ?? p.status} · {t.revision} {p.approvedRevision ?? p.latestRevision} · {time(p.createdAt)}</AppText>)}
         </Card>
 
-        {featureReady('wardHandoverSubmit') ? <HandoverForm encounterId={rec.encounterId} patientId={rec.patientId} dueDoseIds={pending.map((d) => d.doseId)} onDone={(text) => { haptic('tap'); announce(text); }} onError={(e) => announce(wardError(t, e))} /> : null}
+        {<HandoverForm encounterId={rec.encounterId} patientId={rec.patientId} dueDoseIds={pending.map((d) => d.doseId)} onDone={(text) => { haptic('tap'); announce(text); }} onError={(e) => announce(wardError(t, e))} />}
         <WardPatientPanels patientId={rec.patientId} encounterId={rec.encounterId} />
         <NotesPanel patientId={rec.patientId} encounterId={rec.encounterId} /><VitalsCorrectionPanel patientId={rec.patientId} encounterId={rec.encounterId} />
       </ScrollView>
@@ -297,7 +297,7 @@ function HandoverForm({ encounterId, patientId, dueDoseIds, onDone, onError }: {
   if (!show) return <Button label={t.handoverPatient} variant="secondary" onPress={openForm} />;
   return (
     <Card>
-      <AppText variant="headline" accessibilityRole="header">{t.handoverPatient}</AppText>
+      <AppText variant="headline" accessibilityRole="header">{t.handoverPatientTitle}</AppText>
       {staff.error ? <AppText accessibilityRole="alert" color={palette.danger}>{t.staffUnavailable} {wardError(t, staff.error)}</AppText> : null}
       {!staff.list && !staff.error ? <AppText>{t.loading}</AppText> : null}
       {staff.list ? <Choices<string> label={t.receiver} value={receiver} onChange={setReceiver}

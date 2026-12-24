@@ -60,6 +60,7 @@ public class PortalAdminStore {
   Map<String,Object> d=new LinkedHashMap<>();
   d.put("m18.portalOpen",portalOpen);d.put("m18.resultsReleaseHours",releaseHours);
   d.put("m18.patientAppointmentRequests",appointmentRequests);
+  store.settingDefaults(d);
   this.defaults=Collections.unmodifiableMap(d);
  }
 

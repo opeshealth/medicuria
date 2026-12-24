@@ -388,7 +388,10 @@ class StaffAccountPgTest {
     refusal(403, "maker_checker_required", api.endJob(form(it, UUID.randomUUID(), "reason", "I am leaving"), own));
     String nurse = owner("SELECT assignment_id FROM medicuria_identity.staff_assignments WHERE cell_id=? AND actor_id=? AND status='ACTIVE'", cell, UUID.fromString(person));
     refusal(403, "authority_denied", api.endJob(form(UUID.fromString(person), UUID.randomUUID(), "reason", "Not a colleague's step"), own));
-    refusal(403, "authority_denied", api.endJob(form(hr, UUID.randomUUID(), "reason", "Not needed any more"), nurse));
+    // Who approves jobs (Human Resources, by the hospital's setting) may end one too, never their own (access_decisions_v1: access_may_end).
+    ok(api.endJob(form(hr, UUID.randomUUID(), "reason", "Not needed any more"), nurse));
+    String hrJob = owner("SELECT assignment_id FROM medicuria_identity.staff_assignments WHERE cell_id=? AND actor_id=? AND status='ACTIVE'", cell, hr);
+    refusal(403, "maker_checker_required", api.endJob(form(hr, UUID.randomUUID(), "reason", "I am leaving"), hrJob));
     // The job ends: so does the authority.
     ok(api.endJob(form(maker, UUID.randomUUID(), "reason", "Contract ended"), own));
     refusal(403, "authority_denied", create(it, UUID.randomUUID()));
@@ -426,7 +429,8 @@ class StaffAccountPgTest {
     refusal(403, "human_resources_approves", api.decideJob(form(checker, UUID.randomUUID(), "approve", "true"), job.toString()));
     refusal(422, "reason_required", api.decideJob(form(hr, UUID.randomUUID(), "approve", "false"), job.toString()));
     assertEquals("ACTIVE", field(ok(api.decideJob(form(hr, UUID.randomUUID(), "approve", "true"), job.toString())), "status"));
-    refusal(403, "authority_denied", api.endJob(form(hr, UUID.randomUUID(), "reason", "Not needed any more"), job.toString()));
+    // They approved it, so they may end it; the person who holds the job is told by the ordinary notice.
+    ok(api.endJob(form(hr, UUID.randomUUID(), "reason", "Not needed any more"), job.toString()));
   }
 
   @Test void nobodyInHumanResourcesDecidesTheirOwnRequestOrAfterTheirJobEnded() throws Exception {
@@ -575,6 +579,58 @@ class StaffAccountPgTest {
     refusal(422, "reason_required", api.oneTimePassword(form(maker, UUID.randomUUID(), "reset", "true"), n[0]));
     String again = field(ok(api.oneTimePassword(form(maker, UUID.randomUUID(), "reset", "true", "reason", "Forgot the password"), n[0])), "one_time_password");
     assertEquals(CredentialStore.Outcome.MUST_SET_PASSWORD_AND_PIN, store.signIn(cell, n[2], CredentialStore.Method.PASSWORD, again.toCharArray(), true, Instant.now()).outcome());
+  }
+
+  /** "End now", a withdrawn privilege and an ended sign-in (access_decisions_v1.sql): the access is gone, and the person's sessions with it. */
+  @Test void whatIsEndedIsReallyGoneAndSoAreTheSessions() throws Exception {
+    var ending = new StaffAccessController(() -> cell, lifecycle, StaffAccessController.of(store, () -> cell));
+    String[] n = nurse();
+    String[] why = {"reason", "Left the hospital today"};
+    owner("UPDATE medicuria_identity.m33_authorities SET can_revoke_session=true,can_request_privilege=true WHERE admin_id=?", maker);
+    String otp = field(ok(api.oneTimePassword(form(maker, UUID.randomUUID()), n[0])), "one_time_password");
+    assertEquals(CredentialStore.SetResult.OK, store.completeFirstSignIn(cell, n[2], otp.toCharArray(), "a long own password".toCharArray(), "402917".toCharArray(), Instant.now()));
+    ok(entitlements(n[1]));
+    UUID person = UUID.fromString(n[1]);
+    assertTrue(ok(ending.people(form(maker, UUID.randomUUID()))).getBody().contains(n[1]));
+    refusal(403, "authority_denied", ending.people(form(stranger, UUID.randomUUID())));
+    refusal(401, "unauthorized", ending.people(new StaffAccountController.Form("Bearer issuer", form(maker, UUID.randomUUID()).values())));
+    // A sign-in of this person on a computer, as the sign-in page writes it.
+    try (var c = CredentialStore.scoped(this::signIn, cell).open(); var s = c.prepareStatement("INSERT INTO medicuria_signin.sign_in_events(event_id,cell_id,user_ref,succeeded,device_label,occurred_at) VALUES(gen_random_uuid(),?,?,true,'Computer',clock_timestamp())")) {
+      s.setObject(1, cell); s.setObject(2, person); s.executeUpdate(); }
+    assertTrue(ok(ending.signIns(form(maker, UUID.randomUUID()))).getBody().contains(n[1]));
+    refusal(403, "authority_denied", ending.signIns(form(stranger, UUID.randomUUID())));
+    UUID command = UUID.randomUUID();
+    refusal(422, "reason_required", ending.endSignIn(form(maker, UUID.randomUUID()), person));
+    refusal(403, "authority_denied", ending.endSignIn(form(checker, UUID.randomUUID(), why), person));
+    assertEquals("ENDED", field(ok(ending.endSignIn(form(maker, command, why), person)), "status"));
+    assertEquals("REPLAYED", field(ok(ending.endSignIn(form(maker, command, why), person)), "status"));
+    assertFalse(ok(ending.signIns(form(maker, UUID.randomUUID()))).getBody().contains(n[1]), "ended for this person");
+    refusal(403, "authority_denied", ending.endAccess(form(stranger, UUID.randomUUID(), why), person));
+    ok(entitlements(n[1]));
+    ok(ending.endAccess(form(checker, UUID.randomUUID(), why), person));
+    refusal(404, "no_access", entitlements(n[1]));
+    ok(ending.endAccess(form(checker, UUID.randomUUID(), why), person));
+    refusal(404, "grant_not_found", ending.endAccess(form(checker, UUID.randomUUID(), why), UUID.randomUUID()));
+    refusal(404, "not_found", ending.endRequest(form(checker, UUID.randomUUID(), why), UUID.randomUUID()));
+    refusal(404, "not_found", ending.withdraw(form(maker, UUID.randomUUID(), why), UUID.randomUUID()));
+  }
+
+  /** The director's review of emergency accesses is off until two people switch it on; the identity database then has it too. */
+  @Test void theDirectorsReviewIsASettingThatIsOff() throws Exception {
+    owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
+    var values = new AdminSettingsStore(CredentialStore.scoped(this::signIn, cell));
+    var settings = new AdminSettingsController(() -> cell, values, lifecycle);
+    var sync = new AdministrationSettingsSync(() -> cell, lifecycle, store);
+    assertFalse(values.directorReviews(cell));
+    assertTrue(ok(settings.read("Bearer web", maker.toString(), fac.toString())).getBody().replace(" ", "").contains("\"drv\":\"false\""));
+    refusal(422, "invalid_value", settings.propose("Bearer web", proposal(maker, "drv", "yes")));
+    ok(settings.propose("Bearer web", proposal(maker, "drv", "true")));
+    String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
+    assertFalse(values.directorReviews(cell), "one person changes nothing");
+    ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null));
+    assertTrue(values.directorReviews(cell));
+    assertTrue(sync.run()); assertFalse(sync.run(), "nothing new");
+    assertEquals("SECOND_ADMINISTRATOR true", owner("SELECT account_approver||' '||director_reviews_emergency FROM medicuria_identity.administration_settings WHERE cell_id=?", cell));
   }
 
   /** The screen lock, recovery code, PIN before emergency access and second person of the settings: changed like the others, never a wrong role. */

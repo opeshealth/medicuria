@@ -26,7 +26,9 @@ import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityClock,facilityDayOf,facilityInstant,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {motherNeedsLook,newbornDetails} from "../../lib/maternity/birth-reading";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {resolveWardInfo} from "../../lib/beds/ward-directory";
@@ -96,6 +98,8 @@ type WardRow={wardId:string;ward:string;name?:string;specialty?:string;wardNumbe
 type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;assignedAt:string|null;meta?:{evs?:string}|null};
 type MatWard={ward:WardRow;beds:BedRow[]};
 type Phase="loading"|"ready"|"dark"|"denied"|"unauth"|"unavailable";
+/** The reads under one open record. A failed one is said on its card: an empty list would read as "nothing was done". */
+type RecordRead="checks"|"care"|"readings"|"visits"|"after";
 
 function csv(name:string,head:string[],rows:(string|number)[][]){
  const esc=(v:string|number)=>`"${String(v).replaceAll('"','""')}"`;
@@ -131,6 +135,10 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const [readings,setReadings]=useState<Reading[]>([]);
  const mayMat=useMayRead("maternity");
  const [matErr,setMatErr]=useState<string|null>(null);
+ /** The lists were read once: before that, nothing is called empty. */
+ const [matRead,setMatRead]=useState(false);
+ const [mayWrite,setMayWrite]=useState(true);
+ const [reads,setReads]=useState<Partial<Record<RecordRead,"loading"|"failed">>>({});
  const [birthSel,setBirthSel]=useState<string|null>(null);
  /** The woman picked for "Register a pregnancy" when no specialty episode is open, the period of the birth lists, and lists cut at their page. */
  const [pregPatient,setPregPatient]=useState("");
@@ -145,12 +153,16 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const [careErr,setCareErr]=useState<string|null>(null);
  // The woman and the birth open now: a slow answer about the one before is never shown under the next.
  const labourNow=useRef<string|null>(null),birthNow=useRef<string|null>(null);labourNow.current=labourSel;birthNow.current=birthSel;
- const loadBirth=useCallback(async(birth:string|null)=>{
-  if(!birth){setChecks([]);setCare([]);return;}
+ const mark=useCallback((state:"loading"|"failed"|undefined,...keys:RecordRead[])=>setReads(r=>({...r,...Object.fromEntries(keys.map(k=>[k,state]))})),[]);
+ // quiet: a background read. When it fails, what is on the page stays.
+ const loadBirth=useCallback(async(birth:string|null,quiet=false)=>{
+  if(!birth){setChecks([]);setCare([]);mark(undefined,"checks","care");return;}
+  if(!quiet)mark("loading","checks","care");
   const [x,y]=await Promise.all([maternity<{items:PostnatalCheck[]}>("GET","births/"+birth+"/checks"),maternity<{items:NewbornCare[]}>("GET","births/"+birth+"/care")]);
   if(birthNow.current!==birth)return;
-  setChecks(x.ok?x.data.items??[]:[]);setCare(y.ok?y.data.items??[]:[]);
- },[]);
+  if(x.ok){setChecks(x.data.items??[]);mark(undefined,"checks");}else if(!quiet)mark("failed","checks");
+  if(y.ok){setCare(y.data.items??[]);mark(undefined,"care");}else if(!quiet)mark("failed","care");
+ },[mark]);
  useEffect(()=>{setChecks([]);setCare([]);void loadBirth(birthSel);},[birthSel,loadBirth]);
  const loadMat=useCallback(async(lang:"en"|"fr")=>{
   // A job without the right to read maternity asks for nothing: the page says so, never "no record".
@@ -160,12 +172,20 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
    maternity<Page<Birth>>("GET","births",{query:days}),maternity<Page<Newborn>>("GET","newborns",{query:days})]);
   setCut([a,b,c,d].flatMap((x,i)=>x.ok&&x.data.truncated?[["pregnancies","labours","births","newborns"][i]]:[]));
   if(a.ok)setPreg(a.data.items??[]);if(b.ok)setLabours(b.data.items??[]);if(c.ok)setBirths(c.data.items??[]);if(d.ok)setNewborns(d.data.items??[]);
+  if(a.ok&&b.ok&&c.ok&&d.ok)setMatRead(true);
+  setMayWrite(![a,b,c,d].some(x=>x.ok&&x.data.mayWrite===false));
   const bad=[a,b,c,d].find(x=>!x.ok);setMatErr(bad&&!bad.ok?refusal(lang,bad):null);
  },[period]);
- const loadReadings=useCallback(async(labour:string|null)=>{
-  if(!labour){setReadings([]);return;}
-  const r=await maternity<{items:Reading[]}>("GET","labours/"+labour+"/readings");if(labourNow.current===labour)setReadings(r.ok?r.data.items??[]:[]);
- },[]);
+ const loadReadings=useCallback(async(labour:string|null,quiet=false)=>{
+  if(!labour){setReadings([]);mark(undefined,"readings");return;}
+  if(!quiet)mark("loading","readings");
+  const r=await maternity<{items:Reading[]}>("GET","labours/"+labour+"/readings");
+  if(!r.ok){if(!quiet&&labourNow.current===labour)mark("failed","readings");return;}
+  if(labourNow.current===labour)setReadings(r.data.items??[]);else return;
+  mark(undefined,"readings");
+ },[mark]);
+ // The labour ward and the births change under many hands: read again on the common beat, never under an open form.
+ useAutoRefresh(()=>{if(form)return;return Promise.all([loadMat(locale),labourSel?loadReadings(labourSel,true):null,birthSel?loadBirth(birthSel,true):null]);},mayMat);
 
  const loadAnc=useCallback(async()=>{
   if(!mayRead("specialty")){setAncPhase("denied");return;}
@@ -191,12 +211,18 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const ancPreg=view==="anc"&&id?preg.find(p=>p.pregnancyId===id)??(ancEpisode?preg.find(p=>p.patientId===ancEpisode.patient_ref):undefined):undefined;
  // The pregnancy on the page now: an answer about the woman before is dropped.
  const pregNow=useRef<string|undefined>(undefined);pregNow.current=ancPreg?.pregnancyId;
- useEffect(()=>{setVisits([]);setPregChecks([]);if(!ancPreg)return;let live=true;
-  void maternity<Page<PostnatalCheck>>("GET","pregnancies/"+ancPreg.pregnancyId+"/checks").then(r=>{if(live)setPregChecks(r.ok?r.data.items??[]:[]);});
-  void maternity<{items:Visit[]}>("GET","pregnancies/"+ancPreg.pregnancyId+"/visits").then(r=>{if(live)setVisits(r.ok?r.data.items??[]:[]);});
-  return()=>{live=false;};
-  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[ancPreg?.pregnancyId]);
+ const loadVisits=useCallback(async(pregnancy:string)=>{
+  mark("loading","visits");
+  const r=await maternity<{items:Visit[]}>("GET","pregnancies/"+pregnancy+"/visits");if(pregNow.current!==pregnancy)return;
+  if(r.ok){setVisits(r.data.items??[]);mark(undefined,"visits");}else mark("failed","visits");
+ },[mark]);
+ const loadAfter=useCallback(async(pregnancy:string)=>{
+  mark("loading","after");
+  const r=await maternity<Page<PostnatalCheck>>("GET","pregnancies/"+pregnancy+"/checks");if(pregNow.current!==pregnancy)return;
+  if(r.ok){setPregChecks(r.data.items??[]);mark(undefined,"after");}else mark("failed","after");
+ },[mark]);
+ const ancPregId=ancPreg?.pregnancyId;
+ useEffect(()=>{setVisits([]);setPregChecks([]);if(ancPregId){void loadVisits(ancPregId);void loadAfter(ancPregId);}},[ancPregId,loadVisits,loadAfter]);
  const matIds=useMemo(()=>[...preg.map(p=>p.patientId),...labours.map(x=>x.patientId),...births.map(b=>b.motherPatientId)],[preg,labours,births]);
  const matIdentities=usePatientIdentities(matIds);
  const matWho=(ref:string)=>matIdentities[ref]?.name?patientLabel(matIdentities[ref],locale):t.nameMissing;
@@ -228,7 +254,10 @@ const w=(s:string)=>w14(locale,s);
   const periodFilter=<div className="cx-bar fil"><label className="fsel" htmlFor="mat-from"><span>{why("From","Du")}</span><DateInput id="mat-from" type="date" value={period.from} max={period.to||undefined} onChange={e=>setPeriod(p=>({...p,from:e.target.value}))}/></label>
    <label className="fsel" htmlFor="mat-to"><span>{why("To","Au")}</span><DateInput id="mat-to" type="date" value={period.to} min={period.from||undefined} onChange={e=>setPeriod(p=>({...p,to:e.target.value}))}/></label></div>;
   const notRecorded=why("Not recorded","Non renseigné");
-  const formOpener=(k:MaternityFormKey,icon:typeof Baby,primary?:boolean)=>{const s=maternityForm(k,locale);const I=icon;
+  /** Shown instead of a record's list while it is read, or when it could not be. */
+  const readNote=(k:RecordRead,again:()=>void)=>reads[k]==="loading"?<StateMessage kind="loading" message={t.loading} lang={locale}/>:reads[k]==="failed"?
+   <StateMessage kind="unavailable" message={why("This list could not be read. This does not mean there are none.","Cette liste n’a pas pu être lue. Cela ne signifie pas qu’il n’y en a pas.")} lang={locale} onRetry={again} retryLabel={t.retry}/>:null;
+  const formOpener=(k:MaternityFormKey,icon:typeof Baby,primary?:boolean)=>{if(!mayWrite)return null;const s=maternityForm(k,locale);const I=icon;
    return <button type="button" className={(primary?"button-primary":"button-secondary")+" b"} aria-haspopup="dialog" style={{minBlockSize:"var(--control-height)",whiteSpace:"nowrap"}} onClick={()=>{setIntent(newIntentKey());setOpened(new Date().toISOString());setPregPatient("");setForm(k);}}><I aria-hidden="true"/><span>{s.title}</span></button>;};
   /** Forms with no service yet keep their drawn fields and say so; the others save through the maternity service. */
   const unconnected:Partial<Record<MaternityFormKey,string>>={};
@@ -238,15 +267,15 @@ const w=(s:string)=>w14(locale,s);
   const newbornSel=toConfirm.find(x=>x.birthId===birthSel);
   const labourSelected=labours.find(x=>x.labourId===labourSel);
   const birthSelected=births.find(b=>b.birthId===birthSel);
-  const pad2=(x:number)=>String(x).padStart(2,"0");
-  const localDate=(iso:string)=>{const d=new Date(iso);return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());};
-  const localTime=(iso:string)=>{const d=new Date(iso);return pad2(d.getHours())+":"+pad2(d.getMinutes());};
+  /** Day, clock and instant in the hospital's time zone, not the computer's. */
+  const localDate=(iso:string)=>facilityDayOf(iso)??"",localTime=(iso:string)=>facilityClock(iso);
+  const instantOf=(day:string,clock:string)=>facilityInstant(day,clock)??new Date(day+"T"+clock).toISOString();
   /** The beds a woman in labour can be given on this page: in service, free and clean, or already held by a woman of the pregnancy list. */
   const bedChoices=(matWards??[]).flatMap(m=>m.beds.filter(b=>b.status!=="OUT_OF_SERVICE"&&(b.assignmentId?preg.some(p=>p.patientId===b.patientId):(b.meta?.evs??"CLEAN")==="CLEAN"))
    .map(b=>({key:b.bedId,wardId:m.ward.wardId,label:(((matWards??[]).length>1?(m.ward.ward+" "):"")+b.bed).slice(0,40),patientId:b.patientId})));
   const sel=(name:string,label:string,opts:[string,string][]):FieldSpec=>({name,label,type:"select",required:true,options:opts});
   /** The moment typed in a form; null when it was left at the moment the form opened, which the service then records itself. */
-  const at=(v:Record<string,string>,was:string):string|null=>v.date===localDate(was)&&v.time===localTime(was)?null:new Date(v.date+"T"+v.time).toISOString();
+  const at=(v:Record<string,string>,was:string):string|null=>v.date===localDate(was)&&v.time===localTime(was)?null:instantOf(v.date,v.time);
   const timed=(base:FieldSpec[],iso:string)=>base.map(f=>f.name==="date"?{...f,value:localDate(iso)}:f.name==="time"?{...f,value:localTime(iso)}:f);
   const fieldsFor=(k:MaternityFormKey,base:FieldSpec[]):FieldSpec[]=>{
    if(k==="pregnancy"&&!ancEpisode)return base.filter(f=>f.name!=="record"&&f.name!=="age"); // the woman is picked above the fields
@@ -254,7 +283,7 @@ const w=(s:string)=>w14(locale,s);
    if(k==="reading")return timed(base,opened);
    if(k==="correct"&&birthSelected)return timed(base,birthSelected.bornAt).map(f=>f.name==="sex"?{...f,value:birthSelected.babySex}:f.name==="weight"?{...f,value:String(birthSelected.weightGrams)}:f);
    if(k==="pregnancy")return base.map(f=>f.name==="record"?{...f,value:ancEpisode?who(ancEpisode.patient_ref):""}:f.name==="age"?{...f,required:false}:f);
-   if(k==="labstart")return [sel("pregnancyId",w("Woman"),preg.filter(p=>!activeLabours.some(x=>x.pregnancyId===p.pregnancyId)).map(p=>[p.pregnancyId,matWho(p.patientId)])),
+   if(k==="labstart")return [sel("pregnancyId",w("Woman"),preg.filter(p=>!p.delivered&&!activeLabours.some(x=>x.pregnancyId===p.pregnancyId)).map(p=>[p.pregnancyId,matWho(p.patientId)+(p.dueDate?" · "+w("Due date")+" "+p.dueDate:"")])),
     // A bed of the hospital's own maternity wards: the free ones, and the beds these women already hold. Typed only when no board can be read.
     ...base.map(f=>f.name==="bed"&&bedChoices.length?{...f,type:"select" as const,options:bedChoices.map(b=>[b.key,b.label+(b.patientId?" · "+matWho(b.patientId):"")] as [string,string])}:f)];
    if(k==="birth"){
@@ -266,7 +295,7 @@ const w=(s:string)=>w14(locale,s);
     return labourSel?all:[sel("labourId",w("Woman"),[...activeLabours,...recent].map(x=>[x.labourId,names(x)+(x.state==="DELIVERED"?" · "+why("finished","terminé"):"")])),...all,...(recent.length?extra:[])];}
    if(k==="caesarean"&&!labourSel)return [sel("labourId",w("Woman"),activeLabours.map(x=>[x.labourId,matWho(x.patientId)+" · "+x.bed])),...base];
    if(k==="pncheck"&&view!=="anc"&&!birthSel)return [sel("birthId",w("Mother"),births.map(b=>[b.birthId,matWho(b.motherPatientId)+" · "+showTime(b.bornAt)])),...base];
-   if(k==="newbornRegister"){const nb=newbornSel;
+   if(k==="newbornRegister"){const nb=newbornSel&&newbornDetails(newbornSel);
     const filled=base.map(f=>({...f,value:!nb?f.value:f.name==="date"?localDate(nb.bornAt):f.name==="time"?localTime(nb.bornAt):f.name==="sex"?nb.sex:f.name==="weight"?String(nb.weightGrams):f.value}));
     return nb?filled:[sel("newbornId",w("Baby"),toConfirm.map(x=>[x.newbornId,x.babyRecordNo+" · "+matWho(x.motherPatientId)])),...filled];}
    if(k==="notify")return [sel("birthId",w("Mother"),births.filter(b=>!b.notified).map(b=>[b.birthId,matWho(b.motherPatientId)+" · "+showTime(b.bornAt)])),...base];
@@ -326,8 +355,8 @@ const w=(s:string)=>w14(locale,s);
      if(view==="anc"){if(!ancPreg)return need;r=await post("pregnancies/"+ancPreg.pregnancyId+"/checks",seen);break;}
      const bid=birthSel??v.birthId;if(!bid)return need;r=await post("births/"+bid+"/checks",seen);if(r.ok&&bid!==birthSel)setBirthSel(bid);break;}
     case "newbornRegister":{const nb=newbornSel??toConfirm.find(x=>x.newbornId===v.newbornId);if(!nb)return need;
-     // Unchanged date and time send the issued instant back as it is, so "corrected" reflects a real change only.
-     const bornAt=v.date===localDate(nb.bornAt)&&v.time===localTime(nb.bornAt)?nb.bornAt:new Date(v.date+"T"+v.time).toISOString();
+     // Unchanged date and time send the instant back as it stands, so "corrected" reflects a real change only.
+     const was=newbornDetails(nb).bornAt,bornAt=at(v,was)??was;
      r=await post("newborns/"+nb.newbornId+"/confirmation",{bornAt,sex:v.sex,weightGrams:n(v.weight),babyName:v.baby||null,reasonCode:v.reason});break;}
     case "notify":r=await post("births/"+v.birthId+"/notification",{});break;
     case "tag":r=await post("newborns/"+v.newbornId+"/tag-check",{motherChecked:v.motherChecked==="1",tagApplied:v.tagApplied==="1"});break;
@@ -335,8 +364,8 @@ const w=(s:string)=>w14(locale,s);
    }
    if(!r.ok)return refusal(locale,r);
    setForm(null);await loadMat(locale);if(k==="reading"||k==="birth")await loadReadings(k==="birth"&&v.more!=="1"?null:labourSel);if((k==="birth"&&v.more!=="1")||k==="closure")setLabourSel(null);
-   if(k==="pncheck"){if(view==="anc"&&ancPreg){const x=await maternity<Page<PostnatalCheck>>("GET","pregnancies/"+ancPreg.pregnancyId+"/checks");if(x.ok&&pregNow.current===ancPreg.pregnancyId)setPregChecks(x.data.items??[]);}else await loadBirth(birthSel);}
-   if(k==="visit"&&ancPreg){const x=await maternity<{items:Visit[]}>("GET","pregnancies/"+ancPreg.pregnancyId+"/visits");if(x.ok&&pregNow.current===ancPreg.pregnancyId)setVisits(x.data.items??[]);}
+   if(k==="pncheck"){if(view==="anc"&&ancPreg)await loadAfter(ancPreg.pregnancyId);else await loadBirth(birthSel);}
+   if(k==="visit"&&ancPreg)await loadVisits(ancPreg.pregnancyId);
    return null;
   };
   const formDialog=form&&(()=>{const s=maternityForm(form,locale);const off=unconnected[form];
@@ -348,7 +377,7 @@ const w=(s:string)=>w14(locale,s);
      form==="withdraw"&&labourSelected?.theatreToldAt?<p className="fnote">{why("Theatre already has this request. Call theatre too, so that the team stands down.","Le bloc a déjà reçu cette demande. Appelez aussi le bloc pour que l’équipe soit prévenue.")}</p>:undefined} onSubmit={off?undefined:(v)=>submit(form,v)} onClose={()=>setForm(null)}/>;})();
   const matError=matErr?<StateMessage kind={mayMat?"unavailable":"denied"} message={matErr} lang={locale} onRetry={mayMat?()=>void loadMat(locale):undefined} retryLabel={t.retry}/>:null;
   const checkMother=why("Check the mother now","Voir la mère maintenant");
-  const motherAlerts=births.filter(b=>b.motherAlert);
+  const motherAlerts=births.filter(b=>motherNeedsLook(b,Date.now()));
   const printBtnFor=(k:DocKind,label:string)=><button key={k} type="button" className="button-secondary b" onClick={()=>{setDoc(k);docSheet.print(label);}}><Printer aria-hidden="true"/><span>{label}</span></button>;
   const kvTable=(rows:[string,string][])=><table><tbody>{rows.map(([k,v])=><tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody></table>;
   const listTable=(cols:string[],rows:string[][])=><table><thead><tr>{cols.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>;
@@ -381,17 +410,19 @@ const w=(s:string)=>w14(locale,s);
   const CARE_ITEMS:[NewbornCareItem,string][]=[["VITAMIN_K","Vitamin K"],["EYE_CARE","Eye care"],["BREASTFEEDING","Breastfeeding started"],["BCG","BCG"],["POLIO_0","Polio dose 0"],["HEPATITIS_B","Hepatitis B dose"]];
   const careCard=<Card id="mat-ncare" title={w("Newborn care")}>
    {birthSelected&&<Line>{matWho(birthSelected.motherPatientId)+" · "+showTime(birthSelected.bornAt)+(birthSelected.babyRecordNo?" · "+birthSelected.babyRecordNo:"")}</Line>}
-   {!birthSelected?<Empty>{why("Open a birth to record the newborn care.","Ouvrez une naissance pour noter les soins du nouveau-né.")}</Empty>:
+   {readNote("care",()=>void loadBirth(birthSel))}
+   {reads.care?null:!birthSelected?<Empty>{why("Open a birth to record the newborn care.","Ouvrez une naissance pour noter les soins du nouveau-né.")}</Empty>:
     birthSelected.outcome!=="LIVE_BIRTH"?<Empty>{w("Stillbirth")}</Empty>:
     <Table caption={w("Newborn care")} cols={[w("Care"),w("Done"),""]} rows={CARE_ITEMS.map(([k,label])=>{const done=care.find(c=>c.care===k);
      return {key:k,cells:[w(label),done?showTime(done.doneAt):<span key="s" className="pill warn">{w("To do")}</span>,
-      done?"":<button key="b" type="button" className="button-secondary b" disabled={careBusy!==null} aria-busy={careBusy===k} onClick={()=>void recordCare(k)}><Check aria-hidden="true"/>{w("Record")}</button>]};})}/>}
+      done||!mayWrite?"":<button key="b" type="button" className="button-secondary b" disabled={careBusy!==null} aria-busy={careBusy===k} onClick={()=>void recordCare(k)}><Check aria-hidden="true"/>{w("Record")}</button>]};})}/>}
    {careErr&&<StateMessage kind="unavailable" message={careErr} lang={locale}/>}
   </Card>;
-  const checkCols=[w("Time"),w("Mother"),w("Baby"),w("Blood loss (mL)"),w("Pressure"),why("Pulse","Pouls"),"°C"];
+  const checkCols=[w("Time"),w("Mother"),w("Baby"),w("Blood loss (mL)"),w("Pressure"),why("Mother's pulse","Pouls de la mère"),why("Mother's temperature (°C)","Température de la mère (°C)")];
   const checkRows=(xs:PostnatalCheck[])=>xs.map(c=>({key:c.checkId,cells:[showTime(c.checkedAt),c.alert?<span key="m"><span className="pill warn">{checkMother}</span> {c.mother}</span>:c.mother,c.baby,c.bloodLossMl==null?"—":String(c.bloodLossMl),c.bloodPressure??"—",c.pulse==null?"—":String(c.pulse),c.temperatureC==null?"—":String(c.temperatureC)]}));
   const checksCard=<Card id="mat-pnc" title={w("Mother and baby after birth")} actions={formOpener("pncheck",ClipboardCheck)}>
-   {checks.length===0?<Empty>{birthSelected?w("No check yet."):why("Open a birth to see its checks.","Ouvrez une naissance pour voir ses contrôles.")}</Empty>:
+   {readNote("checks",()=>void loadBirth(birthSel))}
+   {reads.checks?null:checks.length===0?<Empty>{birthSelected?w("No check yet."):why("Open a birth to see its checks.","Ouvrez une naissance pour voir ses contrôles.")}</Empty>:
     <Table caption={w("Mother and baby after birth")} cols={checkCols} rows={checkRows(checks)}/>}
   </Card>;
   const tab=(k:MaternityView)=>WARD_ROUTES.maternity+"?view="+k;
@@ -418,7 +449,7 @@ const w=(s:string)=>w14(locale,s);
      <Table caption={why("Pregnancies","Grossesses")} cols={[w("Woman"),"G / P",w("Due date"),w("Blood group"),w("Risk"),""]} rows={preg.filter(p=>!pregQuery.trim()||matWho(p.patientId).toLowerCase().includes(pregQuery.trim().toLowerCase())).map(p=>({key:p.pregnancyId,cells:[
       <b key="w">{matWho(p.patientId)}</b>,p.gravida+" / "+p.para,p.dueDate??notRecorded,p.bloodGroup??notRecorded,p.risk??"—",
       <Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={tab("anc")+"&id="+encodeURIComponent(p.pregnancyId)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>]}))}/>
-     {preg.length===0&&!matErr&&<Empty>{why("No pregnancy is registered yet.","Aucune grossesse n’est encore enregistrée.")}</Empty>}
+     {matRead&&preg.length===0&&!matErr&&<Empty>{why("No pregnancy is registered yet.","Aucune grossesse n’est encore enregistrée.")}</Empty>}
     </Card>
     {/* The specialty list needs its own right and module; without them the pregnancies above are the whole page. */}
     {ancPhase!=="denied"&&ancPhase!=="dark"&&<section className="cx-card cx-list" aria-labelledby="mat-anc">
@@ -448,17 +479,19 @@ const w=(s:string)=>w14(locale,s);
       ...(ancPreg?[[w("Pregnancies (gravida)"),String(ancPreg.gravida)],[w("Births (para)"),String(ancPreg.para)],[w("Due date"),ancPreg.dueDate??notRecorded],[w("Blood group"),ancPreg.bloodGroup??notRecorded],
        [w("HIV"),ancPreg.hivStatus?stateLabel(ancPreg.hivStatus,locale):"—"],[w("Risk"),ancPreg.risk??"—"]] as [string,string][]:[])]}/>}
      {matError}
-     {!ancPreg&&!matErr&&<Line>{why("No pregnancy is registered for this woman yet.","Aucune grossesse n'est encore enregistrée pour cette patiente.")}</Line>}
+     {matRead&&!ancPreg&&!matErr&&<Line>{why("No pregnancy is registered for this woman yet.","Aucune grossesse n'est encore enregistrée pour cette patiente.")}</Line>}
     </Card>
     {ancPreg&&<MaternityPaidFirst pregnancyId={ancPreg.pregnancyId} lang={locale} recorded={visits.length}/>}
     <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{formOpener("visit",Baby,true)}{e&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
      <Table caption={w("Visits")} cols={[w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),w("Note"),w("Next")]} rows={visits.map(x=>({key:x.visitId,cells:[
       showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill warn">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),x.note??"—",x.nextVisitOn]}))}/>
-     {visits.length===0&&<Empty>{ancPreg?why("No visit is recorded yet.","Aucune visite n'est encore enregistrée."):why("Register the pregnancy to record visits.","Enregistrez la grossesse pour noter les visites.")}</Empty>}
+     {ancPreg&&readNote("visits",()=>void loadVisits(ancPreg.pregnancyId))}
+     {!reads.visits&&visits.length===0&&<Empty>{ancPreg?why("No visit is recorded yet.","Aucune visite n'est encore enregistrée."):why("Register the pregnancy to record visits.","Enregistrez la grossesse pour noter les visites.")}</Empty>}
     </Card>
     {ancPreg&&<Card id="anc-after" title={why("After a birth elsewhere","Après un accouchement ailleurs")} actions={formOpener("pncheck",HeartPulse)}>
      <small>{why("For a woman who gave birth outside this hospital. A birth in this hospital is followed under Births and newborns.","Pour une femme qui a accouché hors de cet hôpital. Une naissance dans cet hôpital est suivie sous Naissances et nouveau-nés.")}</small>
-     {pregChecks.length===0?<Empty>{w("No check yet.")}</Empty>:<Table caption={why("After a birth elsewhere","Après un accouchement ailleurs")} cols={checkCols} rows={checkRows(pregChecks)}/>}
+     {readNote("after",()=>void loadAfter(ancPreg.pregnancyId))}
+     {reads.after?null:pregChecks.length===0?<Empty>{w("No check yet.")}</Empty>:<Table caption={why("After a birth elsewhere","Après un accouchement ailleurs")} cols={checkCols} rows={checkRows(pregChecks)}/>}
     </Card>}</>;})()}
 
    {view==="labour"&&<>
@@ -473,17 +506,21 @@ const w=(s:string)=>w14(locale,s);
       <b key="w">{matWho(x.patientId)}</b>,showTime(x.startedAt),x.lastDilationCm==null?"—":x.lastDilationCm+" cm",x.lastFetalHeartRate==null?"—":String(x.lastFetalHeartRate),
       <span key="s" className={cx("pill",(x.lastAlert||x.theatreCalledAt)&&"warn")}>{x.lastAlert?why("Check now","À vérifier"):x.theatreCalledAt?w("Sent to theatre"):stateLabel(x.state,locale)}</span>,
       <button key="o" type="button" className="button-secondary b" style={{whiteSpace:"nowrap"}} aria-pressed={labourSel===x.labourId} onClick={()=>setLabourSel(x.labourId)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></button>]}))}/>
-     {activeLabours.length===0&&!matErr&&<Empty>{why("No woman is in labour.","Aucune femme n'est en travail.")}</Empty>}
+     {matRead&&activeLabours.length===0&&!matErr&&<Empty>{why("No woman is in labour.","Aucune femme n'est en travail.")}</Empty>}
     </Card>
     <Card id="lab-rec" title={w("Partograph")} actions={<div className="cx-row">{formOpener("labstart",BedDouble)}{formOpener("reading",HeartPulse,true)}{formOpener("birth",Baby)}{formOpener("caesarean",ClipboardCheck)}{labourSelected?.theatreCalledAt&&formOpener("withdraw",Undo2)}{labourSelected&&formOpener("closure",DoorClosed)}{labourSelected&&printBtnFor("parto",w("Partograph"))}</div>}>
      {labourSelected&&<Line>{matWho(labourSelected.patientId)} · <BedMark/>{w("Bed")+" "+labourSelected.bed}</Line>}
+     {/* What the birth team must know of the pregnancy, without leaving the partograph. */}
+     {labourSelected&&matRead&&(()=>{const p=preg.find(x=>x.pregnancyId===labourSelected.pregnancyId);
+      return <Line>{p?["G / P "+p.gravida+" / "+p.para,w("Due date")+": "+(p.dueDate??notRecorded),w("Blood group")+": "+(p.bloodGroup??notRecorded),w("HIV")+": "+(p.hivStatus?stateLabel(p.hivStatus,locale):notRecorded),w("Risk")+": "+(p.risk??notRecorded)].join(" · "):why("Her pregnancy record is older than this list: open it under Antenatal care.","Son dossier de grossesse est plus ancien que cette liste : ouvrez-le sous Suivi prénatal.")}</Line>;})()}
      {labourSelected?.theatreCalledAt&&<Line>{w("Sent to theatre")+" · "+showTime(labourSelected.theatreCalledAt)+(labourSelected.theatreIndication?" · "+w("Indication")+": "+labourSelected.theatreIndication:"")}</Line>}
      {labourSelected?.theatreCalledAt&&<p className="fnote" role="status">{labourSelected.theatreToldAt?why("Theatre was told at ","Le bloc a été prévenu à ")+showTime(labourSelected.theatreToldAt):why("Theatre has not confirmed the request yet. Call theatre by phone too.","Le bloc n’a pas encore confirmé la demande. Appelez aussi le bloc par téléphone.")}</p>}
      {(labourSelected?.babies??0)>0&&<Line>{why("Babies already born in this labour: ","Bébés déjà nés dans ce travail : ")+labourSelected?.babies}</Line>}
      <Cols data={readings.map(x=>[showTime(x.recordedAt),Number(x.dilationCm)] as [string,number])} label={w("Partograph")}/>
      <Table caption={w("Readings")} cols={[w("Time"),w("Dilation"),w("Fetal heart"),w("Contractions per 10 min"),w("Pressure"),w("Note")]} rows={readings.map(x=>({key:x.readingId,cells:[
       showTime(x.recordedAt),x.dilationCm+" cm",x.alert?<span key="f"><span className="pill warn">{why("Check now","À vérifier")}</span> {x.fetalHeartRate}</span>:String(x.fetalHeartRate),String(x.contractionsPer10Min),x.bloodPressure,x.note??"—"]}))}/>
-     {readings.length===0&&<Empty>{labourSelected?why("No reading is recorded yet.","Aucun relevé n'est encore enregistré."):why("Open a woman in labour to see her partograph.","Ouvrez une femme en travail pour voir son partogramme.")}</Empty>}
+     {readNote("readings",()=>void loadReadings(labourSel))}
+     {!reads.readings&&readings.length===0&&<Empty>{labourSelected?why("No reading is recorded yet.","Aucun relevé n'est encore enregistré."):why("Open a woman in labour to see her partograph.","Ouvrez une femme en travail pour voir son partogramme.")}</Empty>}
     </Card>
     <Card id="mat-labour" title={t.labour}>
      <small>{t.labourSub}</small>
@@ -499,7 +536,7 @@ const w=(s:string)=>w14(locale,s);
 
    {view==="births"&&<>
     {motherAlerts.length>0&&<CriticalAlerts label={checkMother}>{motherAlerts.map(b=><CriticalAlert key={b.birthId} id={"mother-"+b.birthId} title={checkMother}
-     detail={matWho(b.motherPatientId)+" · "+showTime(b.bornAt)+" · "+(b.placentaComplete===false?w("Placenta complete")+": "+w("No"):w("Blood loss (mL)")+": "+b.bloodLossMl)}
+     detail={matWho(b.motherPatientId)+" · "+showTime(b.bornAt)+" · "+(b.lastCheckAt?why("Last check ","Dernier contrôle ")+showTime(b.lastCheckAt):b.placentaComplete===false?w("Placenta complete")+": "+w("No"):w("Blood loss (mL)")+": "+b.bloodLossMl)}
      href={tab("births")} actionLabel={w("Open")} onNavigate={(e)=>{e.preventDefault();setBirthSel(b.birthId);}}/>)}</CriticalAlerts>}
     <Card id="mat-births" title={w("Births and newborns")} actions={<div className="cx-row">{formOpener("birth",Baby,true)}{formOpener("notify",Printer)}{printBtnFor("birthreg",w("Birth register"))}</div>}>
      {matError}{periodFilter}{cutNote("births")}
@@ -507,7 +544,7 @@ const w=(s:string)=>w14(locale,s);
       <b key="m">{matWho(b.motherPatientId)}</b>,showTime(b.bornAt),b.babyRecordNo?babyLine(b)+" · "+w(b.babySex==="F"?"Female":"Male")+" · "+b.weightGrams+" g":w("Stillbirth"),
       b.notified?<span key="n" className="pill">{why("Yes","Oui")}</span>:<span key="n" className="pill warn">{w("To do")}</span>,
       <button key="o" type="button" className="button-secondary b" style={{whiteSpace:"nowrap"}} aria-pressed={birthSel===b.birthId} onClick={()=>setBirthSel(b.birthId)}><ClipboardCheck aria-hidden="true"/><span>{w("Open")}</span></button>]}))}/>
-     {births.length===0&&!matErr&&<Empty>{why("No birth is recorded yet.","Aucune naissance n'est encore enregistrée.")}</Empty>}
+     {matRead&&births.length===0&&!matErr&&<Empty>{why("No birth is recorded yet.","Aucune naissance n'est encore enregistrée.")}</Empty>}
     </Card>
     {birthSelected&&<Card id="mat-birthrec" title={w("Delivery")}><Kv rows={[[w("How"),stateLabel(birthSelected.mode,locale)],[w("Outcome"),stateLabel(birthSelected.outcome,locale)],
      [w("Blood loss (mL)"),birthSelected.bloodLossMl==null?"—":String(birthSelected.bloodLossMl)],[w("Placenta complete"),birthSelected.placentaComplete==null?"—":w(birthSelected.placentaComplete?"Yes":"No")],
@@ -537,7 +574,7 @@ const w=(s:string)=>w14(locale,s);
       matWho(b.motherPatientId),showTime(b.confirmedBornAt??b.bornAt),<b key="b">{b.babyRecordNo+(b.babyPatientNumber?" · "+why("Patient record ","Dossier patient ")+b.babyPatientNumber:"")+(b.babyName?" · "+b.babyName:"")+" · "+w((b.confirmedSex??b.sex)==="F"?"Female":"Male")+" · "+(b.confirmedWeightGrams??b.weightGrams)+" g"}</b>,
       b.confirmedAt?why("Number confirmed ","Numéro confirmé ")+showTime(b.confirmedAt)+(b.corrected?" · "+why("details corrected","détails corrigés"):""):b.tagCheckedAt?why("Tag checked ","Bracelet vérifié ")+showTime(b.tagCheckedAt):"—",
       <button key="o" type="button" className="button-secondary b" style={{whiteSpace:"nowrap"}} aria-pressed={birthSel===b.birthId} onClick={()=>setBirthSel(b.birthId)}><ClipboardCheck aria-hidden="true"/><span>{w("Open")}</span></button>]}))}/>
-     {newborns.length===0&&!matErr&&<Empty>{why("No newborn record yet. It opens when a live birth is recorded.","Aucun dossier de nouveau-né. Il s'ouvre lorsqu'une naissance vivante est enregistrée.")}</Empty>}
+     {matRead&&newborns.length===0&&!matErr&&<Empty>{why("No newborn record yet. It opens when a live birth is recorded.","Aucun dossier de nouveau-né. Il s'ouvre lorsqu'une naissance vivante est enregistrée.")}</Empty>}
     </Card>
     {careCard}
     {birthSelected?.babyPatientId?<ChildHealth key={birthSelected.babyPatientId} patientId={birthSelected.babyPatientId} lang={locale}/>:mayMat&&<ChildVaccinesDue lang={locale}/>}

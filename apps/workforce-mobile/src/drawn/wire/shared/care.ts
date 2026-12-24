@@ -69,6 +69,14 @@ const TASK_REFUSED: Record<string, Bi> = {
   assignee_not_on_shift: 'This person has no shift at that time. Choose someone else, or leave the name empty for the team.|Cette personne n’est pas de service à cette heure. Choisissez quelqu’un d’autre, ou laissez le nom vide pour l’équipe.',
   not_on_shift: 'You have no shift now, so this cannot be given.|Vous n’êtes pas de service en ce moment : ceci ne peut pas être confié.',
   encounter_not_in_bed: 'The patient is no longer in a bed.|Le patient n’est plus dans un lit.',
+  withheld_by_hr: 'Human resources has stopped this person’s work for now. Choose someone else.|Les ressources humaines ont suspendu le travail de cette personne pour le moment. Choisissez quelqu’un d’autre.',
+  shift_authority_unavailable: 'The roster cannot be read now. Try again in a few minutes, or leave the name empty for the team.|Le planning ne peut pas être lu pour le moment. Réessayez dans quelques minutes, ou laissez le nom vide pour l’équipe.',
+};
+/** The same refusals when the person records their own task. */
+const TASK_END_REFUSED: Record<string, Bi> = {
+  not_on_shift: 'This hospital asks for a published shift to record a task. Ask the roster manager to publish yours.|Cet hôpital exige une garde publiée pour enregistrer une tâche. Demandez au responsable du planning de publier la vôtre.',
+  withheld_by_hr: 'Your work is on hold in the staff file. See human resources.|Votre activité est suspendue dans le dossier du personnel. Voyez les ressources humaines.',
+  shift_authority_unavailable: 'The roster cannot be read now. Try again in a few minutes.|Le planning ne peut pas être lu pour le moment. Réessayez dans quelques minutes.',
 };
 const newTask: FormWire = {
   needs: TASKS,
@@ -128,9 +136,9 @@ const tasksScreen: ScreenWire = {
     'Mark done': {
       when: mayEnd,
       check: (v) => tooLong(v[0], 500, 'Outcome|Résultat'),
-      async submit({ values, row, key }) {
+      async submit({ values, row, key, ctx }) {
         const t = rawOf<TaskRow>(row);
-        await post(t.from === 'dept' ? `${N}/department-tasks/${seg(t.taskId)}/complete` : `${N}/tasks/${seg(t.taskId)}/perform`, { expectedVersion: t.version, note: oneLine(values[0]) }, key);
+        await told(post(t.from === 'dept' ? `${N}/department-tasks/${seg(t.taskId)}/complete` : `${N}/tasks/${seg(t.taskId)}/perform`, { expectedVersion: t.version, note: oneLine(values[0]) }, key), TASK_END_REFUSED, ctx.lang);
         return { kind: 'sent' };
       },
     },
@@ -139,9 +147,9 @@ const tasksScreen: ScreenWire = {
       when: (r) => mayEnd(r) && taskOf(r).from !== 'dept',
       fields: [{ l: 'Reason|Motif', ty: 'select', req: true, o: NURSING_REASONS.task.map((x): Bi => `${x.en}|${x.fr}`) }, { l: 'Comment|Commentaire', ty: 'textarea' }],
       check: (v) => tooLong(v[1], 500, 'Comment|Commentaire'),
-      async submit({ values, row, key }) {
+      async submit({ values, row, key, ctx }) {
         const t = rawOf<TaskRow>(row), note = oneLine(values[1]);
-        await post(`${N}/tasks/${seg(t.taskId)}/not-done`, { expectedVersion: t.version, reasonCode: NURSING_REASONS.task.find((x) => x.en === values[0])!.code, ...(note ? { note } : {}) }, key);
+        await told(post(`${N}/tasks/${seg(t.taskId)}/not-done`, { expectedVersion: t.version, reasonCode: NURSING_REASONS.task.find((x) => x.en === values[0])!.code, ...(note ? { note } : {}) }, key), TASK_END_REFUSED, ctx.lang);
         return { kind: 'sent' };
       },
     },
@@ -187,6 +195,7 @@ type HoRow = { kind: 'patient'; h: Handover } | { kind: 'note'; n: HoNote; mine:
 const hoOf = (r: WireRow) => r.raw as HoRow;
 const waiting = (r: WireRow) => { const x = hoOf(r); return x.kind === 'patient' ? x.h.status === 'SUBMITTED' : x.n.status === 'OPEN' && !x.mine; };
 
+/** Handovers given to me and written by me. */
 async function handovers(ctx: Ctx): Promise<WireRow[]> {
   const l = ctx.lang;
   const notes = (scope: 'inbox' | 'mine') => get<{ notes?: HoNote[] }>(`${N}/handover-notes`, { scope, limit: 50 }).then((r) => (r.notes ?? []).map((n): HoRow => ({ kind: 'note', n, mine: scope === 'mine' })));

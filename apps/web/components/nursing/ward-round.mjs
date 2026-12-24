@@ -395,6 +395,26 @@ export async function recordWardCheckEntry(call,encounterId,body){
  }
  return {ok:false,failure:failureOf(r),definite:definite(r)};
 }
+/**
+ * GET the wound, drip line, falls and incident entries of a stay (kind: the screen's own id). null when they could not be read, which is never
+ * "none"; more: older entries exist that this answer does not hold.
+ */
+export async function readWardCheckEntries(call,encounterId){
+ if(!validId(encounterId))return null;
+ const r=await call("GET",WARD_CHECK_ROUTES.entries(encounterId));
+ if(!r?.ok||String(r.data?.encounterId??"").toLowerCase()!==String(encounterId).toLowerCase()||!Array.isArray(r.data.items))return null;
+ const items=r.data.items.map(x=>({entryId:x?.entryId,kind:kindOfServer(x?.kind),recordedAt:x?.recordedAt,recordedBy:typeof x?.recordedBy==="string"?x.recordedBy:null,
+  answers:x?.answers&&typeof x.answers==="object"?x.answers:{},worrying:x?.worrying===true,reasons:Array.isArray(x?.reasons)?x.reasons.filter(y=>typeof y==="string"):[]}));
+ return items.some(x=>typeof x.entryId!=="string"||!x.kind||typeof x.recordedAt!=="string")?null:{items,more:r.data.truncated===true};
+}
+/**
+ * Checks of the list that were already made today, by anyone, so that the next nurse is not asked again. Only a check with no time of its own
+ * (one asked for by the diagnosis): one with a time is moved on by the service itself. made: [{kind, day}] from the chart; today: the hospital's day.
+ */
+export function madeToday(plan,made,today){
+ const untimed=new Set((plan?.phase==="ready"?toCheckToday(plan):[]).filter(c=>!c.dueAt).map(c=>c.kind));
+ return new Set(made.filter(m=>today&&m.day===today&&untimed.has(m.kind)).map(m=>m.kind));
+}
 /** GET the hospital's ward-round settings in force (read only here; administrators change them in the settings screen). */
 export async function readWardRoundSettings(call){
  const r=await call("GET",WARD_CHECK_ROUTES.settings());

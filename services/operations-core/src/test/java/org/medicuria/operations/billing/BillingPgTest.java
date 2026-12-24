@@ -686,8 +686,8 @@ final class BillingPgTest {
   assertTrue(f.billing.invoices(spy,null,50).isEmpty());
   assertEquals(1,f.billing.invoices(f.clerk,null,50).size());
   assertEquals(0L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r' AND NOT(c.relrowsecurity AND c.relforcerowsecurity)",Long.class));
-  // 60 M19 tables (since 23 December also V1392 to V1396: who opened a bill, night releases, the agreed insurer share; V1320 added m19_deposit_verifications, V1325 m19_discharge_releases, V1326 m19_correction_requests) since the round-2/3 billing additions (expenses, deposits, folios, prints, ...), V1277 m19_arrival_payment_intents and V1279 m19_patient_arrivals; every one is FORCE RLS (checked above)
-  assertEquals(60L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
+  // 61 M19 tables (V1410 added m19_expense_signatures; since 23 December also V1392 to V1396: who opened a bill, night releases, the agreed insurer share; V1320 added m19_deposit_verifications, V1325 m19_discharge_releases, V1326 m19_correction_requests) since the round-2/3 billing additions (expenses, deposits, folios, prints, ...), V1277 m19_arrival_payment_intents and V1279 m19_patient_arrivals; every one is FORCE RLS (checked above)
+  assertEquals(61L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
   assertNotNull(other);assertNotNull(inv);
   // the runtime role neither owns objects nor bypasses RLS
   assertEquals(Boolean.FALSE,admin().queryForObject("SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname='medicuria_operations_runtime'",Boolean.class));
@@ -713,6 +713,22 @@ final class BillingPgTest {
   assertEquals(0,f.count("m19_journals"));
  }
 
+ /** An acting director decides about money only on the days of the delegation; on the other days they read. */
+ @Test void anActingDirectorDecidesAboutMoneyOnlyOnTheirDays(){
+  ready();
+  UUID cell=UUID.randomUUID(),fac=UUID.randomUUID(),acting=UUID.randomUUID(),director=UUID.randomUUID();JdbcTemplate ad=admin();
+  ad.update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
+   "VALUES(?,?,?,1,ARRAY['m19:read','m19:price_approve','gov:acting'],true,now()-interval '1 hour',now()+interval '1 hour',now()+interval '1 hour',?,'TEST-ROSTER')",cell,fac,acting,director);
+  BillingAdmission adm=new BillingAdmission(new JdbcTemplate(shared),new DataSourceTransactionManager(shared));
+  Jwt jwt=Jwt.withTokenValue("t").header("alg","none").subject(acting.toString()).claim("medicuria_cell",cell.toString()).claim("medicuria_facility",fac.toString())
+   .claim("medicuria_permissions",List.of("m19:read","m19:price_approve")).claim("medicuria_grant_expires",Instant.now().getEpochSecond()+300).claim("medicuria_grant_revision",1L).build();
+  assertEquals(Set.of("m19:read"),adm.requireAuthoritativeGrant(jwt).permissions(),"not named: reading only, although the token leaves out gov:acting");
+  ad.update("INSERT INTO medicuria_operations.gov_delegations(cell_id,facility_id,delegation_id,delegate_id,starts_on,ends_on,created_by) VALUES(?,?,?,?,current_date-1,current_date+1,?)",cell,fac,UUID.randomUUID(),acting,director);
+  assertEquals(Set.of("m19:read","m19:price_approve"),adm.requireAuthoritativeGrant(jwt).permissions());
+  ad.update("UPDATE medicuria_operations.workforce_grants SET permissions=ARRAY['m19:read','m19:price_approve','gov:acting','gov:director'] WHERE cell_id=? AND actor_id=?",cell,acting);
+  ad.update("UPDATE medicuria_operations.gov_delegations SET state='ENDED',ended_by=?,ended_at=now(),version=version+1 WHERE cell_id=?",director,cell);
+  assertEquals(Set.of("m19:read","m19:price_approve"),adm.requireAuthoritativeGrant(jwt).permissions(),"the director by office is not limited");
+ }
  @Test void admissionAcceptsOnlyCurrentM19WorkforceGrants(){
   ready();
   UUID cell=UUID.randomUUID(),fac=UUID.randomUUID(),user=UUID.randomUUID(),approver=UUID.randomUUID();

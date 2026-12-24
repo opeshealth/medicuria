@@ -1,3 +1,4 @@
+/** Says where the doctor is: a shape, a word and a colour together. */
 import React from 'react';
 import { View } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

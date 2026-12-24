@@ -23,6 +23,8 @@ clinical-core|MEDICURIA_M01_PORTAL_\* is|A recorded death does not close the pat
 clinical-core|MEDICURIA_M01_PROGRAMMES_\* is|A merged or restored patient record is not told to the programmes service|run init/refresh-personas.sh in the secrets-init container, then recreate oidc-issuer and clinical-core
 portal-core|MEDICURIA_PORTAL_EVENT_RELAY_\* is|What a patient chose on the portal reaches neither the chart nor the SMS sender|run init/refresh-personas.sh in the secrets-init container and init/portal-dispatcher.sh in the db-init container, then recreate oidc-issuer, clinical-core, operations-core and portal-core
 portal-core|portal.relay unavailable|What a patient chose on the portal waits: the relay cannot read the portal database|run init/portal-dispatcher.sh in the db-init container
+clinical-core|MEDICURIA_M11_PROGRAMMES_\* is|Verified laboratory results do not reach the health programmes (malaria)|set MEDICURIA_M11_PROGRAMMES_* when the hospital reports through the programmes service
+clinical-core|MEDICURIA_M03_QUEUE_CALLS_\* is|A called patient gets no SMS; the waiting-room screen and the portal show the call|set MEDICURIA_M03_QUEUE_CALLS_* and MEDICURIA_M03_QUEUE_CALL_CHANNELS when the hospital has an SMS sender
 operations-core|m19 automatic charge capture is not configured|Services given are not charged automatically|run enable-charge-capture.sh'
 while IFS='|' read -r service text effect repair; do
   id=$(container "$service")
@@ -37,6 +39,10 @@ if [ -z "$id" ]; then lacks "Prescriptions do not reach the pharmacy" "start m13
 elif ! docker exec "$id" sh -c '. /run/medicuria/service.env && java -Xmx128m -jar /app/app.jar feed-relay status' >/dev/null 2>&1; then
   lacks "Prescriptions wait too long on the way to the pharmacy" "look at the log of m13-feed-relay, and at Links between services on the System health page"
 fi
+# The insurance service writes no line at its start about this link, so its setting is looked at. Only whether it is there; no value is read out.
+id=$(container insurance-core)
+[ -z "$id" ] || docker exec "$id" sh -c '[ -n "${MEDICURIA_INSURANCE_PROGRAMMES_BASE_URL:-}" ]' >/dev/null 2>&1 || \
+  lacks "Claims are not sent to the programmes service" "set MEDICURIA_INSURANCE_PROGRAMMES_* when the hospital sends claims through it"
 [ -n "$(container m33-grant-sync)" ] || lacks "Rights given on Staff accounts do not reach the services" "start m33-grant-sync (compose.identity.yaml)"
 
 # Lists of receivers on which nobody works here now: the same rule as NotificationDeliveryService.listRoleRoutes. Two databases;

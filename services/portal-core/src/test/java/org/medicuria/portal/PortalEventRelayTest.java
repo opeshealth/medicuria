@@ -153,6 +153,19 @@ class PortalEventRelayTest {
   assertEquals(0,dispatcher.runOnce(UUID.randomUUID(),Instant.now(),10,30,seen::add).delivered());
   assertEquals(1,seen.size());
  }
+ /** Two workers share the dispatch table: each takes its own events, and the staff notices leave out what is older than their limit. */
+ @Test void theStaffNoticesTakeOnlyRecentPatientRequestsAndLeaveChoicesAlone()throws Exception{
+  db();
+  String url=System.getenv("MEDICURIA_PORTAL_TEST_JDBC_URL");
+  var notices=new PortalStaffNotices(json,Map.of(),CellPlacements.from(k->null)).dispatcher(()->{Connection c=DriverManager.getConnection(url,"medicuria_portal_dispatcher","m18-ci-only");c.setAutoCommit(false);return c;});
+  UUID message=event("m18.thread.OPEN","{}"),family=event("m18.proxy_request.REQUESTED","{}"),choice=event("m18.consent_choice.GIVEN_SMS_MESSAGES","{}");
+  event("m18.thread.REPLY","{}");
+  List<UUID> staff=new ArrayList<>(),relay=new ArrayList<>();
+  assertEquals(0,notices.runOnce(UUID.randomUUID(),Instant.now().plus(Duration.ofDays(8)),10,30,e->staff.add(e.outboxId())).delivered(),"a week old: no longer announced");
+  dispatcher.runOnce(UUID.randomUUID(),Instant.now(),10,30,e->relay.add(e.outboxId()));
+  notices.runOnce(UUID.randomUUID(),Instant.now(),10,30,e->staff.add(e.outboxId()));
+  assertEquals(List.of(choice),relay);assertEquals(Set.of(message,family),new HashSet<>(staff));assertEquals(2,staff.size());
+ }
  @Test void failedDeliveryIsRetriedThenDeadLetteredNeverMarkedDelivered()throws Exception{
   db();
   event("m18.consent_choice.GIVEN_SMS_MESSAGES","{\"subjectRef\":\""+SUBJECT+"\",\"consentCode\":\"SMS_MESSAGES\",\"given\":true}");

@@ -265,8 +265,12 @@ const receiveGoods: FormWire & { when: (row: WireRow) => boolean } = {
   submit: async ({ values: v, row, key }) => {
     const got = whole(v[4])!, good = whole(v[5], 0)!;
     const condition = good === got ? 'GOOD' : ({ Damaged: 'DAMAGED', Refused: 'REJECTED', Missing: 'SHORT' } as Record<string, string>)[v[6]];
-    await post(`${P}/${seg(text(rec(row), 'itemId'))}/receipts`, { receiptRef: v[0], lines: [{ lineNo: Number(v[1]), quantityReceived: got, quantityAccepted: good, condition, lot: v[2], bin: v[7], expiryDate: v[3] ? isoDate(v[3]) : null }] }, key);
+    const saved = await post(`${P}/${seg(text(rec(row), 'itemId'))}/receipts`, { receiptRef: v[0], lines: [{ lineNo: Number(v[1]), quantityReceived: got, quantityAccepted: good, condition, lot: v[2], bin: v[7], expiryDate: v[3] ? isoDate(v[3]) : null }] }, key);
     if (good === 0) return sent('The delivery is recorded. No stock was added.|La livraison est enregistrée. Aucun stock n’a été ajouté.');
+    // The hospital says what became of this line: inspection is its setting, and an order line without a store article adds no stock.
+    const line = ((saved.receipts ?? []) as Rec[]).find((x) => text(x, 'receipt_ref') === v[0] && text(x, 'line_no') === v[1]);
+    if (line && !text(line, 'stock_item_id')) return sent('The delivery is recorded. No stock was added: this order line is not linked to a store article.|La livraison est enregistrée. Aucun stock n’a été ajouté : cette ligne n’est liée à aucun article du magasin.');
+    if (line && line.quarantined === false) return sent('The delivery is recorded and the stock is added.|La livraison est enregistrée et le stock est ajouté.');
     return sent('The delivery is recorded. Another person inspects it before it can be used.|La livraison est enregistrée. Une autre personne la contrôle avant usage.');
   },
 };
@@ -331,7 +335,7 @@ export const STOCK: ScreenMap = {
         when: (row) => order(rec(row)) && !!text(rec(row), 'firstReceivedAt') && !!rec(row).item, fields: [], note: 'No more goods will come for this order.|Plus aucune marchandise n’arrivera pour cette commande.',
         submit: async ({ row, key, ctx }) => {
           const r = rec(row), receipt = await latestReceipt(text(r, 'itemId'));
-          // The hospital closes an order only on a proof of the delivery, which two medical records officers issue on the computer.
+          // As installed, the person who receives closes the order. Only a hospital that asks its records office for a proof answers trusted_evidence_required.
           await transitionItem('M21', r.item as OpsItem, 'RECEIVE', { receiptRef: text(receipt, 'receiptRef') }, key).catch((e: unknown) => {
             if (refusalCode(e) !== 'trusted_evidence_required') throw e;
             throw new ApiError(422, say('The hospital first asks for a proof of this delivery, confirmed by two medical records officers. Nothing was saved.|L’hôpital demande d’abord une preuve de cette livraison, confirmée par deux agents des dossiers médicaux. Rien n’a été enregistré.', ctx.lang), (e as ApiError).data);

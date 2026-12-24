@@ -22,11 +22,13 @@ export type ButtonProps = {
   /** Put the icon after the label (e.g. an arrow). */
   iconRight?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** A sentence the person must read before pressing: it stands above the button, never on it. */
+  note?: string | null;
 };
 
 export function Button({
   label, onPress, variant = 'primary', size = 'normal', disabled, loading, accessibilityLabel, accessibilityHint,
-  accessibilityRole, accessibilityState, icon, iconRight, style,
+  accessibilityRole, accessibilityState, icon, iconRight, style, note,
 }: ButtonProps) {
   const { palette, highContrast, haptic, textScale } = useA11y();
   const inactive = disabled || loading;
@@ -38,7 +40,7 @@ export function Button({
     ghost: { bg: highContrast ? palette.white : palette.clinicalNavy, fg: highContrast ? '#000000' : palette.glacier, border: palette.imperial },
   }[variant];
   const large = size === 'large';
-  return (
+  const button = (
     <Pressable
       accessibilityRole={accessibilityRole ?? 'button'}
       accessibilityLabel={accessibilityLabel ?? label}
@@ -75,4 +77,5 @@ export function Button({
       </View>
     </Pressable>
   );
+  return note ? <View style={{ gap: space(2) }}><AppText accessibilityRole="alert">{note}</AppText>{button}</View> : button;
 }

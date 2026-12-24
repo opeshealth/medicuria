@@ -4,7 +4,9 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
-const ws=read("./DirectorWorkspace.tsx");
+// The workspace is one frame and one file per page: the checks read all of it, so a text that must not appear is refused in every file.
+const ws=["DirectorWorkspace.tsx","shared.tsx","decisions.ts","data.tsx","pieces.tsx","documents.tsx","Forms.tsx","context.ts","Home.tsx","Approvals.tsx","Money.tsx","Activity.tsx","Departments.tsx","Staff.tsx",
+ "Supplies.tsx","Quality.tsx","Actions.tsx","Announcements.tsx","Delegation.tsx","DirectorAccount.tsx","Reports.tsx","HospitalSettings.tsx","Help.tsx"].map(f=>read("./"+f)).join("\n");
 const catalog=read("../../../../../deploy/synthetic/init/pilot-roles.catalog");
 const audit=read("../../../lib/audit/proxy-policy.ts");
 
@@ -14,18 +16,22 @@ test("the audit card reads the latest events only on the quality page",()=>{
  assert.match(audit,/getters=\["events"/);
 });
 
-test("the director jobs get read-only audit and the governance registers, never audit review or export",()=>{
+test("the acting director and the deputy read the audit log only; the director also decides exports, holds and disposal, and asks for none",()=>{
  for(const j of ["hospitaldirector","actingdirector","deputydirector"]){
   const lines=catalog.split("\n").filter(l=>l.startsWith(j+"|"));
-  assert.ok(lines.some(l=>/^[a-z]+\|audit\|\|m34:read,m34:search,m34:activity_all$/.test(l)),j);
+  const audit=lines.filter(l=>l.split("|")[1]==="audit").flatMap(l=>l.trim().split("|")[3].split(",")).sort();
+  // Drawing 15 gives the hospital director these registers (24 December 2026); the two others only read, the acting director the evidence and hold registers too.
+  assert.deepEqual(audit,["m34:read","m34:search","m34:activity_all",...(j==="hospitaldirector"?["m34:manifest_read","m34:export_review","m34:hold_read","m34:hold_place","m34:hold_rescind","m34:retention_review"]:j==="actingdirector"?["m34:manifest_read","m34:hold_read"]:[])].sort(),j);
   assert.ok(lines.some(l=>l.includes("gov:read")),j);
-  assert.ok(!lines.some(l=>/m34:(export_review|retention_review|hold_rescind|export_request)/.test(l)),j);
+  assert.ok(!lines.some(l=>/m34:(retention_request|export_request)/.test(l)),j);
  }
  assert.ok(!catalog.split("\n").some(l=>l.startsWith("deputydirector|")&&l.includes("gov:actions_manage")));
 });
 
 test("money, supplies and staff cards read their own service only on their page",()=>{
- assert.match(ws,/billing-and-cashier\/proxy\/shifts\?status=CLOSED",view==="money"/);
+ // The closings are those of the chosen period, and both the home and Money read them only for themselves (Reports prints them).
+ assert.match(ws,/billing-and-cashier\/proxy\/shifts\?status=CLOSED"\+\(view!=="home"&&closeSpan\?"&from="/);
+ assert.match(ws,/view==="home"\|\|forMoney&&!!closeSpan,listOf,tick\)/);assert.match(ws,/const forMoney=view==="money"\|\|view==="reports";/);
  assert.match(ws,/M22\/stores\/office\/par-levels\?limit=100",view==="supplies"/);
  assert.match(ws,/hr\/proxy\/leave-requests\?status=APPROVED&size=100",view==="staff"/);
  for(const j of ["hospitaldirector","actingdirector"]){
@@ -44,7 +50,8 @@ const migration=read("../../../../../services/operations-core/db/migration/V1220
 test("the new lists are read only on their own page, so no other view fetches them",()=>{
  assert.match(ws,/governance\/announcements",view==="announce"/);
  assert.match(ws,/governance\/delegations",view==="delegation"/);
- assert.match(ws,/governance\/account-entries",view==="account"/);
+ // The home reads the account too, for a job whose menu has it: an entry that waits for a second person is named there.
+ assert.match(ws,/governance\/account-entries"\+\(acSkip[^\n]*\n\s+view==="account"\|\|view==="home"&&MENUS\[role\]\.includes\("account"\)/);
 });
 
 test("every change goes through the proxy with the csrf token and one command id per opened form",()=>{
@@ -56,7 +63,8 @@ test("every change goes through the proxy with the csrf token and one command id
 
 test("amounts are sent in the currency's own minor units",()=>{
  assert.match(ws,/const d=currencyDigits\(currency\)/);
- assert.match(ws,/toMinor\(v\.amount,cur\)/);
+ // A correction keeps the currency of the entry it replaces.
+ assert.match(ws,/const c=String\(old\?\.currency\?\?cur\)/);assert.match(ws,/toMinor\(v\.amount,c\)/);
 });
 
 test("the database refuses self-delegation, edits of the account and a self confirmation; FORCE RLS on every table",()=>{
@@ -124,14 +132,16 @@ test("the register of decisions reads the viewer's own decisions; staff figures 
  assert.match(hrApi,/db\.audit\(a,UUID\.randomUUID\(\),"STAFF_FIGURES"/);
  assert.ok(hrPolicy.includes('"staff-figures"'));
  assert.match(cashier,/AS \\"paidOutMinor\\"/);
- assert.match(ws,/e\.received\+=net\+out/);
+ // Received, paid out and moved are the service's own sums: working them out from the count hid the cash taken to the bank (24 December 2026).
+ for(const f of ["cashReceivedMinor","cashPaidOutMinor","cashMovedMinor"]){assert.ok(ws.includes("r."+f),f);assert.ok(cashier.includes(f),f);}
 });
 
 const gov=read("../../../../../services/operations-core/src/main/java/org/medicuria/operations/DirectorGovernance.java");
 const m37=read("../../../../../services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java");
 test("Ask for more tells the requester through M37's api as governance, never by adding a user permission",()=>{
  assert.doesNotMatch(gov,/add\("m37:create"\)/);
- assert.match(gov,/notices\.sendToStaff\(a,"GOV"/);
+ assert.match(gov,/DecisionNotices\.send\(notices,a,"GOV"/);
+ assert.match(readFileSync(new URL("../../../../../services/operations-core/src/main/java/org/medicuria/operations/DecisionNotices.java",import.meta.url),"utf8"),/messages\.sendToStaff\(by,module,/);
  assert.match(m37,/implements org\.medicuria\.operations\.api\.SystemMessages/);
  // The sending module is handed to the shared message(...) step, which records it as routingRef.
  assert.match(m37,/return message\(onBehalfOf,"module:"\+fromModule,commandId,/);
@@ -157,7 +167,7 @@ test("needs attention, staff summary, register HR note and department figures ar
 });
 
 test("Change head, Assign and Close incident are saved through their owning services",()=>{
- assert.match(ws,/"\/api\/hr\/proxy\/departments\/"\+encodeURIComponent\(dep\)\+"\/head"/);
+ assert.match(ws,/"\/api\/hr\/proxy\/departments\/"\+encodeURIComponent\(String\(openDep\.id\)\)\+"\/head"/);
  assert.match(ws,/"\/api\/incidents\/proxy\/"\+o\.incidentId\+"\/assign"/);
  assert.match(ws,/"\/api\/incidents\/proxy\/"\+o\.incidentId\+"\/close"/);
  assert.match(ws,/onClick=\{form_\("closeInc"\)\}/);
@@ -169,6 +179,7 @@ test("an answer without a figure is not called a failed read, and a sum carries 
  // HR sends no number while no post is planned; billing and the ledger send an empty list before the first entry.
  assert.match(ws,/n===null\?"unplanned" as const:null/);assert.match(ws,/No posts planned yet/);assert.match(ws,/Aucun poste planifié pour l’instant/);
  assert.match(ws,/Array\.isArray\(read\)&&read\.length===0\?\{value:"—",tone:"off" as const,hint:tr\("Nothing recorded yet"/);
- assert.match(ws,/owedToSuppliers\(statements,supPaid,cur,L\)/);
+ // The debt is one total of the service, for every supplier; purchasing and finance are never added.
+ assert.match(ws,/office\/supplier-debts",forMoney/);assert.match(ws,/perCurrency\(debtsRead\.purchasing,"owedMinor",L\)/);
  assert.match(ws,/wardList instanceof Map\?wardList\.get\(r\.dims\.ward\)/);
 });

@@ -1,3 +1,4 @@
+/** Registers this phone for notifications, and removes it at sign-out. */
 import { Alert, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
@@ -5,7 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { readKey, writeKey } from '../shell/storage';
 import type { SessionKind } from '../shell/session';
 import { pushStrings } from '../i18n/push';
-import { USE_MOCKS } from '../medicuria/flags';
+
 
 /**
  * Push registration. Every step is best-effort: on web, simulators, Expo Go, or
@@ -94,7 +95,6 @@ export async function registerForPush(kind: SessionKind, language: string): Prom
   if (NO_SERVER_REGISTRATION) return null;
   try {
     if (Platform.OS === 'web' || !Device.isDevice) return null;
-    if (USE_MOCKS) return null;
     configureForegroundHandler();
     await ensureChannel(language);
     if (!(await permissionGranted(kind, language))) return null;

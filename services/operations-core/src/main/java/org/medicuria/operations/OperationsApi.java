@@ -1,6 +1,7 @@
 package org.medicuria.operations;
 
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -18,8 +19,10 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class OperationsApi {
  private final WorkforceAdmission admission;
  private final OperationsStore store;
- public OperationsApi(WorkforceAdmission admission,OperationsStore store){
-  this.admission=admission;this.store=store;
+ private final ProcurementDecisions purchases;
+ public OperationsApi(WorkforceAdmission admission,OperationsStore store){this(admission,store,null);}
+ @Autowired public OperationsApi(WorkforceAdmission admission,OperationsStore store,ProcurementDecisions purchases){
+  this.admission=admission;this.store=store;this.purchases=purchases;
  }
  public record NewItem(String recordType,Map<String,Object> fields,UUID commandId){}
  public record TransitionItem(String action,long expectedVersion,Map<String,Object> fields,UUID commandId){}
@@ -61,7 +64,10 @@ public final class OperationsApi {
   // A document is signed or amended only from its stored content (DocumentSigningApi), never from a typed digest.
   if("M31".equals(module)&&request.action()!=null&&Set.of("SIGN","RESIGN","AMEND").contains(request.action()))
    throw new WorkflowViolation("document_signing_review_required");
-  return store.transition(admission.requireAuthoritativeGrant(jwt),module,itemId,request);
+  var actor=admission.requireAuthoritativeGrant(jwt);
+  // The person who asked for a purchase is told of the decision, in the same transaction.
+  if(ProcurementDecisions.decides(module,request.action()))return purchases.decide(actor,itemId,request);
+  return store.transition(actor,module,itemId,request);
  }
  @GetMapping("/M22/items/{itemId}/balances")
  public List<OperationsStore.StockBalanceView> balances(@PathVariable UUID itemId,

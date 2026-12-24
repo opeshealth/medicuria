@@ -41,7 +41,9 @@ async function inTx(client,role,fn){
  */
 async function closeClinical(clinicalClient,fac,list,now){
  let closed=0;
- const gone=list.filter(g=>!g.active||Date.parse(g.valid_until)<=now);
+ // A job grant that ran out is still active in the feed: one of two jobs may have ended. The identity service builds it again or closes it
+ // (renew_ended_access), so only its answer counts here. Closing the wards on the date alone would take them from somebody who still works.
+ const gone=list.filter(g=>!g.active||(Date.parse(g.valid_until)<=now&&!String(g.source_ref).startsWith("job-assignment:")));
  if(!gone.length)return 0;
  await inTx(clinicalClient,"medicuria_clinical_grant_sync",async()=>{
   await guc(clinicalClient,"app.facility_id",fac);

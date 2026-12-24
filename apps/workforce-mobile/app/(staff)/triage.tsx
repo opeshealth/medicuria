@@ -2,25 +2,25 @@
  *  next-patient hero card, acuity rows. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ListRow, RowAction, StateView, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { minTarget, space } from '../../src/theme';
-import { getWorklist, type WorkItem } from '../../src/g5/api';
-import { VitalsForm } from '../../src/g5/VitalsForm';
-import { ArrivalsCard } from '../../src/g5/ArrivalsCard';
-import { getMyShifts, setDuty, type Duty } from '../../src/g9/api';
-import { FEATURE_READY } from '../../src/medicuria/features';
-import { useT as useG9T } from '../../src/i18n/g9';
-import { useT } from '../../src/i18n/g5';
-import { useT as useT8 } from '../../src/i18n/g8';
+import { space } from '../../src/theme';
+import { getWorklist, type WorkItem } from '../../src/triage/api';
+import { VitalsForm } from '../../src/triage/VitalsForm';
+import { ArrivalsCard } from '../../src/triage/ArrivalsCard';
+import { getMyShifts, type Duty } from '../../src/profile/api';
+
+import { useT as useG9T } from '../../src/i18n/profile';
+import { useT } from '../../src/i18n/triage';
+import { useT as useT8 } from '../../src/i18n/doctor';
 import { useSession } from '../../src/shell';
 import { triageVisit } from '../../src/staff/api';
 import {
   AcuityChip, T, useConsole,
-} from '../../src/g8/console';
-import { PatientHeaderDark, PreConsultDark } from '../../src/g8/patientView';
+} from '../../src/doctor/console';
+import { PatientHeaderDark, PreConsultDark } from '../../src/doctor/patientView';
 
 /** A patient without a priority is seen before one known to be routine. */
 const RANK = { emergency: 0, very_urgent: 1, urgent: 2, normal: 4 } as const;
@@ -43,7 +43,6 @@ export default function TriageWorklist() {
   const [items, setItems] = useState<WorkItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [duty, setDutyState] = useState<Duty | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -73,20 +72,6 @@ export default function TriageWorklist() {
   // Name, sex, age and reason of the selected patient, from their line in the list.
   const chosen = items?.find((w) => w.id === selected);
   const visit = chosen ? triageVisit(chosen) : null;
-
-  async function toggleDuty() {
-    if (!duty) return;
-    setBusy(true);
-    try {
-      const newState = await setDuty(!duty.on_duty);
-      setDutyState(newState);
-      AccessibilityInfo.announceForAccessibility(`${newState.on_duty ? t9.onDuty : t9.offDuty}.`);
-    } catch {
-      setError(t.loadError);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function open(w: WorkItem) {
     if (tablet) setSelected(w.id);
@@ -123,14 +108,6 @@ export default function TriageWorklist() {
         <T size={14} weight="semibold" color={c.text}>{onDuty ? t9.onDuty : t9.offDuty}</T>
       </View> : null}
       {/* Hidden: setDuty ends in notYet() (attendance is recorded at the gate). */}
-      {FEATURE_READY.dutyToggle ? (
-      <Pressable onPress={toggleDuty} disabled={busy || !duty} accessibilityRole="button"
-        accessibilityLabel={onDuty ? t9.clockOut : t9.clockIn}
-        accessibilityState={{ disabled: busy || !duty, busy }}
-        style={[styles.pillBtn, { borderColor: c.border, backgroundColor: onDuty ? 'transparent' : c.primary, opacity: busy ? 0.6 : 1 }]}>
-        <T size={14} weight="semibold" color={onDuty ? c.text : c.onPrimary}>{onDuty ? t9.clockOut : t9.clockIn}</T>
-      </Pressable>
-      ) : null}
     </View>
   );
 
@@ -152,7 +129,7 @@ export default function TriageWorklist() {
           <ScrollView contentContainerStyle={{ paddingHorizontal: 12, gap: 8, paddingBottom: space(6) }}
             accessibilityRole="list" accessibilityLabel={`${t.triageTitle}, ${list.length}`}>
             {errorLine}
-            {FEATURE_READY.triageArrivals ? <ArrivalsCard /> : null}
+            {<ArrivalsCard />}
             {!items && !error ? <StateView kind="loading" message={t8.loading} /> : null}
             {items && !list.length ? <StateView kind="empty" message={t.empty} /> : null}
             {list.map((w) => triageRow(w, () => setSelected(w.id)))}
@@ -206,12 +183,12 @@ export default function TriageWorklist() {
           {statusRow}
         </View>
         <View style={{ paddingHorizontal: 16, gap: 8 }}>{errorLine}</View>
-        {FEATURE_READY.triageArrivals ? <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}><ArrivalsCard /></View> : null}
+        {<View style={{ paddingHorizontal: 16, paddingBottom: 12 }}><ArrivalsCard /></View>}
         <View style={{ paddingHorizontal: 16, gap: 8 }} accessibilityRole="list" accessibilityLabel={`${t.triageTitle}, ${list.length}`}>
           {!items && !error ? <StateView kind="loading" message={t8.loading} /> : null}
           {items && !list.length ? <StateView kind="empty" message={t.empty} /> : null}
           {list.map((w, i) => triageRow(w, () => open(w), i === 0
-            ? <RowAction label={t.openVitals} icon="pulse" tone="primary" disabled={busy}
+            ? <RowAction label={t.openVitals} icon="pulse" tone="primary"
                 accessibilityLabel={rowLabel(w)} onPress={() => open(w)} />
             : undefined))}
         </View>
@@ -224,6 +201,5 @@ const styles = StyleSheet.create({
   queueCol: {},
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(2), marginTop: space(2) },
   dutyPill: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pillBtn: { minHeight: minTarget, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   detailPane: { flex: 1, padding: 28, minWidth: 0 },
 });

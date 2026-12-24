@@ -10,8 +10,8 @@ import { AppText, Button, Icon, Screen, Watermark } from '../../src/components';
 import type { IconName } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
-import { getPerformance, type Performance, type Period } from '../../src/g9/api';
-import { money } from '../../src/g7/api';
+import { getPerformance, type Performance, type Period } from '../../src/profile/api';
+import { money } from '../../src/console/api';
 import { hospitalHour, hospitalToday, showAs } from '../../src/drawn/wire/util';
 
 const S = {

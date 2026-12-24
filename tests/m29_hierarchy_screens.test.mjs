@@ -74,12 +74,14 @@ test("screens are mounted on the canonical routes and proxied read-only",()=>{
  assert.match(slot,/M29\\\/hierarchy/);assert.match(slot,/impact/);
  // The hierarchy and impact routes stay read-only; the only write of the slot is the hospital areas list (tests/hospital_areas.test.mjs).
  // Updated 2026-12-19: the emergency status and casualty commands of the drawn emergency screens are also posted here (6ab07df7d).
- assert.deepEqual(slot.match(/extraPost\.push\([^)]*\)/g),["extraPost.push(m29Areas)",String.raw`extraPost.push(/^M29\/emergency-status$/,/^M29\/casualties$/,new RegExp("^M29/casualties/"+uuid+"/commands$")`]);
+ // Updated 2026-12-24: a change of the hospital profile that waits for another person, and the M29 settings, are also posted here; the service checks who may.
+ assert.deepEqual(slot.match(/extraPost\.push\([^)]*\)/g),[String.raw`extraPost.push(m29ProfileChanges,new RegExp("^M29/facility-profile/changes/"+uuid+"/decision$")`,String.raw`extraPost.push(/^M29\/facility-settings\/[a-z][a-z0-9_]{2,59}$/)`,"extraPost.push(m29Areas)",String.raw`extraPost.push(/^M29\/emergency-status$/,/^M29\/casualties$/,new RegExp("^M29/casualties/"+uuid+"/commands$")`]);
 });
 
 test("the settings screens leave navigation to the shell and use the shared state messages",()=>{
  const frame=readFileSync(resolve("apps/web/components/facility-configuration/M29ScreenFrame.tsx"),"utf8");
  assert.ok(!frame.includes("opsBack")&&!frame.includes("/workforce#app-content"),"no link back to the workspace: the shell breadcrumb does that");
  for(const kind of ["loading","login","denied","error"])assert.ok(frame.includes('<StateMessage kind="'+kind+'"'),kind);
- assert.equal(frame.split("<h1").length-1,1,"one page title");
+ assert.equal(frame.split("<Title ").length-1,1,"one title");
+ assert.match(frame,/Title=useContext\(UnderSettings\)\?"h2":"h1"/,"the page title, or the second heading under the drawn Settings page");
 });

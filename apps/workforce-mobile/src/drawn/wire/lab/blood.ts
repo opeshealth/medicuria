@@ -12,7 +12,7 @@ import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, HomeWire, Lang, Option, ScreenMap, Tone, Values, WireField, WireRow } from '../types';
 import { hospitalInstant, join, num, showDate, showSex, stepKey } from '../util';
 import {
-  NO_PHONE, WAITS_PAYMENT, YES_NO, digits, home, instant, label, n, notFuture, nowTyped, only, pack, patientNames, payment, rawOf, reasonCode, REASON_CHECK, s, say, sent, staffNames, status, stop, tick, unpack, when, whole, words, type R,
+  NO_PROFILE, WAITS_PAYMENT, YES_NO, digits, home, instant, label, n, notFuture, nowTyped, only, pack, patientNames, payment, rawOf, reasonCode, REASON_CHECK, s, say, sent, staffNames, status, stop, tick, unpack, when, whole, words, type R,
 } from './common';
 
 const B = 'operations/M15';
@@ -250,7 +250,7 @@ const testUnit: FormWire = { needs: ['m15:intake'],
 };
 const approve: FormWire = { needs: ['m15:screen_review'],
   title: 'Approve the unit|Valider la poche', submitLabel: 'Approve|Valider', note: 'A unit with a positive result is held by itself.|Une poche avec un résultat positif est mise en attente automatiquement.',
-  fields: [tick('I checked the group and the test results|J’ai vérifié le groupe et les résultats'), { l: 'Fridge|Réfrigérateur', ty: 'select', req: true, options: storage, hint: 'No choice here: the hospital has not listed its blood fridges yet.|Aucun choix ici : l’hôpital n’a pas encore inscrit ses réfrigérateurs à sang.' }],
+  fields: [tick('I checked the group and the test results|J’ai vérifié le groupe et les résultats'), { l: 'Fridge|Réfrigérateur', ty: 'select', req: true, options: storage, hint: 'No choice here: the hospital has not listed its blood fridges yet. The head of the blood bank does it on a computer.|Aucun choix ici : l’hôpital n’a pas encore inscrit ses réfrigérateurs à sang. Le responsable de la banque de sang le fait sur un ordinateur.' }],
   async submit({ values: v, row, key }) {
     const u = await act(s(row?.id), n(rawOf(row).version), { action: 'SCREEN_REVIEW', storageCode: v[1] }, key);
     return sent(s(u.state) === 'QUARANTINED' ? 'A result is not good: the unit is held.|Un résultat n’est pas conforme : la poche est mise en attente.' : 'Unit approved. It is in stock.|Poche validée. Elle est en stock.');
@@ -301,6 +301,10 @@ const donorRows = (xs: R[], ctx: Ctx): WireRow[] => xs.map((x) => {
   };
 });
 const donorStep = (id: string, version: number, action: string, more: R, key: string) => post(`donors/${seg(id)}/step`, { expectedVersion: version, action, ...more }, key);
+/** The number as the phone dials it; '' when there is none to dial. */
+const dialled = (r: WireRow | null) => { const t = s(rawOf(r).telephone).replace(/[^+\d]/g, ''); return rawOf(r).donorId && /\d/.test(t) ? t : ''; };
+/** Opens the phone's own dialler with the number; the person starts the call. The hospital's system keeps no note of it. */
+const callDonor = { needs: ['m15:read'], kind: 'open' as const, href: (row: WireRow | null) => `tel:${dialled(row)}`, when: (r: WireRow) => !!dialled(r) };
 const isDonor = (...states: string[]) => (r: WireRow) => !!rawOf(r).donorId && states.includes(s(rawOf(r).status));
 const donorPick = (state: string): WireField => ({
   l: 'Donor|Donneur', ty: 'select', req: true,
@@ -411,7 +415,7 @@ const crossmatchPage: ScreenMap[string] = {
     }, empty: 'No blood request and no unit set aside.|Aucune demande de sang ni poche réservée.',
   },
   rowActions: {
-    'Record crossmatch': { ...crossmatch, when: isRequest(...OPEN) }, 'Set a unit aside|Réserver une poche': { ...setAside, when: isRequest(...OPEN) }, 'Issue the unit|Délivrer la poche': { ...issue, title: 'Issue the unit|Délivrer la poche', when: inState('RESERVED') }, 'Unit came back unused|Poche rapportée': { ...cameBack, title: 'Unit came back unused|Poche rapportée', when: inState('ISSUED') },
+    ...NO_PROFILE, 'Record crossmatch': { ...crossmatch, when: isRequest(...OPEN) }, 'Set a unit aside|Réserver une poche': { ...setAside, when: isRequest(...OPEN) }, 'Issue the unit|Délivrer la poche': { ...issue, title: 'Issue the unit|Délivrer la poche', when: inState('RESERVED') }, 'Unit came back unused|Poche rapportée': { ...cameBack, title: 'Unit came back unused|Poche rapportée', when: inState('ISSUED') },
     'Report a reaction|Signaler une réaction': { ...reaction, title: 'Report a reaction|Signaler une réaction', when: (r) => inState('ADMINISTERED')(r) && resv(rawOf(r)).reactionOpen !== true }, 'Blood issue slip': { ...slip, when: isUnit }, 'Decide on the returned unit|Décider pour la poche rapportée': unitSteps['Decide on the returned unit|Décider pour la poche rapportée'],
   },
 };
@@ -429,7 +433,7 @@ export const BLOOD: ScreenMap = {
     },
     actions: { 'Record a donation': donation },
     rowActions: {
-      'Test the unit': { ...testUnit, when: (r) => inState('RECEIVED')(r) && n(rawOf(r).screeningResults) === 0 }, 'Discard the unit': { ...discardRow, when: inState(...DISCARDABLE) }, 'Call a donor': NO_PHONE, 'Blood issue slip': { ...slip, when: isUnit },
+      'Test the unit': { ...testUnit, when: (r) => inState('RECEIVED')(r) && n(rawOf(r).screeningResults) === 0 }, 'Discard the unit': { ...discardRow, when: inState(...DISCARDABLE) }, 'Call a donor': callDonor, 'Blood issue slip': { ...slip, when: isUnit },
       'Decide if this donor can give|Décider si ce donneur peut donner': { ...eligibility('Donor eligibility|Aptitude du donneur'), when: isDonor('REGISTERED') }, 'Take the donation|Faire le prélèvement': { ...takeDonation, when: isDonor('ELIGIBLE') }, ...unitSteps,
     },
   },

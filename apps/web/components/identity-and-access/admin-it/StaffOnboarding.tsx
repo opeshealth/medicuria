@@ -7,6 +7,8 @@
 import {useRouter} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {Dw15} from "../../drawn/Dw15";
+import {usePreview} from "../../drawn-support/DualPreview";
+import {csvText} from "../../../lib/identity-and-access/admin-it/model";
 import {DateInput} from "../../ui/DateInput";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant} from "../../../lib/facility-profile";
@@ -44,7 +46,7 @@ function IdentityCheck({people,lang}:{people:readonly HrPerson[];lang:Lang}){
 export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const [shell]=useShellLanguage();const lang:Lang=shell==="fr"?"fr":"en";
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
- const router=useRouter(),st=useStaffAccounts();
+ const router=useRouter(),st=useStaffAccounts(),preview=usePreview(lang);
  const [hr,setHr]=useState<{phase:Failed|"ready";data:HrStaff|null}>({phase:"loading",data:null});
  const [q,setQ]=useState(staffId??""),[dept,setDept]=useState(""),[limit,setLimit]=useState(SHOWN);
  const [picked,setPicked]=useState<ReadonlySet<string>>(new Set()),[chosen,setChosen]=useState<Record<string,Choice[]>>({}),[from,setFrom]=useState(""),[to,setTo]=useState("");
@@ -60,6 +62,10 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const toggle=(ids:string[],on:boolean)=>{setError("");setPicked(old=>{const x=new Set(old);for(const i of ids)if(on)x.add(i);else x.delete(i);return x;});};
  const people=free.filter(p=>picked.has(p.id)),allPicked=page.length>0&&page.every(p=>picked.has(p.id));
  const name=(p:HrPerson)=>p.givenName+" "+p.familyName;
+ /* The file and the paper take everybody found, not only the part on the screen. */
+ const table=()=>({columns:cols,rows:shown.map(p=>[name(p),p.staffId??p.staffNumber,department(p)?.name??p.departmentCode,p.positionTitle||"—",
+  jobsOf(p).map(j=>st.jobs.find(x=>x.code===j.code)).map(j=>j?jobName(j,lang):"—").join(", ")])});
+ const save=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csvText(cols,table().rows)],{type:"text/csv;charset=utf-8"}));a.download="onboarding.csv";a.click();URL.revokeObjectURL(a.href);};
  const send=async()=>{
   const noDept=people.filter(p=>!department(p)),noJob=people.filter(p=>!jobsOf(p).some(j=>j.code));
   if(noDept.length){setError(t("The department of the staff file is not in the hospital’s list. Correct it in Human Resources: ","Le service du dossier n’est pas dans la liste de l’hôpital. Corrigez-le aux ressources humaines : ")+noDept.map(name).join(", "));return;}
@@ -111,6 +117,8 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
         {picked.has(p.id)&&js.length<MAX_JOBS&&js[js.length-1]?.code&&<Btn label={t("Another job","Un autre poste")} icon="plus" disabled={busy!==null} onClick={()=>setJobs(p,[...js,{code:"",head:false}])}/>}</div></td></tr>;})}</tbody></table></div>
      {shown.length>page.length&&<div className="cx-row"><Btn label={t(`Show more (${shown.length-page.length})`,`Afficher plus (${shown.length-page.length})`)} icon="plus" onClick={()=>setLimit(n=>n+SHOWN)}/></div>}
     </>:<Empty text={free.length?t("Nobody matches.","Personne ne correspond."):t("Everyone in the Human Resources files has an account or a request.","Chaque personne des dossiers RH a un compte ou une demande.")}/>}
+    <div className="listtools"><Btn label={t("Export","Exporter")} icon="download" disabled={!shown.length} onClick={save}/>
+     <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>preview.open({title:t("Staff without an account","Personnel sans compte"),table:table(),landscape:true})}/></div>
     <p className="fnote">{t("Somebody missing? Human Resources must create the staff file first.","Quelqu’un manque ? Les ressources humaines doivent d’abord créer le dossier.")}</p>
    </div>
    <IdentityCheck people={people} lang={lang}/>
@@ -121,5 +129,6 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
     <p role="alert">{error}</p>
     <Btn type="submit" primary icon="send" disabled={!people.length||busy!==null} label={busy!==null?t(`Sending ${busy} of ${people.length}…`,`Envoi ${busy} sur ${people.length}…`):t(`Prepare ${people.length} and send for approval`,`Préparer ${people.length} et envoyer pour approbation`)}/>
    </form></Card></>}
+  {preview.node}
  </Dw15>;
 }

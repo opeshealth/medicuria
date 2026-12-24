@@ -17,6 +17,23 @@ const STATES: Record<string, [Bi, Tone]> = {
 type Kind = OrderKind | 'blood';
 const TAG: Record<Kind, string> = { lab: 'Laboratory', imaging: 'Imaging', blood: 'Blood', medication: 'Medicines' };
 const bloodRequests = () => mx.get<Raw[] | { items?: Raw[] }>('operations', 'operations/M15/requests').then((r) => rows(Array.isArray(r) ? r : r.items));
+/** The question the pharmacy waits for an answer to, by prescription. One whose words cannot be read is left out: nobody answers what they have not read. */
+async function pharmacyAsks(mine: Set<string>): Promise<Map<string, { questionId: string; question: string }>> {
+  const open = (await quiet(mx.get<Raw[]>('pharmacy', 'pharmacy/questions/open').then(rows), [])).map((q) => str(q.orderRef).toLowerCase()), out = new Map<string, { questionId: string; question: string }>();
+  await Promise.all([...new Set(open)].filter((id) => mine.has(id)).slice(0, 30).map(async (id) => {
+    const q = (await quiet(mx.get<Raw[]>('pharmacy', `pharmacy/orders/${seg(id)}/questions`).then(rows), [])).find((x) => str(x.status) === 'OPEN');
+    if (q && str(q.message)) out.set(id, { questionId: str(q.questionId), question: str(q.message) });
+  }));
+  return out;
+}
+const answerPharmacy: FormWire & { when: (r: WireRow) => boolean } = {
+  when: (row) => !!rawOf(row).questionId,
+  check: (v) => ((v[0] ?? '').trim().length < 3 || v[0].trim().length > 1000 ? ['Write an answer of 3 to 1000 letters.|Écrivez une réponse de 3 à 1000 lettres.'] : []),
+  async submit({ values, row, key, ctx }) {
+    await told(ctx, () => mx.command('pharmacy', 'POST', `pharmacy/questions/${seg(str(rawOf(row).questionId))}/reply`, { reply: values[0].trim() }, key));
+    return sent('Answer sent to the pharmacy. It does not change the prescription.|Réponse envoyée à la pharmacie. Elle ne modifie pas l’ordonnance.');
+  },
+};
 async function orderRows(ctx: Ctx): Promise<WireRow[]> {
   const read = (kind: OrderKind) => orderSearch(kind, 30);
   const [meds, labs, images, blood] = await Promise.all([read('medication'), quiet(read('lab'), []), quiet(read('imaging'), []), quiet(bloodRequests(), [])]);
@@ -24,11 +41,11 @@ async function orderRows(ctx: Ctx): Promise<WireRow[]> {
     ...[...meds, ...labs, ...images].map((r) => ({ ...r, kind: str(r.kind) as Kind, id: str(r.orderId), patientId: r.patientId, at: str(r.orderedAt), name: str(r.display) || words(r.code) })),
     ...blood.map((r) => ({ ...r, kind: 'blood' as Kind, id: str(r.requestId), patientId: r.patientRef, at: str(r.createdAt), name: `${productName(r.product, ctx)} × ${int(r.units)}` })),
   ].sort((a, b) => b.at.localeCompare(a.at)) as (Raw & { kind: Kind; id: string; at: string; name: string })[];
-  const who = await people(all.map((r) => r.patientId), ctx);
-  return all.map((r) => ({
-    id: `${r.kind}-${r.id}`, title: r.name, sub: join(who(r.patientId).name, showDate(r.at, ctx.lang)), status: status(STATES, r.status), tags: [TAG[r.kind] ?? 'Medicines'],
-    facts: [['Patient|Patient', who(r.patientId).name], ['Ordered|Demandé le', showDateTime(r.at, ctx.lang)], ['Why|Motif', str(r.indication)], ['Answer of the blood bank|Réponse de la banque de sang', str(r.refusalReason)]], raw: r,
-  }));
+  const [who, asks] = await Promise.all([people(all.map((r) => r.patientId), ctx), pharmacyAsks(new Set(meds.map((r) => str(r.orderId).toLowerCase())))]);
+  return all.map((r) => { const ask = r.kind === 'medication' ? asks.get(r.id.toLowerCase()) : undefined; return {
+    id: `${r.kind}-${r.id}`, title: r.name, sub: join(who(r.patientId).name, showDate(r.at, ctx.lang)), status: ask ? { label: 'Pharmacy asks|Question de la pharmacie', tone: 'bad' as const } : status(STATES, r.status), tags: [TAG[r.kind] ?? 'Medicines'],
+    facts: [['Question of the pharmacy|Question de la pharmacie', ask?.question, 'warn'], ['Patient|Patient', who(r.patientId).name], ['Ordered|Demandé le', showDateTime(r.at, ctx.lang)], ['Why|Motif', str(r.indication)], ['Answer of the blood bank|Réponse de la banque de sang', str(r.refusalReason)]], raw: { ...r, ...ask },
+  }; });
 }
 
 const URGENT: Bi[] = ['Routine|Normale', 'Urgent|Urgente'];
@@ -173,7 +190,7 @@ export const ORDERS: ScreenMap = {
       'Prescribe a medicine|Prescrire un médicament': opens(() => '/(staff)/doctor-queue'),
     },
     rowActions: {
-      'Answer pharmacy': missing('The pharmacy’s questions cannot be answered from a phone yet. Call the pharmacy.|On ne peut pas encore répondre à la pharmacie depuis un téléphone. Appelez la pharmacie.'),
+      'Answer pharmacy': answerPharmacy,
       'Stop this order': stopOrder, 'Open full profile|Ouvrir le dossier complet': profile,
     },
   },

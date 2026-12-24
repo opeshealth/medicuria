@@ -4,6 +4,7 @@
  * Their drawn head, buttons, columns and cards stay in place; no service lists handovers, ward orders or ward registers yet, so each shows one
  * honest "Not available yet" line and its buttons cannot be pressed (SpecPage). Contract sketches: docs/drawings/contracts-needed/14-wards-maternity.yaml.
  */
+import {ORDER_WORD,word} from "./ward-words";
 import {ArrowLeftRight,ChartColumn,Check,ClipboardList,FileText,FlaskConical,Package,Play,Printer,Plus,Users} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
 import {useEffect,useState} from "react";
@@ -11,6 +12,7 @@ import {Card,Empty,Head,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {bff} from "../../lib/clinical-bff";
 import {parseOrderSearch} from "../../lib/dashboards/order-search";
 import {readBoards} from "../../lib/beds/read-boards";
+import {handoverShown} from "../../lib/beds/ward-record";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {SameNameNote} from "../dashboards/kit";
 import {sameNames} from "../../lib/registry/same-name";
@@ -113,7 +115,7 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
  useEffect(()=>{
   let live=true;
   void (async()=>{try{
-   const r=await fetch("/api/nursing/proxy/handovers?scope=unit&limit=20",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error"});
+   const r=await fetch("/api/nursing/proxy/handovers?scope=unit&limit=100",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error"});
    const j=r.status===200?await r.json().catch(()=>null):null;
    const rows=Array.isArray(j?.handovers)?j.handovers:Array.isArray(j?.data?.handovers)?j.data.handovers:null;
    if(live)setList(rows?rows.filter((h:Ho)=>typeof h?.handoverId==="string"):"off");
@@ -121,7 +123,9 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
   return()=>{live=false;};
  },[turn]);
  const items=Array.isArray(list)?list:[];
- const toAccept=items.find(h=>h.status==="SUBMITTED");
+ const [open,setOpen]=useState<string|null>(null);
+ const shown=handoverShown(items,open);
+ const toAccept=shown?.status==="SUBMITTED"?shown:undefined;
  // Accept: the nursing handover acknowledge command (M10); the server refuses the author (another person accepts) and the wrong unit.
  const accept=async()=>{
   if(!toAccept)return;
@@ -133,16 +137,17 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
   else setMsg(r.status===403?(l==="fr"?"Vous ne pouvez pas accepter cette relève (une autre personne accepte).":"You may not accept this handover (another person accepts)."):(l==="fr"?"La relève n'a pas pu être acceptée. Réessayez.":"The handover could not be accepted. Try again."));
  };
  const who=usePatientIdentities(items.flatMap(h=>h.patientId?[h.patientId]:[]));
- const latest=items[0];
  const state=(st:string)=>st==="ACKNOWLEDGED"?(l==="fr"?"Acceptée":"Accepted"):st==="SUBMITTED"?(l==="fr"?"À accepter":"To accept"):st==="REJECTED"?(l==="fr"?"Refusée":"Refused"):st==="WITHDRAWN"?(l==="fr"?"Retirée":"Withdrawn"):st;
- const rows=items.map(h=>({key:h.handoverId,cells:["—",h.patientId?patientLabel(who[h.patientId],l):"—","—",state(h.status),""]}));
+ const rows=items.map(h=>({key:h.handoverId,cells:["—",h.patientId?patientLabel(who[h.patientId],l):"—","—",state(h.status),
+  <button key="o" type="button" className="button-secondary b" aria-pressed={shown?.handoverId===h.handoverId} onClick={()=>{setMsg(null);setOpen(h.handoverId);}}><FileText aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></button>]}));
  const failed=l==="fr"?"Les relèves n'ont pas pu être lues pour votre rôle.":"Handovers could not be read for your role.";
  return <Card id="wh-detail" title={w("Handover detail")} actions={<div className="cx-row">
   <button type="button" className="button-primary b" disabled={!toAccept||busy} title={toAccept?undefined:off} onClick={()=>void accept()}><Check aria-hidden="true"/>{w("Accept")}</button>
   <button type="button" className="button-secondary b" disabled={!items.length} onClick={()=>window.print()}><Printer aria-hidden="true"/>{w("Print")}</button></div>}>
   <p className="fnote">{w("Another person accepts.")}</p>{msg&&<p className="fnote" role="status">{msg}</p>}
-  <h3>{w("Message")}</h3>{list===null?<Empty>{l==="fr"?"Chargement…":"Loading…"}</Empty>:list==="off"?<Empty>{failed}</Empty>:latest?.situation?<p>{latest.situation}</p>:<Empty>{w("Nothing here.")}</Empty>}
+  <h3>{w("Message")}</h3>{list===null?<Empty>{l==="fr"?"Chargement…":"Loading…"}</Empty>:list==="off"?<Empty>{failed}</Empty>:shown?.situation?<><p><b>{shown.patientId?patientLabel(who[shown.patientId],l):"—"}</b>{shown.submittedAt?" · "+showTime(shown.submittedAt):""}</p><p>{shown.situation}</p></>:<Empty>{w("Nothing here.")}</Empty>}
   <Table caption={w("Patients on this ward")} cols={[w("Bed"),w("Patient"),w("Alerts"),w("State"),""]} rows={rows}/>
+  {items.length===100&&<p className="fnote">{tw(l,["Only the 100 latest are shown.","Seules les 100 dernières sont affichées."])}</p>}
  </Card>;
 }
 
@@ -177,16 +182,18 @@ function WardOrders({l}:{l:"en"|"fr"}){
   if(!seesBlood)miss.add(tw(l,["Blood requests are not shown to your job. The blood bank and the doctor follow them.","Les demandes de sang ne sont pas montrées à votre poste. La banque de sang et le médecin les suivent."]));
   // Four patients at a time: one after another kept the page on "Loading" for a full ward.
   const queue=pts.slice(0,60);
+  if(pts.length>60)miss.add(tw(l,["Only the orders of the first 60 patients are shown.","Seules les demandes des 60 premiers patients sont affichées."]));
   const onePatient=async(p:WardPatient)=>{
    const r=await fetch("/api/beds/proxy/order-search?"+new URLSearchParams({patient:p.patientId,limit:"50"}).toString(),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).catch(()=>null);
    const found=r&&r.status===200?parseOrderSearch(await r.json().catch(()=>null)):null;
    if(!found)miss.add(tw(l,["Laboratory and imaging orders could not be read for your role.","Les demandes de laboratoire et d’imagerie n’ont pas pu être lues pour votre rôle."]));
-   for(const o of found??[])if(o.kind!=="rx")out.push({key:o.key,what:o.what??"—",where:tw(l,o.kind==="lab"?["Laboratory","Laboratoire"]:["Imaging","Imagerie"]),state:o.status,patientId:p.patientId,bed:p.bed,at:o.at??""});
+   if((found?.length??0)>=50)miss.add(tw(l,["Some patients have more orders than are shown here. Open the patient to see them all.","Certains patients ont plus de demandes que celles affichées. Ouvrez le patient pour les voir toutes."]));
+   for(const o of found??[])if(o.kind!=="rx")out.push({key:o.key,what:o.what??"—",where:tw(l,o.kind==="lab"?["Laboratory","Laboratoire"]:["Imaging","Imagerie"]),state:word(l,ORDER_WORD,o.status),patientId:p.patientId,bed:p.bed,at:o.at??""});
    if(!seesBlood)return;
    const b=await fetch("/api/blood-bank/proxy/requests?"+new URLSearchParams({patientRef:p.patientId,limit:"50"}).toString(),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).catch(()=>null);
    const blood=b&&b.status===200?await b.json().catch(()=>null) as {requestId?:string;product?:string;units?:number;status?:string;createdAt?:string}[]|null:null;
    if(!Array.isArray(blood))miss.add(tw(l,["Blood requests could not be read for your role.","Les demandes de sang n’ont pas pu être lues pour votre rôle."]));
-   for(const x of Array.isArray(blood)?blood:[])if(typeof x?.requestId==="string")out.push({key:"bl"+x.requestId,what:(x.units??"")+" × "+(x.product??"").replace(/_/g," ").toLowerCase(),where:tw(l,["Blood bank","Banque de sang"]),state:String(x.status??""),patientId:p.patientId,bed:p.bed,at:x.createdAt??""});
+   for(const x of Array.isArray(blood)?blood:[])if(typeof x?.requestId==="string")out.push({key:"bl"+x.requestId,what:(x.units??"")+" × "+(x.product??"").replace(/_/g," ").toLowerCase(),where:tw(l,["Blood bank","Banque de sang"]),state:word(l,ORDER_WORD,x.status),patientId:p.patientId,bed:p.bed,at:x.createdAt??""});
   };
   await Promise.all(Array.from({length:Math.min(4,queue.length)},async()=>{for(let p=queue.shift();p;p=queue.shift())await onePatient(p);}));
   out.sort((a,b)=>b.at.localeCompare(a.at));

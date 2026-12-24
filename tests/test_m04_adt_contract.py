@@ -12,6 +12,8 @@ ROUTES = {
     ('GET', P + '/admission-requests'), ('POST', P + '/encounters/{id}/admission-request'),
     # V1176: when a doctor last saw each of the caller's stays, and a ward round note saved on a stay
     ('GET', P + '/doctor-rounds'), ('POST', P + '/encounters/{id}/doctor-round'),
+    # The notes of one stay, whichever ward wrote them
+    ('GET', P + '/encounters/{id}/rounds'),
     # V1240: a planned or signed discharge is taken back while the patient is in the bed
     ('POST', P + '/encounters/{id}/cancel-discharge'),
     ('GET', P + '/census'), ('GET', P + '/throughput/{id}'), ('GET', P + '/length-of-stay/{id}'),

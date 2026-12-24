@@ -1549,6 +1549,55 @@
     }
    }
   },
+  "/api/v1/clinical/lab/orders/{id}/critical": {
+   "get": {
+    "operationId": "listOrderCriticalNotifications",
+    "summary": "The critical-result notifications of one order, for its report. Same rows as listCriticalNotifications",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
   "/api/v1/clinical/lab/critical/open": {
    "get": {
     "operationId": "listOpenCriticalNotifications",
@@ -4194,6 +4243,7 @@
     "x-outbox-events": [
      "lab.result.entered",
      "lab.critical.created",
+     "lab.notice.critical_team",
      "lab.order.processed"
     ],
     "security": [
@@ -4480,6 +4530,7 @@
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
      "lab.critical.created",
+     "lab.notice.critical_team",
      "lab.notice.result_withdrawn",
      "lab.result.superseded",
      "lab.result.entered"
@@ -4609,6 +4660,7 @@
      "lab.result.returned",
      "lab.notice.result_withdrawn",
      "lab.critical.created",
+     "lab.notice.critical_team",
      "lab.order.verified"
     ],
     "security": [
@@ -4774,7 +4826,8 @@
     "summary": "Laboratory staff mark a result critical, with the reason (V1356): a result in words (a positive culture, a malaria film) or a value without a limit is never compared with a critical limit. The ordering doctor is told at once and the alert is acknowledged and escalated like any other. A holder of lab:verify may mark too. already_decided when the result already has an alert; result_state for a replaced result or a test not done",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
-     "lab.critical.created"
+     "lab.critical.created",
+     "lab.notice.critical_team"
     ],
     "security": [
      {
@@ -4854,6 +4907,7 @@
     "x-required-capability": "lab:amend",
     "x-outbox-events": [
      "lab.critical.created",
+     "lab.notice.critical_team",
      "lab.notice.result_withdrawn",
      "lab.result.entered",
      "lab.result.amended"

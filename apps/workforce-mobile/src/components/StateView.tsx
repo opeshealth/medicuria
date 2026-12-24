@@ -1,3 +1,4 @@
+/** What a page shows while it loads, when it is empty and when it could not be read. */
 import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useA11y } from '../a11y/A11yProvider';

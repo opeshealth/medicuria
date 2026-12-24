@@ -33,6 +33,8 @@ grantSync:
   # An empty host means database.host. The port is database.port, and the address must be inside database.cidrs.
   feed: {host: "", database: "", username: ""}
   operations: {username: ""}
+  # Third login, for clinical-core (V208): when access ends, the person's ward and professional grants close too. Empty: they stay open, as before.
+  clinical: {username: ""}
   resources:
     requests: {cpu: 20m, memory: 64Mi}
     limits: {cpu: 250m, memory: 192Mi}

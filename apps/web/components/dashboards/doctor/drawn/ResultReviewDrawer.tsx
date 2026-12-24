@@ -24,6 +24,7 @@ import {usePatientAllergyStatus} from "../../../../lib/allergies/use-patient-all
 import {allergyGapWords} from "../../../../lib/allergies/allergy-reading.mjs";
 import type {PatientIdentity} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {CALL_ANSWERS,callRecord,type CallAnswer} from "../../../../lib/patient-call-record.mjs";
 import {notReported,type EmptyLine} from "../../../lab/lab-workflow";
 import {printElement} from "../../../consultation/print-document";
 import {fill,text,type Desk,type ResultItem} from "../desk";
@@ -36,14 +37,14 @@ const TEXT={
   ack:"Acknowledge and record, then next",mark:"Mark reviewed, then next",needAction:"Choose what you did before acknowledging.",needRead:"Confirm that you read the critical result back.",notYours:"Only the doctor who was told, a doctor caring for this patient, or the escalation can acknowledge this result.",
   notKept:"The result is acknowledged, but it could not be added to your Reviewed list: ",retry:"Add to Reviewed",next:"Next result",reviewed:"Reviewed by you",
   rx:"Prescribe",repeat:"Repeat test",call:"Call patient",admit:"Admit",follow:"Follow-up",record:"Full record",print:"Print",full:"Open full result",grouping:"Blood group",crossmatch:"Cross-match",
-  phone:"Phone",message:"Message",saveCall:"Record the call",callNot:"Write what you told the patient.",callDone:"Call recorded.",callBad:"The number must be digits, with + ( ) . - or spaces.",refused:"Not recorded: "},
+  phone:"Phone",message:"Message",saveCall:"Record the call",callNot:"Write what you told the patient.",callDone:"Call recorded.",callHow:"What happened?",calls:{REACHED:"The patient was reached",NO_ANSWER:"No answer",MESSAGE_LEFT:"Message left",WRONG_NUMBER:"Wrong number"},callBad:"The number must be digits, with + ( ) . - or spaces.",refused:"Not recorded: "},
  fr:{title:"Résultat · {n}",mrn:"N° de dossier",allergy:"Allergie : ",noAllergy:"Aucune allergie connue",critical:"Critique : {v}. Agissez et notez ce que vous avez fait.",notValidated:"Pas encore validé par le laboratoire. Vous pouvez agir dès maintenant ; la même alerte indiquera la validation.",replaced:"Le laboratoire a remplacé ou retiré cette valeur. Relisez la demande.",reading:"Lecture du résultat…",failed:"Le résultat n’a pas pu être lu ici. Ouvrez le résultat complet.",
   test:"Examen",result:"Résultat",range:"Valeurs normales",unit:"Unité",flag:"Alerte",below:"Moins de {v}",above:"Plus de {v}",report:"Compte rendu",detail:"Détail",findings:"Description",conclusion:"Conclusion",compared:"Comparé à",earlier:"Avant : ",noEarlier:"Aucun résultat antérieur",
   unverified:"{n} valeur(s) ne sont pas encore validées et ne sont pas affichées.",none:"Aucune valeur validée n’est enregistrée.",notEvaluated:"Aucune norme définie",normal:"Normal",high:"Élevé",low:"Bas",outside:"Hors norme",did:"Qu’avez-vous fait ?",choose:"Choisir une action…",readBack:"J’ai relu ce résultat critique et je le confirme.",
   ack:"Accuser réception et noter, puis suivant",mark:"Marquer comme lu, puis suivant",needAction:"Choisissez ce que vous avez fait avant d’accuser réception.",needRead:"Confirmez que vous avez relu le résultat critique.",notYours:"Seul le médecin prévenu, un médecin qui suit ce patient, ou le relais peut accuser réception de ce résultat.",
   notKept:"L’accusé de réception est enregistré, mais le résultat n’a pas pu être ajouté à vos résultats examinés : ",retry:"Ajouter aux examinés",next:"Résultat suivant",reviewed:"Examiné par vous",
   rx:"Prescrire",repeat:"Refaire le test",call:"Appeler le patient",admit:"Hospitaliser",follow:"Suivi",record:"Dossier complet",print:"Imprimer",full:"Ouvrir le résultat complet",grouping:"Groupe sanguin",crossmatch:"Épreuve de compatibilité",
-  phone:"Téléphone",message:"Message",saveCall:"Noter l’appel",callNot:"Écrivez ce que vous avez dit au patient.",callDone:"Appel noté.",callBad:"Le numéro ne contient que des chiffres, + ( ) . - ou des espaces.",refused:"Non enregistré : "},
+  phone:"Téléphone",message:"Message",saveCall:"Noter l’appel",callNot:"Écrivez ce que vous avez dit au patient.",callDone:"Appel noté.",callHow:"Que s’est-il passé ?",calls:{REACHED:"Le patient a répondu",NO_ANSWER:"Pas de réponse",MESSAGE_LEFT:"Message laissé",WRONG_NUMBER:"Mauvais numéro"},callBad:"Le numéro ne contient que des chiffres, + ( ) . - ou des espaces.",refused:"Non enregistré : "},
 } as const;
 type Row=Record<string,unknown>;
 type Alert={id:string;version:number;may:boolean};
@@ -170,7 +171,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    <PatientTaskLink screen={item.source==="IMAGING"?"M12-S02":"M11-S02"} patient={item.patientId} className={cx.sm}><Ic icon={Repeat}/>{t.repeat}</PatientTaskLink>
    <Btn icon={Phone} onClick={()=>setCalling(v=>!v)}>{t.call}</Btn>
    <PatientTaskLink screen="M04-S03" patient={item.patientId} className={cx.sm}><Ic icon={Bed}/>{t.admit}</PatientTaskLink>
-   <Btn icon={CalendarPlus} href={screenPath("M02-S04")}>{t.follow}</Btn>
+   <PatientTaskLink screen="M02-S04" patient={item.patientId} className={cx.sm}><Ic icon={CalendarPlus}/>{t.follow}</PatientTaskLink>
    <PatientTaskLink screen="M01-S03" patient={item.patientId} className={cx.sm}><Ic icon={User}/>{t.record}</PatientTaskLink>
    {phase==="ready"&&<Btn icon={Printer} onClick={()=>{if(paper.current)printElement(paper.current,fill(t.title,{n:patient}),lang);}}>{t.print}</Btn>}
    {item.source==="BLOOD"?<Btn icon={FlaskConical} href={screenPath("M15-S03")}>{t.full}</Btn>
@@ -180,16 +181,16 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
  </Drawer>;
 }
 
-/** "Call patient": one call record (V800: outcome REACHED, what was said, the number dialled, the result it was about); a retry sends the same command id. */
+/** "Call patient": one call record (V800: whether the patient was reached, what was said, the number dialled, the result it was about); a retry sends the same command id. */
 function CallBack({lang,patientId,what}:{lang:Lang;patientId:string;what:string}){
  const t=TEXT[lang],ids=useRef(intentIds());
- const [phone,setPhone]=useState(""),[msg,setMsg]=useState(""),[busy,setBusy]=useState(false),[said,setSaid]=useState(""),[err,setErr]=useState("");
+ const [phone,setPhone]=useState(""),[msg,setMsg]=useState(""),[outcome,setOutcome]=useState<CallAnswer>("REACHED"),[busy,setBusy]=useState(false),[said,setSaid]=useState(""),[err,setErr]=useState("");
  /** Records a phone call to the patient (what was said, the number dialled). The same words keep their command id until a definite answer. */
  const record=async()=>{
-  const m=msg.trim(),n=phone.trim();
-  if(!m){setErr(t.callNot);return;}
+  const n=phone.trim();
+  if(outcome==="REACHED"&&!msg.trim()){setErr(t.callNot);return;}
   if(n&&!/^[+0-9][0-9 ().-]{4,39}$/.test(n)){setErr(t.callBad);return;}
-  const body={patientId:patientId.toLowerCase(),outcome:"REACHED",message:m.slice(0,1000),...(what.trim()?{regarding:what.trim().slice(0,200)}:{}),...(n?{numberDialled:n}:{})};
+  const body=callRecord({patientId,outcome,message:msg,regarding:what,phone:n});
   const intent=JSON.stringify(body),commandId=ids.current.id(intent);
   setBusy(true);setErr("");setSaid("");
   try{
@@ -202,6 +203,7 @@ function CallBack({lang,patientId,what}:{lang:Lang;patientId:string;what:string}
  };
  return <>
   <Field id="rr-ph" label={t.phone}><input id="rr-ph" className={cx.in} type="tel" inputMode="tel" maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)}/></Field>
+  <Field id="rr-how" label={t.callHow}><select id="rr-how" className={cx.in} value={outcome} onChange={e=>setOutcome(e.target.value as CallAnswer)}>{CALL_ANSWERS.map(a=><option key={a} value={a}>{t.calls[a]}</option>)}</select></Field>
   <Field id="rr-msg" label={t.message}><textarea id="rr-msg" className={cx.in} maxLength={1000} value={msg} onChange={e=>setMsg(e.target.value)}/></Field>
   {err&&<p className={cx.note} role="alert">{err}</p>}
   <p className={cx.note} role="status">{said}</p>

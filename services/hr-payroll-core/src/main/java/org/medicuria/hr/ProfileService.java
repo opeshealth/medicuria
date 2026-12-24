@@ -241,8 +241,8 @@ public class ProfileService {
 
  // ---------------------------------------------------------------- second person (HR)
  public Map<String,Object> pendingReviews(Actor a){
-  a.require(Perm.STAFF_APPROVE);
-  return db.scoped(a,()->m(
+  if(!a.has(Perm.STAFF_PRIVATE_READ))a.require(Perm.STAFF_APPROVE);
+  return db.scoped(a,()->m("canDecide",a.has(Perm.STAFF_APPROVE),
    "links",db.rows("SELECT l.id,l.staff_number,l.user_ref,l.requested_at,l.version,s.given_name,s.family_name,(s.user_ref IS NOT NULL) AS already_linked,(l.user_ref=? OR l.requested_by IS NOT DISTINCT FROM ?) AS own "+
     "FROM medicuria_hr.account_link_requests l LEFT JOIN medicuria_hr.staff s ON s.staff_number=l.staff_number WHERE l.status='REQUESTED' ORDER BY l.requested_at,l.id LIMIT 500",a.id(),a.id()),
    "credentials",db.rows("SELECT c.id,c.kind,c.title,c.number,c.issuer,c.issued_on,c.expires_on,c.document_ref,c.entered_at,c.version,s.staff_number,s.given_name,s.family_name,"+

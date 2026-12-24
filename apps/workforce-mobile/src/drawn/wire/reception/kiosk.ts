@@ -23,7 +23,7 @@ export const kiosk: ScreenWire = {
           return (await appointmentsOn(hospitalToday())).find((x) => x.patientRef === p.patientId && ['REQUESTED', 'CONFIRMED', 'ARRIVED'].includes(x.status)) ?? null;
         });
         if (!a) throw refuse(ctx, 'No appointment today was found. Please go to the reception desk.', 'Aucun rendez-vous trouvé aujourd’hui. Adressez-vous à l’accueil.');
-        const { queueNumber } = await arrive(ctx, a, undefined, key);
+        const { queueNumber } = await arrive(ctx, a, undefined, key, v[1]);
         return { kind: 'sent', message: queueNumber === null ? 'Your arrival is recorded. Go to the reception desk for your ticket.|Votre arrivée est enregistrée. Allez à l’accueil pour votre ticket.' : sit(queueNumber) };
       },
     },
@@ -64,6 +64,7 @@ export const kiosk: ScreenWire = {
       check: (v) => (v[4] === 'No' ? ['Nothing is sent without your agreement. Please go to the reception desk.|Rien n’est envoyé sans votre accord. Adressez-vous à l’accueil.'] : []),
       submit: async ({ values: v, key, ctx }) => ({ kind: 'sent', message: sit((await walkIn(ctx, { name: `${v[0]} ${v[1]}`, phone: v[2], pointId: v[3] }, key)).queueNumber) }),
     },
+    'How to pay': missing('Go to the cashier with your ticket.|Allez à la caisse avec votre ticket.'),
     'Urgent help': missing('This tablet cannot call for help. Tell the nearest member of staff, or go straight to Emergency.|Cette tablette ne peut pas appeler à l’aide. Prévenez l’agent le plus proche, ou allez directement aux Urgences.'),
   },
 };

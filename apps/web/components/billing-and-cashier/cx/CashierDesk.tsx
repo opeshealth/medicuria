@@ -26,6 +26,7 @@ import type {Act,Col} from "./Kit";
 import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useTenders} from "./data";
 import type {Cat,Row} from "./data";
 import {QuantityMissing} from "./BillingGaps";
+import {usePrint} from "./Preview";
 import {depositToBillAct,dueBills,heldDeposits} from "./Deposits";
 import {usePatientFind} from "./patient-find";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
@@ -103,7 +104,7 @@ export function CashierDesk(){
    chips={chips} chipOf={r=>[...catsOf(r).map(c=>c[0]),...(emg(r)?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
    sel={selected?rowOf(selected):sel} onSel={k=>{setSel(k);setWant(null);setOpen(null);if(k)flow.ackQueueAlerts(k);}} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
    panel={r=><DeskPanel key={rowOf(r)} r={r} issued={invoice=>setIssuedAs({row:rowOf(r),invoice})} reload={()=>setTick(x=>x+1)} name={nameOf(r)} shift={myShift} open={open} setOpen={setOpen} digits={digits}
-    done={(msg,paymentId)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(paymentId)flow.go("S05",{paymentId});}}/>}/>
+    done={(msg,paymentId)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(paymentId)flow.go("S05",{paymentId,print:true});}}/>}/>
   {selected===undefined&&sel&&!unpaid.loading&&<span className="sr" role="status">{w("Nothing matches")}</span>}
   <QuantityMissing/>
   <DeskExtras rows={rows} allRead={allRead} shiftOpen={!!myShift}
@@ -123,7 +124,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
  const setting=(key:string)=>(cfg.data?.settings??[]).find(x=>x.key===key)?.value;
  const reasons=(setting("discount_reasons") as {code:string;en:string;fr:string}[]|undefined)??[];
  const w=useW();const f=useFmt();const tenders=useTenders();const flow=useBillingFlow();
- const [credKind,setCredKind]=useState("CREDIT");
+ const pr=usePrint();const [credKind,setCredKind]=useState("CREDIT");
  const cur=str(r.currency);const due=numv(r.patientDueMinor);const dec=decimalsFor(digits,cur);
  // The lines: those of the issued invoice, or, while none is issued, the posted charges of the account and the charges on its draft.
  const toIssue=str(r.billState)==="TO_ISSUE";const collects=setting("cashier_collects_posted_charges")!==0;
@@ -214,7 +215,8 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
     const once=moneyIntent(["deposit",accountId,v.how,x,cash?"":v.ref.trim()]);
     const res=await call<{deposit?:Row}>("POST",`folios/${accountId}/deposits`,{body:{amountMinor:x,tenderCode:v.how,externalRef:cash?undefined:v.ref.trim(),businessKey:once.key}});
     once.answered(res);if(!res.ok)return moneyRefusal(w,res,v.ref?.trim());folio.reload();
-    if(once.again){setOpen(null);done(w(COUNTED_ONCE));return "keep";}done(w("Saved"));return "";}}};
+    if(once.again){setOpen(null);done(w(COUNTED_ONCE));return "keep";}done(w("Saved"));
+    const depId=str(res.data.deposit?.depositId);if(depId)void pr.print("print/deposits/"+depId,w("Deposit receipt")).then(e=>{if(e)done(refusal(w,e));});return "";}}};
  // A deposit still held can be taken off this very bill; the service checks what is held and what is owed.
  const useDep=depositToBillAct({w,money:f.money,digits,can:flow.can,deposits:heldDeposits(folio.data),bills:dueBills(folio.data).filter(x=>str(x.invoiceId)===str(r.invoiceId)),done:()=>folio.reload()});
  const disc:Act={id:"disc",label:w("Discount"),icon:<Percent aria-hidden="true"/>,
@@ -241,9 +243,12 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
     if(!res.ok)return refusal(w,res.code);covReq.reload();done(w("Saved"));return "";}}};
  const verify:Act={id:"verify",label:w("Check a payment"),icon:<Search aria-hidden="true"/>,form:{title:w("Check a mobile money payment"),ok:w("Look up"),icon:<Search aria-hidden="true"/>,
   info:w("Looks in the receipts already recorded, so one transaction is never used twice."),fields:[{k:"ref",label:w("Transaction number"),type:"text"}],
-  run:async v=>{const res=await call<Row[]>("GET","payments",{query:{status:"CONFIRMED"}});if(!res.ok)return refusal(w,res.code);
-   const hit=listOf(res.data).find(p=>str(p.externalRef).trim().toUpperCase()===v.ref.trim().toUpperCase());
-   done(hit?w("Already used on")+" "+(receiptNo(hit.receiptNumber)||str(hit.paymentId)):w("Not used on any receipt"));return "keep";}}};
+  run:async v=>{const no=v.ref.trim(),same=(p:Row)=>str(p.externalRef).trim().toUpperCase()===no.toUpperCase();
+   // Payments of every state and deposits: a number still waiting at the operator is used too. "Not used" is said only when both answered.
+   const [res,dep]=await Promise.all([call<Row[]>("GET","payments",{query:{q:no,limit:200}}),call<{items?:Row[]}>("GET","deposits",{query:{q:no,limit:200}})]);
+   if(!res.ok)return refusal(w,res.code);if(!dep.ok)return refusal(w,dep.code);
+   const hit=listOf(res.data).find(same),held=listOf(dep.data).find(same);
+   done(hit?w("Already used on")+" "+(receiptNo(hit.receiptNumber)||str(hit.paymentId).slice(0,8)):held?w("Already used on")+" "+receiptNo(held.receiptNumber,true):w("Not used on any receipt"));return "keep";}}};
  return <>
   <Who n={name} sub={[str(r.mrn)||str(r.invoiceNumber),visitOf(r)?w(visitOf(r)):""].filter(Boolean).join(" · ")}/>
   {r.emergency===true&&<Note tone="urg" icon={<Siren aria-hidden="true"/>}>{w("Emergency: care does not wait for payment.")}</Note>}
@@ -260,6 +265,7 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
   {waiting.map((x,i)=><Note key={i} tone="warn" icon={<Clock aria-hidden="true"/>}>{x}</Note>)}
   {!shift&&<Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("Your shift is closed.")}</Note>}
   <Actions items={[pay,useDep,deposit,disc,cred,verify]} open={open} setOpen={setOpen} onDone={m=>done(m)}/>
+  {pr.node}
  </>;
 }
 /** Said when the same payment had been sent before without an answer: the service gave back the one it had recorded. */

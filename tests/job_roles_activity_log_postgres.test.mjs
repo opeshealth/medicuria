@@ -44,6 +44,43 @@ test("a confidential right reaches its service only for the job an administrator
  run(`UPDATE medicuria_identity.role_profiles SET permissions=array_remove(permissions,'programmes:followup:read'),version=version+1 WHERE cell_id='${cell}' AND profile_code='JOB_DOC';`);
  assert.equal(rights(doctor,"programmes"),"programmes:surveillance:read");
 });
+// What the pages of these jobs asked for on 24 December 2026, right by right with its reason. Another right in the SQL file fails the tests below.
+const ASKED={
+ JOB_HOSPITAL_DIRECTOR:{
+  "gov:account_read":"reads the director's own account of the hospital money",
+  "m19:price_approve":"approves or refuses a proposed price, never their own",
+  "m22:disposal_approve":"approves stock to destroy, without the right to correct stock",
+  "m33:read":"opens the access reviews",
+  "m33:access_review":"keeps or removes an access there, with a reason",
+  // The owner, 24 December 2026: no list or register of the hospital is closed to its head. Reading only.
+  "facility:view":"the hospital's own entry and which versions of its safety rules exist",
+  "authority:read":"the register of practitioners and their licences",
+  "death:mortuary_read":"the deaths sent to the mortuary",
+  "maternity:caesarean_calls_read":"the calls for a caesarean",
+  "nursing_policy:read":"the nursing rules","observation:policy_read":"the alert limits","triage:policy_read":"the triage rules",
+  "m14:read":"the theatre registers","m15:read":"the blood bank registers","m15:audit":"the history of a blood unit",
+  "m19:lab_price_read":"laboratory prices","m19:medicine_price_read":"medicine prices",
+  "m23:audit_read":"who did what in the maintenance history","m25:read":"the transport registers",
+  "m27:read":"the mortuary registers","m27:audit":"the history of a mortuary case",
+  "m36:read":"the medical devices","m36:audit":"the history of a device",
+  "gov:director":"marks the director by office; keeps the director's own menu and opens nothing"},
+ JOB_DOCTOR:{
+  "patient:identity-proof":"books an appointment or a follow-up; the booking asks for the proof",
+  "nursing_task:cancel":"cancels the nursing tasks still open when a stay ends",
+  "m14:read":"sees the operation still booked when a stay ends; cancelling it stays with theatre",
+  "m25:request":"asks for a transport and sees only their own requests"},
+ JOB_NURSE:{
+  "m25:request":"asks for a transport and sees only their own requests",
+  "m23:create":"reports a fault of a machine","m23:read":"follows the fault they reported"},
+ JOB_THEATRE_NURSE:{"m23:create":"reports a fault of a machine","m23:read":"follows the fault they reported"},
+ JOB_WARD_MANAGER:{
+  "observation.write":"records observations and the ward round in the patient record",
+  "triage:read":"opens the emergency page; assessing stays with doctors and nurses",
+  "m23:create":"reports a fault of a machine","m23:read":"follows the fault they reported"},
+ JOB_SURGEON:{
+  "m25:request":"asks for a transport and sees only their own requests",
+  "triage:read":"opens the emergency page","triage:assess":"assesses an emergency patient, as every doctor"}};
+const plus=(code,before)=>[...before,...Object.keys(ASKED[code])].sort();
 // job_roles_added_rights_v1.sql: a job an administrator edited receives the new reading rights once; one taken away stays away.
 test("rights added to an installed job reach an edited job once",async()=>{
  const {readFileSync}=await import("node:fs");
@@ -51,9 +88,9 @@ test("rights added to an installed job reach an edited job once",async()=>{
  const held=()=>run(`SELECT array_to_string(permissions,',') FROM medicuria_identity.role_profiles WHERE cell_id='${cell}' AND profile_code='JOB_HOSPITAL_DIRECTOR';`).split(",");
  install([job("JOB_HOSPITAL_DIRECTOR",false,"operations","m21:read")]);
  run(`UPDATE medicuria_identity.role_profiles SET updated_by='${maker}',version=version+1 WHERE cell_id='${cell}' AND profile_code='JOB_HOSPITAL_DIRECTOR';`);
- run(file);assert.deepEqual(held().sort(),["m19:coverage_approve","m19:discount_approve","m19:read","m19:refund_approve","m21:read","maternity:read"]);
+ run(file);assert.deepEqual(held().sort(),plus("JOB_HOSPITAL_DIRECTOR",["m19:coverage_approve","m19:discount_approve","m19:read","m19:refund_approve","m21:read","maternity:read"]));
  run(`UPDATE medicuria_identity.role_profiles SET permissions=array_remove(array_remove(permissions,'m19:read'),'m19:refund_approve'),version=version+1 WHERE cell_id='${cell}' AND profile_code='JOB_HOSPITAL_DIRECTOR';`);
- run(file);assert.deepEqual(held().sort(),["m19:coverage_approve","m19:discount_approve","m21:read","maternity:read"]);
+ run(file);assert.deepEqual(held().sort(),plus("JOB_HOSPITAL_DIRECTOR",["m19:coverage_approve","m19:discount_approve","m21:read","maternity:read"]));
 });
 test("the doctor, the nurse and the theatre nurse may ask for stock; no other job, and no right to issue or approve",async()=>{
  const {readFileSync}=await import("node:fs");
@@ -61,9 +98,9 @@ test("the doctor, the nurse and the theatre nurse may ask for stock; no other jo
  const held=code=>run(`SELECT array_to_string(permissions,',') FROM medicuria_identity.role_profiles WHERE cell_id='${cell}' AND profile_code='${code}';`).split(",").sort();
  install(["JOB_DOCTOR","JOB_NURSE","JOB_THEATRE_NURSE","JOB_WARD_MANAGER","JOB_SURGEON","JOB_CASHIER"].map(c=>job(c,false,"operations","m21:read")));
  run(file);run(file);
- assert.deepEqual(held("JOB_DOCTOR"),["m21:read","m22:request","nursing_policy:read","observation:alert_acknowledge","observation:alert_act","observation:quarantine_read","observation:quarantine_reenter","observation:quarantine_resolve"]);
- assert.deepEqual(held("JOB_NURSE"),["m21:read","m22:request","nursing_task:write","observation:alert_acknowledge","observation:alert_act","observation:alert_escalate","observation:quarantine_read","observation:quarantine_reenter","patient:search"]);assert.deepEqual(held("JOB_THEATRE_NURSE"),["m21:read","m22:request"]);
- assert.deepEqual(held("JOB_WARD_MANAGER"),["m21:read","nursing_policy:read","nursing_task:cancel","nursing_task:write","observation:alert_acknowledge","observation:alert_act","observation:alert_escalate","observation:quarantine_read","observation:quarantine_reenter","observation:quarantine_resolve","patient:search"]);
- assert.deepEqual(held("JOB_SURGEON"),["m21:read","patient:search"]);
+ assert.deepEqual(held("JOB_DOCTOR"),plus("JOB_DOCTOR",["m21:read","m22:request","nursing_policy:read","observation:alert_acknowledge","observation:alert_act","observation:quarantine_read","observation:quarantine_reenter","observation:quarantine_resolve"]));
+ assert.deepEqual(held("JOB_NURSE"),plus("JOB_NURSE",["m21:read","m22:request","nursing_task:write","observation:alert_acknowledge","observation:alert_act","observation:alert_escalate","observation:quarantine_read","observation:quarantine_reenter","patient:search"]));assert.deepEqual(held("JOB_THEATRE_NURSE"),plus("JOB_THEATRE_NURSE",["m21:read","m22:request"]));
+ assert.deepEqual(held("JOB_WARD_MANAGER"),plus("JOB_WARD_MANAGER",["m21:read","nursing_policy:read","nursing_task:cancel","nursing_task:write","observation:alert_acknowledge","observation:alert_act","observation:alert_escalate","observation:quarantine_read","observation:quarantine_reenter","observation:quarantine_resolve","patient:search"]));
+ assert.deepEqual(held("JOB_SURGEON"),plus("JOB_SURGEON",["m21:read","patient:search"]));
  assert.deepEqual(held("JOB_CASHIER"),["m21:read"]);
 });

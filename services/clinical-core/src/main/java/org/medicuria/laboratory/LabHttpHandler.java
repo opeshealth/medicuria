@@ -269,6 +269,7 @@ public final class LabHttpHandler implements HttpHandler {
 
   // ---- slice 4: critical results (H05); delivery and escalation are M37's
   get("/critical", x -> new Out(200, Map.of("notifications", new LabCriticalService(x.k()).list(x.a(), false))));
+  get("/orders/(" + U + ")/critical", x -> new Out(200, Map.of("notifications", new LabCriticalService(x.k()).ofOrder(x.a(), x.id(1)))));
   get("/critical/open", x -> new Out(200, Map.of("notifications", new LabCriticalService(x.k()).list(x.a(), true))));
   post("/critical/(" + U + ")/attempts", s("methodCode", "outcomeCode"), s("reachedStaffId"), x ->
    created(res(new LabCriticalService(x.k()).recordAttempt(x.a(), command(x.body()), x.id(1), text(x.body(), "methodCode"), text(x.body(), "outcomeCode"), optUuid(x.body(), "reachedStaffId"), x.now()))));

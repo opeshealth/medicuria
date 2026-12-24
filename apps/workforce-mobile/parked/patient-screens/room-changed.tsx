@@ -4,9 +4,9 @@ import { useRouter } from 'expo-router';
 import { AppText, Button, Icon, PresencePill, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { monoFont, radius, space } from '../../src/theme';
-import { wayfindingSteps } from '../../src/patient/api';
-import { pillState, useT } from '../../src/patient/hooks';
-import { getLastRoom } from '../../src/patient/store';
+import { wayfindingSteps } from '../patient-code/shared/api';
+import { pillState, useT } from '../patient-code/shared/hooks';
+import { getLastRoom } from '../patient-code/shared/store';
 
 const initials = (n: string) => n.replace(/^(Dr\.?|Doctor)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 

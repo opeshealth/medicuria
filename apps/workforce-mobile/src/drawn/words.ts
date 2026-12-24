@@ -5,10 +5,15 @@
  */
 import type { Bi } from './spec';
 
+type Lang = 'en' | 'fr';
+
 export const BUTTON_WORDS = 3, BUTTON_CHARS = 22, MENU_CHARS = 26;
 export const fitsButton = (s: string) => s.length <= BUTTON_CHARS && s.trim().split(/\s+/).length <= BUTTON_WORDS;
 
 const SHORT: Record<string, string> = {
+  'New laboratory order': 'Lab order|Demande d’analyse',
+  'New imaging order': 'Imaging order|Demande d’imagerie',
+  'My check-in code': 'My code|Mon code',
   // Labels the drawing or the wiring gives in English only.
   'Incident report': '|Fiche d’incident',
   'Patient card': '|Carte patient',
@@ -367,6 +372,7 @@ const SHORT: Record<string, string> = {
   'Ultrasound report': '|Rapport d’échographie',
   'Unit came back unused': 'Unit returned|Poche rapportée',
   'Update contact details': 'Update contact|Modifier le contact',
+  'Report draft': 'Report draft|Brouillon de rapport',
   'Use camera or QR picture': 'Scan QR code|Scanner le code',
   'Vaccination card · A4': 'Vaccination card A4|Carnet vaccinal A4',
   'Vaccination card · A5': 'Vaccination card A5|Carnet vaccinal A5',
@@ -398,6 +404,28 @@ export function shortLabel(label: Bi): Bi {
   const [e, f] = known?.split('|') ?? [];
   const french = f || (fr ? bare(fr) : '');
   return `${e || bare(en)}${french ? `|${french}` : ''}`;
+}
+
+/** Verbs that say enough alone, when no other button beside them starts the same: the page or the record says of what. Never "Cancel": it would read as "go back". */
+const ALONE: Record<Lang, RegExp> = {
+  en: /^(Print|Save|Send|Approve|Refuse|Reject|Accept|Add|Receive|Confirm|Verify|Publish|Preview|Edit|Sign|Submit|Search|Scan|Assign|Answer|Prepare|Calculate|Renew|Download|Decide) (?!(in|out|up|on|off|over|back|again|to|from|for|or|and|as|now|death|dose|medicines?)\b)/,
+  fr: /^(Imprimer|Envoyer|Approuver|Accorder|Refuser|Rejeter|Accepter|Ajouter|Réceptionner|Recevoir|Confirmer|Vérifier|Publier|Signer|Rechercher|Scanner|Attribuer|Préparer|Calculer|Renouveler|Télécharger|Décider) (?!(à|au|aux|en|et|ou|comme|dose|médicaments?)(?= |$))/,
+};
+/**
+ * The words of the buttons that stand together, as short as they can be: one word when it is clear alone ("Print", "Approve"), otherwise the verb
+ * and its object. Several papers side by side are called by their name. The whole label stays for screen readers, and a danger keeps its object.
+ */
+export function shortest(items: readonly { label: string; print?: boolean; danger?: boolean }[], lang: Lang): string[] {
+  const papers = items.filter((b) => b.print).length, first = (s: string) => s.split(' ')[0];
+  const names = items.map((b) => {
+    if (b.print && papers === 1) return lang === 'fr' ? 'Imprimer' : 'Print';
+    const s = lang === 'en' ? b.label.replace(/(?<=\S) (a|an|the|this) (?=\S)/g, ' ') : b.label;
+    const name = b.print ? s.replace(lang === 'fr' ? /^Imprimer (le |la |les |l’)?/ : /^Print /, '') : s;
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  });
+  // Two that would read the same keep all their words.
+  const words = names.map((s, i) => (names.filter((x) => x === s).length > 1 ? items[i].label : s));
+  return words.map((s, i) => (!items[i].danger && ALONE[lang].test(s) && words.filter((x) => first(x) === first(s)).length === 1 ? first(s) : s));
 }
 
 /** Page names too long for one line of the menu. */

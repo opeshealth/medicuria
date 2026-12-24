@@ -91,5 +91,5 @@ test("the purpose the desk records is the one the patient record asks for",()=>{
  assert.match(read("deploy/synthetic/compose.e2e.yaml"),/MEDICURIA_NUTRITION_RELAY_RECIPIENT: CARE_TEAM/);
  assert.match(read("services/clinical-core/db/migration/V1355__m07_kitchen_feed_asks_for_the_care_consent.sql"),/SET consent_recipient='CARE_TEAM'/);
  const catalog=read("deploy/synthetic/init/pilot-roles.catalog");
- for(const who of ["clinician","wardnurse","triagenurse"])assert.match(catalog,new RegExp("^"+who+"\\|privacy\\|\\|m32:care_consent_record$","m"));
+ for(const who of ["clinician","wardnurse","triagenurse"])assert.match(catalog,new RegExp("^"+who+"\\|privacy\\|\\|m32:care_consent_record(,|$)","m"));
 });

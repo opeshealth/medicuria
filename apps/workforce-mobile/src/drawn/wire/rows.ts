@@ -1,3 +1,4 @@
+/** Remembers, in memory only, the record or list a page was opened from. */
 import type { WireRow } from './types';
 
 /** The record a form or document was opened from (kept in memory: records never go into a route). */

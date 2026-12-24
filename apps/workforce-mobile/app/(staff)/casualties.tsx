@@ -8,12 +8,12 @@ import React, { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, ListRow, RowAction, StateView } from '../../src/components';
 import { space } from '../../src/theme';
-import { KButton, KField, KMessage, KPanel, KPill, KScreen, useKit, type Tone } from '../../src/g7/kit';
+import { KButton, KField, KMessage, KPanel, KPill, KScreen, useKit, type Tone } from '../../src/console/kit';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { unanswered, withIntent } from '../../src/api/intents';
 import { useKept } from '../../src/emergency/useKept';
 import { Heading, LoadView, useLang, useLoad, when } from '../../src/admin/ui';
-import { refusal, searchPatient } from '../../src/g5/triageFlow';
+import { refusal, searchPatient } from '../../src/triage/triageFlow';
 import { usePatientNumbers } from '../../src/reception/numbers';
 import {
   casualtyBoard, casualtyCommand, casualtyRegister, emergencyRefusal, DISPOSITION_TEXT, DISPOSITIONS, SEX_TEXT, SEXES, sexText, TAG_TEXT, TAGS,
@@ -26,7 +26,7 @@ const S = {
   en: {
     eyebrow: 'Mass casualty', title: 'Casualty board', loading: 'Loading…', none: 'No mass-casualty event is declared. The board opens when one is.',
     empty: 'No casualty registered yet.', register: 'Register a casualty', tag: 'Triage tag', sex: 'Sex', age: 'Estimated age (years)',
-    describe: 'Description (clothing, injuries)', add: 'Register and give a tag number', added: (t: string) => `Registered as ${t}. Write the number on the casualty's tag.`,
+    describe: 'Description (clothing, injuries)', add: 'Register', added: (t: string) => `Registered as ${t}. Write the number on the casualty's tag.`,
     retriage: 'Change triage', moved: 'Where the casualty went', detail: 'Detail (theatre, ward, hospital)', save: 'Save', identify: 'Identify the patient',
     legalName: 'Legal name (exact)', dob: 'Date of birth (YYYY-MM-DD)', search: 'Search', noMatch: 'No patient with this exact name and date of birth.',
     link: 'Link this record', record: 'Patient record', linked: 'Patient linked', unknown: 'Unidentified', readOnly: 'You can view the board. Doctors and nurses on the incident record casualties.',
@@ -35,7 +35,7 @@ const S = {
   fr: {
     eyebrow: 'Afflux massif', title: 'Tableau des victimes', loading: 'Chargement…', none: 'Aucun afflux massif n’est déclaré. Le tableau s’ouvre dès qu’il l’est.',
     empty: 'Aucune victime enregistrée.', register: 'Enregistrer une victime', tag: 'Catégorie de tri', sex: 'Sexe', age: 'Âge estimé (ans)',
-    describe: 'Description (vêtements, blessures)', add: 'Enregistrer et attribuer un numéro', added: (t: string) => `Enregistré sous ${t}. Inscrivez le numéro sur l’étiquette.`,
+    describe: 'Description (vêtements, blessures)', add: 'Enregistrer', added: (t: string) => `Enregistré sous ${t}. Inscrivez le numéro sur l’étiquette.`,
     retriage: 'Changer la catégorie', moved: 'Orientation', detail: 'Précision (bloc, service, hôpital)', save: 'Enregistrer', identify: 'Identifier le patient',
     legalName: 'Nom légal (exact)', dob: 'Date de naissance (AAAA-MM-JJ)', search: 'Rechercher', noMatch: 'Aucun patient avec ce nom exact et cette date.',
     link: 'Lier ce dossier', record: 'Dossier patient', linked: 'Patient lié', unknown: 'Non identifié', readOnly: 'Vous voyez le tableau. Les médecins et infirmiers de l’incident enregistrent les victimes.',

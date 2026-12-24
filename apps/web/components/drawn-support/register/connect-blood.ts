@@ -6,13 +6,13 @@
  */
 import {patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
 import {allUnits,api,type LabResult,type Result,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
-import {b,day,fromClient,str,upper,words} from "./connect-util";
+import {b,day as utcDay,fromClient,str,upper,words} from "./connect-util";
+import {decisionOf,patientGroupOf,SECOND_CHECK} from "./blood-second-check";
+import {nameOf,staffNames} from "./staff-names";
 import {findPatients} from "../../../lib/registry/find-patients";
-import {bff} from "../../../lib/clinical-bff";
-import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {paymentWords} from "../../../lib/payment-state";
 import {clientIntents,requestIntent} from "../../../lib/uuid";
-import {facilityDayOf,showTime} from "../../../lib/facility-profile";
+import {facilityDayOf,facilityInstant,showTime} from "../../../lib/facility-profile";
 import type {ActResult,Bi,Connector,Connectors,Input,RegRow} from "./types";
 
 const base="/workforce/blood-bank";
@@ -22,6 +22,8 @@ const unitRow=(u:Unit,st:string,v:Record<string,string>):RegRow=>({id:u.unitRef,
  // Reserved and not paid: said on the list, so the patient goes to the cashier before the bag is asked for.
  ...(u.paymentHolds===true?{mark:b(paymentWords(u,"lab",false),paymentWords(u,"lab",true))}:{}),
  v:{...v},at:u.receivedAt,log:[]});
+/** The hospital day of a moment, so a bag collected or expiring near midnight shows the right day. */
+const day=(v:unknown)=>str(v)?facilityDayOf(str(v))??utcDay(v):"";
 const expired=(u:Unit)=>u.expired===true;
 /** Every donor or request that matches, read 200 at a time with offset, so a long list is never cut at the first page without saying so. */
 async function allPages<T>(route:string,query:Record<string,string>={}):Promise<Result<T[]>>{
@@ -34,13 +36,6 @@ async function allPages<T>(route:string,query:Record<string,string>={}):Promise<
   if(r.data.length<200)return {ok:true,data:out,status:r.status};
  }
 }
-/** Registered staff names by id. An empty map when the list cannot be read: the caller then shows the short staff reference. */
-async function staffNames():Promise<Map<string,string>>{
- if(!mayRead("staffNames"))return new Map();
- const r=await bff<{practitioners?:{practitionerId:string;displayName:string}[]}>("diagnoses","GET","practitioners/all");
- return new Map(r.ok&&Array.isArray(r.data?.practitioners)?r.data.practitioners.filter(p=>typeof p?.practitionerId==="string"&&typeof p.displayName==="string").map(p=>[p.practitionerId.toLowerCase(),p.displayName]):[]);
-}
-const nameOf=(names:Map<string,string>,id:string|null|undefined)=>id?names.get(id.toLowerCase())??id.slice(0,8).toUpperCase():"";
 /** Letters compared without case, accents or double spaces, so "Ngo Bessala" finds "NGO  Bessala". */
 const fold=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 /** The transfusion's own timeline (start, observations, reaction, review, end) as the record's history. */
@@ -79,9 +74,10 @@ async function patientOf(v:unknown):Promise<string|null>{
   return PATIENT_REF.test(id)?id:null;
  }catch{return null;}
 }
-/** A date field as an instant: the start of the day (collection) or its end (expiry, validity), in the device's time. */
-const dayStart=(v:unknown)=>{const d=str(v);return /^\d{4}-\d{2}-\d{2}$/.test(d)?new Date(d+"T00:00:00").toISOString():null;};
-const dayEnd=(v:unknown)=>{const d=str(v);return /^\d{4}-\d{2}-\d{2}$/.test(d)?new Date(d+"T23:59:59").toISOString():null;};
+/** A date field as an instant: the start of the day (collection) or its end (expiry, validity), on the hospital clock. */
+const dayAt=(v:unknown,hhmm:string)=>{const d=str(v);return /^\d{4}-\d{2}-\d{2}$/.test(d)?facilityInstant(d,hhmm)??new Date(d+"T"+hhmm).toISOString():null;};
+const dayStart=(v:unknown)=>dayAt(v,"00:00");
+const dayEnd=(v:unknown)=>dayAt(v,"23:59");
 /** The unit with exactly this number (letters compared without case). */
 async function unitByNumber(v:unknown):Promise<Unit|ActResult>{
  const want=codeOf(v).toUpperCase();
@@ -104,6 +100,7 @@ const units:Connector={
   return unitRow(u,st,{f0:u.unitRef,f1:productWord(u.productCode),f2:u.groupCode,f3:day(u.expiresAt),f4:str(u.storageCode)});
  })),
  // Add a unit (V1260): bag number, product, group and expiry as typed; the place is kept as the one intended at release; no origin on the form (NOT_RECORDED).
+ rights:{create:"m15:intake"},
  create:async(input:Input):Promise<ActResult>=>{
   const expiresAt=dayEnd(input.f3),productCode=PRODUCT[str(input.f1)];
   if(!expiresAt||!productCode)return fail("invalid_blood_reference");
@@ -135,6 +132,7 @@ const intake:Connector={
   return done(await unitStep(u,"SCREEN_REVIEW",{storageCode:u.intakeStorageCode}));
  }},
  // Receive a unit (V1260): the service gives the local unit number and the expiry from the facility's shelf life for the product.
+ rights:{create:"m15:intake"},
  create:async(input:Input):Promise<ActResult>=>{
   const collectedAt=dayStart(input.f1),productCode=PRODUCT[str(input.f2)];
   if(!collectedAt||!productCode)return fail("invalid_blood_reference");
@@ -143,22 +141,26 @@ const intake:Connector={
  reasonAct:WHY_CODED,classic:base+"/blood-unit-intake-and-screening?classic=1",
 };
 /** A laboratory result of the blood bank as a register row, with who recorded, decided and checked it. */
-const labRow=(x:LabResult):RegRow=>({id:x.sampleRef,key:x.resultId,version:x.version,raw:x,patientRef:x.patientRef,at:x.recordedAt,
+const MATCH:Record<string,string>={COMPATIBLE:"Compatible",INCOMPATIBLE:"Not compatible"};
+const labRow=(x:LabResult,all:LabResult[],names:Map<string,string>):RegRow=>({id:x.sampleRef,key:x.resultId,version:x.version,raw:x,patientRef:x.patientRef,at:x.recordedAt,
  st:x.status==="RECORDED"?"PENDING":x.status==="VERIFIED"?"OK":x.status==="REJECTED"?"REJECTED":"CLOSED",
- v:{f0:"",f1:x.sampleRef,f2:x.kind==="GROUPING"?str(x.groupCode):"",f3:str(x.unitRef),f4:str(x.resultCode),f5:day(x.validUntil)},
- log:[{at:x.recordedAt,by:x.recordedBy.slice(0,8).toUpperCase(),what:(x.kind==="GROUPING"?b("Blood group recorded","Groupe sanguin saisi"):b("Cross-match recorded","Épreuve de compatibilité saisie"))},
-  ...(x.decidedAt?[{at:x.decidedAt,by:str(x.decidedBy).slice(0,8).toUpperCase(),what:(x.status==="VERIFIED"?x.singlePerson?b("Verified by the same person","Validé par la même personne"):b("Verified by a second person","Validé par une deuxième personne"):b("Decided","Décidé"))}]:[]),
-  ...(x.secondCheckedAt?[{at:x.secondCheckedAt,by:str(x.secondCheckedBy).slice(0,8).toUpperCase(),what:b("Second check done afterwards","Second contrôle fait après")}]:[])]});
-/** Verifies a laboratory result at the version read; the service decides who may. */
-const verify=async(row:RegRow):Promise<ActResult>=>{
- const r=await api<unknown>("POST","lab-decision/"+row.key,{body:{expectedVersion:row.version,decision:"VERIFY"}});
+ v:{f0:"",f1:x.sampleRef,f2:patientGroupOf(x,all),f3:str(x.unitRef),f4:MATCH[str(x.resultCode)]??str(x.resultCode),f5:day(x.validUntil)},
+ log:[{at:x.recordedAt,by:nameOf(names,x.recordedBy),what:(x.kind==="GROUPING"?b("Blood group recorded","Groupe sanguin saisi"):b("Cross-match recorded","Épreuve de compatibilité saisie"))},
+  ...(x.decidedAt?[{at:x.decidedAt,by:nameOf(names,x.decidedBy),what:(x.status==="VERIFIED"?x.singlePerson?b("Verified by the same person","Validé par la même personne"):b("Verified by a second person","Validé par une deuxième personne"):b("Decided","Décidé"))}]:[]),
+  ...(x.secondCheckedAt?[{at:x.secondCheckedAt,by:nameOf(names,x.secondCheckedBy),what:b("Second check done afterwards","Second contrôle fait après")}]:[])]});
+/** Verifies or refuses a laboratory result at the version read; the service decides who may. */
+const verify=async(row:RegRow,input:Input):Promise<ActResult>=>{
+ const decided=decisionOf(input);if(!decided)return fail("lab_refusal_reason_required");
+ const r=await api<unknown>("POST","lab-decision/"+row.key,{body:{expectedVersion:row.version,...decided}});
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 };
 const compat:Connector={
- read:async()=>fromClient(await api<LabResult[]>("GET","lab-results",{query:{limit:200}}),l=>l.map(labRow)),
+ read:async()=>{const [list,names]=await Promise.all([api<LabResult[]>("GET","lab-results",{query:{limit:200}}),staffNames()]);return fromClient(list,l=>l.map(x=>labRow(x,l,names)));},
  act:{a0:verify},
+ actFields:(_,step)=>step==="a0"?SECOND_CHECK:[],
  reasonAct:b("releasing a reservation is a step of the unit (it needs a coded reason); the second check is connected.","libérer une réservation est une étape de l’unité (motif codé requis) ; le double contrôle est connecté."),
  // New cross-match: the patient's group and the crossmatch are two laboratory results; each counts only after a second person verifies it.
+ rights:{create:"m15:intake"},
  create:async(input:Input):Promise<ActResult>=>{
   const patientRef=await patientOf(input.f0),validUntil=dayEnd(input.f5),sampleRef=codeOf(input.f1);
   if(!patientRef)return fail("patient_not_found_exactly");
@@ -180,6 +182,7 @@ const issue:Connector={
   }));
  },
  // Receive on the ward (V1292): the nurse signs for the bag; the service and the database refuse the person who issued it.
+ rights:{create:"m15:issue",act:{a1:"m15:custody_receive"}},
  act:{a1:async(row:RegRow):Promise<ActResult>=>done(await unitStep(row.raw as Unit,"RECEIVE_ON_WARD"))},
  reasonAct:b("handing over needs the carrier and the transport box (use “Issue a unit”), and a return needs the bag’s condition as a code and a decision on it. Use the working screen.","la remise exige le porteur et la glacière (utilisez « Délivrer »), et un retour exige l’état codé de la poche et une décision. Utilisez l’écran de travail."),
  // Issue a unit: the reserved unit to an independent receiver on shift (the carrier), with the transport box. The service re-checks
@@ -206,7 +209,14 @@ const issue:Connector={
 const verifyScreen:Connector={
  read:async()=>fromClient(await allUnits({state:"ISSUED"}),list=>list.filter(u=>upper(u.state)==="ISSUED").map(u=>
   unitRow(u,(u.reservation?.bedsideChecksPassed??0)>=2?"OK":"PENDING",{f0:"",f1:u.unitRef,f2:"",f3:""}))),
- reasonAct:b("a bedside check records what was scanned on the bag and the wristband, which the drawn checkbox does not carry.","le contrôle au chevet enregistre ce qui est scanné sur la poche et le bracelet, ce que la case dessinée ne porte pas."),
+ // The witness scans the bag and the wristband like the first nurse; the service refuses the same person twice.
+ rights:{create:"m15:bedside_verify",act:{a0:"m15:bedside_verify"}},
+ act:{a0:async(row,input)=>{
+  const patient=await patientOf(input.patient);if(!patient)return fail("patient_not_found_exactly");
+  return done(await unitStep(row.raw as Unit,"BEDSIDE_CHECK",{scannedUnitRef:codeOf(input.unit),scannedPatientRef:patient}));
+ }},
+ actFields:(_,step)=>step==="a0"?[{k:"unit",l:b("Number on the bag","Numéro sur la poche"),t:"text",r:true},{k:"patient",l:b("Patient number on the wristband","Numéro du patient sur le bracelet"),t:"text",r:true}]:[],
+ reasonAct:b("scan the bag and the wristband with “Witness confirms”: a number that does not match is recorded and stops the transfusion.","scannez la poche et le bracelet avec « Le témoin confirme » : un numéro qui ne correspond pas est enregistré et arrête la transfusion."),
  // Start a check: one bedside check by the signed-in nurse, with the bag number and patient reference as scanned. A second, different
  // person must pass the same check; a mismatch is recorded and stops the transfusion (service rule).
  create:async(input:Input):Promise<ActResult>=>{
@@ -221,15 +231,20 @@ const monitor:Connector={
  read:async()=>fromClient(await allUnits({state:"ADMINISTERED"}),list=>list.filter(u=>upper(u.state)==="ADMINISTERED").map(u=>
   unitRow(u,u.reservation?.reactionOpen?"ALERT":upper(u.reservation?.status)==="COMPLETED"?"DONE":"PROGRESS",{f0:"",f1:u.unitRef,f2:"",f3:"",f4:""}))),
  detail:timeline,
+ rights:{create:"m15:administer",act:{a0:"m15:monitor",a1:"m15:monitor",a2:"m15:monitor",a3:"m15:monitor"}},
  act:{
   a0:async(row,input)=>done(await unitStep(row.raw as Unit,"RECORD_OBSERVATION",{observationCode:"OBSERVATION",note:str(input.why).trim().slice(0,500)})),
+  a1:async(row,input)=>{
+   const volumeMl=Number(input.volume);if(!Number.isInteger(volumeMl)||volumeMl<1||volumeMl>2000)return fail("transfused_volume_invalid");
+   return done(await unitStep(row.raw as Unit,"COMPLETE_TRANSFUSION",{volumeMl}));
+  },
   // Suspected reaction: stop. Category and grade are left for the physician's review; the doctors are told by the service at once.
   a2:async(row,input)=>done(await unitStep(row.raw as Unit,"REPORT_REACTION",{reaction:{category:"NOT_YET_KNOWN",severity:"NOT_YET_GRADED",signs:[],onsetAt:new Date().toISOString(),transfusionStopped:true,note:str(input.why).trim().slice(0,500)}})),
   // Escalate to doctor: a message to the doctor who asked for the blood and to the reviewers on shift, kept on the timeline. The line stays
   // urgent until a physician has reviewed the reaction (service rule), so it does not close here.
   a3:async(row,input)=>done(await unitStep(row.raw as Unit,"ESCALATE_REACTION",{note:str(input.why).trim().slice(0,500)})),
  },
- reasonAct:b("finishing needs the volume transfused (mL), which the drawn step does not ask for. Use the working screen.","la fin exige le volume transfusé (mL), que l’étape dessinée ne demande pas. Utilisez l’écran de travail."),
+ actFields:(_,step)=>step==="a1"?[{k:"volume",l:b("Volume given (mL)","Volume transfusé (mL)"),t:"number",r:true}]:[],
  // Start a transfusion: needs two passed bedside checks (service), then the observations before are kept as the first observation.
  create:async(input:Input):Promise<ActResult>=>{
   const patient=await patientOf(input.f0);if(!patient)return fail("patient_not_found_exactly");
@@ -243,12 +258,13 @@ const monitor:Connector={
  classic:base+"/transfusion-monitoring-and-reaction?classic=1",
 };
 const reactions:Connector={
- read:async()=>fromClient(await api<OpenReaction[]>("GET","open-reactions"),l=>l.map(x=>({id:x.unitRef,key:x.unitId,version:x.version,raw:x,patientRef:x.patientRef,at:x.reportedAt,
+ read:async()=>{const [list,names]=await Promise.all([api<OpenReaction[]>("GET","open-reactions"),staffNames()]);return fromClient(list,l=>l.map(x=>({id:x.unitRef,key:x.unitId,version:x.version,raw:x,patientRef:x.patientRef,at:x.reportedAt,
   st:"OPEN",v:{f0:"",f1:x.unitRef,f2:[x.category?words(x.category):"",x.severity?words(x.severity):""].filter(Boolean).join(" · "),f3:""},
-  log:x.reportedAt?[{at:x.reportedAt,by:str(x.reportedBy).slice(0,8).toUpperCase(),what:b("Reaction reported","Réaction signalée")}]:[]}))),
+  log:x.reportedAt?[{at:x.reportedAt,by:nameOf(names,x.reportedBy),what:b("Reaction reported","Réaction signalée")}]:[]})));},
  detail:timeline,
  reasonAct:b("the review of a reaction needs an imputability code, which the drawn form does not carry.","la revue d’une réaction exige un code d’imputabilité, que le formulaire dessiné ne porte pas."),
  // Report a reaction on the running transfusion: category and grade are left for the physician's review (NOT_YET_KNOWN, NOT_YET_GRADED).
+ rights:{create:"m15:monitor"},
  create:async(input:Input):Promise<ActResult>=>{
   const patient=await patientOf(input.f0);if(!patient)return fail("patient_not_found_exactly");
   const u=await unitByNumber(input.f1);if(!isUnit(u))return u;
@@ -269,6 +285,7 @@ const sendOnce=async(route:string,body:Record<string,unknown>)=>{
 const discards:Connector={
  read:async()=>fromClient(await allUnits({state:"DISCARDED"}),l=>l.filter(u=>upper(u.state)==="DISCARDED").map(u=>
   unitRow(u,"DONE",{f0:u.unitRef,f1:""}))),
+ rights:{create:"m15:discard"},
  create:async(input:Input):Promise<ActResult>=>{
   const reasonCode=DISCARD_REASON[str(input.f1)];if(!reasonCode)return fail("invalid_blood_reference");
   const u=await unitByNumber(input.f0);if(!isUnit(u))return u;
@@ -289,6 +306,7 @@ const donorStep=(action:string)=>async(row:RegRow,input:Input):Promise<ActResult
 const donors:Connector={
  read:async()=>fromClient(await allPages<Donor>("donors"),l=>l.map(x=>({id:x.donorRef,key:x.donorId,st:DONOR_ST[upper(x.status)]??"NEW",version:x.version,raw:x,
   at:x.createdAt??null,log:[],v:{f0:x.name,f1:upper(x.sex)==="MALE"?"Male":"Female",f2:String(x.ageYears),f3:str(x.telephone),f4:x.screeningAnswers,f5:String(x.haemoglobinGdl),f6:str(x.bagRef)}}))),
+ rights:{create:"m15:intake",act:{a0:"m15:intake",a1:"m15:intake",a2:"m15:intake"}},
  create:async(input:Input):Promise<ActResult>=>{
   const r=await sendOnce("donors",{name:str(input.f0).trim(),sex:str(input.f1)==="Male"?"MALE":"FEMALE",ageYears:Number(input.f2),
    telephone:str(input.f3).trim()||null,screeningAnswers:str(input.f4).trim(),haemoglobinGdl:Number(input.f5),bagRef:str(input.f6).trim()||null});
@@ -347,6 +365,7 @@ const requests:Connector={
  reasonAct:b("a request is closed once its units are issued; only the person who asked can cancel it, from the patient record.","une demande se clôt une fois les poches délivrées ; seul le demandeur peut l’annuler, depuis le dossier du patient."),
  // Request blood: ward and prescriber travel with the indication. Consent is claimed only when the requester ticks "Transfusion consent
  // obtained" (owner decision 2026-12-19); while the hospital requires consent (M15 blood_request_consent_required) an unticked request is refused.
+ rights:{create:"m15:request",act:{a0:"m15:reserve",a1:"m15:reserve",a2:"m15:reserve"}},
  create:async(input:Input):Promise<ActResult>=>{
   const patientRef=await patientOf(input.f0);if(!patientRef)return fail("patient_not_found_exactly");
   const product=PRODUCT[str(input.f2)],urgency=URGENCY[str(input.f4)];

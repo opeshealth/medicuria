@@ -9,12 +9,12 @@ import { radius, space, colors, type as typeScale } from '../../src/theme';
 import { passRefusal } from '../../src/drawn/wire/reception/gate';
 import { errorWords } from '../../src/drawn/useLoad';
 import { useSession } from '../../src/shell/session';
-import { checkIn, checkOut, findPass, onSite, VisitorPass } from '../../src/g7/api';
-import { useAnnounce } from '../../src/g7/ui';
-import { hhmm, KButton, KField, KI, KIcon, KMessage, KScreen, Seal, toneColors, useKit } from '../../src/g7/kit';
-import { useT } from '../../src/i18n/g7';
+import { checkIn, checkOut, findPass, onSite, VisitorPass } from '../../src/console/api';
+import { useAnnounce } from '../../src/console/ui';
+import { hhmm, KButton, KField, KI, KIcon, KMessage, KScreen, Seal, toneColors, useKit } from '../../src/console/kit';
+import { useT } from '../../src/i18n/cashier';
 
-/** Why a pass is denied (toPass in src/g7/api.ts gives it in English). */
+/** Why a pass is denied (toPass in src/console/api.ts gives it in English). */
 const DENIED_FR: Record<string, string> = { blocked: 'bloqué', revoked: 'annulé', 'not yet valid': 'pas encore valable' };
 
 export default function Gate() {

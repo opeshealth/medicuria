@@ -9,7 +9,7 @@ import org.medicuria.operations.domain.WorkflowViolation;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Per-facility settings of M19 (V441: statistics only), M21, M22, M23, M25 and M27 (V200). No row means the shipped default, which is the value that was fixed in code before.
+ * Per-facility settings of the modules listed in {@link #specs()} (table facility_settings, V200). No row means the shipped default, which is the value that was fixed in code before.
  * A change is versioned, audited with its reason and previous value in the same transaction, and used by the next request. Authorization,
  * facility isolation, second-person rules and security ceilings are not settings and are not listed here.
  */
@@ -485,6 +485,9 @@ public final class FacilitySettings {
    // One person may record and validate a blood group or a crossmatch (BloodStore.decideLab, V1334): 0 = two people (default, AABB Technical Manual),
    // 1 = one person may, for a shift with one technician; the row says so and another person confirms it afterwards. The bedside checks do not change.
    SettingSpec.number("blood_lab_one_person_allowed","One person may record and validate a blood group or a cross-match (1 = yes, 0 = no)","Une seule personne peut saisir et valider un groupage ou une épreuve de compatibilité (1 = oui, 0 = non)",0,0,1),
+   // Who may do the second check of a group, a cross-match or a received unit (BloodStore.checkerAllowed): 1 = also a colleague who holds m15:second_check (default, two scientists on duty
+   // work without the head), 0 = the reviewer only. Nobody checks their own work as a colleague.
+   SettingSpec.number("blood_second_check_by_colleague","A second qualified person of the blood bank may do the second check (1 = yes, 0 = no: the head only)","Une deuxième personne qualifiée de la banque de sang peut faire le second contrôle (1 = oui, 0 = non : le responsable seulement)",1,0,1),
    SettingSpec.number("blood_shelf_life_days_platelets","Shelf life of platelets, in days from collection","Durée de conservation des plaquettes, en jours après prélèvement",5,1,7)));
   m.put("M27",List.of(
    SettingSpec.number("identity_max_age_seconds","Seconds an identity check stays valid for a release step","Secondes de validité du contrôle d'identité pour une remise",15,5,120),
@@ -507,6 +510,17 @@ public final class FacilitySettings {
    SettingSpec.codes("document_store_media_types","File types accepted by the document store","Types de fichiers acceptés par le stockage des documents",40,Set.of(),
     "IMAGE_JPEG","JPEG image","Image JPEG","IMAGE_PNG","PNG image","Image PNG","IMAGE_WEBP","WebP image","Image WebP",
     "APPLICATION_PDF","PDF document","Document PDF","APPLICATION_DICOM","DICOM file (stored only, not viewed)","Fichier DICOM (conservé seulement, non affiché)")));
+  // The hospital itself: who confirms a change of its configuration or its profile (M29ConfigurationStore, FacilityProfileChanges), and who is told about a
+  // major incident (EmergencyStatus). The defaults are the shortest path; nobody approves their own change, whatever is set.
+  m.put("M29",List.of(
+   SettingSpec.number("approval_covers_impact","The person who approves a change of the hospital configuration also confirms its impact (1 = yes, 0 = no: the records office approves the impact first)",
+    "La personne qui approuve une modification de la configuration de l'hôpital en confirme aussi l'impact (1 = oui, 0 = non : le bureau des documents approuve d'abord l'impact)",1,0,1),
+   SettingSpec.number("profile_second_person","Every change of the hospital profile waits for a second person (1 = yes, 0 = no)",
+    "Toute modification du profil de l'hôpital attend une deuxième personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("profile_director_change","What the hospital director may do with the hospital profile (0 = read only, 1 = propose a change, 2 = change it directly)",
+    "Ce que le directeur de l'hôpital peut faire du profil de l'hôpital (0 = lecture seule, 1 = proposer une modification, 2 = modifier directement)",1,0,2),
+   SettingSpec.choice("emergency_status_audience","Who is told when a major incident is declared, raised or ended","Qui est prévenu quand un incident majeur est déclaré, relevé ou terminé",
+    "ALL_STAFF","ALL_STAFF","ED","WRD","THR","EMERGENCY_TEAM")));
   return Collections.unmodifiableMap(m);
  }
  public record Change(Object value,Long expectedVersion,String reason,UUID commandId){}
@@ -562,8 +576,8 @@ public final class FacilitySettings {
   return (int)(long)store.scoped(a,()->number(jdbc,a.cell(),a.facility(),module,key));
  }
  private static String lower(String module){return module.toLowerCase(Locale.ROOT);}
- /** Edit permission per module where it is not {@code <module>:configure}: billing configuration is {@code m19:config} throughout M19. */
- private static final Map<String,String> EDIT_PERMISSION=Map.of("M19","m19:config");
+ /** Edit permission per module where it is not {@code <module>:configure}: billing configuration is {@code m19:config} throughout M19, and M29 keeps its own right for these settings. */
+ private static final Map<String,String> EDIT_PERMISSION=Map.of("M19","m19:config","M29","m29:settings_manage");
  static String readPermission(String module){return lower(module)+":read";}
  static String editPermission(String module){return EDIT_PERMISSION.getOrDefault(module,lower(module)+":configure");}
  public Map<String,Object> view(OperationWorkflow.Actor a,String module){

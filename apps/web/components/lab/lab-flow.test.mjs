@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {canCallPatient,handoffLabTask,labStepFor,linesLeftEmpty,mayAddLines,notReported,takeLabTask} from "./lab-workflow.ts";
+import {benchStep,canCallPatient,handoffLabTask,labStepFor,linesLeftEmpty,mayAddLines,notReported,rowStep,takeLabTask,verifyAllPlan} from "./lab-workflow.ts";
 
 const ME="11111111-1111-4111-8111-111111111111",OTHER="22222222-2222-4222-8222-222222222222",ORDER="33333333-3333-4333-8333-333333333333";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
@@ -107,4 +107,56 @@ test("the release step, the paper and the doctor's drawer say Not reported in bo
  assert.equal(flow.match(/say\("Not reported","Non rendu"\)/g)?.length,2);
  assert.match(flow,/notReported\(report\)\.filter\(l=>l\.testCode===code\)/);
  assert.match(drawer,/"Non rendu : ":"Not reported: "/);
+});
+
+test("a received sample is worked on while the other sample of the order is still awaited",()=>{
+ const blood={status:"RECEIVED"},urine={status:"AWAITING_COLLECTION"};
+ for(const status of ["ACCEPTED","COLLECTED","RECOLLECT_REQUIRED"]){
+  const order={status,specimens:[blood,urine]};
+  assert.equal(benchStep(order,[],ME),"enter",status);
+  assert.equal(benchStep(order,[{status:"ENTERED",enteredBy:OTHER}],ME),"verify",status);
+  assert.equal(benchStep(order,[{status:"ENTERED",enteredBy:ME}],ME),"awaitVerify",status);
+ }
+ assert.equal(benchStep({status:"ACCEPTED",specimens:[urine]},[],ME),null,"nothing has arrived");
+ assert.equal(benchStep({status:"PROCESSED",specimens:[blood]},[],ME),null,"the order's own step serves");
+ // The worklist row is about its sample, not about the whole order.
+ assert.equal(rowStep({orderStatus:"ACCEPTED",enteredResults:0}),"enter");
+ assert.equal(rowStep({orderStatus:"RECOLLECT_REQUIRED",enteredResults:"2"}),"validate");
+ assert.equal(rowStep({orderStatus:"PROCESSED",enteredResults:0}),"enter");
+ assert.equal(rowStep({orderStatus:"PROCESSED"}),"validate","an older service sends no count");
+ const flow=read("./drawn/LabFlow.tsx"),bench=flow.slice(flow.indexOf("const BENCH_CHIPS"),flow.indexOf("the side panels"));
+ assert.doesNotMatch(bench,/match:r=>[^}]*orderStatus/,"no row of the service is hidden by the state of the whole order");
+ assert.match(bench,/openOrder\(s\(r\.orderId\),\{bench:true\}\)/);
+});
+
+test("verify all: every patient is shown and ticked, critical values and corrections are read one by one",()=>{
+ const rows=[{resultId:"1",patientId:"A",status:"ENTERED",interpretation:"NORMAL"},{resultId:"2",patientId:"B",status:"ENTERED",interpretation:"CRITICAL_HIGH"},{resultId:"3",patientId:"B",status:"ENTERED",interpretation:"HIGH"},
+  {resultId:"4",patientId:"A",status:"ENTERED",criticalCheck:"MARKED"},{resultId:"5",patientId:"C",status:"ENTERED",amendsResultId:"9"},{resultId:"6",patientId:"C",status:"ENTERED",acceptanceRequired:true},
+  {resultId:"7",patientId:"C",status:"ENTERED",mine:true},{resultId:"8",patientId:"C",status:"VERIFIED"}];
+ const plan=verifyAllPlan(rows,r=>r.mine===true);
+ assert.deepEqual(plan.patients.map(p=>[p.patientId,p.results.map(r=>r.resultId)]),[["A",["1"]],["B",["3"]]]);
+ assert.deepEqual(plan.alone.map(r=>r.resultId),["2","4","5"]);
+ const flow=read("./drawn/LabFlow.tsx"),all=flow.slice(flow.indexOf("function VerifyAll("),flow.indexOf("function Release("));
+ assert.match(all,/useState<string\[\]>\(\[\]\)/,"no patient is ticked beforehand");
+ assert.match(all,/off=\{!chosen\.length\}/);
+});
+
+test("a cut list keeps every open order and says how many older ones are missing",()=>{
+ const kit=read("./lab-kit.tsx");
+ for(const state of ["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","RECOLLECT_REQUIRED","PROCESSED"])assert.ok(kit.includes('"'+state+'"'),state);
+ assert.match(kit,/total>all\.length/);
+ assert.match(read("./drawn/LabFlow.tsx"),/<OlderHidden count=\{orders\.hidden\}/);
+ assert.match(read("./LabDrawnPages.tsx"),/<OlderHidden count=\{orders\.hidden\}/);
+});
+
+test("steps follow the person's rights, and a refused action does not close the page",()=>{
+ const flow=read("./drawn/LabFlow.tsx"),pages=read("./LabDrawnPages.tsx"),frame=read("./drawn/LabDrawnFrame.tsx");
+ for(const right of ["lab:verify","lab:release","lab:amend"]){assert.ok(flow.includes('may("'+right+'")'),right);assert.ok(pages.includes('may("'+right+'")'),right);}
+ assert.match(pages,/may\("lab:critical_sweep"\)&&<button/);
+ assert.match(flow,/mayOrder&&order\.status==="REQUESTED"&&<CancelOrder/);
+ assert.match(frame,/r\.status===403&&r\.error==="permission_denied"\)\|\|!refuse/);
+});
+
+test("the report reads the critical calls of its own order",()=>{
+ assert.match(read("./drawn/LabFlow.tsx"),/"orders\/"\+s\(order\.orderId\)\+"\/critical"/);
 });

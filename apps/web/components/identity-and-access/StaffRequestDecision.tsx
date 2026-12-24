@@ -6,7 +6,7 @@
  */
 import {useId,useState} from "react";
 import {Check,CircleCheck,TriangleAlert,X} from "lucide-react";
-import {jobName,jobRights,refusalText,rightsInWords,type AccountJob,type Lang,type Request,type StaffJob} from "../../lib/identity-and-access/staff-accounts";
+import {changeText,jobName,jobRights,refusalText,rightsInWords,type AccountJob,type Lang,type Request,type StaffJob} from "../../lib/identity-and-access/staff-accounts";
 import {decideRequests,type Outcome} from "../../lib/identity-and-access/staff-hr";
 
 export function JobRights({job,held,lang}:{job:StaffJob|undefined;held:Pick<AccountJob,"name_en"|"name_fr"|"department_head">;lang:Lang}){
@@ -36,7 +36,7 @@ export function StaffRequestDecision({requests,lang,onDone}:{requests:readonly R
    <button type="button" className="button-primary b" onClick={()=>open("approve")}><Check aria-hidden="true"/><span>{n>1?t(`Approve ${n}`,`Approuver ${n}`):t("Approve","Approuver")}</span></button>
    <button type="button" className="button-secondary b" onClick={()=>open("refuse")}><X aria-hidden="true"/><span>{n>1?t(`Refuse ${n}`,`Refuser ${n}`):t("Refuse","Refuser")}</span></button></div>}
   {n>0&&mode&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();void send();}} aria-label={mode==="approve"?t("Approve","Approuver"):t("Refuse","Refuser")}>
-   <p><b>{requests.map(r=>r.account.given_name+" "+r.account.family_name+(r.job?" ("+jobName(r.job,lang)+")":"")).join(", ")}</b></p>
+   <p><b>{requests.map(r=>r.account.given_name+" "+r.account.family_name+(r.change?" ("+changeText(lang,r.change,[])+")":r.job?" ("+jobName(r.job,lang)+")":"")).join(", ")}</b></p>
    {mode==="approve"?<label className="chk"><input type="checkbox" checked={checked} disabled={busy} aria-describedby={err} onChange={e=>setChecked(e.target.checked)}/> {n>1?t("I have checked these people, their departments and their jobs","J’ai vérifié ces personnes, leurs services et leurs postes"):t("I have checked the person, the department and the job","J’ai vérifié la personne, le service et le poste")}</label>
     :<label><span>{t("Reason, sent to the administrator who asked","Motif, envoyé à l’administrateur qui a demandé")} *</span><textarea rows={3} maxLength={300} value={note} disabled={busy} aria-required="true" aria-describedby={err} onChange={e=>setNote(e.target.value)}/></label>}
    <p id={err} role="alert">{error}</p>

@@ -190,7 +190,7 @@ async function ensureAppointment(page, lang, s) {
   await proveIdentity(f, t, DOB);
   await f.getByLabel(t.service, { exact: true }).selectOption(res.json.id);
   await f.getByLabel(t.date, { exact: true }).fill(day);
-  await f.getByLabel(t.time, { exact: true }).fill("09:00");
+  await f.getByLabel(t.time, { exact: true }).selectOption("09:00");
   await f.getByLabel(t.reason, { exact: true }).fill("SYNTHETIC-E2E documents");
   const bk = awaitResponse(page, r => isPost(r, /\/api\/scheduling\/proxy\/appointments$/));
   await f.locator("[data-reception-run]").click();

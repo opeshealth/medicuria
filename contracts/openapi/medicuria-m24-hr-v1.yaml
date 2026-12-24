@@ -363,8 +363,8 @@ paths:
     get:
       operationId: pendingReviews
       summary: Pending reviews
-      description: Requires `m24:staff_approve`.
-      x-permission: m24:staff_approve
+      description: Requires a read permission checked in the service.
+      x-permission: null
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -567,7 +567,7 @@ paths:
     get:
       operationId: establishment
       summary: Establishment
-      description: Requires `m24:staff_read`.
+      description: Requires `m24:staff_read`. Each proposal carries `canDecide`, true when the reader can decide it now.
       x-permission: m24:staff_read
       responses:
         '401':
@@ -613,7 +613,9 @@ paths:
     post:
       operationId: headcountDecide
       summary: Headcount decide
-      description: Requires `m24:staff_approve`.
+      description: 'Requires `m24:recruitment_decide`. Who decides recruitment is the setting `recruitment_approver`: DIRECTOR (default, `m24:recruitment_decide`),
+        HR (`m24:staff_approve`) or EITHER; anybody else gets `403 permission_denied` with the detail `RECRUITMENT_APPROVER_<setting>`. Never
+        the person who asked (`403 decider_must_be_independent`). The asker gets a message.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -622,7 +624,7 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: m24:staff_approve
+      x-permission: m24:recruitment_decide
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1147,7 +1149,8 @@ paths:
       description: 'Requires `m24:staff_read` or `m24:department_head_manage`. Open departments with the head and the assistant (latest APPLIED
         change of each post, V1520 and V1538), any change waiting for a second person, and whether the facility asks for one (setting department_head_two_person).
         headCurrent and assistantCurrent are false when that person is no longer active staff of the department. A pending change with requestedOnly
-        true is decided by a holder of m24:department_head_manage, any other by m24:staff_approve.
+        true is decided by a holder of m24:department_head_manage, any other by m24:staff_approve. pendingCanDecide and assistantPendingCanDecide
+        are true when the reader can confirm or refuse the waiting change now.
 
         '
       x-permission: m24:department_head_manage
@@ -1214,6 +1217,8 @@ paths:
                           type:
                           - boolean
                           - 'null'
+                        pendingCanDecide:
+                          type: boolean
                         assistantStaffId:
                           type:
                           - string
@@ -1260,6 +1265,8 @@ paths:
                           type:
                           - boolean
                           - 'null'
+                        assistantPendingCanDecide:
+                          type: boolean
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1390,7 +1397,7 @@ paths:
     get:
       operationId: domainSteps
       summary: Domain steps
-      description: Requires a read permission checked in the service.
+      description: Requires a read permission checked in the service. Each item carries `canDecide`, true when the reader can decide it now.
       parameters:
       - name: status
         in: query
@@ -3020,7 +3027,8 @@ paths:
       summary: Shift authority
       description: Requires `m24:shift_authority_read`. `shifts` lists the published shifts, `withheld` the published shifts that give no authority.
         `notAllowedToWork` lists `{actor_id, reason}` for every account whose person HR has stopped, with or without a shift - SUSPENDED, LEFT
-        or LICENCE_EXPIRED (the last verified licence or registration ran out and no renewal is waiting for a check).
+        or LICENCE_EXPIRED (the last verified licence or registration ran out and no renewal is waiting for a check). `absences` lists `{leave_id,
+        actor_id, from_date, to_date}` for every approved leave that is not over, whatever `horizonMinutes` (1 to 44640) asks for.
       parameters:
       - name: horizonMinutes
         in: query
@@ -3277,8 +3285,8 @@ paths:
       operationId: staffFigures
       summary: Staff figures for the director overview
       description: 'Requires `m24:on_duty_read`. Counts only, no names: active staff by department, verified credentials expiring within expiringWithinDays
-        (1 to 365, default 90) by kind, and approved leave overlapping the current month (staff and days). The read is audited (aggregate STAFF_FIGURES,
-        action READ) in the same transaction.
+        (1 to 365, default 90) by kind, approved leave overlapping the current month (staff and days), and `onLeaveToday`, the people on approved
+        leave on the hospital''s day. The read is audited (aggregate STAFF_FIGURES, action READ) in the same transaction.
 
         '
       x-permission: m24:on_duty_read
@@ -3335,6 +3343,8 @@ paths:
                         type: integer
                       days:
                         type: number
+                  onLeaveToday:
+                    type: integer
                   attendanceThisMonth:
                     type: object
                     description: The current month so far. recorded is false, and the three clock figures null, while nobody clocked in this month.
@@ -3373,7 +3383,8 @@ paths:
     get:
       operationId: onDutyNow
       summary: On duty now
-      description: Requires `m24:on_duty_read`.
+      description: 'Requires `m24:on_duty_read`. Counts each person once: an open clock-in, or an entry at the gate without an exit, in the last
+        24 hours.'
       x-permission: m24:on_duty_read
       responses:
         '401':
@@ -3390,8 +3401,8 @@ paths:
     get:
       operationId: attendanceOverlaps
       summary: Attendance overlaps
-      description: Requires `m24:attendance_review`.
-      x-permission: m24:attendance_review
+      description: Requires a read permission checked in the service.
+      x-permission: null
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -3544,7 +3555,8 @@ paths:
       summary: Leaves
       description: Requires `m24:leave_read`. The head and the assistant of a department may read the own department without that permission;
         lists then contain only that department. Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve`
-        or `m24:staff_private_read` reads that one person's leave.
+        or `m24:staff_private_read` reads that one person's leave. Each item carries `post` (HEAD, ASSISTANT or null) and `canDecide`, true when
+        the reader can decide it now.
       parameters:
       - name: staffId
         in: query
@@ -3611,12 +3623,52 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LeaveRequestIn'
+  /leave-requests/{id}/end:
+    post:
+      operationId: leaveEnd
+      summary: Leave end
+      description: Requires `m24:leave_decide`. Ends approved leave early (`lastDay`) or cancels it (no `lastDay`), with a reason, by whoever
+        may decide that leave; never one's own (`403 decider_is_subject`). The days not taken come back and the earlier dates stay in the history.
+        Refused for leave that is over (`409 invalid_transition`) and for unpaid leave already in a live payroll run (`409 run_already_live`).
+        List items carry `canEnd` and `endReason`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:leave_decide
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveEndIn'
   /leave-requests/{id}/decision:
     post:
       operationId: leaveDecision
       summary: Leave decision
-      description: Requires `m24:leave_decide`. Nobody decides their own leave, whoever asked for it (`403 decider_is_subject`), nor a request
-        they entered (`403 decider_must_be_independent`).
+      description: 'Requires `m24:leave_decide`. The leave of a head of department or assistant is decided by whom the setting `head_leave_approver`
+        names: DIRECTOR (`m24:department_head_manage`), HR (`m24:leave_decide`) or EITHER (default); anybody else gets `403 permission_denied`
+        with the detail `HEAD_LEAVE_APPROVER_<setting>`. Other leave needs `m24:leave_decide`. Nobody decides their own leave, whoever asked for
+        it (`403 decider_is_subject`), nor a request they entered (`403 decider_must_be_independent`). The person and whoever asked get a message.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -5039,8 +5091,8 @@ paths:
         and are left out of a list that names no kind. Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the
         like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a
         list that names no kind. Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or
-        are the caller''s own. Reading them writes an audit record. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health
-        kinds to `m24:staff_manage` and `m24:staff_approve`.'
+        are the caller''s own. Reading them writes an audit record. Each item carries `may`, the steps the reader can take on it now. The setting
+        `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`.'
       parameters:
       - name: kind
         in: query
@@ -5118,7 +5170,11 @@ paths:
       operationId: staffRecordStep
       summary: Staff record step
       description: 'Requires `m24:staff_approve`. Kinds medical, exposures and dosimetry are occupational-health records: they also require `m24:confidential_read`
-        and are left out of a list that names no kind.'
+        and are left out of a list that names no kind. Who decides recruitment is the setting `recruitment_approver`: DIRECTOR (default, `m24:recruitment_decide`),
+        HR (`m24:staff_approve`) or EITHER; anybody else gets `403 permission_denied` with the detail `RECRUITMENT_APPROVER_<setting>`. Never
+        the person who asked (`403 decider_must_be_independent`). This covers approve and reject of `vacancies` and `workforce-plan`, approve,
+        freeze and thaw of `establishment`, and approve of `offers`. The finance check (`fin`) of a plan is also open to `m24:payroll_prepare`;
+        every other step needs `m24:staff_approve`. The asker of these four kinds gets a message when it is approved or rejected.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -5153,7 +5209,9 @@ paths:
     post:
       operationId: myStaffRecordStep
       summary: My staff record step
-      description: Requires `staff:self_profile`.
+      description: 'Requires `staff:self_profile`. The person''s own steps only: claim (missions), selfSend, ack and appeal (appraisals), reply
+        and appeal (discipline), explain (absences), ack (assets). selfSend, reply and appeal need a `note` (1 to 300 characters), kept as lastNote.
+        Except for the claim, whoever raised the record is refused (`403 decider_must_be_independent`).'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -5184,6 +5242,30 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/StepRequest'
+  /staff-records/{id}:
+    get:
+      operationId: staffRecordGet
+      summary: Staff record get
+      description: Requires `staff:self_profile`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /staff-records/fitness:
     get:
       operationId: staffFitness
@@ -5793,6 +5875,35 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /me/advances:
+    post:
+      operationId: myAdvanceRequest
+      summary: My advance request
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyAdvanceRequest'
   /advances/{id}/decision:
     post:
       operationId: advanceDecision
@@ -6199,6 +6310,41 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RegisterDecision'
+  /final-settlements/{id}/payment:
+    post:
+      operationId: settlementPaid
+      summary: Settlement paid
+      description: Requires `m24:payment_instruct`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payment_instruct
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettlementPaidRequest'
   /final-settlements/{id}/decision:
     post:
       operationId: settlementDecision
@@ -6811,8 +6957,8 @@ paths:
     get:
       operationId: myHrDecisions
       summary: The caller's own HR decisions
-      description: 'Leave requests the caller decided and payroll runs the caller approved or rejected in [from,to), for the director''s register
-        of decisions. Only the caller''s own decisions, read-only.
+      description: 'Leave, payroll runs, vacancies, posts, staffing plans and offers the caller decided in [from,to), for the director''s register
+        of decisions. The pay of an offer is given only to a person who may read pay. Only the caller''s own decisions, read-only.
 
         '
       parameters:
@@ -6856,6 +7002,12 @@ paths:
                           enum:
                           - LEAVE
                           - PAYROLL_RUN
+                          - PAYROLL_HELD_PAY
+                          - VACANCY
+                          - POSTS
+                          - HEADCOUNT
+                          - WORKFORCE_PLAN
+                          - OFFER
                         id:
                           type: string
                         title:
@@ -6864,6 +7016,41 @@ paths:
                           type: string
                         decidedAt:
                           type: string
+                        requestedBy:
+                          type: string
+                        requestedByName:
+                          type:
+                          - string
+                          - 'null'
+                        note:
+                          description: What the caller wrote with the decision.
+                          type:
+                          - string
+                          - 'null'
+                        reason:
+                          description: What the asker wrote.
+                          type:
+                          - string
+                          - 'null'
+                        amount:
+                          type:
+                          - string
+                          - number
+                          - 'null'
+                        currency:
+                          type:
+                          - string
+                          - 'null'
+                        days:
+                          type:
+                          - string
+                          - number
+                          - 'null'
+                        record:
+                          description: The staff-records kind, for the address of the record.
+                          type:
+                          - string
+                          - 'null'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403': *id001
@@ -6910,7 +7097,7 @@ paths:
       description: Requires `m24:payroll_prepare`. Audit and outbox in the same transaction.
       x-permission: m24:payroll_prepare
       parameters:
-      - &id004
+      - &id003
         $ref: '#/components/parameters/IdempotencyKey'
       - name: register
         in: path
@@ -7013,14 +7200,107 @@ paths:
     get:
       operationId: pendingHrDecisions
       summary: HR items waiting for a decision the caller may make
-      description: Read by the operations approvals inbox ("Waiting for you"). Leave needs `m24:leave_decide`, payroll runs `m24:payroll_approve`;
-        never an item the caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY` is the pay of the person who approved a run, held
-        out of it, and is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller with neither permission
-        gets an empty list. Read-only.
+      description: Read by the operations approvals inbox ("Waiting for you"). Leave needs `m24:leave_decide`, the leave of a head or assistant
+        whoever `head_leave_approver` names, payroll runs `m24:payroll_approve`; the kinds VACANCY, POSTS, HEADCOUNT, WORKFORCE_PLAN (after the
+        finance check) and OFFER whoever `recruitment_approver` names. A 3-step payroll run is listed only after its check; never an item the
+        caller asked for, prepared or submitted. The kind `PAYROLL_HELD_PAY` is the pay of the person who approved a run, held out of it, and
+        is shown to the other approvers (approve it with `POST /runs/{id}/held-pay/approval`). A caller with none of these permissions gets an
+        empty list. Read-only.
       responses:
-        '200': &id002
-          $ref: '#/components/responses/Result'
-        '401': &id003
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - source
+                      - kind
+                      - id
+                      - title
+                      - requestedBy
+                      - version
+                      - decidePermission
+                      properties:
+                        source:
+                          const: M24
+                        kind:
+                          enum:
+                          - LEAVE
+                          - PAYROLL_RUN
+                          - PAYROLL_HELD_PAY
+                          - VACANCY
+                          - POSTS
+                          - HEADCOUNT
+                          - WORKFORCE_PLAN
+                          - OFFER
+                        id:
+                          type: string
+                        title:
+                          type: string
+                        requestedBy:
+                          type: string
+                        requestedByName:
+                          type:
+                          - string
+                          - 'null'
+                        since:
+                          type:
+                          - string
+                          - 'null'
+                          format: date-time
+                        version:
+                          type: integer
+                        decidePermission:
+                          type: string
+                        who:
+                          type:
+                          - string
+                          - 'null'
+                          description: The person who goes on leave or the department concerned.
+                        days:
+                          type:
+                          - string
+                          - number
+                          - 'null'
+                        post:
+                          enum:
+                          - HEAD
+                          - ASSISTANT
+                          - null
+                          description: The leave of a head of department or assistant.
+                        periodId:
+                          type: string
+                        amount:
+                          type:
+                          - string
+                          - number
+                          - 'null'
+                        currency:
+                          type:
+                          - string
+                          - 'null'
+                        reason:
+                          type:
+                          - string
+                          - 'null'
+                        record:
+                          type: string
+                          description: The staff-records kind of the item.
+                        refusable:
+                          type: boolean
+                          description: False when the drawing has no refusal for the kind (POSTS and OFFER).
+                        ownPayUnknown:
+                          type: boolean
+                          description: True when the approval needs `notPaidHere` true.
+        '401': &id002
           $ref: '#/components/responses/Unauthorized'
         '403': *id001
   /me/requests:
@@ -7030,8 +7310,9 @@ paths:
       description: Requires `staff:self_profile`.
       x-permission: staff:self_profile
       responses:
-        '200': *id002
-        '401': *id003
+        '200': &id004
+          $ref: '#/components/responses/Result'
+        '401': *id002
         '403': *id001
     post:
       operationId: fileSelfRequest
@@ -7039,7 +7320,7 @@ paths:
       description: Requires `staff:self_profile`. Idempotency, state change, audit and outbox in one transaction.
       x-permission: staff:self_profile
       parameters:
-      - *id004
+      - *id003
       requestBody:
         required: true
         content:
@@ -7047,9 +7328,9 @@ paths:
             schema:
               $ref: '#/components/schemas/SelfRequestIn'
       responses:
-        '201': *id002
-        '200': *id002
-        '401': *id003
+        '201': *id004
+        '200': *id004
+        '401': *id002
         '403': *id001
         '404': &id005
           $ref: '#/components/responses/NotFound'
@@ -7064,8 +7345,8 @@ paths:
       description: 'Kinds the caller may decide: CARD_LOST needs `m24:staff_manage`, ATTENDANCE_CORRECTION `m24:attendance_review`, PAY_QUERY
         `m24:payroll_prepare`; 403 when none.'
       responses:
-        '200': *id002
-        '401': *id003
+        '200': *id004
+        '401': *id002
         '403': *id001
   /self-requests/{id}/decision:
     post:
@@ -7078,7 +7359,7 @@ paths:
         ATTENDANCE_CORRECTION: m24:attendance_review
         PAY_QUERY: m24:payroll_prepare
       parameters:
-      - *id004
+      - *id003
       - name: id
         in: path
         required: true
@@ -7092,9 +7373,9 @@ paths:
             schema:
               $ref: '#/components/schemas/SelfRequestDecision'
       responses:
-        '200': *id002
-        '201': *id002
-        '401': *id003
+        '200': *id004
+        '201': *id004
+        '401': *id002
         '403': *id001
         '404': *id005
         '409': *id006
@@ -8543,6 +8824,11 @@ components:
         toDate:
           type: string
           format: date
+        reason:
+          type: string
+        coverStaffId:
+          type: string
+          format: uuid
     SwapRequest:
       type: object
       additionalProperties: false
@@ -8571,12 +8857,30 @@ components:
         toDate:
           type: string
           format: date
+        reason:
+          type: string
+        coverStaffId:
+          type: string
+          format: uuid
     SelfLeaveWithdrawIn:
       type: object
       additionalProperties: false
       properties:
         expectedVersion:
           type: integer
+        reason:
+          type: string
+      required:
+      - expectedVersion
+    LeaveEndIn:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        lastDay:
+          type: string
+          format: date
         reason:
           type: string
       required:
@@ -9008,6 +9312,19 @@ components:
           type: string
         reason:
           type: string
+    MyAdvanceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        totalAmount:
+          type: string
+        monthlyAmount:
+          type: string
+        firstMonth:
+          type: string
+          format: date
+        reason:
+          type: string
     RegisterDecision:
       type: object
       additionalProperties: false
@@ -9109,6 +9426,21 @@ components:
         expectedVersion:
           type: integer
         answer:
+          type: string
+      required:
+      - expectedVersion
+    SettlementPaidRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        amount:
+          type: string
+        paidOn:
+          type: string
+          format: date
+        reference:
           type: string
       required:
       - expectedVersion
@@ -9406,12 +9738,14 @@ x-permissions:
   - m24:payroll_prepare
   - m24:payroll_read
   - m24:reconcile
+  - m24:recruitment_decide
   - m24:roster_manage
   - m24:roster_read
   - m24:roster_review
   - m24:rules_approve
   - m24:rules_manage
   - m24:self_gate_scan
+  - m24:self_request_decide
   - m24:self_workday_read
   - m24:shift_authority_read
   - m24:staff_approve
@@ -9428,6 +9762,8 @@ x-permissions:
   - m24:leave_decide
   - m24:payment_confirm
   - m24:payroll_approve
+  - m24:recruitment_decide
   - m24:roster_review
   - m24:rules_approve
+  - m24:self_request_decide
   - m24:staff_approve

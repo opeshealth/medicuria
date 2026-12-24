@@ -10,7 +10,7 @@ import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, HomeWire, Lang, Option, ScreenMap, Tone, WireField, WireRow } from '../types';
 import { isoDate, join, showDate, showSex, stepKey } from '../util';
 import {
-  PRIORITY, REASON_CHECK, TUBE, YES_NO, analyte, digits, home, instant, label, list, missing, n, notFuture, nowTyped, only, pack, patientNames, goesFirst, priorityTone, rawOf, reasonCode,
+  NO_PROFILE, PRIORITY, REASON_CHECK, TUBE, YES_NO, analyte, digits, home, instant, label, list, missing, n, notFuture, nowTyped, only, pack, patientNames, goesFirst, priorityTone, rawOf, reasonCode,
   payment, WAITS_PAYMENT, s, say, sent, saying, staffNames, staffOptions, status, stop, tick, unpack, when, words, type R,
 } from './common';
 
@@ -241,6 +241,7 @@ const enter: FormWire = {
 const WAITS: Record<string, [Bi, Tone]> = { ACCEPTANCE: ['From an analyser: accept first|Automate : à accepter', 'info'], VALIDATION: ['To validate|À valider', 'warn'], CORRECTED_REPORT: ['Corrected report to release|Compte rendu corrigé à publier', 'warn'] };
 const NOT_CHECKED: Record<string, Bi> = { WORD_RESULT: 'written in words|résultat en texte', OTHER_UNIT: 'in another unit|dans une autre unité', NO_LIMIT: 'no critical limit is set|aucun seuil critique défini' };
 const pending = async () => (await labGet<{ results?: R[] }>('results/pending')).results ?? [];
+/** Results waiting for the next check. */
 async function pendingRows(ctx: Ctx): Promise<WireRow[]> {
   const xs = await pending();
   const [name, test] = await Promise.all([patientNames(xs.map((x) => x.patientId), ctx.lang), testNames()]);
@@ -651,7 +652,7 @@ export const BENCH: ScreenMap = {
       empty: 'No sample to collect.|Aucun prélèvement à faire.',
     },
     rowActions: {
-      'Confirm collection': { ...collect, when: collectable }, 'Accept the request|Accepter la demande': { ...accept, when: at('REQUESTED') }, 'Return to the doctor|Renvoyer au médecin': { ...giveBack, when: at('REQUESTED') },
+      ...NO_PROFILE, 'Confirm collection': { ...collect, when: collectable }, 'Accept the request|Accepter la demande': { ...accept, when: at('REQUESTED') }, 'Return to the doctor|Renvoyer au médecin': { ...giveBack, when: at('REQUESTED') },
       'Laboratory report': { ...labReport, when: () => false }, 'Specimen label': { ...sampleLabel, when: collectable }, 'Sample dispatch list': { ...dispatchList, when: collectable },
     },
   },

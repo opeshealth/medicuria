@@ -171,8 +171,11 @@ final class ReceptionArrivalChargesPgTest {
   assertTrue(p.points.apply(p.f.cell,p.f.fac,gone));assertFalse(p.points.apply(p.f.cell,p.f.fac,gone));
   assertEquals(List.of(),p.live());assertEquals("CANCELLED",p.d.row(p.arrival).get("state"));p.f.balancedLedger();
   var paid=new Points();paid.d.priceAndDraft();paid.pay(500);
-  assertFalse(paid.points.apply(paid.f.cell,paid.f.fac,new ConsultationFeePoints.Seen(paid.arrival,"CARDIO",null,true)));
-  assertEquals(List.of("CC2"),paid.live());
+  // The paid fee stands and no money moves; it goes on the cashier's list of cancelled services, once.
+  var cancelled=new ConsultationFeePoints.Seen(paid.arrival,"CARDIO",null,true);
+  assertTrue(paid.points.apply(paid.f.cell,paid.f.fac,cancelled));assertFalse(paid.points.apply(paid.f.cell,paid.f.fac,cancelled));
+  assertEquals(List.of("CC2"),paid.live());assertEquals(0L,paid.f.count("m19_refunds"));paid.f.balancedLedger();
+  assertEquals("TO_CORRECT",host.admin().queryForObject("SELECT cancel_outcome FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND source_ref=?",String.class,paid.f.cell,paid.f.fac,paid.arrival));
  }
 
  @Test void aChangeThatCannotBeChargedLeavesTheEarlierFeeStanding(){

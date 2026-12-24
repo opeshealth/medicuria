@@ -6,7 +6,7 @@ import React from 'react';
 import { Linking } from 'react-native';
 import { AppText, Button, Card, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
-import { useT } from '../../src/i18n/g9';
+import { useT } from '../../src/i18n/profile';
 import { MEDICURIA } from '../../src/medicuria/config';
 import { signInSecurityPage } from '../../src/security/twoFactor';
 

@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Medicuria operations M29 facility profile",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Shared hospital name, default currency and language, display formats and print identity. Immutable versions. The time zone belongs to M02. Engineering contract, not acceptance."
  },
  "servers": [
@@ -406,6 +406,181 @@
       "description": "IANA time zone of the facility, never stored here: M02's setting when M02 is connected, otherwise the install default. Null when neither is known."
      }
     }
+   },
+   "Decision": {
+    "type": "object",
+    "required": [
+     "decision",
+     "commandId"
+    ],
+    "properties": {
+     "decision": {
+      "enum": [
+       "APPROVE",
+       "REFUSE",
+       "WITHDRAW"
+      ]
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 3,
+      "maxLength": 200
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "FieldChange": {
+    "type": "object",
+    "description": "was and now are null for logo and seal: draw them from the profile in force and from values.",
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "was": {},
+     "now": {}
+    }
+   },
+   "Waiting": {
+    "type": "object",
+    "properties": {
+     "proposalId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "baseVersion": {
+      "type": "integer"
+     },
+     "outdated": {
+      "type": "boolean",
+      "description": "The profile changed after the proposal: it can only be refused or withdrawn."
+     },
+     "reason": {
+      "type": "string"
+     },
+     "changes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/FieldChange"
+      }
+     },
+     "values": {
+      "$ref": "#/components/schemas/Values"
+     },
+     "proposedBy": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "proposedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "mine": {
+      "type": "boolean"
+     },
+     "mayDecide": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Decided": {
+    "type": "object",
+    "properties": {
+     "proposalId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "state": {
+      "enum": [
+       "APPROVED",
+       "REFUSED",
+       "WITHDRAWN"
+      ]
+     },
+     "changedFields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "reason": {
+      "type": "string"
+     },
+     "proposedBy": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "proposedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "decidedBy": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "decidedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "appliedVersion": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    }
+   },
+   "Changes": {
+    "type": "object",
+    "properties": {
+     "canSave": {
+      "type": "boolean"
+     },
+     "canPropose": {
+      "type": "boolean"
+     },
+     "canDecide": {
+      "type": "boolean"
+     },
+     "secondPerson": {
+      "type": "boolean"
+     },
+     "directorMayChange": {
+      "enum": [
+       0,
+       1,
+       2
+      ],
+      "description": "0 nothing, 1 propose, 2 save"
+     },
+     "waiting": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Waiting"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "decided": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Decided"
+      }
+     }
+    }
    }
   }
  },
@@ -446,7 +621,7 @@
    "put": {
     "operationId": "changeFacilityProfile",
     "x-java-controller": "FacilityProfileApi",
-    "x-permission": "m29:settings_manage",
+    "x-permission": "m29:settings_manage; m29:publish while the setting M29 profile_director_change is 2",
     "x-scope-policy": "Cell and facility come from the verified grant. FORCE RLS applies.",
     "security": [
      {
@@ -474,7 +649,7 @@
       "description": "Not allowed"
      },
      "409": {
-      "description": "stale_version, facility_profile_unchanged or an idempotency conflict"
+      "description": "stale_version, facility_profile_unchanged, second_person_required (every change waits for another person: propose it under /changes) or an idempotency conflict"
      }
     },
     "requestBody": {
@@ -565,6 +740,146 @@
      },
      "403": {
       "description": "The token names no facility or its lifetime is not usable"
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M29/facility-profile/changes": {
+   "get": {
+    "operationId": "facilityProfileChanges",
+    "description": "The change that waits for another person, the last 20 decided ones, and what the caller may do with the profile now.",
+    "x-java-controller": "FacilityProfileApi",
+    "x-permission": "m29:read",
+    "x-scope-policy": "Cell and facility come from the verified grant. FORCE RLS applies.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Changes"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Sign in required"
+     },
+     "403": {
+      "description": "capability_denied (the right is missing), permission_denied (the hospital's setting does not allow it) or maker_checker_denied (nobody decides their own change)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "proposeFacilityProfileChange",
+    "description": "Proposes a change. The profile stays as it is until another person approves it. The same commandId and content answer the same change again.",
+    "x-java-controller": "FacilityProfileApi",
+    "x-permission": "m29:settings_manage, or m29:publish while the setting M29 profile_director_change is 1 or 2",
+    "x-scope-policy": "Cell and facility come from the verified grant. FORCE RLS applies.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Changes"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Sign in required"
+     },
+     "403": {
+      "description": "capability_denied (the right is missing), permission_denied (the hospital's setting does not allow it) or maker_checker_denied (nobody decides their own change)"
+     },
+     "400": {
+      "description": "Invalid value"
+     },
+     "409": {
+      "description": "stale_version, facility_profile_unchanged, change_waiting_confirmation (one change waits at a time) or idempotency_collision"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeRequest"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M29/facility-profile/changes/{proposalId}/decision": {
+   "post": {
+    "operationId": "decideFacilityProfileChange",
+    "description": "APPROVE or REFUSE another person's change (a refusal needs a note), or WITHDRAW one's own. An approved change is the next version of the profile.",
+    "x-java-controller": "FacilityProfileApi",
+    "x-permission": "m29:settings_manage or m29:publish",
+    "x-scope-policy": "Cell and facility come from the verified grant. FORCE RLS applies.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "proposalId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Changes"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Sign in required"
+     },
+     "403": {
+      "description": "capability_denied (the right is missing), permission_denied (the hospital's setting does not allow it) or maker_checker_denied (nobody decides their own change)"
+     },
+     "400": {
+      "description": "Invalid value or reason_required"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "409": {
+      "description": "decision_already_made, stale_version (the profile changed after the proposal: refuse it) or idempotency_collision"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Decision"
+       }
+      }
      }
     }
    }

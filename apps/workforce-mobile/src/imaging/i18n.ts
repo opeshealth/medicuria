@@ -1,3 +1,5 @@
+/** Words of the imaging pages, in English and French, with the reason of each refusal. */
+import { errorWords } from '../drawn/useLoad';
 import { ApiError } from '../api/client';
 import { NotInMedicuria } from '../medicuria/gateway';
 import { useA11y } from '../a11y/A11yProvider';
@@ -17,21 +19,21 @@ const en = {
   series: 'Number of series', instances: 'Number of images', studyUid: 'Study number from the machine (leave empty when it came from the worklist)',
   identity: 'Patient identity confirmed at the scanner', contrastGiven: 'Contrast given', contrastAgent: 'Contrast agent', contrastVolume: 'Contrast volume (ml)',
   needCounts: 'Enter whole numbers for series and images.', needIdentity: 'Confirm the patient identity first.', acquired: 'Scan recorded.',
-  viewer: 'Open images (PACS viewer)', viewerRefused: 'Viewer not available', viewerBadUrl: 'The viewer address is not a safe https address; it was not opened.',
-  report: 'Report', reports: 'Reports', newDraft: 'New report draft', amend: 'Amend verified report', amendReason: 'Amendment reason', findings: 'Findings', impression: 'Impression', comparison: 'Comparison',
+  viewer: 'Open images', viewerRefused: 'Viewer not available', viewerBadUrl: 'The viewer address is not a safe https address; it was not opened.',
+  report: 'Report', reports: 'Reports', newDraft: 'New report draft', amend: 'Amend', amendReason: 'Amendment reason', findings: 'Findings', impression: 'Impression', comparison: 'Comparison',
   criticalFlag: 'Critical finding', criticalDef: 'Critical finding type', noCriticalDefs: 'No critical-finding types are configured at this hospital: the flag is recorded without a type.',
   saveDraft: 'Save draft', saved: 'Draft saved.', submit: 'Send for check', submittedOk: 'Report submitted. Another person verifies it.',
   verify: 'Verify', verifiedOk: 'Report verified.', returnIt: 'Return to author', returnReason: 'Return reason', returnedOk: 'Report returned to the author.',
   selfVerifyNote: 'You wrote this report. Where the hospital asks for a second reader, another person must verify or return it.',
   reportStatus: { DRAFT: 'Draft', SUBMITTED: 'Submitted', VERIFIED: 'Verified', RETURNED: 'Returned', SUPERSEDED: 'Superseded' } as Record<string, string>,
-  review: 'Screening review', decision: 'Decision', decisions: { APPROVED: 'Approve the exam', DECLINED: 'Decline the exam' } as Record<string, string>, reason: 'Reason', reviewed: 'Screening decision recorded.',
+  reviewTitle: 'Screening review', review: 'Safety questions', decision: 'Decision', decisions: { APPROVED: 'Approve the exam', DECLINED: 'Decline the exam' } as Record<string, string>, reason: 'Reason', reviewed: 'Screening decision recorded.',
   needChoice: 'Choose a decision and a reason.',
   reasons: {
     CLARIFICATION_NEEDED: 'Clarification needed', INCOMPLETE_REPORT: 'Incomplete report', WRONG_STUDY_OR_PATIENT: 'Wrong study or patient', OTHER: 'Other',
     RISK_ACCEPTABLE: 'Risk acceptable', PRECAUTIONS_IN_PLACE: 'Precautions in place', CONTRAINDICATED: 'Contraindicated', ALTERNATIVE_EXAM_ADVISED: 'Alternative exam advised',
     ADDENDUM: 'Addendum', CORRECTION: 'Correction',
   } as Record<string, string>,
-  history: 'History', answers: 'Safety answers', patient: 'Patient', resume: 'The last send was not confirmed. Send again (same command, no duplicate).',
+  history: 'History', answers: 'Safety answers', patient: 'Patient', sendAgain: 'Send again', resume: 'The last send was not confirmed. Send again (same command, no duplicate).',
   priorities: { URGENT: 'Urgent', ASAP: 'As soon as possible', STAT: 'Emergency' } as Record<string, string>,
   codes: {
     payment_required: 'Not paid yet: send the patient to the cashier.',
@@ -94,21 +96,21 @@ const fr: ImagingStrings = {
   series: 'Nombre de séries', instances: 'Nombre d’images', studyUid: 'Numéro de l’étude sur l’appareil (laisser vide s’il vient de la liste de travail)',
   identity: 'Identité du patient confirmée à l’appareil', contrastGiven: 'Contraste administré', contrastAgent: 'Produit de contraste', contrastVolume: 'Volume de contraste (ml)',
   needCounts: 'Saisissez des nombres entiers pour les séries et les images.', needIdentity: 'Confirmez d’abord l’identité du patient.', acquired: 'Examen enregistré.',
-  viewer: 'Ouvrir les images (visionneuse PACS)', viewerRefused: 'Visionneuse indisponible', viewerBadUrl: 'L’adresse de la visionneuse n’est pas une adresse https sûre ; elle n’a pas été ouverte.',
-  report: 'Compte rendu', reports: 'Comptes rendus', newDraft: 'Nouveau brouillon', amend: 'Rectifier le compte rendu validé', amendReason: 'Motif du rectificatif', findings: 'Constatations', impression: 'Conclusion', comparison: 'Comparaison',
+  viewer: 'Ouvrir les images', viewerRefused: 'Visionneuse indisponible', viewerBadUrl: 'L’adresse de la visionneuse n’est pas une adresse https sûre ; elle n’a pas été ouverte.',
+  report: 'Compte rendu', reports: 'Comptes rendus', newDraft: 'Nouveau brouillon', amend: 'Rectifier', amendReason: 'Motif du rectificatif', findings: 'Constatations', impression: 'Conclusion', comparison: 'Comparaison',
   criticalFlag: 'Résultat critique', criticalDef: 'Type de résultat critique', noCriticalDefs: 'Aucun type de résultat critique n’est configuré : le signalement est enregistré sans type.',
   saveDraft: 'Garder le brouillon', saved: 'Brouillon enregistré.', submit: 'Faire valider', submittedOk: 'Compte rendu soumis. Une autre personne le valide.',
   verify: 'Valider', verifiedOk: 'Compte rendu validé.', returnIt: 'Renvoyer à l’auteur', returnReason: 'Motif du renvoi', returnedOk: 'Compte rendu renvoyé à l’auteur.',
   selfVerifyNote: 'Vous avez rédigé ce compte rendu. Si l’hôpital demande un second lecteur, une autre personne doit le valider ou le renvoyer.',
   reportStatus: { DRAFT: 'Brouillon', SUBMITTED: 'Soumis', VERIFIED: 'Validé', RETURNED: 'Renvoyé', SUPERSEDED: 'Remplacé' },
-  review: 'Questionnaire de sécurité', decision: 'Décision', decisions: { APPROVED: 'Approuver l’examen', DECLINED: 'Refuser l’examen' }, reason: 'Motif', reviewed: 'Décision enregistrée.',
+  reviewTitle: 'Questionnaire de sécurité', review: 'Sécurité', decision: 'Décision', decisions: { APPROVED: 'Approuver l’examen', DECLINED: 'Refuser l’examen' }, reason: 'Motif', reviewed: 'Décision enregistrée.',
   needChoice: 'Choisissez une décision et un motif.',
   reasons: {
     CLARIFICATION_NEEDED: 'Précision nécessaire', INCOMPLETE_REPORT: 'Compte rendu incomplet', WRONG_STUDY_OR_PATIENT: 'Mauvaise étude ou mauvais patient', OTHER: 'Autre',
     RISK_ACCEPTABLE: 'Risque acceptable', PRECAUTIONS_IN_PLACE: 'Précautions en place', CONTRAINDICATED: 'Contre-indiqué', ALTERNATIVE_EXAM_ADVISED: 'Autre examen conseillé',
     ADDENDUM: 'Addendum', CORRECTION: 'Correction',
   },
-  history: 'Historique', answers: 'Réponses de sécurité', patient: 'Patient', resume: 'Le dernier envoi n’a pas été confirmé. Renvoyer (même commande, sans doublon).',
+  history: 'Historique', answers: 'Réponses de sécurité', patient: 'Patient', sendAgain: 'Renvoyer', resume: 'Le dernier envoi n’a pas été confirmé. Renvoyer (même commande, sans doublon).',
   priorities: { URGENT: 'Urgent', ASAP: 'Dès que possible', STAT: 'Urgence vitale' },
   codes: {
     payment_required: 'Pas encore payé : envoyez le patient à la caisse.',
@@ -173,5 +175,5 @@ export function imagingError(t: ImagingStrings, e: unknown): string {
     if (code && t.codes[code]) return t.codes[code];
     return refusalWords(e.status, e.message, t === fr);
   }
-  return t.failed;
+  return errorWords(e, t === fr);
 }

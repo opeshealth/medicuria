@@ -35,8 +35,8 @@ public final class MedicineRequestService {
 
  private static WorkflowViolation invalid() { return new WorkflowViolation("invalid_stock_request"); }
  /** Trimmed text within its limits; null when it is optional and blank. */
- private static String text(String v, int min, int max, boolean required) {
-  String t = v == null ? "" : v.strip();
+ static String text(String v, int min, int max, boolean required) {
+  String t = v == null ? "" : OperationWorkflow.oneLine(v).strip();
   if (t.isEmpty() && !required) return null;
   if (t.length() < min || t.length() > max || t.chars().anyMatch(c -> c < 32)) throw invalid();
   return t;

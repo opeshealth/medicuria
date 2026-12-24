@@ -18,7 +18,7 @@ test("a saved choice is shown in the reader's language only; typed text is never
  const saved={code:"A|B",name:"Salle 1 | étage",parent:"Medicine|Médecine",type:"Ward|Salle",from:"2026-12-23"};
  assert.deepEqual(savedWords(rooms.f,saved,"en"),{...saved,parent:"Medicine",type:"Ward"});
  assert.deepEqual(savedWords(rooms.f,saved,"fr"),{...saved,parent:"Médecine",type:"Salle"});
- const bindings=read("apps/web/lib/identity-and-access/admin-it/bindings.ts");
+ const bindings=read("apps/web/lib/identity-and-access/admin-it/bindings/with-steps.ts");
  assert.match(bindings,/savedWords\(sc\?\.f\?\?\[\],st\.values,ctx\.lang\)/);
 });
 
@@ -27,7 +27,7 @@ test("putting a room into use changes its state in the list and says what it doe
  assert.deepEqual([use.from,use.to],[["DRAFT"],"ACTIVE"]);
  const catalogue=json("services/operations-core/src/main/resources/admin-register-catalogue.json");
  assert.equal((catalogue.locations??catalogue.registers.locations).steps.use.to,"ACTIVE","the service records the same state");
- const bindings=read("apps/web/lib/identity-and-access/admin-it/bindings.ts");
+ const bindings=read("apps/web/lib/identity-and-access/admin-it/bindings/with-steps.ts");
  const real=bindings.match(/const RECORD_IS_THE_STEP=new Set\(\[([^\]]*)\]\)/)[1];
  for(const step of ["use","retire","back"]){assert.ok(real.includes('"locations.'+step+'"'),step);assert.ok(bindings.includes('"locations.'+step+'":['),step+" is explained");}
  assert.match(bindings,/does not create a reception counter, a ward or a bed/);
@@ -39,7 +39,9 @@ test("putting a room into use changes its state in the list and says what it doe
 
 test("the words of a search are held in memory: the address carries a number that means nothing",()=>{
  const to=searchAddress("/workforce?desk=patients"," Marie Ngo +237 699 ");
- assert.doesNotMatch(decodeURIComponent(to),/Marie|Ngo|237|699/);
+ // The number is chosen by chance and may hold any digits, so its shape is checked: nothing but that number is in the address.
+ assert.match(to,/^\/workforce\?desk=patients&search=[0-9a-f]{12}$/);
+ assert.notEqual(searchAddress("/workforce?desk=patients"," Marie Ngo +237 699 "),to,"the number does not come from the words");
  const id=new URL(to,"https://x.invalid").searchParams.get("search");
  assert.equal(searchWords(id),"Marie Ngo +237 699");
  assert.equal(searchWords(id),"Marie Ngo +237 699","going back finds the same words");
@@ -79,7 +81,7 @@ test("a reviewer of access reads the steps of the access reviews, and other regi
  const store=read("services/operations-core/src/main/java/org/medicuria/operations/AdminStepStore.java");
  assert.match(store,/if\(!\("reviews"\.equals\(register\)&&a\.permissions\(\)\.contains\("m33:read"\)\)\)a\.require\("m31:read"\);/);
  assert.match(store,/a\.require\("m31:amend"\)/,"recording a step is unchanged");
- assert.match(read("apps/web/lib/identity-and-access/admin-it/bindings.ts"),/mayRead\(register==="reviews"\?"accessReviewSteps":"adminSteps"\)/);
+ assert.match(read("apps/web/lib/identity-and-access/admin-it/bindings/with-steps.ts"),/mayRead\(register==="reviews"\?"accessReviewSteps":"adminSteps"\)/);
  const page=read("apps/web/components/identity-and-access/admin-it/Register.tsx");
  assert.doesNotMatch(page,/are not shown to your job/);
  assert.match(page,/IT administrator/);assert.match(page,/administrateur informatique/);

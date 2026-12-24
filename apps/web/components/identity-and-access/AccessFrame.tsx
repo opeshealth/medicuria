@@ -3,7 +3,7 @@
  * identity service decides everything. */
 import {BadgeCheck,LogIn,MonitorSmartphone,RefreshCw,ShieldAlert,ShieldCheck,UserPlus,Users,type LucideIcon} from "lucide-react";
 import {DrawnHead,Dw15} from "./Drawn15";
-import {useCallback,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useState} from "react";
 import type {ReactNode} from "react";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -11,6 +11,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {Badge,Field,StateMessage,TabList} from "../dashboards/kit";
 import type {Tone} from "../dashboards/kit";
 import {useStaffNames} from "../notes/use-staff-names";
+import {readPeople} from "../../lib/identity-and-access/access-people";
 import {stateWord} from "../reliability/state-words";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
 
@@ -49,18 +50,34 @@ const REFUSALS:Record<string,[string,string]>={
  grant_still_active:["The access is still active. End it before recording the review.","L'accès est encore actif. Terminez-le avant d'enregistrer la revue."],
  reason_required:["A reason is required.","Un motif est obligatoire."],note_required:["A note is required.","Une note est obligatoire."],
  account_not_active:["This account is not active.","Ce compte n'est pas actif."],not_found:["This record no longer exists.","Cet enregistrement n'existe plus."],
+ person_has_a_job:["Not approved: this person has a job, and the request would take its rights away. Add a job or change the rights of the job instead.","Non approuvé : cette personne a un poste, et la demande lui en retirerait les droits. Ajoutez un poste ou changez les droits du poste."],
+ workforce_grant_not_current:["Your new rights are arriving. Wait a few seconds and try again. Nothing was saved.","Vos nouveaux droits arrivent. Attendez quelques secondes et réessayez. Rien n'a été enregistré."],
+ maker_checker_required:["Another person must do this: you asked for it, or it concerns you.", "Une autre personne doit le faire : vous l'avez demandé, ou cela vous concerne."],
+ grant_not_found:["This person holds no access that could be ended.", "Cette personne n'a aucun accès à retirer."],
+ no_device_recorded:["No device of this person is known yet. End their sign-ins instead.", "Aucun appareil de cette personne n'est encore connu. Mettez plutôt fin à ses connexions."],
+ not_supported:["This step cannot be done here.", "Cette étape ne peut pas être faite ici."],
+ idempotency_conflict:["This was already sent with other details. Reload the page.", "Ceci a déjà été envoyé avec d'autres détails. Rechargez la page."],
+ request_not_found:["This request no longer exists.", "Cette demande n'existe plus."],
+ account_expired:["This account has ended.", "Ce compte est arrivé à sa fin."],
+ already_exists:["This has already been recorded.", "Ceci a déjà été enregistré."],
+ human_resources_approves:["Human Resources decide this in this hospital.", "Dans cet hôpital, les ressources humaines décident."],
+ second_administrator_approves:["A second administrator decides this in this hospital.", "Dans cet hôpital, un second administrateur décide."],
+ unavailable:["The service does not answer now. Nothing was changed. Try again.", "Le service ne répond pas. Rien n'a été modifié. Réessayez."],
  offline:["You are offline. Try again when the connection returns.","Vous êtes hors ligne. Réessayez au retour de la connexion."]
 };
 /** What a refused action says to staff: plain words, never the refusal code. */
 export function refusal(lang:Locale,code:string):string{return REFUSALS[code]?.[lang==="fr"?1:0]??TEXT[lang].refused;}
 
-/** Names of staff from the practitioner register. A person who is not in it reads "Name not available", never an identifier. */
+/** Names of staff from the practitioner register and, for whoever works with access, from the staff accounts. A person in neither reads "Name not
+ * available", never an identifier. */
 export function useWho(lang:Locale){
  const staff=useStaffNames();
+ const [people,setPeople]=useState<ReadonlyMap<string,string>>(new Map());
+ useEffect(()=>{let on=true;void readPeople().then(p=>{if(on)setPeople(p);});return()=>{on=false;};},[]);
  return useCallback((id:unknown)=>{
   if(typeof id!=="string"||!id)return "—";
-  return staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??TEXT[lang].noName;
- },[staff,lang]);
+  return staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??people.get(id.toLowerCase())??TEXT[lang].noName;
+ },[staff,people,lang]);
 }
 
 const TONES:Record<string,Tone>={ACTIVE:"good",APPROVED:"good",VERIFIED:"good",ACCEPTED:"good",PENDING:"warning",PENDING_VERIFICATION:"warning",

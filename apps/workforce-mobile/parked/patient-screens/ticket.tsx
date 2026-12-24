@@ -5,10 +5,10 @@ import { useRouter } from 'expo-router';
 import { AppText, Button, Icon, Screen } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { minTarget, monoFont, radius, space } from '../../src/theme';
-import { getMyRoom, getMyTicket } from '../../src/patient/api';
-import { useAnnounce, usePoll, useT } from '../../src/patient/hooks';
-import { cancelPublicTicket, getPublicTicket, type PublicTicket } from '../../src/patient/publicTicket';
-import type { RoomInfo, Ticket } from '../../src/patient/types';
+import { getMyRoom, getMyTicket } from '../patient-code/shared/api';
+import { useAnnounce, usePoll, useT } from '../patient-code/shared/hooks';
+import { cancelPublicTicket, getPublicTicket, type PublicTicket } from '../patient-code/shared/publicTicket';
+import type { RoomInfo, Ticket } from '../patient-code/shared/types';
 import { useSession } from '../../src/shell';
 
 type Row = { label: string; note?: string; state: 'done' | 'now' | 'next' };

@@ -4,6 +4,7 @@ import {Suspense} from "react";
 import {useSearchParams} from "next/navigation";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {Workspace} from "./Workspace";
+import type {ActsName} from "../../../lib/app-shell/viewer-access";
 import type {Conns,DrawnSpec,SettingToggle} from "./types";
 
 export type EntryProps={
@@ -14,6 +15,7 @@ export type EntryProps={
  user?:string|null;settingsWhy:readonly [string,string];
  /** Settings toggles a service stores, by row key; the other rows stay as drawn. */
  toggles?:Record<string,SettingToggle>;
+ looks?:(screen:string)=>ActsName|null;
 };
 function Inner(p:EntryProps){
  const sp=useSearchParams();
@@ -22,7 +24,7 @@ function Inner(p:EntryProps){
  const record=p.recordId??sp?.get("record")??null;
  const role=p.role??sp?.get("role")??null;
  const href=(s:string,rec?:string)=>(p.routes[s]??"/workforce")+(rec?"?record="+encodeURIComponent(rec):"");
- return <Workspace dw={p.dw} spec={spec} conns={p.conns} screen={screen} recordId={record} role={role} user={p.user} href={href} settingsWhy={p.settingsWhy} toggles={p.toggles}/>;
+ return <Workspace dw={p.dw} spec={spec} conns={p.conns} screen={screen} recordId={record} role={role} user={p.user} href={href} settingsWhy={p.settingsWhy} toggles={p.toggles} looks={p.looks}/>;
 }
 export function DrawnEntry(p:EntryProps){
  return <Suspense fallback={null}><Inner {...p}/></Suspense>;

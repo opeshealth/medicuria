@@ -1,3 +1,4 @@
+/** Chooses the drawing's icon for a page, a button, a form or a field. */
 import type { IconName } from '../components/Icon';
 
 /** Page names whose meaning the drawing's table below misses or gets wrong ("Report a fault" as a chart). Only icons of the drawing. */

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Read-only readiness of the synthetic stack. A healthy web container says nothing about the services behind it, so every required service must be ready.
-#   readiness.sh                     the installed demo: every service compose.yaml and compose.e2e.yaml start, plus the workers
+#   readiness.sh                     everything upgrade.sh installs: its compose files and its profiles, so also staff sign-in, the copy of the
+#                                    rights and the prescriptions to the pharmacy
 #   readiness.sh [--wait S] SERVICE  exactly the named services, waiting up to S seconds for them
 # Exit 0 only if all are ready. A missing, exited, restarting, starting or unhealthy service is not ready.
 set -uo pipefail
@@ -10,7 +11,10 @@ PROJECT=${MEDICURIA_SYNTHETIC_PROJECT:-medicuria-synthetic}
 WAIT=0
 if [ "${1:-}" = "--wait" ]; then WAIT=${2:?seconds}; shift 2; fi
 if [ $# -eq 0 ]; then
-  services=$(docker compose -f compose.yaml -f compose.e2e.yaml --profile workers config --services) && [ -n "$services" ] || { echo "cannot read the compose files"; exit 2; }
+  # The same files and profiles as upgrade.sh. An installation without one of the profiles names its own: MEDICURIA_READY_PROFILES="workers".
+  profiles=(); for p in ${MEDICURIA_READY_PROFILES:-workers needs-governed-config m13-pharmacy m17-specialty m20-insurance}; do profiles+=(--profile "$p"); done
+  ha=(); [ "${MEDICURIA_SYNTHETIC_FAILOVER:-}" = 1 ] && ha=(-f compose.ha.yaml)
+  services=$(docker compose -f compose.yaml -f compose.e2e.yaml -f compose.staff-signin.yaml -f compose.identity.yaml "${ha[@]}" "${profiles[@]}" config --services) && [ -n "$services" ] || { echo "cannot read the compose files"; exit 2; }
   # shellcheck disable=SC2086
   set -- $(printf '%s\n' "$services" | sort)
 fi

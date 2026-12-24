@@ -16,6 +16,7 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {api as schedulingApi} from "../../lib/scheduling/client";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {Badge,Button,ConfirmDialog,Field,FormError,FormSection,Panel,StateMessage,TabList,TabPanel,WorklistTable,type Column,type Tone} from "../dashboards/kit";
+import {Steps} from "../ui/Steps";
 import {DetailPanel} from "../ui/DetailPanel";
 import {StoredDocuments} from "../document-store/StoredDocuments";
 import styles from "./portal-support-desk.module.css";
@@ -74,6 +75,7 @@ const D={
   entryHint:"For example: parent. It is saved as a short code.",add:"Add",turnOff:"Turn off",turnOn:"Turn on",inUse:"In use",off:"Off",
   needEntry:"Give the entry in 2 to 64 letters or numbers.",list:"List",
   selected:"Selected",
+ cut:"This list shows 100 items: those still waiting come first, the oldest at the top. Finished ones may be missing here.",
   codes:{independent_checker_required:"A different member of staff must do this step.",stale_version:"Someone changed this record a moment ago. Refresh and try again.",
    invalid_transition:"This record is no longer waiting for this step.",thread_closed:"This conversation is closed.",permission_denied:"Your role does not allow this action.",
    idempotency_collision:"This request was already sent with other values. Refresh and try again.",
@@ -121,6 +123,7 @@ const D={
   entryHint:"Par exemple : parent. Elle est enregistrée sous forme de code court.",add:"Ajouter",turnOff:"Désactiver",turnOn:"Activer",inUse:"Utilisée",off:"Désactivée",
   needEntry:"Indiquez l’entrée en 2 à 64 lettres ou chiffres.",list:"Liste",
   selected:"Sélection",
+ cut:"Cette liste montre 100 éléments : ceux qui attendent encore d’abord, le plus ancien en premier. Des éléments terminés peuvent manquer ici.",
   codes:{independent_checker_required:"Un autre membre du personnel doit faire cette étape.",stale_version:"Quelqu’un vient de modifier cet élément. Actualisez et réessayez.",
    invalid_transition:"Cet élément n’attend plus cette étape.",thread_closed:"Cette conversation est fermée.",permission_denied:"Votre rôle ne permet pas cette action.",
    idempotency_collision:"Cette demande a déjà été envoyée avec d’autres valeurs. Actualisez et réessayez.",
@@ -254,6 +257,7 @@ function MessagesDesk(s:Shared){
    <FormError message={openFail||null}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.threadsEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-threads"/>
+    {list.rows.length>=100&&<p className={styles.note} role="status">{t.cut}</p>}
     <TabPanel idPrefix="m18-threads" tabKey={view} active>
      <WorklistTable caption={t.threads} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
     </TabPanel>
@@ -303,13 +307,13 @@ function BookingsDesk(s:Shared){
  const confirmIntent=useIntentKey(),declineIntent=useIntentKey();
  const who=usePatientIdentities(list.rows.map(r=>r.subject_ref));
  const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.noName;
- /** Booked M02 appointments of this patient inside the dates the patient asked for (Scheduling allows 31 days per read). */
+ /** This patient's own booked appointments (asked by patient, so a busy month hides none) inside the dates the patient asked for (Scheduling allows 31 days per read). */
  const readBooked=useCallback(async(row:BookingRow)=>{
   setBooked({state:"loading",rows:[],capped:false});
   const from=Date.parse(row.window_start),to=Date.parse(row.window_end),max=SCHEDULING_READ_MAX_MS;
   if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from){setBooked({state:"fail",rows:[],capped:false});return;}
   const end=Math.min(to,from+max);
-  const r=await schedulingApi<{items?:Booked[]}>("GET","appointments/page",{query:{from:new Date(from).toISOString(),to:new Date(end).toISOString(),limit:100}});
+  const r=await schedulingApi<{items?:Booked[]}>("GET","appointments/page",{query:{from:new Date(from).toISOString(),to:new Date(end).toISOString(),limit:100,patient:row.subject_ref}});
   if(!r.ok){setBooked({state:r.status===403||r.status===401?"denied":"fail",rows:[],capped:false});return;}
   const items=Array.isArray(r.data?.items)?r.data.items:[];
   // Without the patient-reading permission Scheduling hides patient_ref: never guess which appointment is whose.
@@ -354,6 +358,7 @@ function BookingsDesk(s:Shared){
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.bookingsEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-bookings"/>
+    {list.rows.length>=100&&<p className={styles.note} role="status">{t.cut}</p>}
     <TabPanel idPrefix="m18-bookings" tabKey={view} active>
      <WorklistTable caption={t.bookings} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
     </TabPanel>
@@ -365,7 +370,7 @@ function BookingsDesk(s:Shared){
     <p>{stateLabel(selected.status,lang)}{selected.starts_at?" · "+when(selected.starts_at):""}{selected.decline_reason?" · "+t.reason+": "+stateLabel(selected.decline_reason,lang):""}</p>:
     <div className="form-stack">
      <FormError message={error||null}/>
-     <FormSection legend={t.confirmTitle} note={t.confirmNote}>
+     <Steps of="M18"><FormSection legend={t.confirmTitle} note={t.confirmNote}>
       {booked.state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
       {booked.state==="fail"&&<StateMessage kind="unavailable" lang={lang} message={t.appointmentsFail} onRetry={()=>void readBooked(selected)}/>}
       {booked.state==="denied"&&<StateMessage kind="denied" lang={lang} message={t.appointmentsDenied}/>}
@@ -380,7 +385,7 @@ function BookingsDesk(s:Shared){
      <FormSection legend={t.declineTitle}>
       <Field label={t.reason} lang={lang} required hint={t.reasonHint}><input value={reason} maxLength={64} autoComplete="off" onChange={e=>setReason(e.target.value)}/></Field>
       <div className="form-actions"><Button variant="danger" icon={CalendarX} disabled={s.busy||s.offline} onClick={askDecline}>{t.decline}</Button></div>
-     </FormSection>
+     </FormSection></Steps>
     </div>}
   </DetailPanel>
   <ConfirmDialog open={confirmDecline&&Boolean(selected)} lang={lang} tone="danger" busy={s.busy} title={t.decline}
@@ -433,6 +438,7 @@ function ReleasesDesk(s:Shared){
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.releasesEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-releases"/>
+    {list.rows.length>=100&&<p className={styles.note} role="status">{t.cut}</p>}
     <TabPanel idPrefix="m18-releases" tabKey={view} active>
      <WorklistTable caption={t.releases} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
     </TabPanel>
@@ -443,11 +449,11 @@ function ReleasesDesk(s:Shared){
    {selected&&<div className="form-stack">
     <p>{t.resource}: {selected.resource_ref} · <Badge tone={tone(selected.status)}>{stateLabel(selected.status,lang)}</Badge></p>
     <FormError message={error||null}/>
-    <div className="form-actions"><Button variant="primary" icon={ShieldCheck} busy={s.busy} disabled={s.offline||selected.status!=="PENDING"} onClick={()=>void approve()}>{t.approve}</Button></div>
+    <Steps of="M18"><div className="form-actions"><Button variant="primary" icon={ShieldCheck} busy={s.busy} disabled={s.offline||selected.status!=="PENDING"} onClick={()=>void approve()}>{t.approve}</Button></div>
     <FormSection legend={t.withdrawTitle}>
      <Field label={t.reason} lang={lang} required hint={t.reasonHint}><input value={reason} maxLength={64} autoComplete="off" onChange={e=>setReason(e.target.value)}/></Field>
      <div className="form-actions"><Button variant="danger" icon={Undo2} disabled={s.busy||s.offline||selected.status==="WITHDRAWN"} onClick={askWithdraw}>{t.withdraw}</Button></div>
-    </FormSection>
+    </FormSection></Steps>
    </div>}
   </DetailPanel>
   <ConfirmDialog open={confirmWithdraw&&Boolean(selected)} lang={lang} tone="danger" busy={s.busy} title={t.withdraw}
@@ -498,6 +504,7 @@ function CorrectionsDesk(s:Shared){
    <ListState phase={list.phase} t={t} lang={lang} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&(list.rows.length===0?<StateMessage kind="empty" message={t.correctionsEmpty}/>:<div className={styles.tools}>
     <ListTools t={t} lang={lang} query={query} setQuery={setQuery} view={view} setView={setView} counts={counts} idPrefix="m18-corrections"/>
+    {list.rows.length>=100&&<p className={styles.note} role="status">{t.cut}</p>}
     <TabPanel idPrefix="m18-corrections" tabKey={view} active>
      <WorklistTable caption={t.corrections} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
     </TabPanel>
@@ -511,13 +518,13 @@ function CorrectionsDesk(s:Shared){
      <p className={styles.messageBody}>{selected.statement_text||t.noStatement+(selected.statement_ref?" ("+selected.statement_ref+")":"")}</p>
     </FormSection>
     {selected.status!=="OPEN"?<p>{t.resolution}: {stateLabel(selected.resolution_code,lang)}{selected.resolved_at?" · "+when(selected.resolved_at):""}</p>:
-     <FormSection legend={t.resolveTitle}>
+     <Steps of="M18"><FormSection legend={t.resolveTitle}>
       <Field label={t.resolution} lang={lang} required hint={t.resolutionHint} error={error||undefined}><input value={outcome} maxLength={64} autoComplete="off" onChange={e=>setOutcome(e.target.value)}/></Field>
       <div className="form-actions">
        <Button variant="primary" icon={Check} busy={s.busy} disabled={s.offline} onClick={()=>ask(true)}>{t.accept}</Button>
        <Button variant="danger" icon={Ban} disabled={s.busy||s.offline} onClick={()=>ask(false)}>{t.reject}</Button>
       </div>
-     </FormSection>}
+     </FormSection></Steps>}
    </div>}
   </DetailPanel>
   <ConfirmDialog open={pending!==null&&Boolean(selected)} lang={lang} tone={pending?"primary":"danger"} busy={s.busy}
@@ -609,7 +616,7 @@ function AccountsDesk(s:Shared){
      {st==="SUSPENDED"&&selected.suspend_reason?" · "+t.suspendedFor+": "+stateLabel(selected.suspend_reason,lang):""}
      {st==="CLOSED"&&selected.close_reason?" · "+t.closedFor+": "+stateLabel(selected.close_reason,lang):""}</p>
     <FormError message={error||null}/>
-    {st==="INVITED"&&<FormSection legend={t.identity}>
+    <Steps of="M18">{st==="INVITED"&&<FormSection legend={t.identity}>
      <Field label={t.evidence} lang={lang} required hint={t.evidenceHint}><input value={evidence} maxLength={160} spellCheck={false} autoComplete="off" onChange={e=>setEvidence(e.target.value)}/></Field>
      <div className="form-actions"><Button variant="primary" icon={ShieldCheck} busy={s.busy} disabled={s.offline} onClick={()=>void step("verify")}>{t.verify}</Button></div>
     </FormSection>}
@@ -621,17 +628,17 @@ function AccountsDesk(s:Shared){
       {st==="ACTIVE"&&<Button variant="danger" icon={Pause} disabled={s.busy||s.offline} onClick={()=>request("SUSPEND")}>{t.suspend}</Button>}
       <Button variant="danger" icon={Ban} disabled={s.busy||s.offline} onClick={()=>request("CLOSE")}>{t.closeAccount}</Button>
      </div>
-    </FormSection>}
+    </FormSection>}</Steps>
    </div>}
   </DetailPanel>
-  <Panel title={t.invite}>
+  <Steps of="M18"><Panel title={t.invite}>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void invite();}}>
     <p className="text-helper">{t.inviteNote}</p>
     <FormError message={inviteError||null}/>
     <PatientPicker id="m18-invite-patient" lang={lang} label={t.invitePatient} value={patient} onChange={setPatient}/>
     <div className="form-actions"><Button type="submit" variant="primary" icon={UserPlus} busy={s.busy} disabled={s.offline||!patient}>{t.inviteAction}</Button></div>
    </form>
-  </Panel>
+  </Panel></Steps>
   <ConfirmDialog open={ask!==null&&Boolean(selected)} lang={lang} tone={ask==="REINSTATE"?"primary":"danger"} busy={s.busy}
    title={ask==="SUSPEND"?t.suspend:ask==="CLOSE"?t.closeAccount:t.reinstate}
    patientName={selected?name(selected.subject_ref):undefined}

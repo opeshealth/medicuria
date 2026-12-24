@@ -19,13 +19,14 @@ import {useEffect,useMemo,useState} from "react";
 import {api as bloodApi,type Unit as BloodUnit} from "../../../lib/blood-bank/client";
 import Link from "next/link";
 import {ChevronRight,ArrowLeftRight,Ban,BarChart3,Calendar,CircleCheck,ClipboardList,Clock,Droplet,Droplets,Eye,FileText,FlaskConical,Inbox,ListTree,MousePointerClick,Package,PieChart,Pill,Plus,Radiation,ScanLine,Send,Store,TestTube,User} from "lucide-react";
-import {SOURCES,imagingState,type MedicationOrder,type Result} from "../../../lib/dashboards/doctor.mjs";
+import {SOURCES,fullLists,imagingState,type MedicationOrder,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {LAB_ORDER_STATUSES} from "../../../lib/dashboards/diagnostics.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {StateMessage} from "../kit";
@@ -35,7 +36,7 @@ import {HoldMedicineDrawer,TransfusionCheckDrawer} from "./drawn/DoctorOrderForm
 import {TransfusionRequestDrawer,type BloodRequest} from "./drawn/TransfusionRequestForm";
 import {ReturnedCard,productWords,useReturnedWork} from "./ReturnedWork";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
-import {CountRows,DrawnChart,DrawnCharts,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {CountRows,DrawnChart,DrawnCharts,drawnMore,shownPhase,useJsonRead,type ReadPhase} from "./DrawnMore";
 import {PageMore,type MoreItem} from "./PageMore";
 import {STEP_WORDS,progressOf,text,useDesk,type Kind as DeskKind} from "./desk";
 import {OrderPanel,type Order} from "./drawn/OrderPanel";
@@ -47,7 +48,7 @@ type Kind=DeskKind;
 type Tab="all"|Kind;
 const TEXT={
  en:{title:"Orders & prescriptions",line:"Every order, and how far it has got.",newOrder:"New order",strip:"Orders still open",
-  rxOpen:"Prescriptions still open",labOpen:"Laboratory still open",imgOpen:"Imaging still open",bloodOpen:"Blood still open",noCount:"No count yet",
+  rxOpen:"Prescriptions still open",labOpen:"Laboratory still open",imgOpen:"Imaging still open",bloodOpen:"Blood still open",noCount:"No count yet",listFull:"This list is full: {which}. Older orders are not shown, and there are more than counted here. Look in the patient’s record.",
   tabs:"Order lists",all:"All",rx:"Prescriptions",lab:"Laboratory",img:"Imaging",blood:"Blood",list:"Orders",patient:"Patient",order:"Order",ordered:"Ordered",
   progress:"Progress",action:"Action",open:"Open",search:"Search this list",showing:"Showing {a}–{b} of {n}",none:"No order is open.",reading:"Reading orders…",
   failed:"Some orders could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
@@ -56,7 +57,7 @@ const TEXT={
   charts:"Order charts",byKind:"Orders by kind",howFar:"How far they have got",
   bloodLine:"Blood units held by this hospital. The blood bank screens stay gated until the hospital switches that module on.",unitsTitle:"Blood units",unit:"Unit",group:"Group",stateCol:"State",expires:"Expires",actionCol:"Action",bloodNone:"No blood unit is listed.",unitsCut:"Only the first 200 units are shown here; the blood bank screens list them all.",bloodFailed:"The blood units could not be read. This does not mean there are none."},
  fr:{title:"Demandes et ordonnances",line:"Chaque demande et son avancement.",newOrder:"Nouvelle demande",strip:"Demandes encore ouvertes",
-  rxOpen:"Ordonnances encore ouvertes",labOpen:"Laboratoire encore ouvert",imgOpen:"Imagerie encore ouverte",bloodOpen:"Sang encore en attente",noCount:"Pas encore de chiffre",
+  rxOpen:"Ordonnances encore ouvertes",labOpen:"Laboratoire encore ouvert",imgOpen:"Imagerie encore ouverte",bloodOpen:"Sang encore en attente",noCount:"Pas encore de chiffre",listFull:"Cette liste est pleine : {which}. Les demandes plus anciennes ne sont pas affichées, et il y en a plus que le compte indiqué. Regardez dans le dossier du patient.",
   tabs:"Listes de demandes",all:"Toutes",rx:"Prescriptions",lab:"Laboratoire",img:"Imagerie",blood:"Sang",list:"Demandes",patient:"Patient",order:"Demande",ordered:"Demandée",
   progress:"Progression",action:"Action",open:"Ouvrir",search:"Chercher dans la liste",showing:"Affichage de {a} à {b} sur {n}",none:"Aucune demande n’est ouverte.",reading:"Lecture des demandes…",
   failed:"Certaines demandes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
@@ -154,6 +155,8 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const [form,setForm]=useState<"hold"|"tx"|"req"|"units"|null>(null),[chosen,setChosen]=useState<string|null>(null);
  const [toast,say]=useToast(),desk=useDesk();
  const [again,setAgain]=useState(0);
+ // Every minute, not every half: this page reads some ten lists. Never behind an open form or order.
+ useAutoRefresh(()=>setAgain(n=>n+1),!form&&!chosen,60_000);
  const sidebar=useSidebarRoutes();
  const rx=useJsonRead<RxRow[]>(MEDICATION.url(new Date(0)),parseMedication,again);
  const l0=useJsonRead<LabRow[]>(LAB_URLS[0],parseLab,again),l1=useJsonRead<LabRow[]>(LAB_URLS[1],parseLab,again),l2=useJsonRead<LabRow[]>(LAB_URLS[2],parseLab,again),
@@ -169,7 +172,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const labReads=[l0,l1,l2,l3,l4,l5,l6];
  // One failed, refused or signed-out status read makes the laboratory part incomplete: it is said, and no laboratory count is shown, even
  // when other status reads answered (their rows still show). A list is only "ready" when every status that is switched on answered.
- const labPhases=labReads.map(r=>r.phase);
+ const labPhases=labReads.map(shownPhase);
  const labPhase:ReadPhase=labPhases.includes("failed")?"failed":labPhases.includes("login")?"login":labPhases.includes("denied")?"denied":labPhases.includes("reading")?"reading":labPhases.includes("ready")?"ready":"off";
  const labData=labReads.flatMap(r=>r.data??[]);
  const orders=useMemo<Order[]>(()=>{
@@ -183,7 +186,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
   return out.filter(o=>!seen.has(o.key)&&seen.add(o.key)).sort((a,b)=>(Date.parse(b.at??"")||0)-(Date.parse(a.at??"")||0));
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[rx.data,img.data,myBlood,lang,...labReads.map(r=>r.data)]);
- const phase:Record<Kind,ReadPhase>={rx:rx.phase,lab:labPhase,img:img.phase,blood:bloodReqs.phase};
+ const phase:Record<Kind,ReadPhase>={rx:shownPhase(rx),lab:labPhase,img:shownPhase(img),blood:shownPhase(bloodReqs)};
  const sent=orders.filter(o=>o.kind==="rx"&&o.status==="AUTHORIZED").map(o=>o.id),pharmacy=useDispenses(sent.slice(0,DISPENSE_READS),again),dispenses=pharmacy??{};
  /** Where an order stands: a sent prescription goes on with what the pharmacy did. */
  const step=(o:Order)=>progressOf(o.kind,o.kind==="rx"&&o.status==="AUTHORIZED"?dispenses[o.id]??o.status:o.status);
@@ -203,6 +206,9 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
   .sort((a,b)=>(Date.parse(b.at??"")||0)-(Date.parse(a.at??"")||0));
  const kinds:Kind[]=tab==="all"?[...KINDS]:[tab];
  const failed=kinds.filter(k=>phase[k]==="failed"||phase[k]==="login"),denied=kinds.filter(k=>phase[k]==="denied"||phase[k]==="off");
+ // Laboratory orders come one list per state; one full list is enough to say it.
+ const full=new Set<Kind>(fullLists({medication:rx.data?.length??null,labResults:Math.max(0,...labReads.map(r=>r.data?.length??0)),imagingRequests:img.data?.length??null}).map(k=>k==="medication"?"rx":k==="labResults"?"lab":"img"));
+ const cut=kinds.filter(k=>full.has(k));
  const reading=kinds.length>0&&kinds.every(k=>phase[k]==="reading");
  const anyReady=kinds.some(ready);
  const tile=(k:Kind)=>ready(k)?open(k):<span className={drawn.notYet}>{t.noCount}</span>;
@@ -247,6 +253,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
      <div aria-live="polite">
       {reading&&<StateMessage kind="loading" message={t.reading}/>}
       {failed.length>0&&<StateMessage kind="unavailable" message={fill(t.failed,{which:failed.map(k=>t[k]).join(", ")})}/>}
+      {cut.length>0&&<StateMessage kind="unavailable" message={fill(t.listFull,{which:cut.map(k=>t[k]).join(", ")})}/>}
       {denied.length>0&&<StateMessage kind="unavailable" message={fill(t.denied,{which:denied.map(k=>t[k]).join(", ")})}/>}
      </div>
      {anyReady&&(!inTab.length?<p className={drawnMore.none}>{t.none}</p>:<>

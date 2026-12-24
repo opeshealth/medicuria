@@ -232,6 +232,26 @@ public final class WardRoundJdbc {
    return new Result(out,false);
   });
  }
+ /** The entries saved on one stay, newest first, at most 100; truncated says when older ones were left out. */
+ public Map<String,Object> entries(TrustedAccessContext a,UUID encounter){
+  NursingDb.need(a,READ);
+  Stay stay=stay(a,encounter);
+  return NursingDb.tx(connections,c->{
+   List<Map<String,Object>> items=new ArrayList<>();boolean truncated=false;
+   try(PreparedStatement s=c.prepareStatement("SELECT entry_id,kind,recorded_at,recorded_by,answers::text,worrying,reasons FROM nursing_ward_check_entries WHERE encounter_id=? AND patient_id=? ORDER BY recorded_at DESC,entry_id LIMIT 101")){
+    s.setQueryTimeout(5);s.setObject(1,encounter);s.setObject(2,stay.patient());
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     if(items.size()==100){truncated=true;break;}
+     Map<String,Object> m=new LinkedHashMap<>();
+     m.put("entryId",r.getString(1));m.put("kind",r.getString(2));m.put("recordedAt",NursingDb.iso(r,3));m.put("recordedBy",r.getString(4));m.put("answers",parse(r.getString(5)));m.put("worrying",r.getBoolean(6));
+     m.put("reasons",List.of((String[])r.getArray(7).getArray()));
+     items.add(m);
+    }}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("encounterId",encounter.toString());out.put("items",items);out.put("truncated",truncated);
+   return out;
+  });
+ }
  /** One saved entry by its id or by its command id, or null. */
  private static Map<String,Object> entry(Connection c,String column,UUID value) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT entry_id,recorded_at,recorded_by,worrying,reasons,answers_digest FROM nursing_ward_check_entries WHERE "+(column.equals("entry_id")?"entry_id":"command_id")+"=?")){

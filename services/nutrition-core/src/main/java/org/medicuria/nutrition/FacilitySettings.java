@@ -19,6 +19,8 @@ public class FacilitySettings {
   // 1: whoever writes a diet order may also put it in force. 2: a second person does (the rule of the first versions).
   SettingSpec.number("diet_order_people","People needed to put a diet order in force (1: the person who wrote it may do it alone)","Personnes nécessaires pour mettre en vigueur une prescription de régime (1 : la personne qui l’a rédigée peut le faire seule)",1,1,2),
   SettingSpec.governed("allergy_max_age_hours","Longest time since allergies were last verified before a tray is blocked, in hours","Délai maximal depuis la dernière vérification des allergies avant blocage du plateau, en heures",1,72),
+  // 1: the ward's daily news that the allergy list is unchanged counts as recent. 0: only a new check of the allergies does (the rule of the first versions).
+  SettingSpec.number("accept_daily_allergy_news","Kitchen accepts the daily allergy news of the ward (1: yes, 0: somebody confirms the allergies again)","La cuisine accepte les nouvelles quotidiennes du service sur les allergies (1 : oui, 0 : quelqu’un confirme de nouveau les allergies)",1,0,1),
   SettingSpec.governed("meal_window_minutes","Length of a meal service checked against fasting periods, in minutes","Durée d’un service de repas comparée aux périodes de jeûne, en minutes",15,720),
   // R-W6-02: who a delivery incident can be escalated to, chosen from this list instead of a typed role. Codes use capital letters and underscores only.
   SettingSpec.codes("incident_escalation_roles","Roles a delivery incident can be escalated to","Rôles vers lesquels un incident de distribution peut être escaladé",40,Set.of("NURSE_IN_CHARGE"),
@@ -73,13 +75,13 @@ public class FacilitySettings {
      Map<String,Object> pm=new LinkedHashMap<>();
      pm.put("proposalId",p.get("proposalId"));pm.put("value",db.decode((String)p.get("value")));pm.put("baseVersion",p.get("baseVersion"));
      pm.put("reason",p.get("reason"));pm.put("proposedBy",p.get("proposedBy"));pm.put("proposedAt",p.get("proposedAt"));
-     pm.put("canDecide",a.grants().contains(Perm.PLAN_RELEASE)&&!a.id().equals(p.get("proposedBy")));
+     pm.put("canDecide",a.grants().contains(Perm.SETTINGS_MANAGE)&&!a.id().equals(p.get("proposedBy")));
      v.put("proposal",pm);
     }else v.put("proposal",null);
    }
    out.add(v);
   }
-  return m("settings",out,"canEdit",a.grants().contains(Perm.PLAN_RELEASE));
+  return m("settings",out,"canEdit",a.grants().contains(Perm.SETTINGS_MANAGE));
  }
  private static String reason(String raw){
   String reason=raw==null?"":raw.strip();
@@ -88,7 +90,7 @@ public class FacilitySettings {
  }
  /** Changes a setting, with a reason. A setting that needs two people only becomes a proposal here; the others take effect at once. */
  public Reply change(Actor a,UUID cmd,String key,Change c){
-  a.require(Perm.PLAN_RELEASE);
+  a.require(Perm.SETTINGS_MANAGE);
   SettingSpec s=spec(key);
   if(c.expectedVersion()==null||c.expectedVersion()<0)throw new Violation("invalid_setting_value");
   String reason=reason(c.reason());
@@ -115,7 +117,7 @@ public class FacilitySettings {
  }
  /** The second person approves or rejects the open proposal. The proposer can never decide it (also enforced by a database constraint). */
  public Reply decide(Actor a,UUID cmd,String key,Decision d){
-  a.require(Perm.PLAN_RELEASE);
+  a.require(Perm.SETTINGS_MANAGE);
   SettingSpec s=spec(key);
   if(!s.twoPerson()||d.proposalId()==null||!("APPROVE".equals(d.decision())||"REJECT".equals(d.decision())))throw new Violation("invalid_setting_value");
   String note=d.note()==null||d.note().isBlank()?null:reason(d.note());

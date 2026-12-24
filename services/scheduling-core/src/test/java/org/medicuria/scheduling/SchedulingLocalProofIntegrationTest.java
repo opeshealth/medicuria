@@ -149,4 +149,18 @@ class SchedulingLocalProofIntegrationTest {
   Actor elsewhere=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of("m02:proof_revoke"));
   assertEquals(Map.of("status","REVOKED","revoked",0),store.revokePatientProofs(elsewhere,key(),new ProofRevocation(patient,"MERGE_REVERSED",key())).body());
  }
+ @Test void aDeathMarkedByMistakeGivesReceptionWhatToBookAgainOnce(){
+  UUID appt=id(store.book(clerk,key(),new Booking(patient,redeem(clerk,token(clerk,"BOOK")),slot(resource(),50))));
+  store.waitlist(clerk,key(),new Wait(patient,redeem(clerk,token(clerk,"WAITLIST")),resource()));
+  Actor relay=new Actor(UUID.randomUUID(),cell,fac,Set.of("m02:proof_revoke"));
+  store.revokePatientProofs(relay,key(),new ProofRevocation(patient,"DECEASED",key()));
+  assertEquals("CANCELLED",admin.queryForObject("SELECT status FROM medicuria_schedule.appointments WHERE id=?",String.class,appt));
+  UUID event=key();
+  assertEquals(Map.of("status","CORRECTED","revoked",0,"toRebook",2),store.revokePatientProofs(relay,key(),new ProofRevocation(patient,"DEATH_CORRECTED",event)).body());
+  assertEquals(Map.of("status","DUPLICATE","revoked",0),store.revokePatientProofs(relay,key(),new ProofRevocation(patient,"DEATH_CORRECTED",event)).body());
+  assertEquals(0,((Map<?,?>)store.revokePatientProofs(relay,key(),new ProofRevocation(patient,"DEATH_CORRECTED",key())).body()).get("toRebook"),"a second correction asks for nothing twice");
+  var asked=admin.queryForList("SELECT reason FROM medicuria_schedule.follow_ups WHERE patient_ref=? AND status='OPEN'",String.class,patient);
+  assertEquals(2,asked.size());for(String r:asked){assertTrue(r.contains("par erreur")&&r.contains("by mistake"),r);assertFalse(r.toLowerCase().contains("death")||r.toLowerCase().contains("décès"),r);}
+  assertEquals("CANCELLED",admin.queryForObject("SELECT status FROM medicuria_schedule.appointments WHERE id=?",String.class,appt),"nothing is booked by itself");
+ }
 }

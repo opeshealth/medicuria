@@ -31,7 +31,7 @@ class Contract(unittest.TestCase):
         got = {(m, p) for p, ops in SPEC["paths"].items() for m in ops}
         want = {(v, gen.BASE + p) for v, p, _, _ in gen.routes()}
         self.assertEqual(got, want)
-        self.assertEqual(len(got), 81)  # among the latest: orders/{order}/not-supplied, dispenses/{id}/given-in-error, ward-stock-uses, controlled-register
+        self.assertEqual(len(got), 82)  # among the latest: patients/{patient}/dispenses, orders/{order}/not-supplied, dispenses/{id}/given-in-error, ward-stock-uses, controlled-register
 
     def test_mappings_all_parsed(self):
         source = "\n".join((SVC / "src/main/java/org/medicuria/pharmacy" / n).read_text(encoding="utf-8") for n in ("Api.java", "SupplyApi.java"))

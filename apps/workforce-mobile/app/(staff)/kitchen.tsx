@@ -1,3 +1,7 @@
+/**
+ * Meal trays on the way (GET nutrition/trays?status=IN_TRANSIT) per ward, with diet and allergy flags from GET nutrition/worklist.
+ * "Mark delivered" is POST nutrition/trays/{id}/deliver with the scanned wristband; the server checks the identity and holds the meal on a mismatch.
+ */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Badge, Button, CriticalAlert, ListRow, RowAction, Screen, StateView } from '../../src/components';
@@ -11,10 +15,6 @@ import { codeList, nutError, useNutT, word } from '../../src/nutrition/i18n';
 import { ScanField } from '../../src/transfusion/ScanField';
 import { readWristband } from '../../src/transfusion/api';
 
-/**
- * Meal trays on the way (GET nutrition/trays?status=IN_TRANSIT) per ward, with diet and allergy flags from GET nutrition/worklist.
- * "Mark delivered" is POST nutrition/trays/{id}/deliver with the scanned wristband; the server checks the identity and holds the meal on a mismatch.
- */
 export default function Kitchen() {
   const t = useNutT();
   const { palette } = useA11y();

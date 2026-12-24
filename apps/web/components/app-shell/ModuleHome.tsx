@@ -143,7 +143,7 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false}:{scope
  const supportKey=profile&&Object.hasOwn(SUPPORT_HOMES,profile)&&workArea===ownArea?SUPPORT_HOMES[profile]:workArea;
  const supportHome=home&&!triage&&!specialHome&&!nurse&&!doctor&&!office&&!diagnostics&&!director&&!!supportHomeFor(supportKey);
  const roleHome=ownPage?<OpenOwnPage href={ownPage} text={refused?t.openOwn:t.opening} stay={refused}/>
-  :adminItRole?<div data-role-home data-admin-it-home={adminItRole}><AdminItHome role={adminItRole} user={state.user}/></div>
+  :adminItRole?<div data-role-home data-admin-it-home={adminItRole}><AdminItHome role={adminItRole} user={state.user} profile={state.roleProfile}/></div>
   :clinicRole?<div data-role-home data-clinic-home={clinicRole}><ClinicHome screen="home" role={clinicRole} user={state.user}/></div>
   :triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:theatre?<TheatreRoleHome role={theatreRoleFor(profile==="R20B"||profile==="R20E"?"R07":profile)} user={state.user}/>
   :wardRole?<WardRoleHome role={wardRoleFor(profile)} user={state.user}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>

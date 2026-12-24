@@ -44,7 +44,7 @@ export type WireList = {
 export type Option = { value: string; label: string };
 export type WireField = {
   l: Bi;
-  /** text, textarea, number, date, time, datetime, select, checkbox, tel, email */
+  /** text, textarea, number, date, time, datetime, select, checkbox, tel, email, scan (a code read by the camera, or typed) */
   ty: string;
   req?: boolean;
   o?: Bi[];
@@ -91,6 +91,10 @@ export type FormWire = {
 };
 export type OpenWire = { needs?: Needs; kind: 'open'; href: (row: WireRow | null, ctx: Ctx) => string };
 export type DocData = {
+  /** Heading of the paper, when the name of its button is not one. */
+  title?: Bi;
+  /** A code to scan on the paper: the full reference alone, never a name. */
+  qr?: string;
   /** Reference shown under the title. */
   number?: string;
   facts?: [Bi, string | number | null | undefined, Tone?][];

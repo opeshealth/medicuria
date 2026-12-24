@@ -36,10 +36,11 @@ export default function DrawnDocPage() {
   const mine = !ctx || (pageAllowed(ctx.desk, screen, held) && mayUse(wire?.needs, held));
   const list = isPrintList(btn?.drawn ?? null);
   const load = useLoad<DocData>(`${screen}:${p.a}:${p.row ?? ''}`, !ctx || !mine || btn?.target.kind !== 'doc' ? null : wire ? () => wire.load(ctx, row) : () => Promise.resolve(onScreen(list ? listOf(`${ctx.desk}:${screen}`) : null, row)), fr);
-  const title = row && !wire ? row.title : list ? tr(s?.title, language) : tr(spec?.title ?? btn?.drawn?.docTitle ?? btn?.label, language);
+  const drawnTitle = row && !wire ? row.title : list ? tr(s?.title, language) : tr(spec?.title ?? btn?.drawn?.docTitle ?? btn?.label, language);
   const home = () => router.dismissTo('/(staff)/desk' as never);
   const back = () => (router.canGoBack() ? router.back() : home());
   const d = load.data;
+  const title = tr(d?.title, language) || drawnTitle;
   const words = (x: readonly (readonly [string, string | number | null | undefined, ...unknown[]])[] | undefined) => (x ?? []).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => [tr(k, language), tr(String(v), language)] as [string, string]);
   const head = d ? (d.head ?? spec?.head ?? []).map((h) => tr(h, language)) : [];
   return (
@@ -53,7 +54,7 @@ export default function DrawnDocPage() {
             <PageHead icon="records" title={title} sub={tr(s?.title, language)} />
             {load.error && !d ? <StateView kind="error" message={load.error} onRetry={load.reload} /> : null}
             {load.loading && !d ? <StateView kind="loading" /> : null}
-            {d ? <DocumentViewer doc={{ title, paper: spec?.paper ?? 'A4', number: d.number, facts: words(d.facts), head, lines: (d.lines ?? []).map((l) => l.map((c) => tr(c, language))), totals: words(d.totals), text: d.text ?? [], signs: (spec?.signs ?? []).map((x) => tr(x, language)) }} /> : null}
+            {d ? <DocumentViewer doc={{ title, paper: spec?.paper ?? 'A4', number: d.number, qr: d.qr, facts: words(d.facts), head, lines: (d.lines ?? []).map((l) => l.map((c) => tr(c, language))), totals: words(d.totals), text: d.text ?? [], signs: (spec?.signs ?? []).map((x) => tr(x, language)) }} /> : null}
           </>
         )}
     </Screen>

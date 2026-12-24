@@ -8,7 +8,7 @@ import org.medicuria.security.TrustedAccessContext;
 
 /**
  * Tells the hospital's administrators, without anybody looking at a screen, that a message to another service was given up, or that a link has not
- * delivered for the set time. One M37 message a day at most for each of the two, to the jobs that receive urgent alerts (setting m37.urgentAlertJobs). The
+ * delivered for the set time, or that a timed check of critical values no longer runs. One M37 message a day at most for each of the three, to the jobs that receive urgent alerts (setting m37.urgentAlertJobs). The
  * message carries numbers only. It goes over the alert connection of the vital-sign alerts; when that connection is itself the broken one the message
  * waits, and the same facts stand on the list ({@link HandoffStatus}) and in the log.
  */
@@ -55,7 +55,7 @@ public final class HandoffWatch {
   List<Finding> out=new ArrayList<>();
   try(Connection c=dispatcher.open()){
    try{
-    try(PreparedStatement s=c.prepareStatement("SELECT facility_id,count(*) FROM clinical_outbox WHERE tenant_id=? AND dead_lettered_at IS NOT NULL GROUP BY facility_id")){
+    try(PreparedStatement s=c.prepareStatement("SELECT facility_id,count(*) FROM clinical_outbox WHERE tenant_id=? AND dead_lettered_at IS NOT NULL"+HandoffStatus.OPEN+" GROUP BY facility_id")){
      s.setQueryTimeout(10);s.setObject(1,tenant);
      try(ResultSet r=s.executeQuery()){while(r.next())out.add(new Finding(r.getObject(1,UUID.class),"UNDELIVERED",r.getLong(2)));}
     }
@@ -69,6 +69,7 @@ public final class HandoffWatch {
       try(ResultSet r=s.executeQuery()){while(r.next())waiting.merge(r.getObject(1,UUID.class),r.getLong(2),Long::sum);}
      }
     waiting.forEach((facility,n)->out.add(new Finding(facility,"LATE",n)));
+    BackgroundTimers.late(now,late).forEach((facility,n)->out.add(new Finding(facility,"TIMER",n)));
     c.commit();
    }catch(SQLException|RuntimeException e){try{c.rollback();}catch(SQLException ignored){/* the first failure counts */}throw e;}
   }
@@ -79,10 +80,10 @@ public final class HandoffWatch {
   // The same facility, kind and day give the same command, which M37 takes once, also after a restart.
   UUID command=UUID.nameUUIDFromBytes(("hand-off-watch|"+f.facility()+"|"+f.kind()+"|"+LocalDate.ofInstant(clock.instant(),ZoneOffset.UTC)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
   if(told.contains(command))return false;
-  boolean lost="UNDELIVERED".equals(f.kind());
-  LOG.log(System.Logger.Level.WARNING,lost?f.count()+" hand-off(s) to another service were refused and wait on the administrator's list":f.count()+" hand-off(s) to another service are late");
+  boolean lost="UNDELIVERED".equals(f.kind()),timer="TIMER".equals(f.kind());
+  LOG.log(System.Logger.Level.WARNING,timer?f.count()+" timed check(s) of critical values, findings or tasks no longer run":lost?f.count()+" hand-off(s) to another service were refused and wait on the administrator's list":f.count()+" hand-off(s) to another service are late");
   // The title is fixed so that a repeat of the command after a restart is the same request. The numbers stand on the list.
-  var fields=Map.<String,Object>of("title",lost?"Messages to another service were not delivered":"Messages to another service are late","recipientRef","role:HOSPITAL_MANAGEMENT",
+  var fields=Map.<String,Object>of("title",timer?"Critical results or tasks nobody answered are no longer passed on / Les résultats ou tâches critiques sans réponse ne sont plus relancés":lost?"Messages to another service were not delivered":"Messages to another service are late","recipientRef","role:HOSPITAL_MANAGEMENT",
    "templateRef",TEMPLATE,"channel","internal","severity","HIGH","escalationRef","hand-offs:"+f.kind().toLowerCase(Locale.ROOT));
   try{
    var reply=writer.post(new TrustedAccessContext(tenant,f.facility(),SENDER,Set.of(),Set.of()),"/api/v1/operations/M37/items",Map.of("recordType","MESSAGE","commandId",command.toString(),"fields",fields));

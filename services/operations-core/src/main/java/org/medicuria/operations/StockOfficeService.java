@@ -29,8 +29,11 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class StockOfficeService {
  private final OperationsStore store;
  private final JdbcTemplate jdbc;
- public StockOfficeService(OperationsStore store, JdbcTemplate jdbc) {
-  this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc);
+ private final org.medicuria.operations.api.SystemMessages messages;
+ public StockOfficeService(OperationsStore store, JdbcTemplate jdbc) { this(store, jdbc, null); }
+ @org.springframework.beans.factory.annotation.Autowired
+ public StockOfficeService(OperationsStore store, JdbcTemplate jdbc, org.medicuria.operations.api.SystemMessages messages) {
+  this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc); this.messages = messages;
  }
 
  // ---------------------------------------------------------------- helpers
@@ -39,6 +42,7 @@ public final class StockOfficeService {
   return v;
  }
  static String text(String v, int max) {
+  v = OperationWorkflow.oneLine(v);
   if (v == null || v.strip().isEmpty() || v.length() > max || v.chars().anyMatch(c -> c < 32))
    throw new WorkflowViolation("invalid_reference");
   return v.strip();
@@ -974,7 +978,7 @@ public final class StockOfficeService {
   return jdbc.queryForMap("SELECT d.disposal_id::text AS \"disposalId\"," + recordNo("d", "disposal_id") + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,"
     + "d.item_id::text AS \"itemId\",d.lot_code AS lot,d.bin_code AS bin,d.quantity,d.reason,d.method,d.status,"
     + "d.requested_by::text AS \"requestedBy\",d.approved_by::text AS \"approvedBy\",d.completed_by::text AS \"completedBy\","
-    + "d.certificate_ref AS \"certificateRef\",d.created_at::text AS \"createdAt\""
+    + "d.certificate_ref AS \"certificateRef\",d.created_at::text AS \"createdAt\",d.decision_note AS \"decisionNote\",d.decided_at::text AS \"decidedAt\""
     + " FROM medicuria_operations.stock_disposals d JOIN medicuria_operations.items i"
     + "  ON i.cell_id=d.cell_id AND i.facility_id=d.facility_id AND i.id=d.item_id WHERE d.disposal_id=?", id);
  }
@@ -983,7 +987,7 @@ public final class StockOfficeService {
   a.require("m22:read");
   return store.scoped(a, () -> jdbc.queryForList(page.sql("sku,title,lot,bin", "SELECT d.disposal_id::text AS \"disposalId\"," + recordNo("d", "disposal_id") + "d.requested_by::text AS \"requestedBy\","
     + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,d.item_id::text AS \"itemId\",d.lot_code AS lot,"
-    + "d.bin_code AS bin,d.quantity,d.reason,d.method,d.status,d.created_at::text AS \"createdAt\","
+    + "d.bin_code AS bin,d.quantity,d.reason,d.method,d.status,d.created_at::text AS \"createdAt\",d.approved_by::text AS \"approvedBy\",d.decision_note AS \"decisionNote\",d.decided_at::text AS \"decidedAt\","
     // The drawn "Value" column (S307): quantity times the batch cost, else the item's weighted average; empty when neither is known.
     + "round(d.quantity*COALESCE(l.unit_cost_minor::numeric,c.weighted_avg_minor))::bigint AS \"valueMinor\",trim(COALESCE(l.currency,c.currency)) AS currency"
     + " FROM medicuria_operations.stock_disposals d JOIN medicuria_operations.items i"
@@ -992,17 +996,27 @@ public final class StockOfficeService {
     + " LEFT JOIN medicuria_operations.stock_item_costs c ON c.cell_id=d.cell_id AND c.facility_id=d.facility_id AND c.item_id=d.item_id"
     + " WHERE d.cell_id=? AND d.facility_id=? ORDER BY d.created_at DESC,d.disposal_id"), page.args(a.cell(), a.facility())));
  }
- public Map<String, Object> decideDisposal(OperationWorkflow.Actor a, UUID id, boolean accept, UUID commandId) {
-  a.require("m22:adjust");
+ public Map<String, Object> decideDisposal(OperationWorkflow.Actor a, UUID id, boolean accept, UUID commandId) { return decideDisposal(a, id, accept, null, commandId); }
+ /**
+  * Allows or refuses a disposal somebody else asked for, with an optional reason. m22:disposal_approve decides only: destroying the stock afterwards
+  * and every other correction still need m22:adjust.
+  */
+ public Map<String, Object> decideDisposal(OperationWorkflow.Actor a, UUID id, boolean accept, String note, UUID commandId) {
+  if (!a.permissions().contains("m22:disposal_approve")) a.require("m22:adjust");
   if (id == null || commandId == null) throw new WorkflowViolation("invalid_disposal");
+  String why = note == null || note.isBlank() ? null : text(note, 500);
   return store.scoped(a, () -> {
-   var rows = jdbc.queryForList("SELECT status,requested_by,item_id FROM medicuria_operations.stock_disposals WHERE disposal_id=? FOR UPDATE", id);
+   var rows = jdbc.queryForList("SELECT d.status,d.requested_by,d.item_id,d.lot_code,d.quantity,(SELECT i.fields->>'title' FROM medicuria_operations.items i WHERE i.id=d.item_id) AS title"
+     + " FROM medicuria_operations.stock_disposals d WHERE d.disposal_id=? FOR UPDATE OF d", id);
    if (rows.size() != 1) throw new WorkflowViolation("not_found");
    if (!"REQUESTED".equals(rows.getFirst().get("status"))) throw new WorkflowViolation("disposal_already_decided");
    if (a.actor().equals(rows.getFirst().get("requested_by"))) throw new WorkflowViolation("maker_checker_denied");
-   jdbc.update("UPDATE medicuria_operations.stock_disposals SET status=?,approved_by=? WHERE disposal_id=?",
-     accept ? "APPROVED" : "REJECTED", a.actor(), id);
+   jdbc.update("UPDATE medicuria_operations.stock_disposals SET status=?,approved_by=?,decision_note=?,decided_at=clock_timestamp() WHERE disposal_id=?",
+     accept ? "APPROVED" : "REJECTED", a.actor(), why, id);
    audit(a, "M22", (UUID) rows.getFirst().get("item_id"), accept ? "DISPOSAL_APPROVED" : "DISPOSAL_REJECTED", commandId, "disposal-decision|" + id);
+   var d = rows.getFirst();
+   DecisionNotices.tell(messages, a, "M22", commandId, (UUID) d.get("requested_by"), accept,
+     "Stock to destroy / Stock à détruire: " + d.get("title") + ", " + d.get("lot_code") + ", " + d.get("quantity"), why);
    return disposalView(id);
   });
  }

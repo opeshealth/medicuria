@@ -1,3 +1,4 @@
+/** The sign-in form: PIN or password, first sign-in and reset. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

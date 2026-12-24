@@ -24,12 +24,18 @@ async function tillsDoc(ctx: Ctx): Promise<DocData> {
 /** One request waiting for a decision: where the answer goes, and its words. A supplier bill can only be approved. */
 type Ask = { id: string; what: string; path: string; ref: unknown; name?: unknown; amount?: string; reason: string; at: unknown; version: unknown; mine: boolean; approveOnly?: boolean; kind: string; until?: unknown };
 const CORRECTION: Record<string, string> = { CHARGE_REVERSAL: 'Reverse a charge|Annuler des frais', CREDIT_NOTE: 'Credit note|Avoir', PAYER_SHARE: 'Insurer’s part|Part de l’assureur', TREASURY_TRANSFER: 'Move money between accounts|Virement entre comptes' };
+/** The right each decision needs. A hospital may take one of them away from the director: that request is then for another person. */
+const NEEDS: Record<string, string> = { discount: 'm19:discount_approve', coverage: 'm19:coverage_approve' };
+/** The billing rights of this person as the service has them now; null when it does not say, and the service then decides alone. */
+const myRights = () => bill<Rec>('me').then((r) => (r.permissions as string[] | undefined) ?? null, () => null);
+/** Requests about money that wait for a decision this person may take. */
 async function asks(ctx: Ctx): Promise<Ask[]> {
   const w = { status: 'REQUESTED' };
-  const [reads, m] = await Promise.all([readable<unknown>([
+  const [rights, reads, m] = await Promise.all([myRights(), readable<unknown>([
     bill('worklists/discount-requests'), bill('worklists/coverage-requests', w), bill('worklists/correction-requests', w), bill('refunds', w), bill('deposit-refunds', w), bill('worklists/cancellation-requests', w), bill('expenses', { status: 'DRAFT', limit: 100 }),
   ]), money(ctx)]);
   const [discounts, coverages, corrections, back, given, cancels, expenses] = reads.map(rowsOf);
+  const may = (kind: string) => !rights || rights.includes(NEEDS[kind] ?? 'm19:refund_approve');
   const named = await withPatients([...back, ...given]), refunds = named.filter((r) => !s(r.depositId)), deposits = named.filter((r) => s(r.depositId));
   return carry<Ask[]>([
     ...discounts.map((r): Ask => ({ kind: 'discount', id: s(r.chargeId), what: 'Discount|Remise', path: `charges/${seg(s(r.chargeId))}/discount/decision`, ref: r.patientRef, amount: m.show(r.discountRequestedMinor, r.currency), reason: join(s(r.description), s(r.discountRequestBasis)), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true || r.capturedByMe === true })),
@@ -39,7 +45,7 @@ async function asks(ctx: Ctx): Promise<Ask[]> {
     ...deposits.map((r): Ask => ({ kind: 'deposit', id: s(r.refundId), what: 'Refund of a deposit|Remboursement d’avance', path: `deposit-refunds/${seg(s(r.refundId))}/decision`, ref: r.patientRef, name: r.patientName, amount: m.show(r.amountMinor, r.currency), reason: join(docNo('DEP', r.depositReceiptNumber), s(r.reason)), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true })),
     ...cancels.map((r): Ask => ({ kind: 'cancel', id: s(r.requestId), what: 'Cancel an invoice|Annuler une facture', path: `cancellation-requests/${seg(s(r.requestId))}/decision`, ref: r.patientRef, reason: s(r.reason), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true })),
     ...expenses.map((r): Ask => ({ kind: 'expense', id: s(r.expenseId), what: 'Supplier bill|Facture fournisseur', path: `expenses/${seg(s(r.expenseId))}/approve`, ref: null, name: s(r.vendorName), amount: m.show(r.totalMinor, r.currency), reason: s(r.description), at: r.billDate, version: r.version, mine: r.canApprove !== true, approveOnly: true })),
-  ], reads);
+  ].map((a) => ({ ...a, mine: a.mine || !may(a.kind) })), reads);
 }
 async function askRows(ctx: Ctx): Promise<WireRow[]> {
   const read = await asks(ctx), all = read.slice(0, 200), who = await people(all.map((a) => a.ref));
@@ -130,10 +136,11 @@ const reconciled = (r: Rec, m: Money, ctx: Ctx): WireRow => ({
 // ---------------------------------------------------------------- waiting for my approval
 
 const DECISION: WireField = { l: 'Decision|Décision', ty: 'select', req: true, o: ['Approve|Accorder', 'Refuse|Refuser'] };
+/** Everything else waiting in the finance office: tills, draft invoices, disputes, prices. */
 async function office(ctx: Ctx): Promise<WireRow[]> {
   const [reads, m] = await Promise.all([readable<unknown>([bill('shifts', { status: 'SUBMITTED' }), bill('shifts', { status: 'OPEN' }), invoices(ctx, 'DRAFT'), bill('disputes'), priceOptions(ctx), mx.get('insurance', 'insurance/payers', { limit: 100 })]), money(ctx)]);
   // Finance decides what its own rights allow: a line it could only be refused on is not shown.
-  const mayDo = await bill<Rec>('me').then((r) => (r.permissions as string[] | undefined) ?? null, () => null), may = (right: string) => !mayDo || mayDo.includes(right);
+  const mayDo = await myRights(), may = (right: string) => !mayDo || mayDo.includes(right);
   const disputes = rowsOf(reads[3]).filter((d) => d.status === 'OPEN');
   // A dispute carries only the number of its invoice: who and how much come from the invoice itself.
   const named = disputes.length ? await invoices(ctx).catch(() => [] as WireRow[]) : [], billed = new Map(named.map((i) => [i.id, i]));
@@ -158,6 +165,7 @@ async function office(ctx: Ctx): Promise<WireRow[]> {
 }
 const kindOf = (id: string) => id.slice(0, id.indexOf(':')), refOf = (id: string) => id.slice(id.indexOf(':') + 1);
 const versions = new Map<string, number>();
+/** Sends a yes or no to the service the request came from. */
 async function decide(ctx: Ctx, id: string, yes: boolean, why: string, key: string): Promise<Outcome> {
   const kind = kindOf(id), ref = seg(refOf(id));
   if (kind === 'price') await send(ctx, `config/tariff-prices/${ref}/${yes ? 'approve' : 'retire'}`, {}, key);
@@ -188,17 +196,27 @@ async function closeShift(ctx: Ctx, id: string, typed: string, why: string, key:
 
 // ---------------------------------------------------------------- setup
 
-const SETUP: Record<string, string> = { 'charge-codes': 'Charge code|Code de frais', 'tender-types': 'Way of paying|Mode de paiement', 'tax-rates': 'Tax rate|Taux de taxe', 'ledger-accounts': 'Ledger account|Compte comptable', 'clearance-policies': 'Clearance rule|Règle de sortie' };
+const SETUP: Record<string, string> = { 'charge-codes': 'Charge code|Code de frais', 'tender-types': 'Way of paying|Mode de paiement', 'tax-rates': 'Tax rate|Taux de taxe', 'ledger-accounts': 'Ledger account|Compte comptable', 'system-accounts': 'System account|Compte système', 'clearance-policies': 'Clearance rule|Règle de sortie' };
+/** What the billing service posts to by itself, and the type of account that fits. Without the one for suppliers no supplier bill can be approved. */
+const ROLES: Record<string, [string, 'ASSET' | 'LIABILITY']> = {
+  SUPPLIER_PAYABLE: ['Owed to suppliers|Dû aux fournisseurs', 'LIABILITY'], PATIENT_RECEIVABLE: ['Owed by patients|Dû par les patients', 'ASSET'], PAYER_RECEIVABLE: ['Owed by insurers|Dû par les assureurs', 'ASSET'],
+  PAYER_SETTLEMENT_CLEARING: ['Insurer payments awaiting matching|Paiements des assureurs à rapprocher', 'ASSET'], PATIENT_DEPOSITS: ['Patient advances held|Avances des patients', 'LIABILITY'], TAX_PAYABLE: ['Tax owed|Taxes dues', 'LIABILITY'],
+};
+/** The roles nobody has set or proposed yet: a role already set is not offered again, the service would refuse it. */
+const openRoles = async (ctx: Ctx): Promise<Option[]> => {
+  const set = rowsOf(await bill('config/system-accounts')).filter((r) => r.status !== 'RETIRED').map((r) => s(r.role));
+  return Object.entries(ROLES).filter(([k]) => !set.includes(k)).map(([value, [label]]) => ({ value, label: pick(label, ctx.lang) }));
+};
 const setupRow = (kind: string, r: Rec, ctx: Ctx): WireRow => ({
-  id: `${kind}:${s(r.code) || s(r.policy_id)}`, title: join(ctx.lang === 'fr' ? SETUP[kind].split('|')[1] : SETUP[kind].split('|')[0], s(r.name) || s(r.description) || s(r.code)), sub: join((s(r.name) || s(r.description)) && s(r.code), s(r.basis_ref)),
+  id: `${kind}:${s(r.code) || s(r.role) || s(r.policy_id)}`, title: join(ctx.lang === 'fr' ? SETUP[kind].split('|')[1] : SETUP[kind].split('|')[0], s(r.name) || s(r.description) || s(r.code) || (r.role ? pick(ROLES[s(r.role)]?.[0] ?? codeWords(r.role), ctx.lang) : '')), sub: join((s(r.name) || s(r.description)) && s(r.code), s(r.basis_ref)),
   status: r.proposedByMe === true || r.proposed_by_me === true ? { label: 'Another person decides|Une autre personne décide', tone: 'plain' } : { label: 'Waiting for approval|En attente d’accord', tone: 'warn' },
-  facts: [['Rate|Taux', r.rate_bp == null ? '' : `${n(r.rate_bp) / 100} %`], ['Income account|Compte de produits', s(r.revenue_account_code)], ['Account|Compte', s(r.ledger_account_code)], ['Longest cover, days|Couverture maximale, jours', s(r.max_coverage_days)]], raw: r,
+  facts: [['Rate|Taux', r.rate_bp == null ? '' : `${n(r.rate_bp) / 100} %`], ['Income account|Compte de produits', s(r.revenue_account_code)], ['Account|Compte', s(r.ledger_account_code) || s(r.account_code)], ['Longest cover, days|Couverture maximale, jours', s(r.max_coverage_days)]], raw: r,
 });
 const is = (what: string) => (v: Values) => v[0] === what;
 const PROPOSE: FormWire = {
   fields: [
-    { l: 'What|Quoi', ty: 'select', req: true, o: ['Charge code|Code de frais', 'Way of paying|Mode de paiement', 'Tax rate|Taux de taxe', 'Ledger account|Compte comptable', 'Clearance rule|Règle de sortie'] },
-    { l: 'Code|Code', ty: 'text', req: true, when: (v) => !!v[0] && v[0] !== 'Clearance rule', hint: 'Short, without spaces|Court, sans espaces' },
+    { l: 'What|Quoi', ty: 'select', req: true, o: ['Charge code|Code de frais', 'Way of paying|Mode de paiement', 'Tax rate|Taux de taxe', 'Ledger account|Compte comptable', 'System account|Compte système', 'Clearance rule|Règle de sortie'] },
+    { l: 'Code|Code', ty: 'text', req: true, when: (v) => !!v[0] && v[0] !== 'Clearance rule' && v[0] !== 'System account', hint: 'Short, without spaces|Court, sans espaces' },
     { l: 'Name|Intitulé', ty: 'text', req: true, when: (v) => v[0] === 'Charge code' || v[0] === 'Ledger account' },
     { l: 'Income account|Compte de produits', ty: 'select', req: true, options: accountOptions('REVENUE'), when: is('Charge code') },
     { l: 'Kind of payment|Nature du paiement', ty: 'select', req: true, o: ['Cash|Espèces', 'Mobile money|Mobile money', 'Card|Carte', 'Bank transfer|Virement bancaire', 'Other|Autre'], when: is('Way of paying') },
@@ -207,11 +225,19 @@ const PROPOSE: FormWire = {
     { l: 'Type of account|Type de compte', ty: 'select', req: true, o: ['Asset|Actif', 'Liability|Passif', 'Equity|Capitaux', 'Revenue|Produit', 'Expense|Charge'], when: is('Ledger account') },
     { l: 'Longest cover (days)|Couverture maximale (jours)', ty: 'number', req: true, when: is('Clearance rule') },
     { l: 'Why|Pourquoi', ty: 'textarea', req: true, when: (v) => v[0] === 'Tax rate' || v[0] === 'Clearance rule' },
+    { l: 'Used for|Utilisé pour', ty: 'select', req: true, options: openRoles, when: is('System account') },
+    { l: 'Ledger account|Compte comptable', ty: 'select', req: true, options: async () => (await ledgerAccounts()).filter((a) => a.account_type === 'ASSET' || a.account_type === 'LIABILITY').map((a) => ({ value: a.code, label: `${a.code} ${a.name}` })), when: is('System account'), hint: 'Money owed to the hospital: an asset. Money the hospital owes: a liability.|Argent dû à l’hôpital : un actif. Argent que l’hôpital doit : un passif.' },
   ],
   note: 'It takes effect when another person approves it.|Le changement prend effet quand une autre personne l’approuve.',
   submit: async ({ values: v, key, ctx }) => {
     const code = (v[1] ?? '').trim().toUpperCase().replace(/\s+/g, '_'), why = (v[9] ?? '').trim().slice(0, 160);
     const whole = (t: string, by: number) => { const x = num(t), r = x === null ? NaN : Math.round(x * by); return Number.isFinite(r) && r >= 0 ? r : refuse(ctx, 'Check the number.', 'Vérifiez le nombre.'); };
+    if (v[0] === 'System account') {
+      const type = (await ledgerAccounts()).find((a) => a.code === v[11])?.account_type, needs = ROLES[v[10]]?.[1];
+      if (!needs || type !== needs) return refuse(ctx, needs === 'LIABILITY' ? 'Choose a liability account for this.' : 'Choose an asset account for this.', needs === 'LIABILITY' ? 'Choisissez un compte de passif pour cela.' : 'Choisissez un compte d’actif pour cela.');
+      await send(ctx, 'config/system-accounts', { role: v[10], accountCode: v[11] }, key);
+      return done('Proposed. It waits for approval.|Proposé. En attente d’accord.');
+    }
     const [kind, body]: [string, Rec] = v[0] === 'Charge code' ? ['charge-codes', { code, description: v[2].trim(), currency: await currency(ctx), revenueAccountCode: v[3] }]
       : v[0] === 'Way of paying' ? ['tender-types', { code, kind: v[4].toUpperCase().replace(' ', '_'), ledgerAccountCode: v[5] }]
         : v[0] === 'Tax rate' ? ['tax-rates', { code, rateBp: whole(v[6], 100), basisRef: why }]

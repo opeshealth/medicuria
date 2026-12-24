@@ -27,6 +27,21 @@ class EmergencyStatusCheckTest {
   assertThrows(IllegalArgumentException.class,()->EmergencyStatus.check(c("ALERT","FIRE","Fire",-1),ME,Instant.EPOCH));
   assertThrows(IllegalArgumentException.class,()->EmergencyStatus.check(null,ME,Instant.EPOCH));
  }
+ /** Everybody who must act learns of a change of level; a change of details at the same level sends nothing again. */
+ @Test void everyChangeOfLevelIsAnnouncedInBothLanguages(){
+  var mass=EmergencyStatus.check(c("MASS_CASUALTY","ROAD_TRAFFIC","Bus crash",25),ME,Instant.EPOCH);
+  var n=EmergencyStatus.notice("NORMAL",mass,"Bus crash reported");
+  assertEquals("Mass casualty declared / Afflux massif déclaré",n.title());
+  for(String part:java.util.List.of("Bus crash","Main road","25","Bus crash reported"))assertTrue(n.body().contains(part),part);
+  assertEquals("Major incident alert / Alerte incident majeur",EmergencyStatus.notice("NORMAL",EmergencyStatus.check(c("ALERT","FIRE","Fire",null),ME,Instant.EPOCH),"Smoke seen").title());
+  assertEquals("Emergency over: back to normal / Fin de l’urgence : retour à la normale",EmergencyStatus.notice("MASS_CASUALTY",EmergencyStatus.check(c("NORMAL",null,null,null),ME,Instant.EPOCH),"All treated").title());
+  assertNull(EmergencyStatus.notice("MASS_CASUALTY",mass,"New location"));
+ }
+ @Test void everybodyIsToldUntilTheHospitalChoosesAGroup(){
+  assertEquals("ALL_STAFF",EmergencyStatus.audienceOf(null));
+  assertEquals("ED",EmergencyStatus.audienceOf("ED"));
+  assertEquals("ALL_STAFF",EmergencyStatus.audienceOf("SOMETHING_ELSE"),"a damaged value never silences the alert");
+ }
  @Test void replayIntentMustMatch(){
   var a=new java.util.LinkedHashMap<>(EmergencyStatus.check(c("MASS_CASUALTY","FIRE","Market fire",12),ME,Instant.EPOCH));
   var b=new java.util.LinkedHashMap<>(a);b.put("expectedCasualties",12L);

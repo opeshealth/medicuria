@@ -111,6 +111,13 @@ class StatReportPgIntegrationTest {
   return body(ok(stats.decide(who.approver,k(),id(r),new Decision(ver(r),true,null))));
  }
 
+ @Test void aReportWithoutFiguresIsNotSentForApproval(){
+  assertEquals("invalid_content",code(()->draft(p,"RMA_MONTHLY",OCT1,OCT31,Map.of())),"no content at all is not even saved");
+  Map<String,Object> none=draft(p,"RMA_MONTHLY",OCT1,OCT31,Map.of("rows",List.of()));
+  assertEquals("report_empty",code(()->stats.ready(p.preparer,k(),id(none),new ReadyRequest(ver(none)))));
+  Map<String,Object> filled=body(ok(stats.replaceContent(p.preparer,k(),id(none),new ContentRequest(ver(none),null,figures("41")))));
+  assertEquals("READY",ready(p,filled).get("status"));
+ }
  @Test void aReportGoesFromDraftToAcknowledgedThroughFourDifferentDutiesAndEveryStepIsAuditedOnce(){
   assertEquals(9,stats.types(p.reader).size());
   assertEquals("MONTHLY",stats.types(p.reader).stream().filter(t->"RMA_MONTHLY".equals(t.get("key"))).findFirst().orElseThrow().get("frequency"));

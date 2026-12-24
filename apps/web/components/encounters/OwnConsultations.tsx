@@ -1,12 +1,13 @@
 "use client";
 /** "My consultations in progress", used by the Consultations page, the open chart and the queue. Reads the consultation queue service, which decides
  * what belongs to this doctor; nothing is remembered in the browser. */
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {Stethoscope} from "lucide-react";
 import {OWN_CONSULTATIONS_API} from "../../lib/consultation/queue-client";
 import {ownTickets,type OwnTicket} from "./consultation-pause";
 import {finishConfirmation} from "../../lib/consultation/consultation-progress.mjs";
 import {criticalOpenFor,seenResults,type CriticalRow} from "../../lib/consultation/finish-gate.mjs";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {ConfirmDialog,Panel,StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -26,15 +27,16 @@ const text={
   reading:"Recherche de votre consultation en cours.",failed:"Vos consultations en cours n’ont pas pu être lues. Cela ne signifie pas que vous n’en avez aucune : réessayez, ou choisissez le patient ci-dessous."}
 } as const;
 
-/** Reads the list once per `enabled` screen, and again on `retry`. A role that may not read the queue simply has none. */
+/** Reads the list for an `enabled` screen, on `retry` and every 30 seconds; a timed read that fails leaves the list as it is. A role that may not read the queue simply has none. */
 export function useOwnConsultations(enabled:boolean):{phase:OwnPhase;own:OwnTicket[]|null;retry:()=>void;forget:(entryId:string)=>void}{
  const [state,setState]=useState<{phase:OwnPhase;own:OwnTicket[]|null}>({phase:enabled?"reading":"off",own:null});
- const [attempt,setAttempt]=useState(0);
+ const [attempt,setAttempt]=useState(0),timed=useRef(false);
  useEffect(()=>{
+  const quiet=timed.current;timed.current=false;
   if(!enabled){setState({phase:"off",own:null});return;}
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),READ_TIMEOUT_MS);
   let live=true;
-  setState(previous=>({phase:"reading",own:previous.own}));
+  if(!quiet)setState(previous=>({phase:"reading",own:previous.own}));
   void (async()=>{
    let next:{phase:OwnPhase;own:OwnTicket[]|null}={phase:"failed",own:null};
    try{
@@ -43,11 +45,12 @@ export function useOwnConsultations(enabled:boolean):{phase:OwnPhase;own:OwnTick
     else{const own=r.status===200?ownTickets(await r.json()):null;if(own)next={phase:"ready",own};}
    }catch{/* failed: shown as such, with a retry */}
    finally{clearTimeout(timer);}
-   if(live)setState(next);
+   if(live)setState(previous=>quiet&&next.phase==="failed"&&previous.own?previous:next);
   })();
   return()=>{live=false;clearTimeout(timer);controller.abort();};
  },[enabled,attempt]);
  const retry=useCallback(()=>setAttempt(n=>n+1),[]);
+ useAutoRefresh(()=>{timed.current=true;setAttempt(n=>n+1);},enabled&&state.phase!=="reading");
  const forget=useCallback((entryId:string)=>setState(previous=>previous.own?{...previous,own:previous.own.filter(e=>e.entryId!==entryId)}:previous),[]);
  return {...state,retry,forget};
 }

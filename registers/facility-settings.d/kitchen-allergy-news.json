@@ -1,0 +1,20 @@
+[
+ {
+  "key": "accept_daily_allergy_news",
+  "module": "M26",
+  "labelEn": "Kitchen accepts the daily allergy news of the ward (1: yes, 0: somebody confirms the allergies again)",
+  "labelFr": "La cuisine accepte les nouvelles quotidiennes du service sur les allergies (1 : oui, 0 : quelqu’un confirme de nouveau les allergies)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:settings_manage",
+  "effect": "immediate",
+  "basis": "A tray against an allergy is always refused, and a patient whose allergies nobody recorded stays refused. With 1, the age of an unchanged list counts from the ward's latest news; without news the tray is refused as before."
+ }
+]

@@ -1,3 +1,4 @@
+/** The hospital's address, the build file and the version number. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -24,6 +24,17 @@ const PLACE:Record<string,[Area,string]>={
  claims2:["health-financing","charges-claims"],tariffs:["health-financing","cover-tariffs"],costs:["health-financing","cost-centres-costing"],expend:["health-financing","financing-spending"],
  connect:["exchange","national-connection"],policy:["exchange","data-sharing"],maps:["exchange","code-mappings"],outbox:["exchange","outgoing-messages"],errors:["exchange","exchange-errors"],
  decisions:["exchange","national-feedback"],recon:["exchange","exchange-reconciliation"],linkage:["exchange","patient-linkage"]};
+/** Whose rights the steps of a page need (module-status.mjs, ACTS). Cover tariffs are kept by finance. */
+export function looksOf(id:string):"programmes.surveillance"|"programmes.coverage"|"programmes.finance"|"programmes.exchange"|"programmes.feedback"|null{
+ if(id==="decisions")return "programmes.feedback";
+ switch(PLACE[id]?.[0]){
+  case "malaria":case "surveillance":return "programmes.surveillance";
+  case "universal-health-coverage":return "programmes.coverage";
+  case "health-financing":return "programmes.finance";
+  case "exchange":return "programmes.exchange";
+  default:return null;
+ }
+}
 /** The shared pages every role has: not registers. */
 export const COMMON=["home","reports","settings","notices","help"] as const;
 export type CommonId=(typeof COMMON)[number];

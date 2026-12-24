@@ -66,18 +66,31 @@ public final class TransportRegisterService {
   if(l.isEmpty())throw new WorkflowViolation("not_found");
   return shape(l.getFirst());
  }
- /** The cases of one register, latest change first. Needs m25:read. */
- public List<Map<String,Object>> list(OperationWorkflow.Actor a,String screen,int limit){
-  a.require("m25:read");String sc=screen(screen);
-  if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
-  return store.scoped(a,()->jdbc.queryForList("SELECT "+COLS+" FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND screen=? ORDER BY updated_at DESC LIMIT ?",
-   a.cell(),a.facility(),sc,limit).stream().map(this::shape).toList());
+ private static final String READ="m25:read",ASK="m25:request",REQUESTS="trequest";
+ /** The transport desk and crew read every case. A ward that may only ask (m25:request) reads the requests it made itself: true for that person. */
+ private static boolean ownOnly(OperationWorkflow.Actor a){
+  if(a.permissions().contains(READ))return false;
+  a.require(ASK);return true;
  }
- /** Every step of one case, in order. Needs m25:read. */
+ private Map<String,Object> readable(OperationWorkflow.Actor a,UUID id){
+  boolean own=ownOnly(a);var c=one(a,id);
+  if(own&&!(REQUESTS.equals(c.get("screen"))&&a.actor().toString().equals(c.get("created_by"))))throw new WorkflowViolation("not_found");
+  return c;
+ }
+ /** One case. */
+ public Map<String,Object> get(OperationWorkflow.Actor a,UUID id){return store.scoped(a,()->readable(a,id));}
+ /** The cases of one register, latest change first. */
+ public List<Map<String,Object>> list(OperationWorkflow.Actor a,String screen,int limit){
+  String sc=screen(screen);boolean own=ownOnly(a);
+  if(own&&!REQUESTS.equals(sc))a.require(READ);
+  if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  return store.scoped(a,()->jdbc.queryForList("SELECT "+COLS+" FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND screen=? AND (?::uuid IS NULL OR created_by=?) ORDER BY updated_at DESC LIMIT ?",
+   a.cell(),a.facility(),sc,own?a.actor():null,own?a.actor():null,limit).stream().map(this::shape).toList());
+ }
+ /** Every step of one case, in order. */
  public List<Map<String,Object>> steps(OperationWorkflow.Actor a,UUID id){
-  a.require("m25:read");
-  return store.scoped(a,()->jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,version,occurred_at::text AS occurred_at FROM "+S+
-   "steps WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY version",a.cell(),a.facility(),id));
+  return store.scoped(a,()->{readable(a,id);return jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,version,occurred_at::text AS occurred_at FROM "+S+
+   "steps WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY version",a.cell(),a.facility(),id);});
  }
  private static final java.util.regex.Pattern NUMBER=java.util.regex.Pattern.compile("\\b([0-9a-fA-F]{8})(?:-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?\\b");
  /** The record of a screen that a typed number names (its first 8 characters, as the lists show it). Null unless exactly one matches. */
@@ -133,7 +146,7 @@ public final class TransportRegisterService {
   return store.scoped(a,()->{
    var d=jdbc.queryForList("SELECT start_status,create_permission,required_fields::text AS required FROM "+S+"screens WHERE screen=?",sc);
    if(d.isEmpty())throw new WorkflowViolation("not_found");
-   a.require((String)d.getFirst().get("create_permission"));
+   if(!(REQUESTS.equals(sc)&&a.permissions().contains(ASK)))a.require((String)d.getFirst().get("create_permission"));
    var prior=jdbc.queryForList("SELECT id FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND created_by=? AND command_id=?",a.cell(),a.facility(),a.actor(),r.commandId());
    if(!prior.isEmpty())return one(a,(UUID)prior.getFirst().get("id"));
    if("trequest".equals(sc)&&f.containsKey(EMERGENCY)&&!Set.of("Yes",PLANNED).contains(f.get(EMERGENCY)))throw new WorkflowViolation("invalid_field");

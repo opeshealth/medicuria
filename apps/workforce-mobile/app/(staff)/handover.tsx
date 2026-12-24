@@ -1,19 +1,19 @@
+/**
+ * Handovers addressed to me (GET clinical/nursing/my-handovers): read the SBAR, accept or reject with a reason.
+ * A new handover is written per patient from the ward patient screen (SBAR to a named receiving nurse).
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 import { AppText, Badge, Button, Card, Screen, StateView } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
-import { Choices } from '../../src/g5/ui';
+import { Choices } from '../../src/triage/ui';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { maybeRecorded } from '../../src/ward/answers';
 import { acknowledgeHandover, getHandovers, NURSING_REASONS, rejectHandover, type Handover } from '../../src/ward/api';
 import { useWardT, wardError } from '../../src/ward/i18n';
 import { showDateTime } from '../../src/drawn/wire/util';
 
-/**
- * Handovers addressed to me (GET clinical/nursing/my-handovers): read the SBAR, accept or reject with a reason.
- * A new handover is written per patient from the ward patient screen (SBAR to a named receiving nurse).
- */
 export default function HandoverScreen() {
   const t = useWardT();
   const { haptic, speak, language } = useA11y();

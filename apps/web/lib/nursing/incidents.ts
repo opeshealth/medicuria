@@ -2,7 +2,7 @@
 /**
  * Nurse incident reports, coded to the incidents service contract:
  *   POST /api/incidents/proxy/reports  {encounterId?, category, severity, description, immediateAction?, place?, occurredAt?, witness?, hideReporter?, commandId}
- *   GET  /api/incidents/proxy/reports?scope=mine|unit   (the drawn open/closed tabs filter the unit list by status here)
+ *   GET  /api/incidents/proxy/reports?scope=mine|unit|assigned   (the drawn open/closed tabs filter the unit list by status here)
  * The browser never sends scope (tenant/facility/actor come from the session); a failed read is
  * reported as failed, never as an empty list. Categories and severities are the drawn sets
  * (3-nurse.html "<INC>"); the hospital can rename them through its incident settings, the codes stay.
@@ -51,6 +51,8 @@ export const INCIDENT_SEVERITIES:ReadonlyArray<{code:IncidentSeverity;en:string;
 export const isIncidentCategory=(v:string):v is IncidentCategory=>INCIDENT_CATEGORIES.some(c=>c.code===v);
 export const isIncidentSeverity=(v:string):v is IncidentSeverity=>INCIDENT_SEVERITIES.some(c=>c.code===v);
 
+/** The longest description the service accepts. A form uses it as its limit, so nothing typed is lost on the way. */
+export const INCIDENT_DESCRIPTION_MAX=1000;
 /** The create payload, or the first problem as a field name. Pure, so the screen and its test share it. */
 export function incidentBody(input:{encounterId?:string|null;category:string;severity:string;description:string;immediateAction?:string|null;place?:string|null;occurredAt?:string|null;witness?:string|null;whyItHappened?:string|null;hideReporter?:boolean;details?:Partial<Record<IncidentDetailKey,string|null>>},commandId:string,
  /** Shortest description this screen accepts. The service itself takes any text of 1 character or more; the drawn reception form does too. */
@@ -60,8 +62,11 @@ export function incidentBody(input:{encounterId?:string|null;category:string;sev
  if(!isIncidentSeverity(input.severity))return {ok:false,field:"severity"};
  // the service refuses control characters, so a multi-line text is sent as one line
  const line=(v:string|null|undefined,max:number)=>typeof v==="string"&&v.trim()?v.replace(/\s*[\r\n]+\s*/g,"; ").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max):undefined;
- const description=line(input.description,2000)??"";
- if(description.length<minDescription)return {ok:false,field:"description"};
+ // The description is never cut without a word: a line break becomes "; ", or one space where that would make a full text too long; what is still
+ // too long is refused, so the person can shorten it.
+ const spelled=line(input.description,Infinity)??"";
+ const description=spelled.length>INCIDENT_DESCRIPTION_MAX?line(input.description.replace(/\s*[\r\n]+\s*/g," "),Infinity)??"":spelled;
+ if(description.length<minDescription||description.length>INCIDENT_DESCRIPTION_MAX)return {ok:false,field:"description"};
  return {ok:true,body:{commandId,...(input.encounterId?{encounterId:input.encounterId.toLowerCase()}:{}),category:input.category,severity:input.severity,description,
   ...(line(input.immediateAction,1000)?{immediateAction:line(input.immediateAction,1000)}:{}),
   ...(line(input.place,120)?{place:line(input.place,120)}:{}),
@@ -89,9 +94,10 @@ export async function incidentsCall(method:"GET"|"POST",route:string,body?:unkno
   return {ok:false,status:res.status,error:typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed"};
  }catch{return {ok:false,error:"incidents_unavailable",status:0};}
 }
-export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentRow[]|null;failed:boolean;/** HTTP status of a refused or failed read. */status?:number;/** refusal code of a failed read */error?:string}>{
+export async function listIncidents(scope:IncidentScope|"assigned"):Promise<{rows:IncidentRow[]|null;failed:boolean;/** HTTP status of a refused or failed read. */status?:number;/** refusal code of a failed read */error?:string}>{
  // The service scope is mine|unit; the drawn open/closed tabs filter the unit list by status here.
- const svcScope=scope==="mine"?"mine":"unit";
+ // "assigned" is the list of incidents given to the signed-in person to follow up, whoever reported them.
+ const svcScope=scope==="mine"?"mine":scope==="assigned"?"assigned":"unit";
  const r=await incidentsCall("GET","reports",undefined,"scope="+svcScope+"&limit=100");
  if(!r.ok)return {rows:null,failed:true,status:r.status,error:r.error};
  const items=Array.isArray(r.data.incidents)?r.data.incidents:null;
@@ -106,6 +112,7 @@ export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentR
    hideReporter:x.hideReporter===true,reportedById:typeof x.reportedById==="string"?x.reportedById:null,reportedByMe:x.reportedByMe===true,
    reviewDueAt:typeof x.reviewDueAt==="string"?x.reviewDueAt:null,immediateAlert:x.immediateAlert===true,
    ...Object.fromEntries(INCIDENT_DETAIL_KEYS.map(k=>[k,typeof x[k]==="string"?x[k] as string:null])) as IncidentDetails})).filter(x=>x.id);
- const rows=scope==="open"?mapped.filter(x=>x.status==="REPORTED"):scope==="closed"?mapped.filter(x=>x.status!=="REPORTED"):mapped;
+ // An incident given to somebody (ASSIGNED) is still open: only CLOSED ends it.
+ const rows=scope==="open"?mapped.filter(x=>x.status!=="CLOSED"):scope==="closed"?mapped.filter(x=>x.status==="CLOSED"):mapped;
  return {rows,failed:false};
 }

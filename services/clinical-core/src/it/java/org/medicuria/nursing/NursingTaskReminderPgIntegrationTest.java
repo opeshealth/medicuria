@@ -49,6 +49,33 @@ final class NursingTaskReminderPgIntegrationTest {
   assertEquals("23514",e2.getSQLState());
  }
 
+ /** The people a task's escalation names. */
+ private static Set<String> told(NursingFixture f,UUID task)throws Exception{
+  String all=f.str("SELECT string_agg(x,',') FROM clinical_outbox o,jsonb_array_elements_text(o.payload->'recipientIds') x WHERE o.aggregate_id=? AND o.event_type='nursing_task.escalation_required'",task);
+  return all==null?Set.of():Set.of(all.split(","));
+ }
+ @Test void theTimerTellsTheHeadNurseOnDutyOrElseTheWardAndTheGiverOnce()throws Exception{
+  ready();var f=new NursingFixture();var st=f.admitted();var giver=f.who(DOCTOR);var nurse=f.who(DOCTOR);
+  var head=f.who(Set.of("bed:read",org.medicuria.facility.NurseShiftAssignmentJdbc.MANAGE));
+  var timer=f.who(Set.of(NursingTaskReminders.SWEEP,"nursing_task:escalate"));
+  f.activate("ESC-1",0,true,false,0);
+  var plan=new org.medicuria.facility.NurseShiftAssignmentJdbc(f.scoped(head));
+  plan.assign(head,st.ward(),new org.medicuria.facility.NurseShiftAssignmentJdbc.Assign(UUID.randomUUID(),nurse.actorId(),null,f.now.minusSeconds(3600),f.now.plusSeconds(3600)),f.now);
+  java.util.function.Supplier<UUID> late=()->f.tasks(giver).create(giver,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("ESC-1"),"synthetic late","ROUTINE",f.now.minusSeconds(120),null,null,null),f.now).taskId();
+  java.util.function.Supplier<List<UUID>> round=()->NursingReminderSweepWorker.round(timer,f.scoped(timer),f.shifts,NursingFixture.AUTH,java.time.Clock.systemUTC());
+  // the head nurse is at home: the nurse of the ward and the doctor who gave the task
+  UUID first=late.get();
+  assertEquals(List.of(first),round.get());assertEquals(List.of(),round.get(),"once, not every minute");
+  assertEquals(Set.of(nurse.actorId().toString(),giver.actorId().toString()),told(f,first));
+  // the roster cannot be read: nobody is left out
+  f.shifts.stale=true;UUID second=late.get();assertEquals(List.of(second),round.get());
+  assertEquals(Set.of(nurse.actorId().toString(),giver.actorId().toString()),told(f,second));
+  // the head nurse is on duty: only they are told
+  f.shifts.stale=false;f.shifts.put(head.actorId());UUID third=late.get();assertEquals(List.of(third),round.get());
+  assertEquals(Set.of(head.actorId().toString()),told(f,third));
+  assertEquals(3L,f.count("SELECT count(*) FROM clinical_outbox WHERE event_type='nursing_task.escalation_required' AND tenant_id=?",f.tenant));
+ }
+
  @Test void ownActivityShowsOnlyTheCallersOwnActions()throws Exception{
   ready();var f=new NursingFixture();var st=f.admitted();var doctor=f.who(DOCTOR);var other=f.who(DOCTOR);
   f.shifts.put(other.actorId());f.activate("ACT-1",60,false,false,null);

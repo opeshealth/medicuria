@@ -50,7 +50,7 @@ export const RECORD_FORMS:Record<string,RecordForm>={
   {name:"ml",label:["mL","mL"],type:"number",required:true,min:1,max:5000},
   {name:"start",label:["Infusion started at","Début de la perfusion"],type:"time"},{name:"end",label:["Infusion ended at","Fin de la perfusion"],type:"time"}]},
  transfer:{key:"transfer",title:["Request a transfer","Demander un transfert"],ok:["Send","Envoyer"],fields:[
-  {name:"bed",label:["To bed","Vers le lit"],required:true},{name:"note",label:["Handover: condition, risks, what is pending","Transmission"],type:"textarea",required:true}]},
+  {name:"ward",label:["To ward","Vers le service"],type:"select",required:true},{name:"bed",label:["To bed","Vers le lit"],required:true},{name:"note",label:["Handover: condition, risks, what is pending","Transmission"],type:"textarea",required:true}]},
  dcplan:{key:"dcplan",title:["Plan the discharge","Préparer la sortie"],fields:[
   {name:"when",label:["Date","Date"],type:"date",required:true},
   {name:"type",label:["Going to","Destination"],type:"select",required:true,options:opts([["Home","Domicile"],["Other hospital","Autre hôpital"],["Family care","Famille"]])},

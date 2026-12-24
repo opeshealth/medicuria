@@ -3,6 +3,7 @@ package org.medicuria.events.nutrition;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -11,6 +12,7 @@ import org.medicuria.safety.IssuedServiceToken;
 
 /** Delivery for an independently commissioned facility: "run" keeps going, "once" does one bounded pass, "status" only reports. No credentials in logs. */
 public final class NutritionDeliveryMain {
+    private static final Duration PAUSE=Duration.ofSeconds(10);
     private NutritionDeliveryMain() {}
     private static String required(Map<String,String> env, String key) {
         String value=env.get("MEDICURIA_NUTRITION_RELAY_"+key);
@@ -26,7 +28,7 @@ public final class NutritionDeliveryMain {
         return "jdbc:postgresql://"+host+":"+port+"/"+database;
     }
     /** The allergy feed and the patient context feed share one worker, one login, one writer token and one consent decision. */
-    record Relays(AllergyDelivery allergy, ContextDelivery context) {}
+    record Relays(AllergyDelivery allergy, ContextDelivery context, AllergyNews news) {}
     static Relays create(Map<String,String> env) throws Exception {
         var scope=new AllergyDelivery.Scope(
             UUID.fromString(required(env,"CELL")), UUID.fromString(required(env,"TENANT")),
@@ -51,22 +53,26 @@ public final class NutritionDeliveryMain {
         // Pooled: each pass used to open a new verify-full TLS connection. Both relays set their role and limits with SET LOCAL, so nothing outlives a transaction.
         var pool=org.medicuria.persistence.PooledDataSource.secondary("nutrition-delivery",dbUrl,options,env,"MEDICURIA_NUTRITION_RELAY_DB_POOL_SIZE",2);
         AllergyDelivery.Connections connections=pool::getConnection;
-        return new Relays(new AllergyDelivery(scope,connections,http),new ContextDelivery(scope,connections,http));
+        var lists=new AllergyDelivery(scope,connections,http);
+        return new Relays(lists,new ContextDelivery(scope,connections,http),new AllergyNews(lists,http,Clock.systemUTC()));
     }
-    private static boolean pass(Relays relays) throws Exception {
+    /** moved is told after every receipt, so a long queue is not taken for a worker that hangs. */
+    private static boolean pass(Relays relays, Runnable moved) throws Exception {
         // The context feed is attempted even when the allergy feed fails, and the other way round; either failure is reported.
         Exception failure=null;
         boolean current=true;
         try {
             relays.allergy().capture();
-            for (int i=0;i<100 && relays.allergy().deliverOne();i++) { /* each receipt is claimed on its own */ }
+            for (int i=0;i<100 && relays.allergy().deliverOne();i++) moved.run(); // each receipt is claimed on its own
             current&=relays.allergy().caughtUp();
         } catch (Exception e) { failure=e; }
         try {
             relays.context().capture();
-            for (int i=0;i<100 && relays.context().deliverOne();i++) { /* each receipt is claimed on its own */ }
+            for (int i=0;i<100 && relays.context().deliverOne();i++) moved.run();
             current&=relays.context().caughtUp();
         } catch (Exception e) { if (failure==null) failure=e; }
+        // Last: the kitchen first knows the bed and the list, then hears that the list still stands.
+        try { relays.news().tell(moved); } catch (Exception e) { if (failure==null) failure=e; }
         if (failure!=null) throw failure;
         return current;
     }
@@ -74,14 +80,15 @@ public final class NutritionDeliveryMain {
         return relays.allergy().caughtUp() & relays.context().caughtUp();
     }
     /** A failed pass is reported and tried again. Only a change of state is printed, never a credential or a patient. */
-    private static void run(Relays relay) throws InterruptedException {
+    private static void run(Relays relay, WorkerHealth health) throws InterruptedException {
         String last="";
         while (true) {
             String now;
-            try { now=pass(relay) ? "nutrition_delivery_current" : "nutrition_delivery_pending"; }
+            // A round that fails is not told as a finished one: no page shows the state of this worker, so its health is the only sign.
+            try { now=pass(relay,()->health.moved(PAUSE)) ? "nutrition_delivery_current" : "nutrition_delivery_pending"; health.moved(PAUSE); }
             catch (Exception e) { now="nutrition_delivery_unavailable"; }
             if (!now.equals(last)) System.out.println(last=now);
-            Thread.sleep(10_000);
+            Thread.sleep(PAUSE);
         }
     }
     /** Exit code 0: everything is delivered. 2: something still waits. 1: the run failed. */
@@ -91,8 +98,8 @@ public final class NutritionDeliveryMain {
             if (args.length!=1 || !(Set.of("run","once","status").contains(args[0])))
                 throw new IllegalArgumentException("invalid_mode");
             var relay=create(System.getenv());
-            if (args[0].equals("run")) run(relay);
-            boolean caughtUp=args[0].equals("once") ? pass(relay) : status(relay);
+            if (args[0].equals("run")) run(relay,WorkerHealth.start(System.getenv(WorkerHealth.PORT)));
+            boolean caughtUp=args[0].equals("once") ? pass(relay,()->{}) : status(relay);
             System.out.println(caughtUp ? "nutrition_delivery_current" : "nutrition_delivery_pending");
             code=caughtUp ? 0 : 2;
         } catch (Exception e) {

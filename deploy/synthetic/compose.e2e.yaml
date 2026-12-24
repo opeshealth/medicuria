@@ -163,8 +163,8 @@ services:
   clinical-peer-tokens:
     logging: *logs
     image: medicuria-synthetic/web
-    # Token renewer with no web server: the web image's own health check does not apply.
-    healthcheck: { disable: true }
+    # The renewer says itself whether its tokens are fresh (e2e/worker-health.mjs).
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8490/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 60s, timeout: 5s, start_period: 60s, start_interval: 5s, retries: 3 }
     restart: "unless-stopped"
     user: "0:0"
     networks: [backend]
@@ -173,6 +173,7 @@ services:
     cap_drop: [ALL]
     entrypoint: ["node", "/app/deploy/synthetic/e2e/peer-tokens.mjs"]
     environment:
+      MEDICURIA_WORKER_HEALTH_PORT: "8490"
       NODE_EXTRA_CA_CERTS: /run/medicuria/ca.pem
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: clinical-peer-tokens } }
@@ -244,6 +245,13 @@ services:
     environment:
       MEDICURIA_SCHEDULING_M24ROSTER_ORIGIN: https://hr-api-synthetic.test:8443
       MEDICURIA_SCHEDULING_M24ROSTER_TOKENDIR: /run/medicuria-peers/m02-rota
+      # Reception hears of booked appointments that lost their doctor: its own service principal with m37:create (init/round3-links.sh). Without
+      # its secret the service starts, says that these messages are off, and the list on the Appointments page still works.
+      MEDICURIA_SCHEDULING_NOTICES_BASE_URL: https://ops-api-synthetic.test:8443
+      MEDICURIA_SCHEDULING_NOTICES_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_SCHEDULING_NOTICES_CLIENT_ID: medicuria-synthetic-m02-notices
+      MEDICURIA_SCHEDULING_NOTICES_CLIENT_SECRET_FILE: /run/medicuria/notices_client_secret
+      MEDICURIA_SCHEDULING_NOTICES_AUDIENCE: medicuria-synthetic-operations
     volumes:
       - { type: volume, source: clinical-peer-tokens, target: /run/medicuria-peers, read_only: true }
 
@@ -251,8 +259,8 @@ services:
   m37-roster-token:
     logging: *logs
     image: medicuria-synthetic/web
-    # Token renewer with no web server: the web image's own health check does not apply.
-    healthcheck: { disable: true }
+    # The renewer says itself whether its tokens are fresh (e2e/worker-health.mjs).
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8490/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 60s, timeout: 5s, start_period: 60s, start_interval: 5s, retries: 3 }
     restart: "unless-stopped"
     user: "0:0"
     networks: [backend]
@@ -261,6 +269,7 @@ services:
     cap_drop: [ALL]
     entrypoint: ["node", "/app/deploy/synthetic/e2e/m37-roster-token.mjs"]
     environment:
+      MEDICURIA_WORKER_HEALTH_PORT: "8490"
       NODE_EXTRA_CA_CERTS: /run/medicuria/ca.pem
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: m37-roster-token } }
@@ -311,6 +320,8 @@ services:
       MEDICURIA_REFERRALS_REMINDERS_BATCH: "25"
       MEDICURIA_REFERRALS_REMINDERS_INTERVAL_SECONDS: "60"
       MEDICURIA_REFERRALS_REMINDERS_TIMEOUT_SECONDS: "5"
+      # When an ambulance request that nobody took is told to a person.
+      MEDICURIA_HAND_OFF_LATE_MINUTES: ${MEDICURIA_HAND_OFF_LATE_MINUTES:-15}
 
   specialty-core:
     logging: *logs
@@ -347,7 +358,7 @@ services:
       # most); the portal account must be active besides (PatientPorts.tokenSession). Without it the portal refuses every patient.
       MEDICURIA_PORTAL_PATIENT_SESSION: token
       # M32 consent check before a release to the patient, and M02 facility zone and appointment history, each as its own service client
-      # (m32:policy_evaluate, m32:case_create for a request for a copy of the record; m02:read, m02:read_patient). All five values or none; the client secrets arrive in service.env (init/round3-links.sh).
+      # (m32:policy_evaluate, m32:case_create for a request for a copy of the record; m02:read, m02:read_patient, m02:cancel). All five values or none; the client secrets arrive in service.env (init/round3-links.sh).
       MEDICURIA_PORTAL_PRIVACY_BASE_URL: https://privacy-api-synthetic.test:8443
       MEDICURIA_PORTAL_PRIVACY_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_PORTAL_PRIVACY_CLIENT_ID: medicuria-synthetic-m18-privacy
@@ -357,7 +368,7 @@ services:
       MEDICURIA_PORTAL_SCHEDULING_CLIENT_ID: medicuria-synthetic-m18-scheduling
       MEDICURIA_PORTAL_SCHEDULING_AUDIENCE: medicuria-synthetic-scheduling
       # Patient files of their own thread (portal V350) go to the operations document store (V1140) through this service client, whose
-      # operations workforce grant holds documents:read and documents:attach only (init/round3-links.sh). The secret arrives in service.env.
+      # operations workforce grant holds documents:read, documents:attach and documents:patient_portal_read (init/round3-links.sh). The secret arrives in service.env.
       MEDICURIA_PORTAL_DOCUMENTS_BASE_URL: https://ops-api-synthetic.test:8443
       MEDICURIA_PORTAL_DOCUMENTS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
       MEDICURIA_PORTAL_DOCUMENTS_CLIENT_ID: medicuria-synthetic-m18-documents
@@ -370,6 +381,13 @@ services:
       MEDICURIA_PORTAL_EVENT_RELAY_CLIENT_IDS: medicuria-synthetic-m18-chart-choices,medicuria-synthetic-m18-sms-choices
       MEDICURIA_PORTAL_EVENT_RELAY_AUDIENCES: medicuria-synthetic-clinical,medicuria-synthetic-operations
       MEDICURIA_PORTAL_EVENT_RELAY_CLIENT_SECRET_FILES: /run/medicuria/chart_choices_client_secret,/run/medicuria/sms_choices_client_secret
+      # The staff who answer the portal hear that a patient wrote or asked for something: its own service principal with m37:create
+      # (init/round3-links.sh). It reads the outbox with the same login as the relay; without its secret the messages wait and are tried again.
+      MEDICURIA_PORTAL_STAFF_NOTICES_TARGETS: https://ops-api-synthetic.test:8443/api/v1/operations/connectors/M37/compose
+      MEDICURIA_PORTAL_STAFF_NOTICES_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_PORTAL_STAFF_NOTICES_CLIENT_IDS: medicuria-synthetic-m18-notices
+      MEDICURIA_PORTAL_STAFF_NOTICES_AUDIENCES: medicuria-synthetic-operations
+      MEDICURIA_PORTAL_STAFF_NOTICES_CLIENT_SECRET_FILES: /run/medicuria/notices_client_secret
       MEDICURIA_PORTAL_DISPATCHER_JDBC_URL: jdbc:postgresql://postgres:5432/portal_synthetic_test
       MEDICURIA_PORTAL_DISPATCHER_USER: medicuria_portal_dispatcher
       MEDICURIA_PORTAL_DISPATCHER_PASSWORD_FILE: /run/medicuria/dispatcher_password
@@ -382,6 +400,13 @@ services:
     environment:
       MEDICURIA_HR_MIN_REST_HOURS: "11" # SYNTHETIC-DEMO, not real policy
       # MEDICURIA_HR_CARD_SIGNING_KEY (staff card QR codes) arrives in service.env from init/round3-links.sh, random per stack.
+      # What waits for a decision and what was decided is told to the person concerned: its own service principal with m37:create
+      # (init/round3-links.sh). Without its secret the service starts and the notices wait.
+      MEDICURIA_HR_NOTICES_BASE_URL: https://ops-api-synthetic.test:8443
+      MEDICURIA_HR_NOTICES_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_HR_NOTICES_CLIENT_ID: medicuria-synthetic-m24-notices
+      MEDICURIA_HR_NOTICES_CLIENT_SECRET_FILE: /run/medicuria/notices_client_secret
+      MEDICURIA_HR_NOTICES_AUDIENCE: medicuria-synthetic-operations
 
   nutrition-core:
     logging: *logs
@@ -456,9 +481,11 @@ services:
     tmpfs: ["/tmp"]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    healthcheck: { disable: true }
+    # The worker says itself whether it still finishes its rounds (WorkerHealth): it hangs = no 200 for 15 minutes.
+    healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8490 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200'"], interval: 60s, timeout: 5s, start_period: 120s, start_interval: 5s, retries: 3 }
     entrypoint: ["sh", "-c", ". /run/medicuria/service.env && exec java $$JAVA_OPTS -cp '/app/app.jar:/app/lib/*' org.medicuria.events.nutrition.NutritionDeliveryMain run"]
     environment:
+      MEDICURIA_WORKER_HEALTH_PORT: "8490"
       MEDICURIA_NUTRITION_RELAY_DB_HOST: postgres
       MEDICURIA_NUTRITION_RELAY_DB_PORT: "5432"
       MEDICURIA_NUTRITION_RELAY_DB_NAME: clinical_synthetic_test
@@ -497,9 +524,10 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     entrypoint: ["sh", "-c", ". /run/medicuria/service.env && exec java $$JAVA_OPTS -jar /app/app.jar feed-relay run"]
-    # A worker with no HTTP port: the image's web probe would always fail.
-    healthcheck: { disable: true }
+    # The worker says itself whether it still finishes its rounds (WorkerHealth): it hangs = no 200 for 15 minutes.
+    healthcheck: { test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8490 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200'"], interval: 60s, timeout: 5s, start_period: 120s, start_interval: 5s, retries: 3 }
     environment:
+      MEDICURIA_WORKER_HEALTH_PORT: "8490"
       MEDICURIA_M13_ENABLED: "true"
       MEDICURIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
       MEDICURIA_M13_FEED_RELAY_CONFIG: /run/medicuria/relay.json

@@ -108,7 +108,7 @@ public final class IncidentHttpHandler {
      String[] p=kv.split("=",2);
      if(p.length!=2||!seen.add(p[0])){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
      try{
-      if(p[0].equals("scope")&&(p[1].equals("mine")||p[1].equals("unit")))scope=p[1];
+      if(p[0].equals("scope")&&(p[1].equals("mine")||p[1].equals("unit")||p[1].equals("assigned")))scope=p[1];
       else if(p[0].equals("limit")&&p[1].matches("[1-9][0-9]{0,2}"))limit=Integer.parseInt(p[1]);
       else{send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
      }catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}

@@ -38,13 +38,13 @@ public final class AllergyDelivery {
         this.recipient=Objects.requireNonNull(recipient);
     }
 
-    @FunctionalInterface private interface Work<T> { T run(Connection db) throws SQLException; }
+    @FunctionalInterface interface Work<T> { T run(Connection db) throws SQLException; }
 
     /**
      * Runs the work in the delivery login with short time limits. It first proves that login, grants, row security and hospital are exactly those that
      * were set up; any difference stops the delivery.
      */
-    private <T> T transaction(Work<T> work) throws SQLException {
+    <T> T transaction(Work<T> work) throws SQLException {
         try (Connection db=connections.open()) {
             db.setAutoCommit(false);
             try {
@@ -211,6 +211,11 @@ public final class AllergyDelivery {
             return feed;
         } catch (RuntimeException e) { throw new Failure(Reason.INVALID_PROJECTION); }
     }
+    /** The checked list of a patient, for the daily news of {@link AllergyNews}. */
+    Map<String,Object> checkedFeed(UUID patient,long version,int schema,String projection) throws Failure {
+        return checkedFeed(new Event(null,patient,version,schema,projection,0));
+    }
+    Scope scope() { return scope; }
     private boolean laterDelivered(Connection db,Event event) throws SQLException {
         try (PreparedStatement p=db.prepareStatement("""
             SELECT EXISTS(SELECT FROM m07_nutrition_delivery.receipts

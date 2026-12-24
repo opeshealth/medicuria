@@ -8,7 +8,7 @@
 export const CAPABILITY_PATTERNS=Object.freeze({
  nutrition:/^m26:[a-z_]{2,40}$/,
  hr:/^m24:[a-z_]{2,40}$/,
- operations:/^m(?:21|22|23|25|27|29|31|37):[a-z_]{2,40}$/
+ operations:/^m(?:15|21|22|23|25|27|29|31|37):[a-z_]{2,40}$/
 });
 
 const MAX_ASKED=40;

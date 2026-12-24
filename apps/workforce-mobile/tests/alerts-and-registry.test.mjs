@@ -1,10 +1,11 @@
+/** Alerts, the patient list and the person's own profile. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { app, hospital, ctx } from './bench.mjs';
 
 test('an alert is read by the names the hospital sends, and reading never acknowledges', async () => {
-  const { getAlerts, markRead } = await app('src/g9/api.ts');
+  const { getAlerts, markRead } = await app('src/profile/api.ts');
   const row = { item_id: 'i1', title: 'Critical result', body: 'Call the ward', severity: 'CRITICAL', reference: null, template_ref: 't', state: 'DELIVERED', local_escalated_at: null, created_at: '2026-12-23T08:00:00Z', read_at: null, acknowledged_at: null };
   const calls = hospital({ 'GET operations/operations/connectors/M37/inbox': [row, { ...row, item_id: 'i2', read_at: '2026-12-23T09:00:00Z' }], 'POST operations/operations/connectors/M37/inbox/read': { read: ['i1'] } });
   const a = await getAlerts();
@@ -27,16 +28,16 @@ const HR = 'GET hr/hr/me/profile';
 const person = (profile) => ({ linked: true, employment: { id: 'e1', givenName: 'Ada', familyName: 'One', departmentName: 'Ward', positionTitle: 'Nurse' }, profile });
 
 test('a critical message is urgent and its level is a word in both languages', async () => {
-  const { getAlerts, isUrgentAlert } = await app('src/g9/api.ts');
-  const { g9 } = await app('src/i18n/g9.ts');
+  const { getAlerts, isUrgentAlert } = await app('src/profile/api.ts');
+  const { profileWords } = await app('src/i18n/profile.ts');
   const rows = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((severity, i) => ({ item_id: `i${i}`, title: 'x', severity, state: 'DELIVERED' }));
   hospital({ 'GET operations/operations/connectors/M37/inbox': rows });
   const a = await getAlerts();
   assert.deepEqual(a.map(isUrgentAlert), [true, true, false, false]);
-  for (const x of a) for (const l of ['en', 'fr']) assert.ok(g9[l].priorityWord[x.priority], `${x.priority} ${l}`);
+  for (const x of a) for (const l of ['en', 'fr']) assert.ok(profileWords[l].priorityWord[x.priority], `${x.priority} ${l}`);
 });
 test('saving the profile again changes nothing by itself: the address does not grow and the private number stays private', async () => {
-  const { getStaffProfile, updateStaffProfile } = await app('src/g9/api.ts');
+  const { getStaffProfile, updateStaffProfile } = await app('src/profile/api.ts');
   const calls = hospital({ [HR]: person({ addressLine: 'Rue 1', city: 'Douala', country: 'Cameroon', workPhone: null, personalPhone: '+237600000000', version: 4 }), 'POST hr/hr/me/profile': {} });
   const p = await getStaffProfile();
   await updateStaffProfile({ name: p.name, phone: p.phone ?? '', address: p.address ?? '' });
@@ -44,7 +45,7 @@ test('saving the profile again changes nothing by itself: the address does not g
   assert.deepEqual([body.addressLine, body.city, body.workPhone, body.personalPhone, body.expectedVersion], ['Rue 1', 'Douala', null, '+237600000000', 4]);
 });
 test('a first profile can be saved, and an emptied phone number is emptied', async () => {
-  const { updateStaffProfile } = await app('src/g9/api.ts');
+  const { updateStaffProfile } = await app('src/profile/api.ts');
   const calls = hospital({ [HR]: person(null), 'POST hr/hr/me/profile': {} });
   await updateStaffProfile({ name: 'Ada', phone: '+237611111111' });
   assert.equal(calls.find((c) => c.method === 'POST').body.expectedVersion, 0);
@@ -53,14 +54,14 @@ test('a first profile can be saved, and an emptied phone number is emptied', asy
   assert.equal(again.find((c) => c.method === 'POST').body.workPhone, null);
 });
 test('an account without a staff record is told so in its own language', async () => {
-  const { getStaffProfile, NotLinkedToHr } = await app('src/g9/api.ts');
+  const { getStaffProfile, NotLinkedToHr } = await app('src/profile/api.ts');
   hospital({ [HR]: { linked: false } });
   await assert.rejects(getStaffProfile(), (e) => e instanceof NotLinkedToHr);
 });
 const at = (h) => new Date(Date.now() + h * 3600000).toISOString();
 const workday = { shifts: [{ startsAt: at(1), endsAt: at(9) }], attendance: [], lastGate: null };
 test('my shifts come from the published roster of the week, and a missing check-in is never called an absence', async () => {
-  const { getMyShifts } = await app('src/g9/api.ts');
+  const { getMyShifts } = await app('src/profile/api.ts');
   const s = (id, a, b, more) => ({ id, startsAt: at(a), endsAt: at(b), departmentName: 'Ward', arrivedAt: null, minutesLate: null, withoutClockRecord: false, ...more });
   const calls = hospital({ 'GET hr/hr/me/workday': workday, [HR]: person(null), 'GET hr/hr/staff/e1/work': { shifts: [s('old', -50, -42, { withoutClockRecord: true }), s('late', -26, -18, { arrivedAt: at(-25.8), minutesLate: 12 }), s('next', 50, 58)] } });
   const r = await getMyShifts();
@@ -71,7 +72,7 @@ test('my shifts come from the published roster of the week, and a missing check-
   assert.equal((Date.parse(q.to) - Date.parse(q.from)) / 86400000, 13);
 });
 test('when only today is known, the other days are not said to be free', async () => {
-  const { getMyShifts } = await app('src/g9/api.ts');
+  const { getMyShifts } = await app('src/profile/api.ts');
   hospital({ 'GET hr/hr/me/workday': workday, [HR]: person(null), 'GET hr/hr/staff/e1/work': [500, {}] });
   const r = await getMyShifts();
   assert.deepEqual([r.weekKnown, r.shifts.length], [false, 1]);

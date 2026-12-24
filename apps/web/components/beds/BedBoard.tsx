@@ -230,7 +230,8 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
 
  // Ward epoch: only the reply for the ward chosen last is shown, so ward A's beds never appear under ward B.
  const bedsEpoch=useRef(0);
- const loadBeds=useCallback(async(id:string)=>{
+ /** quiet: the timed read. When it fails, what is on screen stays; only a refusal takes the patients away. */
+ const loadBeds=useCallback(async(id:string,quiet=false)=>{
   const epoch=++bedsEpoch.current;
   const r=await bff<{beds:Bed[]}>("beds","GET","board/"+id);
   if(epoch!==bedsEpoch.current)return;
@@ -238,22 +239,23 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    setBeds(r.data.beds);
    setEvsMeta({});
    setBed(p=>r.data.beds.find(b=>b.bedId===p?.bedId)||null);
-  }else{
+  }else if(!quiet||r.status===401||r.status===403){
    setBeds([]);setBed(null);setWard("");setNotice(t.denied+serverMessage(r.error,lang));
   }
  },[t.denied,lang]);
 
- const load=useCallback(async()=>{
+ const load=useCallback(async(quiet=false)=>{
   const r=await bff<{wards:Ward[];asOf?:string;bedProjection?:BedProjection}>("beds","GET","occupancy");
   if(r.ok){const readAt=Date.now();setWards(r.data.wards);setSource({asOf:r.data.asOf,bedProjection:r.data.bedProjection,readAt});setTick(readAt);setState("ready");}
   else if(r.status===401){setNotice(serverMessage(r.error,lang));setState(stayOpen("ready","signin"));}
-  else{setWards([]);setWard("");setBeds([]);setBed(null);setSource(null);setNotice(serverMessage(r.error,lang));setState(r.status===403?"forbidden":"error");}
+  else if(!quiet||r.status===403){setWards([]);setWard("");setBeds([]);setBed(null);setSource(null);setNotice(serverMessage(r.error,lang));setState(r.status===403?"forbidden":"error");}
  },[lang]);
 
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{const id=setInterval(()=>setTick(Date.now()),15000);return()=>clearInterval(id);},[]);
- const refresh=async()=>{await load();if(ward)await loadBeds(ward);};
- useAutoRefresh(refresh,state==="ready"&&!busy);
+ const refresh=async(quiet=false)=>{await load(quiet);if(ward)await loadBeds(ward,quiet);};
+ // After a failed first read the board comes back by itself.
+ useAutoRefresh(()=>refresh(true),(state==="ready"||state==="error")&&!busy);
  const at=(d:Date)=>showTime(d,{seconds:true});
  const feed=source&&projectionNotice(source.bedProjection,lang,at),read=source&&readNotice(source.asOf,source.readAt,tick,lang,at);
  const chooseWard=async(id:string)=>{bedsEpoch.current++;autoSelected.current="";setWard(id);setBed(null);setBeds([]);if(id)saveWard(id);if(id)await loadBeds(id);};

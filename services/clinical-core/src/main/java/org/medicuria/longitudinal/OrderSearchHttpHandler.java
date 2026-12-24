@@ -30,7 +30,7 @@ import org.medicuria.security.TrustedAccessContext;
  * Contract: contracts/openapi/medicuria-clinical-order-search-v1.json. Read only: no audit row (reads of these lists are not audited by their owners either).
  */
 @Controller
-@RequestMapping({"/api/v1/clinical/orders/search","/api/v1/clinical/orders/result-reviews","/api/v1/clinical/orders/desk-settings","/api/v1/clinical/orders/open/{patientId}/{encounterId}"})
+@RequestMapping({"/api/v1/clinical/orders/search","/api/v1/clinical/orders/result-reviews","/api/v1/clinical/orders/desk-settings","/api/v1/clinical/orders/open/{patientId}/{encounterId}","/api/v1/clinical/orders/stay-work/{patientId}/{encounterId}"})
 public final class OrderSearchHttpHandler {
  /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
  public static boolean owns(String rawPath){return handles(rawPath);}
@@ -41,7 +41,7 @@ public final class OrderSearchHttpHandler {
 
  public static final String PATH="/api/v1/clinical/orders/search";
  private static final Pattern QUERY=Pattern.compile("^(?:(?:q=[^&]{0,300}|patient=[0-9a-f-]{36}|kind=(?:medication|lab|imaging)|from=[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9:.]{8,15}Z)?|limit=[0-9]{1,3})(?:&|$))+$");
- private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
+ static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
  private static final int DEFAULT_LIMIT=100,MAX_LIMIT=200,MAX_Q=100;
  /** The module read capabilities; any one of a kind's set lets the caller read that kind. */
  static final Map<String,Set<String>> READ_CAPS=Map.of("medication",Set.of("medication:read"),"lab",Set.of("lab:read","lab:order"),"imaging",Set.of("imaging:read","imaging:request"));
@@ -60,7 +60,10 @@ public final class OrderSearchHttpHandler {
  }
  /** The doctor desk (reviewed results and page settings, V1172/V1173) shares this mount. */
  private final DoctorDeskHttpHandler desk;
- public static boolean handles(String rawPath){return PATH.equals(rawPath)||DoctorDeskHttpHandler.handles(rawPath);}
+ /** What is still open when a stay ends (V1446) shares this mount too. Without the wiring nothing can be listed, and the page says so. */
+ private StayOpenWorkHttpHandler stayWork;
+ public OrderSearchHttpHandler withStayWork(List<org.medicuria.longitudinal.api.StayWork> works){stayWork=new StayOpenWorkHttpHandler(bearer,new StayOpenWork(works,connections),clock);return this;}
+ public static boolean handles(String rawPath){return PATH.equals(rawPath)||DoctorDeskHttpHandler.handles(rawPath)||StayOpenWorkHttpHandler.handles(rawPath);}
  private static void problem(ClinicalExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
  /** Escapes ILIKE wildcards so the search text is matched literally. */
  static String like(String q){return "%"+q.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%";}
@@ -77,6 +80,7 @@ public final class OrderSearchHttpHandler {
  /** The order of the checks matters: address, method, headers, query, sign-in, right, then the reads. */
  public void handle(ClinicalExchange x)throws IOException{
   if(DoctorDeskHttpHandler.handles(x.getRequestURI().getRawPath())){desk.handle(x);return;}
+  if(StayOpenWorkHttpHandler.handles(x.getRequestURI().getRawPath())){if(stayWork==null)problem(x,503,"unavailable",UUID.randomUUID());else stayWork.handle(x);return;}
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();

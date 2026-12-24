@@ -179,7 +179,16 @@ class SchedulingBookingFlowRegressionIntegrationTest{
   assertEquals(422,call("GET",B+"/appointments/page?from="+apptStart+"&to="+apptStart.minusSeconds(1),t("m02:read"),null).statusCode(),"an inverted window is refused");
   assertEquals(422,call("GET",B+"/appointments/page?from="+apptStart+"&to="+apptStart.plusSeconds(40L*86400),t("m02:read"),null).statusCode(),"a window over 31 days is refused");
   assertEquals(422,call("GET",B+"/appointments/page?from="+apptStart,t("m02:read"),null).statusCode(),"from needs to");
-  assertEquals(422,call("GET",B+"/slots/page?from="+apptStart+"&to="+apptStart.plusSeconds(60),t("m02:read"),null).statusCode(),"only appointments take a range");
+  // Clinic slots take a window too (24 December 2026), with the same limits; no other list does.
+  var slotRange=call("GET",B+"/slots/page?from="+apptStart.minusSeconds(60)+"&to="+apptStart.plusSeconds(60),t("m02:read"),null);
+  assertEquals(200,slotRange.statusCode(),slotRange.body());assertTrue(slotRange.body().contains("resource_id"),slotRange.body());
+  var foreignSlots=call("GET",B+"/slots/page?from="+apptStart.minusSeconds(60)+"&to="+apptStart.plusSeconds(60),token(OTHER_CELL,OTHER_FAC,"m02:read"),null);
+  assertEquals(200,foreignSlots.statusCode());assertFalse(foreignSlots.body().contains("resource_id"),"another cell sees none");
+  assertEquals(422,call("GET",B+"/slots/page?from="+apptStart+"&to="+apptStart.minusSeconds(1),t("m02:read"),null).statusCode(),"an inverted slot window is refused");
+  assertEquals(422,call("GET",B+"/slots/page?from="+apptStart+"&to="+apptStart.plusSeconds(40L*86400),t("m02:read"),null).statusCode(),"a slot window over 31 days is refused");
+  assertEquals(422,call("GET",B+"/slots/page?from="+apptStart,t("m02:read"),null).statusCode(),"from needs to, for slots too");
+  for(String other:List.of("waitlist","resources"))
+   assertEquals(422,call("GET",B+"/"+other+"/page?from="+apptStart+"&to="+apptStart.plusSeconds(60),t("m02:read"),null).statusCode(),other+" takes no range");
   assertEquals(403,call("GET",B+"/appointments/page?from="+apptStart+"&to="+apptStart.plusSeconds(60),t("m02:book"),null).statusCode());
 
   // lifecycle with the guarded transitions

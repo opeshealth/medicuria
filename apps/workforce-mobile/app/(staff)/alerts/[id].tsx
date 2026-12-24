@@ -8,13 +8,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Screen, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { minTarget, space } from '../../../src/theme';
-import { getAlerts, isUrgentAlert, markRead, type StaffAlert } from '../../../src/g9/api';
-import { useT, type G9Strings } from '../../../src/i18n/g9';
-import { G9_ICONS, StrokeIcon, useConsole } from '../../../src/g9/ui';
+import { getAlerts, isUrgentAlert, markRead, type StaffAlert } from '../../../src/profile/api';
+import { useT, type ProfileStrings } from '../../../src/i18n/profile';
+import { PROFILE_ICONS, StrokeIcon, useConsole } from '../../../src/profile/ui';
 import { hospitalToday, showAs, showTime } from '../../../src/drawn/wire/util';
 import { currentRequestLanguage } from '../../../src/api/client';
 
-function kindWord(t: G9Strings, kind: string | null) {
+function kindWord(t: ProfileStrings, kind: string | null) {
   if (kind === 'called') return t.kind_called;
   if (kind === 'next') return t.kind_next;
   if (kind === 'moved') return t.kind_moved;
@@ -22,9 +22,9 @@ function kindWord(t: G9Strings, kind: string | null) {
 }
 
 function kindIcon(kind: string | null) {
-  if (kind === 'called' || kind === 'next') return G9_ICONS.heart;
-  if (kind === 'moved') return G9_ICONS.pulse;
-  return G9_ICONS.message;
+  if (kind === 'called' || kind === 'next') return PROFILE_ICONS.heart;
+  if (kind === 'moved') return PROFILE_ICONS.pulse;
+  return PROFILE_ICONS.message;
 }
 
 function full(lang: 'en' | 'fr', iso: string | null) {
@@ -90,7 +90,7 @@ export default function AlertDetail() {
         <View style={[styles.card, { backgroundColor: c.card, borderColor: red ? palette.danger : c.highContrast ? '#FFFFFF' : palette.imperial, borderWidth: red ? 2 : 1 }]}>
           <View style={styles.top}>
             <View style={[styles.tile, { borderColor: red ? palette.danger : c.highContrast ? '#FFFFFF' : palette.imperial, backgroundColor: mood === 'daylight' ? '#F3F7F9' : 'transparent' }]}>
-              <StrokeIcon d={red ? G9_ICONS.pulse : kindIcon(a.kind)} size={25} color={c.text} />
+              <StrokeIcon d={red ? PROFILE_ICONS.pulse : kindIcon(a.kind)} size={25} color={c.text} />
             </View>
             <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
               <AppText accessibilityRole="header" weight="bold" color={c.text} style={{ fontSize: 20 }}>{title}</AppText>

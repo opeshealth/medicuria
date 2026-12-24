@@ -11,7 +11,7 @@ type Words={
  helpSub:string;commonTasks:string;
  loading:string;offline:string;offlineNote:string;signedOut:string;signedOutNote:string;denied:string;deniedNote:string;failed:string;failedNote:string;retry:string;backToWork:string;
  notConnected:string;notConnectedWhy:string;notConnectedStep:string;notConnectedList:string;notConnectedCreate:string;notRead:string;someNotRead:(n:number)=>string;notYours:string;notYoursLine:(items:string)=>string;
- fillIn:string;fillNumber:string;fillDate:string;fillTime:string;tickConfirm:string;secondPerson:string;recordOnly:string;recordOnlyWhy:string;saved:string;refused:string;done:string;
+ fillIn:string;fillNumber:string;fillDate:string;fillTime:string;tickConfirm:string;secondPerson:string;recordOnly:string;recordOnlyWhy:string;createNote:string;noted:string;correctNote:string;whoTakes:(who:string,steps:string)=>string;listsLoading:string;saved:string;refused:string;done:string;
  required:string;optional:string;chooseOne:string;sending:string;
  showing:(a:number,b:number)=>string;records:(n:number)=>string;
  printPreviewTitle:string;paperList:string;
@@ -26,7 +26,7 @@ const EN:Words={
  open:"Open",close:"Close",confirm:"Confirm",save:"Save",cancel:"Cancel",print:"Print",printList:"Print list",export:"Export",exportDone:"File downloaded",all:"All",
  search:"Search this list",searchLabel:"Search",sort:"Sort",asListed:"As listed",byName:"By name",
  nothing:"Nothing here.",nothingWaiting:"Nothing waiting.",nothingYet:"Nothing yet.",nothingRecorded:"Nothing recorded.",noFile:"No file.",noNotice:"No notification.",file:"File",by:"By",state:"State",
- details:"Details",attachments:"Attachments",attach:"Attach",attachAFile:"Attach a file",history:"History (added to, never edited)",correct:"Correct details",correctReason:"Reason for the correction",
+ details:"Details",attachments:"Attachments",attach:"Attach",attachAFile:"Attach a file",history:"History (added to, never edited)",correct:"Add a correction note",correctReason:"Reason for the correction",
  reasonOrNote:"Reason or note",rule:"Rule",
  welcome:"Welcome back,",nextItem:"Next item",waitingForMe:"Waiting for me",workWaiting:"Work waiting",what:"What",where:"Where",byArea:"Waiting by area",latest:"Latest activity",
  reports:"Reports",reportsSub:"Each register by state, with a printed copy.",register:"Register",registerPaper:"REGISTER",settings:"Settings",notices:"Notifications",help:"Help",
@@ -38,6 +38,9 @@ const EN:Words={
  notConnectedList:"Not connected: no list is read for this page yet, so none is shown.",notConnectedCreate:"Not connected: nothing is saved from this form yet.",
  notRead:"Not read",notYours:"Not part of your job",notYoursLine:items=>"Not part of your job, so not counted: "+items+".",someNotRead:n=>n===1?"1 list could not be read, so it is not counted.":n+" lists could not be read, so they are not counted.",
  fillIn:"Fill in: ",recordOnly:"Record only — not carried out by the system",recordOnlyWhy:"Record only — not carried out by the system. This step is written in the record’s history with who, when and why; the system does not perform it. Carry it out by the hospital’s own procedure.",fillNumber:"Zero or more: ",fillDate:"Give a date: ",fillTime:"Give a time (hh:mm): ",tickConfirm:"Tick the confirmation.",secondPerson:"A second person decides this: the service refuses your own request.",
+ createNote:"Record only: this form writes a note in this list. Nothing is created in the hospital.",noted:"Note written. Nothing else was changed.",
+ correctNote:"This adds a line to the history. The details shown stay as they are. Fill in only what was wrong.",
+ whoTakes:(who,steps)=>"Next step for "+who+": "+steps+".",listsLoading:"Reading the lists of this form…",
  saved:"Saved",refused:"The action was refused. Check the details, then try again.",done:"Done.",
  required:"required",optional:"optional",chooseOne:"—",sending:"Sending…",
  showing:(a,b)=>a+" / "+b,records:n=>n===1?"1 record":n+" records",
@@ -54,7 +57,7 @@ const FR:Words={
  open:"Ouvrir",close:"Fermer",confirm:"Confirmer",save:"Enregistrer",cancel:"Annuler",print:"Imprimer",printList:"Imprimer la liste",export:"Exporter",exportDone:"Fichier téléchargé",all:"Tous",
  search:"Chercher",searchLabel:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",
  nothing:"Rien ici.",nothingWaiting:"Rien à traiter.",nothingYet:"Rien pour le moment.",nothingRecorded:"Rien d’enregistré.",noFile:"Aucun fichier.",noNotice:"Aucune notification.",file:"Fichier",by:"Par",state:"État",
- details:"Détails",attachments:"Pièces jointes",attach:"Joindre",attachAFile:"Joindre",history:"Historique (ajouts seulement)",correct:"Corriger",correctReason:"Motif",
+ details:"Détails",attachments:"Pièces jointes",attach:"Joindre",attachAFile:"Joindre",history:"Historique (ajouts seulement)",correct:"Ajouter une note de correction",correctReason:"Motif",
  reasonOrNote:"Motif ou note",rule:"Règle",
  welcome:"Bon retour,",nextItem:"Élément suivant",waitingForMe:"À traiter",workWaiting:"Travail en attente",what:"Objet",where:"Rubrique",byArea:"Par rubrique",latest:"Activité récente",
  reports:"Rapports",reportsSub:"Chaque registre par état, imprimable.",register:"Registre",registerPaper:"REGISTRE",settings:"Paramètres",notices:"Notifications",help:"Aide",
@@ -66,6 +69,9 @@ const FR:Words={
  notConnectedList:"Non connecté : aucune liste n’est encore lue pour cette page, donc aucune n’est affichée.",notConnectedCreate:"Non connecté : rien n’est enregistré à partir de ce formulaire pour le moment.",
  notRead:"Non lu",notYours:"Hors de votre poste",notYoursLine:items=>"Hors de votre poste, donc non compté : "+items+".",someNotRead:n=>n===1?"1 liste n’a pas pu être lue ; elle n’est pas comptée.":n+" listes n’ont pas pu être lues ; elles ne sont pas comptées.",
  fillIn:"Renseignez : ",recordOnly:"Enregistrement seulement — non exécuté par le système",recordOnlyWhy:"Enregistrement seulement — non exécuté par le système. Cette étape est inscrite dans l’historique avec qui, quand et pourquoi ; le système ne l’exécute pas. Réalisez-la selon la procédure de l’hôpital.",fillNumber:"Zéro ou plus : ",fillDate:"Indiquez une date : ",fillTime:"Indiquez une heure (hh:mm) : ",tickConfirm:"Cochez la confirmation.",secondPerson:"Une seconde personne décide : le service refuse votre propre demande.",
+ createNote:"Enregistrement seulement : ce formulaire écrit une note dans cette liste. Rien n’est créé dans l’hôpital.",noted:"Note écrite. Rien d’autre n’a changé.",
+ correctNote:"Ceci ajoute une ligne à l’historique. Les détails affichés restent tels quels. Remplissez seulement ce qui était faux.",
+ whoTakes:(who,steps)=>"Prochaine étape pour "+who+" : "+steps+".",listsLoading:"Lecture des listes du formulaire…",
  saved:"Enregistré",refused:"L’action a été refusée. Vérifiez les informations, puis réessayez.",done:"Terminé.",
  required:"obligatoire",optional:"facultatif",chooseOne:"—",sending:"Envoi…",
  showing:(a,b)=>a+" / "+b,records:n=>n===1?"1 enregistrement":n+" enregistrements",

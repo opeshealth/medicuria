@@ -1,0 +1,50 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M31 signed documents for the patient portal
+  version: 1.0.0
+  description: >
+    Read by the service client of portal-core only (right documents:patient_portal_read, held by no staff job). portal-core first checks that the
+    person may see this patient's record and that staff released the document, and records the opening. operations-core answers only with a signed,
+    not withdrawn document of the named patient in the hospital of the token; everything else is the same not_found.
+servers:
+  - url: /api/v1/operations
+paths:
+  /M31/portal-documents:
+    get:
+      operationId: listPortalDocuments
+      parameters:
+        - {name: patient, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The patient's signed documents, newest first, at most 200, without their content
+          content:
+            application/json:
+              schema: {type: object, required: [documents], properties: {documents: {type: array, items: {$ref: '#/components/schemas/Document'}}}}
+        '403': {description: capability_denied}
+  /M31/portal-documents/{itemId}:
+    get:
+      operationId: readPortalDocument
+      parameters:
+        - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: patient, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The document with the page that was signed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Document'}
+                  - {type: object, required: [html], properties: {html: {type: string}}}
+        '403': {description: capability_denied}
+        '404': {description: not_found}
+components:
+  schemas:
+    Document:
+      type: object
+      required: [itemId, title, language, signedAt]
+      properties:
+        itemId: {type: string, format: uuid}
+        title: {type: string}
+        language: {type: string, enum: [en, fr]}
+        signedAt: {type: string, format: date-time}

@@ -1,3 +1,9 @@
+/**
+ * Storekeeper (non-medication stores M22 and goods receiving M21, operations-core). Pharmacy stock stays on pharmacy-stock.
+ * Ward requests: M22 STOCK_REQUEST create -> APPROVE_REQUEST (another person) -> FULFIL_REQUEST (issue note reference).
+ * Goods received: M21 requisitions in ORDERED, receipt lines recorded per purchase line. Stock count: count per lot/bin, reviewed by
+ * someone else. Approvals: M21 requisitions in SUBMITTED, approve or reject (never the requester; the server refuses it).
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Badge, Button, ListRow, RowAction, Screen, StateView } from '../../src/components';
@@ -11,12 +17,6 @@ import {
 import { Chips, errorText, Field, NoticeView, Section, useSender, useWords } from '../../src/stores/kit';
 import { money, supplierOptions, unitNames } from '../../src/drawn/wire/supply/common';
 
-/**
- * Storekeeper (non-medication stores M22 and goods receiving M21, operations-core). Pharmacy stock stays on pharmacy-stock.
- * Ward requests: M22 STOCK_REQUEST create -> APPROVE_REQUEST (another person) -> FULFIL_REQUEST (issue note reference).
- * Goods received: M21 requisitions in ORDERED, receipt lines recorded per purchase line. Stock count: count per lot/bin, reviewed by
- * someone else. Approvals: M21 requisitions in SUBMITTED, approve or reject (never the requester; the server refuses it).
- */
 const W = {
   title: { en: 'Stores', fr: 'Magasin' },
   noAccess: { en: 'Your job does not include stores work.', fr: 'Votre poste ne comprend pas le travail du magasin.' },

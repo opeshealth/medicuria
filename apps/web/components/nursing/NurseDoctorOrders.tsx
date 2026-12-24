@@ -24,7 +24,8 @@ import {useRouter} from "next/navigation";
 import {ArrowLeft,Bed,Check,CircleHelp,ClipboardList,MousePointerClick,NotebookText,Pill,Send,X} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityDay} from "../../lib/facility-format";
+import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
@@ -80,7 +81,7 @@ type OrdersRead={rows:Json[]|null;failed:boolean};
 
 /** Doctor's orders of the ward as tasks. "Carried out" accepts the task and then records it as performed; "cannot do" needs a reason. */
 export function NurseDoctorOrders(){
- useFacilityProfile();
+ const zone=useFacilityProfile().timeZone;
  const router=useRouter();
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=ORDERS_TEXT[L];
  const staff=useStaffDirectory();
@@ -88,6 +89,8 @@ export function NurseDoctorOrders(){
  const [tick,setTick]=useState(0);
  const [tasks,setTasks]=useState<OrdersRead>({rows:null,failed:false}),[meds,setMeds]=useState<OrdersRead>({rows:null,failed:false});
  const [finished,setFinished]=useState<Row[]>([]);
+ /** The doctor's tasks this nurse finished today, also after the page was closed. */
+ const [doneToday,setDoneToday]=useState<Json[]>([]);
  const [wardOrders,setWardOrders]=useState<{patientId:string;encounterId:string;bed:string;kind:string;reason:string|null;dueAt:string|null}[]>([]);
  const [wardUnread,setWardUnread]=useState(false);
  useEffect(()=>{let live=true;
@@ -116,6 +119,7 @@ export function NurseDoctorOrders(){
  const [why,setWhy]=useState<{row:Row;reason:string;details:string}|null>(null),[bad,setBad]=useState(""),[busy,setBusy]=useState("");
  useEffect(()=>{let live=true;
   void nursingCall("GET","my-tasks",undefined,"limit=100").then(r=>{if(!live)return;const v=r.ok?r.data.tasks:null;setTasks(Array.isArray(v)?{rows:v.filter((x):x is Json=>!!x&&typeof x==="object"),failed:false}:{rows:null,failed:true});});
+  void nursingCall("GET","my-completed-tasks",undefined,"limit=100").then(r=>{if(live&&r.ok&&Array.isArray(r.data.tasks))setDoneToday(r.data.tasks.filter((x):x is Json=>!!x&&typeof x==="object"));});
   void medicationCall<{items:Json[]}>("GET","worklist").then(r=>{if(!live)return;setMeds(r.ok&&Array.isArray(r.data.items)?{rows:r.data.items,failed:false}:{rows:null,failed:true});});
   return()=>{live=false;};},[tick]);
  // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
@@ -128,8 +132,10 @@ export function NurseDoctorOrders(){
   const fromMeds=(meds.rows??[]).filter(x=>str(x.status)==="AUTHORIZED").map(x=>({key:"m"+str(x.orderId),kind:"med" as const,patientId:str(x.patientId),
    order:str(x.medication),by:str(x.prescriberId),at:str(x.updatedAt),state:"due" as const,note:"",raw:x}));
   const gone=new Set(finished.map(f=>f.key));
-  return [...fromMeds,...fromTasks.filter(r=>!gone.has(r.key)),...finished];
- },[tasks.rows,meds.rows,finished,doctor]);
+  const today=facilityToday(),earlier=doneToday.filter(x=>doctor(x.assignedBy)&&!gone.has("t"+str(x.taskId))&&!!today&&facilityDay(str(x.outcomeAt),zone)===today).map(x=>({key:"t"+str(x.taskId),kind:"task" as const,patientId:str(x.patientId),
+   order:str(x.description)||str(x.categoryDisplay),by:str(x.assignedBy),at:str(x.assignedAt)||str(x.createdAt)||str(x.dueAt),state:"done" as const,note:str(x.outcomeAt),raw:x}));
+  return [...fromMeds,...fromTasks.filter(r=>!gone.has(r.key)),...earlier,...finished];
+ },[tasks.rows,meds.rows,finished,doneToday,doctor,zone]);
  const who=usePatientIdentities(rows.map(r=>r.patientId).filter(isId));
  const pname=(id:string)=>isId(id)?(who[id.toLowerCase()]?.name??(who[id.toLowerCase()]?.loading?"…":t.someone)):t.wardLevel;
  const shown=rows.filter(r=>chip==="all"||(chip==="due"&&r.state==="due")).filter(r=>matches(query,pname(r.patientId),r.order,name(r.by)))

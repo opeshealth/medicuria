@@ -1,6 +1,7 @@
+/** The menu of every job: complete, short and within its rights. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { app } from './bench.mjs';
 
 const { SPEC, sid } = await app('src/drawn/spec.ts');
@@ -8,7 +9,7 @@ const { buttonsOf } = await app('src/drawn/buttons.ts');
 const { SCREENS, wireOf } = await app('src/drawn/wire/index.ts');
 const { mayUse, shownButtons, pageShown, pageUseful } = await app('src/drawn/access.ts');
 const { sideMenu, MENU_MAX } = await app('src/drawn/menu.ts');
-const { shortLabel, menuLabel, fitsButton, MENU_CHARS } = await app('src/drawn/words.ts');
+const { shortLabel, menuLabel, fitsButton, shortest, MENU_CHARS } = await app('src/drawn/words.ts');
 const { OPEN, WORK, routesFor } = await app('src/drawn/links.ts');
 const { REG20, REG20_STAFF, REG20_ADMIN } = await app('src/drawn/register20.tsx');
 const { staffMenu } = await app('src/shell/routes.ts');
@@ -142,4 +143,49 @@ test('short words keep the wiring key, the danger and the paper size apart', () 
 
 test('the side menu, the bar and the pages load', async () => {
   for (const f of ['src/shell/StaffMenu.tsx', 'src/drawn/DeskNav.tsx', 'src/drawn/ScreenBody.tsx', 'app/(staff)/desk/[screen].tsx', 'app/(staff)/desk/form.tsx', 'app/(staff)/desk/doc.tsx']) assert.ok(await app(f), f);
+});
+test('Switch role stands in the menu of a reviewer, whichever job is open, and of nobody else', () => {
+  for (const job of ['hospitalreviewer', 'hospitalreviewer2', 'jobnurse']) {
+    const w = { ...person(JOBS[job].desk, JOBS[job].rights, job), switches: true }, m = sideMenu(w);
+    assert.ok(m.foot.some((e) => e.key === 'switch-role'), job); assert.ok(opened(m).length <= MENU_MAX, job);
+  }
+  for (const [who, w] of PEOPLE) assert.ok(!sideMenu(w).foot.some((e) => e.key === 'switch-role'), who);
+});
+
+test('buttons that stand together: one word where it is clear, never two alike, never a sentence', () => {
+  assert.deepEqual(shortest([{ label: 'Print this list', print: true }], 'en'), ['Print']);
+  assert.deepEqual(shortest([{ label: 'Approve a count' }, { label: 'Move stock' }], 'en'), ['Approve', 'Move stock']);
+  assert.deepEqual(shortest([{ label: 'Approve a count' }, { label: 'Approve a transfer' }], 'en'), ['Approve count', 'Approve transfer']);
+  assert.deepEqual(shortest([{ label: 'Imprimer la liste', print: true }, { label: 'Reçu', print: true }], 'fr'), ['Liste', 'Reçu']);
+  assert.deepEqual(shortest([{ label: 'Send to doctor' }, { label: 'Give dose' }, { label: 'Refuse this equipment', danger: true }], 'en'), ['Send to doctor', 'Give dose', 'Refuse equipment']);
+  const wrong = new Set();
+  for (const [k, s] of Object.entries(SPEC.screens)) {
+    const desk = k.split(':')[0], id = k.slice(desk.length + 1);
+    for (const of of ['page', 'record']) {
+      const list = buttonsOf(desk, id, s, of).filter((b) => !['filter', 'missing'].includes(b.target.kind));
+      const groups = of === 'page' ? [list] : [list.filter((b) => b.target.kind !== 'doc'), list.filter((b) => b.target.kind === 'doc')];
+      for (const g of groups) for (const [l, lang] of ['en', 'fr'].entries()) {
+        const words = shortest(g.map((b) => ({ label: shortLabel(b.label).split('|')[l] ?? shortLabel(b.label), print: b.target.kind === 'doc', danger: !!b.drawn?.danger })), lang);
+        words.forEach((w, i) => { if (!fitsButton(w)) wrong.add(`${k} "${w}"`); if (words.indexOf(w) !== i) wrong.add(`${k} two "${w}"`); });
+      }
+    }
+  }
+  assert.deepEqual([...wrong], []);
+});
+
+test('no button of any other page carries a sentence, in either language', () => {
+  const root = new URL('../', import.meta.url), files = ['app', 'src'].flatMap((d) => readdirSync(new URL(d, root), { recursive: true }).map((f) => `${d}/${String(f).replaceAll('\\', '/')}`)).filter((f) => /\.tsx?$/.test(f) && !/generated/.test(f));
+  const code = new Map(files.map((f) => [f, readFileSync(new URL(f, root), 'utf8')])), wrong = [], tooLong = (w) => w.length > 22 || w.trim().split(/\s+/).length > 3;
+  const local = (f, from) => (from.startsWith('.') ? [`${f.split('/').slice(0, -1).join('/')}/${from}`].map((p) => p.split('/').reduce((o, x) => (x === '..' ? o.slice(0, -1) : x === '.' ? o : [...o, x]), []).join('/')) : []).flatMap((p) => ['.ts', '.tsx', '/index.ts'].map((e) => p + e)).filter((p) => code.has(p));
+  let seen = 0;
+  for (const [f, t] of code) for (const m of t.matchAll(/<(?:Button|ActionButton|Vb|KButton|RowAction)\b/g)) {
+    const label = /\blabel=(?:"([^"]*)"|\{((?:[^{}]|\{[^{}]*\})*)\})/.exec(t.slice(m.index, m.index + 700)); if (!label) continue;
+    seen++;
+    const said = label[1] ? [label[1]] : [...label[2].matchAll(/'([^']*)'/g)].map((x) => x[1]);
+    // The words come from the texts of this page or from those it imports.
+    const texts = [f, ...[...t.matchAll(/from '([^']+)'/g)].flatMap((x) => local(f, x[1]))].flatMap((p) => [p, ...[...code.get(p).matchAll(/from '([^']+)'/g)].flatMap((x) => local(p, x[1]))]).filter((p) => p === f || /i18n|text|words/.test(p));
+    for (const [, key] of (label[2] ?? '').matchAll(/\b(?:t|s|x|w|d|bt|ct|c|dr|words|labels)\.(\w+)\b(?!\.|\(|\[)/g)) for (const p of new Set(texts)) for (const v of code.get(p).matchAll(new RegExp(`(?<![\\w.?])${key}: *(['"\`])((?:(?!\\1).)*)\\1`, 'g'))) said.push(v[2]);
+    for (const w of new Set(said)) if (tooLong(w)) wrong.push(`${f}:${t.slice(0, m.index).split('\n').length} "${w}"`);
+  }
+  assert.ok(seen > 200, String(seen)); assert.deepEqual([...new Set(wrong)], []);
 });

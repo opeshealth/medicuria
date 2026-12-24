@@ -69,6 +69,29 @@ final class IncidentFacilityPgIntegrationTest {
   var late=assertThrows(java.sql.SQLException.class,()->insertFollowUp(f,director,id,4));
   assertTrue(late.getMessage().contains("incident is closed"),late.getMessage());
  }
+ /** The person named to follow an incident up finds and opens it without reading the whole hospital list, and cannot close it. */
+ @Test void thePersonAssignedOpensTheIncidentAndNobodyElseDoes()throws Exception{
+  ready();var f=new NursingFixture();var staff=Set.of("incident:report","incident:read");
+  var reporter=f.who(CAPS);var director=f.who(CAPS);var assignee=f.who(staff);var next=f.who(staff);
+  UUID id=UUID.fromString((String)incidents(f).report(reporter,UUID.randomUUID(),new IncidentJdbc.ReportInput("NEAR_MISS","NO_HARM","synthetic report to follow up",null,"Reception",
+   null,null,null,null,null,null,true),f.now).body().get("incidentId"));
+  assertFalse(lists(incidents(f).list(assignee,"assigned",100),id.toString()),"nothing before the assignment");
+  incidents(f).followUp(director,UUID.randomUUID(),id,"ASSIGN",1,assignee.actorId(),"please look at the floor");
+  var row=(Map<?,?>)((List<?>)incidents(f).list(assignee,"assigned",100).get("incidents")).getFirst();
+  assertEquals(id.toString(),row.get("incidentId"));assertEquals(true,row.get("assignedToMe"));assertEquals("please look at the floor",row.get("assignmentNote"));
+  assertNull(row.get("reportedById"),"a hidden reporter stays hidden");
+  assertFalse(lists(incidents(f).list(assignee,"mine",100),id.toString()),"it is not their own report");
+  refused("permission_denied",()->incidents(f).followUp(assignee,UUID.randomUUID(),id,"CLOSE",2,null,"synthetic"));
+  var extras=new org.medicuria.incidents.IncidentDraftsAndAdditions(f::scoped,NursingFixture.AUTH);
+  extras.add(assignee,UUID.randomUUID(),id,"the floor is repaired");
+  assertEquals(1,((List<?>)extras.additions(assignee,id).get("additions")).size());
+  refused("not_found",()->extras.additions(next,id));
+  // Given to another person: the first one no longer sees it.
+  incidents(f).followUp(director,UUID.randomUUID(),id,"ASSIGN",2,next.actorId(),null);
+  assertTrue(lists(incidents(f).list(next,"assigned",100),id.toString()));
+  assertFalse(lists(incidents(f).list(assignee,"assigned",100),id.toString()));
+  refused("not_found",()->extras.additions(assignee,id));
+ }
  private static void insertFollowUp(NursingFixture f,TrustedAccessContext a,UUID incident,long revision)throws java.sql.SQLException{
   try(var c=f.scoped(a).open();var s=c.prepareStatement("INSERT INTO incident_follow_up_events (tenant_id,facility_id,event_id,incident_id,command_id,kind,revision,note,recorded_by,authorization_ref) VALUES (?,?,?,?,?,'CLOSE',?,'synthetic',?,'SYNTH-AUTH-REF')")){
    int i=1;for(Object v:new Object[]{a.tenantId(),a.facilityId(),UUID.randomUUID(),incident,UUID.randomUUID(),revision,a.actorId()})s.setObject(i++,v);

@@ -5,11 +5,12 @@
  *   custody_move_second_person); a second person authorises or refuses a release (the service and the database refuse the asker and the checker). A handover is recorded only against an authorised release (REL-…), once.
  * - the evidence-based mortuary cases (V005-V211, /M27/cases), shown read-only alongside; their steps stay on the working screen.
  */
-import {b,day,getRows,short,str,upper} from "./connect-util";
+import {b,day as utcDay,getRows,short,str,upper} from "./connect-util";
 import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {bff} from "../../../lib/clinical-bff";
-import {facilityZone} from "../../../lib/facility-profile";
+import {facilityDayOf,facilityZone,showTime} from "../../../lib/facility-profile";
+import {nameOf,staffNames} from "./staff-names";
 import type {ActFn,ActResult,Bi,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 
 const PROXY="/api/operations/proxy/M27/";
@@ -17,6 +18,8 @@ const CASES=PROXY+"cases?limit=100";
 const WHY:Bi=b("this row is an evidence-based mortuary case: its steps are signed by independently issued evidence on the working screen.",
  "cette ligne est un dossier de morgue fondé sur des preuves : ses étapes sont signées par des preuves délivrées, à l’écran de travail.");
 type Rec=Record<string,unknown>;
+/** The hospital day of a moment, so a body received near midnight shows the right day. */
+const day=(v:unknown)=>str(v)?facilityDayOf(str(v))??utcDay(v):"";
 type Kind="INTAKE"|"MOVE"|"RELEASE"|"HANDOVER";
 
 function csrf(){
@@ -48,7 +51,10 @@ const regRow=(r:Rec,st:string,v:Record<string,string>):RegRow=>({id:str(r.record
 const caseRow=(c:Rec,st:string,v:Record<string,string>):RegRow=>({id:short(c.caseId),key:str(c.caseId),st,version:Number(c.version)||undefined,raw:c,
  patientRef:str(c.decedentRef)||undefined,at:str(c.receivedAt)||null,v,log:[]});
 
-async function registers(kind:Kind):Promise<ReadResult>{return getRows(PROXY+"registers?kind="+kind+"&limit=200",rows=>rows.map(r=>regRow(r,"",{})));}
+const PAGE=200;
+/** The service sends the newest 200 rows, bodies still held first: a full page may hide older ones, and that is said. */
+const FULL=b("Only the latest 200 records are shown. Older ones are found by their number.","Seuls les 200 derniers dossiers sont affichés. Les plus anciens se trouvent par leur numéro.");
+async function registers(kind:Kind):Promise<ReadResult>{return getRows(PROXY+"registers?kind="+kind+"&limit="+PAGE,rows=>rows.map(r=>regRow(r,"",{})));}
 /** The drawn rows of one register first, then the evidence-based cases (read-only). A register that cannot be read hides nothing else. */
 async function both(kind:Kind,map:(r:Rec)=>RegRow|null,cases:((c:Rec,s:string)=>RegRow|null)|null):Promise<ReadResult>{
  const reg=await registers(kind);
@@ -59,7 +65,7 @@ async function both(kind:Kind,map:(r:Rec)=>RegRow|null,cases:((c:Rec,s:string)=>
   if(c.phase==="ready")rows.push(...c.rows);
   else if(reg.phase!=="ready")return reg;
  }else if(reg.phase!=="ready")return reg;
- return {phase:"ready",rows};
+ return {phase:"ready",rows,...(reg.phase==="ready"&&reg.rows.length>=PAGE?{warn:FULL}:{})};
 }
 const SEX:Record<string,string>={MALE:"Male",FEMALE:"Female"};
 const IDENT=["IDENTIFIED","STORED","RELEASE_REVIEWED","RELEASE_AUTHORIZED","RELEASED"];
@@ -76,7 +82,7 @@ const detail=async(row:RegRow)=>{
  if(!isReg(row))return null;
  try{const res=await fetch(PROXY+"registers/"+row.key+"/history",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
   if(!res.ok)return null;
-  const l=await res.json() as Rec[];
+  const l=await res.json() as Rec[],names=await staffNames();
   const r=row.raw as Rec;
   const extra:[Bi,string][]=[];
   const cur=currencyCodeNow()??"";
@@ -86,8 +92,8 @@ const detail=async(row:RegRow)=>{
   if(str(r.deathConfirmationRef))extra.push([b("Death confirmation (clinical)","Constat de décès (clinique)"),short(r.deathConfirmationRef)]);
   if(r.dailyStorageFee!=null)extra.push([b("Daily storage fee","Frais journaliers"),[str(r.dailyStorageFee),currencyCodeNow()??""].join(" ").trim()]);
   if(str(r.decisionReason))extra.push([b("Reason","Motif"),str(r.decisionReason)]);
-  if(str(r.policeNotifiedAt))extra.push([b("Police notified","Police informée"),str(r.policeNotifiedAt).slice(0,16).replace("T"," ")]);
-  return {log:l.map(e=>({at:str(e.occurredAt)||null,by:short(e.actorId),what:WHAT[upper(e.action)]??b(str(e.action),str(e.action))})),extra};
+  if(str(r.policeNotifiedAt))extra.push([b("Police notified","Police informée"),showTime(str(r.policeNotifiedAt))]);
+  return {log:l.map(e=>({at:str(e.occurredAt)||null,by:nameOf(names,str(e.actorId)),what:WHAT[upper(e.action)]??b(str(e.action),str(e.action))})),extra};
  }catch{return null;}
 };
 /**
@@ -105,25 +111,32 @@ async function deathConfirmation(written:string):Promise<string|null|"none"|"unr
  return hit.length===1?str(hit[0].confirmationId):"none";
 }
 const base="/workforce/mortuary/";
-const regMap=(r:Rec)=>regRow(r,upper(r.status)!=="DONE"?upper(r.status):upper(r.identification)==="IDENTIFIED"?"OK":"PROGRESS",
- {f0:str((fieldsOf(r)).name),f1:str(r.recordRef),f2:day(r.createdAt),f3:str(r.storagePlace),f4:upper(r.identification)==="IDENTIFIED"?"Identified":"Unidentified"});
+const regMap=(r:Rec)=>regRow(r,upper(r.status)!=="DONE"?upper(r.status):str(r.handedOverAt)?"DONE":upper(r.identification)==="IDENTIFIED"?"OK":"PROGRESS",
+ {f0:str(r.identifiedName)||f(r,"name"),f1:str(r.recordRef),f2:day(r.createdAt),f3:str(r.storagePlace),f4:upper(r.identification)==="IDENTIFIED"?"Identified":"Unidentified"});
 const intakeMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:SEX[f(r,"sex")]??"",f2:f(r,"from"),f3:f(r,"authorisingDocument"),f4:f(r,"belongings"),
  f5:f(r,"identityEvidence"),f6:f(r,"timeReceived")});
 const moveMap=(r:Rec):RegRow=>({...regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"from"),f2:f(r,"to"),f3:f(r,"sealNumber"),f4:f(r,"condition")}),onePerson:r.secondPersonRequired===false});
-const releaseMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"claimant"),f2:f(r,"relationship"),f3:f(r,"claimantDocument"),f4:f(r,"deathCertificateNumber"),
- f5:f(r,"policeClearance"),f6:f(r,"feesReceipt")});
+/** Release of a body nobody could identify: only by this reason, which the second person reads before they authorise. */
+const UNIDENTIFIED:Field={k:"unidentifiedReason",l:b("Body not identified: why it may leave (only then)","Corps non identifié : pourquoi il peut sortir (dans ce cas seulement)"),t:"area",r:false};
+const releaseMap=(r:Rec):RegRow=>({...regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"claimant"),f2:f(r,"relationship"),f3:f(r,"claimantDocument"),f4:f(r,"deathCertificateNumber"),
+ f5:f(r,"policeClearance"),f6:f(r,"feesReceipt")}),
+ ...(f(r,"unidentifiedReason")?{mark:b("Not identified","Non identifié")}:{}),
+ facts:[...(str(r.intakeRef)?[[b("Mortuary number","Numéro de morgue"),str(r.intakeRef)] as [Bi,string]]:[]),
+  ...(f(r,"unidentifiedReason")?[[b("Not identified: why it may leave","Non identifié : pourquoi il peut sortir"),f(r,"unidentifiedReason")] as [Bi,string]]:[])]});
 const handoverMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"releaseReference"),f2:f(r,"recipient"),f3:f(r,"belongingsReturned"),f4:f(r,"witness"),f5:f(r,"time")});
 const f=(r:Rec,k:string)=>str(fieldsOf(r)[k]);
 /** Bodies the doctors sent (clinical V1164) that no intake names yet. They show first, as New; an unreadable list is said above the register and hides nothing. */
 const deathRef=(id:unknown)=>"Death record "+str(id).slice(0,8).toUpperCase();
+const EXPECTED_MORE=b("More bodies are expected than this list shows. Receive these first.","Plus de corps sont attendus que cette liste n’en montre. Réceptionnez d’abord ceux-ci.");
 const EXPECTED_UNREAD=b("The list of expected bodies could not be read. Try again.","La liste des corps attendus n’a pas pu être lue. Réessayez.");
-async function expected(known:RegRow[]):Promise<RegRow[]|null>{
- const r=await bff<{items?:Rec[]}>("beds","GET","death-confirmations/sent-to-mortuary");
+async function expected(known:RegRow[]):Promise<{rows:RegRow[];more:boolean}|null>{
+ const r=await bff<{items?:Rec[];notShown?:number}>("beds","GET","death-confirmations/sent-to-mortuary");
  if(!r.ok)return null;
  const named=known.map(x=>(x.v.f3??"").toUpperCase());
- return (r.data.items??[]).filter(x=>!named.some(n=>n.includes(str(x.confirmationId).slice(0,8).toUpperCase()))).map((x):RegRow=>({
+ const rows=(r.data.items??[]).filter(x=>!named.some(n=>n.includes(str(x.confirmationId).slice(0,8).toUpperCase()))).map((x):RegRow=>({
   id:str(x.confirmationId).slice(0,8).toUpperCase(),key:str(x.confirmationId),st:"NEW",raw:{expected:true,...x},patientRef:str(x.patientId)||undefined,at:str(x.confirmedAt)||null,
   v:{f0:"",f1:SEX[upper(x.sex)]??"",f2:str(x.ward),f3:deathRef(x.confirmationId),f4:x.belongingsListed?"Listed by the ward":"",f5:"",f6:""},log:[]}));
+ return {rows,more:Number(r.data.notShown)>0};
 }
 const isExpected=(row:RegRow)=>!!row.raw&&typeof row.raw==="object"&&(row.raw as Rec).expected===true;
 /** Receive the body: an expected one is first written in the register (its command id is the death confirmation, so a retry makes no second one). */
@@ -152,13 +165,20 @@ const receive:ActFn=async(row,input,ctx)=>{
  return send("registers/"+str(made.recordId)+"/step",{expectedVersion:Number(made.version),action:"RECEIVE",reason:null});
 };
 
+/** Who the body is and how that was proved: the release later asks for both. */
+const IDENTITY:Field[]=[{k:"identifiedName",l:b("Name of the deceased","Nom du défunt"),t:"text",r:true},
+ {k:"identityEvidence",l:b("How the identity was confirmed (document, family member)","Comment l’identité a été confirmée (pièce, membre de la famille)"),t:"text",r:true}];
+const identify:ActFn=async(row,input)=>isReg(row)?send("registers/"+row.key+"/step",{expectedVersion:row.version,action:"IDENTIFY",reason:null,
+ name:str(input.identifiedName).trim(),identityEvidence:str(input.identityEvidence).trim()}):{ok:false,error:"mortuary_case_uses_working_screen",status:409};
 export const MORTUARY:Connectors={
  register:{reasonAct:WHY,classic:base+"mortuary-register?classic=1",detail,one:oneWith(regMap),
-  act:{a0:step("IDENTIFY"),a1:step("POLICE_NOTIFIED")},
-  read:()=>both("INTAKE",r=>upper(r.status)!=="DONE"?null:regRow(r,upper(r.identification)==="IDENTIFIED"?"OK":"PROGRESS",
-   {f0:f(r,"name"),f1:str(r.recordRef),f2:day(r.createdAt),f3:str(r.storagePlace),f4:upper(r.identification)==="IDENTIFIED"?"Identified":"Unidentified"}),
+  rights:{act:{a0:"m27:identify",a1:"m27:review"}},
+  act:{a0:identify,a1:step("POLICE_NOTIFIED")},
+  actFields:(row,id)=>id==="a0"&&isReg(row)?IDENTITY:[],
+  read:()=>both("INTAKE",r=>upper(r.status)!=="DONE"?null:regMap(r),
    (c,s)=>caseRow(c,s==="RECEIVED"?"PROGRESS":s==="RELEASED"?"DONE":"OK",{f0:"",f1:short(c.caseId),f2:day(c.receivedAt),f3:str(c.currentStorage),f4:IDENT.includes(s)?"Identified":"Unidentified"}))},
  mintake:{reasonAct:WHY,classic:base+"mortuary-intake?classic=1",detail,one:oneWith(intakeMap),
+  rights:{create:"m27:intake",act:{a0:"m27:intake",a1:"m27:intake"}},
   act:{a0:receive,a1:step("REFUSE")},
   actFields:(row,id)=>id==="a0"&&isExpected(row)&&!SEX[upper((row.raw as Rec).sex)]?[SEX_SEEN]:[],
   create:(i:Input)=>send("registers",{kind:"INTAKE",fields:{name:str(i.f0).trim(),sex:upper(i.f1),from:str(i.f2).trim(),authorisingDocument:str(i.f3).trim(),
@@ -168,25 +188,30 @@ export const MORTUARY:Connectors={
     c=>caseRow(c,"DONE",{f0:"",f1:"",f2:str(c.originatingUnitRef),f3:"",f4:"",f5:"",f6:day(c.receivedAt)}));
    if(all.phase!=="ready")return all;
    const due=await expected(all.rows);
-   return due?{...all,rows:[...due,...all.rows]}:{...all,warn:EXPECTED_UNREAD};
+   return due?{...all,rows:[...due.rows,...all.rows],...(due.more?{warn:EXPECTED_MORE}:{})}:{...all,warn:EXPECTED_UNREAD};
   }},
  storage:{reasonAct:WHY,classic:base+"storage-and-custody-transfer?classic=1",detail,one:oneWith(moveMap),
+  rights:{create:"m27:transfer",act:{a0:"m27:custody_receive"}},
   act:{a0:step("CONFIRM")},
   create:(i:Input)=>send("registers",{kind:"MOVE",fields:{name:str(i.f0).trim(),from:str(i.f1).trim(),to:str(i.f2).trim(),sealNumber:str(i.f3).trim(),condition:str(i.f4).trim()}}),
   read:()=>both("MOVE",moveMap,
    (c,s)=>["IDENTIFIED","STORED"].includes(s)?caseRow(c,s==="IDENTIFIED"?"PENDING":"DONE",{f0:"",f1:"",f2:str(c.currentStorage),f3:str(c.belongingsSealRef),f4:""}):null)},
  release:{reasonAct:WHY,classic:base+"decedent-release-review?classic=1",detail,one:oneWith(releaseMap),
+  rights:{create:"m27:review",act:{a0:"m27:review",a1:"m27:authorize",a2:"m27:authorize"}},
+  createFields:[UNIDENTIFIED],
   act:{a0:step("CHECK"),a1:step("AUTHORISE"),a2:step("REFUSE")},
   create:async(i:Input)=>{
    const dc=await deathConfirmation(str(i.f4));
    if(dc==="none")return {ok:false,error:"death_confirmation_not_found",status:422};
    if(dc==="unread")return {ok:false,error:"death_confirmation_unavailable",status:503};
    return send("registers",{kind:"RELEASE",deathConfirmationRef:dc,fields:{name:str(i.f0).trim(),claimant:str(i.f1).trim(),relationship:str(i.f2).trim(),claimantDocument:str(i.f3).trim(),
-   deathCertificateNumber:str(i.f4).trim(),policeClearance:str(i.f5).trim(),feesReceipt:str(i.f6).trim()}});
+   deathCertificateNumber:str(i.f4).trim(),policeClearance:str(i.f5).trim(),feesReceipt:str(i.f6).trim(),
+   ...(str(i.unidentifiedReason).trim()?{unidentifiedReason:str(i.unidentifiedReason).trim()}:{})}});
   },
   read:()=>both("RELEASE",releaseMap,
    (c,s)=>["RELEASE_REVIEWED","RELEASE_AUTHORIZED"].includes(s)?caseRow(c,s==="RELEASE_REVIEWED"?"PROGRESS":"OK",{f0:"",f1:"",f2:"",f3:"",f4:"",f5:"",f6:""}):null)},
  handover:{reasonAct:WHY,classic:base+"decedent-handover-record?classic=1",detail,one:oneWith(handoverMap),
+  rights:{create:"m27:handover",act:{a0:"m27:handover"}},
   act:{a0:step("SIGN")},
   create:(i:Input)=>send("registers",{kind:"HANDOVER",fields:{name:str(i.f0).trim(),releaseReference:str(i.f1).trim().toUpperCase(),recipient:str(i.f2).trim(),
    belongingsReturned:str(i.f3).trim(),witness:str(i.f4).trim(),time:str(i.f5).trim()}}),

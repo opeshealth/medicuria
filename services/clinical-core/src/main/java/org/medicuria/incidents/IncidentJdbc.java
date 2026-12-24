@@ -25,7 +25,8 @@ import org.medicuria.security.TrustedAccessContext;
  * (nursing_incident.reported) in the SAME transaction. Categories and harms are the closed vocabularies of the drawings.
  * The hospital's incident settings (review due hours; severities that alert the head of department at once) are versioned rows;
  * the version in force is stamped on each report and V514's guard recomputes the due time and the alert flag from it.
- * Capabilities: incident:report (write), incident:read (own list), incident:read_unit (facility list).
+ * Capabilities: incident:report (write), incident:read (own list), incident:read_unit (facility list). The person an incident is assigned to
+ * reads that incident and adds to it while it is theirs; closing it still needs incident:manage.
  * Tenant, facility and actor come only from the verified bearer; R514 scopes every row to them.
  */
 public final class IncidentJdbc {
@@ -180,17 +181,28 @@ public final class IncidentJdbc {
   });
  }
 
+ /** The person who follows an incident up now: the latest assignment counts, an earlier one gives nothing any more. */
+ private static final String ASSIGNEE="(SELECT e.assignee_id FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='ASSIGN' ORDER BY e.revision DESC LIMIT 1)";
  private static final String COLS="incident_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,occurred_at,reported_at,reported_by,hide_reporter,witness,status,review_due_at,immediate_alert,settings_version,why_it_happened,affected_person,sequence_of_events,injury_after,vitals_after,examined_by,who_was_told,contributing_factors,prevention,"
   // V1120 follow-up, derived: latest revision, whether closed, the person following it up
   +"COALESCE((SELECT max(e.revision) FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id),1),"
   +"EXISTS(SELECT 1 FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE'),"
-  +"(SELECT e.assignee_id FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='ASSIGN' ORDER BY e.revision DESC LIMIT 1),"
+  +ASSIGNEE+","
   // V1158: the hospital's own report number, assigned by the database when the report is written
   +"report_number,"
   // How it ended: the closing note, when and by whom (V1120)
   +"(SELECT e.note FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1),"
   +"(SELECT e.recorded_at FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1),"
-  +"(SELECT e.recorded_by FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1)";
+  +"(SELECT e.recorded_by FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE' ORDER BY e.revision DESC LIMIT 1),"
+  // What the person who follows it up was asked to do, written with the latest assignment
+  +"(SELECT e.note FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='ASSIGN' ORDER BY e.revision DESC LIMIT 1)";
+ /** True when the incident is given to the caller now. Used by the list and by the added information, so both follow one rule. */
+ static boolean assignedTo(Connection c,TrustedAccessContext a,java.util.UUID incident) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT "+ASSIGNEE+" FROM incident_reports WHERE incident_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,incident);
+   try(ResultSet r=s.executeQuery()){return r.next()&&a.actorId().equals(r.getObject(1,java.util.UUID.class));}
+  }
+ }
  /** One report as the caller may see it. The id of a reporter who asked to stay hidden never leaves; the closing note needs incident:read_unit. */
  private static Map<String,Object> row(ResultSet r,TrustedAccessContext a) throws SQLException {
   boolean hidden=r.getBoolean(14);
@@ -210,6 +222,9 @@ public final class IncidentJdbc {
   // The closing note may name colleagues: it goes to those who read the whole facility's reports, never to a reporter's own list.
   boolean outcome=a.capabilities().contains("incident:read_unit");
   m.put("closingNote",outcome?r.getString(f+4):null);m.put("closedAt",NursingDb.iso(r,f+5));m.put("closedById",outcome?r.getString(f+6):null);
+  // The instruction given with the assignment is for the person who received it and for those who read every report.
+  boolean mine=a.actorId().toString().equals(assignee);
+  m.put("assignedToMe",mine);m.put("assignmentNote",outcome||mine?r.getString(f+7):null);
   if(r.getBoolean(f+1))m.put("status","CLOSED");else if(assignee!=null)m.put("status","ASSIGNED");
   return m;
  }
@@ -311,29 +326,33 @@ public final class IncidentJdbc {
     s.setString(i++,kind);s.setLong(i++,rev);s.setObject(i++,assignee);s.setString(i++,n);s.setObject(i++,a.actorId());s.setString(i++,authRef);
     s.executeUpdate();
    }
-   NursingDb.outbox(c,a,"nursing_incident",incidentId,rev,"ASSIGN".equals(kind)?"nursing_incident.assigned":"nursing_incident.closed",command,authRef,"\"revision\":"+rev);
+   NursingDb.outbox(c,a,"nursing_incident",incidentId,rev,"ASSIGN".equals(kind)?"nursing_incident.assigned":"nursing_incident.closed",command,authRef,
+    // A person who takes an incident on themselves needs no message about it.
+    "\"revision\":"+rev+(assignee==null?"":",\"assigneeId\":\""+assignee+"\",\""+IncidentAlertRelay.TELL_ASSIGNEE+"\":"+!assignee.equals(a.actorId())));
    return new Result(reportBody(c,incidentId,a),false);
   });
  }
 
  /** scope=mine: the caller's own reports (incident:read or incident:report). scope=unit: every report of the caller's facility
-  *  (incident:read_unit). The facility scope comes from the session row scope, never from a client-sent id. */
+  *  (incident:read_unit). scope=assigned: the reports given to the caller to follow up, whoever wrote them (same rights as mine).
+  *  The facility scope comes from the session row scope, never from a client-sent id. */
  public Map<String,Object> list(TrustedAccessContext a,String scope,int limit){
-  boolean unit="unit".equals(scope);
+  boolean unit="unit".equals(scope),assigned="assigned".equals(scope);
   if(unit)NursingDb.need(a,"incident:read_unit");
   else if(!a.capabilities().contains("incident:read")&&!a.capabilities().contains("incident:report"))throw new Refused("permission_denied");
   if(limit<1||limit>100)throw new Refused("invalid_limit");
   return NursingDb.tx(connections.forActor(a),c->{
-   if(!unit)refuseDoctorWhenOff(c,a); // m10.doctor.mayReportIncidents: a doctor's own list
+   // m10.doctor.mayReportIncidents: a doctor's own list. An incident somebody gave to the doctor stays readable: the setting is about reporting.
+   if(!unit&&!assigned)refuseDoctorWhenOff(c,a);
    List<Map<String,Object>> out=new java.util.ArrayList<>();
    String sql=unit?"SELECT "+COLS+" FROM incident_reports ORDER BY reported_at DESC,incident_id DESC LIMIT ?"
-                  :"SELECT "+COLS+" FROM incident_reports WHERE reported_by=? ORDER BY reported_at DESC,incident_id DESC LIMIT ?";
+                  :"SELECT "+COLS+" FROM incident_reports WHERE "+(assigned?ASSIGNEE:"reported_by")+"=? ORDER BY reported_at DESC,incident_id DESC LIMIT ?";
    try(PreparedStatement s=c.prepareStatement(sql)){
     s.setQueryTimeout(5);
     if(unit)s.setInt(1,limit);else{s.setObject(1,a.actorId());s.setInt(2,limit);}
     try(ResultSet r=s.executeQuery()){while(r.next())out.add(row(r,a));}
    }
-   Map<String,Object> m=new LinkedHashMap<>();m.put("scope",unit?"unit":"mine");m.put("incidents",out);return m;
+   Map<String,Object> m=new LinkedHashMap<>();m.put("scope",unit?"unit":assigned?"assigned":"mine");m.put("incidents",out);return m;
   });
  }
 }

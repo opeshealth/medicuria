@@ -1,7 +1,7 @@
 #!/bin/sh
 # SYNTHETIC test stack only. Per-stack values for the service links added in rounds 2 and 3 (2026-12-19). Random per stack, never committed:
 #   portal-core   M32 consent check before a release to the patient (MEDICURIA_PORTAL_PRIVACY_*, client with m32:policy_evaluate and m32:case_create) and
-#                 M02 facility zone and appointment history (MEDICURIA_PORTAL_SCHEDULING_*, client with m02:read, m02:read_patient);
+#                 M02 facility zone and appointment history (MEDICURIA_PORTAL_SCHEDULING_*, client with m02:read, m02:read_patient, m02:cancel);
 #   hr-payroll-core  the staff card QR signing key (MEDICURIA_HR_CARD_SIGNING_KEY);
 #   operations-core  the deployment facility of the public letterhead (MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL/FACILITY);
 #   insurance-core and referrals-core  M37 reminder relays (MEDICURIA_INSURANCE_REMINDERS_*, MEDICURIA_REFERRALS_REMINDERS_*): one service
@@ -16,7 +16,9 @@
 #   portal-core  a patient's portal choices to the chart and the SMS sender (MEDICURIA_PORTAL_EVENT_RELAY_*): one principal per receiver, with
 #                 portal.consent.feed at clinical-core and m37:consent_feed at operations-core, and the login medicuria_portal_dispatcher that
 #                 reads the portal's outbox (init/db-init.sh makes it on a new stack, init/portal-dispatcher.sh on an existing one);
-#   staff-signin  notices about staff accounts to M37 (MEDICURIA_SIGNIN_NOTICES_*, compose.staff-signin.yaml): one principal with m37:create.
+#   staff-signin  notices about staff accounts to M37 (MEDICURIA_SIGNIN_NOTICES_*, compose.staff-signin.yaml): one principal with m37:create;
+#   hr-payroll-core, scheduling-core and portal-core  notices to staff (MEDICURIA_HR_NOTICES_*, MEDICURIA_SCHEDULING_NOTICES_*,
+#                 MEDICURIA_PORTAL_STAFF_NOTICES_*): one principal each with m37:create.
 # The static halves (addresses, client ids, audiences, timings) are in compose.e2e.yaml; only secrets and stack ids are written here.
 # Usage: round3-links.sh [secrets-root]. Idempotent. Run by secrets.sh on a new stack and by refresh-personas.sh on an existing one; then restart
 # oidc-issuer (it reads service_clients at start), run refresh-ops-grants.sh in the seed container, m37-seed, and recreate the five services.
@@ -33,6 +35,16 @@ CELL=$(printf '%s' "$LINE" | cut -d'|' -f4); FACILITY=$(printf '%s' "$LINE" | cu
 mkdir -p "$OUT/portal-core" "$OUT/hr-payroll-core" "$OUT/operations-core" "$OUT/insurance-core" "$OUT/referrals-core" "$OUT/m37-seed" "$OUT/seed"
 for f in portal-core hr-payroll-core operations-core insurance-core referrals-core; do touch "$OUT/$f/service.env"; nl "$OUT/$f/service.env"; done
 nl "$OUT/issuer/service_clients"; touch "$OUT/seed/ops_grants.txt"; nl "$OUT/seed/ops_grants.txt"
+# also <client id> <right>: a right a service client was given later, for a stack that already has the client. Its issuer line and, where it has one,
+# its operations grant get the right once; everything else stays. The files are written in place, so owner and mode stay.
+also() {
+  a=$(awk -F'|' -v c="$1" '$1==c{print $7;exit}' "$OUT/issuer/service_clients"); [ -n "$a" ] || return 0
+  for f in "$OUT/issuer/service_clients" "$OUT/seed/ops_grants.txt"; do
+    t=$(mktemp)
+    awk -F'|' -v OFS='|' -v c="$1" -v a="$a" -v r="$2" '{n=$1==c?6:$1==a?2:0; if(n&&!index(","$n",",","r","))$n=$n","r; print}' "$f" > "$t"
+    cat "$t" > "$f"; rm -f "$t"
+  done
+}
 
 # Portal: two clients, secrets in service.env (portal-core reads MEDICURIA_PORTAL_*_CLIENT_SECRET from its environment).
 if ! grep -q '^medicuria-synthetic-m18-privacy|' "$OUT/issuer/service_clients"; then
@@ -55,6 +67,9 @@ if ! grep -q '^medicuria-synthetic-m18-scheduling|' "$OUT/issuer/service_clients
   printf '[ -z "${MEDICURIA_PORTAL_SCHEDULING_BASE_URL:-}" ] || export MEDICURIA_PORTAL_SCHEDULING_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
 fi
 
+# A booking the patient cancels in the portal is cancelled in the hospital's appointments too, so the place is free again.
+also medicuria-synthetic-m18-scheduling m02:cancel
+
 # Portal patient files (portal V350 -> operations document store V1140): a service principal with documents:read and documents:attach only
 # (issuer client plus operations workforce grant). portal-core checks the thread is the patient's own before every call.
 if ! grep -q '^medicuria-synthetic-m18-documents|' "$OUT/issuer/service_clients"; then
@@ -69,6 +84,9 @@ for f in "$OUT/issuer/service_clients" "$OUT/seed/ops_grants.txt"; do
   [ -n "$A" ] && [ -f "$f" ] && grep "$A" "$f" | grep -qv 'documents:kind_portal_message' || continue
   t=$(mktemp); sed "/$A/s/documents:read,documents:attach\([|]\|\$\)/documents:read,documents:attach,documents:kind_portal_message\1/" "$f" > "$t"; cat "$t" > "$f"; rm -f "$t"
 done
+
+# A document the hospital released to the patient opens in the portal. This right reads the released documents of one patient, no other.
+also medicuria-synthetic-m18-documents documents:patient_portal_read
 
 # Opt-in (owner rule 2026-12-20, only with MEDICURIA_TZ_FROM_M02=1, the demo; never live until the owner says yes).
 # M02 facility time zone (the admin setting at M02-S05) for clinical-core, operations-core, hr-payroll-core and programmes-core: one client each
@@ -155,6 +173,8 @@ for spec in medicuria-synthetic-m20-reminders:insurance-core:MEDICURIA_INSURANCE
   printf "export %s_SERVICE_ACTOR_ID='%s' %s_SCOPES='%s:%s'\n" "$PFX" "$A" "$PFX" "$CELL" "$FACILITY" >> "$OUT/$DIR/service.env"
   printf '%s|m37:create\n' "$A" >> "$OUT/seed/ops_grants.txt"
 done
+# The same account asks for the ambulance of a referral at M25. This right only makes a request; the transport office decides on it.
+also medicuria-synthetic-m16-reminders m25:request
 
 # Staff account requests (staff-signin StaffNoticeSender): its own principal with m37:create only. Human Resources hear that an account waits
 # for their approval, and the administrator hears the answer.
@@ -177,8 +197,12 @@ fi
 chown 10001:10001 "$OUT/specialty-core/billing_client_secret" "$OUT/specialty-core/service.env" 2>/dev/null || true
 
 # Sessions billing does not take (specialty-core SpecialtySessionNotices) and records that do not reach the activity log (audit-relay FaultNotices) are told
-# to the hospital management: one principal each, with m37:create only. client id:service dir
-for spec in medicuria-synthetic-m17-notices:specialty-core medicuria-synthetic-m34-notices:audit-relay; do
+# to the hospital management. The same for decisions of Human Resources (hr-payroll-core DecisionNoticeWorker), appointments that lost their doctor
+# (scheduling-core DeskNotices) and what patients write in the portal (portal-core PortalStaffNotices). One principal each, with m37:create only;
+# a service without its secret file starts all the same and its notices wait. Referrals and insurance tell their faults over the reminder
+# principals above. client id:service dir
+for spec in medicuria-synthetic-m17-notices:specialty-core medicuria-synthetic-m34-notices:audit-relay medicuria-synthetic-m24-notices:hr-payroll-core \
+            medicuria-synthetic-m02-notices:scheduling-core medicuria-synthetic-m18-notices:portal-core; do
   ID=${spec%%:*}; DIR=${spec#*:}
   if ! grep -q "^$ID|" "$OUT/issuer/service_clients"; then
     S=$(hex); A=$(uuid); mkdir -p "$OUT/$DIR"

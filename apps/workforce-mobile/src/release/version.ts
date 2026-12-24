@@ -1,3 +1,4 @@
+/** The version of the app, in words and for comparison. */
 import Constants from 'expo-constants';
 import * as Application from 'expo-application';
 import { currentUpdateInfo } from './updates';

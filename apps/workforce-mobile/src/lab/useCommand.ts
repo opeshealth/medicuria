@@ -9,6 +9,7 @@ import { idempotencyKey } from '../medicuria/gateway';
 export type CommandState = { busy: boolean; pending: boolean };
 export type Send<T> = (key: string, at: Date) => Promise<T>;
 
+/** Keeps the key of an entry until it is answered, so pressing again never records it twice. */
 export function keptCommand(changed: (s: CommandState) => void) {
   let kept: { key: string; at: Date } | null = null, flying = false;
   return {

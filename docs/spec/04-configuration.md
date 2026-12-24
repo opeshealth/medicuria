@@ -14,11 +14,11 @@ Medicuria will run in more than 100 institutions. **Anything that differs betwee
 
 ## 2. How settings work today
 
-- The register has **700 settings** (24 December 2026, counted by `python tools/build_facility_settings.py --check`). Each entry holds the key, the name in both languages, the default, the reason for the default, the service that owns it and the right needed to change it.
+- The register has **712 settings** (24 December 2026, counted by `python tools/build_facility_settings.py --check`). Each entry holds the key, the name in both languages, the default, the reason for the default, the service that owns it and the right needed to change it.
 - Files: `registers/facility-settings.json` and one file per subject in `registers/facility-settings.d/`. `python tools/build_facility_settings.py` joins them into the list the web app shows. A hand edit of that list is overwritten.
 - The value itself is kept by the service that uses it, with every earlier version, the person, the time and the reason.
 - `tools/check_hardcoded_settings.py` fails when a hospital value is written in code. A constant that is truly not a hospital choice goes into `registers/hardcoded-settings-allowlist.json` with its reason.
-- **675 can be changed on a screen.** 25 are chosen at installation; the settings page shows them read-only and says where they are changed. `registers/facility-settings-forms.json` holds this for each setting without a module form, and the build fails for a setting that has no way to be changed.
+- **687 can be changed on a screen.** 25 are chosen at installation; the settings page shows them read-only and says where they are changed. `registers/facility-settings-forms.json` holds this for each setting without a module form, and the build fails for a setting that has no way to be changed.
 - Most changes apply at once. 19 need a restart of the service; the entry says so (`effect`).
 - Switching off one of 14 marked safety checks asks again with a warning.
 
@@ -151,6 +151,8 @@ These tables were compared with the settings register on 24 December. They show 
 | Stores | Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking) | `request_office_approval_required` | On |
 | Stores | One person may record and sign the same stock office form (1 = yes, 0 = no: a second person signs or witnesses) | `stock_forms_single_person_allowed` | Off |
 | Human resources and payroll | Who approves a department roster: DIRECTOR (hospital director), REVIEWER (roster reviewer in human resources) or EITHER | `department_roster_approver` | `DIRECTOR` |
+| Human resources and payroll | Who decides vacancies, posts, the staffing plan and job offers: DIRECTOR (hospital director), HR (human resources) or EITHER | `recruitment_approver` | `DIRECTOR` |
+| Human resources and payroll | Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER | `head_leave_approver` | `EITHER` |
 | Human resources and payroll | A second person must approve that somebody leaves (1 = yes, 0 = no) | `leaving_second_person_required` | On |
 | Human resources and payroll | A second person approves a new head of department or assistant (1 = yes, 0 = no) | `department_head_two_person` | Off |
 | Human resources and payroll | Approval steps for a payroll run (2 or 3) | `pay_run_approval_steps` | `3` |

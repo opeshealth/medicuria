@@ -39,12 +39,14 @@ const str=(v:unknown)=>typeof v==="string"?v:"";
 const rows=(v:unknown):Json[]=>Array.isArray(v)?v.filter((x):x is Json=>!!x&&typeof x==="object"):[];
 const WARD_KEY="medicuria.nurse.ward";
 const LEVELS=["Unstable","Watch","Stable"] as const;
+/** How the handover service names the drawn conditions (V612): the list of unstable patients is read from these. */
+const STABILITY={Unstable:"UNSTABLE",Watch:"WATCH",Stable:"STABLE"} as const;
 type Level=typeof LEVELS[number];
 
 export const WRITE_HANDOVER_TEXT={
  en:{back:"Back",title:"Write handover",draft:"Save draft",draftKept:"Draft kept on this screen. Send it when ready.",shiftCard:"Shift and receiver",shift:"Shift",
   shifts:["Day to Night","Night to Day","Weekend cover"],ward:"Ward",to:"Hand over to *",choose:"Choose…",general:"General message",include:"Include",
-  levels:{Unstable:"Unstable",Watch:"Watch",Stable:"Stable"},condition:"Condition of {n}",
+  levels:{Unstable:"Unstable",Watch:"Watch",Stable:"Stable"},condition:"Condition of {n}",chooseLevel:"Choose the condition",eLevel:"Choose the condition",levelNotKept:"The handover was sent, but the condition was not kept. Press Send handover again. ",
   sit:"Situation *",bg:"Background *",as:"Assessment *",todo:"What to do *",list:"To do (one per line)",wait:"Waiting for",
   note:"Notes are pre-filled from the last handover you received. Update what changed.",send:"Send handover",cancel:"Cancel",sending:"Sending…",
   years:"years",female:"Female",male:"Male",noWard:"Choose your ward first: the patients of that ward are listed here.",noBeds:"No patient holds a bed on this ward.",
@@ -55,7 +57,7 @@ export const WRITE_HANDOVER_TEXT={
   refused:"Not sent: ",lvLabel:"Condition",todoLabel:"To do",waitLabel:"Waiting for",shiftLabel:"Shift",generalLabel:"General message",someone:"Not named"},
  fr:{back:"Retour",title:"Écrire la transmission",draft:"Enregistrer le brouillon",draftKept:"Brouillon gardé sur cet écran. Envoyez-le quand il est prêt.",shiftCard:"Équipe et destinataire",shift:"Équipe",
   shifts:["Jour vers nuit","Nuit vers jour","Garde du week-end"],ward:"Service",to:"Transmettre à *",choose:"Choisir…",general:"Message général",include:"Inclure",
-  levels:{Unstable:"Instable",Watch:"À surveiller",Stable:"Stable"},condition:"État de {n}",
+  levels:{Unstable:"Instable",Watch:"À surveiller",Stable:"Stable"},condition:"État de {n}",chooseLevel:"Choisir l’état",eLevel:"Choisissez l’état",levelNotKept:"La transmission est envoyée, mais l’état n’a pas été enregistré. Appuyez de nouveau sur Envoyer la transmission. ",
   sit:"Situation *",bg:"Contexte *",as:"Évaluation *",todo:"À faire *",list:"Tâches (une par ligne)",wait:"En attente de",
   note:"Les notes reprennent la dernière transmission que vous avez reçue. Mettez à jour ce qui a changé.",send:"Envoyer la transmission",cancel:"Annuler",sending:"Envoi…",
   years:"ans",female:"Femme",male:"Homme",noWard:"Choisissez d’abord votre service : ses patients sont listés ici.",noBeds:"Aucun patient n’occupe de lit dans ce service.",
@@ -66,7 +68,7 @@ export const WRITE_HANDOVER_TEXT={
   refused:"Non envoyé : ",lvLabel:"État",todoLabel:"À faire",waitLabel:"En attente de",shiftLabel:"Équipe",generalLabel:"Message général",someone:"Non nommé"},
 } as const;
 
-type Note={patientId:string;encounterId:string;bed:string;include:boolean;lv:Level;s:string;b:string;a:string;r:string;td:string;pd:string};
+type Note={patientId:string;encounterId:string;bed:string;include:boolean;lv:Level|"";s:string;b:string;a:string;r:string;td:string;pd:string};
 type Draft={ward:string;shift:number;to:string;general:string;notes:Record<string,Note>};
 /** The drawn "Save draft": the unfinished form is kept in this tab's memory only (never written to storage, never sent) and comes back
  *  when the nurse opens Write handover again; sending it, or Cancel, drops it. */
@@ -96,7 +98,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  // One card per patient of the ward, pre-filled from the newest handover this nurse received for that patient.
  useEffect(()=>{if(!beds.rows)return;const latest=(pid:string)=>[...received].filter(h=>str(h.patientId).toLowerCase()===pid).sort((x,y)=>str(y.submittedAt).localeCompare(str(x.submittedAt)))[0];
   const saved:Record<string,Note>=kept&&kept.ward===ward?kept.notes:{};
-  setNotes(beds.rows.map(b=>{const h=latest(b.patientId);const base:Note={patientId:b.patientId,encounterId:b.encounterId,bed:b.bed,include:true,lv:"Stable",
+  setNotes(beds.rows.map(b=>{const h=latest(b.patientId);const base:Note={patientId:b.patientId,encounterId:b.encounterId,bed:b.bed,include:true,lv:"",
    s:str(h?.situation),b:str(h?.background),a:str(h?.assessment),r:str(h?.recommendation),td:"",pd:""};
    const d=saved[b.patientId];return d?{...d,encounterId:b.encounterId,bed:b.bed}:base;}));},[beds.rows,received]);
  // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
@@ -112,9 +114,11 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
   if(!isId(to)){setBad("hoto");setToast(t.eTo);document.getElementById("hoto")?.focus();return;}
   const chosen=notes.filter(n=>n.include);
   if(!chosen.length){setToast(t.eNone);return;}
+  const noLevel=chosen.find(n=>!n.lv);
+  if(noLevel){const id="hol-"+noLevel.patientId;setBad(id);setToast(t.eLevel+" · "+name(noLevel.patientId));document.getElementById(id)?.focus();return;}
   const common={receiver:to,shift:t.shifts[shift],general};
   const words={...t,lvLabel:t.lvLabel} as unknown as Record<string,string>;
-  const built=chosen.map(n=>({n,b:handoverBody({...n,lvText:t.levels[n.lv]},common,words)}));
+  const built=chosen.map(n=>({n,b:handoverBody({...n,lvText:n.lv?t.levels[n.lv]:""},common,words)}));
   const wrong=built.find(x=>!x.b.ok);
   if(wrong&&!wrong.b.ok){const id=wrong.b.field+"-"+wrong.n.patientId;setBad(id);setToast(wrong.b.words+" · "+name(wrong.n.patientId));requestAnimationFrame(()=>{const e=document.getElementById(id);e?.scrollIntoView({block:"center"});e?.focus();});return;}
   setBusy(true);setToast("");
@@ -122,6 +126,11 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
    for(const {n,b} of built){
     if(!b.ok||sent.current.has(n.patientId))continue;
     const r=await nursingCall("POST","encounters/"+n.encounterId+"/handovers",{commandId:cmds.id("handover",b.body),...b.body});
+    // Both commands keep their ids until both are kept, so pressing Send again repeats the handover as a replay and not as a second one.
+    if(r.ok&&n.lv){const id=str(r.data.handoverId).toLowerCase(),said={handover:id,stability:STABILITY[n.lv]};
+     const k=await nursingCall("POST","handovers/"+id+"/stability",{commandId:cmds.id("stability",said),stability:said.stability});
+     if(!k.ok){setToast(t.levelNotKept+refusal(k.error,L,serverMessage));return;}
+     cmds.done("stability",said);}
     if(!r.ok){setToast((sent.current.size?t.sentSome.replace("{k}",String(sent.current.size)).replace("{t}",String(built.length))+" ":"")+t.refused+refusal(r.error,L,serverMessage));return;}
     cmds.done("handover",b.body);sent.current.add(n.patientId);
    }
@@ -164,7 +173,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
       <span className={c.hoWho}><b><UserRound aria-hidden="true" className={s.thIcon}/>{name(pid)}</b><small>{sub||"—"}</small></span>
       <span className={c.grow}/>
       <label className={c.hoInclude}><input type="checkbox" checked={n.include} onChange={e=>setNote(i,"include",e.target.checked)}/>{t.include}</label>
-      <select className={s.in+" "+c.hoLevel} aria-label={t.condition.replace("{n}",name(pid))} value={n.lv} onChange={e=>setNote(i,"lv",e.target.value)}>{LEVELS.map(l=><option key={l} value={l}>{t.levels[l]}</option>)}</select>
+      <select id={"hol-"+pid} aria-invalid={bad==="hol-"+pid||undefined} required className={s.in+" "+c.hoLevel} aria-label={t.condition.replace("{n}",name(pid))} value={n.lv} onChange={e=>setNote(i,"lv",e.target.value)}><option value="">{t.chooseLevel}</option>{LEVELS.map(l=><option key={l} value={l}>{t.levels[l]}</option>)}</select>
      </div>
      <div className={c.hoSbar}>
       {area(i,"s","hos",t.sit)}{area(i,"b","hob",t.bg)}{area(i,"a","hoa",t.as)}

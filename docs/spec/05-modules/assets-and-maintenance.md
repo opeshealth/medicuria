@@ -10,6 +10,7 @@ Registers equipment and buildings, plans preventive maintenance, records repairs
 
 - Biomedical and facilities technicians. Departments report faults. Directors and finance read.
 - Jobs with its pages in their menu: Biomedical and facilities technician, Driver / ambulance crew, Finance manager, Hospital director, Radiographer, Radiologist, Receptionist, Statistician, Transport officer.
+- The hospital director and the acting director read the registers of this module from their page **All registers**. Steps they have no right to are not offered.
 - A person sees only what their job and rights allow. The server checks this at every request.
 
 ## How the work goes
@@ -19,6 +20,7 @@ Registers equipment and buildings, plans preventive maintenance, records repairs
 - The technician confirms the inspection that ends a repair. The records office can do it instead (`repair_proof_by_records_office`, off).
 - Unsafe equipment cannot be used until it is returned to service.
 - Preventive work and calibration follow a plan, and late work is shown.
+- "Start work" takes a machine that is still in service out of service first.
 
 ## Screens
 

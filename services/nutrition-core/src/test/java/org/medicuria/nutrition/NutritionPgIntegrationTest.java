@@ -184,7 +184,7 @@ class NutritionPgIntegrationTest {
  @Test void prescriberCannotApproveOwnOrderAndApprovalNeedsFreshAllergyReconciliation(){
   patient(p1,"SYNTHETIC-PATIENT-001","W1","B01");
   Actor both=actor(clinicianId,cell,facility,Perm.ORDER_PRESCRIBE,Perm.ORDER_APPROVE,Perm.ORDER_READ);
-  Actor manager=actor(k(),cell,facility,Perm.PLAN_RELEASE,Perm.WORKLIST_READ);
+  Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);
   ok(new FacilitySettings(db).change(manager,k(),"diet_order_people",new FacilitySettings.Change(2,0L,"This hospital asks for a second person")));
   Map<String,Object> o=body(ok(orders.prescribe(both,k(),req(p1,"REGULAR","NORMAL",List.of("PEANUT"),List.of("LUNCH")))));
   assertEquals("approver_must_be_independent",code(()->orders.approve(both,k(),id(o),new OrderService.TransitionRequest(1,"self"))));
@@ -344,6 +344,31 @@ class NutritionPgIntegrationTest {
   // the committed rejection replays identically
  }
 
+ @Test void theWardsDailyNewsKeepsTheSameAllergiesRecent(){
+  baseline();
+  clock.now=clock.now.plus(Duration.ofHours(20));
+  ok(orders.feedAllergyNews(integrator,k(),p1,new OrderService.AllergyNews(1,List.of("PEANUT"),clock.instant())));
+  clock.now=clock.now.plus(Duration.ofHours(5));   // 25 hours after the check, 5 after the news
+  Map<String,Object> b=newBatch();
+  assertEquals(1,lines(b).size(),"only the patient with news is planned");mealOf(b,p1);
+  assertTrue(b.get("exceptions").toString().contains("ALLERGY_OUTDATED"),"no news for the other patient: refused as before");
+  // The hospital that wants a new check each time keeps the earlier rule.
+  admin.update("INSERT INTO medicuria_nutrition.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,'accept_daily_allergy_news','0'::jsonb,?)",cell,facility,plannerId);
+  assertEquals("batch_empty",code(()->production.release(planner,k(),id(b),new ProductionService.Transition(ver(b)))));
+ }
+
+ @Test void newsNeverChangesAListAndNeverReplacesAFirstCheck(){
+  baseline();
+  assertEquals("source_event_conflict",code(()->orders.feedAllergyNews(integrator,k(),p1,new OrderService.AllergyNews(1,List.of(),clock.instant()))));
+  assertEquals("stale_source_version",code(()->orders.feedAllergyNews(integrator,k(),p1,new OrderService.AllergyNews(2,List.of("PEANUT"),clock.instant()))));
+  UUID unknown=UUID.randomUUID();patient(unknown,"SYNTHETIC-PATIENT-004","W1","B04");
+  assertEquals("stale_source_version",code(()->orders.feedAllergyNews(integrator,k(),unknown,new OrderService.AllergyNews(1,List.of(),clock.instant()))));
+  ok(orders.feedAllergyNews(integrator,k(),p1,new OrderService.AllergyNews(1,List.of("PEANUT"),clock.instant())));
+  allergies(p1,2,"PEANUT","EGG");
+  assertNull(admin.queryForObject("SELECT ward_news_at FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=?",java.sql.Timestamp.class,p1),"a new list starts its own age");
+  assertEquals("permission_denied",code(()->orders.feedAllergyNews(nurse,k(),p1,new OrderService.AllergyNews(2,List.of("PEANUT","EGG"),clock.instant()))));
+ }
+
  @Test void allergyAddedAfterApprovalBlocksUntilClinicallyReconciled(){
   baseline();
   Map<String,Object> b=dispatchedBatch();UUID meal=mealOf(b,p2);
@@ -372,6 +397,57 @@ class NutritionPgIntegrationTest {
   // fasting revoked by the clinical authority => P1 can be planned in a new batch after cancel
   ok(orders.feedFasting(integrator,k(),ins,new OrderService.FastingFeed(k(),p1,2,"REVOKED","PRE_PROCEDURE",clock.instant().minusSeconds(60),null,clock.instant())));
   assertEquals("stale_source_version",code(()->orders.feedFasting(integrator,k(),ins,new OrderService.FastingFeed(k(),p1,2,"ACTIVE","PRE_PROCEDURE",clock.instant(),null,clock.instant()))));
+ }
+
+ @Test void aStoppedTrayIsReplacedForTheSameMealInOneStep(){
+  baseline();
+  Map<String,Object> b=dispatchedBatch();UUID meal=mealOf(b,p1);
+  Map<String,Object> t=inTransit(meal,"TRAY-0001");
+  assertEquals("invalid_transition",code(()->delivery.replace(porter,k(),id(t),new DeliveryService.ReplaceRequest(ver(t),"TRAY-0009"))),"only a stopped tray is replaced");
+  Map<String,Object> x=body(ok(delivery.reportException(porter,k(),id(t),new DeliveryService.ExceptionRequest(ver(t),"DIET_MISMATCH","HIGH","wrong tray"))));
+  UUID cmd=k();var ask=new DeliveryService.ReplaceRequest(ver(x),"TRAY-0009");
+  assertEquals("tray_already_issued",code(()->delivery.replace(porter,k(),id(t),new DeliveryService.ReplaceRequest(ver(x),"TRAY-0001"))));
+  Map<String,Object> n=body(ok(delivery.replace(porter,cmd,id(t),ask)));
+  assertEquals(id(n).toString(),id(body(ok(delivery.replace(porter,cmd,id(t),ask)))).toString(),"a repeated request loads no second tray");
+  assertEquals("RETURNED",status("trays",id(t)));assertEquals("DISPATCHED",status("meal_services",meal));
+  assertEquals("LOADED",n.get("status"));
+  Map<String,Object> go=body(ok(delivery.dispatch(porter,k(),id(n),new DeliveryService.Transition(ver(n)))));
+  assertEquals("DELIVERED",body(ok(delivery.deliver(porter,k(),id(go),new DeliveryService.DeliverRequest(ver(go),p1,"WRISTBAND_SCAN")))).get("status"));
+ }
+
+ @Test void aTrayIsNotReplacedWhileTheAllergyIsNotSettled(){
+  baseline();
+  Map<String,Object> b=dispatchedBatch();UUID meal=mealOf(b,p1);
+  Map<String,Object> t=inTransit(meal,"TRAY-0001");
+  Map<String,Object> x=body(ok(delivery.reportException(porter,k(),id(t),new DeliveryService.ExceptionRequest(ver(t),"ALLERGEN_RISK","HIGH","egg on the tray"))));
+  allergies(p1,2,"PEANUT","EGG");
+  assertEquals(409,delivery.replace(porter,k(),id(t),new DeliveryService.ReplaceRequest(ver(x),"TRAY-0009")).status());
+  assertEquals("HELD",status("meal_services",meal));assertEquals("EXCEPTION",status("trays",id(t)));
+ }
+
+ @Test void aPatientWhoComesAfterThePlanIsAddedUntilTheMealsAreCooked(){
+  baseline();
+  Map<String,Object> b=body(ok(production.release(planner,k(),id(newBatch()),new ProductionService.Transition(1))));
+  UUID late=UUID.randomUUID();patient(late,"SYNTHETIC-PATIENT-003","W1","B03");allergies(late,1);
+  Map<String,Object> r=body(ok(production.refresh(planner,k(),id(b),new ProductionService.Transition(ver(b)))));
+  assertEquals(2,lines(r).size());assertTrue(r.get("exceptions").toString().contains(late.toString()),"no approved diet yet: named with the reason");
+  approvedOrder(late);
+  Map<String,Object> r2=body(ok(production.refresh(planner,k(),id(b),new ProductionService.Transition(ver(r)))));
+  assertEquals(3,lines(r2).size());assertFalse(r2.get("exceptions").toString().contains(late.toString()));
+  Map<String,Object> r3=body(ok(production.refresh(planner,k(),id(b),new ProductionService.Transition(ver(r2)))));
+  assertEquals(3,lines(r3).size(),"nobody is added twice");
+  Map<String,Object> done=body(ok(production.prepared(cook,k(),id(b),new ProductionService.Transition(ver(r3)))));
+  assertEquals("invalid_transition",code(()->production.refresh(planner,k(),id(b),new ProductionService.Transition(ver(done)))));
+ }
+
+ @Test void aWaitingTrayComesBeforeTheServedOnes(){
+  baseline();
+  Map<String,Object> b=dispatchedBatch();
+  Map<String,Object> t=inTransit(mealOf(b,p1),"TRAY-0001");
+  ok(delivery.deliver(porter,k(),id(t),new DeliveryService.DeliverRequest(ver(t),p1,"WRISTBAND_SCAN")));
+  loadTray(mealOf(b,p2),"TRAY-0002");
+  @SuppressWarnings("unchecked") List<Map<String,Object>> first=(List<Map<String,Object>>)delivery.listTrays(porter,null,null,0,1).get("items");
+  assertEquals("TRAY-0002",first.getFirst().get("trayCode"));
  }
 
  @Test void fastingStartedAfterDispatchApprovalBlocksTrayLoad(){
@@ -967,7 +1043,7 @@ class NutritionPgIntegrationTest {
 
  @SuppressWarnings("unchecked") static Map<String,Object> setting(Map<String,Object> view){return ((List<Map<String,Object>>)view.get("settings")).getFirst();}
  @Test void hospitalSettingIsVersionedPermissionedAndScoped(){
-  FacilitySettings fs=new FacilitySettings(db);Actor manager=actor(k(),cell,facility,Perm.PLAN_RELEASE,Perm.WORKLIST_READ),viewer=actor(k(),cell,facility,Perm.WORKLIST_READ),elsewhere=actor(k(),cell,UUID.randomUUID(),Perm.WORKLIST_READ);
+  FacilitySettings fs=new FacilitySettings(db);Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ),viewer=actor(k(),cell,facility,Perm.WORKLIST_READ),elsewhere=actor(k(),cell,UUID.randomUUID(),Perm.WORKLIST_READ);
   assertEquals(4L,((Number)setting(fs.view(viewer)).get("value")).longValue());assertEquals(Boolean.FALSE,fs.view(viewer).get("canEdit"));
   var c=new FacilitySettings.Change(6,0L,"Local working rule");
   assertEquals("permission_denied",code(()->fs.change(viewer,k(),"meal_cutoff_hours",c)));
@@ -981,6 +1057,19 @@ class NutritionPgIntegrationTest {
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_nutrition.facility_setting_history"));
  }
 
+ /** Closing the kitchen's list and changing the hospital's rules are two rights, and neither opens the other. */
+ @Test void theKitchenReleasesItsPlanWithoutTheRightToChangeSettings(){
+  baseline();
+  FacilitySettings fs=new FacilitySettings(db);Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);
+  assertEquals("permission_denied",code(()->fs.change(planner,k(),"meal_cutoff_hours",new FacilitySettings.Change(6,0L,"Local working rule"))));
+  assertEquals("permission_denied",code(()->fs.decide(planner,k(),"allergy_max_age_hours",new FacilitySettings.Decision(k(),"APPROVE",null))));
+  assertEquals(Boolean.FALSE,fs.view(planner).get("canEdit"));assertEquals(Boolean.TRUE,fs.view(manager).get("canEdit"));
+  Map<String,Object> b=newBatch();
+  assertEquals("permission_denied",code(()->production.release(manager,k(),id(b),new ProductionService.Transition(ver(b)))));
+  // The person who made the plan may release it: a kitchen with one person can work.
+  assertEquals("RELEASED",body(ok(production.release(planner,k(),id(b),new ProductionService.Transition(ver(b))))).get("status"));
+ }
+
  @SuppressWarnings("unchecked") static Map<String,Object> settingNamed(Map<String,Object> view,String key){
   return ((List<Map<String,Object>>)view.get("settings")).stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow();
  }
@@ -989,7 +1078,7 @@ class NutritionPgIntegrationTest {
   Db unseeded=new Db(new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),new DataSourceTransactionManager(runtimeDs),clock,"medicuria_nutrition_runtime",
    (Long)null,(Long)null,FacilityZones.from(Map.of(),"MEDICURIA_NUTRITION_","UTC",clock));
   Safety safety=new Safety(unseeded);FacilitySettings fs=new FacilitySettings(unseeded);
-  Actor proposer=actor(UUID.randomUUID(),cell,facility,Perm.PLAN_RELEASE,Perm.WORKLIST_READ),second=actor(UUID.randomUUID(),cell,facility,Perm.PLAN_RELEASE,Perm.WORKLIST_READ);
+  Actor proposer=actor(UUID.randomUUID(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ),second=actor(UUID.randomUUID(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);
   UUID patient=UUID.randomUUID();LocalDate day=LocalDate.parse("2026-01-05");
   var refused=assertThrows(Violation.class,()->unseeded.scoped(proposer,()->safety.check(proposer,patient,null,null,day,MealType.LUNCH,false)));
   assertEquals("setting_not_approved",refused.code());assertEquals(List.of("allergy_max_age_hours"),refused.details());

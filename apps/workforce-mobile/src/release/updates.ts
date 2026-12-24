@@ -1,3 +1,4 @@
+/** Looks for updates over the air and prepares them. */
 import { AppState, type AppStateStatus } from 'react-native';
 import * as Updates from 'expo-updates';
 

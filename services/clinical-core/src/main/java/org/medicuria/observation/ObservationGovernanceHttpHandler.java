@@ -23,6 +23,7 @@ import org.medicuria.security.TrustedAccessContext;
  * Scope and capabilities come only from the verified bearer. This adapter evaluates nothing and holds no clinical value:
  * it carries clinician-entered policy proposals to the maker-checker store and lets a second person decide a quarantine.
  *   GET  /api/v1/clinical/observation-policies?code={code}            full version history for a code (every status)
+ *   GET  /api/v1/clinical/observation-policies?status=PROPOSED        the proposals of every code that wait for a decision, oldest first
  *   POST /api/v1/clinical/observation-policies                        propose {commandId,kind,code,unit,sourceRef[,lower,upper,maxAgeSeconds,maxFutureSkewSeconds,populationNote]}
  *   POST /api/v1/clinical/observation-policies/{id}/activate          {[note]}      (another person than the proposer only when the rule observation.policy_second_person is on)
  *   POST /api/v1/clinical/observation-policies/{id}/reject            {note}
@@ -192,7 +193,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    var accept=h.get("Accept");
    if(accept!=null&&(accept.size()!=1||!Set.of("application/json","*/*").contains(accept.get(0).trim().toLowerCase(Locale.ROOT)))){send(x,406,ClinicalResponse.problem(406,"not_acceptable"),rid);return;}
    Map<String,String> q;
-   try{q=query(uri.getRawQuery(),read?(settings||device||limits?Set.of():corrections?Set.of("limit"):policies?Set.of("code"):alert?Set.of("afterId","limit","observationId"):Set.of("afterId","limit","state")):Set.of());}
+   try{q=query(uri.getRawQuery(),read?(settings||device||limits?Set.of():corrections?Set.of("limit"):policies?Set.of("code","status"):alert?Set.of("afterId","limit","observationId"):Set.of("afterId","limit","state")):Set.of());}
    catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    if(!read){
     var ct=h.get("Content-Type");var len=h.get("Content-Length");
@@ -248,10 +249,11 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
     }
     if(alert){alerts(x,a,q,id,action,body,now,rid);return;}
     if(policies&&read){
-     String code=q.get("code");
-     if(code==null||!CODE.matcher(code).matches())throw new IllegalArgumentException("code");
+     String code=q.get("code"),status=q.get("status");
+     // One question at a time: the versions of one code, or everything that waits for a decision.
+     if((code==null)==(status==null)||code!=null&&!CODE.matcher(code).matches()||status!=null&&!status.equals("PROPOSED"))throw new IllegalArgumentException("query");
      StringBuilder b=new StringBuilder("{\"policies\":[");boolean first=true;
-     for(var p:svc.history(a,code)){if(!first)b.append(',');first=false;b.append(policyJson(p));}
+     for(var p:code==null?svc.waiting(a):svc.history(a,code)){if(!first)b.append(',');first=false;b.append(policyJson(p));}
      send(x,200,b.append("]}").toString(),rid);
     }else if(!policies&&read){
      UUID after=q.get("afterId")==null?null:uuid(q.get("afterId"));

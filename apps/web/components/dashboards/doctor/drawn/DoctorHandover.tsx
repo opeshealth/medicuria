@@ -30,7 +30,8 @@ import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
-import {useJsonRead} from "../DrawnMore";
+import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
+import {steady,useJsonRead} from "../DrawnMore";
 import {NewTask} from "./DoctorTasks";
 import {Acts,Btn,Card,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,fill,useLang,useToast,type Lang} from "./Kit";
 
@@ -41,7 +42,7 @@ type Tab="mine"|"sent"|"history";
 const STATUS_WORD={en:{REJECTED:"Sent back",WITHDRAWN:"Withdrawn"},fr:{REJECTED:"Renvoyée",WITHDRAWN:"Retirée"}} as const;
 const TEXT={
  en:{with:"Taken over with this handover",takeAnswer:"I answer for these patients from now on",takeResults:"Take over the awaited laboratory results offered to me",takeTickets:"Take over the {n} consultations {a} has not finished",
-  offerResults:"Offer the laboratory results I still wait for to the receiver",notTaken:"The handover is accepted, but this was not taken over. Press Accept handover to try again: ",answerFor:"Responsibility for {p}",resultsWord:"Laboratory results",ticketsWord:"Unfinished consultations",
+  offerResults:"Offer the laboratory results I still wait for to the receiver. Imaging is not offered: write it under Waiting for",notTaken:"The handover is accepted, but this was not taken over. Press Accept handover to try again: ",answerFor:"Responsibility for {p}",resultsWord:"Laboratory results",ticketsWord:"Unfinished consultations",
   changedNow:"changed meanwhile",listUnread:"the list could not be read",notRecorded:"not recorded",notOffered:" Some awaited laboratory results were not offered to the receiver. Offer them from your list of awaited results.",takeReason:"Handover accepted",
   title:"Handover",line:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",write:"Write handover",tiles:"Handovers",waitingMe:"Waiting for me",
   unstable:"Unstable patients",sentNot:"Sent, not accepted",accepted:"Accepted",tabs:"Handover lists",forMe:"For me",sentByMe:"Sent by me",history:"History",list:"Handovers",number:"Number",
@@ -60,7 +61,7 @@ const TEXT={
   noTodos:"Nothing to do was written.",ticked:"Done",unanswered:"Not answered yet",answerBy:"Answer",asked:"Question sent",stabilityOf:"Stability",
   nothing:"No handover is waiting for you.",reply:"Reply",replied:"Answer sent",replyTo:"Reply to: {q}",noQuestions:"No question was asked.",questionsUnread:"The questions could not be read. This does not mean that nobody asked.",toAnswer:"Questions to answer: {n}",wrote:"{n} wrote the handover",sentYou:"Sent to you",someone:"Someone",dayNight:"Day to Night",nightDay:"Night to Day"},
  fr:{with:"Repris avec cette transmission",takeAnswer:"Je réponds désormais de ces patients",takeResults:"Reprendre les résultats de laboratoire attendus qui me sont proposés",takeTickets:"Reprendre les {n} consultations que {a} n’a pas terminées",
-  offerResults:"Proposer au destinataire les résultats de laboratoire que j’attends encore",notTaken:"La transmission est acceptée, mais ceci n’a pas été repris. Appuyez sur Accepter la transmission pour réessayer : ",answerFor:"Responsabilité de {p}",resultsWord:"Résultats de laboratoire",ticketsWord:"Consultations non terminées",
+  offerResults:"Proposer au destinataire les résultats de laboratoire que j’attends encore. L’imagerie n’est pas proposée : écrivez-la dans « En attente de »",notTaken:"La transmission est acceptée, mais ceci n’a pas été repris. Appuyez sur Accepter la transmission pour réessayer : ",answerFor:"Responsabilité de {p}",resultsWord:"Résultats de laboratoire",ticketsWord:"Consultations non terminées",
   changedNow:"modifié entre-temps",listUnread:"la liste n’a pas pu être lue",notRecorded:"non enregistré",notOffered:" Certains résultats de laboratoire attendus n’ont pas été proposés au destinataire. Proposez-les depuis votre liste de résultats attendus.",takeReason:"Transmission acceptée",
   title:"Relève",line:"Transmettez vos patients en sécurité. Rien n’est transmis tant que le destinataire n’accepte pas.",write:"Rédiger la transmission",tiles:"Transmissions",waitingMe:"En attente de moi",
   unstable:"Patients instables",sentNot:"Envoyées, non acceptées",accepted:"Acceptées",tabs:"Listes de transmissions",forMe:"Pour moi",sentByMe:"Envoyées par moi",history:"Historique",list:"Transmissions",number:"Numéro",
@@ -157,13 +158,15 @@ export function DoctorHandover({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),t=TEXT[lang];
  const [tick,setTick]=useState(0);
  const [tab,setTab]=useState<Tab>("mine"),[view,setView]=useState<"list"|"write"|string>("list");
- const read=useJsonRead<Handover[]>("/api/nursing/proxy/my-handovers",parseHandovers,tick);
+ const read=steady(useJsonRead<Handover[]>("/api/nursing/proxy/my-handovers",parseHandovers,tick));
+ // Only on the list: a handover being read or written keeps what is ticked and typed.
+ useAutoRefresh(()=>setTick(n=>n+1),view==="list");
  const rows=read.data??[];
  // V515 scoped lists: the handovers this doctor sent (scope=mine) and the decided ones he sent or received (scope=myHistory; the drawn count needs it at once).
- const sentRead=useJsonRead<Handover[]>("/api/nursing/proxy/handovers?scope=mine&limit=100",parseHandovers,tick);
- const histRead=useJsonRead<Handover[]>("/api/nursing/proxy/handovers?scope=myHistory&limit=100",parseHandovers,tick);
+ const sentRead=steady(useJsonRead<Handover[]>("/api/nursing/proxy/handovers?scope=mine&limit=100",parseHandovers,tick));
+ const histRead=steady(useJsonRead<Handover[]>("/api/nursing/proxy/handovers?scope=myHistory&limit=100",parseHandovers,tick));
  // V612: patients whose current stability on a live handover the doctor sent or receives is Unstable
- const unstable=useJsonRead<number>("/api/nursing/proxy/unstable-patients?scope=mine",parseCount,tick);
+ const unstable=steady(useJsonRead<number>("/api/nursing/proxy/unstable-patients?scope=mine",parseCount,tick));
  const sentRows=sentRead.data??[];
  const who=usePatientIdentities([...rows,...sentRows,...(histRead.data??[])].map(h=>h.patientId));
  const staff=useStaffDirectory();

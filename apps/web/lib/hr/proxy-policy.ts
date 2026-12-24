@@ -16,7 +16,7 @@ const GET_ROUTES = [
  "contracts", "credentials", "badges", `staff/${uuid}/account-link`, "roster-revisions", "attendance/imports", "overtime",
  "visitors/on-site", "visitors/passes", "visitors/passes/[A-Z0-9-]{4,32}", "visitors/blocked",
  // V510 staff records register (V535 adds the exit and HR-office lists); a person's own letter and data requests
- "staff-records", "me/staff-records",
+ "staff-records", `staff-records/${uuid}`, "me/staff-records",
  // payroll registers V525-V529
  "advances", `advances/${uuid}`, "part-month-pay", `part-month-pay/${uuid}`, "final-settlements", `final-settlements/${uuid}`, "pay-questions", `pay-questions/${uuid}`,
  // payroll registers V520-V522
@@ -27,6 +27,8 @@ const GET_ROUTES = [
  "allowance-types", `allowance-types/${uuid}`, "overtime-rates", `overtime-rates/${uuid}`, "declarations", `declarations/${uuid}`, "payroll-reports/summary", `runs/${uuid}/declaration-return`, `runs/${uuid}/journal`,
  // V1461 a person's own requests (attendance correction, pay query) through the self-requests service
  "me/requests",
+ // the same requests for the person who decides them (kinds by right, checked by the service)
+ "self-requests",
  // V1520 departments with their head in force
  "departments/heads",
  // V1538 my departments, a department's staff and history of heads, what is still missing, rosters waiting for my approval
@@ -46,16 +48,16 @@ const POST_ROUTES = [
  `staff/${uuid}/leaving`, `leavings/${uuid}/(?:decision|urgent|vacate-shifts|cancel|complete|ask-access-again)`, `leavings/${uuid}/steps/[A-Z_]{4,16}`,
  "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
  "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link","me/payment-account","me/staff-records",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,`staff/${uuid}/account-link`,
- "me/requests",
+ "me/requests",`self-requests/${uuid}/decision`,`me/leave-requests/${uuid}/withdraw`,`me/staff-records/${uuid}/steps`,"me/advances",
  "gate/intent","gate/punch",`staff/${uuid}/badge`,`staff/${uuid}/badge/revoke`,
  "departments", "positions", "staff", `staff/${uuid}/changes`, `changes/${uuid}/decision`, "changes/apply-due", `staff/${uuid}/contracts`, `contracts/${uuid}/decision`,
  `staff/${uuid}/payment-account`, `staff/${uuid}/details`, `staff/${uuid}/hire-date`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,
  `rosters/${uuid}/(?:submit|review|revise|copy-last-week)`, "roster-swaps", `roster-swaps/${uuid}/decision`, "attendance", "attendance/import", `attendance/${uuid}/(?:dispute|correction|decision)`, "leave-requests",
- `leave-requests/${uuid}/decision`, "leave-types", "holidays", "rule-sets", `rule-sets/${uuid}/decision`, "periods", `periods/${uuid}/runs`, "adjustments",
+ `leave-requests/${uuid}/(?:decision|end)`, "leave-types", "holidays", "rule-sets", `rule-sets/${uuid}/decision`, "periods", `periods/${uuid}/runs`, "adjustments",
  `adjustments/${uuid}/decision`, `runs/${uuid}/(?:submit|check|decision|held-pay/approval|reversal|export|payments|reconcile)`, `payments/${uuid}/confirmation`,
  "staff-records", `staff-records/${uuid}/steps`,
  // payroll registers V525-V529
- "advances", `advances/${uuid}/(?:decision|stop|repayments)`, "part-month-pay", `part-month-pay/${uuid}/check`, "final-settlements", `final-settlements/${uuid}/(?:check|decision)`,
+ "advances", `advances/${uuid}/(?:decision|stop|repayments)`, "part-month-pay", `part-month-pay/${uuid}/check`, "final-settlements", `final-settlements/${uuid}/(?:check|decision|payment)`,
  "pay-questions", `pay-questions/${uuid}/answer`,
  // payroll registers V520-V522
  "bank-layouts", `bank-layouts/${uuid}/(?:decision|retire)`, `staff/${uuid}/payment-method`, "pay-grades", `pay-grades/${uuid}/(?:changes|decision)`,

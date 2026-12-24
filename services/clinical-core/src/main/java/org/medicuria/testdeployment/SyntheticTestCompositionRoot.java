@@ -253,7 +253,7 @@ public final class SyntheticTestCompositionRoot {
    java.util.function.Function<String,String> reminderEnv=key->{String v=env.apply(key);
     return org.medicuria.nursing.NursingReminderSweepWorker.FACILITIES.equals(key)&&(v==null||v.isBlank())?String.join(",",listed.facilities(peerTenant)):v;};
    var reminderWarnings=new java.util.ArrayList<String>();
-   var reminderSweep=org.medicuria.nursing.NursingReminderSweepWorker.configured(reminderEnv,peerTenant,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock,reminderWarnings);
+   var reminderSweep=org.medicuria.nursing.NursingReminderSweepWorker.configured(reminderEnv,peerTenant,a->()->scoped.forActor(a).open(),nursingShifts,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock,reminderWarnings);
    for(String w:reminderWarnings)System.getLogger("org.medicuria.testdeployment").log(System.Logger.Level.WARNING,w);
    if(reminderSweep!=null)reminderSweep.start(org.medicuria.nursing.NursingReminderSweepWorker.period(reminderEnv));
   }
@@ -493,6 +493,8 @@ public final class SyntheticTestCompositionRoot {
    if(cell!=null&&tenant!=null)ohnMerges=org.medicuria.registration.PatientOhnMergeRelay.configured(ohnEnv,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);
    // A serious incident report reaches hospital management, as in production.
    if(cell!=null&&tenant!=null){var incidentAlerts=org.medicuria.incidents.IncidentAlertRelay.configured(imagingAlertEnv,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(incidentAlerts!=null)incidentAlerts.start(java.time.Duration.ofSeconds(5));}
+   // A proposed limit reaches the reviewer the hospital chose, as in production.
+   if(cell!=null&&tenant!=null){var policyProposals=org.medicuria.observation.PolicyProposalRelay.configured(imagingAlertEnv,dispatcher,a->scoped.forActor(a).open(),UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(policyProposals!=null)policyProposals.start(java.time.Duration.ofSeconds(5));}
    // The pharmacist's question on a prescription reaches the prescriber's messages, as in production.
    if(cell!=null&&tenant!=null){var pharmacyQuestions=org.medicuria.medication.PharmacyQuestionRelay.configured(imagingAlertEnv,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(pharmacyQuestions!=null)pharmacyQuestions.start(java.time.Duration.ofSeconds(5));}
    // What a nurse reports to the doctor (V1165), as in production, over the same MEDICURIA_M06_ALERTS_* connection. The M10 switch and its reference are copied as configured.
@@ -511,7 +513,8 @@ public final class SyntheticTestCompositionRoot {
   // Endpoints served by Spring MVC, with the same synthetic marking as marked() (ADR-clinical-core-spring-mvc-2026-12-19).
   // The doctor's order search with the reviewed results and page settings (V1172/V1173), as in production; each kind only when its own gate is on.
   var orderSearchLab=new org.medicuria.laboratory.LabModuleGate(env::apply);
-  var orderSearch=new org.medicuria.longitudinal.OrderSearchHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.longitudinal.OrderSearchHttpHandler.Gates(medicationGate::enabled,orderSearchLab::enabled,imagingGate::open),clock);
+  var orderSearch=new org.medicuria.longitudinal.OrderSearchHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.longitudinal.OrderSearchHttpHandler.Gates(medicationGate::enabled,orderSearchLab::enabled,imagingGate::open),clock)
+   .withStayWork(org.medicuria.production.StayWorks.all(a->()->scoped.forActor(a).open(),orderSearchLab,imagingGate,c->new org.medicuria.imaging.ImagingJdbc(c,imagingGate,imagingAppointments,imagingViewer,imagingWorklist),new org.medicuria.nursing.NursingModuleGate(env::apply),nursingShifts));
   var mvc=new org.medicuria.boot.ClinicalMvc.Ported(path->
     org.medicuria.wardlist.WardListSettingsHttpHandler.owns(path)||org.medicuria.facility.DeathConfirmationHttpHandler.owns(path)
     ||org.medicuria.consent.PortalConsentEventsHttpHandler.owns(path)||org.medicuria.longitudinal.OrderSearchHttpHandler.owns(path)

@@ -1,5 +1,5 @@
 /** Messages between staff, stock requests, help, incidents of the whole hospital, colleagues, reports, certificates and the phone's waiting list. */
-import { reportList, runGet, runList, type ReportDef, type ReportRun } from '../../../admin/api';
+import { reportList, runGet, runList, runsProcess, type ReportDef, type ReportRun, type RunSection } from '../../../admin/api';
 import { casualtyBoard, casualtyCommand, DISPOSITION_TEXT, KIND_TEXT, LEVEL_TEXT, sexText, statusChange, statusGet, statusHistory, TAG_TEXT, type Casualty, type TriageTag } from '../../../emergency/api';
 import { getHospitalIdentity } from '../../../hospital/identity';
 import { mx, seg } from '../../../medicuria/gateway';
@@ -329,7 +329,7 @@ const sync: ScreenWire = {
   list: {
     load: async (ctx) => [...(await (await waitingList()).listQueued()).map((q): WireRow => ({
       id: q.cid, title: say(WHAT.find(([re]) => re.test(q.path))?.[1] ?? 'Entry|Saisie', ctx.lang), sub: showDateTime(new Date(q.born_at).toISOString(), ctx.lang),
-      status: q.blocked_reason ? { label: 'Refused, needs you|Refusée, à revoir', tone: 'bad' } : { label: 'Waiting to be sent|En attente d’envoi', tone: 'warn' }, raw: { cid: q.cid },
+      status: q.blocked_reason ? { label: 'Refused, needs you|Refusée, à revoir', tone: 'bad' } : { label: 'Waiting to be sent|En attente d’envoi', tone: 'warn' }, facts: [['Why it was refused|Motif du refus', q.blocked_reason && (/^expired/.test(q.blocked_reason) ? say('Older than three days: look at it, then send it.|Plus de trois jours : vérifiez-la, puis envoyez-la.', ctx.lang) : q.blocked_reason)]], raw: { cid: q.cid, refused: !!q.blocked_reason && !/^expired/.test(q.blocked_reason) },
     })), ...await (await waitingList()).countOthers().then((n): WireRow[] => (n ? [{
       id: OTHERS, title: say(`${n} from another person|${n} d’une autre personne`, ctx.lang), sub: say('Sent when that person signs in on this phone.|Envoi quand cette personne se connecte sur ce téléphone.', ctx.lang),
       status: { label: 'Kept for them|Gardé pour elle', tone: 'plain' }, raw: {},
@@ -338,7 +338,7 @@ const sync: ScreenWire = {
   },
   rowActions: {
     'Send now': {
-      when: (r) => r.id !== OTHERS,
+      when: (r) => r.id !== OTHERS && !(r.raw as { refused?: boolean }).refused, // the hospital said no: sending it again changes nothing
       fields: [],
       note: 'Everything waiting on this phone is sent, not only this entry.|Tout ce qui attend sur ce téléphone est envoyé, pas seulement cette saisie.',
       async submit() {
@@ -353,7 +353,7 @@ const sync: ScreenWire = {
 
 // ---------------------------------------------------------------- reports, certificates, documents
 
-/** analytics-core ReportService. A run is prepared by the service's own worker, a little after it is asked for. */
+/** analytics-core ReportService. A run waits in its queue until somebody has it prepared (POST runs/process). */
 const REPORTS: Needs = ['m28:report_read+service:analytics'];
 type ReportRow = { run: ReportRun } | { def: ReportDef };
 const RUN: Record<string, { label: Bi; tone: Tone }> = {
@@ -363,6 +363,23 @@ const runOf = (r: WireRow) => (r.raw as { run?: ReportRun }).run;
 const defOf = (r: WireRow) => (r.raw as { def?: ReportDef }).def;
 const cell = (v: unknown, fr: boolean): string => (v === null || v === undefined || v === '' ? '—' : typeof v === 'boolean' ? (v ? (fr ? 'Oui' : 'Yes') : fr ? 'Non' : 'No')
   : Array.isArray(v) ? v.map((x) => cell(x, fr)).join(', ') : typeof v === 'object' ? Object.entries(v).map(([k, x]) => `${words(k)}: ${cell(x, fr)}`).join(' · ') : String(v));
+/** One line per figure. The service names the figure, not the line: a figure without numbers says so instead of leaving an empty paper. */
+function reportLines(sections: RunSection[], fr: boolean): string[][] {
+  const t = (b: Bi) => say(b, fr ? 'fr' : 'en');
+  return sections.flatMap((s) => {
+    const name = (fr ? s.titleFr : s.titleEn) ?? s.title ?? words((s.metricKey ?? '').replace(/[._-]+/g, '_'));
+    if (!s.rows?.length) return [[name, t(s.state === 'NOT_AVAILABLE' ? 'This figure is not in use|Ce chiffre n’est pas en service' : 'Not counted for these dates|Pas calculé pour ces dates')]];
+    return s.rows.map((x) => {
+      if ('dimensionKey' in x) {
+        const part = x.dimensionKey === 'ALL' ? '' : words(String(x.dimensionKey ?? ''));
+        return [join(name, part), x.state === 'SUPPRESSED' ? t('Hidden: too few people|Masqué : trop peu de personnes') : x.state === 'NO_DATA' ? t('No data|Aucune donnée') : [cell(x.value ?? x.numerator, fr), x.currency, x.state === 'INCOMPLETE' && t('(incomplete)|(incomplet)')].filter(Boolean).join(' ')];
+      }
+      const [first, ...rest] = Object.entries(x);
+      return [join(name, first && cell(first[1], fr)), rest.map(([k, v]) => (rest.length > 1 ? `${words(k)}: ${cell(v, fr)}` : cell(v, fr))).join(' · ')];
+    });
+  });
+}
+const mayRun = (d: ReportDef) => !d.requiredPermission || can(d.requiredPermission);
 const REPORT_WHY: Bi = 'This document is printed on the hospital computer for now.|Ce document s’imprime sur l’ordinateur de l’hôpital pour l’instant.';
 const reports: ScreenWire = {
   needs: REPORTS,
@@ -371,7 +388,7 @@ const reports: ScreenWire = {
       const [defs, runs] = await Promise.all([reportList(), ifAllowed(runList())]), fr = ctx.lang === 'fr';
       return [
         ...(runs?.items ?? []).map((r): WireRow => ({ id: `run:${r.id}`, title: (fr && r.nameFr) || r.nameEn || say('Report|Rapport', ctx.lang), sub: join(showDate(r.periodStart, ctx.lang), showDate(r.periodEnd, ctx.lang)), status: RUN[r.status] ?? { label: words(r.status), tone: 'plain' }, raw: { run: r } satisfies ReportRow })),
-        ...defs.items.filter((d) => d.status === 'APPROVED').map((d): WireRow => ({ id: d.id, title: (fr && d.nameFr) || d.nameEn, status: { label: 'Can be asked for|Peut être demandé', tone: 'plain' }, raw: { def: d } satisfies ReportRow })),
+        ...defs.items.filter((d) => d.status === 'APPROVED' && mayRun(d)).map((d): WireRow => ({ id: d.id, title: (fr && d.nameFr) || d.nameEn, status: { label: 'Can be asked for|Peut être demandé', tone: 'plain' }, raw: { def: d } satisfies ReportRow })),
       ];
     },
     empty: 'No report is set up for your job.|Aucun rapport n’est prévu pour votre poste.',
@@ -384,7 +401,7 @@ const reports: ScreenWire = {
         const fr = ctx.lang === 'fr', r = await runGet(rawOf<{ run: ReportRun }>(row).run.id);
         return {
           facts: [['Report|Rapport', row!.title], ['Period|Période', join(showDate(r.periodStart, ctx.lang), showDate(r.periodEnd, ctx.lang))]], head: ['Figure|Chiffre', 'Value|Valeur'],
-          lines: (r.result?.sections ?? []).flatMap((s) => (s.rows ?? []).map((x) => { const [first, ...rest] = Object.entries(x); return [join((fr ? s.titleFr : s.titleEn) ?? s.title, first && cell(first[1], fr)), rest.map(([k, v]) => (rest.length > 1 ? `${words(k)}: ${cell(v, fr)}` : cell(v, fr))).join(' · ')]; })),
+          lines: reportLines(r.result?.sections ?? [], fr),
         };
       },
     },
@@ -398,11 +415,16 @@ const reports: ScreenWire = {
       },
       async submit({ values, row, key }) {
         await mx.command('analytics', 'POST', `analytics/reports/${seg(rawOf<{ def: ReportDef }>(row).def.id)}/runs`, { periodStart: isoDate(values[0]), periodEnd: isoDate(values[1]) }, key);
-        return { kind: 'sent', message: 'Asked for. It appears in this list; open it when it is ready.|Demandé. Il apparaît dans cette liste ; ouvrez-le quand il est prêt.' };
+        // The request is recorded. When the second step gets no answer, the line stays "Being prepared" and can be prepared from there.
+        const ready = await runsProcess(stepKey(key, 1)).then(() => true, () => false);
+        return { kind: 'sent', message: ready ? 'The report is ready. Open it from this list.|Le rapport est prêt. Ouvrez-le depuis cette liste.' : 'Asked for, not ready yet. Choose "Prepare it now" on its line.|Demandé, pas encore prêt. Choisissez « Préparer maintenant » sur sa ligne.' };
       },
     },
+    'Prepare it now|Préparer maintenant': {
+      needs: ['m28:report_run+service:analytics'], when: (r) => runOf(r)?.status === 'QUEUED', fields: [],
+      async submit({ key }) { await runsProcess(key); return { kind: 'sent', message: 'The report is ready. Open it from this list.|Le rapport est prêt. Ouvrez-le depuis cette liste.' }; },
+    },
     'Send as PDF': missing('The hospital’s system does not send reports as files yet.|Le système de l’hôpital n’envoie pas encore les rapports en fichier.'),
-    ...Object.fromEntries(['Shift nursing report', 'Imaging report', 'Management report', 'Daily cash report'].map((k) => [k, missing(REPORT_WHY)])),
   },
 };
 type Totals = Partial<Record<'patientsSeen' | 'consultationsSigned' | 'prescriptions' | 'labRequests' | 'imagingRequests' | 'admissions' | 'resultsReviewed', number>>;
@@ -471,13 +493,13 @@ const perf: ScreenWire = {
   noList: 'No figures are shown here. Ask your manager for a talk about your work.|Aucun chiffre n’est affiché ici. Demandez un entretien à votre responsable.',
   actions: { 'Ask for a review meeting': missing('The hospital’s system cannot take this from a phone yet. Ask your manager directly.|Le système de l’hôpital ne peut pas encore recevoir ceci d’un téléphone. Demandez directement à votre responsable.') },
 };
-const PRINT_WHY: Bi = 'Print it from the page of its patient or its work. What is not there is printed on the hospital computer.|Imprimez-le depuis la page du patient ou du travail concerné. Ce qui n’y est pas s’imprime sur l’ordinateur de l’hôpital.';
+const PRINT_WHY: Bi = 'No page of the app prints this paper yet. Print it on the hospital computer.|Aucune page de l’application n’imprime encore ce papier. Imprimez-le sur l’ordinateur de l’hôpital.';
 /** Documents made on another shared page: the button opens that page. */
 const PRINTED_ON: Record<string, string> = { 'Patient card': 'w-patients', 'Registration form': 'w-patients', 'Consent form': 'px-consent', 'Incident report': 'w-incidents', 'Handover sheet': 'w-handover' };
 const printButtons = [...new Set(Object.entries(SPEC.screens).filter(([k]) => k.endsWith(':w-print-documents')).flatMap(([, s]) => s.buttons).filter((b) => !/^Preview and print this/.test(b.label)).map((b) => b.label.split('|')[0]))];
 const prints: ScreenWire = {
-  noList: 'Choose the document here, or print from the page of the patient or the work.|Choisissez le document ici, ou imprimez depuis la page du patient ou du travail.',
-  actions: Object.fromEntries(printButtons.map((k) => { const at = PRINTED_ON[k.split(' · ')[0]]; return [k, at ? page(at) : missing(PRINT_WHY)]; })),
+  noList: 'Choose a paper: the page that prints it opens. A paper that is not here is printed on the hospital computer.|Choisissez un papier : la page qui l’imprime s’ouvre. Un papier absent d’ici s’imprime sur l’ordinateur de l’hôpital.',
+  actions: Object.fromEntries(printButtons.map((k) => { const at = PRINTED_ON[k.split(' · ')[0]]; return [k, at ? page(at) : missing(k.startsWith('Probe cleaning log') ? 'The hospital’s system keeps no cleaning log for probes. Use the paper register.|Le système de l’hôpital ne tient pas de registre de désinfection des sondes. Utilisez le registre papier.' : PRINT_WHY)]; })),
 };
 const supplier: ScreenWire = {
   noList: 'Open a supplier from the supplier list to see it here.|Ouvrez un fournisseur depuis la liste des fournisseurs pour le voir ici.',

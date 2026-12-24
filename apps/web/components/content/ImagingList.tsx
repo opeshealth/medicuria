@@ -1,6 +1,7 @@
 "use client";
 // M30-S02 imaging examinations this hospital offers, picked from the Cameroon national imaging reference.
 // Institutional data: a selection is never clinical content and is never deleted, only marked removed.
+import {useLooksOnly} from "../../lib/app-shell/viewer-access";
 import {CheckSquare,RefreshCw,Square} from "lucide-react";
 import {useState} from "react";
 import {call} from "../../lib/content/client";
@@ -11,6 +12,8 @@ type Exam={refCode:string;examEn:string;examFr:string|null;modality:string;entry
 type ExamPage=Page<Exam>&{selectedCount:number;modalities:string[]};
 
 export function ImagingList(){
+ /** Who only reads the lists sees what is chosen; choosing is for the people who keep them. */
+ const looks=useLooksOnly("formulary");
  const {t,lang}=useContent();
  const [q,setQ]=useState("");const [modality,setModality]=useState("");const [only,setOnly]=useState("");const [page,setPage]=useState(0);
  const [busy,setBusy]=useState(false);const [failure,setFailure]=useState<Failure|null>(null);
@@ -39,7 +42,7 @@ export function ImagingList(){
    {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<Empty/>}
    {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.refCode}>
-     <button type="button" className={styles.row} role="checkbox" aria-checked={x.selected} disabled={busy} onClick={()=>void toggle(x)}>
+     <button type="button" className={styles.row} role="checkbox" aria-checked={x.selected} disabled={busy||looks} onClick={()=>void toggle(x)}>
       <span>{x.selected?<CheckSquare aria-hidden="true"/>:<Square aria-hidden="true"/>} <strong>{lang==="fr"&&x.examFr?x.examFr:x.examEn}</strong></span>
       <span className={styles.hint}><Badge tone="info">{x.modality}</Badge> {x.entryKind}{x.needsClarification&&<> <Badge tone="warn">{t("im.clarify")}</Badge></>}
        {x.reviewNote&&<> · {x.reviewNote}</>}</span>

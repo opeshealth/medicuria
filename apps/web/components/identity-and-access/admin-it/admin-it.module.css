@@ -60,3 +60,8 @@
 .root h1{font-weight:700}
 .root :global(.listtools) :global(.b){min-height:44px}
 @media (max-width:600px){.root :global(.listtools) :global(.b){min-height:48px}}
+/* The refusal line of a small form of these pages. */
+.moreSettings{margin-top:var(--space-6)}
+.formError{color:var(--danger);font-weight:600;margin:6px 0}
+/* A value that belongs to another page: the value, and under it the link to that page. */
+.sharedValue{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:end}

@@ -128,7 +128,8 @@ export function Drawer({title,onClose,children}:{title:string;onClose:()=>void;c
   </div></div>;
 }
 
-export type Field={k:string;label:string;type?:"text"|"number"|"textarea"|"select"|"date"|"time"|"file"|"checkbox";req?:boolean;options?:[string,string][];value?:string;min?:number;max?:number};
+export type Field={k:string;label:string;type?:"text"|"number"|"textarea"|"select"|"date"|"time"|"file"|"checkbox";req?:boolean;options?:[string,string][];value?:string;min?:number|string;max?:number|string;
+ /** The longest text the service accepts: the box stops there, so nothing typed is refused for its length. */len?:number};
 export type FormSpec={title:string;fields:Field[];submit:string;intro?:string;
  /** Present when no service can save this form: its fields show as drawn, are read only, and the submit button is disabled. */
  off?:string;
@@ -166,10 +167,10 @@ export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>voi
     return f.type==="checkbox"
      ?<label key={f.k} className="chk"><input type="checkbox" {...common} checked={v[f.k]==="1"} onChange={e=>set(f.k,e.target.checked?"1":"")}/> {f.label}</label>
      :<label key={f.k} htmlFor={id}><span><WordIcon words={f.label}/>{f.label}{f.req?" *":""}</span>
-      {f.type==="textarea"?<textarea {...common} rows={3} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>
+      {f.type==="textarea"?<textarea {...common} rows={3} maxLength={f.len} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>
        :f.type==="select"?<select {...common} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{(f.options??[]).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>
        :f.type==="file"?<input {...common} type="file"/>
-       :<DateInput {...common} type={f.type??"text"} min={f.min} max={f.max} inputMode={f.type==="number"?"numeric":undefined} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>}
+       :<DateInput {...common} type={f.type??"text"} min={f.min} max={f.max} maxLength={f.len} inputMode={f.type==="number"?"numeric":undefined} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>}
      </label>;
    })}
    {spec.note}
@@ -190,7 +191,7 @@ export function useForms(){
 /** The drawn settings page (.su-*): section menu, rows with their explanation and control, and the reason/approval bar. Read only unless the caller connects a save. */
 export type SetRow={k:string;label:string;help?:string;type:"number"|"text"|"toggle"|"chips"|"lock"|"info"|"select";unit?:string;value?:string|number|boolean|string[];info?:ReactNode;options?:[string,string][]};
 export type SetSection={id:string;name:string;icon:LucideIcon;desc?:string;rows:SetRow[]};
-export function SetupPage({title,sub,icon:I,sections,at,onAt,off,acts,children}:{title:string;sub:string;icon:LucideIcon;sections:SetSection[];at:string;onAt:(id:string)=>void;off:string;/** Buttons of the page's heading. */acts?:ReactNode;children?:ReactNode}){
+export function SetupPage({title,sub,icon:I,sections,at,onAt,off,acts,children,bar=true}:{title:string;sub:string;icon:LucideIcon;sections:SetSection[];at:string;onAt:(id:string)=>void;off:string;/** Buttons of the page's heading. */acts?:ReactNode;children?:ReactNode;/** false: a page that saves its changes elsewhere draws no bar that can never be used. */bar?:boolean}){
  const tr=useTr();
  const sec=sections.find(s=>s.id===at)??sections[0];
  const ctl=(r:SetRow)=>{
@@ -210,9 +211,9 @@ export function SetupPage({title,sub,icon:I,sections,at,onAt,off,acts,children}:
     <p className="su-note"><Info aria-hidden="true"/>{off}</p>
     {sec.rows.map(r=><div key={r.k} className={"su-row"+(r.type==="chips"?" wide_":"")}><div><b>{r.label}</b>{r.help&&<small>{r.help}</small>}</div>{ctl(r)}</div>)}
    </section>
-   <div className="su-bar"><span>{tr("No unsaved change","Aucun changement")}</span>
+   {bar&&<div className="su-bar"><span>{tr("No unsaved change","Aucun changement")}</span>
     <input placeholder={tr("Reason for the change","Motif du changement")} aria-label={tr("Reason","Motif")} disabled/>
-    <Btn icon={Undo2} label={tr("Discard","Annuler")} why={off}/><Btn primary icon={Check} label={tr("Send for approval","Envoyer pour approbation")} why={off}/></div>
+    <Btn icon={Undo2} label={tr("Discard","Annuler")} why={off}/><Btn primary icon={Check} label={tr("Send for approval","Envoyer pour approbation")} why={off}/></div>}
    </div></div></>;
 }
 

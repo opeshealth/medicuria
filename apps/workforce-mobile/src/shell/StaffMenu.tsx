@@ -11,7 +11,7 @@ import { AppText, Icon } from '../components';
 import type { IconName } from '../components/Icon';
 import { useA11y } from '../a11y/A11yProvider';
 import { minTarget, space } from '../theme';
-import { useT } from '../i18n/g1';
+import { useT } from '../i18n/shell';
 import { useSideMenu, type MenuRow } from '../drawn/menu';
 import { WIDE } from '../drawn/layout';
 import { SPEC, deskFor, tr } from '../drawn/spec';
@@ -69,6 +69,7 @@ export function HeaderRight() {
 /** `shifts` is the published roster; `attendance` in the same answer is the clock, not the plan. */
 type Workday = { shifts?: { startsAt: string | null; endsAt: string | null }[] };
 
+/** The menu that slides in on a phone. */
 function Drawer({ close }: { close: () => void }) {
   const { palette, language, haptic, speak, textScale } = useA11y();
   const fr = language === 'fr', lang = fr ? 'fr' : 'en';

@@ -10,6 +10,8 @@
   <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency>
   <dependency><groupId>com.zaxxer</groupId><artifactId>HikariCP</artifactId></dependency>
   <dependency><groupId>tools.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
+  <!-- The web server of Spring Boot, for the health answer of the worker (WorkerHealth). -->
+  <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-tomcat</artifactId></dependency>
   <!-- Test scope only: the real audit-core is compiled from source and started over real HTTP. -->
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId><scope>test</scope></dependency>
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId><scope>test</scope></dependency>

@@ -12,7 +12,7 @@ export type TriageCase={id:string;patientId:string;stage:string;arrivedAt:string
 export type ObsAlert={id:string;patientId:string;kind:"CRITICAL"|"INTERPRETATION_UNAVAILABLE";direction:"LOW"|"HIGH"|null;at:string|null;acknowledged:boolean};
 export type QueueTicket={entryId:string;patientId:string;encounterId:string|null;triageCaseId:string|null;state:"WAITING"|"CALLED"|"IN_CONSULTATION";revision:number;emergency:boolean;startedBy:string|null;startedAt:string|null;queuedAt:string|null;queueNumber:number|string|null};
 export type SourceId="encounters"|"assigned"|"clinic"|"labCritical"|"labResults"|"imagingResults"|"notes"|"medication"|"reassessment"|"referrals"|"theatre"|"triage"|"alerts"|"queue";
-export type Source={id:SourceId;module:string;url:(now:Date)=>string;parse:(body:unknown)=>unknown[]|null;target:string};
+export type Source={id:SourceId;module:string;url:(now:Date,zone?:string|null)=>string;parse:(body:unknown)=>unknown[]|null;target:string};
 export type Data={encounters?:Encounter[];assigned?:Encounter[];clinic?:Appointment[];labCritical?:Result[];labResults?:Result[];imagingResults?:Result[];notes?:Note[];medication?:MedicationOrder[];reassessment?:MedicationOrder[];referrals?:Referral[];theatre?:TheatreCase[];triage?:TriageCase[];alerts?:ObsAlert[];queue?:QueueTicket[]};
 export type Stay={unit:"h"|"d";value:number};
 export type Placement={wardId?:string|null;ward:string|null;bed:string|null;assignedAt:string|null};
@@ -24,10 +24,13 @@ export type PanelId="patients"|"needs"|"clinic"|"results"|"notes"|"orders"|"refe
 export const DOCTOR_AREAS:readonly string[];
 export function isDoctorHome(workArea?:string):boolean;
 export const LIMITS:{patients:number;names:number;rows:number;concurrency:number};
-export function localDay(now?:Date):{from:string;to:string};
+export function localDay(now?:Date,zone?:string|null):{from:string;to:string};
+export type CountedList="labResults"|"labCritical"|"imagingResults"|"imagingRequests"|"medication";
+export const LIST_LIMITS:Readonly<Record<CountedList,number>>;
+export function fullLists(counts:Partial<Record<CountedList,number|null>>):CountedList[];
 export const SOURCES:readonly Source[];
 export function parseQueue(body:unknown):QueueTicket[]|null;
-export function sourceUrl(source:Source,now?:Date):string;
+export function sourceUrl(source:Source,now?:Date,zone?:string|null):string;
 export function navigable(status?:string):boolean;
 export function selectSources(statuses:Record<string,string|undefined>|undefined):Source[];
 export type DoctorView="home"|"notes"|"lists";

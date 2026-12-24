@@ -1,36 +1,20 @@
 /** Staff queue API on Medicuria clinical-core (consultation queue and points) through the mobile gateway. */
-import { ApiError, currentRequestLanguage, setToken } from '../api/client';
+import { ApiError, currentRequestLanguage } from '../api/client';
 import { afterSend } from '../drawn/wire/util';
-import type { WorkItem } from '../g5/api';
-import type { ConsultVisit } from '../g8/api';
+import type { WorkItem } from '../triage/api';
+import type { ConsultVisit } from '../doctor/api';
 import { idempotencyKey, mx, notYet, seg } from '../medicuria/gateway';
-import { mockPresence, mockRooms } from './mocks';
-import type {
-  Acuity, DoctorPresenceBody, DoctorQueueResponse, QueueEntry, RoomCard,
-  Seat, ServerRoom, TransferResponse, WaitingPatient,
-} from './types';
 
-import { USE_MOCKS } from '../medicuria/flags';
-export { USE_MOCKS };
-const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));
+import type { Acuity, DoctorQueueResponse, QueueEntry, RoomCard, ServerRoom, TransferResponse } from './types';
+
 const say = (en: string, fr: string) => (currentRequestLanguage() === 'fr' ? fr : en);
 
-export class TwoFactorRequired extends Error {}
-
-export type StaffRole = 'doctor' | 'nurse' | 'ward_nurse' | 'lab' | 'pharmacist' | 'cashier' | 'security' | 'admin';
-
 export async function signIn(_email: string, _password: string, _code?: string): Promise<{ role: string; name: string | null; id: string | number | null }> {
-  if (USE_MOCKS) {
-    await delay();
-    await setToken('mock-token');
-    return { role: process.env.EXPO_PUBLIC_MOCK_ROLE || 'doctor', name: null, id: null };
-  }
   return notYet('password sign-in in the app');
 }
 
 /** Sign-out is handled by the platform sign-in; nothing to call here. */
 export async function signOut(): Promise<void> {
-  if (USE_MOCKS) await setToken(null);
 }
 
 export function errorMessage(data: unknown): string | undefined {
@@ -105,38 +89,17 @@ function toEntry(r: MxQueueRow): QueueEntry {
   };
 }
 
-export async function getDoctorPresence(): Promise<DoctorPresenceBody['data']> {
-  if (USE_MOCKS) { await delay(); return mockPresence.data; }
-  return notYet('doctor presence and seat status');
-}
-
 export async function getDoctorQueue(): Promise<DoctorQueueResponse> {
-  if (USE_MOCKS) {
-    const presence = await getDoctorPresence();
-    return { presence: presence.presence, room: presence.rooms[0] ?? null, entries: [] };
-  }
   const [points, rows] = await Promise.all([mxPoints(), mxConsultQueue()]);
   const mine = points.find((p) => p.mine);
   return { presence: { state: 'offline', label: say('Presence not available', 'Présence non disponible') }, room: mine ? pointRoom(mine) : null, entries: rows.map(toEntry) };
 }
 
-export async function sendPresence(): Promise<void> {
-  if (USE_MOCKS) return;
-  notYet('doctor presence and seat status');
-}
-
-export async function setSeat(_seat: Seat): Promise<DoctorPresenceBody['data']> {
-  if (USE_MOCKS) { await delay(); return mockPresence.data; }
-  return notYet('doctor presence and seat status');
-}
-
 export async function startConsultation(queueId: string, _handoffAck = true): Promise<void> {
-  if (USE_MOCKS) { await delay(); return; }
   await mxQueueAction(await mxFindEntry(queueId), 'START');
 }
 
 export async function getRooms(departmentId: string): Promise<RoomCard[]> {
-  if (USE_MOCKS) { await delay(); return mockRooms.map((r) => ({ ...r, waitingCount: r.waiting, waiting: [] as WaitingPatient[] })); }
   const points = (await mxPoints()).filter((p) => p.active && (p.department === departmentId || p.pointId === departmentId));
   return Promise.all(points.map(async (p) => {
     let rows: MxQueueRow[] = [];
@@ -158,12 +121,6 @@ const cannotMove = (en: string, fr: string) => { const message = say(en, fr); re
 
 /** One command: the service closes the ticket at the old point and opens it at the new one together, so the patient is never in no queue. */
 export async function transfer(queueId: string, consultPointId: number | string): Promise<TransferResponse> {
-  if (USE_MOCKS) {
-    await delay();
-    const to = mockRooms.find((r) => r.id === consultPointId);
-    if (!to) throw new ApiError(409, 'Room not available');
-    return { message: 'Moved', consult_point: to as ServerRoom };
-  }
   const [points, rows] = await Promise.all([mxPoints(), mxConsultQueue()]);
   const to = points.find((p) => p.pointId === String(consultPointId) && p.active);
   if (!to) throw cannotMove('This room is closed to new patients.', 'Cette salle ne prend plus de patients.');

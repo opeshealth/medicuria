@@ -7,11 +7,11 @@
  */
 import type {ReactNode} from "react";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
-import {AdminItFromAddress} from "./AdminItScreen";
+import {AdminItFromAddress,type Person} from "./AdminItScreen";
 import {OlderForms} from "./OlderForms";
 
-export function AdminItWithClassic({screenId,profile,classic,classicOn="all",label}:{screenId:string;profile?:string|null;classic?:ReactNode;classicOn?:readonly string[]|"all";label?:string}){
+export function AdminItWithClassic({screenId,profile,user,job,classic,classicOn="all",label}:Person&{screenId:string;classic?:ReactNode;classicOn?:readonly string[]|"all";label?:string}){
  const [shell]=useShellLanguage();
- return <AdminItFromAddress screenId={screenId} profile={profile}
+ return <AdminItFromAddress screenId={screenId} profile={profile} user={user} job={job}
   below={classic?page=>classicOn==="all"||classicOn.includes(page)?<OlderForms lang={shell==="fr"?"fr":"en"} label={label}>{classic}</OlderForms>:null:undefined}/>;
 }

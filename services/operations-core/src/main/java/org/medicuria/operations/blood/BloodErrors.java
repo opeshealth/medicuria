@@ -14,7 +14,7 @@ import org.medicuria.operations.OperationsErrors;
 import org.medicuria.operations.domain.WorkflowViolation;
 
 /** M15-scoped error mapping (does not touch the shared OperationsErrors). Unknown codes fall back to the shared mapping. */
-@RestControllerAdvice(assignableTypes={BloodApi.class,BloodRequestApi.class,BloodDonorApi.class})
+@RestControllerAdvice(assignableTypes={BloodApi.class,BloodRequestApi.class,BloodStayEnd.class,BloodDonorApi.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class BloodErrors {
  private static final Set<String> CONFLICT=Set.of("stale_version","idempotency_collision","idempotency_result_superseded","invalid_state_transition",

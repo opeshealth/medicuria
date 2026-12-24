@@ -1,3 +1,4 @@
+/** Reports crashes, with everything about patients and staff taken out first. */
 import type React from 'react';
 import Constants from 'expo-constants';
 import * as Sentry from '@sentry/react-native';
@@ -45,6 +46,7 @@ export function scrub<E extends Sentry.ErrorEvent>(event: E): E {
   return event;
 }
 
+/** Starts crash reports, only when an address for them was set in the build. */
 export function initMonitoring(): void {
   if (!dsn || enabled) return;
   try {

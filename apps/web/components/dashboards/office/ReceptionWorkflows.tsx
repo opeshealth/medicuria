@@ -3,16 +3,16 @@
  * calls the scheduling, registry or triage service, which checks the right and the version. Booking uses a proof that the patient was identified. */
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
-import {useEffect,useRef,useState,type ReactNode} from "react";
-import {ArrowLeft,ArrowRight,Check,Clock,Download,GitMerge,Pencil,Printer,Users,X} from "lucide-react";
+import {Fragment,useEffect,useRef,useState,type ReactNode} from "react";
+import {ArrowLeft,ArrowRight,Check,Clock,Download,GitMerge,Pencil,Printer,RotateCcw,Users,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {bff,csrfHeader,evidence,uuid} from "../../../lib/clinical-bff";
 import {clientIntents,requestIntent,uuidV4} from "../../../lib/uuid";
 import {api as scheduling,serviceName} from "../../../lib/scheduling/client";
 import {CLOSURE_REASONS,reasonLabel} from "../../../lib/scheduling/reason-codes";
-import {CHANGE_REASONS,EVIDENCE_KINDS,codeLabel,evidenceRef} from "../../../lib/registry/governed-codes";
+import {CHANGE_REASONS,EVIDENCE_KINDS,MERGE_DECISION_REASONS,codeLabel,evidenceRef} from "../../../lib/registry/governed-codes";
 import {recordNumber,sexShort} from "../../../lib/registry/patient-search";
-import {activeCodes,attributeBody,EMPTY_FORM,type GovernedCode} from "../../../lib/registry/attributes";
+import {activeCodes,attributeBody,EMPTY_FORM,type AttributeItem,type GovernedCode} from "../../../lib/registry/attributes";
 import {POINTS_BASE,STAFF_PATH,request,type Point,type Practitioner} from "../../../lib/consultation/admin";
 import {proofBody} from "../../registry/IdentityProofIssue";
 import {documentTypes,type ProofSettings} from "../../registry/IdentityProofSettings";
@@ -21,6 +21,7 @@ import {PatientCombobox} from "../../shared-pickers/pickers";
 import {showTime,facilityZone} from "../../../lib/facility-profile";
 import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
 import {facilityDay,facilityClockIn} from "../../../lib/facility-format";
+import {dayWindow} from "../../../lib/dashboards/office.mjs";
 import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
 import {copiesReleased,recordPrintRelease,releaseRef,type PrintRelease} from "../../print/print-release";
 import {InertHtml} from "../../print/InertHtml";
@@ -37,7 +38,8 @@ const W={
  en:{cancel:"Cancel",save:"Save",choose:"Choose",notRecorded:"Not recorded by the service yet",need:"Fill in: ",reasonLen:"The reason must be 2 to 500 characters",busy:"Saving…",saved:"Saved",
   stale:"Someone changed this record. The list has been read again.",forbidden:"Your role cannot do this.",askCorrection:"This identity is verified. Ask the records officer or the head of reception to correct it.",unknown:"Not confirmed. Try again: nothing is recorded twice.",
   takenNow:"That time is already taken",overlap:"It overlaps another slot",
-  past:"That date has passed",taken:"No open clinic slot of this service starts at that time",endBefore:"The end date is before the start date",endAfter:"The end must be after the start",
+  past:"That date has passed",taken:"No open clinic slot of this service starts at that time",timesFailed:"The free times could not be read.",noTimes:"No free time on this day. Choose another day.",timesLoading:"Reading the free times…",timesFirst:"Choose the service and the date first.",retry:"Retry",
+  mergeRefused:"The request of {d} to merge with {n} was refused: {r}.",endBefore:"The end date is before the start date",endAfter:"The end must be after the start",
   patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",proofRef:"Document or note reference (8 to 200 characters, no document number)",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
   service:"Service",date:"Date",time:"Time",reason:"Reason",book:"Book",newAppt:"New appointment",checkFirst:"Check who the patient is before booking.",
   moveTitle:"Move {n}",newDate:"New date",newTime:"New time",moveReason:"Reason for moving",moveReasons:["Patient asked","Doctor not available","Hospital closed"],
@@ -46,7 +48,7 @@ const W={
   offerTitle:"Offer a time",answerBy:"Patient must answer before",offer:"Offer",answer30:"The answer date must be within 30 days",
   slotTitle:"Publish a clinic slot",slotFrom:"From",slotTo:"To",repeats:"Repeats",repeatList:["Once","Every week","Every weekday"],repeatUntil:"Repeat until",repeatSpan:"Choose an end date within 92 days",noneMade:"No slot was made: every time was past or already taken",publish:"Publish",
   noProof:"The identity check was refused: ",
-  correctTitle:"Correct details",english:"English",keptNote:"The old value is kept in the change history.",fullName:"Full name",dob:"Date of birth",sex:"Sex",female:"Female",male:"Male",language:"Language",phone:"Phone",
+  correctTitle:"Correct details",english:"English",keptNote:"The old value is kept in the change history.",fullName:"Full name",dob:"Date of birth",sex:"Sex",female:"Female",male:"Male",language:"Language",phone:"Phone",oldPhoneKept:"The new phone is saved, but the old number is still on the record. Remove it from the patient record.",
   correctReasons:["Spelling mistake","Document shown","Patient asked","Typing error"],checked:"I checked this with the patient",tick:"Tick that you checked with the patient",badDob:"Write the date as day/month/year",ageKnown:"Age, when the birth date is not known",badAge:"The age is a whole number of years, 0 to 130",
   verifyTitle:"Verify identity",evidence:"Evidence",evidences:["National ID card","Passport","Birth certificate","Driving licence","Residence permit","Guardian statement"],evNo:"Number on the evidence",verify:"Verify",badEvidence:"Write the number shown on the evidence",
   askMerge:"Ask to merge",mergeTitle:"Ask to merge records",mergeInfo:"Merging cannot be undone easily. The record you have open is kept. A second person decides.",send:"Send to records officer",merged:"Merge {a} with {b} requested. A second person in the records office decides.",none:"None found.",noChanges:"No changes.",historyFailed:"The change history could not be read.",changedOld:"{o} changed ({r})",changedPhone:"phone {o} changed",verifiedBy:"identity verified by {n} ({e})",ageAbout:"{n} years (estimated)",born:"born",
@@ -62,7 +64,8 @@ const W={
  fr:{cancel:"Annuler",save:"Enregistrer",choose:"Choisir",notRecorded:"Pas encore enregistré par le service",need:"À remplir : ",reasonLen:"Le motif doit compter de 2 à 500 caractères",busy:"Enregistrement…",saved:"Enregistré",
   stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",askCorrection:"Cette identité est vérifiée. Demandez la correction au responsable des dossiers ou au chef de l’accueil.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
   takenNow:"Cette heure est déjà prise",overlap:"Il chevauche un autre créneau",
-  past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
+  past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",timesFailed:"Les heures libres n’ont pas pu être lues.",noTimes:"Aucune heure libre ce jour-là. Choisissez un autre jour.",timesLoading:"Lecture des heures libres…",timesFirst:"Choisissez d’abord le service et la date.",retry:"Réessayer",
+  mergeRefused:"La demande du {d} de fusion avec {n} a été refusée : {r}.",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
   patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",proofRef:"Référence du document ou de la note (8 à 200 caractères, sans numéro de pièce)",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
   service:"Service",date:"Date",time:"Heure",reason:"Motif",book:"Réserver",newAppt:"Nouveau rendez-vous",checkFirst:"Vérifiez qui est le patient avant de réserver.",
   moveTitle:"Déplacer {n}",newDate:"Nouvelle date",newTime:"Nouvelle heure",moveReason:"Motif du déplacement",moveReasons:["Demande du patient","Médecin indisponible","Hôpital fermé"],
@@ -71,7 +74,7 @@ const W={
   offerTitle:"Proposer un horaire",answerBy:"Le patient doit répondre avant le",offer:"Proposer",answer30:"La date de réponse doit être dans les 30 jours",
   slotTitle:"Publier un créneau de consultation",slotFrom:"De",slotTo:"À",repeats:"Répétitions",repeatList:["Une fois","Chaque semaine","Chaque jour ouvré"],repeatUntil:"Répéter jusqu’au",repeatSpan:"Choisissez une date de fin dans les 92 jours",noneMade:"Aucun créneau créé : chaque horaire est passé ou déjà pris",publish:"Publier",
   noProof:"Le contrôle d’identité a été refusé : ",
-  correctTitle:"Corriger les informations",english:"Anglais",keptNote:"L’ancienne valeur est gardée dans l’historique des modifications.",fullName:"Nom complet",dob:"Date de naissance",sex:"Sexe",female:"Féminin",male:"Masculin",language:"Langue",phone:"Téléphone",
+  correctTitle:"Corriger les informations",english:"Anglais",keptNote:"L’ancienne valeur est gardée dans l’historique des modifications.",fullName:"Nom complet",dob:"Date de naissance",sex:"Sexe",female:"Féminin",male:"Masculin",language:"Langue",phone:"Téléphone",oldPhoneKept:"Le nouveau téléphone est enregistré, mais l’ancien numéro est encore au dossier. Retirez-le depuis le dossier du patient.",
   correctReasons:["Faute d’orthographe","Pièce présentée","Demande du patient","Erreur de saisie"],checked:"J’ai vérifié avec le patient",tick:"Cochez que vous avez vérifié avec le patient",badDob:"Écrivez la date sous la forme jour/mois/année",ageKnown:"Âge, si la date de naissance n’est pas connue",badAge:"L’âge est un nombre entier d’années, de 0 à 130",
   verifyTitle:"Vérifier l’identité",evidence:"Preuve",evidences:["Carte nationale d’identité","Passeport","Acte de naissance","Permis de conduire","Titre de séjour","Déclaration du tuteur"],evNo:"Numéro sur la preuve",verify:"Vérifier",badEvidence:"Écrivez le numéro inscrit sur la preuve",
   askMerge:"Demander la fusion",mergeTitle:"Demander la fusion des dossiers",mergeInfo:"Une fusion s’annule difficilement. Le dossier ouvert est conservé. Une seconde personne décide.",send:"Envoyer au responsable des dossiers",merged:"Fusion de {a} avec {b} demandée. Une seconde personne du service des dossiers décide.",none:"Aucun trouvé.",noChanges:"Aucune modification.",historyFailed:"L’historique des modifications n’a pas pu être lu.",changedOld:"{o} modifié ({r})",changedPhone:"téléphone {o} modifié",verifiedBy:"identité vérifiée par {n} ({e})",ageAbout:"{n} ans (estimé)",born:"né(e) le",
@@ -113,14 +116,37 @@ export function useResources(){
  useEffect(()=>{let live=true;void scheduling<{items:Resource[]}>("GET","resources/page",{query:{limit:100}}).then(r=>{if(live)setList(r.ok&&Array.isArray(r.data?.items)?r.data.items:[]);});return()=>{live=false;};},[]);
  return list;
 }
-/** The open slot of a resource that starts at this hospital date and time, or null. */
-async function slotAt(resourceId:string,date:string,time:string,timeZone?:string|null):Promise<string|null>{
- const base=Date.parse(date+"T00:00:00Z");if(!Number.isFinite(base))return null;
- const r=await scheduling<{slots:{slotId:string;startsAt:string}[]}>("GET","resources/"+resourceId+"/availability",{query:{from:new Date(base-86400000).toISOString(),to:new Date(base+2*86400000).toISOString(),limit:100}});
- if(!r.ok||!Array.isArray(r.data?.slots))return null;
- // Day and time on one clock: the zone the page was given, else the M29 profile zone, else this browser (never two different clocks).
- const zone=timeZone||facilityZone();
- return r.data.slots.find(s=>facilityDay(new Date(s.startsAt),zone)===date&&facilityClockIn(s.startsAt,zone)===time)?.slotId??null;
+type FreeSlot={slotId:string;startsAt:string};
+/** The free slots of one service on one hospital day, or null when they could not be read: an unread day is never called a full one. */
+async function freeSlots(resourceId:string,date:string,timeZone?:string|null):Promise<FreeSlot[]|null>{
+ const noon=Date.parse(date+"T12:00:00Z");if(!Number.isFinite(noon))return null;
+ const {from,to}=dayWindow(new Date(noon),timeZone||facilityZone());
+ const r=await scheduling<{slots:FreeSlot[]}>("GET","resources/"+resourceId+"/availability",{query:{from,to,limit:100}});
+ return r.ok&&Array.isArray(r.data?.slots)?r.data.slots:null;
+}
+/** The slot that starts at this hospital time, looked up again at sending. */
+async function slotAt(resourceId:string,date:string,time:string,t:WT,timeZone?:string|null):Promise<{id:string}|{problem:string}>{
+ const free=await freeSlots(resourceId,date,timeZone),zone=timeZone||facilityZone();
+ if(!free)return {problem:t.timesFailed};
+ const hit=free.find(s=>facilityClockIn(s.startsAt,zone)===time);
+ return hit?{id:hit.slotId}:{problem:t.taken};
+}
+/** The free times of the chosen service and day. A time chosen for another day is dropped when this day does not offer it. */
+function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange}:{t:WT;label:string;id?:string;resourceId?:string;date:string;value:string;timeZone?:string|null;onChange:(v:string)=>void}){
+ const [times,setTimes]=useState<string[]|null|"loading">("loading"),[again,setAgain]=useState(0);
+ const now=useRef({value,onChange});now.current={value,onChange};
+ const ready=!!resourceId&&/^\d{4}-\d{2}-\d{2}$/.test(date);
+ useEffect(()=>{if(!ready||!resourceId)return;let live=true;setTimes("loading");
+  void freeSlots(resourceId,date,timeZone).then(free=>{if(!live)return;
+   const list=free&&[...new Set(free.map(s=>facilityClockIn(s.startsAt,timeZone||facilityZone())))].sort();setTimes(list);
+   if(list&&now.current.value&&!list.includes(now.current.value))now.current.onChange("");});
+  return()=>{live=false;};},[ready,resourceId,date,timeZone,again]);
+ const list=ready&&Array.isArray(times)?times:[];
+ const said=!ready?t.timesFirst:times==="loading"?t.timesLoading:times===null?t.timesFailed:list.length?"":t.noTimes;
+ return <Field label={label}><select id={id} aria-label={label} className="in" value={list.includes(value)?value:""} disabled={!list.length} onChange={e=>onChange(e.target.value)}>
+   <option value="">{t.choose}</option>{list.map(x=><option key={x} value={x}>{x}</option>)}</select>
+  {said&&<small role="status">{said}</small>}
+  {ready&&times===null&&<button type="button" className="button-secondary" onClick={()=>setAgain(n=>n+1)} data-times-retry><RotateCcw aria-hidden="true"/><span>{t.retry}</span></button>}</Field>;
 }
 type Run={ok:true;data:{id?:string}|null}|{ok:false;message:string};
 /** The drawn words for a 409 of scheduling: a new slot overlaps another one, or the time asked for has just been taken. The database refuses both
@@ -209,9 +235,9 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
   const why=f.aw.trim();if(why&&(why.length<2||why.length>500)){setError(t.reasonLen);return;}
   setBusy(true);setError("");
   try{
-   const slot=await slotAt(f.as,f.ad,f.at,timeZone);if(!slot){setError(t.taken);return;}
+   const slot=await slotAt(f.as,f.ad,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
    const p=await proofFor(f.an,"BOOK",proof,t);if(!p.ok){setError(p.message);return;}
-   const r=await cmd("appointments",{patientRef:f.an,proofId:p.proofId,slotId:slot,...(why?{reason:why}:{})});
+   const r=await cmd("appointments",{patientRef:f.an,proofId:p.proofId,slotId:slot.id,...(why?{reason:why}:{})});
    if(!r.ok){setError(r.message);return;}
    if(r.data?.id)onBooked?.(r.data.id);
    markSaved();onDone(true);
@@ -222,7 +248,7 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
   <Sel id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/>
   <Text id="rx-book-date" label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
-  <Text id="rx-book-time" label={t.time} type="time" value={f.at} onChange={set("at")}/>
+  <FreeTimes id="rx-book-time" t={t} label={t.time} resourceId={f.as} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
   <Text id="rx-book-reason" label={t.reason} value={f.aw} onChange={set("aw")}/>
  </FormCard><Error text={error}/></>;
 }
@@ -246,11 +272,11 @@ export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;tim
   if(f.ad<todayIn(timeZone)){setError(t.past);return;}
   if(!r.resource_id){setError(t.taken);return;}
   setBusy(true);setError("");
-  try{const slot=await slotAt(r.resource_id,f.ad,f.at,timeZone);if(!slot){setError(t.taken);return;}
-   const x=await cmd("appointments/"+r.id+"/reschedule",{expectedVersion:r.version,slotId:slot,reasonCode:f.ar});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
+  try{const slot=await slotAt(r.resource_id,f.ad,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
+   const x=await cmd("appointments/"+r.id+"/reschedule",{expectedVersion:r.version,slotId:slot.id,reasonCode:f.ar});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={fill(t.moveTitle,{n:name})} data="move" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
-  <Text label={t.newDate} type="date" value={f.ad} onChange={set("ad")}/><Text label={t.newTime} type="time" value={f.at} onChange={set("at")}/>
+  <Text label={t.newDate} type="date" value={f.ad} onChange={set("ad")}/><FreeTimes t={t} label={t.newTime} resourceId={r.resource_id} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
   <Sel t={t} label={t.moveReason} value={f.ar} onChange={set("ar")} options={t.moveReasons.map((x,k)=>[MOVE_CODES[k],x] as [string,string])}/>
  </FormCard><Error text={error}/></>;
 }
@@ -282,7 +308,7 @@ export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
   if(f.to<f.from){setError(t.endBefore);return;}
   setBusy(true);setError("");
   try{const p=await proofFor(f.an,"WAITLIST",proof,t);if(!p.ok){setError(p.message);return;}
-   const x=await cmd("waitlist",{patientRef:f.an,proofId:p.proofId,resourceId:f.as,priority:Number(f.pri),preferredFrom:new Date(f.from+"T00:00:00Z").toISOString(),preferredUntil:new Date(f.to+"T23:59:00Z").toISOString()});
+   const x=await cmd("waitlist",{patientRef:f.an,proofId:p.proofId,resourceId:f.as,priority:Number(f.pri),preferredFrom:instantAt(f.from,"00:00",timeZone),preferredUntil:instantAt(f.to,"23:59",timeZone)});
    if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.waitTitle} data="waitadd" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
@@ -296,7 +322,7 @@ export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
 /** Offer a time, as drawn: Date, Time, Patient must answer before; Offer. */
 export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|null};t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
  const cmd=useCommand(t);
- const [f,setF]=useState({d:r.preferred_from?.slice(0,10)??"",at:"",exp:plusDays(todayIn(timeZone),2)}),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [f,setF]=useState({d:r.preferred_from?facilityDay(new Date(r.preferred_from),timeZone||facilityZone()):"",at:"",exp:plusDays(todayIn(timeZone),2)}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  /** Offers a time to a patient on the waiting list, to be answered within 30 days. */
  async function run(){
@@ -305,11 +331,11 @@ export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|
   if(f.exp<today||f.exp>max){setError(t.answer30);return;}
   if(!r.resource_id){setError(t.taken);return;}
   setBusy(true);setError("");
-  try{const slot=await slotAt(r.resource_id,f.d,f.at,timeZone);if(!slot){setError(t.taken);return;}
-   const x=await cmd("waitlist/"+r.id+"/offer",{expectedVersion:r.version,slotId:slot,expiresAt:new Date(f.exp+"T23:59:00Z").toISOString()});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
+  try{const slot=await slotAt(r.resource_id,f.d,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
+   const x=await cmd("waitlist/"+r.id+"/offer",{expectedVersion:r.version,slotId:slot.id,expiresAt:instantAt(f.exp,"23:59",timeZone)});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.offerTitle} data="offer" actions={<Actions t={t} ok={t.offer} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
-  <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><Text label={t.time} type="time" value={f.at} onChange={set("at")}/><Text label={t.answerBy} type="date" value={f.exp} onChange={set("exp")}/>
+  <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><FreeTimes t={t} label={t.time} resourceId={r.resource_id} date={f.d} timeZone={timeZone} value={f.at} onChange={set("at")}/><Text label={t.answerBy} type="date" value={f.exp} onChange={set("exp")}/>
  </FormCard><Error text={error}/></>;
 }
 /** Publish a clinic slot, as drawn: Service, Date, From, To, Repeats; Publish. */
@@ -317,7 +343,6 @@ export function SlotForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
  const res=useResources(),cmd=useCommand(t);
  const [f,setF]=useState({as:"",d:todayIn(timeZone),from:"",to:"",rep:"0",until:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
- const at=(d:string,hm:string)=>{const x=new Date(d+"T"+hm+":00Z");return new Date(x.getTime()-offsetMs(timeZone,x)).toISOString();};
  async function run(){
   const miss=[["as",t.service],["d",t.date],["from",t.slotFrom],["to",t.slotTo]].find(([k])=>!f[k as keyof typeof f]);if(miss){setError(t.need+miss[1]);return;}
   if(f.d<todayIn(timeZone)){setError(t.past);return;}if(f.to<=f.from){setError(t.endAfter);return;}
@@ -325,7 +350,7 @@ export function SlotForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
   setBusy(true);setError("");
   try{
    // A repeat is the service's recurrence rule: weekly on the chosen date's weekday, or Monday to Friday. It makes the slots at once.
-   const x=f.rep==="0"?await cmd("slots",{resourceId:f.as,startsAt:at(f.d,f.from),endsAt:at(f.d,f.to)})
+   const x=f.rep==="0"?await cmd("slots",{resourceId:f.as,startsAt:instantAt(f.d,f.from,timeZone),endsAt:instantAt(f.d,f.to,timeZone)})
     :await cmd("recurrence-rules",{resourceId:f.as,localStart:f.from,durationMinutes:minutesOf(f.to)-minutesOf(f.from),daysOfWeek:f.rep==="1"?[new Date(f.d+"T00:00:00Z").getUTCDay()||7]:[1,2,3,4,5],validFrom:f.d,validUntil:f.until});
    if(!x.ok){setError(x.message);return;}
    if(f.rep!=="0"&&(x.data as {slotsCreated?:number}|null)?.slotsCreated===0){setError(t.noneMade);return;}
@@ -344,6 +369,8 @@ function offsetMs(timeZone:string|null|undefined,at:Date){
  try{const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:timeZone??undefined,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(at).map(x=>[x.type,x.value]));
   return Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day),Number(p.hour),Number(p.minute),Number(p.second))-at.getTime();}catch{return 0;}
 }
+/** The moment of a hospital day and time, on the hospital clock. */
+function instantAt(day:string,hm:string,timeZone?:string|null){const x=new Date(day+"T"+hm+":00Z");return new Date(x.getTime()-offsetMs(timeZone,x)).toISOString();}
 /** Block, as drawn: one press. The service needs a governed reason; the drawn button carries "Other administrative reason". */
 export function useSlotBlock(t:WT){const cmd=useCommand(t);return (r:SRow)=>cmd("slots/"+r.id+"/block",{expectedVersion:r.version,reasonCode:"OTHER_ADMINISTRATIVE"});}
 
@@ -364,7 +391,7 @@ const isoOf=(s:string)=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s.trim());if
 /** Correct details, as drawn: Full name, Date of birth, Sex, Language, Phone, Reason, I checked this with the patient; Save. */
 export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;detail:Detail;phone:string;t:WT;onDone:(saved:boolean)=>void}){
  const [f,setF]=useState({cn:detail.legalName??"",cd:dmy(detail.dateOfBirth),ca:detail.dateOfBirth||detail.estimatedAgeYears==null?"":String(detail.estimatedAgeYears),cs:detail.administrativeSex==="female"||detail.administrativeSex==="male"?detail.administrativeSex:"",cl:detail.language==="en"?"en":"fr",cp:phone,cr:"",ck:false});
- const [busy,setBusy]=useState(false),[error,setError]=useState("");const key=useRef<{k:string;id:string}|null>(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");const key=useRef<{k:string;id:string}|null>(null),addKey=useRef<{k:string;id:string}|null>(null),kept=useRef("");
  const set=(k:keyof typeof f)=>(v:string|boolean)=>{setF(s=>({...s,[k]:v}));setError("");};
  /** Corrects a patient's details. The box must be ticked and a reason given; the governed reason code follows from the fields that changed. */
  async function run(){
@@ -384,9 +411,10 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
     const body={expectedRevision:detail.revision,correction:detail.identityStatus==="VERIFIED"&&(nameCh||dobCh||sexCh),reasonCode,legalName:f.cn.trim(),dateOfBirth:dob,estimatedAgeYears:age,
      birthInformation:dob?"KNOWN":age!==null?"ESTIMATED_AGE":"UNKNOWN",language:f.cl,administrativeSex:f.cs};
     const k=JSON.stringify(body);if(key.current?.k!==k)key.current={k,id:uuidV4()};
-    const r=await bff("registry","POST","demographics/"+patientId,{body:{commandId:key.current.id,...body},idempotencyKey:key.current.id});
-    if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?(body.correction?t.askCorrection:t.forbidden):t.unknown);return;}
-    key.current=null;
+    // Kept already when only the phone step failed: a second Save does not send the details again.
+    const r=kept.current===k?null:await bff("registry","POST","demographics/"+patientId,{body:{commandId:key.current.id,...body},idempotencyKey:key.current.id});
+    if(r&&!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?(body.correction?t.askCorrection:t.forbidden):t.unknown);return;}
+    kept.current=k;
    }
    if(f.cp.trim()&&f.cp.trim()!==phone){
     const codes=await bff<{items:GovernedCode[]}>("registry","GET","attribute-codes");
@@ -394,7 +422,16 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
     const own=activeCodes(list,"CONTACT").find(c=>/phone|mobile|t[eé]l/i.test(c.code+" "+c.labelEn)&&!/kin|proche|next|guardian/i.test(c.code+" "+c.labelEn));
     const body=own?attributeBody({...EMPTY_FORM,kind:"CONTACT",code:own.code,value:f.cp.trim()},list,""):null;
     if(!body){setError(t.unknown);return;}
-    const s=await bff("registry","POST","attributes/"+patientId,{body:{...body,commandId:uuidV4()}});if(!s.ok){setError(t.unknown);return;}
+    // The same number keeps its command id, so a second Save after a failure adds it once.
+    if(addKey.current?.k!==f.cp.trim())addKey.current={k:f.cp.trim(),id:uuidV4()};
+    const s=await bff("registry","POST","attributes/"+patientId,{body:{...body,commandId:addKey.current.id}});if(!s.ok){setError(t.unknown);return;}
+    // The number it replaces is ended, so calls no longer go to it; the change history keeps it. The next of kin's own contact is another type.
+    if(phone){
+    const had=await bff<{items:AttributeItem[]}>("registry","GET","attributes/"+patientId);
+    const old=had.ok&&Array.isArray(had.data?.items)?had.data.items.filter(i=>i.kind==="CONTACT"&&i.code===body.code&&i.fields.value===phone):null;
+    for(const i of old??[])if(!(await bff("registry","POST","attribute-retire/"+i.attributeId,{body:{commandId:uuidV4(),reasonCode:"PHONE_REPLACED"}})).ok){setError(t.oldPhoneKept);return;}
+    if(!old){setError(t.oldPhoneKept);return;}
+    }
    }
    markSaved();onDone(true);
   }finally{setBusy(false);}
@@ -432,20 +469,25 @@ export function VerifyForm({patientId,detail,t,onDone}:{patientId:string;detail:
  </FormCard><Error text={error}/></>;
 }
 type Cand={patientId:string;identityStatus?:string};
+type MergeAsked={sourcePatientId:string;targetPatientId:string;status:string;decidedAt?:string|null;decisionReason?:string|null};
 /** Possible duplicates (the registry's duplicate candidates), each with the drawn Ask to merge: the registry's merge request, which keeps the open
  *  record and waits for a second person. The service needs an evidence reference, asked with the fields of the drawn Verify identity form. */
-export function Duplicates({patientId,t,who}:{patientId:string;t:WT;who:(id:string)=>ReactNode}){
- const [c,setC]=useState<Cand[]|null|"failed">(null);
+export function Duplicates({patientId,t,who,lang="fr"}:{patientId:string;t:WT;who:(id:string)=>ReactNode;lang?:Lang}){
+ const [c,setC]=useState<Cand[]|null|"failed">(null),[refused,setRefused]=useState<MergeAsked[]>([]);
  const [from,setFrom]=useState(""),[ev,setEv]=useState(""),[no,setNo]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[asked,setAsked]=useState("");
  // A merge already asked for this record and not yet decided (the registry's lineage, open to whoever may read the record) is shown again each time
  // the record is opened; `asked` is the other record of that request.
- useEffect(()=>{let live=true;setC(null);setFrom("");setAsked("");
-  void Promise.all([bff<{items:Cand[]}>("registry","GET","candidates/"+patientId),bff<{merges:{sourcePatientId:string;targetPatientId:string;status:string}[]}>("registry","GET","lineage/"+patientId)]).then(([r,l])=>{
+ useEffect(()=>{let live=true;setC(null);setRefused([]);setFrom("");setAsked("");
+  void Promise.all([bff<{items:Cand[]}>("registry","GET","candidates/"+patientId),bff<{merges:MergeAsked[]}>("registry","GET","lineage/"+patientId)]).then(([r,l])=>{
    if(!live)return;
    const open=l.ok&&Array.isArray(l.data?.merges)?l.data.merges.find(m=>m.status==="PENDING"):undefined;
    if(open)setAsked(open.sourcePatientId===patientId?open.targetPatientId:open.sourcePatientId);
+   setRefused(l.ok&&Array.isArray(l.data?.merges)?l.data.merges.filter(m=>m.status==="REJECTED").sort((x,y)=>(y.decidedAt??"").localeCompare(x.decidedAt??"")):[]);
    setC(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});
   return()=>{live=false;};},[patientId]);
+ /** The last answer of the records office about this pair, so the same request is not sent again without knowing it was refused. */
+ const answerOn=(other:string)=>{const m=refused.find(x=>x.sourcePatientId===other||x.targetPatientId===other);
+  return m&&<Note icon={X} tone="warn">{fill(t.mergeRefused,{d:m.decidedAt?dmy(facilityDay(new Date(m.decidedAt),facilityZone())):"—",n:recordNumber(other),r:m.decisionReason?codeLabel(MERGE_DECISION_REASONS,m.decisionReason,lang):"—"})}</Note>;};
  if(asked)return <Note icon={Clock} tone="warn" role="status">{fill(t.merged,{a:recordNumber(patientId),b:recordNumber(asked)})}</Note>;
  if(c===null||c==="failed")return <p className="g">{c===null?"…":t.unknown}</p>;
  if(!c.length)return <p className="g">{t.none}</p>;
@@ -461,8 +503,8 @@ export function Duplicates({patientId,t,who}:{patientId:string;t:WT;who:(id:stri
   if(!r.ok){setError(r.status===403?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown);return;}
   setAsked(from);
  }
- return <>{c.map(x=><div key={x.patientId} className="cx-line"><span>{who(x.patientId)}</span><b>
-  <button type="button" className="button-secondary" aria-expanded={from===x.patientId} onClick={()=>{setFrom(from===x.patientId?"":x.patientId);setError("");}} data-reception-merge><GitMerge aria-hidden="true"/><span>{t.askMerge}</span></button></b></div>)}
+ return <>{c.map(x=><Fragment key={x.patientId}><div className="cx-line"><span>{who(x.patientId)}</span><b>
+  <button type="button" className="button-secondary" aria-expanded={from===x.patientId} onClick={()=>{setFrom(from===x.patientId?"":x.patientId);setError("");}} data-reception-merge><GitMerge aria-hidden="true"/><span>{t.askMerge}</span></button></b></div>{answerOn(x.patientId)}</Fragment>)}
   {from&&<><FormCard title={t.mergeTitle} info={t.mergeInfo} data="merge" actions={<Actions t={t} ok={t.send} busy={busy} onCancel={()=>setFrom("")} onRun={()=>void send()}/>}>
    <Sel t={t} label={t.evidence} value={ev} onChange={v=>{setEv(v);setError("");}} options={t.evidences.map((x,k)=>[EVIDENCE_CODES[k],x] as [string,string])}/>
    <Text label={t.evNo} value={no} onChange={v=>{setNo(v);setError("");}}/>

@@ -37,7 +37,8 @@ const TEXT={
   notSupplied:"Non remis par la pharmacie",wrong:"Remis par erreur par la pharmacie, puis signalé"},
 } as const;
 /** The reason codes of the pharmacist's question form, in words. */
-const REASONS:Record<string,readonly [string,string]>={ALLERGY:["Allergy","Allergie"],INTERACTION:["Interaction","Interaction"],DOSE:["Dose","Dose"],QUANTITY:["Quantity","Quantité"],OTHER:["Other","Autre"]};
+const REASONS:Record<string,readonly [string,string]>={ALLERGY:["Allergy","Allergie"],INTERACTION:["Interaction","Interaction"],DOSE:["Dose","Dose"],QUANTITY:["Quantity","Quantité"],OTHER:["Other","Autre"],REVIEW:["Medication review","Revue médicamenteuse"],
+ PHARMACY_CANCELLED:["Prescription cancelled by the pharmacy","Ordonnance annulée par la pharmacie"]};
 
 /** The pharmacy's questions about a prescription, shown to the doctor, who may answer when that is allowed. */
 export function DoctorPharmacyQuestions({orderId,lang,canReply=false}:{orderId:string;lang:Lang;canReply?:boolean}){

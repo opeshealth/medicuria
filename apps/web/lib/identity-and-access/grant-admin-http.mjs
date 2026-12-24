@@ -37,12 +37,17 @@ const ts=v=>{
 };
 export function parseSubmit(body,key){
  if(!UUID.test(key||""))throw new GrantAdminError("idempotency_key_required",422);
- const b=strictBody(body,["actorId","permissions","shiftFrom","shiftUntil","validUntil"]);
+ const b=strictBody(body,["actorId","permissions","shiftFrom","shiftUntil","validUntil","reason"]);
  if(!UUID.test(b.actorId||""))throw bad();
  if(!Array.isArray(b.permissions)||!b.permissions.length||b.permissions.length>512||
   !b.permissions.every(p=>typeof p==="string"&&PERM.test(p))||new Set(b.permissions).size!==b.permissions.length)throw bad();
  const out={requestId:key.toLowerCase(),actorId:b.actorId.toLowerCase(),permissions:b.permissions,
   shiftFrom:ts(b.shiftFrom),shiftUntil:ts(b.shiftUntil),validUntil:ts(b.validUntil)};
+ // Why the access is asked for. Optional, because an older page does not send it.
+ if(b.reason!==undefined){
+  if(typeof b.reason!=="string"||b.reason.trim().length<5||b.reason.length>500)throw bad("reason_required");
+  out.reason=b.reason.trim();
+ }
  if(!(Date.parse(out.shiftUntil)>Date.parse(out.shiftFrom)&&Date.parse(out.validUntil)>Date.parse(out.shiftFrom)))throw bad();
  return out;
 }

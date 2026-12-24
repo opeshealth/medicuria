@@ -9,7 +9,7 @@ test("the proxy adds the insurance token to both ways of billing a share, and to
  const src=read("app/api/billing-and-cashier/proxy/[...segments]/route.ts");
  const rule=new RegExp(src.match(/method==="POST"&&\/(\^invoices.+?)\/\.test\(path\)/)[1]);
  const at=src.indexOf('headers["X-Medicuria-Insurance-Token"]');
- assert.ok(at>0&&at<src.indexOf("await fetch(url,{method,headers"),"set before the call goes out");
+ assert.ok(at>0&&at<src.indexOf("await askWithArrivingRights(url,()=>({method,headers"),"set before the call goes out");
  for(const p of ["invoices/x/allocations","invoices/x/allocations/percent"])assert.ok(rule.test(p),p);
  for(const p of ["invoices/x/allocations/y/settle","invoices/x","ledger/invoices/x/allocations"])assert.ok(!rule.test(p),p);
 });

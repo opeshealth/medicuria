@@ -11,6 +11,10 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
  new RegExp("^queue$"),
  new RegExp("^orders/"+U+"/(dispenses|substitutions|questions|holds|notes|reviews|care|delivery)$"),
+ // All earlier supplies of one patient (Patient History).
+ new RegExp("^patients/"+U+"/dispenses$"),
+ // How many supplies a record holds, before a merge closes it (contract medicuria-merge-check-v1).
+ new RegExp("^merge-check/"+U+"$"),
  // Every substitution waiting for approval, and the prescriptions with a question for the doctor (references only).
  new RegExp("^substitutions$"),
  // The allergy and interaction check of one changed medicine.
@@ -104,5 +108,5 @@ export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return 
  * The most characters one answer may have. The service sends some lists whole, never cut (Db.whole, at most 10,000 rows): the stock with every
  * batch, and the active medicine reference. A hospital with a few thousand batches passes 1 MiB, and the home then said "could not be read".
  */
-const WHOLE_LISTS=/^(?:stock|medicine-reference\/(?:pending|active)|config\/[A-Z_]{4,30}|batches\/[a-f0-9-]{36}\/dispenses|controlled-register\/[0-9-]{10}\/[0-9-]{10})$/;
+const WHOLE_LISTS=/^(?:stock|medicine-reference\/(?:pending|active)|config\/[A-Z_]{4,30}|(?:batches|patients)\/[a-f0-9-]{36}\/dispenses|controlled-register\/[0-9-]{10}\/[0-9-]{10})$/;
 export function answerLimit(route:string):number{return WHOLE_LISTS.test(route)?12*1048576:1048576;}

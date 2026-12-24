@@ -41,6 +41,44 @@ final class LabOrderingDoctorPgIntegrationTest {
   }
  }
 
+ /** More finished orders than the list holds: the doctor's own unread result is there although it is the oldest; once read, it gives way. */
+ @Test void aDoctorsUnreadResultIsNeverCutFromTheFinishedList() throws Exception {
+  ready(); configured();
+  UUID patient = fx.patient(), mine = UUID.randomUUID();
+  try (var c = admin()) {
+   exec(c, "SET session_replication_role = replica"); // test only: finished orders without their samples and values
+   String row = "INSERT INTO lab_orders(tenant_id,facility_id,order_id,command_id,patient_id,encounter_id,ordering_clinician_id,priority,status,requested_at) ";
+   exec(c, row + "VALUES(?,?,?,gen_random_uuid(),?,gen_random_uuid(),?,'ROUTINE','VERIFIED',now()-interval '30 days')", fx.tenant, fx.fac, mine, patient, orderer);
+   exec(c, row + "SELECT ?,?,gen_random_uuid(),gen_random_uuid(),?,gen_random_uuid(),?,'ROUTINE','VERIFIED',now()-make_interval(mins => g) FROM generate_series(1,510) g", fx.tenant, fx.fac, patient, tech);
+  }
+  var d = fx.ctx(orderer); var list = new LabOrderService(fx.kernel(d)).listOrdersPage(d, "VERIFIED", null);
+  var rows = (List<?>) list.get("orders");
+  assertEquals(500, rows.size()); assertEquals(511L, list.get("total"));
+  assertEquals(mine.toString(), ((Map<?, ?>) rows.getFirst()).get("orderId"));
+  try (var c = admin()) {
+   exec(c, "SET session_replication_role = replica");
+   UUID report = UUID.randomUUID();
+   exec(c, "INSERT INTO lab_reports(tenant_id,facility_id,report_id,command_id,order_id,patient_id,recipient_id,report_version,released_by,released_at) VALUES(?,?,?,gen_random_uuid(),?,?,?,1,?,now())", fx.tenant, fx.fac, report, mine, patient, orderer, verifier);
+   exec(c, "INSERT INTO lab_report_acknowledgements(tenant_id,facility_id,report_id,command_id,patient_id,acknowledged_by,acknowledged_at) VALUES(?,?,?,gen_random_uuid(),?,?,now())", fx.tenant, fx.fac, report, patient, orderer);
+  }
+  assertTrue(((List<?>) new LabOrderService(fx.kernel(d)).listOrdersPage(d, "VERIFIED", null).get("orders")).stream().noneMatch(x -> mine.toString().equals(((Map<?, ?>) x).get("orderId"))));
+ }
+
+ /** More open critical results than the list holds: the longest waiting and the newest are both there, shown oldest first. */
+ @Test void theOldestAndTheNewestOpenCriticalResultStayOnTheList() throws Exception {
+  ready(); configured();
+  UUID oldest = UUID.randomUUID(), newest = UUID.randomUUID(), patient = fx.patient();
+  try (var c = admin()) {
+   exec(c, "SET session_replication_role = replica"); // test only: alerts without their results
+   String cols = "INSERT INTO lab_critical_notifications(tenant_id,facility_id,notification_id,result_id,order_id,patient_id,recipient_id,interpretation,status,created_at) ";
+   exec(c, cols + "VALUES(?,?,?,gen_random_uuid(),gen_random_uuid(),?,?,'CRITICAL_LOW','OPEN',now()-interval '9 days')", fx.tenant, fx.fac, oldest, patient, orderer);
+   exec(c, cols + "VALUES(?,?,?,gen_random_uuid(),gen_random_uuid(),?,?,'CRITICAL_LOW','OPEN',now())", fx.tenant, fx.fac, newest, patient, orderer);
+   exec(c, cols + "SELECT ?,?,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),?,?,'CRITICAL_LOW','OPEN',now()-make_interval(mins => g) FROM generate_series(1,230) g", fx.tenant, fx.fac, patient, orderer);
+  }
+  var d = fx.ctx(orderer); var ids = critical(d).list(d, true).stream().map(m -> m.get("notificationId")).toList();
+  assertEquals(200, ids.size()); assertEquals(oldest.toString(), ids.getFirst()); assertEquals(newest.toString(), ids.getLast());
+ }
+
  /** V1252: somebody alone at night entered the paper request and tells its outside doctor; a hospital that asks for a second person is obeyed. */
  @Test void onePersonMayTellTheDoctorOfAPaperRequestUnlessTheHospitalAsksForTwo() throws Exception {
   ready(); configured();

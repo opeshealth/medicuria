@@ -34,6 +34,7 @@ import {REFERRAL_REASONS,DOCUMENT_KIND_LABELS,TRANSPORT_MODES,isReferralReason,r
 import {DOCUMENT_KINDS} from "../../lib/referrals/document-kinds.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {joinFirstPage} from "../../lib/app-shell/first-page.mjs";
 import {api as schedulingApi,type Row as AppointmentRow} from "../../lib/scheduling/client";
 import {EvidenceProofPicker} from "./EvidenceProofPicker";
 import {HospitalField} from "./ReceivingHospitals";
@@ -205,6 +206,7 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
  };
  const current=screens.find(x=>x.id===screen)!;
  /** Reads the worklist. A background refresh that fails leaves the rows and the selection as they are. */
+ const onScreen=useRef<Row[]>([]);onScreen.current=rows;
  const refresh=useCallback(async(after?:string,quiet=false)=>{
   const query:Record<string,number|string>={limit:50};
   if(after)query.after=after;
@@ -213,10 +215,10 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
    const scope=response.commandScope??"";
    setCommandScope(scope);
    try{setPending(browserReferralIntents(scope).list());}catch{setPending([]);}
-   const items=response.data.items;
-   setRows(prev=>after?[...prev,...items]:items);
-   setCursor(response.data.nextCursor);
-   setSelected(prev=>items.find(x=>x.id===prev?.id)||(after?prev:null));
+   const list=after?{rows:[...onScreen.current,...response.data.items],joined:false}:joinFirstPage(response.data.items,quiet?onScreen.current:[],50,(x:Row)=>x.id),items=list.rows;
+   setRows(items);
+   if(!list.joined)setCursor(response.data.nextCursor);
+   setSelected(prev=>items.find(x=>x.id===prev?.id)||null);
    setState("ready");
   }else if(response.status===401){setState(stayOpen("ready","signin"));
   }else if(!quiet){
@@ -263,8 +265,8 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
  const identities=usePatientIdentities([...new Set(rows.map(r=>r.patient_ref).concat(uuid.test(form.patientRef)?[form.patientRef]:[]))]);
  const who=(id:string)=>patientLabel(identities[id],lang);
  const allergy=usePatientAllergyStatus(selected?.patient_ref??(view==="new"&&uuid.test(form.patientRef)?form.patientRef:null),lang);
- // The worklist refreshes by itself; a list extended with "load more" is left as it is.
- useAutoRefresh(()=>{if(!busy&&rows.length<=50)void refresh(undefined,true);},state==="ready");
+ // The worklist refreshes by itself, also after a failed first read; pages added with "load more" stay.
+ useAutoRefresh(()=>{if(!busy)void refresh(undefined,state==="ready");},state==="ready"||state==="error");
  useEffect(()=>{
   let live=true;setAppointments(null);setAppointmentsFailed(false);
   if(screen==="M16-S02"&&selected?.patient_ref)void schedulingApi<AppointmentRow[]>("GET","appointments",{query:{limit:100}}).then(r=>{

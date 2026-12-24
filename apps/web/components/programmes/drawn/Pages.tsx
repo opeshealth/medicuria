@@ -117,8 +117,8 @@ export function NoticesPage(){
     <td data-l={w.when}>{m37When(n.at)}</td>
     <td data-l={w.message}>{n.read?n.title:<b>{n.title}</b>}</td>
     <td data-l={w.priority}><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?"Urgent":n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></td>
-    <td>{n.link?<Link className="button-secondary b" href={n.link} onClick={()=>void inbox.ack(n.id)}><Eye aria-hidden="true"/><span>{fr?"Ouvrir":"Open"}</span></Link>
-     :!n.read&&<button type="button" className="button-secondary b" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}><Eye aria-hidden="true"/><span>{fr?"Marquer lu":"Mark read"}</span></button>}</td></tr>):null}</tbody></table></div>
+    <td>{n.link?<Link className="button-secondary b" href={n.link} onClick={()=>void inbox.markRead([n.id])}><Eye aria-hidden="true"/><span>{fr?"Ouvrir":"Open"}</span></Link>
+     :!n.read&&<button type="button" className="button-secondary b" onClick={()=>{setProblem("");void inbox.markRead([n.id]).then(bad=>{if(bad)setProblem(fr?"Cette notification n’a pas pu être marquée comme lue.":"This notification could not be marked read.");});}}><Eye aria-hidden="true"/><span>{fr?"Marquer lu":"Mark read"}</span></button>}</td></tr>):null}</tbody></table></div>
    {inbox.phase==="ready"?(!inbox.items.length&&<Empty text={fr?"Aucune notification.":"No notification."}/>)
     :inbox.phase==="loading"?<Empty text={fr?"Chargement…":"Loading…"}/>:<p className="note" role="alert">{off}</p>}</div>
  </Frame>;

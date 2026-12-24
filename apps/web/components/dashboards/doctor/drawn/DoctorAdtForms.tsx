@@ -23,8 +23,10 @@ import {confirmAccessible} from "../../kit";
 import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
 import {Acts,Btn,Field,cx,useLang,type Lang} from "./Kit";
 import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
+import {StayOpenWork} from "../../../encounters/StayOpenWork";
 import {CareConsentNotice} from "../../../privacy/CareConsentNotice";
 import {csrfHeader} from "../../../../lib/clinical-bff";
+import {oneLine} from "../../../../lib/one-line.mjs";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
 import {isDischargeWait} from "../../../../lib/beds/discharge-payment.mjs";
 import {serverMessage} from "../../../../lib/clinical/server-message";
@@ -194,7 +196,7 @@ export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
  /** Saves the reason, care and escort; one command id per distinct content, so a retry after a lost reply makes no second revision. */
  const saveDetails=async()=>{
   if(!e.encounter)return;
-  const body={reason:reason.trim(),careDuringMove:care.trim(),escortNeeded:escort,...(ward?{destinationWardId:ward}:{})};
+  const body={reason:oneLine(reason),careDuringMove:care.trim(),escortNeeded:escort,...(ward?{destinationWardId:ward}:{})};
   const key=e.encounter+"|"+JSON.stringify(body);
   if(detailsCmd.current?.key!==key)detailsCmd.current={key,id:crypto.randomUUID()};
   try{
@@ -240,14 +242,15 @@ export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
 export function DischargePlanningDrawn({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),e=useEncounterForms(lang,()=>{setDate("");setNeeds("");setFollow("");setMeds("");}),t=e.t;
  const [date,setDate]=useState(""),[needs,setNeeds]=useState(""),[follow,setFollow]=useState(""),[meds,setMeds]=useState("");
+ // The service keeps one plan of 4096 characters; the boxes are short enough that nothing written in them is ever cut.
  const folded=[[t.expectedDate+": "+date,date],[t.needsHome+": "+needs.trim(),needs.trim()],[t.followVisit+": "+follow.trim(),follow.trim()],[t.medsHome+": "+meds.trim(),meds.trim()]].filter(([,v])=>v).map(([l])=>l).join("\n");
- return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}void e.run("encounter.submit_discharge_plan",{plan:folded.slice(0,4096)},t.planSaved);}}>
+ return <form className={cx.card} aria-label={t.planningTitle} onSubmit={ev=>{ev.preventDefault();if(!folded){e.setError(t.needPlan);return;}void e.run("encounter.submit_discharge_plan",{plan:folded},t.planSaved);}}>
   {e.pickers}
   <div className={cx.formGrid}>
    <Field id="dp-date" label={t.expectedDate}><DateInput id="dp-date" type="date" className={cx.in} value={date} onChange={ev=>setDate(ev.target.value)}/></Field>
-   <Field id="dp-follow" label={t.followVisit}><input id="dp-follow" className={cx.in} value={follow} onChange={ev=>setFollow(ev.target.value)}/></Field>
-   <div className={cx.full}><Field id="dp-needs" label={t.needsHome}><textarea id="dp-needs" className={cx.in} value={needs} onChange={ev=>setNeeds(ev.target.value)}/></Field></div>
-   <div className={cx.full}><Field id="dp-meds" label={t.medsHome}><textarea id="dp-meds" className={cx.in} value={meds} onChange={ev=>setMeds(ev.target.value)}/></Field></div>
+   <Field id="dp-follow" label={t.followVisit}><input id="dp-follow" className={cx.in} maxLength={300} value={follow} onChange={ev=>setFollow(ev.target.value)}/></Field>
+   <div className={cx.full}><Field id="dp-needs" label={t.needsHome}><textarea id="dp-needs" className={cx.in} maxLength={1800} value={needs} onChange={ev=>setNeeds(ev.target.value)}/></Field></div>
+   <div className={cx.full}><Field id="dp-meds" label={t.medsHome}><textarea id="dp-meds" className={cx.in} maxLength={1800} value={meds} onChange={ev=>setMeds(ev.target.value)}/></Field></div>
   </div>
   {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
   <Acts><Btn primary icon={Send} type="submit" busy={e.busy}>{t.savePlan}</Btn></Acts>
@@ -289,6 +292,7 @@ export function DischargeAuthorisationDrawn({lang:asked}:{lang?:Lang}){
    <Field id="da-authority" label={t.authority}><input id="da-authority" className={cx.in} maxLength={256} autoComplete="off" value={authority} onChange={ev=>setAuthority(ev.target.value)}/></Field>
   </div>
   <OpenOrdersNotice patient={e.patient} encounter={e.encounter} lang={lang}/>
+  <StayOpenWork patient={e.patient} encounter={e.encounter} lang={lang}/>
   {e.summary&&!planned&&<p role="note">{t.planFirst}</p>}
   {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
   <Acts><Btn primary icon={LogOut} type="submit" busy={e.busy}>{t.authorise}</Btn></Acts>

@@ -7,8 +7,8 @@
  */
 import {api,type Row} from "../../../lib/insurance/client";
 import {b,day,first,phaseOf,short,str,upper} from "./connect-util";
-import type {ActFn,ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
-import {withCases,type CaseIO} from "./connect-cases";
+import type {ActFn,ActResult,Bi,Choices,Connector,Connectors,Field,Input,ReadResult,RegRow} from "./types";
+import {amountOf,withCases,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
 
 const base="/workforce/insurance";
@@ -110,10 +110,35 @@ const eligibilityWithCover:Connector={...eligibilityCases,detail:async row=>{
  const made=(r?.data??[]).some(c=>str(c.policy_ref)===row.v.f2&&day(c.coverage_from)===day(row.v.f4)&&day(c.coverage_to)===day(row.v.f5));
  return {...(d??{}),extra:[[label,made?"\u2713 "+row.v.f2:"\u2014 "+(typeof document!=="undefined"&&document.documentElement.lang==="fr"?no.fr:no.en)]]};
 }};
+const registered=(row:RegRow)=>(row.raw as Row|undefined)?.source==="REGISTER";
+/** The payer's answer: approved or refused, and the limit it gives. */
+const LIMIT:Field={k:"limit",l:b("Approved limit","Plafond accordé"),t:"number",r:false};
+const ANSWER:Field[]=[{k:"outcome",l:b("Answer","Réponse"),t:"select",r:true,o:[{v:"APPROVED",l:b("Approved","Accordé")},{v:"REFUSED",l:b("Refused","Refusé")}]},LIMIT];
+const limit=(input:Input)=>{const m=amountOf(input,"limit");return "error" in m?m:m.amountMinor===null?{}:{amountMinor:m.amountMinor,currency:m.currency};};
+const answer=(input:Input)=>{
+ const outcome=str(input.outcome),m=limit(input);
+ // A refusal gives no limit: an amount beside it is a slip, and is not dropped in silence.
+ return "error" in m?m:outcome==="REFUSED"&&"amountMinor" in m?{error:"limit_on_a_refusal"}:{outcome,...m};
+};
+const PAID:Field={k:"paid",l:b("Amount paid by the insurer","Montant payé par l’assureur"),t:"text",r:false};
+const paidNote=(step:string,input:Input)=>step==="a1"&&str(input.paid).trim()?str(input.paid).trim().slice(0,40)+" · "+str(input.why).trim():null;
+const moneyPlace=async():Promise<[Bi,Bi][]>=>[[b("Insurer's money","Argent de l’assureur"),
+ b("Not settled by this record. The billing office settles the insurer's share on the invoice.","Non réglé par ce dossier. Le bureau de facturation règle la part de l’assureur sur la facture.")]];
+/** The claim an answer or an appeal is about is chosen from the claims approved for sending; its number joins the two. */
+const claimChoices=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const [r,claims]=await Promise.all([conn.read!(),io.list("claims")]);
+ if(r.phase!=="ready")return r;
+ const list=claims.ok&&Array.isArray(claims.data)?(claims.data as Row[]).filter(c=>c.status==="OK").map(c=>{
+  const f=(c.fields??{}) as Record<string,unknown>,l=[str(f.f0),str(f.f1),money(c.amount_minor,c.currency)].filter(Boolean).join(" · ");
+  return {v:short(c.id),l:b(l,l)};}):null;
+ const choices:Choices={f0:{list,other:b("This number is not among the claims approved for sending: the record will not be joined to a claim.","Ce numéro n’est pas parmi les demandes approuvées pour l’envoi : le dossier ne sera pas lié à une demande."),
+  unread:b("The claims could not be read. Type the number carefully.","Les demandes n’ont pas pu être lues. Saisissez le numéro avec soin.")}};
+ return {...r,ctx:{...((r.ctx as object|undefined)??{}),choices}};
+}});
 export const INSURANCE:Connectors={payers,
  eligibility:withPatient(eligibilityWithCover,"f0"),
- preauth:withPatient(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf}),"f0"),
- tracking:withCases(tracking,"tracking",io,{amountField:"f2"}),
+ preauth:withPatient({...withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}}),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),
+ tracking:{...withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}}),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[]},
  claims:withPatient(withCases(claims,"claims",io,{amountField:"f5",patient:pf}),"f0"),
- submissions:withCases(submissions,"submissions",io,{amountField:"f4"}),
- appeals:withCases(appeals,"appeals",io,{amountField:"f3"})};
+ submissions:{...claimChoices(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote})),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[]},
+ appeals:claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))};

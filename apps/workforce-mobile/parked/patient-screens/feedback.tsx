@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { VerifyGate } from '../../src/g4/VerifyGate';
-import { useT as useGateT , useT } from '../../src/i18n/g3';
+import { VerifyGate } from '../patient-code/booking/VerifyGate';
+import { useT as useGateT , useT } from '../patient-code/words/records';
 import { Pressable, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 import { AppText, Button, Card, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
 import { fonts, minTarget, space, type as typeScale } from '../../src/theme';
-import { ComplaintCategory, getOpenSurveys, raise, submitSurvey, Survey } from '../../src/g3/api';
-import { useAnnounce } from '../../src/patient/hooks';
-import { Icon } from '../../src/g4/icons';
+import { ComplaintCategory, getOpenSurveys, raise, submitSurvey, Survey } from '../patient-code/records/api';
+import { useAnnounce } from '../patient-code/shared/hooks';
+import { Icon } from '../patient-code/booking/icons';
 
 const TAGS: ComplaintCategory[] = ['waiting_time', 'staff_attitude', 'clinical_care', 'facilities', 'billing', 'privacy', 'medication', 'other'];
 

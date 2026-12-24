@@ -1,4 +1,5 @@
 "use client";
+import {heldWords,readHeld,workWords,type Held} from "../../lib/registry/merge-work";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
@@ -19,10 +20,6 @@ import {useConfirmDialog} from "../dashboards/kit";
  * restores only the identity status recorded for the merge. Evidence and reason codes are entered by the reviewer; none are suggested. */
 type Locale="en"|"fr";
 type QueueMerge={requestId:string;sourcePatientId:string;targetPatientId:string;evidenceRef:string;requestedAt:string;openWork?:Record<string,number>};
-/** What may still be open on the record a merge closes: no further step can be recorded on it afterwards. */
-const WORK:Record<string,{en:string;fr:string}>={BED_STAY:{en:"bed stay",fr:"séjour au lit"},QUEUE_TICKET:{en:"queue ticket",fr:"ticket de file"},QUEUE_REQUEST:{en:"request waiting for a queue",fr:"demande en attente d’une file"},TRIAGE:{en:"triage",fr:"triage"},
- MEDICINE_ORDER:{en:"medicine order",fr:"prescription"},LAB_ORDER:{en:"laboratory order",fr:"demande de laboratoire"},IMAGING_REQUEST:{en:"imaging request",fr:"demande d’imagerie"}};
-const workWords=(w:Record<string,number>|undefined,lang:"en"|"fr")=>Object.entries(w??{}).map(([k,n])=>n+" "+(WORK[k]?.[lang]??k)).join(", ");
 type QueueUnmerge={requestId:string;sourcePatientId:string;targetPatientId:string;restoreStatus:string;evidenceRef:string;requestedAt:string};
 type Queue={merges:QueueMerge[];unmerges:QueueUnmerge[]};
 type Lineage={merges:{requestId:string;targetPatientId:string;status:string;requestedAt:string;decidedAt:string|null;decisionReason:string|null}[];
@@ -125,6 +122,11 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   }finally{setBusy(false);}
  };
  const pair=kind==="merge"?queue?.merges.find(m=>m.requestId===selected):queue?.unmerges.find(m=>m.requestId===selected);
+ /** What billing, appointments, insurance and pharmacy hold under the record this merge closes. */
+ const closing=kind==="merge"?pair?.sourcePatientId??"":"";
+ const [held,setHeld]=useState<{of:string;read:Held}|null>(null);
+ useEffect(()=>{if(!closing)return;let live=true;void readHeld(closing).then(read=>{if(live)setHeld({of:closing,read});});return ()=>{live=false;};},[closing,turn]);
+ const heldText=closing&&held?.of===closing?heldWords(held.read,lang):"";
  const decide=async(approve:boolean)=>{
   if(!selected||!pair||!inList(MERGE_DECISION_REASONS,why)||!reason.test(why)){setNotice(t.pick);return;}
   if(!person(pair.sourcePatientId)||!person(pair.targetPatientId)){setNotice(t.needBoth);return;}
@@ -132,7 +134,7 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   if(kind==="unmerge"&&approve&&!impactDigest){setNotice(t.needPreview);return;}
   const text=(kind==="merge"?(approve?t.confirmApprove:t.confirmReject):(approve?t.confirmApproveUn:t.confirmRejectUn)).split("{a}").join(nameOf(pair.sourcePatientId)).split("{b}").join(nameOf(pair.targetPatientId));
   const work=kind==="merge"&&approve?workWords(queue?.merges.find(m=>m.requestId===selected)?.openWork,lang):"";
-  if(!await ask({title:approve?t.approve:t.reject,message:work?text+" "+t.open.replace("{w}",work):text,confirmLabel:approve?t.approve:t.reject,tone:approve?"primary":"danger"}))return;
+  if(!await ask({title:approve?t.approve:t.reject,message:[text,work&&t.open.replace("{w}",work),kind==="merge"&&approve&&heldText].filter(Boolean).join(" "),confirmLabel:approve?t.approve:t.reject,tone:approve?"primary":"danger"}))return;
   const intent=[kind,selected,approve,why,impactDigest??""].join("|");
   void send((kind==="merge"?"merge-decision/":"unmerge-decision/")+selected,{commandId:intentId(intent),approve,reasonCode:why,...(work?{openWorkSeen:true}:{}),...(impactDigest?{impactDigest}:{})},()=>{onSelect("");setWhy("");},shown,intent);
  };
@@ -160,7 +162,8 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
    <tbody>{queue.merges.map(m=>row("merge",m.requestId,<><td>{nameOf(m.sourcePatientId)}</td><td>{nameOf(m.targetPatientId)}</td><td>—</td><td>{describeEvidence(m.evidenceRef,lang)}</td><td>{when(m.requestedAt,lang)}</td></>))}
     {queue.unmerges.map(m=>row("unmerge",m.requestId,<><td>{nameOf(m.sourcePatientId)}</td><td>{nameOf(m.targetPatientId)}</td><td>{stateLabel(m.restoreStatus,lang)}</td><td>{describeEvidence(m.evidenceRef,lang)}</td><td>{when(m.requestedAt,lang)}</td></>))}</tbody></table></div>}
   {pair&&<section aria-label={t.compare}><h3>{t.compare}</h3><div className={styles.grid}>{side(t.sourceSide,pair.sourcePatientId)}{side(t.targetSide,pair.targetPatientId)}</div>
-   {kind==="merge"&&workWords((pair as QueueMerge).openWork,lang)&&<p className={styles.notice} role="alert" data-merge-open-work>{t.open.replace("{w}",workWords((pair as QueueMerge).openWork,lang))}</p>}</section>}
+   {kind==="merge"&&workWords((pair as QueueMerge).openWork,lang)&&<p className={styles.notice} role="alert" data-merge-open-work>{t.open.replace("{w}",workWords((pair as QueueMerge).openWork,lang))}</p>}
+   {closing&&<p className={styles.notice} role="status" data-merge-held>{heldText||"…"}</p>}</section>}
   {kind==="unmerge"&&shown&&selected&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={busy} onClick={()=>void loadPreview(shown)}><Eye className={ps.icon} size={20} aria-hidden="true"/>{t.show}</button></div>}
   {kind==="unmerge"&&selected&&preview&&<ReversalImpact lang={lang} preview={preview}/>}
   <div className={styles.grid}><label className={styles.field} htmlFor="mg-why">{t.decision}<select id="mg-why" value={why} onChange={e=>setWhy(e.target.value)}><option value="">{t.chooseReason}</option>{MERGE_DECISION_REASONS.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.fr:c.en}</option>)}</select></label></div>

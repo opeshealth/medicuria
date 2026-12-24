@@ -1,3 +1,4 @@
+/** A wrong or old address leads to the first page. */
 import React from 'react';
 import { Redirect } from 'expo-router';
 

@@ -7,7 +7,7 @@ import { useA11y } from '../../src/a11y/A11yProvider';
 import { space } from '../../src/theme';
 import { getDoctorQueue, startConsultation } from '../../src/staff/api';
 import type { QueueEntry } from '../../src/staff/types';
-import { useT } from '../../src/i18n/g8';
+import { useT } from '../../src/i18n/doctor';
 import { acuityWord } from '../../src/staff/AcuityBadge';
 import { followedRefusal, followedWomen, waitingPlace, type Followed } from '../../src/drawn/wire/doctor/maternity';
 

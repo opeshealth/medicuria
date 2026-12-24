@@ -4,7 +4,8 @@ info:
   version: 1.0.0
   description: >
     operations-core, migration V610. Cell and facility come from the verified token. Permissions gov:read,
-    gov:complaints_register (register a complaint only), gov:complaints_manage, gov:actions_manage, gov:budget_manage (the owner of an action may mark it done).
+    gov:complaints_register (register a complaint only), gov:complaints_manage, gov:actions_manage, gov:budget_manage (the owner of an action may mark it done),
+    gov:account_read (the director's own account). Messages to staff go out as internal M37 messages only, never outside the hospital, in English and French.
     Every change is audited with its outbox event in the same transaction; commandId makes a retry replay, never duplicate.
 servers: [{url: /api/v1/operations/governance}]
 security: [{bearer: []}]
@@ -47,11 +48,23 @@ paths:
       responses: {'200': {$ref: '#/components/responses/List'}}
     post:
       operationId: giveAction
+      summary: gov:actions_manage. The person is told by an internal message in the same transaction. A due date already past is refused (due_in_past, 400).
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, title, ownerId, dueOn], properties: {commandId: {type: string, format: uuid}, title: {type: string, maxLength: 200}, ownerId: {type: string, format: uuid}, dueOn: {type: string, format: date}}}}}}
       responses: {'200': {$ref: '#/components/responses/Ok'}}
+  /actions/mine:
+    get:
+      operationId: listMyActions
+      summary: >
+        The follow-up actions given to the signed-in person, open ones first by due date. No permission beyond a valid workforce grant: only their own rows.
+        needsAnswer is true for an open question of the director; question is its text.
+      parameters: [{name: state, in: query, schema: {enum: [OPEN, DONE]}}, {name: limit, in: query, schema: {type: integer, maximum: 500}}]
+      responses: {'200': {$ref: '#/components/responses/List'}}
   /actions/{id}/done:
     post:
       operationId: markActionDone
+      summary: >
+        The person it was given to, or gov:actions_manage. note is what was done; when the action is a question of the director it is the answer, and the person asked must
+        write it (answer_required, 400). Whoever gave the action is told, with the note.
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, expectedVersion], properties: {commandId: {type: string, format: uuid}, expectedVersion: {type: integer}, note: {type: string, maxLength: 500}}}}}}
       responses: {'200': {$ref: '#/components/responses/Ok'}}
@@ -67,23 +80,44 @@ paths:
   /announcements:
     get:
       operationId: listAnnouncements
-      summary: Announcements to staff (V1220), newest first. gov:read.
+      summary: >
+        Announcements to staff (V1220), newest first. gov:read. recipients is how many people received it, readBy how many of them opened it; both are null
+        for an announcement recorded before V1415, which reached nobody.
       parameters: [{name: limit, in: query, schema: {type: integer, maximum: 500}}]
       responses: {'200': {$ref: '#/components/responses/List'}, '403': {$ref: '#/components/responses/Refused'}}
     post:
       operationId: sendAnnouncement
-      summary: gov:actions_manage. audience is a code of the M19 setting director_announcement_audiences (refused with invalid_audience otherwise).
+      summary: >
+        gov:actions_manage. The announcement goes to the inbox of every person of the audience in the same transaction; the sender is not a recipient. The answer
+        carries recipients (how many). audience_has_nobody (409) when no person can be reached: nothing is stored then. audience is a code of the M19 setting director_announcement_audiences (refused with invalid_audience otherwise).
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, title, body, audience], properties: {commandId: {type: string, format: uuid}, title: {type: string, maxLength: 200}, body: {type: string, maxLength: 4000}, audience: {type: string, pattern: '^[A-Z0-9_]{2,40}$'}}}}}}
       responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /announcement-audiences:
+    get:
+      operationId: listAnnouncementAudiences
+      summary: >
+        The groups an announcement can go to (gov:actions_manage), in the order of the M19 setting director_announcement_audiences, with how many people each reaches now.
+        ALL_STAFF is everybody who works here. Another group is the holders of its jobs; a hospital sets the jobs of a group with the M37 setting alert-cover, role STAFF_<code>.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {type: object, required: [code, en, fr, people], properties: {code: {type: string}, en: {type: string}, fr: {type: string}, people: {type: integer}}}}
+        '403': {$ref: '#/components/responses/Refused'}
   /delegations:
     get:
       operationId: listDelegations
-      summary: Acting directors named (V1220); state ACTIVE, ENDED or EXPIRED (past its end date). gov:read.
+      summary: Acting directors named (V1220); state UPCOMING (starts after today), ACTIVE, ENDED or EXPIRED (past its end date). gov:read.
       parameters: [{name: limit, in: query, schema: {type: integer, maximum: 500}}]
       responses: {'200': {$ref: '#/components/responses/List'}}
     post:
       operationId: nameActingDirector
-      summary: gov:actions_manage. Nobody names themselves (self_delegation_refused; the database checks it too). At most 366 days.
+      summary: gov:actions_manage. Nobody names themselves (self_delegation_refused; the database checks it too). At most 366 days. One acting director at a time (delegation_overlaps, 409; also in the database, V1416) and not for days already over (period_in_past, 400). The person named is told, and told again when it is ended.
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, delegateId, startsOn, endsOn], properties: {commandId: {type: string, format: uuid}, delegateId: {type: string, format: uuid}, startsOn: {type: string, format: date}, endsOn: {type: string, format: date}, reason: {type: string, maxLength: 500}}}}}}
       responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
   /delegations/{id}/end:
@@ -95,16 +129,47 @@ paths:
   /account-entries:
     get:
       operationId: listAccountEntries
-      summary: The director's own account (V1220), added to and never edited. state CONFIRMED, WAITING (for a second person) or REFUSED (V1397, with refusedBy, refusedAt and refusalReason); replaced is true once a correction that was not refused replaces it. gov:read.
-      parameters: [{name: limit, in: query, schema: {type: integer, maximum: 500}}]
+      summary: gov:account_read or gov:budget_manage. secondPersonRequired says whether the entry needed a second person; without one it is CONFIRMED although nobody confirmed it. total is how many entries there are; offset pages through them. The director's own account (V1220), added to and never edited. state CONFIRMED, WAITING (for a second person) or REFUSED (V1397, with refusedBy, refusedAt and refusalReason); replaced is true once a correction that was not refused replaces it.
+      parameters: [{name: limit, in: query, schema: {type: integer, maximum: 500}}, {name: offset, in: query, schema: {type: integer, minimum: 0}}]
       responses: {'200': {$ref: '#/components/responses/List'}}
     post:
       operationId: recordAccountEntry
       summary: >
         gov:budget_manage. amountMinor (positive) in the smallest unit of currency. A correction is a complete new entry naming correctsEntryId, the entry it replaces (once only: already_corrected).
-        When the M19 setting director_account_second_person is 1 (default 0) the entry waits for a confirmation by another person.
+        A date after today is refused (date_in_future, 400). When the M19 setting director_account_second_person is 1 (default 0) the entry waits for a confirmation by another person.
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, kind, amountMinor, currency, entryOn, note], properties: {commandId: {type: string, format: uuid}, kind: {enum: [ADVANCE, REPAYMENT, EXPENSE, REIMBURSEMENT]}, amountMinor: {type: integer, minimum: 1}, currency: {type: string, pattern: '^[A-Z]{3}$'}, entryOn: {type: string, format: date}, note: {type: string, maxLength: 500}, correctsEntryId: {type: string, format: uuid}}}}}}
       responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /account-entries/{id}:
+    get:
+      operationId: accountEntry
+      summary: One entry, in the shape of the list, with replacedByEntryId when a correction replaces it. gov:account_read or gov:budget_manage.
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {description: OK, content: {application/json: {schema: {type: object}}}}, '404': {$ref: '#/components/responses/Refused'}}
+  /account-statement:
+    get:
+      operationId: accountStatement
+      summary: >
+        The director's account over whole days from..to, one row per currency. Only entries that count are added up: confirmed and not replaced. A positive balance is owed
+        by the director to the hospital, a negative one by the hospital to the director: ADVANCE and REIMBURSEMENT add, REPAYMENT and EXPENSE take off.
+        waiting is how many entries of the period still wait for a second person; they are not in any total. gov:account_read or gov:budget_manage.
+      parameters: [{name: from, in: query, required: true, schema: {type: string, format: date}}, {name: to, in: query, required: true, schema: {type: string, format: date}}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [from, to, currencies, entries, complete]
+                properties:
+                  from: {type: string, format: date}
+                  to: {type: string, format: date}
+                  complete: {type: boolean, description: "false when the period has more than 500 entries that count; the totals are still right, the lines are not all sent."}
+                  currencies:
+                    type: array
+                    items: {type: object, required: [currency, openingMinor, advanceMinor, repaymentMinor, expenseMinor, reimbursementMinor, closingMinor, waiting], properties: {currency: {type: string}, openingMinor: {type: integer}, advanceMinor: {type: integer}, repaymentMinor: {type: integer}, expenseMinor: {type: integer}, reimbursementMinor: {type: integer}, closingMinor: {type: integer}, waiting: {type: integer}}}
+                  entries: {type: array, items: {type: object}, description: "The entries that count, oldest first: entryId, entryOn, kind, amountMinor, currency, note."}
+        '400': {$ref: '#/components/responses/Refused'}
   /account-entries/{id}/confirm:
     post:
       operationId: confirmAccountEntry
@@ -126,7 +191,8 @@ paths:
       operationId: moneySummary
       summary: >
         Revenue (payments confirmed in [from,to)), invoiced amount and what insurers still owe on issued invoices, one row per active
-        currency, read from billing (M19) through its api (MoneyFigures). Whole minor units; minorDigits is the currency's own decimals. gov:read or m19:read.
+        currency, read from billing (M19) through its api (MoneyFigures). Whole minor units; minorDigits is the currency's own decimals.
+        depositsMinor, insurersPaidMinor and paidBackMinor are what was taken in as deposits, paid by insurers and paid back in [from,to): beside revenue, never part of it. gov:read or m19:read.
       parameters: [{name: from, in: query, required: true, schema: {type: string, format: date-time}}, {name: to, in: query, required: true, schema: {type: string, format: date-time}}]
       responses:
         '200':
@@ -139,7 +205,7 @@ paths:
                 properties:
                   items:
                     type: array
-                    items: {type: object, required: [currency, minorDigits, revenueMinor, invoicedMinor, owedByInsurersMinor], properties: {currency: {type: string}, minorDigits: {type: integer}, revenueMinor: {type: integer}, invoicedMinor: {type: integer}, owedByInsurersMinor: {type: integer}}}
+                    items: {type: object, required: [currency, minorDigits, revenueMinor, invoicedMinor, owedByInsurersMinor], properties: {currency: {type: string}, minorDigits: {type: integer}, revenueMinor: {type: integer}, invoicedMinor: {type: integer}, owedByInsurersMinor: {type: integer}, depositsMinor: {type: integer}, insurersPaidMinor: {type: integer}, paidBackMinor: {type: integer}}}
         '403': {$ref: '#/components/responses/Refused'}
   /money-by-method:
     get:
@@ -170,7 +236,7 @@ paths:
       operationId: directorRecordTrail
       summary: >
         Attachments and corrections of one director record page (approval, supply request, incident, report, account entry), kept in the
-        operations attachment store (V1240). register is one of director-approvals, director-supplies, director-incidents, director-reports, director-account. gov:read.
+        operations attachment store (V1240). register is one of director-approvals, director-supplies, director-incidents, director-reports, director-account. gov:read; for director-account gov:account_read or gov:budget_manage.
       parameters: [{name: register, in: path, required: true, schema: {enum: [director-approvals, director-supplies, director-incidents, director-reports, director-account]}}, {name: ref, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._:|-]{1,120}$'}}]
       responses: {'200': {description: 'Trail as in medicuria-operations-admin-records-v1.yaml'}, '404': {$ref: '#/components/responses/Refused'}}
   /records/{register}/{ref}/attachments:
@@ -208,7 +274,7 @@ paths:
     get:
       operationId: registerOfDecisions
       summary: >
-        The viewer's own decisions in [from,to): M21 approvals and first signatures, M22 stock request approvals and rejections, each module's
+        The viewer's own decisions in [from,to): M21 approvals, refusals and first signatures, M22 stock request and disposal decisions, each module's
         ApprovalsSource.decidedBy (M19 discounts and deposit refunds) and governance decisions (reports, account confirmations, delegations,
         requests for information, complaints closed) from the governance audit. HR decisions stay in hr-payroll-core. gov:read.
       parameters: [{name: from, in: query, required: true, schema: {type: string, format: date-time}}, {name: to, in: query, required: true, schema: {type: string, format: date-time}}]
@@ -222,7 +288,7 @@ paths:
                 required: [items, unavailable]
                 properties:
                   unavailable: {type: array, items: {type: string}}
-                  items: {type: array, items: {type: object, required: [source, kind, id, title, decision, decidedAt], properties: {source: {type: string}, kind: {type: string}, id: {type: string}, title: {type: string}, decision: {type: string}, decidedAt: {type: string}}}}
+                  items: {type: array, items: {type: object, required: [source, kind, id, title, decision, decidedAt], properties: {source: {type: string}, kind: {type: string}, id: {type: string}, title: {type: string}, decision: {type: string}, decidedAt: {type: string}, amountMinor: {type: integer}, currency: {type: string}, requestedBy: {type: string}, note: {type: string, description: "The reason written with the decision, when there is one."}, reason: {type: string, description: "M19 only: why it was asked."}}}}
   /info-requests:
     post:
       operationId: askForMoreInformation
@@ -243,7 +309,8 @@ paths:
       summary: Items waiting for a decision the viewer may make ("Waiting for you"). Read-only.
       description: >
         M21 requisitions (m21:approve; stage APPROVE, FIRST_SIGNATURE or SECOND_SIGNATURE when the total is above the M21 setting
-        two_signatures_above_minor), M22 stock requests (m22:approve), M19 discount and deposit refund requests (m19:discount_approve,
+        two_signatures_above_minor; m21:second_signature shows only those that wait for the second one), M22 stock requests (m22:approve) and stock disposals
+        (m22:disposal_approve or m22:adjust), reports that leave the hospital (GOV, gov:actions_manage), M19 discount and deposit refund requests (m19:discount_approve,
         m19:refund_approve) and, when X-Medicuria-Hr-Token is sent, HR leave, payroll runs and the pay of an approver held out of a run, read from hr-payroll-core
         GET /api/v1/hr/pending-decisions with the viewer's own HR token. Never an item the viewer created, asked for or already signed.
         A source that could not be read is named in unavailable.
@@ -265,8 +332,8 @@ paths:
                       type: object
                       required: [source, kind, id, title, decidePermission]
                       properties:
-                        source: {enum: [M19, M21, M22, M24]}
-                        kind: {enum: [REQUISITION, STOCK_REQUEST, DISCOUNT, DEPOSIT_REFUND, LEAVE, PAYROLL_RUN, PAYROLL_HELD_PAY]}
+                        source: {enum: [GOV, M19, M21, M22, M24]}
+                        kind: {enum: [REQUISITION, STOCK_REQUEST, STOCK_DISPOSAL, OUTGOING_REPORT, DISCOUNT, DEPOSIT_REFUND, PAYMENT_REFUND, INVOICE_CANCELLATION, CORRECTION, CREDIT, EXEMPTION, EXPENSE, PRICE_CHANGE, LEAVE, PAYROLL_RUN, PAYROLL_HELD_PAY, VACANCY, POSTS, HEADCOUNT, WORKFORCE_PLAN, OFFER]}
                         id: {type: string}
                         title: {type: string}
                         since: {type: [string, "null"]}
@@ -274,10 +341,22 @@ paths:
                         currency: {type: [string, "null"]}
                         stage: {enum: [APPROVE, FIRST_SIGNATURE, SECOND_SIGNATURE]}
                         twoSignatures: {type: boolean}
+                        oldAmountMinor: {type: integer, description: "PRICE_CHANGE only: the price today; amountMinor is the new one."}
+                        effectiveFrom: {type: string, description: "PRICE_CHANGE only."}
                         version: {type: integer}
                         decidePermission: {type: string}
                         requestedBy: {type: string, description: "Staff reference of the person who asked (created, requested or prepared it); the director never decides their own."}
-                        reason: {type: [string, "null"], description: "Why it is asked, in the words of the person who asked. M19, M21 and M22 only."}
+                        reason: {type: [string, "null"], description: "Why it is asked, in the words of the person who asked. M19, M21, M22 and M24."}
+                        requestedByName: {type: string, description: "M24 only. This and the next M24 fields are left out when HR did not send them."}
+                        amount: {type: [number, string], description: "M24 only (a plan or an offer may give it as text), in currency as HR states it, not in minor units: yearly cost of a plan, base pay of an offer, total net of a pay run."}
+                        post: {type: string, description: "LEAVE only: HEAD or ASSISTANT."}
+                        record: {type: string, description: "M24 only: the HR list the item belongs to."}
+                        refusable: {type: boolean, description: "M24 only: false when HR has no refusal for this kind."}
+                        ownPayUnknown: {type: boolean, description: "PAYROLL_RUN only: true when the person who decides must first state that none of the lines is their own pay."}
+                        chosenSupplier: {type: [string, "null"], description: "REQUISITION only: name of the supplier chosen among the quotations or named on the request."}
+                        budgetLeftMinor: {type: [integer, "null"], description: "REQUISITION only: what the budget of costCentre still has free in this currency, before this purchase; null when no budget is set."}
+                        openQuestion: {type: object, description: "Present while a question of the director about this item waits for its answer: actionId, question, dueOn."}
+                        lastAnswer: {type: object, description: "Present once a question about this item was answered: actionId, question, answer, answeredAt."}
                         costCentre: {type: [string, "null"], description: "REQUISITION only: the department whose budget pays."}
                         quotes:
                           type: array
@@ -285,7 +364,7 @@ paths:
                           items:
                             type: object
                             required: [quoteRef, amountMinor, currency, expired]
-                            properties: {quoteRef: {type: string}, amountMinor: {type: integer}, currency: {type: string}, expired: {type: boolean}}
+                            properties: {quoteRef: {type: string}, supplier: {type: [string, "null"]}, chosen: {type: boolean}, amountMinor: {type: integer}, currency: {type: string}, expired: {type: boolean}}
               example: {count: 1, unavailable: [], items: [{source: M21, kind: REQUISITION, id: 7b0c2a52-5d0e-4b51-9a3a-2f0f2a3c9e10, title: Oxygen concentrators, amountMinor: 2500000, currency: XAF, stage: FIRST_SIGNATURE, twoSignatures: true, version: 3, decidePermission: "m21:approve"}]}
         '403': {$ref: '#/components/responses/Refused'}
   /approvals-policy:

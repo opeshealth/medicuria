@@ -8,13 +8,15 @@ import { getWardPatients, getWorklist, type WardAdmission } from '../../../ward/
 import type { Bi } from '../../spec';
 import type { Ctx, FormWire, Option, ScreenMap, ScreenWire, Tone, WireRow } from '../types';
 import { hospitalInstant, hospitalToday, isoDate, join, num, showDate, showDateTime, showTime, stepKey, typedDate } from '../util';
-import { codeOf, doc, freeBeds, freeBedsOf, int, lines, missing, myVisits, onVisit, opens, paper, PATIENT, people, profile, rawOf, refuse, rows, say, sent, status, str, told, visitPicked, VISIT, wardName, wardOptions, wards, words, writeNote, YES_NO, type Raw } from './common';
+import { codeOf, doc, doctorTold, freeBeds, freeBedsOf, int, lines, missing, myVisits, onVisit, opens, paper, PATIENT, people, productName, profile, quiet, rawOf, refuse, rows, say, sent, status, str, told, visitPicked, VISIT, wardName, wardOptions, wards, words, writeNote, YES_NO, type Raw } from './common';
+import { chooseDeath, consentPaper, deathPaper, dischargeLetter, transfusionPaper } from './papers';
+import { beforeTheatre, operationRecord } from '../ward/papers';
+import { sendToWard } from '../ward/toWard';
 
 type When = { when?: (row: WireRow) => boolean };
 const ids = (row: WireRow | null) => { const r = rawOf(row); return { patientId: str(r.patientId).toLowerCase(), encounterId: str(r.encounterId).toLowerCase() }; };
 const today = (iso: string) => !!iso && hospitalToday(new Date(iso)) === hospitalToday();
-/** For what only adds to a list: not being allowed to see it leaves the detail out. */
-export const quiet = <T,>(p: Promise<T>, none: T) => p.catch((e: unknown) => { if (e instanceof ApiError && [403, 404, 503].includes(e.status)) return none; throw e; });
+export { productName, quiet };
 
 // ---------------------------------------------------------------- patients in beds
 
@@ -125,15 +127,26 @@ const moveBed: FormWire = {
     return sent('Patient moved.|Patient déplacé.');
   },
 };
+/** Sends whose bed is already reserved: the same send repeated after a lost answer goes straight to the last step, with the same key. */
+const reserved = new Set<string>();
 /** Puts a patient whose visit is open into a free bed; a bed not proposed yet is proposed first. */
-async function giveBed(ctx: Ctx, visit: string, bedId: string, key: string) {
+export async function giveBed(ctx: Ctx, visit: string, bedId: string, key: string) {
   const { patientId, encounterId } = visitPicked(visit), assign = (id: string) => mx.command('clinical', 'POST', `clinical/beds/${seg(bedId)}/assignments`, { commandId: id, encounterId, patientId }, id);
-  try { await assign(key); } catch (e) {
-    if (codeOf(e) !== 'bed_not_proposed') return told(ctx, () => Promise.reject(e));
+  try { if (!reserved.has(key)) return void (await assign(key)); } catch (e) {
+    const why = codeOf(e);
+    if (why !== 'bed_not_proposed' && why !== 'admission_not_approved') return told(ctx, () => Promise.reject(e));
     // Giving the bed is the ward's yes to the admission: it is approved in the same press when nobody did it before.
-    await onVisit(ctx, patientId, encounterId, (at) => [...(at.admissionRequested === true && at.admissionApproved === false ? [['encounter.approve_admission', {}] as [string, Record<string, string>]] : []), ['encounter.propose_bed', { bedId }]], stepKey(key, 20));
-    await told(ctx, () => assign(stepKey(key, 1)));
+    // A visit keeps one reserved bed: one left from a try that failed is let go first.
+    await onVisit(ctx, patientId, encounterId, (at) => {
+      if (why === 'admission_not_approved' && at.admissionRequested === false) return refuse(ctx, 'Nobody asked for this admission yet. Use “Admit or transfer” first.|Personne n’a encore demandé cette hospitalisation. Utilisez d’abord « Admettre ou transférer ».');
+      return [
+        ...(at.admissionRequested === true && at.admissionApproved === false ? [['encounter.approve_admission', {}] as [string, Record<string, string>]] : []),
+        ...(at.bedProposed === true ? [['encounter.release_bed_proposal', {}] as [string, Record<string, string>]] : []), ['encounter.propose_bed', { bedId }],
+      ];
+    }, stepKey(key, 20));
+    reserved.add(key);
   }
+  await told(ctx, () => assign(stepKey(key, 1)));
 }
 const admitOrTransfer: FormWire = {
   fields: [
@@ -169,12 +182,12 @@ const theatreList = doc(async (ctx) => {
   };
 });
 const tellDoctorFields: FormWire['fields'] = [PATIENT, { l: 'What is wrong|Ce qui ne va pas', ty: 'textarea', req: true }];
-/** A nurse's message about a patient, seen by the patient's doctor. */
+/** A message about a patient to the doctor on duty. The sender is told whether it left. */
 export async function reportToDoctor(ctx: Ctx, patientId: string, encounterId: string, note: string, key: string) {
-  await told(ctx, () => mx.command('clinical', 'POST', 'clinical/nursing/doctor-reports', { commandId: key, patientId, kind: 'WARD_CONCERN', ...(encounterId ? { encounterId } : {}), note: note.trim().slice(0, 1000) }, key));
-  return sent('Message recorded. The doctor may not see it: call them now if it is urgent.|Message enregistré. Le médecin peut ne pas le voir : appelez-le maintenant si c’est urgent.');
+  const kept = await told(ctx, () => mx.command<Raw>('clinical', 'POST', 'clinical/nursing/doctor-reports', { commandId: key, patientId, kind: 'WARD_CONCERN', ...(encounterId ? { encounterId } : {}), note: note.trim().slice(0, 1000) }, key));
+  return doctorTold(kept?.reportId);
 }
-const tellDoctor: FormWire = { fields: tellDoctorFields, note: 'The message is recorded for the patient’s doctor, who may not see it at once. In an emergency, call.|Le message est noté pour le médecin du patient, qui peut ne pas le voir tout de suite. En cas d’urgence, appelez.', submit: ({ values, key, ctx }) => reportToDoctor(ctx, values[0], '', values[1], key) };
+const tellDoctor: FormWire = { fields: tellDoctorFields, note: 'The message goes to the doctor on duty, who may not see it at once. In an emergency, call.|Le message va au médecin de garde, qui peut ne pas le voir tout de suite. En cas d’urgence, appelez.', submit: ({ values, key, ctx }) => reportToDoctor(ctx, values[0], '', values[1], key) };
 const reportDeath: FormWire = {
   fields: [
     { l: 'Time found|Heure du constat', ty: 'time', req: true }, { l: 'What you saw|Ce que vous avez vu', ty: 'textarea', req: true },
@@ -197,9 +210,11 @@ const roundSheet = doc(async (ctx, row) => {
 
 const inpatientButtons: ScreenWire = {
   list: bedList,
-  actions: { 'Admit or transfer': admitOrTransfer, 'Theatre list': theatreList, 'Death record': paper },
+  actions: { 'Admit or transfer': admitOrTransfer, 'Theatre list': theatreList, 'Death record': chooseDeath },
   rowActions: {
     'Ward round note': roundNote, Discharge: discharge, 'Confirm death': confirmDeath, 'Move to another bed': moveBed, 'Print ward round sheet': roundSheet, 'Open full profile|Ouvrir le dossier complet': profile,
+    // Opened from the page's own button, once the death is chosen: never beside a patient in a bed.
+    'Death record|Constat de décès': deathPaper,
   },
 };
 
@@ -273,8 +288,6 @@ const recovery = (...s: string[]) => ({ ...opens((row) => `/(staff)/periop-case?
 
 // ---------------------------------------------------------------- blood
 
-const PRODUCT: Record<string, Bi> = { PACKED_RED_CELLS: 'Red cells|Globules rouges', WHOLE_BLOOD: 'Whole blood|Sang total', PLATELETS: 'Platelets|Plaquettes', PLASMA: 'Plasma|Plasma' };
-export const productName = (code: unknown, ctx: Ctx) => (PRODUCT[str(code)] ? say(PRODUCT[str(code)], ctx) : words(code));
 async function unitRows(ctx: Ctx): Promise<WireRow[]> {
   const all = (await Promise.all([listUnits('ADMINISTERED'), listUnits('ISSUED')])).flat().filter((u) => u.reservation && !['COMPLETED', 'CLOSED'].includes(u.reservation.status)), who = await people(all.map((u) => u.reservation?.patientRef), ctx);
   return all.map((u) => ({
@@ -326,15 +339,17 @@ const fed = () => mx.get<{ items?: Raw[] }>('nutrition', 'nutrition/worklist', {
 /** The worklist names only the diet in force. An order that waits for approval is read apart, with who wrote it. */
 const waiting = (me: string) => quiet(mx.get<{ items?: Raw[] }>('nutrition', 'nutrition/orders', { status: 'PRESCRIBED', size: 100 }).then((r) => rows(r.items)), [])
   .then((all) => new Map(all.map((o) => [str(o.patientRef), { orderId: o.id, orderStatus: o.status, orderVersion: o.version, dietCategory: o.dietCategory, texture: o.texture, mine: str(o.prescriberId) === me }])));
+/** Hospital setting diet_order_people: with 1 the author may approve alone. Not known: a second person, as before; the service decides in the end. */
+const alone = () => quiet(mx.get<{ settings?: Raw[] }>('nutrition', 'nutrition/facility-settings').then((r) => rows(r.settings).some((x) => str(x.key) === 'diet_order_people' && Number(x.value) === 1)), false);
 const allergens = (r: Raw) => (Array.isArray(r.allergenCodes) ? (r.allergenCodes as unknown[]).map(str) : []);
 async function dietRows(ctx: Ctx): Promise<WireRow[]> {
-  const [beds, pending] = await Promise.all([fed(), waiting(ctx.userId ?? '')]);
+  const [beds, pending, own] = await Promise.all([fed(), waiting(ctx.userId ?? ''), alone()]);
   // One line per patient; a second one when a diet is in force and another waits for approval.
   const all = beds.flatMap((r): Raw[] => { const o = pending.get(str(r.patientRef)); return !o ? [r] : r.orderId ? [r, { ...r, ...o }] : [{ ...r, ...o }]; }), who = await people(all.filter((r) => !r.patientLabel).map((r) => r.patientRef), ctx);
   return all.map((r) => ({
     id: r.orderId && r.orderStatus === 'PRESCRIBED' ? str(r.orderId) : str(r.patientRef), title: str(r.patientLabel) || who(r.patientRef).name, sub: join(words(r.wardCode), !!r.bedCode && `${say('Bed|Lit', ctx)} ${str(r.bedCode)}`, r.orderId ? dietName(r, ctx) : ''),
     status: r.orderId ? status(DIET_STATE, r.orderStatus) : { label: 'No diet order|Pas de régime', tone: 'warn' },
-    facts: [['Diet|Régime', r.orderId ? dietName(r, ctx) : ''], ['Food allergy|Allergie alimentaire', allergens(r).map(words).join(', ') || (r.noKnownAllergies === true ? say('None known|Aucune connue', ctx) : say('Not recorded|Non renseignée', ctx)), allergens(r).length ? 'bad' : r.noKnownAllergies === true ? 'plain' : 'warn']], raw: r,
+    facts: [['Diet|Régime', r.orderId ? dietName(r, ctx) : ''], ['Food allergy|Allergie alimentaire', allergens(r).map(words).join(', ') || (r.noKnownAllergies === true ? say('None known|Aucune connue', ctx) : say('Not recorded|Non renseignée', ctx)), allergens(r).length ? 'bad' : r.noKnownAllergies === true ? 'plain' : 'warn']], raw: { ...r, needsOther: r.mine === true && !own },
   }));
 }
 const DIETS: Record<string, [string, string]> = { Normal: ['REGULAR', 'NORMAL'], Soft: ['REGULAR', 'SOFT_BITE_SIZED'], Diabetic: ['DIABETIC', 'NORMAL'], 'Low salt': ['LOW_SODIUM', 'NORMAL'], 'Nil by mouth': ['NIL_BY_MOUTH', 'NONE'] };
@@ -344,19 +359,24 @@ const newDiet: FormWire = {
     { l: 'Diet|Régime', ty: 'select', req: true, o: ['Normal|Normal', 'Soft|Mou', 'Diabetic|Diabétique', 'Low salt|Sans sel', 'Nil by mouth|À jeun'] },
     { l: 'Food allergy, or none|Allergie alimentaire, ou aucune', ty: 'text', req: true, hint: 'Allergies already in the record are always kept out of the meals.|Les allergies déjà au dossier sont toujours exclues des repas.' },
   ],
+  check: (v) => ((v[2] ?? '').trim().length > 400 ? ['The allergy is too long: 400 letters at most.|L’allergie est trop longue : 400 lettres au plus.'] : []),
   async submit({ values, key, ctx }) {
     const r = (await fed()).find((x) => str(x.patientRef) === values[0]) ?? refuse(ctx, 'This patient is no longer in a bed.|Ce patient n’est plus hospitalisé.'), [diet, texture] = DIETS[values[1]], effectiveFrom = new Date(sendTime(key)).toISOString();
-    await told(ctx, () => mx.command('nutrition', 'POST', 'nutrition/orders', {
-      patientRef: values[0], clinicalOrderRef: stepKey(key, 1), diet, texture, restrictions: [], excludedAllergens: allergens(r), mealTiming: diet === 'NIL_BY_MOUTH' ? [] : ['BREAKFAST', 'LUNCH', 'DINNER'],
+    // A diet in force is replaced by an amendment, which keeps its restrictions: the service never approves a second order beside it.
+    const changes = !!r.orderId && str(r.orderStatus) === 'APPROVED', kept = (k: string) => (changes && Array.isArray(r[k]) ? (r[k] as unknown[]).map(str) : []);
+    const content = {
+      patientRef: values[0], clinicalOrderRef: stepKey(key, 1), diet, texture, restrictions: kept('restrictions'), excludedAllergens: [...new Set([...allergens(r), ...kept('excludedAllergens')])], mealTiming: diet === 'NIL_BY_MOUTH' ? [] : ['BREAKFAST', 'LUNCH', 'DINNER'],
       specialInstructions: `${say('Food allergy|Allergie alimentaire', ctx)}: ${values[2].trim()}`, effectiveFrom, effectiveTo: null,
-    }, key));
+    };
+    await told(ctx, () => (changes ? mx.command('nutrition', 'POST', `nutrition/orders/${seg(str(r.orderId))}/amend`, { expectedVersion: int(r.orderVersion), reason: `${say('New diet order|Nouveau régime', ctx)}: ${values[1]}`, content }, key)
+      : mx.command('nutrition', 'POST', 'nutrition/orders', content, key)));
     return sent('Recorded. It waits for approval.|Enregistré. En attente d’approbation.');
   },
 };
-/** The service takes the approval of another person than the one who wrote the order. */
+/** Whoever wrote the order may approve it too, unless the hospital asks for two people (diet_order_people). */
 const approveDiet: FormWire & When = {
   title: 'Approve the diet|Approuver le régime', submitLabel: 'Approve|Approuver', fields: [],
-  when: (row) => str(rawOf(row).orderStatus) === 'PRESCRIBED' && !rawOf(row).mine,
+  when: (row) => str(rawOf(row).orderStatus) === 'PRESCRIBED' && !rawOf(row).needsOther,
   async submit({ row, key, ctx }) {
     const r = rawOf(row);
     await told(ctx, () => mx.command('nutrition', 'POST', `nutrition/orders/${seg(str(r.orderId))}/approve`, { expectedVersion: int(r.orderVersion) }, key));
@@ -393,7 +413,7 @@ const THEATRE_NOW: ScreenWire = {
   list: { load: async (ctx) => caseRows((await Promise.all([listCases({ state: 'IN_PROCEDURE' }), listCases({ state: 'RECOVERY' })])).flat(), ctx), empty: 'Nobody is in theatre now.|Personne n’est au bloc en ce moment.' },
   rowActions: {
     'Time out': theCase('PRE_OP_VERIFIED', 'IN_PROCEDURE'), 'Sign out': theCase('IN_PROCEDURE'), 'Operation note': theCase('IN_PROCEDURE', 'RECOVERY'), 'Recovery check': recovery('IN_PROCEDURE', 'RECOVERY'),
-    'Send to the ward': missing(), 'Consent form': paper, 'Open full profile|Ouvrir le dossier complet': profile,
+    'Send to the ward': sendToWard, 'Consent form': consentPaper, 'Open full profile|Ouvrir le dossier complet': profile,
   },
 };
 export const theatreNow = () => listCases({ state: 'IN_PROCEDURE' });
@@ -403,7 +423,7 @@ export const WARD: ScreenMap = {
   'ward_nurse:w-inpatients': { ...inpatientButtons, actions: { 'Tell the doctor': tellDoctor, 'Give a bed|Donner un lit': giveABed }, rowActions: { 'Ward round note': nurseNote, 'Report a death to the doctor': reportDeath, 'Move to another bed': moveBed, 'Print ward round sheet': roundSheet, 'Open full profile|Ouvrir le dossier complet': profile } },
   'w-ward-round': {
     list: { load: myRound, empty: 'You have no patient in a bed.|Vous n’avez pas de patient hospitalisé.' },
-    rowActions: { 'Open full profile': profile, 'Discharge letter': paper, 'Ward round sheet': roundSheet, 'Record the round': recordRound, 'Write care plan': carePlan },
+    rowActions: { 'Open full profile': profile, 'Discharge letter': dischargeLetter, 'Ward round sheet': roundSheet, 'Record the round': recordRound, 'Write care plan': carePlan },
   },
   'w-ward-beds': {
     list: { load: bedRows, empty: 'No ward is set up yet.|Aucun service n’est encore configuré.' },
@@ -431,13 +451,13 @@ export const WARD: ScreenMap = {
   },
   'w-theatre-today': {
     list: { load: async (ctx) => caseRows((await theatreDay(ctx)).all, ctx), empty: 'No operation is planned today.|Aucune intervention n’est prévue aujourd’hui.' },
-    rowActions: { 'Open full profile': profile, 'Consent form': paper, 'Operation and anaesthesia record': paper, 'Pre-theatre checklist': paper, 'Sign in': theCase('BOOKED', 'PRE_OP_VERIFIED') },
+    rowActions: { 'Open full profile': profile, 'Consent form': consentPaper, 'Operation and anaesthesia record': { ...operationRecord, when: caseIn('IN_PROCEDURE', 'RECOVERY', 'COMPLETED') }, 'Pre-theatre checklist': beforeTheatre, 'Sign in': theCase('BOOKED', 'PRE_OP_VERIFIED') },
   },
   'w-in-theatre-now': THEATRE_NOW,
   'w-blood-transfusion': {
     list: { load: unitRows, empty: 'No blood unit is at a bedside.|Aucune poche de sang n’est au chevet.' },
     rowActions: {
-      'Open full profile': profile, 'Report a reaction': reaction, 'Bedside check': unitScreen('ISSUED'), 'Start transfusion': unitScreen('ISSUED'), 'Record observations': unitScreen('ADMINISTERED'), 'Complete|Terminer': unitScreen('ADMINISTERED'), 'Transfusion record': paper,
+      'Open full profile': profile, 'Report a reaction': reaction, 'Bedside check': unitScreen('ISSUED'), 'Start transfusion': unitScreen('ISSUED'), 'Record observations': unitScreen('ADMINISTERED'), 'Complete|Terminer': unitScreen('ADMINISTERED'), 'Transfusion record': transfusionPaper,
     },
   },
   'w-diet-orders': {

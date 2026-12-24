@@ -42,16 +42,16 @@ import {canMarkCritical,criticalGap} from "../../../lib/lab/critical-check.mjs";
 import {maySuggest} from "../../../lib/programmes/notifiable.mjs";
 import {ReportDisease} from "../../consultation/ReportDisease";
 import {CONTAINERS,asKeptCode,keptUnit,readNumber} from "../../../lib/lab/specimen-input.mjs";
-import {canCallPatient,labStepFor,linesLeftEmpty,mayAddLines,notReported,type LabStep} from "../lab-workflow";
+import {benchStep,canCallPatient,isCriticalValue,labStepFor,linesLeftEmpty,mayAddLines,notReported,rowStep,verifyAllPlan,type LabStep} from "../lab-workflow";
 import {asCode,plainCode,type Lang} from "../lab-text";
 import {printLabel} from "../specimen-label";
 import {LAB_PAGE_ROUTES,LAB_PAGE_TEXT} from "../lab-pages-text";
 import {useSteps} from "./LabDrawnFrame";
-import {useLabRequestRight,useLabViewer,useMayOrderLab} from "./LabViewer";
+import {useLabRequestRight,useLabRights,useLabViewer,useMayOrderLab} from "./LabViewer";
 import {LabHeadMore} from "./LabMore";
 import {PrintWorklist} from "../LabWorklistPrint";
 import {pages,f} from "../lab-classes";
-import {EmptyLine,ReadLine,StaleLine} from "../lab-drawn-bits";
+import {EmptyLine,OlderHidden,ReadLine,StaleLine} from "../lab-drawn-bits";
 import {PaperSheetLine} from "../../notes/PaperSheetLine";
 import {orderReason,paperLine} from "../../../lib/clinical/paper-sheet";
 
@@ -149,15 +149,17 @@ export function Samples(){
     <Who key="w" patientId={r.patientId} {...person(r.patientId)}/>,
     <><b>{testNames(r.testCodes)}</b><small>{say("requested","demandé")} {when(r.requestedAt)}</small><PaymentPill order={r}/></>,<Priority code={r.priority}/>,<Stage status={stage}/>,
     <div className={pages.bar} style={{margin:0}}><button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{rej?say("Collect again","Prélever à nouveau"):r.status==="CANCELLED"?say("Open","Ouvrir"):say(...NEXT[Math.min(st,6)])}</button>
-     {r.status==="COLLECTED"&&<button type="button" className={pages.chip} onClick={()=>openOrder(s(r.orderId),true)}>{say("Reject","Rejeter")}</button>}</div>]}/>;})
+     {r.status==="COLLECTED"&&<button type="button" className={pages.chip} onClick={()=>openOrder(s(r.orderId),{reject:true})}>{say("Reject","Rejeter")}</button>}</div>]}/>;})
    :<EmptyLine>{say("Nothing here.","Rien ici.")}</EmptyLine>}
+  {!!orders.hidden&&<OlderHidden count={orders.hidden}/>}
   {orders.failed&&orders.rows&&<StaleLine reload={()=>void orders.load()}/>}
  </div>;
 }
 
 // ---------------- Worklist ----------------
-const BENCH_CHIPS:Chip[]=[{key:"all",en:"All",fr:"Tout",match:r=>r.orderStatus==="RECEIVED"||r.orderStatus==="PROCESSED"},{key:"enter",en:"To enter",fr:"À saisir",match:r=>r.orderStatus==="RECEIVED"},
- {key:"validate",en:"To validate",fr:"À valider",match:r=>r.orderStatus==="PROCESSED"},{key:"stat",en:"STAT and urgent",fr:"STAT et urgents",match:r=>(r.orderStatus==="RECEIVED"||r.orderStatus==="PROCESSED")&&s(r.priority)!=="ROUTINE"}];
+/** The service lists the samples on the bench; every one of them is shown, also while another sample of its order is awaited. */
+const BENCH_CHIPS:Chip[]=[{key:"all",en:"All",fr:"Tout",match:()=>true},{key:"enter",en:"To enter",fr:"À saisir",match:r=>rowStep(r)==="enter"},
+ {key:"validate",en:"To validate",fr:"À valider",match:r=>rowStep(r)==="validate"},{key:"stat",en:"STAT and urgent",fr:"STAT et urgents",match:r=>s(r.priority)!=="ROUTINE"}];
 export function Worklist(){
  const {lang}=useLab();const say=L(lang);const {openOrder,changed}=useSteps();const find=useFind();
  const bench=useLabList("worklist","specimens");const testNames=useTestNames();
@@ -174,8 +176,8 @@ export function Worklist(){
   {!bench.rows?<ReadLine failed={bench.failed} reload={()=>void bench.load()}/>
    :list.length?list.map(r=><Row5 key={s(r.specimenId)} urgent={urgentPriority(r.priority)} c="250px 1fr 100px 120px 190px" cells={[
     <Who key="w" patientId={r.patientId} {...person(r.patientId)}/>,
-    <><b>{testNames(r.testCodes)}</b><small>{[plainCode(s(r.specimenTypeCode),lang),s(r.accessionNo)].filter(Boolean).join(" · ")||"—"} · {r.requestedAt?say("requested","demandé"):say("received","reçu")} {when(r.requestedAt??r.receivedAt)}</small></>,<Priority code={r.priority}/>,<Stage status={r.orderStatus}/>,
-    <button key="n" type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{r.orderStatus==="PROCESSED"?say("Validate","Valider"):say("Enter result","Saisir le résultat")}</button>]}/>)
+    <><b>{testNames(r.testCodes)}</b><small>{[plainCode(s(r.specimenTypeCode),lang),s(r.accessionNo)].filter(Boolean).join(" · ")||"—"} · {r.requestedAt?say("requested","demandé"):say("received","reçu")} {when(r.requestedAt??r.receivedAt)}</small></>,<Priority code={r.priority}/>,<Stage status={rowStep(r)==="validate"?"PROCESSED":"RECEIVED"}/>,
+    <button key="n" type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId),{bench:true})}>{rowStep(r)==="validate"?say("Validate","Valider"):say("Enter result","Saisir le résultat")}</button>]}/>)
    :<EmptyLine>{say("Nothing here.","Rien ici.")}</EmptyLine>}
   {bench.failed&&bench.rows&&<StaleLine reload={()=>void bench.load()}/>}
  </div>;
@@ -221,7 +223,7 @@ function OrderRecord({id}:{id:unknown}){
  const {lang}=useLab();const {office}=useLabViewer();
  return office?<RecordLink href={recordPath("labOrder",s(id))} label={DETAIL_TEXT[lang].openRecord}/>:null;
 }
-/** Cancelling a request that is not collected yet, or a collected sample that will not be examined. Collect has the drawn button of its own. */
+/** Cancelling a request the laboratory has not accepted yet. Collect has the drawn button of its own; a collected sample is rejected, not cancelled. */
 function CancelOrder({order}:{order:Row}){
  const {lang,t,post,confirm}=useLab();const say=L(lang);const {toast,close}=useSteps();const testNames=useTestNames();const patient=usePatientLabel(order.patientId);
  const [asking,setAsking]=useState(false),[why,setWhy]=useState(""),[err,setErr]=useState("");
@@ -236,10 +238,10 @@ function CancelOrder({order}:{order:Row}){
 }
 /** What follows the step of an order: entry again while nobody has validated, and for the other roles the record, the hospital forms and the next step. */
 function OrderFoot({order,reports,enter}:{order:Row;reports:Row[];enter?:()=>void}){
- const {lang,t}=useLab();const say=L(lang);const {office}=useLabViewer();const id=s(order.orderId);
+ const {lang,t}=useLab();const say=L(lang);const {office}=useLabViewer();const mayOrder=useMayOrderLab();const id=s(order.orderId);
  const label=rows(order.specimens).length?labLabelPath(id):"",report=reports.length?labPrintPath(id):"";
  if(!office&&!enter)return null;
- return <>{office&&(order.status==="REQUESTED"||order.status==="COLLECTED")&&<CancelOrder order={order}/>}
+ return <>{office&&mayOrder&&order.status==="REQUESTED"&&<CancelOrder order={order}/>}
   <div className={f.acts}>
    {enter&&<Act onClick={enter}><Pencil aria-hidden="true"/>{say("Enter or correct results","Saisir ou corriger les résultats")}</Act>}
    <OrderRecord id={id}/>
@@ -249,9 +251,9 @@ function OrderFoot({order,reports,enter}:{order:Row;reports:Row[];enter?:()=>voi
 }
 
 /** One order, on its step. The panel reads the order, its results and its reports from the service each time it opens. */
-export function OrderPanel({id,problem,reject,correct}:{id:string;problem:string;reject?:boolean;correct?:boolean}){
- const {lang,get}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();
- const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[failed,setFailed]=useState(false),[entering,setEntering]=useState(false),[rejecting,setRejecting]=useState(false);
+export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:string;reject?:boolean;correct?:boolean;bench?:boolean}){
+ const {lang,get}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();const may=useLabRights();
+ const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[failed,setFailed]=useState(false),[entering,setEntering]=useState(false),[rejecting,setRejecting]=useState(false),[atBench,setAtBench]=useState(!!bench);
  const load=useCallback(async()=>{
   const [o,r,p]=await Promise.all([get<Row>("orders/"+id),get<{results:Row[]}>("orders/"+id+"/results"),get<{reports:Row[]}>("orders/"+id+"/reports",true)]);
   if(!o||s(o.orderId).toLowerCase()!==id||!r){setFailed(true);return;}
@@ -263,16 +265,18 @@ export function OrderPanel({id,problem,reject,correct}:{id:string;problem:string
  // A correction of a released report leaves the order VERIFIED, so the step is read from its results: an entered value waits for a second person
  // first; then, when the latest report does not carry every current value, the corrected report is released; only then is the report shown.
  const latest=reports[reports.length-1],entered=results.filter(r=>r.status==="ENTERED"),inReport=new Set(words(latest?.resultIds));
- const step:LabStep|"report"|"releaseCorrection"=(order.status==="PROCESSED"||order.status==="VERIFIED")&&entered.length?(entered.every(r=>mineToCheck(r,staff))?"awaitVerify":"verify")
+ // Another sample of this order may still be awaited while one is on the bench: opened from the worklist, the panel is about the one that arrived.
+ const arrived=benchStep(order,results,staff),onBench=atBench&&!!arrived;
+ const step:LabStep|"report"|"releaseCorrection"=onBench?arrived!:(order.status==="PROCESSED"||order.status==="VERIFIED")&&entered.length?(entered.every(r=>mineToCheck(r,staff))?"awaitVerify":"verify")
   :order.status==="VERIFIED"&&latest?(results.some(r=>r.status==="VERIFIED"&&!inReport.has(s(r.resultId)))?"releaseCorrection":"report")
   :labStepFor(order,results,staff);
  const props={order,results,reports,problem};
- const benchReject=(order.status==="RECEIVED"||order.status==="PROCESSED")&&rows(order.specimens).some(x=>x.status==="RECEIVED"&&!results.some(r=>s(r.specimenId)===s(x.specimenId)&&(r.status==="VERIFIED"||r.status==="AMENDED")));
+ const benchReject=(order.status==="RECEIVED"||order.status==="PROCESSED"||onBench)&&rows(order.specimens).some(x=>x.status==="RECEIVED"&&!results.some(r=>s(r.specimenId)===s(x.specimenId)&&(r.status==="VERIFIED"||r.status==="AMENDED")));
  // The row button "Reject" opens the form at once, also for the person who collected the sample: rejecting needs no second person.
  if((reject&&(step==="receive"||step==="awaitReceipt"))||(rejecting&&benchReject))return <Receive {...props} direct/>;
  // While a result waits for the second person, a value may still be corrected or a missing one entered. The service refuses who may not.
  // Where lines may stay empty, the first verified line already completes the order: the rest can still be entered until the release.
- const mayEnter=mayAddLines(order,!!latest,step);
+ const mayEnter=mayAddLines(order,!!latest,step)||onBench&&step!=="enter";
  const foot=<OrderFoot order={order} reports={reports} enter={mayEnter&&!entering?()=>setEntering(true):undefined}/>;
  if(mayEnter&&entering)return <><Enter {...props} onReject={benchReject?()=>setRejecting(true):undefined}/>{foot}</>;
  const panel=()=>{switch(step){
@@ -282,15 +286,16 @@ export function OrderPanel({id,problem,reject,correct}:{id:string;problem:string
   case "receive":return <Receive {...props}/>;
   case "enter":return <Enter {...props} onReject={benchReject?()=>setRejecting(true):undefined}/>;
   case "awaitVerify":return <Waiting {...props} title={say("Validate result","Valider le résultat")} now={4} text={say("You entered or accepted these results, so another qualified person must validate them.","Vous avez saisi ou accepté ces résultats : une autre personne qualifiée doit les valider.")}/>;
-  case "verify":return <Validate {...props}/>;
-  case "release":return <Release {...props}/>;
-  case "releaseCorrection":return <ReleaseCorrection {...props}/>;
-  case "report":return <Report {...props} correct={correct}/>;
+  case "verify":return may("lab:verify")?<Validate {...props}/>:<Waiting {...props} title={say("Validate result","Valider le résultat")} now={4} text={say("The laboratory still has to validate these results.","Le laboratoire doit encore valider ces résultats.")}/>;
+  case "release":case "releaseCorrection":return !may("lab:release")?<Waiting {...props} title={say("Release result","Libérer le résultat")} now={5} text={say("The laboratory still has to release this report.","Le laboratoire doit encore libérer ce compte rendu.")}/>
+   :step==="release"?<Release {...props}/>:<ReleaseCorrection {...props}/>;
+  case "report":return <Report {...props} correct={correct&&may("lab:amend")}/>;
   default:return <><h3 id="lab-step-title">{say("Laboratory order","Demande de laboratoire")}</h3><Ident patientId={order.patientId} detail={stateLabel(order.status,lang)}/><p className={pages.empty}>{say("There is nothing more to do on this order.","Il n’y a plus rien à faire sur cette demande.")}</p></>;
  }};
  // A verified result that names a notifiable disease asks whoever may report it (the doctor on this page). The laboratory's own jobs hold no such right.
  const naming=office?results.filter(r=>r.status==="VERIFIED").map(r=>({resultId:s(r.resultId),testCode:s(r.testCode),analyteCode:s(r.analyteCode),value:s(r.valueText)})).filter(maySuggest):[];
- return <>{naming.length>0&&<ReportDisease lang={lang} patientId={s(order.patientId)} encounterId={s(order.encounterId)||null} results={naming} promptOnly box={f.m}/>}{panel()}{foot}</>;
+ return <>{!!arrived&&!onBench&&<div className={f.acts}><Act onClick={()=>setAtBench(true)}><FlaskConical aria-hidden="true"/>{say("Results of the sample that has arrived","Résultats de l’échantillon déjà arrivé")}</Act></div>}
+  {naming.length>0&&<ReportDisease lang={lang} patientId={s(order.patientId)} encounterId={s(order.encounterId)||null} results={naming} promptOnly box={f.m}/>}{panel()}{foot}</>;
 }
 /** A value the reader entered, or accepted from an analyser: somebody else must validate it. The laboratory service and the database refuse it too. */
 const mineToCheck=(r:Row,staff:string|null|undefined)=>r.ownValidationAllowed!==true&&byMe(r,staff);
@@ -529,22 +534,16 @@ function Validate({order,results,problem}:P){
  const {lang,post,get}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const staff=useCurrentStaff();const names=useStaffNames();
  const entered=results.filter(r=>r.status==="ENTERED");
  // What this person may send back, and what they may validate: never their own value, never an analyser value nobody accepted yet.
- const [left,setLeft]=useState<string[]>([]);
- const theirs=entered.filter(r=>!mineToCheck(r,staff)),chosen=theirs.filter(r=>!left.includes(s(r.resultId))),ready=chosen.filter(r=>r.acceptanceRequired!==true);
+ // Beside other values a critical one is not ticked beforehand: the person reads it and ticks it.
+ const [ticked,setTicked]=useState<Record<string,boolean>>({}),[bulk,setBulk]=useState(false);
+ const theirs=entered.filter(r=>!mineToCheck(r,staff)),included=(r:Row)=>ticked[s(r.resultId)]??(theirs.length===1||!isCriticalValue(r)),chosen=theirs.filter(included),ready=chosen.filter(r=>r.acceptanceRequired!==true);
  // A person's own value is corrected, never returned to themselves.
  const others=chosen.filter(r=>!byMe(r,staff)),own=theirs.some(r=>byMe(r,staff));
  const [returning,setReturning]=useState(false),[why,setWhy]=useState(""),[err,setErr]=useState("");
- const verify=async(list:Row[])=>{let done=0;for(const r of list){if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED"}))break;done++;}
-  if(done)announceLabResults();return done===list.length;};
- const all=async()=>{
-  const open=await get<{orders:Row[]}>("orders/status/PROCESSED");if(!open)return setErr(say("The orders waiting for validation could not be read.","Les demandes à valider n’ont pas pu être lues."));
-  let n=0;
-  for(const o of rows(open.orders)){const r=await get<{results:Row[]}>("orders/"+s(o.orderId)+"/results");const mine=rows(r?.results).filter(x=>x.status==="ENTERED"&&!mineToCheck(x,staff)&&x.acceptanceRequired!==true);
-   if(!await verify(mine))break;n+=mine.length;}
-  toast(n+" "+say("results verified","résultats vérifiés"));
- };
+ const verify=async(list:Row[])=>await verifyResults(post,list)===list.length;
  const back=async()=>{if(!why.trim())return setErr(say("Say what must be entered again.","Indiquez ce qui doit être ressaisi."));
   for(const r of others)if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"RETURNED",note:why.trim()}))return;toast(say("Sent back to the bench","Renvoyé à la paillasse"));};
+ if(bulk)return <VerifyAll problem={problem} onBack={()=>setBulk(false)}/>;
  return <><Head title={say("Validate result","Valider le résultat")} now={4} order={order}/>
   {entered.map(r=>{const old=r.amendsResultId?results.find(x=>s(x.resultId)===s(r.amendsResultId)):undefined;
    const before={valueKind:r.valueKind,valueNumeric:r.previousValueNumeric,valueText:r.previousValueText,unit:r.previousUnit};
@@ -559,13 +558,44 @@ function Validate({order,results,problem}:P){
     {r.acceptanceRequired===true?<small>{say("Not accepted yet. Accept it on the Analyser results page; another person then validates it here.","Pas encore accepté. Acceptez-le sur la page Résultats des automates ; une autre personne le valide ensuite ici.")}</small>
      :mineToCheck(r,staff)&&<small>{say("You entered or accepted this one: another person validates it.","Vous avez saisi ou accepté celui-ci : une autre personne le valide.")}</small>}
     {/* Several values: each can be left out, so one is validated or returned without the others. */}
-    {theirs.length>1&&theirs.includes(r)&&<label className={f.check}><input type="checkbox" checked={!left.includes(s(r.resultId))} onChange={e=>setLeft(x=>e.target.checked?x.filter(y=>y!==s(r.resultId)):[...x,s(r.resultId)])}/>{say("Include this result","Inclure ce résultat")}</label>}</div>;})}
+    {theirs.length>1&&theirs.includes(r)&&<label className={f.check}><input type="checkbox" checked={included(r)} onChange={e=>setTicked(x=>({...x,[s(r.resultId)]:e.target.checked}))}/>{isCriticalValue(r)?say("Critical: I have read this result","Critique : j’ai lu ce résultat"):say("Include this result","Inclure ce résultat")}</label>}</div>;})}
   <W tone="y" icon={<Users aria-hidden="true"/>}>{own?say("You entered this result yourself. This hospital allows one person to validate it; the report will say so.","Vous avez saisi ce résultat vous-même. Cet hôpital permet à une seule personne de le valider ; le compte rendu l’indiquera."):say("A second person validates.","Une seconde personne valide.")}</W>
   {returning&&<><label htmlFor="lv-why">{say("What must be entered again","Ce qui doit être ressaisi")}</label><input id="lv-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}/></>}
   <Problem text={err||problem}/>
   <div className={f.acts}><Act primary off={!ready.length} onClick={()=>void verify(ready).then(ok=>ok&&toast(say("Result verified","Résultat vérifié")))}><ClipboardCheck aria-hidden="true"/>{say("Verify","Vérifier")}</Act>
-   <Act onClick={()=>void all()}><CircleCheck aria-hidden="true"/>{say("Verify all entered results","Vérifier tous les résultats saisis")}</Act>
+   <Act onClick={()=>setBulk(true)}><CircleCheck aria-hidden="true"/>{say("Verify all entered results","Vérifier tous les résultats saisis")}</Act>
    <Act off={!others.length} onClick={()=>returning?void back():setReturning(true)}><RefreshCw aria-hidden="true"/>{say("Return for re-entry","Renvoyer pour ressaisie")}</Act></div></>;
+}
+/** Validates results one after the other and stops at the first refusal. Returns how many were validated. */
+async function verifyResults(post:(route:string,body:Record<string,unknown>)=>Promise<boolean>,list:Row[]){
+ let done=0;for(const r of list){if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED"}))break;done++;}
+ if(done)announceLabResults();return done;
+}
+/** "Verify all entered results": the values of every patient are shown and each patient is ticked. Critical values and corrections are opened one by one. */
+function VerifyAll({problem,onBack}:{problem:string;onBack:()=>void}){
+ const {lang,get,post}=useLab();const say=L(lang);const {toast,openOrder}=useSteps();const testNames=useTestNames();const staff=useCurrentStaff();
+ const [found,setFound]=useState<Row[]|null>(null),[failed,setFailed]=useState(false),[ticks,setTicks]=useState<string[]>([]);
+ useEffect(()=>{let live=true;void (async()=>{
+  const waiting=await get<{results:Row[]}>("results/pending");if(!waiting)return live&&setFailed(true);
+  const patients=new Map(rows(waiting.results).filter(r=>r.status==="ENTERED").map(r=>[s(r.orderId),s(r.patientId)])),all:Row[]=[];
+  // The order's own reading says who may validate each value; one that cannot be read stops here, so nothing is left out unsaid.
+  for(const [id,patientId] of patients){const r=await get<{results:Row[]}>("orders/"+id+"/results");if(!live)return;if(!r)return setFailed(true);all.push(...rows(r.results).map(x=>({...x,orderId:id,patientId})));}
+  if(live)setFound(all);})();return()=>{live=false;};},[get]);
+ const plan=verifyAllPlan(found??[],r=>mineToCheck(r,staff)),person=usePeople(found??[]);
+ const chosen=plan.patients.filter(p=>ticks.includes(p.patientId)),list=chosen.flatMap(p=>p.results);
+ const send=async()=>{const done=await verifyResults(post,list);toast(done+" / "+list.length+" "+say("results verified","résultats vérifiés"));};
+ return <><h3 id="lab-step-title">{say("Verify all entered results","Vérifier tous les résultats saisis")}</h3>
+  {failed?<p className={f.err} role="alert">{say("The results waiting for validation could not be read.","Les résultats à valider n’ont pas pu être lus.")}</p>
+   :!found?<p className={pages.empty} role="status">{say("Loading…","Chargement…")}</p>:<>
+   <p className={pages.hint}>{say("Read the values of each patient, then tick the patient.","Lisez les valeurs de chaque patient, puis cochez le patient.")}</p>
+   {plan.patients.map(p=>{const who=person(p.patientId);return <div key={p.patientId} className={f.m}><label className={f.check}><input type="checkbox" checked={ticks.includes(p.patientId)} onChange={e=>setTicks(x=>e.target.checked?[...x,p.patientId]:x.filter(y=>y!==p.patientId))}/><b>{who.name}</b> {who.sub}</label>
+    {p.results.map(r=><div key={s(r.resultId)}>{resultLine(r,testNames,lang)}<Flag r={r}/><CriticalGap r={r}/></div>)}</div>;})}
+   {!plan.patients.length&&<p className={pages.empty}>{say("No result can be verified here.","Aucun résultat ne peut être vérifié ici.")}</p>}
+   {plan.alone.length>0&&<><W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("Critical values and corrections are verified one by one.","Les valeurs critiques et les corrections se vérifient une par une.")}</W>
+    {plan.alone.map(r=><div key={s(r.resultId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{person(r.patientId).name}</b><small>{resultLine(r,testNames,lang)}<Flag r={r}/></small></div><Act onClick={()=>{onBack();openOrder(s(r.orderId),{bench:true});}}>{say("Open","Ouvrir")}</Act></div>)}</>}</>}
+  <Problem text={problem}/>
+  <div className={f.acts}><Act primary off={!chosen.length} onClick={()=>void send()}><ClipboardCheck aria-hidden="true"/>{say("Verify the ticked patients","Vérifier les patients cochés")} ({chosen.length})</Act>
+   <Act onClick={onBack}><X aria-hidden="true"/>{say("Back","Retour")}</Act></div></>;
 }
 
 function Release({order,results,problem}:P){
@@ -669,10 +699,12 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
  const [paperLang,setPaperLang]=useState<Lang>(lang),[printedAt,setPrintedAt]=useState("");
  const model=usePrintLetterhead(paperLang);
  const [critical,setCritical]=useState<Row[]|null>(null),[tests,setTests]=useState<Record<string,Row>>({});
+ const may=useLabRights();
  const [fixing,setFixing]=useState(correct===true&&verified.length>0),[which,setWhich]=useState(s(verified[0]?.resultId)),[value,setValue]=useState(""),[newUnit,setNewUnit]=useState<string|null>(null),[withdraw,setWithdraw]=useState(false),[why,setWhy]=useState(""),[otherWhy,setOtherWhy]=useState(""),[signNote,setSignNote]=useState(""),[err,setErr]=useState("");
  useEffect(()=>{setWide(!fixing);return()=>setWide(false);},[fixing,setWide]);
  useEffect(()=>{let live=true;
-  void get<{notifications:Row[]}>("critical",true).then(r=>{if(live&&r)setCritical(rows(r.notifications));});
+  // An older service has no list by order: the hospital's own list serves.
+  void get<{notifications:Row[]}>("orders/"+s(order.orderId)+"/critical",true).then(r=>r??get<{notifications:Row[]}>("critical",true)).then(r=>{if(live&&r)setCritical(rows(r.notifications));});
   void get<{versions:Row[]}>("config/TEST",true).then(r=>{if(live&&r)setTests(Object.fromEntries(rows(r.versions).filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),v])));});
   return()=>{live=false;};},[get]);
  useEffect(()=>{
@@ -717,7 +749,7 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
   <div className={pages.bar} style={{margin:"10px 0"}}>
    <span role="group" aria-label={say("Language of the paper","Langue du document")} style={{display:"inline-flex",gap:8}}>{(["en","fr"] as const).map(x=><button key={x} type="button" className={pages.chip} aria-pressed={paperLang===x} onClick={()=>setPaperLang(x)}><Languages aria-hidden="true"/>{x==="en"?"English":"Français"}</button>)}</span>
    <span className={pages.spacer}/>
-   <Act off={!verified.length} onClick={()=>setFixing(true)}><FileText aria-hidden="true"/>{say("Correct report","Corriger le compte rendu")}</Act>
+   {may("lab:amend")&&<Act off={!verified.length} onClick={()=>setFixing(true)}><FileText aria-hidden="true"/>{say("Correct report","Corriger le compte rendu")}</Act>}
    <Act off={!!signedAt||!maySign} onClick={signOff}><ClipboardCheck aria-hidden="true"/>{say("Doctor: sign off","Médecin : signer")}</Act>
    <Act primary off={!!printedAt||!!who?.loading} onClick={()=>setPrintedAt(new Date().toISOString())}><Printer aria-hidden="true"/>{say("Print A4","Imprimer A4")}</Act></div>
   {signedAt?<W tone="k" icon={<Check aria-hidden="true"/>}>{say("Signed off by","Signé par")} {staffName(names,s(latest.acknowledgedBy),lang)} · {when(signedAt)}{s(latest.acknowledgementNote)?" · “"+s(latest.acknowledgementNote)+"”":""}</W>

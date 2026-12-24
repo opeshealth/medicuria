@@ -63,7 +63,7 @@ for body in services.values():
 # duplicated record names across services (Decision, Transition) are structurally identical; keep one
 perm_by_method = {}
 for sname, body in services.items():
-    for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*a\.require\(Perm\.([A-Z_]+)\);", body):
+    for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*(?:a\.require|boolean \w+=a\.has)\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
 FIELD_TO_SERVICE = {"obs": "ObservabilityService", "incidents": "IncidentService", "backups": "BackupService", "recoveries": "RecoveryService", "policies": "PolicyService", "posture": "PostureService", "settings": "FacilitySettings", "logical": "LogicalBackupService", "failover": "FailoverService", "serverHealth": "ServerHealth", "destinations": "BackupDestinations", "interruptions": "InterruptionService"}
 
@@ -99,6 +99,9 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
     if op == "backupSchedule":
         desc += (" `keyRef` names the key the automatic backups of this facility use (never the key itself), so a backup by hand can use the same one; "
                  "it is null when automatic backups are not set up.")
+    if op == "recoveryAbort":
+        desc += (" A holder of `m40:recovery_authorize` may refuse a recovery that is still PLANNED and that somebody else planned, with a reason; "
+                 "it is then ABORTED and the audit names the action REFUSE.")
     operation = {"operationId": op, "summary": re.sub(r"([a-z])([A-Z])", r"\1 \2", op).capitalize(), "description": desc, "parameters": parameters,
                  "x-permission": perm,
                  "responses": {"401": {"$ref": "#/components/responses/Unauthorized"}, "403": {"$ref": "#/components/responses/Forbidden"}}}

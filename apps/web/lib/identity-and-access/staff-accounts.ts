@@ -148,15 +148,30 @@ export function withoutAccount(staff:readonly HrPerson[],linked:ReadonlySet<stri
  return staff.filter(s=>s.status!=="TERMINATED"&&!linked.has(s.id)&&!(s.staffId&&held.has(s.staffId.toUpperCase())));
 }
 /** Requests this person may decide now: whole accounts, and single jobs added to an open account. */
-export type Request={key:string;account:StaffAccount;job:AccountJob|null;at:string};
+export type Request={key:string;account:StaffAccount;job:AccountJob|null;at:string;/** Set when an open account waits for a change: opened again, or another job. */change?:AccountChange};
+/** A change of an existing account that a second person decides (the identity service, workforce lifecycle). */
+export type AccountChange={change_id:string;account_id:string;kind:string;roles?:string[]|null;reason?:string|null;status:string;proposed_at?:string|null;can_be_decided_by_you?:boolean;decision_block?:string|null};
+export const readChanges=()=>access<{accountChanges:AccountChange[]}>("GET","lifecycle",{base:BASE});
+export const waitingChanges=(list:readonly AccountChange[])=>list.filter(c=>c.status==="PROPOSED");
+export const decideChange=(id:string,approve:boolean,note?:string)=>send<{status:string}>("account-changes/"+id+"/decision",{approve,...(note?{note}:{})});
+/** The waiting changes of these accounts as requests. A change of an account that is not in the list has no name here and is left out. */
+export const changeRequests=(accounts:readonly StaffAccount[],changes:readonly AccountChange[]):Request[]=>waitingChanges(changes).flatMap((c):Request[]=>{
+ const a=accounts.find(x=>x.account_id===c.account_id);return a?[{key:c.change_id,account:a,job:null,at:c.proposed_at??"",change:c}]:[];});
+/** What the change does, with the job by name; a job the list does not know stays unnamed. */
+export function changeText(l:Lang,c:AccountChange,jobs:readonly StaffJob[]):string{
+ if(c.kind==="REACTIVATE")return say(["Open the account again","Rouvrir le compte"],l);
+ const names=(c.roles??[]).flatMap(code=>{const j=jobs.find(x=>x.code.toLowerCase()===code.toLowerCase());return j?[jobName(j,l)]:[];});
+ return say(["Change the job","Changer le poste"],l)+(names.length?(l==="fr"?" : ":": ")+names.join(", "):"");
+}
 export function requestsWaiting(accounts:readonly StaffAccount[]):Request[]{
  return accounts.flatMap((a):Request[]=>a.state==="waiting_for_approval"?[{key:a.account_id,account:a,job:null,at:a.created_at??""}]
   :a.account_status==="ACTIVE"?a.jobs.filter(j=>j.status==="PENDING").map(j=>({key:j.assignment_id,account:a,job:j,at:j.requested_at??""})):[]).sort((x,y)=>x.at.localeCompare(y.at));
 }
-export const canDecide=(r:Request)=>r.job?r.job.can_be_decided_by_you===true:r.account.can_be_decided_by_you;
-export const blockOf=(r:Request)=>(r.job?r.job.decision_block:r.account.decision_block)??null;
+export const canDecide=(r:Request)=>r.change?r.change.can_be_decided_by_you===true:r.job?r.job.can_be_decided_by_you===true:r.account.can_be_decided_by_you;
+export const blockOf=(r:Request)=>(r.change?r.change.decision_block:r.job?r.job.decision_block:r.account.decision_block)??null;
 /** A job that may prescribe or that runs accounts: its request is opened and decided on its own, never in a group. A job whose rights were not read counts as one. */
 export function openedAlone(r:Request,jobs:readonly StaffJob[]):boolean{
+ if(r.change)return true;// what it gives back or replaces is read first
  return (r.job?[r.job]:r.account.jobs.filter(j=>j.status==="PENDING")).some(j=>{
   const job=jobs.find(x=>x.code===j.code);
   return !job?.permissions||job.password_only||jobRights(job,j.department_head===true).some(p=>/(^|[:_])prescribe$/.test(p)||p==="m33:account_onboard"||p==="m33:staff_account_approve");

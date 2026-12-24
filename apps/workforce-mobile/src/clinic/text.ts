@@ -1,7 +1,8 @@
 /** EN/FR copy for the phone clinic day, plus plain words for scheduling-core refusal codes. */
+import { errorWords } from '../drawn/useLoad';
 import { useA11y } from '../a11y/A11yProvider';
 import { ApiError } from '../api/client';
-import { refusalWords, wireZone } from '../drawn/wire/util';
+import { refusalWords, showAs } from '../drawn/wire/util';
 import { serviceCode } from '../referrals/text';
 
 const en = {
@@ -28,7 +29,7 @@ export function useClinicText(): ClinicText {
 }
 
 /** "Thu 24 Dec, 09:30" on the hospital's clock. */
-export const dayTime = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: wireZone(), weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const dayTime = (iso: string, lang: string) => showAs(iso, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, lang === 'fr' ? 'fr' : 'en');
 
 const CODES: Record<string, [string, string]> = {
   stale_version: ['Someone else changed this appointment first. The list has been reloaded.', 'Quelqu’un d’autre a modifié ce rendez-vous avant vous. La liste a été rechargée.'],
@@ -48,5 +49,5 @@ export function clinicError(e: unknown, lang: 'en' | 'fr'): string {
     if (t) return t[lang === 'fr' ? 1 : 0];
     return refusalWords(e.status, e.message, lang === 'fr');
   }
-  return lang === 'fr' ? 'Une erreur est survenue sur l’appareil. Réessayez.' : 'Something went wrong on this device. Try again.';
+  return errorWords(e, lang === 'fr');
 }

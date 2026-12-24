@@ -29,7 +29,8 @@ import {StateMessage} from "../../kit";
 import {DrawnCard,DrawnHead,ThIcon,drawn} from "../DrawnPage";
 import {Dw2Page} from "../Dw2Page";
 import {PageMore} from "../PageMore";
-import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,useJsonRead} from "../DrawnMore";
+import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
+import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,steady,useJsonRead} from "../DrawnMore";
 import {AGE_BANDS,GroupTabs,Pill,ReadLines,TodayChip,usePageItems,WhoCell,ageBand,fill,sexKey,usePageLang,type Lang} from "./PageKit";
 import {ConsentDrawer,EmergencyDrawer} from "../drawn/PatientActions";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
@@ -75,10 +76,11 @@ const NURSE_TOP=PATIENT_TOP.filter(b=>b.id==="care-chart");
 export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
  const lang=usePageLang(asked),t=TEXT[lang],nurse=role==="nurse";
  const links=usePageItems(nurse?NURSE_TOP:PATIENT_TOP,lang);
- const queue=useJsonRead<QueueTicket[]>(nurse?null:QUEUE_API,parseQueue);
- const mine=useJsonRead<Visit[]>(nurse?null:"/api/beds/proxy/encounter-worklist-mine",parseVisits);
- const triage=useJsonRead(nurse?SOURCES.triageQueue.url:null,parseTriage);
- const beds=useJsonRead(nurse?SOURCES.myAssignments.url:null,parseBeds);
+ const [again,setAgain]=useState(0);
+ const queue=steady(useJsonRead<QueueTicket[]>(nurse?null:QUEUE_API,parseQueue,again));
+ const mine=steady(useJsonRead<Visit[]>(nurse?null:"/api/beds/proxy/encounter-worklist-mine",parseVisits,again));
+ const triage=steady(useJsonRead(nurse?SOURCES.triageQueue.url:null,parseTriage,again));
+ const beds=steady(useJsonRead(nurse?SOURCES.myAssignments.url:null,parseBeds,again));
  const today=useMemo(()=>{const seen=new Map<string,string|null>();
   for(const e of queue.data??[])if(!seen.has(e.patientId))seen.set(e.patientId,e.queuedAt??null);
   for(const v of mine.data??[])if(!seen.has(v.patientId))seen.set(v.patientId,v.startedAt);
@@ -89,6 +91,7 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
  const [form,setForm]=useState<null|"consent"|"emergency">(null),[said,setSaid]=useState("");
  const [query,setQuery]=useState(""),[hits,setHits]=useState<{state:"idle"|"busy"|"ready"|"failed";rows:Hit[]}>({state:"idle",rows:[]});
  const q=query.trim();
+ useAutoRefresh(()=>setAgain(n=>n+1),!form&&!q);
  // A nurse whose job may not search the registry searches the list shown here (the same patients as the top search), not a refused service.
  const mayFind=useMayRead("patientSearch"),ownOnly=nurse&&!mayFind;
  useEffect(()=>{

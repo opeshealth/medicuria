@@ -771,4 +771,45 @@ final class BloodApiPgTest {
   mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":2,\"decision\":\"CONFIRM\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.secondCheckedBy").value(reviewer.toString()));
   mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":3,\"decision\":\"CONFIRM\"}")).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("second_check_not_needed"));
  }
+ /** A colleague of the blood bank who holds the second check checks another person's result, never their own; the hospital can switch it off. */
+ @Test void aColleagueDoesTheSecondCheckNeverTheirOwn()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();String L="/api/v1/operations/M15/lab-results";
+  String[] tech={"m15:read","m15:intake","m15:second_check"};UUID technician=UUID.randomUUID(),colleague=UUID.randomUUID();
+  roster(technician,fac,tech);roster(colleague,fac,tech);
+  as(technician,fac,tech);
+  String made=mvc.perform(post(L).contentType("application/json").content(json(Map.of("commandId",UUID.randomUUID().toString(),"kind","GROUPING","patientRef",UUID.randomUUID().toString(),
+   "groupCode","GRP-R","sampleRef","SAMPLE-TWO","validUntil",Instant.now().plusSeconds(7200).toString())))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String D=L+"/"+field(made,"resultId")+"/decision",verify="{\"expectedVersion\":1,\"decision\":\"VERIFY\"}";
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M15','blood_lab_one_person_allowed','1'::jsonb,?)",cell,fac,authority);
+  mvc.perform(post(D).contentType("application/json").content(verify)).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("second_person_required"));
+  as(colleague,fac,tech);
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M15','blood_second_check_by_colleague','0'::jsonb,?)",cell,fac,authority);
+  mvc.perform(post(D).contentType("application/json").content(verify)).andExpect(status().isForbidden());
+  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb,version=version+1 WHERE cell_id=? AND facility_id=? AND setting_key='blood_second_check_by_colleague'",cell,fac);
+  mvc.perform(post(D).contentType("application/json").content(verify)).andExpect(status().isOk()).andExpect(jsonPath("$.decidedBy").value(colleague.toString())).andExpect(jsonPath("$.singlePerson").value(false));
+  mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":2,\"decision\":\"REVOKE\",\"reasonCode\":\"WRONG_SAMPLE\"}")).andExpect(status().isForbidden());
+ }
+
+ /** The doctor cancels after a bag was kept: the bag is free for another patient at once, the blood bank is told, a retry changes nothing. */
+ @Test void cancellingARequestFreesItsBagAndTellsTheBloodBank()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();UUID doctor=UUID.randomUUID();roster(doctor,fac,"m15:request");
+  List<UUID> told=new ArrayList<>();
+  org.medicuria.operations.api.SystemMessages messages=(by,module,command,to,title,text,locale)->{told.add(to);return UUID.randomUUID();};
+  var ds=runtime();var requests=new BloodRequestStore(new JdbcTemplate(ds),new DataSourceTransactionManager(ds),JsonMapper.builder().build(),"medicuria_operations_runtime",messages);
+  var asks=new org.medicuria.operations.domain.OperationWorkflow.Actor(doctor,cell,fac,Set.of("m15:request"));
+  var made=requests.create(asks,new BloodRequestStore.NewRequest(UUID.randomUUID(),patient,"PACKED_RED_CELLS",1,"ROUTINE",null,"Planned, synthetic test",true,null,null));
+  Issued bag=reserved(mvc,false,null,null);
+  step(mvc,bag.id(),clinic,new String[]{"m15:read","m15:reserve"},act("RELEASE_RESERVATION",3),200,null);
+  step(mvc,bag.id(),clinic,new String[]{"m15:read","m15:reserve"},with(act("RESERVE",4),"patientRef",patient,"requestRef",made.requestId().toString()),200,null);
+  var cancel=new BloodRequestStore.Decision(UUID.randomUUID(),2,"CANCEL",null);
+  assertThrows(RuntimeException.class,()->requests.decide(asks,made.requestId(),new BloodRequestStore.Decision(UUID.randomUUID(),1,"CANCEL",null)));
+  assertEquals("RESERVED",admin().queryForObject("SELECT state FROM medicuria_operations.blood_units WHERE unit_id=?",String.class,bag.unit()),"a refused cancellation keeps the bag");
+  assertEquals("CANCELLED",requests.decide(asks,made.requestId(),cancel).status());
+  long before=audits(bag.unit());
+  assertEquals("CANCELLED",requests.decide(asks,made.requestId(),cancel).status());
+  assertEquals("AVAILABLE",admin().queryForObject("SELECT state FROM medicuria_operations.blood_units WHERE unit_id=?",String.class,bag.unit()));
+  assertEquals(0L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_reservations WHERE unit_id=? AND status='ACTIVE'",Long.class,bag.unit()));
+  assertEquals(6L,before);assertEquals(before,audits(bag.unit()));
+  assertEquals(List.of(clinic),told);
+ }
 }

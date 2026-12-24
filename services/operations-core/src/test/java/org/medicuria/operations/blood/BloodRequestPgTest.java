@@ -225,4 +225,22 @@ final class BloodRequestPgTest {
   store.create(asks,new BloodRequestStore.NewRequest(UUID.randomUUID(),patient,"PACKED_RED_CELLS",1,"URGENT",null,"Bleeding at night, synthetic test",true,null,null));
   assertEquals(List.of(doctor,bank),sent.stream().map(Sent::to).toList());assertTrue(sent.getFirst().title().startsWith("Nobody of the blood bank is on shift"));
  }
+
+ /** Another doctor ends the stay: the bank is told, the request is not changed, and only a request that is not issued yet counts. */
+ @Test void theBankIsToldThatTheStayEnded()throws Exception{
+  pgOnly();rosterAll();
+  List<UUID> told=new ArrayList<>();
+  org.medicuria.operations.api.SystemMessages messages=(by,module,command,to,title,text,locale)->{told.add(to);assertFalse(text.contains(patient.toString()));return UUID.randomUUID();};
+  var ds=runtime();var store=new BloodRequestStore(new JdbcTemplate(ds),new DataSourceTransactionManager(ds),JsonMapper.builder().build(),"medicuria_operations_runtime",messages);
+  var asks=new org.medicuria.operations.domain.OperationWorkflow.Actor(doctor,cell,fac,Set.of("m15:request"));
+  var ends=new org.medicuria.operations.domain.OperationWorkflow.Actor(doctor2,cell,fac,Set.of("m15:request"));
+  UUID id=store.create(asks,new BloodRequestStore.NewRequest(UUID.randomUUID(),patient,"PACKED_RED_CELLS",1,"ROUTINE",null,"Planned, synthetic test",true,null,null)).requestId();
+  var end=new BloodStayEnd(null,store);
+  assertEquals("REQUESTED",end.tellBank(ends,id,new BloodStayEnd.StayEnded(UUID.randomUUID())).status());
+  assertEquals(List.of(bank),told);
+  var reads=new org.medicuria.operations.domain.OperationWorkflow.Actor(doctor2,cell,fac,Set.of("m15:read"));
+  assertThrows(RuntimeException.class,()->end.tellBank(reads,id,new BloodStayEnd.StayEnded(UUID.randomUUID())));
+  store.decide(asks,id,new BloodRequestStore.Decision(UUID.randomUUID(),1,"CANCEL",null));
+  assertThrows(RuntimeException.class,()->end.tellBank(ends,id,new BloodStayEnd.StayEnded(UUID.randomUUID())));
+ }
 }

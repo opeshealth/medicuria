@@ -46,14 +46,20 @@ final class StaffNoticeSender {
   record Text(String title, String body, String link) {}
   /** What the notification service answered. */
   enum Answer { DELIVERED, REFUSED, UNREACHABLE }
-  interface Channel { Answer send(Notice n, Text text, String locale) throws InterruptedException; }
+  /** What the hospital chose on the pages that own these two values. Null for one that cannot be read or was never chosen. */
+  record Hospital(String language, ZoneId zone) {}
+  interface Channel {
+    Answer send(Notice n, Text text, String locale) throws InterruptedException;
+    default Hospital hospital(UUID facility) throws InterruptedException { return new Hospital(null, null); }
+  }
 
   private static final System.Logger LOG = System.getLogger("medicuria.signin");
   static final int BATCH = 25, LEASE_SECONDS = 120, RETRY_SECONDS = 60;
   private final java.util.function.Supplier<UUID> cell;
   private final StaffAdminController identity;
+  /** Used while the hospital's profile cannot be read. */
   private final java.util.function.Supplier<String> language;
-  /** The hospital's own time, for the deadline of a review. */
+  /** The same for the hospital's own time, which the deadline of a review is written in. */
   private final java.util.function.Supplier<ZoneId> zone;
   private final Channel channel;
 
@@ -88,6 +94,7 @@ final class StaffNoticeSender {
   static Text text(Notice n, boolean fr) {
     boolean many = n.count() > 1, job = "JOB".equals(n.request());
     String by = n.sender() == null ? (fr ? "Un administrateur" : "An administrator") : n.sender();
+    if ("REACTIVATE".equals(n.request()) || "CHANGE_JOB".equals(n.request())) return change(n, fr, by);
     String jobs = Objects.requireNonNullElse(fr ? n.jobsFr() : n.jobsEn(), "");
     String where = n.department() == null ? "" : (fr ? "\nService : " : "\nDepartment: ") + n.department();
     if ("REQUEST".equals(n.kind())) {
@@ -115,6 +122,17 @@ final class StaffNoticeSender {
         + (yes && !job ? fr ? "\nRemettez maintenant le mot de passe à usage unique." : "\nNow hand over the one-time password." : "");
     return new Text(title, body, link);
   }
+  /** A suspended account to open again, or a change of job or department (access_decisions_v1.sql): asked for, then answered. */
+  private static Text change(Notice n, boolean fr, String by) {
+    boolean ask = "REQUEST".equals(n.kind()), open = "REACTIVATE".equals(n.request()), yes = "APPROVED".equals(n.outcome());
+    String link = ask && "HUMAN_RESOURCES".equals(n.approver()) ? "/workforce/hr/accounts" : "/workforce/access/workforce-accounts";
+    String what = fr ? open ? "Réactivation" : "Changement de fonction ou de service" : open ? "Reactivation" : "Change of job or department";
+    if (n.count() > 1) return new Text(what + (fr ? " : " : ": ") + n.count() + (fr ? ask ? " demandes à approuver" : " réponses" : ask ? " requests to approve" : " answers"),
+        fr ? ask ? by + " demande votre approbation." : by + " a répondu à vos demandes." : ask ? by + " asks for your approval." : by + " answered your requests.", link);
+    String state = fr ? ask ? " à approuver : " : yes ? " : demande approuvée, " : " : demande refusée, " : ask ? " to approve: " : yes ? ": request approved, " : ": request refused, ";
+    return new Text(what + state + n.person(), (fr ? ask ? by + " demande votre approbation." : by + " a répondu." : ask ? by + " asks for your approval." : by + " answered.")
+        + (n.reason() == null ? "" : (fr ? "\nMotif : " : "\nReason: ") + n.reason()), link);
+  }
   private static String cut(String s, int max) { return s.length() <= max ? s : s.substring(0, max - 1) + "…"; }
 
   // ---- one round -------------------------------------------------------------------------------------------------------------
@@ -139,10 +157,11 @@ final class StaffNoticeSender {
       return "";
     });
     if (due.isEmpty()) return 0;
-    String locale = "en".equals(language.get()) ? "en" : "fr";
     int sent = 0;
     for (var n : due) {
-      var t = text(n, locale.equals("fr"), zone.get());
+      Hospital h = channel.hospital(n.facility());
+      String locale = "en".equals(h.language() == null ? language.get() : h.language()) ? "en" : "fr";
+      var t = text(n, locale.equals("fr"), h.zone() == null ? zone.get() : h.zone());
       Answer a = channel.send(n, new Text(cut(t.title(), 200), cut(t.body(), 2000), t.link()), locale);
       if (a == Answer.DELIVERED) sent++;
       identity.inTx(c, db -> {
@@ -161,6 +180,11 @@ final class StaffNoticeSender {
   /** Client credentials of this service's own principal (m37:create only), then POST connectors/M37/compose. */
   static final class Http implements Channel {
     private static final Pattern TOKEN = Pattern.compile("\"access_token\"\\s*:\\s*\"([A-Za-z0-9._~+/=-]{1,16000})\""), EXPIRES = Pattern.compile("\"expires_in\"\\s*:\\s*([0-9]{1,9})");
+    private static final Pattern CHOSEN = Pattern.compile("\"configured\"\\s*:\\s*true"), LANGUAGE = Pattern.compile("\"defaultLanguage\"\\s*:\\s*\"(en|fr)\""),
+        ZONE = Pattern.compile("\"timeZone\"\\s*:\\s*\"([A-Za-z0-9_+/-]{1,64})\"");
+    /** The profile carries the logo, so it is not read for every message; after a failure it is asked again sooner. */
+    static final Duration KEEP = Duration.ofMinutes(15), AGAIN = Duration.ofMinutes(1);
+    private Hospital hospital; private UUID hospitalFacility; private Instant hospitalUntil = Instant.EPOCH;
     private final URI base, tokenEndpoint;
     private final String clientId, clientSecret, audience;
     private final HttpClient http;
@@ -180,6 +204,22 @@ final class StaffNoticeSender {
       if (r.statusCode() != 200 || !t.find() || !e.find()) return null;
       token = t.group(1); tokenFacility = facility; tokenUntil = Instant.now().plusSeconds(Math.max(0, Math.min(Long.parseLong(e.group(1)) - 30, 600)));
       return token;
+    }
+    /** The language of the hospital's profile and the time zone of its appointments, from one address that every member of the hospital may read. */
+    @Override public Hospital hospital(UUID facility) throws InterruptedException {
+      if (facility.equals(hospitalFacility) && Instant.now().isBefore(hospitalUntil)) return hospital;
+      hospital = new Hospital(null, null); hospitalFacility = facility; hospitalUntil = Instant.now().plus(AGAIN);
+      try {
+        String bearer = bearer(facility);
+        if (bearer == null) return hospital;
+        var r = http.send(HttpRequest.newBuilder(base.resolve("/api/v1/operations/M29/facility-profile")).timeout(Duration.ofSeconds(10))
+            .header("Authorization", "Bearer " + bearer).header("Accept", "application/json").build(), HttpResponse.BodyHandlers.ofString());
+        if (r.statusCode() != 200) return hospital;
+        var language = LANGUAGE.matcher(r.body()); var zone = ZONE.matcher(r.body());
+        hospital = new Hospital(CHOSEN.matcher(r.body()).find() && language.find() ? language.group(1) : null, zone.find() ? ZoneId.of(zone.group(1)) : null);
+        hospitalUntil = Instant.now().plus(KEEP);
+      } catch (IOException | RuntimeException e) { LOG.log(System.Logger.Level.DEBUG, "the hospital profile was not read (" + e.getClass().getSimpleName() + ")"); }
+      return hospital;
     }
     /**
      * DELIVERED also when the message id was taken before. REFUSED is for a message that would never be accepted. Everything else is UNREACHABLE and is

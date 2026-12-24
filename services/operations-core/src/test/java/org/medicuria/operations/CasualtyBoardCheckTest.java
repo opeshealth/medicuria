@@ -43,6 +43,12 @@ class CasualtyBoardCheckTest {
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkCommand(new CasualtyBoard.Command("DESCRIBE",1L,null,null,null,null,"  ",C)));
   assertThrows(IllegalArgumentException.class,()->CasualtyBoard.checkCommand(new CasualtyBoard.Command("DELETE",1L,null,null,null,null,null,C)));
  }
+ /** Families are found after the incident is over: who a casualty is can still be recorded then, and nothing else. */
+ @Test void afterStandDownOnlyTheIdentityCanBeRecorded(){
+  assertTrue(CasualtyBoard.openFor("IDENTIFY",3,0));assertTrue(CasualtyBoard.openFor("DESCRIBE",3,5));
+  assertFalse(CasualtyBoard.openFor("TRIAGE",3,0));assertFalse(CasualtyBoard.openFor("DISPOSITION",3,5));
+  for(String action:CasualtyBoard.ACTIONS)assertTrue(CasualtyBoard.openFor(action,3,3));
+ }
  @Test void replayMustAskTheSame(){
   var ev=new java.util.HashMap<String,Object>();ev.put("tag","DELAYED");
   assertTrue(CasualtyBoard.sameRequest(new CasualtyBoard.Command("TRIAGE",1L,"DELAYED",null,null,null,null,C),ev));

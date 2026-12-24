@@ -20,8 +20,9 @@ import tools.jackson.databind.json.JsonMapper;
  * required, the drawn fields it keeps, whether the person whose record it is may not do it (self-review), and whether it confirms an earlier
  * step by a second person (a facility setting, off by default). One transaction writes the step (append-only) and its outbox row.
  * A record's drawn state is the state of its latest step; before any step here, the caller states the state its own module shows, and that
- * state must be one the step starts from. Reading needs m31:read (the access reviews: m31:read or m33:read, the right that shows who has access);
- * recording a step needs m31:amend.
+ * state must be one the step starts from. A step that is only a note (NOTES) may always start from the
+ * state its own module shows. Reading needs m31:read (the access reviews: m31:read or m33:read, the right that shows who has access);
+ * recording a step needs m31:amend, or m33:access_review in the access reviews.
  */
 @Service
 public final class AdminStepStore {
@@ -30,6 +31,14 @@ public final class AdminStepStore {
  record Step(Set<String> from,String to,boolean reason,List<String> fields,boolean notSelf,boolean second,boolean approval,boolean create){}
  /** Steps where the person whose access or record it is may never act (self-review), never a setting. */
  private static final Set<String> NOT_SELF=Set.of("reviews.keep","reviews.revoke","emergency.just","emergency.mis","emergency.close","privileges.ok","competency.ok");
+ /**
+  * Steps that change nothing in the service that owns the record: they only note what was asked, found or done. That service still shows the record's
+  * true state afterwards, so the same note may be written again (a device repaired twice). Never an approval, a refusal, a second-person or a
+  * self-review step, and never a step whose decision is kept only here. The web marks the same steps in admin-it/bindings/with-steps.ts.
+  */
+ static final Set<String> NOTES=Set.of("devices.fix","devices.diag","fleet.qual","incidents.log","audit.flag","audit.clear","sync.send","conflicts.solve","integration.hold",
+  "health.inc","rollout.start","publications.rollback","onboarding.verify","accounts.send","roles.send","enrolments.send","enrolments.end","partners.send","partners.off",
+  "apps.revoke","mappings.test","mappings.new","replay.plan","recovery.send","provisioning.send","messages.send");
  /** The drawing's catalogue (admin-register-catalogue.json, built by tools/build_admin_register_catalogue.py). */
  static final Map<String,Map<String,Step>> CATALOGUE=load();
  /**
@@ -94,13 +103,20 @@ public final class AdminStepStore {
    "AND register_code=? ORDER BY recorded_at DESC,step_id LIMIT 500",(rs,n)->view(rs,false),a.cell(),a.facility(),register));
  }
 
+ /** The state the steps recorded here leave a record in. A step that leads nowhere is passed over, so a note on a site on hold does not take it off hold. */
+ private String stateKept(OperationWorkflow.Actor a,String register,String ref,String latest){
+  String[] still=CATALOGUE.get(register).entrySet().stream().filter(e->e.getValue().to().isEmpty()).map(Map.Entry::getKey).toArray(String[]::new);
+  var kept=jdbc.queryForList("SELECT to_state FROM medicuria_operations.admin_register_steps WHERE cell_id=? AND facility_id=? AND register_code=? AND record_ref=? "+
+   "AND NOT step_code=ANY(?::text[]) ORDER BY recorded_at DESC,step_id LIMIT 1",String.class,a.cell(),a.facility(),register,ref,still);
+  return kept.isEmpty()?latest:kept.getFirst();
+ }
  /**
-  * Records one drawn step on a register record. Needs m31:amend. Refuses a step that does not start from the record's present state, a missing
+  * Records one drawn step on a register record. Needs m31:amend, or m33:access_review for an access review. Refuses a step that does not start from the record's present state, a missing
   * reason, a self-review, an approval by the creator, and a missing second person when the facility asks for one. Writes the step and its
   * outbox row in one transaction.
   */
  public StepView record(OperationWorkflow.Actor a,String register,String ref,NewStep r){
-  a.require("m31:amend");
+  if(!("reviews".equals(register)&&a.permissions().contains("m33:access_review")))a.require("m31:amend");
   AdminRecordStore.checkKey(register,ref);
   Step step=Optional.ofNullable(CATALOGUE.get(register)).map(m->m.get(r==null?null:r.step())).orElseThrow(()->new WorkflowViolation("not_found"));
   if(r.commandId()==null)throw new WorkflowViolation("invalid_admin_record");
@@ -129,12 +145,18 @@ public final class AdminStepStore {
    var latest=jdbc.query("SELECT step_id,step_code,to_state,actor_id FROM medicuria_operations.admin_register_steps WHERE cell_id=? AND facility_id=? "+
     "AND register_code=? AND record_ref=? ORDER BY recorded_at DESC,step_id LIMIT 1",(rs,n)->new Object[]{rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),rs.getObject(4,UUID.class)},
     a.cell(),a.facility(),register,ref);
+   // The record's creator: its start step here, else the author its own module reports (subjectActorId).
+   var started=jdbc.query("SELECT actor_id FROM medicuria_operations.admin_register_steps WHERE cell_id=? AND facility_id=? AND register_code=? "+
+    "AND record_ref=? AND step_code='start'",(rs,n)->rs.getObject(1,UUID.class),a.cell(),a.facility(),register,ref);
+   // A record started here has no other state than that of its steps, so even a note on it starts from there.
+   boolean note=NOTES.contains(register+"."+r.step())&&started.isEmpty();
    String current;
    if(step.create()){
     if(!latest.isEmpty())throw new WorkflowViolation("invalid_transition");
     current=null;
    }else{
-    current=latest.isEmpty()?(r.currentState()==null?"":r.currentState().strip()):(String)latest.getFirst()[2];
+    String sent=r.currentState()==null?"":r.currentState().strip();
+    current=latest.isEmpty()||note&&step.from().contains(sent)?sent:stateKept(a,register,ref,(String)latest.getFirst()[2]);
     if(!step.from().contains(current))throw new WorkflowViolation("invalid_transition");
    }
    UUID confirmsStep=null,confirmsActor=null;boolean second=false;
@@ -143,9 +165,6 @@ public final class AdminStepStore {
     if(!latest.isEmpty()){confirmsStep=(UUID)latest.getFirst()[0];confirmsActor=(UUID)latest.getFirst()[3];}
     if(second&&(confirmsActor==null||confirmsActor.equals(a.actor())))throw new WorkflowViolation("second_person_required");
    }
-   // The record's creator: its start step here, else the author its own module reports (subjectActorId).
-   var started=jdbc.query("SELECT actor_id FROM medicuria_operations.admin_register_steps WHERE cell_id=? AND facility_id=? AND register_code=? "+
-    "AND record_ref=? AND step_code='start'",(rs,n)->rs.getObject(1,UUID.class),a.cell(),a.facility(),register,ref);
    UUID creator=started.isEmpty()?r.subjectActorId():started.getFirst();
    if(step.approval()&&creator!=null&&creator.equals(a.actor()))throw new WorkflowViolation("self_approval_denied");
    String to=step.to().isEmpty()?(current==null?"OPEN":current):step.to();

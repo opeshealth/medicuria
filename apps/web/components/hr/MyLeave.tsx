@@ -7,7 +7,7 @@ import {useEffect,useRef,useState} from "react";
 import {leaveFigure} from "../../lib/hr/hire-date";
 import {call,newKey,type Result} from "../../lib/hr/client";
 import {enumLabel, type Lang} from "../../lib/hr/i18n";
-import {CalendarClock,Send} from "lucide-react";
+import {CalendarClock,Send,Undo2,X} from "lucide-react";
 import {Badge,Field,InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {showTime} from "../../lib/facility-profile";
 import styles from "./gate.module.css";
@@ -15,7 +15,7 @@ import styles from "./gate.module.css";
 const day=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)?showTime(value+"T12:00:00Z",{utc:true}).split(" ")[0]:value;
 
 type Own = {linked:boolean; leaveTypes?:{id:string;code:string;paid:boolean}[]; balances?:{leaveType:string;paid:boolean;balance:string|null}[];
- requests?:{id:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null}[]};
+ requests?:{id:string;version:number;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null}[]};
 
 const copy={
  en:{title:"My leave",type:"Leave type",from:"First day",to:"Last day",send:"Request leave",sent:"Leave request sent for approval.",
@@ -25,7 +25,8 @@ const copy={
   codes:{hire_date_to_confirm:"Your hire date is not known yet, so paid leave cannot be counted. Ask Human Resources to enter it.",insufficient_leave:"Your balance is too low for these days.",duplicate_record:"You already have a leave request covering these dates.",
    invalid_leave:"These dates cannot be requested. Check the dates and that they include a working day.",staff_record_not_linked:"Your account is not linked to a staff record yet.",
    invalid_transition:"Your staff record is not active, so leave cannot be requested."} as Record<string,string>,
-  failed:"The leave request was not sent. Try again."},
+  failed:"The leave request was not sent. Try again.",cancel:"Cancel request",why:"Why you cancel it",keep:"Keep it",cancelled:"Leave request cancelled.",
+  notCancelled:"The request was not cancelled. It may have been decided already: read your leave again."},
  fr:{title:"Mes congés",type:"Type de congé",from:"Premier jour",to:"Dernier jour",send:"Demander un congé",sent:"Demande de congé envoyée pour approbation.",
   none:"Vous n’avez aucune demande de congé.",balance:"Solde (jours)",loading:"Chargement de vos congés…",error:"Vos congés n’ont pas pu être chargés.",
   unlinked:"Votre compte n’est pas encore associé à un dossier du personnel. Demandez aux RH de l’associer depuis votre profil.",
@@ -33,7 +34,8 @@ const copy={
   codes:{hire_date_to_confirm:"Votre date d’embauche n’est pas encore connue : les congés payés ne peuvent pas être calculés. Demandez aux Ressources humaines de la saisir.",insufficient_leave:"Votre solde est insuffisant pour ces jours.",duplicate_record:"Une demande de congé couvre déjà ces dates.",
    invalid_leave:"Ces dates ne peuvent pas être demandées. Vérifiez-les et qu’elles incluent un jour ouvré.",staff_record_not_linked:"Votre compte n’est pas encore associé à un dossier du personnel.",
    invalid_transition:"Votre dossier du personnel n’est pas actif : un congé ne peut pas être demandé."} as Record<string,string>,
-  failed:"La demande de congé n’a pas été envoyée. Réessayez."}
+  failed:"La demande de congé n’a pas été envoyée. Réessayez.",cancel:"Annuler la demande",why:"Pourquoi vous l’annulez",keep:"La garder",cancelled:"Demande de congé annulée.",
+  notCancelled:"La demande n’a pas été annulée. Elle a peut-être déjà été décidée : relisez vos congés."}
 };
 
 function Body({lang}:{lang:Lang}){
@@ -43,7 +45,8 @@ function Body({lang}:{lang:Lang}){
  const [form,setForm]=useState({type:"",from:"",to:""});
  const [busy,setBusy]=useState(false);
  const [note,setNote]=useState<{ok:boolean;text:string}|null>(null);
- const key=useRef(newKey());
+ const [cancelling,setCancelling]=useState<{id:string;why:string}|null>(null);
+ const key=useRef(newKey()),cancelKey=useRef(newKey());
  useEffect(()=>{
   const controller=new AbortController();
   void call<Own>("GET","me/leave",{signal:controller.signal}).then(r=>{if(!controller.signal.aborted)setResult(r);});
@@ -58,6 +61,15 @@ function Body({lang}:{lang:Lang}){
   setBusy(false);
   if(r.ok){key.current=newKey();setForm({type:"",from:"",to:""});setNote({ok:true,text:t.sent});setAttempt(n=>n+1);}
   else setNote({ok:false,text:t.codes[r.code]??t.failed});
+ }
+ /** Takes back a request nobody has decided yet; the service refuses any other. */
+ async function cancel(id:string,version:number){
+  const reason=cancelling?.why.trim();if(!reason)return;
+  setBusy(true);setNote(null);
+  const r=await call("POST",`me/leave-requests/${id}/withdraw`,{key:cancelKey.current,body:{expectedVersion:version,reason}});
+  setBusy(false);
+  setNote({ok:r.ok,text:r.ok?t.cancelled:t.notCancelled});
+  if(r.ok){cancelKey.current=newKey();setCancelling(null);setAttempt(n=>n+1);}
  }
  if(!result)return <StateMessage kind="loading" message={t.loading}/>;
  if(!result.ok)return <StateMessage kind="error" lang={lang} message={t.error} onRetry={()=>{setResult(null);setAttempt(n=>n+1);}}/>;
@@ -75,7 +87,12 @@ function Body({lang}:{lang:Lang}){
    <div className={styles.actions}><button type="submit" className="button-primary" disabled={busy}><Send aria-hidden="true"/>{t.send}</button></div>
   </form>
   {(data.requests??[]).length===0?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{data.requests!.map(x=><li key={x.id}>
-   <Badge tone={x.status==="APPROVED"?"good":x.status==="REJECTED"?"urgent":x.status==="SUBMITTED"?"info":undefined}>{enumLabel(lang,"leave",x.status)}</Badge> {x.leaveType} · {day(x.fromDate)} – {day(x.toDate)} · {String(x.days)}{x.decisionNote?` · ${x.decisionNote}`:""}</li>)}</ul>}
+   <Badge tone={x.status==="APPROVED"?"good":x.status==="REJECTED"?"urgent":x.status==="SUBMITTED"?"info":undefined}>{enumLabel(lang,"leave",x.status)}</Badge> {x.leaveType} · {day(x.fromDate)} – {day(x.toDate)} · {String(x.days)}{x.decisionNote?` · ${x.decisionNote}`:""}
+   {x.status==="SUBMITTED"&&cancelling?.id!==x.id&&<> <button type="button" className="button-secondary" onClick={()=>{cancelKey.current=newKey();setCancelling({id:x.id,why:""});}}><X aria-hidden="true"/>{t.cancel}</button></>}
+   {cancelling?.id===x.id&&<form className={styles.inline} onSubmit={e=>{e.preventDefault();void cancel(x.id,x.version);}}>
+    <Field label={t.why} lang={lang} required><input value={cancelling.why} maxLength={300} onChange={e=>{cancelKey.current=newKey();setCancelling({id:x.id,why:e.target.value});}}/></Field>
+    <button type="submit" className="button-primary" disabled={busy||!cancelling.why.trim()}><X aria-hidden="true"/>{t.cancel}</button>
+    <button type="button" className="button-secondary" onClick={()=>setCancelling(null)}><Undo2 aria-hidden="true"/>{t.keep}</button></form>}</li>)}</ul>}
  </div>;
 }
 

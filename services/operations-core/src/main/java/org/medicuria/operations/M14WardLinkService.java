@@ -110,6 +110,33 @@ public final class M14WardLinkService {
    return Map.of("requestId",id.toString(),"alreadySent",false);
   });
  }
+ /**
+  * The labour ward takes its call back. The sender knows its own record, not the request, so the request is found by source and record.
+  * A request still waiting is closed; one already booked keeps its case, and the theatre team decides whether to cancel it.
+  */
+ public Map<String,Object> withdrawRequest(Actor a,Map<String,Object> b){
+  if(!a.permissions().contains("m14:book"))a.require("m14:request");
+  String source=M14PeriopService.oneOf(b.get("source"),Set.of("EMERGENCY","MATERNITY"),"invalid_source");UUID ref=M14CssdRules.uuid(b.get("sourceRef"),"invalid_source_ref");
+  var req=new TreeMap<String,Object>(Map.of("source",source,"ref",ref.toString()));
+  return theatre.cmd(a,b.get("commandId"),"THEATRE_REQUEST_WITHDRAW",req,()->{
+   var found=jdbc.queryForList("SELECT request_id,case_id,closed_at FROM "+S+"m14_theatre_requests WHERE cell_id=? AND facility_id=? AND source=? AND source_ref=? FOR UPDATE",a.cell(),a.facility(),source,ref);
+   if(found.isEmpty())return Map.of("known",false);
+   UUID id=(UUID)found.getFirst().get("request_id"),caseId=(UUID)found.getFirst().get("case_id");
+   boolean waiting=found.getFirst().get("closed_at")==null;
+   if(waiting){
+    jdbc.update("UPDATE "+S+"m14_theatre_requests SET closed_by=?,closed_at=clock_timestamp(),close_reason=? WHERE cell_id=? AND facility_id=? AND request_id=?",
+     a.actor(),"Withdrawn by the department that asked / Retirée par le service demandeur",a.cell(),a.facility(),id);
+    theatre.audit(a,b.get("commandId"),null,"request:"+id,"THEATRE_REQUEST_CLOSED","WAITING","CLOSED",null,req);
+   }
+   if(waiting||caseId!=null){
+    var people=caseId==null?theatre.onShift(a,"m14:book","m14:intraop","m14:anaesthesia"):theatre.caseTeamAnd(a,caseId,"m14:book","m14:intraop","m14:anaesthesia");
+    theatre.tell(a,people,"MATERNITY".equals(source)?"Caesarean call withdrawn / Demande de césarienne retirée":"Theatre request withdrawn / Demande de bloc retirée",
+     caseId==null?"No operation is needed for this request. / Aucune opération n’est nécessaire pour cette demande."
+      :"The operation is still booked. Check with the department, then cancel it if needed. / L’opération est toujours programmée. Vérifiez avec le service, puis annulez si nécessaire.");
+   }
+   return Map.of("known",true,"requestId",id.toString(),"state",caseId!=null?"BOOKED":"CLOSED");
+  });
+ }
  /** Ends a request: with the case booked for the same patient, or with the reason why no operation is booked. */
  public Map<String,Object> closeRequest(Actor a,UUID requestId,Map<String,Object> b){
   a.require("m14:book");

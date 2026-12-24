@@ -35,7 +35,7 @@ test("reception and the ward register a complaint without reading any",()=>{
  const rows=read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>l.includes("gov:complaints_register"));
  assert.deepEqual(rows.map(l=>l.split("|").slice(0,2).join("|")).sort(),["registrar|operations","wardmanager|operations"]);
  assert.ok(rows.every(l=>!l.includes("gov:complaints_manage")));
- for(const p of ["dashboards/office/ReceptionPages.tsx","analytics/director/DirectorWorkspace.tsx"])assert.match(read("apps/web/components/"+p),/<RegisterComplaint /);
+ for(const p of ["dashboards/office/ReceptionPages.tsx","analytics/director/Quality.tsx"])assert.match(read("apps/web/components/"+p),/<RegisterComplaint /);
 });
 test("an emergency access without a review shift is due after the hospital's hours",()=>{
  const q=read("services/identity/db/break_glass_review_delay_v1.sql");
