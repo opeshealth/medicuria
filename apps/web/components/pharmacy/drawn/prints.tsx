@@ -1,14 +1,14 @@
 "use client";
 /**
  * The drawn documents' preview (5-pharmacy.html preview()): a wide box over a paper of the document's size, the universal
- * letterhead for A4/A5 (the drawing's mini head, scaled, for label and 80 mm paper), bilingual titles, the date and the
- * document number, the real rows, signature lines on A4/A5, and Print / Close. The document language can be switched in
- * the preview (English/French); the titles stay bilingual as drawn. Printing again in the same session marks DUPLICATA.
+ * letterhead for A4/A5 (the drawing's mini head, scaled, for label and 80 mm paper), bilingual titles, the date, the
+ * code of the paper and the reference of its record when it has one, the real rows, signature lines on A4/A5, and Print / Close.
+ * The document language can be switched in the preview (English/French); the titles stay bilingual as drawn. Printing again in the same session marks DUPLICATA.
  */
-import {useState,type ReactNode} from "react";
+import {useRef,useState,type ReactNode} from "react";
 import {Printer,X} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintSigns,PrintTitle,usePrintLetterhead} from "../../print/Letterhead";
-import {docMeta,docTable,shelfLines,type DocData,type DocId,type DocTable} from "./prints-data";
+import {docMeta,docRecord,docReference,docTable,shelfLines,type DocData,type DocId,type DocTable} from "./prints-data";
 import {css} from "./kit";
 import {printWithRelease} from "../../print/print-release";
 import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -21,6 +21,7 @@ function Content({table}:{table:DocTable}){
  return <>{table.banner&&<div className={css.dup}>{table.banner}</div>}{table.lead&&<p><b>{table.lead}</b></p>}
   <Table head={table.head} rows={table.rows}/>{table.second&&<Table head={table.second.head} rows={table.second.rows}/>}{table.note&&<p>{table.note}</p>}</>;
 }
+/** How often each paper was printed in this session, by docRecord. */
 const copies=new Map<string,number>();
 const sizeOf=(paper:string)=>paper==="A4"?"A4":paper==="A5"?"A5":paper==="80mm"?"r80":"label";
 
@@ -38,18 +39,24 @@ export function DocPreview({docId,lang,data:given,onClose}:{docId:DocId;lang:"en
  const meta=docMeta(docId);
  const [docLang,setDocLang]=useState<"en"|"fr">(lang);
  const [view,setView]=useState<"paper"|"screen">("paper");
- const [printed,setPrinted]=useState(()=>copies.get(docId+(data.batch?String(data.batch.batchId??""):""))??0);
+ const [,redraw]=useState(0),printing=useRef(false);
  const model=usePrintLetterhead(docLang);
  const size=sizeOf(meta.paper);
  const table=docTable(docId,data);
  const shelf=docId==="shelf"?shelfLines(data):null;
- const num=`${meta.code}-${data.today.replaceAll("-","")}-${String(1).padStart(3,"0")}`;
- const dupKey=docId+(data.batch?String(data.batch.batchId??""):"");
- const doPrint=()=>{const n=(copies.get(dupKey)??0)+1;copies.set(dupKey,n);setPrinted(n);setTimeout(()=>void printWithRelease({documentKind:("PHARMACY_"+docId).toUpperCase().replace(/[^A-Z0-9_]/g,"_"),documentRef:num}),60);};
+ const reference=docReference(docId,data),heading=[meta.code,reference&&"N° "+reference,data.today].filter(Boolean).join(" · ");
+ const record=docRecord(docId,data),dupKey=docId+"|"+record+"|"+(docId==="shelf"?String(data.batch?.locationCode??""):""),printed=copies.get(dupKey)??0;
+ const doPrint=()=>{
+  if(printing.current)return;printing.current=true;
+  // Counted only when the paper has been printed: counted before, the first paper would already carry the mark.
+  const count=()=>{window.removeEventListener("afterprint",count);copies.set(dupKey,(copies.get(dupKey)??0)+1);redraw(n=>n+1);};
+  window.addEventListener("afterprint",count);
+  setTimeout(()=>void printWithRelease({documentKind:("PHARMACY_"+docId).toUpperCase().replace(/[^A-Z0-9_]/g,"_"),documentRef:record}).finally(()=>{printing.current=false;}),60);
+ };
  const body:ReactNode=<>
   {printed>0&&<div className={css.dup}>DUPLICATA · DUPLICATE #{printed}</div>}
   <p><b>{meta.fr.toUpperCase()}</b><br/>{meta.en}</p>
-  <p>N° {num} · {data.today}</p>
+  <p>{heading}</p>
   {shelf?<><p style={{fontSize:22,fontWeight:800}}>{shelf.headline}</p><ShelfFacts lines={shelf.lines}/></>
    :<Content table={table}/>}
  </>;
@@ -68,7 +75,7 @@ export function DocPreview({docId,lang,data:given,onClose}:{docId:DocId;lang:"en
    </div>
    {view==="screen"&&<div className={css.screenView} lang={docLang}>
     <h3>{docLang==="fr"?meta.fr:meta.en}</h3>
-    <p>N° {num} · {data.today}</p>
+    <p>{heading}</p>
     {printed>0&&<div className={css.dup}>DUPLICATA · DUPLICATE #{printed}</div>}
     {shelf?<><p style={{fontSize:20,fontWeight:800}}>{shelf.headline}</p><ShelfFacts lines={shelf.lines}/></>
      :<Content table={table}/>}
@@ -81,7 +88,7 @@ export function DocPreview({docId,lang,data:given,onClose}:{docId:DocId;lang:"en
      :<article className={`${css.paper} ${css[size]} mc-lh-paper`} lang={docLang}>
         <PrintLetterhead model={model} paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
         <PrintTitle title={docLang==="fr"?meta.fr:meta.en} paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
-        <p>N° {num} · {data.today}</p>
+        <p>{heading}</p>
         {printed>0&&<div className={css.dup}>DUPLICATA · DUPLICATE #{printed}</div>}
         {shelf?<><p style={{fontSize:22,fontWeight:800}}>{shelf.headline}</p><ShelfFacts lines={shelf.lines}/></>
          :<Content table={table}/>}

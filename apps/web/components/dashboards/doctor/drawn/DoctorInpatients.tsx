@@ -30,7 +30,7 @@ import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/ta
 import {serverMessage} from "../../../../lib/clinical/server-message";
 import {confirmAccessible,facilityInputToIso,SameNameNote} from "../../kit";
 import {sameNames} from "../../../../lib/registry/same-name";
-import {uuidV4} from "../../../../lib/uuid";
+import {intentIds,uuidV4} from "../../../../lib/uuid";
 import {heldForAnother,placeInBed} from "../../../../lib/beds/place-in-bed.mjs";
 import {EncounterPicker,PatientPicker} from "../../../shared-pickers/pickers";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords} from "./encounter-commands";
@@ -361,11 +361,15 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
   freshBoards();setDrawer(null);say(t.reservationEnded);};
  const [bedWait,setBedWait]=useState<{assignment:string;code:DischargeWaitCode}|null>(null);
+ /** One command id per release: pressing again after a lost reply replays it. */
+ const releaseIds=useRef(intentIds()).current;
  const bedRelease=async(b:BedRow,ground?:WithoutPayment)=>{
   if(!b.assignmentId){setDrawerError(t.unknown);return;}
   if(!(await confirmAccessible(t.release+": "+t.bedWord.replace("{b}",b.bed)+"?",lang,{title:t.release,tone:"danger"})))return;
   if(bedBusyRef.current)return;bedBusyRef.current=true;setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
-  const r=await bff("beds","POST","release/"+b.assignmentId,{body:{commandId:uuidV4(),reason:bedReleaseReason,...(ground?{withoutPayment:ground}:{})}});
+  const body={reason:bedReleaseReason,...(ground?{withoutPayment:ground}:{})},intent=JSON.stringify([b.assignmentId,body]);
+  const r=await bff("beds","POST","release/"+b.assignmentId,{body:{commandId:releaseIds.id(intent),...body}});
+  releaseIds.settle(intent,r.status);
   bedBusyRef.current=false;setDrawerBusy(false);setBedWait(!r.ok&&isDischargeWait(r.error)?{assignment:b.assignmentId,code:r.error}:null);
   if(!r.ok){setDrawerError(t.refused+refusedWords(r.error,lang));return;}
   setDrawerMsg(t.bedReleased);setDrawer({kind:"bed",ward:drawer?.kind==="bed"?(drawer as {ward:string}).ward:"",b});};

@@ -496,7 +496,10 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
  /** After the handover was sent the draft is emptied; when that fails the doctor is told that it may come back. */
  const emptyDraft=async():Promise<string>=>{
   if(!revision.current)return "";
-  const r=await nursingCall("POST","handover-draft/clear",{commandId:uuidV4(),expectedRevision:revision.current});
+  // The page closes after this, so a lost reply is answered here: the same command once more.
+  const body={commandId:uuidV4(),expectedRevision:revision.current};
+  let r=await nursingCall("POST","handover-draft/clear",body);
+  if(!r.ok&&(r.status===0||r.status>=500))r=await nursingCall("POST","handover-draft/clear",body);
   return r.ok?"":" "+t.draftLeft;
  };
  // The results the sender still waits for are offered with the handover; they stay with the sender until the receiver accepts.

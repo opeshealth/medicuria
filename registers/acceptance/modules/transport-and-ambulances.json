@@ -505,6 +505,7 @@
     "Engineering only, 23 December 2026 (V1336, payment before service): a planned trip leaves once it is paid (setting, on by default); an emergency or admitted patient never waits; a written reason lets it go on and is audited. No requirement status changed; Java not compiled, SQL and PostgreSQL tests not run, no browser, not deployed.",
     "Engineering only, 23 December 2026 (emergency and admitted before payment): the transport request says whether it is an emergency (f6); only a trip marked No waits for its payment. No requirement status changed; Java not compiled, SQL not run, no browser, not deployed. Test written: TransportRegisterPgTest.",
     "Engineering only, 23 December 2026 (hospital clock): days, months and typed times are read on the hospital's clock, not on UTC or the computer's. No requirement status changed; node tests only, no PostgreSQL or browser run, not deployed. Test: hospital_clock_screens.test.mjs, print_lists_stores.test.mjs.",
-    "Engineering only, 23 December 2026 (last round, icons): the receipt icon has plain lines, no dollar sign (tests/no_dollar_receipt_icon.test.mjs). No requirement status changed; not built, not seen in a browser."
+    "Engineering only, 23 December 2026 (last round, icons): the receipt icon has plain lines, no dollar sign (tests/no_dollar_receipt_icon.test.mjs). No requirement status changed; not built, not seen in a browser.",
+    "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed."
   ]
 }

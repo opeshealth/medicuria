@@ -6,6 +6,7 @@ import {existsSync,readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {saveTriageAllergy} from "../apps/web/lib/triage/allergy-answer.mjs";
 import {keptCommands} from "../apps/web/lib/uuid.ts";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -98,4 +99,24 @@ test("medication round: a dose not given and an allergy keep their command after
  assert.match(outcome,/kept\.of\(intent,/);assert.match(outcome,/kept\.settle\(intent,r\.status\)/);
  const allergy=part("const saveAllergy=","// ---- give ----");
  assert.match(allergy,/allergyIds\.id\(intent\)/);assert.match(allergy,/allergyIds\.settle\(intent,r\.status\)/);assert.doesNotMatch(allergy,/newCommand\(\)/);
+});
+test("the allergy answer of a triage: a lost reply repeats the same command once, a refusal is not repeated",async()=>{
+ const save=async answers=>{const sent=[];const r=await saveTriageAllergy({patientId:"P-1",answer:"penicillin",known:null,commandId:"c-1",call:async(_,route,o)=>{sent.push(structuredClone([route,o.body]));const a=answers.shift();if(a===undefined)throw new Error("lost");return a;}});return [r,sent];};
+ for(const lost of [LOST,{ok:false,status:503},undefined]){
+  const [r,sent]=await save([lost,{ok:true,status:200}]);
+  assert.equal(r,"saved");assert.equal(sent.length,2);assert.deepEqual(sent[1],sent[0]);
+ }
+ const [r,sent]=await save([{ok:false,status:409},{ok:true,status:200}]);assert.equal(r,"todo");assert.equal(sent.length,1,"a refusal is final");
+ const [r2,sent2]=await save([LOST,LOST]);assert.equal(r2,"todo");assert.equal(sent2.length,2,"then a person adds it");
+});
+test("bed release, reminders and the emptied handover draft keep one command id until a definite answer",()=>{
+ const part=(f,a,b)=>{const s=read(f),i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>0&&j>i,f+" "+a);return s.slice(i,j);};
+ const panel="apps/web/components/nursing/NurseTaskPanel.tsx";
+ for(const [f,a,b,ids] of [[DIR+"DoctorInpatients.tsx","const bedRelease=async","const bedNeedsCleaning=","releaseIds"],[DIR+"DoctorTasks.tsx","const remindTask=async","/** One task as drawn","reminderIds"],
+  [DIR+"DoctorTasks.tsx","const remindNow=async","const markDone=","reminderIds"],[panel,"const remind=async","const events=","reminderIds"]]){
+  const code=part(f,a,b);
+  assert.match(code,new RegExp(ids+"\\.id\\(intent\\)"),f);assert.match(code,new RegExp(ids+"\\.settle\\(intent,r\\.status\\)"),f);assert.doesNotMatch(code,/uuidV4\(/,f);
+ }
+ const clear=part(DIR+"DoctorHandover.tsx","const emptyDraft=async","// The results the sender");
+ assert.match(clear,/const body=\{commandId:uuidV4\(\),expectedRevision:revision\.current\}/);assert.equal(clear.split('"handover-draft/clear",body').length,3,"the same body, once more");
 });

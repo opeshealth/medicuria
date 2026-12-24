@@ -14,6 +14,7 @@ import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,Check,Printer,RotateCcw,X} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
+import {commandOnce} from "../../lib/operations/command-once";
 import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure} from "../../lib/stock-requests/api";
@@ -48,8 +49,8 @@ const money = (minor: unknown, currency: unknown, lang: Lang) => {
 };
 const dayOf = (v: unknown, lang: Lang) => { const s = str(v); if (!s) return "—"; const d = new Date(s.length <= 10 ? s + "T00:00:00" : s); return Number.isNaN(d.getTime()) ? s.slice(0, 10) : new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: DAY_ZONE}).format(d); };
 const W = {
- en: {loading: "Loading…", noRead: "This record could not be read. This does not mean it does not exist.", denied: "Your job does not include this record.", login: "Sign in again to continue.", off: "Stores is not switched on for this hospital.", back: "Back", print: "Print", open: "Open", detail: "Detail", lines: "Lines", history: "History", actions: "Actions", today: "Today this work is done on: ", nothing: "Nothing recorded yet.", record: "Recorded.", refuse: "Refuse", approve: "Approve"},
- fr: {loading: "Chargement…", noRead: "Cet enregistrement n’a pas pu être lu. Cela ne signifie pas qu’il n’existe pas.", denied: "Votre fonction ne donne pas accès à cet enregistrement.", login: "Reconnectez-vous pour continuer.", off: "Le magasin n’est pas activé pour cet hôpital.", back: "Retour", print: "Imprimer", open: "Ouvrir", detail: "Détail", lines: "Lignes", history: "Historique", actions: "Actions", today: "Aujourd’hui, ce travail se fait sur : ", nothing: "Rien d’enregistré pour l’instant.", record: "Enregistré.", refuse: "Refuser", approve: "Approuver"},
+ en: {loading: "Loading…", noRead: "This record could not be read. This does not mean it does not exist.", denied: "Your job does not include this record.", login: "Sign in again to continue.", off: "Stores is not switched on for this hospital.", unsearched: "This record was not found: only the first 100 of the list were searched.", back: "Back", print: "Print", open: "Open", detail: "Detail", lines: "Lines", history: "History", actions: "Actions", today: "Today this work is done on: ", nothing: "Nothing recorded yet.", record: "Recorded.", refuse: "Refuse", approve: "Approve"},
+ fr: {loading: "Chargement…", noRead: "Cet enregistrement n’a pas pu être lu. Cela ne signifie pas qu’il n’existe pas.", denied: "Votre fonction ne donne pas accès à cet enregistrement.", login: "Reconnectez-vous pour continuer.", off: "Le magasin n’est pas activé pour cet hôpital.", unsearched: "Cet enregistrement n’a pas été trouvé : seuls les 100 premiers de la liste ont été cherchés.", back: "Retour", print: "Imprimer", open: "Ouvrir", detail: "Détail", lines: "Lignes", history: "Historique", actions: "Actions", today: "Aujourd’hui, ce travail se fait sur : ", nothing: "Rien d’enregistré pour l’instant.", record: "Enregistré.", refuse: "Refuser", approve: "Approuver"},
 };
 type Words = (typeof W)["en"];
 function useLang(): Lang { const [raw] = useShellLanguage(); return raw === "fr" ? "fr" : "en"; }
@@ -65,7 +66,15 @@ function Problem({state, lang, w, onRetry}: {state: Extract<ReturnType<typeof us
 }
 const KV = ({rows}: {rows: [string, string][]}) => <dl className={css.kv}>{rows.filter(([, v]) => v !== "").map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 const backBtn = (href: string, w: Words) => <Link className={cx("button-secondary", css.btn)} href={href}><ArrowLeft aria-hidden="true"/>{w.back}</Link>;
-async function post(path: string, body: unknown) { return call<Row>(path, {method: "POST", body}); }
+/** A repeated press after a lost answer sends the first command again (command-once.ts), so nothing is recorded twice. */
+async function post(path: string, body: Row) { return commandOnce<Row>(path, body); }
+/** The service gives at most this many loans or complaints, and no single one by its reference. */
+const LISTED = 100;
+/** One loan or complaint out of its list. "unsearched": the list was full, so the record may be beyond the rows that were given. */
+async function findListed(list: "loans" | "complaints", is: (r: Row) => boolean): Promise<Row | "unsearched" | null> {
+ const rows = await call<Row[]>(OFFICE + list + "?limit=" + LISTED);
+ return rows.find(is) ?? (rows.length >= LISTED ? "unsearched" : null);
+}
 
 // ---------------------------------------------------------------- supplier record
 export function SupplierDetail({supplierId}: {supplierId: string}) {
@@ -236,13 +245,14 @@ export function BatchDetail({lot}: {lot: string}) {
 export function LoanDetail({loanId}: {loanId: string}) {
  const lang = useLang(), w = W[lang];
  const [problem, setProblem] = useState<string | null>(null);
- const read = useRead(async () => { const rows = await call<Row[]>(OFFICE + "loans?limit=100"); return rows.find(r => str(r.loanId) === loanId) ?? null; }, [loanId]);
+ const read = useRead(() => findListed("loans", r => str(r.loanId) === loanId), [loanId]);
  const act = async (suffix: string) => { setProblem(null); try { await post(OFFICE + "loans/" + loanId + "/" + suffix, {commandId: uuidV4()}); read.load(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
  return <StockShell>
   <Head variant="stock" icon={STOCK_ICON["loans-and-consignment"]} title={lang === "fr" ? "Prêt ou dépôt" : "Loan or consignment"} sub={loanId.slice(0, 8)} actions={backBtn("/workforce/stores/loans-and-consignment", w)}/>
   {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {read.state.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
+   : read.state.value === "unsearched" ? <Empty>{w.unsearched}</Empty>
    : !read.state.value ? <Empty>{w.noRead}</Empty>
    : <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
      <KV rows={[[lang === "fr" ? "Nature" : "Kind", str(read.state.value.kind)], [lang === "fr" ? "Partenaire" : "Counterparty", str(read.state.value.counterparty)], [lang === "fr" ? "Article" : "Item", str(read.state.value.itemTitle)], [lang === "fr" ? "Quantité" : "Quantity", str(read.state.value.quantity)], [lang === "fr" ? "Échéance" : "Due date", dayOf(read.state.value.dueDate, lang)], [lang === "fr" ? "État" : "Status", str(read.state.value.status)]]}/>
@@ -258,13 +268,14 @@ export function ComplaintDetail({complaintId}: {complaintId: string}) {
  const lang = useLang(), w = W[lang];
  const [reportedTo, setReportedTo] = useState(""), [outcome, setOutcome] = useState("");
  const [problem, setProblem] = useState<string | null>(null);
- const read = useRead(async () => { const rows = await call<Row[]>(OFFICE + "complaints?limit=100"); return rows.find(r => str(r.complaintId) === complaintId) ?? null; }, [complaintId]);
+ const read = useRead(() => findListed("complaints", r => str(r.complaintId) === complaintId), [complaintId]);
  const act = async (path: string, body: Row) => { setProblem(null); try { await post(path, body); read.load(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
  return <StockShell>
   <Head variant="stock" icon={STOCK_ICON["quality-complaints"]} title={lang === "fr" ? "Réclamation qualité" : "Quality complaint"} sub={complaintId.slice(0, 8)} actions={backBtn("/workforce/stores/quality-complaints", w)}/>
   {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {read.state.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
+   : read.state.value === "unsearched" ? <Empty>{w.unsearched}</Empty>
    : !read.state.value ? <Empty>{w.noRead}</Empty>
    : <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
      <KV rows={[[lang === "fr" ? "Article" : "Item", str(read.state.value.itemTitle)], ["Lot", str(read.state.value.lot)], [lang === "fr" ? "État" : "Status", str(read.state.value.status)], [lang === "fr" ? "Signalé à" : "Reported to", str(read.state.value.reportedTo)], [lang === "fr" ? "Décision" : "Outcome", str(read.state.value.outcome)]]}/>

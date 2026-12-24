@@ -386,7 +386,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
   {techOff&&<Note tone="warn" icon={Users}>{refusalWords("technician_dispensing_off",lang)}</Note>}
   {nameHold&&<div role="status" data-patient-name-hold=""><Note tone="warn" icon={AlertTriangle}>{nameHold}</Note></div>}
   {safety}{line}{doseNote}{actions}{form}
-  {docSlip&&<DocPreview docId="slip" lang={lang} onClose={()=>setDocSlip(false)} data={{med,person:()=>patient,today:new Date().toISOString().slice(0,10),rx:{patientLine:patient,prescriber:isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"",allergy:allergyWords(allergy,lang),items:[{medicine:med(product),dose:rxParts.dose,route:rxParts.route,frequency:rxParts.frequency,duration:rxParts.duration,how:rx?[doseLine(rx,"fr"),doseLine(rx,"en")].join(" · "):say("not read","non lu"),quantity:`${num(row.quantity)} ${s(row.unit)}`}]}}}/>}
+  {docSlip&&<DocPreview docId="slip" lang={lang} onClose={()=>setDocSlip(false)} data={{med,person:()=>patient,today:new Date().toISOString().slice(0,10),rx:{orderRef,patientLine:patient,prescriber:isId(rx?.prescriberId)?staffName(staff,s(rx?.prescriberId),lang):"",allergy:allergyWords(allergy,lang),items:[{medicine:med(product),dose:rxParts.dose,route:rxParts.route,frequency:rxParts.frequency,duration:rxParts.duration,how:rx?[doseLine(rx,"fr"),doseLine(rx,"en")].join(" · "):say("not read","non lu"),quantity:`${num(row.quantity)} ${s(row.unit)}`}]}}}/>}
  </div>;
 }
 export const drawerTitle=(stage:string,say:(en:string,fr:string)=>string)=>(stage==="Awaiting second check"?say("Second check","Second contrôle"):stage==="Ready to hand over"?say("Hand over","Transmettre"):say("Give medicine","Remettre le médicament"));

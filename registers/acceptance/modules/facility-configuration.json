@@ -469,6 +469,7 @@
   "Engineering only, 23 December 2026 (emergency status): whoever reads or records casualties also reads how the emergency status changed; the page says when that history could not be read. EmergencyStatusCheckTest extended, not run. No requirement status changed; Java not compiled, no browser, not deployed.",
   "Engineering only, 23 December 2026 (sign-in ended while typing): the locations and impact pages stay open with typed text when the sign-in ends. Signing out or another person signing in empties it. Tested in tests/drafts_survive_sign_in_again.test.mjs. No requirement status changed; not built, not seen in a browser.",
   "Engineering only, 23 December 2026: the choices on the display preferences page (G-S06) open only once the saved choices are read, so an early choice is not lost. No requirement status changed; not deployed. Test: real_clinical_screen_browser (not yet run in a browser).",
-  "Engineering only, 23 December 2026 (hospital clock): days, months and typed times are read on the hospital's clock, not on UTC or the computer's. No requirement status changed; node tests only, no PostgreSQL or browser run, not deployed. Test: hospital_clock_screens.test.mjs, print_lists_stores.test.mjs."
+  "Engineering only, 23 December 2026 (hospital clock): days, months and typed times are read on the hospital's clock, not on UTC or the computer's. No requirement status changed; node tests only, no PostgreSQL or browser run, not deployed. Test: hospital_clock_screens.test.mjs, print_lists_stores.test.mjs.",
+  "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed."
  ]
 }

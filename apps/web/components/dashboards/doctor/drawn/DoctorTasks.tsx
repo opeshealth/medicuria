@@ -18,7 +18,7 @@ import {commandIds,directedTaskRequest,priorityLabel,refusal} from "../../../../
 import {facilityInputToIso} from "../../kit";
 import {NURSING_REASONS} from "../../../../lib/nursing/reason-codes";
 import {serverMessage} from "../../../../lib/clinical/server-message";
-import {uuidV4} from "../../../../lib/uuid";
+import {intentIds,uuidV4} from "../../../../lib/uuid";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
@@ -108,10 +108,11 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
  const isGiven=(x:Task)=>given.rows.includes(x);
  /** Remind: the task service has no reminder command, so the reminder is sent to the assignee as an internal message
   *  (M37 compose, the reception Messages pattern). One command id per reminder attempt set of words. */
+ const reminderIds=useRef(intentIds()).current;
  const remindTask=async(x:Task)=>{const to=s(x.assignedTo);if(!UUID.test(to)){sayFailed(t.remindFailed);return;}
   const words=(s(x.description)||s(x.categoryDisplay)||t.task)+(s(x.dueAt)?" — "+showTime(s(x.dueAt)):"");
-  const key=uuidV4();
-  try{const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});
+  const intent=to+"|"+lang+"|"+words,key=reminderIds.id(intent);
+  try{const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});reminderIds.settle(intent,r.status);
    if(r.ok)say(fill(t.remindSent,{n:name(x.assignedTo)??"—"}));else sayFailed(t.remindFailed);}catch{sayFailed(t.remindFailed);}};
  /** One task as drawn, with its patient, due time and the late warning in words. */
  const card=(x:Task)=>{const id=s(x.taskId),pid=s(x.patientId).toLowerCase(),urgent=urgentTask(x),late=x.overdue===true&&typeof x.overdueSeconds==="number"?x.overdueSeconds:null,side=isGiven(x),closed=!isOpen(x);
@@ -188,10 +189,11 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
   if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
   cmds.done(kind,inputs);onDone(okWords);
  };
+ const reminderIds=useRef(intentIds()).current;
  const remindNow=async()=>{const to=s(detail.assignedTo);if(!UUID.test(to)){setError(t.remindFailed);return;}
    const words=(s(detail.description)||s(detail.categoryDisplay)||t.task)+(s(detail.dueAt)?" — "+showTime(s(detail.dueAt)):"");
-   const key=uuidV4();
-   try{const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});
+   const intent=to+"|"+lang+"|"+words,key=reminderIds.id(intent);
+   try{const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});reminderIds.settle(intent,r.status);
     if(r.ok)onDone(fill(t.remindSent,{n:name(detail.assignedTo)??"—"}));else setError(t.remindFailed);}catch{setError(t.remindFailed);}};
   const markDone=()=>{const words=[result.trim()&&t.result+": "+result.trim(),note.trim()].filter(Boolean).join(". ");
   if(!words){setError(t.writeFirst);return;}void send("perform",{note:words.slice(0,500)},t.recorded);};

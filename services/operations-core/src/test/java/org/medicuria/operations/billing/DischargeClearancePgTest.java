@@ -135,7 +135,9 @@ final class DischargeClearancePgTest {
   String day=s.now.atZone(ZoneOffset.UTC).toLocalDate().toString(),before=s.now.atZone(ZoneOffset.UTC).toLocalDate().minusDays(1).toString();
   f.setting("finance_lists_night_releases",0);assertEquals(List.of(),left(s.discharges.waiting(s.reader)));f.setting("finance_lists_night_releases",1);
   f.pay(f.cashierA,s.invoice,"CASH",1500,"night2","receivedMinor",1500);
-  assertEquals(List.of(),left(s.discharges.waiting(s.reader)),"paid: the line goes");
+  assertEquals("CHARGES_TO_BE_PRICED",((Map<?,?>)left(s.discharges.waiting(s.reader)).getFirst()).get("state"),"the bed day still has no price: never nothing owed");
+  host.admin().update("UPDATE medicuria_operations.m19_billable_items SET reason='zero_value_charge' WHERE cell_id=? AND facility_id=? AND patient_ref=? AND status='UNPRICED'",f.cell,f.fac,s.patient);
+  assertEquals(List.of(),left(s.discharges.waiting(s.reader)),"paid, and the bed day is free: the line goes");
   var past=(Map<?,?>)left(s.discharges.waiting(s.reader,s.folios.hospitalDays(s.reader,day,day))).getFirst();
   assertEquals(0L,past.get("owedMinor"));assertEquals(2200L,past.get("owedAtLeavingMinor"),"still readable by date");
   assertEquals(List.of(),left(s.discharges.waiting(s.reader,s.folios.hospitalDays(s.reader,before,before))));

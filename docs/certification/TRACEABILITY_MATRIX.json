@@ -1796,6 +1796,7 @@
    "services/operations-core/db/migration/V1397__director_entry_refused.sql",
    "services/operations-core/db/migration/V1398__m22_a_recalled_batch_stays_held.sql",
    "services/operations-core/db/migration/V1399__m21_m23_who_confirms_the_papers.sql",
+   "services/operations-core/db/migration/V1401__m27_second_person_for_a_move_is_a_setting.sql",
    "services/operations-core/db/migration/V140__m36_device_gateway_integration.sql",
    "services/operations-core/db/migration/V144__m22_returned_goods_quarantine.sql",
    "services/operations-core/db/migration/V146__m31_document_renditions.sql",
@@ -2028,7 +2029,7 @@
    "services/staff-signin/db/migration/V440__emergency_access_true_length.sql",
    "services/staff-signin/db/migration/V441__screen_lock_is_kept.sql"
   ],
-  "total": 858
+  "total": 859
  },
  "modules": [
   {
@@ -2112,7 +2113,7 @@
     "contracts": 5,
     "migrations": 9,
     "source": 79,
-    "tests": 79,
+    "tests": 80,
     "web": 14,
     "workflows": 1
    },
@@ -21577,6 +21578,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -22115,6 +22117,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -22340,6 +22343,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -22563,6 +22567,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -22787,6 +22792,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -23065,6 +23071,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -23277,6 +23284,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -23489,6 +23497,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -24353,6 +24362,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -24565,6 +24575,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -24777,6 +24788,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -24989,6 +25001,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -25201,6 +25214,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -25413,6 +25427,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -25625,6 +25640,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -25837,6 +25853,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -26049,6 +26066,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -26261,6 +26279,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -26473,6 +26492,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -26685,6 +26705,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -26897,6 +26918,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -27109,6 +27131,7 @@
     "tests/m04_encounter_screens_web.test.mjs",
     "tests/m04_encounter_workspace_navigation.browser.mjs",
     "tests/m04_encounter_workspace_navigation.test.mjs",
+    "tests/m04_place_in_reserved_bed.test.mjs",
     "tests/m04_ward_page.test.mjs",
     "tests/test_m040506_route_parity.py",
     "tests/test_m04_adt_contract.py",
@@ -48100,6 +48123,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m21.cjs",
     "tests/m21_governance_screens_web.test.mjs",
     "tests/office_dashboards.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
@@ -48128,6 +48152,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m21.cjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -48919,6 +48944,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m21.cjs",
     "tests/m21_governance_screens_web.test.mjs",
     "tests/office_dashboards.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
@@ -48948,6 +48974,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m21.cjs",
     "tests/m21_governance_screens_web.test.mjs",
     "tests/office_dashboards.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
@@ -48976,6 +49003,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m21.cjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -49002,6 +49030,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m21.cjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
    "trace_state": "candidate_links_present",
@@ -49933,6 +49962,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m22.cjs",
     "tests/m22_stock_class_parity.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -49960,6 +49990,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m22.cjs",
     "tests/m22_stock_class_parity.test.mjs",
     "tests/office_dashboards.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
@@ -50663,6 +50694,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m22.cjs",
     "tests/m22_stock_class_parity.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -50690,6 +50722,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m22.cjs",
     "tests/m22_stock_class_parity.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
    ],
@@ -50717,6 +50750,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m22.cjs",
     "tests/m22_stock_class_parity.test.mjs",
     "tests/office_dashboards.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
@@ -50745,6 +50779,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m22.cjs",
     "tests/m22_stock_class_parity.test.mjs",
     "tests/office_dashboards.test.mjs",
     "tests/production_canonical_source_reconciliation.test.mjs"
@@ -51329,6 +51364,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m23.cjs",
     "tests/m23_detail_screens.test.mjs",
     "tests/m23_maintenance_frontend.test.mjs",
     "tests/m23_no_duplicate_transitions.test.mjs",
@@ -51400,6 +51436,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m23.cjs",
     "tests/m23_detail_screens.test.mjs",
     "tests/m23_maintenance_frontend.test.mjs",
     "tests/m23_no_duplicate_transitions.test.mjs",
@@ -51434,6 +51471,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m23.cjs",
     "tests/m23_detail_screens.test.mjs",
     "tests/m23_maintenance_frontend.test.mjs",
     "tests/m23_no_duplicate_transitions.test.mjs",
@@ -52019,6 +52057,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m23.cjs",
     "tests/m23_detail_screens.test.mjs",
     "tests/m23_maintenance_frontend.test.mjs",
     "tests/m23_no_duplicate_transitions.test.mjs",
@@ -52051,6 +52090,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m23.cjs",
     "tests/m23_detail_screens.test.mjs",
     "tests/m23_maintenance_frontend.test.mjs",
     "tests/m23_no_duplicate_transitions.test.mjs",
@@ -52161,6 +52201,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m23.cjs",
     "tests/m23_detail_screens.test.mjs",
     "tests/m23_maintenance_frontend.test.mjs",
     "tests/m23_no_duplicate_transitions.test.mjs",
@@ -52193,6 +52234,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m23.cjs",
     "tests/m23_detail_screens.test.mjs",
     "tests/m23_maintenance_frontend.test.mjs",
     "tests/m23_no_duplicate_transitions.test.mjs",
@@ -52227,6 +52269,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m23.cjs",
     "tests/m23_detail_screens.test.mjs",
     "tests/m23_maintenance_frontend.test.mjs",
     "tests/m23_no_duplicate_transitions.test.mjs",
@@ -52262,6 +52305,7 @@
    ],
    "status": "unverified",
    "test_paths": [
+    "tests/e2e_nav_m23.cjs",
     "tests/m23_detail_screens.test.mjs",
     "tests/m23_maintenance_frontend.test.mjs",
     "tests/m23_no_duplicate_transitions.test.mjs",

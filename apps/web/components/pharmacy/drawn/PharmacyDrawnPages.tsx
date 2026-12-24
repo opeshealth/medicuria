@@ -1050,7 +1050,7 @@ function PickRecordForm({id,dispenses,stock,med,onLabel,onPick}:{id:DocId;dispen
    // The paper always says what is known about allergies, or that they could not be read.
    const patient=s(x.patientRef).toLowerCase(),al=isId(patient)?await allergyCall<unknown>("GET","summary/"+patient):null;
    const allergy=allergyWords(al?.ok?allergyStateFrom(al.data,patient,lang==="fr"?"fr":"en"):{status:"unknown",why:al?.status===403?"denied":"unread"},lang);
-   onPick({rx:{patientLine:nameOf(x,names),prescriber:"",allergy,items:[{medicine:med(x.productCode),...(({dose,route,frequency,duration})=>({dose,route,frequency,duration}))(doseParts(p.data,lang==="fr"?"fr":"en")),how:doseLine(p.data,"fr")+" · "+doseLine(p.data,"en"),quantity:`${qty(x.quantity)} ${s(x.unit)}`}]}});
+   onPick({rx:{orderRef:s(x.orderRef).toLowerCase(),patientLine:nameOf(x,names),prescriber:"",allergy,items:[{medicine:med(x.productCode),...(({dose,route,frequency,duration})=>({dose,route,frequency,duration}))(doseParts(p.data,lang==="fr"?"fr":"en")),how:doseLine(p.data,"fr")+" · "+doseLine(p.data,"en"),quantity:`${qty(x.quantity)} ${s(x.unit)}`}]}});
   }finally{setBusy(false);}
  };
  const what=id==="shelf"?say("Batch","Lot"):isCount?say("Stock count","Inventaire"):id==="slip"?say("Prescription","Ordonnance"):say("Medicine given","Médicament donné");

@@ -3,7 +3,7 @@ import java.time.Instant;import java.util.*;
 /**
  * P03-B0004 adapter admission boundary. IdentityVerifier MUST perform real
  * cryptographic OIDC validation (issuer, audience, algorithm, signature, key
- * rotation, nonce/session, exp/nbf, revocation). Implementations: PinnedJwksVerifier (production) and SyntheticTestIdentityVerifier (testdeployment).
+ * rotation, nonce/session, exp/nbf, revocation). Implementations: PinnedJwksVerifier (production) and a test-only verifier that lives with the tests.
  * Claims from an HTTP body/header MUST NOT be passed as a verified identity.
  */
 public final class TrustedSessionAdmission {

@@ -19,6 +19,7 @@ import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {ArrowRight,Ban,CircleCheck,ClipboardCheck,Eye,FileText,MessageSquareWarning,OctagonAlert,Plus,Printer,SlidersHorizontal,Thermometer,X,type LucideIcon} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
+import {commandOnce} from "../../lib/operations/command-once";
 import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,createRequest,newCommandId} from "../../lib/stock-requests/api";
@@ -76,7 +77,8 @@ async function readRows(path: string, words = ""): Promise<Read> {
   return {state: "failed", kind: f.kind, code: f.code};
  }
 }
-async function post(path: string, body: unknown) { return call<Row>(path, {method: "POST", body}); }
+/** A repeated press after a lost answer sends the first command again (command-once.ts), so nothing is recorded twice. */
+async function post(path: string, body: Row) { return commandOnce<Row>(path, body); }
 
 const OFFICE = "M22/stores/office/";
 const BUY = "M21/procurement/office/";

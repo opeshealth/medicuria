@@ -115,6 +115,7 @@ jobs:
             tests/page_print_not_blank.test.mjs \
             tests/page_shared_reads.test.mjs \
             tests/retry_sends_the_same_command.test.mjs \
+            tests/stock_retries_long_lists_and_papers.test.mjs \
             tests/training_day_repairs.test.mjs \
             tests/emergency_alerts_and_escalation.test.mjs \
             tests/home_reads_once.test.mjs \
@@ -288,6 +289,7 @@ jobs:
         run: |
           set -e
           for f in             appointment_migration_gate_test.py \
+            test_credit_headers.py \
             test_module_map.py \
             test_facility_settings_tools.py \
             test_m29_facility_profile_openapi_parity.py \

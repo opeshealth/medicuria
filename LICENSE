@@ -1,0 +1,43 @@
+MEDICURIA SOFTWARE LICENCE
+
+Copyright (c) 2026 Opes Health Systems. All rights reserved.
+
+1. What this covers
+   "The Software" is Medicuria: its source code, programs, database scripts, screens, designs, documents and other files
+   in this repository or in a delivery of Medicuria, except the third-party parts described in section 6.
+
+2. Owner
+   The Software is developed by Opes Health Systems, which keeps all rights in it. The Software is licensed, not sold,
+   unless a signed agreement says that rights are assigned.
+
+3. Reading is allowed
+   You may read the files where Opes Health Systems has made them public. Making them public gives no other right, except
+   those that the terms of the site hosting them, or the law, give you in any case.
+
+4. Everything else needs a signed agreement
+   Without a written agreement signed by Opes Health Systems you may not use, run, install, copy, change, translate, host,
+   distribute, sell, rent, sublicense or offer the Software as a service, in whole or in part, or make other works from it.
+
+5. Signed agreements come first
+   If you have a signed agreement with Opes Health Systems for the Software, such as a licence for a hospital, a licence for
+   a group, a source code licence or a transfer of ownership, you have exactly the rights written in that agreement.
+   Where that agreement and this file differ, the agreement decides.
+
+6. Third-party parts
+   Third-party software, fonts, icons, terminology and other material keep their own licences and owners. Nothing in this
+   file limits the rights those licences give you, or removes a duty they set. See THIRD-PARTY-NOTICES.md.
+
+7. Hospital data
+   Data that a hospital or its patients enter in the Software does not become the property of Opes Health Systems. As between
+   the hospital and Opes Health Systems, the hospital's data belongs to the hospital. Patients keep their own rights.
+
+8. No warranty
+   Unless a signed agreement says otherwise, the Software is provided "as is", without warranty of any kind, express or
+   implied, and Opes Health Systems is not liable for loss or damage arising from it, as far as the law allows.
+
+9. No approval is claimed
+   Nothing in the Software or in this file states that the Software is approved, certified or registered as a medical device,
+   or that it has clinical, regulatory or legal approval. It does not replace the judgement of a qualified professional.
+
+10. Notices stay in place
+   Do not remove or change copyright, credit or licence notices, unless a signed agreement allows it.

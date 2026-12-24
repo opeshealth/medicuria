@@ -134,7 +134,7 @@ final class AdtWorkflowPgIntegrationTest {
   assertFalse(guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b2(),e3,next,now).replayed());
   // merged into another record: nobody can place that visit any more, so it holds nothing
   UUID twin=patient(nurse),e4=UUID.randomUUID();holds(e4,twin,w.b3(),1);
-  try(Connection c=admin()){exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=?,revision=2 WHERE patient_id=?",next,twin);}
+  try(Connection c=admin()){c.setAutoCommit(false);exec(c,"SET LOCAL session_replication_role = replica");/* the reviewed merge itself is not under test here */exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=?,revision=2 WHERE patient_id=?",next,twin);c.commit();}
   UUID last=patient(nurse),e5=UUID.randomUUID();g.set(e5,last,Stage.ACTIVE,true,w.b3(),false,false);
   assertFalse(guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b3(),e5,last,now).replayed());
  }

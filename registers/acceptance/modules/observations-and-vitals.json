@@ -57,7 +57,8 @@
     "2026-12-23 (triage review): A critical limit may be entered for an age span and is chosen by the patient's age (V1237); no limit is supplied. Tests: tests/registration_triage_workflow.test.mjs and the existing node tests of these screens; Java and SQL are written but not compiled or run, and nothing was seen in a browser.",
     "Engineering only, 23 December 2026 (M06): the meter's unit of the hospital is used for glucose and stored in mmol/L; pregnancy is asked and gives no NEWS2. Not compiled, not run against PostgreSQL, not deployed. No requirement status changed.",
     "Engineering only, 23 December 2026 (sign-in ended while typing): the same person goes on with the same readings and command ids after signing in again. Signing out or another person signing in empties it. Tested in tests/drafts_survive_sign_in_again.test.mjs and tests/late_answer_other_patient.test.mjs. No requirement status changed; not built, not seen in a browser.",
-    "Engineering only, 23 December 2026 (chart of a merged record): the care chart reads the measurements of the visits of merged records. No requirement status changed; Java read by the Java 21 compiler only, PostgreSQL tests written and not run, no browser, not deployed. Test run: merged_chart_reads.test.mjs."
+    "Engineering only, 23 December 2026 (chart of a merged record): the care chart reads the measurements of the visits of merged records. No requirement status changed; Java read by the Java 21 compiler only, PostgreSQL tests written and not run, no browser, not deployed. Test run: merged_chart_reads.test.mjs.",
+    "Engineering only, 24 December 2026 (code comments): file headers and method comments were added or corrected; no code of this module changed. No requirement status changed."
   ],
   "coverageComplete": false,
   "coverageReview": null,

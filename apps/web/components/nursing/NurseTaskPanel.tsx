@@ -20,7 +20,7 @@ import {InFrontDialog} from "../dashboards/kit";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
-import {uuidV4} from "../../lib/uuid";
+import {intentIds,uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {NURSING_REASONS} from "../../lib/nursing/reason-codes";
 import {commandIds,isId,priorityLabel,refusal} from "../../lib/nursing/task-direction";
@@ -138,13 +138,14 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
   if(!r.ok){fail(r.error);return;}
   cmds.done("stopRepeat",inputs);onChanged(t.stopDone);
  };
+ const reminderIds=useRef(intentIds()).current;
  const remind=async()=>{
   const target=str(detail.assignedTo);if(!isId(target)){setError(t.remindFailed);return;}
   const words=(str(detail.description)||str(detail.categoryDisplay)||t.title)+(str(detail.dueAt)?" — "+showTime(str(detail.dueAt)):"");
-  const key=uuidV4();setBusy("remind");setError("");
+  const intent=target+"|"+lang+"|"+words,key=reminderIds.id(intent);setBusy("remind");setError("");
   try{
    const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",
-    body:JSON.stringify({recipientRef:"staff:"+target.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});
+    body:JSON.stringify({recipientRef:"staff:"+target.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});reminderIds.settle(intent,r.status);
    if(r.ok)onChanged(fill(t.remindSent,{n:name(detail.assignedTo)}));else setError(t.remindFailed);
   }catch{setError(t.remindFailed);}
   setBusy("");

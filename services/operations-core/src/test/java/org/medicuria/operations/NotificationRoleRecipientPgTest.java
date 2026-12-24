@@ -271,7 +271,7 @@ final class NotificationRoleRecipientPgTest {
   var s=service();holds(doctor,"JOB_DOCTOR","30 days");
   UUID id=call(s,doctor);s.dispatchBatch(worker(),10);due(id);s.dispatchBatch(worker(),10);
   assertEquals("QUEUED",state(id));assertEquals(1,told(doctor).size());assertTrue(told(doctor).getFirst().contains("reached nobody"));
-  grant(lead);holds(lead,"JOB_DOCTOR","30 days");due(id);s.dispatchBatch(worker(),10);
+  /* service() has granted the right already; now the job too */ holds(lead,"JOB_DOCTOR","30 days");due(id);s.dispatchBatch(worker(),10);
   assertEquals("DELIVERED",state(id));assertEquals(List.of(lead),recipients(id));
  }
  @Test void aCallNobodyAnswersIsPassedOnAndTheCallerHearsIt(){
