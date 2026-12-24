@@ -240,7 +240,7 @@ final class DirectorMoneyPgTest {
    org.medicuria.operations.NotificationRetryPolicy.standard(),null,json,Clock.systemUTC(),1,1,1,org.medicuria.operations.RecipientDirectory.FAIL_CLOSED);
   f.core.messages(new org.springframework.beans.factory.support.StaticListableBeanFactory(Map.of("m37",m37)).getBeanProvider(org.medicuria.operations.api.SystemMessages.class));
   UUID id=o.bill("DM-12");o.expenses.refuse(f.c(o.director),id,f.m("reason","Test: not delivered"));
-  assertEquals(1L,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND recipient_ref=?",Long.class,f.cell,f.fac,o.clerk.actor().toString()));
+  assertEquals(1L,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND recipient_ref=?",Long.class,f.cell,f.fac,"staff:"+o.clerk.actor()));
  }
  @Test void aMessageThatFailsNeverUndoesTheDecision(){
   ready();var o=new Office();var f=o.f;listen(f,true);UUID id=o.bill("DM-10");

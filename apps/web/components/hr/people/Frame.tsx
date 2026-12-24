@@ -40,7 +40,7 @@ type Ctx={lang:Lang;t:(en:string,fr:string)=>string;role:Role;online:boolean;cap
 const Context=createContext<Ctx|null>(null);
 export function usePeople():Ctx{const c=useContext(Context);if(!c)throw new Error("PeopleFrame is missing");return c;}
 
-const PERMS=[M24.staffManage,M24.staffApprove,M24.payrollPrepare,M24.rosterManage];
+const PERMS=[M24.staffManage,M24.staffApprove,M24.payrollPrepare,M24.rosterManage,M24.attendanceReview];
 export function PeopleFrame({profile,children}:{profile?:string|null;label?:string;children:ReactNode}){
  const [lang]=useShellLanguage();
  const l:Lang=lang==="fr"?"fr":"en";

@@ -33,16 +33,19 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
  const [posts,setPosts]=useState<Posts[]>([]);
  const [own,setOwn]=useState<OwnRequest[]>([]);
  const [failed,setFailed]=useState(false);
+ // The rights behind a lost card, a clock correction and a question about pay (SelfRequestService.permFor).
+ const decidesOwn=[M24.staffManage,M24.attendanceReview,M24.payrollPrepare].some(x=>p.caps.can(x)===true);
  const load=useCallback(()=>{
   const c=new AbortController();
   void call<{items:Step[]}>("GET","domain-steps",{signal:c.signal,query:{status:"PROPOSED"}}).then(r=>{if(c.signal.aborted)return;setSteps(old=>r.ok?r.data.items??[]:old??[]);if(!r.ok)setFailed(true);});
   if(!headcount)setPlans([]);
   else void call<{proposals:Plan[]}>("GET","establishment",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;setPlans(old=>r.ok?r.data.proposals??[]:old??[]);if(!r.ok)setFailed(true);});
   void call<{items:Posts[]}>("GET","departments/heads",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setPosts(r.data.items??[]);else setFailed(true);});
-  // A refusal means this job decides none of them; that is not a fault to report.
-  void call<{items:OwnRequest[]}>("GET","self-requests",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setOwn(r.data.items??[]);else if(r.kind!=="forbidden")setFailed(true);});
+  // Asked only by a job that decides one of the three kinds; the director, for example, decides none of them.
+  if(!decidesOwn){setOwn([]);if(p.caps.phase==="unknown")setFailed(true);}
+  else void call<{items:OwnRequest[]}>("GET","self-requests",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setOwn(r.data.items??[]);else setFailed(true);});
   return()=>c.abort();
- },[headcount]);
+ },[headcount,decidesOwn,p.caps.phase]);
  useEffect(()=>load(),[load]);
  const position=(id:string)=>org?.positions.find(x=>x.id===id)?.title??id.slice(0,8);
  const decide=(path:string,version:number,approve:boolean,title:string)=>p.openForm({title,ok:approve?t("Approve","Approuver"):t("Refuse","Refuser"),

@@ -39,7 +39,9 @@ test("putting a room into use changes its state in the list and says what it doe
 
 test("the words of a search are held in memory: the address carries a number that means nothing",()=>{
  const to=searchAddress("/workforce?desk=patients"," Marie Ngo +237 699 ");
- assert.doesNotMatch(decodeURIComponent(to),/Marie|Ngo|237|699/);
+ // The number is chosen by chance and may hold any digits, so its shape is checked: nothing but that number is in the address.
+ assert.match(to,/^\/workforce\?desk=patients&search=[0-9a-f]{12}$/);
+ assert.notEqual(searchAddress("/workforce?desk=patients"," Marie Ngo +237 699 "),to,"the number does not come from the words");
  const id=new URL(to,"https://x.invalid").searchParams.get("search");
  assert.equal(searchWords(id),"Marie Ngo +237 699");
  assert.equal(searchWords(id),"Marie Ngo +237 699","going back finds the same words");

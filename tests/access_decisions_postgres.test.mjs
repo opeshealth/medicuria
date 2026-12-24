@@ -153,7 +153,7 @@ test("a request that runs out leaves the job, one that starts later waits, and e
  assert.equal(await has(),true);
  // Its time runs out; nobody signs in, the regular step does it.
  await run(null,`UPDATE ${P}grant_requests SET shift_until=now()-interval '1 second',valid_until=now()-interval '1 second' WHERE request_id=$1`,[short]);
- await run(null,`UPDATE ${P}workforce_grants SET valid_until=now()-interval '1 second' WHERE cell_id=$1 AND actor_id=$2`,[cell,x.person]);
+ await run(null,`UPDATE ${P}workforce_grants SET shift_from=now()-interval '1 hour',valid_until=now()-interval '1 second' WHERE cell_id=$1 AND actor_id=$2`,[cell,x.person]);
  await call(S,"renew_ended_access",cell);
  assert.equal(await has(),false);assert.equal(await active(x.person),true,"the job goes on");
  await refused("INVALID_TRANSITION",()=>call(S,"end_requested_access",short,cell,fac,it.person,WHY));
