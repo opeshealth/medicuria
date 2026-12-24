@@ -29,7 +29,7 @@ final class ActingDirectorPgTest {
  }
  private void grant(UUID who,UUID facility,String...rights){
   owner.update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
-   "VALUES(?,?,?,1,string_to_array(?,','),true,now()-interval '1 hour',now()+interval '1 hour',now()+interval '1 day',?,'test')",cell,facility,who,String.join(",",rights),director);
+   "VALUES(?,?,?,1,string_to_array(?,','),true,now()-interval '1 hour',now()+interval '1 hour',now()+interval '1 day',?,'test')",cell,facility,who,String.join(",",rights),UUID.randomUUID());
  }
  private void name(UUID facility,int from,int to){
   LocalDate day=LocalDate.now(ZONE);

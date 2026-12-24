@@ -771,7 +771,7 @@
       "description": "Sign in required"
      },
      "403": {
-      "description": "permission_denied or maker_checker_denied (nobody decides their own change)"
+      "description": "capability_denied (the right is missing), permission_denied (the hospital's setting does not allow it) or maker_checker_denied (nobody decides their own change)"
      }
     }
    },
@@ -801,7 +801,7 @@
       "description": "Sign in required"
      },
      "403": {
-      "description": "permission_denied or maker_checker_denied (nobody decides their own change)"
+      "description": "capability_denied (the right is missing), permission_denied (the hospital's setting does not allow it) or maker_checker_denied (nobody decides their own change)"
      },
      "400": {
       "description": "Invalid value"
@@ -860,7 +860,7 @@
       "description": "Sign in required"
      },
      "403": {
-      "description": "permission_denied or maker_checker_denied (nobody decides their own change)"
+      "description": "capability_denied (the right is missing), permission_denied (the hospital's setting does not allow it) or maker_checker_denied (nobody decides their own change)"
      },
      "400": {
       "description": "Invalid value or reason_required"

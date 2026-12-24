@@ -4,6 +4,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {maternity,refusal,type PlannedCare,type PlannedCareList} from "../../lib/maternity/client";
 import {isPaymentWait} from "../../lib/payment-state";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {PaidFirst,type PaidFirstWords} from "../ui/PaidFirst";
 import {Card} from "../drawn-work/DrawnWork";
@@ -16,7 +17,7 @@ const MODES:[string,string,string][]=[["NORMAL","Normal birth","Accouchement nor
 /** {@code recorded} changes when a visit was recorded, so the line is read again. */
 export function MaternityPaidFirst({pregnancyId,lang,recorded}:{pregnancyId:string;lang:"en"|"fr";recorded:number}){
  const [data,setData]=useState<PlannedCareList|null>(null),[mode,setMode]=useState("CAESAREAN"),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
- const intent=useRef<{of:string;id:string}|null>(null);
+ const mayAct=useMayRead("maternityForms"),intent=useRef<{of:string;id:string}|null>(null);
  const load=useCallback(async()=>{const r=await maternity<PlannedCareList>("GET","planned-care");if(r.ok)setData(r.data);},[]);
  useEffect(()=>{void load();},[load,pregnancyId,recorded]);
  useAutoRefresh(()=>{if(!busy)void load();},!!data&&(data.visitPaidFirst||data.birthPaidFirst));
@@ -30,10 +31,11 @@ export function MaternityPaidFirst({pregnancyId,lang,recorded}:{pregnancyId:stri
  };
  if(!data)return null;
  const own=data.items.filter(x=>x.pregnancyId===pregnancyId);
- if(!data.visitPaidFirst&&!data.birthPaidFirst&&!own.length)return null;
+ const asked=mayAct&&(data.visitPaidFirst||data.birthPaidFirst);
+ if(!asked&&!own.length)return null;
  return <Card id="anc-paid-first" title={lang==="fr"?"Payé avant les soins":"Paid before the care"}>
   {(["ANTENATAL","BIRTH"] as const).map(kind=>{const row=own.find(x=>x.kind===kind)??null;
-   return <PaidFirst key={kind+(row?.planId??"")} lang={lang} words={WORDS[kind]} on={kind==="BIRTH"?data.birthPaidFirst:data.visitPaidFirst} row={row} busy={busy}
+   return <PaidFirst key={kind+(row?.planId??"")} lang={lang} words={WORDS[kind]} on={mayAct&&(kind==="BIRTH"?data.birthPaidFirst:data.visitPaidFirst)} row={row} busy={busy} mayAct={mayAct}
     onPlan={()=>void send("pregnancies/"+pregnancyId+"/planned-care",kind==="BIRTH"?{kind,birthMode:mode}:{kind})}
     onStart={why=>void send("planned-care/"+row!.planId+"/start",why?{paymentOverrideReason:why}:{})}
     onCancel={reason=>void send("planned-care/"+row!.planId+"/cancellation",{reason})}>

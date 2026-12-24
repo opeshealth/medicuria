@@ -90,6 +90,8 @@ const READS=Object.freeze({
  "read.allergies":["clinical",["allergy:read"]],
  "read.bedOutcomes":["clinical",["adt:outcome:propose","adt:outcome:confirm"]],
  "read.maternity":["clinical",["maternity:read","maternity:write"]],
+ // Who may add to a maternity or child record; the ward manager and the director only read it.
+ "read.maternityForms":["clinical",["maternity:write"]],
  "read.imagingAudit":["clinical",["imaging:audit"]],
  "read.specialty":["specialty",["m17:read"]],
  "read.theatre":["operations",["m14:read"]],

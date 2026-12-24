@@ -30,9 +30,12 @@ public final class ShiftHandoverRecordTest {
   refused(()->ShiftHandoverRecord.patients("0000000A-0000-4000-8000-00000000000B:"+p1),"upper case refused");
   refused(()->ShiftHandoverRecord.patients(c1+":"+p1+","),"trailing comma refused");
   refused(()->ShiftHandoverRecord.patients(null),"null refused");
+  // as many as the table takes (V640: position 1 to 100), and not one more
   var many=new StringJoiner(",");
-  for(int i=0;i<51;i++)many.add(String.format("00000000-0000-4000-8000-%012x:%s",i+100,p1));
-  refused(()->ShiftHandoverRecord.patients(many.toString()),"more than 50 refused");
+  for(int i=0;i<100;i++)many.add(String.format("00000000-0000-4000-8000-%012x:%s",i+100,p1));
+  ok(ShiftHandoverRecord.patients(many.toString()).size()==100,"100 allowed");
+  many.add(String.format("00000000-0000-4000-8000-%012x:%s",200,p1));
+  refused(()->ShiftHandoverRecord.patients(many.toString()),"more than 100 refused");
   // digest
   String d=ShiftHandoverRecord.digest("m",two);
   ok(d.matches("[0-9a-f]{64}"),"digest hex");

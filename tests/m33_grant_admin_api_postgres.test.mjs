@@ -253,7 +253,8 @@ test("grant sync worker: an unreadable feed ends the loop with exit 1 after the 
   let now=Date.now();
   const r=await worker("run",syncEnv(),{clock:()=>now,sleep:async ms=>{now+=ms;}});
   assert.equal(r.exit,1);
-  assert.deepEqual(r.lines.map(l=>l.code),["feed_unreadable:42501","feed_unreadable:42501","feed_unreadable:42501","feed_unreadable:42501","grant_sync_stale"]);
+  assert.deepEqual(r.lines[0],{event:"grant_sync_clinical_not_connected"},"an installation without the clinical connection says so once");
+  assert.deepEqual(r.lines.slice(1).map(l=>l.code),["feed_unreadable:42501","feed_unreadable:42501","feed_unreadable:42501","feed_unreadable:42501","grant_sync_stale"]);
   assert.equal((await worker("once")).exit,1);
   assert.equal((await worker("check")).last.code,"feed_grants");
  }finally{run("GRANT SELECT ON medicuria_identity.workforce_grants_feed TO medicuria_identity_grant_feed_reader;");}

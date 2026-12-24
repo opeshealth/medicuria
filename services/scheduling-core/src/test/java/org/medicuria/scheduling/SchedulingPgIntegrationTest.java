@@ -71,10 +71,13 @@ class SchedulingPgIntegrationTest{
   assertThrows(DataAccessException.class,()->store.slot(actor("m02:slot_publish"),key(),
     new Slot(res,future(4000),future(4100))));
   // V100 added follow_ups (FORCE RLS); V564 added reception_publish_settings and reception_publish_setting_versions;
-  // V569 added follow_up_events; V570 added doctor_appointment_settings and doctor_appointment_setting_versions.
-  assertEquals(23,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON "+
+  // V569 added follow_up_events; V570 added doctor_appointment_settings and doctor_appointment_setting_versions;
+  // V573 added staff_absences, appointment_staff_gaps and desk_notices.
+  assertEquals(26,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON "+
    "n.oid=c.relnamespace WHERE n.nspname='medicuria_schedule' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_schedule' AND c.relname IN "+
+   "('staff_absences','appointment_staff_gaps','desk_notices') AND NOT(c.relrowsecurity AND c.relforcerowsecurity)",Integer.class),"the V573 tables force row security");
   var foreign=new Actor(ACTOR,CELL,key(),Set.of("m02:read"));
   assertTrue(store.list(foreign,"slots",10).isEmpty());
   assertEquals(0,new JdbcTemplate(ds("medicuria_schedule_runtime","m02-ci-only"))

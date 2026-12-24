@@ -269,7 +269,7 @@
   "readApi": "GET /api/v1/nutrition/facility-settings",
   "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
   "screenId": "M26-S03",
-  "permission": "m26:plan_release",
+  "permission": "m26:settings_manage",
   "effect": "immediate",
   "basis": "The jobs that usually answer for a meal incident; the nurse in charge always stays in the list."
  }

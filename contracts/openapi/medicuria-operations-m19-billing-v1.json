@@ -583,7 +583,7 @@
        "type": "string",
        "maxLength": 80
       },
-      "description": "Finds an invoice number, a visit or stay reference or the patient's name (who was found is recorded). Capital or small letters are the same; signs are searched as written."
+      "description": "Finds an invoice number, a whole visit or stay reference or the patient's name (who was found is recorded). Capital or small letters are the same; signs are searched as written."
      },
      {
       "name": "offset",
@@ -3945,7 +3945,7 @@
        "type": "string",
        "maxLength": 80
       },
-      "description": "Finds an invoice number, a visit or stay reference or the patient's name (who was found is recorded). Capital or small letters are the same; signs are searched as written."
+      "description": "Finds an invoice number, a whole visit or stay reference or the patient's name (who was found is recorded). Capital or small letters are the same; signs are searched as written."
      },
      {
       "name": "offset",

@@ -243,7 +243,7 @@ public class StatReportService {
   return db.command(a,cmd,"STAT_REPORT_READY|"+id,r,()->{
    Map<String,Object> x=locked(id,r.expectedVersion());
    if(!"DRAFT".equals(x.get("status")))throw new Violation("invalid_transition");
-   if(Boolean.TRUE.equals(db.jdbc.queryForObject("SELECT content='{}'::jsonb OR content->'rows'='[]'::jsonb FROM "+T+"stat_reports WHERE id=?",Boolean.class,id)))throw new Violation("report_empty");
+   if(Boolean.TRUE.equals(db.jdbc.queryForObject("SELECT content->'rows'='[]'::jsonb FROM "+T+"stat_reports WHERE id=?",Boolean.class,id)))throw new Violation("report_empty");
    db.jdbc.update("UPDATE "+T+"stat_reports SET status='READY',ready_at=?,version=version+1 WHERE id=?",Timestamp.from(db.clock.instant()),id);
    db.audit(a,cmd,"STAT_REPORT",id,"READY","DRAFT","READY",r.expectedVersion()+1,facts(x,(String)x.get("contentSha256")));
    return new Reply(200,summary(id));

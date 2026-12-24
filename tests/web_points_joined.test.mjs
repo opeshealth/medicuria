@@ -9,6 +9,7 @@ import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
 import {blockOf,canDecide,changeRequests,changeText,openedAlone,waitingChanges} from "../apps/web/lib/identity-and-access/staff-accounts.ts";
+import {accountsForMe} from "../apps/web/components/identity-and-access/admin-it/my-work.ts";
 import {canOpen,isRegister,pageFor,roleForProfile} from "../apps/web/lib/identity-and-access/admin-it/model.ts";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),".."),web=p=>readFileSync(path.join(root,"apps/web",p),"utf8").replace(/\r\n/g,"\n");
 const app=createRequire(path.join(root,"apps/web/package.json")),{JSDOM}=app("jsdom"),ts=app("typescript");
@@ -58,6 +59,8 @@ test("a change of an account that waits is a request of its own, decided by whom
  assert.deepEqual(waitingChanges(list).map(c=>c.change_id),["c1","c3","c4"]);
  const waiting=changeRequests([account()],list);
  assert.deepEqual(waiting.map(r=>[r.key,canDecide(r),blockOf(r),openedAlone(r,[])]),[["c1",true,null,true],["c4",false,"YOU_PREPARED_IT",true]],"an account without a name here is never decided unseen");
+ assert.deepEqual(accountsForMe([account()],[],list).map(x=>x.step),["decide"],"counted in My work of whoever may decide it");
+ assert.deepEqual(accountsForMe([account()],[],[change({can_be_decided_by_you:false})]),[]);
  const nurse=[{code:"JOB_NURSE",name_en:"Nurse",name_fr:"Infirmier"}];
  assert.equal(changeText("en",change(),nurse),"Open the account again");
  assert.equal(changeText("fr",change({kind:"CHANGE_JOB",roles:["JOB_NURSE","OLD_CODE"]}),nurse),"Changer le poste : Infirmier","a code nobody knows is not shown");
@@ -127,6 +130,16 @@ test("who receives other messages: shown below, only what changed is sent, and a
  const {otherRoles,...older}=cover;read=older;page=await show(h(AlertCover,{api,lang:"fr",revision:4,onRevision(){}}));
  assert.equal(page.host.querySelectorAll("fieldset").length,2);assert.doesNotMatch(page.host.textContent,/autres messages/);await press();
  assert.deepEqual(Object.keys(sent.at(-1).roles),["DOCTOR"]);await page.done();
+});
+test("a job that only reads the maternity records sees the state of the payment and no button",async()=>{
+ const {PaidFirst}=load("apps/web/components/ui/PaidFirst.tsx"),two=x=>[x,x];
+ const words={title:two("Planned birth"),plan:two("Plan"),start:two("Receive"),waiting:two("planned"),started:two("received")};
+ const draw=(mayAct,state="WAITING")=>show(h(PaidFirst,{lang:"en",words,on:true,busy:false,mayAct,row:state?{state,paymentState:"UNPAID",paymentHolds:true}:null,onPlan(){},onStart(){},onCancel(){}}));
+ let page=await draw(true);assert.equal(page.host.querySelectorAll("button").length,2);await page.done();
+ page=await draw(false);assert.match(page.host.textContent,/Planned birth/);assert.equal(page.host.querySelectorAll("button,input").length,0);await page.done();
+ assert.match(web("components/wards-maternity/MaternityPaidFirst.tsx"),/asked=mayAct&&[^\n]*\n if\(!asked&&!own\.length\)return null;/,"no empty card");
+ assert.match(web("lib/app-shell/module-status.mjs"),/"read\.maternityForms":\["clinical",\["maternity:write"\]\]/);
+ assert.match(web("components/wards-maternity/ChildHealth.tsx"),/primary=false\)=>mayAdd&&<button/);
 });
 test("the beds, the deaths, the consultations and the support registers read themselves again and keep what is shown",()=>{
  const beds=web("components/beds/BedBoard.tsx");

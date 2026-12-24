@@ -290,11 +290,12 @@ class InsurancePgIntegrationTest{
   assertEquals("not_found",code(()->store.claim(foreign,UUID.randomUUID())));
   assertEquals(0,new JdbcTemplate(runtimeDs).queryForObject("SELECT count(*) FROM medicuria_insurance.payers",Integer.class));
   // V138/V139 (transition reasons, payer term proposals) and V537-V540 (drawn register screens, transitions, cases, steps, setting
-  // changes, reminders) added FORCE RLS tables; V1286 added the claim write-off requests.
-  assertEquals(26,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  // changes, reminders) added FORCE RLS tables; V1286 added the claim write-off requests, V1289 the insurer shares that wait.
+  assertEquals(27,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.claim_versions','UPDATE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.audit_events','DELETE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.payers','DELETE')",Boolean.class));
+  assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.claim_shares','DELETE')",Boolean.class));
   // a superuser-style or owner connection is refused by the store
   var owner=ds(System.getenv("MEDICURIA_M20_TEST_ADMIN_USER"),System.getenv("MEDICURIA_M20_TEST_ADMIN_PASSWORD"));
   assertThrows(IllegalStateException.class,()->new InsuranceStore(new JdbcTemplate(owner),JsonMapper.builder().build(),new DataSourceTransactionManager(owner),Clock.systemUTC(),"postgres",ledger,gateway));

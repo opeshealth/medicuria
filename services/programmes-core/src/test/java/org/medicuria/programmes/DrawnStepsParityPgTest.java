@@ -187,7 +187,8 @@ class DrawnStepsParityPgTest {
    assertEquals(String.valueOf(made.get("id")),String.valueOf(b(reg.create(maker,cmd,d.name(),new Registers.RegisterEntry(v))).get("id")),d.name()+": replay makes no duplicate");
    UUID id=UUID.fromString(String.valueOf(made.get("id")));
    assertEquals(1L,items(reg.list(maker,d.name(),null,0,100)).size(),d.name()+": reload");
-   var first=d.steps().values().stream().filter(x->x.from().contains(d.start())).findFirst().orElseThrow();
+   // The step that keeps the hospital's own order changes no state and needs that order: aMalariaLineKeepsTheHospitalsOwnOrder tests it.
+   var first=d.steps().values().stream().filter(x->x.from().contains(d.start())&&!x.id().equals(Registers.ORDER_STEP)).findFirst().orElseThrow();
    if(first.second())assertEquals("second_person_required",code(()->reg.step(maker,k(),d.name(),id,first.id(),new Registers.RegisterStep(1L,"Synthetic reason"))),d.name());
    var r=b(reg.step(checker,k(),d.name(),id,first.id(),new Registers.RegisterStep(1L,"Synthetic reason")));
    assertEquals(first.to(),r.get("status"),d.name());

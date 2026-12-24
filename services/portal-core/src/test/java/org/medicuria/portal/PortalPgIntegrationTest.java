@@ -48,7 +48,7 @@ class PortalPgIntegrationTest {
   admin.execute("DROP SCHEMA IF EXISTS medicuria_portal CASCADE");
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:new String[]{"V110__m18_portal_accounts_proxy_grants.sql","V111__m18_portal_transition_guards.sql",
-     "V112__m18_portal_rls_grants.sql","V562__m18_deceased_patient_closes_access.sql"})s.execute(Files.readString(Path.of("db","migration",f)));
+     "V112__m18_portal_rls_grants.sql","V319__m18_portal_settings_installer_steps.sql","V562__m18_deceased_patient_closes_access.sql"})s.execute(Files.readString(Path.of("db","migration",f)));
   }
   runtime=ds("medicuria_portal_runtime","m18-ci-only");
   store=storeAt(Clock.systemUTC());

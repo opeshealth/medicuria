@@ -86,7 +86,7 @@ How settings work: [configuration](../04-configuration.md).
 | Module ID | M31 |
 | File stem | forms-and-documents |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | `medicuria-operations-admin-records-v1.yaml`, `medicuria-operations-document-store-v1.yaml`, `medicuria-operations-former-records-v1.json`, `medicuria-operations-m31-documents-v1.json`, `medicuria-operations-m31-print-releases-v1.yaml`, `medicuria-operations-native-signing-v1.json` |
+| Contracts (`contracts/openapi/`) | `medicuria-m31-portal-documents-v1.yaml`, `medicuria-operations-admin-records-v1.yaml`, `medicuria-operations-document-store-v1.yaml`, `medicuria-operations-former-records-v1.json`, `medicuria-operations-m31-documents-v1.json`, `medicuria-operations-m31-print-releases-v1.yaml`, `medicuria-operations-native-signing-v1.json` |
 | Screens | M31-S01, M31-S02, M31-S03, M31-S04, M31-S05, M31-S06 |
 | Requirement IDs (`registers/acceptance/specifications/forms-and-documents.json`) | M31-SPEC-LIFECYCLE, M31-UX-PERSONAS, M31-UX-WORKFLOW, M31-S01-FIELDS, M31-S01-ACTION, M31-S02-FIELDS, M31-S02-ACTION, M31-S03-FIELDS, M31-S03-ACTION, M31-S04-FIELDS, M31-S04-ACTION, M31-S05-FIELDS, M31-S05-ACTION, M31-S06-FIELDS, M31-S06-ACTION, M31-FLOW-W13, M31-UX01, M31-UX02, M31-UX03, M31-UX04, M31-UX05, M31-UX06, M31-UX07, M31-UX08, M31-UX09, M31-UX10, M31-ARCH-001 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-W13 |

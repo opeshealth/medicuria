@@ -52,8 +52,10 @@ final class LabFollowersPgIntegrationTest {
   var t = fx.ctx(tech);
   return new LabResultService(fx.kernel(t)).enter(t, UUID.randomUUID(), r.specimen(), quantity("SYN-T1", "SYN-A1", value, "SYN-U"), Instant.now()).id();
  }
+ /** Who was told; the same person may hear of two orders, but never twice of one. */
  private static Set<String> told(UUID tenant, String type) throws SQLException {
-  String all = scalar("SELECT string_agg(payload::jsonb->>'recipientId',' ') FROM clinical_outbox WHERE tenant_id=? AND event_type=?", tenant, type);
+  assertEquals(0L, count("SELECT count(*) FROM (SELECT 1 FROM clinical_outbox WHERE tenant_id=? AND event_type=? GROUP BY payload::jsonb->>'orderId',payload::jsonb->>'recipientId' HAVING count(*)>1) twice", tenant, type), "one message for each person and order");
+  String all = scalar("SELECT string_agg(DISTINCT payload::jsonb->>'recipientId',' ') FROM clinical_outbox WHERE tenant_id=? AND event_type=?", tenant, type);
   return all == null ? Set.of() : Set.of(all.split(" "));
  }
  private void rule(String key, boolean on) throws SQLException {
@@ -89,6 +91,7 @@ final class LabFollowersPgIntegrationTest {
   var v = fx.ctx(verifier);
   for (Received x : List.of(r, own)) new LabResultService(fx.kernel(v)).verify(v, UUID.randomUUID(), entered(x, "5"), "VERIFIED", null, Instant.now());
   assertEquals(Set.of(asked.toString()), told(fx.tenant, LabReadyNotices.READY));
+  assertEquals(2L, count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type=?", fx.tenant, LabReadyNotices.READY), "one for each of the two orders");
   assertEquals(Set.of(responsible.toString()), told(fx.tenant, LabReadyNotices.WARD));
  }
  @Test void aRejectedSampleIsToldToBothDoctors() throws Exception {

@@ -1466,7 +1466,7 @@ public class SchedulingStore {
   for(Object o:shifts){
    if(!(o instanceof Map<?,?> s)){refused++;continue;}
    UUID staff,shift;Instant start,end;
-   try{staff=UUID.fromString((String)s.get("actor_id"));shift=UUID.fromString((String)s.get("shift_id"));start=Instant.parse((String)s.get("starts_at"));end=Instant.parse((String)s.get("ends_at"));}
+   try{staff=UUID.fromString((String)s.get("actor_id"));shift=UUID.fromString((String)s.get("shift_id"));start=stored((String)s.get("starts_at"));end=stored((String)s.get("ends_at"));}
    catch(RuntimeException e){refused++;continue;}
    UUID resource=mapped.get(staff);
    if(resource==null){unmapped++;continue;}
@@ -1493,6 +1493,8 @@ public class SchedulingStore {
   }
   return new RosterSync(ingested,known,unmapped,refused,revoked);
  }
+ /** A time as PostgreSQL keeps it (whole microseconds, rounded): finer digits in the feed would make every pass see other hours. */
+ private static Instant stored(String time){return Instant.parse(time).plusNanos(500).truncatedTo(java.time.temporal.ChronoUnit.MICROS);}
  /** Takes back a shift of the roster. It stays recorded but no longer covers a slot. */
  public Reply revokeShift(Actor a,UUID key,UUID id){
   a.require("m02:roster_ingest");

@@ -39,15 +39,18 @@ Other pages in the menus: Patients and diets, Diet orders, Meal production, Meal
 
 ## Settings
 
-5 settings, from the settings register.
+6 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
+| `accept_daily_allergy_news` | Kitchen accepts the daily allergy news of the ward (1: yes, 0: somebody confirms the allergies again) | `1` | on a page |
 | `allergy_max_age_hours` | Longest time since allergies were last verified before a tray is blocked, in hours | none (the hospital enters it) | on a page |
 | `diet_order_people` | People needed to put a diet order in force (1: the person who wrote it may do it alone) | `1` | on a page |
 | `incident_escalation_roles` | Roles a delivery incident can be escalated to | `["DIETITIAN", "NUTRITION_MANAGER", "KITCHEN_SUPERVISOR", ...` | on a page |
 | `meal_cutoff_hours` | Hours until the order cutoff suggested for a new meal batch | `4` | on a page |
 | `meal_window_minutes` | Length of a meal service checked against fasting periods, in minutes | none (the hospital enters it) | on a page |
+
+Changing them needs the right m26:settings_manage. Releasing the kitchen's plan is a separate right, m26:plan_release, and the person who made the plan may release it.
 
 How settings work: [configuration](../04-configuration.md).
 

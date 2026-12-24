@@ -159,7 +159,12 @@ pharmacist|pharmacy||pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.pro
 # Pharmacy checker: also the independent second person who confirms a reconciled stop, handover or stock-discrepancy outcome (the pharmacist proposes it; the service refuses the same person on both halves).
 pharmacychecker|pharmacy||pharmacy.exception.resolve
 # Dietitian (M26): prescribes, amends and cancels diet orders, plans the meal production, decides ward substitutions and sees the deliveries. Approving orders, releasing plans and approving dispatch stay with the nutrition approver.
-dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read,m26:delivery_record,m26:dispatch_approve
+dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read,m26:dispatch_approve,m26:order_approve,m26:plan_release
+# The kitchen releases a plan too when the dietitian is away; nutrition-core with m26:settings_manage must run first (before it, this right opened the settings).
+kitchenstaff|nutrition||m26:plan_release
+# The nutrition settings have their own right, so releasing a meal plan does not open them. Only who could change them before keeps them: the head of dietetics.
+dietchecker|nutrition||m26:settings_manage
+nutritionapprover|nutrition||m26:settings_manage
 # Identity verifier (M01): the independent second person who verifies an identity the registration clerk registered. The clerk cannot verify their own registration.
 # patient:correct: puts right a wrong name, birth date or sex of a verified identity, with a reason (records officer; the reception supervisor below).
 # patient:merge-request: may also ask for a merge; whoever asked never decides it (the service refuses the same person).
@@ -368,7 +373,8 @@ financemaker|operations||m19:read,m37:inbox
 # Cashier: sees the insurance claim status of the bills taken at the desk (read only; claims work stays with the insurance clerk and claims officer).
 cashier|insurance||m20:read
 # Finance manager's Approvals (drawing 1): decides the write-off of a refused claim. The person who asks (insurance clerk or claims officer, m20:cancel) never holds m20:settle.
-billingapprover|insurance||m20:read,m20:settle,m20:writeoff_decide
+# m20:auth_record: the finance manager records the insurer's answer to a permission request (drawing 1, Cover & permission). They never write such a request.
+billingapprover|insurance||m20:read,m20:settle,m20:writeoff_decide,m20:auth_record
 # Finance manager's Approvals (drawing 1): decides the write-off of a refused claim, never one they asked for. m20:writeoff_decide records no money.
 # Finance manager's money buttons (drawing 1), owner decision 21 December 2026: New bill and New reconciliation (m19:post), Propose new and
 # Change settings (m19:config). m19:finance_manager marks the job so the M19 settings finance_manager_may_* (shipped 1) can switch each off.
@@ -515,6 +521,7 @@ registrar|hr||m24:visitor_read,m24:visitor_issue
 # 24 December 2026, what the pages of these jobs ask for:
 # m25:request: asks the transport desk for a vehicle and reads only one's own requests. m23:create: reports a fault; m23:read: the equipment list to choose from.
 # m23:hold_place: whoever finds a dangerous machine blocks it at once; the service refuses the same person when it is let back into use.
+# m26:order_approve of the dietitian: puts a diet order in force. Whether the author may do it alone is the hospital's setting diet_order_people.
 # m15:second_check, m26:dispatch_approve, m25:resolve: a colleague's second check; the service refuses one's own result, meal plan and exception.
 # m37:deliver: the line that says messages have not been delivered. m28:export_download: the file of one's own approved export, no other person's.
 # m14:read and nursing_task:cancel of the doctor: the booked operation and the open tasks when a stay ends; cancelling the operation stays with theatre.

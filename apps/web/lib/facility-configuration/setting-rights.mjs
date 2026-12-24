@@ -18,6 +18,7 @@ export const SETTING_RIGHTS=Object.freeze({
  "observation:settings_manage":["clinical","the IT administrator","l’administrateur informatique"],
  "imaging:config-approve":["clinical","the head of radiology","le responsable de l’imagerie"],
  "m18:portal_settings":["portal","the head of medical records","le responsable des dossiers médicaux"],
+ "m26:settings_manage":["nutrition","the head of dietetics","le responsable de la diététique"],
  "m28:source_manage":["analytics","the statistician","le statisticien"],
  "m33:read":["operations","the IT administrator","l’administrateur informatique"],
  "m37:approve":["operations","the hospital director","la direction de l’hôpital"],

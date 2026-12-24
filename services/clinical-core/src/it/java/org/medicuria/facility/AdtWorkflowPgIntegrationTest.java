@@ -469,7 +469,8 @@ final class AdtWorkflowPgIntegrationTest {
   try(Connection c=admin()){
    for(UUID p:List.of(dead,alive))exec(c,"INSERT INTO death_confirmations(tenant_id,facility_id,confirmation_id,encounter_id,patient_id,command_id,identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,manner_code,witness_name,content_digest,confirmed_by,confirmed_at,sent_to_mortuary) VALUES(?,?,?,?,?,?,true,true,true,'Pneumonia','NATURAL','A. Witness','digest',?,?,true)",
     tenant,fac,UUID.randomUUID(),UUID.randomUUID(),p,UUID.randomUUID(),UUID.randomUUID(),Timestamp.from(now.minusSeconds(600)));
-   exec(c,"INSERT INTO patient_death_marks (tenant_id,facility_id,patient_id,revision,state,source,source_id,reason,occurred_at,recorded_by,recorded_at) VALUES (?,?,?,1,'DECEASED','RECORDS',?,'Synthetic',?,?,?)",tenant,fac,alive,UUID.randomUUID(),Timestamp.from(now.minusSeconds(700)),UUID.randomUUID(),Timestamp.from(now.minusSeconds(500)));
+   // the signed confirmation marked both patients itself (V1241): the correction is the next revision
+   for(UUID p:List.of(dead,alive))assertEquals("1 DECEASED DEATH_CONFIRMATION",str("SELECT string_agg(revision||' '||state||' '||source,',') FROM patient_death_marks WHERE tenant_id=? AND patient_id=?",tenant,p));
    exec(c,"INSERT INTO patient_death_marks (tenant_id,facility_id,patient_id,revision,state,source,source_id,reason,occurred_at,recorded_by,recorded_at) VALUES (?,?,?,2,'CORRECTED','RECORDS',?,'Synthetic correction',?,?,?)",tenant,fac,alive,UUID.randomUUID(),Timestamp.from(now.minusSeconds(700)),UUID.randomUUID(),Timestamp.from(now));
   }
   assertEquals(List.of(dead),adt(reader,new FakeGateway()).sentToMortuary(reader,now.minusSeconds(86400)).stream().map(AdtWorkflowJdbc.MortuaryEntry::patientId).toList());

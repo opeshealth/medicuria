@@ -128,10 +128,14 @@ test("an older installation: a client gets its later right once, and keeps the r
  const kept=[of(S),of(D),file("seed/ops_grants.txt")];
  // As it was before these rights existed.
  const back=(p,from,to)=>file.write(p,file(p).replaceAll(from,to));
+ const R="medicuria-synthetic-m16-reminders",ambulance=of(R);
+ back("issuer/service_clients","m37:create,m25:request","m37:create");back("seed/ops_grants.txt","m37:create,m25:request","m37:create");
  back("issuer/service_clients",",m02:cancel","");back("issuer/service_clients",",documents:patient_portal_read","");back("seed/ops_grants.txt",",documents:patient_portal_read","");
  assert.equal(of(D)[0][5],docs);
  run();
  assert.deepEqual([of(S),of(D),file("seed/ops_grants.txt")],kept);
+ // A referral asks for its ambulance; the insurance reminders keep their one right.
+ assert.deepEqual(of(R),ambulance);assert.equal(of(R)[0][5],"m37:create,m25:request");assert.equal(of("medicuria-synthetic-m20-reminders")[0][5],"m37:create");
  assert.equal(of(S)[0][5],"m02:read,m02:read_patient,m02:cancel");assert.equal(of(D)[0][5],docs+",documents:patient_portal_read");
  assert.ok(file("seed/ops_grants.txt").split("\n").includes(of(D)[0][6]+"|"+docs+",documents:patient_portal_read"));
 }));

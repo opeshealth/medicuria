@@ -36,10 +36,12 @@ Other pages in the menus: Settings.
 
 ## Settings
 
-17 settings, from the settings register.
+21 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
+| `approval_covers_impact` | The person who approves a change of the hospital configuration also confirms its impact (1 = yes, 0 = no: the records office approves the impact first) | `1` | on a page |
+| `emergency_status_audience` | Who is told when a major incident is declared, raised or ended | `ALL_STAFF` | on a page |
 | `m29.display.pageSize` | Size of the staff pages on a desktop screen (drawn = the size of the drawings, large = about 16% larger at 1440 px) | `drawn` | at installation |
 | `m29.facilityProfile.address` | Address on prints | none (the hospital enters it) | on a page |
 | `m29.facilityProfile.authorisationNumber` | Authorisation (licence) number on prints | none (the hospital enters it) | on a page |
@@ -57,6 +59,8 @@ Other pages in the menus: Settings.
 | `m29.facilityProfile.sealWatermark` | Faint seal behind printed sheets | on | on a page |
 | `m29.facilityProfile.taxNumber` | Tax number (NIU) on prints | none (the hospital enters it) | on a page |
 | `m29.facilityProfile.timeFormat` | Time format | `24H` | on a page |
+| `profile_director_change` | What the hospital director may do with the hospital profile (0 = read only, 1 = propose a change, 2 = change it directly) | `1` | on a page |
+| `profile_second_person` | Every change of the hospital profile waits for a second person (1 = yes, 0 = no) | `0` | on a page |
 
 How settings work: [configuration](../04-configuration.md).
 
@@ -79,7 +83,7 @@ How settings work: [configuration](../04-configuration.md).
 | Module ID | M29 |
 | File stem | facility-configuration |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | `medicuria-clinical-workflow-rules-v1.json`, `medicuria-m29-casualty-history-v1.yaml`, `medicuria-m29-public-hospital-identity-v1.yaml`, `medicuria-operations-facility-settings-v1.json`, `medicuria-operations-m29-facility-profile-v1.json` |
+| Contracts (`contracts/openapi/`) | `medicuria-clinical-workflow-rules-v1.json`, `medicuria-m29-casualty-history-v1.yaml`, `medicuria-m29-emergency-status-v1.yaml`, `medicuria-m29-public-hospital-identity-v1.yaml`, `medicuria-operations-facility-settings-v1.json`, `medicuria-operations-m29-facility-profile-v1.json` |
 | Screens | M29-S01, M29-S02, M29-S03, M29-S04 |
 | Requirement IDs (`registers/acceptance/specifications/facility-configuration.json`) | M29-SPEC-LIFECYCLE, M29-UX-PERSONAS, M29-UX-WORKFLOW, M29-S01-FIELDS, M29-S01-ACTION, M29-S02-FIELDS, M29-S02-ACTION, M29-S03-FIELDS, M29-S03-ACTION, M29-S04-FIELDS, M29-S04-ACTION, M29-UX01, M29-UX02, M29-UX03, M29-UX04, M29-UX05, M29-UX06, M29-UX07, M29-UX08, M29-UX09, M29-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | none |

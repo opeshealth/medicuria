@@ -103,14 +103,14 @@ public class BillingService implements BillingLedgerPort {
  }
  /** Accounts, newest first, with what has been charged to each. Needs m19:read. */
  public List<Map<String,Object>> accounts(OperationWorkflow.Actor a,String status,int limit){return accounts(a,status,null,0,limit);}
- /** The same list, one page at a time; {@code q} finds an invoice number, a visit or stay reference, or the patient's name as billing keeps it. */
+ /** The same list, one page at a time; {@code q} finds an invoice number, a whole visit or stay reference (a part would match almost any short number), or the patient's name as billing keeps it. */
  public List<Map<String,Object>> accounts(OperationWorkflow.Actor a,String status,String q,int offset,int limit){
   a.require("m19:read");page(offset,limit);String find=search(q);
   return core.scoped(a,()->searched(a,"ACCOUNTS",find,core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\",a.visit_ref AS \"visitRef\",a.currency,a.status,a.version,a.created_at AS \"createdAt\","+
    "(SELECT COALESCE(sum(c.net_minor+c.tax_minor),0) FROM medicuria_operations.m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('POSTED','INVOICED')) AS \"chargedMinor\" "+
    "FROM medicuria_operations.m19_accounts a WHERE a.cell_id=? AND a.facility_id=? AND (?::text IS NULL OR a.status=?) "+
-   "AND (?::text IS NULL OR strpos(lower(concat_ws(' ',a.encounter_ref,a.visit_ref)),?)>0 OR "+PATIENT_NAMED+
-   "OR EXISTS(SELECT 1 FROM medicuria_operations.m19_invoices n WHERE n.cell_id=a.cell_id AND n.facility_id=a.facility_id AND n.account_id=a.account_id AND strpos(lower(n.invoice_number),?)>0)) "+
+   "AND (?::text IS NULL OR ? IN(a.encounter_ref::text,a.visit_ref::text) OR "+PATIENT_NAMED+
+   "OR EXISTS(SELECT 1 FROM medicuria_operations.m19_invoices n WHERE n.cell_id=a.cell_id AND n.facility_id=a.facility_id AND n.account_id=a.account_id AND strpos(n.invoice_number::text,?)>0)) "+
    "ORDER BY a.created_at DESC,a.account_id LIMIT ? OFFSET ?",
    a.cell(),a.facility(),status,status,find,find,find,find,limit,offset)));
  }
@@ -488,8 +488,8 @@ public class BillingService implements BillingLedgerPort {
  public List<Map<String,Object>> invoices(OperationWorkflow.Actor a,String status,String q,int offset,int limit){
   a.require("m19:read");page(offset,limit);String find=search(q);
   return core.scoped(a,()->searched(a,"INVOICES",find,core.jdbc.queryForList(INVOICE_SQL+"WHERE i.cell_id=? AND i.facility_id=? AND (?::text IS NULL OR i.status=?) "+
-   "AND (?::text IS NULL OR strpos(lower(concat_ws(' ',i.invoice_number,a.encounter_ref,a.visit_ref)),?)>0 OR "+PATIENT_NAMED+") ORDER BY i.drafted_at DESC,i.invoice_id LIMIT ? OFFSET ?",
-   a.cell(),a.facility(),status,status,find,find,find,limit,offset)));
+   "AND (?::text IS NULL OR strpos(i.invoice_number::text,?)>0 OR ? IN(a.encounter_ref::text,a.visit_ref::text) OR "+PATIENT_NAMED+") ORDER BY i.drafted_at DESC,i.invoice_id LIMIT ? OFFSET ?",
+   a.cell(),a.facility(),status,status,find,find,find,find,limit,offset)));
  }
  /** One invoice with its lines, payer shares and payments, for m19:read. A screen a person opens goes through {@link #openedInvoice}. */
  public Map<String,Object> invoiceDetail(OperationWorkflow.Actor a,UUID invoiceId){

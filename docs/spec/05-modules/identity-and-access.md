@@ -51,7 +51,7 @@ Other pages in the menus: Module competency, Access requests.
 
 ## Settings
 
-21 settings, from the settings register.
+22 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -61,6 +61,7 @@ Other pages in the menus: Module competency, Access requests.
 | `m33.adminSettings.defaultLanguage` | Default language | `fr` | on a page |
 | `m33.adminSettings.emergencyAccessMinutes` | How long an emergency access lasts (minutes) | `30` | on a page |
 | `m33.adminSettings.timeZone` | Hospital time zone | `Africa/Douala` | on a page |
+| `m33.emergencyAccess.directorReviews` | The hospital director may review emergency accesses | off | on a page |
 | `m33.emergencyAccess.pinRecheck` | Ask for the PIN again before emergency access | on | on a page |
 | `m33.emergencyAccess.requestJobs` | Jobs that may ask for emergency access | `JOB_DOCTOR,JOB_SPECIALIST_DOCTOR,JOB_SURGEON,JOB_ANAESTHE...` | at installation |
 | `m33.emergencyAccess.reviewHours` | Hours to review an emergency access after it ended | `24` | at installation |

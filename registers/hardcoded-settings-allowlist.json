@@ -2429,9 +2429,9 @@
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(900)",
-   "count": 1,
+   "count": 2,
    "category": "technical_timeout",
-   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software. One of the two is the time after which a silent relay counts as hung."
   },
   {
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelayMain.java",
@@ -6048,14 +6048,6 @@
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/events/nutrition/WorkerHealth.java",
-   "kind": "duration",
-   "text": "Duration.ofMinutes(15)",
-   "count": 1,
-   "category": "technical_timeout",
-   "reason": "Technical limit after which a background worker that shows no progress counts as hung; no hospital choice."
-  },
-  {
-   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/WorkerHealth.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(15)",
    "count": 1,

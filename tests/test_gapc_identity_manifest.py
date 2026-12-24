@@ -85,6 +85,8 @@ class ManifestMatchesTheRepository(unittest.TestCase):
         sequence = ["staff_sessions_v1.sql"] + [name + ".sql" for name in re.findall(r"[a-z0-9_]+", loop)]
         self.assertGreaterEqual(len(sequence), 12)
         self.assert_in_order(sequence, "identity-init.sh")
+        # Without it a new installation would let an older grant request overwrite the rights of the person's job.
+        self.assertIn("grant_request_keeps_job_v1.sql", sequence)
 
     def test_the_order_keeps_the_commissioning_probe_fixture(self):
         text = (ROOT / "deploy/production/tests/test_identity_db_commissioning.py").read_text(encoding="utf-8")

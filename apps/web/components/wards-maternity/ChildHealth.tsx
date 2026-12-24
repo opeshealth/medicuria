@@ -15,6 +15,7 @@ import {Card,Empty,Line,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
 import VitalsTrendChart from "../observations/VitalsTrendChart";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {PatientCombobox,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {WardShell} from "./WardShell";
 
@@ -28,7 +29,7 @@ export function ChildHealth({patientId,lang}:{patientId:string;lang:L}){
  const who=usePatientIdentities([patientId])[patientId],name=patientLabel(who,lang);
  const [vaccines,setVaccines]=useState<ChildVaccines|null>(null),[growth,setGrowth]=useState<Page<ChildMeasurement>|null>(null),[err,setErr]=useState<string|null>(null);
  const [open,setOpen]=useState<Open|null>(null),[intent,setIntent]=useState(""),[shown,setShown]=useState<typeof MEASURES[number][0]>("weightKg");
- const paper=useNurseSheet(lang);
+ const paper=useNurseSheet(lang),mayAdd=useMayRead("maternityForms");
  const load=useCallback(async(live:()=>boolean=()=>true)=>{
   const [v,g]=await Promise.all([maternity<ChildVaccines>("GET","children/"+id+"/vaccines"),maternity<Page<ChildMeasurement>>("GET","children/"+id+"/measurements")]);
   if(!live())return;
@@ -40,7 +41,7 @@ export function ChildHealth({patientId,lang}:{patientId:string;lang:L}){
  const toGive=vaccines?dosesToGive(vaccines.calendar,vaccines.items,vaccines.atBirth,who?.dob??null,today):[];
  const measureWords:Record<string,string>={weightKg:t("Weight","Poids"),heightCm:t("Height","Taille"),headCm:t("Head size","Périmètre crânien")};
  const start=(o:Open)=>{setIntent(newIntentKey());setOpen(o);};
- const button=(label:string,I:typeof Syringe,o:Open,primary=false)=><button type="button" className={(primary?"button-primary":"button-secondary")+" b"} aria-haspopup="dialog" onClick={()=>start(o)}><I aria-hidden="true"/><span>{label}</span></button>;
+ const button=(label:string,I:typeof Syringe,o:Open,primary=false)=>mayAdd&&<button type="button" className={(primary?"button-primary":"button-secondary")+" b"} aria-haspopup="dialog" onClick={()=>start(o)}><I aria-hidden="true"/><span>{label}</span></button>;
  const wrong=(why:string)=><span key="x"><span className="pill warn">{t("Entered in error","Saisi par erreur")}</span> {why}</span>;
  const doseName=(v:{vaccine:string;doseNumber:number})=>v.vaccine+" · "+t("dose","dose")+" "+v.doseNumber;
  const doseCols=[t("Vaccine","Vaccin"),t("Given on","Donné le"),t("Batch number","Numéro de lot"),t("Next dose","Prochaine dose"),t("Reaction or note","Réaction ou note")];

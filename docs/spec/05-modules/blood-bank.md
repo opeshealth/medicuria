@@ -38,7 +38,7 @@ Other pages in the menus: Donors and collection, Blood requests, Transfusion rea
 
 ## Settings
 
-16 settings, from the settings register.
+17 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -47,6 +47,7 @@ Other pages in the menus: Donors and collection, Blood requests, Transfusion rea
 | `blood_request_consent_required` | Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no) | `0` | on a page |
 | `blood_reservation_hold_hours` | Hours a crossmatched reservation is kept | `24` | on a page |
 | `blood_screening_tests_required` | Screening tests every unit needs before release | `["HIV", "HBSAG", "HCV", "SYPHILIS"]` | on a page |
+| `blood_second_check_by_colleague` | A second qualified person of the blood bank may do the second check (1 = yes, 0 = no: the head only) | `1` | on a page |
 | `blood_shelf_life_days_plasma` | Shelf life of frozen plasma, in days from collection | `365` | on a page |
 | `blood_shelf_life_days_platelets` | Shelf life of platelets, in days from collection | `5` | on a page |
 | `blood_shelf_life_days_red_cells` | Shelf life of red cells, in days from collection | `42` | on a page |

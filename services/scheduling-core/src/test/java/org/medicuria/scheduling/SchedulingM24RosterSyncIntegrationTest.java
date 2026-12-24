@@ -84,5 +84,8 @@ class SchedulingM24RosterSyncIntegrationTest {
   assertEquals(new RosterSync(0,1,0,0,0),store.syncPublishedRoster(worker,on));assertEquals(1,live(ward));
   assertEquals(new RosterSync(1,0,0,0,1),store.syncPublishedRoster(worker,with(on,"shifts",List.of(shift(nurse,s,start,6)))),"other hours replace the old ones");assertEquals(1,live(ward));
   assertEquals("roster_feed_invalid",code(()->store.syncPublishedRoster(worker,with(on,"horizonMinutes",44641))));
+  // Times finer than PostgreSQL keeps are still the same shift at the next pass.
+  var fine=with(on,"shifts",List.of(shift(nurse,key(),start.plus(Duration.ofDays(1)).plusNanos(123_456_789),8)));
+  store.syncPublishedRoster(worker,fine);assertEquals(new RosterSync(0,1,0,0,0),store.syncPublishedRoster(worker,fine));
  }
 }

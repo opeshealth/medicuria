@@ -610,7 +610,7 @@ paths:
     post:
       tags: [Settings]
       operationId: settingsChange
-      summary: Change one hospital setting (m26:plan_release)
+      summary: Change one hospital setting (m26:settings_manage)
       parameters:
         - {name: settingKey, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{2,59}$'}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -626,7 +626,7 @@ paths:
     post:
       tags: [Settings]
       operationId: settingsDecide
-      summary: Second-person decision on an open two-person setting proposal; APPROVE puts it in force, REJECT closes it with a note (m26:plan_release). The proposer can never decide their own proposal (approver_must_be_independent).
+      summary: Second-person decision on an open two-person setting proposal; APPROVE puts it in force, REJECT closes it with a note (m26:settings_manage). The proposer can never decide their own proposal (approver_must_be_independent).
       parameters:
         - {name: settingKey, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{2,59}$'}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -1026,5 +1026,5 @@ components:
         resolvedBy: {type: [string, 'null'], format: uuid}
         version: {type: integer, minimum: 1}
 x-permissions:
-  vocabulary: [m26:worklist_read, m26:order_read, m26:order_prescribe, m26:order_amend, m26:order_approve, m26:order_cancel, m26:order_revoke, m26:plan_manage, m26:plan_release, m26:prep_record, m26:dispatch_approve, m26:subst_propose, m26:subst_decide, m26:delivery_read, m26:delivery_record, m26:ack_record, m26:incident_escalate, m26:incident_resolve, m26:clinical_feed, m26:order_expire]
+  vocabulary: [m26:worklist_read, m26:order_read, m26:order_prescribe, m26:order_amend, m26:order_approve, m26:order_cancel, m26:order_revoke, m26:plan_manage, m26:plan_release, m26:prep_record, m26:dispatch_approve, m26:subst_propose, m26:subst_decide, m26:delivery_read, m26:delivery_record, m26:ack_record, m26:incident_escalate, m26:incident_resolve, m26:clinical_feed, m26:order_expire, m26:settings_manage]
   clinical-only: [m26:order_prescribe, m26:order_amend, m26:order_approve, m26:order_revoke, m26:subst_decide]

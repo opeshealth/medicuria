@@ -349,7 +349,8 @@ public class StaffRecordService {
    Map<String,Object> x=rows.getFirst();
    if(((Number)x.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
    Spec s=spec((String)x.get("kind"));
-   if(a.id().equals(x.get("requestedBy"))&&!SELF_STEPS.contains(s.kind()+"|"+r.action()))throw new Violation("decider_must_be_independent");
+   // Whoever raised a record takes no step on it; only the mission claim is theirs (the database says the same, V530).
+   if(a.id().equals(x.get("requestedBy"))&&!(s.kind()+"|"+r.action()).equals("missions|claim"))throw new Violation("decider_must_be_independent");
    // Nobody decides a record about themselves: refuse when the caller is the staff member the record is about (self steps excepted).
    if(x.get("staffId")!=null&&!SELF_STEPS.contains(s.kind()+"|"+r.action())&&!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND user_ref=?",x.get("staffId"),a.id()).isEmpty())throw new Violation("decider_must_be_independent");
    writeGuard(a,s.kind());

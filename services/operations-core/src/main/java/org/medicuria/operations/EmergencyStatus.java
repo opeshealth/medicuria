@@ -37,7 +37,8 @@ public final class EmergencyStatus {
  /** Hospital setting: who is told when the level changes. A group is the holders of its jobs (M37); everybody until the hospital chooses. */
  static final String AUDIENCE_KEY="emergency_status_audience";
  static final List<String> AUDIENCES=List.of(StaffAnnouncements.ALL_STAFF,"ED","WRD","THR","EMERGENCY_TEAM");
- static String audienceOf(String stored){return AUDIENCES.contains(stored)?stored:StaffAnnouncements.ALL_STAFF;}
+ /** stored is null until the hospital chooses a group: everybody is told. */
+ static String audienceOf(String stored){return stored!=null&&AUDIENCES.contains(stored)?stored:StaffAnnouncements.ALL_STAFF;}
 
  /** urgent: a mass casualty, the one level that needs everybody at once. */
  record Notice(String title,String body,boolean urgent){}

@@ -44,7 +44,7 @@ Other pages in the menus: Results, Analyser results, Sent out tests, Patients, T
 
 ## Settings
 
-27 settings, from the settings register.
+29 settings, from the settings register.
 
 | Setting | Meaning | Default | Changed |
 |---|---|---|---|
@@ -74,6 +74,8 @@ Other pages in the menus: Results, Analyser results, Sent out tests, Patients, T
 | `m11.config.TEST` | Laboratory tests and panels | none (the hospital enters it) | on a page |
 | `m11.reagent_store_categories` | Words that mark a stores item as the laboratory's | `["LAB", "REAGENT", "ANALYS", "TEST KIT", "STRIP", "TUBE",...` | on a page |
 | `orderFlow.labAutoAccept` | Laboratory orders accepted automatically | on | on a page |
+| `workflowRules.lab.critical_tells_responsible_doctor` | A critical laboratory value is also sent to the doctor now responsible for the patient | on | on a page |
+| `workflowRules.lab.critical_tells_ward_nurses` | A critical laboratory value of a patient in a bed is also sent to the ward nurses on duty | on | on a page |
 | `workflowRules.lab.payment_before_collection` | A laboratory test is paid before the sample is taken | on | on a page |
 
 How settings work: [configuration](../04-configuration.md).

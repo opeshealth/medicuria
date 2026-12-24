@@ -5,7 +5,7 @@
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec.ts";
 import {actsFor,canOpen,isDone,isRegister,registersFor,roleForProfile,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model.ts";
 import type {ActDef} from "../../../lib/identity-and-access/admin-it/spec-types.ts";
-import {canDecide,requestsWaiting,waitsForPassword,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts.ts";
+import {canDecide,changeRequests,requestsWaiting,waitsForPassword,type AccountChange,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts.ts";
 
 /** The parts of the drawing one job does: the IT administrator is its System administrator and its IT engineer. The home's own part comes first. */
 export function rolesOf(role:RoleKey,profile?:string|null):RoleKey[]{
@@ -43,11 +43,11 @@ export function mySteps(page:string,row:Row,raw:Record<string,unknown>|undefined
  });
 }
 /**
- * Staff accounts that wait for this person: a request they may approve, or a one-time password to hand over. One line per account, because the
+ * Staff accounts that wait for this person: a request or a change they may approve, or a one-time password to hand over. One line per account, because the
  * same account is on the Accounts and on the Onboarding page and must not be counted twice.
  */
-export function accountsForMe(accounts:readonly StaffAccount[],authorities:readonly string[]|null):{account:StaffAccount;step:"decide"|"password"}[]{
- const decide=new Set(requestsWaiting(accounts).filter(canDecide).map(r=>r.account.account_id));
+export function accountsForMe(accounts:readonly StaffAccount[],authorities:readonly string[]|null,changes:readonly AccountChange[]=[]):{account:StaffAccount;step:"decide"|"password"}[]{
+ const decide=new Set([...requestsWaiting(accounts),...changeRequests(accounts,changes)].filter(canDecide).map(r=>r.account.account_id));
  const hands=!authorities||authorities.includes("ONBOARD");
  return accounts.flatMap((account):{account:StaffAccount;step:"decide"|"password"}[]=>decide.has(account.account_id)?[{account,step:"decide"}]:hands&&waitsForPassword(account)?[{account,step:"password"}]:[]);
 }

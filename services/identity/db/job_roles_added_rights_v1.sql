@@ -13,7 +13,7 @@
 --   JOB_NURSE, JOB_WARD_MANAGER, JOB_SURGEON  patient:search  finds a patient by name on the pages where these jobs choose one. Every search is recorded.
 --   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR, JOB_NURSE, JOB_WARD_MANAGER  observation:alert_acknowledge, alert_act  answer a critical alert of the ward; the
 --                          nurse and the ward manager may also pass it on (alert_escalate). An alert nobody answers is sent again.
---   JOB_HOSPITAL_DIRECTOR  gov:director, gov:account_read, m22:disposal_approve  the director by office; reads their account; approves stock to destroy.
+--   JOB_HOSPITAL_DIRECTOR  gov:account_read, m22:disposal_approve  reads the director's account; approves stock to destroy.
 --   JOB_HOSPITAL_DIRECTOR  m19:price_approve               decides a proposed price, never their own proposal. Opens nothing else of the billing setup.
 --   JOB_HOSPITAL_DIRECTOR  m33:read, m33:access_review     keeps or removes an access in the access review, never their own (drawing 15).
 --   JOB_DOCTOR, JOB_SPECIALIST_DOCTOR  patient:identity-proof  books an appointment or a follow-up: the booking asks for the proof of identity, as at reception.
@@ -49,7 +49,7 @@ DECLARE j record; v_add text[];
 BEGIN
  FOR j IN SELECT r.cell_id,r.facility_id,r.profile_code,n.rights,r.permissions FROM medicuria_identity.role_profiles r
    JOIN (VALUES('JOB_HOSPITAL_DIRECTOR',ARRAY['m19:read','maternity:read','m19:refund_approve','m19:discount_approve','m19:coverage_approve',
-                                               'gov:director','gov:account_read','m22:disposal_approve','m19:price_approve','m33:read','m33:access_review']),
+                                               'gov:account_read','m22:disposal_approve','m19:price_approve','m33:read','m33:access_review']),
                ('JOB_TRIAGE_NURSE',ARRAY['allergy:record','allergy:assess','m25:request','m23:read','m23:create']),
                ('JOB_LABORATORY_MANAGER',ARRAY['lab:outside_request']),('JOB_LABORATORY_SCIENTIST',ARRAY['lab:outside_request']),
                ('JOB_DOCTOR',ARRAY['m22:request','patient:identity-proof','nursing_policy:read','observation:alert_acknowledge','observation:alert_act',

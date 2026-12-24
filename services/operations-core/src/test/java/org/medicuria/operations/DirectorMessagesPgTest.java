@@ -43,8 +43,8 @@ final class DirectorMessagesPgTest {
   j.queryForObject("SELECT set_config('medicuria.cell',?,false)||set_config('medicuria.facility',?,false)",String.class,cell.toString(),fac.toString());return j;
  }
  private void staff(UUID who,String job){
-  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,shift_from,shift_until,valid_until,approved_by,source_ref) "+
-   "VALUES(?,?,?,1,ARRAY['m37:inbox'],now()-interval '1 hour',now()+interval '1 day',now()+interval '1 day',?,'test')",cell,fac,who,UUID.randomUUID());
+  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
+   "VALUES(?,?,?,1,ARRAY['m37:inbox'],true,now()-interval '1 hour',now()+interval '1 day',now()+interval '1 day',?,'test')",cell,fac,who,UUID.randomUUID());
   if(job!=null)admin().update("INSERT INTO medicuria_operations.staff_job_holders(cell_id,facility_id,actor_id,profile_code,source_ref,ends_at) VALUES(?,?,?,?,'job-assignment',now()+interval '1 day')",cell,fac,who,job);
  }
  @SuppressWarnings("unchecked")
@@ -149,11 +149,14 @@ final class DirectorMessagesPgTest {
   ready();UUID it=UUID.randomUUID();staff(it,"JOB_IT_ADMINISTRATOR");staff(second,"JOB_DOCTOR");
   UUID cmd=UUID.randomUUID();var named=m("commandId",cmd,"delegateId",second.toString(),"startsOn",today(0),"endsOn",today(3));
   UUID id=UUID.fromString((String)gov.delegate(dir(),named).get("id"));gov.delegate(dir(),named);
+  // A message to a job is given to its holders by the delivery run, as on the server.
+  m37.dispatchBatch(as(UUID.randomUUID(),"m37:deliver"),10);
   var inbox=m37.inbox(as(it,"m37:inbox"),null,null,50);
   assertEquals(1,inbox.size(),"once, also after a retry");
   assertEquals("/workforce/access/workforce-accounts?record="+second,inbox.getFirst().get("deep_link"));
   assertTrue(String.valueOf(inbox.getFirst().get("title")).startsWith("Give the director's job until "));
   gov.endDelegation(dir(),id,m("commandId",UUID.randomUUID(),"expectedVersion",1));
+  m37.dispatchBatch(as(UUID.randomUUID(),"m37:deliver"),10);
   assertEquals(2,m37.inbox(as(it,"m37:inbox"),null,null,50).size());
  }
  @Test void theAccountIsReadByItsOwnRightAndAddedUpPerCurrency(){
@@ -223,7 +226,8 @@ final class DirectorMessagesPgTest {
  @Test void stockToDestroyWaitsInTheInboxAndIsDecidedWithAReason(){
   ready();var office=new StockOfficeService(store,jdbc,m37);UUID item=UUID.randomUUID(),id=UUID.randomUUID();
   admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',2,?,?,'{\"title\":\"Gloves\",\"sku\":\"GL1\",\"stockClass\":\"GENERAL_SUPPLIES\"}'::jsonb)",item,cell,fac,nurse,nurse);
-  admin().update("INSERT INTO medicuria_operations.stock_disposals(disposal_id,cell_id,facility_id,item_id,lot_code,bin_code,quantity,reason,method,requested_by,command_id) VALUES(?,?,?,?,'L1','B1',4,'Torn','INCINERATION',?,?)",
+  admin().update("INSERT INTO medicuria_operations.stock_balances(cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) VALUES(?,?,?,'L1','B1',9,0,1)",cell,fac,item);
+  admin().update("INSERT INTO medicuria_operations.stock_disposals(disposal_id,cell_id,facility_id,item_id,lot_code,bin_code,quantity,reason,method,requested_by,command_id) VALUES(?,?,?,?,'L1','B1',4,'Torn gloves','INCINERATION',?,?)",
    id,cell,fac,item,nurse,UUID.randomUUID());
   var waiting=items(inbox().inbox(dir(),null)).getFirst();
   assertEquals("STOCK_DISPOSAL",waiting.get("kind"));assertEquals("m22:disposal_approve",waiting.get("decidePermission"));

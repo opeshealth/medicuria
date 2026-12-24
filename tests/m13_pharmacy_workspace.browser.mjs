@@ -6,7 +6,7 @@ import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {drawnFixture,defer,web,ORIGIN} from "./drawn_browser_fixture.mjs";
 
-const O="11111111-1111-4111-8111-111111111111",D="22222222-2222-4222-8222-222222222222",D2="33333333-3333-4333-8333-333333333333";
+const O="11111111-1111-4111-8111-111111111111",D="22222222-2222-4222-8222-222222222222",D2="33333333-3333-4333-8333-333333333333",PATIENT="77777777-7777-4777-8777-777777777777";
 const source=web("components/pharmacy/PharmacyWorkbench.tsx");
 let assertions=0,readHold=null,postHold=null,denial=0,postFailure=0,status="AUTHORIZED",stopStatus="PENDING",stopAttempts=0;
 const pass=()=>{assertions++;};
@@ -14,6 +14,8 @@ const quantityOf=id=>id===D?"2":"3";
 const dispense=id=>({orderRef:O,dispenseId:id,productCode:"SYNTHETIC_PRODUCT",batchNo:id===D?"SYNTHETIC_BATCH_A":"SYNTHETIC_BATCH_B",quantity:quantityOf(id),unit:"UNIT",status});
 const codes=(kind,...list)=>[{configKey:"DEFAULT",kind,status:"ACTIVE",body:{codes:list}}];
 const api=async({method,path})=>{
+ // The patient record holds the present name; the prescription still carries the older one, which the pages must not show.
+ if(path==="/api/registry/proxy/names")return [200,{items:[{patientId:PATIENT,legalName:"SYNTHETIC PATIENT"}]}];
  if(!path.startsWith("/api/pharmacy/proxy/"))return undefined;
  const rel=path.slice("/api/pharmacy/proxy/".length);
  if(denial)return [denial,{error:denial===401?"authentication_required":"role_not_allowed"}];
@@ -23,7 +25,7 @@ const api=async({method,path})=>{
   if(rel===`exceptions/${O}/resolution`){stopStatus=++stopAttempts===1?"PENDING":"CONFIRMED";return [200,{exceptionId:O,dispenseId:D,status:"RESOLVED",stopConfirmationStatus:stopStatus}];}
   return [200,{dispenseId:D,status:"RESERVED"}];
  }
- if(rel==="queue")return [200,[{orderRef:O,patientLabel:"SYNTHETIC PATIENT",productCode:"SYNTHETIC_PRODUCT",quantity:"2",unit:"UNIT",priority:"ROUTINE",latestDispenseStatus:"RESERVED",latestDispenseId:D}]];
+ if(rel==="queue")return [200,[{orderRef:O,patientRef:PATIENT,patientLabel:"SYNTHETIC OLDER NAME",productCode:"SYNTHETIC_PRODUCT",quantity:"2",unit:"UNIT",priority:"ROUTINE",latestDispenseStatus:"RESERVED",latestDispenseId:D}]];
  if(rel==="dispenses")return [200,[dispense(D),dispense(D2)]];
  if(rel===`orders/${O}/dispenses`)return [200,[dispense(D)]];
  if(rel===`dispenses/${D}`||rel===`dispenses/${D2}`){const id=rel.split("/")[1],snapshot={...dispense(id),orderVersion:1,tickets:[],decision:[{outcome:"AUTHORIZED"}],stopRequested:false};if(id===D&&readHold)await readHold.promise;return [200,snapshot];}

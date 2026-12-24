@@ -774,9 +774,9 @@ final class BloodApiPgTest {
  /** A colleague of the blood bank who holds the second check checks another person's result, never their own; the hospital can switch it off. */
  @Test void aColleagueDoesTheSecondCheckNeverTheirOwn()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();String L="/api/v1/operations/M15/lab-results";
-  String[] tech={"m15:read","m15:intake","m15:second_check"};UUID colleague=UUID.randomUUID();
-  roster(colleague,fac,tech);
-  as(intake,fac,tech);
+  String[] tech={"m15:read","m15:intake","m15:second_check"};UUID technician=UUID.randomUUID(),colleague=UUID.randomUUID();
+  roster(technician,fac,tech);roster(colleague,fac,tech);
+  as(technician,fac,tech);
   String made=mvc.perform(post(L).contentType("application/json").content(json(Map.of("commandId",UUID.randomUUID().toString(),"kind","GROUPING","patientRef",UUID.randomUUID().toString(),
    "groupCode","GRP-R","sampleRef","SAMPLE-TWO","validUntil",Instant.now().plusSeconds(7200).toString())))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
   String D=L+"/"+field(made,"resultId")+"/decision",verify="{\"expectedVersion\":1,\"decision\":\"VERIFY\"}";

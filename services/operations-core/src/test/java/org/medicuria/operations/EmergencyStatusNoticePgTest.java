@@ -39,9 +39,9 @@ final class EmergencyStatusNoticePgTest {
   j.queryForObject("SELECT set_config('medicuria.cell',?,false)||set_config('medicuria.facility',?,false)",String.class,cell.toString(),fac.toString());return j;
  }
  private void staff(UUID who,String job){
-  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,shift_from,shift_until,valid_until,approved_by,source_ref) "+
-   "VALUES(?,?,?,1,ARRAY['m37:inbox'],now()-interval '1 hour',now()+interval '1 day',now()+interval '1 day',?,'test')",cell,fac,who,UUID.randomUUID());
-  admin().update("INSERT INTO medicuria_operations.staff_job_holders(cell_id,facility_id,actor_id,profile_code,source_ref,ends_at) VALUES(?,?,?,?,'test',now()+interval '1 day')",cell,fac,who,job);
+  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
+   "VALUES(?,?,?,1,ARRAY['m37:inbox'],true,now()-interval '1 hour',now()+interval '1 day',now()+interval '1 day',?,'test')",cell,fac,who,UUID.randomUUID());
+  admin().update("INSERT INTO medicuria_operations.staff_job_holders(cell_id,facility_id,actor_id,profile_code,source_ref,ends_at) VALUES(?,?,?,?,'job-assignment',now()+interval '1 day')",cell,fac,who,job);
  }
  private List<String> titles(UUID who){
   return admin().queryForList("SELECT i.fields->>'title' FROM medicuria_operations.items i JOIN medicuria_operations.notification_role_deliveries d ON d.item_id=i.id WHERE i.cell_id=? AND i.facility_id=? AND d.staff_ref=? ORDER BY i.created_at",

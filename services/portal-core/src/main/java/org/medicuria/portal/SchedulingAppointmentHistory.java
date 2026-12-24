@@ -138,11 +138,14 @@ public final class SchedulingAppointmentHistory implements AppointmentHistorySou
  /** Made only when the scheduling connection is configured. */
  @Configuration(proxyBeanMethods=false)
  public static class Wiring {
-  @Bean AppointmentHistorySource schedulingAppointmentHistory(Clock clock){
-   return from(System.getenv(),"MEDICURIA_PORTAL_",clock).<AppointmentHistorySource>map(x->x).orElse(AppointmentHistorySource.UNAVAILABLE);
+  /** The one connection behind both ports. It is held here and never a bean itself: this class is both ports at once, so each port would find two. */
+  record Link(Optional<SchedulingAppointmentHistory> scheduling){}
+  @Bean Link schedulingLink(Clock clock){return new Link(from(System.getenv(),"MEDICURIA_PORTAL_",clock));}
+  @Bean AppointmentHistorySource schedulingAppointmentHistory(Link link){
+   return link.scheduling().<AppointmentHistorySource>map(x->x::history).orElse(AppointmentHistorySource.UNAVAILABLE);
   }
-  @Bean BookingCancelSource schedulingBookingCancel(AppointmentHistorySource connected){
-   return connected instanceof BookingCancelSource b?b:BookingCancelSource.NOT_CONNECTED;
+  @Bean BookingCancelSource schedulingBookingCancel(Link link){
+   return link.scheduling().<BookingCancelSource>map(x->x::cancel).orElse(BookingCancelSource.NOT_CONNECTED);
   }
  }
 }

@@ -44,13 +44,13 @@ Limits you should know:
 The files below also sit in `contracts/openapi`. Some have their own tests against source code. None has been checked against recorded exchanges of a running service, and none is documented in this folder. Treat each one as a design document until it is brought to the standard of the workflow above. The folder's own note is [`contracts/openapi/README.md`](../../contracts/openapi/README.md).
 
 <!-- BEGIN GENERATED: contracts -->
-127 other contract files are in `contracts/openapi`: 127 written as OpenAPI 3.1.0.
+130 other contract files are in `contracts/openapi`: 130 written as OpenAPI 3.1.0.
 
 | File | OpenAPI | Contract version |
 |---|---|---|
 | [`medicuria-appointments-quarantine.yaml`](../../contracts/openapi/medicuria-appointments-quarantine.yaml) | 3.1.0 | 0.30.0-quarantine |
 | [`medicuria-clinical-death-confirmations-v1.json`](../../contracts/openapi/medicuria-clinical-death-confirmations-v1.json) | 3.1.0 | 1.2.0 |
-| [`medicuria-clinical-hand-offs-v1.json`](../../contracts/openapi/medicuria-clinical-hand-offs-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-clinical-hand-offs-v1.json`](../../contracts/openapi/medicuria-clinical-hand-offs-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-clinical-order-search-v1.json`](../../contracts/openapi/medicuria-clinical-order-search-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-clinical-portal-consent-events-v1.yaml`](../../contracts/openapi/medicuria-clinical-portal-consent-events-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-clinical-restricted-records-v1.json`](../../contracts/openapi/medicuria-clinical-restricted-records-v1.json) | 3.1.0 | 1.0.0 |
@@ -59,7 +59,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-consultation-point-places-v1.json`](../../contracts/openapi/medicuria-consultation-point-places-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-director-governance-v1.yaml`](../../contracts/openapi/medicuria-director-governance-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-foundation.yaml`](../../contracts/openapi/medicuria-foundation.yaml) | 3.1.0 | 0.2.0-draft |
-| [`medicuria-incidents-v1.json`](../../contracts/openapi/medicuria-incidents-v1.json) | 3.1.0 | 1.2.0 |
+| [`medicuria-incidents-v1.json`](../../contracts/openapi/medicuria-incidents-v1.json) | 3.1.0 | 1.3.0 |
 | [`medicuria-insurance-registers-v1.yaml`](../../contracts/openapi/medicuria-insurance-registers-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-loopback-read-boundary.yaml`](../../contracts/openapi/medicuria-loopback-read-boundary.yaml) | 3.1.0 | 0.8.0-preintegration |
 | [`medicuria-m01-identity-extensions-fail-closed-v1.json`](../../contracts/openapi/medicuria-m01-identity-extensions-fail-closed-v1.json) | 3.1.0 | 0.2.0 |
@@ -128,8 +128,10 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m27-mortuary-v1.yaml`](../../contracts/openapi/medicuria-m27-mortuary-v1.yaml) | 3.1.0 | 1.0.0-draft |
 | [`medicuria-m28-analytics-v1.yaml`](../../contracts/openapi/medicuria-m28-analytics-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m29-casualty-history-v1.yaml`](../../contracts/openapi/medicuria-m29-casualty-history-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m29-emergency-status-v1.yaml`](../../contracts/openapi/medicuria-m29-emergency-status-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m29-public-hospital-identity-v1.yaml`](../../contracts/openapi/medicuria-m29-public-hospital-identity-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m30-content-v1.yaml`](../../contracts/openapi/medicuria-m30-content-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m31-portal-documents-v1.yaml`](../../contracts/openapi/medicuria-m31-portal-documents-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m32-privacy-v1.yaml`](../../contracts/openapi/medicuria-m32-privacy-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m34-audit-v1.yaml`](../../contracts/openapi/medicuria-m34-audit-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-m35-integrations-v1.yaml`](../../contracts/openapi/medicuria-m35-integrations-v1.yaml) | 3.1.0 | 1.1.0 |
@@ -140,6 +142,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m40-reliability-v1.yaml`](../../contracts/openapi/medicuria-m40-reliability-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m40-support-requests-v1.json`](../../contracts/openapi/medicuria-m40-support-requests-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-maternity-v1.json`](../../contracts/openapi/medicuria-maternity-v1.json) | 3.1.0 | 1.2.0 |
+| [`medicuria-merge-check-v1.yaml`](../../contracts/openapi/medicuria-merge-check-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-ohn-exchange-v1.yaml`](../../contracts/openapi/medicuria-ohn-exchange-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-admin-records-v1.yaml`](../../contracts/openapi/medicuria-operations-admin-records-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-controller-routes-v1.json`](../../contracts/openapi/medicuria-operations-controller-routes-v1.json) | 3.1.0 | 0.1.0-route-parity |
@@ -160,7 +163,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-operations-m25-fleet-v1.yaml`](../../contracts/openapi/medicuria-operations-m25-fleet-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m25-registers-v1.yaml`](../../contracts/openapi/medicuria-operations-m25-registers-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m25-transport-v1.json`](../../contracts/openapi/medicuria-operations-m25-transport-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-operations-m29-facility-profile-v1.json`](../../contracts/openapi/medicuria-operations-m29-facility-profile-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-operations-m29-facility-profile-v1.json`](../../contracts/openapi/medicuria-operations-m29-facility-profile-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-operations-m31-documents-v1.json`](../../contracts/openapi/medicuria-operations-m31-documents-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m31-print-releases-v1.yaml`](../../contracts/openapi/medicuria-operations-m31-print-releases-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-native-signing-v1.json`](../../contracts/openapi/medicuria-operations-native-signing-v1.json) | 3.1.0 | 1.0.0 |

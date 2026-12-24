@@ -75,13 +75,13 @@ public class FacilitySettings {
      Map<String,Object> pm=new LinkedHashMap<>();
      pm.put("proposalId",p.get("proposalId"));pm.put("value",db.decode((String)p.get("value")));pm.put("baseVersion",p.get("baseVersion"));
      pm.put("reason",p.get("reason"));pm.put("proposedBy",p.get("proposedBy"));pm.put("proposedAt",p.get("proposedAt"));
-     pm.put("canDecide",a.grants().contains(Perm.PLAN_RELEASE)&&!a.id().equals(p.get("proposedBy")));
+     pm.put("canDecide",a.grants().contains(Perm.SETTINGS_MANAGE)&&!a.id().equals(p.get("proposedBy")));
      v.put("proposal",pm);
     }else v.put("proposal",null);
    }
    out.add(v);
   }
-  return m("settings",out,"canEdit",a.grants().contains(Perm.PLAN_RELEASE));
+  return m("settings",out,"canEdit",a.grants().contains(Perm.SETTINGS_MANAGE));
  }
  private static String reason(String raw){
   String reason=raw==null?"":raw.strip();
@@ -90,7 +90,7 @@ public class FacilitySettings {
  }
  /** Changes a setting, with a reason. A setting that needs two people only becomes a proposal here; the others take effect at once. */
  public Reply change(Actor a,UUID cmd,String key,Change c){
-  a.require(Perm.PLAN_RELEASE);
+  a.require(Perm.SETTINGS_MANAGE);
   SettingSpec s=spec(key);
   if(c.expectedVersion()==null||c.expectedVersion()<0)throw new Violation("invalid_setting_value");
   String reason=reason(c.reason());
@@ -117,7 +117,7 @@ public class FacilitySettings {
  }
  /** The second person approves or rejects the open proposal. The proposer can never decide it (also enforced by a database constraint). */
  public Reply decide(Actor a,UUID cmd,String key,Decision d){
-  a.require(Perm.PLAN_RELEASE);
+  a.require(Perm.SETTINGS_MANAGE);
   SettingSpec s=spec(key);
   if(!s.twoPerson()||d.proposalId()==null||!("APPROVE".equals(d.decision())||"REJECT".equals(d.decision())))throw new Violation("invalid_setting_value");
   String note=d.note()==null||d.note().isBlank()?null:reason(d.note());

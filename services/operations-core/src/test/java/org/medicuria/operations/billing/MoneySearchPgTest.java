@@ -30,7 +30,8 @@ final class MoneySearchPgTest {
   assertEquals(0,f.cashier.payments(f.cashierA,null,null,false,"trx-77%",0,200).size(),"a sign is searched as written");
   assertEquals(1,f.cashier.payments(f.cashierA,null,null,false,"élodie",0,200).size());
   assertEquals(List.of(String.valueOf(paid.get("paymentId"))),ids(f.cashier.payments(f.cashierA,null,null,false,String.valueOf(paid.get("receiptNumber")),0,200),"paymentId"));
-  host.admin().update("UPDATE medicuria_operations.m19_payments SET created_at=(SELECT max(created_at) FROM medicuria_operations.m19_payments WHERE facility_id=?) WHERE facility_id=?",f.fac,f.fac);
+  // A payment never changes, so two of the same moment are made here past its guard, for this one statement.
+  host.admin().execute("DO $$ BEGIN SET LOCAL session_replication_role=replica; UPDATE medicuria_operations.m19_payments SET created_at=(SELECT max(created_at) FROM medicuria_operations.m19_payments WHERE facility_id='"+f.fac+"') WHERE facility_id='"+f.fac+"'; END $$");
   Set<Object> pages=new HashSet<>(ids(f.cashier.payments(f.cashierA,null,null,false,null,0,1),"paymentId"));pages.addAll(ids(f.cashier.payments(f.cashierA,null,null,false," ",1,1),"paymentId"));
   assertEquals(2,pages.size(),"two payments of one moment never fall on the same page twice");
   assertEquals("invalid_search",assertThrows(BillingException.class,()->f.cashier.payments(f.cashierA,null,null,false,"x".repeat(81),0,200)).getMessage());
@@ -65,9 +66,9 @@ final class MoneySearchPgTest {
   f.openShift(f.cashierA,0);expenses.pay(f.c(f.cashierA),bills.get(0),f.m("tenderCode","BANK","paymentRef","T"));
   var before=f.billing.journals(chief,null,null,null,"A_BANK");assertEquals(1,before.size());assertEquals(false,before.getFirst().get("cleared"));
   var finance=f.actor("m19:reconcile","m19:post","m19:read");var reports=new LedgerReportService(f.core);
-  var open=reports.createReconciliation(f.c(finance),f.m("accountCode","A_BANK","statementEndingMinor",-1000));
+  var open=reports.createReconciliation(f.c(finance),f.m("accountCode","A_BANK"));
   UUID rec=UUID.fromString(String.valueOf(((Map<?,?>)open.getOrDefault("reconciliation",open)).get("reconciliationId")));
-  reports.closeReconciliation(f.c(finance),rec,f.m("clearedEntryIds",List.of(before.getFirst().get("entryId").toString())));
+  reports.closeReconciliation(f.c(finance),rec,f.m("statementEndingMinor",0,"note","Test: bill paid before the first deposit","clearedEntryIds",List.of(before.getFirst().get("entryId").toString())));
   assertEquals(true,f.billing.journals(chief,null,null,null,"A_BANK").getFirst().get("cleared"));
   assertNull(f.billing.journals(chief,null,null,null,null).getFirst().get("cleared"),"cleared is said of one account");
  }

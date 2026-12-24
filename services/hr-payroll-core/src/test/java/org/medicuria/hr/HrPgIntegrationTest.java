@@ -1484,7 +1484,7 @@ class HrPgIntegrationTest {
   // gates: permission, horizon bounds, tenant isolation
   assertEquals("permission_denied",code(()->time.shiftAuthority(reader,60)));
   assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,0)));
-  assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,1441)));
+  assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,44641)));
   Actor otherCell=new Actor(UUID.randomUUID(),UUID.randomUUID(),facility,Set.of(Perm.SHIFT_AUTHORITY_READ));
   assertEquals(0,((List<?>)time.shiftAuthority(otherCell,1440).get("shifts")).size());
  }

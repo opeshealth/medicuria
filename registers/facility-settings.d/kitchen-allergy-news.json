@@ -13,7 +13,7 @@
   "readApi": "GET /api/v1/nutrition/facility-settings",
   "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
   "screenId": "M26-S03",
-  "permission": "m26:plan_release",
+  "permission": "m26:settings_manage",
   "effect": "immediate",
   "basis": "A tray against an allergy is always refused, and a patient whose allergies nobody recorded stays refused. With 1, the age of an unchanged list counts from the ward's latest news; without news the tray is refused as before."
  }

@@ -7,18 +7,20 @@ import {createHash} from "node:crypto";
 import {actOn,drawnFixture,defer,web} from "./drawn_browser_fixture.mjs";
 
 const O="a1111111-1111-4111-8111-111111111111",O2="44444444-4444-4444-8444-444444444444",D="b2222222-2222-4222-8222-222222222222",D2="33333333-3333-4333-8333-333333333333";
-const S1="55555555-5555-4555-8555-555555555555",S2="66666666-6666-4666-8666-666666666666";
+const S1="55555555-5555-4555-8555-555555555555",S2="66666666-6666-4666-8666-666666666666",PA="77777777-7777-4777-8777-777777777777",PB="88888888-8888-4888-8888-888888888888";
 const source=web("components/pharmacy/PharmacyWorkbench.tsx");
 let assertions=0,readHold=null,heldOrder="",denial=0,wrongScope=false;const pass=()=>{assertions++;};
 const first=id=>id===O||id===D;
 const dispense=id=>({orderRef:first(id)?O:O2,dispenseId:id,productCode:first(id)?"DISPENSE_A":"DISPENSE_B",batchNo:first(id)?"BATCH_A":"BATCH_B",quantity:first(id)?"2":"5",unit:"UNIT",status:first(id)?"AUTHORIZED":"RESERVED"});
 const codes=(...list)=>[{configKey:"DEFAULT",status:"ACTIVE",body:{codes:list}}];
 const api=async({method,path})=>{
+ // The patient record holds the present names; the prescriptions still carry older ones, which the pages must not show.
+ if(path==="/api/registry/proxy/names")return [200,{items:[{patientId:PA,legalName:"SYNTHETIC A"},{patientId:PB,legalName:"SYNTHETIC B"}]}];
  if(!path.startsWith("/api/pharmacy/proxy/"))return undefined;
  const rel=path.slice("/api/pharmacy/proxy/".length);
  if(denial)return [denial,{error:denial===401?"authentication_required":denial===403?"role_not_allowed":"order_not_found"}];
  if(method==="POST")return [200,{dispenseId:D,status:"RESERVED"}];
- if(rel==="queue")return [200,[O,O2].map(orderRef=>({orderRef,patientLabel:"SYNTHETIC "+(first(orderRef)?"A":"B"),productCode:"PRODUCT_"+(first(orderRef)?"A":"B"),quantity:first(orderRef)?"2":"5",unit:"UNIT",priority:"ROUTINE",latestDispenseStatus:"RESERVED"}))];
+ if(rel==="queue")return [200,[O,O2].map(orderRef=>({orderRef,patientRef:first(orderRef)?PA:PB,patientLabel:"SYNTHETIC OLDER NAME "+(first(orderRef)?"A":"B"),productCode:"PRODUCT_"+(first(orderRef)?"A":"B"),quantity:first(orderRef)?"2":"5",unit:"UNIT",priority:"ROUTINE",latestDispenseStatus:"RESERVED"}))];
  if(rel==="stock")return [200,["PRODUCT_A","PRODUCT_B","PRODUCT_C"].map((productCode,i)=>({batchId:S1,productCode,batchNo:"STOCK_"+i,expiryDate:"2099-01-31",available:"10",status:"ACTIVE",locationCode:"SYNTHETIC_LOCATION"}))];
  if(rel==="dispenses")return [200,[dispense(D),dispense(D2)]];
  const list=/^orders\/([0-9a-f-]+)\/(dispenses|substitutions)$/.exec(rel);
@@ -91,7 +93,7 @@ try{
    await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset",{detail:{samePerson:false}})));
   }
   if(code!==404)await page.waitForFunction(()=>!document.querySelector("#pw-order")||!document.querySelector("#pw-order").value);
-  if(code!==404){assert.doesNotMatch(await page.locator("body").innerText(),/SYNTHETIC [AB]/,"nothing of the prescription stays");assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll("input,select,textarea")).some(field=>/DRAFT_|PRODUCT_/.test(field.value))),false,"nothing of the form stays");}
+  if(code!==404){assert.doesNotMatch(await page.locator("body").innerText(),/SYNTHETIC (?:OLDER NAME )?[AB]/,"nothing of the prescription stays");assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll("input,select,textarea")).some(field=>/DRAFT_|PRODUCT_/.test(field.value))),false,"nothing of the form stays");}
   denial=0;pass();
  }
  // Leaving while the read runs: its answer never reaches the next prescription.

@@ -4,7 +4,7 @@ import {useCallback,useEffect,useState} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {BINDINGS} from "../../../lib/identity-and-access/admin-it/bindings";
 import type {RoleKey,Row} from "../../../lib/identity-and-access/admin-it/model";
-import {readAccounts,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
+import {readAccounts,readChanges,type AccountChange,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
 import {personOf} from "../../../lib/identity-and-access/staff-hr";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {pageHref,pharmacyHref} from "./nav";
@@ -34,11 +34,11 @@ export const PHARMACY="pharmacy";
 
 /** The staff accounts for the counts. A quiet read that fails keeps the list. */
 function useAccounts(on:boolean){
- const [st,setSt]=useState<{phase:Failed|"ready";list:StaffAccount[]}>({phase:"loading",list:[]});
+ const [st,setSt]=useState<{phase:Failed|"ready";list:StaffAccount[];changes:AccountChange[]}>({phase:"loading",list:[],changes:[]});
  const load=useCallback(async(quiet:boolean)=>{
   if(!on)return;
-  const r=await readAccounts();
-  if(r.ok)setSt({phase:"ready",list:r.data.accounts});else if(!quiet)setSt({phase:phaseOf(r),list:[]});
+  const [r,life]=await Promise.all([readAccounts(),readChanges()]);
+  if(r.ok)setSt(old=>({phase:"ready",list:r.data.accounts,changes:life.ok?life.data.accountChanges??[]:old.changes}));else if(!quiet)setSt({phase:phaseOf(r),list:[],changes:[]});
  },[on]);
  useEffect(()=>{void load(false);},[load]);
  useAutoRefresh(()=>load(true),true);
@@ -52,7 +52,7 @@ export function useMyWork(roles:readonly RoleKey[]){
  const may=useMayWork(),authorities=useAuthorities(),me=useCurrentStaff();
  const accounts=useAccounts(hasAccounts),answers=may("pharmacy.close"),pharmacy=usePharmacyRequests(answers);
  const work:Work[]=[
-  ...accountsForMe(accounts.list,authorities).map(({account,step}):Work=>({key:account.account_id,page:"accounts",title:personOf(account),href:pageHref("accounts",account.account_id),urgent:false,
+  ...accountsForMe(accounts.list,authorities,accounts.changes).map(({account,step}):Work=>({key:account.account_id,page:"accounts",title:personOf(account),href:pageHref("accounts",account.account_id),urgent:false,
    state:step==="decide"?{code:"SUBMITTED"}:{words:["Give the one-time password","Donner le mot de passe à usage unique"]}})),
   ...pharmacy.items.filter(r=>r.status==="SENT"&&r.requestedBy!==me).map((r):Work=>({key:r.requestId,page:PHARMACY,title:r.changeAsked,href:pharmacyHref(r.requestId),urgent:false,state:{code:"SUBMITTED"}})),
   ...regs.filter(p=>p!=="accounts"&&p!=="onboarding").flatMap(p=>(data.rows[p]??[]).flatMap((r:Row,i):Work[]=>

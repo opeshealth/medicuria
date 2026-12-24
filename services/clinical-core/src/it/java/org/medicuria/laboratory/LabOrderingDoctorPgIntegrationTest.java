@@ -43,7 +43,7 @@ final class LabOrderingDoctorPgIntegrationTest {
 
  /** More finished orders than the list holds: the doctor's own unread result is there although it is the oldest; once read, it gives way. */
  @Test void aDoctorsUnreadResultIsNeverCutFromTheFinishedList() throws Exception {
-  ready();
+  ready(); configured();
   UUID patient = fx.patient(), mine = UUID.randomUUID();
   try (var c = admin()) {
    exec(c, "SET session_replication_role = replica"); // test only: finished orders without their samples and values
@@ -66,7 +66,7 @@ final class LabOrderingDoctorPgIntegrationTest {
 
  /** More open critical results than the list holds: the longest waiting and the newest are both there, shown oldest first. */
  @Test void theOldestAndTheNewestOpenCriticalResultStayOnTheList() throws Exception {
-  ready();
+  ready(); configured();
   UUID oldest = UUID.randomUUID(), newest = UUID.randomUUID(), patient = fx.patient();
   try (var c = admin()) {
    exec(c, "SET session_replication_role = replica"); // test only: alerts without their results

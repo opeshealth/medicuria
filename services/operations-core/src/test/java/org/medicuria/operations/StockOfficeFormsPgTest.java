@@ -129,9 +129,12 @@ final class StockOfficeFormsPgTest {
   String ref = String.valueOf(rows.getFirst().get("referenceCode"));
   assertEquals("return_provenance_required", denied(() -> s.moveStock(actor(signer, facility), item,
     new OperationsStore.StockMovementRequest("RETURN", "WL1", "B1", 2, ref, 1, UUID.randomUUID()))));
-  // Once received, the movement is listed in its place.
-  admin().update("INSERT INTO medicuria_operations.stock_movements(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code)"
-    + " VALUES(?,?,?,?,'WL1','B1','RETURN',2,?,?,?)", UUID.randomUUID(), cell, facility, item, signer, UUID.randomUUID(), ref);
+  // Once received with its proof, the movement is listed in its place and the goods are held.
+  admin().update("INSERT INTO medicuria_operations.external_evidence(evidence_id,cell_id,facility_id,item_id,for_action,expected_version,evidence_kind,external_ref,issuer_ref,"
+    + "approver_id,valid_from,valid_until,digest_sha256) VALUES(?,?,?,?,'RETURN_STOCK',1,'stock_return',?,'synthetic-issuer',?,clock_timestamp()-interval '1 minute',"
+    + "clock_timestamp()+interval '1 hour',repeat('a',64))", UUID.randomUUID(), cell, facility, item, ref, UUID.randomUUID());
+  s.moveStock(actor(signer, facility), item, new OperationsStore.StockMovementRequest("RETURN", "WL1", "B1", 2, ref, 1, UUID.randomUUID()));
+  assertEquals("7/2", balance(item));
   assertTrue(control.returnsNeedingReview(actor(signer, facility), 50).stream().noneMatch(r -> Boolean.TRUE.equals(r.get("waiting"))));
  }
 

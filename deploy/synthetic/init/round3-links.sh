@@ -173,6 +173,8 @@ for spec in medicuria-synthetic-m20-reminders:insurance-core:MEDICURIA_INSURANCE
   printf "export %s_SERVICE_ACTOR_ID='%s' %s_SCOPES='%s:%s'\n" "$PFX" "$A" "$PFX" "$CELL" "$FACILITY" >> "$OUT/$DIR/service.env"
   printf '%s|m37:create\n' "$A" >> "$OUT/seed/ops_grants.txt"
 done
+# The same account asks for the ambulance of a referral at M25. This right only makes a request; the transport office decides on it.
+also medicuria-synthetic-m16-reminders m25:request
 
 # Staff account requests (staff-signin StaffNoticeSender): its own principal with m37:create only. Human Resources hear that an account waits
 # for their approval, and the administrator hears the answer.

@@ -1,4 +1,4 @@
-# audit-relay: long-running worker (no HTTP port), no healthcheck endpoint. Build context is this directory. Tests run in the module CI lanes, not here.
+# audit-relay: long-running worker. It answers /health only when MEDICURIA_WORKER_HEALTH_PORT is set. Build context is this directory. Tests run in the module CI lanes, not here.
 FROM maven:3.9.16-eclipse-temurin-25-noble@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
 WORKDIR /src
 COPY pom.xml ./

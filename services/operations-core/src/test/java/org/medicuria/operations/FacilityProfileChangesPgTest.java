@@ -53,7 +53,7 @@ final class FacilityProfileChangesPgTest {
   assertTrue(waiting.mine());assertFalse(waiting.mayDecide());
   denied("change_waiting_confirmation",()->changes.propose(administrator,ask(1,"Synthetic C")));
   denied("maker_checker_denied",()->changes.decide(director,waiting.proposalId(),say("APPROVE",null)));
-  denied("permission_denied",()->changes.decide(reader,waiting.proposalId(),say("APPROVE",null)));
+  denied("capability_denied",()->changes.decide(reader,waiting.proposalId(),say("APPROVE",null)));
   denied("permission_denied",()->changes.decide(administrator,waiting.proposalId(),say("WITHDRAW",null)));
   var yes=say("APPROVE",null);
   var after=changes.decide(administrator,waiting.proposalId(),yes);
@@ -63,7 +63,7 @@ final class FacilityProfileChangesPgTest {
   assertEquals(director.actor().toString(),profile.current(reader).changedBy(),"the version belongs to the person who asked for it");
   assertEquals(List.of("management",director.actor().toString()),told);
   assertEquals(List.of("FACILITY_PROFILE_CHANGED","FACILITY_PROFILE_CHANGE_APPROVED","FACILITY_PROFILE_CHANGE_PROPOSED"),
-   admin().queryForList("SELECT event FROM medicuria_operations.facility_profile_audit WHERE facility_id=? AND actor_id IN(?,?) AND (proposal_id IS NOT NULL OR version=2) ORDER BY event",
+   admin().queryForList("SELECT event FROM medicuria_operations.facility_profile_audit WHERE facility_id=? AND actor_id IN(?,?) AND (proposal_id IS NOT NULL OR version=2) ORDER BY event COLLATE \"C\"",
     String.class,fac,director.actor(),administrator.actor()));
  }
  @Test void aRefusalSaysWhyAndAnAuthorTakesTheirChangeBack(){
@@ -101,9 +101,9 @@ final class FacilityProfileChangesPgTest {
  @Test void theHospitalChoosesWhatTheDirectorMayDo(){
   ready();profile.change(administrator,ask(0,"Synthetic A"));set("profile_director_change",0);
   denied("permission_denied",()->changes.propose(director,ask(1,"Synthetic B")));
-  admin().update("UPDATE medicuria_operations.facility_settings SET value='2'::jsonb WHERE facility_id=? AND setting_key='profile_director_change'",fac);
+  admin().update("UPDATE medicuria_operations.facility_settings SET value='2'::jsonb,version=version+1 WHERE facility_id=? AND setting_key='profile_director_change'",fac);
   assertTrue(changes.changes(director).canSave());
   assertEquals("Synthetic B",profile.change(director,ask(1,"Synthetic B")).values().hospitalName());
-  denied("permission_denied",()->profile.change(reader,ask(2,"Synthetic C")));
+  denied("capability_denied",()->profile.change(reader,ask(2,"Synthetic C")));
  }
 }
