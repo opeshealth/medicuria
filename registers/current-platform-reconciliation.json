@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-24T13:40:49+00:00",
-  "mainShaInspected": "f4e1aaf44224f268b973ed6ea99e6328dcef4e8f",
+  "generatedAtUtc": "2026-12-24T19:04:45+00:00",
+  "mainShaInspected": "00103bfcaf27fb4a50bc6c99a7697c9f3772066d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -252,7 +252,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 29,
+      "codeSignals": 31,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -301,7 +301,7 @@
     },
     {
       "id": "M04",
-      "codeSignals": 63,
+      "codeSignals": 65,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
         "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
@@ -324,7 +324,7 @@
     },
     {
       "id": "M05",
-      "codeSignals": 26,
+      "codeSignals": 29,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
         "services/clinical-core/db/migration/V045__m05_attachment_references.sql",
@@ -337,7 +337,7 @@
         "services/clinical-core/db/migration/V1219__m05_doctor_finishes_alone.sql",
         "services/clinical-core/db/migration/V1233__m04_m05_death_scope_and_record_read_audit.sql",
         "services/clinical-core/db/migration/V1361__m05_diagnosis_code_edition.sql",
-        "services/clinical-core/db/migration/V177__m05_practitioner_registry_and_credentials.sql"
+        "services/clinical-core/db/migration/V1446__m05_open_work_when_a_stay_ends.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -460,7 +460,7 @@
     },
     {
       "id": "M11",
-      "codeSignals": 58,
+      "codeSignals": 61,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
         "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
@@ -483,7 +483,7 @@
     },
     {
       "id": "M12",
-      "codeSignals": 48,
+      "codeSignals": 53,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V100__m12_imaging_configuration.sql",
         "services/clinical-core/db/migration/V101__m12_imaging_requests.sql",
@@ -643,7 +643,7 @@
     },
     {
       "id": "M19",
-      "codeSignals": 66,
+      "codeSignals": 70,
       "exampleSourcePaths": [
         "apps/web/lib/synthetic-preview/m19-state.mjs",
         "services/clinical-core/db/migration/V1144__m19_charge_capture_keyset_indexes.sql",
@@ -666,10 +666,12 @@
     },
     {
       "id": "M20",
-      "codeSignals": 17,
+      "codeSignals": 21,
       "exampleSourcePaths": [
         "services/insurance-core/db/migration/V1286__m20_claim_write_off_requests.sql",
         "services/insurance-core/db/migration/V1287__m20_register_case_links.sql",
+        "services/insurance-core/db/migration/V1288__m20_payer_answer_carries_its_limit.sql",
+        "services/insurance-core/db/migration/V1289__m20_insurer_share_waits_for_billing.sql",
         "services/insurance-core/db/migration/V130__m20_insurance_claims_schema.sql",
         "services/insurance-core/db/migration/V131__m20_lifecycle_and_immutability_guards.sql",
         "services/insurance-core/db/migration/V133__m20_programmes_claim_relay.sql",
@@ -677,9 +679,7 @@
         "services/insurance-core/db/migration/V135__m20_policy_named_roles.sql",
         "services/insurance-core/db/migration/V136__m20_foreign_key_indexes.sql",
         "services/insurance-core/db/migration/V137__m20_payer_terms_and_refusal.sql",
-        "services/insurance-core/db/migration/V138__m20_rule_review_card_and_reasons.sql",
-        "services/insurance-core/db/migration/V139__m20_payer_terms_change_proposals.sql",
-        "services/insurance-core/db/migration/V537__m20_drawn_register_cases.sql"
+        "services/insurance-core/db/migration/V138__m20_rule_review_card_and_reasons.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -715,7 +715,7 @@
     },
     {
       "id": "M22",
-      "codeSignals": 21,
+      "codeSignals": 25,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V011__m22_scoped_stock_count_review.sql",
         "services/operations-core/db/migration/V025__m22_lots_reorder_adjustments_transfers.sql",
@@ -760,7 +760,7 @@
     },
     {
       "id": "M24",
-      "codeSignals": 57,
+      "codeSignals": 73,
       "exampleSourcePaths": [
         "services/audit-relay/config/source-extra/m24.hr.sql",
         "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql",
@@ -807,7 +807,7 @@
     },
     {
       "id": "M26",
-      "codeSignals": 11,
+      "codeSignals": 15,
       "exampleSourcePaths": [
         "services/nutrition-core/db/migration/V001__m26_nutrition_core.sql",
         "services/nutrition-core/db/migration/V002__m26_outbox_dispatch_state.sql",
@@ -819,7 +819,8 @@
         "services/nutrition-core/db/migration/V009__m26_ward_fasting_and_diet_closure.sql",
         "services/nutrition-core/db/migration/V010__m26_ward_diet_request.sql",
         "services/nutrition-core/db/migration/V011__m26_a_served_tray_comes_back.sql",
-        "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql"
+        "services/nutrition-core/db/migration/V012__m26_one_person_diet_order.sql",
+        "services/nutrition-core/db/migration/V013__m26_a_stopped_tray_is_replaced.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -829,14 +830,16 @@
     },
     {
       "id": "M27",
-      "codeSignals": 10,
+      "codeSignals": 12,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V1401__m27_second_person_for_a_move_is_a_setting.sql",
+        "services/operations-core/db/migration/V1425__m27_a_release_needs_an_identified_body.sql",
         "services/operations-core/db/migration/V211__m27_mortuary_evidence_issuance.sql",
         "services/operations-core/db/migration/V940__m27_mortuary_drawn_registers.sql",
         "services/operations-core/db/migration/V941__m27_mortuary_register_intake_link.sql",
         "services/operations-core/db/runtime-authority/R002__m27_mortuary_evidence_issuer_scope.sql",
         "services/operations-core/db/undo/U1401__m27_second_person_for_a_move_is_a_setting.sql",
+        "services/operations-core/db/undo/U1425__m27_a_release_needs_an_identified_body.sql",
         "services/operations-core/synthetic-data/m27/m27_synthetic_case_proof.sql",
         "services/operations-core/synthetic-data/m27/m27_synthetic_incoming_proofs.sql",
         "services/operations-core/synthetic-data/m27/m27_synthetic_legal_hold.sql",
@@ -871,20 +874,20 @@
     },
     {
       "id": "M29",
-      "codeSignals": 12,
+      "codeSignals": 17,
       "exampleSourcePaths": [
+        "apps/web/components/dashboards/triage/emergency/ed-m29.test.ts",
         "apps/web/components/dashboards/triage/emergency/ed-m29.ts",
         "services/operations-core/db/migration/V031__m29_publication_effective_dating_immutability.sql",
         "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql",
         "services/operations-core/db/migration/V1395__m29_opening_hours_and_confidentiality_on_prints.sql",
+        "services/operations-core/db/migration/V1420__m29_approval_covers_the_impact.sql",
+        "services/operations-core/db/migration/V1421__m29_profile_changes_that_wait.sql",
         "services/operations-core/db/migration/V195__m29_facility_profile.sql",
         "services/operations-core/db/migration/V219__m29_facility_profile_city_seal.sql",
         "services/operations-core/db/migration/V498__m29_hospital_areas_setting.sql",
         "services/operations-core/db/migration/V503__m29_emergency_status_setting.sql",
-        "services/operations-core/db/migration/V505__m29_mass_casualty_board.sql",
-        "services/operations-core/db/migration/V510__m29_casualty_sex_two_values.sql",
-        "services/operations-core/db/migration/V525__m29_profile_tax_and_authorisation_numbers.sql",
-        "services/operations-core/db/undo/U1395__m29_opening_hours_and_confidentiality_on_prints.sql"
+        "services/operations-core/db/migration/V505__m29_mass_casualty_board.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
