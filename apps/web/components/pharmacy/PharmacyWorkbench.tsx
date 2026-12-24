@@ -121,10 +121,12 @@ function Input({t,id,label:text,value,onChange,required,error,hint,type,list}:In
 }
 /** A list to pick from. options null means the list was not read: that is said, never shown as "none". A value outside the list stays selected. */
 function Pick({t,id,label:text,value,onChange,options,required,error,hint}:{t:T;id:string;label:string;value:string;onChange:(v:string)=>void;options:Option[]|null;required?:boolean;error?:string;hint?:string}){
+ const {reading}=useContext(ListReadContext);
  return <div><Field lang={langOfT(t)} label={text} required={required} error={error} hint={options&&!options.length?t.empty:hint}>
   <select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value="">{t.pick}</option>
    {value&&!options?.some(o=>o.value===value)&&<option value={value}>{t.chosen}</option>}
-   {options?.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>{!options&&<UnreadList/>}</div>;
+   {options?.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>{/* With a record chosen, "Loading…" is not said: the line would vanish and move the record's buttons away under the finger. */}
+  {!options&&!(value&&reading)&&<UnreadList/>}</div>;
 }
 function useList(get:Props["get"],route:string){
  const [rows,setRows]=useState<Row[]|null>(null);const epoch=useRef(0);
