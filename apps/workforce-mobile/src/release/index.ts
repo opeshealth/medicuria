@@ -1,3 +1,4 @@
+/** The one entrance to versions, updates and error reports. */
 export { initMonitoring, captureError, wrapRoot } from './monitoring';
 export { checkForOtaUpdate, startUpdateManager, applyUpdateNow, isUpdateReady, onUpdateReady, currentUpdateInfo } from './updates';
 export { getVersionLabel, nativeVersion, compareVersions } from './version';

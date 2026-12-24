@@ -10,12 +10,6 @@ import Link from "next/link";
 import {createContext,useContext,type ComponentType,type ReactNode,type SVGProps} from "react";
 import {AlertTriangle,CircleCheck,Clock,Lock,LogIn,CloudOff,RefreshCw,type LucideIcon} from "lucide-react";
 import {Badge as KitBadge,Panel as KitPanel,StateMessage as KitStateMessage,WorklistTable as KitWorklistTable,type Column,type StateProps,type Tone} from "../dashboards/kit";
-import {Dw1} from "../drawn/Dw1";
-import {Dw2} from "../drawn/Dw2";
-import {Dw5} from "../drawn/Dw5";
-import {Dw6} from "../drawn/Dw6";
-import {Dw7} from "../drawn/Dw7";
-import {Dw8} from "../drawn/Dw8";
 import styles from "./drawn-detail.module.css";
 
 export type Variant="cx"|"nt"|"img";
@@ -28,10 +22,10 @@ export const DRAWING_OF:Partial<Record<string,{drawing:DrawingNumber;variant:Var
  invoice:{drawing:1,variant:"cx"},payment:{drawing:1,variant:"cx"},labOrder:{drawing:6,variant:"nt"},prescription:{drawing:5,variant:"nt"},medicine:{drawing:5,variant:"nt"},
  imagingRequest:{drawing:8,variant:"img"},stockItem:{drawing:7,variant:"cx"},
 };
-const WRAP:Record<DrawingNumber,ComponentType<{children:ReactNode;className?:string}>>={1:Dw1,2:Dw2,5:Dw5,6:Dw6,7:Dw7,8:Dw8};
+/** Dw1, Dw2 and so on. Each page imports and hands in its own, before this file, so it loads one drawing's sheet and not all six. */
+export type DrawingWrap=ComponentType<{children:ReactNode;className?:string}>;
 /** The drawing's wrapper around a page; the pharmacy and laboratory vocabulary also needs the #nt-root the drawings give their page. */
-export function DrawnFrame({drawing,variant,children}:{drawing:DrawingNumber;variant:Variant;children:ReactNode}){
- const W=WRAP[drawing];
+export function DrawnFrame({wrap:W,variant,children}:{wrap:DrawingWrap;variant:Variant;children:ReactNode}){
  return <VariantContext.Provider value={variant}><W className={styles.root}>{variant==="nt"?<div id="nt-root" className={styles.nt}>{children}</div>:children}</W></VariantContext.Provider>;
 }
 

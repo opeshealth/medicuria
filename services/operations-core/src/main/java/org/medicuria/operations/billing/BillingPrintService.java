@@ -212,7 +212,7 @@ public class BillingPrintService {
    s.put("patientRef",String.valueOf(acct.get("patient_ref")));s.put("encounterRef",acct.get("encounter_ref")==null?null:acct.get("encounter_ref").toString());
    s.put("lines",core.jdbc.queryForList("SELECT line_no,description,quantity,unit_price_minor,discount_minor,net_minor,tax_minor FROM medicuria_operations.m19_invoice_lines "+
     "WHERE cell_id=? AND facility_id=? AND invoice_id=? ORDER BY line_no",a.cell(),a.facility(),p.get("invoice_id")));
-   s.put("journalLines",journal.isEmpty()?List.of():core.jdbc.queryForList("SELECT l.account_code,x.name,l.debit_minor,l.credit_minor FROM medicuria_operations.m19_journal_lines l "+
+   s.put("journalLines",journal.isEmpty()?List.of():core.jdbc.queryForList("SELECT l.account_code,"+LedgerAccountNames.shown("x.name")+" AS name,l.debit_minor,l.credit_minor FROM medicuria_operations.m19_journal_lines l "+
     "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
     "WHERE l.cell_id=? AND l.facility_id=? AND l.journal_id=? ORDER BY l.line_no",a.cell(),a.facility(),journal.getFirst()));
    return store(c,a,"P11","PAYMENT",paymentId,locale,t,s,null,null,dg,cur);
@@ -539,7 +539,7 @@ public class BillingPrintService {
    UUID snapId=UUID.nameUUIDFromBytes(("ledger-journal|"+a.facility()+"|"+core.encode(s)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    return store(c,a,docCode,"LEDGER_SNAPSHOT",snapId,locale,t,s,from==null?null:Timestamp.from(from),until==null?null:Timestamp.from(until),2,"");
    }
-   List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT j.currency,l.account_code,x.name,x.account_type,sum(l.debit_minor) AS debit_minor,sum(l.credit_minor) AS credit_minor "+
+   List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT j.currency,l.account_code,"+LedgerAccountNames.shown("x.name")+" AS name,x.account_type,sum(l.debit_minor) AS debit_minor,sum(l.credit_minor) AS credit_minor "+
     "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
     "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
     "WHERE l.cell_id=? AND l.facility_id=? AND (?::text IS NULL OR j.currency=?) AND (?::text IS NULL OR l.account_code=?) GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",
@@ -698,7 +698,7 @@ public class BillingPrintService {
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   return printing(c,BillingCore.fingerprint("print.depositslip","id",shiftId,"loc",locale),()->{
    Map<String,Object> s=shiftSnapshot(a,shiftId);
-   List<Map<String,Object>> moved=core.jdbc.queryForList("SELECT t.from_account_code,f.name AS from_name,t.to_account_code,d.name AS to_name,t.amount_minor,t.reference,t.moved_at FROM medicuria_operations.m19_treasury_transfers t "+
+   List<Map<String,Object>> moved=core.jdbc.queryForList("SELECT t.from_account_code,"+LedgerAccountNames.shown("f.name")+" AS from_name,t.to_account_code,"+LedgerAccountNames.shown("d.name")+" AS to_name,t.amount_minor,t.reference,t.moved_at FROM medicuria_operations.m19_treasury_transfers t "+
     "JOIN medicuria_operations.m19_ledger_accounts f ON f.cell_id=t.cell_id AND f.facility_id=t.facility_id AND f.code=t.from_account_code "+
     "JOIN medicuria_operations.m19_ledger_accounts d ON d.cell_id=t.cell_id AND d.facility_id=t.facility_id AND d.code=t.to_account_code "+
     "WHERE t.cell_id=? AND t.facility_id=? AND t.shift_id=? AND t.kind='BANK_DEPOSIT' AND t.currency=?::bpchar ORDER BY t.moved_at",a.cell(),a.facility(),shiftId,String.valueOf(s.get("currency")));
@@ -715,7 +715,7 @@ public class BillingPrintService {
  public Map<String,Object> printTransferSlip(Cmd c,UUID transferId,String loc){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
   return printing(c,BillingCore.fingerprint("print.transferslip","id",transferId,"loc",locale),()->{
-   List<Map<String,Object>> tr=core.jdbc.queryForList("SELECT t.kind,t.currency,t.shift_id,t.moved_by,t.from_account_code,f.name AS from_name,t.to_account_code,d.name AS to_name,t.amount_minor,t.reference,t.moved_at FROM medicuria_operations.m19_treasury_transfers t "+
+   List<Map<String,Object>> tr=core.jdbc.queryForList("SELECT t.kind,t.currency,t.shift_id,t.moved_by,t.from_account_code,"+LedgerAccountNames.shown("f.name")+" AS from_name,t.to_account_code,"+LedgerAccountNames.shown("d.name")+" AS to_name,t.amount_minor,t.reference,t.moved_at FROM medicuria_operations.m19_treasury_transfers t "+
     "JOIN medicuria_operations.m19_ledger_accounts f ON f.cell_id=t.cell_id AND f.facility_id=t.facility_id AND f.code=t.from_account_code "+
     "JOIN medicuria_operations.m19_ledger_accounts d ON d.cell_id=t.cell_id AND d.facility_id=t.facility_id AND d.code=t.to_account_code "+
     "WHERE t.cell_id=? AND t.facility_id=? AND t.transfer_id=?",a.cell(),a.facility(),transferId);
@@ -774,11 +774,11 @@ public class BillingPrintService {
    Map<String,Object> t=activeTemplate(a,"DOC-M19-23",locale);
    boolean one=currency!=null&&!currency.isBlank();
    String where=one?" AND i.currency=?::bpchar ":" ";
-   LocalDate today=LocalDate.now(zoneOf.getOrDefault(a.facility(),ZoneOffset.UTC));
-   List<Object> args=new ArrayList<>(List.of(today.toString(),today.toString(),a.cell(),a.facility()));
+   ZoneId zone=zoneOf.getOrDefault(a.facility(),ZoneOffset.UTC);LocalDate today=LocalDate.now(zone);
+   List<Object> args=new ArrayList<>(List.of(today.toString(),today.toString(),zone.equals(ZoneOffset.UTC)?"UTC":zone.getId(),a.cell(),a.facility()));
    if(one)args.add(currency.strip());
    List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT i.invoice_number,ac.patient_ref::text AS patient_ref,i.currency,?::date AS as_of,"+
-    "(?::date-(i.issued_at AT TIME ZONE 'UTC')::date) AS days,(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS patient_due_minor,"+
+    "(?::date-(i.issued_at AT TIME ZONE ?::text)::date) AS days,(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS patient_due_minor,"+
     "(i.payer_allocated_minor-i.payer_settled_minor) AS insurer_due_minor,i.issued_at::text AS issued_at "+
     "FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
     "WHERE i.cell_id=? AND i.facility_id=? AND i.status='ISSUED' "+where+"AND (i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor>0 OR i.payer_allocated_minor-i.payer_settled_minor>0) ORDER BY i.issued_at LIMIT 1001",args.toArray()));
@@ -894,9 +894,10 @@ public class BillingPrintService {
    Map<String,Object> t=activeTemplate(a,"DOC-M19-30",locale);
    List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT tp.charge_code,cc.description,tp.currency,tp.unit_price_minor,tp.effective_from::text AS effective_from,tp.effective_until::text AS effective_until "+
     "FROM medicuria_operations.m19_tariff_prices tp JOIN medicuria_operations.m19_charge_codes cc ON cc.cell_id=tp.cell_id AND cc.facility_id=tp.facility_id AND cc.code=tp.charge_code "+
-    "WHERE tp.cell_id=? AND tp.facility_id=? AND tp.status='ACTIVE' ORDER BY tp.currency,tp.charge_code LIMIT 1001",a.cell(),a.facility()));
-   boolean truncated=rows.size()>1000;if(truncated)rows=new ArrayList<>(rows.subList(0,1000));
-   Map<String,Object> s=new LinkedHashMap<>();s.put("rows",rows);s.put("truncated",truncated);
+    "WHERE tp.cell_id=? AND tp.facility_id=? AND tp.status='ACTIVE' ORDER BY tp.currency,tp.charge_code LIMIT "+(BillingConfigService.WHOLE_LIST+1),a.cell(),a.facility()));
+   // The printed list is the whole list (about 1,800 lines in a real hospital) or it is refused: a paper that stops part-way would be read as complete.
+   if(rows.size()>BillingConfigService.WHOLE_LIST)throw BillingException.conflict("list_too_long_use_paging");
+   Map<String,Object> s=new LinkedHashMap<>();s.put("rows",rows);s.put("truncated",false);
    UUID snapId=UUID.nameUUIDFromBytes(("price-list|"+a.facility()+"|"+core.encode(rows)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    return store(c,a,"DOC-M19-30","FACILITY_PERIOD",snapId,locale,t,s,null,null,2,"");
   });
@@ -934,8 +935,12 @@ public class BillingPrintService {
     "FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? AND document_id=?",a.cell(),a.facility(),documentId);
    if(r.isEmpty())throw BillingException.notFound("not_found");
    Map<String,Object> out=new LinkedHashMap<>(r.getFirst());
-   out.put("snapshot",core.decode((String)out.get("snapshot")));
+   Map<String,Object> snapshot=core.decode((String)out.get("snapshot"));
+   out.put("snapshot",snapshot);
    out.put("duplicate",((Number)out.get("copyNo")).intValue()>1);
+   // A copy that names a patient is a part of that patient's bill: who opened it (V1392). Reports of a day or a drawer name none.
+   Object patient=snapshot.get("patientRef");
+   if(patient!=null&&String.valueOf(patient).matches("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"))core.opened(a,"PRINTED_COPY",documentId,patient);
    return out;
   });
  }
@@ -1057,6 +1062,13 @@ public class BillingPrintService {
   List<String> n=core.jdbc.queryForList("SELECT display_name FROM medicuria_operations.m19_patient_labels WHERE cell_id=? AND facility_id=? AND patient_ref=?",String.class,a.cell(),a.facility(),ref);
   return n.isEmpty()?null:n.getFirst();
  }
+ /** The hospital patient number (SPH-0000123) copied with the name; null while it is not known here. */
+ private String patientNumber(OperationWorkflow.Actor a,String patientRef){
+  UUID ref=patientRef==null?null:uuidOrNull(patientRef);
+  if(ref==null)return null;
+  List<String> n=core.jdbc.queryForList("SELECT patient_number FROM medicuria_operations.m19_patient_labels WHERE cell_id=? AND facility_id=? AND patient_ref=? AND patient_number IS NOT NULL",String.class,a.cell(),a.facility(),ref);
+  return n.isEmpty()?null:n.getFirst();
+ }
  /** What became of the payment or invoice since it was printed; null for other documents. */
  private String recordState(OperationWorkflow.Actor a,String sourceType,UUID id){
   if("INVOICE".equals(sourceType)){
@@ -1173,12 +1185,12 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
   try{return FacilitySettingValues.codes(core.jdbc,a.cell(),a.facility(),"M19",key);}
   catch(WorkflowViolation notInCatalogue){return drawn;}
  }
- /** The snapshot as it reads on paper: the patient's name with the short reference, and every time in the hospital's own zone. The stored snapshot is unchanged. */
+ /** The snapshot as it reads on paper: the patient's name with the hospital patient number, and every time in the hospital's own zone. The stored snapshot is unchanged. */
  private Map<String,Object> printed(OperationWorkflow.Actor a,Map<String,Object> snapshot,ZoneId zone){
   Map<String,Object> d=PrintRender.localTimes(snapshot,zone);
   if(d.get("patientRef")!=null){
    String ref=String.valueOf(d.get("patientRef")),name=patientName(a,ref);
-   if(name!=null)d.put("patientRef",name+" · "+PrintRender.shortRef(ref));
+   if(name!=null){String number=patientNumber(a,ref);d.put("patientRef",number==null?name:name+" · "+number);}
   }
   return d;
  }
@@ -1302,6 +1314,13 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    String[] keys=List.of("P11","DOC-M19-05","DOC-M19-10").contains(code)?new String[]{"receiptNumber","invoiceNumber"}:new String[]{"creditNoteNumber","voucherNumber","invoiceNumber","receiptNumber"};
    for(String k:keys)if(s.get(k)!=null)return String.valueOf(s.get(k));
    return null;
+  }
+  /** A number as staff type it in Check a document: RC- for a receipt, DEP- for a deposit, so the two number series are never mixed up. */
+  static String numbered(String prefix,Object number){return number==null?null:prefix+"-"+number;}
+  /** The same number for the head of the paper: receipts and deposits with their prefix, the others as they are. */
+  static String headNumber(String code,Map<String,Object> s){
+   String n=numberOf(code,s);
+   return n==null||s.get("receiptNumber")==null?n:"DOC-M19-10".equals(code)?numbered("DEP",n):List.of("P11","DOC-M19-05").contains(code)?numbered("RC",n):n;
   }
   private static final Pattern SQL_TIME=Pattern.compile("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?([+-]\\d{2}(?::\\d{2})?)?");
   private static final DateTimeFormatter STAMP=DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -1433,7 +1452,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
     contact(h,"pin",lh1.address());contact(h,"tel",lh1.phone());contact(h,"mail",lh1.email());
     h.append("</address></header><div class=\"lh-rule\" aria-hidden=\"true\"></div>");
     // The number to type under Check a document, next to the title as drawn.
-    String number=numberOf(code,s);
+    String number=headNumber(code,s);
     h.append("<div class=\"lh-title\"><h1>").append(l.apply(code)).append("</h1>").append(number==null?"":"<p>N° "+esc(number)+"</p>").append("</div>");
    // Issuer identity, tax identifier, address and series now print in the letterhead above.
    // (tax identifier prints in the letterhead ids line above)
@@ -1456,7 +1475,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      kv(h,l,"subtotal",money(s.get("subtotalMinor"),dg,cur));kv(h,l,"tax",money(s.get("taxMinor"),dg,cur));kv(h,l,"total",money(s.get("totalMinor"),dg,cur));
      h.append("</section><section><h2>").append(l.apply("payments")).append("</h2>");
      for(Map<String,Object> p:rows(s.get("payments")))
-      h.append("<p>").append(l.apply("receiptNo")).append(" ").append(esc(p.get("receipt_number"))).append(" - ").append(esc(p.get("tender_code"))).append(" - ").append(esc(money(p.get("amount_minor"),dg,cur))).append("</p>");
+      h.append("<p>").append(l.apply("receiptNo")).append(" ").append(esc(numbered("RC",p.get("receipt_number")))).append(" - ").append(esc(p.get("tender_code"))).append(" - ").append(esc(money(p.get("amount_minor"),dg,cur))).append("</p>");
      kv(h,l,"paid",money(s.get("paidMinor"),dg,cur));kv(h,l,"payerAllocated",money(s.get("payerAllocatedMinor"),dg,cur));kv(h,l,"payerSettled",money(s.get("payerSettledMinor"),dg,cur));
      kv(h,l,"refunded",money(s.get("refundedMinor"),dg,cur));kv(h,l,"due",money(s.get("patientDueMinor"),dg,cur));
      if(Boolean.TRUE.equals(s.get("disputeOpen")))h.append("<p>").append(l.apply("disputeOpen")).append("</p>");
@@ -1464,7 +1483,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
     }
     case "P11"->{
      h.append("<section><h2>").append(l.apply("transaction")).append("</h2>");
-     kv(h,l,"receiptNo",s.get("receiptNumber"));kv(h,l,"invoiceNo",s.get("invoiceNumber"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"confirmed",s.get("confirmedAt"));h.append("</section>");
+     kv(h,l,"receiptNo",numbered("RC",s.get("receiptNumber")));kv(h,l,"invoiceNo",s.get("invoiceNumber"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"confirmed",s.get("confirmedAt"));h.append("</section>");
      if(!rows(s.get("lines")).isEmpty()){
       h.append("<section><table><thead><tr>");
       for(String k:new String[]{"desc","qty","unit","amount"})h.append("<th>").append(l.apply(k)).append("</th>");
@@ -1531,14 +1550,14 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      h.append("</tbody></table>");kv(h,l,"net",money(s.get("netMinor"),dg,cur));kv(h,l,"tax",money(s.get("taxMinor"),dg,cur));kv(h,l,"total",money(s.get("totalMinor"),dg,cur));h.append("</section>");
     }
     case "DOC-M19-05"->{
-     kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"receiptNo",s.get("receiptNumber"));kv(h,l,"invoiceNo",s.get("invoiceNumber"));
+     kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"receiptNo",numbered("RC",s.get("receiptNumber")));kv(h,l,"invoiceNo",s.get("invoiceNumber"));
      kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"tender",s.get("tenderCode"));kv(h,l,"balanceAfter",money(s.get("balanceAfterMinor"),dg,cur));
      kv(h,l,"reference",s.get("reference"));kv(h,l,"confirmed",s.get("confirmedAt"));kv(h,l,"cashier",s.get("cashierRef"));
     }
     case "DOC-M19-06","DOC-M19-08"->{
      kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));kv(h,l,"invoiceNo",s.get("invoiceNumber"));
      h.append("<section><h2>").append(l.apply("originalPayment")).append("</h2>");
-     kv(h,l,"receiptNo",s.get("receiptNumber"));kv(h,l,"tender",s.get("tenderCode"));kv(h,l,"tenderKind",s.get("tenderKind"));h.append("</section>");
+     kv(h,l,"receiptNo",numbered("RC",s.get("receiptNumber")));kv(h,l,"tender",s.get("tenderCode"));kv(h,l,"tenderKind",s.get("tenderKind"));h.append("</section>");
      h.append("<section><h2>").append(l.apply(code)).append("</h2>");
      kv(h,l,"authorizedAmount",money(s.get("amountMinor"),dg,cur));kv(h,l,"status",s.get("status"));kv(h,l,"reason",s.get("reason"));kv(h,l,"shift",s.get("shiftRef"));
      kv(h,l,"requestedBy",s.get("requestedByRef"));kv(h,l,"date",s.get("requestedAt"));kv(h,l,"decidedBy",s.get("decidedByRef"));kv(h,l,"confirmed",s.get("decidedAt"));kv(h,l,"decisionNote",s.get("decisionNote"));
@@ -1564,7 +1583,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      h.append("</section>");
     }
     case "DOC-M19-10"->{
-     kv(h,l,"receiptNo",s.get("receiptNumber"));kv(h,l,"account",s.get("accountId"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
+     kv(h,l,"receiptNo",numbered("DEP",s.get("receiptNumber")));kv(h,l,"account",s.get("accountId"));kv(h,l,"patient",s.get("patientRef"));kv(h,l,"encounter",s.get("encounterRef"));
      kv(h,l,"amount",money(s.get("amountMinor"),dg,cur));kv(h,l,"tender",s.get("tenderCode"));kv(h,l,"reference",s.get("reference"));kv(h,l,"note",s.get("note"));
      kv(h,l,"confirmed",s.get("confirmedAt"));
      h.append("<section><h2>").append(l.apply("accountability")).append("</h2>");
@@ -1586,10 +1605,10 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
       h.append("<tr><td>").append(esc(r.get("invoice_number"))).append("</td><td>").append(esc(r.get("status"))).append("</td><td>").append(esc(money(r.get("total_minor"),dg,cur))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("payments")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("payments")))
-      h.append("<tr><td>").append(esc(r.get("receipt_number"))).append("</td><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(money(r.get("amount_minor"),dg,cur))).append("</td></tr>");
+      h.append("<tr><td>").append(esc(numbered("RC",r.get("receipt_number")))).append("</td><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(money(r.get("amount_minor"),dg,cur))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("deposits")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("deposits")))
-      h.append("<tr><td>").append(esc(r.get("receipt_number"))).append("</td><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(money(r.get("amount_minor"),dg,cur)))
+      h.append("<tr><td>").append(esc(numbered("DEP",r.get("receipt_number")))).append("</td><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(money(r.get("amount_minor"),dg,cur)))
        .append("</td><td>").append(l.apply("applied")).append(" ").append(esc(money(r.get("applied_minor"),dg,cur))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("refunds")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("refunds")))
@@ -1716,7 +1735,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
       h.append("<tr><td>").append(esc(r.get("invoice_number"))).append("</td><td>").append(esc(r.get("status"))).append("</td><td>").append(esc(money(r.get("total_minor"),dg,cur))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("payments")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("payments")))
-      h.append("<tr><td>").append(esc(r.get("receipt_number"))).append("</td><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(money(r.get("amount_minor"),dg,cur))).append("</td></tr>");
+      h.append("<tr><td>").append(esc(numbered("RC",r.get("receipt_number")))).append("</td><td>").append(esc(r.get("tender_code"))).append("</td><td>").append(esc(money(r.get("amount_minor"),dg,cur))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("refunds")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("refunds")))
       h.append("<tr><td>").append(esc(r.get("invoice_number"))).append("</td><td>").append(esc(money(r.get("amount_minor"),dg,cur))).append("</td></tr>");

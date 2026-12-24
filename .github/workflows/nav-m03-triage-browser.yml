@@ -90,7 +90,14 @@ jobs:
       - name: Patient page summary card, action row and eight tabs at five widths, English and French
         env:
           CHROME_PATH: /usr/bin/google-chrome
+          SHOTS_DIR: ${{ runner.temp }}/patient-page-pictures
         run: node tests/m05_patient_page.browser.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: patient-page-pictures
+          path: ${{ runner.temp }}/patient-page-pictures
+          if-no-files-found: ignore
   sign-and-send:
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -1,3 +1,4 @@
+/** Test settings of the shared interface parts. One copy of React is used for everything. */
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

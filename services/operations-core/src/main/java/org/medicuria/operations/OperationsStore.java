@@ -34,11 +34,23 @@ public final class OperationsStore {
    throw new IllegalStateException("operations_db_role_must_be_least_privileged");
   this.expectedRole=expectedRole;
  }
+ /** The hospital's own calendar day (V1327): the facility time zone goes with each transaction and hospital_today() reads it. Empty while no zone is known. */
+ private java.util.function.BiFunction<UUID,UUID,Optional<java.time.ZoneId>> zones=(cell,facility)->Optional.empty();
+ @org.springframework.beans.factory.annotation.Autowired
+ public void installZone(@Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  zones=FacilityZones.operations(facilityZone)::read;
+ }
+ /** Today in the hospital's time zone. Call inside {@link #scoped}. */
+ java.time.LocalDate hospitalToday(){
+  return java.time.LocalDate.parse(jdbc.queryForObject("SELECT medicuria_operations.hospital_today()::text",String.class));
+ }
  <T> T scoped(OperationWorkflow.Actor actor,Supplier<T> operation) {
+  // Read before the transaction starts: the answer may come from another service.
+  String zone=zones.apply(actor.cell(),actor.facility()).map(java.time.ZoneId::getId).orElse("");
   return Objects.requireNonNull(tx.execute(t ->{
    // One round trip: the role check and the transaction-local scope together (they were 4 separate queries per transaction).
    java.util.Map<String,Object> gate=jdbc.queryForMap("SELECT (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname = current_user) AS safe,current_user::text AS principal,"+
-    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true)",actor.cell().toString(),actor.facility().toString());
+    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true),set_config('medicuria.zone',?,true)",actor.cell().toString(),actor.facility().toString(),zone);
    Boolean safe=(Boolean)gate.get("safe");String principal=(String)gate.get("principal");
    if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))
     throw new WorkflowViolation("database_role_denied");
@@ -176,6 +188,7 @@ public final class OperationsStore {
    current.fields().get(referenceField);
   if(referenceField!=null&&(!(reference instanceof String value)||value.isBlank()))
    throw new WorkflowViolation("trusted_evidence_reference_required");
+  if(RecordsOfficeProof.confirmedByTheActor(jdbc,current,step.action()))return new OperationWorkflow.TrustedEvidence(Set.of(step.evidence()));
   // a native signature (V181) is its own evidence: stored by this signer for exactly this version and digest, verified before it was stored
   if("verified_signature".equals(step.evidence())&&String.valueOf(reference).startsWith(NATIVE_SIGNATURE)){
    Long stored=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m31_signatures s WHERE s.cell_id=? AND s.facility_id=? AND s.subject_type='M31_DOCUMENT' "+
@@ -222,6 +235,7 @@ public final class OperationsStore {
     // V022 database backstop fired before the service-level guard: keep the stable problem codes.
     String m=String.valueOf(e.getMessage());
     if(m.contains("m21_conflict_of_interest"))throw new WorkflowViolation("conflict_of_interest_declared");
+    if(m.contains("records_office_proof_missing"))throw new WorkflowViolation("trusted_evidence_required");
     if(m.contains("m21_maker_checker"))throw new WorkflowViolation("maker_checker_denied");
     throw e;
    }
@@ -424,8 +438,10 @@ public final class OperationsStore {
     if(!Set.of("AVAILABLE","RESERVED").contains(item.status()))
      throw new WorkflowViolation("stock_not_released");
     Long expired=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_lots "+
-     "WHERE item_id=? AND lot_code=? AND expiry_date<current_date",Long.class,stockItem,lot);
+     "WHERE item_id=? AND lot_code=? AND expiry_date<medicuria_operations.hospital_today()",Long.class,stockItem,lot);
     if(expired!=null&&expired>0)throw new WorkflowViolation("lot_expired");
+    // Stock set aside for a department before the recall began is not handed out either.
+    if(StockControlService.batchRecalled(jdbc,actor,lot))throw new WorkflowViolation("batch_recalled");
    }
    boolean trustedReceipt=receiptProof(actor,item,StockLedger.Movement.RECEIVE,reference);
    boolean trustedReturn=receiptProof(actor,item,StockLedger.Movement.RETURN,reference);
@@ -441,6 +457,8 @@ public final class OperationsStore {
     "WHERE cell_id=? AND facility_id=? AND item_id=? AND lot_code=? AND bin_code=? AND version=?",
     b.onHand(),b.reserved(),b.held(),b.version(),actor.cell(),actor.facility(),stockItem,lot,bin,current.version());
    if(affected!=1)throw new WorkflowViolation("stale_stock_balance");
+   boolean recalled=(movement==StockLedger.Movement.RECEIVE||movement==StockLedger.Movement.RELEASE)
+    &&StockControlService.keepHeldByRecall(jdbc,actor,stockItem,lot,bin,req.quantity());
    UUID movementId=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.stock_movements" +
     "(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id," +
@@ -460,6 +478,7 @@ public final class OperationsStore {
     item.recordType(),item.status(),item.version()+1,item.createdBy(),actor.actor(),item.fields());
    recordChange(actor,req.commandId(),next,"STOCK_"+movement.name(),item.status());
    completeCommand(actor,req.commandId(),next);
+   if(recalled)return loadBalance(stockItem,lot,bin,false);
    return new StockBalanceView(lot,bin,b.onHand(),b.reserved(),b.held(),b.available(),b.version());
   });
  }

@@ -6,26 +6,35 @@
  * Read-only over the existing same-origin routes. No reference range or clinical threshold lives here: a value is
  * flagged only when the clinical service itself marked it. A section that cannot be read says so and offers "Try again".
  */
+import {inChart} from "../../lib/patients/chart-of.mjs";
 import {Fragment,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {
- AlertTriangle,BedDouble,DoorOpen,CalendarPlus,CheckCircle2,Circle,ClipboardList,FilePlus2,FileText,FlaskConical,
- ArrowDownRight,ArrowRight,ArrowUpRight,Check,ClipboardCheck,Droplet,HeartPulse,History,ListChecks,ListOrdered,ArrowLeft,Lock,LogOut,MessageSquareText,Pill,Printer,Radiation,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2,
- type LucideIcon,PenLine} from "lucide-react";
+ AlertTriangle,BedDouble,CalendarPlus,CheckCircle2,Circle,ClipboardList,FilePlus2,FileText,FlaskConical,
+ ArrowDownRight,ArrowRight,ArrowUpRight,Eye,Check,ClipboardCheck,Droplet,HeartPulse,History,ListChecks,ListOrdered,ArrowLeft,Lock,LogOut,MessageSquareText,Pill,Printer,Radiation,RefreshCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube2,
+ type LucideIcon,PenLine,RotateCcw} from "lucide-react";
 import {countForVisit,progressSummary,stepState,type CountedStep} from "../../lib/consultation/consultation-progress.mjs";
 import {orderTests,testLabel,testNameMap,type OrderTest} from "../../lib/consultation/lab-test-names.mjs";
 import {bff} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
+import {activeAllergies,allergyGapWords,allergyWords,readAllergySummary} from "../../lib/allergies/allergy-reading.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {serviceName} from "../../lib/scheduling/client";
 import {interpretationText} from "../../lib/observations/source-reasons.mjs";
-import {showTime} from "../../lib/facility-profile";
+import {showDate,showTime} from "../../lib/facility-profile";
 import {PatientTaskLink,patientTaskHref} from "../encounters/PatientTaskLink";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {setAllergyContext} from "../allergies/allergy-context";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
+import {TransfusionRequestDrawer} from "../dashboards/doctor/drawn/TransfusionRequestForm";
+import {amountWords,frequencyWords} from "../../lib/consultation/prescription-paper.mjs";
+import {routeWords} from "../../lib/medication/route-words.mjs";
+import {activeProblems} from "../../lib/consultation/active-problems.mjs";
+import {parseDiagnoses,type Diagnosis as PatientDiagnosis} from "../encounters/record-data";
 import {Badge,StateMessage,TabList,TabPanel,type TabItem,type Tone} from "../dashboards/kit";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import VitalsTrendChart from "../observations/VitalsTrendChart";
+import {ReportDisease} from "./ReportDisease";
 import {ConsultationDrawers,type DrawerKind,type DrawerPatient,type DrawerRecord} from "./ConsultationDrawers";
 import {ConsultationRecord} from "../encounters/ConsultationRecord";
 import {PatientRecord} from "../encounters/PatientRecord";
@@ -33,11 +42,31 @@ import {DetailPanel} from "../ui/DetailPanel";
 import {PatientDemographicsCard} from "../encounters/PatientDemographicsCard";
 import {PatientSummaryCard} from "./PatientSummaryCard";
 import {DoctorPharmacyQuestions} from "../pharmacy/DoctorPharmacyQuestions";
+import type {TriageRead} from "../triage/QueueTriageRecord";
+import {withTriageReadings} from "../../lib/consultation/triage-vitals.mjs";
+import {triageRows} from "../../lib/consultation/triage-rows.mjs";
+import {triageNews} from "../../lib/triage-news.mjs";
+import {ConsultationOnePage,SafetyLines,type RequestLine,type VitalTile} from "./ConsultationOnePage";
+import {useVisitNote} from "./use-visit-note";
 import "./consultation-overview.css";
 
 type Lang="en"|"fr";
 type TabKey="overview"|"vitals"|"notes"|"meds"|"diagnostics"|"history"|"visits"|"followup";
 type ReadStatus="loading"|"ready"|"denied"|"unavailable";
+/** The consultation page (2-doctor.html): everything on one page, the same one step at a time, or the full record with its tabs. */
+export type ConsultView="one"|"steps"|"record";
+export type ConsultPage={
+ view:ConsultView;setView:(v:ConsultView)=>void;
+ /** The triage answers as rows, and the record they were read from (its measurements fill the vital signs until the visit has its own). */
+ triage:ReactNode;triageRead:TriageRead|null;
+ /** Pause and the clinical documents, when this doctor may use them for this visit. */
+ pause?:ReactNode;documents?:ReactNode;
+ noTests:{on:boolean;set:(on:boolean)=>void};
+ /** Told what is chosen on the page and not sent, so that finishing can name it. */
+ onUnsent:(names:string[])=>void;
+};
+/** The six vital signs the drawing shows, with their short names. */
+const PAGE_VITALS=[["temp","Temp","Temp."],["bp","BP","PA"],["pulse","Pulse","Pouls"],["spo2","SpO₂","SpO₂"],["resp","Breaths","Resp."],["wt","Weight","Poids"]] as const;
 
 type Obs={id:string;code:string;value:string;unit:string;measuredAt:string;status:string;interpretation?:string};
 type NoteMeta={id:string;status:string;title:string;confidential:boolean};
@@ -45,14 +74,14 @@ type FullNote={id:string;status:string;author:string;title:string;body:string;co
 type Placement={ward:string|null;bed:string|null;assignedAt:string|null};
 type AllergyItem={clinicalStatus:string|null;verificationStatus:string;criticality:string|null;substance:{display:string|null;text:string|null}};
 type Diagnosis={diagnosisId:string;code:string;display:string;certainty?:string;role?:string;status:string};
-type MedOrder={orderId:string;medication:string;doseLine:string;status:string;openStop:boolean;reviewRequired:boolean;priority?:string;updatedAt?:string;prescriberId?:string};
+type MedOrder={orderId:string;medication:string;doseLine:string;/** The row as read, so that the dose follows the page's language. */raw?:Record<string,unknown>;status:string;openStop:boolean;reviewRequired:boolean;priority?:string;updatedAt?:string;prescriberId?:string};
 type DispenseRow={dispenseId:string;status:string;quantity:string;unit:string;handedOverAt:string|null;handedOverQuantity:string|null;handedOverUnit:string|null};
-type LabOrder={orderId:string;encounter:string;requestedAt:string;status:string;tests:OrderTest[];specimenStatus:string|null};
+type LabOrder={indication?:string;priority?:string;orderId:string;encounter:string;requestedAt:string;status:string;tests:OrderTest[];specimenStatus:string|null};
 type LabResult={resultId:string;testCode:string;analyteCode:string;value:string;unit:string;interpretation:string;status:string};
-type ImagingReq={requestId:string;encounter:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;lifecycleState:string};
+type ImagingReq={question?:string;requestId:string;encounter:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;lifecycleState:string};
 type ImagingRes={id:string;requestId:string;accessionNumber:string;procedureDisplay:string;criticalFinding:boolean;verifiedAt:string|null;kind:string};
 type ReferralRow={id:string;status:string;urgency:string;side:string;updatedAt:string|null};
-type AppointmentRow={id:string;status:string;startsAt:string|null;resourceCode:string};
+type AppointmentRow={id:string;status:string;startsAt:string|null;resource:{resource_code:string;name_en:string;name_fr:string}};
 type VisitRow={encounterId:string;stage:string;startedAt:string|null;updatedAt:string|null};
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
@@ -84,20 +113,21 @@ const T={
   allergies:"Active allergies",high:"high risk",context:"Patient context",allergyState:"Allergy status",allergyUnread:"Allergies could not be read. Check the patient banner or the allergy screen.",
   sideVitals:"Latest vitals",sideMeds:"Medicines",seeVitals:"Vitals and trend",seeMeds:"All medicines",moreMeds:"more",
   flow:"Consultation in five steps",f_tests:"Tests",f_sign:"Sign and finish",f_signHint:"Sign the note, then finish the visit",f_testsHint:"Laboratory, imaging, blood",f_triage:"Triage",f_note:"History & exam",f_dx:"Diagnosis and plan",f_rx:"Prescription",f_lab:"Laboratory",f_img:"Imaging",f_blood:"Blood",
-  f_triageState:"Reason, assessment and vitals",f_bloodNotYet:"Not available yet: blood cannot be requested from the consultation.",f_current:"Next step",
+  f_triageState:"Reason, assessment and vitals",f_current:"Next step",
   done_note:"Notes",done_tests:"Tests",done_dx:"Diagnosis",done_rx:"Prescription",doneLabel:"What this visit holds",
   steps:"Consultation steps",stepSaved:"Saved for this visit",stepTodo:"Not yet saved",progress:"steps saved for this visit",
   prescribedBy:"Prescribed by",priority:"Priority",updatedAt:"Updated",
   openLabList:"Laboratory orders",openImaging:"Imaging requests",openPharmacy:"Pharmacy dispensing",
   a_vitals:"Record vitals",a_note:"Write note",a_dx:"Record diagnosis",a_rx:"Prescribe",a_lab:"Order lab test",a_img:"Order imaging",
-  a_allergy:"Allergies",a_followup:"Book follow-up",a_refer:"Refer",a_discharge:"Finish visit",
+  a_allergy:"Allergies",followShort:"Follow-up",a_followup:"Book follow-up",a_refer:"Refer",a_discharge:"Finish visit",
   tabsLabel:"Chart sections",
   tab_overview:"Overview",tab_vitals:"Vitals",tab_notes:"Notes and diagnoses",tab_meds:"Medicines",tab_diagnostics:"Lab and imaging",tab_history:"Allergies and history",tab_visits:"Visits",tab_followup:"Referrals and follow-up",
+  backOne:"Back to the consultation",moreActions:"More for this patient",document:"Document",medicineOpen:"Open",viewResult:"View result",ready:"Result ready",critResult:"Critical",outside:"Out of range",normal:"Normal",resultUnread:"Result could not be read",noKnownAllergy:"No known allergies",lastVisit:"Last visit {d}",visitsUnread:"Earlier visits could not be read.",problemsUnread:"Earlier problems could not be read.",untitled:"Consultation note",
   actions:"Actions for this patient",a_admit:"Admit",a_discharge_plan:"Plan discharge",takenAt:"Taken",upFrom:"up from",downFrom:"down from",sameAs:"same as before",stepOf:"step",of:"of",dispensedNot:"Not yet dispensed",dispensedGiven:"Given to patient",atPharmacy:"At pharmacy",reason:"Reason for visit",noReason:"No reason recorded by triage for this visit.",todo:"To do this visit",waiting:"Results waiting",noWaiting:"No result waiting.",
-  lastVisits:"Last visits",visitsTitle:"Visits of this patient",noVisits:"No other visit could be found in the loaded lists.",seeAll:"See all",viewVisit:"View",openRecord:"Patient record",problems:"Active problems",stepView:"Step view",backProfile:"Back to profile",
+  lastVisits:"Last visits",visitsTitle:"Visits of this patient",noVisits:"No other visit could be found in the loaded lists.",seeAll:"See all",viewVisit:"View",openRecord:"Patient record",problems:"Active problems",sinceDate:"since {d}",stepView:"Step view",backProfile:"Back to profile",
   visitsNote:"Visits are listed from the lab, imaging, referral and appointment records read for this patient. Open the encounter worklist for the full history.",
   vitals:"Latest vitals for this visit",noVitals:"No vitals recorded for this visit yet.",trend:"Trend",chartFor:"Show trend for",systolic:"Systolic",diastolic:"Diastolic",
-  alerts:"Needs attention",unverified:"Not yet verified",critical:"Critical value",critNote:"recorded as critical",
+  alerts:"Needs attention",unverified:"Not yet verified",atTriage:"Taken at triage",critical:"Critical value",critNote:"recorded as critical",
   diagnoses:"Active diagnoses for this visit",noDiagnoses:"No active diagnosis recorded for this visit.",
   dxCode:"Code",dxDisplay:"Diagnosis",dxCertainty:"Certainty",dxRole:"Role",status:"Status",
   notes:"Clinical notes for this visit",noNotes:"No notes yet for this visit.",readNote:"Read note",openEditor:"Open note",
@@ -121,20 +151,21 @@ const T={
   allergies:"Allergies actives",high:"risque élevé",context:"Contexte du patient",allergyState:"Statut allergique",allergyUnread:"Les allergies n’ont pas pu être lues. Vérifiez le bandeau du patient ou l’écran des allergies.",
   sideVitals:"Dernières constantes",sideMeds:"Médicaments",seeVitals:"Constantes et tendance",seeMeds:"Tous les médicaments",moreMeds:"de plus",
   flow:"La consultation en cinq étapes",f_tests:"Examens",f_sign:"Signer et terminer",f_signHint:"Signer la note, puis terminer la consultation",f_testsHint:"Laboratoire, imagerie, sang",f_triage:"Triage",f_note:"Anamnèse et examen",f_dx:"Diagnostic et conduite à tenir",f_rx:"Ordonnance",f_lab:"Laboratoire",f_img:"Imagerie",f_blood:"Sang",
-  f_triageState:"Motif, évaluation et constantes",f_bloodNotYet:"Pas encore disponible : le sang ne peut pas être demandé depuis la consultation.",f_current:"Étape suivante",
+  f_triageState:"Motif, évaluation et constantes",f_current:"Étape suivante",
   done_note:"Notes",done_tests:"Examens",done_dx:"Diagnostic",done_rx:"Ordonnance",doneLabel:"Ce que contient cette consultation",
   steps:"Étapes de la consultation",stepSaved:"Enregistré pour cette consultation",stepTodo:"Pas encore enregistré",progress:"étapes enregistrées pour cette consultation",
   prescribedBy:"Prescrit par",priority:"Priorité",updatedAt:"Mis à jour",
   openLabList:"Demandes de laboratoire",openImaging:"Demandes d’imagerie",openPharmacy:"Dispensation en pharmacie",
   a_vitals:"Saisir les constantes",a_note:"Rédiger la note",a_dx:"Saisir le diagnostic",a_rx:"Prescrire",a_lab:"Demander une analyse",a_img:"Demander une imagerie",
-  a_allergy:"Allergies",a_followup:"Programmer le suivi",a_refer:"Orienter",a_discharge:"Terminer la consultation",
+  a_allergy:"Allergies",followShort:"Suivi",a_followup:"Programmer le suivi",a_refer:"Orienter",a_discharge:"Terminer la consultation",
   tabsLabel:"Sections du dossier",
   tab_overview:"Vue d’ensemble",tab_vitals:"Constantes",tab_notes:"Notes et diagnostics",tab_meds:"Médicaments",tab_diagnostics:"Laboratoire et imagerie",tab_history:"Allergies et antécédents",tab_visits:"Consultations",tab_followup:"Orientations et suivi",
+  backOne:"Retour à la consultation",moreActions:"Autres actions pour ce patient",document:"Document",medicineOpen:"Ouvrir",viewResult:"Voir le résultat",ready:"Résultat disponible",critResult:"Critique",outside:"Hors norme",normal:"Normal",resultUnread:"Résultat non lu",noKnownAllergy:"Aucune allergie connue",lastVisit:"Dernière consultation le {d}",visitsUnread:"Les consultations antérieures n’ont pas pu être lues.",problemsUnread:"Les problèmes antérieurs n’ont pas pu être lus.",untitled:"Note de consultation",
   actions:"Actions pour ce patient",a_admit:"Hospitaliser",a_discharge_plan:"Planifier la sortie",takenAt:"Mesuré",upFrom:"en hausse depuis",downFrom:"en baisse depuis",sameAs:"inchangé",stepOf:"étape",of:"sur",dispensedNot:"Pas encore dispensé",dispensedGiven:"Remis au patient",atPharmacy:"En pharmacie",reason:"Motif de la consultation",noReason:"Aucun motif enregistré par le triage pour cette consultation.",todo:"À faire pour cette consultation",waiting:"Résultats en attente",noWaiting:"Aucun résultat en attente.",
-  lastVisits:"Dernières consultations",visitsTitle:"Consultations de ce patient",noVisits:"Aucune autre consultation trouvée dans les listes chargées.",seeAll:"Tout voir",viewVisit:"Voir",openRecord:"Dossier du patient",stepView:"Vue par étapes",backProfile:"Retour au profil",problems:"Problèmes actifs",
+  lastVisits:"Dernières consultations",visitsTitle:"Consultations de ce patient",noVisits:"Aucune autre consultation trouvée dans les listes chargées.",seeAll:"Tout voir",viewVisit:"Voir",openRecord:"Dossier du patient",stepView:"Vue par étapes",backProfile:"Retour au profil",sinceDate:"depuis le {d}",problems:"Problèmes actifs",
   visitsNote:"Les consultations sont reprises des dossiers de laboratoire, d’imagerie, d’orientation et de rendez-vous lus pour ce patient. Ouvrez la liste des consultations pour l’historique complet.",
   vitals:"Dernières constantes de cette consultation",noVitals:"Aucune constante enregistrée pour cette consultation.",trend:"Tendance",chartFor:"Afficher la tendance de",systolic:"Systolique",diastolic:"Diastolique",
-  alerts:"À surveiller",unverified:"Non vérifiée",critical:"Valeur critique",critNote:"valeur enregistrée comme critique",
+  alerts:"À surveiller",unverified:"Non vérifiée",atTriage:"Prise au triage",critical:"Valeur critique",critNote:"valeur enregistrée comme critique",
   diagnoses:"Diagnostics actifs de cette consultation",noDiagnoses:"Aucun diagnostic actif enregistré pour cette consultation.",
   dxCode:"Code",dxDisplay:"Diagnostic",dxCertainty:"Certitude",dxRole:"Rôle",status:"Statut",
   notes:"Notes cliniques de cette consultation",noNotes:"Aucune note pour cette consultation.",readNote:"Lire la note",openEditor:"Ouvrir la note",
@@ -226,8 +257,10 @@ function listFrom(body:unknown,keys:string[]):Record<string,unknown>[]|null{
  return null;
 }
 
-function formatDose(o:Record<string,unknown>):string{
+function formatDose(o:Record<string,unknown>,lang:"en"|"fr"):string{
  const parts:string[]=[];
+ // The patient's list names the dose, route and rhythm itself; codes are shown in plain words.
+ if(str(o.dose))return [amountWords({value:o.dose,unitCode:o.doseUnit},lang),routeWords(str(o.route),lang),frequencyWords(str(o.frequency),lang)].filter(Boolean).join(" · ");
  const fhir=o.fhir&&typeof o.fhir==="object"?o.fhir as Record<string,unknown>:null;
  const instr=Array.isArray(fhir?.dosageInstruction)&&fhir.dosageInstruction[0]&&typeof fhir.dosageInstruction[0]==="object"
   ?fhir.dosageInstruction[0] as Record<string,unknown>:null;
@@ -273,7 +306,7 @@ const INTERP_WORDS:Record<string,{en:string;fr:string}>={
 const interpWord=(code:string,lang:Lang)=>INTERP_WORDS[code.toUpperCase()]?.[lang]??stateLabel(code,lang);
 
 export default function ConsultationOverview({
- patientId,encounterId,locale,onWriteNote,triageSummary,triageEntryId,triageReason,visitStage,extraActions,finishAction
+ patientId,encounterId,locale,onWriteNote,triageSummary,triageEntryId,triageReason,visitStage,extraActions,finishAction,page
 }:{
  patientId:string;encounterId:string;locale:Lang;onWriteNote?:()=>void;
  /** The consultation queue entry the patient came from, when known; the registered details are read through it, otherwise through the visit. */
@@ -288,6 +321,8 @@ export default function ConsultationOverview({
  extraActions?:ReactNode;
  /** Ends the consultation (from the queue): placed last in the action row. Discharge planning then keeps its own name. */
  finishAction?:ReactNode;
+ /** Set on the doctor's consultation: the drawn page opens first and the chart below it becomes the full record. Without it the chart is the page. */
+ page?:ConsultPage;
 }){
  const t=T[locale];
  // Lab, imaging and pharmacy lists are linked only when the role's own menu holds them; the server still decides what opens.
@@ -301,8 +336,11 @@ export default function ConsultationOverview({
  useAutoRefresh(()=>setReload(n=>n+1),uuid.test(patientId)&&uuid.test(encounterId),60_000);
  const [activeTab,setActiveTab]=useState<TabKey>("overview");
  const [drawer,setDrawer]=useState<DrawerKind>(null);
+ const [again,setAgain]=useState<{orderId:string;turn:number}|null>(null);
  /** 17 Dec: a consultation's read-only detail page, or the single patient record, opens in place of the chart; Back returns to it. */
  const [overlay,setOverlay]=useState<{kind:"visit";id:string}|{kind:"record"}|null>(null);
+ // The doctor's note of this visit: written on the page, in the step view or in the note form, always the same one.
+ const note=useVisitNote(patientId,encounterId,page!==undefined||drawer==="note"),written=note.state;
  /** Steps whose save the service confirmed from this chart; the read that follows each save replaces the list with the server's. */
  const [savedHere,setSavedHere]=useState<Set<string>>(()=>new Set());
  const afterSave=useCallback((step:CountedStep,tab:TabKey)=>{
@@ -326,6 +364,9 @@ export default function ConsultationOverview({
  const [notes,setNotes]=useState<NoteMeta[]|null>(null);
  const [dxStatus,setDxStatus]=useState<ReadStatus>("loading");
  const [diagnoses,setDiagnoses]=useState<Diagnosis[]>([]);
+ /** The patient's diagnoses in force over every visit; null until they are read, "denied"/"unavailable" when they could not be. */
+ const [longDx,setLongDx]=useState<PatientDiagnosis[]|"denied"|"unavailable"|null>(null);
+ const [bloodForm,setBloodForm]=useState<{product?:string}|null>(null),[bloodTurn,setBloodTurn]=useState(0),[step,setStep]=useState(0);
  const [openNotes,setOpenNotes]=useState<Record<string,"loading"|"failed"|FullNote>>({});
  const [readingNote,setReadingNote]=useState("");
 
@@ -377,7 +418,7 @@ export default function ConsultationOverview({
   const abort=new AbortController(),{signal}=abort;
   const pidLower=patientId.toLowerCase();
   // These two reads are patient-scoped. Ignore an explicitly inconsistent patient on a returned row.
-  const belongsToPatient=(row:Record<string,unknown>)=>!str(row.patientId)||str(row.patientId).toLowerCase()===pidLower;
+  const belongsToPatient=(row:Record<string,unknown>)=>!str(row.patientId)||inChart(row,pidLower);
 
   // Audit SY-11: a timed refresh keeps what is on screen (open notes, chosen chart) and replaces it when the new answers arrive;
   // only a different patient or visit starts again from empty.
@@ -385,7 +426,7 @@ export default function ConsultationOverview({
   if(shownVisit.current!==visitKey){
   shownVisit.current=visitKey;
   setPlacement(null);setAllergies([]);setAllergyState(null);setObs({});setNotes(null);setDone(false);setChart("");setOpenNotes({});setReadingNote("");setSavedHere(new Set());
-  setDxStatus("loading");setDiagnoses([]);
+  setDxStatus("loading");setDiagnoses([]);setLongDx(null);
   setMedStatus("loading");setMedOrders([]);setDispenses({});
   setLabStatus("loading");setLabOrders([]);setLabResults({});
   setImgStatus("loading");setImgRequests([]);setImgResults([]);
@@ -410,9 +451,10 @@ export default function ConsultationOverview({
    // 3. Allergies
    const allergyRead=allergyCall<{assessmentState:string;entries:AllergyItem[]}>("GET","summary/"+patientId).then(r=>{
     if(signal.aborted)return;
-    if(r.ok&&r.data&&typeof r.data.assessmentState==="string"){
-     setAllergies(Array.isArray(r.data.entries)?r.data.entries:[]);setAllergyState(r.data.assessmentState);
-    }else setAllergyState(prev=>prev??"");
+    const read=r.ok?readAllergySummary(r.data,patientId):null;
+    // A later read that fails takes back an earlier "no known allergies"; substances already named stay on screen.
+    if(!r.ok||!read||read.status==="unknown"&&read.why==="unread"){setAllergyState("");return;}
+    setAllergies(r.data.entries);setAllergyState(read.status==="present"?"HAS_ALLERGIES":r.data.assessmentState);
    });
 
    // 4. Note index
@@ -446,6 +488,12 @@ export default function ConsultationOverview({
     setDxStatus("ready");
    });
 
+   // 6b. The problems of the patient over every visit, so that a long-lasting illness of an earlier visit is seen today
+   const longRead=fetchStatus("/api/diagnoses/proxy/patient/"+pidLower,signal).then(r=>{
+    if(signal.aborted)return;
+    setLongDx(r.status===200?parseDiagnoses(r.body)??"unavailable":r.status===401||r.status===403?"denied":"unavailable");
+   });
+
    // 7. Medication orders + Pharmacy dispenses (up to 12 orders)
    const medRead=fetchStatus("/api/medication/proxy/patientOrders/"+encodeURIComponent(patientId),signal).then(async r=>{
     if(signal.aborted)return;
@@ -459,7 +507,7 @@ export default function ConsultationOverview({
      return {
       orderId:str(o.orderId)||str(o.id),
       medication:str(o.medication)||str(ref?.display)||str(o.productCode)||"—",
-      doseLine:formatDose(o),
+      doseLine:"",raw:o,
       status:str(o.status)||"—",
       openStop:o.openStop===true,
       reviewRequired:o.reviewRequired===true,
@@ -502,6 +550,7 @@ export default function ConsultationOverview({
      return {
       orderId:str(o.orderId)||str(o.id),
       encounter:str(o.encounterId),requestedAt:str(o.requestedAt),
+      indication:str(o.indication),priority:str(o.priority),
       status:str(o.status),
       tests,
       specimenStatus:specs.length?specs.map(sp=>str(sp.status)).filter(Boolean).join(", "):str(o.specimenStatus)||null
@@ -509,7 +558,9 @@ export default function ConsultationOverview({
     }).filter(o=>uuid.test(o.orderId));
     setLabOrders(parsed);
     setLabStatus("ready");
-    const subset=parsed.slice(0,10);
+    // An order the laboratory has not worked on yet has no result to read: it is known to be empty without asking.
+    const recent=parsed.slice(0,10),early=(o:LabOrder)=>/^(REQUESTED|ACCEPTED|COLLECTED|RECEIVED)$/.test(o.status),subset=recent.filter(o=>!early(o));
+    setLabResults(prev=>({...prev,...Object.fromEntries(recent.filter(early).map(o=>[o.orderId,[]]))}));
     await Promise.allSettled(subset.map(async ord=>{
      const rr=await fetchStatus("/api/lab/proxy/orders/"+encodeURIComponent(ord.orderId)+"/results",signal);
      if(signal.aborted)return;
@@ -530,8 +581,8 @@ export default function ConsultationOverview({
 
    // 9. Imaging requests & results filtered to patientId
    const imgRead=Promise.all([
-    fetchStatus("/api/imaging/proxy/worklists/requests",signal),
-    fetchStatus("/api/imaging/proxy/worklists/results",signal)
+    fetchStatus("/api/imaging/proxy/patients/"+pidLower+"/requests",signal),
+    fetchStatus("/api/imaging/proxy/patients/"+pidLower+"/results",signal)
    ]).then(([reqR,resR])=>{
     if(signal.aborted)return;
     const anyOk=reqR.status===200||resR.status===200;
@@ -542,15 +593,15 @@ export default function ConsultationOverview({
     }
     const reqList=reqR.status===200?listFrom(reqR.body,["items","requests"])??[]:[];
     const resList=resR.status===200?listFrom(resR.body,["items","results"])??[]:[];
-    setImgRequests(reqList.filter(x=>(str(x.patientId)||str(x.patient_id)).toLowerCase()===pidLower).map(x=>({
+    setImgRequests(reqList.filter(x=>inChart(x,pidLower)).map(x=>({
      requestId:str(x.requestId)||str(x.request_id),
-     encounter:str(x.encounterId)||str(x.encounter_id),
+     encounter:str(x.encounterId)||str(x.encounter_id),question:str(x.indication),
      accessionNumber:str(x.accessionNumber)||str(x.accession_number),
      procedureDisplay:str(x.procedureDisplay)||str(x.procedure_display)||str(x.procedureCode)||"—",
      modalityCode:str(x.modalityCode)||str(x.modality_code)||"—",
      lifecycleState:str(x.lifecycleState)||str(x.lifecycle_state)||str(x.status)||"—"
     })));
-    setImgResults(resList.filter(x=>(str(x.patientId)||str(x.patient_id)).toLowerCase()===pidLower).map(x=>({
+    setImgResults(resList.filter(x=>inChart(x,pidLower)).map(x=>({
      id:str(x.versionId)||str(x.version_id)||str(x.requestId)||str(x.request_id),
      requestId:str(x.requestId)||str(x.request_id),
      accessionNumber:str(x.accessionNumber)||str(x.accession_number),
@@ -563,7 +614,7 @@ export default function ConsultationOverview({
    });
 
    // 10. Referrals filtered to patientId
-   const refRead=fetchStatus("/api/referrals/proxy/page?limit=50",signal).then(r=>{
+   const refRead=fetchStatus("/api/referrals/proxy/page?limit=100&patient="+pidLower,signal).then(r=>{
     if(signal.aborted)return;
     if(r.status===401||r.status===403){setRefStatus("denied");return;}
     if(r.status!==200){setRefStatus("unavailable");return;}
@@ -580,7 +631,7 @@ export default function ConsultationOverview({
    });
 
    // 11. Scheduling appointments filtered to patientId
-   const apptRead=fetchStatus("/api/scheduling/proxy/appointments/page?limit=50",signal).then(r=>{
+   const apptRead=fetchStatus("/api/scheduling/proxy/appointments/page?limit=100&patient="+pidLower,signal).then(r=>{
     if(signal.aborted)return;
     if(r.status===401||r.status===403){setApptStatus("denied");return;}
     if(r.status!==200){setApptStatus("unavailable");return;}
@@ -590,12 +641,12 @@ export default function ConsultationOverview({
      id:str(x.appointmentId)||str(x.id),
      status:str(x.status)||"—",
      startsAt:str(x.starts_at)||str(x.startsAt)||null,
-     resourceCode:str(x.resource_code)||str(x.resourceCode)||str(x.clinicCode)||"—"
+     resource:{resource_code:str(x.resource_code)||str(x.resourceCode)||str(x.clinicCode),name_en:str(x.resource_name_en)||str(x.resourceNameEn),name_fr:str(x.resource_name_fr)||str(x.resourceNameFr)}
     })));
     setApptStatus("ready");
    });
 
-   await Promise.allSettled([place,allergyRead,noteIndex,...reads,dxRead,medRead,labRead,imgRead,refRead,apptRead]);
+   await Promise.allSettled([place,allergyRead,noteIndex,...reads,dxRead,longRead,medRead,labRead,imgRead,refRead,apptRead]);
    if(!signal.aborted)setDone(true);
   })();
   return()=>abort.abort();
@@ -608,6 +659,15 @@ export default function ConsultationOverview({
   void bff<{versions?:unknown}>("lab","GET","config/TEST").then(r=>{if(live&&r.ok)setTestNames(testNameMap(r.data?.versions));});
   return()=>{live=false;};
  },[]);
+
+ // The note saved from the page joins the list at once; its earlier text is read again when it is opened.
+ const writtenId=written.phase==="saved"||written.phase==="signed"?written.noteId:null,writtenTitle=written.fields.title.trim(),writtenState=written.phase==="signed"?"SIGNED":"DRAFT",writtenAt=written.savedAt;
+ useEffect(()=>{
+  if(!writtenId)return;
+  const row:NoteMeta={id:writtenId,status:writtenState,title:writtenTitle,confidential:written.confidential};
+  setNotes(prev=>prev===null?prev:prev.some(n=>n.id===writtenId)?prev.map(n=>n.id===writtenId?row:n):[row,...prev]);
+  setOpenNotes(prev=>{if(!(writtenId in prev))return prev;const next={...prev};delete next[writtenId];return next;});
+ },[writtenId,writtenTitle,writtenState,writtenAt,written.confidential]);
 
  // A note opens in the detail panel over the chart; a note already read is shown again without a second read.
  const openNote=useCallback(async(noteId:string)=>{
@@ -630,20 +690,32 @@ export default function ConsultationOverview({
  },[openNotes,patientId,encounterId]);
 
 
+ // The triage nurse's readings belong to this visit: they count, and show, beside the ones taken since.
+ const triageObs=page?.triageRead?.observations;
+ const readings=useMemo(()=>withTriageReadings(obs,triageObs),[obs,triageObs]);
  const tiles=useMemo(()=>VITALS.map(v=>{
-  const found=v.codes.map(c=>({code:c,row:latest(obs[c]??[])}));
+  const found=v.codes.map(c=>({code:c,row:latest(readings[c]??[])}));
   if(found.every(f=>!f.row))return null;
   return {def:v,found};
- }).filter((x):x is NonNullable<typeof x>=>x!==null),[obs]);
+ }).filter((x):x is NonNullable<typeof x>=>x!==null),[readings]);
 
  const chartDef=tiles.find(x=>x.def.key===chart)??tiles[0]??null;
  const chartRows=chartDef?chartDef.found.find(f=>f.row)?.code:undefined;
  const activeChartCode=chartCode&&chartDef?.def.codes.some(c=>c===chartCode)?chartCode:chartRows;
  const criticals=tiles.filter(x=>x.found.some(f=>isCritical(f.row??undefined)));
 
- const liveAllergies=allergies.filter(e=>e.clinicalStatus==="active"&&e.verificationStatus!=="refuted"&&e.verificationStatus!=="entered-in-error");
+ const liveAllergies=activeAllergies(allergies);
+ /** What the drawers and their printed papers say when no substance is named; null for an explicit "no known allergies". */
+ const allergyGap=allergyState==="NO_KNOWN_ALLERGIES"?null:allergyState==="HAS_ALLERGIES"?allergyWords({status:"present",summary:""},locale):allergyGapWords(allergyState===null?"reading":allergyState==="NOT_ASSESSED"?"not-assessed":allergyState==="UNKNOWN"?"incomplete":"unread",locale);
 
  const activeDx=useMemo(()=>diagnoses.filter(d=>d.status.toUpperCase()==="ACTIVE"),[diagnoses]);
+ // Today's diagnoses first, then those of earlier visits: one line per illness.
+ const problems=useMemo(()=>{
+  if(!Array.isArray(longDx))return null;
+  // Just saved from this chart: not in the list read when the chart opened.
+  const justSaved:PatientDiagnosis[]=diagnoses.filter(d=>!longDx.some(x=>x.id===d.diagnosisId)).map(d=>({id:d.diagnosisId,code:d.code,display:d.display,status:d.status,certainty:d.certainty??"",recordedBy:null,recordedAt:new Date().toISOString()}));
+  return activeProblems([...justSaved,...longDx]);
+ },[longDx,diagnoses]);
  const steps=useMemo(()=>STEPS.map(([key,screen,Icon,label])=>{
   const href=patientTaskHref(screen);
   return href?{key,screen,Icon,label}:null;
@@ -652,7 +724,7 @@ export default function ConsultationOverview({
  const INLINE_DRAWER_KEYS:Partial<Record<string,DrawerKind>>={vitals:"vitals",note:"note",dx:"dx",rx:"rx",lab:"lab",img:"img"};
  // What this visit already holds, per step. Prescriptions are read per patient (no visit on the row), so only a save from this chart counts.
  const stepCounts={
-  vitals:done||tiles.length>0?tiles.length:null,
+  vitals:done||Object.keys(obs).length>0?Object.keys(obs).length:null,
   note:notes===null?null:notes.length,
   dx:dxStatus==="ready"?activeDx.length:null,
   rx:null,
@@ -675,7 +747,7 @@ export default function ConsultationOverview({
    results:Array.isArray(res)?res.map(r=>`${r.analyteCode||r.testCode} ${r.value}${r.unit?" "+r.unit:""}`).join("; "):""};}):null,
   imaging:imgStatus==="ready"?imgRequests.map(r=>({study:r.procedureDisplay,state:stateLabel(r.lifecycleState,locale),critical:imgResults.some(x=>x.requestId===r.requestId&&x.criticalFinding)})):null,
   referrals:refStatus==="ready"?referrals.map(r=>({urgency:stateLabel(r.urgency,locale),status:stateLabel(r.status,locale),side:stateLabel(r.side,locale),at:r.updatedAt?showTime(r.updatedAt):""})):null,
-  appointments:apptStatus==="ready"?appointments.map(a=>({when:a.startsAt?showTime(a.startsAt):"",status:stateLabel(a.status,locale),where:a.resourceCode})):null,
+  appointments:apptStatus==="ready"?appointments.map(a=>({when:a.startsAt?showTime(a.startsAt):"",status:stateLabel(a.status,locale),where:serviceName(a.resource,locale)})):null,
  }),[done,tiles,notes,labStatus,labOrders,labResults,testNames,imgStatus,imgRequests,imgResults,refStatus,referrals,apptStatus,appointments,locale]);
  const drawerPatient:DrawerPatient=useMemo(()=>({
   record,
@@ -684,12 +756,16 @@ export default function ConsultationOverview({
   name:patientLabel(identity,locale),
   dob:null,
   age:identity?.age??null,
-  sex:"—",
+  sex:/^m/i.test(identity?.sex??"")?(locale==="fr"?"Homme":"Male"):/^f/i.test(identity?.sex??"")?(locale==="fr"?"Femme":"Female"):"—",
+  inBed:Boolean(placement&&typeof placement==="object"&&placement.bed),
+  weight:(()=>{const w=tiles.find(x=>x.def.key==="wt")?.found.find(f=>f.row)?.row;return w?{value:String(w.value),unit:w.unit??"",at:showTime(w.measuredAt)}:null;})(),
   wardBed:placement&&typeof placement==="object"?[placement.ward,placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · "):placement==="none"?t.outpatient:"—",
-  allergies:liveAllergies.map(e=>e.substance.display||e.substance.text||"").filter(Boolean),
-  activeDx:activeDx.map(d=>({code:d.code,display:d.display})),
-  activeMeds:medOrders.map(m=>({medication:m.medication,doseLine:m.doseLine})),
- }),[record,patientId,encounterId,identity,locale,placement,t.bed,t.outpatient,liveAllergies,activeDx,medOrders]);
+  allergies:liveAllergies.map(e=>e.substance.display||e.substance.text||"").filter(Boolean),allergyGap,
+  activeDx:dxStatus==="ready"?activeDx.map(d=>({code:d.code,display:d.display})):null,
+  requests:labStatus==="ready"&&imgStatus==="ready"?[
+   ...labOrders.filter(o=>o.encounter.toLowerCase()===encounterId.toLowerCase()&&!/CANCEL|REJECT|ENTERED_IN_ERROR/i.test(o.status)).map(o=>({what:o.tests.map(x=>testLabel(x,testNames)).join(", ")||"—",indication:o.indication??"",priority:o.priority?stateLabel(o.priority,locale):"",at:o.requestedAt?showTime(o.requestedAt):""})),
+   ...imgRequests.filter(r=>r.encounter.toLowerCase()===encounterId.toLowerCase()&&!/CANCEL|REJECT/i.test(r.lifecycleState)).map(r=>({what:r.procedureDisplay,indication:r.question??"",priority:"",at:""}))]:null,
+ }),[record,tiles,patientId,encounterId,identity,locale,placement,t.bed,t.outpatient,liveAllergies,allergyGap,activeDx,dxStatus,labStatus,labOrders,testNames,imgStatus,imgRequests]);
 
  const diagCount=(labStatus==="ready"?labOrders.length:0)+(imgStatus==="ready"?imgRequests.length+imgResults.length:0);
  const hasCritDiag=imgResults.some(r=>r.criticalFinding)||Object.values(labResults).some(list=>list?.some(r=>interpTone(r.interpretation)==="urgent"));
@@ -701,7 +777,7 @@ export default function ConsultationOverview({
  const tabItems:TabItem<TabKey>[]=[
   {key:"overview",label:t.tab_overview},
   {key:"vitals",label:t.tab_vitals,count:tiles.length,urgent:criticals.length>0},
-  {key:"notes",label:t.tab_notes,count:(notes?.length??0)+activeDx.length},
+  {key:"notes",label:t.tab_notes,count:notes===null?undefined:notes.length+activeDx.length},
   {key:"meds",label:t.tab_meds,count:medStatus==="ready"?medOrders.length:undefined,urgent:medOrders.some(o=>o.openStop)},
   {key:"diagnostics",label:t.tab_diagnostics,count:(labStatus==="ready"||imgStatus==="ready")?diagCount:undefined,urgent:hasCritDiag},
   {key:"history",label:t.tab_history,count:allergyState===null||allergyState===""?undefined:liveAllergies.length,urgent:liveAllergies.some(e=>String(e.criticality).toLowerCase()==="high")},
@@ -722,18 +798,87 @@ export default function ConsultationOverview({
   ?[t.admitted,placement.ward?`${t.ward} ${placement.ward}`:"",placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · ")+(placement.assignedAt?` ${t.since} ${showTime(placement.assignedAt)}`:"")
   :placement==="none"?t.notAdmitted:placement==="unknown"?t.admissionUnknown:"";
  const SIDE_MEDS=5;
- if(overlay?.kind==="visit")return <ConsultationRecord patientId={patientId} encounterId={overlay.id} lang={locale} onBack={()=>setOverlay(null)}/>;
- if(overlay?.kind==="record")return <div><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay(null)}><ArrowLeft aria-hidden="true"/>{t.backProfile}</button><PatientRecord patientId={patientId} encounterId={encounterId} lang={locale}/></div>;
- return <section className="cvw" aria-label={t.chart}>
-  <PatientSummaryCard patientId={patientId} encounterId={encounterId} entryId={triageEntryId??null} lang={locale}
+ const recordView=!page||page.view==="record",over=recordView?overlay:null;
+ const overView=over?.kind==="visit"?<ConsultationRecord patientId={patientId} encounterId={over.id} lang={locale} onBack={()=>setOverlay(null)}/>
+  :over?.kind==="record"?<div><button type="button" className="sm cvw-noprint" onClick={()=>setOverlay(null)}><ArrowLeft aria-hidden="true"/>{t.backProfile}</button><PatientRecord patientId={patientId} encounterId={encounterId} lang={locale}/></div>:null;
+
+ // ---- The drawn page: what its cards show, from the same reads as the chart.
+ const hereOnly=(e:string)=>e.toLowerCase()===encounterId.toLowerCase(),dropped=/CANCEL|REJECT|ENTERED_IN_ERROR/i;
+ const lines=<R,>(status:ReadStatus,rows:R[],line:(row:R)=>RequestLine)=>status==="ready"?{lines:rows.map(line)}:{say:notReady(status)};
+ const labLines=lines(labStatus,labOrders.filter(o=>hereOnly(o.encounter)&&!dropped.test(o.status)),o=>{
+  // A result counts here only once the laboratory verified it (the read above keeps no other).
+  const res=labResults[o.orderId],tones=(res??[]).map(x=>interpTone(x.interpretation)),out=tones.includes("urgent"),off=tones.includes("warning");
+  const word=res?.length===1?[res[0].value,res[0].unit].filter(Boolean).join(" "):"",said=out?t.critResult:off?t.outside:res?.length&&tones.every(x=>x==="good")?t.normal:t.ready;
+  const unread=res===null&&labStageIndex(o.status)===4;
+  return {key:o.orderId,what:o.tests.map(x=>testLabel(x,testNames)).join(", ")||t.labRef+" "+o.orderId.slice(0,8).toUpperCase(),state:stateLabel(o.status,locale),
+   ...(res?.length?{tone:out?"urgent" as const:off?"warning" as const:"good" as const,result:word?(said===t.ready?word:word+" · "+said):said}:unread?{tone:"warning" as const,result:t.resultUnread}:{}),
+   view:res?.length||unread?<PatientTaskLink screen="M11-S09" patient={patientId} encounter={encounterId} order={o.orderId} className="cv1-view" aria-label={t.viewResult+": "+o.tests.map(x=>testLabel(x,testNames)).join(", ")}><Eye aria-hidden="true"/>{t.viewResult}</PatientTaskLink>:undefined};});
+ const scanLines=lines(imgStatus,imgRequests.filter(x=>hereOnly(x.encounter)&&!dropped.test(x.lifecycleState)),x=>{
+  const report=imgResults.find(y=>y.requestId===x.requestId);
+  return {key:x.requestId,what:x.procedureDisplay,state:stateLabel(x.lifecycleState,locale),...(report?{tone:report.criticalFinding?"urgent" as const:"good" as const,result:report.criticalFinding?t.criticalFinding:t.verifiedReport,
+   view:<PatientTaskLink screen="M12-S01" patient={patientId} encounter={encounterId} className="cv1-view" aria-label={t.viewResult+": "+x.procedureDisplay}><Eye aria-hidden="true"/>{t.viewResult}</PatientTaskLink>}:{})};});
+ const dxLines=lines(dxStatus,activeDx,d=>({key:d.diagnosisId||d.code,what:[d.code,d.display].filter(Boolean).join(" · "),state:stateLabel(d.status,locale),tone:"good",result:d.certainty?stateLabel(d.certainty,locale):undefined}));
+ // A prescription saved a moment ago carries no visit yet: it was made here. Every other one names its visit.
+ const rxLines=lines(medStatus,medOrders.filter(o=>!dropped.test(o.status)&&(!o.raw||!str(o.raw.encounterId)||hereOnly(str(o.raw.encounterId)))),o=>{
+  const given=dispenses[o.orderId]?.some(d=>d.handedOverAt);
+  return {key:o.orderId,what:o.medication+" · "+(o.raw?formatDose(o.raw,locale):o.doseLine),state:stateLabel(o.status,locale),...(o.openStop?{tone:"urgent" as const,result:t.openStop}:given?{tone:"good" as const,result:t.dispensedGiven}:{}),
+   view:<PatientTaskLink screen="M08-S05" patient={patientId} encounter={encounterId} order={o.orderId} className="cv1-view" aria-label={t.openOrder+": "+o.medication}><Eye aria-hidden="true"/>{t.medicineOpen}</PatientTaskLink>};});
+ const pageVitals=((): VitalTile[]|null=>{
+  if(!page)return null;
+  // The newest reading of each sign, whether triage took it or this visit did.
+  const triaged=page.triageRead?.observations??[],newest=(code:string)=>{
+   const own=latest(obs[code]??[]),first=triaged.filter(o=>o.code===code).sort((a,b)=>(Date.parse(b.takenAt)||0)-(Date.parse(a.takenAt)||0))[0];
+   return own&&(!first||(Date.parse(own.measuredAt)||0)>=(Date.parse(first.takenAt)||0))?{value:own.value,unit:own.unit,at:own.measuredAt,critical:isCritical(own)}
+    :first?{value:String(first.value),unit:first.unit??"",at:first.takenAt,critical:false}:null;};
+  const read=VITALS.map(v=>({v,found:v.codes.map(code=>({code,row:newest(code)}))}));
+  if(!done&&!page.triageRead&&read.every(x=>x.found.every(f=>!f.row)))return null;
+  // Red follows the same early-warning points as triage (none for a child or a pregnancy), or the clinical service's own critical mark.
+  const pregnant=/^(yes|oui)/i.test(triageRows(page.triageRead).find(x=>x.key==="pregnant")?.value??"");
+  const points=triageNews(read.flatMap(x=>x.found.flatMap(f=>f.row?[{code:f.code,value:f.row.value,takenAt:f.row.at}]:[])),{age:identity?.age??null,pregnant})?.points??{};
+  const tile=(key:string,label:string):VitalTile=>{
+   const own=read.find(x=>x.v.key===key),oxygen=key==="spo2"?read.find(x=>x.v.key==="spo2o2"):undefined;
+   const found=(oxygen?.found[0].row&&(!own?.found[0].row||Date.parse(oxygen.found[0].row.at)>Date.parse(own.found[0].row.at))?oxygen:own)?.found??[],one=found.find(f=>f.row)?.row;
+   return {key,label,value:one?found.map(f=>f.row?.value??"—").join("/"):null,unit:one?.unit??"",at:one?showTime(one.at):"",abnormal:found.some(f=>f.row&&(points[f.code]??0)>0),critical:found.some(f=>f.row?.critical)};
+  };
+  const six=PAGE_VITALS.map(([key,en,fr])=>tile(key,locale==="fr"?fr:en));
+  // A critical value of any other sign is never left out for want of a drawn tile.
+  return [...six,...read.filter(x=>!six.some(y=>y.key===x.v.key)&&x.v.key!=="spo2o2"&&x.found.some(f=>f.row?.critical)).map(x=>tile(x.v.key,x.v[locale]))];
+ })();
+ const earlier=visits.find(v=>!hereOnly(v.encounterId)),since=(d:{since?:string|null})=>d.since?" · "+t.sinceDate.replace("{d}",showDate(d.since,locale)):"";
+ const safety=<SafetyLines allergies={liveAllergies.map(e=>(e.substance.display||e.substance.text||"—")+(String(e.criticality).toLowerCase()==="high"?" · "+t.high:""))} gap={allergyGap} none={t.noKnownAllergy}
+  problems={problems?problems.slice(0,4).map(d=>(d.display||d.code)+since(d)):typeof longDx==="string"?[t.problemsUnread]:[]}
+  lastVisit={visitStatus==="ready"?(earlier?.startedAt?t.lastVisit.replace("{d}",showDate(earlier.startedAt,locale))+" · "+stateLabel(earlier.stage,locale):""):visitStatus==="loading"?"":t.visitsUnread}/>;
+ const complaint=page?.triageRead?triageRows(page.triageRead)[0]?.value??undefined:undefined;
+ const dischargeLink=(word:string)=><PatientTaskLink screen="M04-S06" patient={patientId} encounter={encounterId} className="cvw-secondary"><LogOut aria-hidden="true"/>{word}</PatientTaskLink>;
+ const printButton=(word:string)=><button type="button" className="cvw-secondary" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/>{word}</button>;
+ const barActions=page&&<>
+  <li className="cvw-step"><PatientTaskLink screen="M16-S02" patient={patientId} encounter={encounterId} className="cvw-secondary"><Send aria-hidden="true"/>{t.a_refer}</PatientTaskLink></li>
+  <li className="cvw-step">{page.documents??printButton(t.document)}</li>
+  <li className="cvw-step"><PatientTaskLink screen="M02-S02" patient={patientId} encounter={encounterId} className="cvw-secondary"><CalendarPlus aria-hidden="true"/>{t.followShort}</PatientTaskLink></li>
+  <li className="cvw-step"><PatientTaskLink screen="M04-S03" patient={patientId} encounter={encounterId} className="cvw-secondary"><BedDouble aria-hidden="true"/>{t.a_admit}</PatientTaskLink></li>
+  {page.pause&&<li className="cvw-step">{page.pause}</li>}
+ </>;
+ return <section className="cvw" aria-label={t.chart} data-chart-view={page?.view??"record"}>
+  {overView}
+  {!overView&&<PatientSummaryCard patientId={patientId} encounterId={encounterId} entryId={triageEntryId??null} lang={locale} view={page?.view} onView={page?.setView} complaint={complaint}
    nameHint={identity?.loading?undefined:patientLabel(identity,locale)} place={admission||undefined}
    allergies={allergyState===null?null:liveAllergies.map(e=>({label:e.substance.display||e.substance.text||"—",high:String(e.criticality).toLowerCase()==="high"}))}
-   allergyState={allergyState} problems={activeDx.map(d=>d.display||d.code).filter(Boolean)} stage={visitStage}/>
+   allergyState={allergyState} problems={(problems??activeDx).map(d=>d.display||d.code).filter(Boolean)} stage={visitStage}/>}
   <p className="visually-hidden" data-admission={placement&&typeof placement==="object"?"admitted":placement??"loading"} aria-live="polite">{admission}</p>
 
+  {page&&!recordView&&criticals.length>0&&<p className="visually-hidden" role="alert">{t.alerts}: {criticals.map(c=>c.def[locale]).join(", ")}: {t.critNote}</p>}
+  {recordView&&!overView&&<>
+  {/* Everything the drawn page has no place for: reached with "Full record", and one press away from the consultation. */}
+  {page&&<nav className="cvw-record-head cvw-noprint" aria-label={t.moreActions}><ul className="cvw-actions">
+   <li className="cvw-step"><button type="button" className="cvw-primary" data-back-consultation="" onClick={()=>page.setView("one")}><ArrowLeft aria-hidden="true"/>{t.backOne}</button></li>
+   <li className="cvw-step"><PatientTaskLink screen="M07-S02" patient={patientId} encounter={encounterId} className="cvw-secondary" onNavigate={()=>carryExtras(true)}><ShieldAlert aria-hidden="true"/>{t.a_allergy}</PatientTaskLink></li>
+   {extraActions}
+   <li className="cvw-step">{printButton(t.print)}</li>
+   <li className="cvw-step">{dischargeLink(finishAction?t.a_discharge_plan:t.a_discharge)}</li>
+  </ul></nav>}
   {criticals.length>0&&<div className="cvw-alert" role="alert"><AlertTriangle aria-hidden="true"/><div><strong>{t.alerts}</strong><p>{criticals.map(c=>c.def[locale]).join(", ")}: {t.critNote}</p></div></div>}
 
-  {/* FINAL-doctor.html: the seven numbered steps, a check once this visit holds the step; the first step still to do is the next one. */}
+  {!page&&<>{/* FINAL-doctor.html: the seven numbered steps, a check once this visit holds the step; the first step still to do is the next one. */}
   <p className="cvw-noprint"><button type="button" className="sm" onClick={()=>document.getElementById("cvw-steps")?.scrollIntoView({block:"start"})}><ListOrdered aria-hidden="true"/>{t.stepView}</button></p>
   <nav id="cvw-steps" className="cvw-flow cvw-noprint" aria-label={t.flow} data-consult-flow="">
    {/* 2-doctor.html consultation: five steps — History & exam → Tests → Diagnosis & plan → Prescription → Sign and finish.
@@ -752,10 +897,10 @@ export default function ConsultationOverview({
      {key==="tests"&&<span className="cvw-flow-subs">
       <button type="button" className="sm" data-open-drawer="lab" data-step-state={stateOf("lab")??undefined} onClick={()=>setDrawer("lab")}><FlaskConical aria-hidden="true"/>{t.f_lab}</button>
       <button type="button" className="sm" data-open-drawer="img" data-step-state={stateOf("img")??undefined} onClick={()=>setDrawer("img")}><Radiation aria-hidden="true"/>{t.f_img}</button>
-      <button type="button" className="sm" disabled data-phase="not-connected" title={t.f_bloodNotYet}><Droplet aria-hidden="true"/>{t.f_blood}</button></span>}
+      <button type="button" className="sm" aria-haspopup="dialog" onClick={()=>setBloodForm({})}><Droplet aria-hidden="true"/>{t.f_blood}</button></span>}
     </li>;
    })}</ol>
-  </nav>
+  </nav></>}
 
   {/* The rest of the visit's actions sit in the drawn bar under the chart (below). */}
 
@@ -774,7 +919,7 @@ export default function ConsultationOverview({
        const first=found.map(f=>f.row).find(Boolean) as Obs;
        const crit=found.some(f=>isCritical(f.row??undefined));
        const value=def.key==="bp"?found.map(f=>f.row?.value??"—").join("/"):first.value;
-       const before=previous(obs[found.find(f=>f.row)?.code??""]??[],first);
+       const before=previous(readings[found.find(f=>f.row)?.code??""]??[],first);
        const move=before?trend(first.value,before.value):null;
        const Arrow=move==="up"?ArrowUpRight:move==="down"?ArrowDownRight:ArrowRight;
        return <li key={def.key} data-critical={crit||undefined}>
@@ -808,7 +953,7 @@ export default function ConsultationOverview({
        const given=Array.isArray(d)&&d.some(x=>x.handedOverAt);
        return <li key={o.orderId}>
         <strong>{o.medication}</strong>
-        <span className="cvw-tile-meta">{o.doseLine}</span>
+        <span className="cvw-tile-meta">{o.raw?formatDose(o.raw,locale):o.doseLine}</span>
         <span className="cvw-tags"><Badge>{stateLabel(o.status,locale)}</Badge>{o.openStop&&<Badge tone="urgent">{t.openStop}</Badge>}{o.reviewRequired&&<Badge tone="warning">{t.reviewReq}</Badge>}
          {Array.isArray(d)&&<Badge tone={given?"good":undefined}>{given?t.dispensedGiven:d.length?t.atPharmacy+": "+stateLabel(d[0].status,locale):t.dispensedNot}</Badge>}</span>
        </li>;})}</ul>}
@@ -848,17 +993,18 @@ export default function ConsultationOverview({
      const crit=rows.some(r=>isCritical(r??undefined));
      const first=rows.find(Boolean) as Obs;
      const value=def.key==="bp"?(found.map(f=>f.row?.value??"—").join("/")):first.value;
-     const unverified=rows.some(r=>r&&r.status!=="VERIFIED");
+     const unverified=rows.some(r=>r&&r.status!=="VERIFIED"&&r.status!=="TRIAGE");
      const selected=chartDef?.def.key===def.key;
      return <li key={def.key}><button type="button" className={"cvw-tile"+(crit?" cvw-crit":"")} aria-pressed={selected} aria-label={t.chartFor+" "+def[locale]} onClick={()=>setChart(def.key)}>
       <span className="cvw-tile-name">{def[locale]}</span>
       <span className="cvw-tile-val">{value}<small>{first.unit}</small></span>
       <span className="cvw-tile-meta">{showTime(first.measuredAt)}</span>
       {crit&&<Badge tone="urgent">{first.interpretation&&isCritical(first)?interpretationText(first.interpretation,locale):t.critical}</Badge>}
+      {rows.some(r=>r?.status==="TRIAGE")&&<Badge>{t.atTriage}</Badge>}
       {unverified&&<Badge>{t.unverified}: {stateLabel(first.status,locale)}</Badge>}
      </button></li>;})}</ul>}
    {chartDef&&chartDef.def.codes.length>1&&<div className="cvw-pick" role="group" aria-label={t.trend}>{chartDef.def.codes.map(c=><button key={c} type="button" className="sm" aria-pressed={activeChartCode===c} onClick={()=>setChartCode(c)}>{c==="BP_SYSTOLIC"?t.systolic:t.diastolic}</button>)}</div>}
-   {chartDef&&activeChartCode&&obs[activeChartCode]&&<VitalsTrendChart rows={obs[activeChartCode]} locale={locale}/>}
+   {chartDef&&activeChartCode&&readings[activeChartCode]&&<VitalsTrendChart rows={readings[activeChartCode]} locale={locale}/>}
   </TabPanel>
 
   <TabPanel idPrefix="chart" tabKey="notes" active={activeTab==="notes"} className="cvw-panel">
@@ -871,6 +1017,7 @@ export default function ConsultationOverview({
        <td data-label={t.dxCode}>{d.code||"—"}</td><td data-label={t.dxDisplay}>{d.display}</td><td data-label={t.dxCertainty}>{d.certainty?stateLabel(d.certainty,locale):"—"}</td><td data-label={t.dxRole}>{d.role?stateLabel(d.role,locale):"—"}</td>
       </tr>)}</tbody>
      </table></div>}
+    <ReportDisease lang={locale} patientId={patientId} encounterId={encounterId} diagnoses={activeDx} results={labOrders.filter(o=>o.encounter.toLowerCase()===encounterId.toLowerCase()).flatMap(o=>labResults[o.orderId]??[])}/>
    </div>
 
    <div className="cvw-section">
@@ -880,10 +1027,10 @@ export default function ConsultationOverview({
       const editorScreen=n.status==="DRAFT"?"M05-S02":"M05-S04";
       return <li key={n.id} className="cvw-note-card">
        <div className="cvw-note-row">
-        <span className="cvw-note-title">{n.confidential&&<Lock aria-label={t.confidential}/>}{n.title||"—"}</span>
+        <span className="cvw-note-title">{n.confidential&&<Lock aria-label={t.confidential}/>}{n.title||t.untitled}</span>
         <div className="cvw-note-controls">
          <Badge>{stateLabel(n.status,locale)}</Badge>
-         <button type="button" className="sm" aria-haspopup="dialog" aria-label={t.readNote+": "+(n.title||"—")} onClick={()=>void openNote(n.id)}><FileText aria-hidden="true"/>{t.readNote}</button>
+         <button type="button" className="sm" aria-haspopup="dialog" aria-label={t.readNote+": "+(n.title||t.untitled)} onClick={()=>void openNote(n.id)}><FileText aria-hidden="true"/>{t.readNote}</button>
          <PatientTaskLink screen={editorScreen} patient={patientId} encounter={encounterId} note={n.id} className="cvw-secondary cvw-noprint"><FilePlus2 aria-hidden="true"/>{t.openEditor}</PatientTaskLink>
         </div>
        </div>
@@ -911,7 +1058,7 @@ export default function ConsultationOverview({
          o.priority?t.priority+": "+stateLabel(o.priority,locale):"",
          o.updatedAt?t.updatedAt+": "+showTime(o.updatedAt):""
         ].filter(Boolean).join(" · ")}</p>}</td>
-       <td data-label={t.colDose}>{o.doseLine}</td>
+       <td data-label={t.colDose}>{o.raw?formatDose(o.raw,locale):o.doseLine}</td>
        <td data-label={t.colOrderStatus}><span className="cvw-tags">
         <Badge>{stateLabel(o.status,locale)}</Badge>
         {o.openStop&&<Badge tone="urgent">{t.openStop}</Badge>}
@@ -919,7 +1066,8 @@ export default function ConsultationOverview({
        </span></td>
        <td data-label={t.colDispense}>{latestD?<Badge>{stateLabel(latestD.status,locale)}</Badge>:<span className="cvw-muted">{history===undefined?t.detailNotLoaded:history===null?t.detailsUnavailable:t.noDispense}</span>}</td>
        <td data-label={t.colHandover}>{latestD?.handedOverAt?<span>{t.handedOver}: {latestD.handedOverQuantity??latestD.quantity} {latestD.handedOverUnit??latestD.unit} · {showTime(latestD.handedOverAt)}</span>:"—"}</td>
-       <td data-label={t.colOpen}><PatientTaskLink screen="M08-S05" patient={patientId} encounter={encounterId} order={o.orderId} className="cvw-secondary cvw-noprint"><Pill aria-hidden="true"/>{t.openOrder}</PatientTaskLink></td>
+       <td data-label={t.colOpen}><span className="cvw-row-actions"><PatientTaskLink screen="M08-S05" patient={patientId} encounter={encounterId} order={o.orderId} className="cvw-secondary cvw-noprint"><Pill aria-hidden="true"/>{t.openOrder}</PatientTaskLink>
+        <button type="button" className="cvw-secondary cvw-noprint" data-prescribe-again="" onClick={()=>{setAgain(a=>({orderId:o.orderId,turn:(a?.turn??0)+1}));setDrawer("rx");}}><RotateCcw aria-hidden="true"/>{locale==="fr"?"Prescrire à nouveau":"Prescribe again"}</button></span></td>
       </tr>;})}</tbody>
     </table></div>}
   </TabPanel>
@@ -1005,8 +1153,8 @@ export default function ConsultationOverview({
    <PatientDemographicsCard patientId={patientId} entryId={triageEntryId ?? null} encounterId={encounterId} lang={locale}/>
    <div className="cvw-section">
     <h3 className="cvw-h"><Stethoscope aria-hidden="true"/>{t.problems}</h3>
-    {dxStatus!=="ready"?notReady(dxStatus):activeDx.length===0?nothing(t.noDiagnoses):
-     <ul className="cvw-side-list">{activeDx.map(d=><li key={d.diagnosisId||d.code}><Badge>{d.code||"—"}</Badge> {d.display}</li>)}</ul>}
+    {!problems?notReady(typeof longDx==="string"?longDx:"loading"):problems.length===0?nothing(t.noDiagnoses):
+     <ul className="cvw-side-list">{problems.map(d=><li key={d.code||d.display}><Badge>{d.code||"—"}</Badge> {d.display}{d.last&&<span className="cvw-muted"> · {d.since&&d.since.slice(0,10)!==d.last.slice(0,10)?t.sinceDate.replace("{d}",showDate(d.since,locale))+" · ":""}{showDate(d.last,locale)}</span>}</li>)}</ul>}
    </div>
   </TabPanel>
 
@@ -1047,7 +1195,7 @@ export default function ConsultationOverview({
       <thead><tr><th scope="col">{t.colWhen}</th><th scope="col">{t.colResource}</th><th scope="col">{t.status}</th></tr></thead>
       <tbody>{appointments.map(a=><tr key={a.id}>
        <td data-label={t.colWhen}>{a.startsAt?showTime(a.startsAt):"—"}</td>
-       <td data-label={t.colResource}>{a.resourceCode}</td>
+       <td data-label={t.colResource}>{serviceName(a.resource,locale)||"—"}</td>
        <td data-label={t.status}><Badge>{stateLabel(a.status,locale)}</Badge></td>
       </tr>)}</tbody>
      </table></div>}
@@ -1069,7 +1217,7 @@ export default function ConsultationOverview({
     </div>}
    </DetailPanel>;})()}
   {/* One row of actions (FINAL-doctor.html bottom bar): what the visit holds, then the actions the strip does not open; finishing sits at the end. */}
-  <nav className="cvw-steps cvw-bar cvw-noprint" aria-label={t.actions}>
+  {!page&&<nav className="cvw-steps cvw-bar cvw-noprint" aria-label={t.actions}>
    <ul className="cvw-done" aria-label={t.doneLabel}>{([["note",stateOf("note")],["tests",stateOf("lab")==="saved"||stateOf("img")==="saved"?"saved":stateOf("lab")??stateOf("img")],["dx",stateOf("dx")],["rx",stateOf("rx")]] as const).map(([k,s])=>
     <li key={k} className="cvw-done-pill" data-step-state={s??undefined}>{s==="saved"?<CheckCircle2 aria-hidden="true"/>:<Circle aria-hidden="true"/>}{t[("done_"+k) as "done_note"]}<span className="visually-hidden">: {s==="saved"?t.stepSaved:t.stepTodo}</span></li>)}</ul>
    <ol className="cvw-actions">{steps.map(({key,screen,Icon,label},i)=>{
@@ -1096,18 +1244,25 @@ export default function ConsultationOverview({
    </>}
    {!finishAction&&extraActions}
    </ol>
-  </nav>
+  </nav>}
+  </>}
   <ConsultationDrawers
+   note={note}
    kind={drawer}
    locale={locale}
    patient={drawerPatient}
-   onClose={()=>setDrawer(null)}
+   again={again}
+   onClose={()=>{setDrawer(null);setAgain(null);}}
    onVitalsSaved={()=>afterSave("vitals","vitals")}
-   onNoteSaved={note=>{setNotes(prev=>[note,...(prev??[])]);afterSave("note","notes");}}
+   onNoteSaved={note=>{setNotes(prev=>[note,...(prev??[]).filter(n=>n.id!==note.id)]);afterSave("note","notes");}}
    onDxSaved={dx=>{setDiagnoses(prev=>[dx,...prev]);setDxStatus("ready");afterSave("dx","notes");}}
-   onRxSaved={rx=>{setMedOrders(prev=>[rx,...prev]);setMedStatus("ready");afterSave("rx","meds");}}
+   onRxSaved={rx=>{setMedOrders(prev=>[rx,...prev.filter(x=>x.orderId!==rx.orderId)]);setMedStatus("ready");afterSave("rx","meds");}}
    onLabSaved={ord=>{setLabOrders(prev=>[{...ord,tests:ord.tests.map(code=>({code,name:""})),encounter:encounterId},...prev]);setLabStatus("ready");afterSave("lab","diagnostics");}}
    onImgSaved={req=>{setImgRequests(prev=>[{...req,encounter:encounterId},...prev]);setImgStatus("ready");afterSave("img","diagnostics");}}
-  />
+  >{page?desk=>page.view==="record"?null:<ConsultationOnePage lang={locale} view={page.view==="steps"?"steps":"one"} step={step} onStep={setStep} patientId={patientId} desk={desk} note={note} openForm={setDrawer}
+    openBlood={product=>setBloodForm({product})} bloodTurn={bloodTurn} triage={page.triage} vitals={pageVitals} safety={safety} diagnoses={dxLines} prescriptions={rxLines} labs={labLines} scans={scanLines}
+    holds={{note:stateOf("note")==="saved"||written.created,tests:stateOf("lab")==="saved"||stateOf("img")==="saved",dx:stateOf("dx")==="saved",rx:stateOf("rx")==="saved"||("lines" in rxLines&&!!rxLines.lines?.length)}}
+    noTests={page.noTests} onUnsent={page.onUnsent} actions={barActions} finish={finishAction??dischargeLink(t.a_discharge)}/>:undefined}</ConsultationDrawers>
+  {bloodForm&&<TransfusionRequestDrawer lang={locale} firstProduct={bloodForm.product} onSent={()=>setBloodTurn(n=>n+1)} onClose={()=>setBloodForm(null)} patients={[{id:patientId.toLowerCase(),label:patientLabel(identity,locale)}]}/>}
  </section>;
 }

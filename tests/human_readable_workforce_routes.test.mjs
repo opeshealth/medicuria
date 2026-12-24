@@ -97,7 +97,7 @@ test("every governed setting retains its canonical or supplemental page without 
   for(const lang of ["en","fr"]){
    const destination=canonical?{href:canonical.route,label:canonical[lang]}:programmePageReference(setting.screenId,lang);
    assert.ok(destination,setting.key+" owner");
-   assert.match(destination.href,/^\/workforce\//);
+   assert.match(destination.href,/^\/(?:workforce|portal)\//); // a setting may belong to a patient portal page
    assert.doesNotMatch(destination.label,code);
   }
  }

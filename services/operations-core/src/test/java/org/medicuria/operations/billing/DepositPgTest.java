@@ -31,6 +31,11 @@ final class DepositPgTest {
    @SuppressWarnings("unchecked") Map<String,Object> d=(Map<String,Object>)folios.collectDeposit(f.c(f.cashierA),acct,f.m("amountMinor",amount,"tenderCode","CASH")).get("deposit");
    return UUID.fromString(d.get("depositId").toString());
   }
+  UUID transferred(UUID acct,long amount,String number){
+   @SuppressWarnings("unchecked") Map<String,Object> d=(Map<String,Object>)folios.collectDeposit(f.c(f.cashierA),acct,f.m("amountMinor",amount,"tenderCode","BANK","externalRef",number)).get("deposit");
+   assertEquals(false,d.get("verified"),"a transfer waits for its check");
+   return UUID.fromString(d.get("depositId").toString());
+  }
   Map<String,Object> row(UUID dep){
    return f.core.scoped(f.cashierA,()->f.core.jdbc.queryForMap("SELECT amount_minor,applied_minor,refunded_minor FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND deposit_id=?",f.cell,f.fac,dep));
   }
@@ -73,6 +78,27 @@ final class DepositPgTest {
   f.balancedLedger();
  }
 
+ /** MONEY-09: a page loaded again sends a new command with the same intention; the money is recorded once. */
+ @Test void theSameIntentionIsOneDepositEvenWithANewCommand(){
+  ready();var d=new Desk();var f=d.f;UUID acct=f.account();f.openShift(f.cashierA,0);
+  String key=UUID.randomUUID().toString();
+  var body=f.m("amountMinor",3000,"tenderCode","CASH","businessKey",key);
+  @SuppressWarnings("unchecked") var first=(Map<String,Object>)d.folios.collectDeposit(f.c(f.cashierA),acct,body).get("deposit");
+  @SuppressWarnings("unchecked") var again=(Map<String,Object>)d.folios.collectDeposit(f.c(f.cashierA),acct,body).get("deposit");
+  assertEquals(first.get("depositId"),again.get("depositId"));assertEquals(first.get("receiptNumber"),again.get("receiptNumber"));
+  assertEquals(1L,f.count("m19_folio_deposits"));
+  code("idempotency_collision",()->d.folios.collectDeposit(f.c(f.cashierA),acct,f.m("amountMinor",3001,"tenderCode","CASH","businessKey",key)));
+  // the same amount as a new intention is new money
+  d.folios.collectDeposit(f.c(f.cashierA),acct,f.m("amountMinor",3000,"tenderCode","CASH","businessKey",UUID.randomUUID().toString()));
+  assertEquals(2L,f.count("m19_folio_deposits"));
+  // a direct payment that opens the patient's account
+  String patient=UUID.randomUUID().toString(),direct=UUID.randomUUID().toString();
+  var pay=f.m("patientRef",patient,"currency","XTS","amountMinor",500,"tenderCode","CASH","description","Test other payment","businessKey",direct);
+  d.folios.directPayment(f.c(f.cashierA),pay);d.folios.directPayment(f.c(f.cashierA),pay);
+  assertEquals(3L,f.count("m19_folio_deposits"),"the repeated direct payment is recorded once");
+  f.balancedLedger();
+ }
+
  @Test void whatIsLeftIsGivenBackBySomeoneElsesApprovalAndLeavesTheDrawer(){
   ready();var d=new Desk();var f=d.f;
   UUID acct=f.account();
@@ -99,6 +125,77 @@ final class DepositPgTest {
   assertEquals(0L,((Number)f.cashier.submitShift(f.c(f.cashierA),shift,f.m()).get("expectedCashMinor")).longValue(),"3000 in, 3000 back out of the drawer");
   assertEquals("CLOSED",f.billing.closeAccount(f.c(f.clerk),acct).get("status"),"nothing held any more: the account closes");
   f.balancedLedger();
+ }
+
+ @Test void aTransferredDepositIsConfirmedMoneyOnlyAfterASecondPersonsCheck(){
+  ready();var d=new Desk();var f=d.f;var checker=f.actor("m19:payment_verify","m19:read");
+  UUID acct=f.account();f.postedCharge(acct,"CC1",2);
+  UUID inv=f.id(f.billing.draftInvoice(f.c(f.clerk),acct),"invoiceId");f.billing.issueInvoice(f.c(f.issuer),inv,f.m());   // 2200 due
+  UUID dep=d.transferred(acct,2200,"trf 100200");
+  d.deposits.apply(f.c(f.cashierA),dep,f.m("invoiceId",inv.toString(),"amountMinor",2200));
+  assertEquals("SETTLED",f.invoice(inv).get("status"));
+  var before=f.billing.clearance.account(f.cashierA,acct);
+  assertEquals("UNVERIFIED_ELECTRONIC",before.get("state"));assertEquals(2200L,((Number)before.get("unverifiedMinor")).longValue());
+  assertEquals(1,((List<?>)before.get("unverifiedDeposits")).size());
+  code("capability_denied",()->d.deposits.verify(f.c(f.cashierA),dep,f.m("evidenceRef","ST-1")));
+  var own=new OperationWorkflow.Actor(f.cashierA.actor(),f.cell,f.fac,Set.of("m19:payment_verify"));
+  code("maker_checker_violation",()->d.deposits.verify(f.c(own),dep,f.m("evidenceRef","ST-1")));
+  // the database refuses the person who received it as well
+  var direct=assertThrows(RuntimeException.class,()->f.core.scoped(own,()->f.core.jdbc.update("INSERT INTO medicuria_operations.m19_deposit_verifications(cell_id,facility_id,deposit_id,evidence_ref,verified_by) VALUES(?,?,?,'ST-1',?)",f.cell,f.fac,dep,own.actor())));
+  assertTrue(String.valueOf(direct.getMessage()).contains("m19_verification_not_allowed"),direct.getMessage());
+  var cmd=f.c(checker);
+  var done=d.deposits.verify(cmd,dep,f.m("evidenceRef","ST-1"));
+  assertEquals(done,d.deposits.verify(cmd,dep,f.m("evidenceRef","ST-1")),"a retry after a lost reply checks once");
+  code("deposit_already_verified",()->d.deposits.verify(f.c(checker),dep,f.m("evidenceRef","ST-2")));
+  var after=f.billing.clearance.account(f.cashierA,acct);
+  assertEquals("PAID",after.get("state"));assertEquals(2200L,((Number)after.get("confirmedMinor")).longValue());assertTrue(((List<?>)after.get("unverifiedDeposits")).isEmpty());
+  // cash needs no check
+  f.openShift(f.cashierA,0);UUID cash=d.deposit(acct,100);
+  code("verification_not_applicable",()->d.deposits.verify(f.c(checker),cash,f.m("evidenceRef","ST-3")));
+  f.balancedLedger();
+ }
+
+ @Test void aTransactionNumberBelongsToOneReceiptWhetherPaymentOrDeposit(){
+  ready();var d=new Desk();var f=d.f;
+  UUID inv=f.issuedInvoice(),other=f.issuedInvoice(),acct=f.account();f.openShift(f.cashierA,0);
+  UUID paid=f.id(f.pay(f.cashierA,inv,"BANK",1000,"TN-1","externalRef","trf-55 01"),"paymentId");
+  assertEquals(paid,f.id(f.pay(f.cashierA,inv,"BANK",1000,"TN-1","externalRef","trf-55 01"),"paymentId"),"a retry of the same payment is not a second use");
+  code("external_ref_reused",()->f.pay(f.cashierA,other,"BANK",1000,"TN-2","externalRef","TRF-5501"));
+  code("external_ref_reused",()->d.transferred(acct,500,"Trf-55 01"));
+  // two parts of one payment, and a part whose number is on an earlier receipt: nothing at all is taken
+  var twice=f.m("invoiceId",other.toString(),"businessKey","TN-3","legs",List.of(f.m("tenderCode","BANK","amountMinor",100,"externalRef","TRF-9"),f.m("tenderCode","BANK","amountMinor",100,"externalRef","trf-9")));
+  code("external_ref_reused",()->f.cashier.payBatch(f.c(f.cashierA),twice));
+  var used=f.m("invoiceId",other.toString(),"businessKey","TN-4","legs",List.of(f.m("tenderCode","CASH","amountMinor",100,"receivedMinor",100),f.m("tenderCode","BANK","amountMinor",100,"externalRef","TRF-5501")));
+  code("external_ref_reused",()->f.cashier.payBatch(f.c(f.cashierA),used));
+  assertEquals(1L,f.count("m19_payments"));
+  // the database refuses it when the service is not asked
+  var direct=assertThrows(RuntimeException.class,()->f.core.scoped(f.cashierA,()->f.core.jdbc.update("INSERT INTO medicuria_operations.m19_payments(cell_id,facility_id,payment_id,invoice_id,tender_code,amount_minor,currency,business_key,external_ref,status,created_by) "+
+   "VALUES(?,?,?,?,'BANK',100,'XTS','TN-5','TRF-5501','INITIATED',?)",f.cell,f.fac,UUID.randomUUID(),other,f.cashierA.actor())));
+  assertTrue(String.valueOf(direct.getMessage()).contains("m19_external_ref_reused"),direct.getMessage());
+  // refunded in full: the number may be typed again, on the right bill
+  UUID r=f.id(f.cashier.requestRefund(f.c(f.cashierA),paid,f.m("amountMinor",1000,"reason","Test: wrong bill")),"refundId");
+  f.cashier.decideRefund(f.c(f.supervisor),r,f.m("decision","APPROVE"));f.cashier.settleRefund(f.c(f.cashierA),r,f.m("settlementRef","TEST"));
+  assertEquals("CONFIRMED",f.pay(f.cashierA,other,"BANK",1000,"TN-6","externalRef","TRF-5501").get("status"));
+  f.balancedLedger();
+ }
+
+ @Test void dayTotalsCountEveryPaymentNotTheFirstTwoHundred(){
+  ready();var d=new Desk();var f=d.f;f.openShift(f.cashierA,0);
+  UUID acct=f.account();f.postedCharge(acct,"CC1",300);
+  UUID inv=f.id(f.billing.draftInvoice(f.c(f.clerk),acct),"invoiceId");f.billing.issueInvoice(f.c(f.issuer),inv,f.m());
+  for(int i=0;i<205;i++)f.pay(f.cashierA,inv,"CASH",10,"DT-"+i,"receivedMinor",10);
+  f.pay(f.cashierA,inv,"BANK",500,"DT-B","externalRef","TRF-DAY");
+  assertEquals(200,f.cashier.payments(f.cashierA,null,null).size(),"the list stops at 200");
+  var t=f.cashier.totals(f.cashierA,7);
+  @SuppressWarnings("unchecked") var one=((List<Map<String,Object>>)t.get("currencies")).getFirst();
+  assertEquals("XTS",one.get("currency"));assertEquals(2550L,one.get("todayMinor"));assertEquals(206L,one.get("todayReceipts"));
+  assertEquals(7,((List<?>)one.get("byDay")).size());
+  @SuppressWarnings("unchecked") var ways=(List<Map<String,Object>>)one.get("byTender");
+  assertEquals(List.of("BANK","CASH"),ways.stream().map(x->x.get("tenderCode")).toList());
+  assertEquals(500L,ways.get(0).get("toCheckMinor"));assertEquals(0L,ways.get(1).get("toCheckMinor"));
+  @SuppressWarnings("unchecked") var kinds=(List<Map<String,Object>>)one.get("byCategory");
+  assertEquals(2550L,kinds.stream().mapToLong(x->((Number)x.get("amountMinor")).longValue()).sum(),"the categories add up to the money received");
+  code("invalid_days",()->f.cashier.totals(f.cashierA,0));code("capability_denied",()->f.cashier.totals(f.actor("m19:cashier"),1));
  }
 
  @Test void anotherFacilitySeesNoDepositToApplyOrRefund(){

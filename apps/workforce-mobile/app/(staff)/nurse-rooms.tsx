@@ -1,3 +1,4 @@
+/** Consultation rooms and their queues, for the nurse who balances them. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -17,8 +18,11 @@ import { FEATURE_READY } from '../../src/medicuria/features';
 import { Icon as PathIcon } from '../../src/g5/icons';
 import { deptIconPath } from '../../src/icons/departments';
 import { Choices } from '../../src/g5/ui';
+import { showTime } from '../../src/drawn/wire/util';
 
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
+/** The hospital does not tell the phone whether the doctor is at the desk: say so, never that the doctor is absent. */
+const UNKNOWN_DESK = { en: 'It is not known here whether a doctor is at this desk.', fr: 'On ne sait pas ici si un médecin est à ce poste.' };
 const initials = (n: string) => n.replace(/^(dr\.?|doctor)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
 export default function NurseRooms() {
@@ -105,7 +109,8 @@ export default function NurseRooms() {
   function roomCard(room: RoomCard) {
     const doctorOnSeat = room.presence?.state === 'on_seat' || room.presence?.state === 'in_consultation';
     const fromHere = picked ? room.waiting.some((w) => w.id === picked.id) : false;
-    const canReceive = !!picked && !fromHere && doctorOnSeat;
+    // The service moves the patient whoever is at the desk; only a doctor known to be away stops it here.
+    const canReceive = !!picked && !fromHere && (!room.presence || doctorOnSeat);
     const pct = Math.min(100, (room.waitingCount / maxWaiting) * 100);
     const place = [room.block ? `${t.block} ${room.block}` : null, room.floor != null && room.floor !== '' ? String(room.floor) : null].filter(Boolean).join(' · ');
     return (
@@ -185,7 +190,7 @@ export default function NurseRooms() {
             />
           </View>
         ) : null}
-        {picked && !fromHere && !doctorOnSeat ? <AppText variant="secondary" color={palette.slate}>{t.cannotMove}</AppText> : null}
+        {picked && !fromHere && !doctorOnSeat ? <AppText variant="secondary" color={palette.slate}>{room.presence ? t.cannotMove : UNKNOWN_DESK[language === 'fr' ? 'fr' : 'en']}</AppText> : null}
       </View>
     );
   }
@@ -262,7 +267,8 @@ export default function NurseRooms() {
         ) : null}
 
         {/* Empty state when no rooms loaded */}
-        {departmentId && (!rooms || rooms.length === 0) && !error ? (
+        {departmentId && !rooms && !error ? <StateView kind="loading" /> : null}
+        {departmentId && rooms && rooms.length === 0 && !error ? (
           <AppText accessibilityRole="text" color={palette.slate} style={{ fontSize: typeScale.body * textScale }}>{t.noRooms}</AppText>
         ) : null}
 
@@ -307,7 +313,7 @@ export default function NurseRooms() {
             {moves.length ? moves.map((m) => (
               <AppText key={m.id} style={{ fontSize: typeScale.body * textScale }}>
                 <AppText weight="bold" style={{ fontSize: typeScale.body * textScale }}>{m.ticket}</AppText> {m.from_room} → {m.to_room} ·{' '}
-                <AppText color={palette.slate} style={{ fontSize: typeScale.body * textScale }}>{new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</AppText>
+                <AppText color={palette.slate} style={{ fontSize: typeScale.body * textScale }}>{showTime(m.at, language)}</AppText>
               </AppText>
             )) : <AppText color={palette.slate}>{t.noTransfers}</AppText>}
           </View>

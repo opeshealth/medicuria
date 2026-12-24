@@ -16,8 +16,9 @@ import org.medicuria.security.TrustedAccessContext;
  *    (m37.doctorOnDutyRole), or to the prescriber when the hospital's setting says so;
  *  - M09's MedicationDoseNotAdministered: turned into such a report, whose own event then goes out in the next round.
  * The message carries a fixed bilingual title and sentence, never a name or a clinical word: the doctor's page reads the report itself, where
- * the permissions apply. The outbox event id is the M37 command id, so a retry after a lost answer finds the same message. Whatever goes wrong,
- * the event is tried again and never dead-lettered; until M37 has it, the report says it was not delivered and the nurse is told to call.
+ * the permissions apply. The outbox event id is the M37 command id, so a retry after a lost answer finds the same message.
+ * raisedBy names who called: M37 never gives them their own call, and tells them when nobody received or answered it.
+ * Whatever goes wrong, the event is tried again and never dead-lettered; until M37 has it, the report says it was not delivered and the nurse is told to call.
  */
 public final class NurseDoctorReportRelay implements ClinicalOutboxDispatcher.Sink {
  /** The existing alert connection to M37 (the one CriticalAlertRelay uses). */
@@ -52,17 +53,22 @@ public final class NurseDoctorReportRelay implements ClinicalOutboxDispatcher.Si
    case "DOSE_NOT_GIVEN"->held?"Dose held by the nurse / Dose suspendue par l’infirmière":"Dose not given / Dose non administrée";
    case "WARD_CONCERN"->"A nurse is worried about a patient / Une infirmière s’inquiète pour un patient";
    case "VITAL_SIGN"->"Vital signs outside the normal range / Constantes hors de la plage normale";
+   case "CAESAREAN_CALLED"->"Emergency caesarean requested / Césarienne demandée";
+   case "LABOUR_ALERT"->"Labour reading outside the limits / Mesure du travail hors limites";
+   case "MOTHER_ALERT"->"Check the mother now / Voir la mère maintenant";
+   case "ANTENATAL_ALERT"->"Pregnant woman: warning at the visit / Femme enceinte : alerte à la consultation";
+   case "POSTNATAL_ALERT"->"After birth: check the mother now / Après l’accouchement : voir la mère maintenant";
    case "ORDER_NOT_DONE"->"Medicine order not carried out / Prescription de médicament non exécutée";
    default->throw new IllegalStateException("unmapped report kind");
   };
   String severity=switch(to.kind()){
-   case "DEATH"->"CRITICAL";
+   case "DEATH","CAESAREAN_CALLED","LABOUR_ALERT","MOTHER_ALERT","ANTENATAL_ALERT","POSTNATAL_ALERT"->"CRITICAL";
    case "DOSE_NOT_GIVEN"->held?"HIGH":"MEDIUM";
    case "ORDER_NOT_DONE"->"MEDIUM";
    default->"HIGH";
   };
   return Map.of("commandId",event.toString(),"recipientRef",to.recipient()==null?"alert:doctor-on-duty":to.recipient().toString(),"title",title,
-   "body","Open this message to read the nurse’s report. / Ouvrez ce message pour lire le signalement de l’infirmière.","severity",severity,"locale","en");
+   "body","Open this message to read the nurse’s report. / Ouvrez ce message pour lire le signalement de l’infirmière.","severity",severity,"locale","en","raisedBy",to.reportedBy().toString());
  }
  @Override public void publish(Event e) throws Exception {
   var sender=new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of());

@@ -77,7 +77,7 @@ final class TriageSignAndSendPgIntegrationTest {
   eligibility=new ConsultationEligibility(a->f.scoped(a),port,
     (t,fa,p)->port.caseIdsByPatient(t,fa,List.of(p),50,true).getOrDefault(p,List.of()),clearance,acuity,Clock.systemUTC());
   // As SyntheticTestCompositionRoot wires the first delivery (the call announcer is left out: nothing here depends on it).
-  gateway=new TriageAuthenticatedCommandGateway(coordinator,acuity,clearance)
+  gateway=new TriageAuthenticatedCommandGateway(coordinator,acuity,eligibility.atTriage())
     .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at))
     .onTriageSigned((a,c,at)->eligibility.releaseAfterTriageSigned(a,c))
     .sendingSignedTo(eligibility);
@@ -93,7 +93,8 @@ final class TriageSignAndSendPgIntegrationTest {
   // Reads and commands share the path prefix, told apart as the composition root tells them apart.
   // The triage board the nurse works from, as the composition root wires it.
   org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource boardEvidence=evidence::resolve;
-  com.sun.net.httpserver.HttpHandler board=new TriageFacilityQueueHttpHandler(new BearerAdmission(auth),boardEvidence,port::caseIdsByPatient,new TriageAuthenticatedReadGateway(port),Clock.systemUTC());
+  com.sun.net.httpserver.HttpHandler board=new TriageFacilityQueueHttpHandler(new BearerAdmission(auth),boardEvidence,port::caseIdsByPatient,new TriageAuthenticatedReadGateway(port),Clock.systemUTC())
+    .reportingStandings((a,p,caseId)->{var h=eligibility.handoff(a,p,caseId);return new TriageReadHttpHandler.Handoff(h.outcome(),h.pointId(),h.waitingReason(),h.ticketState());});
   server=ClinicalTestServer.start(Map.of(
     "/api/v1/triage/patients",x->{if(TriageReadHttpHandler.route(x.getRequestURI())!=null)reads.handle(x);else handler.handle(x);},
     "/api/v1/triage/facility-queue",board));
@@ -126,6 +127,16 @@ final class TriageSignAndSendPgIntegrationTest {
   assertTrue(boardRow(NURSE,caseId).contains("\"revision\":"+r),"her next step is on the board at once");
   Thread.sleep(1100);
   assertTrue(boardRow(SIGNER,caseId).contains("\"revision\":"+r),"a colleague sees it within the settle time");
+ }
+ /** The list of signed cases answers with one read what the single reads of the case answer: why the patient came and where they stand. */
+ @Test void theSignedListCarriesTheReasonAndTheStanding()throws Exception{
+  UUID caseId=UUID.randomUUID();
+  int r=readyToSign(caseId,false,"Synthetic cough");
+  payments.put(caseId,PAID);
+  expect(post(NURSE,caseId,sign(UUID.randomUUID(),r,roomA)),200,queuedAt(roomA));
+  var list=client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/triage/facility-queue?view=AWAITING_PRIORITY")).header("Authorization","Bearer "+NURSE).header("Accept","application/json").GET().build(),HttpResponse.BodyHandlers.ofString());
+  expect(list,200,"\"visitReason\":\"Synthetic cough\"","\"standing\":"+standing(queuedAt(roomA),"WAITING"));
+  assertEquals(standing(queuedAt(roomA),"WAITING"),get(NURSE,caseId,"/handoff").body());
  }
  private TrustedClinicalAccessEvidence proof(TrustedAccessContext a){
   Instant n=Instant.now();
@@ -385,6 +396,59 @@ final class TriageSignAndSendPgIntegrationTest {
   assertEquals(0,openHolds());
  }
 
+ /** Reception recorded an emergency that pays later: triage calls the patient without the cashier. A later ordinary visit pays first again. */
+ @Test void anEmergencyWhosePaymentReceptionDeferredIsCalledAtTriageAndALaterVisitPaysFirst()throws Exception{
+  UUID caseId=UUID.randomUUID();
+  int r=coordinator.arrive(nurse,proof(nurse),scope(caseId),command(0),null).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",station));
+  final int waiting=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("FIRST_LOOK","NO_EMERGENCY_SIGNS"));
+  var call=TriageAuthenticatedCommandGateway.Input.simple("QUEUE_CALL");
+  // Nothing deferred yet: the cashier comes first.
+  assertEquals(TriageRoutineCallRefused.NOT_CLEARED,assertThrows(TriageRoutineCallRefused.class,()->step(caseId,waiting,call)).code());
+  var arrivals=new ConsultationArrivals(f.scoped(nurse));
+  var day=LocalDate.now(ZoneId.of("Africa/Douala"));
+  Instant earlier=Instant.now().minusSeconds(120);
+  var first=arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),roomA,"GATE",null,"Synthetic Emergency",null,"en",List.of()),day,earlier);
+  arrivals.identify(nurse,first.arrivalId(),first.revision(),patient,"EMERGENCY","EMERGENCY_PAY_LATER","Synthetic no money on arrival",earlier);
+  assertEquals("EMERGENCY_PAYMENT_DEFERRED",eligibility.atTriage().current(nurse,patient,caseId).state());
+  step(caseId,waiting,call);
+  assertEquals("EMERGENCY_PAYMENT_DEFERRED",stored(caseId).metadata().get("paymentState"));
+  // The patient comes again for something ordinary: the earlier emergency clears nothing.
+  var second=arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),roomB,"GATE",null,"Synthetic Again",null,"en",List.of()),day,Instant.now());
+  arrivals.identify(nurse,second.arrivalId(),second.revision(),patient,"NEW_PROBLEM","SEND_TO_CASHIER",null,Instant.now());
+  assertEquals(UNPAID,eligibility.atTriage().current(nurse,patient,UUID.randomUUID()));
+ }
+
+ /** Reception, the triage desk and the cashier say the same about one patient: held for payment, then released, then called. */
+ @Test void receptionShowsAtTheCashierWhileTriageHoldsAnUnpaidPatient()throws Exception{
+  var arrivals=new ConsultationArrivals(f.scoped(nurse));
+  var day=LocalDate.now(ZoneId.of("Africa/Douala"));
+  var arrival=arrivals.record(nurse,new ConsultationArrivals.NewArrival(UUID.randomUUID(),roomA,"GATE",null,"Synthetic Unpaid",null,"en",List.of()),day,Instant.now());
+  arrivals.identify(nurse,arrival.arrivalId(),arrival.revision(),patient,"NEW_PROBLEM","SEND_TO_CASHIER",null,Instant.now());
+  var none=new TriagePaymentClearance.Answer("NO_ACCOUNT",false,null);
+  payments.put(arrival.arrivalId(),none); // charged at triage: billing knows nothing of the arrival itself
+  var fee=ConsultationArrivals.ReceptionFee.over(clearance,eligibility::heldAtTriage,nurse);
+  java.util.function.Supplier<String> shown=()->ConsultationArrivals.withReceptionFee(arrivals.day(day,roomA,10).getFirst(),fee).paymentState();
+  assertNull(shown.get(),"no triage case yet: the patient waits for triage");
+  UUID caseId=UUID.randomUUID();
+  int r=coordinator.arrive(nurse,proof(nurse),scope(caseId),command(0),null).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",station));
+  final int waiting=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("FIRST_LOOK","NO_EMERGENCY_SIGNS"));
+  var call=TriageAuthenticatedCommandGateway.Input.simple("QUEUE_CALL");
+  for(var answer:List.of(UNPAID,none)){
+   payments.put(caseId,answer);
+   assertEquals(TriageRoutineCallRefused.NOT_CLEARED,assertThrows(TriageRoutineCallRefused.class,()->step(caseId,waiting,call)).code());
+   assertEquals("AWAITING_PAYMENT",shown.get(),"held at triage: at the cashier for reception too");
+   assertEquals(1L,((Map<?,?>)arrivals.dayCounts(day,roomA,ZoneId.of("Africa/Douala"),fee).get("byStage")).get("AT_CASHIER"),"the figures say the same");
+  }
+  payments.put(caseId,TriagePaymentClearance.Answer.UNAVAILABLE);
+  assertNull(shown.get(),"billing did not answer: nobody is sent to the cashier");
+  payments.put(caseId,PAID);
+  assertNull(shown.get(),"paid: waiting for triage");
+  step(caseId,waiting,call);
+  payments.put(caseId,UNPAID);
+  assertNull(shown.get(),"with the nurse: no longer held");
+ }
  @Test void theRequestIsStoredWithTheSignatureAndTheRelayQueuesThePatientWhenNothingElseDoes()throws Exception{
   UUID caseId=UUID.randomUUID();int revision=readyToSign(caseId,false);
   payments.put(caseId,PAID);

@@ -81,6 +81,8 @@ class StaffAdminController {
     return answer(status, Map.of("error", code));
   }
 
+  /** True when the identity database's screens login is configured (also for StaffAccountController). */
+  boolean configured() { return !url.isBlank() && !user.isBlank(); }
   @FunctionalInterface interface Work { String run(Connection c) throws SQLException; }
 
   /** One transaction under the screens runtime role, scoped to the cell and the caller's facility. */
@@ -115,6 +117,20 @@ class StaffAdminController {
   }
   private ResponseEntity<String> run(UUID facility, Work work) {
     try { return answer(200, Map.of("status", inTx(facility, work))); } catch (SQLException e) { return refused(e); }
+  }
+
+  /**
+   * For the drawing-15 settings page (AdminSettingsController): the back-channel caller, the references, and the caller's M33 authority in
+   * the identity database (ONBOARD, the administrator's authority, as for blocking a device). Null when allowed, otherwise the refusal.
+   * A GET passes its own fresh command id, as it changes nothing.
+   */
+  ResponseEntity<String> authorizeSetter(String auth, String actor, String facility, String command) {
+    var bad = guard(auth, actor, facility, command);
+    if (bad != null) return bad;
+    UUID fac = UUID.fromString(facility);
+    var ok = run(fac, c -> { one(c, "SELECT medicuria_identity.m33s_scope(?,?)::text", cell.get(), fac);
+      one(c, "SELECT medicuria_identity.m33s_authority(?,?,?,'ONBOARD')::text", cell.get(), fac, UUID.fromString(actor)); return "ALLOWED"; });
+    return ok.getStatusCode().value() == 200 ? null : ok;
   }
 
   /** Suspend or close now; propose reactivation or a job/department change for a second person. kind: SUSPEND, CLOSE, REACTIVATE, CHANGE_JOB. */

@@ -9,6 +9,7 @@
  */
 import {setEncounterContext,takeEncounterContext} from "../../components/encounters/encounter-context.ts";
 import {setPatientHandoff,takePatientHandoff} from "../../components/encounters/patient-handoff.ts";
+import {fullAddress} from "./plain-address.ts";
 import {handoffToObservationCapture} from "../clinical-notes-and-diagnoses/observation-handoff.ts";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -45,13 +46,13 @@ const LEGACY_KEYS=["patientId","patient","encounterId","encounter","noteId","cas
 function takeLegacyAddress():{patient:string;encounter:string;note:string;triageCase:string}{
  const none={patient:"",encounter:"",note:"",triageCase:""};
  if(typeof window==="undefined"||!window.location?.search)return none;
- const query=new URLSearchParams(window.location.search);
+ const query=new URLSearchParams(fullAddress().search);
  const read=(key:string)=>id(query.get(key)?.trim()??"");
  const found={patient:read("patientId")||read("patient"),encounter:read("encounterId")||read("encounter"),note:read("noteId"),triageCase:read("case")};
  if(LEGACY_KEYS.some(k=>query.has(k))){
   for(const k of LEGACY_KEYS)query.delete(k);
   const rest=query.toString();
-  try{window.history.replaceState(window.history.state,"",window.location.pathname+(rest?"?"+rest:"")+window.location.hash);}catch{/* the address stays as it is */}
+  try{window.history.replaceState(window.history.state,"",fullAddress().pathname+(rest?"?"+rest:"")+window.location.hash);}catch{/* the address stays as it is */}
  }
  return found;
 }

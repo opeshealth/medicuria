@@ -8,11 +8,13 @@
  *   "Published". Reads only; writing and approving stay on the care plan screens.
  */
 import {useEffect,useMemo,useState} from "react";
+import {BedMark} from "../ui/BedMark";
 import {ClipboardList,FolderOpen} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {nursingCall} from "../../lib/nursing/client";
 import {showDate} from "../../lib/facility-profile";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
-import {readWardChecks,type NursingCall,type Plan} from "./ward-round.mjs";
+import {readWardChecks,readWardChecksTogether,type NursingCall,type Plan} from "./ward-round.mjs";
 import {ListTools,kit,listClass,matches} from "./NurseKit";
 import d2 from "./nurse-drawn-2.module.css";
 
@@ -27,7 +29,13 @@ export function useStayPlans(encounterIds:readonly string[]):Record<string,Plan>
  useEffect(()=>{
   if(!key)return;
   let live=true;
-  void pool(key.split(","),async id=>{const p=await readWardChecks(nursingCall as unknown as NursingCall,id);if(live)setPlans(m=>({...m,[id]:p}));});
+  void (async()=>{
+   const ids=key.split(","),call=nursingCall as unknown as NursingCall;
+   // The whole list in one read. A service that does not know that read yet is asked stay by stay.
+   const all=await readWardChecksTogether(call,ids);
+   if(all){if(live)setPlans(m=>({...m,...all}));return;}
+   await pool(ids,async id=>{const p=await readWardChecks(call,id);if(live)setPlans(m=>({...m,[id]:p}));});
+  })();
   return()=>{live=false;};
  },[key]);
  return plans;
@@ -56,6 +64,18 @@ export function InpatientCarePlans({lang,stays,nameOf,refOf,initials}:{lang:Lang
   let live=true;setRows(null);setFailed(false);
   const list=key?key.split(",").map(x=>{const [encounterId,patientId,where]=x.split("|");return {encounterId,patientId,where} as Stay;}):[];
   void (async()=>{
+   // Every stay's open plans in one read; a service that does not know that read yet is asked stay by stay.
+   if(list.length){
+    const together=await nursingCall("GET","care-plans",undefined,"encounters="+list.map(s=>s.encounterId).join(","));
+    if(!live)return;
+    if(together.ok&&Array.isArray(together.data.carePlans)){
+     const stay=new Map(list.map(s=>[s.encounterId.toLowerCase(),s] as const));
+     setRows(together.data.carePlans.map(obj).flatMap(p=>{const s=stay.get(String(p.encounterId).toLowerCase());return s&&typeof p.planId==="string"?[{planId:p.planId,patientId:s.patientId,encounterId:s.encounterId,where:s.where,status:String(p.status??""),
+      title:typeof p.title==="string"?p.title:"",reviewDate:typeof p.reviewDate==="string"?p.reviewDate:null}]:[];}));
+     return;
+    }
+    if(together.status!==404&&together.status!==400){setRows([]);setFailed(true);return;}
+   }
    const found:PlanRow[]=[];let bad=false;
    await pool(list,async s=>{const r=await nursingCall("GET","encounters/"+s.encounterId+"/care-plans");
     if(!r.ok){bad=true;return;}
@@ -85,9 +105,9 @@ export function InpatientCarePlans({lang,stays,nameOf,refOf,initials}:{lang:Lang
     {failed&&<p className={d2.quiet} role="status">{t.unread}</p>}
     <table className={listClass}>
      <caption className="visually-hidden">{t.carePlans}</caption>
-     <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.problem}</th><th scope="col">{t.review}</th><th scope="col">{t.state}</th><th scope="col">{t.action}</th></tr></thead>
+     <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.problem}/>{t.problem}</th><th scope="col"><WordIcon words={t.review}/>{t.review}</th><th scope="col"><WordIcon words={t.state}/>{t.state}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead>
      <tbody>{shown.map(r=>{const name=nameOf(r.patientId);return <tr key={r.planId}>
-      <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(name)}</span><span><b>{name}</b><small>{[refOf(r.patientId),r.where].filter(Boolean).join(" · ")}</small></span></span></td>
+      <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(name)}</span><span><b>{name}</b><small>{refOf(r.patientId)}{r.where?<> · <BedMark/>{r.where}</>:null}</small></span></span></td>
       <td data-label={t.problem}>{r.title||"—"}</td>
       <td data-label={t.review}>{r.reviewDate?showDate(r.reviewDate,lang):"—"}</td>
       <td data-label={t.state}><span className={d2.pill} data-tone={tone(r.status)}>{word(r.status)}</span></td>

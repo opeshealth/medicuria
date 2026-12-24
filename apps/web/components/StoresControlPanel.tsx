@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "./ui/DateInput";
 import {uuidV4} from "../lib/uuid";
 import {useState} from "react";
 import {ArrowLeftRight,Check,ClipboardCheck,FileText,ListChecks,PackagePlus,Printer,RotateCw,Save,Send,X} from "lucide-react";
@@ -82,7 +83,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
  };
  const icon=(Icon:typeof Check)=><Icon size={20} aria-hidden="true"/>;
  const text=(k:string,label:string,required=true,type="text",wide=false)=><Field label={label} lang={lang} required={required} wide={wide}>
-  <input name={k} type={type} value={val(k)} onChange={set(k)} maxLength={type==="text"?160:undefined} min={type==="number"?0:undefined} autoComplete="off"/></Field>;
+  <DateInput name={k} type={type} value={val(k)} onChange={set(k)} maxLength={type==="text"?160:undefined} min={type==="number"?0:undefined} autoComplete="off"/></Field>;
  const pick=(k:string,label:string,options:{value:string;label:string}[],failed=false,emptyHint?:string)=><Field label={label} lang={lang} required wide
    error={failed?L.listFailed:null} hint={!failed&&options.length===0?emptyHint??L.none:undefined}>
   <select name={k} value={val(k)} onChange={set(k)}><option value="">{L.choose}</option>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>;

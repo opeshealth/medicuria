@@ -174,6 +174,7 @@ public class PatientStore {
    for(var g:jdbc.queryForList("SELECT subject_ref,relationship_code FROM medicuria_portal.proxy_grants WHERE cell_id=? AND facility_id=? "+
      "AND proxy_account_id=? AND status='ACTIVE' AND effective_at<=? AND expires_at>? ORDER BY effective_at,subject_ref",
      a.cell(),a.facility(),s.accountId(),now,now)){
+    if(store.closedByDeath(a,(UUID)g.get("subject_ref")))continue; // a person who died is no longer offered to act for
     String id=String.valueOf(g.get("subject_ref"));
     dependants.computeIfAbsent(id,k->{Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",k);m.put("relationship",g.get("relationship_code"));return m;});
    }
@@ -396,6 +397,18 @@ public class PatientStore {
    return new Reply(200,out);
   });
  }
+ /** Drawing 20 "Close": the patient (or a proxy with the messages scope) closes their own conversation. The messages
+  * stay (append-only); only the thread status moves OPEN -> CLOSED, with its audit record and outbox event in the same
+  * transaction (stepNoUpdatedAt). A closed thread takes no more messages from either side (thread_closed). */
+ public Reply closeThread(PatientSession s,UUID key,UUID requested,UUID thread,long expectedVersion){
+  Actor a=actor(s);
+  return store.command(a,key,"PATIENT_CLOSE_THREAD",List.of(thread,expectedVersion),()->{
+   UUID sub=authorize(s,a,requested,SCOPE_MESSAGES,null,false);
+   var t=owned("message_threads",a,thread,sub);
+   if(!"OPEN".equals(t.get("status")))throw new Problem("thread_closed");
+   return store.stepNoUpdatedAt(a,key,"message_threads","thread",thread,expectedVersion,"CLOSE","status='CLOSED'");
+  });
+ }
  /** Staff side: one conversation with its messages, for the care team that answers it. Reading message text needs
   * both m18:read and m18:message_reply, so a role that only verifies accounts never reads patient messages. */
  public Map<String,Object> staffThread(Actor staff,UUID id){
@@ -429,11 +442,20 @@ public class PatientStore {
  }
 
  // ---- S08 bills: external authority, fail closed
+ /** Hospital setting m18.phonePayments (registers/facility-settings.d/portal-admin.json). The drawing's rule is
+  * "Payment is made at the cashier. The phone never takes money", so the default is off: the portal then refuses
+  * to start a payment, whatever the screen sends. Only an installation value of true turns phone payment on. */
+ private volatile boolean phonePayments=false;
+ @org.springframework.beans.factory.annotation.Value("${medicuria.portal.settings.phone-payments:false}")
+ public void phonePayments(boolean on){this.phonePayments=on;}
  public Map<String,Object> bills(PatientSession s,UUID requested){
   Actor a=actor(s);
   return store.scoped(a,()->{
    UUID sub=authorize(s,a,requested,SCOPE_BILLING,null,false);
-   return billing.statement(a.cell(),a.facility(),sub);
+   // The statement is copied so the screen also learns whether it may offer a payment button.
+   Map<String,Object> out=new LinkedHashMap<>(billing.statement(a.cell(),a.facility(),sub));
+   out.put("phonePayments",phonePayments);
+   return out;
   });
  }
  /** Currency display names for the patient's bills (I18N-10). Same billing authorization as the bills; read-only; only well-formed entries
@@ -498,6 +520,8 @@ public class PatientStore {
   Actor a=actor(s);ref(invoiceRef);
   return store.scoped(a,()->{
    UUID sub=authorize(s,a,requested,SCOPE_BILLING,null,false);
+   // Refused on the server while the hospital keeps payment at the cashier (default), so no screen can bypass it.
+   if(!phonePayments)throw new Problem("phone_payments_off");
    return billing.startPayment(a.cell(),a.facility(),sub,invoiceRef,paymentKey);
   });
  }
@@ -551,6 +575,33 @@ public class PatientStore {
     "VALUES(?,?,?,?,?,?,?)",id,a.cell(),a.facility(),sub,c.targetRef(),c.statementText().strip(),s.accountId());
    store.event(a,key,"correction",id,"OPEN",1);
    return new Reply(201,store.result("correction_requests",a,id));
+  });
+ }
+ /** A copy of the record (V561, RecordCopyRequests): one request at a time; a second press while the first waits gives the same one. */
+ Reply requestRecordCopy(PatientSession s,UUID key,UUID requested){
+  Actor a=actor(s);
+  Map<String,Object> input=new LinkedHashMap<>();input.put("subject",requested);
+  return store.command(a,key,"PATIENT_RECORD_COPY",input,()->{
+   UUID sub=authorize(s,a,requested,SCOPE_RECORD,null,false);
+   UUID id=UUID.randomUUID();
+   int made=jdbc.update("INSERT INTO medicuria_portal.record_copy_requests(id,cell_id,facility_id,account_id,subject_ref) VALUES(?,?,?,?,?) "+
+    "ON CONFLICT(cell_id,facility_id,account_id,subject_ref) WHERE status='WAITING' DO NOTHING",id,a.cell(),a.facility(),s.accountId(),sub);
+   if(made==0){
+    var open=jdbc.queryForList("SELECT id FROM medicuria_portal.record_copy_requests WHERE cell_id=? AND facility_id=? AND account_id=? AND subject_ref=? "+
+     "AND status='WAITING'",UUID.class,a.cell(),a.facility(),s.accountId(),sub);
+    if(open.isEmpty())throw new Problem("stale_version");
+    return new Reply(200,store.result("record_copy_requests",a,open.getFirst()));
+   }
+   store.event(a,key,"record_copy",id,"REQUESTED",1);
+   return new Reply(201,store.result("record_copy_requests",a,id));
+  });
+ }
+ List<Object> recordCopies(PatientSession s,UUID requested){
+  Actor a=actor(s);
+  return store.scoped(a,()->{
+   UUID sub=authorize(s,a,requested,SCOPE_RECORD,null,false);
+   return jsonRows("SELECT jsonb_build_object('id',id,'status',status,'createdAt',created_at,'openedAt',opened_at)::text "+
+    "FROM medicuria_portal.record_copy_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? ORDER BY created_at DESC,id LIMIT 100",a.cell(),a.facility(),sub);
   });
  }
  public List<Object> corrections(PatientSession s,UUID requested){
@@ -631,6 +682,7 @@ public class PatientStore {
     a.cell(),a.facility(),s.accountId());
    if(rows.isEmpty())throw new Problem("account_not_found");
    UUID own=(UUID)rows.get(0).get("subject_ref");
+   if(store.closedByDeath(a,own))throw new Problem("subject_deceased");
    if(requested!=null&&!requested.equals(own))throw new Problem("scope_not_granted");
    return jsonRows("SELECT jsonb_build_object('id',id,'proxyAccountId',proxy_account_id,'relationship',relationship_code,'scopes',to_jsonb(scopes),"+
     "'evidenceOnFile',verification_ref IS NOT NULL,'version',version,'state',CASE WHEN status='ACTIVE' AND expires_at<=clock_timestamp() THEN 'EXPIRED' ELSE status END,"+
@@ -684,6 +736,7 @@ public class PatientStore {
   if(rows.isEmpty())throw new Problem("account_not_found");
   Object sub=rows.get(0).get("subject_ref");
   if(sub==null)throw new Problem("scope_not_granted");
+  if(store.closedByDeath(a,(UUID)sub))throw new Problem("subject_deceased");
   return (UUID)sub;
  }
  public Reply requestProxy(PatientSession s,UUID key,ProxyRequest r){
@@ -745,7 +798,7 @@ public class PatientStore {
    UUID sub=authorize(s,a,requested,SCOPE_MESSAGES,null,false);
    var t=owned("message_threads",a,thread,sub);
    if(mustBeOpen&&!"OPEN".equals(t.get("status")))throw new Problem("thread_closed");
-   return null;
+   return true; // scoped() refuses an empty answer
   });
  }
  public Map<String,Object> threadFiles(PatientSession s,UUID requested,UUID thread){
@@ -757,12 +810,12 @@ public class PatientStore {
   Actor a=actor(s);
   if(key==null)throw new Problem("idempotency_key_required");
   if(f==null||f.contentBase64()==null||f.fileName()==null||f.mediaType()==null)throw new Problem("invalid_document");
+  ownThread(s,a,requested,thread,true);
   byte[] bytes;
   try{bytes=Base64.getDecoder().decode(f.contentBase64());}catch(IllegalArgumentException e){throw new Problem("invalid_document");}
   if(bytes.length==0)throw new Problem("invalid_document");
   String sha=sha256Hex(bytes);
   if(f.contentSha256()!=null&&!f.contentSha256().equalsIgnoreCase(sha))throw new Problem("content_digest_mismatch");
-  ownThread(s,a,requested,thread,true);
   // The store is called outside the portal transaction; the same key makes a retry the same stored document (no duplicate).
   Map<String,Object> doc=documents.store(a.cell(),a.facility(),thread,key,f.fileName(),f.mediaType(),f.contentBase64(),sha);
   UUID documentId;
@@ -855,6 +908,7 @@ public class PatientStore {
     "WHERE cell_id=? AND facility_id=? AND id=? AND status='ACTIVE'",a.cell(),a.facility(),s.accountId());
    if(rows.isEmpty())throw new Problem("account_not_found");
    var r=rows.get(0);
+   if(store.closedByDeath(a,(UUID)r.get("subject_ref")))throw new Problem("subject_deceased");
    Long acting=jdbc.queryForObject("SELECT count(*) FROM medicuria_portal.proxy_grants WHERE cell_id=? AND facility_id=? AND proxy_account_id=? "+
     "AND status='ACTIVE' AND expires_at>clock_timestamp()",Long.class,a.cell(),a.facility(),s.accountId());
    Map<String,Object> out=new LinkedHashMap<>();

@@ -90,6 +90,13 @@ final class LabFixture {
   new LabConfigService(kernel(reviewer)).review(reviewer, UUID.randomUUID(), id, true, null, Instant.now());
   return id;
  }
+ /** The two one-person choices (V1221), changed through the settings service as an administrator does. */
+ void onePerson(UUID manager, Boolean mayReceive, Boolean mayApprove) {
+  var a = ctx(manager);
+  var s = new LabSettingsService(kernel(a));
+  s.change(a, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, new LabSettingsService.OnePerson(mayReceive, mayApprove), "HOSPITAL_POLICY",
+   (Integer) s.view(a).get("version"), Instant.now());
+ }
  static LabConfigService.Proposal test(String code, String specimenType) {
   return test(code, specimenType, List.of("SYN-A1"));
  }
@@ -108,10 +115,10 @@ final class LabFixture {
 
  /** One accepted, collected and received specimen for a fresh order of the given test. */
  record Received(UUID patient, UUID order, UUID specimen, String accession) {}
- Received receivedSpecimen(UUID clinician, UUID labTech, String testCode) throws SQLException {
+ Received receivedSpecimen(UUID clinician, UUID labTech, String... testCodes) throws SQLException {
   UUID patient = patient();
   var oc = ctx(clinician);
-  UUID order = new LabOrderService(kernel(oc)).createOrder(oc, UUID.randomUUID(), new LabOrderService.NewOrder(patient, UUID.randomUUID(), "ROUTINE", List.of(testCode), null, null), Instant.now()).id();
+  UUID order = new LabOrderService(kernel(oc)).createOrder(oc, UUID.randomUUID(), new LabOrderService.NewOrder(patient, UUID.randomUUID(), "ROUTINE", List.of(testCodes), null, null), Instant.now()).id();
   var lc = ctx(labTech);
   var svc = new LabOrderService(kernel(lc));
   svc.accept(lc, UUID.randomUUID(), order, Instant.now());

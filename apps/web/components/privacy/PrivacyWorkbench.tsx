@@ -1,4 +1,5 @@
 "use client";
+import {SIGN_IN_AGAIN,stayOpen} from "../../lib/ui/forget-on-new-person";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -12,14 +13,16 @@ import {gov,failureText} from "../../lib/privacy/strings";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import {RetentionPolicies,LegalHolds,ErasureRequests,DisclosureAccounting,statusTone} from "./GovernancePanels";
 import styles from "../../app/workforce/privacy/privacy.module.css";
-import {Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
+import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
  TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
 import {listEvidence,type EvidenceRow} from "../../lib/evidence/client";
 import {SubjectPicker} from "./SubjectPicker";
+import {BreachRecord} from "./BreachRecord";
+import {RestrictedRecords,restrictedTab} from "../restricted-records/RestrictedRecords";
 import {toCode,usePatientLabel} from "./people";
 
 export type Screen="M32-S01"|"M32-S02"|"M32-S03"|"M32-S04"|"M32-S05";
-type GovView="cases"|"erasure"|"policies"|"holds";
+type GovView="cases"|"erasure"|"policies"|"holds"|"marked";
 const dict={
  en:{
   refresh:"Refresh",newRecord:"New consent directive",from:"Effective from",until:"Expires at",
@@ -27,7 +30,7 @@ const dict={
   activate:"Activate",revoke:"Revoke consent",disclosure:"Request a limited disclosure",
   review:"Approve",deny:"Deny",approveTitle:"Approve this disclosure request",denyTitle:"Deny this disclosure request",
   evidenceRef:"Evidence reference",interpreterRef:"Interpreter reference (when used)",withdrawalRef:"Withdrawal information reference",expireDue:"Mark expired directives",
-  category:"Request category",
+  givenByName:"Consent given by",category:"Request category",
   status:"Status",statusTabs:"Filter by status",allTab:"All",search:"Search by patient or details",empty:"Nothing is recorded here.",noMatch:"No record matches.",
   loading:"Loading the records…",notConfigured:"The records could not be loaded. Nothing was changed.",
   forbidden:"You are not permitted to view or update these records.",
@@ -50,7 +53,7 @@ const dict={
   conflicts:"Another active directive covers the same records. Activating this one replaces it.",activateConfirm:"The directive becomes active for its validity period.",
   revokeEffect:"Revoking takes effect at once. Authorized disclosures under this directive go back to review.",
   expiry:"Expires",decide:"Decision",expireHelp:"Marks every directive whose end date has passed as expired.",choose:"Select",
-  ACCESS:"Access request",CORRECTION:"Correction request",COMPLAINT:"Complaint",INCIDENT:"Incident",
+  ACCESS:"Access request",CORRECTION:"Correction request",COMPLAINT:"Complaint",INCIDENT:"Data breach or incident",OBJECTION:"Objection to a use",RESTRICTION:"Limit a use",PORTABILITY:"Copy to take elsewhere",dueName:"Answer by",overdue:"Late",
   s01:"Consent directives recorded for patients of this hospital.",s02:"Record a new consent directive for a patient.",
   s03:"Verify, activate or revoke a consent directive.",s04:"Request and decide limited disclosures, and report them to the patient.",
   s05:"Privacy cases, erasure requests, retention policies and legal holds."
@@ -61,7 +64,7 @@ const dict={
   activate:"Activer",revoke:"Révoquer le consentement",disclosure:"Demander une divulgation ciblée",
   review:"Approuver",deny:"Refuser",approveTitle:"Approuver cette demande de divulgation",denyTitle:"Refuser cette demande de divulgation",
   evidenceRef:"Référence de la preuve",interpreterRef:"Référence de l’interprète (le cas échéant)",withdrawalRef:"Référence de l’information sur le retrait",expireDue:"Marquer les directives expirées",
-  category:"Catégorie de la demande",
+  givenByName:"Consentement donné par",category:"Catégorie de la demande",
   status:"État",statusTabs:"Filtrer par état",allTab:"Tous",search:"Rechercher par patient ou détails",empty:"Rien n'est enregistré ici.",noMatch:"Aucun enregistrement ne correspond.",
   loading:"Chargement des enregistrements…",notConfigured:"Les enregistrements n'ont pas pu être chargés. Rien n'a été modifié.",
   forbidden:"Vous n'êtes pas autorisé à consulter ou modifier ces dossiers.",
@@ -84,7 +87,7 @@ const dict={
   conflicts:"Une autre directive active a la même portée. L’activation de celle-ci la remplace.",activateConfirm:"La directive devient active pour sa période de validité.",
   revokeEffect:"La révocation est immédiate. Les divulgations autorisées sous cette directive retournent à l’examen.",
   expiry:"Expiration",decide:"Décision",expireHelp:"Marque comme expirée chaque directive dont la date de fin est dépassée.",choose:"Choisir",
-  ACCESS:"Demande d’accès",CORRECTION:"Demande de correction",COMPLAINT:"Réclamation",INCIDENT:"Incident",
+  ACCESS:"Demande d’accès",CORRECTION:"Demande de correction",COMPLAINT:"Réclamation",INCIDENT:"Violation de données ou incident",OBJECTION:"Opposition à un usage",RESTRICTION:"Limitation d’un usage",PORTABILITY:"Copie à emporter",dueName:"Réponse avant le",overdue:"En retard",
   s01:"Directives de consentement enregistrées pour les patients de cet hôpital.",s02:"Enregistrez une nouvelle directive de consentement pour un patient.",
   s03:"Vérifiez, activez ou révoquez une directive de consentement.",s04:"Demandez et décidez des divulgations ciblées, et rendez-en compte au patient.",
   s05:"Dossiers de confidentialité, demandes d'effacement, politiques de conservation et gels juridiques."
@@ -99,17 +102,17 @@ const blank={subjectRef:"",purpose:"Care",recipient:"Hospital",operation:"Read",
  category:"ACCESS",reason:"Privacy review"};
 type Form=typeof blank;
 type Notice={kind:"ok"|"err";text:string}|null;
-const CATEGORIES=["ACCESS","CORRECTION","COMPLAINT","INCIDENT"] as const;
+const CATEGORIES=["ACCESS","CORRECTION","COMPLAINT","OBJECTION","RESTRICTION","PORTABILITY","INCIDENT"] as const;
 const uuidValid=(v:string)=>uuid.test(v.trim());
 const wordsOk=(v:string)=>code.test(toCode(v));
 const OPEN_STATES=["DRAFT","VERIFIED","PENDING","REVIEW_REQUIRED","OPEN"];
 const when=(v:string|null|undefined)=>v?showTime(v):"—";
 
 export function PrivacyWorkbench({screen}:{screen:Screen}){
- const [expired,setExpired]=useState(false);
+ const [expired,setExpired]=useState(false),opened=useRef(false);
  useFacilityProfile();
  const [lang]=useShellLanguage();
- const expire=useCallback(()=>setExpired(true),[]);
+ const expire=useCallback((ended=true)=>{if(!ended)opened.current=true;else if(opened.current)stayOpen("ready","signin");else setExpired(true);},[]);
  if(expired){
   const t=dict[lang];
   return <section className={styles.page} lang={lang} aria-labelledby="m32-heading" data-module-id="M32" data-screen-id={screen}>
@@ -155,6 +158,7 @@ function PrivacyContent({screen}:{screen:Screen}){
    setRows(result.data);setSelected(previous=>result.data.find(r=>r.id===previous?.id)||null);
    setStatus("ready");
   }else{
+   if(result.status===401&&shown.current){setNotice({kind:"err",text:SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]});return;}
    shown.current=false;
    setRows([]);setSelected(null);
    setStatus(result.status===401?"signin":result.status===403?"forbidden":"error");
@@ -186,7 +190,7 @@ function PrivacyContent({screen}:{screen:Screen}){
    const result=await call<{id:string;status:string;version:number}>("POST",route,{body});
    if(!result.ok){
     if(result.status===403)await refresh();
-    setError(failureText(lang,result.code));return;
+    setError(result.status===401?SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]:failureText(lang,result.code));return;
    }
    await refresh();
    if(route==="directives"||route==="disclosures"||route==="cases"){setForm(blank);setTried(false);}
@@ -202,8 +206,8 @@ function PrivacyContent({screen}:{screen:Screen}){
    !refOk(form.evidenceRef)||!refOk(form.interpreterRef)||!refOk(form.withdrawalRef)){setError(t.invalid);return;}
   void run("directives",{subjectRef:form.subjectRef.trim(),purpose:toCode(form.purpose),
    recipient:toCode(form.recipient),operation:toCode(form.operation),
-   effectiveAt:new Date(form.effectiveAt).toISOString(),
-   expiresAt:new Date(form.expiresAt).toISOString(),
+   effectiveAt:new Date(facilityInputToIso(form.effectiveAt)).toISOString(),
+   expiresAt:new Date(facilityInputToIso(form.expiresAt)).toISOString(),
    evidenceRef:form.evidenceRef.trim()||undefined,interpreterRef:form.interpreterRef.trim()||undefined,withdrawalRef:form.withdrawalRef.trim()||undefined});
  };
  const conflicting=!!selected&&!!active?.some(d=>d.id!==selected.id&&d.subject_ref===selected.subject_ref&&d.purpose===selected.purpose&&
@@ -212,6 +216,7 @@ function PrivacyContent({screen}:{screen:Screen}){
   if(!selected){setError(t.noSelection);return;}
   setDecisionTried(true);
   if(action==="verify"&&!uuidValid(form.evidenceId)){setError(t.invalid);return;}
+  const limits=action==="close"&&approve&&(selected.category==="RESTRICTION"||selected.category==="OBJECTION");
   const needsReason=action==="close"||(action==="review"&&!approve);
   if(needsReason&&!wordsOk(form.reason)){setError(t.invalid);return;}
   const body=action==="verify"
@@ -222,7 +227,7 @@ function PrivacyContent({screen}:{screen:Screen}){
   const patientName=name(selected.subject_ref);
   const confirmed=action==="verify"||await ask(
    action==="revoke"?{title:gov[lang].revokeTitle,patientName,message:gov[lang].revokeConfirm,confirmLabel:t.revoke,tone:"danger"}
-   :action==="close"?{title:gov[lang].closeCaseTitle,patientName,message:gov[lang].closeCaseConfirm,confirmLabel:t.closed,tone:"danger"}
+   :action==="close"?{title:gov[lang].closeCaseTitle,patientName,message:limits?gov[lang].limitConfirm:gov[lang].closeCaseConfirm,confirmLabel:approve?t.closed:gov[lang].refuseCase,tone:"danger"}
    :action==="activate"?{title:t.activate,patientName,message:conflicting?t.conflicts:t.activateConfirm,confirmLabel:t.activate,tone:"primary"}
    :approve?{title:t.approveTitle,patientName,message:t.noClinical,confirmLabel:t.review,tone:"primary"}
    :{title:t.denyTitle,patientName,message:t.reasonName+": "+form.reason.trim()+".",confirmLabel:t.deny,tone:"danger"});
@@ -246,6 +251,7 @@ function PrivacyContent({screen}:{screen:Screen}){
   }
   void run("cases",{subjectRef:form.subjectRef,category:form.category,reason:toCode(form.reason)});
  };
+ const late=(r:RecordRow)=>r.status==="OPEN"&&!!r.due_at&&Date.parse(r.due_at)<Date.now();
  const categoryLabel=(c:string)=>(CATEGORIES as readonly string[]).includes(c)?t[c as "ACCESS"]:codeLabel(c,lang);
  const about=(r:RecordRow)=>(collection==="cases"?[r.category?categoryLabel(r.category):"",r.reason?codeLabel(r.reason,lang):""]
   :collection==="disclosures"?[codeLabel(r.purpose,lang),codeLabel(r.recipient,lang),codeLabel(r.record_class,lang)]
@@ -276,9 +282,10 @@ function PrivacyContent({screen}:{screen:Screen}){
   {key:"details",label:t.details,render:r=>about(r)},
   {key:"status",label:t.status,render:r=><Badge tone={statusTone(r.status)}>{codeLabel(r.status,lang)}</Badge>},
   ...(collection==="directives"?[{key:"expiry",label:t.expiry,render:(r:RecordRow)=>when(r.expires_at)}]:[]),
+  ...(collection==="cases"?[{key:"due",label:t.dueName,render:(r:RecordRow)=>late(r)?<Badge tone="urgent">{t.overdue+" · "+when(r.due_at)}</Badge>:when(r.due_at)}]:[]),
   {key:"date",label:t.date,render:r=>when(r.created_at)}
  ];
- const extra=selected as (RecordRow&{evidence_ref?:string;interpreter_ref?:string;withdrawal_ref?:string;close_reason?:string})|null;
+ const extra=selected as (RecordRow&{evidence_ref?:string;interpreter_ref?:string;withdrawal_ref?:string;close_reason?:string;giver_name?:string;giver_relationship?:string})|null;
  const facts:[string,string|undefined|null|false][]=selected&&extra?[[t.patient,name(selected.subject_ref)],[t.status,codeLabel(selected.status,lang)],
   [t.categoryName,selected.category&&categoryLabel(selected.category)],[t.purposeName,selected.purpose&&codeLabel(selected.purpose,lang)],
   [t.recipientName,selected.recipient&&codeLabel(selected.recipient,lang)],[t.operationName,selected.operation&&codeLabel(selected.operation,lang)],
@@ -286,7 +293,8 @@ function PrivacyContent({screen}:{screen:Screen}){
   [t.reasonName,extra.close_reason&&codeLabel(extra.close_reason,lang)],
   [t.from,selected.effective_at&&when(selected.effective_at)],[t.until,selected.expires_at&&when(selected.expires_at)],
   [t.evidenceRef,extra.evidence_ref],[t.interpreterRef,extra.interpreter_ref],[t.withdrawalRef,extra.withdrawal_ref],
-  [t.date,when(selected.created_at)]]:[];
+  [t.givenByName,[extra.giver_name,extra.giver_relationship].filter(Boolean).join(" · ")],
+  [t.dueName,selected.due_at&&when(selected.due_at)],[t.date,when(selected.created_at)]]:[];
 
  const govern=screen==="M32-S05"&&view!=="cases";
  return <section className={styles.page} aria-labelledby="m32-heading" lang={lang} data-module-id="M32" data-screen-id={screen}>
@@ -296,11 +304,12 @@ function PrivacyContent({screen}:{screen:Screen}){
   </div>
   <p className={styles.note} role="note">{t.warning}</p>
   {screen==="M32-S05"&&<TabList idPrefix="gov" label={gov[lang].tabsLabel} active={view} onChange={setView}
-   tabs={[{key:"cases",label:gov[lang].tabCases},{key:"erasure",label:gov[lang].tabErasure},{key:"policies",label:gov[lang].tabPolicies},{key:"holds",label:gov[lang].tabHolds}]}/>}
+   tabs={[{key:"cases",label:gov[lang].tabCases},{key:"erasure",label:gov[lang].tabErasure},{key:"policies",label:gov[lang].tabPolicies},{key:"holds",label:gov[lang].tabHolds},{key:"marked",label:restrictedTab(lang)}]}/>}
   {govern&&<TabPanel idPrefix="gov" tabKey={view} active>
    {view==="erasure"&&<ErasureRequests lang={lang}/>}
    {view==="policies"&&<RetentionPolicies lang={lang}/>}
    {view==="holds"&&<LegalHolds lang={lang}/>}
+   {view==="marked"&&<RestrictedRecords lang={lang}/>}
   </TabPanel>}
   {!govern&&<>
    {status==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
@@ -383,10 +392,12 @@ function PrivacyContent({screen}:{screen:Screen}){
      <FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
     </form>
    </Panel>}
+   {status==="ready"&&screen==="M32-S05"&&selected?.category==="INCIDENT"&&<BreachRecord key={selected.id} caseId={selected.id} lang={lang} open={selected.status==="OPEN"} when={when}/>}
    {status==="ready"&&screen==="M32-S05"&&selected?.status==="OPEN"&&<Panel title={t.decide}>
     <div className="form-stack">
      {reasonInput}
-     <div className={styles.actions}><Button icon={FolderCheck} disabled={busy} onClick={()=>void stateAction("close",true)}>{t.closed}</Button></div>
+     <div className={styles.actions}><Button icon={FolderCheck} disabled={busy} onClick={()=>void stateAction("close",true)}>{t.closed}</Button>
+      {selected.category!=="INCIDENT"&&<Button icon={X} disabled={busy} onClick={()=>void stateAction("close",false)}>{gov[lang].refuseCase}</Button>}</div>
     </div>
    </Panel>}
    {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open}>

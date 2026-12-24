@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {AlarmClock,CalendarPlus,Check,FilePlus,Play,RefreshCw,X} from "lucide-react";
@@ -105,7 +106,7 @@ export function MaintenancePlans(){
     <Field label={t.type} lang={l} required><select value={form.type} disabled={busy} onChange={set("type")}>{SERVICE_TYPES.map(s=><option key={s} value={s}>{word(s,l)}</option>)}</select></Field>
     <Field label={t.interval} lang={l} required><input inputMode="numeric" maxLength={3} value={form.interval??""} disabled={busy} onChange={set("interval")}/></Field>
     {needsCalibration(form.type)&&<Field label={t.calibration} lang={l} required><input inputMode="numeric" maxLength={4} value={form.calibration??""} disabled={busy} onChange={set("calibration")}/></Field>}
-    <Field label={t.anchor} lang={l} required><input type="date" value={form.anchor??""} disabled={busy} onChange={set("anchor")}/></Field>
+    <Field label={t.anchor} lang={l} required><DateInput type="date" value={form.anchor??""} disabled={busy} onChange={set("anchor")}/></Field>
     <Field label={t.time} lang={l} required><input type="time" value={form.time??""} disabled={busy} onChange={set("time")}/></Field>
     <Field label={t.rule} lang={l} required><select value={form.rule} disabled={busy} onChange={set("rule")}>{RULES.map(r=><option key={r} value={r}>{t[r]}</option>)}</select></Field>
    </FormSection>

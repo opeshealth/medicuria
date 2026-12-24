@@ -1,3 +1,4 @@
+/** Browser calls to the privacy service through the web app's own address. A write carries the form token; the access token is never seen here. */
 import {clientIntents,requestIntent} from "../uuid.ts";
 export type Failure={ok:false;status:number;code:string};
 export type Success<T>={ok:true;status:number;data:T};
@@ -38,7 +39,7 @@ export type RecordRow={
  id:string;subject_ref:string;status:string;version:number;
  purpose?:string;recipient?:string;operation?:string;effective_at?:string;expires_at?:string;
  proof_id?:string;category?:string;reason?:string;directive_id?:string;record_class?:string;
- created_at:string;
+ created_at:string;due_at?:string|null;
 };
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export const PAGE_SIZE=25;

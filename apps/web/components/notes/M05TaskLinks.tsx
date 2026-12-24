@@ -58,6 +58,8 @@ export function M05TaskLinks({from,targets,ctx,lang,dirty=false}:{from:M05Screen
    <Link href={M05_ROUTE(s)} data-m05-target={s} onClick={e=>{
     if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     clearObservationCaptureHandoff();
+    // The editor's own question was already answered with "Discard and continue" (use-unsaved-navigation).
+    if(e.currentTarget.dataset.leaveApproved){send();return;}
     if(dirty){
      e.preventDefault();
      const href=M05_ROUTE(s);

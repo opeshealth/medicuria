@@ -19,6 +19,7 @@ POLICY_FILES = (
     'services/operations-core/db/runtime-authority/R003__m31_template_definitions_policy_named_roles.sql',
     'services/portal-core/db/migration/V118__m18_policy_named_roles.sql',
     'services/privacy-core/db/runtime-authority/R002__m32_policy_named_roles.sql',
+    'services/privacy-core/db/runtime-authority/R003__m32_consent_followups_policy_named_roles.sql',
     'services/referrals-core/db/runtime-authority/R002__m16_policy_named_roles.sql',
     'services/scheduling-core/db/migration/V016__m02_policy_named_roles.sql',
 )
@@ -28,7 +29,9 @@ INDEX_FILES = (
     'services/cell-lifecycle-core/db/migration/V005__m39_foreign_key_indexes.sql',
     'services/clinical-content-core/db/migration/V010__m30_foreign_key_indexes.sql',
     'services/clinical-core/db/migration/V499__clinical_foreign_key_indexes.sql',
+    'services/clinical-core/db/migration/V1212__clinical_foreign_key_indexes_2.sql',
     'services/hr-payroll-core/db/migration/V503__m24_foreign_key_indexes.sql',
+    'services/hr-payroll-core/db/migration/V1541__m24_foreign_key_indexes_2.sql',
     'services/insurance-core/db/migration/V136__m20_foreign_key_indexes.sql',
     'services/integration-management-core/db/migration/V402__m35_foreign_key_indexes.sql',
     'services/nutrition-core/db/migration/V008__m26_foreign_key_indexes.sql',
@@ -50,6 +53,10 @@ ALL_FILES = POLICY_FILES + INDEX_FILES
 # medicuria_portal_dispatcher: SELECT on outbox only, policy dispatcher_read_outbox USING(true) (portal V340).
 OWN_POLICY = {('scheduling-core', 'medicuria_schedule.outbox'): {'medicuria_schedule_dispatcher'},
               ('portal-core', 'medicuria_portal.outbox'): {'medicuria_portal_dispatcher'}}
+# V008: the store writes its own proof rows. The policy of V006 already names this login, and a guard limits what it may write.
+ALREADY_NAMED = {('audit-core', 'medicuria_audit.ingest_attestations'): {'medicuria_audit_runtime'}}
+# Its key (tenant_id, patient_id) already finds the row of the foreign key; the third column adds nothing.
+FOUND_BY_KEY = {('clinical-core', 'patient_hospital_numbers')}
 # Where a role comes into being: the synthetic stack (secrets.sh writes the role lists db-init.sh creates) and the production chart.
 ROLE_SOURCES = ('deploy/synthetic/init/secrets.sh', 'deploy/synthetic/init/db-init.sh',
                 'deploy/production/chart/medicuria/templates/_helpers.tpl')
@@ -127,14 +134,19 @@ class NewDatabaseFiles(unittest.TestCase):
             later = [n for n in later if '/db/migration/' in n or '/db/runtime-authority/' in n]
             # A later file matters only if it changes grants or policies on a table this file re-scopes (a new table's own GRANT/POLICY does not).
             mine = set(re.findall(r'ALTER POLICY\s+\w+\s+ON\s+([\w.]+)', (ROOT / rel).read_text(encoding='utf-8'), re.I))
+            policy_roles = {r for m in re.finditer(r'ALTER POLICY[^;]*\bTO\s+([\w, ]+);', (ROOT / rel).read_text(encoding='utf-8'), re.I) for r in re.split(r',\s*', m.group(1).strip())}
             # A grant to, or a policy for, only a login of OWN_POLICY for that table leaves what this file re-scopes unchanged.
             def touches(n):
                 text = (ROOT / n).read_text(encoding='utf-8')
+                named = policy_roles
                 for t in mine:
-                    own = OWN_POLICY.get((service, t), set())
+                    own = OWN_POLICY.get((service, t), set()) | ALREADY_NAMED.get((service, t), set())
                     pattern = r'(GRANT|REVOKE)[^;]*\bON\s+(TABLE\s+)?' + re.escape(t) + r'\b[^;]*|(CREATE|ALTER|DROP)\s+POLICY[^;]*\bON\s+' + re.escape(t) + r'\b[^;]*'
                     for m in re.finditer(pattern, text, re.I | re.S):
                         roles = set(re.findall(r'\b(?:TO|FROM)\s+(\w+)', m.group(0), re.I))
+                        # The right to write a new column, for the role the policies name already, leaves the policies as they are.
+                        if re.match(r'GRANT\s+(INSERT|UPDATE)\s*\(', m.group(0), re.I) and roles and roles <= named:
+                            continue
                         if not (own and roles and roles <= own):
                             return True
                 return False
@@ -211,6 +223,8 @@ class NewDatabaseFiles(unittest.TestCase):
         # Foreign keys still without an index: only keys made of the tenant, facility and cell columns alone.
         for name, s in result['scopes'].items():
             for f in s['f_foreign_keys_without_leading_index']:
+                if (name, f['table']) in FOUND_BY_KEY:
+                    continue
                 self.assertLessEqual(set(f['columns']), {'tenant_id', 'facility_id', 'cell_id'}, f"{name} {f['table']}")
 
 

@@ -136,7 +136,7 @@ export function buildPlan(tables, opts = {}) {
     const reg = add({stage: "registry", key: `registry:${p.id}`, source: {table: "patients", id: p.id}, persona: "registrar",
       method: "POST", path: "/api/v1/clinical/patients", mapsPatient: p.id,
       body: {commandId: sid(p.id, "register"), legalName: p.name, dateOfBirth: p.date_of_birth, birthInformation: "KNOWN",
-        language: p.language === "fr" ? "fr" : "en", duplicateReviewCleared: true /* the v4 patients are distinct by construction (validated above), so the duplicate review is cleared */, ...(p.sex ? {administrativeSex: p.sex} : {})}});
+        language: p.language === "fr" ? "fr" : "en", duplicateReviewCleared: true /* the v4 patients are distinct by construction (validated above), so the duplicate review is cleared */, identityDocumentLater: "IMPORT", ...(p.sex ? {administrativeSex: p.sex} : {})}});
     add({stage: "registry", key: `registry-readback:${p.id}`, needs: [reg], readback: true, source: {table: "patients", id: p.id}, persona: "registrar",
       method: "GET", path: ["/api/v1/clinical/patients/", pat(p.id)]});
     planned("patients");
@@ -165,11 +165,11 @@ export function buildPlan(tables, opts = {}) {
         const v = vitalsByEncounter.get(e.id);
         const cmds = [
           ["nurse", "ARRIVAL_REASON", {text: clean(t.chief_complaint) || "Not stated"}],
-          ["nurse", "FIRST_LOOK", emergency ? {text: "EMERGENCY", rationale: "SYNTHETIC-DEMO: critical in the demo dataset"} : {text: "NO_EMERGENCY_SIGNS"}],
+          ["nurse", "FIRST_LOOK", emergency ? {text: "EMERGENCY", rationale: "Emergency signs at first look"} : {text: "NO_EMERGENCY_SIGNS"}],
           ["nurse", "QUEUE_ENQUEUE", {reference: opts.station ?? "7a3e0c10-0001-4e00-8a00-000000000001"}],
           ...(emergency ? [] : [["billing", "REGISTRATION_PAYMENT", null], ["nurse", "PAYMENT_CHECK", {}]]),
           ["nurse", "QUEUE_CALL", {}], ["nurse", "ASSESSMENT_BEGIN", {}],
-          ["nurse", "ASSESSMENT_NARRATIVE", {text: `Presenting complaint: ${clean(t.chief_complaint) || "not stated"} (SYNTHETIC-DEMO)`}],
+          ["nurse", "ASSESSMENT_NARRATIVE", {text: `Presenting complaint: ${clean(t.chief_complaint) || "not stated"}`}],
           // takenAt is the import time: the server refuses observations before arrival. The fixture time is kept in the receipt.
           ...(v ? VITALS.filter(([c]) => v[c] !== "" && v[c] != null).map(([c, code, unit]) => ["nurse", "OBSERVATION_RECORD",
             {observation: {id: sid(t.id, "obs", code), code, value: String(v[c]), unit, takenAt: "$now"}}, code]) : []),
@@ -200,7 +200,7 @@ export function buildPlan(tables, opts = {}) {
       for (const op of ENCOUNTER_PLAN[e.status]) {
         ek = add({stage: "encounter", key: `${ethread}:${op}`, needs: [ek], thread: ethread, setsRevision: true, skipIfStage: op, source: {table: "encounters", id: e.id},
           persona: op === "approve_admission" ? "admitApprover" : "doctor", method: "POST", path: [...EP, "/commands"],
-          body: {commandId: sid(e.id, op), expectedRevision: "$rev", operation: "encounter." + op, inputs: op === "request_admission" ? {reason: "SYNTHETIC-DEMO admission from dataset v4"} : {}}});
+          body: {commandId: sid(e.id, op), expectedRevision: "$rev", operation: "encounter." + op, inputs: op === "request_admission" ? {reason: "Admission entered at set-up"} : {}}});
       }
       planned("encounters");
       if (["request_admission", "approve_admission"].some(o => ENCOUNTER_PLAN[e.status].includes(o))) planned("admissions");

@@ -30,7 +30,8 @@ function pieces(source){
   if(c===NL){flush();line++;i++;continue;}
   if(c==="/"&&d==="/"&&source[i-1]!==":"){while(i<end&&source[i]!==NL)i++;continue;}
   if(c==="/"&&d==="*"){while(i<end&&!(source[i]==="*"&&source[i+1]==="/")){if(source[i]===NL)line++;i++;}i+=2;continue;}
-  if(c==="/"&&d!==">"&&/([=(,:!&|?]|return)\s*$/.test(source.slice(Math.max(0,i-8),i))){
+  // "=>" too: the body of an arrow function can be a regular expression (a route list), which nobody reads on a screen.
+  if(c==="/"&&d!==">"&&/([=(,:!&|?]|=>|return)\s*$/.test(source.slice(Math.max(0,i-8),i))){
    let j=i+1,set=false;
    while(j<end&&source[j]!==NL){if(source[j]===BS)j++;else if(source[j]==="[")set=true;else if(source[j]==="]")set=false;else if(source[j]==="/"&&!set)break;j++;}
    if(source[j]==="/"){i=j+1;continue;}

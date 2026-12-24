@@ -122,7 +122,8 @@ final class LabHttpPgIntegrationTest {
    assertTrue(call("GET", "/orders/" + order, tok("READ"), null).body().contains("\"lastCallOutcome\":\"CALLED\""));
    post("/specimens/" + specimen + "/collect", tok("TECH"), "\"identifiersVerified\":[\"NAME\",\"BIRTH_DATE\"],\"labelReadback\":\"LABAAAAAAAAAA\",\"containerCode\":\"SYN-CONTAINER\",\"collectedAt\":\"" + Instant.now() + "\"", 422);
    post("/specimens/" + specimen + "/collect", tok("TECH"), "\"identifiersVerified\":[\"NAME\",\"BIRTH_DATE\"],\"labelReadback\":\"" + accession + "\",\"containerCode\":\"SYN-CONTAINER\",\"collectedAt\":\"" + Instant.now() + "\"", 201);
-   // separation of duties: the collector's own receipt is refused; a second technician receives
+   // the hospital asks for a second person (lab.samePersonMayReceive off): the collector's own receipt is refused; a second technician receives
+   fx.onePerson(UUID.randomUUID(), false, null);
    assertEquals(409, call("POST", "/specimens/" + specimen + "/receive", tok("TECH"), "{" + cmd() + ",\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true}").statusCode(), "the collector cannot receive");
    post("/specimens/" + specimen + "/receive", tok("BENCH"), "\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true", 201);
    assertEquals(409, call("POST", "/specimens/" + specimen + "/receive", tok("BENCH"), "{" + cmd() + ",\"labelReadback\":\"" + accession + "\",\"conditionAcceptable\":true}").statusCode(), "second receipt loses");
@@ -131,6 +132,12 @@ final class LabHttpPgIntegrationTest {
    String result = field(post("/specimens/" + specimen + "/results", tok("TECH"), entry, 201), "id");
    var listed = call("GET", "/orders/" + order + "/results", tok("READ"), null).body();
    assertTrue(listed.contains("\"interpretation\":\"NOT_EVALUATED\"") && listed.contains("\"deltaCheck\":\"NOT_CONFIGURED\""), listed);
+   // the first results of several orders in one read (the home's short lists): one row per order that has a result, nothing for an unknown order, 20 at most
+   var first = call("GET", "/results/first/" + order + "," + UUID.randomUUID(), tok("READ"), null);
+   assertEquals(200, first.statusCode(), first.body());
+   assertTrue(first.body().contains(order) && first.body().contains(result) && first.body().contains("\"unit\":\"SYN-U\""), first.body());
+   assertEquals(1, first.body().split("\"orderId\"", -1).length - 1, first.body());
+   assertEquals(422, call("GET", "/results/first/" + String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(19).toList()) + "," + "-".repeat(36), tok("READ"), null).statusCode(), "not an id");
    post("/results/" + result + "/verifications", tok("TECH"), "\"decision\":\"VERIFIED\"", 403);
    post("/results/" + result + "/verifications", tok("VER"), "\"decision\":\"VERIFIED\"", 201);
    post("/results/" + result + "/verifications", tok("VER"), "\"decision\":\"VERIFIED\"", 409);

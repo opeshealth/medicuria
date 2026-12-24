@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import Link from "next/link";
 import {useEffect,useRef,useState,type FormEvent} from "react";
@@ -8,6 +9,8 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {EMPTY_FORM,activeCodes,attributeBody,type AttributeForm,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
+import {DOCUMENT_TEXT,NO_DOCUMENT,STANDARD_DOCUMENT_TYPES,documentBody,documentProblem,documentRefusal,isDocument,problemText} from "../../lib/registry/identity-document";
+import {useReceptionSettings} from "../dashboards/office/reception-kit";
 import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage} from "../dashboards/kit";
 import {ageYears,recordNumber,sexShort} from "../../lib/registry/patient-search";
 import ps from "./patient-search.module.css";
@@ -16,15 +19,15 @@ import act from "../shared-pickers/actions.module.css";
 /** New patient registration. The duplicate check runs against the patient list before anything is created; identifier, contact, address
  *  and other name are then saved on the new record. The identity stays provisional until a second person verifies it. */
 type Lang="en"|"fr";
-export type RegistrationBody={commandId:string;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:"KNOWN"|"ESTIMATED_AGE"|"UNKNOWN";language:string;administrativeSex?:"male"|"female";duplicateReviewCleared:boolean};
+export type RegistrationBody={commandId:string;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:"KNOWN"|"ESTIMATED_AGE"|"UNKNOWN";language:string;administrativeSex?:"male"|"female";duplicateReviewCleared:boolean;identityDocumentType?:string;identityDocumentNumber?:string;identityDocumentIssuer?:string;identityDocumentLater?:string};
 type Answer={ok:true;data:{patientId:string}}|{ok:false;error:string;status:number};
 const dict={
  en:{person:"Identity",name:"Full legal name",nameHint:"As written on the identity document. Leave empty if unknown.",alias:"Other name (alias)",birth:"Birth information",known:"Known",estimated:"Estimated age",unknown:"Unknown",dob:"Date of birth",age:"Estimated age (years)",
   sex:"Sex",male:"Male",female:"Female",sexRequired:"Select the patient's sex: male or female.",lang:"Preferred language",
-  identifier:"Identity document (optional)",idCode:"Document type",issuer:"Issued by",idValue:"Document number",contact:"Contact (optional)",use:"Whose contact this is",contactValue:"Phone number or email",contactHint:"For a next of kin, choose the matching contact type.",
+  identifier:"Identity document",idCode:"Document type",issuer:"Issued by",idValue:"Document number",contact:"Contact (optional)",use:"Whose contact this is",contactValue:"Phone number or email",contactHint:"For a next of kin, choose the matching contact type.",
   address:"Address (optional)",line1:"Address line 1",line2:"Address line 2",locality:"Town or city",region:"Region",postal:"Postal code",country:"Country",choose:"Choose",
-  noIdCodes:"This hospital has not approved any document type yet, so no identity document can be recorded here. An administrator adds them in the patient identity settings.",noUseCodes:"This hospital has not approved any contact type yet, so no contact can be recorded here. An administrator adds them in the patient identity settings.",
-  noAttributes:"Identity documents, contacts, address and other names cannot be recorded here: your role does not allow it, or they are not set up. You can still register the patient.",loading:"Loading the document and contact types…",
+  noIdCodes:"This hospital has not approved any document type yet, so only “No document presented” can be chosen. An administrator adds them in the patient identity settings.",noUseCodes:"This hospital has not approved any contact type yet, so no contact can be recorded here. An administrator adds them in the patient identity settings.",
+  noAttributes:"Contacts, address and other names cannot be recorded here: your role does not allow it, or they are not set up. You can still register the patient.",loading:"Loading the document and contact types…",
   health:"National Health ID",healthNote:"The national health network (OHN) issues the Health ID; it is never created here. After registration, link the patient's existing Health ID.",healthLink:"Link a Health ID",
   duplicates:"Duplicate check",duplicatesNote:"Before a new record is created, the name and date of birth are compared with the patients already registered.",cleared:"None of these is the same person",clearedNone:"I have asked the patient and they are not registered yet",runCheck:"Check for an existing record",checking:"Checking the patient list…",dupNone:"No registered patient has this name and date of birth.",dupFound:"Patients with this name already exist. Open the record if it is the same person.",dupNoName:"Without a name the list cannot be compared. Ask the patient or the person with them whether a record exists.",dupFailed:"The patient list could not be checked. Use the patient search before you register.",dupFirst:"Run the duplicate check first.",openRecord:"Open record",years:"y",
   submit:"Register patient",busy:"Registering…",clear:"Clear form",
@@ -33,10 +36,10 @@ const dict={
   partial:"The patient is registered, but these details were not saved. Add them in the contact details below, without registering again: "},
  fr:{person:"Identité",name:"Nom légal complet",nameHint:"Tel qu'écrit sur la pièce d'identité. Laissez vide s'il est inconnu.",alias:"Autre nom (alias)",birth:"Information de naissance",known:"Connue",estimated:"Âge estimé",unknown:"Inconnue",dob:"Date de naissance",age:"Âge estimé (années)",
   sex:"Sexe",male:"Masculin",female:"Féminin",sexRequired:"Choisissez le sexe du patient : masculin ou féminin.",lang:"Langue préférée",
-  identifier:"Pièce d'identité (facultatif)",idCode:"Type de pièce",issuer:"Délivrée par",idValue:"Numéro de la pièce",contact:"Contact (facultatif)",use:"À qui appartient ce contact",contactValue:"Numéro de téléphone ou courriel",contactHint:"Pour un proche à prévenir, choisissez le type de contact correspondant.",
+  identifier:"Pièce d'identité",idCode:"Type de pièce",issuer:"Délivrée par",idValue:"Numéro de la pièce",contact:"Contact (facultatif)",use:"À qui appartient ce contact",contactValue:"Numéro de téléphone ou courriel",contactHint:"Pour un proche à prévenir, choisissez le type de contact correspondant.",
   address:"Adresse (facultatif)",line1:"Adresse, ligne 1",line2:"Adresse, ligne 2",locality:"Ville",region:"Région",postal:"Code postal",country:"Pays",choose:"Choisir",
-  noIdCodes:"Cet hôpital n'a encore approuvé aucun type de pièce : aucune pièce d'identité ne peut être enregistrée ici. Un administrateur les ajoute dans les paramètres d'identité des patients.",noUseCodes:"Cet hôpital n'a encore approuvé aucun type de contact : aucun contact ne peut être enregistré ici. Un administrateur les ajoute dans les paramètres d'identité des patients.",
-  noAttributes:"Pièces d'identité, contacts, adresse et autres noms ne peuvent pas être enregistrés ici : votre rôle ne le permet pas ou ils ne sont pas configurés. Vous pouvez quand même enregistrer le patient.",loading:"Chargement des types de pièce et de contact…",
+  noIdCodes:"Cet hôpital n'a encore approuvé aucun type de pièce : seul « Aucun document présenté » peut être choisi. Un administrateur les ajoute dans les paramètres d'identité des patients.",noUseCodes:"Cet hôpital n'a encore approuvé aucun type de contact : aucun contact ne peut être enregistré ici. Un administrateur les ajoute dans les paramètres d'identité des patients.",
+  noAttributes:"Contacts, adresse et autres noms ne peuvent pas être enregistrés ici : votre rôle ne le permet pas ou ils ne sont pas configurés. Vous pouvez quand même enregistrer le patient.",loading:"Chargement des types de pièce et de contact…",
   health:"Identifiant national de santé",healthNote:"Le réseau national de santé (OHN) délivre l'identifiant de santé ; il n'est jamais créé ici. Après l'enregistrement, liez l'identifiant de santé existant du patient.",healthLink:"Lier un identifiant de santé",
   duplicates:"Contrôle des doublons",duplicatesNote:"Avant de créer un dossier, le nom et la date de naissance sont comparés aux patients déjà enregistrés.",cleared:"Aucun de ces patients n'est la même personne",clearedNone:"J'ai demandé au patient : il n'est pas encore enregistré",runCheck:"Vérifier s'il existe déjà un dossier",checking:"Vérification de la liste des patients…",dupNone:"Aucun patient enregistré ne porte ce nom avec cette date de naissance.",dupFound:"Des patients portent déjà ce nom. Ouvrez le dossier s'il s'agit de la même personne.",dupNoName:"Sans nom, la liste ne peut pas être comparée. Demandez au patient ou à son accompagnant si un dossier existe.",dupFailed:"La liste des patients n'a pas pu être vérifiée. Utilisez la recherche de patients avant d'enregistrer.",dupFirst:"Lancez d'abord le contrôle des doublons.",openRecord:"Ouvrir le dossier",years:"ans",
   submit:"Enregistrer le patient",busy:"Enregistrement…",clear:"Effacer le formulaire",
@@ -86,16 +89,21 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   }));
   if(run===dupRun.current)setDup(found);
  };
- const idCodes=activeCodes(codes??[],"IDENTIFIER"),useCodes=activeCodes(codes??[],"CONTACT");
+ const {identityDocumentRequired}=useReceptionSettings();
+ // Without the right to read the hospital's list, the standard types are offered and the service checks the choice.
+ const idCodes=codes?activeCodes(codes,"IDENTIFIER"):STANDARD_DOCUMENT_TYPES,useCodes=activeCodes(codes??[],"CONTACT");
  const issuerRequired=!!idCodes.find(c=>c.code===v.idCode)?.issuerRequired;
- const hasId=!!(v.idCode||v.issuer.trim()||v.idValue.trim()),hasContact=!!(v.use||v.contact.trim());
+ // A person whose name is not known cannot be asked for papers: the document is completed later.
+ const docLater=v.name.trim()?null:"UNKNOWN_PATIENT" as const,docForm={type:v.idCode,number:v.idValue,issuer:v.issuer};
+ const hasId=isDocument(v.idCode),hasContact=!!(v.use||v.contact.trim());
  const hasAddress=[v.line1,v.line2,v.locality,v.region,v.postalCode,v.country].some(x=>x.trim());
  const today=new Date().toLocaleDateString("en-CA");
  const validate=():Errors=>{
   const e:Errors={};
   if(v.birth==="KNOWN"){if(!v.dob)e.dob=t.required;else if(!/^\d{4}-\d{2}-\d{2}$/.test(v.dob)||Number.isNaN(Date.parse(v.dob))||v.dob>today)e.dob=t.badDate;}
   if(v.birth==="ESTIMATED_AGE"){if(!v.age.trim())e.age=t.required;else if(!/^\d{1,3}$/.test(v.age.trim())||Number(v.age)>130)e.age=t.badAge;}
-  if(hasId){if(!v.idCode)e.idCode=t.required;if(!v.idValue.trim())e.idValue=t.required;if(issuerRequired&&!v.issuer.trim())e.issuer=t.required;}
+  const missing=documentProblem(docForm,{required:identityDocumentRequired,later:docLater,issuerRequired});
+  if(missing)e[missing==="type"?"idCode":missing==="number"?"idValue":"issuer"]=problemText(missing,lang);
   if(hasContact){if(!v.use)e.use=t.required;if(!v.contact.trim())e.contact=t.required;}
   if(hasAddress&&!v.line1.trim()&&!v.locality.trim())e.line1=t.needAddress;
   // Biological sex is male or female and is required at standard registration. The server enforces the hospital setting
@@ -111,7 +119,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   };
   return [
    ...(v.alias.trim()?make("ALIAS",t.alias,v.alias,{value:v.alias}):[]),
-   ...(hasId?make("IDENTIFIER",t.idValue,v.idValue,{code:v.idCode,issuer:v.issuer,value:v.idValue}):[]),
+   // The identity document goes with the registration itself, never as a separate detail.
    ...(hasContact?make("CONTACT",t.contactValue,v.contact,{code:v.use,value:v.contact}):[]),
    ...(hasAddress?make("ADDRESS",t.address,[v.line1,v.locality].filter(Boolean).join(", "),{line1:v.line1,line2:v.line2,locality:v.locality,region:v.region,postalCode:v.postalCode,country:v.country}):[])];
  };
@@ -119,7 +127,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   if(pending.current)return;
   const language=v.language||lang;
   const payload={legalName:v.name.trim()||null,dateOfBirth:v.birth==="KNOWN"?v.dob:null,estimatedAgeYears:v.birth==="ESTIMATED_AGE"?Number(v.age):null,
-   birthInformation:v.birth,language,...(v.sex?{administrativeSex:v.sex}:{}),duplicateReviewCleared:v.cleared};
+   birthInformation:v.birth,language,...(v.sex?{administrativeSex:v.sex}:{}),duplicateReviewCleared:v.cleared,...documentBody(docForm,docLater)};
   // The same values keep the same command id, so a retry after a lost answer cannot register the patient twice.
   const key=JSON.stringify(payload);
   if(command.current?.key!==key)command.current={key,id:uuidV4()};
@@ -129,6 +137,8 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
    const r=await register({commandId:command.current.id,...payload});
    if(!r.ok){
     if(r.error==="administrative_sex_required"){setErrors(e=>({...e,sex:t.sexRequired}));setFailure(t.check);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>("#rg-sex")?.focus());return;}
+    const doc=documentRefusal(r.error,lang);
+    if(doc){const k=doc.field==="type"?"idCode":doc.field==="number"?"idValue":"issuer";setErrors(e=>({...e,[k]:doc.text}));setFailure(t.check);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>("#rg-"+k)?.focus());return;}
     setFailure(t.refused+serverMessage(r.error,lang));return;
    }
    const id=r.data?.patientId;
@@ -156,10 +166,10 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
  };
  const text=(k:Exclude<keyof Values,"birth"|"cleared">,label:string,opts:{required?:boolean;max?:number;type?:string;hint?:string;wide?:boolean}={})=>
   <Field label={label} lang={lang} required={opts.required} error={errors[k]} hint={opts.hint} wide={opts.wide}>
-   <input id={"rg-"+k} type={opts.type??"text"} value={v[k]} maxLength={opts.max??200} max={opts.type==="date"?today:undefined} inputMode={k==="age"?"numeric":undefined} autoComplete="off" spellCheck={false} onChange={e=>set(k)(e.target.value)}/></Field>;
- const choice=(k:"idCode"|"use",label:string,list:GovernedCode[],required:boolean)=>
+   <DateInput id={"rg-"+k} type={opts.type??"text"} value={v[k]} maxLength={opts.max??200} max={opts.type==="date"?today:undefined} inputMode={k==="age"?"numeric":undefined} autoComplete="off" spellCheck={false} onChange={e=>set(k)(e.target.value)}/></Field>;
+ const choice=(k:"idCode"|"use",label:string,list:readonly Pick<GovernedCode,"code"|"labelEn"|"labelFr">[],required:boolean)=>
   <Field label={label} lang={lang} required={required} error={errors[k]}>
-   <select id={"rg-"+k} value={v[k]} onChange={e=>set(k)(e.target.value)}><option value="">{t.choose}</option>{list.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>;
+   <select id={"rg-"+k} value={v[k]} onChange={e=>set(k)(e.target.value)}><option value="">{t.choose}</option>{k==="idCode"&&<option value={NO_DOCUMENT}>{DOCUMENT_TEXT[lang].none}</option>}{list.map(c=><option key={c.code} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></Field>;
  return <form ref={form} className={"form-stack "+ps.rgDrawn} noValidate onSubmit={submit} aria-busy={busy||undefined} data-m01-registration="">
   <RequiredNote lang={lang}/>
   <FormSection legend={t.person} columns={2}>
@@ -173,10 +183,10 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   </FormSection>
   {codes===undefined&&<p className="form-note" role="status">{t.loading}</p>}
   {codes===null&&<p className="form-note" role="note">{t.noAttributes}</p>}
+  {codes!==undefined&&<FormSection legend={t.identifier} columns={2} note={idCodes.length?undefined:t.noIdCodes}>
+   {choice("idCode",t.idCode,idCodes,identityDocumentRequired&&!docLater)}{v.idCode!==NO_DOCUMENT&&<>{text("idValue",t.idValue,{required:hasId,max:120})}{text("issuer",t.issuer,{required:issuerRequired,max:120})}</>}
+  </FormSection>}
   {codes&&<>
-   <FormSection legend={t.identifier} columns={2} note={idCodes.length?undefined:t.noIdCodes}>
-    {idCodes.length>0&&<>{choice("idCode",t.idCode,idCodes,hasId)}{text("idValue",t.idValue,{required:hasId,max:120})}{text("issuer",t.issuer,{required:issuerRequired,max:120})}</>}
-   </FormSection>
    <FormSection legend={t.contact} columns={2} note={useCodes.length?undefined:t.noUseCodes}>
     {useCodes.length>0&&<>{choice("use",t.use,useCodes,hasContact)}{text("contact",t.contactValue,{required:hasContact,hint:t.contactHint})}</>}
    </FormSection>

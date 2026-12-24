@@ -1,3 +1,4 @@
+/** Gate attendance on the phone: a person scans the gate, or an attendant scans a staff badge. An unconfirmed scan is sent again as the same scan. */
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';

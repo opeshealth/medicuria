@@ -1,4 +1,6 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
+import {DateInput} from "../ui/DateInput";
 import {Ban,Check,KeyRound,Send,ShieldAlert,X,type LucideIcon} from "lucide-react";
 import {DrawnList,RowButton} from "./Drawn15";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -8,8 +10,10 @@ import type {ReactNode} from "react";
 import {call,uuid,SCREENS} from "../../lib/identity-and-access/client";
 import {stateWord} from "../reliability/state-words";
 import {showTime} from "../../lib/facility-profile";
-import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,WorklistTable,WithInFrontConfirm,useConfirmDialog} from "../dashboards/kit";
+import {facilityInputToIso,Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,WorklistTable,WithInFrontConfirm,useConfirmDialog} from "../dashboards/kit";
 import {StaffField} from "./StaffField";
+import {PatientPicker} from "../shared-pickers/pickers";
+import {useDepartmentStep} from "./DepartmentStep";
 import {AccessFrame,StatusBadge,refusal,useWho,useWorklist,type LoadState,type Notice} from "./AccessFrame";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
 
@@ -22,7 +26,7 @@ const T={
    "M33-S02":"Open an account for a member of staff. A second person verifies it before it becomes active.",
    "M33-S04":"Ask for a clinical privilege for a member of staff and decide the requests that wait for review.",
    "M33-S06":"Sign-in sessions of staff. Withdraw a session at once when a device is lost or a person has left.",
-   "M33-S07":"Emergency access for 30 minutes on a named account. Every use is recorded and reviewed by the next staffed shift."},
+   "M33-S07":"Emergency access for a limited time on a named account. Every use is recorded and reviewed by the next staffed shift."},
   ok:"Done.",invalid:"Complete the required fields and check that the dates are in order.",
   cancel:"Cancel",status:"Status",expires:"Expires",actions:"Actions",
   open:"Open workforce account",subject:"Staff member",org:"Organisation",evidence:"Identity evidence reference",
@@ -37,12 +41,12 @@ const T={
   sessions:"Sessions",actor:"Staff member",authenticator:"Sign-in method",lastActivity:"Last activity",revoke:"Withdraw session",
   revokeTitle:"Withdraw this session now",reason:"Reason (5 to 500 characters)",reasonShort:"Give a reason of at least 5 characters.",confirmRevoke:"Withdraw now",
   confirmRevokeText:"This person is signed out at once.",revoked:"Withdrawn",active:"Active",ended:"Ended",
-  sessionsEmpty:"No sessions are recorded yet. A session appears here as soon as a member of staff signs in.",
+  sessionsEmpty:"No session is recorded in this list. Sign-ins with a staff ID and password or PIN, and one-click job sign-ins, are not recorded here, so people may be signed in now.",
   bgQueue:"Emergency access review queue",bgRequest:"Request emergency access",
-  bgPerms:"Permissions",bgReason:"Reason (at least 10 characters)",bgResource:"Patient or record concerned",
+  bgPerms:"Permissions",bgReason:"Reason (at least 10 characters)",bgResource:"Patient *",
   bgAck:"I acknowledge this access is limited in time, recorded, and will be reviewed by the next staffed shift.",
   bgNoEligible:"No permission has been set up for emergency access; it cannot be activated.",
-  bgActivate:"Activate emergency access",bgConfirm:"Activate emergency access for 30 minutes on your own account? It is recorded and reviewed.",
+  bgActivate:"Activate emergency access",bgConfirm:"Activate emergency access on your own account? It ends by itself. It is recorded and reviewed.",
   accept:"Record review: accepted",escalate:"Record review: escalate",
   reviewNote:"Review note",reviewNoteRequired:"Give a note to escalate.",overdue:"Review overdue",noShift:"No review shift set up",deadline:"Review deadline",
   activeNow:"Active now",revokeBg:"End access now",confirmBgRevoke:"End this emergency access immediately?",reviewStatus:"Review",
@@ -60,7 +64,7 @@ const T={
    "M33-S02":"Ouvrez un compte pour un membre du personnel. Une seconde personne le vérifie avant son activation.",
    "M33-S04":"Demandez un privilège clinique pour un membre du personnel et décidez les demandes en attente de revue.",
    "M33-S06":"Sessions de connexion du personnel. Retirez une session immédiatement en cas de perte d'appareil ou de départ.",
-   "M33-S07":"Accès d'urgence de 30 minutes sur un compte nominatif. Chaque usage est enregistré et revu par le prochain quart pourvu."},
+   "M33-S07":"Accès d'urgence de durée limitée sur un compte nominatif. Chaque usage est enregistré et revu par le prochain quart pourvu."},
   ok:"Terminé.",invalid:"Renseignez les champs obligatoires et vérifiez l'ordre des dates.",
   cancel:"Annuler",status:"Statut",expires:"Expire",actions:"Actions",
   open:"Ouvrir un compte du personnel",subject:"Membre du personnel",org:"Organisation",evidence:"Référence de preuve d'identité",
@@ -75,12 +79,12 @@ const T={
   sessions:"Sessions",actor:"Membre du personnel",authenticator:"Moyen de connexion",lastActivity:"Dernière activité",revoke:"Retirer la session",
   revokeTitle:"Retirer cette session maintenant",reason:"Motif (5 à 500 caractères)",reasonShort:"Donnez un motif d'au moins 5 caractères.",confirmRevoke:"Retirer maintenant",
   confirmRevokeText:"Cette personne est déconnectée immédiatement.",revoked:"Retirée",active:"Active",ended:"Terminée",
-  sessionsEmpty:"Aucune session n'est encore enregistrée. Une session apparaît ici dès qu'un membre du personnel se connecte.",
+  sessionsEmpty:"Aucune session n'est enregistrée dans cette liste. Les connexions par matricule et mot de passe ou code PIN, et les connexions en un clic par poste, n'y sont pas enregistrées : des personnes peuvent donc être connectées en ce moment.",
   bgQueue:"File de revue des accès d'urgence",bgRequest:"Demander un accès d'urgence",
-  bgPerms:"Permissions",bgReason:"Motif (10 caractères minimum)",bgResource:"Patient ou dossier concerné",
+  bgPerms:"Permissions",bgReason:"Motif (10 caractères minimum)",bgResource:"Patient *",
   bgAck:"Je reconnais que cet accès est limité dans le temps, enregistré et sera revu par le prochain quart de travail pourvu.",
   bgNoEligible:"Aucune permission n'est définie pour l'accès d'urgence ; il ne peut pas être activé.",
-  bgActivate:"Activer l'accès d'urgence",bgConfirm:"Activer un accès d'urgence de 30 minutes sur votre propre compte ? Il est enregistré et revu.",
+  bgActivate:"Activer l'accès d'urgence",bgConfirm:"Activer un accès d'urgence sur votre propre compte ? Il se termine de lui-même. Il est enregistré et revu.",
   accept:"Enregistrer la revue : acceptée",escalate:"Enregistrer la revue : escalade",
   reviewNote:"Note de revue",reviewNoteRequired:"Indiquez une note pour escalader.",overdue:"Revue en retard",noShift:"Aucun quart de revue défini",deadline:"Échéance de revue",
   activeNow:"Actif",revokeBg:"Terminer l'accès maintenant",confirmBgRevoke:"Terminer immédiatement cet accès d'urgence ?",reviewStatus:"Revue",
@@ -100,7 +104,7 @@ const TIME_KEYS=new Set(["expires_at","valid_from","valid_until","last_activity_
 const STATE_KEYS=new Set(["status","review_status"]);
 const PATHS:Record<ScreensId,string>={"M33-S01":"accounts","M33-S02":"accounts","M33-S04":"privileges","M33-S06":"sessions","M33-S07":"break-glass"};
 const PERSON_OF:Record<ScreensId,string>={"M33-S01":"subject_id","M33-S02":"subject_id","M33-S04":"subject_id","M33-S06":"actor_id","M33-S07":"actor_id"};
-const iso=(v:string)=>new Date(v).toISOString();
+const iso=(v:string)=>new Date(facilityInputToIso(v)).toISOString();
 const sessionState=(r:Row)=>r.revoked_at?"REVOKED":r.active?"ACTIVE":"EXPIRED";
 
 export function ScreensWorkbench({screen}:{screen:ScreensId}){
@@ -138,8 +142,12 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   if(withAudit)reqs.push(call<{items:Row[]}>("GET","audit",{base:SCREENS}));
   if(screen==="M33-S02")reqs.push(call<{items:string[]}>("GET","roles",{base:SCREENS}) as never);
   if(screen==="M33-S04")reqs.push(call<{items:string[]}>("GET","procedures",{base:SCREENS}) as never);
-  if(screen==="M33-S07")reqs.push(call<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}) as never);
-  if(screen==="M33-S07"){
+  // The administrator may see the emergency accesses without asking for one or reviewing it (VIEW). For them the list still opens; the
+  // review log, which needs more than that, is then not asked for.
+  const eligible=screen==="M33-S07"?await call<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}):null;
+  if(eligible)reqs.push(Promise.resolve(!eligible.ok&&eligible.status===403?{ok:true,status:200,data:{items:[]}}:eligible) as never);
+  if(eligible&&!eligible.ok&&eligible.status===403)setBga({state:"forbidden",chainOk:false,firstBad:"",len:"0",entries:[]});
+  else if(screen==="M33-S07"){
    if(!quiet)setBga(b=>({...b,state:"loading"}));
    void call<{chainOk:boolean;firstBadSeq:string|null;chainLength:string;entries:Row[]}>("GET","break-glass-audit",{base:SCREENS}).then(r=>{
     if(r.ok)setBga({state:"ready",chainOk:r.data.chainOk,firstBad:s(r.data.firstBadSeq),len:s(r.data.chainLength),entries:r.data.entries});
@@ -148,7 +156,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   }
   const res=await Promise.all(reqs);
   const bad=res.find(r=>!r.ok);
-  if(bad&&!bad.ok){setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setCode(bad.code);return;}
+  if(bad&&!bad.ok){setState(bad.status===401?stayOpen("ready","signin"):bad.status===403?"forbidden":"error");setCode(bad.code);return;}
   const ok=(i:number)=>{const r=res[i];return r&&r.ok?(r.data as {items:never[]}).items:[];};
   const extra=withAudit?2:1;
   setRows(ok(0) as Row[]);setAudit(withAudit?ok(1) as Row[]:[]);
@@ -168,10 +176,16 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
    setNotice({ok:true,text:t.ok});after?.();await refresh(true);return true;
   }finally{setBusy(false);}
  };
+ // The department and the post are an HR record: the same form asks for them, and they are saved as a second step after the account.
+ const department=useDepartmentStep(screen==="M33-S02",lang,f.subject??"");
  const submitAccount=async()=>{
   if(!uuid.test(f.subject||"")||!f.org?.trim()||!f.evidence?.trim()||!f.contact?.trim()||!f.employment?.trim()||!f.expires){setFormError(t.invalid);return;}
-  await post("accounts",{subjectId:f.subject,organization:f.org,evidenceRef:f.evidence,contactRef:f.contact,employmentRef:f.employment,
+  const missing=department.problem();if(missing){setFormError(missing);return;}
+  const step=department.prepare(who(f.subject));
+  const saved=await post("accounts",{subjectId:f.subject,organization:f.org,evidenceRef:f.evidence,contactRef:f.contact,employmentRef:f.employment,
    roles:picked,expiresAt:iso(f.expires)},true,()=>{setF({});setPicked([]);});
+  // The account request is kept whatever happens next; only the department step is sent again from its own panel.
+  if(saved)await step();
  };
  const submitPriv=async()=>{
   if(!uuid.test(f.subject||"")||!f.proc||!f.cred?.trim()||!f.evidence?.trim()||!f.from||!f.until||Date.parse(f.until)<=Date.parse(f.from)){setFormError(t.invalid);return;}
@@ -179,9 +193,9 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
    validFrom:iso(f.from),validUntil:iso(f.until)},true,()=>setF({}));
  };
  const submitBg=async()=>{
-  if(picked.length===0||(f.reason||"").trim().length<10||!ack){setFormError(t.invalid);return;}
+  if(picked.length===0||!f.res||(f.reason||"").trim().length<10||!ack){setFormError(t.invalid);return;}
   if(!(await ask({title:t.bgActivate,message:t.bgConfirm,confirmLabel:t.bgActivate,cancelLabel:t.cancel,tone:"danger"})))return;
-  await post("break-glass",{permissions:picked,reason:f.reason,resourceRef:f.res||undefined,acknowledged:true},true,()=>{setF({});setPicked([]);setAck(false);});
+  await post("break-glass",{permissions:picked,reason:f.reason,resourceRef:"patient:"+f.res.toLowerCase(),acknowledged:true},true,()=>{setF({});setPicked([]);setAck(false);});
  };
  /** A decision that needs no note: asked in a dialog that names the person, then sent. */
  const decideNow=async(d:Decision)=>{
@@ -248,7 +262,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   r=>[personOf(r),s(r.organization),s(r.procedure_code)].join(" "),lang,"access-status");
 
  const field=(k:string,l:string,type="text",required=true,wide=false)=><Field lang={lang} label={l} required={required} optional={!required} wide={wide}>
-  {type==="datetime-local"?<FacilityDateTimeInput lang={lang} required={required} value={f[k]||""} onChange={val=>setF(prev=>({...prev,[k]:val}))}/>:<input type={type} value={f[k]||""} onChange={set(k)} autoComplete="off" spellCheck={false}/>}</Field>;
+  {type==="datetime-local"?<FacilityDateTimeInput lang={lang} required={required} value={f[k]||""} onChange={val=>setF(prev=>({...prev,[k]:val}))}/>:<DateInput type={type} value={f[k]||""} onChange={set(k)} autoComplete="off" spellCheck={false}/>}</Field>;
  const checks=(items:string[],empty:string)=>items.length===0?<p role="note" className={styles.note}>{empty}</p>:
   <FormSection legend={screen==="M33-S07"?t.bgPerms:t.roles} columns={2}>
    {items.map(c=><CheckField key={c} lang={lang} label={stateWord(lang,c)} checked={picked.includes(c)} onChange={()=>toggle(c)}/>)}</FormSection>;
@@ -288,11 +302,13 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
     {table(t.pending,[["subject_id",t.subject],["organization",t.org],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy]],list.shown,"account_id",
      r=><>{btn(t.verify,()=>void decideNow({kind:"verify",id:s(r.account_id),person:personOf(r),approve:true}),Check)}
       {btn(t.reject,()=>void decideNow({kind:"verify",id:s(r.account_id),person:personOf(r),approve:false}),X)}</>)}</Panel>
+   {department.panel}
    <Panel title={t.open}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitAccount();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.open} columns={2}>{subject}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
       {field("employment",t.employment)}{field("expires",t.expiresAt,"datetime-local")}</FormSection>
+     {department.fields}
      {checks(roleCatalog,t.rolesNone)}
      <FormError message={formError}/>
      <FormActions primary={t.submitAccount} icon={<Send aria-hidden="true"/>} busy={busy}/></form></Panel></>}
@@ -339,7 +355,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitBg();}}>
      <RequiredNote lang={lang}/>
      {checks(options,t.bgNoEligible)}
-     <FormSection legend={t.bgRequest}>{field("reason",t.bgReason)}{field("res",t.bgResource,"text",false)}
+     <FormSection legend={t.bgRequest}>{field("reason",t.bgReason)}<PatientPicker id="bg-patient" label={t.bgResource} value={f.res??""} onChange={res=>setF(x=>({...x,res}))} lang={lang}/>
       <CheckField lang={lang} label={t.bgAck} required checked={ack} onChange={setAck}/></FormSection>
      <FormError message={dlg?null:formError}/>
      <FormActions primary={t.bgActivate} primaryClassName="button-danger" icon={<ShieldAlert aria-hidden="true"/>} busy={busy} disabled={!ack}/></form>}</Panel>

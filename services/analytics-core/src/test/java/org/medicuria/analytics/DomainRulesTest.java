@@ -150,7 +150,8 @@ class DomainRulesTest {
   assertEquals("identity_denied",code(jwt(Map.of("medicuria_facility","x"))));
   assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m28:root")))));
   assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m24:comp_read")))));
-  assertEquals("grant_denied",code(jwt(Map.of("medicuria_permissions",List.of("m28:ingest","m28:ingest")))));
+  // A right this service does not know, or one named twice, takes nothing else away and gives nothing.
+  assertEquals(java.util.Set.of("m28:ingest"),Platform.actorFrom(jwt(Map.of("medicuria_permissions",List.of("m28:ingest","m28:ingest","m24:comp_read"))),NOW).grants());
   assertEquals("grant_expired",code(jwt(Map.of("medicuria_grant_expires",NOW.minusSeconds(1).getEpochSecond()))));
   assertEquals("grant_expired",code(jwt(Map.of("medicuria_grant_expires",NOW.plusSeconds(601).getEpochSecond()))));
   assertEquals("grant_expired",code(jwt(Map.of("medicuria_grant_expires","123"))));

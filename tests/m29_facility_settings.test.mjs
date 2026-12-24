@@ -88,12 +88,19 @@ test("the settings area is on M29-S01, as an index of sections that each save on
  assert.ok(profile.includes("<ConfirmDialog")&&profile.includes("{t.changed}")&&profile.includes('call<Profile>("M29/facility-profile",{method:"PUT"'));
  // every profile value is saved by exactly one section
  const fields=[...text.split("PROFILE_FIELDS")[1].split("};")[0].matchAll(/"([A-Za-z0-9]+)"/g)].map(m=>m[1]).sort();
- // 2026-12-19: the drawn letterhead reads three more profile values (openingHours, confidentialityLine, sealWatermark) with safe
- // defaults, but operations-core does not store them yet, so no section may offer a save the service would drop. They are named
- // here exactly; once the service stores them this test fails until a section saves them.
- const LETTERHEAD_ONLY=["confidentialityLine","openingHours","sealWatermark"];
- assert.deepEqual(fields,Object.keys(lib.NEUTRAL_PROFILE.values).filter(k=>!LETTERHEAD_ONLY.includes(k)).sort());
+ // The letterhead's opening hours, confidentiality line and pale seal are stored since V1395, so a section saves them like the others.
+ assert.deepEqual(fields,Object.keys(lib.NEUTRAL_PROFILE.values).sort());
  const java=[];const walk=d=>{for(const e of readdirSync(d,{withFileTypes:true})){const q=d+"/"+e.name;if(e.isDirectory())walk(q);else if(e.name.endsWith(".java"))java.push(readFileSync(q,"utf8"));}};
  walk("services/operations-core/src/main/java");
- for(const k of LETTERHEAD_ONLY)assert.ok(!java.some(j=>j.includes(k)),`operations-core now stores ${k}: add it to a settings section`);
+ for(const k of ["confidentialityLine","openingHours","sealWatermark"])assert.ok(java.some(j=>j.includes(k)),`operations-core stores ${k}`);
+ for(const k of ["openingHours","taxNumber","authorisationNumber","confidentialityLine"])assert.match(profile,new RegExp(`documents:\\[[^\\]]*"${k}"`),k+" has its field");
+});
+// 22 Dec 2026, training: the section said "nothing recorded" while a ward and a consultation point existed, because it read only the site plan.
+test("the structure section shows the departments, wards and points in use, and says nothing is recorded only when all are read and empty",()=>{
+ const read=p=>readFileSync("apps/web/components/"+p,"utf8");
+ const section=read("facility-configuration/HierarchySection.tsx"),data=read("hospital-areas/data.ts");
+ for(const f of ["readDepartments","readWards","readPoints"])assert.ok(section.includes(f)&&data.includes("export const "+f),f);
+ assert.match(section,/every\(l=>Array\.isArray\(l\)&&l\.length===0\)/);
+ assert.match(section,/title=\{nothing\?t\.treeEmpty:t\.planEmpty\}/);
+ assert.match(section,/list===null\?t\.inUseFailed/,"a failed read is not an empty list");
 });

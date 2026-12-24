@@ -1,10 +1,12 @@
 // SYNTHETIC DEMO ONLY. Loads a small laboratory, imaging, formulary and pharmacy-stock configuration through the app's own BFF routes,
 // each proposed by a maker persona and approved by a different checker persona. No database writes. Re-runnable: what is already in force is skipped.
-// Every name and source says SYNTHETIC: none of these values is clinically approved. Run: node deploy/synthetic/e2e/seed-demo-clinical-config.mjs
+// None of these values is clinically approved; the source of each says that the hospital must confirm it. Run: node deploy/synthetic/e2e/seed-demo-clinical-config.mjs
+// With names after it, only those parts run and no stock is written: "stock-reasons" adds the ordinary stock movement reasons to the hospital's own,
+// "lab-names" gives the laboratory tests that still carry the set-up marker their plain name. Both may be run again; they never delete anything.
 import {randomUUID, createHash} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
 
-const SOURCE = "SYNTHETIC demo value - not clinically approved";
+const SOURCE = "Standard default, to be confirmed by the hospital";
 let failed = 0;
 function must(r, what) {
   if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`);
@@ -17,16 +19,18 @@ async function step(name, fn) {
 
 // ---- M11 laboratory
 const labItems = [
-  ["TEST", {testCode: "SYNTH-GLU", display: "SYNTHETIC Blood glucose", terminologySystem: "urn:medicuria:synthetic", terminologyCode: "SYNTH-GLU", specimenTypeCode: "BLOOD", requiredAnalytes: ["GLU"]}],
-  ["TEST", {testCode: "SYNTH-HB", display: "SYNTHETIC Haemoglobin", terminologySystem: "urn:medicuria:synthetic", terminologyCode: "SYNTH-HB", specimenTypeCode: "BLOOD", requiredAnalytes: ["HB"]}],
+  ["TEST", {testCode: "SYNTH-GLU", display: "Blood glucose", terminologySystem: "urn:medicuria:synthetic", terminologyCode: "SYNTH-GLU", specimenTypeCode: "BLOOD", requiredAnalytes: ["GLU"]}],
+  ["TEST", {testCode: "SYNTH-HB", display: "Haemoglobin", terminologySystem: "urn:medicuria:synthetic", terminologyCode: "SYNTH-HB", specimenTypeCode: "BLOOD", requiredAnalytes: ["HB"]}],
   ["REFERENCE_INTERVAL", {testCode: "SYNTH-GLU", analyteCode: "GLU", unit: "mmol/L", lowerBound: "3.9", upperBound: "5.6"}],
   ["REFERENCE_INTERVAL", {testCode: "SYNTH-HB", analyteCode: "HB", unit: "g/dL", lowerBound: "12.0", upperBound: "17.0"}],
   ["CRITICAL_LIMIT", {testCode: "SYNTH-GLU", analyteCode: "GLU", unit: "mmol/L", lowerBound: "2.8", upperBound: "22.0"}],
   ["CRITICAL_LIMIT", {testCode: "SYNTH-HB", analyteCode: "HB", unit: "g/dL", lowerBound: "7.0", upperBound: "20.0"}],
-  ["REJECTION_REASON", {reasonCode: "HAEMOLYSED", display: "SYNTHETIC Haemolysed specimen"}],
-  ["REJECTION_REASON", {reasonCode: "INSUFFICIENT_VOLUME", display: "SYNTHETIC Insufficient volume"}],
-  ["ESCALATION_TIMER", {timerSeconds: 1800, escalateToRoleCode: "ORDERING_CLINICIAN"}],
+  ["REJECTION_REASON", {reasonCode: "HAEMOLYSED", display: "Haemolysed specimen"}],
+  ["REJECTION_REASON", {reasonCode: "INSUFFICIENT_VOLUME", display: "Insufficient volume"}],
+  ["ESCALATION_TIMER", {timerSeconds: 1800, escalateToRoleCode: "HOSPITAL_MANAGEMENT"}],
 ];
+// A name still written with the old marker is replaced by a new version, proposed and approved by two people as always; the hospital's own names are left alone.
+const oldWords = text => /SYNTHETIC|SYNTH[EÉ]TIQUE|\bDEMO\b/i.test(text ?? "");
 const labKey = (kind, v) => [kind, v.testCode ?? "", v.analyteCode ?? "", v.unit ?? "", v.reasonCode ?? ""].join("|");
 async function laboratory() {
   const maker = await signIn("labconfigmaker"), checker = await signIn("labconfigchecker");
@@ -34,8 +38,10 @@ async function laboratory() {
     await step(`lab ${kind} ${body.testCode ?? body.reasonCode ?? ""}`, async () => {
       const list = must(await maker.get("/api/lab/proxy/config/" + kind), "list").versions;
       const same = list.filter(x => labKey(kind, x) === labKey(kind, body));
-      if (same.some(x => x.status === "ACTIVE")) return "already in force";
-      let id = same.find(x => x.status === "PROPOSED")?.configId;
+      // A timer that still escalates to the ordering doctor, who has already not answered, is replaced; any other timer is the hospital's own.
+      const inForce = x => x.status === "ACTIVE" && !oldWords(x.display) && x.escalateToRoleCode !== "ORDERING_CLINICIAN";
+      if (same.some(inForce)) return "already in force";
+      let id = same.find(x => x.status === "PROPOSED" && !oldWords(x.display) && x.escalateToRoleCode !== "ORDERING_CLINICIAN")?.configId;
       if (!id) id = must(await maker.post("/api/lab/proxy/config/" + kind, {commandId: randomUUID(), ...body, sourceRef: SOURCE}), "propose").id;
       must(await checker.post(`/api/lab/proxy/config/versions/${id}/review`, {commandId: randomUUID(), decision: "ACTIVATE"}), "activate");
       return "activated";
@@ -43,14 +49,31 @@ async function laboratory() {
   }
 }
 
+/** Every test in force whose name still carries the set-up marker gets a new version with the plain name and nothing else changed. */
+const plainTestName = text => text.replace(/\s*\((?:SYNTHETIC|SYNTH[EÉ]TIQUE|DEMO)\)\s*$/i, "").replace(/^SYNTHETIC(?:-DEMO)?[ :]+(?=\S)/, "").trim();
+async function labNames() {
+  const maker = await signIn("labconfigmaker"), checker = await signIn("labconfigchecker");
+  // The web shows the name without the marker; it gives the stored one beside it (storedDisplay) only where the two differ.
+  const list = must(await maker.get("/api/lab/proxy/config/TEST"), "list").versions;
+  for (const x of list.filter(v => v.status === "ACTIVE" && plainTestName(v.storedDisplay ?? v.display) !== (v.storedDisplay ?? v.display))) {
+    await step(`lab name ${x.testCode}`, async () => {
+      const display = plainTestName(x.storedDisplay ?? x.display), body = {commandId: randomUUID(), testCode: x.testCode, display, sourceRef: x.sourceRef};
+      for (const k of ["terminologySystem", "terminologyCode", "specimenTypeCode", "requiredAnalytes", "sectionCode", "readyInMinutes", "containerText", "volumeMl", "collectionNote"]) if (x[k] != null) body[k] = x[k];
+      const id = must(await maker.post("/api/lab/proxy/config/TEST", body), "propose").id;
+      must(await checker.post(`/api/lab/proxy/config/versions/${id}/review`, {commandId: randomUUID(), decision: "ACTIVATE"}), "activate");
+      return "now " + display;
+    });
+  }
+}
+
 // ---- M12 imaging
 const canon = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
 const imagingItems = [
-  ["SCREENING_PROTOCOL", "screening-protocols", "DX", {title: "SYNTHETIC X-ray screening", source: SOURCE, questions: [{code: "PREGNANCY", en: "SYNTHETIC: Could the patient be pregnant?", fr: "SYNTHÉTIQUE : la patiente pourrait-elle être enceinte ?"}]}],
-  ["SCREENING_PROTOCOL", "screening-protocols", "US", {title: "SYNTHETIC Ultrasound screening", source: SOURCE, questions: [{code: "PREPARATION", en: "SYNTHETIC: Preparation instructions followed?", fr: "SYNTHÉTIQUE : consignes de préparation suivies ?"}]}],
-  ["REPORT_TEMPLATE", "report-templates", "DX", {title: "SYNTHETIC X-ray report", sections: "Findings, Impression, Comparison", source: SOURCE}],
-  ["REPORT_TEMPLATE", "report-templates", "US", {title: "SYNTHETIC Ultrasound report", sections: "Findings, Impression, Comparison", source: SOURCE}],
-  ["CRITICAL_FINDING_DEFINITION", "critical-finding-definitions", "SYNTHETIC-PNEUMOTHORAX", {title: "SYNTHETIC Pneumothorax", source: SOURCE}],
+  ["SCREENING_PROTOCOL", "screening-protocols", "DX", {title: "X-ray screening", source: SOURCE, questions: [{code: "PREGNANCY", en: "Could the patient be pregnant?", fr: "La patiente pourrait-elle être enceinte ?"}]}],
+  ["SCREENING_PROTOCOL", "screening-protocols", "US", {title: "Ultrasound screening", source: SOURCE, questions: [{code: "PREPARATION", en: "Preparation instructions followed?", fr: "Consignes de préparation suivies ?"}]}],
+  ["REPORT_TEMPLATE", "report-templates", "DX", {title: "X-ray report", sections: "Findings, Impression, Comparison", source: SOURCE}],
+  ["REPORT_TEMPLATE", "report-templates", "US", {title: "Ultrasound report", sections: "Findings, Impression, Comparison", source: SOURCE}],
+  ["CRITICAL_FINDING_DEFINITION", "critical-finding-definitions", "PNEUMOTHORAX", {title: "Pneumothorax", source: SOURCE}],
 ];
 async function imaging() {
   const maker = await signIn("imagingconfigmaker"), checker = await signIn("imagingconfigchecker");
@@ -79,13 +102,25 @@ async function imaging() {
     must(await checker.post(`/api/imaging/proxy/config/${id}/approve`, {}), "approve");
     return "approved";
   });
+  // The doctor chooses a scan from the examinations the hospital offers. The two priced ones are offered here when the reference list holds them; a hospital's own choice stays.
+  await step("imaging examinations offered", async () => {
+    const admin = await signIn("orgeditor"), list = "/api/content/proxy/stock-list/imaging", add = [];
+    for (const refCode of ["SYN-CXR", "SYN-US"]) {
+      const row = must(await admin.get(`${list}?size=100&q=${refCode === "SYN-CXR" ? "chest" : "abdominal"}`), "list").items.find(x => x.refCode === refCode);
+      if (row && !row.selected) add.push(refCode);
+      if (!row) console.log(`  ${refCode} is not in the reference list of examinations`);
+    }
+    if (!add.length) return "nothing to add";
+    must(await admin.post(list + "-selections", {add, remove: []}), "offer");
+    return "offered " + add.join(", ");
+  });
 }
 
 // ---- M30 formulary (code system, one published version, entries approved and activated)
 const SYSTEM_URI = "urn:medicuria:synthetic:products";
 const products = [
-  {code: "SYNTH_PARACETAMOL", en: "SYNTHETIC Paracetamol", fr: "SYNTHETIC Paracétamol", formulation: "SYNTHETIC 500 mg tablet"},
-  {code: "SYNTH_AMOXICILLIN", en: "SYNTHETIC Amoxicillin", fr: "SYNTHETIC Amoxicilline", formulation: "SYNTHETIC 500 mg capsule"},
+  {code: "SYNTH_PARACETAMOL", en: "Paracetamol", fr: "Paracétamol", formulation: "500 mg tablet"},
+  {code: "SYNTH_AMOXICILLIN", en: "Amoxicillin", fr: "Amoxicilline", formulation: "500 mg capsule"},
 ];
 // M08 sends M13 the formulary entry id (upper case) as the product of every order, so stock and product controls are registered under that id.
 const orderProductCode = new Map();
@@ -94,7 +129,7 @@ async function formulary() {
   let versionId;
   await step("formulary product code system", async () => {
     let system = must(await author.get("/api/content/proxy/code-systems?size=100"), "list").items.find(x => x.systemUri === SYSTEM_URI);
-    system ??= must(await author.post("/api/content/proxy/code-systems", {systemUri: SYSTEM_URI, name: "SYNTHETIC demo products", licensingClass: "INTERNAL"}), "create");
+    system ??= must(await author.post("/api/content/proxy/code-systems", {systemUri: SYSTEM_URI, name: "Products", licensingClass: "INTERNAL"}), "create");
     const versions = must(await author.get(`/api/content/proxy/code-systems/${system.id}/versions`), "versions");
     const published = (versions.items ?? versions).find(x => x.status === "PUBLISHED");
     if (published) { versionId = published.id; return "already published"; }
@@ -110,7 +145,7 @@ async function formulary() {
       const entryKey = p.code.replaceAll("_", "-");
       let entry = must(await author.get("/api/content/proxy/formulary?size=100&q=" + p.code), "list").items.find(x => x.entryKey === entryKey && ["DRAFT", "SUBMITTED", "APPROVED"].includes(x.status));
       entry ??= must(await author.post("/api/content/proxy/formulary", {entryKey, productVersionId: versionId, productCode: p.code, formulation: p.formulation, route: "ORAL",
-        permittedUse: "SYNTHETIC demo use only - not clinically approved", restrictions: ["NOT_HIGH_ALERT"]}), "create");
+        permittedUse: SOURCE, restrictions: ["NOT_HIGH_ALERT"]}), "create");
       orderProductCode.set(p.code, entry.id.toUpperCase());
       if (entry.status === "DRAFT") entry = must(await author.post(`/api/content/proxy/formulary/${entry.id}/submit`, {expectedVersion: entry.version}), "submit");
       if (entry.status === "SUBMITTED") entry = must(await clinical.post(`/api/content/proxy/formulary/${entry.id}/decision`, {expectedVersion: entry.version, approve: true, note: SOURCE}), "approve");
@@ -127,9 +162,9 @@ async function formulary() {
 // information note on high-alert medicines (severity INFO: it never blocks anything). A hospital replaces all of it with its own reviewed content.
 const RULES_KEY = "SYNTHETIC-M08-RULES";
 const referenceSystems = [
-  {uri: "urn:synthetic-demo:units", name: "SYNTHETIC demo units", codes: [["MG", "SYNTHETIC milligram", "SYNTHETIC milligramme"], ["G", "SYNTHETIC gram", "SYNTHETIC gramme"], ["ML", "SYNTHETIC millilitre", "SYNTHETIC millilitre"], ["UNIT", "SYNTHETIC unit", "SYNTHETIC unité"], ["DAY", "SYNTHETIC day", "SYNTHETIC jour"], ["KG", "SYNTHETIC kilogram", "SYNTHETIC kilogramme"]]},
-  {uri: "urn:synthetic-demo:routes", name: "SYNTHETIC demo routes", codes: [["ORAL", "SYNTHETIC oral", "SYNTHETIC orale"], ["IV", "SYNTHETIC intravenous", "SYNTHETIC intraveineuse"], ["IM", "SYNTHETIC intramuscular", "SYNTHETIC intramusculaire"]]},
-  {uri: "urn:synthetic-demo:frequencies", name: "SYNTHETIC demo frequencies", codes: [["ONCE_DAILY", "SYNTHETIC once daily", "SYNTHETIC une fois par jour"], ["TWICE_DAILY", "SYNTHETIC twice daily", "SYNTHETIC deux fois par jour"], ["THREE_TIMES_DAILY", "SYNTHETIC three times daily", "SYNTHETIC trois fois par jour"], ["EVERY_8_HOURS", "SYNTHETIC every 8 hours", "SYNTHETIC toutes les 8 heures"]]},
+  {uri: "urn:synthetic-demo:units", name: "Units", codes: [["MG", "milligram", "milligramme"], ["G", "gram", "gramme"], ["ML", "millilitre", "millilitre"], ["UNIT", "unit", "unité"], ["DAY", "day", "jour"], ["KG", "kilogram", "kilogramme"]]},
+  {uri: "urn:synthetic-demo:routes", name: "Routes", codes: [["ORAL", "oral", "orale"], ["IV", "intravenous", "intraveineuse"], ["IM", "intramuscular", "intramusculaire"]]},
+  {uri: "urn:synthetic-demo:frequencies", name: "Frequencies", codes: [["ONCE_DAILY", "once daily", "une fois par jour"], ["TWICE_DAILY", "twice daily", "deux fois par jour"], ["THREE_TIMES_DAILY", "three times daily", "trois fois par jour"], ["EVERY_8_HOURS", "every 8 hours", "toutes les 8 heures"]]},
 ];
 async function medicationReference() {
   const author = await signIn("contentauthor"), clinical = await signIn("contentclinicalreviewer"), policy = await signIn("contentpolicyreviewer");
@@ -152,7 +187,7 @@ async function medicationReference() {
   add("DOSE_UNIT", units, "MG", "G", "ML", "UNIT"); add("ROUTE", routes, "ORAL", "IV", "IM"); add("FREQUENCY", frequencies, "ONCE_DAILY", "TWICE_DAILY", "THREE_TIMES_DAILY", "EVERY_8_HOURS");
   add("DURATION_UNIT", units, "DAY"); add("DISPENSE_UNIT", units, "UNIT", "ML", "MG"); add("WEIGHT_UNIT", units, "KG");
   const definition = {schemaVersion: 1, codeRefs, rules: [{id: "SYNTH-HIGH-ALERT-NOTE", when: {all: [{field: "order.high_alert", op: "eq", value: true}]},
-    advise: {code: "SYNTHETIC_HIGH_ALERT_NOTE", severity: "INFO", text: {en: "SYNTHETIC note: this is a high-alert medicine. Not clinically approved.", fr: "SYNTHETIC note : ce médicament est à haute surveillance. Non approuvé cliniquement."}}}]};
+    advise: {code: "SYNTHETIC_HIGH_ALERT_NOTE", severity: "INFO", text: {en: "Note: this is a high-alert medicine.", fr: "Note : ce médicament est à haute surveillance."}}}]};
   const goldenCases = [
     {name: "high alert", facts: {order: {high_alert: true}}, expected: {FIRED: ["SYNTH-HIGH-ALERT-NOTE"], INDETERMINATE: []}},
     {name: "not high alert", facts: {order: {high_alert: false}}, expected: {FIRED: [], INDETERMINATE: []}},
@@ -182,8 +217,8 @@ async function medicationReference() {
   // The two governed M08 settings: proposed by the configuration maker, approved by a different person. No database writes.
   const maker = await signIn("medconfigmaker"), checker = await signIn("medconfigchecker");
   const governed = [
-    ["M08_RULE_PACKAGE", "rules", {requiredInputIds: ["m07.allergy_status"], rules: [{m30PackageKey: RULES_KEY}], overrideReasonCodes: ["SYNTHETIC_DEMO_OVERRIDE"]}, "SYNTHETIC-DEMO-NOT-A-CLINICAL-POLICY-0002"],
-    ["M08_RELEASE_POLICY", "policy", {ticketTtlSeconds: 3600}, "SYNTHETIC-DEMO-NOT-A-CLINICAL-POLICY-0003"],
+    ["M08_RULE_PACKAGE", "rules", {requiredInputIds: ["m07.allergy_status"], rules: [{m30PackageKey: RULES_KEY}], overrideReasonCodes: ["BENEFIT_OUTWEIGHS_RISK", "NO_SUITABLE_ALTERNATIVE", "TOLERATED_BEFORE"]}, "STANDARD-DEFAULT-TO-BE-CONFIRMED-BY-THE-HOSPITAL"],
+    ["M08_RELEASE_POLICY", "policy", {ticketTtlSeconds: 3600}, "STANDARD-DEFAULT-TO-BE-CONFIRMED-BY-THE-HOSPITAL"],
   ];
   for (const [kind, subject, payload, evidenceRef] of governed) {
     await step("M08 governed setting " + kind, async () => {
@@ -199,20 +234,38 @@ async function medicationReference() {
 
 // ---- M13 pharmacy configuration and opening stock
 const pharmacyItems = [
-  ["MOVEMENT_REASONS", "RECEIPT", {codes: ["SYNTHETIC_OPENING_STOCK"]}],
-  ["MOVEMENT_REASONS", "RETURN", {codes: ["SYNTHETIC_RETURN"]}],
-  ["MOVEMENT_REASONS", "ADJUST_IN", {codes: ["SYNTHETIC_COUNT_GAIN"]}],
-  ["MOVEMENT_REASONS", "ADJUST_OUT", {codes: ["SYNTHETIC_COUNT_LOSS"]}],
-  ["RECIPIENT_CHECKS", "DEFAULT", {codes: ["SYNTHETIC_NAME_CHECKED", "SYNTHETIC_BIRTH_DATE_CHECKED"]}],
-  ["PREPARATION_CHECKS", "DEFAULT", {codes: ["SYNTHETIC_PRODUCT_CHECKED", "SYNTHETIC_LABEL_CHECKED"]}],
+  ["MOVEMENT_REASONS", "RECEIPT", {codes: ["SUPPLIER_DELIVERY", "OPENING_STOCK", "TRANSFER_IN"]}],
+  ["MOVEMENT_REASONS", "RETURN", {codes: ["WARD_RETURN", "RETURN"]}],
+  ["MOVEMENT_REASONS", "ADJUST_IN", {codes: ["COUNT_GAIN", "STOCK_CORRECTION"]}],
+  ["MOVEMENT_REASONS", "ADJUST_OUT", {codes: ["COUNT_LOSS", "EXPIRED", "DAMAGED", "RETURN_TO_SUPPLIER", "TRANSFER_OUT", "STOCK_CORRECTION"]}],
+  ["RECIPIENT_CHECKS", "DEFAULT", {codes: ["NAME_CHECKED", "BIRTH_DATE_CHECKED"]}],
+  ["PREPARATION_CHECKS", "DEFAULT", {codes: ["PRODUCT_CHECKED", "LABEL_CHECKED"]}],
   ["RELEASE_TIMING", "DEFAULT", {unconfirmedExceptionSeconds: 3600, escalationSeconds: 7200}],
 ];
 const productControl = body => ({controlled: false, witnessRequired: false, maxDispenseQuantity: "100", unit: "UNIT", ...body});
+/** The reasons of each kind of stock movement: the hospital's own stay first, the ordinary ones that are missing are added in a new version two people decide. */
+async function stockReasons() {
+  const maker = await signIn("pharmtech"), checker = await signIn("pharmacychecker"), base = "/api/pharmacy/proxy/";
+  for (const [kind, key, body] of pharmacyItems.filter(x => x[0] === "MOVEMENT_REASONS")) {
+    await step(`pharmacy ${kind} ${key}`, async () => {
+      const same = must(await maker.get(base + "config/" + kind), "list").filter(x => x.configKey === key);
+      const inForce = same.find(x => x.status === "ACTIVE") ?? {}, waiting = same.find(x => x.status === "PROPOSED");
+      // A code of an earlier set-up stays; it reads as the ordinary one, so that one is not added a second time.
+      const own = inForce.body?.codes ?? [], codes = [...new Set([...own, ...body.codes.filter(c => !own.includes("SYNTHETIC_" + c))])];
+      if (inForce.configId && codes.length === inForce.body.codes.length) return "already in force";
+      const complete = waiting && codes.every(c => waiting.body?.codes?.includes(c));
+      const id = complete ? waiting.configId : must(await maker.post(base + "config/" + kind, {key, body: {codes}, sourceCitation: SOURCE}), "propose").configId;
+      must(await checker.post(`${base}config/versions/${id}/review`, {approve: true, note: null}), "approve");
+      return "approved: " + codes.join(", ");
+    });
+  }
+}
 async function pharmacy() {
+  await stockReasons();
   const maker = await signIn("pharmtech"), checker = await signIn("pharmacychecker"), base = "/api/pharmacy/proxy/";
   // A product with no formulary entry yet cannot be ordered, so it needs no stock; the step says so instead of registering a code no order carries.
   const stocked = products.filter(p => orderProductCode.has(p.code)).map(p => ({...p, code: orderProductCode.get(p.code), label: p.en}));
-  const items = [...pharmacyItems, ...stocked.map(p => ["PRODUCT_CONTROL", p.code, productControl()])];
+  const items = [...pharmacyItems.filter(x => x[0] !== "MOVEMENT_REASONS"), ...stocked.map(p => ["PRODUCT_CONTROL", p.code, productControl()])];
   for (const [kind, key, body] of items) {
     await step(`pharmacy ${kind} ${key}`, async () => {
       const same = must(await maker.get(base + "config/" + kind), "list").filter(x => x.configKey === key);
@@ -225,20 +278,23 @@ async function pharmacy() {
   }
   for (const p of stocked) {
     await step(`pharmacy stock ${p.label}`, async () => {
-      const batchNo = "SYNTHETIC-" + p.label.slice(10, 14).toUpperCase() + "-1";
+      const letters = p.label.slice(0, 4).toUpperCase(), batchNo = `OPEN-${letters}-1`, before = `SYNTHETIC-${letters}-1`; // a batch received before 22 December 2026 keeps its number
       const rows = must(await maker.get(base + "stock"), "stock");
-      let row = rows.find(x => x.productCode === p.code && x.batchNo === batchNo);
+      let row = rows.find(x => x.productCode === p.code && (x.batchNo === batchNo || x.batchNo === before));
       if (row && Number(row.onHand) > 0) return "already in stock";
       const batchId = row?.batchId ?? must(await maker.post(base + "batches", {productCode: p.code, batchNo, expiryDate: "2028-12-31", unit: "UNIT"}), "batch").batchId;
       let movement = must(await maker.get(base + "movements"), "movements").find(x => x.batchId === batchId && x.status === "PROPOSED")?.movementId;
-      movement ??= must(await maker.post(base + "movements", {movementType: "RECEIPT", batchId, locationCode: "SYNTHETIC_MAIN", quantity: "500", sourceRef: "SYNTHETIC opening stock", reasonCode: "SYNTHETIC_OPENING_STOCK"}), "movement").movementId;
+      movement ??= must(await maker.post(base + "movements", {movementType: "RECEIPT", batchId, locationCode: "SYNTHETIC_MAIN", quantity: "500", sourceRef: "Opening stock - invented quantity, count before use", reasonCode: "OPENING_STOCK"}), "movement").movementId;
       must(await checker.post(`${base}movements/${movement}/decision`, {approve: true, note: null}), "decision");
       return "received 500";
     });
   }
 }
 
-for (const [name, run] of [["laboratory", laboratory], ["imaging", imaging], ["formulary", formulary], ["medication reference", medicationReference], ["pharmacy", pharmacy]]) {
+const only = process.argv.slice(2), parts = {"stock-reasons": stockReasons, "lab-names": labNames};
+const unknown = only.filter(x => !parts[x]);
+if (unknown.length) { console.log(`unknown part: ${unknown.join(", ")}; known: ${Object.keys(parts).join(", ")}`); process.exit(1); }
+for (const [name, run] of only.length ? only.map(x => [x, parts[x]]) : [["laboratory", laboratory], ["laboratory names", labNames], ["imaging", imaging], ["formulary", formulary], ["medication reference", medicationReference], ["pharmacy", pharmacy]]) {
   try { await run(); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); }
 }
 console.log(failed ? `${failed} step(s) failed` : "demo configuration in force");

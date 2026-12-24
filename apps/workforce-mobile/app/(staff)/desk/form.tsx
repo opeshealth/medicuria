@@ -1,121 +1,55 @@
-/**
- * A drawn form (staff phone drawing): fields, choices and required marks as drawn; Pause and Close in the page
- * controls; leaving with typed values asks keep / pause / discard (also for the device back button). Sending needs
- * the job's service: until it exists the form says "Not connected" and keeps what was typed. Nothing is ever shown
- * as saved when it was not.
- */
-import React, { useMemo, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+/** A drawn form, opened from a page's button or from a record. Its fields, checks and service come from src/drawn/wire. */
+import React, { useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { AppText, Icon, Screen } from '../../../src/components';
+import { Screen, StateView } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
-import { useSession } from '../../../src/shell';
-import { space } from '../../../src/theme';
-import { DrawnField, deskFor, screenOf, tr } from '../../../src/drawn/spec';
-import { fieldIconFor, iconFor } from '../../../src/drawn/icons';
-import { Card, NotConnected, PageBar, PageHead, R, Vb } from '../../../src/drawn/ui';
-import { useLeaveGuard } from '../../../src/drawn/LeaveGuard';
-import { pauseForm, takeResumeValues } from '../../../src/drawn/paused';
-
-const KEYBOARD: Record<string, 'default' | 'numeric' | 'phone-pad' | 'email-address'> = { number: 'numeric', tel: 'phone-pad', email: 'email-address' };
-const HINT: Record<string, [string, string]> = { date: ['DD/MM/YYYY', 'JJ/MM/AAAA'], time: ['HH:MM', 'HH:MM'], month: ['MM/YYYY', 'MM/AAAA'] };
+import { SPEC, screenOf, tr } from '../../../src/drawn/spec';
+import { NotConnected, NotYourJob, PageBar } from '../../../src/drawn/ui';
+import { DrawnForm } from '../../../src/drawn/DrawnForm';
+import { hydratePausedForm, keptForm } from '../../../src/drawn/paused';
+import { buttonOf } from '../../../src/drawn/buttons';
+import { mayUse, pageAllowed, useWho } from '../../../src/drawn/access';
+import { shortLabel } from '../../../src/drawn/words';
+import { useCtx } from '../../../src/drawn/useCtx';
+import { rowById } from '../../../src/drawn/wire/rows';
 
 export default function DrawnFormPage() {
-  const p = useLocalSearchParams<{ screen: string; b: string; row?: string }>();
-  const { language, palette, highContrast } = useA11y();
-  const fr = language === 'fr';
+  const p = useLocalSearchParams<{ screen: string; a: string; of?: string; row?: string; desk?: string }>();
+  const fr = useA11y().language === 'fr';
   const router = useRouter();
-  const session = useSession();
-  const desk = deskFor(session.role);
-  const s = desk ? screenOf(desk, String(p.screen)) : null;
-  const btn = s ? (p.row === '1' ? s.rowButtons : s.buttons)[Number(p.b)] : null;
-  const form = btn?.form ?? null;
-  const href = `/(staff)/desk/form?screen=${encodeURIComponent(String(p.screen))}&b=${encodeURIComponent(String(p.b))}&row=${p.row === '1' ? '1' : '0'}`;
-  const [values, setValues] = useState<Record<string, string>>(() => takeResumeValues(href) ?? {});
-  const [missing, setMissing] = useState<string[]>([]);
-  const [sent, setSent] = useState(false);
-  const dirty = useMemo(() => Object.values(values).some((v) => v.trim() !== ''), [values]);
-  const title = form ? tr(form.title || btn?.label, language) : '';
-  const doPause = async () => { await pauseForm(session.id, { href, title: form?.title || btn?.label || '', values }); };
+  const ctx = useCtx();
+  const { held } = useWho();
+  const userId = ctx?.userId ?? null;
+  const [ready, setReady] = useState(false);
+  useEffect(() => { let live = true; void hydratePausedForm(userId).finally(() => { if (live) setReady(true); }); return () => { live = false; }; }, [userId]);
   const home = () => router.dismissTo('/(staff)/desk' as never);
   const back = () => (router.canGoBack() ? router.back() : home());
-  const guard = useLeaveGuard(dirty, doPause);
+  const of = p.of === 'record' ? 'record' : 'page';
+  // A paused form belongs to the job it was typed for: another job's form of the same name has other fields.
+  const elsewhere = !!ctx && !!p.desk && p.desk !== ctx.desk && !!SPEC.desks[p.desk];
+  const s = ctx && !elsewhere ? screenOf(ctx.desk, String(p.screen)) : null;
+  const btn = ctx && s ? buttonOf(ctx.desk, String(p.screen), s, of, String(p.a)) : null;
+  const href = `/(staff)/desk/form?screen=${encodeURIComponent(String(p.screen))}&a=${encodeURIComponent(String(p.a))}&of=${of}${p.row ? `&row=${encodeURIComponent(p.row)}` : ''}${ctx ? `&desk=${ctx.desk}` : ''}`;
 
-  if (!form || !s) {
+  if (!ready) return <Screen><StateView kind="loading" /></Screen>;
+  const kept = keptForm(href);
+  const row = kept?.row ?? rowById(p.row);
+  if (!ctx || !s || btn?.target.kind !== 'form' || (of === 'record' && !row)) {
     return (
       <Screen>
         <PageBar onBack={back} onHome={home} />
-        <NotConnected reason={fr ? 'ce formulaire n’appartient pas à votre poste' : 'this form is not part of your desk'} />
+        <NotConnected reason={elsewhere ? (fr ? `ce formulaire a été commencé pour la fonction « ${tr(SPEC.desks[p.desk!].name, 'fr')} ». Utilisez « Changer de poste » dans le menu pour le reprendre` : `this form was started for the job "${tr(SPEC.desks[p.desk!].name, 'en')}". Use Change desk in the menu to resume it`) : of === 'record' && !row ? (fr ? 'ouvrez de nouveau le dossier depuis la liste' : 'open the record from the list again') : fr ? 'ce formulaire n’appartient pas à votre poste' : 'this form is not part of your desk'} />
       </Screen>
     );
   }
-  const set = (i: number, v: string) => { setValues((o) => ({ ...o, [i]: v })); setSent(false); };
-  const submit = () => {
-    const miss = form.fields.map((f, i) => (f.req && f.ty !== 'file' && !(values[i] ?? '').trim() ? tr(f.l, language) : null)).filter((x): x is string => !!x);
-    setMissing(miss);
-    setSent(miss.length === 0);
-  };
-  const field = (f: DrawnField, i: number) => {
-    const label = tr(f.l, language) + (f.req ? ' *' : '');
-    const id = `f${i}`;
-    const box = { minHeight: 48, borderWidth: highContrast ? 2 : 1, borderColor: highContrast ? palette.ink : palette.silverMist, borderRadius: R.button, backgroundColor: palette.white, paddingHorizontal: 10, color: palette.nightNavy, fontSize: 16 } as const;
-    return (
-      <View key={i} style={{ gap: 4 }}>
-        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-          <Icon name={fieldIconFor(f.l)} size={16} color={palette.clinicalNavy} />
-          <AppText nativeID={id} weight="bold" style={{ fontSize: 13 }} color={palette.nightNavy}>{label}</AppText>
-        </View>
-        {f.ty === 'select' && f.o ? (
-          <View accessibilityRole="radiogroup" accessibilityLabelledBy={id} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-            {f.o.map((o, k) => {
-              const v = tr(o, 'en'); const on = values[i] === v;
-              return (
-                <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={tr(o, language)} onPress={() => set(i, on ? '' : v)}
-                  style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: space(3), borderRadius: R.button, borderWidth: 1, borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white }}>
-                  <AppText weight={on ? 'semibold' : 'regular'} style={{ fontSize: 15 }} color={on ? palette.techBlue : palette.nightNavy}>{tr(o, language)}</AppText>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : f.ty === 'file' ? (
-          <NotConnected reason={fr ? 'la photo ou le fichier s’envoie au service du dossier, qui n’existe pas encore' : 'photos and files go to the record service, which does not exist yet'} />
-        ) : f.ty === 'checkbox' ? (
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: values[i] === 'yes' }} accessibilityLabel={tr(f.l, language)} onPress={() => set(i, values[i] === 'yes' ? '' : 'yes')}
-            style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-            <Icon name={values[i] === 'yes' ? 'checkIn' : 'grid'} size={22} color={palette.techBlue} />
-            <AppText color={palette.nightNavy}>{tr(f.l, language)}</AppText>
-          </Pressable>
-        ) : (
-          <TextInput
-            accessibilityLabelledBy={id} accessibilityLabel={label}
-            value={values[i] ?? ''} onChangeText={(v) => set(i, v)}
-            multiline={f.ty === 'textarea'} keyboardType={KEYBOARD[f.ty] ?? 'default'} autoComplete="off"
-            placeholder={HINT[f.ty] ? HINT[f.ty][fr ? 1 : 0] : undefined} placeholderTextColor={palette.slate}
-            style={[box, f.ty === 'textarea' ? { minHeight: 96, paddingTop: 10, textAlignVertical: 'top' } : null]}
-          />
-        )}
-      </View>
-    );
-  };
-
+  if (!pageAllowed(ctx.desk, String(p.screen), held) || !mayUse(btn.target.wire.needs, held)) return <Screen><PageBar onBack={back} onHome={home} /><NotYourJob /></Screen>;
+  const w = btn.target.wire, drawn = btn.drawn?.form;
+  const title = drawn?.title || w.title || btn.label;
   return (
     <Screen avoidKeyboard>
-      <Stack.Screen options={{ title }} />
-      {guard.dialog}
-      <PageBar onBack={() => guard.ask(back)} onHome={() => guard.ask(home)}
-        onPause={async () => { await doPause(); guard.release(); home(); }}
-        onClose={() => guard.ask(back)} />
-      <PageHead icon={iconFor(s.title)} title={title} sub={tr(s.title, language)} />
-      <Card>
-        {form.fields.map(field)}
-        {missing.length ? (
-          <View accessibilityRole="alert" style={{ backgroundColor: palette.dangerBg, borderColor: palette.danger, borderWidth: 1, borderRadius: R.button, padding: space(3) }}>
-            <AppText weight="semibold" color={palette.danger}>{(fr ? 'Renseignez : ' : 'Fill in: ') + missing.join(', ')}</AppText>
-          </View>
-        ) : null}
-        {sent ? <NotConnected reason={fr ? 'le service de ce formulaire n’existe pas encore : rien n’a été envoyé, vos saisies sont gardées' : 'this form has no service yet: nothing was sent, what you typed is kept'} /> : null}
-        <Vb go label={tr(form.submit || btn?.label, language) || (fr ? 'Envoyer' : 'Send')} icon="tick" onPress={submit} />
-      </Card>
+      <Stack.Screen options={{ title: tr(title, ctx.lang) }} />
+      <DrawnForm key={href} wire={w} fields={w.fields ?? drawn?.fields ?? []} title={title} submitLabel={shortLabel(w.submitLabel || drawn?.submit || btn.label)} sub={tr(s.title, ctx.lang)}
+        ctx={ctx} row={row} href={href} kept={kept} onBack={back} onHome={home} />
     </Screen>
   );
 }

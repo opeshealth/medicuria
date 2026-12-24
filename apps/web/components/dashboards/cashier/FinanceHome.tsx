@@ -4,7 +4,7 @@ import type {Job,Lang,Statuses,Who} from "./finance-home";
 import {CashierHome} from "./CashierHome";
 import {BillingOfficerHome} from "./BillingOfficerHome";
 import {FinanceManagerHome} from "./FinanceManagerHome";
-import {SupportHome} from "../../drawn-support/AreaHome";
+import {SupportHome} from "../../drawn-support/SupportHome";
 export {financeJobFor} from "./finance-home";
 export function FinanceHome({job,lang,statuses,who,staffId,now}:{job:Job;lang:Lang;statuses:Statuses;who?:Who;staffId?:string|null;now?:Date}){
  return job==="cashier"?<CashierHome lang={lang} statuses={statuses} who={who} staffId={staffId} now={now}/>

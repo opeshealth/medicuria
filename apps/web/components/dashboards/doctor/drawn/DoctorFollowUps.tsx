@@ -2,7 +2,7 @@
 /**
  * Follow-ups, exactly as drawn (2-doctor.html, menu "Follow-ups", last layer): Book follow-up, the four tiles (Due today, Coming up,
  * Missed — call them, Done), the tabs Today / Upcoming / Missed / Done, the "<tab> follow-ups" list (Patient, Why, Due, Where it stands,
- * Action: Start, Call, Details), the panel "Follow-up · name" (the call, the new date, Mark done), "Other follow-ups screens" (Discharge
+ * Action: Start, Call, Details), the panel "Follow-up · name" (the call, the new date, Mark done), the head actions (Discharge
  * planning, Discharge authorisation) and "Where follow-ups stand".
  *
  * Read: the doctor's follow-ups (/api/scheduling/proxy/follow-ups, V100 and V569) and the scheduling waitlist (/api/scheduling/proxy/waitlist/page),
@@ -10,6 +10,7 @@
  * and phone; the follow-up names its entry, so the pair is one row. A follow-up asked at discharge has no entry and is a row of its own; so is an
  * entry Reception wrote without a follow-up. Where it stands (Asked, Booked, Came, Closed) comes from the linked appointment.
  */
+import {DateInput} from "../../../ui/DateInput";
 import {useMemo,useRef,useState} from "react";
 import {CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,CircleCheck,Clock,DoorOpen,Eye,FolderOpen,LogOut,MessageSquare,MousePointerClick,Loader,Phone,Stethoscope,TriangleAlert,User,X} from "lucide-react";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
@@ -20,7 +21,7 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {facilityDay} from "../../../../lib/facility-format";
 import {facilityInstant,facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
-import {Acts,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,ListBar,More,Page,Panel,PatientWho,Ring,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,matches,useLang,useToast,type Lang} from "./Kit";
+import {Acts,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,ListBar,Page,Panel,PatientWho,Ring,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,matches,useLang,useToast,type Lang} from "./Kit";
 import {api as schedulingApi,uuid as uuidRe} from "../../../../lib/scheduling/client";
 import {CALL_OUTCOMES,addDays,callWord,dayBegins,parseDiary,refusalWords,todayDiaryUrl} from "../../../../lib/scheduling/diary";
 import {useClinics,useWholeList} from "../../../../lib/scheduling/hooks";
@@ -54,7 +55,7 @@ type Tab="today"|"upcoming"|"missed"|"done";
 const TEXT={
  en:{title:"Follow-ups",line:"Patients you asked to see again, and what happens to each.",book:"Book follow-up",tiles:"Follow-ups",dueToday:"Due today",comingUp:"Coming up",missedCall:"Missed — call them",
   done:"Done",tabs:"Follow-up lists",today:"Today",upcoming:"Upcoming",missed:"Missed",listToday:"Today follow-ups",listUpcoming:"Upcoming follow-ups",listMissed:"Missed follow-ups",listDone:"Done follow-ups",
-  patient:"Patient",why:"Why",due:"Due",stands:"Where it stands",action:"Action",other:"Other follow-ups screens",planning:"Discharge planning",authorisation:"Discharge authorisation",
+  patient:"Patient",why:"Why",due:"Due",stands:"Where it stands",action:"Action",planning:"Discharge planning",authorisation:"Discharge authorisation",
   chart:"Where follow-ups stand",word:"follow-ups",date:"Date",reason:"Reason",bookBtn:"Book",asked:"Asked",booked:"Booked",came:"Came",closed:"Closed",notCome:"Did not come",offered:"Time offered",expired:"Offer expired",
   start:"Start",startLong:"Start consultation",details:"Details",call:"Call",phone:"Phone to call if missed",needWhy:"Write why the patient should come back.",needDate:"Choose the date.",needNewDate:"Choose the new date.",
   fuFailed:"The patient is on the waiting list, but the reason was not saved. Press Book again. ",what:"the follow-up list",waitWhat:"the waiting list",asked2:"Asked on",state:"State",title2:"Follow-up · {n}",
@@ -66,7 +67,7 @@ const TEXT={
   more:"More details",clinic:"Clinic",priority:"Priority (1–9)",fromT:"Not before (time)",untilW:"Until (last day)",needPatient:"Check the patient's identity first.",needClinic:"Choose the clinic first.",badWindow:"The last day must not be before the date."},
  fr:{title:"Suivis",line:"Patients à revoir, et ce qu’il advient de chacun.",book:"Prévoir un suivi",tiles:"Suivis",dueToday:"Prévus aujourd’hui",comingUp:"À venir",missedCall:"Manqués — à appeler",
   done:"Faits",tabs:"Listes de suivis",today:"Aujourd’hui",upcoming:"À venir",missed:"Manqués",listToday:"Suivis du jour",listUpcoming:"Suivis à venir",listMissed:"Suivis manqués",listDone:"Suivis faits",
-  patient:"Patient",why:"Motif",due:"Prévu",stands:"Où en est-on",action:"Action",other:"Autres écrans des suivis",planning:"Planification de sortie",authorisation:"Autorisation de sortie",
+  patient:"Patient",why:"Motif",due:"Prévu",stands:"Où en est-on",action:"Action",planning:"Planification de sortie",authorisation:"Autorisation de sortie",
   chart:"Où en sont les suivis",word:"suivis",date:"Date",reason:"Motif",bookBtn:"Réserver",asked:"Demandé",booked:"Réservé",came:"Venu",closed:"Clôturé",notCome:"N’est pas venu",offered:"Créneau proposé",expired:"Proposition expirée",
   start:"Commencer",startLong:"Commencer la consultation",details:"Détails",call:"Appeler",phone:"Téléphone à appeler en cas d’absence",needWhy:"Indiquez pourquoi le patient doit revenir.",needDate:"Choisissez la date.",needNewDate:"Choisissez la nouvelle date.",
   fuFailed:"Le patient est sur la liste d’attente, mais le motif n’a pas été enregistré. Appuyez de nouveau sur Réserver. ",what:"la liste des suivis",waitWhat:"la liste d’attente",asked2:"Demandé le",state:"État",title2:"Suivi · {n}",
@@ -137,14 +138,15 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
  const dueWords=(w:Wait)=>{const at=stepAt(w)>0?w.followUp?.appointmentAt:null,d=due(w);return at?showTime(at):d?dayWords(d,lang):"—";};
  const chosen=all.find(w=>w.id===openId)??null;
  return <Page data-drawn-doctor="follow-ups">
-  <Head icon={CalendarDays} title={t.title} line={t.line} id="fu-title" actions={<Btn primary icon={CalendarPlus} onClick={()=>setBooking(true)}>{t.book}</Btn>}/>
+  <Head icon={CalendarDays} title={t.title} line={t.line} id="fu-title" actions={<><Btn icon={LogOut} onClick={()=>setSub(1)}>{t.planning}</Btn><Btn icon={LogOut} onClick={()=>setSub(2)}>{t.authorisation}</Btn>
+   <Btn primary icon={CalendarPlus} onClick={()=>setBooking(true)}>{t.book}</Btn></>}/>
   {toast}
   <Tiles label={t.tiles} items={[
    {key:"today",icon:CalendarDays,label:t.dueToday,value:ready?groups.today.length:null,why:t.what},{key:"up",icon:CalendarClock,label:t.comingUp,value:ready?groups.upcoming.length:null,why:t.what},
    {key:"missed",icon:TriangleAlert,label:t.missedCall,value:ready?groups.missed.length:null,why:t.what},{key:"done",icon:CircleCheck,label:t.done,value:ready?groups.done.length:null,why:t.what}]}/>
   <Tabs idPrefix="fu" label={t.tabs} active={tab} onChange={setTab} tabs={[
    {key:"today",label:t.today,icon:CalendarDays,count:ready?groups.today.length:null},{key:"upcoming",label:t.upcoming,icon:CalendarDays,count:ready?groups.upcoming.length:null},
-   {key:"missed",label:t.missed,icon:CalendarDays,tone:"amber",count:ready?groups.missed.length:null},{key:"done",label:t.done,icon:CalendarDays,count:ready?groups.done.length:null}]}/>
+   {key:"missed",label:t.missed,icon:CalendarDays,/* amber only when somebody was missed: an empty list is not a warning */tone:ready&&groups.missed.length>0?"amber":undefined,count:ready?groups.missed.length:null},{key:"done",label:t.done,icon:CalendarDays,count:ready?groups.done.length:null}]}/>
   <Panel idPrefix="fu" active={tab}>
    <Card icon={CalendarDays} title={titles[tab]} id="fu-list-h">
     <ListBar q={q} onQ={setQ} shown={list.length} total={groups[tab].length} lang={lang}/>
@@ -163,10 +165,6 @@ export function DoctorFollowUps({lang:asked,initialSub=0}:{lang?:Lang;initialSub
     {ready&&(tab==="missed"||tab==="done")&&<p className={cx.note}>{fill(t.since,{d:dayWords(since,lang)})}</p>}
    </Card>
   </Panel>
-  <More label={t.other}>
-   <Btn icon={LogOut} onClick={()=>setSub(1)}>{t.planning}</Btn>
-   <Btn icon={LogOut} onClick={()=>setSub(2)}>{t.authorisation}</Btn>
-  </More>
   <Charts label={t.chart}><Chart icon={Loader} title={t.chart}>{ready?<Ring word={t.word} label={t.chart} rows={[
    {key:"today",label:t.today,value:groups.today.length,tone:"navy"},{key:"up",label:t.upcoming,value:groups.upcoming.length,tone:"blue"},
    {key:"missed",label:t.missed,value:groups.missed.length,tone:"green"},{key:"done",label:t.done,value:groups.done.length,tone:"amber"}]}/>:<Unread phase={fus.phase==="ready"?read.phase:fus.phase} lang={lang} what={t.what}/>}</Chart></Charts>
@@ -216,7 +214,7 @@ function FollowUpPanel({w,t,lang,name,due,word,today,done,who,onClose,onDone,onS
   {!done&&f&&<>
    <Field id="fu-call" label={t.callQ}><select id="fu-call" className={cx.in} value={outcome} disabled={!mayCall} onChange={e=>setOutcome(e.target.value)}><option value="">{t.notCalled}</option>
     {CALL_OUTCOMES.map(c=><option key={c.code} value={c.code}>{c[lang]}</option>)}</select></Field>
-   <Field id="fu-new" label={t.newDate}><input id="fu-new" type="date" className={cx.in} min={today} value={date} disabled={!mayClose} onChange={e=>setDate(e.target.value)}/></Field>
+   <Field id="fu-new" label={t.newDate}><DateInput id="fu-new" type="date" className={cx.in} min={today} value={date} disabled={!mayClose} onChange={e=>setDate(e.target.value)}/></Field>
    {!mayClose&&<p className={cx.note}>{t.noOwner}</p>}</>}
   {!done&&!f&&<p className={cx.note}>{t.noFollow}</p>}
   {error&&<p role="alert">{error}</p>}
@@ -270,7 +268,7 @@ function BookFollowUp({lang,zone,onClose,onListed,onDone}:{lang:Lang;zone:string
  const askClinic=diary.phase!=="reading"&&!mine;
  return <Drawer title={t.book} onClose={onClose} lang={lang}>
   <IdentityProofIssue id="bf-proof" lang={lang} purpose="WAITLIST" onProof={(pid,pref)=>{setProofId(pid);setPatientRef(pref);}}/>
-  <Field id="bf-date" label={t.date}><input id="bf-date" type="date" className={cx.in} min={today} value={date} onChange={e=>setDate(e.target.value)}/></Field>
+  <Field id="bf-date" label={t.date}><DateInput id="bf-date" type="date" className={cx.in} min={today} value={date} onChange={e=>setDate(e.target.value)}/></Field>
   <Field id="bf-r" label={t.reason}><input id="bf-r" className={cx.in} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
   {askClinic&&clinicField}
   <details><summary>{t.more}</summary><div className={cx.gap10}/>
@@ -278,7 +276,7 @@ function BookFollowUp({lang,zone,onClose,onListed,onDone}:{lang:Lang;zone:string
    <Field id="bf-pri" label={t.priority}><select id="bf-pri" className={cx.in} value={priority} onChange={e=>setPriority(e.target.value)}>
     {[1,2,3,4,5,6,7,8,9].map(n=><option key={n} value={n}>{n}</option>)}</select></Field>
    <Field id="bf-from" label={t.fromT}><input id="bf-from" type="time" className={cx.in} value={fromTime} onChange={e=>setFromTime(e.target.value)}/></Field>
-   <Field id="bf-until" label={t.untilW}><input id="bf-until" type="date" className={cx.in} min={date||today} value={until} onChange={e=>setUntil(e.target.value)}/></Field>
+   <Field id="bf-until" label={t.untilW}><DateInput id="bf-until" type="date" className={cx.in} min={date||today} value={until} onChange={e=>setUntil(e.target.value)}/></Field>
    <Field id="bf-ph" label={t.phone}><input id="bf-ph" className={cx.in} type="tel" inputMode="tel" maxLength={32} value={phone} onChange={e=>setPhone(e.target.value)}/></Field>
   </details>
   {error&&<p role="alert">{error}</p>}

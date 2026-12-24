@@ -1,20 +1,35 @@
 "use client";
 import {ArrowRight,ChevronsDownUp,ChevronsUpDown,Minus,Plus} from "lucide-react";
 import Link from "next/link";
-import {useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import type {CSSProperties,KeyboardEvent} from "react";
 import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {allKeys,treeKey,visibleRows} from "../../lib/facility-configuration/hierarchy";
 import type {Hierarchy,TreeNode} from "../../lib/facility-configuration/hierarchy";
 import {showTime} from "../../lib/facility-profile";
 import {Badge,Field,Panel,StateMessage} from "../dashboards/kit";
+import {readDepartments,readPoints,readWards,type Option} from "../hospital-areas/data";
 import {stateWord} from "../reliability/state-words";
 import {AREA,fill,isId,type Locale} from "./text";
 import styles from "./facility-configuration.module.css";
 
+/** undefined while it is read, null when it could not be read. */
+type InUse={departments?:Option[]|null;wards?:Option[]|null;points?:Option[]|null};
+/** Departments live with human resources, wards with the bed board and points with consultations: the plan below knows none of them. */
+function useInUse(locale:Locale):InUse{
+ const [lists,setLists]=useState<InUse>({});
+ useEffect(()=>{let live=true;
+  const put=(k:keyof InUse)=>(v:Option[]|null)=>{if(live)setLists(x=>({...x,[k]:v}));};
+  void readDepartments().then(put("departments"),()=>put("departments")(null));void readWards().then(put("wards"),()=>put("wards")(null));void readPoints(locale).then(put("points"),()=>put("points")(null));
+  return()=>{live=false;};},[locale]);
+ return lists;
+}
 /** The hospital's departments, wards and rooms as a keyboard-operable tree, with the details of the chosen one. */
 export function HierarchySection({tree,locale}:{tree:Hierarchy;locale:Locale}){
  const t=AREA[locale];
+ const inUse=useInUse(locale);
+ // "Nothing recorded" is said only when every list was read and is empty.
+ const nothing=[inUse.departments,inUse.wards,inUse.points].every(l=>Array.isArray(l)&&l.length===0);
  const [expanded,setExpanded]=useState<ReadonlySet<string>>(()=>new Set(allKeys(tree)));
  const [focus,setFocus]=useState(tree.roots[0]||"");
  const [selectedKey,setSelectedKey]=useState("");
@@ -44,7 +59,12 @@ export function HierarchySection({tree,locale}:{tree:Hierarchy;locale:Locale}){
     <button type="button" className="button-secondary" onClick={()=>setExpanded(new Set())}><ChevronsDownUp aria-hidden="true"/>{t.collapseAll}</button>
    </div>:undefined}>
    {tree.truncated&&<StateMessage kind="unavailable" message={t.truncated}/>}
-   {tree.nodes.length===0?<StateMessage kind="empty" title={t.treeEmpty} message={t.treeEmptyNote} action={<Link href={screenPath("M29-S02")}><ArrowRight aria-hidden="true" className="icon-md"/> {fill(t.openPage,{page:editor})}</Link>}/>:<>
+   {!nothing&&<section aria-labelledby="m29-in-use" data-in-use="">
+    <h4 id="m29-in-use">{t.inUse}</h4><p className={styles.note}>{t.inUseNote}</p>
+    <dl className={styles.values}>{([[t.inUseDepartments,inUse.departments],[t.inUseWards,inUse.wards],[t.inUsePoints,inUse.points]] as const).map(([label,list])=><div key={label}><dt>{label}</dt>
+     <dd>{list===undefined?t.inUseLoading+"…":list===null?t.inUseFailed:list.length===0?t.inUseNone:list.map(x=>x.label||"—").join(", ")}</dd></div>)}</dl>
+   </section>}
+   {tree.nodes.length===0?<StateMessage kind="empty" title={nothing?t.treeEmpty:t.planEmpty} message={t.treeEmptyNote} action={<Link href={screenPath("M29-S02")}><ArrowRight aria-hidden="true" className="icon-md"/> {fill(t.openPage,{page:editor})}</Link>}/>:<>
     <Field lang={locale} label={t.treeFilter}><input type="search" value={filter} maxLength={160} autoComplete="off" onChange={e=>setFilter(e.target.value)}/></Field>
     {rows.length===0?<StateMessage kind="empty" message={t.treeNoMatch}/>:
      <ul role="tree" aria-labelledby="m29-tree-title" className={styles.tree}>

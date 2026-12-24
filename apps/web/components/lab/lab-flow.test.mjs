@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {canCallPatient,handoffLabTask,labStepFor,takeLabTask} from "./lab-workflow.ts";
+import {canCallPatient,handoffLabTask,labStepFor,linesLeftEmpty,mayAddLines,notReported,takeLabTask} from "./lab-workflow.ts";
 
 const ME="11111111-1111-4111-8111-111111111111",OTHER="22222222-2222-4222-8222-222222222222",ORDER="33333333-3333-4333-8333-333333333333";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
@@ -54,29 +54,57 @@ test("the order travels in memory, once, and only as a record id",()=>{
 });
 
 test("no patient or order identifier is put in an address by the laboratory screens",()=>{
- for(const f of ["./LabPatientTask.tsx","./LabSpecimenSteps.tsx","./LabWorkbench.tsx","./lab-kit.tsx"]){
+ for(const f of ["./drawn/LabFlow.tsx","./drawn/LabDrawnFrame.tsx","./lab-kit.tsx"]){
   const src=read(f);
   assert.doesNotMatch(src,/[?&](order|orderId|specimen|patientId|encounterId)=/,f);
   assert.doesNotMatch(src,/sessionStorage|localStorage/,f);
  }
- // the report screen still honours an older ?order= link once, then removes it from the address
- const results=read("./LabResultSteps.tsx");
- assert.match(results,/query\.delete\("order"\)/);
+ // an older ?order= link is still honoured once, then removed from the address
+ assert.match(read("./drawn/LabDrawnFrame.tsx"),/for\(const k of \["register","scan","order"\]\)query\.delete\(k\)/);
 });
 
 test("the sample type is the order's own, confirmed, never chosen from a built-in list",()=>{
- const steps=read("./LabSpecimenSteps.tsx");
- assert.match(steps,/const sampleType=plainCode\(s\(chosen\?\.specimenTypeCode\),lang\)/,"read from the specimen row of the order");
- assert.match(steps,/if\(!typeOk\)found\.type=t\.needSampleType/,"collection refused until the type is confirmed");
- assert.doesNotMatch(steps,/<select[^>]*lc-type|SPECIMEN_TYPES|WHOLE_BLOOD|SERUM/,"no sample type list");
- assert.doesNotMatch(steps,/specimenTypeCode\s*:/,"the type is never sent: the service keeps the ordered type");
+ const flow=read("./drawn/LabFlow.tsx"),collect=flow.slice(flow.indexOf("function Collect("),flow.indexOf("function Receive("));
+ assert.match(collect,/const typeName=plainCode\(s\(chosen\?\.specimenTypeCode\),lang\)/,"read from the specimen row of the order");
+ assert.match(collect,/if\(!type\)return setErr\(/,"collection refused until the type is confirmed");
+ assert.doesNotMatch(collect,/SPECIMEN_TYPES|WHOLE_BLOOD|SERUM/,"no sample type list");
+ assert.doesNotMatch(flow,/specimenTypeCode\s*:/,"the type is never sent: the service keeps the ordered type");
 });
 
 test("no dead end: the collector and the enterer are not sent to a step the service refuses them",()=>{
- const steps=read("./LabSpecimenSteps.tsx");
- assert.match(steps,/x\.collectedByMe===true\)[\s\S]{0,200}awaitReceiptTitle/,"collector sees who must receive");
- assert.match(steps,/&&!selfEntered\?<TaskLink screen="M11-S07"/,"no verify link for one's own results");
- const page=read("./LabPatientTask.tsx");
- for(const step of ["collect","awaitReceipt","receive","enter","awaitVerify","verify","release","accept"])assert.match(page,new RegExp('"'+step+'"'),step);
- assert.match(page,/"orders\/"\+s\(order\.orderId\)\+"\/call",\{callOutcome/,"the call goes to the laboratory service");
+ const flow=read("./drawn/LabFlow.tsx");
+ assert.match(flow,/case "awaitReceipt":return <Waiting /,"collector sees who must receive");
+ assert.match(flow,/case "awaitVerify":return <Waiting /,"no validation of one's own results");
+ for(const step of ["collect","awaitReceipt","receive","enter","awaitVerify","verify","release","accept"])assert.match(flow,new RegExp('case "'+step+'":'),step);
+ assert.match(flow,/"orders\/"\+s\(order\.orderId\)\+"\/call",\{callOutcome/,"the call goes to the laboratory service");
+});
+
+test("a value already saved is sent again only when the person changed it",()=>{
+ const flow=read("./drawn/LabFlow.tsx");
+ assert.match(flow,/const edited=\(l:Line\)=>!l\.current\|\|!!vals\[l\.key\]&&\(/,"an untouched line is never sent, whatever unit or type the form shows");
+});
+
+test("empty lines: named before the release, and only where the order allows them",()=>{
+ const panels=[{testCode:"ECBU",missingAnalytes:["CASTS","PH"]}];
+ assert.deepEqual(linesLeftEmpty({emptyLinesAllowed:true,panels}),[{testCode:"ECBU",analyteCode:"CASTS"},{testCode:"ECBU",analyteCode:"PH"}]);
+ assert.deepEqual(linesLeftEmpty({emptyLinesAllowed:false,panels}),[]);
+ assert.deepEqual(linesLeftEmpty({emptyLinesAllowed:true,panels:[{testCode:"OLD",missingAnalytes:null}]}),[],"an unknown panel lists nothing");
+ assert.deepEqual(notReported({notReported:[{testCode:"ECBU",analyteCode:"PH"}]}),[{testCode:"ECBU",analyteCode:"PH"}]);
+ assert.deepEqual(notReported(null),[]);
+});
+
+test("a line can still be entered after the first is validated, until the report is released",()=>{
+ const order={status:"VERIFIED",emptyLinesAllowed:true,panels:[{testCode:"ECBU",missingAnalytes:["PH"]}]};
+ assert.equal(mayAddLines(order,false,"release"),true);
+ assert.equal(mayAddLines(order,true,"report"),false,"after the release only a correction is possible");
+ assert.equal(mayAddLines({...order,emptyLinesAllowed:false},false,"release"),false);
+ assert.equal(mayAddLines({status:"PROCESSED"},false,"verify"),true);
+ assert.equal(mayAddLines({status:"PROCESSED"},false,"enter"),false);
+});
+
+test("the release step, the paper and the doctor's drawer say Not reported in both languages",()=>{
+ const flow=read("./drawn/LabFlow.tsx"),drawer=read("../dashboards/doctor/drawn/ResultReviewDrawer.tsx");
+ assert.equal(flow.match(/say\("Not reported","Non rendu"\)/g)?.length,2);
+ assert.match(flow,/notReported\(report\)\.filter\(l=>l\.testCode===code\)/);
+ assert.match(drawer,/"Non rendu : ":"Not reported: "/);
 });

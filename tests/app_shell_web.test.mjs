@@ -123,7 +123,8 @@ test("claims are only returned for a token signed by the pinned issuer key",()=>
 
 test("the shell receives statuses only, never tokens or grants",()=>{
  const load=read("apps/web/lib/app-shell/load-shell-state.ts");
- assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses,scopeKey,sessionTag:sessionTag\(claims\?\.sub,claims\?\.auth_time\?\?claims\?\.iat\),roleProfile,hiddenMenu:signedIn\?hiddenMenuEntries\(known\):\[\],staffId:signedIn&&typeof claims\?\.sub==="string"\?claims\.sub:null,pharmacyAccounts:signedIn&&Object\.values\(known\)\.some\(l=>l\?\.includes\("pharmacy\.stock\.approve"\)\),stockAccounts:signedIn&&\(known\.operations\?\.includes\("m21:match"\)\?\?false\)\}/);
+ assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses,scopeKey,sessionTag:sessionTag\(claims\?\.sub,claims\?\.auth_time\?\?claims\?\.iat\),roleProfile,homePage:ownHomePage\(roleProfile,statuses\),hiddenMenu:signedIn\?hiddenMenuEntries\(known\):\[\],staffId:signedIn&&typeof claims\?\.sub==="string"\?claims\.sub:null,pharmacyDispenser:!signedIn\|\|!known\.pharmacy\?\.includes\("pharmacy\.dispense"\)\?null:known\.pharmacy\.includes\("pharmacy\.exception\.resolve"\)\?"pharmacist":"technician",pharmacyRecords:signedIn&&\(known\.pharmacy\?\.includes\("pharmacy\.stock\.propose"\)\?\?false\),pharmacyRules:signedIn&&\(known\.pharmacy\?\.includes\("pharmacy\.config\.propose"\)\?\?false\),pharmacyAccounts:signedIn&&Object\.values\(known\)\.some\(l=>l\?\.includes\("pharmacy\.stock\.approve"\)\),stockAccounts:signedIn&&\(known\.operations\?\.includes\("m21:match"\)\?\?false\),reviewer\}/);
+ // pharmacyDispenser is one of two words (pharmacist or technician) that picks the drawn page; the pharmacy service decides each act.
  // pharmacyAccounts and stockAccounts are yes/no flags (stockAccounts from m21:match) that only show or hide drawn tabs; the service still checks the grant on every read.
  // The role menu profile and the hidden menu entries are names of menus and screens only, never a grant or a token.
  assert.doesNotMatch(load,/hiddenMenu:[^,]*permissions/);
@@ -133,7 +134,7 @@ test("the shell receives statuses only, never tokens or grants",()=>{
 });
 
 // Owner 2026-12-12: personal settings and accessibility belong under the user profile. They are reached from the profile menu,
-// never from a sidebar, and their breadcrumb and tabs place them under My profile. The registered addresses do not change.
+// never from a sidebar, and the account menu holds them. The registered addresses do not change.
 test("personal settings and help sit under My profile, not in any sidebar",()=>{
  const nav=JSON.parse(readFileSync(new URL("../apps/web/lib/app-shell/role-nav.json",import.meta.url),"utf8"));
  const jobs=JSON.parse(readFileSync(new URL("../apps/web/lib/app-shell/job-nav.json",import.meta.url),"utf8"));
@@ -142,6 +143,20 @@ test("personal settings and help sit under My profile, not in any sidebar",()=>{
  const shell=readFileSync(new URL("../apps/web/components/app-shell/AppShell.tsx",import.meta.url),"utf8");
  assert.match(shell,/const ACCOUNT_SCREENS=\["G-S06","G-S11"\]/);
  assert.match(shell,/!ACCOUNT_SCREENS\.includes\(x\.id\)/,"a sidebar never shows them, whatever a menu file says");
- assert.match(shell,/accountPage\?\[\{label:homeLabel,href:home\},onProfile\?\{label:t\.myProfile,current:true\}:\{label:t\.myProfile,href:profilePath\}/,"breadcrumb: My work / My profile / page");
- assert.match(shell,/const workspaceTabs=ownPage\?\[\]:accountPage\?accountTabs:/,"tabs: My profile, Preferences, Help");
+ for(const word of ["myProfile","preferences","help"])assert.match(shell,new RegExp("<li><Link href=[^\\n]*\\{t\\."+word+"\\}</Link></li>"),"account menu: "+word);
+ assert.doesNotMatch(shell,/workspaceTabs|crumbs/,"no second navigation over the page");
+});
+
+// 22 December 2026: with ?lang=fr in the address the nurse menu marked "Mon travail" on the vital signs page.
+test("the menu marks the open page whatever the language in the address",async()=>{
+ const {sameView,canonicalRedirect}=await import("../apps/web/lib/app-shell/workforce-routes.mjs");
+ assert.equal(sameView("?view=vitals","?view=vitals&lang=fr"),true);
+ assert.equal(sameView("?view=vitals","?lang=fr&view=vitals"),true);
+ assert.equal(sameView("?view=vitals","?view=tasks&lang=fr"),false);
+ assert.equal(sameView("?view=vitals","?lang=fr"),false);
+ const shell=readFileSync(new URL("../apps/web/components/app-shell/AppShell.tsx",import.meta.url),"utf8");
+ assert.match(shell,/sameView\(target\.search,here\.search\)/);
+ // The address without its last "s" opens the registered page and keeps what else it carried.
+ assert.equal(canonicalRedirect("/workforce/integrations/developer-application-and-credential","?lang=fr"),"/workforce/integrations/developer-application-and-credentials?lang=fr");
+ assert.equal(canonicalRedirect("/workforce/integrations/developer-application-and-credentials",""),null);
 });

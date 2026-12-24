@@ -1,3 +1,4 @@
+/** Reads the actions of every screen from the approved phone drawing, for the merge tool. */
 const fs=require('fs'),vm=require('vm');
 const html=fs.readFileSync(process.env.PHONE_DRAWING,'utf8');
 const s=html.indexOf('<script>',html.indexOf('</script>'))+8, e=html.lastIndexOf('</script>');

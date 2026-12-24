@@ -110,11 +110,11 @@ export function WardSetupPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
  const shown=(v:string|null)=>v??t.notSet;
  return <div className={bb.grantsBlock} data-ward-setup>
   <h3 className={bb.subHeading}>{t.title}</h3>
-  <dl className="fnote" data-ward-setup-values>
-   <div><dt>{t.number}</dt><dd>{shown(view.wardNumber)}</dd></div>
-   <div><dt>{t.floor}</dt><dd>{shown(view.floor)}</dd></div>
-   <div><dt>{t.wing}</dt><dd>{shown(view.wing)}</dd></div>
-   <div><dt>{t.frequency}</dt><dd data-round-frequency={view.roundingHours??"not-set-up"}>{view.roundingHours?t.every.replace("{h}",String(view.roundingHours)):t.noFrequency}</dd></div>
+  <dl className="cx-kv" data-ward-setup-values>
+   <dt>{t.number}</dt><dd>{shown(view.wardNumber)}</dd>
+   <dt>{t.floor}</dt><dd>{shown(view.floor)}</dd>
+   <dt>{t.wing}</dt><dd>{shown(view.wing)}</dd>
+   <dt>{t.frequency}</dt><dd data-round-frequency={view.roundingHours??"not-set-up"}>{view.roundingHours?t.every.replace("{h}",String(view.roundingHours)):t.noFrequency}</dd>
   </dl>
 
   {view.canPropose&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void saveDetails();}}>

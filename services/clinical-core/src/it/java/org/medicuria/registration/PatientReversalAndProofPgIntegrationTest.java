@@ -107,6 +107,16 @@ final class PatientReversalAndProofPgIntegrationTest {
   try(Connection c=admin()){var e=assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_reversal_items WHERE item_id=?",item));assertEquals("23514",e.getSQLState());}
  }
 
+ /** A doctor sees only their own result reviews (R1172); a reversal still counts every doctor's, or it would leave records out (R1210). */
+ @Test void theReversalCountsResultReviewsOfEveryDoctor()throws Exception{
+  start();UUID s=register("Review Source"),t=register("Review Target");merge(s,t,t0.plusSeconds(60));
+  try(Connection c=admin()){for(int i=0;i<2;i++)exec(c,"INSERT INTO doctor_result_reviews(tenant_id,facility_id,review_id,command_id,source,source_id,patient_id,result_name,critical,reviewed_by,reviewed_at) VALUES(?,?,?,?,'LAB',?,?,'synthetic result',false,?,?)",
+   tenant,fac,UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),t,UUID.randomUUID(),t0.plusSeconds(90+i));}
+  assertEquals("[{recordType=doctor_result_reviews, count=2}]",rev(checker).preview(checker,s).get("ambiguous").toString());
+  try(Connection c=scoped(checker).open();PreparedStatement q=c.prepareStatement("SELECT count(*) FROM doctor_result_reviews WHERE patient_id=?")){
+   q.setObject(1,t);try(ResultSet r=q.executeQuery()){r.next();assertEquals(0L,r.getLong(1),"outside a reversal another doctor's reviews stay hidden");}c.rollback();}
+ }
+
  private void allergy(UUID id,UUID patient,Instant at)throws SQLException{
   try(Connection c=admin()){exec(c,"INSERT INTO allergy_intolerance_versions(tenant_id,facility_id,allergy_id,version,command_id,patient_id,intolerance_type,clinical_status,verification_status,substance_text,source_type,recorded_by,recorded_at,list_version,authorization_ref) VALUES(?,?,?,1,?,?,'allergy','active','confirmed','synthetic substance','PATIENT',?,?,1,'synthetic-auth-ref')",
    tenant,fac,id,UUID.randomUUID(),patient,UUID.randomUUID(),at);}
@@ -230,14 +240,25 @@ final class PatientReversalAndProofPgIntegrationTest {
   assertEquals(2,((List<?>)svc.unreconciled(maker).get("items")).size());
   // total counts the same facility rows uncapped; with fewer than the bound it equals the list and nothing is truncated.
   assertEquals(2L,svc.unreconciled(maker).get("total"));assertFalse(svc.unreconciled(maker).containsKey("nextCursor"),"one page holds both");
+  // V1401: by default the registrar may prove their own registration; the token says so for scheduling.
+  UUID own=UUID.randomUUID();var alone=svc.issue(maker,own,unknown,"BOOK",record,now);
+  assertTrue(claims(alone).contains("\"registrarAlone\":true"));
+  // A hospital that asks for a second person: refused by the service and, whatever a service says, by the database.
+  var admin=who(fac,Set.of(IdentityProofSettings.CHANGE));var d=IdentityProofSettings.DEFAULT;
+  IdentityProofSettings.change(scoped(admin),admin,UUID.randomUUID(),new IdentityProofSettings(0,d.verifiedDays(),d.provisionalDays(),d.presentMinutes(),d.intakeMinutes(),d.verifiedPurposes(),d.evidenceKinds(),d.documentTypes(),false),"HOSPITAL_POLICY",now);
   assertEquals("second_person_required",refused(()->svc.issue(maker,UUID.randomUUID(),unknown,"BOOK",record,now)),"the registrar cannot prove their own provisional registration");
+  try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"INSERT INTO patient_identity_proofs(tenant_id,facility_id,proof_id,command_id,patient_id,patient_revision,purpose,actor_id,assurance,evidence_kind,approved_by,issued_at,present_by,valid_until,registrar_alone_allowed) "
+   +"SELECT tenant_id,facility_id,gen_random_uuid(),gen_random_uuid(),patient_id,patient_revision,purpose,actor_id,assurance,evidence_kind,approved_by,issued_at,present_by,valid_until,true FROM patient_identity_proofs WHERE command_id=?",own)).getSQLState());}
+  assertTrue(claims(svc.issue(maker,own,unknown,"BOOK",record,now)).contains("\"registrarAlone\":true"),"a retry answers as the proof was issued");
   var i=proofs(clerk).issue(clerk,UUID.randomUUID(),baby,"BOOK",ev("GUARDIAN","mother-wristband-1",null,null,"MOTHER"),now);
+  assertFalse(claims(i).contains("registrarAlone"));
   assertEquals("PROVISIONAL",i.assurance());assertTrue(i.validUntil().isBefore(now.plus(8,ChronoUnit.DAYS)));
   svc(checker).verifyIdentity(checker,UUID.randomUUID(),baby,1,"birth-notification",t0);merge(unknown,mother,t0.plusSeconds(60));
   assertEquals(0,((List<?>)svc.unreconciled(maker).get("items")).size(),"verification or a reviewed merge reconciles it");
   assertEquals(0L,svc.unreconciled(maker).get("total"),"the total follows the list once reconciled");
   assertEquals(2,count("SELECT count(*) FROM patient_provisional_reasons WHERE tenant_id=?",tenant),"the reason stays on record");
  }
+ private static String claims(PatientIdentityProofService.Issued i){return new String(Base64.getUrlDecoder().decode(i.token().split("\\.")[2]),StandardCharsets.UTF_8);}
  @Test void anAdministratorChangesTheProofSettingsAndTheNextProofFollowsThem()throws Exception{
   start();Instant now=Instant.now();UUID p=register(maker,"Settings Synthetic",LocalDate.of(1990,5,17));
   var admin=who(fac,Set.of(IdentityProofSettings.CHANGE));var other=who(fac2,Set.of(IdentityProofSettings.CHANGE));
@@ -352,7 +373,7 @@ final class PatientReversalAndProofPgIntegrationTest {
   java.util.function.Supplier<Map<String,Object>> values=()->{Map<String,Object> m=new HashMap<>();
    for(var e:(List<Map<String,Object>>)ReceptionSettings.read(scoped(clerk),clerk).get("settings"))m.put((String)e.get("key"),e.get("value"));return m;};
   var d=values.get();
-  assertEquals("SHOWN",d.get("m01.reception.emergencyMark"));assertEquals("ON_PREMISES",d.get("m01.facility.installationType"));
+  assertEquals("SHOWN",d.get("m01.reception.emergencyMark"));assertEquals("REQUIRED",d.get("m01.reception.identityDocumentType"));assertEquals("ON_PREMISES",d.get("m01.facility.installationType"));
   for(String k:List.of("noAnswerButton","panelVisitType","reviewQuestionRow","phonePointPicker","consentRemindersOnTasks"))assertEquals("HIDDEN",d.get("m01.reception."+k),k);
   assertEquals("DRAWN",d.get("m01.reception.teamView"));assertEquals("OFF",d.get("m01.reception.workdayGateScan"));assertEquals("",d.get("m01.reception.defaultTaskWard"));
   assertEquals(5,((List<?>)d.get("m01.reception.dayPlan")).size());

@@ -1,3 +1,7 @@
+/**
+ * Print disposal certificate: the paper version of one record. Other jobs are turned away first, and a reference with the wrong shape goes back to the
+ * list.
+ */
 import {redirect} from "next/navigation";
 import {OfficeDocPrint} from "../../../../../../components/stock-office/StockDetailPages";
 import {guardStockArea} from "../../../../../../components/stock-office/StockPageRoute";

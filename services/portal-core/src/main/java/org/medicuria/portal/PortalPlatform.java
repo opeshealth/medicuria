@@ -25,6 +25,22 @@ import static org.medicuria.portal.Rules.*;
 public class PortalPlatform {
  public static void main(String[] args){SpringApplication.run(PortalPlatform.class,args);}
  @Bean Clock clock(){return Clock.systemUTC();}
+ private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ /**
+  * The rights of a verified token this service knows. One it does not know gives nothing and is named once in the server log: it must not lock the
+  * person out, for a job can get a new right before every service runs the version that knows it. Nothing known at all is a refusal.
+  */
+ static Set<String> known(List<?> grants){
+  if(grants==null||grants.isEmpty()||grants.size()>512)throw new Problem("grant_denied");
+  Set<String> kept=new java.util.HashSet<>();
+  for(Object grant:grants){
+   if(grant instanceof String name&&PERMISSIONS.contains(name))kept.add(name);
+   else if(UNKNOWN_SEEN.size()<200&&UNKNOWN_SEEN.add(String.valueOf(grant)))
+    System.getLogger("org.medicuria.grants").log(System.Logger.Level.WARNING,"a right this service does not know was ignored: "+String.valueOf(grant).replaceAll("[^A-Za-z0-9:._-]","?"));
+  }
+  if(kept.isEmpty())throw new Problem("grant_denied");
+  return Set.copyOf(kept);
+ }
  public static Actor actor(Jwt jwt,Instant now){
   if(jwt==null)throw new Problem("identity_denied");
   try {
@@ -32,9 +48,7 @@ public class PortalPlatform {
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
-   if(grants==null||grants.size()>64||grants.isEmpty())throw new Problem("grant_denied");
-   Set<String> set=new HashSet<>(grants);
-   if(set.size()!=grants.size()||!PERMISSIONS.containsAll(set))throw new Problem("grant_denied");
+   Set<String> set=known(grants);
    Number until=jwt.getClaim("medicuria_grant_expires");
    long sec=now.getEpochSecond();
    if(until==null||until.longValue()<=sec||until.longValue()>sec+900)
@@ -72,11 +86,11 @@ public class PortalPlatform {
    HttpStatus status=switch(x.code()){
     case "identity_denied","grant_expired","patient_identity_unverified"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","independent_checker_required","consent_unverified","account_not_found",
-     "no_live_proxy_grant","scope_not_granted","scope_not_configured","result_not_released","own_request","consent_not_given","consent_withdrawn"->HttpStatus.FORBIDDEN;
+     "no_live_proxy_grant","scope_not_granted","scope_not_configured","result_not_released","own_request","consent_not_given","consent_withdrawn","subject_deceased","phone_payments_off"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
     case "stale_version","idempotency_collision","invalid_transition","account_not_active","thread_closed","thread_team_mismatch","checkin_not_eligible","duplicate_open_account",
       "duplicate_release","duplicate_pending_change","change_not_pending","document_integrity_failed"->HttpStatus.CONFLICT;
-    case "db_role_denied","consent_unverified_unavailable","consent_check_unavailable","billing_unavailable","slots_unavailable","queue_status_unavailable","document_store_not_configured","document_store_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "db_role_denied","consent_unverified_unavailable","consent_check_unavailable","billing_unavailable","slots_unavailable","queue_status_unavailable","document_store_not_configured","document_store_unavailable","record_copy_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
    return ResponseEntity.status(status).header("Cache-Control","no-store").body(Map.of("error",x.code()));

@@ -16,7 +16,7 @@ export function payslipDoc(lang:Lang,run:Run,line:Line):PreviewContent{
  const c=cur(line)||cur(run);
  const earn=line.breakdown.filter(b=>b.kind==="EARNING"),ded=line.breakdown.filter(b=>b.kind==="DEDUCTION");
  return {title:`${pt(lang,"doc.payslip")} · ${runPeriod(run)} · ${line.staffNumber}`,sections:[
-  {heading:pt(lang,"doc.employee"),rows:[[pt(lang,"doc.name"),fullName(line)],[pt(lang,"doc.number"),line.staffNumber],[pt(lang,"doc.period"),runPeriod(run)],[pt(lang,"doc.runNo"),String(run.runNo)]]},
+  {heading:pt(lang,"doc.employee"),rows:[[pt(lang,"doc.name"),fullName(line)],[pt(lang,"doc.number"),line.staffNumber],[pt(lang,"doc.period"),runPeriod(run)],...(run.runNo>0?[[pt(lang,"doc.runNo"),String(run.runNo)] as [string,string]]:[])]},
   {heading:pt(lang,"doc.earnings"),rows:earn.map(b=>[b.code,m(lang,b.amount,c)] as [string,string|null])},
   {heading:pt(lang,"doc.deductions"),rows:ded.map(b=>[b.code,m(lang,b.amount,c)] as [string,string|null])},
   {heading:pt(lang,"doc.totals"),rows:[[pt(lang,"c.gross"),m(lang,line.gross,c)],[pt(lang,"doc.totalDeductions"),m(lang,line.totalDeductions,c)],[pt(lang,"doc.netToPay"),m(lang,line.net,c)]]},

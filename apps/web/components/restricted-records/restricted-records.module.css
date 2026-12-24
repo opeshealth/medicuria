@@ -1,0 +1,16 @@
+/* The question before a marked record opens, and the privacy officer's list. Tokens from app/globals.css only; flat, no shadow. */
+.sheet{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:var(--space-5);border:1px solid var(--border-strong);border-radius:var(--radius-card);background:var(--surface);color:var(--text)}
+.sheet::backdrop{background:var(--overlay)}
+.sheet h2{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-3);font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);color:var(--navy)}
+.sheet p{margin:0 0 var(--space-3);font-size:var(--type-body);line-height:var(--lh-body)}
+.sheet svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+.patient{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface-subtle);overflow-wrap:anywhere}
+.reasons{display:grid;gap:var(--space-2);margin-bottom:var(--space-3)}
+.reasons button{justify-content:flex-start;text-align:start;min-height:var(--control-height);width:100%}
+.own{display:grid;gap:var(--space-1);margin-bottom:var(--space-2);font-size:var(--type-helper);font-weight:600}
+.own textarea{width:100%;padding:var(--space-2) var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-weight:400}
+.sheet .error{min-height:1lh;color:var(--danger)}
+.sheet .error:empty{min-height:0;margin:0}
+.foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-3)}
+.fields{display:grid;gap:var(--space-3);grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));align-items:end;margin-bottom:var(--space-4)}
+@media(max-width:767px){.reasons button,.foot button{min-height:48px}}

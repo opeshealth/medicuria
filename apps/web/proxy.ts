@@ -5,6 +5,9 @@ import {queryLanguage, LANGUAGE_HEADER} from "./lib/app-shell/display-language";
 import {OPS_COOKIE,opsConfig} from "./lib/operations-auth";
 import {fetchIssuerJwks} from "./lib/verified-oidc-session.mjs";
 import {verifiedClaims} from "./lib/app-shell/verified-claims.mjs";
+import {sessionRefused} from "./lib/session-renewal.mjs";
+import {LAST_PERSON_COOKIE,RETURN_PAGE_COOKIE,RETURN_PAGE_SECONDS,returnAddress} from "./lib/app-shell/return-page.mjs";
+import {LOCKED_MARKER} from "./components/app-shell/screen-lock.mjs";
 
 // Staff pages and forms. A layout redirect still streams the page body, so a visitor without a verified session is stopped here, before anything is rendered.
 const STAFF_PAGES=/^[/](workforce|platform|documents|hospital-documents|ui)([/]|$)/;
@@ -26,14 +29,15 @@ function verifiedWith(token:string,issuer:string,audience:string,jwks:unknown){
 async function signedOut(request:NextRequest){
   let config:ReturnType<typeof opsConfig>;
   try{config=opsConfig();}catch{return false;/* no operations identity here: the P03 sign-in and the services decide */}
-  if(!config.clientSecret)return false;
+  // Without the web server's own secret no service can be asked for anybody, so nobody is signed in.
+  if(!config.clientSecret)return true;
   const token=request.cookies.get(OPS_COOKIE.token)?.value;
   if(!token)return true;
   try{
     const first=await issuerJwks(config.issuer,false);
-    if(verifiedWith(token,config.issuer,config.clientId,first.keys))return false;
+    if(verifiedWith(token,config.issuer,config.clientId,first.keys))return await sessionRefused(token);
     if(!first.cached)return true;
-    return !verifiedWith(token,config.issuer,config.clientId,(await issuerJwks(config.issuer,true)).keys);
+    return !verifiedWith(token,config.issuer,config.clientId,(await issuerJwks(config.issuer,true)).keys)||await sessionRefused(token);
   }catch{return true;}
 }
 
@@ -45,8 +49,18 @@ export async function proxy(request: NextRequest) {
     if(destination){const response=NextResponse.redirect(new URL(destination,request.url),307);response.headers.set("Cache-Control","private, no-store");return response;}
   }
   if(STAFF_PAGES.test(request.nextUrl.pathname)&&await signedOut(request)){
+    // The screen is locked: the session token is held for the lock address only, so this is not a sign-out. The address stays and only the lock
+    // page is rendered, never the page behind it. The marker grants nothing: without a held session the lock page goes to the sign-in page.
+    if(!request.nextUrl.pathname.startsWith("/portal/")&&request.cookies.get(LOCKED_MARKER)?.value==="1"){
+      const response=NextResponse.rewrite(new URL("/locked",request.url));
+      response.headers.set("Cache-Control","private, no-store");
+      return response;
+    }
     const to=request.nextUrl.pathname.startsWith("/portal/")?"/portal/patient":"/login";
-    const response=new NextResponse(null,{status:307,headers:{Location:new URL(to,request.url).toString(),"Cache-Control":"private, no-store"}});
+    // A sign-in of this browser ran out (it was not a sign-out): the sign-in page says so, and the same person returns to this address.
+    const back=to==="/login"&&request.cookies.get(LAST_PERSON_COOKIE)?.value?returnAddress(request.nextUrl.pathname,request.nextUrl.searchParams):null;
+    const response=new NextResponse(null,{status:307,headers:{Location:new URL(back?to+"?ended=1":to,request.url).toString(),"Cache-Control":"private, no-store"}});
+    if(back&&request.headers.get("sec-purpose")===null)response.cookies.set(RETURN_PAGE_COOKIE,back,{secure:true,httpOnly:true,path:"/",sameSite:"lax",maxAge:RETURN_PAGE_SECONDS});
     return response;
   }
   const language = queryLanguage(request.nextUrl.searchParams);

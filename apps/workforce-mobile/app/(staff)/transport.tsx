@@ -3,10 +3,10 @@ import { View } from 'react-native';
 import { AppText, Badge, Button, ListRow, RowAction, Screen, StateView } from '../../src/components';
 import { space } from '../../src/theme';
 import { P, useCan } from '../../src/medicuria/permissions';
-import { createItem, fieldText, listItems, REF, transitionItem, UUID_RE, type OpsItem } from '../../src/stores/ops';
+import { createItem, fieldText, listItems, REF, transitionItem, type OpsItem } from '../../src/stores/ops';
 import { Chips, errorText, Field, NoticeView, useSender, useWords } from '../../src/stores/kit';
 import { ItemSteps, type StepDef } from '../../src/stores/steps';
-import { availableVehicles, board, respond, type BoardRow, type Vehicle } from '../../src/transport/api';
+import { availableVehicles, board, driverDirectory, driverMatches, respond, type BoardRow, type Driver, type Vehicle } from '../../src/transport/api';
 
 /**
  * Ambulance and transport trips (M25 TRIP items, operations-core). Request -> ASSIGN (available vehicle and driver; the server checks the
@@ -27,11 +27,11 @@ const W = {
   send: { en: 'Send request', fr: 'Envoyer la demande' },
   sent: { en: 'Trip requested.', fr: 'Trajet demandé.' },
   noTrips: { en: 'No trips.', fr: 'Aucun trajet.' },
-  assign: { en: 'Assign vehicle and driver', fr: 'Affecter véhicule et chauffeur' },
+  assign: { en: 'Assign trip', fr: 'Affecter le trajet' },
   vehicle: { en: 'Vehicle', fr: 'Véhicule' },
   noVehicles: { en: 'No vehicle is available.', fr: 'Aucun véhicule disponible.' },
-  driver: { en: 'Driver staff ID', fr: 'Identifiant du chauffeur' },
-  badDriver: { en: 'Enter the driver’s staff ID as shown in the staff directory.', fr: 'Saisissez l’identifiant du chauffeur tel qu’il figure dans l’annuaire.' },
+  driver: { en: 'Driver (type a name)', fr: 'Chauffeur (tapez un nom)' },
+  noDriver: { en: 'Nobody with this name can sign in. Check the spelling, or ask human resources to link their account.', fr: 'Personne de ce nom ne peut se connecter. Vérifiez l’orthographe ou demandez aux ressources humaines de relier son compte.' },
   assigned: { en: 'Vehicle and driver assigned.', fr: 'Véhicule et chauffeur affectés.' },
   dispatch: { en: 'Dispatch', fr: 'Lancer' }, arrive: { en: 'Arrived', fr: 'Arrivé' }, handover: { en: 'Record handover', fr: 'Enregistrer la remise' },
   complete: { en: 'Complete trip', fr: 'Terminer le trajet' }, cancelTrip: { en: 'Cancel trip', fr: 'Annuler le trajet' },
@@ -60,11 +60,15 @@ export default function Transport() {
   const [trips, setTrips] = useState<OpsItem[] | null>(null);
   const [boardRows, setBoardRows] = useState<Map<string, BoardRow>>(new Map());
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
+  const [vehiclesProblem, setVehiclesProblem] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [assignFor, setAssignFor] = useState<string | null>(null);
   const [declineFor, setDeclineFor] = useState<string | null>(null);
   const [a, setA] = useState<{ vehicle: string; driver: string; reason: string }>({ vehicle: '', driver: '', reason: '' });
+  const [people, setPeople] = useState<Driver[] | null>(null);
+  const [peopleProblem, setPeopleProblem] = useState<string | null>(null);
+  const [name, setName] = useState('');
   const set = (k: string, v: string) => setForm((f) => ({ ...(f ?? {}), [k]: v }));
 
   const load = useCallback(async () => {
@@ -73,13 +77,16 @@ export default function Transport() {
       setTrips(items.filter((x) => x.recordType === 'TRIP')); setError(null);
     } catch (e) { setError(errorText(t.lang, e)); }
     board().then((b) => setBoardRows(new Map(b.trips.map((r) => [r.trip_id, r]))), () => setBoardRows(new Map()));
-    availableVehicles().then(setVehicles, () => setVehicles([]));
+    availableVehicles().then((v) => { setVehicles(v); setVehiclesProblem(null); }, (e) => setVehiclesProblem(errorText(t.lang, e)));
   }, [t.lang]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (can.read) load();
   }, [load, can.read]);
   const { send, busy, notice, setNotice } = useSender(t.lang, load);
+  /** The directory is read only when a trip is being assigned. */
+  const loadPeople = () => driverDirectory().then((p) => { setPeople(p); setPeopleProblem(null); }, (e) => setPeopleProblem(errorText(t.lang, e)));
+  const found = driverMatches(people ?? [], name);
 
   if (!can.read) return <Screen><StateView kind="empty" message={t.title} detail={t.noAccess} /></Screen>;
 
@@ -106,9 +113,8 @@ export default function Transport() {
     send(`new|${JSON.stringify(fields)}`, (k) => createItem('M25', 'TRIP', fields, k), t.sent, () => setForm(null));
   };
   const doAssign = (item: OpsItem) => {
-    if (!a.vehicle || !a.driver.trim()) { setNotice({ kind: 'problem', text: t.required }); return; }
-    if (!UUID_RE.test(a.driver.trim())) { setNotice({ kind: 'problem', text: t.badDriver }); return; }
-    const fields = { vehicleRef: a.vehicle, driverRef: a.driver.trim(), originRef: fieldText(item, 'originRef'), destinationRef: fieldText(item, 'destinationRef') };
+    if (!a.vehicle || !a.driver) { setNotice({ kind: 'problem', text: t.required }); return; }
+    const fields = { vehicleRef: a.vehicle, driverRef: a.driver, originRef: fieldText(item, 'originRef'), destinationRef: fieldText(item, 'destinationRef') };
     send(`${item.id}|${item.version}|ASSIGN|${JSON.stringify(fields)}`, (k) => transitionItem('M25', item, 'ASSIGN', fields, k), t.assigned, () => setAssignFor(null));
   };
   const answer = (item: OpsItem, accept: boolean) => {
@@ -152,7 +158,7 @@ export default function Transport() {
               ]}>
               <View style={{ gap: space(2) }}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-                  {x.status === 'REQUESTED' && can.assign ? <RowAction label={t.assign} icon="users" tone={assignFor === x.id ? 'primary' : 'secondary'} onPress={() => { setAssignFor(assignFor === x.id ? null : x.id); setA({ vehicle: '', driver: '', reason: '' }); setNotice(null); }} /> : null}
+                  {x.status === 'REQUESTED' && can.assign ? <RowAction label={t.assign} icon="users" tone={assignFor === x.id ? 'primary' : 'secondary'} onPress={() => { setAssignFor(assignFor === x.id ? null : x.id); setA({ vehicle: '', driver: '', reason: '' }); setName(''); setNotice(null); if (!people) loadPeople(); }} /> : null}
                   {x.status === 'DISPATCHED' && can.respond && !b?.driver_response ? (
                     <>
                       <RowAction label={t.accept} icon="tick" disabled={busy} onPress={() => answer(x, true)} />
@@ -163,9 +169,12 @@ export default function Transport() {
                 {assignFor === x.id ? (
                   <View style={{ gap: space(2) }}>
                     <AppText variant="secondary" weight="medium">{t.vehicle}</AppText>
-                    {vehicles && vehicles.length ? <Chips words={Object.fromEntries(vehicles.map((v) => [v.vehicle_id, `${v.plate ?? v.vehicle_id} ${v.vehicle_type ?? ''}`.trim()]))} value={a.vehicle} onChange={(v) => setA((s) => ({ ...s, vehicle: v }))} />
+                    {vehiclesProblem ? <StateView kind="error" message={vehiclesProblem} onRetry={load} retryLabel={t.retry} /> : !vehicles ? <StateView kind="loading" message={t.loading} /> : vehicles.length ? <Chips words={Object.fromEntries(vehicles.map((v) => [v.vehicle_id, `${v.plate ?? v.vehicle_id} ${v.vehicle_type ?? ''}`.trim()]))} value={a.vehicle} onChange={(v) => setA((s) => ({ ...s, vehicle: v }))} />
                       : <StateView kind="empty" message={t.noVehicles} />}
-                    <Field label={t.driver} value={a.driver} onChangeText={(v) => setA((s) => ({ ...s, driver: v }))} autoCapitalize="none" />
+                    <Field label={t.driver} value={name} onChangeText={(v) => { setName(v); setA((s) => ({ ...s, driver: '' })); }} autoCapitalize="words" />
+                    {peopleProblem ? <StateView kind="error" message={peopleProblem} onRetry={loadPeople} retryLabel={t.retry} /> : null}
+                    {found.length ? <Chips words={Object.fromEntries(found.map((p) => [String(p.userRef), [p.displayName, p.role].filter(Boolean).join(' · ')]))} value={a.driver} onChange={(v) => setA((s) => ({ ...s, driver: v }))} />
+                      : people && name.trim().length > 1 ? <AppText variant="caption">{t.noDriver}</AppText> : null}
                     <NoticeView notice={notice} />
                     <Button label={t.assign} onPress={() => doAssign(x)} loading={busy} disabled={busy} />
                   </View>

@@ -11,7 +11,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const read=rel=>readFileSync(path.join(root,rel),"utf8").replace(/\r\n/g,"\n");
 const DIR="apps/web/components/dashboards/doctor/drawn";
 const pages=readdirSync(path.join(root,DIR)).filter(f=>/^Doctor.*\.tsx$/.test(f));
-const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx")+read("apps/web/app/workforce/clinical/[screenId]/screens.tsx"); // the page chooses a screen; screens.tsx loads it
 
 const ROUTES={"M03-S01":"DoctorPatientQueue","M03-S05":"DoctorPatientQueue","M04-S01":"DoctorPatientQueue","M02-S01":"DoctorAppointments","M02-S03":"DoctorAppointments",
  "M02-S04":"DoctorFollowUps","M04-S06":"DoctorFollowUps","M04-S07":"DoctorFollowUps","M04-S02":"DoctorInpatients","M04-S04":"DoctorInpatients","M04-S03":"DoctorInpatients",
@@ -108,10 +108,10 @@ test("the Results inbox draws the Blood chip and the department under each resul
 test("a same-address task link on a drawn page opens the existing screen on its hand-over", () => {
   const more = read("apps/web/components/dashboards/doctor/DrawnMore.tsx");
   assert.match(more, /closest\?\.\("a\[data-patient-task\]"\)/);
-  assert.match(more, /if\(path!==window\.location\.pathname\)return;/);
+  assert.match(more, /if\(path!==fullAddress\(\)\.pathname\)return;/);
   assert.match(more, /const taken=takeActivePatient\(\);\n  if\(!taken\)return;\n  handOffActivePatient\(/);
   assert.match(more, /setMode\("task"\);/);
-  assert.match(more, /content:<div onClick=\{sameAddressTask\}>\{drawn\}<\/div>/);
+  assert.match(more, /<div onClick=\{sameAddressTask\}>\{drawn\}<\/div>/);
 });
 test("a failed, refused or signed-out laboratory status read is reported, never shown as a complete list", () => {
   const orders = read("apps/web/components/dashboards/doctor/OrdersPage.tsx");
@@ -121,8 +121,8 @@ test("a failed, refused or signed-out laboratory status read is reported, never 
 
 test("total-doctor-pages round 2: My profile, the wired sub-lists and the page buttons",()=>{
  const route=read("apps/web/app/workforce/my-profile/page.tsx");
- assert.match(route,/PHYSICIAN_MENUS\.has\(dashboardProfile\(shellState\.roleProfile\)\?\?""\)\)return <DoctorProfile\/>;/,"doctors open the drawn profile");
- assert.match(route,/return <MyProfile\/>;/,"everyone else keeps My profile");
+ assert.match(route,/PHYSICIAN_MENUS\.has\(dashboardProfile\(shellState\.roleProfile\)\?\?""\)\)return <><DoctorProfile\/><ReportIncident\/><PrivacyNoticeLink\/><\/>;/,"doctors open the drawn profile, with the privacy notice under it");
+ assert.match(route,/return <><MyProfile\/><ReportIncident\/><PrivacyNoticeLink\/><\/>;/,"everyone else keeps My profile");
  const prof=read(DIR+"/DoctorProfile.tsx");
  for(const k of ["overview","card","schedule","leave","contract","pay","licence","privileges","signature","activity","preferences","security"])assert.match(prof,new RegExp('"'+k+'"'),"profile tab "+k);
  assert.match(prof,/call<Mine>\("GET","me\/profile"/,"the profile reads the staff record");
@@ -162,4 +162,29 @@ test("total-doctor-pages round 3: drawn profile tabs, record tokens and working 
  assert.match(pa,/handOffActivePatient\(\{patient,target:"care-chart"\}\)/,"Health record hands the patient to the care chart");
  const pts=read(DIR+"/DoctorPatients.tsx");
  assert.doesNotMatch(pts,/notBuilt/,"no Patients button is left as not built");
+});
+
+// Owner, 22 December 2026: no row of buttons above the heading, no "Other ... screens" block under the list.
+test("the pages' lesser actions and sibling pages are under one More button in the heading card",()=>{
+ const base="apps/web/components/dashboards/doctor/";
+ const more=read(base+"PageMore.tsx");
+ assert.match(more,/if\(all\.length===1&&!always\)return entry\(all\[0\],s\.button\);/);assert.match(more,/lang==="fr"\?"Plus":"More"/);assert.match(more,/e\.key==="Escape"/);
+ for(const f of ["OrdersPage.tsx","ResultsInbox.tsx","pages/ReferralsPage.tsx","pages/PatientsPage.tsx","drawn/DoctorInpatients.tsx"])assert.match(read(base+f),/<PageMore /,f);
+ assert.match(read("apps/web/components/nursing/NurseIdentityProfile.tsx"),/<PageMore /);
+ for(const f of ["DrawnMore.tsx","OrdersPage.tsx","ResultsInbox.tsx","pages/PageKit.tsx","pages/ReferralsPage.tsx","pages/PatientsPage.tsx","drawn/Kit.tsx","drawn/DoctorAppointments.tsx","drawn/DoctorFollowUps.tsx","drawn/DoctorInpatients.tsx"])
+  assert.doesNotMatch(read(base+f),/OtherScreens|MoreScreens|TopButtons|TabbedScreenStack|Other [a-z& -]* ?screens"|Autres écrans/,f);
+ // The task screen of Orders and of Results is still one press away.
+ assert.match(read(base+"DrawnMore.tsx"),/<TaskScreen\.Provider value=/);
+});
+
+// Drawing parity, 22 December 2026: the day button of the generic pages, the nurse's patient list, reception's plain phone menu and the menu icons.
+test("small look differences with the drawings stay repaired",()=>{
+ const base="apps/web/components/dashboards/";
+ assert.match(read(base+"doctor/drawn/GenericDrawn.tsx"),/className=\{cx\.day\}[\s\S]*dayWords\(lang,day\)\}<\/span><Ic icon=\{ChevronDown\}/);
+ assert.match(read(base+"doctor/drawn-page.module.css"),/\.headAction\.headAction\.headAction\{height:var\(--control-height\)/);
+ assert.match(read(base+"doctor/pages/PatientsPage.tsx"),/nurse&&i>0\?"button-secondary ":"button-primary "/);
+ assert.match(read("apps/web/components/app-shell/app-shell.module.css"),/\[data-drawn-role="reception"\] \.sideLabel\{position:absolute;width:1px/);
+ assert.match(read("apps/web/app/workforce/clinical/HelpAndSafeNavigation.tsx"),/<ul className=\{moreStyles\.topics\}>/);
+ const items=Object.values(JSON.parse(read("apps/web/lib/app-shell/role-nav.json")).drawn).flatMap(r=>r.sections??[]).flatMap(x=>x.items??[]);
+ for(const [en,icon] of [["Receipts & refunds","ReceiptText"],["Invoices","FileText"]]){const found=items.filter(i=>i.en===en);assert.ok(found.length);assert.ok(found.every(i=>i.icon===icon),en);}
 });

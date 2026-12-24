@@ -27,8 +27,8 @@ public final class NurseDoctorReportJdbc {
  record New(String kind,UUID patient,UUID encounter,UUID source,UUID order,String outcome,String reasonCode,String subject,String note,UUID reportedBy,Instant happenedAt){}
  public record Input(String kind,UUID patient,UUID encounter,UUID order,String reasonCode,String subject,String note){}
  public record Result(UUID reportId,boolean replayed){}
- /** What the relay needs to address one report. recipient is null for the doctor on duty; delivered: M37 has it already. */
- record Address(String kind,String outcome,UUID recipient,boolean delivered){}
+ /** What the relay needs to address one report. recipient is null for the doctor on duty; delivered: M37 has it already. A report never goes back to its sender. */
+ record Address(String kind,String outcome,UUID recipient,boolean delivered,UUID reportedBy){}
  private final NursingDb.Open connections;private final String authRef;
  public NurseDoctorReportJdbc(NursingDb.Open connections,String authorizationRef){this.connections=Objects.requireNonNull(connections);this.authRef=NursingDb.authRef(authorizationRef);}
 
@@ -77,7 +77,7 @@ public final class NurseDoctorReportJdbc {
      return new Result(r.getObject(1,UUID.class),true);
     }}
    }
-   NursingDb.checkPatient(c,in.patient());
+   NursingDb.checkPatient(c,a,in.patient());
    if(order){
     // the order must be this patient's, in this hospital
     var o=DoseRoundOrderReads.forOrders(c,a.tenantId(),a.facilityId(),List.of(in.order())).get(in.order());
@@ -109,9 +109,11 @@ public final class NurseDoctorReportJdbc {
 
  Address address(TrustedAccessContext relay,UUID report){
   return NursingDb.inTx(connections,c->{
-   try(PreparedStatement s=c.prepareStatement("SELECT r.kind,r.outcome,r.recipient_id,d.report_id IS NOT NULL FROM nurse_doctor_reports r LEFT JOIN nurse_doctor_report_deliveries d ON d.tenant_id=r.tenant_id AND d.facility_id=r.facility_id AND d.report_id=r.report_id WHERE r.tenant_id=? AND r.facility_id=? AND r.report_id=?")){
+   try(PreparedStatement s=c.prepareStatement("SELECT r.kind,r.outcome,r.recipient_id,d.report_id IS NOT NULL,r.reported_by FROM nurse_doctor_reports r LEFT JOIN nurse_doctor_report_deliveries d ON d.tenant_id=r.tenant_id AND d.facility_id=r.facility_id AND d.report_id=r.report_id WHERE r.tenant_id=? AND r.facility_id=? AND r.report_id=?")){
     s.setQueryTimeout(5);s.setObject(1,relay.tenantId());s.setObject(2,relay.facilityId());s.setObject(3,report);
-    try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");return new Address(r.getString(1),r.getString(2),r.getObject(3,UUID.class),r.getBoolean(4));}
+    try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");
+     // The prescriber who reports on their own order: a colleague on duty is called, not themselves.
+     UUID to=r.getObject(3,UUID.class),by=r.getObject(5,UUID.class);return new Address(r.getString(1),r.getString(2),by.equals(to)?null:to,r.getBoolean(4),by);}
    }
   });
  }

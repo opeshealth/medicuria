@@ -5,12 +5,16 @@ const GET_ROUTES = [
  "facility-settings",
  "me/workday","gate/access","me/leave","me/payslips","me/documents",
  "me/profile","profile-reviews","staff-directory",`staff/${uuid}/profile`,
+ // A person's shifts, clock records, absences and leave in a period (staff file: timetable and weekly summary)
+ `staff/${uuid}/work`,
+ // V1544, V1545 the pay part of a staff file, the identity shown when an account is prepared, the latest activity of HR
+ `staff/${uuid}/pay-file`, `staff/${uuid}/onboarding-identity`, "activity",
  "organisation", "payment-account-changes", "staff", `staff/${uuid}`, "changes", "shift-templates", "rosters", `rosters/${uuid}`, "rosters/shifts", `rosters/${uuid}/check`, "roster-swaps",
  "attendance", "attendance/overlaps", "on-duty/now", "staff-figures", "decisions/mine", "establishment", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", `periods/${uuid}/adjustments`, "runs", `runs/${uuid}`,
  `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`,
  // read-only lists for the drawn HR screens
  "contracts", "credentials", "badges", `staff/${uuid}/account-link`, "roster-revisions", "attendance/imports", "overtime",
- "visitors/on-site", "visitors/passes", "visitors/blocked",
+ "visitors/on-site", "visitors/passes", "visitors/passes/[A-Z0-9-]{4,32}", "visitors/blocked",
  // V510 staff records register (V535 adds the exit and HR-office lists); a person's own letter and data requests
  "staff-records", "me/staff-records",
  // payroll registers V525-V529
@@ -25,6 +29,10 @@ const GET_ROUTES = [
  "me/requests",
  // V1520 departments with their head in force
  "departments/heads",
+ // V1538 my departments, a department's staff and history of heads, what is still missing, rosters waiting for my approval
+ "me/departments", "departments/gaps", `departments/${uuid}/staff`, `departments/${uuid}/lead-history`, "rosters/awaiting-approval",
+ // V1539 people who leave
+ "leavings", `leavings/${uuid}`, `staff/${uuid}/leaving`,
  // V1500 attachments of a pay record (upload and download go through app/api/hr/pay-attachments, which allows larger bodies)
  "pay-attachments/(?:runs|adjustments|advances|settlements|declarations|periods|payments|part-month|pay-questions)/[A-Za-z0-9._:|-]{1,120}"
 ].map(re);
@@ -32,15 +40,19 @@ const POST_ROUTES = [
  "establishment/proposals", `establishment/proposals/${uuid}/decision`,
  // V1520 head of department: name one, and the second person's decision when the hospital asks for one
  `departments/${uuid}/head`, `department-head-changes/${uuid}/decision`,
+ // V1538 assistant head, and the onboarding choice of department and post
+ `departments/${uuid}/assistant`, `departments/${uuid}/assistant/end`, `department-assistant-changes/${uuid}/decision`, `staff/${uuid}/department-role`,
+ // V1539 people who leave
+ `staff/${uuid}/leaving`, `leavings/${uuid}/(?:decision|urgent|vacate-shifts|cancel|complete|ask-access-again)`, `leavings/${uuid}/steps/[A-Z_]{4,16}`,
  "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
- "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link","me/payment-account","me/staff-records",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,
+ "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link","me/payment-account","me/staff-records",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,`staff/${uuid}/account-link`,
  "me/requests",
  "gate/intent","gate/punch",`staff/${uuid}/badge`,`staff/${uuid}/badge/revoke`,
  "departments", "positions", "staff", `staff/${uuid}/changes`, `changes/${uuid}/decision`, "changes/apply-due", `staff/${uuid}/contracts`, `contracts/${uuid}/decision`,
- `staff/${uuid}/payment-account`, `staff/${uuid}/details`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,
- `rosters/${uuid}/(?:submit|review|revise)`, "roster-swaps", `roster-swaps/${uuid}/decision`, "attendance", "attendance/import", `attendance/${uuid}/(?:dispute|correction|decision)`, "leave-requests",
+ `staff/${uuid}/payment-account`, `staff/${uuid}/details`, `staff/${uuid}/hire-date`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,
+ `rosters/${uuid}/(?:submit|review|revise|copy-last-week)`, "roster-swaps", `roster-swaps/${uuid}/decision`, "attendance", "attendance/import", `attendance/${uuid}/(?:dispute|correction|decision)`, "leave-requests",
  `leave-requests/${uuid}/decision`, "leave-types", "holidays", "rule-sets", `rule-sets/${uuid}/decision`, "periods", `periods/${uuid}/runs`, "adjustments",
- `adjustments/${uuid}/decision`, `runs/${uuid}/(?:submit|decision|reversal|export|payments|reconcile)`, `payments/${uuid}/confirmation`,
+ `adjustments/${uuid}/decision`, `runs/${uuid}/(?:submit|check|decision|held-pay/approval|reversal|export|payments|reconcile)`, `payments/${uuid}/confirmation`,
  "staff-records", `staff-records/${uuid}/steps`,
  // payroll registers V525-V529
  "advances", `advances/${uuid}/(?:decision|stop|repayments)`, "part-month-pay", `part-month-pay/${uuid}/check`, "final-settlements", `final-settlements/${uuid}/(?:check|decision)`,
@@ -48,12 +60,12 @@ const POST_ROUTES = [
  // payroll registers V520-V522
  "bank-layouts", `bank-layouts/${uuid}/(?:decision|retire)`, `staff/${uuid}/payment-method`, "pay-grades", `pay-grades/${uuid}/(?:changes|decision)`,
  // V736 card issue and revoke; V737 a person's grade and step
- // V800 drawn steps; visitor passes (revoke by id, check-in and check-out by pass code)
+ // V800 drawn steps; visitor passes (issue, revoke by id, check-in and check-out by pass code)
  `positions/${uuid}/(?:freeze|unfreeze)`, `contracts/${uuid}/end`, `departments/${uuid}/close`, `domain-steps/${uuid}/decision`,
  `shift-templates/${uuid}/(?:retire|activate)`,
  // V801 remaining drawn steps
  `staff/${uuid}/onboarding`, `staff/${uuid}/onboarding/steps`, `roster-swaps/${uuid}/accept`, `shifts/${uuid}/overtime-(?:worked|paid)`, `payments/${uuid}/resend`,
- `changes/${uuid}/apply`, `advances/${uuid}/pay-out`, `contracts/${uuid}/renew`, `credentials/${uuid}/renew`, `periods/${uuid}/lock`, `visitors/passes/${uuid}/revoke`, "visitors/passes/[A-Z0-9-]{4,32}/check-(?:in|out)",
+ `changes/${uuid}/apply`, `advances/${uuid}/pay-out`, `contracts/${uuid}/renew`, `credentials/${uuid}/renew`, `periods/${uuid}/lock`, "visitors/passes", `visitors/passes/${uuid}/revoke`, "visitors/passes/[A-Z0-9-]{4,32}/check-(?:in|out)",
  `staff/${uuid}/card`, `staff/${uuid}/card/revoke`, `staff/${uuid}/profile`, "me/workspace", `staff/${uuid}/grade-assignments`, `grade-assignments/${uuid}/decision`,
  // V761 allowance types, overtime rates, declarations
  "allowance-types", `allowance-types/${uuid}/decision`, "overtime-rates", `overtime-rates/${uuid}/decision`, "declarations", `declarations/${uuid}/filing`
@@ -74,6 +86,24 @@ export function safeQuery(search: URLSearchParams, path?: string): URLSearchPara
  for (const [k, v] of search.entries()) {
   if(path==="me/workday"){
    if(k!=="date"||out.has(k)||!/^\d{4}-\d{2}-\d{2}$/.test(v))return null;
+   out.append(k,v);
+   continue;
+  }
+  // The staff list with each person's sex: asked for by the reports only.
+  if(path==="staff"&&k==="includeSex"){
+   if(out.has(k)||v!=="true")return null;
+   out.append(k,v);
+   continue;
+  }
+  // Who is on shift one day (own department when no unit is sent): a calendar day and a department code, nothing else.
+  if(path==="rosters/shifts"){
+   if(out.has(k)||!(k==="date"&&/^\d{4}-\d{2}-\d{2}$/.test(v)||k==="unit"&&/^[A-Za-z0-9_-]{1,40}$/.test(v)))return null;
+   out.append(k,v);
+   continue;
+  }
+  // The payroll report covers a number of months (the service accepts 1 to 36).
+  if(path==="payroll-reports/summary"){
+   if(k!=="months"||out.has(k)||!/^(?:[1-9]|[12]\d|3[0-6])$/.test(v))return null;
    out.append(k,v);
    continue;
   }

@@ -1,8 +1,11 @@
 import { mx, seg, notYet } from '../medicuria/gateway';
 import { getSession } from '../shell/session';
 import { ApiError } from '../api/client';
+import { deskFor, SPEC, tr } from '../drawn/spec';
+import { hospitalToday } from '../drawn/wire/util';
 
 import { USE_MOCKS } from '../medicuria/flags';
+import { jobTitle } from '../medicuria/jobs';
 export { USE_MOCKS };
 
 export type StaffAlert = {
@@ -44,14 +47,17 @@ let mockAlerts: StaffAlert[] = [
 let mockDuty: Duty = { on_duty: false, clocked_in_at: null };
 
 /** One row of operations-core GET connectors/M37/inbox. */
-type InboxRow = { itemId: string; title: string | null; severity: string | null; reference: string | null; templateRef: string | null; channel: string | null; state: string | null; localEscalatedAt: string | null; ackDeadlineAt: string | null; createdAt: string | null };
+type InboxRow = { item_id: string; title: string | null; body: string | null; severity: string | null; reference: string | null; template_ref: string | null; state: string | null; local_escalated_at: string | null; created_at: string | null; read_at: string | null; acknowledged_at: string | null };
 const inbox = () => mx.get<InboxRow[]>('operations', 'operations/connectors/M37/inbox', { limit: 50 });
 const toAlert = (r: InboxRow): StaffAlert => ({
-  id: r.itemId, kind: r.templateRef, title: r.title, body: r.reference, speech: null, sound: null,
-  priority: r.severity ?? (r.state === 'ESCALATED' || r.localEscalatedAt ? 'high' : null), queue_id: null, url: null,
-  // The inbox does not return the acknowledgement time; an acknowledged item is shown as read from its creation time.
-  read_at: r.state === 'ACKNOWLEDGED' ? r.createdAt : null, created_at: r.createdAt,
+  id: r.item_id, kind: r.template_ref, title: r.title, body: r.body ?? r.reference, speech: null, sound: null,
+  // The service says LOW, MEDIUM, HIGH or CRITICAL; the pages and their words use small letters.
+  priority: r.severity?.toLowerCase() ?? (r.state === 'ESCALATED' || r.local_escalated_at ? 'high' : null), queue_id: null, url: null,
+  read_at: r.read_at ?? r.acknowledged_at, created_at: r.created_at,
 });
+
+/** Shown in red, above the others. */
+export const isUrgentAlert = (a: StaffAlert) => ['emergency', 'critical', 'high'].includes(a.priority ?? '');
 
 /** Medicuria notification inbox: GET operations/connectors/M37/inbox. */
 export async function getAlerts(): Promise<StaffAlert[]> {
@@ -65,17 +71,18 @@ export async function markRead(ids?: string[]): Promise<number> {
     mockAlerts = mockAlerts.map((a) => (!ids || ids.includes(a.id) ? { ...a, read_at: new Date().toISOString() } : a));
     return ids?.length ?? mockAlerts.length;
   }
-  // Medicuria acknowledges one item at a time: POST operations/connectors/M37/{itemId}/acknowledge.
-  const targets = ids ?? (await inbox()).filter((r) => r.state !== 'ACKNOWLEDGED').map((r) => r.itemId);
-  for (const id of targets) await mx.command<void>('operations', 'POST', `operations/connectors/M37/${seg(id)}/acknowledge`);
+  // Reading is not acknowledging: a critical message is acknowledged on its own, on the Messages page, with the note the hospital asks for.
+  const targets = ids ?? (await inbox()).filter((r) => !r.read_at).map((r) => r.item_id);
+  if (targets.length) await mx.command<void>('operations', 'POST', 'operations/connectors/M37/inbox/read', { itemIds: targets });
   return targets.length;
 }
 
 /** GET /roster/my-shifts (scope roster:write). */
-export async function getMyShifts(): Promise<{ shifts: Shift[]; recent: Shift[]; duty: Duty }> {
+export async function getMyShifts(): Promise<{ shifts: Shift[]; recent: Shift[]; duty: Duty; /** false: only today could be read, so nothing may be said about the other days */ weekKnown: boolean }> {
   if (USE_MOCKS) {
     const d = (h: number) => new Date(now + h * 3600000).toISOString();
     return {
+      weekKnown: true,
       duty: mockDuty,
       shifts: [
         { id: 's1', role: 'nurse', starts_at: d(2), ends_at: d(10), department: { id: 'd', name: 'Emergency' }, consult_point: null, notes: null },
@@ -87,7 +94,7 @@ export async function getMyShifts(): Promise<{ shifts: Shift[]; recent: Shift[];
       ],
     };
   }
-  // Medicuria: GET hr/me/workday (today's shifts and attendance; no upcoming days or history).
+  // GET hr/me/workday gives today's shifts and attendance; the published roster gives the week before and the week ahead.
   let w: Workday;
   try {
     w = await mx.get<Workday>('hr', 'hr/me/workday');
@@ -97,17 +104,38 @@ export async function getMyShifts(): Promise<{ shifts: Shift[]; recent: Shift[];
     throw e;
   }
   const role = getSession().role ?? '';
-  const open = w.attendance.find((a) => a.startsAt && !a.endsAt) ?? null;
+  const open = (w.attendance ?? []).find((a) => a.startsAt && !a.endsAt) ?? null;
   const onSite = !!w.lastGate && !w.lastGate.exitedAt;
-  const shifts: Shift[] = w.shifts.map((s) => ({
-    id: `${s.startsAt}`, role, starts_at: s.startsAt, ends_at: s.endsAt, department: null, consult_point: null, notes: null,
-  }));
+  const week = await myWeek().catch(() => null);
+  const shifts: Shift[] = week
+    ? week.map((s) => ({
+      id: s.id, role, starts_at: s.startsAt, ends_at: s.endsAt, department: s.departmentName ? { id: s.departmentName, name: s.departmentName } : null, consult_point: null, notes: null,
+      // A shift without a clock record is not called an absence: Human Resources decides what it was.
+      attendance: s.arrivedAt ? { status: s.minutesLate ? 'late' : 'present', clocked_in_at: s.arrivedAt, late_minutes: s.minutesLate ?? 0 } : null,
+    }))
+    : (w.shifts ?? []).map((s) => ({
+      id: `${s.startsAt}`, role, starts_at: s.startsAt, ends_at: s.endsAt, department: null, consult_point: null, notes: null,
+    }));
+  const byStart = (a: Shift, b: Shift) => Date.parse(a.starts_at) - Date.parse(b.starts_at);
   return {
-    shifts: shifts.filter((s) => Date.parse(s.ends_at) >= Date.now()),
-    recent: shifts.filter((s) => Date.parse(s.ends_at) < Date.now()),
+    weekKnown: !!week,
+    shifts: shifts.filter((s) => Date.parse(s.ends_at) >= Date.now()).sort(byStart),
+    recent: shifts.filter((s) => Date.parse(s.ends_at) < Date.now()).sort((a, b) => byStart(b, a)),
     duty: { on_duty: !!open || onSite, clocked_in_at: open?.startsAt ?? (onSite ? w.lastGate!.enteredAt : null) },
   };
 }
+
+type WeekShift = { id: string; startsAt: string; endsAt: string; departmentName: string | null; arrivedAt: string | null; minutesLate: number | null };
+/** GET hr/staff/{id}/work: my own published shifts, seven days back and six days ahead. */
+async function myWeek(): Promise<WeekShift[]> {
+  const id = (await hrProfile()).employment?.id;
+  if (!id) throw new NotLinkedToHr();
+  const day = (n: number) => hospitalToday(new Date(Date.now() + n * 86400000));
+  return (await mx.get<{ shifts?: WeekShift[] }>('hr', `hr/staff/${seg(id)}/work`, { from: day(-7), to: day(6) })).shifts ?? [];
+}
+
+/** The desk the person works at, in words: never the code of the role. */
+export const jobName = (lang: 'en' | 'fr') => { const s = getSession(), id = deskFor(s); return id ? tr(jobTitle(s?.job, id) ?? SPEC.desks[id].name, lang) : ''; };
 
 /** The account is not linked to an HR staff record (HR links it: Staff record -> sign-in account). */
 export class NotLinkedToHr extends Error {
@@ -123,20 +151,21 @@ type Workday = {
 /** hr-payroll-core GET hr/me/profile. */
 type HrProfile = {
   linked: boolean;
-  employment?: { givenName?: string | null; familyName?: string | null; staffNumber?: string | null; departmentName?: string | null; positionTitle?: string | null };
+  employment?: { id?: string; givenName?: string | null; familyName?: string | null; staffNumber?: string | null; departmentName?: string | null; positionTitle?: string | null };
   profile?: { preferredName?: string | null; workPhone?: string | null; personalPhone?: string | null; workEmail?: string | null; personalEmail?: string | null; addressLine?: string | null; city?: string | null; region?: string | null; country?: string | null; emergencyName?: string | null; emergencyRelationship?: string | null; emergencyPhone?: string | null; languages?: string[] | null; consultationPoints?: string[] | null; version?: number } | null;
   credentials?: { kind?: string; title?: string | null; number?: string | null; status?: string | null }[];
 };
 const hrProfile = () => mx.get<HrProfile>('hr', 'hr/me/profile');
 function toStaffProfile(p: HrProfile): StaffProfile {
-  if (!p.linked) throw new Error('Your sign-in is not yet linked to a staff record. Ask HR to link it.');
+  if (!p.linked) throw new NotLinkedToHr();
   const e = p.employment ?? {}, c = p.profile ?? {};
   const full = [e.givenName, e.familyName].filter(Boolean).join(' ');
   const licence = (p.credentials ?? []).find((x) => x.kind && /licen[cs]e|registration/i.test(x.kind));
   return {
     name: c.preferredName || full, email: c.workEmail ?? c.personalEmail ?? '', role: getSession().role ?? '',
-    phone: c.workPhone ?? c.personalPhone ?? null, photo: null,
-    address: [c.addressLine, c.city, c.region, c.country].filter(Boolean).join(', ') || null,
+    // Exactly what a save writes back: the work number and the address line. The private number and the town stay as HR holds them.
+    phone: c.workPhone ?? null, photo: null,
+    address: c.addressLine ?? null,
     professional_field: e.positionTitle ?? null, specialty: e.departmentName ?? null, license_number: licence?.number ?? null,
   };
 }
@@ -158,11 +187,12 @@ export async function updateStaffProfile(r: { name: string; phone?: string; phot
   if (USE_MOCKS) return delay({ name: r.name, email: 'nurse@example.test', role: 'nurse', phone: r.phone ?? null, photo: r.photo ?? null });
   // Medicuria POST hr/me/profile saves contact details only (preferred name, work phone, address line); the rest stays as HR holds it.
   const cur = await hrProfile();
-  if (!cur.linked || !cur.profile) throw new Error('Your sign-in is not yet linked to a staff record. Ask HR to link it.');
-  const c = cur.profile;
+  if (!cur.linked) throw new NotLinkedToHr();
+  // No contact details saved yet: the service starts at version 0.
+  const c: NonNullable<HrProfile['profile']> = cur.profile ?? {};
   await mx.command('hr', 'POST', 'hr/me/profile', {
-    expectedVersion: c.version, preferredName: r.name, workPhone: r.phone ?? c.workPhone ?? null, personalPhone: c.personalPhone ?? null,
-    workEmail: c.workEmail ?? null, personalEmail: c.personalEmail ?? null, addressLine: r.address ?? c.addressLine ?? null,
+    expectedVersion: c.version ?? 0, preferredName: r.name, workPhone: (r.phone ?? c.workPhone) || null, personalPhone: c.personalPhone ?? null,
+    workEmail: c.workEmail ?? null, personalEmail: c.personalEmail ?? null, addressLine: (r.address ?? c.addressLine) || null,
     city: c.city ?? null, region: c.region ?? null, country: c.country ?? null, emergencyName: c.emergencyName ?? null,
     emergencyRelationship: c.emergencyRelationship ?? null, emergencyPhone: c.emergencyPhone ?? null,
     languages: c.languages ?? [], consultationPoints: c.consultationPoints ?? [],

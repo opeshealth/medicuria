@@ -11,6 +11,7 @@ export class GrantAdminError extends Error{
 }
 const CODES=[
  ["SCOPE_DENIED",403,"scope_denied"],["AUTHORITY_DENIED",403,"authority_denied"],
+ ["OWN_JOB_RIGHT_FORBIDDEN",403,"own_job_right_forbidden"],
  ["SELF_GRANT_FORBIDDEN",403,"self_grant_forbidden"],["MAKER_CHECKER_VIOLATION",403,"maker_checker_violation"],
  ["UNKNOWN_PERMISSION",422,"unknown_permission"],["IDEMPOTENCY_CONFLICT",409,"idempotency_conflict"],
  ["INVALID_TRANSITION",409,"invalid_transition"],["REQUEST_EXPIRED",409,"request_expired"],
@@ -52,12 +53,13 @@ export function createGrantAdminService({pool}){
   /**
    * May this person read the facility's requests, grants, role profiles and audit trail?
    * True only with an active, unexpired authority to request, approve or revoke access: the
-   * same admin_authorities row the write functions check through assert_authority.
+   * same admin_authorities row the write functions check through assert_authority. The see-only flag can_view_grants
+   * (access_review_viewer_v1.sql) opens these reads and no step; it is read by name, so an older database answers "no".
    */
   canRead:identity=>tx(identity,async c=>{
    const r=await c.query(`SELECT true AS ok FROM medicuria_identity.admin_authorities a
     WHERE a.cell_id=$1 AND a.facility_id=$2 AND a.admin_id=$3 AND a.active AND a.valid_until>clock_timestamp()
-     AND (a.can_request OR a.can_approve OR a.can_revoke) LIMIT 1`,[identity.cell,identity.facility,identity.adminId]);
+     AND (a.can_request OR a.can_approve OR a.can_revoke OR COALESCE((to_jsonb(a)->>'can_view_grants')::boolean,false)) LIMIT 1`,[identity.cell,identity.facility,identity.adminId]);
    return r.rows.length===1&&r.rows[0].ok===true;
   }),
   listRequests:(identity,{status}={})=>tx(identity,async c=>{

@@ -19,14 +19,15 @@ import org.medicuria.safety.SafetyRefused;
  * verifies the proof, so the browser and the web server cannot simply name a witness.
  *
  * Proof (contracts/openapi/medicuria-staff-signin-v1.yaml, /internal/step-up): base64url(payload) "." base64url(HMAC-SHA256(key, payload)), payload
- * "v1|user_ref|MEDICATION_WITNESS|request_hash|expires_epoch_seconds|nonce". key = HMAC-SHA256(unlock secret, "medicuria-medication-witness-v1"): a key of
+ * "v1|user_ref|MEDICATION_WITNESS|request_hash|expires_epoch_seconds|nonce". The nonce is 22 characters; "JOB-" before it says that the person's approved job
+ * in this hospital holds the right medication:witness. key = HMAC-SHA256(unlock secret, "medicuria-medication-witness-v1"): a key of
  * its own, so this service can neither unlock a screen nor sign any other kind of proof.
  */
 final class WitnessPinProof implements WitnessPinPort {
  /** File holding the key as 64 lower-case hexadecimal characters. */
  static final String KEY_FILE="MEDICURIA_M09_WITNESS_PROOF_KEY_FILE",PURPOSE="MEDICATION_WITNESS";
  private static final Pattern PROOF=Pattern.compile("^([A-Za-z0-9_-]{1,900})\\.([A-Za-z0-9_-]{43})$");
- private static final Pattern PAYLOAD=Pattern.compile("^v1\\|([0-9a-f-]{36})\\|([A-Z_]{1,64})\\|([0-9a-f]{64})\\|([0-9]{1,12})\\|[A-Za-z0-9_-]{8,64}$");
+ private static final Pattern PAYLOAD=Pattern.compile("^v1\\|([0-9a-f-]{36})\\|([A-Z_]{1,64})\\|([0-9a-f]{64})\\|([0-9]{1,12})\\|([A-Za-z0-9_-]{8,64})$"),JOB_NONCE=Pattern.compile("^JOB-[A-Za-z0-9_-]{22}$");
  private final byte[] key;
  WitnessPinProof(byte[] key){if(key==null||key.length!=32)throw new IllegalArgumentException("witness proof key");this.key=key.clone();}
  /** Empty when no key is configured or it cannot be read: bedside PIN confirmation then answers witness_pin_unavailable, and the witness uses their own sign-in. */
@@ -63,6 +64,16 @@ final class WitnessPinProof implements WitnessPinPort {
   var f=PAYLOAD.matcher(new String(payload,StandardCharsets.UTF_8));
   if(!f.matches()||!f.group(1).equals(witness.toString())||!f.group(2).equals(PURPOSE)||!f.group(3).equals(requestHash)||Long.parseLong(f.group(4))<now.getEpochSecond())throw refused();
   return sha256(new String(payload,StandardCharsets.UTF_8));   // the signed content, not its encoding: another spelling of the same proof is still the same proof
+ }
+ @Override public boolean jobAttested(String proof){
+  var m=PROOF.matcher(proof==null?"":proof);
+  if(!m.matches())return false;
+  try{
+   byte[] payload=Base64.getUrlDecoder().decode(m.group(1));
+   if(!MessageDigest.isEqual(hmac(key,payload),Base64.getUrlDecoder().decode(m.group(2))))return false;
+   var f=PAYLOAD.matcher(new String(payload,StandardCharsets.UTF_8));
+   return f.matches()&&f.group(2).equals(PURPOSE)&&JOB_NONCE.matcher(f.group(5)).matches();
+  }catch(IllegalArgumentException e){return false;}
  }
  private static SafetyRefused refused(){return new SafetyRefused("witness_pin_refused");}
 }

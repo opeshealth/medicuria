@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Compiles and runs the 30 inbox operation checks. It fails when fewer than 30 ran, so a missing check is noticed.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="$ROOT/services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops"

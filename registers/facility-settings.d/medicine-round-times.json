@@ -1,0 +1,604 @@
+[
+ {
+  "key": "medication.roundTimes.onceDaily",
+  "module": "M08",
+  "labelEn": "Medication round times: once a day",
+  "labelFr": "Horaires de la tournée des médicaments : une fois par jour",
+  "type": "text",
+  "default": "08:00",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/medication/round-times",
+  "writeApi": "POST /api/v1/medication/round-times",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Meaning of the frequency codes: HL7 v3 GTSAbbreviation (QD, BID, TID, QID, HS). Default hours are the usual ward rounds (six-, eight- and twelve-hour intervals) and are the hospital's to change. Each version keeps author, time and reason (medication_round_times, V1240) and writes an outbox event. A change applies to orders signed afterwards; doses already made keep their time.",
+  "table": "medication_round_times",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "When an order of a patient in a bed is signed, its doses are made at these hours. A frequency without hours stays on the medication round as \"Signed, no times yet\".",
+  "helpFr": "Quand la prescription d'un patient hospitalisé est signée, ses doses sont créées à ces heures. Une fréquence sans horaires reste dans la tournée comme « Signé, pas encore d'horaires ».",
+  "web": {
+   "read": "/api/medication/proxy/roundTimes",
+   "valuePath": "onceDaily",
+   "write": {
+    "path": "/api/medication/proxy/roundTimesChange",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "onceDaily",
+      "labelEn": "Once a day (HH:MM, separated by commas)",
+      "labelFr": "Une fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "onceDaily",
+      "max": 23
+     },
+     {
+      "name": "twiceDaily",
+      "labelEn": "Twice a day (HH:MM, separated by commas)",
+      "labelFr": "Deux fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "twiceDaily",
+      "max": 23
+     },
+     {
+      "name": "threeTimesDaily",
+      "labelEn": "Three times a day (HH:MM, separated by commas)",
+      "labelFr": "Trois fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "threeTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "fourTimesDaily",
+      "labelEn": "Four times a day (HH:MM, separated by commas)",
+      "labelFr": "Quatre fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "fourTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "bedtime",
+      "labelEn": "At bedtime (HH:MM, separated by commas)",
+      "labelFr": "Au coucher (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "bedtime",
+      "max": 23
+     },
+     {
+      "name": "daysAhead",
+      "labelEn": "Days of doses made at once when the order has no end",
+      "labelFr": "Jours de doses créés d'avance quand la prescription n'a pas de fin",
+      "type": "integer",
+      "required": true,
+      "currentPath": "daysAhead",
+      "min": 1,
+      "max": 30
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "medication.roundTimes.twiceDaily",
+  "module": "M08",
+  "labelEn": "Medication round times: twice a day",
+  "labelFr": "Horaires de la tournée des médicaments : deux fois par jour",
+  "type": "text",
+  "default": "08:00,20:00",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/medication/round-times",
+  "writeApi": "POST /api/v1/medication/round-times",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Meaning of the frequency codes: HL7 v3 GTSAbbreviation (QD, BID, TID, QID, HS). Default hours are the usual ward rounds (six-, eight- and twelve-hour intervals) and are the hospital's to change. Each version keeps author, time and reason (medication_round_times, V1240) and writes an outbox event. A change applies to orders signed afterwards; doses already made keep their time.",
+  "table": "medication_round_times",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "When an order of a patient in a bed is signed, its doses are made at these hours. A frequency without hours stays on the medication round as \"Signed, no times yet\".",
+  "helpFr": "Quand la prescription d'un patient hospitalisé est signée, ses doses sont créées à ces heures. Une fréquence sans horaires reste dans la tournée comme « Signé, pas encore d'horaires ».",
+  "web": {
+   "read": "/api/medication/proxy/roundTimes",
+   "valuePath": "twiceDaily",
+   "write": {
+    "path": "/api/medication/proxy/roundTimesChange",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "onceDaily",
+      "labelEn": "Once a day (HH:MM, separated by commas)",
+      "labelFr": "Une fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "onceDaily",
+      "max": 23
+     },
+     {
+      "name": "twiceDaily",
+      "labelEn": "Twice a day (HH:MM, separated by commas)",
+      "labelFr": "Deux fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "twiceDaily",
+      "max": 23
+     },
+     {
+      "name": "threeTimesDaily",
+      "labelEn": "Three times a day (HH:MM, separated by commas)",
+      "labelFr": "Trois fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "threeTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "fourTimesDaily",
+      "labelEn": "Four times a day (HH:MM, separated by commas)",
+      "labelFr": "Quatre fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "fourTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "bedtime",
+      "labelEn": "At bedtime (HH:MM, separated by commas)",
+      "labelFr": "Au coucher (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "bedtime",
+      "max": 23
+     },
+     {
+      "name": "daysAhead",
+      "labelEn": "Days of doses made at once when the order has no end",
+      "labelFr": "Jours de doses créés d'avance quand la prescription n'a pas de fin",
+      "type": "integer",
+      "required": true,
+      "currentPath": "daysAhead",
+      "min": 1,
+      "max": 30
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "medication.roundTimes.threeTimesDaily",
+  "module": "M08",
+  "labelEn": "Medication round times: three times a day",
+  "labelFr": "Horaires de la tournée des médicaments : trois fois par jour",
+  "type": "text",
+  "default": "06:00,14:00,22:00",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/medication/round-times",
+  "writeApi": "POST /api/v1/medication/round-times",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Meaning of the frequency codes: HL7 v3 GTSAbbreviation (QD, BID, TID, QID, HS). Default hours are the usual ward rounds (six-, eight- and twelve-hour intervals) and are the hospital's to change. Each version keeps author, time and reason (medication_round_times, V1240) and writes an outbox event. A change applies to orders signed afterwards; doses already made keep their time.",
+  "table": "medication_round_times",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "When an order of a patient in a bed is signed, its doses are made at these hours. A frequency without hours stays on the medication round as \"Signed, no times yet\".",
+  "helpFr": "Quand la prescription d'un patient hospitalisé est signée, ses doses sont créées à ces heures. Une fréquence sans horaires reste dans la tournée comme « Signé, pas encore d'horaires ».",
+  "web": {
+   "read": "/api/medication/proxy/roundTimes",
+   "valuePath": "threeTimesDaily",
+   "write": {
+    "path": "/api/medication/proxy/roundTimesChange",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "onceDaily",
+      "labelEn": "Once a day (HH:MM, separated by commas)",
+      "labelFr": "Une fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "onceDaily",
+      "max": 23
+     },
+     {
+      "name": "twiceDaily",
+      "labelEn": "Twice a day (HH:MM, separated by commas)",
+      "labelFr": "Deux fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "twiceDaily",
+      "max": 23
+     },
+     {
+      "name": "threeTimesDaily",
+      "labelEn": "Three times a day (HH:MM, separated by commas)",
+      "labelFr": "Trois fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "threeTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "fourTimesDaily",
+      "labelEn": "Four times a day (HH:MM, separated by commas)",
+      "labelFr": "Quatre fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "fourTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "bedtime",
+      "labelEn": "At bedtime (HH:MM, separated by commas)",
+      "labelFr": "Au coucher (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "bedtime",
+      "max": 23
+     },
+     {
+      "name": "daysAhead",
+      "labelEn": "Days of doses made at once when the order has no end",
+      "labelFr": "Jours de doses créés d'avance quand la prescription n'a pas de fin",
+      "type": "integer",
+      "required": true,
+      "currentPath": "daysAhead",
+      "min": 1,
+      "max": 30
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "medication.roundTimes.fourTimesDaily",
+  "module": "M08",
+  "labelEn": "Medication round times: four times a day",
+  "labelFr": "Horaires de la tournée des médicaments : quatre fois par jour",
+  "type": "text",
+  "default": "00:00,06:00,12:00,18:00",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/medication/round-times",
+  "writeApi": "POST /api/v1/medication/round-times",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Meaning of the frequency codes: HL7 v3 GTSAbbreviation (QD, BID, TID, QID, HS). Default hours are the usual ward rounds (six-, eight- and twelve-hour intervals) and are the hospital's to change. Each version keeps author, time and reason (medication_round_times, V1240) and writes an outbox event. A change applies to orders signed afterwards; doses already made keep their time.",
+  "table": "medication_round_times",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "When an order of a patient in a bed is signed, its doses are made at these hours. A frequency without hours stays on the medication round as \"Signed, no times yet\".",
+  "helpFr": "Quand la prescription d'un patient hospitalisé est signée, ses doses sont créées à ces heures. Une fréquence sans horaires reste dans la tournée comme « Signé, pas encore d'horaires ».",
+  "web": {
+   "read": "/api/medication/proxy/roundTimes",
+   "valuePath": "fourTimesDaily",
+   "write": {
+    "path": "/api/medication/proxy/roundTimesChange",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "onceDaily",
+      "labelEn": "Once a day (HH:MM, separated by commas)",
+      "labelFr": "Une fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "onceDaily",
+      "max": 23
+     },
+     {
+      "name": "twiceDaily",
+      "labelEn": "Twice a day (HH:MM, separated by commas)",
+      "labelFr": "Deux fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "twiceDaily",
+      "max": 23
+     },
+     {
+      "name": "threeTimesDaily",
+      "labelEn": "Three times a day (HH:MM, separated by commas)",
+      "labelFr": "Trois fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "threeTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "fourTimesDaily",
+      "labelEn": "Four times a day (HH:MM, separated by commas)",
+      "labelFr": "Quatre fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "fourTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "bedtime",
+      "labelEn": "At bedtime (HH:MM, separated by commas)",
+      "labelFr": "Au coucher (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "bedtime",
+      "max": 23
+     },
+     {
+      "name": "daysAhead",
+      "labelEn": "Days of doses made at once when the order has no end",
+      "labelFr": "Jours de doses créés d'avance quand la prescription n'a pas de fin",
+      "type": "integer",
+      "required": true,
+      "currentPath": "daysAhead",
+      "min": 1,
+      "max": 30
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "medication.roundTimes.bedtime",
+  "module": "M08",
+  "labelEn": "Medication round times: at bedtime",
+  "labelFr": "Horaires de la tournée des médicaments : au coucher",
+  "type": "text",
+  "default": "22:00",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/medication/round-times",
+  "writeApi": "POST /api/v1/medication/round-times",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Meaning of the frequency codes: HL7 v3 GTSAbbreviation (QD, BID, TID, QID, HS). Default hours are the usual ward rounds (six-, eight- and twelve-hour intervals) and are the hospital's to change. Each version keeps author, time and reason (medication_round_times, V1240) and writes an outbox event. A change applies to orders signed afterwards; doses already made keep their time.",
+  "table": "medication_round_times",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "When an order of a patient in a bed is signed, its doses are made at these hours. A frequency without hours stays on the medication round as \"Signed, no times yet\".",
+  "helpFr": "Quand la prescription d'un patient hospitalisé est signée, ses doses sont créées à ces heures. Une fréquence sans horaires reste dans la tournée comme « Signé, pas encore d'horaires ».",
+  "web": {
+   "read": "/api/medication/proxy/roundTimes",
+   "valuePath": "bedtime",
+   "write": {
+    "path": "/api/medication/proxy/roundTimesChange",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "onceDaily",
+      "labelEn": "Once a day (HH:MM, separated by commas)",
+      "labelFr": "Une fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "onceDaily",
+      "max": 23
+     },
+     {
+      "name": "twiceDaily",
+      "labelEn": "Twice a day (HH:MM, separated by commas)",
+      "labelFr": "Deux fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "twiceDaily",
+      "max": 23
+     },
+     {
+      "name": "threeTimesDaily",
+      "labelEn": "Three times a day (HH:MM, separated by commas)",
+      "labelFr": "Trois fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "threeTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "fourTimesDaily",
+      "labelEn": "Four times a day (HH:MM, separated by commas)",
+      "labelFr": "Quatre fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "fourTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "bedtime",
+      "labelEn": "At bedtime (HH:MM, separated by commas)",
+      "labelFr": "Au coucher (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "bedtime",
+      "max": 23
+     },
+     {
+      "name": "daysAhead",
+      "labelEn": "Days of doses made at once when the order has no end",
+      "labelFr": "Jours de doses créés d'avance quand la prescription n'a pas de fin",
+      "type": "integer",
+      "required": true,
+      "currentPath": "daysAhead",
+      "min": 1,
+      "max": 30
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "medication.roundTimes.daysAhead",
+  "module": "M08",
+  "labelEn": "Days of doses made at once when an order has no end",
+  "labelFr": "Jours de doses créés d'avance quand une prescription n'a pas de fin",
+  "type": "integer",
+  "default": 14,
+  "min": 1,
+  "max": 30,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/medication/round-times",
+  "writeApi": "POST /api/v1/medication/round-times",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Meaning of the frequency codes: HL7 v3 GTSAbbreviation (QD, BID, TID, QID, HS). Default hours are the usual ward rounds (six-, eight- and twelve-hour intervals) and are the hospital's to change. Each version keeps author, time and reason (medication_round_times, V1240) and writes an outbox event. A change applies to orders signed afterwards; doses already made keep their time.",
+  "table": "medication_round_times",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "When an order of a patient in a bed is signed, its doses are made at these hours. A frequency without hours stays on the medication round as \"Signed, no times yet\".",
+  "helpFr": "Quand la prescription d'un patient hospitalisé est signée, ses doses sont créées à ces heures. Une fréquence sans horaires reste dans la tournée comme « Signé, pas encore d'horaires ».",
+  "web": {
+   "read": "/api/medication/proxy/roundTimes",
+   "valuePath": "daysAhead",
+   "write": {
+    "path": "/api/medication/proxy/roundTimesChange",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "onceDaily",
+      "labelEn": "Once a day (HH:MM, separated by commas)",
+      "labelFr": "Une fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "onceDaily",
+      "max": 23
+     },
+     {
+      "name": "twiceDaily",
+      "labelEn": "Twice a day (HH:MM, separated by commas)",
+      "labelFr": "Deux fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "twiceDaily",
+      "max": 23
+     },
+     {
+      "name": "threeTimesDaily",
+      "labelEn": "Three times a day (HH:MM, separated by commas)",
+      "labelFr": "Trois fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "threeTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "fourTimesDaily",
+      "labelEn": "Four times a day (HH:MM, separated by commas)",
+      "labelFr": "Quatre fois par jour (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "fourTimesDaily",
+      "max": 23
+     },
+     {
+      "name": "bedtime",
+      "labelEn": "At bedtime (HH:MM, separated by commas)",
+      "labelFr": "Au coucher (HH:MM, séparés par des virgules)",
+      "type": "text",
+      "required": true,
+      "currentPath": "bedtime",
+      "max": 23
+     },
+     {
+      "name": "daysAhead",
+      "labelEn": "Days of doses made at once when the order has no end",
+      "labelFr": "Jours de doses créés d'avance quand la prescription n'a pas de fin",
+      "type": "integer",
+      "required": true,
+      "currentPath": "daysAhead",
+      "min": 1,
+      "max": 30
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

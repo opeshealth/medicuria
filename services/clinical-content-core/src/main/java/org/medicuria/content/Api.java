@@ -174,6 +174,9 @@ public class Api {
  public ResponseEntity<Object> createPackage(@RequestHeader(value=K,required=false)String k,@RequestBody PackageService.PackageRequest b,@AuthenticationPrincipal Jwt j){
   return out(packages.create(actor(j),key(k),req(b)));
  }
+ /** The hospital's choice of who writes and approves the rule package, and the steps the caller may take. */
+ @GetMapping("/packages/approval-rule")
+ public ResponseEntity<Map<String,Object>> packageApprovalRule(@AuthenticationPrincipal Jwt j){return ok(packages.approvalRule(actor(j)));}
  @GetMapping("/packages/{id}")
  public ResponseEntity<Map<String,Object>> packageDetail(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(packages.get(actor(j),id));}
  @PostMapping("/packages/{id}/validate")

@@ -15,8 +15,10 @@ public final class BloodDonorApi {
  private final BloodDonorStore store;
  public BloodDonorApi(WorkforceGrantAdmission admission,BloodDonorStore store){this.admission=admission;this.store=store;}
  @GetMapping
- public List<BloodDonorStore.DonorView> list(@RequestParam(required=false)String status,@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
-  return store.list(admission.requireAuthoritativeGrant(jwt),status,limit);
+ public List<BloodDonorStore.DonorView> list(@RequestParam(required=false)String status,@RequestParam(defaultValue="100")int limit,
+  @RequestParam(defaultValue="false")boolean awaitingIntake,@RequestParam(defaultValue="0")int offset,@AuthenticationPrincipal Jwt jwt){
+  // offset lets the screen read on past one page, so a long donor list is never cut silently.
+  return store.list(admission.requireAuthoritativeGrant(jwt),status,limit,awaitingIntake,offset);
  }
  @PostMapping @ResponseStatus(HttpStatus.CREATED)
  public BloodDonorStore.DonorView register(@RequestBody BloodDonorStore.NewDonor r,@AuthenticationPrincipal Jwt jwt){

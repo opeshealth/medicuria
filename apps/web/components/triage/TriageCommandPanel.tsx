@@ -1,4 +1,6 @@
 "use client";
+/** Reassessment and handover of a triage case. Each step names the revision it was read from, so an old page cannot overwrite a newer one. */
+import {priorityRight} from "../../lib/triage/priority-names";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -18,6 +20,7 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {DetailPanel} from "../ui/DetailPanel";
 import {isEncounterNavigation} from "../encounters/encounter-context";
+import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {csrfHeader} from "../../lib/clinical-bff";
 type Locale="en"|"fr";
 export type TriageCommandScreen="M03-S04"|"M03-S05";
@@ -145,14 +148,17 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  useEffect(()=>{
   if(autoLoaded.current||typeof window==="undefined")return;
   autoLoaded.current=true;
-  const params=new URLSearchParams(window.location.search);
+  const params=new URLSearchParams(fullAddress().search);
   const p=(params.get("patient")??"").trim().toLowerCase();
   const c=(params.get("case")??"").trim().toLowerCase();
   if(UUID.test(p)&&UUID.test(c)){
    setPatient(p);setKase(c);
   }
  },[]);
- useEffect(()=>{if(UUID.test(patient)&&UUID.test(kase)&&!info)void load();},[patient,kase]);// eslint-disable-line react-hooks/exhaustive-deps
+ // HAZ-23: the case now open. A late answer about the case before is dropped, and the case now open is read once that reading has ended.
+ const caseNow=useRef("");caseNow.current=kase;
+ const [again,setAgain]=useState(0);
+ useEffect(()=>{if(UUID.test(patient)&&UUID.test(kase)&&!info)void load();},[patient,kase,again]);// eslint-disable-line react-hooks/exhaustive-deps
  const pick=(row:{patientId:string;caseId:string}|null)=>{setPatient(row?.patientId??"");setKase(row?.caseId??"");setInfo(null);setEvents(null);setBefore(null);setReceiverName("");setNotice("");};
  const set=(k:keyof typeof f)=>(v:string)=>setF(s=>({...s,[k]:v}));
  const fail=(s:number,code?:unknown)=>s===409&&code==="maker_checker_required"?t.eMaker:s===401?t.e401:s===403?t.e403:s===404?t.e404:s===409?t.e409:s===412?t.e412:s===422?t.e422:t.e503;
@@ -183,8 +189,11 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  }
  async function refresh():Promise<Info|null>{
   if(!UUID.test(patient)||!UUID.test(kase)){setNotice(t.invalid);return null;}
-  setEvents(await readEvents());
+  const read=await readEvents();
+  if(caseNow.current!==kase)return null;
+  setEvents(read);
   const r=await post("/api/clinical/triage/annotations/"+patient,{caseIds:[kase]});
+  if(caseNow.current!==kase)return null;
   const rows=(r.value as {cases?:Info[]}|null)?.cases;
   if(r.status!==200||!Array.isArray(rows)){setNotice(fail(r.status));setInfo(null);return null;}
   const row=rows[0]??null;setInfo(row);if(!row)setNotice(t.e404);
@@ -192,6 +201,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  }
  async function loadLabels(){
   if(labels!==undefined)return;
+  if(priorityRight()===false){setLabels(null);return;}// not this job's: the route would refuse
   try{
    const res=await fetch("/api/clinical/triage/acuity-labels",{cache:"no-store",credentials:"same-origin",redirect:"error",headers:{Accept:"application/json"}});
    const v=res.status===200?await res.json():null;
@@ -200,7 +210,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  }
  async function load(){
   if(busy)return;setBusy(true);setNotice("");
-  try{const row=await refresh();if(row&&!isS05)await loadLabels();}finally{setBusy(false);}
+  try{const row=await refresh();if(row&&!isS05)await loadLabels();}finally{setBusy(false);if(caseNow.current!==kase)setAgain(n=>n+1);}
  }
  /** Runs commands in order; each uses the revision returned by the previous one. A retry of an identical step reuses its commandId (idempotent replay). */
  async function run(steps:Step[]){

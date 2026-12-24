@@ -21,11 +21,30 @@
 .g{color:var(--muted);font-size:16px;line-height:normal}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .field{flex:1 1 170px;min-width:0}
+/* The vital signs: one row of seven, as drawn, also in the narrower main area of the app. The label, the box and the answers under it share
+   their lines across the row, so a label on two lines never pushes one box lower than its neighbours. Fewer across on a small screen. */
+.row.vitals{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0 10px}
+.vitals>.field{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;grid-row:span 3}
+.vitals .label.label{align-self:end}
+@media(max-width:1199px){.row.vitals{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:767px){.row.vitals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* The drawn line under the title is 16px on these pages, the picture in the tile 25px. */
+.page.page [data-drawn-head] p{font-size:16px;line-height:normal}
+.page.page [data-drawn-head] :global(.cx-mark) svg{width:25px;height:25px}
 .label.label{display:block;margin:0 0 5px;font-size:13px;font-weight:700;line-height:normal;color:var(--text)}
 .label svg{width:15px;height:15px;margin-right:6px;vertical-align:-2px;color:var(--navy)}
 .in.in{box-sizing:border-box;display:block;width:100%;height:var(--control-height);min-height:var(--control-height);margin:0;padding:0 12px;border:1px solid var(--border-soft);border-radius:6px;background:var(--surface);color:var(--text);font:400 14px var(--font-ui)}
 .in.in:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .in.in[aria-invalid="true"]{border-color:var(--danger)}
+/* Under a vital sign: "Not measurable" and "Confirm this value" (not drawn; a sign without a value needs a reason). */
+.under{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin:4px 12px 0 0;padding:0 2px;border:0;background:none;color:var(--link-strong);font:600 13px var(--font-ui);text-align:left;cursor:pointer}
+.under svg{width:14px;height:14px;flex:none}
+.under:disabled{color:var(--success);cursor:default}
+.under:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+/* Copied from a paper sheet, and the critical-limit note with its button: they do not touch the fields beside them. */
+.card p:has(>button){margin:10px 0 0}
+.card [data-escalation-reminder]{display:grid;justify-items:start;gap:10px;margin-top:14px}
+.card [data-escalation-reminder]>p{margin:0}
 .end{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px}
 .btn.btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px;height:auto;padding:0 16px;border-radius:5px;font:600 15px var(--font-ui);white-space:nowrap}
 .btn svg{width:15px;height:15px;flex:none}
@@ -39,20 +58,23 @@
 .pill[data-tone="ok"]{background:var(--success-bg);color:var(--success)}
 .mt8{margin-top:8px}
 .warn{margin-top:10px}
-/* A long "Outside normal range" list wraps inside the card on a phone instead of running past its edge (WCAG 1.4.10 reflow). */
-.warn .pill{height:auto;min-height:32px;max-width:100%;white-space:normal;padding-block:6px}
+/* The safety lines under the patient (.mt8: allergies, or why they could not be read) and under the vital signs (.warn: outside normal range) wrap
+   inside the card on a phone instead of running past its edge, where the end of the sentence could not be read (WCAG 1.4.10 reflow). The class
+   stands on the pill itself. */
+.pill:is(.mt8,.warn){height:auto;min-height:32px;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding-block:6px}
 .h2{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:19px;font-weight:700;line-height:normal;color:var(--text)}
 .h2 svg{width:19px;height:19px;color:var(--navy)}
 .n{display:block;font-size:14.5px;font-weight:700;line-height:1.3}
 .small{display:block;font-size:12.5px;line-height:1.3;color:var(--muted)}
 .dash{color:var(--muted)}
 .thIcon{width:16px;height:16px;margin-right:6px;vertical-align:-2px;color:var(--navy)}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:var(--layer-toast);max-width:min(90vw,640px);padding:11px 20px;border-radius:8px;background:var(--text);color:var(--surface);font:400 14px var(--font-ui);line-height:normal}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:var(--layer-toast);width:max-content;max-width:min(90vw,640px);padding:11px 20px;border-radius:8px;background:var(--text);color:var(--surface);font:400 14px var(--font-ui);line-height:normal}
 .toast:empty{display:none}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:767px){
  .in.in{height:var(--control-height-bedside);min-height:var(--control-height-bedside)}
  .card{padding:18px}
+ .under{min-height:48px}
  .end .btn.btn{flex:0 1 auto}
 }
 @media(forced-colors:active){.pill{border:1px solid CanvasText}}

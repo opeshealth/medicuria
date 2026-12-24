@@ -28,8 +28,10 @@ try {
   const reactDom = path.dirname(require.resolve("react-dom/package.json", {paths: [path.join(root, "apps/web")]}));
   const source = process.env.PICKER_SOURCE || path.join(root, "apps/web/components/shared-pickers/pickers.tsx");
   const component = path.join(temporary, "pickers.tsx");
-  await writeFile(component, (await readFile(source, "utf8")).replace('"../../lib/clinical-bff"', JSON.stringify(path.join(root, "apps/web/lib/clinical-bff.ts"))).replace('"../../lib/facility-profile"', JSON.stringify(path.join(root, "apps/web/lib/facility-profile.ts"))));
+  await writeFile(component, (await readFile(source, "utf8")).replace(/from "(\.\.?\/[^"]+)"/g, (_, file) => "from " + JSON.stringify(path.resolve(root, "apps/web/components/shared-pickers", file))));
   const loader = path.join(temporary, "loader.cjs");
+  const css = path.join(temporary, "css.cjs");
+  await writeFile(css, 'module.exports=()=>"export default new Proxy({},{get:(_,key)=>String(key)});";');
   await writeFile(loader, `const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
   const entry = path.join(temporary, "entry.tsx");
   await writeFile(entry, `
@@ -55,8 +57,8 @@ try {
   `);
   await new Promise((resolve, reject) => webpack({
     mode: "development", entry, output: {path: temporary, filename: "bundle.js"},
-    module: {rules: [{test: /\.tsx?$/, use: loader}]},
-    resolve: {extensions: [".tsx", ".ts", ".js"], modules: [path.join(root, "node_modules"), "node_modules"], alias: {react, "react-dom": reactDom}},
+    module: {rules: [{test: /\.tsx?$/, use: loader}, {test: /\.css$/, use: css}]},
+    resolve: {extensions: [".tsx", ".ts", ".mjs", ".js"], modules: [path.join(root, "node_modules"), "node_modules"], alias: {react, "react-dom": reactDom}},
     devtool: false, performance: {hints: false}
   }, (error, stats) => error || stats.hasErrors() ? reject(error || Error(stats.toString({all: false, errors: true}))) : resolve()));
 
@@ -116,7 +118,7 @@ try {
   const noteOption = scope => page.locator(`#note option[value="${scope === "a" ? ids.noteA : ids.noteB}"]`);
   const ready = async scope => {
     await page.getByRole("option", {name: `SYNTHETIC BED ${scope === "a" ? "ALPHA" : "BETA"}`, exact: true}).waitFor({state: "attached"});
-    await page.getByRole("option", {name: `SYNTHETIC NOTE ${scope === "a" ? "ALPHA" : "BETA"} · DRAFT`, exact: true}).waitFor({state: "attached"});
+    await page.getByRole("option", {name: `SYNTHETIC NOTE ${scope === "a" ? "ALPHA" : "BETA"} · Draft`, exact: true}).waitFor({state: "attached"});
   };
   const startGate = (scope, responseMode = "normal") => {
     gate = {scope, mode: responseMode, started: new Set(), bothStarted: deferred(), release: deferred()};

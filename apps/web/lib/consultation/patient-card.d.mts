@@ -3,7 +3,6 @@ export type QueueVisit={pointEn:string|null;pointFr:string|null;queuedAt:string|
 export function patientQrPayload(patientId:string|null|undefined):string|null;
 export function recordNumber(patientId:string|null|undefined):string|null;
 export function initials(name:string|null|undefined):string;
-export function healthIdOf(identifiers:{type:string|null;labelEn:string|null;labelFr:string|null;value:string|null}[]|null|undefined):string|null;
 export function phoneOf(contacts:{use:string|null;labelEn:string|null;labelFr:string|null;value:string|null}[]|null|undefined):string|null;
 export function maskPhone(phone:string|null|undefined):string|null;
 export function bloodGroupOf(rows:unknown,patientId:string):BloodGroup|null;

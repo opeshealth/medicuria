@@ -9,7 +9,7 @@ import { AppText } from '../../src/components';
 import { radius, space } from '../../src/theme';
 import { KScreen, useKit, type Kit } from '../../src/g7/kit';
 import { P, useCan } from '../../src/medicuria/permissions';
-import { backupList, incidentList, reportList, staffList } from '../../src/admin/api';
+import { backupList, codeWord, incidentList, reportList, staffList } from '../../src/admin/api';
 import { Heading, useLang, useLoad, when, type Lang } from '../../src/admin/ui';
 
 const S = {
@@ -41,7 +41,7 @@ function Tile<T>({ k, lang, label, load, value, note }: {
         borderWidth: k.hc ? 2 : 1, borderColor: state.kind === 'fail' ? k.p.danger : k.border }}>
       <AppText variant="secondary" weight="semibold" color={k.soft}>{label}</AppText>
       <AppText variant="title" color={k.text} style={{ fontVariant: ['tabular-nums'] }}>{text}</AppText>
-      {sub ? <AppText variant="caption" color={state.kind === 'fail' ? k.p.dangerBg : k.muted}>{sub}</AppText> : null}
+      {sub ? <AppText variant="caption" color={state.kind === 'fail' ? (k.dark ? k.p.dangerBg : k.p.danger) : k.muted}>{sub}</AppText> : null}
     </View>
   );
 }
@@ -69,7 +69,7 @@ export default function Admin() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2.5) }}>
         {canStaff ? <Tile k={k} lang={lang} label={s.staff} load={staffCount} value={(p) => String(p.total)} /> : null}
         {canIncidents ? <Tile k={k} lang={lang} label={s.incidents} load={openIncidents} value={(v) => String(v.open)} note={(v) => (v.overdue ? s.overdue(v.overdue) : null)} /> : null}
-        {canBackups ? <Tile k={k} lang={lang} label={s.backup} load={lastBackup} value={(p) => (p.items[0] ? when(p.items[0].finishedAt) : s.none)} note={(p) => p.items[0]?.status ?? null} /> : null}
+        {canBackups ? <Tile k={k} lang={lang} label={s.backup} load={lastBackup} value={(p) => (p.items[0] ? when(p.items[0].finishedAt) : s.none)} note={(p) => (p.items[0] ? codeWord(p.items[0].status, lang) : null)} /> : null}
         {canReports ? <Tile k={k} lang={lang} label={s.reports} load={reports} value={(p) => String(p.total)} /> : null}
       </View>
     </KScreen>

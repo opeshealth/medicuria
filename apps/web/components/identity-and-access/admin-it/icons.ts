@@ -1,4 +1,4 @@
-import {Activity,ArrowLeft,ArrowLeftRight,ArrowRight,ArrowRightLeft,Archive,FileBadge,Ban,Bell,Book,BookA,Brain,ChartColumn,ChartLine,Check,CheckCheck,CircleAlert,CircleCheck,CircleHelp,Clipboard,ClipboardCheck,Clock,CloudUpload,Copy,Database,DoorOpen,Download,Eye,FileOutput,FileText,Flag,GitMerge,Globe,HeartPulse,History,Hospital,House,IdCard,KeyRound,LifeBuoy,Link,List,ListChecks,Loader,Lock,LockOpen,LogOut,MailWarning,MapPin,Menu,Merge,MessageSquare,MonitorSmartphone,Network,Paperclip,PenLine,Pencil,Phone,Pill,Play,PlugZap,Plus,Printer,RefreshCw,Repeat,Rocket,Search,Send,Server,ServerOff,Settings,Share2,ShieldCheck,Siren,SquarePlus,TestTube,Trash2,TriangleAlert,Truck,Undo2,Unlink,UserCheck,UserX,Users,Waypoints,WifiOff,Wrench,X,ShieldEllipsis,Smartphone,type LucideIcon} from "lucide-react";
+import {Activity,ArrowLeft,ArrowLeftRight,ArrowRight,ArrowRightLeft,Archive,FileBadge,Ban,Bell,Book,BookA,Brain,ChartColumn,ChartLine,Check,CheckCheck,ChevronLeft,ChevronRight,CircleAlert,CircleCheck,CircleHelp,Clipboard,ClipboardCheck,Clock,CloudUpload,Copy,Database,DoorOpen,Download,Eye,FileOutput,FileText,Flag,GitMerge,Globe,HeartPulse,History,Hospital,House,IdCard,Info,KeyRound,LifeBuoy,Link,List,ListChecks,Loader,Lock,LockOpen,LogOut,MailWarning,MapPin,Menu,Merge,MessageSquare,MonitorSmartphone,Network,Paperclip,PenLine,Pencil,Phone,Pill,Play,PlugZap,Plus,Printer,RefreshCw,Repeat,Rocket,Search,Send,Server,ServerOff,Settings,Share2,ShieldCheck,Siren,SquarePlus,TestTube,Trash2,TriangleAlert,Truck,Undo2,Unlink,UserCheck,UserX,Users,Waypoints,WifiOff,Wrench,X,ShieldEllipsis,Smartphone,type LucideIcon} from "lucide-react";
 
 /** The drawing's Tabler icon names, as the app's Lucide icons of the same meaning (one icon set, one stroke width). */
 const MAP:Record<string,LucideIcon>={
@@ -11,6 +11,7 @@ const MAP:Record<string,LucideIcon>={
  "pill":Pill,"player-play":Play,"plug-connected":PlugZap,"plus":Plus,"printer":Printer,"refresh":RefreshCw,"repeat":Repeat,"rocket":Rocket,"search":Search,"send":Send,"server":Server,
  "settings":Settings,"share":Share2,"shield-check":ShieldCheck,"shield-lock":ShieldEllipsis,"signature":PenLine,"square-plus":SquarePlus,"test-pipe":TestTube,"timeline":Waypoints,
  "transfer":ArrowRightLeft,"trash":Trash2,"truck":Truck,"unlink":Unlink,"urgent":Siren,"user-check":UserCheck,"user-x":UserX,"users":Users,"vocabulary":BookA,"wifi-off":WifiOff,
- "world":Globe,"writing":PenLine,"x":X,"lock-open":LockOpen,"tool":Wrench,"arrow-right":ArrowRight,"arrow-left":ArrowLeft,"loader":Loader
+ "world":Globe,"writing":PenLine,"x":X,"lock-open":LockOpen,"tool":Wrench,"arrow-right":ArrowRight,"arrow-left":ArrowLeft,"loader":Loader,
+ "chevron-left":ChevronLeft,"chevron-right":ChevronRight,"info":Info
 };
 export const icon=(name:string):LucideIcon=>MAP[name]??Clipboard;

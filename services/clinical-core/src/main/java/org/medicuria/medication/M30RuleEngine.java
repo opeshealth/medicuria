@@ -41,6 +41,25 @@ final class M30RuleEngine {
    default->actual instanceof List<?> l&&l.stream().anyMatch(x->same(x,expected));
   };
  }
+ /** The facts the named rules looked at, in a fixed order: what must be unchanged for an earlier answer to still hold. A "contains" test keeps only its answer, so an unrelated entry added to the list changes nothing. */
+ static String basis(Map<String,Object> def,Map<String,Object> facts,Set<String> ruleIds){
+  SortedSet<String> out=new TreeSet<>();
+  for(Object o:(List<?>)def.get("rules")){
+   Map<?,?> r=(Map<?,?>)o,when=(Map<?,?>)r.get("when");
+   if(!ruleIds.contains(r.get("id")))continue;
+   for(Object x:(List<?>)when.get(when.containsKey("all")?"all":"any")){
+    Map<?,?> c=(Map<?,?>)x;String field=(String)c.get("field");
+    out.add(r.get("id")+"|"+field+"|"+c.get("op")+"|"+("contains".equals(c.get("op"))?plain(c.get("value"))+"="+leaf(c,facts):plain(lookup(facts,field))));
+   }
+  }
+  return String.join("\n",out);
+ }
+ private static String plain(Object v){
+  if(v instanceof Number n)return new BigDecimal(n.toString()).stripTrailingZeros().toPlainString();
+  if(v instanceof Map<?,?> m){SortedMap<String,String> s=new TreeMap<>();m.forEach((k,x)->s.put(String.valueOf(k),plain(x)));return s.toString();}
+  if(v instanceof List<?> l)return l.stream().map(M30RuleEngine::plain).sorted().toList().toString();
+  return String.valueOf(v);
+ }
  static List<Result> evaluate(Map<String,Object> def,Map<String,Object> facts){
   need(def!=null&&def.get("schemaVersion") instanceof Number v&&v.intValue()==1&&def.get("rules") instanceof List<?> l&&!l.isEmpty()&&l.size()<=500);
   List<Result> out=new ArrayList<>();Set<String> ids=new HashSet<>();

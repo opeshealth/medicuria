@@ -25,7 +25,8 @@ test("create forms call the existing service routes once per intent",()=>{
 
 test("nothing is guessed on the screen: exact patient reference, exact unit number, carrier on shift, same patient as the reservation",()=>{
  assert.match(conn,/patient_not_found_exactly/);
- assert.match(conn,/\/api\/registry\/proxy\/search/);
+ // T46: the registry refuses unknown fields, so the record number goes through the one shared search, and only a single match counts.
+ assert.match(conn,/await findPatients\(x\)/);assert.match(conn,/hits\.length===1\?hits\[0\]\.id:""/);
  assert.match(conn,/hits\.length===1/);
  assert.doesNotMatch(conn,/consentRecorded:true/);
  assert.match(conn,/unit_not_found/);

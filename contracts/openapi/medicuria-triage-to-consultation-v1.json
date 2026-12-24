@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "info": {
     "title": "Medicuria: triage to doctor's queue to consultation",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "summary": "The requests a nurse and a doctor's screens send from a patient's arrival at triage to a saved consultation.",
     "description": "This contract describes the service as it behaves. Version 1.0.0 was written before the code of the first delivery; version 1.1.0 brings every element in line with the delivered code. What changed, including two changes of behaviour, is listed under `x-changelog`.\n\nWhat it covers: recording arrival, the triage steps (first look, queue, payment check, call, assessment, signing), reading again what was recorded on a case and where its patient stands for the doctor's queue, sending the patient to a consultation point, the doctor's queue and its actions, the doctor's read of the triage record and of the patient, opening the visit, saving a consultation note and reading it back.\n\nMarks. An element marked `x-status: planned-first-delivery` is agreed but not yet implemented. No element carries that mark in this version. The service's inconsistencies are documented as they are, not corrected (for example a stale revision is answered 412 on a triage command and 409 on a queue ticket).\n\nRules that apply to every request:\n- The caller is identified only by the bearer token. The hospital, the facility, the staff member, the time and the proof of access to the patient are never taken from the request. A request carrying any of the headers Origin, Cookie, Expect, Transfer-Encoding, X-Tenant-Id, X-Facility-Id, X-Patient-Id, X-Actor-Id, X-Clinical-Evidence or X-Forwarded-User is refused with 400.\n- A request with a body must send exactly `Content-Type: application/json` (no charset parameter).\n- Identifiers are lowercase UUIDs.\n- Every answer, success or refusal, carries the header `X-Request-ID` and is never cached.\n- Every refusal has the same two-field body: `status` (the HTTP status) and `code`. Each operation lists the codes it can answer for each status.\n- A patient has at most one live consultation ticket (waiting, called or in consultation) in a facility.\n- A patient who is outside the caller's care, in another facility, or whom the caller's role may not see is answered as not found, so that nothing is disclosed.\n\nExtensions used on each operation: `x-required-capabilities` (the permissions checked by the service), `x-state-transitions` (what the request changes), `x-retry` (what to do after a lost reply). Each path also carries `x-method-not-allowed`: the answer when the path is called with a method this service does not accept there."
   },
@@ -12,8 +12,12 @@
   },
   "x-changelog": [
     {
+      "version": "1.7.0",
+      "summary": "Additive: every TriageQueueItem carries visitReason, what the patient came for as one short line, and the views AWAITING_ASSIGNMENT and AWAITING_PRIORITY carry standing, the answer of readTriageHandoff for each case, so a list of 30 patients is one read and not one read for each patient. The right (triage:read) and the check of access to each patient are those of the single reads; no member and no problem code was removed."
+    },
+    {
       "version": "1.6.0",
-      "summary": "Additive: every ConsultationQueueEntry carries recordNumber, the short record number printed on the patient's card; no member and no problem code was removed."
+      "summary": "Additive: every ConsultationQueueEntry carries recordNumber, the hospital patient number on the patient's card; no member and no problem code was removed."
     },
     {
       "version": "1.5.0",
@@ -1474,7 +1478,10 @@
                           "pausedReason": null,
                           "pausedAt": null,
                           "sentInAt": null,
-                          "recordNumber": "00000000"
+                          "recordNumber": "SPH-0000123",
+                          "returnOf": null,
+                          "returnTo": null,
+                          "returnedAt": null
                         }
                       ],
                       "assignedPoints": 1,
@@ -1518,7 +1525,10 @@
                           "pausedReason": null,
                           "pausedAt": null,
                           "sentInAt": null,
-                          "recordNumber": "00000000"
+                          "recordNumber": "SPH-0000123",
+                          "returnOf": null,
+                          "returnTo": null,
+                          "returnedAt": null
                         }
                       ],
                       "assignedPoints": 1,
@@ -1548,6 +1558,167 @@
         }
       }
     },
+    "/triage/consultation-queue/returns": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than POST."
+      },
+      "post": {
+        "operationId": "returnToConsultation",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "A patient of a finished or paused consultation is back",
+        "description": "Queues the patient again at the point of their latest finished consultation, for the clinician who saw them, with the same triage case and visit; a paused patient is marked as back. Needs triage:queue or triage:receive and care scope for the patient. No new arrival, triage or fee. Asked again while the patient waits, it answers the ticket they already hold.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "triage:queue",
+            "triage:receive"
+          ],
+          "patientAccess": "The caller needs current access to the patient for triage:read; otherwise the answer is 404.",
+          "description": "The nurse who runs the queue or a receiving clinician."
+        },
+        "x-state-transitions": [
+          {
+            "resource": "consultation ticket",
+            "action": "return",
+            "from": [
+              "COMPLETED"
+            ],
+            "to": "a new ticket, WAITING",
+            "condition": "The latest finished consultation of the patient, ended within the hospital's follow-up period (orderLookback)."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "return",
+            "from": [
+              "IN_CONSULTATION"
+            ],
+            "to": "IN_CONSULTATION",
+            "condition": "Only a paused consultation: returnedAt is stamped."
+          }
+        ],
+        "x-retry": {
+          "strategy": "idempotent-by-natural-key",
+          "afterLostReply": "Send the request again: a patient who already waits is answered with the ticket they hold."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsultationReturnRequest"
+              },
+              "examples": {
+                "back": {
+                  "summary": "The patient is back with results",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f011",
+                    "patientId": "00000000-0000-4000-8000-0000000000a1"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket the patient now waits on.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsultationReturnResult"
+                },
+                "examples": {
+                  "waitingAgain": {
+                    "summary": "Waiting for the same doctor",
+                    "value": {
+                      "entryId": "00000000-0000-4000-8000-0000000000e2",
+                      "state": "WAITING",
+                      "pointId": "00000000-0000-4000-8000-0000000000c1",
+                      "pointNameEn": "Consultation room 1",
+                      "pointNameFr": "Salle de consultation 1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "in_consultation: the patient is being seen now. state_conflict: the consultation ended longer ago than the follow-up period, so the patient is registered as a new arrival. point_inactive: the point is closed. stale_revision, conflict, serialization_conflict and command_id_reused: a competing write; send it again with a new commandId.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "in_consultation",
+                            "state_conflict",
+                            "point_inactive",
+                            "stale_revision",
+                            "conflict",
+                            "serialization_conflict",
+                            "command_id_reused"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/QueueUnprocessable"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      }
+    },
     "/triage/consultation-queue/{entryId}": {
       "x-method-not-allowed": {
         "status": 405,
@@ -1565,7 +1736,7 @@
           "Consultation queue"
         ],
         "summary": "Call, record no answer, start, complete or remove a ticket",
-        "description": "One action on one ticket. `expectedRevision` is the ticket revision the screen last read; if the ticket has changed since, the request is refused with 409 stale_revision. An action that the ticket's state does not allow is refused with 409 state_conflict. REMOVE needs a `reason`. Calling a ticket that is already called is accepted and counts as calling again.\n\nThe body is limited to 4096 bytes. Unknown members or malformed JSON are refused with 400. A query string is refused with 400.\n\nWho may do what. START and COMPLETE are the receiving clinician's acts: they need `triage:receive` and assignment to the ticket's point, whatever else the caller holds. CALL, NO_ANSWER and REMOVE are open to whoever runs the queue (`triage:queue`), and to a receiving clinician assigned to the point. A caller who lacks these is answered 403.\n\nSTART opens the visit. Before the ticket changes, the service opens the visit (encounter) the consultation is written in, acting as the caller and with the caller's own permissions. It takes, in this order: the visit already on the ticket, if it is still open; the patient's visit that is planned or in progress and was used within the hospital's reuse period (24 hours unless the hospital set another), one in progress and the most recently used first; a new visit. The visit is checked in and made active, then linked to the ticket, and the caller is recorded as the one who started. When the caller is not allowed to read, open or start a visit, the consultation still starts and the ticket keeps the visit it had, usually none.\n\nEvery answer carries `encounterId` (the visit linked to the ticket, or null) and `replay`.\n\nSafe repeat. The request may carry a `commandId`. The same identifier with the identical request (same ticket, action, expectedRevision and reason, by the same person) returns the first answer with `replay` true and changes nothing. The same identifier with anything different is refused with 409 command_id_reused. Without a `commandId`, repeating an action that was already done is refused with 409 stale_revision, because the ticket's revision has moved on. A refused request stores nothing, so its `commandId` may be sent again with a corrected request. A repeat is answered before the caller's permission and assignment are looked at again: only the person who sent the first request can receive its answer, so a repeat still succeeds after the ticket has moved on or the caller's assignment has changed, and it shows nothing that person was not already told.",
+        "description": "One action on one ticket. `expectedRevision` is the ticket revision the screen last read; if the ticket has changed since, the request is refused with 409 stale_revision. An action that the ticket's state does not allow is refused with 409 state_conflict. REMOVE needs a `reason`. Calling a ticket that is already called is accepted and counts as calling again.\n\nThe body is limited to 4096 bytes. Unknown members or malformed JSON are refused with 400. A query string is refused with 400.\n\nWho may do what. START and COMPLETE are the receiving clinician's acts: they need `triage:receive` and assignment to the ticket's point, whatever else the caller holds. CALL, NO_ANSWER and REMOVE are open to whoever runs the queue (`triage:queue`), and to a receiving clinician assigned to the point. A caller who lacks these is answered 403.\n\nSTART opens the visit. Before the ticket changes, the service opens the visit (encounter) the consultation is written in, acting as the caller and with the caller's own permissions. It takes, in this order: the visit already on the ticket, if it is still open; the patient's visit that is planned or in progress and was used within the hospital's reuse period (24 hours unless the hospital set another), one in progress and the most recently used first; a new visit. The visit is checked in and made active, then linked to the ticket, and the caller is recorded as the one who started. When the caller is not allowed to read, open or start a visit, the consultation still starts and the ticket keeps the visit it had, usually none.\n\nEvery answer carries `encounterId` (the visit linked to the ticket, or null) and `replay`.\n\nSafe repeat. The request may carry a `commandId`. The same identifier with the identical request (same ticket, action, expectedRevision, reason, pointId and seenCriticalResults, by the same person) returns the first answer with `replay` true and changes nothing. The same identifier with anything different is refused with 409 command_id_reused. Without a `commandId`, repeating an action that was already done is refused with 409 stale_revision, because the ticket's revision has moved on. A refused request stores nothing, so its `commandId` may be sent again with a corrected request. A repeat is answered before the caller's permission and assignment are looked at again: only the person who sent the first request can receive its answer, so a repeat still succeeds after the ticket has moved on or the caller's assignment has changed, and it shows nothing that person was not already told.",
         "security": [
           {
             "bearerAuth": []
@@ -1574,14 +1745,21 @@
         "x-required-capabilities": {
           "conditional": [
             {
-              "when": "action is START, COMPLETE, PAUSE or RESUME",
+              "when": "action is START, COMPLETE, PAUSE, RESUME or SEND_TO",
               "allOf": [
                 "triage:receive"
               ],
-              "assignedToPoint": "always"
+              "assignedToPoint": "always, except for the clinician who started the consultation"
             },
             {
-              "when": "action is CALL, NO_ANSWER, REMOVE or SENT_IN",
+              "when": "action is TAKE_OVER",
+              "allOf": [
+                "triage:receive"
+              ],
+              "assignedToPoint": "never"
+            },
+            {
+              "when": "action is CALL, NO_ANSWER, REMOVE, SENT_IN or RETURN",
               "anyOf": [
                 "triage:queue",
                 "triage:receive"
@@ -1668,6 +1846,34 @@
             ],
             "to": "CALLED",
             "condition": "Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "TAKE_OVER",
+            "from": [
+              "IN_CONSULTATION"
+            ],
+            "to": "IN_CONSULTATION",
+            "condition": "Only a consultation a colleague started. A reason is required; startedBy becomes the caller and a pause is cleared. Both names are in the audit."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "SEND_TO",
+            "from": [
+              "IN_CONSULTATION"
+            ],
+            "to": "COMPLETED",
+            "condition": "pointId is required and names another active point, where a new WAITING ticket with the same triage case and visit is created."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "RETURN",
+            "from": [
+              "COMPLETED",
+              "IN_CONSULTATION"
+            ],
+            "to": "unchanged",
+            "condition": "From COMPLETED a new WAITING ticket is created at the same point; from a paused consultation returnedAt is stamped."
           },
           {
             "resource": "visit (encounter)",
@@ -1781,7 +1987,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "stale_revision: the ticket has changed since expectedRevision (also the answer to a repeat sent without a commandId). state_conflict: the ticket's state does not allow this action. command_id_reused: this commandId was already used for a different request or by another person. conflict and serialization_conflict: the database refused a competing write. Nothing was recorded.",
+            "description": "stale_revision: the ticket has changed since expectedRevision (also the answer to a repeat sent without a commandId). state_conflict: the ticket's state does not allow this action. command_id_reused: this commandId was already used for a different request or by another person. started_by_colleague: the consultation in progress is a colleague's; take it over first. point_inactive: the point the patient would wait at is closed. conflict and serialization_conflict: the database refused a competing write. Nothing was recorded.",
             "headers": {
               "X-Request-ID": {
                 "$ref": "#/components/headers/X-Request-ID"
@@ -1805,7 +2011,9 @@
                             "state_conflict",
                             "conflict",
                             "serialization_conflict",
-                            "command_id_reused"
+                            "command_id_reused",
+                            "started_by_colleague",
+                            "point_inactive"
                           ]
                         }
                       }
@@ -2127,6 +2335,7 @@
                         {
                           "entryId": "00000000-0000-4000-8000-0000000000e1",
                           "arrivalId": "00000000-0000-4000-8000-0000000000a1",
+                          "serviceDay": "2026-12-20",
                           "queueNumber": 12,
                           "pointId": "00000000-0000-4000-8000-0000000000b1",
                           "pointCode": "GOPD",
@@ -2519,7 +2728,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "patient_merged: this patient record was merged into another and takes no new visits. state_conflict: a visit with this identifier already exists (or, today, the visit could not be stored).",
+            "description": "patient_merged: this patient record was merged into another and takes no new visits. patient_deceased: a death is recorded for this patient; no new visit is opened. state_conflict: a visit with this identifier already exists (or, today, the visit could not be stored).",
             "headers": {
               "X-Request-ID": {
                 "$ref": "#/components/headers/X-Request-ID"
@@ -2540,6 +2749,7 @@
                         "code": {
                           "enum": [
                             "patient_merged",
+                            "patient_deceased",
                             "state_conflict"
                           ]
                         }
@@ -3642,7 +3852,7 @@
       },
       "QueueAction": {
         "type": "string",
-        "description": "CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. PAUSE and RESUME (V513) belong to the receiving clinician like START and COMPLETE: PAUSE sets a consultation in progress aside with a required reason (the ticket stays IN_CONSULTATION), RESUME clears the pause. SENT_IN (V750) is reception's mark that a CALLED patient has gone into the room: it needs `triage:queue` (or a receiving clinician at the point), is allowed once per call, keeps the ticket CALLED and stamps sentInAt; a new CALL or NO_ANSWER clears the mark. Only START opens the consultation.",
+        "description": "CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. PAUSE and RESUME (V513) belong to the receiving clinician like START and COMPLETE: PAUSE sets a consultation in progress aside with a required reason (the ticket stays IN_CONSULTATION), RESUME clears the pause. SENT_IN (V750) is reception's mark that a CALLED patient has gone into the room: it needs `triage:queue` (or a receiving clinician at the point), is allowed once per call, keeps the ticket CALLED and stamps sentInAt; a new CALL or NO_ANSWER clears the mark. Only START opens the consultation. COMPLETE, PAUSE, RESUME, REMOVE and SEND_TO on a consultation in progress belong to the clinician who started it, whatever their point is now; a colleague is answered started_by_colleague (409). TAKE_OVER (V1238) gives a colleague's consultation to the caller, any receiving clinician, with a required reason. SEND_TO finishes the consultation and queues the patient at pointId for the same triage case and visit, without a new arrival or fee. RETURN puts the patient of a finished consultation back in the queue of the same point (see /triage/consultation-queue/returns), or marks a paused patient as back.",
         "enum": [
           "CALL",
           "NO_ANSWER",
@@ -3651,7 +3861,10 @@
           "REMOVE",
           "PAUSE",
           "RESUME",
-          "SENT_IN"
+          "SENT_IN",
+          "TAKE_OVER",
+          "RETURN",
+          "SEND_TO"
         ]
       },
       "HeldReason": {
@@ -4237,7 +4450,7 @@
       "PaymentState": {
         "type": "string",
         "pattern": "^[A-Z_]{2,40}$",
-        "description": "The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting."
+        "description": "The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), TO_BE_PAID (billing did not answer and the hospital lets the patient go on, cleared, the fee is still owed), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting."
       },
       "TriageQueueItem": {
         "type": "object",
@@ -4378,6 +4591,9 @@
               "APPOINTMENT",
               "REFERRAL",
               "TRANSFER",
+              "PRIVATE_VEHICLE",
+              "POLICE",
+              "OTHER",
               null
             ]
           },
@@ -4388,6 +4604,25 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "visitReason": {
+            "description": "What the patient came for: the first line of the reason recorded at arrival, else of the nurse's note, at most 200 characters; null when neither is recorded.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "standing": {
+            "description": "Present in the views AWAITING_ASSIGNMENT and AWAITING_PRIORITY only: where the patient stands for the doctor's queue at the time of the request, as readTriageHandoff answers it. Null when it could not be read or the limit of 300 for one request was reached; null never means that the patient was not sent. A list that carries it is never answered from a kept copy.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TriageHandoffState"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -4775,6 +5010,9 @@
           "pausedReason",
           "pausedAt",
           "sentInAt",
+          "returnOf",
+          "returnTo",
+          "returnedAt",
           "recordNumber"
         ],
         "properties": {
@@ -4985,9 +5223,38 @@
             "description": "When reception marked the called patient as gone in (V750, action SENT_IN); null or absent while not marked."
           },
           "recordNumber": {
-            "type": "string",
-            "pattern": "^[0-9A-F]{8}$",
-            "description": "The short record number (M01), as printed on the patient's card."
+            "type": ["string", "null"],
+            "description": "The hospital patient number, for example SPH-0000123, as on the patient's card; null when this facility holds none."
+          },
+          "returnOf": {
+            "description": "The finished consultation this patient comes back from or was sent on from; null for a first ticket.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "returnTo": {
+            "description": "The clinician who saw the patient and expects them back; null otherwise.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "returnedAt": {
+            "description": "When a paused patient was marked as back; null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -5061,6 +5328,23 @@
                 "type": "null"
               }
             ]
+          },
+          "pointId": {
+            "description": "Required for SEND_TO and refused with any other action: the consultation point the patient is sent on to.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "seenCriticalResults": {
+            "description": "COMPLETE only, refused with any other action: the critical laboratory results the doctor confirmed having seen. An open critical result never stops the finish. Each one is written to the audit with its id in the same transaction: queue.critical_seen when it is named here, queue.critical_not_confirmed when it is still open and not named. An id that is not a critical result of this patient is not recorded. The result itself stays open until it is acknowledged in the laboratory module.",
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
           }
         },
         "if": {
@@ -6066,6 +6350,26 @@
                 "type": "null"
               }
             ]
+          },
+          "author": {
+            "description": "Who wrote the note. Optional: older cells omit it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "signedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the note was signed; null until then. Optional: older cells omit it."
+          },
+          "secondReviewRequired": {
+            "type": "boolean",
+            "description": "true when the hospital requires a second clinician to review this note before it is final. Optional: older cells omit it."
           }
         }
       },
@@ -6172,6 +6476,7 @@
         "required": [
           "entryId",
           "arrivalId",
+          "serviceDay",
           "queueNumber",
           "pointId",
           "pointCode",
@@ -6195,6 +6500,11 @@
           },
           "arrivalId": {
             "$ref": "#/components/schemas/Uuid"
+          },
+          "serviceDay": {
+            "type": "string",
+            "format": "date",
+            "description": "The day the number was given; an unfinished arrival of the evening before stays listed after midnight."
           },
           "queueNumber": {
             "type": "integer",
@@ -6391,6 +6701,50 @@
           "replay": {
             "type": "boolean",
             "description": "True when this answer repeats the first answer to the same commandId."
+          }
+        }
+      },
+      "ConsultationReturnRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "patientId"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "patientId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      },
+      "ConsultationReturnResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entryId",
+          "state",
+          "pointId",
+          "pointNameEn",
+          "pointNameFr"
+        ],
+        "properties": {
+          "entryId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/QueueEntryState"
+          },
+          "pointId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "pointNameEn": {
+            "type": "string"
+          },
+          "pointNameFr": {
+            "type": "string"
           }
         }
       }

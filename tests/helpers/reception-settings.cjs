@@ -30,6 +30,7 @@ const FIELDS = {
   "m01.reception.recordsOfficeRole": "recordsOfficeRole", "m01.reception.appointmentPreparationFr": "appointmentPreparationFr",
   "m01.reception.appointmentPreparationEn": "appointmentPreparationEn", "m01.reception.dayPlan": "dayPlan", "m01.reception.workdayGateScan": "workdayGateScan",
   "m01.facility.installationType": "installationType",
+  "m01.reception.identityDocumentType": "identityDocumentType", // V1215
 };
 const asText = v => Array.isArray(v) ? v.map(x => typeof x === "string" ? x : [x.code, x.en ?? x.code, x.fr ?? x.en ?? x.code].join("|")).join("\n") : v;
 
@@ -148,4 +149,17 @@ async function withWorkflowRule({ browser, signIn, key, enabled, Blocked }) {
   } catch (e) { await ctx.close().catch(() => {}); throw e; }
 }
 
-module.exports = { withReceptionSettings, withTaskReopen, withWorkflowRule, readReception, writeReception, RECEPTION_ADMIN, REOPEN_ADMIN, REASON };
+// Leaves a reception form by the given click and, when the shared "unsaved changes" dialog asks, answers "stay".
+// null: nothing was asked. Otherwise the question, and whether html carried [data-reception-unsaved-dialog] while it was shown.
+async function leaveAndStay(page, lang, leave) {
+  await leave();
+  const words = lang === "fr" ? "Des modifications ne sont pas enregistrées. Quitter quand même ?" : "You have unsaved changes. Leave anyway?";
+  const dialog = page.locator("dialog[open]").filter({ hasText: words });
+  if (!(await dialog.waitFor({ timeout: 3000 }).then(() => true, () => false))) return null;
+  const marked = await page.evaluate(() => document.documentElement.hasAttribute("data-reception-unsaved-dialog"));
+  await dialog.getByRole("button", { name: lang === "fr" ? "Continuer la saisie" : "Keep editing", exact: true }).click();
+  await dialog.waitFor({ state: "detached", timeout: 5000 });
+  return { message: words, marked };
+}
+
+module.exports = { leaveAndStay, withReceptionSettings, withTaskReopen, withWorkflowRule, readReception, writeReception, RECEPTION_ADMIN, REOPEN_ADMIN, REASON };

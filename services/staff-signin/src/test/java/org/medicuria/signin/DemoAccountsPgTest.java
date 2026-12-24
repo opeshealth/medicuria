@@ -67,4 +67,19 @@ class DemoAccountsPgTest {
         "admin-test-password-1".toCharArray(), "402917".toCharArray(), Instant.now()));
     assertEquals(CredentialStore.Outcome.PIN_NOT_ALLOWED, store.signIn(cell, admin.staffId(), CredentialStore.Method.PIN, "402917".toCharArray(), true, Instant.now()).outcome());
   }
+
+  /** V437: the login name finds the same account as the staff ID, in any capitals; an unknown address reads like a wrong password. */
+  @Test void aLoginNameFindsTheAccountOfTheStaffId() throws Exception {
+    var made = DemoAccounts.seed(store, cell, PERSONAS, "DEMO", List.of()).get(0);
+    try (var c = DriverManager.getConnection(url, user, password); var s = c.createStatement()) {
+      s.execute("SELECT set_config('medicuria.signin_cell','" + cell + "',false)");
+      s.execute("UPDATE medicuria_signin.credentials SET login_name='reviewer@hospital.test' WHERE staff_id='" + made.staffId() + "'");
+    }
+    var now = Instant.now();
+    var in = store.signIn(cell, " Reviewer@Hospital.test ", CredentialStore.Method.PASSWORD, made.oneTimePassword().toCharArray(), true, now);
+    assertEquals(CredentialStore.Outcome.MUST_SET_PASSWORD_AND_PIN, in.outcome());
+    for (String wrong : List.of("nobody@hospital.test", "@", "reviewer@hospital.test' OR '1'='1"))
+      assertEquals(CredentialStore.Outcome.REFUSED, store.signIn(cell, wrong, CredentialStore.Method.PASSWORD, made.oneTimePassword().toCharArray(), true, now).outcome(), wrong);
+    assertEquals(CredentialStore.Outcome.REFUSED, store.signIn(cell, "reviewer@hospital.test", CredentialStore.Method.PASSWORD, "not the password".toCharArray(), true, now).outcome());
+  }
 }

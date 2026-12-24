@@ -1,5 +1,7 @@
 "use client";
+/** A person's own shifts and attendance for one day. */
 
+import {DateInput} from "../ui/DateInput";
 import {useEffect,useState} from "react";
 import {call, type Result} from "../../lib/hr/client";
 import {showTime} from "../../lib/facility-profile";
@@ -75,7 +77,7 @@ function Day({lang,date,selectDate,selfScan}:{lang:Lang;date:string;selectDate:(
   </li>)}</ul>:<p>{kind==="roster"?t.emptyShifts:t.emptyAttendance}</p>;
  }
  return <div className={styles.stack}>
-  <Field label={t.day} lang={lang}><input type="date" value={date||day?.date||""} onChange={event=>selectDate(event.target.value)}/></Field>
+  <Field label={t.day} lang={lang}><DateInput type="date" value={date||day?.date||""} onChange={event=>selectDate(event.target.value)}/></Field>
   {!result&&<StateMessage kind="loading" message={t.loading}/>}
   {result&&!result.ok&&(["unauthorized","forbidden"].includes(result.kind)?<StateMessage kind="denied" message={t.denied}/>
    :<StateMessage kind="error" lang={lang} message={t.error} onRetry={()=>{setResult(null);setAttempt(n=>n+1);}} retryLabel={t.retry}/>)}

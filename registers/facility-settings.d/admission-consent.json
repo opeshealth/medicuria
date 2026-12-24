@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.admission.consent_required",
+  "module": "M04",
+  "labelEn": "A bed is given only once consent to admission is recorded",
+  "labelFr": "Un lit n'est attribué qu'après l'enregistrement du consentement à l'hospitalisation",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/admission.consent_required",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision, 22 December 2026: consent is optional and never holds up care. Off by default; a hospital may switch it on. Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Off (default): a bed is given and a patient moved without a recorded consent; the consent can still be recorded. On: the consent is recorded first.",
+  "helpFr": "Désactivé (défaut) : un lit est attribué et un patient déplacé sans consentement enregistré ; le consentement peut toujours être enregistré. Activé : le consentement est d'abord enregistré.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "admission_consent_required",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "admission.consent_required"
+    }
+   }
+  }
+ }
+]

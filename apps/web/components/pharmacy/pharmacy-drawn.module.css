@@ -60,5 +60,6 @@
 .page.page.page :is(a,button):global(.button-open) svg{width:1em;height:1em}
 @media(max-width:767px){.page.page.page :is(a,button):global(.button-open),.page.page.page td :is(a,button):global(.button-open){height:auto;min-height:48px;white-space:normal}}
 /* A drawn action with no service yet: the disabled button and its tag side by side in the bar. */
-.item{display:inline-flex;align-items:center}
+.item{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.why{font-size:14px;color:var(--text)}
 .barDrawn{min-width:0}

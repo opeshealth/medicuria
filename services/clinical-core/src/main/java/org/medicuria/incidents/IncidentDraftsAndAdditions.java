@@ -37,6 +37,7 @@ public final class IncidentDraftsAndAdditions {
  public Map<String,Object> draft(TrustedAccessContext a){
   NursingDb.need(a,"incident:report");
   return NursingDb.tx(connections.forActor(a),c->{
+   IncidentJdbc.refuseDoctorWhenOff(c,a); // m10.doctor.mayReportIncidents
    Map<String,Object> m=new LinkedHashMap<>();m.put("version",0L);m.put("content",null);m.put("savedAt",null);
    try(PreparedStatement s=c.prepareStatement("SELECT revision,content::text,saved_at FROM incident_report_drafts WHERE author_id=?")){
     s.setQueryTimeout(5);s.setObject(1,a.actorId());
@@ -59,6 +60,7 @@ public final class IncidentDraftsAndAdditions {
   }
   String json=content==null?null:NursingJson.canonical(content),digest=NursingJson.sha256(json==null?"":json);
   return NursingDb.tx(connections.forActor(a),c->{
+   IncidentJdbc.refuseDoctorWhenOff(c,a); // m10.doctor.mayReportIncidents
    lock(c,"incident_draft:"+a.tenantId()+":"+a.facilityId()+":"+a.actorId());
    long current=0;UUID draft=null;
    try(PreparedStatement s=c.prepareStatement("SELECT revision,draft_id,last_command_id,content_digest FROM incident_report_drafts WHERE author_id=?")){
@@ -97,6 +99,7 @@ public final class IncidentDraftsAndAdditions {
  public Map<String,Object> additions(TrustedAccessContext a,UUID incident){
   if(!a.capabilities().contains("incident:read")&&!a.capabilities().contains("incident:report")&&!a.capabilities().contains("incident:read_unit"))throw new Refused("permission_denied");
   return NursingDb.tx(connections.forActor(a),c->{
+   IncidentJdbc.refuseDoctorWhenOff(c,a); // m10.doctor.mayReportIncidents
    readable(c,a,incident);
    List<Map<String,Object>> out=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT addition_id,body,recorded_at,recorded_by FROM incident_report_additions WHERE incident_id=? ORDER BY sequence_no")){
@@ -114,6 +117,7 @@ public final class IncidentDraftsAndAdditions {
   if(command==null||incident==null)throw new Refused("invalid_request");
   String text=note(raw);
   return NursingDb.tx(connections.forActor(a),c->{
+   IncidentJdbc.refuseDoctorWhenOff(c,a); // m10.doctor.mayReportIncidents
    readable(c,a,incident);
    lock(c,"incident:"+a.tenantId()+":"+a.facilityId()+":"+incident); // the same lock as the follow-up, so nothing slips in while it is closed
    try(PreparedStatement s=c.prepareStatement("SELECT addition_id,incident_id,body FROM incident_report_additions WHERE command_id=?")){

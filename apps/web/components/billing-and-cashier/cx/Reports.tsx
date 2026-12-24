@@ -6,10 +6,10 @@
  * Refunds & cancellations). Figures come only from the billing service's reads, within one currency; the drawing's "sample history" note is
  * not shown because nothing here is a sample.
  */
+import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {useEffect,useRef,useState} from "react";
-import {Banknote,Calculator,Clock,Coins,Download,Eye,FileText,PiggyBank,Printer,Receipt,Siren,TrendingUp,Undo2,Users,X} from "lucide-react";
+import {Banknote,Calculator,ChartColumn,Clock,Coins,Download,Eye,FileText,PiggyBank,Printer,ReceiptText,Siren,TrendingUp,Undo2,Users,X} from "lucide-react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
-import {facilityDay} from "../../../lib/facility-format";
 import {api} from "../../../lib/insurance/client";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {insuranceCodeLabel,insuranceRefusal} from "../../../lib/insurance/settings";
@@ -17,11 +17,14 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {dayWords} from "../../dashboards/cashier/finance-home";
 import {useBilling,useBillingFlow} from "../ui";
-import type {PrintedDoc} from "../PrintPreview";
+import type {PrintedDoc} from "../../../lib/billing-and-cashier/printed-doc";
 import {DOCS,DOC_PAGES,reportJob} from "../DrawnPages";
+import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {Actions,Badge,Btn,Card,Chart,Cols,Donut,Form,Grid2,HBars,Head,Kpis,Line,Note,Page,Tabs,useToast} from "./Kit";
 import type {Act,Field} from "./Kit";
-import {listOf,numv,shareByCategory,stateWord,str,useFmt,useGet,useTenders} from "./data";
+import {mainTotals,totalsOf} from "../../../lib/billing-and-cashier/totals";
+import type {CurrencyTotals} from "../../../lib/billing-and-cashier/totals";
+import {catOf,listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import {refusal} from "./CashierDesk";
 import {Preview,usePrint} from "./Preview";
 import type {Row as R} from "./data";
@@ -35,7 +38,7 @@ const main=(rows:R[])=>Object.entries(rows.reduce<Record<string,number>>((m,r)=>
 const DOC_ACT:Record<string,string>={"DOC-M19-15":"exitpass","DOC-M19-16":"proforma","DOC-M19-17":"instalment","DOC-M19-18":"exemption-cert","DOC-M19-19":"billetage","DOC-M19-20":"cashbook","DOC-M19-21":"depslip","DOC-M19-22":"pettycash","DOC-M19-23":"agedbalance","DOC-M19-24":"bankrec","DOC-M19-25":"insurerbatch","DOC-M19-26":"ledstmt","DOC-M19-27":"ledstmt","DOC-M19-28":"ledstmt","DOC-M19-29":"ledstmt","DOC-M19-30":"pricelist","DOC-M20-01":"eligibility","DOC-M20-02":"priorauth","DOC-M20-03":"claimform","DOC-M20-07":"remittance"};
 
 export function Reports(){
- const w=useW();const {lang}=useBilling();const zone=useFacilityProfile().timeZone;const flow=useBillingFlow();const job=reportJob(flow.can);
+ const w=useW();const {lang}=useBilling();const zone=useFacilityProfile().timeZone;const flow=useBillingFlow();const job=reportJob(flow.can,useSidebarRoutes());
  // The buttons that print a chosen record straight from this page are not drawn: shown only when the hospital asks for them (M19 setting, default 0).
  const cfg=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings");
  const shortcuts=numv((cfg.data?.settings??[]).find(x=>x.key==="reports_show_print_shortcuts")?.value)===1;
@@ -50,7 +53,7 @@ export function Reports(){
   const lines=[[w("Code"),w("Document"),w("Paper"),w("In platform")].map(cell).join(","),...docs.map(d=>[d[0],d[1]+" / "+d[2],d[3],d[4]?w("Yes"):w("To build")].map(cell).join(","))];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="report-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);};
  return <Page>
-  <Head icon={<TrendingUp/>} title={w("Reports")} sub={w(SUB[job])+", "+dayWords(new Date(),lang==="fr"?"fr":"en",zone)}>
+  <Head icon={<ChartColumn/>} title={w("Reports")} sub={w(SUB[job])+", "+dayWords(new Date(),lang==="fr"?"fr":"en",zone)}>
    <Btn label={w("Export to Excel")} icon={<Download aria-hidden="true"/>} onClick={csv}/><Btn label={w("Print")} icon={<Printer aria-hidden="true"/>} onClick={()=>window.print()}/>
   </Head>
   <section className="cx-card"><h2>{w("Documents to preview and print")}</h2><small>{w("Every paper this job produces. “To be built” means the platform does not print it yet.")}</small>
@@ -90,49 +93,42 @@ function PaperPage({page,title,code,onClose}:{page:string;title:string;code:stri
   <div className="pv-stage"><article className="pv-paper pv-A4 cx-receipt"><iframe ref={frame} className="pv-frame" src={page} title={title}/></article></div>
  </div>;
 }
-/** Money by drawn service category: each payment shared over the categories of the bill it paid. Null when the payments read does not say. */
-function byCategory(rows:R[],w:(s:string)=>string):[string,number][]|null{
- if(rows.length&&!rows.some(r=>listOf(r.categories).length))return null;
- return Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const parts=shareByCategory(r.categories,numv(r.amountMinor));for(const [c,v] of parts.length?parts:[["Other",numv(r.amountMinor)] as [string,number]]){const k=w(c);m[k]=(m[k]??0)+v;}return m;},{})).sort((a,b)=>b[1]-a[1]);
+/** Money by drawn service category, as the service shares each payment over the categories of the bill it paid. */
+function byCategory(t:CurrencyTotals|undefined,w:(s:string)=>string):[string,number][]{
+ return Object.entries((t?.byCategory??[]).reduce<Record<string,number>>((m,x)=>{const k=w(catOf(x.category));m[k]=(m[k]??0)+x.amountMinor;return m;},{})).sort((a,b)=>b[1]-a[1]);
 }
 const NO_SERVICE="Not available yet: payments do not carry the service they paid for.";
 function ByService(){
- const w=useW();const f=useFmt();const {currencyName}=useBilling();const {pays,cur,today}=usePays();
+ const w=useW();const f=useFmt();const {currencyName}=useBilling();const {pays,cur,t}=usePays();
  if(pays.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
- const cats=byCategory(today,w);const none=cats?w("Nothing yet"):w(NO_SERVICE);const money=(n:number)=>f.money(n,cur);
- return <Grid2><Chart title={w("By department")} sub={w("Today")}><HBars rows={cats??[]} fmt={money} none={none}/></Chart>
-  <Chart title={w("Share")} sub={w("Today")}><Donut rows={(cats??[]).slice(0,6)} label={w("Share by department")} fmt={money} short={n=>f.short(n,cur)} unit={currencyName(cur)} none={none}/></Chart>
+ const cats=byCategory(t,w);const none=w("Nothing yet");const money=(n:number)=>f.money(n,cur);
+ return <Grid2><Chart title={w("By department")} sub={w("Today")}><HBars rows={cats} fmt={money} none={none}/></Chart>
+  <Chart title={w("Share")} sub={w("Today")}><Donut rows={cats.slice(0,6)} label={w("Share by department")} fmt={money} short={n=>f.short(n,cur)} unit={currencyName(cur)} none={none}/></Chart>
   <Chart wide title={w("Top items")} sub={w("By money")}><HBars rows={[]} fmt={money} none={w(NO_SERVICE)}/></Chart></Grid2>;
 }
-/** Confirmed payments in the main currency: all those read, and those of the hospital's own day. */
-function usePays(){const zone=useFacilityProfile().timeZone;const pays=useGet<R[]>("payments",{status:"CONFIRMED"});const all=listOf(pays.data);const cur=main(all);
- const rows=all.filter(r=>str(r.currency)===cur),day=facilityDay(Date.now(),zone);
- return {pays,cur,rows,today:rows.filter(r=>facilityDay(str(r.createdAt),zone)===day)};}
+/** Money received in the main currency, added up by the service over whole days (never from a list that stops at 200). */
+function usePays(days=1){const pays=useGet<unknown>("payments/totals",{days});const t=mainTotals(totalsOf(pays.data));return {pays,t,cur:t?.currency??""};}
 function Today(){
- const w=useW();const f=useFmt();const {currencyName}=useBilling();const zone=useFacilityProfile().timeZone;const {pays,cur,rows,today:todays}=usePays();
+ const w=useW();const f=useFmt();const {currencyName}=useBilling();const {pays,cur,t}=usePays(7);
  if(pays.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
- const day=(x:unknown)=>facilityDay(str(x),zone);const today=facilityDay(Date.now(),zone);
- const days=[...Array(7)].map((_x,k)=>facilityDay(Date.now()-(6-k)*864e5,zone));
- const sumOn=(d:string)=>rows.filter(r=>day(r.createdAt)===d).reduce((s,r)=>s+numv(r.amountMinor),0);
- const cats=byCategory(todays,w);const got=sumOn(today),yest=sumOn(days[5]);
- const hour=(r:R)=>Number(new Intl.DateTimeFormat("en-GB",{timeZone:zone??undefined,hour:"2-digit",hourCycle:"h23"}).format(new Date(str(r.createdAt))));
+ const cats=byCategory(t,w);const days=t?.byDay??[],got=t?.todayMinor??0,count=t?.todayReceipts??0,yest=days.length>1?days[days.length-2].amountMinor:0;
  return <>
-  <Kpis items={[{t:w("Money received"),v:f.money(got,cur),icon:<Banknote/>,tone:"ok"},{t:w("Receipts"),v:String(todays.length),icon:<Receipt/>},
-   {t:w("Average receipt"),v:todays.length?f.money(Math.round(got/todays.length),cur):"—",icon:<Calculator/>},{t:w("Against yesterday"),v:yest?(got>=yest?"+":"")+Math.round((got/yest-1)*100)+"%":"—",icon:<TrendingUp/>,tone:got>=yest?"ok":"warn"}]}/>
+  <Kpis items={[{t:w("Money received"),v:f.money(got,cur),icon:<Banknote/>,tone:"ok"},{t:w("Receipts"),v:String(count),icon:<ReceiptText/>},
+   {t:w("Average receipt"),v:count?f.money(Math.round(got/count),cur):"—",icon:<Calculator/>},{t:w("Against yesterday"),v:yest?(got>=yest?"+":"")+Math.round((got/yest-1)*100)+"%":"—",icon:<TrendingUp/>,tone:got>=yest?"ok":"warn"}]}/>
   <Grid2>
-   <Chart wide title={w("Money received, last 7 days")} sub={w("Today is darker")}><Cols label={w("Last 7 days")} rows={days.map(d=>[d.slice(8)+"/"+d.slice(5,7),sumOn(d)])} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} lastIsNow/></Chart>
-   <Chart title={w("By hour, today")} sub={w("When patients pay")}><Cols label={w("By hour")} rows={[...Array(11)].map((_x,k)=>[String(7+k).padStart(2,"0")+"h",todays.filter(r=>hour(r)===7+k).reduce((s,r)=>s+numv(r.amountMinor),0)])} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)}/></Chart>
-   <Chart title={w("By service")} sub={w("What was paid for")}><Donut rows={(cats??[]).slice(0,6)} label={w("Money by service")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={currencyName(cur)} none={cats?w("Nothing yet"):w(NO_SERVICE)}/></Chart>
+   <Chart wide title={w("Money received, last 7 days")} sub={w("Today is darker")}><Cols label={w("Last 7 days")} rows={days.map(x=>[x.day.slice(8)+"/"+x.day.slice(5,7),x.amountMinor])} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} lastIsNow/></Chart>
+   <Chart title={w("By hour, today")} sub={w("When patients pay")}><Cols label={w("By hour")} rows={[...Array(11)].map((_x,k)=>[String(7+k).padStart(2,"0")+"h",t?.byHour.find(x=>x.hour===7+k)?.amountMinor??0])} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)}/></Chart>
+   <Chart title={w("By service")} sub={w("What was paid for")}><Donut rows={cats.slice(0,6)} label={w("Money by service")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={currencyName(cur)} none={w("Nothing yet")}/></Chart>
   </Grid2>
  </>;
 }
 function ByWay(){
- const w=useW();const f=useFmt();const tenders=useTenders();const {pays,cur,today:rows}=usePays();
+ const w=useW();const f=useFmt();const tenders=useTenders();const {pays,cur,t}=usePays();
  if(pays.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
  // Cash is counted at the till, not checked on a statement: it is left out of the checked chart, as drawn.
- const outside=rows.filter(r=>str(tenders.active.find(x=>str(x.code)===str(r.tenderCode))?.kind)!=="CASH");const total=(l:R[])=>l.reduce((s,r)=>s+numv(r.amountMinor),0);
- const checked=([[w("Checked by supervisor"),total(outside.filter(r=>r.verified===true))],[w("Waiting to be checked"),total(outside.filter(r=>r.verified===false))]] as [string,number][]).filter(x=>x[1]>0);
- const ways=Object.entries(rows.reduce<Record<string,number>>((m,r)=>{const k=tenders.name(r.tenderCode);m[k]=(m[k]??0)+numv(r.amountMinor);return m;},{}));
+ const byWay=t?.byTender??[],outside=byWay.filter(x=>x.kind!=="CASH");
+ const checked=([[w("Checked by supervisor"),outside.reduce((s,x)=>s+x.checkedMinor,0)],[w("Waiting to be checked"),outside.reduce((s,x)=>s+x.toCheckMinor,0)]] as [string,number][]).filter(x=>x[1]>0);
+ const ways=Object.entries(byWay.reduce<Record<string,number>>((m,x)=>{const k=tenders.name(x.tenderCode);m[k]=(m[k]??0)+x.amountMinor;return m;},{}));
  return <>
   <Grid2><Chart title={w("Share by way of paying")} sub={w("Today")}><Donut rows={ways} label={w("Money by way of paying")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart>
    <Chart title={w("Checked and not yet checked")} sub={w("Payments made outside the till")}><Donut rows={checked} label={w("Checked payments")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart></Grid2>
@@ -213,7 +209,7 @@ function DrawnDocActs({open,setOpen,shortcuts}:{open:string|null;setOpen:(x:stri
  const box=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(!open)return;box.current?.scrollIntoView({block:"center"});box.current?.querySelector<HTMLElement>(".cx-form input,.cx-form select,.cx-form button")?.focus({preventScroll:true});},[open]);
  const accounts=listOf(useGet<R[]>("accounts",{limit:100}).data);const acctNames=usePatientNames(accounts.map(a=>str(a.patientRef)));
- const acctOpts=accounts.map(a=>({v:str(a.accountId),l:(acctNames(a.patientRef)||str(a.patientRef).slice(0,8))+" · "+str(a.currency)}));
+ const acctOpts=accounts.map(a=>({v:str(a.accountId),l:(acctNames(a.patientRef)||shownPatientNumber(str(a.patientRef)))+" · "+str(a.currency)}));
  const shifts=listOf(useGet<R[]>("shifts").data);const shiftOpts=shifts.map(x=>({v:str(x.shiftId),l:str(x.shiftId).slice(0,8).toUpperCase()+" · "+str(x.status)}));
  const transfers=listOf(useGet<{items?:R[]}>("ledger/transfers").data?.items);
  const recs=listOf(useGet<{items?:R[]}>("reconciliations").data?.items);

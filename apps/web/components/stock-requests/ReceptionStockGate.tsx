@@ -1,4 +1,6 @@
 "use client";
+// The reception sheet before reception-kit, whose overrides must come after it.
+import "../drawn/Dw4";
 import type {ReactNode} from "react";
 import dynamic from "next/dynamic";
 import {useReceptionSettings} from "../dashboards/office/reception-kit";

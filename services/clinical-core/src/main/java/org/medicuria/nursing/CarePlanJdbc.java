@@ -111,6 +111,17 @@ public final class CarePlanJdbc {
  }
  private static void expect(Plan p,long expectedVersion){if(p.version()!=expectedVersion)throw new Refused("version_conflict");}
 
+ /** The right to decide on anyone's plan, or at least the right to write plans, whose own plan needs no second person unless the hospital asks for one. */
+ private static boolean decides(TrustedAccessContext a,String right){
+  if(a.capabilities().contains(right))return true;
+  if(!a.capabilities().contains("nursing_plan:write"))throw new Refused("permission_denied");
+  return false;
+ }
+ private static void mayDecide(Connection c,TrustedAccessContext a,UUID proposer,boolean decides) throws SQLException {
+  if(!a.actorId().equals(proposer)){if(!decides)throw new Refused("permission_denied");}
+  else if(CarePlanSettings.secondPerson(c,a))throw new Refused("maker_checker_violation");
+ }
+
  // ---- commands ----
  public Result createDraft(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,Object content,Instant now){
   NursingDb.need(a,"nursing_plan:write");
@@ -130,7 +141,7 @@ public final class CarePlanJdbc {
     return current(c,existing,true);
    }
    context.requireInpatient(a,encounter,patient);
-   NursingDb.checkPatient(c,patient);
+   NursingDb.checkPatient(c,a,patient);
    UUID id=UUID.randomUUID();
    NursingDb.exec(c,"INSERT INTO nursing_care_plans (tenant_id,facility_id,plan_id,command_id,patient_id,encounter_id,status,latest_revision,approved_revision,version,authorization_ref,created_by,created_at) VALUES (?,?,?,?,?,?,'DRAFT',1,NULL,1,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,patient,encounter,authRef,a.actorId(),now);
@@ -159,9 +170,9 @@ public final class CarePlanJdbc {
   });
  }
 
- /** First publication: DRAFT -> ACTIVE by someone other than the author of the pending revision (service check and database CHECK). A plan with no goal and no activity is refused. */
+ /** First publication: DRAFT -> ACTIVE by its author, or by another person only when the hospital asks for that (CarePlanSettings; the database CHECK reads the same setting). A plan with no goal and no activity is refused. */
  public Result publish(TrustedAccessContext a,UUID command,UUID planId,long expectedVersion,Instant now){
-  NursingDb.need(a,"nursing_plan:publish");
+  boolean decides=decides(a,"nursing_plan:publish");
   return NursingDb.tx(connections,c->{
    Plan p=lock(c,planId);
    try(PreparedStatement s=c.prepareStatement("SELECT revision_no FROM nursing_care_plan_revisions WHERE decision_command_id=?")){
@@ -178,7 +189,7 @@ public final class CarePlanJdbc {
    if(!(parsed instanceof Map<?,?> m)||(!m.containsKey("goals")&&!m.containsKey("activities")))throw new Refused("plan_empty");
    try(PreparedStatement s=c.prepareStatement("SELECT proposed_by FROM nursing_care_plan_revisions WHERE plan_id=? AND revision_no=?")){
     s.setQueryTimeout(5);s.setObject(1,planId);s.setInt(2,p.latest());
-    try(ResultSet r=s.executeQuery()){r.next();if(a.actorId().equals(r.getObject(1,UUID.class)))throw new Refused("maker_checker_violation");}
+    try(ResultSet r=s.executeQuery()){r.next();mayDecide(c,a,r.getObject(1,UUID.class),decides);}
    }
    if(NursingDb.exec(c,"UPDATE nursing_care_plan_revisions SET status='APPROVED',decided_by=?,decided_at=?,decision_command_id=?,decision_authorization_ref=? WHERE plan_id=? AND revision_no=? AND status='PROPOSED'",a.actorId(),now,command,authRef,planId,p.latest())!=1)throw new Refused("revision_not_pending");
    bump(c,planId,"ACTIVE",p.latest(),p.latest(),expectedVersion);
@@ -206,9 +217,9 @@ public final class CarePlanJdbc {
   });
  }
 
- /** M10-S05: a DIFFERENT person approves or rejects the pending revision. Approval supersedes the previously approved revision atomically. */
+ /** M10-S05: the pending revision is approved or rejected, by a different person when the hospital asks for one. Approval supersedes the previously approved revision atomically. */
  public Result review(TrustedAccessContext a,UUID command,UUID planId,int revisionNo,long expectedVersion,boolean approve,String reasonCode,Instant now){
-  NursingDb.need(a,"nursing_plan:review");
+  boolean decides=decides(a,"nursing_plan:review");
   if(!approve)NursingDb.reason(reasonCode);else if(reasonCode!=null)NursingDb.reason(reasonCode);
   return NursingDb.tx(connections,c->{
    Plan p=lock(c,planId);
@@ -222,7 +233,7 @@ public final class CarePlanJdbc {
     s.setQueryTimeout(5);s.setObject(1,planId);s.setInt(2,revisionNo);
     try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");if(!"PROPOSED".equals(r.getString(2)))throw new Refused("revision_not_pending");proposer=r.getObject(1,UUID.class);}
    }
-   if(proposer.equals(a.actorId()))throw new Refused("maker_checker_violation");
+   mayDecide(c,a,proposer,decides);
    if(approve){
     NursingDb.exec(c,"UPDATE nursing_care_plan_revisions SET status='SUPERSEDED',superseded_at=? WHERE plan_id=? AND status='APPROVED'",now,planId);
     if(NursingDb.exec(c,"UPDATE nursing_care_plan_revisions SET status='APPROVED',decided_by=?,decided_at=?,decision_command_id=?,decision_authorization_ref=?,decision_reason_code=? WHERE plan_id=? AND revision_no=? AND status='PROPOSED'",a.actorId(),now,command,authRef,reasonCode,planId,revisionNo)!=1)throw new Refused("revision_not_pending");
@@ -277,7 +288,7 @@ public final class CarePlanJdbc {
      v.put("proposedBy",r.getString(5));v.put("proposedAt",NursingDb.iso(r,6));v.put("decidedBy",r.getString(7));v.put("decidedAt",NursingDb.iso(r,8));v.put("decisionReasonCode",r.getString(9));v.put("supersededAt",NursingDb.iso(r,10));revs.add(v);
     }}
    }
-   m.put("revisions",revs);
+   m.put("revisions",revs);m.put("secondPerson",CarePlanSettings.secondPerson(c,a));
    return m;
   });
  }
@@ -306,6 +317,22 @@ public final class CarePlanJdbc {
    try(PreparedStatement s=c.prepareStatement("SELECT status,count(*) FROM nursing_care_plans GROUP BY status ORDER BY status")){
     s.setQueryTimeout(5);
     try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("status",r.getString(1));m.put("count",r.getLong(2));out.add(m);}}
+   }
+   return out;
+  });
+ }
+
+ /** The open care plans of several stays with the title and review date of the newest revision, oldest plan first (Inpatients page). Row-level security scopes the rows, as for {@link #forEncounter} and {@link #get}. */
+ public List<Map<String,Object>> openOf(TrustedAccessContext a,List<UUID> encounters){
+  NursingDb.need(a,"nursing_plan:read");
+  return NursingDb.tx(connections,c->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT p.plan_id,p.patient_id,p.encounter_id,p.status,p.version,r.content->>'title',r.content->>'reviewDate' FROM nursing_care_plans p JOIN nursing_care_plan_revisions r ON r.tenant_id=p.tenant_id AND r.facility_id=p.facility_id AND r.plan_id=p.plan_id AND r.revision_no=p.latest_revision "
+     +"WHERE p.encounter_id=ANY(?) AND p.status NOT IN ('COMPLETED','CANCELLED') ORDER BY p.created_at,p.plan_id LIMIT 500")){
+    s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("uuid",encounters.toArray()));
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();m.put("planId",r.getString(1));m.put("patientId",r.getString(2));m.put("encounterId",r.getString(3));m.put("status",r.getString(4));m.put("version",r.getLong(5));m.put("title",r.getString(6));m.put("reviewDate",r.getString(7));out.add(m);
+    }}
    }
    return out;
   });

@@ -45,7 +45,7 @@ account() {
     printf '%s' "$ents" | tr ';' '\n' | grep -q '^medicuria-synthetic-clinical=' || ents="$ents;medicuria-synthetic-clinical="
   fi
   grep -v "^$key|" "$PERSONAS" > "$PERSONAS.tmp" || true
-  printf '%s|SYNTHETIC %s|%s|%s|%s|%s|%s\n' "$key" "$label" "$sub" "$TENANT" "$FACILITY" "$CELL" "$ents" >> "$PERSONAS.tmp"
+  printf '%s|%s|%s|%s|%s|%s|%s\n' "$key" "$label" "$sub" "$TENANT" "$FACILITY" "$CELL" "$ents" >> "$PERSONAS.tmp"
   cat "$PERSONAS.tmp" > "$PERSONAS"; rm -f "$PERSONAS.tmp"
   ops=$(printf '%s' "$ents" | tr ';' '\n' | grep '^medicuria-synthetic-operations=' | cut -d= -f2 || true)
   grep -v "^$sub|" "$OPS" > "$OPS.tmp" || true
@@ -59,4 +59,26 @@ grep -v '^#' "$CAT" | while IFS='|' read -r key label members; do
   account "$key" "$label" "$own"
   if [ -n "$head" ]; then account "${key}2" "$label, department head" "$own,$head"; else account "${key}2" "$label, colleague" "$own"; fi
 done
-[ "$(grep -c '^grant\.[0-9]*\.actor=' "$ROSTER")" -le 200 ] || { echo "job accounts: the clinical roster holds more than 200 grants" >&2; exit 1; }
+# The hospital administrator who reviews the platform (owner decision, 22 December 2026): one account of its own, not a job staff can be given. The web
+# offers it "Switch account", which opens the job accounts while demo sign-in is on. Who it is (login name) is set on the installation, never here.
+account hospitalreviewer "Hospital administrator" orgeditor
+# The hospital director who looks at everything: the rights of the director job, and the same "Switch account".
+account hospitalreviewer2 "Hospital director" jobhospitaldirector
+# Three technical reviewers of the platform (owner decision, 22 December 2026): the same access as the first reviewer. Not hospital staff.
+account hospitalreviewer3 "Technical reviewer 1" orgeditor
+account hospitalreviewer4 "Technical reviewer 2" orgeditor
+account hospitalreviewer5 "Technical reviewer 3" orgeditor
+# A job taken out of the catalog ends here: its two demo accounts lose their place in the issuer, the clinical roster and the operations grants.
+# The sign-in itself is locked by staff-signin-init.sh. Nobody else is touched: only keys that start with "job" are looked at.
+jobs=$(grep '^job' "$PERSONAS" | cut -d'|' -f1,3)   # read whole first: the file is rewritten below
+printf '%s\n' "$jobs" | while IFS='|' read -r key sub; do
+  grep -q "^${key%2}|" "$CAT" && continue
+  n=$(grep "^grant\.[0-9]*\.actor=$sub\$" "$ROSTER" | cut -d. -f2 || true)
+  [ -z "$n" ] || sed -i "s|^grant\.$n\.revoked=.*|grant.$n.revoked=true|; s|^grant\.$n\.capabilities=.*|grant.$n.capabilities=|; s|^grant\.$n\.patients=.*|grant.$n.patients=|" "$ROSTER"
+  grep -v "^$sub|" "$OPS" > "$OPS.tmp" || true; cat "$OPS.tmp" > "$OPS"; rm -f "$OPS.tmp"
+  grep -v "^$key|" "$PERSONAS" > "$PERSONAS.tmp"; cat "$PERSONAS.tmp" > "$PERSONAS"; rm -f "$PERSONAS.tmp"
+  echo "job account retired: $key"
+done
+# One grant is one account. The clinical service refuses a longer list when it starts (SyntheticRoster.parse); tests/job_accounts.test.mjs keeps the two equal.
+CLINICAL_GRANTS_MAX=400
+[ "$(grep -c '^grant\.[0-9]*\.actor=' "$ROSTER")" -le "$CLINICAL_GRANTS_MAX" ] || { echo "job accounts: the clinical roster holds more than $CLINICAL_GRANTS_MAX grants" >&2; exit 1; }

@@ -104,12 +104,6 @@ const E = {
   mariama: "e0000006-2222-4222-8222-000000000006",
 };
 
-const W = {
-  medA: "40000001-3333-4333-8333-000000000001",
-  surgB: "40000002-3333-4333-8333-000000000002",
-  icu: "40000003-3333-4333-8333-000000000003",
-  mat: "40000004-3333-4333-8333-000000000004",
-};
 
 const PATIENTS = {
   [P.amadou]: {patientId: P.amadou, legalName: "Amadou Diallo", dateOfBirth: "1968-04-12", estimatedAgeYears: 58, sex: "M", administrativeSex: "male", phone: "+237677102201", birthInformation: "KNOWN", language: "fr", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 3},
@@ -132,13 +126,6 @@ const ALLERGIES = {
   [P.kwame]: {assessmentState: "HAS_ALLERGIES", entries: [{id: "al-3", substance: {display: "Ibuprofen (NSAIDs)"}, criticality: "high", clinicalStatus: "active", verificationStatus: "confirmed"}]},
 };
 
-const PLACEMENTS = {
-  [E.amadou]: {ward: "MED-A", bed: "A-104", assignedAt: nowIso(-2900)},
-  [E.aminata]: {ward: "MED-A", bed: "A-107", assignedAt: nowIso(-1500)},
-  [E.jean]: {ward: "ICU", bed: "ICU-02", assignedAt: nowIso(-4300)},
-  [E.fatoumata]: {ward: "MAT-1", bed: "M-203", assignedAt: nowIso(-620)},
-  [E.kwame]: {ward: "SURG-B", bed: "B-211", assignedAt: nowIso(-180)},
-};
 
 function jsonRes(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -229,7 +216,7 @@ function handleClinical(path, url, method, claims) {
 
   // 2. Patient registry reads & helpers
   if (path === "/api/v1/clinical/patients/identity-proof-settings") {
-    return jsonRes({evidenceKinds: "DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD", documentTypes: "NATIONAL_ID,PASSPORT,BIRTH_CERTIFICATE", intakeMinutes: 30});
+    return jsonRes({evidenceKinds: "DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD", documentTypes: "NATIONAL_ID,PASSPORT,BIRTH_CERTIFICATE", intakeMinutes: 30, registrarMayProve: true});
   }
   const dupMatch = /^\/api\/v1\/clinical\/patients\/([0-9a-f-]{36})\/duplicate-candidates$/i.exec(path);
   if (dupMatch) return jsonRes({items: []});

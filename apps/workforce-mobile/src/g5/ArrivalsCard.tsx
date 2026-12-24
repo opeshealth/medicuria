@@ -8,8 +8,8 @@ import { space } from '../theme';
 import { getArrivals, refusal, type ArrivalDay } from './triageFlow';
 
 const TX = {
-  en: { title: 'Arrivals today', empty: 'No arrivals yet today.', link: 'Link record', channel: { SELF: 'Self check-in', GATE: 'Gate', TRIAGE: 'Triage', APPOINTMENT: 'Appointment' } as Record<string, string>, unnamed: 'Name not given', more: 'List shortened: only the first 500 are shown.' },
-  fr: { title: 'Arrivées du jour', empty: 'Aucune arrivée aujourd’hui.', link: 'Lier le dossier', channel: { SELF: 'Auto-enregistrement', GATE: 'Entrée', TRIAGE: 'Triage', APPOINTMENT: 'Rendez-vous' } as Record<string, string>, unnamed: 'Nom non donné', more: 'Liste raccourcie : seules les 500 premières sont affichées.' },
+  en: { title: 'Arrivals today', empty: 'No arrivals yet today.', link: 'Link record', channel: { SELF: 'Self check-in', GATE: 'Gate', TRIAGE: 'Triage', APPOINTMENT: 'Appointment' } as Record<string, string>, unnamed: 'Name not given', more: 'List shortened: only the first 500 are shown.', state: { WAITING: 'Waiting', CALLED: 'Called', IN_CONSULTATION: 'With the doctor', COMPLETED: 'Finished', REMOVED: 'Taken off the queue', REGISTERED: 'Registered', AWAITING_IDENTITY: 'Record to link' } as Record<string, string> },
+  fr: { title: 'Arrivées du jour', empty: 'Aucune arrivée aujourd’hui.', link: 'Lier le dossier', channel: { SELF: 'Auto-enregistrement', GATE: 'Entrée', TRIAGE: 'Triage', APPOINTMENT: 'Rendez-vous' } as Record<string, string>, unnamed: 'Nom non donné', more: 'Liste raccourcie : seules les 500 premières sont affichées.', state: { WAITING: 'En attente', CALLED: 'Appelé', IN_CONSULTATION: 'Avec le médecin', COMPLETED: 'Terminé', REMOVED: 'Retiré de la file', REGISTERED: 'Enregistré', AWAITING_IDENTITY: 'Dossier à lier' } as Record<string, string> },
 } as const;
 
 export function ArrivalsCard() {
@@ -31,7 +31,7 @@ export function ArrivalsCard() {
       {!day && !error ? <StateView kind="loading" /> : null}
       {day && !open.length ? <StateView kind="empty" message={x.empty} /> : null}
       {open.map((a) => {
-        const meta = [x.channel[a.channel] ?? a.channel, language === 'fr' ? a.pointNameFr : a.pointNameEn, a.queueState ?? a.state].filter(Boolean).join(' · ');
+        const meta = [x.channel[a.channel] ?? a.channel, language === 'fr' ? a.pointNameFr : a.pointNameEn, x.state[a.queueState ?? a.state]].filter(Boolean).join(' · ');
         return (
           <ListRow key={a.arrivalId} title={a.declaredName ?? x.unnamed} subtitle={meta}
             accessibilityLabel={`${a.queueNumber}, ${a.declaredName ?? x.unnamed}, ${meta}`}

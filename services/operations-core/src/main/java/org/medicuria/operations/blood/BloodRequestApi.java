@@ -19,13 +19,24 @@ public final class BloodRequestApi {
  public BloodRequestApi(WorkforceGrantAdmission admission,BloodRequestStore store){this.admission=admission;this.store=store;}
  @GetMapping
  public List<RequestView> list(@RequestParam(required=false)UUID patientRef,@RequestParam(required=false)String status,
-  @RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
-  return store.list(admission.requireAuthoritativeGrant(jwt),patientRef,status,limit);
+  @RequestParam(defaultValue="50")int limit,@RequestParam(defaultValue="0")int offset,@AuthenticationPrincipal Jwt jwt){
+  // offset lets the screen read on past one page, so a long request list is never cut silently.
+  return store.list(admission.requireAuthoritativeGrant(jwt),patientRef,status,limit,offset);
  }
  @PostMapping @ResponseStatus(HttpStatus.CREATED)
  public RequestView create(@RequestBody NewRequest request,@AuthenticationPrincipal Jwt jwt){
   if(request==null||request.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   return store.create(admission.requireAuthoritativeGrant(jwt),request);
+ }
+ /** Emergency release (V1334): a doctor signs, with a reason, that blood is given before the group and crossmatch are known. */
+ @PostMapping("/{id}/emergency-release")
+ public RequestView emergencyRelease(@PathVariable UUID id,@RequestBody EmergencyRelease request,@AuthenticationPrincipal Jwt jwt){
+  return store.emergencyRelease(admission.requireAuthoritativeGrant(jwt),id,request);
+ }
+ /** The review afterwards, by another person than the signer. */
+ @PostMapping("/{id}/emergency-review")
+ public RequestView emergencyReview(@PathVariable UUID id,@RequestBody EmergencyReview request,@AuthenticationPrincipal Jwt jwt){
+  return store.emergencyReview(admission.requireAuthoritativeGrant(jwt),id,request);
  }
  @PostMapping("/{id}/decision")
  public RequestView decide(@PathVariable UUID id,@RequestBody Decision request,@AuthenticationPrincipal Jwt jwt){

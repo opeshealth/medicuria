@@ -92,8 +92,13 @@ final class M14SurgeryPgTest {
    roster(p2,-1,1,"m14:receive");roster(p4,-1,1,"m14:receive");return id;
   }
   long count(String table,String where,Object...args){return admin().queryForObject("SELECT count(*) FROM medicuria_operations."+table+" WHERE cell_id='"+cell+"' AND "+where,Long.class,args);}
+  /** V1315, both settings on at installation: the team is named and every count item is counted before the operation starts. */
+  void teamAndFirstCount(UUID id){
+   s.recordIntraop(A(),id,cmd("eventKind","TEAM_MEMBER","staffId",p3.toString(),"value","ASSISTANT"));
+   s.recordIntraop(A(),id,cmd("eventKind","COUNT","countPhase","FIRST","itemCode","CNT1","countBefore",4,"countAfter",4));
+  }
   UUID toRecovery(){
-   UUID id=toPreOp();check(id,"TIME_OUT","TO1");s.startProcedure(A(),id,cmd("expectedVersion",3));
+   UUID id=toPreOp();check(id,"TIME_OUT","TO1");teamAndFirstCount(id);s.startProcedure(A(),id,cmd("expectedVersion",3));
    s.recordIntraop(A(),id,cmd("eventKind","COUNT","itemCode","CNT1","countBefore",4,"countAfter",4));
    check(id,"SIGN_OUT","SO1");
    s.recordOutcome(A(),id,cmd("completedAt",Instant.now().toString(),"summary","synthetic outcome","expectedVersion",4));
@@ -210,11 +215,14 @@ final class M14SurgeryPgTest {
  @Test void recordConsentMakesAProofTheReadinessCheckAcceptsAndReplaysOnRetry(){
   ready();var e=new Env();e.fullConfig();
   UUID id=e.book("PROC1","LEFT","ELECTIVE");
-  var body=cmd("formRef","CONSENT-FORM-001","expectedVersion",1);
+  var body=cmd("formRef","CONSENT-FORM-001","givenBy","PATIENT","expectedVersion",1);
   var first=e.s.recordConsent(e.A(),id,body);
   assertEquals(first.get("proofId"),e.s.recordConsent(e.A(),id,body).get("proofId"),"retry replays");
-  assertEquals("invalid_consent",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","","expectedVersion",1))));
-  assertEquals("stale_version",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","X","expectedVersion",9))));
+  assertEquals("invalid_consent",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","","givenBy","PATIENT","expectedVersion",1))));
+  // V1315: who gave consent is said every time; the next of kin is named with their relationship.
+  assertEquals("invalid_consent_giver",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","X","expectedVersion",1))));
+  assertEquals("invalid_consent_giver",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","X","givenBy","NEXT_OF_KIN","expectedVersion",1))));
+  assertEquals("stale_version",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","X","givenBy","PATIENT","expectedVersion",9))));
   assertEquals("capability_denied",code(()->e.s.recordConsent(e.a(e.p1,"m14:read"),id,cmd("formRef","X","expectedVersion",1))));
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m14_consent_proofs WHERE case_id=? AND recorded_by IS NOT NULL",Long.class,id));
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m14_audit_events WHERE case_id=? AND action='CONSENT_RECORDED'",Long.class,id));
@@ -348,6 +356,29 @@ final class M14SurgeryPgTest {
   }
  }
 
+ /** V1328: the readiness check is a setting. On (the default) nothing passes without it; off, the surgeon marks the case ready alone, stamped and audited. */
+ @Test @SuppressWarnings("unchecked") void theReadinessCheckIsASettingStampedOnTheCaseAndReadByTheDatabase(){
+  ready();var e=new Env();e.fullConfig();
+  UUID id=e.book("PROC1","LEFT","ELECTIVE");e.sched(id,"R1",Instant.now().plus(1,ChronoUnit.DAYS),1);
+  var surgeon=e.a(e.p3,"m14:read","m14:perform");
+  assertEquals(true,e.s.details(surgeon,id).get("readinessCheckRequired"));
+  assertEquals("m14_readiness_check_required",code(()->e.s.confirmReadiness(surgeon,id,cmd("withoutCheck",true,"expectedVersion",2))));
+  // The database refuses a stamp that does not match the hospital's setting, and a case without a review.
+  for(String stamp:List.of("false","true","NULL"))
+   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_cases SET state='PRE_OP_VERIFIED',version=version+1,readiness_required="+stamp+" WHERE case_id=?",id));
+  assertEquals("BOOKED",e.state(id));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M14','theatre_readiness_check','0'::jsonb,?)",e.cell,e.fac,e.p1);
+  assertEquals("capability_denied",code(()->e.s.confirmReadiness(e.a(e.p2,"m14:read","m14:anaesthesia"),id,cmd("withoutCheck",true,"expectedVersion",2))));
+  var once=cmd("withoutCheck",true,"expectedVersion",2);
+  assertEquals("PRE_OP_VERIFIED",e.s.confirmReadiness(surgeon,id,once).get("state"));
+  assertEquals("PRE_OP_VERIFIED",e.s.confirmReadiness(surgeon,id,once).get("state"),"a retry gives the first answer");
+  assertEquals(false,((Map<String,Object>)e.s.details(surgeon,id).get("case")).get("readinessRequired"));
+  assertEquals(1,e.count("m14_audit_events","case_id=? AND action='READINESS_NOT_REQUIRED'",id));
+  // The stamp never changes afterwards, and the time-out is still asked.
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_cases SET readiness_required=true,version=version+1,state='CANCELLED',cancel_reason='synthetic' WHERE case_id=?",id));
+  assertEquals("m14_gate_time_out_not_complete",code(()->e.s.startProcedure(e.A(),id,cmd("expectedVersion",3))));
+ }
+
  @Test void fullHappyPathToCompletion(){
   ready();var e=new Env();e.fullConfig();
   UUID id=e.toPreOp();
@@ -358,14 +389,18 @@ final class M14SurgeryPgTest {
   assertEquals("m14_monitoring_field_not_configured",code(()->e.s.recordAnaesthesia(e.A(),id,cmd("entryKind","ASSESSMENT","fieldCode","FX","value","v","observedAt",Instant.now().toString()))));
   assertEquals("m14_gate_time_out_not_complete",code(()->e.s.startProcedure(e.A(),id,cmd("expectedVersion",3))));
   e.check(id,"TIME_OUT","TO1");
+  assertEquals("m14_team_missing",code(()->e.s.startProcedure(e.A(),id,cmd("expectedVersion",3))));
+  e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p3.toString(),"value","ASSISTANT"));
+  assertEquals("m14_first_count_missing",code(()->e.s.startProcedure(e.A(),id,cmd("expectedVersion",3))));
+  e.s.recordIntraop(e.A(),id,cmd("eventKind","COUNT","countPhase","FIRST","itemCode","CNT1","countBefore",4,"countAfter",4));
   e.s.startProcedure(e.A(),id,cmd("expectedVersion",3));
   assertEquals("IN_PROCEDURE",e.state(id));
   assertEquals("invalid_case_state",code(()->e.s.cancel(e.A(),id,cmd("reason","r","expectedVersion",4))));
   e.s.recordAnaesthesia(e.A(),id,cmd("entryKind","RECORD","fieldCode","F1","value","during","observedAt",Instant.now().toString()));
-  e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p3.toString(),"value","ASSISTANT"));
+  e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p2.toString(),"value","ASSISTANT"));
   assertEquals("m14_team_role_not_configured",code(()->e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p3.toString(),"value","role-x"))));
   e.s.recordIntraop(e.A(),id,cmd("eventKind","SPECIMEN","value","specimen label","note","to lab"));
-  // counts: none yet, then a discrepancy needs a note, then fine
+  // counts: the first count is not a closing count, then a discrepancy needs a note, then fine
   assertEquals("m14_counts_incomplete",code(()->e.s.recordOutcome(e.A(),id,cmd("completedAt",Instant.now().toString(),"summary","s","expectedVersion",4))));
   assertEquals("count_discrepancy_note_required",code(()->e.s.recordIntraop(e.A(),id,cmd("eventKind","COUNT","itemCode","CNT1","countBefore",4,"countAfter",3))));
   assertEquals("m14_count_item_not_configured",code(()->e.s.recordIntraop(e.A(),id,cmd("eventKind","COUNT","itemCode","ZZ","countBefore",1,"countAfter",1))));
@@ -437,7 +472,8 @@ final class M14SurgeryPgTest {
   var exc=e.s.recordException(e.A(),id,cmd("scope","CONSENT","reasonCode","ER1","rationale","synthetic reason"));
   UUID xid=UUID.fromString((String)exc.get("exceptionId"));
   e.s.recordException(e.A(),id,cmd("scope","CHECKLIST","phase","SIGN_IN","reasonCode","ER1","rationale","synthetic waiver"));
-  // unapproved exception cannot be used
+  // V1331: by default the readiness check may use the exception before it is confirmed; here the hospital wants the second person first
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M14','theatre_exception_before_confirmation','0'::jsonb,?)",e.cell,e.fac,e.p1);
   assertEquals("m14_consent_exception_not_approved",code(()->e.s.confirmReadiness(e.A(),id,cmd("identityConfirmed",true,"confirmedLaterality","NOT_APPLICABLE","consentExceptionId",xid.toString(),"expectedVersion",2))));
   assertEquals("maker_checker_denied",code(()->e.s.approveException(e.A(),id,xid,cmd())));
   // V1072: confirming a consent exception needs the second person's note ("Your confirmation")
@@ -469,6 +505,59 @@ final class M14SurgeryPgTest {
   assertEquals("invalid_case_state",code(()->e.s.cancel(e.A(),one,cmd("reason","again","expectedVersion",3))));
   UUID three=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");
   e.sched(three,"R1",when,1); // cancelled case freed the slot
+ }
+
+ /** V1331: one surgeon at night. The exception is recorded and used at once, the second person confirms it later. */
+ @Test void aSurgeonAloneGoesOnBeforeTheExceptionIsConfirmed(){
+  ready();var e=new Env();e.fullConfig();
+  UUID id=e.book("PROC2","NOT_APPLICABLE","EMERGENCY");e.sched(id,"R1",Instant.now().plus(1,ChronoUnit.HOURS),1);
+  var surgeon=e.a(e.p3,"m14:read","m14:perform","m14:readiness","m14:checklist");
+  UUID exc=UUID.fromString((String)e.s.recordException(surgeon,id,cmd("scope","CONSENT","reasonCode","ER1","rationale","synthetic reason")).get("exceptionId"));
+  e.check(id,"SIGN_IN","SI1");e.check(id,"SIGN_IN","SI2");
+  assertEquals("PRE_OP_VERIFIED",e.s.confirmReadiness(surgeon,id,cmd("identityConfirmed",true,"confirmedLaterality","NOT_APPLICABLE","consentExceptionId",exc.toString(),"expectedVersion",2)).get("state"));
+  assertEquals(1,e.count("m14_readiness_reviews","case_id=? AND exception_unconfirmed",id));
+  e.s.approveException(e.B(),id,exc,cmd("note","synthetic confirmation"));
+ }
+
+ /** V1331: an emergency takes the room of a planned case, which keeps its checks and waits for a new time. */
+ @Test void anEmergencyTakesTheRoomOfAPlannedCase(){
+  ready();var e=new Env();e.fullConfig();
+  UUID planned=e.toPreOp();
+  var at=(java.sql.Timestamp)admin().queryForMap("SELECT scheduled_start FROM medicuria_operations.m14_cases WHERE case_id=?",planned).get("scheduled_start");
+  Instant when=at.toInstant();
+  UUID urgent=e.book("PROC2","NOT_APPLICABLE","EMERGENCY"),elective=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");
+  java.util.function.Supplier<Map<String,Object>> take=()->cmd("roomCode","R1","scheduledStart",when.toString(),"scheduledEnd",when.plus(1,ChronoUnit.HOURS).toString(),"expectedVersion",1,"displace",true,"displaceReason","synthetic emergency");
+  assertEquals("m14_room_turnover_conflict",code(()->e.sched(urgent,"R1",when,1)));
+  assertEquals("m14_displace_not_allowed",code(()->e.s.schedule(e.A(),elective,take.get())));
+  var once=take.get();
+  assertEquals("BOOKED",e.s.schedule(e.A(),urgent,once).get("state"));
+  e.s.schedule(e.A(),urgent,once);
+  assertEquals("PRE_OP_VERIFIED",e.state(planned));
+  assertEquals(1,e.count("m14_cases","case_id=? AND displaced_by_case=?",planned,urgent));
+  assertEquals(1,e.count("m14_audit_events","case_id=? AND action='CASE_DISPLACED'",planned));
+  // Another emergency is never displaced.
+  UUID second=e.book("PROC2","NOT_APPLICABLE","EMERGENCY");
+  assertEquals("m14_room_turnover_conflict",code(()->e.s.schedule(e.A(),second,take.get())));
+  // It cannot start without a new time; with one it keeps its checks.
+  e.check(planned,"TIME_OUT","TO1");e.teamAndFirstCount(planned);
+  assertEquals("m14_case_waits_for_a_new_time",code(()->e.s.startProcedure(e.A(),planned,cmd("expectedVersion",4))));
+  assertEquals("PRE_OP_VERIFIED",e.sched(planned,"R2",when,4).get("state"));
+  assertEquals("IN_PROCEDURE",e.s.startProcedure(e.A(),planned,cmd("expectedVersion",5)).get("state"));
+ }
+
+ /** V1331: died, intensive care, other hospital or abandoned closes a case without recovery criteria; only a death closes it from the table. */
+ @Test void aCaseClosesWithoutAWardHandover(){
+  ready();var e=new Env();e.fullConfig();
+  UUID icu=e.toRecovery();
+  long v=e.version(icu);
+  assertEquals("capability_denied",code(()->e.s.closeCase(e.a(e.p2,"m14:read","m14:recovery"),icu,cmd("outcome","INTENSIVE_CARE","note","synthetic","expectedVersion",v))));
+  assertEquals("COMPLETED",e.s.closeCase(e.a(e.p3,"m14:perform"),icu,cmd("outcome","INTENSIVE_CARE","note","synthetic, ventilated","expectedVersion",v)).get("state"));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_case_closures SET note='changed' WHERE case_id=?",icu));
+  var f=new Env();f.fullConfig();
+  UUID table=f.toPreOp();f.check(table,"TIME_OUT","TO1");f.teamAndFirstCount(table);
+  f.s.startProcedure(f.A(),table,cmd("expectedVersion",3));
+  assertEquals("invalid_case_state",code(()->f.s.closeCase(f.A(),table,cmd("outcome","ABANDONED","note","synthetic","expectedVersion",4))));
+  assertEquals("COMPLETED",f.s.closeCase(f.A(),table,cmd("outcome","DIED","note","synthetic","expectedVersion",4)).get("state"));
  }
 
  @Test void idempotencyScopeRlsAndPermissions(){

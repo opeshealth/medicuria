@@ -8,18 +8,18 @@ import {useRef,useState,type ReactNode} from "react";
 import {LetterheadStyles,PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {PrintPreview,workflowText} from "../dashboards/office/ReceptionWorkflows";
 import {printFrameWithRelease} from "../print/print-release";
+import {openPrintFrame} from "../print/print-frame";
 import {SheetButton,type Paper,type Sheet} from "../dashboards/office/ReceptionOutputs";
 import type {LucideIcon} from "lucide-react";
 
 type Lang="en"|"fr";
 
-/** Copies one printable node into a new window and prints it. */
+/** Copies one printable node into a frame of its own and prints it. */
 export function printSheet(node:HTMLElement|null,title:string){
  if(!node)return;
- const w=window.open("","_blank","width=820,height=900");
- if(!w)return;
- const d=w.document;
- d.title=title;
+ const frame=openPrintFrame(title,document.documentElement.lang.startsWith("fr")?"fr":"en");
+ if(!frame)return;
+ const {win:w,doc:d}=frame;
  const style=d.createElement("style");
  style.textContent="body{margin:0;color:#000;font-family:Inter,system-ui,sans-serif;font-size:10.5pt;line-height:1.45}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.25em .45em;text-align:left;vertical-align:top}button{display:none}";
  d.head.appendChild(style);
@@ -36,8 +36,8 @@ export function printSheet(node:HTMLElement|null,title:string){
  */
 export function useNurseSheet(lang:Lang){
  const ref=useRef<HTMLDivElement>(null);
- const model=usePrintLetterhead(lang);
  const [open,setOpen]=useState<string|null>(null);
+ const model=usePrintLetterhead(lang,open!==null);
  const sheet=(title:string,children:ReactNode)=>open===null?null:<PrintPreview title={open||title} paper="A4" t={workflowText(lang)} onClose={()=>setOpen(null)} onPrint={()=>printSheet(ref.current,open||title)}>
   <div ref={ref} data-nurse-sheet=""><LetterheadStyles/>
    <div className="mc-lh-paper">

@@ -12,14 +12,20 @@
  * on the handover; the sender opens the handover from "Sent by me", sees the question and replies; the answer shows under it).
  * V1175: the patients of one sending share one number (HO-...), the shift, the ward and the general message, and each keeps "Waiting for";
  * Save draft keeps the draft on the server for its author only (GET/POST handover-draft; patient text never goes to browser storage).
+ * What goes with a handover: sending offers the receiver the laboratory results the sender still waits for; accepting takes over, as ticked, the
+ * responsibility for each patient, those results, and the consultations the sender has not finished. Each is the command staff already use elsewhere.
  * Make a task opens the new task form of Tasks with the patient, the visit and the line filled in.
  */
 import {useEffect,useMemo,useRef,useState,type RefObject} from "react";
-import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,LayoutDashboard,MessageCircleQuestion,NotebookText,Pencil,Plus,Printer,Save,Send,TriangleAlert,User,Building2,IdCard,Clock,Users,ListChecks,MousePointerClick,X} from "lucide-react";
+import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,MessageCircleQuestion,NotebookText,Pencil,Plus,Printer,Save,Send,TriangleAlert,User,Building2,IdCard,Clock,Users,ListChecks,MousePointerClick,X,ArrowRightLeft} from "lucide-react";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {refusal} from "../../../../lib/nursing/task-direction";
 import {serverMessage} from "../../../../lib/clinical/server-message";
 import {uuidV4} from "../../../../lib/uuid";
+import {bff} from "../../../../lib/clinical-bff";
+import {postQueueAction} from "../../../../lib/consultation/queue-client";
+import {queueCommand,sendQueueCommand} from "../../../../lib/consultation/queue-commands.mjs";
+import {adtCommand,commandLedger,refusedWords} from "./encounter-commands";
 import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
@@ -34,7 +40,10 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 type Tab="mine"|"sent"|"history";
 const STATUS_WORD={en:{REJECTED:"Sent back",WITHDRAWN:"Withdrawn"},fr:{REJECTED:"Renvoyée",WITHDRAWN:"Retirée"}} as const;
 const TEXT={
- en:{title:"Handover",line:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",write:"Write handover",tiles:"Handovers",waitingMe:"Waiting for me",
+ en:{with:"Taken over with this handover",takeAnswer:"I answer for these patients from now on",takeResults:"Take over the awaited laboratory results offered to me",takeTickets:"Take over the {n} consultations {a} has not finished",
+  offerResults:"Offer the laboratory results I still wait for to the receiver",notTaken:"The handover is accepted, but this was not taken over. Press Accept handover to try again: ",answerFor:"Responsibility for {p}",resultsWord:"Laboratory results",ticketsWord:"Unfinished consultations",
+  changedNow:"changed meanwhile",listUnread:"the list could not be read",notRecorded:"not recorded",notOffered:" Some awaited laboratory results were not offered to the receiver. Offer them from your list of awaited results.",takeReason:"Handover accepted",
+  title:"Handover",line:"Pass your patients safely to the next shift. Nothing is handed over until the receiver accepts it.",write:"Write handover",tiles:"Handovers",waitingMe:"Waiting for me",
   unstable:"Unstable patients",sentNot:"Sent, not accepted",accepted:"Accepted",tabs:"Handover lists",forMe:"For me",sentByMe:"Sent by me",history:"History",list:"Handovers",number:"Number",
   shift:"Shift",from:"From",to:"To",patients:"Patients",progress:"Progress",action:"Action",open:"Open",me:"Me",written:"Written",sent:"Sent",read:"Read",acceptedStep:"Accepted",
   what:"the handovers waiting for you",patientsN:"{n} patients",back:"All handovers",print:"Print",fromTo:"from {a} to {b}",general:"General message",record:"Record",
@@ -46,11 +55,14 @@ const TEXT={
   waitingFor:"Waiting for",sendHo:"Send handover",cancel:"Cancel",chooseReceiver:"Choose who receives it",includeOne:"Include at least one patient",fillSit:"Write the situation and what to do for {n}",
   sentDone:"Handover sent to {n}",mineWhat:"your admitted patients",notSent:"the handovers you sent",
   noHistory:"past handovers",
-  noStability:"Not connected yet: the handover service keeps no stability for a patient.",
-  noTask:"Not connected yet: a doctor's task to a colleague has no service.",noAsk:"Not connected yet: questions on a handover have no service.",sheet:"Handover",printed:"Print {n}",
+  noStability:"Not available yet: the handover service keeps no stability for a patient.",
+  noTask:"Not available yet: a doctor's task to a colleague has no service.",noAsk:"Not available yet: questions on a handover have no service.",sheet:"Handover",printed:"Print {n}",
   noTodos:"Nothing to do was written.",ticked:"Done",unanswered:"Not answered yet",answerBy:"Answer",asked:"Question sent",stabilityOf:"Stability",
   nothing:"No handover is waiting for you.",reply:"Reply",replied:"Answer sent",replyTo:"Reply to: {q}",noQuestions:"No question was asked.",questionsUnread:"The questions could not be read. This does not mean that nobody asked.",toAnswer:"Questions to answer: {n}",wrote:"{n} wrote the handover",sentYou:"Sent to you",someone:"Someone",dayNight:"Day to Night",nightDay:"Night to Day"},
- fr:{title:"Relève",line:"Transmettez vos patients en sécurité. Rien n’est transmis tant que le destinataire n’accepte pas.",write:"Rédiger la transmission",tiles:"Transmissions",waitingMe:"En attente de moi",
+ fr:{with:"Repris avec cette transmission",takeAnswer:"Je réponds désormais de ces patients",takeResults:"Reprendre les résultats de laboratoire attendus qui me sont proposés",takeTickets:"Reprendre les {n} consultations que {a} n’a pas terminées",
+  offerResults:"Proposer au destinataire les résultats de laboratoire que j’attends encore",notTaken:"La transmission est acceptée, mais ceci n’a pas été repris. Appuyez sur Accepter la transmission pour réessayer : ",answerFor:"Responsabilité de {p}",resultsWord:"Résultats de laboratoire",ticketsWord:"Consultations non terminées",
+  changedNow:"modifié entre-temps",listUnread:"la liste n’a pas pu être lue",notRecorded:"non enregistré",notOffered:" Certains résultats de laboratoire attendus n’ont pas été proposés au destinataire. Proposez-les depuis votre liste de résultats attendus.",takeReason:"Transmission acceptée",
+  title:"Relève",line:"Transmettez vos patients en sécurité. Rien n’est transmis tant que le destinataire n’accepte pas.",write:"Rédiger la transmission",tiles:"Transmissions",waitingMe:"En attente de moi",
   unstable:"Patients instables",sentNot:"Envoyées, non acceptées",accepted:"Acceptées",tabs:"Listes de transmissions",forMe:"Pour moi",sentByMe:"Envoyées par moi",history:"Historique",list:"Transmissions",number:"Numéro",
   shift:"Poste",from:"De",to:"À",patients:"Patients",progress:"Progression",action:"Action",open:"Ouvrir",me:"Moi",written:"Rédigée",sent:"Envoyée",read:"Lue",acceptedStep:"Acceptée",
   what:"les transmissions qui vous attendent",patientsN:"{n} patients",back:"Toutes les transmissions",print:"Imprimer",fromTo:"de {a} à {b}",general:"Message général",record:"Dossier",
@@ -62,8 +74,8 @@ const TEXT={
   waitingFor:"En attente de",sendHo:"Envoyer la transmission",cancel:"Annuler",chooseReceiver:"Choisissez le destinataire",includeOne:"Incluez au moins un patient",fillSit:"Écrivez la situation et ce qu’il faut faire pour {n}",
   sentDone:"Transmission envoyée à {n}",mineWhat:"vos patients hospitalisés",notSent:"les transmissions que vous avez envoyées",
   noHistory:"les transmissions passées",
-  noStability:"Pas encore relié : le service des transmissions ne garde pas la stabilité d’un patient.",
-  noTask:"Pas encore relié : une tâche d’un médecin à un collègue n’a pas de service.",noAsk:"Pas encore relié : les questions sur une transmission n’ont pas de service.",sheet:"Relève",printed:"Imprimer {n}",
+  noStability:"Pas encore disponible : le service des transmissions ne garde pas la stabilité d’un patient.",
+  noTask:"Pas encore disponible : une tâche d’un médecin à un collègue n’a pas de service.",noAsk:"Pas encore disponible : les questions sur une transmission n’ont pas de service.",sheet:"Relève",printed:"Imprimer {n}",
   noTodos:"Rien à faire n’a été écrit.",ticked:"Fait",unanswered:"Pas encore de réponse",answerBy:"Réponse",asked:"Question envoyée",stabilityOf:"Stabilité",
   nothing:"Aucune transmission ne vous attend.",reply:"Répondre",replied:"Réponse envoyée",replyTo:"Répondre à : {q}",noQuestions:"Aucune question n’a été posée.",questionsUnread:"Les questions n’ont pas pu être lues. Cela ne veut pas dire que personne n’a demandé.",toAnswer:"Questions en attente de réponse : {n}",wrote:"{n} a rédigé la transmission",sentYou:"Envoyée à vous",someone:"Quelqu’un",dayNight:"Jour vers nuit",nightDay:"Nuit vers jour"},
 } as const;
@@ -117,7 +129,7 @@ type Visit={patientId:string;encounterId:string};
 function parseVisits(body:unknown):Visit[]|null{
  const items=body&&typeof body==="object"&&Array.isArray((body as Json).items)?(body as {items:unknown[]}).items:null;
  if(!items)return null;
- return items.filter((r):r is Json=>!!r&&typeof r==="object"&&UUID.test(s((r as Json).patientId))&&UUID.test(s((r as Json).encounterId))&&((r as Json).stage==="ACTIVE"||(r as Json).stage==="DISCHARGE_PLANNED"))
+ return items.filter((r):r is Json=>!!r&&typeof r==="object"&&UUID.test(s((r as Json).patientId))&&UUID.test(s((r as Json).encounterId))&&["ACTIVE","DISCHARGE_PLANNED","DISCHARGED"].includes(String((r as Json).stage)))
   .map(r=>({patientId:s(r.patientId).toLowerCase(),encounterId:s(r.encounterId).toLowerCase()}));
 }
 
@@ -172,16 +184,16 @@ export function DoctorHandover({lang:asked}:{lang?:Lang}){
  if(open)return <Page data-drawn-doctor="handover-open"><HandoverOpen group={open} ward={wardName(open.ward)} lang={lang} who={who} name={name} steps={steps} say={say} onBack={()=>setView("list")} onDone={m=>{setView("list");say(m);setTick(n=>n+1);}}/>{toast}</Page>;
  if(outgoing)return <Page data-drawn-doctor="handover-sent"><HandoverOpen group={outgoing} ward={wardName(outgoing.ward)} lang={lang} who={who} name={name} steps={steps} say={say} sent={{...progress(outgoing,lang),mine:sentGroups.some(g=>g.key===outgoing.key)}} onBack={()=>setView("list")} onDone={say}/>{toast}</Page>;
  return <Page data-drawn-doctor="handover">
-  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ho-title" actions={<Btn primary icon={Pencil} onClick={()=>setView("write")}>{t.write}</Btn>}/>
+  <Head icon={ArrowRightLeft} title={t.title} line={t.line} id="ho-title" actions={<Btn primary icon={Pencil} onClick={()=>setView("write")}>{t.write}</Btn>}/>
   <Tiles label={t.tiles} items={[
    {key:"me",icon:Inbox,label:t.waitingMe,value:ready?list.length:null,why:t.what},
    {key:"unstable",icon:TriangleAlert,label:t.unstable,value:unstable.phase==="ready"?unstable.data:null,why:unstable.phase==="ready"?undefined:t.unstable},
    {key:"sent",icon:Send,label:t.sentNot,value:sentRead.phase==="ready"?sentGroups.filter(waiting).length:null,why:sentRead.phase==="ready"?undefined:t.notSent},
    {key:"accepted",icon:CircleCheck,label:t.accepted,value:histRead.phase==="ready"?histGroups.filter(accepted).length:null,why:histRead.phase==="ready"?undefined:t.noHistory}]}/>
   <Tabs idPrefix="ho" label={t.tabs} active={tab} onChange={setTab} tabs={[
-   {key:"mine",label:t.forMe,icon:LayoutDashboard,count:ready?list.length:null},{key:"sent",label:t.sentByMe,icon:Send,count:sentRead.phase==="ready"?sentGroups.length:null},{key:"history",label:t.history,icon:NotebookText,count:histRead.phase==="ready"?histGroups.length:null}]}/>
+   {key:"mine",label:t.forMe,icon:Inbox,count:ready?list.length:null},{key:"sent",label:t.sentByMe,icon:Send,count:sentRead.phase==="ready"?sentGroups.length:null},{key:"history",label:t.history,icon:NotebookText,count:histRead.phase==="ready"?histGroups.length:null}]}/>
   <Panel idPrefix="ho" active={tab}>
-   <Card icon={LayoutDashboard} title={t.list} id="ho-list-h">
+   <Card icon={ArrowRightLeft} title={t.list} id="ho-list-h">
     {(()=>{const r=tab==="mine"?read:tab==="sent"?sentRead:histRead,data=tab==="mine"?list:tab==="sent"?sentGroups:histGroups;
      return <><Unread phase={r.phase} lang={lang} what={tab==="mine"?t.what:tab==="sent"?t.notSent:t.noHistory}/>
       {r.phase==="ready"&&<HandoverTable rows={data} lang={lang} caption={tab==="mine"?t.list:tab==="sent"?t.sentByMe:t.history} steps={steps} who={g=>({from:g.by===me?t.me:name(g.by),to:g.to===me?t.me:name(g.to),ward:wardName(g.ward)})}
@@ -195,6 +207,28 @@ export function DoctorHandover({lang:asked}:{lang?:Lang}){
  </Page>;
 }
 
+/** A laboratory result still expected: who follows it, to whom it is offered. */
+type Awaited={itemId:string;patientId:string;ownerId:string;offeredTo:string;revision:number};
+/** Every page of one list of expected results, read when it is needed so that the revisions are the present ones; null when it could not be read whole. */
+async function readAwaited(view:"assigned"|"offered"):Promise<Awaited[]|null>{
+ const rows:Awaited[]=[];
+ for(let page=0,after="";page<10;page++){
+  const r=await bff<{items:Json[]}>("lab","GET","expected-results/"+view+after);
+  if(!r.ok||!Array.isArray(r.data?.items))return null;
+  const items=r.data.items;
+  rows.push(...items.filter(x=>UUID.test(s(x.itemId))).map(x=>({itemId:s(x.itemId),patientId:s(x.patientId).toLowerCase(),ownerId:s(x.ownerId).toLowerCase(),offeredTo:s(x.offeredTo).toLowerCase(),revision:Number(x.revision)||0})));
+  if(items.length<100)return rows;
+  after="/after/"+s(items[items.length-1].itemId);
+ }
+ return null;
+}
+/** The consultations in progress in the queues this doctor may see, with who started each. */
+type OpenTicket={entryId:string;revision:number;startedBy:string};
+function parseTickets(body:unknown):OpenTicket[]|null{
+ const l=body&&typeof body==="object"&&Array.isArray((body as Json).entries)?(body as {entries:unknown[]}).entries:null;
+ return l&&l.filter((x):x is Json=>!!x&&typeof x==="object"&&(x as Json).state==="IN_CONSULTATION"&&UUID.test(s((x as Json).entryId))).map(x=>({entryId:s(x.entryId),revision:Number(x.revision)||0,startedBy:s(x.startedBy).toLowerCase()}));
+}
+
 /** One handover. `sent`: one the doctor sent, or one already decided: read only, and its sender (`mine`) answers the questions. */
 function HandoverOpen({group,ward,lang,who,name,steps,sent,say,onBack,onDone}:{sent?:{reached:number;word:string;mine:boolean};group:Group;ward:string;say:(m:string)=>void;lang:Lang;who:ReturnType<typeof usePatientIdentities>;name:(r:string)=>string;steps:{icon:typeof Pencil;label:string}[];onBack:()=>void;onDone:(m:string)=>void}){
  const t=TEXT[lang];
@@ -206,16 +240,57 @@ function HandoverOpen({group,ward,lang,who,name,steps,sent,say,onBack,onDone}:{s
  const [making,setMaking]=useState<{h:Handover;text:string}|null>(null),[made,setMade]=useState(0);
  const mine=useJsonRead<{patientId:string;text:string}[]>(sent?null:"/api/nursing/proxy/my-tasks?limit=100",parseMyTasks,made);
  const inTasks=(h:Handover,text:string)=>(mine.data??[]).some(x=>x.patientId===h.patientId&&x.text===text.trim());
+ // Taken over with it. The consultations are not ticked beforehand: the colleague may still be with the patient.
+ const [also,setAlso]=useState({answer:true,results:true,tickets:false}),done=useRef(new Set<string>()).current,ledger=useRef(commandLedger()).current;
+ const [turn,setTurn]=useState(0),queue=useJsonRead<OpenTicket[]>(sent?null:"/api/clinical/triage/consultation/queue",parseTickets,turn);
+ const tickets=(queue.data??[]).filter(x=>x.startedBy===group.by.toLowerCase());
+ /** What was ticked, one command after the other. Answers what was not taken over, each with its reason; what succeeded is not sent again. */
+ const takeOver=async():Promise<string[]>=>{
+  const left:string[]=[],me=group.to.toLowerCase();
+  if(also.answer)for(const h of group.items){
+   if(done.has("answer"+h.id))continue;
+   // Joining the care team comes first; it is refused without a change for somebody already in it, and the next command decides.
+   const joined=await adtCommand(h.patientId,h.encounterId,"encounter.join_team",{clinicianId:me},ledger);
+   const r=!joined.ok&&(joined.status===0||joined.status>=500)?joined:await adtCommand(h.patientId,h.encounterId,"encounter.change_responsible",{clinicianId:me},ledger);
+   if(r.ok)done.add("answer"+h.id);
+   else left.push(fill(t.answerFor,{p:patientLabel(who[h.patientId]?{...who[h.patientId],age:null}:undefined,lang)})+" ("+refusedWords(r.code,lang)+")");
+  }
+  if(also.results){
+   const rows=await readAwaited("offered"),mine=new Set(group.items.map(h=>h.patientId));
+   if(!rows)left.push(t.resultsWord+" ("+t.listUnread+")");
+   let missed=0;
+   for(const x of (rows??[]).filter(x=>mine.has(x.patientId)&&x.ownerId===group.by.toLowerCase())){
+    const id=ledger.id("result"+x.itemId+"|"+x.revision);
+    if(!(await bff("lab","POST","expected-results/"+x.itemId+"/accept",{body:{commandId:id,revision:x.revision},idempotencyKey:id})).ok)missed++;
+   }
+   if(missed)left.push(t.resultsWord+" ("+missed+" "+t.notRecorded+")");
+  }
+  if(also.tickets){
+   let missed=0;
+   for(const x of tickets){
+    if(done.has("ticket"+x.entryId))continue;
+    const out=await sendQueueCommand(queueCommand(x,"TAKE_OVER",ledger.id("ticket"+x.entryId+"|"+x.revision),t.takeReason+(group.number!==null?" HO-"+group.number:"")),
+     body=>postQueueAction(x.entryId,body));
+    if(out.kind==="done")done.add("ticket"+x.entryId);else missed++;
+   }
+   if(missed){left.push(t.ticketsWord+" ("+missed+" "+t.changedNow+")");setTurn(n=>n+1);}
+  }
+  return left;
+ };
  const accept=async()=>{
   if(readIds.size<group.items.length){setError(t.tickAll);return;}
   setBusy(true);setError("");
   for(const h of group.items){
+   if(done.has("ack"+h.id))continue;
    const key="ack"+h.id;if(!cmds.has(key))cmds.set(key,uuidV4());
    const r=await nursingCall("POST","handovers/"+h.id+"/acknowledge",{commandId:cmds.get(key)});
    if(!r.ok){setBusy(false);setError(t.refused+refusal(r.error,lang,serverMessage));return;}
-   cmds.delete(key);
+   cmds.delete(key);done.add("ack"+h.id);
   }
-  setBusy(false);onDone(t.acceptedDone);
+  const left=await takeOver();
+  setBusy(false);
+  if(left.length){setError(t.notTaken+left.join("; "));return;}
+  onDone(t.acceptedDone);
  };
  const head=<>{name(group.by)} · {group.at?showTime(group.at):"—"}</>;
  return <>
@@ -244,6 +319,9 @@ function HandoverOpen({group,ward,lang,who,name,steps,sent,say,onBack,onDone}:{s
   <Card icon={NotebookText} title={t.history} id="ho-h"><ol className={cx.lines}>
    <li className={cx.line}><b>{group.at?showTime(group.at,{part:"time"}):"—"}</b><span>{fill(t.wrote,{n:name(group.by)})}</span></li>
    <li className={cx.line}><b>{group.at?showTime(group.at,{part:"time"}):"—"}</b><span>{sent?t.sent+" · "+name(group.items[0].to):t.sentYou}</span></li></ol></Card>
+  {!sent&&<><div className={cx.gap10}/><Card icon={CircleCheck} title={t.with} id="ho-with"><ul className={cx.lines}>
+   {([["answer",t.takeAnswer],["results",t.takeResults],...(tickets.length?[["tickets",fill(t.takeTickets,{n:tickets.length,a:name(group.by)})] as const]:[])] as const).map(([k,w])=>
+    <li key={k} className={cx.line}><label className={cx.f}><input type="checkbox" data-take-over={k} checked={also[k]} disabled={busy} onChange={e=>setAlso(p=>({...p,[k]:e.target.checked}))}/> {w}</label></li>)}</ul></Card></>}
   {!sent&&<div className={cx.bar}><small aria-live="polite">{fill(t.readN,{a:readIds.size,b:group.items.length})}</small><span className={cx.showing}/>
    <Btn primary icon={Check} busy={busy} onClick={()=>void accept()}>{t.accept}</Btn><Btn icon={MessageCircleQuestion} onClick={()=>askRef.current?.focus()}>{t.askFirst}</Btn></div>}
   {error&&<p className={cx.note} role="alert">{error}</p>}
@@ -373,7 +451,7 @@ function parseWardList(body:unknown):{wardId:string;name:string}[]|null{
 }
 function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m:string)=>void}){
  const t=TEXT[lang];
- const visits=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-mine",parseVisits);
+ const visits=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-my-stays",parseVisits);
  const stays=useMemo(()=>visits.data??[],[visits.data]);
  const who=usePatientIdentities(stays.map(v=>v.patientId));
  const staff=useStaffDirectory();
@@ -416,6 +494,19 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
   const r=await nursingCall("POST","handover-draft/clear",{commandId:uuidV4(),expectedRevision:revision.current});
   return r.ok?"":" "+t.draftLeft;
  };
+ // The results the sender still waits for are offered with the handover; they stay with the sender until the receiver accepts.
+ const [offer,setOffer]=useState(true),handed=useRef(new Set<string>()).current;
+ const offerAwaited=async():Promise<string>=>{
+  if(!offer)return "";
+  const rows=await readAwaited("assigned");if(!rows)return t.notOffered;
+  let missed=false;
+  for(const x of rows.filter(x=>handed.has(x.patientId)&&x.offeredTo!==to.toLowerCase())){
+   const key="offer"+x.itemId+"|"+x.revision+to;if(!cmds.has(key))cmds.set(key,uuidV4());
+   const id=cmds.get(key)!;
+   if(!(await bff("lab","POST","expected-results/"+x.itemId+"/offer",{body:{commandId:id,revision:x.revision,recipientId:to.toLowerCase()},idempotencyKey:id})).ok)missed=true;
+  }
+  return missed?t.notOffered:"";
+ };
  const send=async()=>{
   if(!to){setError(t.chooseReceiver);return;}
   const chosen=stays.filter(v=>d[v.encounterId]?.include);
@@ -444,10 +535,10 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
      cmds.delete(k);
     }
    }
-   cmds.delete(key);set(v.encounterId,"include",false);
+   cmds.delete(key);handed.add(v.patientId);set(v.encounterId,"include",false);
   }
   cmds.delete(sendKey);
-  const left=await emptyDraft();
+  const left=await offerAwaited()+await emptyDraft();
   setBusy(false);onSent(fill(t.sentDone,{n:people.find(p=>p.userRef===to)?.displayName??""})+left);
  };
  return <>
@@ -461,6 +552,7 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
     <Field id="hw-to" label={t.handTo}><select id="hw-to" className={cx.in} value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option>{people.map(p=><option key={p.userRef!} value={p.userRef!}>{p.displayName}</option>)}</select></Field>
    </div>
    <Field id="hw-gen" label={t.general}><textarea id="hw-gen" className={cx.in} value={general} maxLength={1000} onChange={e=>setGeneral(e.target.value)}/></Field>
+   <label className={cx.f}><input type="checkbox" data-offer-results="" checked={offer} onChange={e=>setOffer(e.target.checked)}/> {t.offerResults}</label>
   </Card>
   <Unread phase={visits.phase} lang={lang} what={t.mineWhat}/>
   {stays.map(v=>{const x=d[v.encounterId];if(!x)return null;const id="hw-"+v.encounterId;return <div key={v.encounterId}><div className={cx.gap10}/>

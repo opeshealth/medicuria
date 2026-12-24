@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {Eye,EyeOff,Plus,Trash2} from "lucide-react";
 import {useState} from "react";
 import {VALUE_STATES,permittedChoice,type Node,type Field,type Answer,type Choice,type Locale,type Label} from "../../lib/specialty/typed-form";
@@ -15,7 +16,7 @@ function NodeEditor({node,value,onChange,path,label,config,depth=0,schemaPath=pa
  switch(node.kind){
   case "TEXT":return input(<textarea id={id} rows={4} maxLength={node.maxLength} value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/>);
   case "DECIMAL":return input(<input id={id} inputMode="decimal" autoComplete="off" value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/>);
-  case "DATE":return input(<input id={id} type="date" value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/>);
+  case "DATE":return input(<DateInput id={id} type="date" value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/>);
   case "INSTANT":return input(<><input id={id} type="text" autoComplete="off" aria-describedby={id+'-hint'} value={typeof value==="string"?value:""} onChange={e=>onChange(e.target.value)}/><span id={id+'-hint'}>{t.offset}</span></>);
   case "BOOLEAN":case "ENUM":{
    const options=node.kind==="BOOLEAN"?[{key:'true',label:t.yes,value:true},{key:'false',label:t.no,value:false}]:(node.values??[]).map(v=>({key:v,label:config.labels[schemaPath+'.'+v]?.[lang]??null,value:v}));

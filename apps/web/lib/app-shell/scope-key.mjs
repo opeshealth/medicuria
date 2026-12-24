@@ -1,6 +1,6 @@
 import {createHash} from "node:crypto";
 // Time stamps of a freshly exchanged token change on every exchange while the person, facility and permissions stay the same.
-const VOLATILE=new Set(["iat","exp","nbf","jti"]);
+const VOLATILE=new Set(["iat","exp","nbf","jti","auth_time","medicuria_grant_expires"]);
 /** Server-only UI invalidation token. Never a permission or a bearer credential. Stable for as long as the session and its scopes are. */
 export function workspaceScopeKey(verifiedSession, serviceScopes) {
  if(typeof verifiedSession!=="string"||!verifiedSession)return null;

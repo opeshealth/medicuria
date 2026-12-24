@@ -56,6 +56,8 @@ class SignInEventsPgTest {
     assertTrue(mine.get(0).succeeded());
     assertFalse(mine.get(1).succeeded());
     assertTrue(store.signInEvents(cell, UUID.randomUUID()).isEmpty());
+    assertEquals(java.util.Optional.of(id), store.staffIdOf(cell, ref), "the person's own staff ID, for a profile not linked yet");
+    assertTrue(store.staffIdOf(cell, UUID.randomUUID()).isEmpty());
     for (int i = 0; i < 35; i++) store.recordSignInEvent(cell, ref, id, true, "Safari on iOS", null, t0.plusSeconds(120 + i));
     assertEquals(30, store.signInEvents(cell, ref).size());
     try (var c = connect(); var s = c.createStatement()) {

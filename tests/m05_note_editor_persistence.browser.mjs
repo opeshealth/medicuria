@@ -102,10 +102,10 @@ try{
  // The status holder is empty (so hidden) once the note is ready: wait for it to exist, not to be visible.
  const ready=()=>page.locator('[data-clinical-status="ready"]').waitFor({state:"attached"});
  const phase=name=>page.locator(`[data-clinical-status="${name}"]`).waitFor({state:"attached"});
- // One toggle button: it reads "Français" in English and "English" in French.
+ // One toggle button named after the language it changes to: "Français" on the English page, "English" on the French page.
  const selectLanguage=async language=>{
   const editor=page.locator("section.syn-note");await editor.waitFor();
-  if(await editor.getAttribute("lang")!==language)await editor.getByRole("button",{name:language==="en"?"Français":"English",exact:true}).click();
+  if(await editor.getAttribute("lang")!==language)await editor.getByRole("button",{name:language==="en"?"English":"Français",exact:true}).click();
   await page.locator(`section.syn-note[lang="${language}"]`).waitFor();
  };
  const navigate=async(screen="M05-S02")=>{await page.goto(origin+"/?screen="+screen);await ready();};
@@ -184,9 +184,16 @@ try{
  // 17. A write between the two revision reads is a conflict; opening again shows the server text.
  fixture.concurrentReadWrite=true;await page.goto(origin+"/?screen=M05-S02");await phase("conflict");assert.equal(await body().count(),0);await tryAgain().click();await ready();assert.equal(await body().inputValue(),"Synthetic concurrent server text");pass();
  await selectLanguage("en");await body().fill("Synthetic local pending text");fixture.concurrentReadWrite=true;await page.getByRole("button",{name:"Save title",exact:true}).click();await phase("conflict");assert.equal(await body().inputValue(),"Synthetic local pending text");assert.equal(await page.getByRole("button",{name:"Save text",exact:true}).isDisabled(),true);pass();
- // 18. Sign-in loss, refusal or a missing record wipes the private buffer and the patient context.
- for(const status of [401,403,404]){
-  await open();await body().fill("SYNTHETIC PRIVATE BUFFER "+status);fixture.nextStatus=status;await page.getByRole("button",{name:"Save text",exact:true}).click();await phase(status===401?"login":"denied");assert.equal(await body().count(),0);assert.equal((await page.locator("#root").innerText()).includes("SYNTHETIC PRIVATE BUFFER"),false);await page.locator("#note-patient").waitFor({state:"attached"});assert.equal(await page.locator("#note-patient").inputValue(),"");assert.equal(await page.evaluate(()=>{const e=new Event("beforeunload",{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),false,"scope denial clears the unsaved navigation state");pass();
+ // 18. A sign-in that ended keeps the text for the same person, unsaved; another person who takes the screen finds none of it.
+ const unloadGuarded=()=>page.evaluate(()=>{const e=new Event("beforeunload",{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;});
+ await open();await body().fill("SYNTHETIC PRIVATE BUFFER 401");fixture.nextStatus=401;await page.getByRole("button",{name:"Save text",exact:true}).click();await phase("login");
+ assert.equal(await body().inputValue(),"SYNTHETIC PRIVATE BUFFER 401");assert.equal(await page.getByText("Saved.",{exact:false}).count(),0);assert.equal(await unloadGuarded(),true,"the unsaved text is still guarded");
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent("medicuria:session-reset",{detail:{samePerson:false}})));
+ await page.waitForFunction(()=>!Array.from(document.querySelectorAll("input,textarea")).some(field=>field.value.includes("SYNTHETIC PRIVATE BUFFER")));
+ assert.equal((await page.locator("#root").innerText()).includes("SYNTHETIC PRIVATE BUFFER"),false);assert.equal(await unloadGuarded(),false);pass();
+ // A refusal or a missing record wipes the private buffer and the patient context.
+ for(const status of [403,404]){
+  await open();await body().fill("SYNTHETIC PRIVATE BUFFER "+status);fixture.nextStatus=status;await page.getByRole("button",{name:"Save text",exact:true}).click();await phase("denied");assert.equal(await body().count(),0);assert.equal((await page.locator("#root").innerText()).includes("SYNTHETIC PRIVATE BUFFER"),false);await page.locator("#note-patient").waitFor({state:"attached"});assert.equal(await page.locator("#note-patient").inputValue(),"");assert.equal(await page.evaluate(()=>{const e=new Event("beforeunload",{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),false,"scope denial clears the unsaved navigation state");pass();
  }
  // 19. French: labels and saving work, and the language persists into the amendment screen.
  await open();await selectLanguage("fr");await page.getByLabel("Titre",{exact:true}).fill("Titre synthétique");await page.getByLabel("Texte de la note",{exact:false}).fill("Texte synthétique non envoyé");await save("Enregistrer le titre");assert.equal(await page.getByLabel("Texte de la note",{exact:false}).inputValue(),"Texte synthétique non envoyé");assert.equal(fixture.notes.get(N).title,"Titre synthétique");pass();

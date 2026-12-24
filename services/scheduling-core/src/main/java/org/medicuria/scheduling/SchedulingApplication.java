@@ -36,6 +36,22 @@ public class SchedulingApplication {
  public static final class Denied extends RuntimeException{
   public final String code;public Denied(String code){super(code);this.code=code;}
  }
+ private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ /**
+  * The rights of a verified token this service knows. One it does not know gives nothing and is named once in the server log: it must not lock the
+  * person out, for a job can get a new right before every service runs the version that knows it. Nothing known at all is a refusal.
+  */
+ static Set<String> known(List<?> grants){
+  if(grants==null||grants.isEmpty()||grants.size()>512)throw new Denied("grant_denied");
+  Set<String> kept=new java.util.HashSet<>();
+  for(Object grant:grants){
+   if(grant instanceof String name&&PERMISSIONS.contains(name))kept.add(name);
+   else if(UNKNOWN_SEEN.size()<200&&UNKNOWN_SEEN.add(String.valueOf(grant)))
+    System.getLogger("org.medicuria.grants").log(System.Logger.Level.WARNING,"a right this service does not know was ignored: "+String.valueOf(grant).replaceAll("[^A-Za-z0-9:._-]","?"));
+  }
+  if(kept.isEmpty())throw new Denied("grant_denied");
+  return Set.copyOf(kept);
+ }
  public static Actor actor(Jwt jwt,Instant now){
   try{
    if(jwt==null)throw new Denied("identity_denied");
@@ -43,12 +59,11 @@ public class SchedulingApplication {
    var cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    var facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> list=jwt.getClaimAsStringList("medicuria_permissions");
-   if(list==null||list.isEmpty()||list.size()>64||new HashSet<>(list).size()!=list.size()
-      ||!PERMISSIONS.containsAll(list))throw new Denied("grant_denied");
+   Set<String> rights=known(list);
    Number exp=jwt.getClaim("medicuria_grant_expires");
    if(exp==null||exp.longValue()<=now.getEpochSecond()||exp.longValue()>now.getEpochSecond()+900)
     throw new Denied("grant_expired");
-   return new Actor(id,cell,facility,Set.copyOf(list));
+   return new Actor(id,cell,facility,rights);
   }catch(IllegalArgumentException|NullPointerException e){throw new Denied("identity_denied");}
  }
  @Configuration(proxyBeanMethods=false) @EnableWebSecurity
@@ -83,7 +98,8 @@ public class SchedulingApplication {
   ResponseEntity<Map<String,String>> denied(Denied e){
    int status=switch(e.code){
     case "identity_denied","grant_expired"->401;
-    case "permission_denied","grant_denied","identity_proof_not_for_you"->403;
+    // doctor_appointments_off: the hospital switched m02.doctor.mayManageAppointments OFF (V570), so the right is held but not usable.
+    case "permission_denied","grant_denied","identity_proof_not_for_you","doctor_appointments_off"->403;
     case "not_found"->404;
     case "stale_version","booking_conflict","invalid_transition","evidence_unavailable",
      "idempotency_collision","slot_not_open","resource_not_active","roster_unavailable",

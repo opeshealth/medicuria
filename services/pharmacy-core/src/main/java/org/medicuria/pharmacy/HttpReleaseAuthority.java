@@ -35,7 +35,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
  static final String BASE_URL_ENV="MEDICURIA_M13_M08_BASE_URL",AUDIENCE_ENV="MEDICURIA_M13_M08_AUDIENCE",TOKEN_ENDPOINT_ENV="MEDICURIA_M13_TOKEN_EXCHANGE_ENDPOINT",
   CLIENT_ID_ENV="MEDICURIA_M13_TOKEN_EXCHANGE_CLIENT_ID",CLIENT_SECRET_ENV="MEDICURIA_M13_TOKEN_EXCHANGE_CLIENT_SECRET";
  private static final String PREFIX="/api/v1/medication";
- private static final int MAX_BODY=65536;
+ private static final int MAX_BODY=65536,MAX_LIST=16*1024*1024;
  private static final Pattern CODE=Pattern.compile("^[a-z][a-z0-9_]{2,63}$"),DIGEST=Pattern.compile("^[0-9a-f]{64}$"),AUDIENCE=Pattern.compile("^[A-Za-z0-9_.:/-]{3,180}$");
 
  record Config(URI base,String audience,URI tokenEndpoint,String clientId,String clientSecret,String maxLoginAgeSeconds){
@@ -158,7 +158,8 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
 
  private static final Set<String> ALLERGY_STATES=Set.of("HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED");
  /** GET /api/v1/clinical/patients/{id}/allergies on the same clinical service, with the acting user's exchanged token. Any failure is UNKNOWN. */
- @Override public String allergyState(Actor actor,UUID patient){
+ @Override public String allergyState(Actor actor,UUID patient){return allergyRead(actor,patient).state();}
+ @Override public AllergyRead allergyRead(Actor actor,UUID patient){
   try{
    gate.require();
    String token=exchange.tokenFor(actor);
@@ -166,21 +167,65 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
     .header("Authorization","Bearer "+token).header("Accept","application/json").GET().build();
    HttpResponse<InputStream> response=client.send(request,HttpResponse.BodyHandlers.ofInputStream());
    byte[] raw;try(InputStream in=response.body()){raw=in.readNBytes(MAX_BODY+1);}
-   if(response.statusCode()!=200||raw.length>MAX_BODY)return "UNKNOWN";
+   if(response.statusCode()!=200||raw.length>MAX_BODY)return AllergyRead.UNKNOWN;
    JsonNode n=json.readTree(raw);
    String state=n==null?"":n.path("assessmentState").asString("");
-   if(!ALLERGY_STATES.contains(state))return "UNKNOWN";
-   if(!patient.toString().equals(n.path("patientId").asString("")))return "UNKNOWN";
-   return state;
-  }catch(InterruptedException e){Thread.currentThread().interrupt();return "UNKNOWN";}
-  catch(RuntimeException|IOException e){return "UNKNOWN";}
+   if(!ALLERGY_STATES.contains(state))return AllergyRead.UNKNOWN;
+   if(!patient.toString().equals(n.path("patientId").asString("")))return AllergyRead.UNKNOWN;
+   // The last change: the newest allergy entry in force. A review that adds nothing is not a change.
+   Instant changed=null;
+   for(JsonNode entry:n.path("entries"))changed=later(changed,entry.path("recordedAt").asString(""));
+   return new AllergyRead(state,changed);
+  }catch(InterruptedException e){Thread.currentThread().interrupt();return AllergyRead.UNKNOWN;}
+  catch(RuntimeException|IOException e){return AllergyRead.UNKNOWN;}
+ }
+ /** The later of the two times; a time that cannot be read is left out and never hides the allergy state. */
+ private static Instant later(Instant known,String text){
+  try{Instant t=Instant.parse(text);return known==null||t.isAfter(known)?t:known;}catch(java.time.format.DateTimeParseException e){return known;}
+ }
+
+ /** One read of the medication service with the acting user's exchanged token. */
+ private HttpRequest read(Actor actor,String path){
+  return HttpRequest.newBuilder(base.resolve(PREFIX+path)).timeout(Duration.ofSeconds(5))
+   .header("Authorization","Bearer "+exchange.tokenFor(actor)).header("Accept","application/json").GET().build();
+ }
+ /** GET /api/v1/medication/interaction-list with the acting user's exchanged token. Anything but one whole, well-formed list refuses. */
+ @Override public InteractionList interactionList(Actor actor){
+  gate.require();
+  HttpRequest request=read(actor,"/interaction-list");
+  try{
+   HttpResponse<InputStream> response=client.send(request,HttpResponse.BodyHandlers.ofInputStream());
+   byte[] raw;try(InputStream in=response.body()){raw=in.readNBytes(MAX_LIST+1);}
+   if(response.statusCode()!=200||raw.length>MAX_LIST)throw unreadList();
+   JsonNode n=json.readTree(raw);
+   String status=n.path("status").asString("");
+   if("NOT_CONFIGURED".equals(status))return new InteractionList(false,null,List.of(),List.of());
+   if(!"CONFIGURED".equals(status)||!n.path("contentVersion").isIntegralNumber()||!n.path("pairs").isArray()||!n.path("overrideReasonCodes").isArray())throw unreadList();
+   List<InteractionPair> pairs=new ArrayList<>();
+   for(JsonNode p:n.path("pairs")){
+    String action=p.path("action").asString("");
+    if(!INTERACTION_ACTIONS.contains(action))throw unreadList();
+    pairs.add(new InteractionPair(side(p.path("a")),side(p.path("b")),p.path("severity").asString(""),p.path("code").asString(""),action));
+   }
+   List<String> reasons=new ArrayList<>();
+   for(JsonNode r:n.path("overrideReasonCodes"))reasons.add(r.asString(""));
+   return new InteractionList(true,n.path("contentVersion").asLong(),List.copyOf(pairs),List.copyOf(reasons));
+  }catch(InterruptedException e){Thread.currentThread().interrupt();throw unreadList();}
+  catch(IOException|JacksonException e){throw unreadList();}
+ }
+ private static final Set<String> INTERACTION_ACTIONS=Set.of("BLOCK","OVERRIDE_REQUIRED","INFORM");
+ private static Violation unreadList(){return new Violation("substitute_check_unavailable");}
+ private static Set<String> side(JsonNode ids){
+  Set<String> out=new HashSet<>();
+  for(JsonNode id:ids)out.add(id.asString("").toUpperCase(Locale.ROOT));
+  if(!ids.isArray()||out.isEmpty()||!out.stream().allMatch(MedicineCodes::isEntryId))throw unreadList();
+  return out;
  }
 
  /** GET /api/v1/medication/orders/{id} with the acting user's exchanged token. Only the status is used: 200 is yes, 403 and 404 are no, anything else refuses. */
  @Override public boolean prescriptionVisible(Actor actor,UUID order){
   gate.require();
-  HttpRequest request=HttpRequest.newBuilder(base.resolve(PREFIX+"/orders/"+order)).timeout(Duration.ofSeconds(5))
-   .header("Authorization","Bearer "+exchange.tokenFor(actor)).header("Accept","application/json").GET().build();
+  HttpRequest request=read(actor,"/orders/"+order);
   int status;
   try{status=client.send(request,HttpResponse.BodyHandlers.discarding()).statusCode();}
   catch(InterruptedException e){Thread.currentThread().interrupt();throw new Violation("release_authority_unavailable");}
@@ -188,6 +233,19 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   if(status==200)return true;
   if(status==403||status==404)return false;
   throw new Violation(status==401?"identity_denied":"release_authority_unavailable");
+ }
+
+ /** GET /api/v1/medication/orders/{id}/prescription (contract medicuria-m08-pharmacy-prescription-v1): its paysLater only. */
+ @Override public Boolean paysLater(Actor actor,UUID order){
+  try{
+   gate.require();
+   HttpResponse<InputStream> response=client.send(read(actor,"/orders/"+order+"/prescription"),HttpResponse.BodyHandlers.ofInputStream());
+   byte[] raw;try(InputStream in=response.body()){raw=in.readNBytes(MAX_BODY+1);}
+   if(response.statusCode()!=200||raw.length>MAX_BODY)return null;
+   JsonNode later=json.readTree(raw).path("paysLater");
+   return later.isBoolean()?later.asBoolean():null;
+  }catch(InterruptedException e){Thread.currentThread().interrupt();return null;}
+  catch(IOException|RuntimeException e){return null;}
  }
 
  @Override public Ticket requestTicket(Actor actor,TicketRequest r){
@@ -224,12 +282,28 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   return new Lookup(d.outcome()==Outcome.AUTHORIZED?LookupState.AUTHORIZED:LookupState.DENIED,d);
  }
 
+ @Override public String handoverRefusal(Actor actor,UUID dispenseId){
+  try{
+   Reply reply=send(actor,"GET","/release-decisions/by-dispense/"+dispenseId,null);
+   if(reply.status()!=200||!dispenseId.equals(uuid(reply.body().path("ticket"),"dispenseId")))return null;
+   if(reply.body().path("patientDeceased").asBoolean(false))return "patient_deceased";
+   return reply.body().path("stop").isObject()?"stop_requested":null;
+  }catch(RuntimeException unknown){return null;}
+ }
+
  @Override public void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity){
   expectOk(actor,"POST","/release-tickets/"+ticketId+"/handover-confirmation",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"handedOverBy",handedOverBy.toString(),"occurredAt",occurredAt.toString(),"dispensedQuantity",q(quantity)));
  }
 
  @Override public void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred,UUID resolvedBy){
-  String outcome=occurred?"HANDOVER_OCCURRED":"HANDOVER_DID_NOT_OCCUR";
+  settle(actor,commandId,ticketId,dispenseId,occurred?"HANDOVER_OCCURRED":"HANDOVER_DID_NOT_OCCUR",resolvedBy);
+ }
+ @Override public void givenInError(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID recordedBy){settle(actor,commandId,ticketId,dispenseId,"GIVEN_IN_ERROR",recordedBy);}
+ @Override public void questionAsked(Actor actor,UUID question,UUID order){
+  JsonNode receipt=expectOk(actor,"POST","/orders/"+order+"/pharmacy-questions",Db.m("commandId",question.toString())).body();
+  if(!question.equals(uuid(receipt,"questionId")))throw malformed();
+ }
+ private void settle(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,String outcome,UUID resolvedBy){
   JsonNode receipt=expectOk(actor,"POST","/release-tickets/"+ticketId+"/stop-resolution",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"outcome",outcome,"resolvedBy",resolvedBy.toString())).body();
   if(!ticketId.equals(uuid(receipt,"ticketId"))||!dispenseId.equals(uuid(receipt,"dispenseId"))||!outcome.equals(receipt.path("resolution").asString("")))throw malformed();
  }

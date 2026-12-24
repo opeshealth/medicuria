@@ -1316,6 +1316,34 @@ export function handleM19Get(path, url, jsonRes) {
   if (sub === "config/ledger-accounts") return jsonRes(st.ledgerAccounts);
   if (sub === "config/system-accounts") return jsonRes(st.systemAccounts);
   if (sub === "config/tax-rates") return jsonRes(st.taxRates);
+  // The price list and the long lists by page, as the service answers them (contract GET /price-list, /price-list/new-item, /config/{kind}/page).
+  const fold = (x) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const pageOf = (rows, keyOf) => {
+    const words = fold(url.searchParams.get("q")).split(/\s+/).filter(Boolean), limit = Number(url.searchParams.get("limit") ?? 50), after = url.searchParams.get("after");
+    const found = rows.filter((r) => words.every((x) => fold(Object.values(r).join(" ")).includes(x)));
+    const count = (list, f) => list.reduce((m, r) => ({...m, [f(r)]: (m[f(r)] ?? 0) + 1}), {});
+    const kept = found.filter((r) => (!url.searchParams.get("status") || r.status === url.searchParams.get("status")) && (!url.searchParams.get("group") || r.group === url.searchParams.get("group")));
+    const at = after ? kept.findIndex((r) => String(keyOf(r)) === after) + 1 : 0;
+    const items = kept.slice(at, at + limit), hasMore = at + limit < kept.length;
+    return jsonRes({items, total: kept.length, hasMore, nextCursor: hasMore ? String(keyOf(items.at(-1))) : null, counts: {byState: count(found, (r) => r.status), byGroup: count(found, (r) => r.group)}});
+  };
+  const groupOf = (code) => ({CONS: "CONSULTATION", LAB: "LABORATORY", IMG: "IMAGING", PHARM: "PHARMACY", BED: "WARD", HOSP: "WARD"})[String(code).split(/[_-]/)[0]] ?? "OTHER";
+  if (sub === "price-list") return pageOf(st.tariffPrices.map((p) => {
+    const cc = st.chargeCodes.find((c) => c.code === p.charge_code) ?? {};
+    return {priceId: p.price_id, chargeCode: p.charge_code, description: cc.description ?? "", descriptionFr: null, group: cc.category ?? groupOf(p.charge_code), unit: cc.unit ?? null, taxCode: null,
+      chargeCodeStatus: cc.status ?? "ACTIVE", currency: p.currency, unitPriceMinor: p.unitPriceMinor, status: p.status, effectiveFrom: p.effectiveFrom, proposedByMe: false};
+  }).filter((r) => !url.searchParams.get("chargeCode") || r.chargeCode === url.searchParams.get("chargeCode")), (r) => r.priceId);
+  if (sub === "price-list/new-item") {
+    const same = st.chargeCodes.find((c) => url.searchParams.get("name") && fold(c.description) === fold(url.searchParams.get("name")));
+    return jsonRes({nextCode: String(url.searchParams.get("group")).slice(0, 3) + "-" + (100 + st.chargeCodes.length), revenueAccountCode: st.chargeCodes[0]?.revenueAccountCode ?? null,
+      sameName: same ? {chargeCode: same.code, currency: same.currency, status: same.status, hasPrice: st.tariffPrices.some((p) => p.charge_code === same.code)} : null});
+  }
+  const paged = /^config\/([a-z-]+)\/page$/.exec(sub);
+  if (paged) {
+    const rows = {"currencies": st.currencies, "ledger-accounts": st.ledgerAccounts, "system-accounts": st.systemAccounts, "tax-rates": st.taxRates, "charge-codes": st.chargeCodes, "tariff-prices": st.tariffPrices,
+      "service-tariffs": st.serviceTariffs, "tender-types": st.tenderTypes, "clearance-policies": st.clearancePolicies}[paged[1]];
+    return rows ? pageOf(rows, (r) => r.code ?? r.role ?? r.price_id ?? r.mapping_id ?? r.policy_id) : jsonRes({error: "notfound"}, 404);
+  }
   if (sub === "config/charge-codes") return jsonRes(st.chargeCodes);
   if (sub === "config/tariff-prices") return jsonRes(st.tariffPrices);
   if (sub === "config/service-tariffs") return jsonRes(st.serviceTariffs);
@@ -1501,6 +1529,8 @@ export function handleM19Get(path, url, jsonRes) {
           netPayableMinor: m.netPayableMinor,
           netCreditRemainingMinor: m.netCreditRemainingMinor,
           cleared: m.cleared,
+          dischargeState: isAdmitted ? (m.cleared ? "PAID" : "UNPAID") : undefined,
+          dischargeCleared: isAdmitted ? Boolean(m.cleared) : undefined,
           hasApprovedCoverage: m.hasApprovedCoverage,
           latestCareAt: latestCharge?.createdAt || bedInfo?.assignedAt || null,
           latestCareLabel: latestCharge?.description || null,
@@ -1580,6 +1610,32 @@ export function handleM19Get(path, url, jsonRes) {
     const statusFilter = url.searchParams.get("status");
     const list = statusFilter ? st.payments.filter((p) => p.status === statusFilter) : st.payments;
     return jsonRes(list);
+  }
+  // The day's money, added up over every confirmed payment as the billing service does (the preview keeps no categories, so a payment counts as OTHER).
+  if (sub === "payments/totals") {
+    const days = Math.min(366, Math.max(1, Number(url.searchParams.get("days")) || 1));
+    const zone = "Africa/Douala";
+    const dayOf = (v) => new Date(v).toLocaleDateString("en-CA", {timeZone: zone});
+    const span = Array.from({length: days}, (_x, k) => dayOf(Date.now() - (days - 1 - k) * 86400000));
+    const today = span[span.length - 1];
+    const paid = st.payments.filter((p) => p.status === "CONFIRMED" && span.includes(dayOf(p.createdAt)));
+    const sum = (l) => l.reduce((s, p) => s + Number(p.amountMinor || 0), 0);
+    const currencies = [...new Set(paid.map((p) => p.currency))].map((currency) => {
+      const all = paid.filter((p) => p.currency === currency);
+      const now = all.filter((p) => dayOf(p.createdAt) === today);
+      const hour = (p) => Number(new Intl.DateTimeFormat("en-GB", {timeZone: zone, hour: "2-digit", hourCycle: "h23"}).format(new Date(p.createdAt)));
+      return {
+        currency, todayMinor: sum(now), todayReceipts: now.length,
+        byDay: span.map((d) => { const l = all.filter((p) => dayOf(p.createdAt) === d); return {day: d, amountMinor: sum(l), receipts: l.length}; }),
+        byHour: [...new Set(now.map(hour))].sort((a, b) => a - b).map((h) => { const l = now.filter((p) => hour(p) === h); return {hour: h, amountMinor: sum(l), receipts: l.length}; }),
+        byTender: [...new Set(now.map((p) => p.tenderCode))].map((tenderCode) => {
+          const l = now.filter((p) => p.tenderCode === tenderCode), waiting = sum(l.filter((p) => p.verified === false));
+          return {tenderCode, amountMinor: sum(l), receipts: l.length, kind: tenderCode === "CASH" ? "CASH" : "OTHER", checkedMinor: sum(l) - waiting, toCheckMinor: waiting};
+        }),
+        byCategory: now.length ? [{category: "OTHER", amountMinor: sum(now)}] : [],
+      };
+    });
+    return jsonRes({today, days, timeZone: zone, currencies});
   }
   const recMatch = /^payments\/([0-9a-f-]{36})\/receipt$/i.exec(sub);
   if (recMatch) {

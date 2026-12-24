@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {Activity,BadgeCheck,IdCard,KeyRound,LayoutGrid,PenLine,Plus,Save,Send,Settings,ShieldCheck,Trash2} from "lucide-react";
 import nextDynamic from "next/dynamic";
 import {useCallback,useEffect,useState} from "react";
@@ -8,14 +9,16 @@ import type {TabItem} from "../dashboards/kit";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {call,hasActiveLicence} from "../../lib/hr/client";
 import type {Result} from "../../lib/hr/client";
+import {hireDateText} from "../../lib/hr/hire-date";
 import {facilityToday} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {COPY,day,errorText,expired,Facts,KIND_LABEL,label,LoadFailure,NotYet,StatusBadge} from "./profile-ui";
+import {COPY,CredentialBadge,day,errorText,expired,Facts,KIND_LABEL,label,LoadFailure,NotYet,StatusBadge} from "./profile-ui";
 import type {Contacts,Credential,Employment,Lang} from "./profile-ui";
 import {MyLeaveRecord} from "./MyLeaveRecord";
 import {MyPay} from "./MyPay";
 import type {Pay} from "./MyPay";
 import {MySchedule} from "./MySchedule";
+import {OwnStaffId} from "./OwnStaffId";
 import {ProfileReviews} from "./ProfileReviews";
 import {StaffIdCard} from "./StaffIdCard";
 import {useSubmit} from "./use-submit";
@@ -84,7 +87,7 @@ export function MyProfile(){
   {notice&&<p role="status">{notice}</p>}
   {!state&&<StateMessage kind="loading" message={t.loading}/>}
   {state&&!state.ok&&<LoadFailure failure={state} lang={lang} onRetry={()=>{setState(null);reload();}}/>}
-  {data&&!data.linked&&<LinkRequest lang={lang} request={data.linkRequest??null} onDone={reload}/>}
+  {data&&!data.linked&&<><OwnStaffId lang={lang}/><LinkRequest lang={lang} request={data.linkRequest??null} onDone={reload}/></>}
   {data?.linked&&data.employment&&<>
    <Identity lang={lang} employment={data.employment} credentials={data.credentials??[]}/>
    <div className={styles.noPrint}><TabList tabs={tabs} active={tab} onChange={setTab} label={more[lang].tabs} idPrefix="my-profile"/></div>
@@ -103,7 +106,7 @@ export function MyProfile(){
     <Panel title={more[lang].prefsMore} icon={Settings}><NotYet lang={lang} what={more[lang].prefsMissing}/></Panel></>)}
    {panel("security",<Panel title={more[lang].securityTitle} icon={KeyRound} description={t.signinNote}>
     <Facts rows={[[more[lang].signinMethod,more[lang].signinValue]]}/>
-    {data.employment.staffId&&<p><a className="button-secondary" href="/staff-signin/change-pin"><KeyRound aria-hidden="true"/>{t.changePin}</a></p>}
+    {data.employment.staffId&&<p><a className="button-secondary" href="/staff-signin/change-pin"><KeyRound aria-hidden="true"/>{t.changePin}</a> <a className="button-secondary" href="/workforce/my-profile?view=workspace"><LayoutGrid aria-hidden="true"/>{t.changeWorkspace}</a></p>}
     <NotYet lang={lang} what={more[lang].sessionsMissing}/>
    </Panel>)}
   </>}
@@ -143,7 +146,7 @@ function Overview({lang,data,employment,onSaved}:{lang:Lang;data:Mine;employment
      [t.emergency,has(c?.emergencyName,c?.emergencyPhone)],[t.languages,(c?.languages??[]).join(", ")]]}/>
    </Panel>
    <Panel title={m.appointment} icon={LayoutGrid} description={t.changeHr}>
-    <Facts rows={[[t.position,employment.positionTitle],[t.department,employment.departmentName],[t.status,label(employment.status,lang)],[t.hired,day(employment.hireDate)],
+    <Facts rows={[[t.position,employment.positionTitle],[t.department,employment.departmentName],[t.status,label(employment.status,lang)],[t.hired,hireDateText(employment,lang==="fr",day)],
      ...(employment.staffId&&employment.staffNumber!==employment.staffId?[[t.oldNumber,employment.staffNumber] as [string,string]]:[]),
      [m.room,(c?.consultationPoints??[]).join(", ")]]}/>
    </Panel>
@@ -195,7 +198,7 @@ export function ContactsForm({lang,profile,onDone}:{lang:Lang;profile:Contacts|n
  const [points,setPoints]=useState((profile?.consultationPoints??[]).join(", "));
  const {busy,failure,send}=useSubmit();
  const input=(k:TextKey,text:string,max:number,type="text",autoComplete="off"):ReactNode=><Field label={text} lang={lang}>
-  <input type={type} maxLength={max} autoComplete={autoComplete} value={values[k]} onChange={e=>setValues(v=>({...v,[k]:e.target.value}))}/></Field>;
+  <DateInput type={type} maxLength={max} autoComplete={autoComplete} value={values[k]} onChange={e=>setValues(v=>({...v,[k]:e.target.value}))}/></Field>;
  return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void send("me/profile",{expectedVersion:profile?.version??0,...values,languages:split(languages),consultationPoints:split(points)},onDone);}}>
   <FormSection legend={t.contacts} columns={2}>
    {input("preferredName",t.preferredName,120)}
@@ -235,7 +238,7 @@ export function Credentials({lang,items,onDone}:{lang:Lang;items:Credential[];on
  return <>
   <Panel title={t.credentials} description={t.credentialsNote}>
    {items.length===0?<p>{t.noCredentials}</p>:<ul className={styles.list}>{items.map(c=><li key={c.id} className={styles.item}>
-    <div className={styles.head}><strong>{c.title}</strong><StatusBadge status={c.status} lang={lang}/>{expired(c)&&<StatusBadge status={t.expired} lang={lang}/>}</div>
+    <div className={styles.head}><strong>{c.title}</strong><CredentialBadge c={c} lang={lang}/>{expired(c)&&<StatusBadge status={t.expired} lang={lang}/>}</div>
     <Facts rows={[[t.kind,KIND_LABEL[c.kind]?.[lang]],[t.number,c.number],[t.issuer,c.issuer],[t.issuedOn,day(c.issuedOn)],[t.expiresOn,day(c.expiresOn)],[t.documentRef,c.documentRef]]}/>
     {c.decisionNote&&<p>{t.note}: {c.decisionNote}</p>}
     {c.status!=="WITHDRAWN"&&<div className={styles.actions}><button type="button" className={styles.secondary} disabled={withdraw.busy}
@@ -250,8 +253,8 @@ export function Credentials({lang,items,onDone}:{lang:Lang;items:Credential[];on
     <Field label={t.title} lang={lang} required error={need(true,draft.title)}><input value={draft.title} maxLength={160} onChange={set("title")}/></Field>
     <Field label={t.number} lang={lang} required={needsNumber} error={need(needsNumber,draft.number)}><input value={draft.number} maxLength={80} onChange={set("number")}/></Field>
     <Field label={t.issuer} lang={lang} required={needsIssuer} error={need(needsIssuer,draft.issuer)}><input value={draft.issuer} maxLength={160} onChange={set("issuer")}/></Field>
-    <Field label={t.issuedOn} lang={lang}><input type="date" value={draft.issuedOn} onChange={set("issuedOn")}/></Field>
-    <Field label={t.expiresOn} lang={lang}><input type="date" value={draft.expiresOn} min={draft.issuedOn||undefined} onChange={set("expiresOn")}/></Field>
+    <Field label={t.issuedOn} lang={lang}><DateInput type="date" value={draft.issuedOn} onChange={set("issuedOn")}/></Field>
+    <Field label={t.expiresOn} lang={lang}><DateInput type="date" value={draft.expiresOn} min={draft.issuedOn||undefined} onChange={set("expiresOn")}/></Field>
     <Field label={t.documentRef} lang={lang}><input value={draft.documentRef} maxLength={120} onChange={set("documentRef")}/></Field>
    </FormSection>
    <FormError message={add.failure?errorText(add.failure,lang):null}/>

@@ -40,6 +40,13 @@ class InsuranceRegisterPgTest{
    new BillingLedgerPort.Unavailable(),new PayerGateway.Unconfigured());
   reg=new InsuranceRegisterStore(store,new JdbcTemplate(rt),JsonMapper.builder().build(),false);
  }
+ /** Needs no database: a screen can only place a moment that names its zone. */
+ static class Moments{
+  @Test void aRegisterTimeNamesItsZone(){
+   assertEquals("2026-12-23T09:15:00Z",InsuranceRegisterStore.moment(Timestamp.from(java.time.Instant.parse("2026-12-23T09:15:00Z"))));
+   assertNull(InsuranceRegisterStore.moment(null));
+  }
+ }
  private Reply preauth(UUID key){
   return reg.create(who(CLERK),key,new InsuranceRegisterStore.CreateRequest("preauth",
    Map.of("f0","REC-1","f1","Synthetic payer","f2","Scan","f3","Pain","f4","150","f5","2026-12-30"),null,15000L,"XTS"));

@@ -1,4 +1,5 @@
 "use client";
+import {useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {uuidV4} from "../../lib/uuid";
 import {Ban,Check,Eraser,Languages,RotateCcw,Send,X} from "lucide-react";
 import {stateLabel,observationStep} from "../../lib/clinical/server-message";
@@ -12,6 +13,7 @@ import {observationReason} from "../../lib/observations/source-reasons.mjs";
 import {FacilityDateTimeInput,Field,FormActions,FormSection,StateMessage,confirmAccessible,useConfirmDialog} from "../dashboards/kit";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {PRESETS} from "./ObservationCapture";
 
 /**
@@ -30,7 +32,7 @@ const t={
   held:"Not applied: the record changed, this step is not allowed now, or you may not act on your own entry.",
   refused:"This request was not accepted. Nothing was changed.",unavailable:"The patient record could not be reached just now.",
   invalid:"Complete every required field.",partial:"Part of the correction was recorded. It stays unverified. Step:",code:"Measurement",value:"Recorded value",unit:"Unit",at:"Measurement time",status:"Status",replaces:"Correction",
-  vTitle:"Observation verification",vNote:"A second person verifies or rejects a pending observation; the author cannot. Corrections keep the original value. Nothing here is clinical approval.",
+  vTitle:"Observation verification",vNote:"Verify or reject a pending observation. The author may do it, unless your hospital asks for a second person. Corrections keep the original value. Nothing here is clinical approval.",
   verify:"Verify observation",reject:"Reject observation",recheck:"Request recheck",reason:"Reason (required to reject or request a recheck)",
   cTitle:"Observation correction",cNote:"A correction is a new observation that points to the original, which is kept. It needs independent verification before it is relied on.",
   corrected:"Corrected value",submit:"Submit correction",correctionReason:"Reason for the correction",
@@ -42,7 +44,7 @@ const t={
   refused:"Cette demande n’a pas été acceptée. Rien n’a été modifié.",unavailable:"Le dossier du patient n’a pas pu être consulté à l’instant.",
   invalid:"Renseignez chaque champ obligatoire.",partial:"Une partie de la correction est enregistrée. Elle reste non vérifiée. Étape :",
   code:"Mesure",value:"Valeur enregistrée",unit:"Unité",at:"Heure de mesure",status:"Statut",replaces:"Correction",
-  vTitle:"Vérification d’observation",vNote:"Une seconde personne vérifie ou rejette une observation en attente ; l’auteur ne le peut pas. Les corrections conservent la valeur d’origine. Aucune approbation clinique ici.",
+  vTitle:"Vérification d’observation",vNote:"Vérifiez ou rejetez une observation en attente. L’auteur peut le faire, sauf si votre hôpital demande une seconde personne. Les corrections conservent la valeur d’origine. Aucune approbation clinique ici.",
   verify:"Vérifier l’observation",reject:"Rejeter l’observation",recheck:"Demander un contrôle",reason:"Motif (obligatoire pour rejeter ou demander un contrôle)",
   cTitle:"Correction d’observation",cNote:"Une correction est une nouvelle observation qui renvoie à l’originale, conservée. Elle exige une vérification indépendante avant d’être utilisée.",
   corrected:"Valeur corrigée",submit:"Soumettre la correction",correctionReason:"Motif de la correction",
@@ -52,7 +54,7 @@ function phaseFor(status:number):Phase{return status===401?"login":status===403|
 type Step={operation:string;inputs:Record<string,string>};
 
 export type ObservationSelection={patient:string;encounter:string};
-export type ObservationPaneProps={initialContext?:ObservationSelection|null;embedded?:boolean;externalBusy?:boolean;onBusyChange?:(busy:boolean)=>void;onCommandComplete?:()=>void;onAccessDenied?:()=>void;onClearContext?:()=>void;onContextGuard?:(guard:(()=>boolean)|null)=>void};
+export type ObservationPaneProps={initialContext?:ObservationSelection|null;embedded?:boolean;externalBusy?:boolean;onBusyChange?:(busy:boolean)=>void;onCommandComplete?:()=>void;onAccessDenied?:()=>void;onClearContext?:()=>void;onContextGuard?:(guard:(()=>boolean|Promise<boolean>)|null)=>void};
 
 function useEncounter(props:ObservationPaneProps={},lang="en"){
  const [patient,setPatientValue]=useState(""),[encounter,setEncounterValue]=useState(""),[revision,setRevision]=useState<number|null>(null);
@@ -63,7 +65,8 @@ function useEncounter(props:ObservationPaneProps={},lang="en"){
  const clear=useCallback(()=>{epoch.current++;setRevision(null);setLoadedFor("");setGeneration(n=>n+1);setMessage("");},[]);
  const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current)return;void Promise.resolve(guard.current()).then(ok=>{if(!ok||pending.current)return;clear();activeScope.current=nextPatient+"/"+nextEncounter;setPatientValue(nextPatient);setEncounterValue(nextEncounter);setPhase("idle");});},[clear]);
  const setPatient=(value:string)=>changeContext(value,"");const setEncounter=(value:string)=>changeContext(patient,value);
- const deny=useCallback((status:number)=>{clear();activeScope.current="/";setPatientValue("");setEncounterValue("");setPhase(status===401?"login":"denied");props.onAccessDenied?.();},[clear,props.onAccessDenied]);
+ const deny=useCallback((status:number)=>{if(status===401){setPhase("login");return;}clear();activeScope.current="/";setPatientValue("");setEncounterValue("");setPhase("denied");props.onAccessDenied?.();},[clear,props.onAccessDenied]);
+ useForgetOnNewPerson(()=>deny(403));
  useEffect(()=>()=>{epoch.current++;},[]);
  const ids=uuid.test(patient)&&uuid.test(encounter),loaded=contextMatches&&!props.externalBusy&&loadedFor===scope&&revision!==null;
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
@@ -127,8 +130,9 @@ function useDraftGuard(e:ReturnType<typeof useEncounter>,dirty:boolean,lang:"en"
   return confirmAccessible(state.lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?",state.lang);
  },[e.pending]);
  e.guard.current=confirmChange;
- useEffect(()=>{e.props.onContextGuard?.(()=>!e.pending.current&&!latest.current.busy&&!latest.current.dirty);return()=>e.props.onContextGuard?.(null);},[e.props.onContextGuard,e.pending]);
- useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(latest.current.dirty||latest.current.busy){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(e.pending.current||latest.current.busy){event.preventDefault();event.stopImmediatePropagation();return;}if(latest.current.dirty){event.preventDefault();event.stopImmediatePropagation();const href=anchor.href;void confirmChange().then(ok=>{if(ok)window.location.assign(href);});}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[confirmChange,e.pending]);
+ // "Change patient" of the reader above asks the same question as this pane: a refusal without a word would look like a dead button.
+ useEffect(()=>{e.props.onContextGuard?.(confirmChange);return()=>e.props.onContextGuard?.(null);},[e.props.onContextGuard,confirmChange]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(latest.current.dirty||latest.current.busy){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=linkAddress(anchor);if(next.origin===location.origin&&next.pathname===fullAddress().pathname&&next.search===fullAddress().search&&next.hash)return;if(e.pending.current||latest.current.busy){event.preventDefault();event.stopImmediatePropagation();return;}if(latest.current.dirty){event.preventDefault();event.stopImmediatePropagation();const href=anchor.href;void confirmChange().then(ok=>{if(ok)window.location.assign(href);});}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[confirmChange,e.pending]);
 }
 function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lang:"en"|"fr"}){
  const {embedded}=e.props,{ids,phase,loaded,load}=e;
@@ -147,11 +151,12 @@ function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lan
   <div role="status" aria-live="polite" data-m06-lifecycle-status={phase}>{shown?"":phase==="unavailable"?"":x[phase]}{phase!=="done"&&e.message&&<span> {e.message}</span>}</div>
  </>;
 }
+/* What belongs to the visit before is emptied (e.generation) before the new page is shown: done later, it could wipe a choice made at once. */
 /** The recorded values of one measurement, to pick the one to act on. Staff never type a record reference. */
 function Chooser({e,x,lang,value,onChoose}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lang:"en"|"fr";value:string;onChoose:(id:string)=>void}){
  const [code,setCode]=useState(""),[list,setList]=useState<Row[]>([]),[state,setState]=useState<"idle"|"loading"|"ready"|"failed">("idle"),[turn,setTurn]=useState(0);
  const url=e.loaded&&code?"/api/clinical/longitudinal/"+e.patient+"/"+e.encounter+"/observations?code="+encodeURIComponent(code):"";
- useEffect(()=>{setCode("");},[e.generation]);
+ useLayoutEffect(()=>{setCode("");},[e.generation]);
  useEffect(()=>{
   if(!url){setList([]);setState("idle");return;}
   let live=true;setState("loading");
@@ -188,7 +193,7 @@ export function ObservationVerification(props:ObservationPaneProps={}){
  const busy=e.phase==="loading"||e.phase==="saving"||!!props.externalBusy;
  const ready=e.loaded&&uuid.test(obs);
  useDraftGuard(e,!!(obs||reason),lang);
- useEffect(()=>{setObs("");setReason("");setRows([]);},[e.generation]);
+ useLayoutEffect(()=>{setObs("");setReason("");setRows([]);},[e.generation]);
  const choose=(id:string)=>{e.cancelInspect();setRows([]);setObs(id);if(id)void e.inspect(id).then(r=>{if(r)setRows(r);});};
  const act=useCallback(async(label:string,operation:string,needsReason:boolean)=>{
   const why=reason.trim();
@@ -224,7 +229,7 @@ export function ObservationCorrection(props:ObservationPaneProps={}){
  const [value,setValue]=useState(""),[at,setAt]=useState(""),[why,setWhy]=useState("");
  const [corr,setCorr]=useState(""),[invId,setInvId]=useState(""),[invWhy,setInvWhy]=useState("");
  const busy=e.phase==="loading"||e.phase==="saving"||!!props.externalBusy;
- useEffect(()=>{setPrior("");setRows([]);setValue("");setAt("");setWhy("");setCorr("");setInvId("");setInvWhy("");},[e.generation]);
+ useLayoutEffect(()=>{setPrior("");setRows([]);setValue("");setAt("");setWhy("");setCorr("");setInvId("");setInvWhy("");},[e.generation]);
  useDraftGuard(e,!!(prior||value||at||why||corr||invId||invWhy),lang);
  const draft=useRef<{key:string;id:string}|null>(null);
  const original=rows.find(r=>r.id===prior)??null;

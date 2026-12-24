@@ -70,6 +70,7 @@ public class RelayService {
    }
    String url=b.optText("endpointUrl",500),secret=b.optText("secretEnv",64);
    if("HTTPS".equals(kind)&&(url==null||secret==null))throw BillingException.bad("endpoint_and_secret_required");
+   if(secret!=null&&!secret.startsWith(HttpsEventSink.SECRET_PREFIX))throw BillingException.bad("invalid_secretEnv");
    if("INPROCESS".equals(kind)&&(url!=null||secret!=null))throw BillingException.bad("endpoint_not_allowed");
    try{
     core.jdbc.update("INSERT INTO medicuria_operations.m19_relay_consumers(cell_id,facility_id,consumer_id,kind,endpoint_url,secret_env,event_prefixes,created_by) VALUES(?,?,?,?,?,?,?,?)",

@@ -5,12 +5,14 @@
  * Rendered for the nurse (R06) only, from the marked block in NurseDashboard.tsx.
  */
 import {useEffect,useState} from "react";
+import {WordIcon} from "../ui/WordIcon";
 import {readRecordedAssessment} from "../triage/signed-cases";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {activityWords,parseOwnActivity,type ActivityItem} from "../../lib/clinical/own-activity";
-import {facilityDayOf,facilityToday,showTime} from "../../lib/facility-profile";
-import {call} from "../../lib/hr/client";
+import {facilityDayOf,facilityToday,homeTime} from "../../lib/facility-profile";
+import {readMyWorkday} from "../../lib/hr/my-workday";
 import {nursingCall} from "../../lib/nursing/client";
+import {useNearScreen} from "../../lib/near-screen";
 
 type Lang="en"|"fr";
 export const MY_WORK_TEXT={
@@ -22,23 +24,25 @@ export const MY_WORK_TEXT={
   activityFailed:"Ce qui a été noté n’a pas pu être lu. Cela ne veut pas dire que rien n’a été noté."},
 } as const;
 
-/** What each waiting patient said at reception (the arrival reason on the triage record); null while unread or when the record has none. */
-export function useArrivalReasons(rows:{patientId:string;caseId:string}[]){
+/** What each waiting patient said at reception (the arrival reason on the triage record); null while unread or when the record has none.
+ *  The queue row carries it; only a row of an older service, without the member, is read singly. */
+export function useArrivalReasons(rows:{patientId:string;caseId:string;visitReason?:string|null}[]){
  const [said,setSaid]=useState<Record<string,string|null>>({});
- const wanted=rows.map(r=>r.patientId+"|"+r.caseId).filter(k=>!(k.split("|")[1] in said)).join(",");
+ const wanted=rows.filter(r=>r.visitReason===undefined&&!(r.caseId in said)).map(r=>r.patientId+"|"+r.caseId).join(",");
  useEffect(()=>{
   if(!wanted)return;let live=true;
-  void (async()=>{for(const k of wanted.split(",")){const [p,c]=k.split("|");const r=await readRecordedAssessment(p,c);if(!live)return;
-   setSaid(m=>({...m,[c]:r.state==="ready"?(r.record.arrivalReason?.trim()||null):null}));}})();
+  const queue=wanted.split(","),work=async()=>{for(let k=queue.shift();k&&live;k=queue.shift()){const [p,c]=k.split("|");const r=await readRecordedAssessment(p,c);if(!live)return;
+   setSaid(m=>({...m,[c]:r.state==="ready"?(r.record.arrivalReason?.trim()||null):null}));}};
+  for(let i=0;i<4;i++)void work();
   return()=>{live=false;};
  },[wanted]);
- return (caseId:string)=>said[caseId]??null;
+ return (caseId:string)=>rows.find(r=>r.caseId===caseId)?.visitReason??said[caseId]??null;
 }
 
 const ACTIVITY_ROWS=6;
 /** When the shift the nurse is on now began, from her own published shifts of today (M24 me/workday); null without one. */
 async function shiftStart(signal:AbortSignal):Promise<number|null>{
- const r=await call<{shifts?:{startsAt?:string;endsAt?:string|null}[]}>("GET","me/workday",{signal});
+ const r=await readMyWorkday<{shifts?:{startsAt?:string;endsAt?:string|null}[]}>(signal);
  const now=Date.now(),on=r.ok&&Array.isArray(r.data?.shifts)?r.data.shifts.find(s=>Date.parse(s.startsAt??"")<=now&&(!s.endsAt||Date.parse(s.endsAt)>=now)):undefined;
  return on?Date.parse(on.startsAt??""):null;
 }
@@ -47,24 +51,25 @@ async function shiftStart(signal:AbortSignal):Promise<number|null>{
 export function LatestActivity({lang}:{lang:Lang}){
  const t=MY_WORK_TEXT[lang];
  const [rows,setRows]=useState<ActivityItem[]|null|"failed">(null);
- useEffect(()=>{const c=new AbortController();
+ const {ref,near}=useNearScreen();
+ useEffect(()=>{if(!near)return;const c=new AbortController();
   void (async()=>{
    const [read,start]=await Promise.all([nursingCall("GET","my-activity",undefined,"limit=50"),shiftStart(c.signal).catch(()=>null)]);
    if(c.signal.aborted)return;
    const items=read.ok?parseOwnActivity(read.data):null;
    setRows(items?items.filter(x=>start!==null?Date.parse(x.at)>=start:facilityDayOf(x.at)===facilityToday()).slice(0,ACTIVITY_ROWS):"failed");
   })();
-  return()=>c.abort();},[]);
+  return()=>c.abort();},[near]);
  const list=Array.isArray(rows)?rows:[];
  const who=usePatientIdentities(list.map(r=>r.patientId).filter((x):x is string=>!!x));
  const name=(id:string|null)=>id?who[id]?.name??(who[id]?.loading?"…":"—"):"—";
  const words=rows===null?t.activityLoading:rows==="failed"?t.activityFailed:!list.length?t.activityNone:"";
- return <section className="cx-card" aria-labelledby="nurse-activity" data-nurse-activity="">
+ return <section ref={ref} className="cx-card" aria-labelledby="nurse-activity" data-nurse-activity="">
   <h2 id="nurse-activity">{t.activityTitle}</h2><small>{t.activitySub}</small>
   {words?<p className="g" role={rows==="failed"?"alert":"status"}>{words}</p>
    :<table className="list-rows cx-tb" aria-labelledby="nurse-activity">
-    <thead><tr><th scope="col">{t.time}</th><th scope="col">{t.patient}</th><th scope="col">{t.what}</th></tr></thead>
-    <tbody>{list.map((r,i)=><tr key={r.id||i}><td data-label={t.time}><time dateTime={r.at}>{showTime(r.at,{part:"time"})}</time></td>
+    <thead><tr><th scope="col"><WordIcon words={t.time}/>{t.time}</th><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={t.what}/>{t.what}</th></tr></thead>
+    <tbody>{list.map((r,i)=><tr key={r.id||i}><td data-label={t.time}><time dateTime={r.at}>{homeTime(r.at,{part:"time"})}</time></td>
      <td data-label={t.patient}><b>{name(r.patientId)}</b></td><td data-label={t.what}>{activityWords(r,lang)}</td></tr>)}</tbody>
    </table>}
  </section>;

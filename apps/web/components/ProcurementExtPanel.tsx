@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "./ui/DateInput";
 import {uuidV4} from "../lib/uuid";
 import {serverMessage,stateLabel} from "../lib/clinical/server-message";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
@@ -128,7 +129,7 @@ export function RequisitionExtPanel({call:rawCall,itemId,status,screenId}:{call:
       <option value="">{L.choose}</option>
       {suppliers.map(s=><option key={s.id} value={s.id}>{String(s.fields.title??"")} · {codeLabel(t,s.status)}</option>)}</select></Field>
     <Field label={t("procx.quoteRef")} lang={lang} required><input value={q.quoteRef} onChange={e=>setQ(o=>({...o,quoteRef:e.target.value}))} maxLength={160}/></Field>
-    <Field label={t("procx.validUntil")} lang={lang} required><input type="date" value={q.validUntil} onChange={e=>setQ(o=>({...o,validUntil:e.target.value}))}/></Field>
+    <Field label={t("procx.validUntil")} lang={lang} required><DateInput type="date" value={q.validUntil} onChange={e=>setQ(o=>({...o,validUntil:e.target.value}))}/></Field>
     <Field label={t("procx.amountMinor")} lang={lang} required><input value={q.amount} inputMode="numeric" onChange={e=>setQ(o=>({...o,amount:e.target.value}))}/></Field>
     <Field label={t("procx.currency")} lang={lang} required><input value={quoteCurrency} maxLength={3} onChange={e=>setQ(o=>({...o,currency:e.target.value.toUpperCase()}))}/></Field>
    </FormSection>
@@ -188,7 +189,7 @@ export function SupplierDocumentsPanel({call:rawCall,supplierId,screenId}:{call:
     <Field label={t("procx.kind")} lang={lang} required>
      <select value={pickCode(kinds,d.kind)} onChange={e=>setD(o=>({...o,kind:e.target.value}))}>{kinds.map(x=><option key={x.code} value={x.code}>{x.label}</option>)}</select></Field>
     <Field label={t("procx.docRef")} lang={lang} required><input value={d.docRef} onChange={e=>setD(o=>({...o,docRef:e.target.value}))} maxLength={160}/></Field>
-    <Field label={t("procx.validUntil")} lang={lang} required><input type="date" value={d.validUntil} onChange={e=>setD(o=>({...o,validUntil:e.target.value}))}/></Field>
+    <Field label={t("procx.validUntil")} lang={lang} required><DateInput type="date" value={d.validUntil} onChange={e=>setD(o=>({...o,validUntil:e.target.value}))}/></Field>
    </FormSection>
    <FormActions primary={t("procx.recordDoc")} icon={<FileCheck size={20} aria-hidden="true"/>} busy={busy} disabled={!d.docRef.trim()||!d.validUntil}/>
   </form>}

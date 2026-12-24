@@ -62,7 +62,7 @@ test("all seven layouts have operational preview controls and no invented clinic
   assert.ok(specs.some(x=>x.layout===code),code);
   assert.ok(render.includes('case "'+code+'":'),code);
  }
- for(const token of ["Show filters","Hide filters","Choose columns","Visible information columns","Clear filters","Apply filters","Items per page","Previous page","Next page","Board","List","From","To","Current authoritative value","Proposed or referenced value","Review synthetic draft","Clear demo draft","Independent reviewer","Preview interaction state"]){
+ for(const token of ["Show filters","Hide filters","Choose columns","Visible information columns","Clear filters","Apply filters","Items per page","Previous page","Next page","Board","List","From","To","Current authoritative value","Proposed or referenced value","Review example draft","Clear example draft","Independent reviewer","Preview interaction state"]){
   if(token==="Independent reviewer")continue; // lives in contract modal list, not component literal
   assert.ok(render.includes(token),token);
  }

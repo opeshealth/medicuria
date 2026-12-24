@@ -12,6 +12,7 @@ import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.facility.ScopedDbTransaction;
 import org.medicuria.imaging.ImagingPorts.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.ServicePayment;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.medicuria.imaging.ImagingPgSupport.*;
 
@@ -106,6 +107,8 @@ final class ImagingPgIntegrationTest {
   s.svc(rl()).submitReport(rl(),subCmd,v1,2,s.now);
   assertTrue(s.svc(rl()).submitReport(rl(),subCmd,v1,2,s.now).replayed());
   assertEquals("REPORTED",s.str("SELECT lifecycle_state FROM imaging_requests WHERE request_id=?",req));
+  // V1219: a second person is asked for only where the hospital switched the rule on.
+  try(Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}
   refused("separation_of_duties",()->s.svc(rl()).verifyReport(rl(),UUID.randomUUID(),v1,3,s.now));
   refused("stale_version",()->s.svc(rl2()).verifyReport(rl2(),UUID.randomUUID(),v1,1,s.now));
   UUID verCmd=UUID.randomUUID();
@@ -153,6 +156,8 @@ final class ImagingPgIntegrationTest {
   UUID a1=s.svc(rl()).draftReport(rl(),UUID.randomUUID(),req,new ImagingJdbc.ReportInput("Synthetic amended findings","Synthetic amended impression","c",false,null),v2,"SYN_ADDENDUM",s.now).id();
   assertEquals("AMENDMENT",s.str("SELECT kind FROM imaging_report_versions WHERE version_id=?",a1));
   s.svc(rl()).submitReport(rl(),UUID.randomUUID(),a1,1,s.now);
+  // V1219: a second person is asked for only where the hospital switched the rule on.
+  try(Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}
   refused("separation_of_duties",()->s.svc(rl()).verifyReport(rl(),UUID.randomUUID(),a1,2,s.now));
   s.svc(rl2()).verifyReport(rl2(),UUID.randomUUID(),a1,2,s.now);
   assertEquals("VERIFIED",s.str("SELECT status FROM imaging_report_versions WHERE version_id=?",v2));
@@ -186,6 +191,11 @@ final class ImagingPgIntegrationTest {
   assertEquals("PENDING_REVIEW",s.str("SELECT screening_state FROM imaging_requests WHERE request_id=?",req));
   refused("screening_pending",()->s.svc(rg()).book(rg(),UUID.randomUUID(),req,s.scheduling.add(p,true),1,s.now));
   var self=s.who(s.requester,Set.of("imaging:screening-review","imaging:request","imaging:read"));
+  // Off by default (V1232): the clinician who asked reviews alone, and the review keeps the rule it was made under.
+  UUID alone=create(p,"US","REFERRED_TO_REVIEWER");s.svc(self).reviewScreening(self,UUID.randomUUID(),alone,"APPROVED","SYN_OK",s.now);
+  assertEquals("false",s.str("SELECT second_person_required::text FROM imaging_screening_reviews WHERE request_id=?",alone));
+  s.secondReviewOn();
+  assertEquals("false",s.str("SELECT second_person_required::text FROM imaging_screening_reviews WHERE request_id=?",alone));
   refused("separation_of_duties",()->s.svc(self).reviewScreening(self,UUID.randomUUID(),req,"APPROVED","SYN_OK",s.now));
   refused("permission_denied",()->s.svc(rq()).reviewScreening(rq(),UUID.randomUUID(),req,"APPROVED","SYN_OK",s.now));
   refused("invalid_review",()->s.svc(rv()).reviewScreening(rv(),UUID.randomUUID(),req,"MAYBE","SYN_OK",s.now));
@@ -248,6 +258,10 @@ final class ImagingPgIntegrationTest {
   UUID survivor=s.patient();
   try(Connection c=ImagingPgSupport.admin()){s.exec(c,"SET session_replication_role=replica");/* fixture only: the M01 merge workflow is not under test here */ s.exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=?,revision=revision+1 WHERE patient_id=?",survivor,p);}
   refused("patient_merged",()->s.svc(rg()).acquire(rg(),UUID.randomUUID(),req3,acquisition("CT","1.2.3.77",s.now),2,s.now));
+  // REG-01: the chart of the record in use still lists what was asked for on the closed one, and names the record it was filed under
+  var reader=new TrustedAccessContext(s.tenant,s.fac,s.requester,REQUESTER,Set.of(survivor));
+  var chart=s.svc(reader).patientList(reader,survivor,"requests");
+  assertTrue(chart.stream().anyMatch(r->req3.toString().equals(r.get("requestId"))&&p.toString().equals(r.get("patientId"))&&survivor.toString().equals(r.get("chartPatientId"))),chart.toString());
  }
 
  @Test void cancellationKeepsHistoryAndIsOnlyPossibleBeforeAcquisition()throws Exception{
@@ -388,4 +402,35 @@ final class ImagingPgIntegrationTest {
   refused("not_found",()->s.svc(rq()).list(rq(),"everything"));
   var nobody=s.who(UUID.randomUUID(),Set.of());refused("permission_denied",()->s.svc(nobody).list(nobody,"requests"));
  }
+
+ /** V1350: with the setting on, a scan without its machine is refused by the service; off, the default, it is recorded. */
+ @Test void aScanNamesItsMachineWhenTheHospitalAsksForIt()throws Exception{
+  ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID first=create(p,"CT","CLEARED"),second=create(p,"CT","CLEARED");book(first,p,1);book(second,p,1);
+  s.svc(rg()).acquire(rg(),UUID.randomUUID(),first,acquisition("CT","1.2.3.91.1",s.now),2,s.now);
+  var k=s.who(s.checker,CONFIG_CHECKER);
+  s.svc(k).changeImagingSettings(k,UUID.randomUUID(),30,null,false,"SYN_MACHINE",new ImagingJdbc.WorkflowRules(false,false,false,true,true,false,true,"fr-FR"),s.now);
+  refused("machine_required",()->s.svc(rg()).acquire(rg(),UUID.randomUUID(),second,acquisition("CT","1.2.3.91.2",s.now),2,s.now));
+ }
+
+ /** V1249: an outpatient pays before the scan; the reason of a person, an urgent order and a silent billing let it go on, and each ground is kept. */
+ @Test void aScanWaitsForThePayment()throws Exception{
+  ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();
+  var state=new java.util.concurrent.atomic.AtomicReference<>("NOT_PAID");
+  ServicePayment.Billing billing=(a,kind,refs,patients)->{
+   if(state.get()==null)return null;
+   Map<UUID,String> said=new HashMap<>();refs.forEach(r->said.put(r,state.get()));return new ServicePayment.Answer(said,Set.of());
+  };
+  UUID paid=create(p,"CT","CLEARED"),excused=create(p,"CT","CLEARED"),silent=create(p,"CT","CLEARED");
+  for(UUID r:List.of(paid,excused,silent))book(r,p,1);
+  refused("payment_required",()->scan(billing,paid,"1.2.3.90.1",null));
+  state.set("NO_PRICE");refused("payment_price_missing",()->scan(billing,paid,"1.2.3.90.1",null));
+  scan(billing,excused,"1.2.3.90.2","Synthetic reason of the radiographer");
+  state.set("PAID");scan(billing,paid,"1.2.3.90.1",null);
+  state.set(null);scan(billing,silent,"1.2.3.90.3",null);
+  assertEquals("SETTLED",basis(paid));assertEquals("OVERRIDE",basis(excused));assertEquals("BILLING_SILENT",basis(silent));
+ }
+ private void scan(ServicePayment.Billing billing,UUID request,String uid,String reason){
+  s.svc(rg()).withServicePayment(billing).acquire(rg(),UUID.randomUUID(),request,acquisition("CT",uid,s.now),2,null,reason,s.now);
+ }
+ private String basis(UUID request)throws Exception{return s.str("SELECT basis FROM service_payment_checks WHERE service='IMAGING' AND subject_id=?",request);}
 }

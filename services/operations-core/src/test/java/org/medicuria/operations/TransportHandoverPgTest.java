@@ -59,7 +59,7 @@ final class TransportHandoverPgTest {
  }
 
  @Test void patientTripCannotBeHandedOverWithoutBothCurrentIndependentProofs(){
-  ready();var s=store();var t=arrivedTrip(s,"PATIENT");var trip=t;
+  ready();setting("1");var s=store();var t=arrivedTrip(s,"PATIENT");var trip=t;                                           // the check is off by default: switched on
   assertEquals("patient_transfer_consent_required",code(()->next(s,trip,"HANDOVER",Map.of())));                               // no consentRef at all
   Map<String,Object> refs=Map.of("consentRef","CONSENT-1","receivingFacilityRef","RECV-1");
   assertEquals("patient_transfer_consent_required",code(()->next(s,trip,"HANDOVER",refs)));                                    // refs but no proof
@@ -81,8 +81,27 @@ final class TransportHandoverPgTest {
   assertEquals("HANDED_OVER",admin().queryForObject("SELECT state FROM medicuria_operations.transport_assignments WHERE item_id=?",String.class,t.id()));
   assertNotNull(selfApproved);assertNotNull(expired);
  }
+ /** V1329: the check is a setting. Off (the default), the crew hands over alone and the trip keeps the stamp; on, the service and the database refuse. */
+ @Test void theHandoverCheckIsASettingStampedOnTheTripAndReadByTheDatabase(){
+  ready();var s=store();setting("0");var first=arrivedTrip(s,"PATIENT");
+  assertEquals("HANDED_OVER",next(s,first,"HANDOVER",Map.of()).status());
+  assertEquals(false,admin().queryForObject("SELECT handover_check_required FROM medicuria_operations.transport_assignments WHERE item_id=?",Boolean.class,first.id()));
+  assertThrows(DataAccessException.class,()->admin().update("UPDATE medicuria_operations.transport_assignments SET handover_check_required=true WHERE item_id=?",first.id()));
+  setting("1");
+  try{
+   var trip=arrivedTrip(s,"PATIENT");
+   for(String stamp:List.of("false","true","NULL"))
+    assertThrows(DataAccessException.class,()->admin().update("UPDATE medicuria_operations.transport_assignments SET state='HANDED_OVER',handover_check_required="+stamp+" WHERE item_id=?",trip.id()));
+   assertEquals("patient_transfer_consent_required",code(()->next(s,trip,"HANDOVER",Map.of())));
+   assertEquals(false,admin().queryForObject("SELECT handover_check_required FROM medicuria_operations.transport_assignments WHERE item_id=?",Boolean.class,first.id()));   // the earlier trip keeps its stamp
+  }finally{setting("0");}
+ }
+ private void setting(String value){
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M25','transport_handover_check',?::jsonb,?) "+
+   "ON CONFLICT(cell_id,facility_id,module_id,setting_key) DO UPDATE SET value=EXCLUDED.value,version=facility_settings.version+1",cell,facility,value,issuer);
+ }
  @Test void declaringNonPatientAfterAssignDoesNotWaiveProofsAndKindIsImmutable(){
-  ready();var s=store();var t=arrivedTrip(s,null);var trip=t;                                                                  // undeclared => PATIENT
+  ready();setting("1");var s=store();var t=arrivedTrip(s,null);var trip=t;                                                                  // undeclared => PATIENT
   assertEquals("PATIENT",admin().queryForObject("SELECT transfer_kind FROM medicuria_operations.transport_assignments WHERE item_id=?",String.class,t.id()));
   assertEquals("patient_transfer_consent_required",code(()->next(s,trip,"HANDOVER",Map.of("transferKind","NON_PATIENT"))));
   assertThrows(DataAccessException.class,()->admin().update("UPDATE medicuria_operations.transport_assignments SET transfer_kind='NON_PATIENT' WHERE item_id=?",t.id()));

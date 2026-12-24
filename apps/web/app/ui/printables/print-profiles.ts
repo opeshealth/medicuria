@@ -1,3 +1,4 @@
+/** Paper size, columns and signatures of each printable document, and which ones need an approved source before they are used. */
 import type {PrintTemplate} from "./registry";
 
 export type PrintMedia="a4-portrait"|"a4-landscape"|"a5-proof"|"label-proof"|"receipt-proof";
@@ -39,7 +40,7 @@ const profiles:Record<string,PrintProfile>={
  "procurement":norm(["Supplier / candidate","Specification","Quoted price","Compliance","Decision"],["Evaluator","Procurement approver"]),
  "inventory":norm(["Item and lot / serial","Stock / quantity","Unit","Condition","Movement / owner"],["Stock custodian","Independent checker"]),
  "label":norm(empty,["Label verifier"],"label-proof","Printer media dimensions, barcode symbology, device readability and patient ID match require per-printer testing. No simulated barcode is issued."),
- "lab-result":norm(["Analyte / test code","Observed result","Unit","Reference interval and source","Flag / interpretation","Method"],["Performing analyst","Authorized results validator"],"a4-landscape","Values, units, reference intervals, critical flags and issued status must be bound to versioned laboratory observations. No synthetic medical results are shown."),
+ "lab-result":norm(["Analyte / test code","Observed result","Unit","Reference interval and source","Flag / interpretation","Method"],["Performing analyst","Authorized results validator"],"a4-landscape","Values, units, reference intervals, critical flags and issued status must be bound to versioned laboratory observations. No invented medical results are shown."),
  "pathology":norm(["Specimen / block","Sample or site","Result / interpretation","Classification","Reviewer"],["Pathologist","Authorized results validator"]),
  "radiology":norm(["Study / sequence","Site / laterality","Finding","Impression / follow-up"],["Reporting radiologist","Authorized reviewer"]),
  "observation":norm(["Observation time","Measurement / source","Value with unit","Reference / flag","Reviewer"],["Recording clinician","Qualified checker"]),

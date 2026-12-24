@@ -17,4 +17,10 @@ public interface MoneyFigures {
   * The implementation checks the viewer holds gov:read or m19:read.
   */
  List<Map<String,Object>> summary(OperationWorkflow.Actor viewer,Instant from,Instant to);
+ /**
+  * [from,to) by way of payment. "items", one row per currency and kind of tender (CASH, MOBILE_MONEY, CARD, BANK_TRANSFER, OTHER) that moved money:
+  * receivedMinor (confirmed payments and deposits) and paidBackMinor (refunds and deposits given back). "insurers", one row per currency: billedMinor
+  * (shares billed in the period and not taken back) and settledMinor (shares the insurers paid in it). Same readers as {@link #summary}.
+  */
+ Map<String,Object> byMethod(OperationWorkflow.Actor viewer,Instant from,Instant to);
 }

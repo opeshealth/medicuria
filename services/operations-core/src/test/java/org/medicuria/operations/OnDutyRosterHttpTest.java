@@ -21,7 +21,8 @@ final class OnDutyRosterHttpTest {
  private final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID(),resource=UUID.randomUUID(),nurse=UUID.randomUUID(),later=UUID.randomUUID();
  private final Instant now=Instant.parse("2026-12-04T10:00:00Z");
 
- private Optional<Set<UUID>> ask(int status,String type,String body,boolean token) throws Exception{
+ private Optional<Set<UUID>> ask(int status,String type,String body,boolean token) throws Exception{return ask(status,type,body,token,null);}
+ private Optional<Set<UUID>> ask(int status,String type,String body,boolean token,Instant until) throws Exception{
   HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
   AtomicReference<String> auth=new AtomicReference<>(),query=new AtomicReference<>();
   server.createContext("/api/v1/scheduling/roster/shifts",x->{
@@ -30,8 +31,8 @@ final class OnDutyRosterHttpTest {
   server.start();
   try{
    if(token)Files.writeString(dir.resolve(facility+".jwt"),"synthetic-token\n");else Files.deleteIfExists(dir.resolve(facility+".jwt"));
-   var r=new OnDutyRoster.M02Http(URI.create("http://127.0.0.1:"+server.getAddress().getPort()),dir,Duration.ofSeconds(2),JsonMapper.builder().build())
-    .onDuty(cell,facility,List.of(resource),now);
+   var m02=new OnDutyRoster.M02Http(URI.create("http://127.0.0.1:"+server.getAddress().getPort()),dir,Duration.ofSeconds(2),JsonMapper.builder().build());
+   var r=until==null?m02.onDuty(cell,facility,List.of(resource),now):m02.rostered(cell,facility,List.of(resource),now,until);
    if(token&&auth.get()!=null){assertEquals("Bearer synthetic-token",auth.get());assertTrue(query.get().contains("resourceId="+resource));}
    return r;
   }finally{server.stop(0);}
@@ -42,6 +43,10 @@ final class OnDutyRosterHttpTest {
  }
  @Test void onlyPeopleWhoseShiftCoversNowAreOnDuty() throws Exception{
   assertEquals(Optional.of(Set.of(nurse)),ask(200,"application/json",shifts(resource.toString()),true));
+ }
+ @Test void everybodyWithAShiftInTheWindowIsRostered() throws Exception{
+  assertEquals(Optional.of(Set.of(nurse,later)),ask(200,"application/json",shifts(resource.toString()),true,now.plus(Duration.ofDays(7))));
+  assertTrue(ask(403,"application/json","{}",true,now.plus(Duration.ofDays(7))).isEmpty());
  }
  @Test void anythingButACleanAnswerIsUnavailable() throws Exception{
   assertTrue(ask(200,"application/json",shifts(UUID.randomUUID().toString()),true).isEmpty(),"another resource echoed");

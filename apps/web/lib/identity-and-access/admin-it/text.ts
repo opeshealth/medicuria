@@ -10,7 +10,7 @@ type Words={
  when:string;message:string;priority:string;urgent:string;newOne:string;readOne:string;markAllRead:string;noticeSettings:string;noticesSub:string;
  helpSub:string;commonTasks:string;
  loading:string;offline:string;offlineNote:string;signedOut:string;signedOutNote:string;denied:string;deniedNote:string;failed:string;failedNote:string;retry:string;backToWork:string;
- notConnected:string;notConnectedWhy:string;notConnectedStep:string;notConnectedList:string;notConnectedCreate:string;notRead:string;someNotRead:(n:number)=>string;
+ notConnected:string;notConnectedWhy:string;notConnectedStep:string;notConnectedList:string;notConnectedCreate:string;notRead:string;someNotRead:(n:number)=>string;notYours:string;notYoursLine:(items:string)=>string;
  fillIn:string;fillNumber:string;fillDate:string;fillTime:string;tickConfirm:string;secondPerson:string;recordOnly:string;recordOnlyWhy:string;saved:string;refused:string;done:string;
  required:string;optional:string;chooseOne:string;sending:string;
  showing:(a:number,b:number)=>string;records:(n:number)=>string;
@@ -36,7 +36,7 @@ const EN:Words={
  denied:"Not allowed",deniedNote:"Your job cannot open this page.",failed:"This could not be read",failedNote:"Nothing is shown as current. Check the connection, then try again.",retry:"Try again",backToWork:"Back to work",
  notConnected:"Not connected",notConnectedWhy:"Why: ",notConnectedStep:"Not connected: this step is not sent to a service yet, so it cannot be saved here.",
  notConnectedList:"Not connected: no list is read for this page yet, so none is shown.",notConnectedCreate:"Not connected: nothing is saved from this form yet.",
- notRead:"Not read",someNotRead:n=>n===1?"1 list could not be read, so it is not counted.":n+" lists could not be read, so they are not counted.",
+ notRead:"Not read",notYours:"Not part of your job",notYoursLine:items=>"Not part of your job, so not counted: "+items+".",someNotRead:n=>n===1?"1 list could not be read, so it is not counted.":n+" lists could not be read, so they are not counted.",
  fillIn:"Fill in: ",recordOnly:"Record only — not carried out by the system",recordOnlyWhy:"Record only — not carried out by the system. This step is written in the record’s history with who, when and why; the system does not perform it. Carry it out by the hospital’s own procedure.",fillNumber:"Zero or more: ",fillDate:"Give a date: ",fillTime:"Give a time (hh:mm): ",tickConfirm:"Tick the confirmation.",secondPerson:"A second person decides this: the service refuses your own request.",
  saved:"Saved",refused:"The action was refused. Check the details, then try again.",done:"Done.",
  required:"required",optional:"optional",chooseOne:"—",sending:"Sending…",
@@ -64,7 +64,7 @@ const FR:Words={
  denied:"Non autorisé",deniedNote:"Votre poste ne permet pas d’ouvrir cette page.",failed:"Lecture impossible",failedNote:"Rien n’est présenté comme à jour. Vérifiez la connexion, puis réessayez.",retry:"Réessayer",backToWork:"Revenir",
  notConnected:"Non connecté",notConnectedWhy:"Pourquoi : ",notConnectedStep:"Non connecté : cette étape n’est pas encore envoyée à un service, elle ne peut donc pas être enregistrée ici.",
  notConnectedList:"Non connecté : aucune liste n’est encore lue pour cette page, donc aucune n’est affichée.",notConnectedCreate:"Non connecté : rien n’est enregistré à partir de ce formulaire pour le moment.",
- notRead:"Non lu",someNotRead:n=>n===1?"1 liste n’a pas pu être lue ; elle n’est pas comptée.":n+" listes n’ont pas pu être lues ; elles ne sont pas comptées.",
+ notRead:"Non lu",notYours:"Hors de votre poste",notYoursLine:items=>"Hors de votre poste, donc non compté : "+items+".",someNotRead:n=>n===1?"1 liste n’a pas pu être lue ; elle n’est pas comptée.":n+" listes n’ont pas pu être lues ; elles ne sont pas comptées.",
  fillIn:"Renseignez : ",recordOnly:"Enregistrement seulement — non exécuté par le système",recordOnlyWhy:"Enregistrement seulement — non exécuté par le système. Cette étape est inscrite dans l’historique avec qui, quand et pourquoi ; le système ne l’exécute pas. Réalisez-la selon la procédure de l’hôpital.",fillNumber:"Zéro ou plus : ",fillDate:"Indiquez une date : ",fillTime:"Indiquez une heure (hh:mm) : ",tickConfirm:"Cochez la confirmation.",secondPerson:"Une seconde personne décide : le service refuse votre propre demande.",
  saved:"Enregistré",refused:"L’action a été refusée. Vérifiez les informations, puis réessayez.",done:"Terminé.",
  required:"obligatoire",optional:"facultatif",chooseOne:"—",sending:"Envoi…",

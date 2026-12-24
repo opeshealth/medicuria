@@ -65,7 +65,7 @@ def page(name):
 # ---- a JSON Schema checker for exactly the keywords the contract uses
 
 KEYWORDS = {"type", "$ref", "description", "properties", "required", "additionalProperties", "const", "oneOf", "enum", "minimum", "maximum",
-            "format", "items", "maxLength", "minLength", "pattern", "allOf", "if", "then", "else", "not", "maxItems", "minItems",
+            "format", "items", "maxLength", "minLength", "pattern", "allOf", "if", "then", "else", "not", "maxItems", "minItems", "uniqueItems",
             "discriminator", "default", "x-status", "x-planned-values"}
 TYPES = {"string": lambda v: isinstance(v, str), "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
          "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool), "boolean": lambda v: isinstance(v, bool),
@@ -138,6 +138,8 @@ def errors(schema, value, at="$", spec=SPEC):
             out.append("%s: too many items" % at)
         if "minItems" in schema and len(value) < schema["minItems"]:
             out.append("%s: too few items" % at)
+        if schema.get("uniqueItems") and any(item in value[:index] for index, item in enumerate(value)):
+            out.append("%s: an item twice" % at)
         if "items" in schema:
             for index, item in enumerate(value):
                 out += errors(schema["items"], item, "%s[%d]" % (at, index), spec)

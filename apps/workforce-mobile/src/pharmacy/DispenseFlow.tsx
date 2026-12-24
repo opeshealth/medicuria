@@ -6,7 +6,9 @@ import { minTarget, space } from '../theme';
 import { P, useCan } from '../medicuria/permissions';
 import { allergies, allergyName, type AllergySummary } from '../consult/orders';
 import * as rx from './api';
-import { pharmacyError, usePharmacyText } from './text';
+import { codeWord, pharmacyError, usePharmacyText } from './text';
+import { dangerWord, unitWord } from './words';
+import { mmYYYY } from '../g6/ui';
 
 const n = (v: number | string | null | undefined) => Number(v ?? 0) || 0;
 const LIVE: rx.DispenseStatus[] = ['RESERVED', 'RELEASE_REQUESTED', 'PREPARED', 'CONSUME_PENDING', 'AUTHORIZED'];
@@ -36,7 +38,7 @@ export function AllergyPanel({ patientRef }: { patientRef: string }) {
     return () => { live = false; };
   }, [can, patientRef, language]);
   const body = !can ? t.allergyNoGrant : err ? err : !s ? t.allergyLoading
-    : s.entries.length ? s.entries.map((e) => `${allergyName(e)}${e.criticality ? ` (${e.criticality})` : ''}`).join(' · ')
+    : s.entries.length ? s.entries.map((e) => `${allergyName(e)}${e.criticality ? ` (${dangerWord(e.criticality, language === 'fr' ? 'fr' : 'en')})` : ''}`).join(' · ')
       : (t as Record<string, string>)[s.assessmentState] ?? s.assessmentState;
   const danger = !!s && (s.entries.length > 0 || s.assessmentState === 'NOT_ASSESSED');
   return (
@@ -70,7 +72,9 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
   const [recipient, setRecipient] = useState('');
   const [check, setCheck] = useState('');
   const [ack, setAck] = useState(false);
-  const [witness, setWitness] = useState('');
+  // Asked only after the service said that an allergy is on record.
+  const [askWhy, setAskWhy] = useState(false);
+  const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -95,7 +99,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
     rx.activeCodes('RECIPIENT_CHECKS').then((c) => live && setRecip(c), (e) => live && setError(pharmacyError(e, lang)));
     rx.stock().then((s) => {
       if (!live) return;
-      const p = [...new Set(s.filter((b) => b.productCode === row.productCode && b.status === 'ACTIVE' && n(b.available) > 0 && b.locationCode).map((b) => b.locationCode as string))];
+      const p = [...new Set(s.filter((b) => rx.sameMedicine(b, row.productCode) && b.status === 'ACTIVE' && n(b.available) > 0 && b.locationCode).map((b) => b.locationCode as string))];
       setPlaces(p);
       setPlace((cur) => cur || (p.length === 1 ? p[0] : ''));
     }, (e) => live && setError(pharmacyError(e, lang)));
@@ -103,7 +107,8 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
   }, [row, lang]);
 
   const current = list.find((d) => LIVE.includes(d.status)) ?? list[0] ?? null;
-  const handed = list.filter((d) => d.status === 'HANDED_OVER' || d.status === 'RECONCILED').reduce((s, d) => s + n(d.quantity), 0);
+  // Given to the wrong person: it does not count as supplied to this patient.
+  const handed = list.filter((d) => (d.status === 'HANDED_OVER' || d.status === 'RECONCILED') && !d.givenInErrorAt).reduce((s, d) => s + n(d.quantity), 0);
   const held = list.filter((d) => LIVE.includes(d.status)).reduce((s, d) => s + n(d.quantity), 0);
   const remaining = row ? Math.max(0, n(row.quantity) - handed - held) : 0;
 
@@ -116,8 +121,9 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
       onChanged?.();
       await load();
     } catch (e) {
-      setError(pharmacyError(e, lang));
+      if (rx.refusalCode(e) === 'allergy_reason_required') setAskWhy(true);
       await load();
+      setError(pharmacyError(e, lang));
     } finally { setBusy(false); }
   }
 
@@ -135,7 +141,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
       {notSet.length ? <AppText accessibilityRole="alert" color={palette.danger}>{t.notSetUp} {notSet.join(', ')}</AppText> : null}
       {list.map((d) => (
         <AppText key={d.dispenseId} variant="secondary">
-          {(t as Record<string, string>)[d.status] ?? d.status} · {n(d.quantity)} {d.unit} · {t.batch} <AppText variant="secondary" style={{ fontVariant: ['tabular-nums'] }}>{d.batchNo}</AppText> ({t.expires} {d.expiryDate}) · {d.locationCode}
+          {(t as Record<string, string>)[d.status] ?? d.status} · {n(d.quantity)} {unitWord(d.unit, lang)} · {t.batch} <AppText variant="secondary" style={{ fontVariant: ['tabular-nums'] }}>{d.batchNo}</AppText> ({t.expires} {mmYYYY(d.expiryDate)}) · {codeWord(d.locationCode ?? '', lang)}
         </AppText>
       ))}
       {!list.length ? <AppText variant="secondary">{t.noDispense}</AppText> : null}
@@ -144,12 +150,12 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
       {(!current || !LIVE.includes(current.status)) && remaining > 0 ? (
         canReserve ? (
           <View style={{ gap: space(2) }}>
-            <AppText variant="caption">{t.remaining}: {remaining} {row.unit ?? ''}</AppText>
+            <AppText variant="caption">{t.remaining}: {remaining} {unitWord(row.unit, lang)}</AppText>
             <TextInput value={qty} onChangeText={setQty} placeholder={`${t.quantity} (≤ ${remaining})`} keyboardType="decimal-pad" accessibilityLabel={t.quantity}
               style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} />
             {places.length ? (
               <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t.location}>
-                {places.map((p) => <Check key={p} on={place === p} label={p} onPress={() => setPlace(p)} />)}
+                {places.map((p) => <Check key={p} on={place === p} label={codeWord(p, lang)} onPress={() => setPlace(p)} />)}
               </View>
             ) : <AppText variant="secondary" color={palette.danger}>{t.noLocation}</AppText>}
             <AppText variant="caption">{t.reserveNote}</AppText>
@@ -159,13 +165,19 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
         ) : <AppText variant="secondary">{t.reserveNoGrant}</AppText>
       ) : null}
 
-      {st === 'RESERVED' ? (canRequest ? <Button label={t.requestRelease} loading={busy} disabled={busy} onPress={() => void run(() => rx.requestRelease(id))} /> : <AppText variant="secondary">{t.noGrant}</AppText>) : null}
+      {st === 'RESERVED' ? (canRequest ? (
+        <View style={{ gap: space(2) }}>
+          {askWhy ? <TextInput value={why} onChangeText={setWhy} placeholder={t.allergyWhy} accessibilityLabel={t.allergyWhy} multiline maxLength={600}
+            style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} /> : null}
+          <Button label={t.requestRelease} loading={busy} disabled={busy || (askWhy && why.trim().length < 3)} onPress={() => void run(() => rx.requestRelease(id, why))} />
+        </View>
+      ) : <AppText variant="secondary">{t.noGrant}</AppText>) : null}
 
       {st === 'RELEASE_REQUESTED' ? (
         canDispense ? (
           <View style={{ gap: space(2) }}>
             <AppText variant="caption" weight="bold">{t.prepChecks}</AppText>
-            {(prep ?? []).map((c) => <Check key={c} on={picked.includes(c)} label={c} onPress={() => setPicked((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))} />)}
+            {(prep ?? []).map((c) => <Check key={c} on={picked.includes(c)} label={codeWord(c, lang)} onPress={() => setPicked((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))} />)}
             <Button label={t.prepare} loading={busy} disabled={busy || !prep?.length || prep.some((c) => !picked.includes(c))}
               onPress={() => void run(() => rx.prepare(id, picked))} />
           </View>
@@ -179,24 +191,21 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
       {st === 'AUTHORIZED' && current && !current.stopRequested ? (
         canDispense ? (
           <View style={{ gap: space(2) }}>
-            <AppText variant="caption">{t.quantity}: {n(current.quantity)} {current.unit}</AppText>
+            <AppText variant="caption">{t.quantity}: {n(current.quantity)} {unitWord(current.unit, lang)}</AppText>
             <TextInput value={recipient} onChangeText={setRecipient} placeholder={t.recipient} accessibilityLabel={t.recipient}
               style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} />
             <AppText variant="caption" weight="bold">{t.recipientCheck}</AppText>
             <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t.recipientCheck}>
-              {(recip ?? []).map((c) => <Check key={c} on={check === c} label={c} onPress={() => setCheck(c)} />)}
+              {(recip ?? []).map((c) => <Check key={c} on={check === c} label={codeWord(c, lang)} onPress={() => setCheck(c)} />)}
             </View>
             <Check on={ack} label={t.instructions} onPress={() => setAck((a) => !a)} />
             {current.witnessRequired ? (
-              <>
-                <AppText variant="caption" color={palette.danger}>{t.witnessNeeded}</AppText>
-                <TextInput value={witness} onChangeText={setWitness} placeholder={t.witness} accessibilityLabel={t.witness} autoCapitalize="none"
-                  style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} />
-              </>
+              // The witness confirms with staff ID and PIN, which this app cannot send yet: the pharmacy computer does it.
+              <AppText variant="caption" color={palette.danger}>{t.witnessNeeded}</AppText>
             ) : null}
             <Button label={t.handover} loading={busy}
-              disabled={busy || !recipient.trim() || !check || !ack || (current.witnessRequired && !witness.trim())}
-              onPress={() => void run(() => rx.handover(id, { recipientRef: recipient, recipientCheckCode: check, quantity: String(n(current.quantity)), instructionsAcknowledged: ack, witnessId: witness }), t.done)} />
+              disabled={busy || !recipient.trim() || !check || !ack || current.witnessRequired}
+              onPress={() => void run(() => rx.handover(id, { recipientRef: recipient, recipientCheckCode: check, quantity: String(n(current.quantity)), instructionsAcknowledged: ack }), t.done)} />
           </View>
         ) : <AppText variant="secondary">{t.noGrant}</AppText>
       ) : null}

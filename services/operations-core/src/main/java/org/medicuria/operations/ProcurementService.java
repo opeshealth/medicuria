@@ -155,7 +155,7 @@ public final class ProcurementService {
  /** Goods receipt note against an ORDERED purchase order: no over-receipt, immutable, replay-safe by receiptRef. */
  public Map<String,Object> recordReceipt(OperationWorkflow.Actor actor,UUID itemId,ReceiptRequest request){
   try{return recordReceiptOnce(actor,itemId,request);}
-  catch(org.springframework.dao.DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
+  catch(org.springframework.dao.DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
  private Map<String,Object> recordReceiptOnce(OperationWorkflow.Actor actor,UUID itemId,ReceiptRequest request){
   actor.require("m21:receive");
@@ -202,6 +202,12 @@ public final class ProcurementService {
     return summary(actor,itemId);
    }
    if(!"ORDERED".equals(req.status()))throw new WorkflowViolation("order_not_open_for_receipt");
+   // 07-H10: an order the approver refused, or that was cancelled, can never be received into stock.
+   // The decision is recorded as a procurement office form, so it is read here in the same scoped transaction.
+   Long refused=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE cell_id=? "
+    +"AND facility_id=? AND subject_id=? AND form_kind IN ('ORDER_REJECTION','ORDER_CANCEL')",Long.class,
+    actor.cell(),actor.facility(),itemId);
+   if(refused!=null&&refused>0)throw new WorkflowViolation("order_refused_or_cancelled");
    UUID receipt=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.procurement_receipts "+
     "(receipt_id,cell_id,facility_id,item_id,receipt_ref,payload_digest,received_by) VALUES (?,?,?,?,?,?,?)",
@@ -242,10 +248,10 @@ public final class ProcurementService {
      &&FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_quarantine_on_receipt")!=0;
     java.time.LocalDate expiry=l.expiryDate()==null?null:java.time.LocalDate.parse(l.expiryDate());
     if(createsStock&&expiry!=null){
-     if(!expiry.isAfter(java.time.LocalDate.now()))throw new WorkflowViolation("lot_expired");
+     if(!expiry.isAfter(store.hospitalToday()))throw new WorkflowViolation("lot_expired");
      long warnDays=Math.max(FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","expiry_warning_days"),
       FacilitySettings.number(jdbc,actor.cell(),actor.facility(),"M22","receipt_min_shelf_life_days"));
-     if(expiry.isBefore(java.time.LocalDate.now().plusDays(warnDays))){
+     if(expiry.isBefore(store.hospitalToday().plusDays(warnDays))){
       String why=l.shortDatedReason()==null?"":l.shortDatedReason().strip();
       if(why.length()<5||l.shortDatedApprovedBy()==null||l.shortDatedApprovedBy().equals(actor.actor()))
        throw new WorkflowViolation("short_dated_receipt_refused");
@@ -329,16 +335,19 @@ public final class ProcurementService {
    +"WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",
    newOnHand,newHeld,stockItemId,l.lot(),l.bin(),((Number)bal.getFirst().get("version")).longValue())!=1)
    throw new WorkflowViolation("stale_stock_balance");
+  // Without an inspection the goods would be usable at once; a recalled batch never is.
+  if(!quarantined&&stockQty>0)StockControlService.keepHeldByRecall(jdbc,actor,stockItemId,l.lot(),l.bin(),stockQty);
   jdbc.update("INSERT INTO medicuria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,"
-   +"movement,quantity,actor_id,command_id,reference_code,direction,unit_cost_minor) VALUES (?,?,?,?,?,?,'RECEIVE',?,?,?,?,?,'INCREASE',?)",
+   +"movement,quantity,actor_id,command_id,reference_code,direction,unit_cost_minor) VALUES (?,?,?,?,?,?,'RECEIVE',?,?,?,?,'INCREASE',?)",
    UUID.randomUUID(),actor.cell(),actor.facility(),stockItemId,l.lot(),l.bin(),stockQty,actor.actor(),
    request.commandId()==null?UUID.randomUUID()
     :UUID.nameUUIDFromBytes((request.commandId()+":GRN:"+l.lineNo()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
    request.receiptRef(),unitCostMinor);
+  // One hold per receipt line (UNIQUE receipt_id,line_no in V524); a repeated receipt is answered before this point.
   if(quarantined)jdbc.update("INSERT INTO medicuria_operations.stock_intake_holds (hold_id,cell_id,facility_id,receipt_id,"
-   +"line_no,stock_item_id,lot_code,bin_code,quantity,received_by,command_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+   +"line_no,stock_item_id,lot_code,bin_code,quantity,received_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
    UUID.randomUUID(),actor.cell(),actor.facility(),receiptId,l.lineNo(),stockItemId,l.lot(),l.bin(),stockQty,
-   actor.actor(),request.commandId()==null?UUID.randomUUID():UUID.nameUUIDFromBytes((request.commandId()+":HOLD:"+l.lineNo()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+   actor.actor());
   jdbc.update("INSERT INTO medicuria_operations.stock_item_costs (cell_id,facility_id,item_id,weighted_avg_minor,currency,updated_at) "
    +"VALUES (?,?,?,?,?,clock_timestamp()) ON CONFLICT (cell_id,facility_id,item_id) DO UPDATE SET "
    +"weighted_avg_minor=EXCLUDED.weighted_avg_minor,currency=EXCLUDED.currency,updated_at=clock_timestamp()",
@@ -348,7 +357,7 @@ public final class ProcurementService {
  /** Supplier invoice entry (procurement officer); one invoice per order, invoice numbers unique per facility. */
  public Map<String,Object> recordInvoice(OperationWorkflow.Actor actor,UUID itemId,InvoiceRequest request){
   try{return recordInvoiceOnce(actor,itemId,request);}
-  catch(org.springframework.dao.DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
+  catch(org.springframework.dao.DataIntegrityViolationException e){throw new WorkflowViolation(OperationsErrors.retiredOr(e,"concurrent_conflict"));}
  }
  private Map<String,Object> recordInvoiceOnce(OperationWorkflow.Actor actor,UUID itemId,InvoiceRequest request){
   actor.require("m21:order");

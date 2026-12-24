@@ -1,3 +1,4 @@
+/** Invented ticket for development without a server. Never real patients. */
 import type { AccessibilityPrefs, RoomInfo, Ticket } from './types';
 
 export const mockTicket: Ticket = {

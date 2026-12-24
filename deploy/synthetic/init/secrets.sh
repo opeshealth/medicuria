@@ -51,8 +51,9 @@ mkdir -p "$OUT/issuer" "$OUT/db" "$OUT/seed" "$OUT/probe"
 TMP=$(mktemp -d)
 
 # TLS for the issuer: a CA that lives only in this volume, trusted only by this stack's JVMs.
-# Certificates outlive a one-month pilot. MEDICURIA_SYNTHETIC_CERT_DAYS overrides the lifetime.
-CERT_DAYS=${MEDICURIA_SYNTHETIC_CERT_DAYS:-90}
+# When they end nobody can sign in, so they last 825 days (the longest browsers accept). ../renew-certificates.sh shows the end date and renews
+# them; reliability-core warns 30 days before. MEDICURIA_SYNTHETIC_CERT_DAYS overrides the lifetime.
+CERT_DAYS=${MEDICURIA_SYNTHETIC_CERT_DAYS:-825}
 CA_PASS=$(hex); TLS_PASS=$(hex); TRUST_PASS=$(hex)
 keytool -genkeypair -alias ca -keyalg RSA -keysize 2048 -validity "$CERT_DAYS" -dname "CN=SYNTHETIC ONLY CA" -ext bc:c \
   -keystore "$TMP/ca.p12" -storetype PKCS12 -storepass "$CA_PASS" 2>/dev/null
@@ -190,9 +191,9 @@ mkdir -p "$OUT/scheduling-core/identity-proof-keys"
 openssl pkey -in "$OUT/clinical-core/identity-proof.pk8" -pubout -out "$OUT/scheduling-core/identity-proof-keys/synthetic-proof-1.pem"
 printf "export MEDICURIA_IDENTITY_PROOF_KEY_FILE='/run/medicuria/identity-proof.pk8'\nexport MEDICURIA_IDENTITY_PROOF_KEY_ID='synthetic-proof-1'\n" >> "$OUT/clinical-core/service.env"
 printf "export MEDICURIA_SCHEDULING_IDENTITY_PROOF_KEYS_DIR='/run/medicuria/identity-proof-keys'\n" >> "$OUT/scheduling-core/service.env"
-# SYNTHETIC policy lines for the M32 port (capability|purpose|recipient|operation). A real deployment supplies its own governed mapping.
+# Policy lines for the M32 port (capability|purpose|recipient|operation): the consent the registration desk records (privacy-core CareConsents).
 for R in patient.demographics encounter.summary encounter.audit note.read observation.read; do
-  printf '%s|SYNTHETIC_E2E_CARE|SYNTHETIC_CARE_TEAM|READ\n' "$R"
+  printf '%s|CARE|CARE_TEAM|READ\n' "$R"
 done > "$OUT/clinical-core/m32_policy.txt"
 
 # Issuer client and synthetic staff personas: key|label|sub|tenant|facility|cell|aud|profile|perms. Per-persona tokens: services have different claim contracts.
@@ -311,94 +312,94 @@ PRIV=medicuria-synthetic-privacy
 # live here (catalog audience "existing"); a catalog row for a key defined here is never minted again, so this heredoc always wins.
 # tests/synthetic_personas_single_source.test.mjs fails if the two files disagree.
 cat > "$OUT/issuer/personas.txt" <<PERS
-registrar|SYNTHETIC registration clerk|$ACTOR|$TENANT|$FACILITY|$CELL|$CLIN=
-wardclerk|SYNTHETIC ward clerk|$WARD|$TENANT|$FACILITY|$CELL|$CLIN=
-triagenurse|SYNTHETIC triage nurse|$TRIAGE|$TENANT|$FACILITY|$CELL|$CLIN=
-clinician|SYNTHETIC clinician|$CLINICIAN|$TENANT|$FACILITY|$CELL|$CLIN=;$OPS=m37:inbox
-wardmanager|SYNTHETIC ward manager|$WARDMGR|$TENANT|$FACILITY|$CELL|$CLIN=
-admissionapprover|SYNTHETIC admission approver|$ADMITAPPROVER|$TENANT|$FACILITY|$CELL|$CLIN=
-directivemaker|SYNTHETIC M32 directive maker|$DIRMAKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create
-directivechecker|SYNTHETIC M32 directive checker|$DIRCHECKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_verify
-directiveactivator|SYNTHETIC M32 directive activator|$DIRACTIVATOR|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_activate
-privacyclerk|SYNTHETIC M32 consent clerk|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create,m32:read
-reportdesigner|SYNTHETIC M28 report designer|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|medicuria-synthetic-analytics=m28:report_manage,m28:report_read
-contractauthor|SYNTHETIC M38 contract author|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:contract_manage,m38:sync_read
-identityadmin|SYNTHETIC M01 identity administrator|$IDENTITYADMIN|$TENANT|$FACILITY|$CELL|$CLIN=
-credentialrecorder|SYNTHETIC M05 credentialing clerk|$CREDREC|$TENANT|$FACILITY|$CELL|$CLIN=
-credentialverifier|SYNTHETIC M05 credentialing officer|$CREDVER|$TENANT|$FACILITY|$CELL|$CLIN=
-scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings,m02:cancel,m02:waitlist,m02:waitlist_accept,m02:offer;$CLIN=
-procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m21:read,m21:create,m21:submit
-allergyrecorder|SYNTHETIC M07 allergy recorder|$ALLERGYREC|$TENANT|$FACILITY|$CELL|$CLIN=
-allergychecker|SYNTHETIC M07 reconciliation checker|$ALLERGYCHK|$TENANT|$FACILITY|$CELL|$CLIN=
-prescriber|SYNTHETIC M08 prescriber|$PRESCRIBER|$TENANT|$FACILITY|$CELL|$CLIN=
-medauthorizer|SYNTHETIC M08 order authorizer|$MEDAUTH|$TENANT|$FACILITY|$CELL|$CLIN=
-medconfigmaker|SYNTHETIC M08 M09 configuration maker|$MEDCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
-medconfigchecker|SYNTHETIC M08 M09 configuration checker|$MEDCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
-marnurse|SYNTHETIC M09 administering nurse|$MARNURSE|$TENANT|$FACILITY|$CELL|$CLIN=
-wardnurse|SYNTHETIC ward nurse|$WARDNURSE|$TENANT|$FACILITY|$CELL|$CLIN=
-marwitness|SYNTHETIC M09 dose witness|$MARWITNESS|$TENANT|$FACILITY|$CELL|$CLIN=
-nurseplanner|SYNTHETIC M10 nurse planner|$NURSEPLAN|$TENANT|$FACILITY|$CELL|$CLIN=
-nursechecker|SYNTHETIC M10 nursing checker|$NURSECHECK|$TENANT|$FACILITY|$CELL|$CLIN=
-labordering|SYNTHETIC M11 ordering clinician|$LABORDER|$TENANT|$FACILITY|$CELL|$CLIN=
-labtech|SYNTHETIC M11 laboratory technician|$LABTECH|$TENANT|$FACILITY|$CELL|$CLIN=
-labverifier|SYNTHETIC M11 result verifier|$LABVERIFIER|$TENANT|$FACILITY|$CELL|$CLIN=
-labconfigmaker|SYNTHETIC M11 configuration maker|$LABCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
-labconfigchecker|SYNTHETIC M11 configuration checker|$LABCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
-imagingorder|SYNTHETIC M12 ordering clinician|$IMGORDER|$TENANT|$FACILITY|$CELL|$CLIN=
-imagingtech|SYNTHETIC M12 radiographer|$IMGTECH|$TENANT|$FACILITY|$CELL|$CLIN=
-imagingreporter|SYNTHETIC M12 reporting radiologist|$IMGREPORT|$TENANT|$FACILITY|$CELL|$CLIN=
-imagingverifier|SYNTHETIC M12 report verifier|$IMGVERIFY|$TENANT|$FACILITY|$CELL|$CLIN=
-imagingconfigmaker|SYNTHETIC M12 configuration maker|$IMGCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
-imagingconfigchecker|SYNTHETIC M12 configuration checker|$IMGCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
-pharmtech|SYNTHETIC M13 pharmacy technician|$PHARMTECH|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.propose
-pharmacist|SYNTHETIC M13 pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,pharmacy.reserve,allergy:read,m22:read,pharmacy.stock.propose,pharmacy.stock.approve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm;$CLIN=
-labtechbench|SYNTHETIC M11 bench technician without facility access|$LABTECHBENCH|$TENANT|$FACILITY|$CELL|$CLIN=
-pharmacistdenied|SYNTHETIC M13 pharmacist without clinical facility access|$PHARMDENIED|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read;$CLIN=
-evidencerequester|SYNTHETIC evidence requester|$EVREQ|$TENANT|$FACILITY|$CELL|$OPS=$EVR
-evidenceissuer|SYNTHETIC evidence issuer|$EVISSUE|$TENANT|$FACILITY|$CELL|$OPS=$EVI
-surgeon|SYNTHETIC M14 theatre clinician|$SURGEON|$TENANT|$FACILITY|$CELL|$OPS=$SURGP;$CLIN=
-surgeryconfig|SYNTHETIC M14 configuration approver|$SURGCFG|$TENANT|$FACILITY|$CELL|$OPS=$SURGCP
-bloodbanktech|SYNTHETIC M15 blood bank technician|$BBTECH|$TENANT|$FACILITY|$CELL|$OPS=$BBP
-bloodbankreview|SYNTHETIC M15 blood bank reviewer|$BBREVIEW|$TENANT|$FACILITY|$CELL|$OPS=$BBR
-cashier|SYNTHETIC M19 billing officer|$CASHIER|$TENANT|$FACILITY|$CELL|$OPS=$BILLP
-billingapprover|SYNTHETIC M19 billing approver|$BILLAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$BILLA
-devicetech|SYNTHETIC M36 device technician|$DEVTECH|$TENANT|$FACILITY|$CELL|$OPS=$DEVP
-deviceapprover|SYNTHETIC M36 device approver|$DEVAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$DEVA
-claimsofficer|SYNTHETIC M20 claims officer|$CLAIMS|$TENANT|$FACILITY|$CELL|medicuria-synthetic-insurance=$CLAIMP
-claimsreviewer|SYNTHETIC M20 adjudication reviewer|$CLAIMCHECK|$TENANT|$FACILITY|$CELL|medicuria-synthetic-insurance=$CLAIMR
-specialtyclinician|SYNTHETIC M17 specialty clinician|$SPECCLIN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-specialty=$SPECP
-specialtyconfig|SYNTHETIC M17 configuration approver|$SPECCFG|$TENANT|$FACILITY|$CELL|medicuria-synthetic-specialty=$SPECC
-pharmacychecker|SYNTHETIC M13 stock and configuration checker|$PHARMCHECK|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.stock.approve,pharmacy.config.review,pharmacy.substitution.approve
-billing|SYNTHETIC billing officer|$BILLING|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m19:read,m19:invoice,m19:capture
-hrmanager|SYNTHETIC HR manager|$HRMANAGER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:leave_read,m24:leave_decide,m24:roster_read,m24:roster_review
-storekeeper|SYNTHETIC storekeeper|$STOREKEEPER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m22:read,m22:receive,m22:issue,m22:transfer,m22:count
-facilities|SYNTHETIC facilities technician|$FACILITIES|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m23:read,m23:maintenance
-driver|SYNTHETIC transport driver|$DRIVER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m25:read,m25:track,m25:respond,m25:arrive,m25:complete
-dietitian|SYNTHETIC dietitian|$DIETITIAN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:order_read,m26:worklist_read,m26:order_prescribe
-mortuary|SYNTHETIC mortuary attendant|$MORTUARY|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m27:read,m27:identify,m27:store,m27:transfer
-itadmin|SYNTHETIC platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:policy_manage,m40:server_health_read,m40:backup_destination_manage;medicuria-synthetic-operations=m37:inbox
-auditor|SYNTHETIC auditor|$AUDITOR|$TENANT|$FACILITY|$CELL|medicuria-synthetic-audit=m34:read,m34:search,m34:timeline
-patient|SYNTHETIC patient|$PORTALACCT|$TENANT|$FACILITY|$CELL|medicuria-synthetic-portal=patient.self
-offlineoperator|SYNTHETIC M38 mobile device operator|$OFFLINEOP|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:device_manage,m38:sync_read,m38:sync_submit
-deviceverifier|SYNTHETIC M38 independent device verifier|$DEVICEVERIFIER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:device_manage,m38:sync_read
-portalpatient|SYNTHETIC patient (mobile portal)|$PORTALPATIENT|$TENANT|$FACILITY|$CELL|medicuria-synthetic-portal=
-procurementapprover|SYNTHETIC M21 purchase approver|$PROCAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=m21:read,m21:approve,m21:match
-procurementbuyer|SYNTHETIC M21 buyer and goods receiver|$PROCBUYER|$TENANT|$FACILITY|$CELL|$OPS=m21:read,m21:order,m21:receive
-storesclerk|SYNTHETIC M22 stores clerk|$STORESCLERK|$TENANT|$FACILITY|$CELL|$OPS=m22:read,m22:create,m22:receive,m22:issue,m22:transfer,m22:count,m22:reserve,m22:return
-storesapprover|SYNTHETIC M22 stores approver|$STORESAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=m22:read,m22:approve,m22:release,m22:adjust
-assetofficer|SYNTHETIC M23 asset officer|$ASSETOFFICER|$TENANT|$FACILITY|$CELL|$OPS=m23:read,m23:create,m23:maintenance,m23:return
-assetapprover|SYNTHETIC M23 commissioning and retirement approver|$ASSETAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=m23:read,m23:commission,m23:activate,m23:retire
-dispatcher|SYNTHETIC M25 transport dispatcher|$DISPATCHER|$TENANT|$FACILITY|$CELL|$OPS=m25:read,m25:create,m25:assign
-mortuaryintake|SYNTHETIC M27 mortuary intake officer|$MORTINTAKE|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:intake,m27:identify,m27:store,m27:transfer
-mortuaryreviewer|SYNTHETIC M27 release reviewer|$MORTREVIEW|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:review
-mortuaryauthorizer|SYNTHETIC M27 release authorizer|$MORTAUTH|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:authorize
-mortuaryhandover|SYNTHETIC M27 handover officer|$MORTHANDOVER|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:handover
-mortuarycustody|SYNTHETIC M27 custody receiver and witness|$MORTCUSTODY|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:custody_receive
-hrofficer|SYNTHETIC M24 HR officer|$HROFFICER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:staff_manage,m24:contract_manage,m24:roster_read,m24:roster_manage,m24:leave_read,m24:leave_request
-hrapprover|SYNTHETIC M24 HR approver|$HRAPPROVER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:staff_approve,m24:contract_approve,m24:roster_read,m24:roster_review,m24:leave_read,m24:leave_decide
-dietplanner|SYNTHETIC M26 diet planner|$DIETPLANNER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose
-dietchecker|SYNTHETIC M26 diet order checker|$DIETCHECKER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve
-kitchen|SYNTHETIC M26 kitchen and delivery|$KITCHEN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record
+registrar|Registration clerk|$ACTOR|$TENANT|$FACILITY|$CELL|$CLIN=
+wardclerk|Ward clerk|$WARD|$TENANT|$FACILITY|$CELL|$CLIN=
+triagenurse|Triage nurse|$TRIAGE|$TENANT|$FACILITY|$CELL|$CLIN=
+clinician|Clinician|$CLINICIAN|$TENANT|$FACILITY|$CELL|$CLIN=;$OPS=m37:inbox
+wardmanager|Ward manager|$WARDMGR|$TENANT|$FACILITY|$CELL|$CLIN=
+admissionapprover|Admission approver|$ADMITAPPROVER|$TENANT|$FACILITY|$CELL|$CLIN=
+directivemaker|Directive maker|$DIRMAKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create
+directivechecker|Directive checker|$DIRCHECKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_verify
+directiveactivator|Directive activator|$DIRACTIVATOR|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_activate
+privacyclerk|Consent clerk|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create,m32:read
+reportdesigner|Report designer|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|medicuria-synthetic-analytics=m28:report_manage,m28:report_read
+contractauthor|Contract author|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:contract_manage,m38:sync_read
+identityadmin|Identity administrator|$IDENTITYADMIN|$TENANT|$FACILITY|$CELL|$CLIN=
+credentialrecorder|Credentialing clerk|$CREDREC|$TENANT|$FACILITY|$CELL|$CLIN=
+credentialverifier|Credentialing officer|$CREDVER|$TENANT|$FACILITY|$CELL|$CLIN=
+scheduler|Scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings,m02:cancel,m02:waitlist,m02:waitlist_accept,m02:offer;$CLIN=
+procurement|Procurement officer|$STORES|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m21:read,m21:create,m21:submit
+allergyrecorder|Allergy recorder|$ALLERGYREC|$TENANT|$FACILITY|$CELL|$CLIN=
+allergychecker|Reconciliation checker|$ALLERGYCHK|$TENANT|$FACILITY|$CELL|$CLIN=
+prescriber|Prescriber|$PRESCRIBER|$TENANT|$FACILITY|$CELL|$CLIN=
+medauthorizer|Order authorizer|$MEDAUTH|$TENANT|$FACILITY|$CELL|$CLIN=
+medconfigmaker|Medication configuration maker|$MEDCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
+medconfigchecker|Medication configuration checker|$MEDCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
+marnurse|Administering nurse|$MARNURSE|$TENANT|$FACILITY|$CELL|$CLIN=
+wardnurse|Ward nurse|$WARDNURSE|$TENANT|$FACILITY|$CELL|$CLIN=
+marwitness|Dose witness|$MARWITNESS|$TENANT|$FACILITY|$CELL|$CLIN=
+nurseplanner|Nurse planner|$NURSEPLAN|$TENANT|$FACILITY|$CELL|$CLIN=
+nursechecker|Nursing checker|$NURSECHECK|$TENANT|$FACILITY|$CELL|$CLIN=
+labordering|Laboratory ordering clinician|$LABORDER|$TENANT|$FACILITY|$CELL|$CLIN=
+labtech|Laboratory technician|$LABTECH|$TENANT|$FACILITY|$CELL|$CLIN=
+labverifier|Result verifier|$LABVERIFIER|$TENANT|$FACILITY|$CELL|$CLIN=
+labconfigmaker|Laboratory configuration maker|$LABCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
+labconfigchecker|Laboratory configuration checker|$LABCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingorder|Imaging ordering clinician|$IMGORDER|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingtech|Radiographer|$IMGTECH|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingreporter|Reporting radiologist|$IMGREPORT|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingverifier|Report verifier|$IMGVERIFY|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingconfigmaker|Imaging configuration maker|$IMGCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingconfigchecker|Imaging configuration checker|$IMGCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
+pharmtech|Pharmacy technician|$PHARMTECH|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.propose
+pharmacist|Pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,pharmacy.reserve,pharmacy.stock.propose,pharmacy.stock.approve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm;$CLIN=
+labtechbench|Bench technician without facility access|$LABTECHBENCH|$TENANT|$FACILITY|$CELL|$CLIN=
+pharmacistdenied|Pharmacist without clinical facility access|$PHARMDENIED|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read;$CLIN=
+evidencerequester|Evidence requester|$EVREQ|$TENANT|$FACILITY|$CELL|$OPS=$EVR
+evidenceissuer|Evidence issuer|$EVISSUE|$TENANT|$FACILITY|$CELL|$OPS=$EVI
+surgeon|Surgeon|$SURGEON|$TENANT|$FACILITY|$CELL|$OPS=$SURGP;$CLIN=
+surgeryconfig|Theatre configuration approver|$SURGCFG|$TENANT|$FACILITY|$CELL|$OPS=$SURGCP
+bloodbanktech|Blood bank technician|$BBTECH|$TENANT|$FACILITY|$CELL|$OPS=$BBP
+bloodbankreview|Blood bank reviewer|$BBREVIEW|$TENANT|$FACILITY|$CELL|$OPS=$BBR
+cashier|Cashier|$CASHIER|$TENANT|$FACILITY|$CELL|$OPS=$BILLP
+billingapprover|Billing approver|$BILLAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$BILLA
+devicetech|Device technician|$DEVTECH|$TENANT|$FACILITY|$CELL|$OPS=$DEVP
+deviceapprover|Device approver|$DEVAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$DEVA
+claimsofficer|Claims officer|$CLAIMS|$TENANT|$FACILITY|$CELL|medicuria-synthetic-insurance=$CLAIMP
+claimsreviewer|Adjudication reviewer|$CLAIMCHECK|$TENANT|$FACILITY|$CELL|medicuria-synthetic-insurance=$CLAIMR
+specialtyclinician|Specialty clinician|$SPECCLIN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-specialty=$SPECP
+specialtyconfig|Specialty configuration approver|$SPECCFG|$TENANT|$FACILITY|$CELL|medicuria-synthetic-specialty=$SPECC
+pharmacychecker|Pharmacy stock and configuration checker|$PHARMCHECK|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.stock.approve,pharmacy.config.review,pharmacy.substitution.approve
+billing|Billing officer|$BILLING|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m19:read,m19:invoice,m19:capture
+hrmanager|HR manager|$HRMANAGER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:leave_read,m24:leave_decide,m24:roster_read,m24:roster_review
+storekeeper|Storekeeper|$STOREKEEPER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m22:read,m22:receive,m22:issue,m22:transfer,m22:count
+facilities|Facilities technician|$FACILITIES|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m23:read,m23:maintenance
+driver|Transport driver|$DRIVER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m25:read,m25:track,m25:respond,m25:arrive,m25:complete
+dietitian|Dietitian|$DIETITIAN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:order_read,m26:worklist_read,m26:order_prescribe
+mortuary|Mortuary attendant|$MORTUARY|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m27:read,m27:identify,m27:store,m27:transfer
+itadmin|Platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:policy_manage,m40:server_health_read,m40:backup_destination_manage;medicuria-synthetic-operations=m37:inbox
+auditor|Auditor|$AUDITOR|$TENANT|$FACILITY|$CELL|medicuria-synthetic-audit=m34:read,m34:search,m34:timeline
+patient|Patient|$PORTALACCT|$TENANT|$FACILITY|$CELL|medicuria-synthetic-portal=patient.self
+offlineoperator|Mobile device operator|$OFFLINEOP|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:device_manage,m38:sync_read,m38:sync_submit
+deviceverifier|Independent device verifier|$DEVICEVERIFIER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:device_manage,m38:sync_read
+portalpatient|Patient (mobile portal)|$PORTALPATIENT|$TENANT|$FACILITY|$CELL|medicuria-synthetic-portal=
+procurementapprover|Procurement approver|$PROCAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=m21:read,m21:approve,m21:match
+procurementbuyer|Buyer and goods receiver|$PROCBUYER|$TENANT|$FACILITY|$CELL|$OPS=m21:read,m21:order,m21:receive
+storesclerk|Stores clerk|$STORESCLERK|$TENANT|$FACILITY|$CELL|$OPS=m22:read,m22:create,m22:receive,m22:issue,m22:transfer,m22:count,m22:reserve,m22:return
+storesapprover|Stores approver|$STORESAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=m22:read,m22:approve,m22:release,m22:adjust
+assetofficer|Asset officer|$ASSETOFFICER|$TENANT|$FACILITY|$CELL|$OPS=m23:read,m23:create,m23:maintenance,m23:return
+assetapprover|Commissioning and retirement approver|$ASSETAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=m23:read,m23:commission,m23:activate,m23:retire
+dispatcher|Transport dispatcher|$DISPATCHER|$TENANT|$FACILITY|$CELL|$OPS=m25:read,m25:create,m25:assign
+mortuaryintake|Mortuary intake officer|$MORTINTAKE|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:intake,m27:identify,m27:store,m27:transfer
+mortuaryreviewer|Mortuary reviewer|$MORTREVIEW|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:review
+mortuaryauthorizer|Release authorizer|$MORTAUTH|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:authorize
+mortuaryhandover|Handover officer|$MORTHANDOVER|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:handover
+mortuarycustody|Custody receiver and witness|$MORTCUSTODY|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:custody_receive
+hrofficer|HR officer|$HROFFICER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:staff_manage,m24:contract_manage,m24:roster_read,m24:roster_manage,m24:leave_read,m24:leave_request
+hrapprover|HR approver|$HRAPPROVER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:staff_approve,m24:contract_approve,m24:roster_read,m24:roster_review,m24:leave_read,m24:leave_decide
+dietplanner|Diet planner|$DIETPLANNER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose
+dietchecker|Diet order checker|$DIETCHECKER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve
+kitchen|Kitchen and delivery|$KITCHEN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record
 PERS
 # Personas from init/personas.catalog, one uuid each; existing rows reuse the actors above. operations-audience personas get a workforce grant in seed.sh.
 : > "$OUT/seed/ops_roster.txt"
@@ -565,7 +566,7 @@ EOF3
 if [ "${MEDICURIA_M05_TEST_CHARTER:-0}" = 1 ]; then
   # Only the private M05 browser job requests this separate, single-patient clinician.
   chart_actor=$(uuid)
-  printf 'chartclinician|SYNTHETIC CI charting clinician|%s|%s|%s|%s|%s=\n' "$chart_actor" "$TENANT" "$FACILITY" "$CELL" "$CLIN" >> "$OUT/issuer/personas.txt"
+  printf 'chartclinician|CI charting clinician|%s|%s|%s|%s|%s=\n' "$chart_actor" "$TENANT" "$FACILITY" "$CELL" "$CLIN" >> "$OUT/issuer/personas.txt"
   cat >> "$OUT/clinical-core/roster.txt" <<EOF
 grant.$n.actor=$chart_actor
 grant.$n.tenant=$TENANT
@@ -592,7 +593,7 @@ printf "export MEDICURIA_TEST_LOOKUP_INDEXER_DB_PASSWORD='%s'\n" "$INDEXER_PW" >
 OUTBOX_PW=$(hex)
 printf 'medicuria_outbox_dispatcher %s\n' "$OUTBOX_PW" >> "$OUT/db/helper_roles"
 printf "export MEDICURIA_OUTBOX_DB_PASSWORD='%s'\n" "$OUTBOX_PW" >> "$OUT/clinical-core/service.env"
-# M07 to M26 delivery: its own restricted login, its own secrets, and the single consent policy line it may use. SYNTHETIC policy codes only.
+# M07 to M26 delivery: its own restricted login, its own secrets, and the single consent policy line it may use: the consent for care, as above.
 RELAY_PW=$(hex)
 printf 'medicuria_nutrition_relay %s\n' "$RELAY_PW" >> "$OUT/db/helper_roles"
 mkdir -p "$OUT/m07-nutrition-delivery"
@@ -600,7 +601,7 @@ cp "$TMP/truststore.p12" "$TMP/ca.pem" "$OUT/m07-nutrition-delivery/"
 printf '%s' "$RELAY_PW" > "$OUT/m07-nutrition-delivery/db_password"
 printf '%s' "$NUTRIWRITER_SECRET" > "$OUT/m07-nutrition-delivery/writer_client_secret"
 printf '%s' "$NUTRI_M32_SECRET" > "$OUT/m07-nutrition-delivery/m32_client_secret"
-printf 'allergy:feed|SYNTHETIC_E2E_CARE|SYNTHETIC_CARE_TEAM|READ\n' > "$OUT/m07-nutrition-delivery/m32_policy.txt"
+printf 'allergy:feed|CARE|CARE_TEAM|READ\n' > "$OUT/m07-nutrition-delivery/m32_policy.txt"
 {
   printf "export JAVA_OPTS='%s -Djavax.net.ssl.trustStore=/run/medicuria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=%s'\n" "$JAVA_OPTS_COMMON" "$TRUST_PASS"
   printf "export MEDICURIA_NUTRITION_RELAY_CELL='%s' MEDICURIA_NUTRITION_RELAY_TENANT='%s' MEDICURIA_NUTRITION_RELAY_FACILITY='%s' MEDICURIA_NUTRITION_RELAY_WRITER_ACTOR='%s'\n" "$CELL" "$TENANT" "$FACILITY" "$NUTRIWRITER"
@@ -638,9 +639,10 @@ printf '%s' "$AUDIT_READER_PW" > "$OUT/audit-relay/reader_password"
   printf '"token":{"endpoint":"%s/token","clientId":"medicuria-synthetic-audit-relay","clientSecretFile":"/run/medicuria/client_secret","audience":"medicuria-synthetic-audit"},' "$ISSUER"
   printf '"signing":{"keyId":"synthetic-audit-relay-1","privateKeyFile":"/run/medicuria/signing.pk8"},"auditBaseUrl":"http://audit-core:8097","sources":['
   sep=
-  for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"service": *"\([^"]*\)".*/\1|\2/p' /services/audit-relay/config/sources.json); do
+  for pair in $(audit_sources /services/audit-relay/config/sources.json); do
+    made_later "${pair#*|}" && continue
     database=$(db_for_service "${pair#*|}") || exit 1
-    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"medicuria_audit_relay_reader","passwordFile":"/run/medicuria/reader_password"}' "$sep" "${pair%|*}" "$database"
+    printf '%s' "$sep"; audit_source_json "${pair%|*}" "$database"
     sep=,
   done
   printf ']}'
@@ -800,6 +802,8 @@ if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/job-accounts.s
 sh /init/mobile-gateway.sh "$OUT" "$ISSUER"
 # Round 2 and 3 service links (portal consent and scheduling clients, HR card key, public identity, M20/M16 reminder relays and their M37 routes).
 sh /init/round3-links.sh "$OUT"
+# Consent for care taken at the registration desk opens the record; the emergency intake opens its consent follow-up (adds the CARE policy lines).
+sh /init/care-consent-link.sh "$OUT"
 tune_jvm
 touch "$OUT/.done"
 echo "throwaway secrets generated"

@@ -29,8 +29,8 @@ export function useBilling(){return useContext(BillingContext);}
 /** What one billing step hands to the next: the invoice to pay, payment to print, or printed document to verify. Held in memory only. */
 export type Carry={invoiceId?:string;paymentId?:string;docNumber?:string;signature?:string};
 /** `can`: whether the person holds a billing permission (true while unknown); used to offer only the actions they can take. The service still checks. */
-export type BillingFlowCtx={carry:Carry;go:(tab:string,carry?:Carry)=>void;queueTotal:number;newQueueIds:string[];ackQueueAlerts:(id?:string)=>void;refreshQueue:()=>void;can:(permission:string)=>boolean};
-export const BillingFlow=createContext<BillingFlowCtx>({carry:{},go:()=>{},queueTotal:0,newQueueIds:[],ackQueueAlerts:()=>{},refreshQueue:()=>{},can:()=>true});
+export type BillingFlowCtx={carry:Carry;go:(tab:string,carry?:Carry)=>void;newQueueIds:string[];ackQueueAlerts:(id?:string)=>void;refreshQueue:()=>void;can:(permission:string)=>boolean};
+export const BillingFlow=createContext<BillingFlowCtx>({carry:{},go:()=>{},newQueueIds:[],ackQueueAlerts:()=>{},refreshQueue:()=>{},can:()=>true});
 export function useBillingFlow(){return useContext(BillingFlow);}
 
 export function Frame({children}:{children:ReactNode}){

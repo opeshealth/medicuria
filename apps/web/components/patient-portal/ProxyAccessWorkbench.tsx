@@ -1,5 +1,8 @@
 "use client";
 
+// The drawing's own sheet first, so this page's overrides come after it.
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
+import "../drawn/Dw20";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -34,18 +37,18 @@ const dict={
   signIn:"Sign in with your hospital account to see this page.",signInAction:"Sign in",forbidden:"Your role does not allow you to see or change access for another person.",
   unavailable:"The access records could not be loaded. Nothing was changed.",offline:"You are offline. Changes cannot be saved until the connection is back.",
   list:"Access records",search:"Search by patient name",filter:"Access records by state",todo:"To check or approve",active:"Active",ended:"Ended",all:"All",
-  newGrant:"Give a person access",subject:"Patient whose record is opened",proxy:"Portal account of the person who will act for the patient",
+  newGrant:"Add a proxy",subject:"Patient whose record is opened",proxy:"Portal account of the person who will act for the patient",
   relationship:"Relationship to the patient",scopes:"What this person may do",choose:"Select",noName:"Name not available",
   noConfig:"No relationship type or permission has been set up yet. A portal administrator must add them first.",
   accountsFail:"The portal accounts could not be loaded, so access cannot be recorded now.",configFail:"The portal settings could not be loaded, so access cannot be recorded now.",noAccounts:"No open portal account exists yet.",
   evidence:"Reference of the proof of relationship",from:"Starts on",until:"Ends on",submit:"Save as draft",
-  verifyRef:"Reference of the independent check",verify:"Confirm the check",activate:"Approve and start access",checkTitle:"Check and approve",
-  revoke:"Withdraw access",revokeReason:"Reason for withdrawing access",revokeHint:"A few words, for example: request of the patient.",confirmRevoke:"This person will lose access to the patient’s record straight away.",
-  select:"Open",patient:"Patient",status:"State",expires:"Ends on",open:"Action",selected:"Selected access record",none:"Open an access record from the list first.",
+  verifyRef:"Reference of the independent check",verify:"Confirm the check",activate:"Approve after checking",checkTitle:"Check and approve",
+  revoke:"Remove access",revokeReason:"Reason for withdrawing access",revokeHint:"A few words, for example: request of the patient.",confirmRevoke:"This person will lose access to the patient’s record straight away.",
+  select:"Open",person:"Person",patient:"Patient",status:"State",expires:"Until",open:"Action",selected:"Selected access record",none:"Open an access record from the list first.",
   invalid:"Check the patient, the account, the relationship, the references and the dates.",needRef:"Enter a reference of at least 3 characters.",needReason:"Give the reason in a few plain words.",
   failure:"The request was refused: ",ok:"Saved. The access record is now: ",
   language:"Language",busy:"Saving",
-  sections:"Portal work",accounts:"Portal accounts",settings:"Portal settings",access:"Family and carer access",messages:"Patient messages",bookings:"Booking requests",releases:"Result releases",corrections:"Correction requests"
+  sections:"Portal work",accounts:"Portal accounts",settings:"Portal settings",access:"Family access",messages:"Patient messages",bookings:"Booking requests",releases:"Result releases",corrections:"Correction requests"
  },
  fr:{
   intro:"Permettre à une personne de consulter et de gérer le dossier du portail d’une autre, par exemple un parent pour son enfant.",
@@ -54,18 +57,18 @@ const dict={
   signIn:"Connectez-vous avec votre compte hospitalier pour voir cette page.",signInAction:"Se connecter",forbidden:"Votre rôle ne vous permet pas de consulter ni de modifier l’accès pour une autre personne.",
   unavailable:"Les accès n’ont pas pu être chargés. Rien n’a été modifié.",offline:"Vous êtes hors connexion. Les modifications ne peuvent pas être enregistrées avant le retour de la connexion.",
   list:"Accès enregistrés",search:"Rechercher par nom de patient",filter:"Accès par état",todo:"À vérifier ou approuver",active:"Actifs",ended:"Terminés",all:"Tous",
-  newGrant:"Donner l’accès à une personne",subject:"Patient dont le dossier est ouvert",proxy:"Compte portail de la personne qui agira pour le patient",
+  newGrant:"Ajouter un proche",subject:"Patient dont le dossier est ouvert",proxy:"Compte portail de la personne qui agira pour le patient",
   relationship:"Lien avec le patient",scopes:"Ce que cette personne peut faire",choose:"Choisir",noName:"Nom non disponible",
   noConfig:"Aucun type de lien ni aucune permission n’a encore été configuré. Un administrateur du portail doit d’abord les ajouter.",
   accountsFail:"Les comptes du portail n’ont pas pu être chargés : l’accès ne peut pas être enregistré pour le moment.",configFail:"Les paramètres du portail n’ont pas pu être chargés : l’accès ne peut pas être enregistré pour le moment.",noAccounts:"Aucun compte portail ouvert pour le moment.",
   evidence:"Référence de la preuve du lien",from:"Début",until:"Fin",submit:"Enregistrer comme brouillon",
-  verifyRef:"Référence de la vérification indépendante",verify:"Confirmer la vérification",activate:"Approuver et ouvrir l’accès",checkTitle:"Vérifier et approuver",
-  revoke:"Retirer l’accès",revokeReason:"Motif du retrait de l’accès",revokeHint:"Quelques mots, par exemple : demande du patient.",confirmRevoke:"Cette personne perdra immédiatement l’accès au dossier du patient.",
-  select:"Ouvrir",patient:"Patient",status:"État",expires:"Fin",open:"Action",selected:"Accès sélectionné",none:"Ouvrez d’abord un accès dans la liste.",
+  verifyRef:"Référence de la vérification indépendante",verify:"Confirmer la vérification",activate:"Approuver",checkTitle:"Vérifier et approuver",
+  revoke:"Retirer",revokeReason:"Motif du retrait de l’accès",revokeHint:"Quelques mots, par exemple : demande du patient.",confirmRevoke:"Cette personne perdra immédiatement l’accès au dossier du patient.",
+  select:"Ouvrir",person:"Proche",patient:"Patient",status:"État",expires:"Fin",open:"Action",selected:"Accès sélectionné",none:"Ouvrez d’abord un accès dans la liste.",
   invalid:"Vérifiez le patient, le compte, le lien, les références et les dates.",needRef:"Saisissez une référence d’au moins 3 caractères.",needReason:"Indiquez le motif en quelques mots simples.",
   failure:"Demande refusée : ",ok:"Enregistré. L’accès est maintenant : ",
   language:"Langue",busy:"Enregistrement",
-  sections:"Travail du portail",accounts:"Comptes du portail",settings:"Paramètres du portail",access:"Accès des proches et aidants",messages:"Messages des patients",bookings:"Demandes de rendez-vous",releases:"Communication des résultats",corrections:"Demandes de correction"
+  sections:"Travail du portail",accounts:"Comptes du portail",settings:"Paramètres du portail",access:"Accès des proches",messages:"Messages des patients",bookings:"Demandes de rendez-vous",releases:"Communication des résultats",corrections:"Demandes de correction"
  }
 } as const;
 const blank={subject:"",proxy:"",relationship:"",scopes:[] as string[],evidence:"",from:"",until:"",verifyRef:"",reason:""};
@@ -89,8 +92,10 @@ export function ProxyAccessWorkbench(){
  const [tab,setTab]=useState<Tab>("TODO");const [query,setQuery]=useState("");
  const [offline,setOffline]=useState(false);
  const [section,setSection]=useState<Section>("ACCESS");
- // The drawn menu item "Portal invitations" opens this screen with ?section=invitations.
- useEffect(()=>{if(new URLSearchParams(window.location.search).get("section")==="invitations")setSection("INVITES");},[]);
+ // The drawn menu items open this screen on their own section: "Portal invitations" with ?section=invitations,
+ // "Installer" with ?section=installer and "Settings" with ?section=portal. Any other value keeps Family access.
+ useEffect(()=>{const s=new URLSearchParams(window.location.search).get("section");
+  if(s==="invitations")setSection("INVITES");else if(s==="installer")setSection("INSTALLER");else if(s==="portal")setSection("PORTAL");},[]);
  const shown=useRef(false);
  const set=(k:Exclude<keyof Form,"scopes">)=>(v:string)=>setForm(f=>({...f,[k]:v}));
  // undefined: still reading; null: the read failed. A failed read is never shown as an empty list.
@@ -101,6 +106,7 @@ export function ProxyAccessWorkbench(){
   const [r,a,c]=await Promise.all([call<GrantRow[]>("GET","proxy-grants",{query:{limit:50}}),
    call<Account[]>("GET","accounts",{query:{limit:100}}),call<Config[]>("GET","config",{query:{limit:100}})]);
   if(quiet&&shown.current&&!r.ok&&r.status!==401&&r.status!==403)return;
+  if(!r.ok&&r.status===401&&shown.current){stayOpen("ready","signin");return;}
   setAccounts(a.ok?a.data:null);setConfig(c.ok?c.data:null);
   if(r.ok){shown.current=true;setRows(r.data);setSelected(p=>r.data.find(x=>x.id===p?.id)||null);setPhase("ready");}
   else{shown.current=false;setRows([]);setSelected(null);
@@ -166,6 +172,8 @@ export function ProxyAccessWorkbench(){
  const count=(k:Tab)=>rows.filter(r=>k==="ALL"||tabOf(r.status)===k).length;
  const tabs=[{key:"TODO" as const,label:t.todo,count:count("TODO")},{key:"ACTIVE" as const,label:t.active,count:count("ACTIVE")},{key:"ENDED" as const,label:t.ended,count:count("ENDED")},{key:"ALL" as const,label:t.all,count:count("ALL")}];
  const columns:Column<GrantRow>[]=[
+  // Drawn first column "Person": the one who acts for the patient, named from their portal account.
+  {key:"person",label:t.person,render:r=>{const a=(accounts??[]).find(x=>x.id===r.proxy_account_id);return a?name(a.subject_ref):t.noName;}},
   {key:"patient",label:t.patient,render:r=><strong>{name(r.subject_ref)}</strong>},
   {key:"status",label:t.status,render:r=><Badge tone={toneOf(r.status)}>{stateLabel(r.status,lang)}</Badge>},
   {key:"relationship",label:t.relationship,render:r=>stateLabel(r.relationship_code,lang)},

@@ -40,21 +40,24 @@ export async function configure(log=console.log){
  if(CFG[CONFIG_MAKER]?.actor&&CFG[CONFIG_MAKER].actor===CFG[CONFIG_CHECKER]?.actor)throw new Error("configuration maker and approver are the same person");
  const steps=[
   ["currencies",{code:CUR,minorDigits:0},CUR],
-  ["ledger-accounts",{code:"SYN-AR-PATIENT",name:"SYNTHETIC-DEMO patient receivable",accountType:"ASSET",normalSide:"DEBIT"},"SYN-AR-PATIENT"],
-  ["ledger-accounts",{code:"SYN-REV-REG",name:"SYNTHETIC-DEMO registration revenue",accountType:"REVENUE",normalSide:"CREDIT"},"SYN-REV-REG"],
-  ["ledger-accounts",{code:"SYN-CASH",name:"SYNTHETIC-DEMO cash drawer",accountType:"ASSET",normalSide:"DEBIT"},"SYN-CASH"],
+  ["ledger-accounts",{code:"SYN-AR-PATIENT",name:"Patient receivable",accountType:"ASSET",normalSide:"DEBIT"},"SYN-AR-PATIENT"],
+  ["ledger-accounts",{code:"SYN-REV-REG",name:"Registration revenue",accountType:"REVENUE",normalSide:"CREDIT"},"SYN-REV-REG"],
+  ["ledger-accounts",{code:"SYN-CASH",name:"Cash drawer",accountType:"ASSET",normalSide:"DEBIT"},"SYN-CASH"],
   ["system-accounts",{role:"PATIENT_RECEIVABLE",accountCode:"SYN-AR-PATIENT"},"PATIENT_RECEIVABLE"],
-  ["charge-codes",{code:REG_CODE,description:"Registration (SYNTHETIC-DEMO tariff)",currency:CUR,revenueAccountCode:"SYN-REV-REG"},REG_CODE],
-  ["tariff-prices",{chargeCode:REG_CODE,currency:CUR,unitPriceMinor:REG_PRICE,effectiveFrom:new Date(Date.now()-3600_000).toISOString(),basisRef:"SYNTHETIC-DEMO dataset v4 tariff"},null],
+  ["charge-codes",{code:REG_CODE,description:"Registration",currency:CUR,revenueAccountCode:"SYN-REV-REG"},REG_CODE],
+  ["tariff-prices",{chargeCode:REG_CODE,currency:CUR,unitPriceMinor:REG_PRICE,effectiveFrom:new Date(Date.now()-3600_000).toISOString(),basisRef:"Invented price - not a hospital price"},null],
   ["tender-types",{code:"CASH",kind:"CASH",requiresGateway:false,ledgerAccountCode:"SYN-CASH"},"CASH"],
   // Mobile money recorded by the cashier against the operator's transaction reference (no provider gateway is connected in the demo).
-  ["ledger-accounts",{code:"SYN-MOMO",name:"SYNTHETIC-DEMO mobile money clearing",accountType:"ASSET",normalSide:"DEBIT"},"SYN-MOMO"],
+  ["ledger-accounts",{code:"SYN-MOMO",name:"Mobile money clearing",accountType:"ASSET",normalSide:"DEBIT"},"SYN-MOMO"],
   ["tender-types",{code:"MOBILE_MONEY",kind:"MOBILE_MONEY",requiresGateway:false,ledgerAccountCode:"SYN-MOMO"},"MOBILE_MONEY"],
   // Advance deposits on patient folios need the deposits posting account (applied to bills or refunded, V511).
-  ["ledger-accounts",{code:"SYN-DEP",name:"SYNTHETIC-DEMO patient advances held",accountType:"LIABILITY",normalSide:"CREDIT"},"SYN-DEP"],
+  ["ledger-accounts",{code:"SYN-DEP",name:"Patient advances held",accountType:"LIABILITY",normalSide:"CREDIT"},"SYN-DEP"],
   ["system-accounts",{role:"PATIENT_DEPOSITS",accountCode:"SYN-DEP"},"PATIENT_DEPOSITS"],
+  // A supplier bill is owed from its approval (V512); without this account no bill can be approved.
+  ["ledger-accounts",{code:"SYN-AP",name:"Owed to suppliers",accountType:"LIABILITY",normalSide:"CREDIT"},"SYN-AP"],
+  ["system-accounts",{role:"SUPPLIER_PAYABLE",accountCode:"SYN-AP"},"SUPPLIER_PAYABLE"],
   // Bank transfers recorded against the bank's reference (expense payments and deposits in the dataset).
-  ["ledger-accounts",{code:"SYN-BANK",name:"SYNTHETIC-DEMO bank account",accountType:"ASSET",normalSide:"DEBIT"},"SYN-BANK"],
+  ["ledger-accounts",{code:"SYN-BANK",name:"Bank account",accountType:"ASSET",normalSide:"DEBIT"},"SYN-BANK"],
   ["tender-types",{code:"BANK_TRANSFER",kind:"BANK_TRANSFER",requiresGateway:false,ledgerAccountCode:"SYN-BANK"},"BANK_TRANSFER"],
  ];
  for(const [kind,body,natural] of steps){

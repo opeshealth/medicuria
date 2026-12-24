@@ -36,9 +36,9 @@ class HrPgIntegrationTest {
  MutableClock clock;Db db;StaffService staff;TimeService time;PayrollService payroll;JdbcTemplate admin;DataSource runtimeDs;
  final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID();
  // one distinct identity per role so every maker-checker rule is exercised
- final UUID officerId=UUID.randomUUID(),managerId=UUID.randomUUID(),rosterMgrId=UUID.randomUUID(),rosterRevId=UUID.randomUUID(),prepId=UUID.randomUUID(),approverId=UUID.randomUUID(),
+ final UUID officerId=UUID.randomUUID(),managerId=UUID.randomUUID(),rosterMgrId=UUID.randomUUID(),rosterRevId=UUID.randomUUID(),prepId=UUID.randomUUID(),approverId=UUID.randomUUID(),accountantId=UUID.randomUUID(),
   rulesMakerId=UUID.randomUUID(),rulesCheckerId=UUID.randomUUID(),instructorId=UUID.randomUUID(),confirmerId=UUID.randomUUID(),reconcilerId=UUID.randomUUID(),attId=UUID.randomUUID(),attRevId=UUID.randomUUID();
- Actor officer,officerConf,manager,rosterMgr,rosterRev,prep,approver,rulesMaker,rulesChecker,instructor,confirmer,reconciler,attendance,attReviewer,exporter,reader;
+ Actor officer,officerConf,manager,rosterMgr,rosterRev,prep,accountant,approver,rulesMaker,rulesChecker,instructor,confirmer,reconciler,attendance,attReviewer,exporter,reader;
  UUID dept,pos;
  static final String EMP="SYNTH-EMP",CTRY="CM",CUR="XAF";
 
@@ -62,8 +62,10 @@ class HrPgIntegrationTest {
   officerConf=a(officerId,Perm.STAFF_MANAGE,Perm.CONTRACT_MANAGE,Perm.STAFF_READ,Perm.COMP_READ,Perm.CONFIDENTIAL_READ);
   manager=a(managerId,Perm.STAFF_APPROVE,Perm.CONTRACT_APPROVE,Perm.STAFF_READ,Perm.COMP_READ,Perm.LEAVE_DECIDE,Perm.LEAVE_READ,Perm.CONFIDENTIAL_READ);
   rosterMgr=a(rosterMgrId,Perm.ROSTER_MANAGE,Perm.ROSTER_READ,Perm.LEAVE_REQUEST,Perm.LEAVE_READ);
-  rosterRev=a(rosterRevId,Perm.ROSTER_REVIEW,Perm.ROSTER_READ,Perm.OVERTIME_AUTHORIZE);
+  // the hospital director approves rosters by default (department_roster_approver); m24:department_head_manage is the director's permission
+  rosterRev=a(rosterRevId,Perm.ROSTER_REVIEW,Perm.ROSTER_READ,Perm.OVERTIME_AUTHORIZE,Perm.DEPARTMENT_HEAD_MANAGE);
   prep=a(prepId,Perm.PAYROLL_PREPARE,Perm.PAYROLL_READ);
+  accountant=a(accountantId,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
   approver=a(approverId,Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
   rulesMaker=a(rulesMakerId,Perm.RULES_MANAGE,Perm.PAYROLL_READ);rulesChecker=a(rulesCheckerId,Perm.RULES_APPROVE,Perm.PAYROLL_READ);
   instructor=a(instructorId,Perm.PAYMENT_INSTRUCT,Perm.PAYROLL_READ);confirmer=a(confirmerId,Perm.PAYMENT_CONFIRM,Perm.PAYROLL_READ);reconciler=a(reconcilerId,Perm.RECONCILE,Perm.PAYROLL_READ);
@@ -300,14 +302,19 @@ class HrPgIntegrationTest {
  UUID openPeriod(){
   return id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-10-01"),LocalDate.parse("2026-10-31"))))));
  }
+ /** The accountant's check of a sent run (V1537): with the default of three steps the director can approve only afterwards. */
+ Map<String,Object> checked(Map<String,Object> sent){
+  return body(ok(payroll.check(accountant,k(),id(sent),new PayrollService.Transition(ver(sent)))));
+ }
+ /** A run that is calculated, sent and checked by the accountant: SUBMITTED, waiting for the director. */
  Map<String,Object> submittedRun(UUID period){
   Map<String,Object> run=body(ok(payroll.calculate(prep,k(),period)));
-  return body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  return checked(body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run))))));
  }
  Map<String,Object> approvedRun(String...bases){
   for(int i=0;i<bases.length;i++)activeStaff("S"+(i+1),bases[i]);
   approvedRules();UUID p=openPeriod();Map<String,Object> sub=submittedRun(p);
-  return body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  return body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))));
  }
  String st(String table,UUID id){return admin.queryForObject("SELECT status FROM medicuria_hr."+table+" WHERE id=?",String.class,id);}
  long count(String sql,Object...args){return admin.queryForObject(sql,Long.class,args);}
@@ -408,6 +415,31 @@ class HrPgIntegrationTest {
    "SELECT gen_random_uuid(),cell_id,facility_id,staff_id,99,employer_code,country_code,currency,pay_basis,base_amount,position_id,effective_from,'ACTIVE',created_by,approved_by,1 FROM medicuria_hr.contracts WHERE status='ACTIVE'"),"two ACTIVE contracts");
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.contracts SET approved_by=created_by WHERE id=?",id(c2)));
  }
+ /** An approved renewal: a contract of the same employer from the given day. */
+ void renew(UUID s,String base,String from){
+  Map<String,Object> c=body(ok(staff.draftContract(officer,k(),s,new ContractRequest(EMP,CTRY,CUR,"MONTHLY",base,pos,LocalDate.parse(from),null))));
+  ok(staff.decideContract(manager,k(),id(c),new StaffService.Decision(ver(c),true,null)));
+ }
+ @Test void anEarlyRenewalKeepsThePersonInThePayRun(){
+  UUID later=activeStaff("S1","400000"),inside=activeStaff("S2","220000");
+  renew(later,"900000","2027-01-01");renew(inside,"440000","2026-10-15");
+  approvedRules();
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),openPeriod())));
+  assertEquals(2,((Number)run.get("staffCount")).intValue(),"nobody drops out of the run");
+  assertEquals(0,new BigDecimal("450000").compareTo(admin.queryForObject("SELECT gross FROM medicuria_hr.payroll_lines WHERE staff_id=?",BigDecimal.class,later)),"the current contract until the renewal starts");
+  // October 2026 has 22 working days, 10 of them before the 15th: 220000 x 10/22 + 440000 x 12/22 + 50000 housing once
+  assertEquals(0,new BigDecimal("390000").compareTo(admin.queryForObject("SELECT gross FROM medicuria_hr.payroll_lines WHERE staff_id=?",BigDecimal.class,inside)));
+ }
+ @Test void leavingBeforeAnApprovedRenewalStartsEndsTheRunningContract(){
+  UUID s=activeStaff("S1","400000");renew(s,"900000","2027-02-01");
+  Map<String,Object> cur=staff.get(manager,s);
+  Map<String,Object> t=body(ok(staff.requestChange(officer,k(),s,new ChangeRequest(ver(cur),"TERMINATE",LocalDate.parse("2026-12-31"),"resignation",null,null))));
+  ok(staff.decideChange(manager,k(),id(t),new StaffService.Decision(ver(t),true,null)));
+  clock.now=Instant.parse("2027-01-02T06:00:00Z");
+  ok(staff.applyDue(manager,k()));
+  assertEquals("2026-12-31",admin.queryForObject("SELECT effective_to::text FROM medicuria_hr.contracts WHERE staff_id=? AND status='ENDED'",String.class,s));
+  assertEquals("REJECTED",admin.queryForObject("SELECT status FROM medicuria_hr.contracts WHERE staff_id=? AND contract_version=2",String.class,s));
+ }
  @Test void compensationAndConfidentialRecordsAreProtectedAtApiAndDatabaseLevel()throws Exception{
   UUID s=activeStaff("S1","400000");
   assertFalse(staff.get(reader,s).containsKey("contracts"),"no compensation without comp_read");
@@ -476,14 +508,14 @@ class HrPgIntegrationTest {
   @SuppressWarnings("unchecked") Map<String,Object> line=((List<Map<String,Object>>)payroll.getRun(prep,id(run)).get("lines")).get(0);
   assertEquals(0,new BigDecimal("31000").compareTo((BigDecimal)line.get("employerCharges")));
   // the stored hash covers the employer figure and still verifies at approval
-  Map<String,Object> sub=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
-  ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null)));
+  Map<String,Object> sub=checked(body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run))))));
+  ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true)));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payroll_runs SET total_employer_charges=0 WHERE id=?",id(run)),"employer total is immutable");
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payroll_lines SET employer_charges=0"),"lines are append-only");
   // wrong role is refused; another facility sees no run
   assertEquals("permission_denied",code(()->payroll.getRun(a(UUID.randomUUID(),Perm.STAFF_READ),id(run))));
   assertEquals("permission_denied",code(()->payroll.listRuns(a(UUID.randomUUID(),Perm.STAFF_READ),null,0,10)));
-  Actor elsewhere=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ));
+  Actor elsewhere=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ,Perm.RECONCILE));
   assertEquals("not_found",code(()->payroll.getRun(elsewhere,id(run))));
   assertEquals(0,((Number)payroll.listRuns(elsewhere,null,0,10).get("total")).intValue());
  }
@@ -534,18 +566,26 @@ class HrPgIntegrationTest {
   activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
   Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
   assertEquals("run_already_live",code(()->payroll.calculate(prep,k(),p)));
-  assertEquals("invalid_transition",code(()->payroll.decide(approver,k(),id(run),new PayrollService.Decision(ver(run),true,null))),"must be submitted first");
-  Map<String,Object> sub=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  assertEquals("invalid_transition",code(()->payroll.decide(approver,k(),id(run),new PayrollService.Decision(ver(run),true,null,true))),"must be submitted first");
+  Map<String,Object> sent=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
   Actor prepAsApprover=a(prepId,Perm.PAYROLL_APPROVE);
-  assertEquals("approver_must_be_independent",code(()->payroll.decide(prepAsApprover,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
-  assertEquals("permission_denied",code(()->payroll.decide(prep,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  // three steps by default: the officer sends, the accountant checks, the director approves, and they are three different people
+  assertEquals("invalid_transition",code(()->payroll.decide(approver,k(),id(sent),new PayrollService.Decision(ver(sent),true,null,true))),"no approval before the accountant's check");
+  assertEquals("reviewer_must_be_independent",code(()->payroll.check(prepAsApprover,k(),id(sent),new PayrollService.Transition(ver(sent)))),"the preparer cannot check");
+  assertEquals("permission_denied",code(()->payroll.check(prep,k(),id(sent),new PayrollService.Transition(ver(sent)))));
+  Map<String,Object> sub=checked(sent);
+  assertEquals("SUBMITTED",sub.get("status"));assertEquals(accountantId.toString(),String.valueOf(sub.get("checkedBy")));
+  assertEquals("invalid_transition",code(()->payroll.check(approver,k(),id(sub),new PayrollService.Transition(ver(sub)))),"checked once");
+  assertEquals("approver_must_be_independent",code(()->payroll.decide(accountant,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))),"the checker cannot approve");
+  assertEquals("approver_must_be_independent",code(()->payroll.decide(prepAsApprover,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))));
+  assertEquals("permission_denied",code(()->payroll.decide(prep,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))));
   // tampering with stored lines after calculation is detected at approval (batch hash)
   admin.execute("ALTER TABLE medicuria_hr.payroll_lines DISABLE TRIGGER payroll_lines_immutable");
   admin.update("UPDATE medicuria_hr.payroll_lines SET gross=gross+1,net=net+1 WHERE run_id=?",id(sub));
-  assertEquals("evidence_mismatch",code(()->payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  assertEquals("evidence_mismatch",code(()->payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))));
   admin.update("UPDATE medicuria_hr.payroll_lines SET gross=gross-1,net=net-1 WHERE run_id=?",id(sub));
   admin.execute("ALTER TABLE medicuria_hr.payroll_lines ENABLE TRIGGER payroll_lines_immutable");
-  Map<String,Object> ap=body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  Map<String,Object> ap=body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))));
   assertEquals("APPROVED",ap.get("status"));
   assertEquals("LOCKED",st("pay_periods",p));
   assertEquals("period_locked",code(()->payroll.calculate(prep,k(),p)));
@@ -617,7 +657,7 @@ class HrPgIntegrationTest {
   UUID oct=openPeriod();
   Map<String,Object> r=submittedRun(sept);
   assertEquals("invalid_correction",code(()->payroll.requestAdjustment(prep,k(),new AdjustmentRequest(oct,s1,"CORRECTION","5000","not final yet",id(r)))));
-  Map<String,Object> fin=body(ok(payroll.decide(approver,k(),id(r),new PayrollService.Decision(ver(r),true,null))));
+  Map<String,Object> fin=body(ok(payroll.decide(approver,k(),id(r),new PayrollService.Decision(ver(r),true,null,true))));
   String before=payroll.getRun(prep,id(r)).get("lines").toString();
   UUID late=activeStaff("S2","400000");
   assertEquals("invalid_correction",code(()->payroll.requestAdjustment(prep,k(),new AdjustmentRequest(oct,late,"CORRECTION","5000","was not in that run",id(r)))));
@@ -681,7 +721,7 @@ class HrPgIntegrationTest {
   admin.update("UPDATE medicuria_hr.staff SET family_name='=cmd|x' WHERE staff_number='S1'");
   approvedRules();UUID p=openPeriod();Map<String,Object> sub=submittedRun(p);
   assertEquals("invalid_transition",code(()->payroll.exportRun(exporter,k(),id(sub))),"only approved runs export");
-  Map<String,Object> ap=body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  Map<String,Object> ap=body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))));
   assertEquals("permission_denied",code(()->payroll.exportRun(prep,k(),id(ap))));
   String csv=(String)body(ok(payroll.exportRun(exporter,k(),id(ap)))).get("content");
   assertTrue(csv.contains("'=cmd|x"),csv);assertFalse(csv.contains(",=cmd"));
@@ -715,6 +755,55 @@ class HrPgIntegrationTest {
   assertEquals("reversal_requires_correction",code(()->payroll.reverse(approver,k(),id(run),new ReverseRequest(ver(run),"too late"))),"money already confirmed");
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payment_instructions SET amount=1"),"instruction amount is immutable");
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payment_instructions SET provider_ref='X' WHERE id=?",id(i1)),"evidence is write-once");
+ }
+ /** The approver's sign-in has no staff file, so nobody can tell whether a line is theirs: they say it is not, and the audit keeps that. */
+ @Test void anApproverWithoutAStaffFileSaysThatTheRunDoesNotPayThem(){
+  UUID colleague=activeStaff("S1","900000");
+  approvedRules();UUID p=openPeriod();Map<String,Object> sub=submittedRun(p);
+  assertEquals(true,payroll.getRun(approver,id(sub)).get("ownPayUnknown"));
+  assertEquals("own_pay_unknown",code(()->payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  assertEquals("own_pay_unknown",code(()->payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,false))));
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",k(),colleague);
+  assertEquals(false,payroll.getRun(approver,id(sub)).get("ownPayUnknown"),"every line belongs to a known sign-in of somebody else");
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=NULL WHERE id=?",colleague);
+  assertEquals("APPROVED",body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true)))).get("status"));
+ }
+ /** V1546: the director is paid in the run they approve. Their own line waits for another approver; everybody else is paid. */
+ @Test void theApproversOwnPayIsHeldOutAndApprovedByAnotherPerson(){
+  UUID director=activeStaff("S1","900000");activeStaff("S2","400000");
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",approverId,director);
+  approvedRules();UUID p=openPeriod();Map<String,Object> sub=submittedRun(p);
+  // a confidential file is recognised too, although the approver may not read it
+  admin.update("UPDATE medicuria_hr.staff SET classification='CONFIDENTIAL' WHERE id=?",director);
+  assertEquals(true,payroll.getRun(approver,id(sub)).get("paysMe"));
+  Map<String,Object> run=body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  assertEquals("APPROVED",run.get("status"));assertEquals(director.toString(),String.valueOf(run.get("heldStaffId")));
+  assertEquals(true,payroll.getRun(approver,id(run)).get("heldPayIsMine"));
+  Actor confidentialExporter=a(k(),Perm.EXPORT,Perm.PAYROLL_READ,Perm.CONFIDENTIAL_READ),payer=a(instructorId,Perm.PAYMENT_INSTRUCT,Perm.PAYROLL_READ,Perm.CONFIDENTIAL_READ);
+  String csv=(String)body(ok(payroll.exportRun(confidentialExporter,k(),id(run)))).get("content");
+  assertTrue(csv.contains("FamilyS2"));assertFalse(csv.contains("FamilyS1"),"held-out pay is not in the payment file");
+  assertEquals(1,((Number)body(ok(payroll.instruct(payer,k(),id(run),new PayrollService.Transition(ver(run))))).get("created")).intValue());
+  assertEquals("own_pay_waiting",code(()->payroll.instruct(payer,k(),id(run),new PayrollService.Transition(ver(run)))));
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_hr.payment_instructions(id,cell_id,facility_id,run_id,staff_id,period_id,reference,amount,currency,account_mask,status,instructed_by,version) "+
+   "SELECT gen_random_uuid(),cell_id,facility_id,run_id,?,period_id,'PAY-HELD-0001',amount,currency,account_mask,'INSTRUCTED',instructed_by,1 FROM medicuria_hr.payment_instructions",director),"the database refuses it too");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payroll_runs SET status='RECONCILED' WHERE id=?",id(run)));
+  PayrollService.Transition now=new PayrollService.Transition(ver(run));
+  assertEquals("decider_is_subject",code(()->payroll.approveHeldPay(approver,k(),id(run),now)));
+  assertEquals("approver_must_be_independent",code(()->payroll.approveHeldPay(a(prepId,Perm.PAYROLL_APPROVE),k(),id(run),now)));
+  assertEquals("permission_denied",code(()->payroll.approveHeldPay(prep,k(),id(run),now)));
+  var inbox=new PendingDecisionsApi(db,clock);
+  java.util.function.Predicate<Actor> waits=x->inbox.items(x).stream().anyMatch(i->"PAYROLL_HELD_PAY".equals(i.get("kind"))&&String.valueOf(id(run)).equals(i.get("id")));
+  assertTrue(waits.test(accountant),"another approver finds the held pay in the inbox");
+  assertFalse(waits.test(approver),"never the person it pays");
+  assertFalse(waits.test(a(prepId,Perm.PAYROLL_APPROVE)),"never the person who prepared the run");
+  assertFalse(waits.test(prep),"not without the right to approve");
+  UUID once=k();
+  Map<String,Object> done=body(ok(payroll.approveHeldPay(accountant,once,id(run),now)));
+  assertFalse(waits.test(accountant),"once approved it leaves the inbox");
+  ok(payroll.approveHeldPay(accountant,once,id(run),now));   // the retry after a lost reply records nothing twice
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='APPROVE_HELD_PAY'"));
+  assertEquals("invalid_transition",code(()->payroll.approveHeldPay(accountant,k(),id(run),new PayrollService.Transition(ver(done)))));
+  assertEquals(1,((Number)body(ok(payroll.instruct(payer,k(),id(run),new PayrollService.Transition(ver(done))))).get("created")).intValue(),"now the director is paid");
  }
  @Test void failedPaymentsCanBeRetriedWithoutEverDoublePaying(){
   Map<String,Object> run=approvedRun("400000");
@@ -755,11 +844,11 @@ class HrPgIntegrationTest {
   assertEquals(1,r1.stream().filter(x->x.equals("OK201")).count(),r1.toString());
   assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.payroll_runs WHERE status='CALCULATED'"));
   Map<String,Object> run=payroll.getRun(prep,admin.queryForObject("SELECT id FROM medicuria_hr.payroll_runs",UUID.class));
-  Map<String,Object> sub=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  Map<String,Object> sub=checked(body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run))))));
   Actor a2=a(UUID.randomUUID(),Perm.PAYROLL_APPROVE);
   CyclicBarrier gate2=new CyclicBarrier(2);
-  Future<String> g1=pool.submit(()->{gate2.await();try{return "OK"+payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null)).status();}catch(Violation v){return v.code();}});
-  Future<String> g2=pool.submit(()->{gate2.await();try{return "OK"+payroll.decide(a2,k(),id(sub),new PayrollService.Decision(ver(sub),true,null)).status();}catch(Violation v){return v.code();}});
+  Future<String> g1=pool.submit(()->{gate2.await();try{return "OK"+payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true)).status();}catch(Violation v){return v.code();}});
+  Future<String> g2=pool.submit(()->{gate2.await();try{return "OK"+payroll.decide(a2,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true)).status();}catch(Violation v){return v.code();}});
   List<String> r2=List.of(g1.get(30,TimeUnit.SECONDS),g2.get(30,TimeUnit.SECONDS));
   assertEquals(1,r2.stream().filter(x->x.equals("OK200")).count(),r2.toString());
   Map<String,Object> ap=payroll.getRun(prep,id(run));
@@ -802,7 +891,9 @@ class HrPgIntegrationTest {
   assertEquals("coverage_gap",code(()->time.submit(rosterMgr,k(),id(ro),new TimeService.Transition(1))));
   ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s2,mon.plusDays(1),false)));
   Map<String,Object> sub=body(ok(time.submit(rosterMgr,k(),id(ro),new TimeService.Transition(1))));
-  assertEquals("reviewer_must_be_independent",code(()->time.review(a(rosterMgrId,Perm.ROSTER_REVIEW),k(),id(sub),new TimeService.Decision(ver(sub),true,null))));
+  // The hospital director approves rosters by default (V1538); a director who prepared the roster still cannot.
+  assertEquals("permission_denied",code(()->time.review(a(k(),Perm.ROSTER_REVIEW),k(),id(sub),new TimeService.Decision(ver(sub),true,null))));
+  assertEquals("reviewer_must_be_independent",code(()->time.review(a(rosterMgrId,Perm.ROSTER_REVIEW,Perm.DEPARTMENT_HEAD_MANAGE),k(),id(sub),new TimeService.Decision(ver(sub),true,null))));
   assertEquals("invalid_transition",code(()->time.addShift(rosterMgr,k(),id(sub),new ShiftRequest(day,s2,mon,false))),"submitted rosters are frozen");
   Map<String,Object> pub=body(ok(time.review(rosterRev,k(),id(sub),new TimeService.Decision(ver(sub),true,null))));
   assertEquals("PUBLISHED",pub.get("status"));
@@ -858,6 +949,34 @@ class HrPgIntegrationTest {
   UUID day=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
   Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,LocalDate.parse("2026-11-16"),LocalDate.parse("2026-11-22")))));
   assertEquals("roster_conflict",code(()->time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s,LocalDate.parse("2026-11-17"),false))));
+ }
+
+ /** The three leave settings of the hospital are read where they apply; none of them refuses anything. */
+ @Test void theLeaveSettingsAreReadWhereTheyApply(){
+  java.util.function.BiConsumer<String,String> set=(key,value)->admin.update("INSERT INTO medicuria_hr.facility_settings(cell_id,facility_id,setting_key,value,version,updated_by) VALUES (?,?,?,?::jsonb,1,?)",cell,facility,key,value,rosterMgrId);
+  UUID s=activeStaff("S1","400000");
+  Map<String,Object> annual=body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("ANNUAL",true,null,"30"))));
+  assertEquals(0,new BigDecimal("1.5").compareTo((BigDecimal)annual.get("accrualPerMonth")),"18 days a year");
+  set.accept("leave_days_earned_per_year","24");
+  assertEquals(0,new BigDecimal("2").compareTo((BigDecimal)body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("ANNUAL24",true,"","30")))).get("accrualPerMonth")));
+  assertEquals(0,new BigDecimal("1.25").compareTo((BigDecimal)body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("OWN",true,"1.25","30")))).get("accrualPerMonth")),"a rate given is kept");
+  assertEquals("invalid_leave_type",code(()->time.createLeaveType(manager,k(),new LeaveTypeRequest("UNPAID",false,null,"0"))));
+  LocalDate asked=admin.queryForObject("SELECT current_date",java.sql.Date.class).toLocalDate();
+  Map<String,Object> unpaid=body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("FREE",false,"0","0"))));
+  ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(s,id(unpaid),asked.plusDays(8),asked.plusDays(11))));
+  ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(s,id(unpaid),asked.plusDays(40),asked.plusDays(43))));
+  java.util.function.Supplier<List<Object>> late=()->((List<?>)time.listLeave(manager,s,null,0,25).get("items")).stream().map(x->((Map<?,?>)x).get("shortNotice")).map(x->(Object)x).toList();
+  assertEquals(List.of(false,true),late.get(),"fifteen days' notice, latest leave first");
+  set.accept("leave_notice_days","3");
+  assertEquals(List.of(false,false),late.get());
+  UUID day=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,LocalDate.parse("2026-11-16"),LocalDate.parse("2026-11-22")))));
+  ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s,LocalDate.parse("2026-11-17"),false)));
+  assertEquals(List.of(),time.check(rosterMgr,id(ro)).get("cover"),"one person is enough by default, and a day nobody planned is no gap");
+  set.accept("leave_min_on_duty_per_shift","2");
+  Map<String,Object> check=time.check(rosterMgr,id(ro));
+  assertEquals("[{day=2026-11-17, templateCode=DAY, onDuty=1, minimum=2}]",check.get("cover").toString());
+  assertEquals(true,check.get("ok"),"a warning refuses no roster: "+check);
  }
 
  // ---------------------------------------------------------------- overlapping attendance: one worked minute is approved and paid once
@@ -958,12 +1077,12 @@ class HrPgIntegrationTest {
   // a run submitted before the migration cannot be approved, by the service or by direct SQL; it can be rejected
   Map<String,Object> sub=submittedRun(p);
   legacyRun(id(sub));
-  assertEquals("attendance_overlap",code(()->payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  assertEquals("attendance_overlap",code(()->payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))));
   assertTrue(asRuntime(approverId,"UPDATE medicuria_hr.payroll_runs SET status='APPROVED',approved_by='"+approverId+"',approved_at=now(),version=version+1 WHERE id='"+id(sub)+"'").contains("m24_attendance_overlap"));
   ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),false,"recalculate: overlapping attendance")));
   // a run approved before the migration cannot be sent for payment; reversal reopens the period
   Map<String,Object> sub2=submittedRun(p);
-  Map<String,Object> ap=body(ok(payroll.decide(approver,k(),id(sub2),new PayrollService.Decision(ver(sub2),true,null))));
+  Map<String,Object> ap=body(ok(payroll.decide(approver,k(),id(sub2),new PayrollService.Decision(ver(sub2),true,null,true))));
   legacyRun(id(ap));
   assertEquals("attendance_overlap",code(()->payroll.instruct(instructor,k(),id(ap),new PayrollService.Transition(ver(ap)))));
   String pay="INSERT INTO medicuria_hr.payment_instructions(id,cell_id,facility_id,run_id,staff_id,period_id,reference,amount,currency,account_mask,status,instructed_by,version) "+
@@ -973,7 +1092,7 @@ class HrPgIntegrationTest {
   ok(payroll.reverse(approver,k(),id(ap),new ReverseRequest(ver(ap),"recalculate: overlapping attendance")));
   Map<String,Object> sub3=submittedRun(p);
   assertEquals(0,new BigDecimal("50800").compareTo(admin.queryForObject("SELECT gross FROM medicuria_hr.payroll_lines WHERE run_id=? AND staff_id=?",BigDecimal.class,id(sub3),s)));
-  Map<String,Object> good=body(ok(payroll.decide(approver,k(),id(sub3),new PayrollService.Decision(ver(sub3),true,null))));
+  Map<String,Object> good=body(ok(payroll.decide(approver,k(),id(sub3),new PayrollService.Decision(ver(sub3),true,null,true))));
   ok(payroll.instruct(instructor,k(),id(good),new PayrollService.Transition(ver(good))));
   // the same minutes filed under a November work date are not paid again
   UUID nov=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
@@ -998,9 +1117,18 @@ class HrPgIntegrationTest {
  }
  @Test void payrollRunMakerCheckerIsBoundToTheAuthenticatedActorInTheDatabase(){
   activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
-  Map<String,Object> sub=submittedRun(p);UUID run=id(sub);
+  Map<String,Object> calc=body(ok(payroll.calculate(prep,k(),p)));UUID run=id(calc);
+  Map<String,Object> sent=body(ok(payroll.submit(prep,k(),run,new PayrollService.Transition(ver(calc)))));
   UUID stranger=UUID.randomUUID();
   String approveAs="UPDATE medicuria_hr.payroll_runs SET status='APPROVED',approved_by='%s',approved_at=now(),version=version+1 WHERE id='"+run+"'";
+  // V1537: the database itself refuses an approval without the accountant's check, a check by the preparer, and a check in another person's name
+  assertTrue(asRuntime(approverId,approveAs.formatted(approverId)).contains("the accountant checks this run"),"no approval before the check");
+  String checkAs="UPDATE medicuria_hr.payroll_runs SET checked_by='%s',checked_at=now(),version=version+1 WHERE id='"+run+"'";
+  assertTrue(asRuntime(prepId,checkAs.formatted(prepId)).contains("m24_maker_checker"),"the preparer cannot check");
+  assertTrue(asRuntime(stranger,checkAs.formatted(accountantId)).contains("m24_maker_checker"),"checked_by must be the session actor");
+  Map<String,Object> sub=checked(sent);
+  assertTrue(asRuntime(stranger,checkAs.formatted(stranger)).contains("m24_maker_checker"),"a recorded check is immutable");
+  assertTrue(asRuntime(accountantId,approveAs.formatted(accountantId)).contains("run_approver_not_checker"),"the checker cannot approve");
   // the runtime role cannot name somebody else as approver (a forged checker id would satisfy the V001 CHECKs; V002 refuses it)
   assertTrue(asRuntime(stranger,approveAs.formatted(approverId)).contains("m24_maker_checker"),"approved_by must be the session actor");
   assertTrue(asRuntime(null,approveAs.formatted(approverId)).contains("no authenticated actor"),"no actor in the session => fail closed");
@@ -1012,15 +1140,16 @@ class HrPgIntegrationTest {
   Actor submitterB=a(otherPrep,Perm.PAYROLL_PREPARE,Perm.PAYROLL_APPROVE);
   UUID p2=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
   Map<String,Object> r2=body(ok(payroll.calculate(prep,k(),p2)));
-  Map<String,Object> s2=body(ok(payroll.submit(submitterB,k(),id(r2),new PayrollService.Transition(ver(r2)))));
+  // checked first, so the refusals below come from the submitter rule and not from the missing check
+  Map<String,Object> s2=checked(body(ok(payroll.submit(submitterB,k(),id(r2),new PayrollService.Transition(ver(r2))))));
   assertEquals(otherPrep.toString(),String.valueOf(s2.get("submittedBy")));
-  assertEquals("approver_must_be_independent",code(()->payroll.decide(submitterB,k(),id(s2),new PayrollService.Decision(ver(s2),true,null))),"service refuses submitter-approver");
+  assertEquals("approver_must_be_independent",code(()->payroll.decide(submitterB,k(),id(s2),new PayrollService.Decision(ver(s2),true,null,true))),"service refuses submitter-approver");
   assertTrue(asRuntime(otherPrep,"UPDATE medicuria_hr.payroll_runs SET status='APPROVED',approved_by='"+otherPrep+"',approved_at=now(),version=version+1 WHERE id='"+id(s2)+"'").contains("m24_maker_checker"),"database refuses submitter-approver");
   // a run cannot be inserted in another person's name
   assertTrue(asRuntime(stranger,"INSERT INTO medicuria_hr.payroll_runs(id,cell_id,facility_id,period_id,rule_set_id,run_no,status,currency,staff_count,total_gross,total_net,batch_hash,prepared_by,version) "+
    "SELECT gen_random_uuid(),cell_id,facility_id,period_id,rule_set_id,9,'CALCULATED',currency,staff_count,total_gross,total_net,batch_hash,prepared_by,1 FROM medicuria_hr.payroll_runs WHERE id='"+run+"'").contains("m24_maker_checker"),"maker must be the session actor");
   // approve for real, then the decision identity is frozen and reversal is bound to an independent actor
-  Map<String,Object> ap=body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  Map<String,Object> ap=body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null,true))));
   assertEquals(approverId.toString(),String.valueOf(ap.get("approvedBy")));
   assertTrue(asRuntime(approverId,"UPDATE medicuria_hr.payroll_runs SET approved_by='"+stranger+"' WHERE id='"+run+"'").contains("m24_maker_checker"),"recorded decider is immutable");
   String reverseAs="UPDATE medicuria_hr.payroll_runs SET status='REVERSED',reversed_by='%s',reversed_at=now(),decision_note='x',version=version+1 WHERE id='"+run+"'";
@@ -1086,8 +1215,8 @@ class HrPgIntegrationTest {
   UUID oct=openPeriod();
   Map<String,Object> r1=body(ok(payroll.calculate(prep,k(),sept)));
   assertEquals("NO_EARLIER_APPROVED_RUN",((Map<String,Object>)payroll.getRun(prep,id(r1)).get("variance")).get("basis"),"nothing to compare with yet");
-  Map<String,Object> s1r=body(ok(payroll.submit(prep,k(),id(r1),new PayrollService.Transition(ver(r1)))));
-  ok(payroll.decide(approver,k(),id(s1r),new PayrollService.Decision(ver(s1r),true,null)));
+  Map<String,Object> s1r=checked(body(ok(payroll.submit(prep,k(),id(r1),new PayrollService.Transition(ver(r1))))));
+  ok(payroll.decide(approver,k(),id(s1r),new PayrollService.Decision(ver(s1r),true,null,true)));
   // October: a new employee, an approved arrears adjustment for S1, and S2 unchanged
   activeStaff("S3","500000");
   Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(oct,s1,"ARREARS","20000","Q3 correction",null))));
@@ -1108,7 +1237,7 @@ class HrPgIntegrationTest {
   String text=v.toString().toLowerCase();
   assertFalse(text.contains("threshold")||text.contains("percent")||text.contains("flag"));
   // another facility sees nothing of it
-  Actor other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ));
+  Actor other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ,Perm.RECONCILE));
   assertEquals("not_found",code(()->payroll.getRun(other,id(r2))));
  }
 
@@ -1167,8 +1296,8 @@ class HrPgIntegrationTest {
   ok(payroll.reverse(approver,k(),id(run),new ReverseRequest(ver(cur),"redo")));
   UUID period=(UUID)cur.get("periodId");
   Map<String,Object> r2=body(ok(payroll.calculate(prep,k(),period)));
-  Map<String,Object> s2=body(ok(payroll.submit(prep,k(),id(r2),new PayrollService.Transition(ver(r2)))));
-  Map<String,Object> a2=body(ok(payroll.decide(approver,k(),id(s2),new PayrollService.Decision(ver(s2),true,null))));
+  Map<String,Object> s2=checked(body(ok(payroll.submit(prep,k(),id(r2),new PayrollService.Transition(ver(r2))))));
+  Map<String,Object> a2=body(ok(payroll.decide(approver,k(),id(s2),new PayrollService.Decision(ver(s2),true,null,true))));
   ok(payroll.instruct(instructor,k(),id(a2),new PayrollService.Transition(ver(a2))));
   assertEquals("****9999",admin.queryForObject("SELECT account_mask FROM medicuria_hr.payment_instructions WHERE staff_id=? AND status='INSTRUCTED'",String.class,s));
  }
@@ -1245,6 +1374,16 @@ class HrPgIntegrationTest {
   ok(staff.decideChange(manager,k(),id(sus),new StaffService.Decision(ver(sus),true,null)));
   assertEquals(0,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size());
   assertEquals(List.of("ON_APPROVED_LEAVE","STAFF_NOT_ACTIVE"),((List<?>)time.shiftAuthority(feed,60).get("withheld")).stream().map(x->String.valueOf(((Map<?,?>)x).get("reason"))).sorted().toList());
+  // the people HR has stopped are named whether or not a shift falls in the asked time
+  java.util.function.Supplier<Map<String,String>> stopped=()->{var m=new TreeMap<String,String>();for(Object o:(List<?>)time.shiftAuthority(feed,1).get("notAllowedToWork")){Map<?,?> r=(Map<?,?>)o;m.put(String.valueOf(r.get("actor_id")),String.valueOf(r.get("reason")));}return m;};
+  assertEquals(Map.of(u2.toString(),"SUSPENDED"),stopped.get(),"leave is not a stop");
+  UUID lic=k();
+  admin.update("INSERT INTO medicuria_hr.staff_credentials(id,cell_id,facility_id,staff_id,kind,title,number,issuer,expires_on,status,entered_by,version) VALUES (?,?,?,?,'LICENCE','Nursing licence','N-1','Council','2026-11-08','PENDING',?,1)",lic,cell,facility,s1,k());
+  assertEquals(1,stopped.get().size(),"a licence nobody has checked stops nobody");
+  admin.update("UPDATE medicuria_hr.staff_credentials SET status='VERIFIED',decided_by=?,decided_at=clock_timestamp(),version=2 WHERE id=?",k(),lic);
+  assertEquals("LICENCE_EXPIRED",stopped.get().get(u1.toString()));
+  admin.update("INSERT INTO medicuria_hr.staff_credentials(id,cell_id,facility_id,staff_id,kind,title,number,issuer,expires_on,status,entered_by,version) VALUES (?,?,?,?,'LICENCE','Nursing licence','N-2','Council','2029-12-31','PENDING',?,1)",k(),cell,facility,s1,k());
+  assertEquals(1,stopped.get().size(),"a renewal waiting for its check does not stop the person");
   // gates: permission, horizon bounds, tenant isolation
   assertEquals("permission_denied",code(()->time.shiftAuthority(reader,60)));
   assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,0)));
@@ -1315,16 +1454,16 @@ class HrPgIntegrationTest {
   FacilitySettings fs=new FacilitySettings(db);Actor manager=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
   Map<String,Object> first=body(ok(staff.onboard(officer,k(),new OnboardRequest(null,"Ama","Fon",dept,pos,HIRE,"STANDARD",null))));
   String id1=(String)first.get("staffId");
-  assertTrue(id1.matches("STF-000001-\\d"),id1);
+  assertTrue(id1.matches("WAR-001001-\\d"),id1);
   assertEquals(id1,first.get("staffNumber"),"with no old number, the staff number is the staff ID");
-  ok(fs.change(manager,k(),"staff_id_prefix",new FacilitySettings.Change("PPH",0L,"Padre Pio prefix")));
+  ok(fs.change(manager,k(),"staff_id_department_letters",new FacilitySettings.Change("WARD1=PPH",0L,"Letters of the ward")));
   Map<String,Object> second=body(ok(staff.onboard(officer,k(),new OnboardRequest("OLD-77","Bea","Ndi",dept,pos,HIRE,"STANDARD",null))));
-  assertTrue(((String)second.get("staffId")).matches("PPH-000002-\\d"),String.valueOf(second.get("staffId")));
+  assertTrue(((String)second.get("staffId")).matches("PPH-001002-\\d"),String.valueOf(second.get("staffId")));
   assertEquals("OLD-77",second.get("staffNumber"),"an old number is kept beside the new staff ID");
   // a replayed command returns the same ID instead of using a new number
   UUID cmd=k();var req=new OnboardRequest(null,"Dan","Ewo",dept,pos,HIRE,"STANDARD",null);
   Object replayed=body(ok(staff.onboard(officer,cmd,req))).get("staffId");
-  assertTrue(String.valueOf(replayed).matches("PPH-000003-\\d"));
+  assertTrue(String.valueOf(replayed).matches("PPH-001003-\\d"));
   assertEquals(replayed,body(ok(staff.onboard(officer,cmd,req))).get("staffId"));
   // a typed number may not look like a generated ID
   assertEquals("invalid_staff",code(()->staff.onboard(officer,k(),new OnboardRequest("PPH-000999-1","Eve","Fo",dept,pos,HIRE,"STANDARD",null))));
@@ -1378,6 +1517,65 @@ class HrPgIntegrationTest {
   assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='SETTING' AND action IN('APPROVE','REJECT')",Long.class));
   assertEquals("not_set",settingNamed(fs.view(new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.ROSTER_READ))),"min_rest_hours").get("source"),"another hospital is not affected");
  }
+ /** V1540: the administrator who prepared the sign-in account asks for the link; somebody else of HR gives it, and nobody for themselves. */
+ @Test void anAdministratorAsksForTheAccountLinkAndHumanResourcesDecideIt()throws Exception{
+  ProfileService profile=new ProfileService(db);
+  UUID staffId=activeStaff("LNK01","900000"),person=UUID.randomUUID(),command=k();
+  Actor administrator=a(k(),Perm.STAFF_READ,Perm.STAFF_MANAGE,Perm.STAFF_APPROVE);
+  var wanted=new ProfileService.LinkForRequest(person);
+  assertEquals("permission_denied",code(()->profile.requestLinkFor(manager,k(),staffId,wanted)));
+  assertEquals("approver_must_be_independent",code(()->profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(administrator.id()))));
+  var asked=body(profile.requestLinkFor(administrator,command,staffId,wanted));
+  assertEquals(id(asked),id(body(profile.requestLinkFor(administrator,command,staffId,wanted))),"a retry");
+  assertEquals(id(asked),id(body(profile.requestLinkFor(administrator,k(),staffId,wanted))),"asked again");
+  // the account was refused and prepared again: the same request now names the new account, and an earlier look at it is out of date
+  UUID later=UUID.randomUUID();
+  var moved=body(profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(later)));
+  assertEquals(id(asked),id(moved));assertEquals(2L,ver(moved));
+  assertEquals("stale_version",code(()->profile.decideLink(manager,k(),id(asked),new ProfileService.LinkDecision(1,true,null))));
+  assertEquals(3L,ver(body(profile.requestLinkFor(administrator,k(),staffId,wanted))));
+  assertEquals("approver_must_be_independent",code(()->profile.decideLink(administrator,k(),id(asked),new ProfileService.LinkDecision(3,true,null))));
+  assertEquals("approver_must_be_independent",code(()->profile.decideLink(a(person,Perm.STAFF_APPROVE),k(),id(asked),new ProfileService.LinkDecision(3,true,null))));
+  assertEquals(false,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"),"nothing before the second person");
+  ok(profile.decideLink(manager,k(),id(asked),new ProfileService.LinkDecision(3,true,null)));
+  assertEquals(true,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"));
+  assertEquals("invalid_transition",code(()->profile.requestLinkFor(administrator,k(),staffId,new ProfileService.LinkForRequest(UUID.randomUUID()))));
+ }
+ /** The account was approved in Administration: the file with exactly its staff ID is linked by itself, once, with the ordinary audit record. */
+ @Test void anApprovedAccountIsLinkedToTheStaffFileWithItsStaffIdAndNothingElseIs()throws Exception{
+  ProfileService profile=new ProfileService(db);
+  UUID file=activeStaff("APP01","900000"),person=UUID.randomUUID(),approver=UUID.randomUUID();
+  String staffId=signInId(file);
+  var account=new ProfileService.ApprovedAccount(cell,facility,person,staffId,approver);
+  assertEquals(0,profile.linkApproved(List.of()));
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,person,staffId,person))),"nobody approves their own account");
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,person,"ZZZ-000001-3",approver))),"no file carries this ID");
+  assertEquals(0,profile.linkApproved(List.of(account,new ProfileService.ApprovedAccount(cell,facility,UUID.randomUUID(),staffId,approver))),"two accounts claim one ID");
+  Actor administrator=a(k(),Perm.STAFF_READ,Perm.STAFF_MANAGE);
+  UUID asked=id(body(ok(profile.requestLinkFor(administrator,k(),file,new ProfileService.LinkForRequest(person)))));
+  long version=admin.queryForObject("SELECT version FROM medicuria_hr.staff WHERE id=?",Long.class,file);
+  assertEquals(1,profile.linkApproved(List.of(account)));
+  assertEquals(true,profile.myProfile(a(person,Perm.SELF_PROFILE)).get("linked"));
+  assertEquals(version+1,(long)admin.queryForObject("SELECT version FROM medicuria_hr.staff WHERE id=?",Long.class,file));
+  assertEquals("APPROVED",admin.queryForObject("SELECT status FROM medicuria_hr.account_link_requests WHERE id=?",String.class,asked),"the waiting request is answered with it");
+  assertEquals(0,profile.linkApproved(List.of(account)),"a second pass changes nothing");
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='STAFF' AND action='LINK_ACCOUNT' AND aggregate_id=? AND actor_id=? AND details->>'source'='ACCOUNT_APPROVED'",Long.class,file,approver));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.outbox WHERE event_type='m24.staff.link_account' AND aggregate_id=?",Long.class,file));
+  // the account is on a file: it is never put on another one, and a file never changes its account
+  UUID second=activeStaff("APP02","900000");
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,person,signInId(second),approver))));
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,UUID.randomUUID(),staffId,approver))));
+  // what HR refused stays refused
+  UUID other=UUID.randomUUID();
+  UUID refused=id(body(ok(profile.requestLinkFor(administrator,k(),second,new ProfileService.LinkForRequest(other)))));
+  ok(profile.decideLink(manager,k(),refused,new ProfileService.LinkDecision(1,false,"Not this person")));
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,other,signInId(second),approver))));
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,UUID.randomUUID(),UUID.randomUUID(),signInId(second),approver))),"another hospital's account");
+  // somebody who left is not linked
+  admin.update("UPDATE medicuria_hr.staff SET status='TERMINATED',termination_date=current_date WHERE id=?",second);
+  assertEquals(0,profile.linkApproved(List.of(new ProfileService.ApprovedAccount(cell,facility,UUID.randomUUID(),signInId(second),approver))));
+ }
+ String signInId(UUID file){return admin.queryForObject("SELECT staff_id FROM medicuria_hr.staff WHERE id=?",String.class,file);}
  @Test void selfProfileReachesOnlyTheSignedInPersonAndCredentialsNeedASecondPerson()throws Exception{
   ProfileService profile=new ProfileService(db);
   Actor doctor=a(k(),Perm.SELF_PROFILE),other=a(k(),Perm.SELF_PROFILE);
@@ -1765,13 +1963,13 @@ class HrPgIntegrationTest {
   assertEquals(2,((List<?>)methods.get("items")).size());
   // each instruction takes the method of the account it pays, and keeps it
   ok(payroll.instruct(instructor,k(),id(run),new PayrollService.Transition(ver(run))));
-  Map<String,Object> rm=reg.runMethods(reader,id(run));
+  Map<String,Object> rm=reg.runMethods(exporter,id(run));
   @SuppressWarnings("unchecked") List<Map<String,Object>> ins=(List<Map<String,Object>>)rm.get("instructions");
   assertEquals(Set.of("BANK","CASH"),ins.stream().map(i->(String)i.get("method")).collect(java.util.stream.Collectors.toSet()));
   assertEquals(2,((List<?>)rm.get("totals")).size());
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payment_instructions SET method='CASH' WHERE method='BANK'"));
   assertEquals("permission_denied",code(()->reg.listMethods(reader)));
-  assertEquals("not_found",code(()->reg.runMethods(new Actor(k(),cell,k(),reader.grants()),id(run))));
+  assertEquals("not_found",code(()->reg.runMethods(new Actor(k(),cell,k(),exporter.grants()),id(run))));
  }
  @Test void gradesAreApprovedByAnotherPersonAndAChangeSupersedesTheOldGrade(){
   PayRegisters reg=new PayRegisters(db);
@@ -1850,11 +2048,11 @@ class HrPgIntegrationTest {
   UUID s=activeStaff("ID01","300000");
   Actor hr=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ);
   long v=ver(staff.get(hr,s));
-  assertEquals("invalid_field",code(()->staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(v,null,null,"OTHER",null,null,null,null))),"sex is male or female only");
-  assertEquals("invalid_field",code(()->staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(v,null,null,null,null,null,null,null))),"nothing changed");
-  assertEquals("permission_denied",code(()->staff.editDetails(reader,k(),s,new StaffService.DetailsRequest(v,null,null,"FEMALE",null,null,null,null))));
+  assertEquals("invalid_field",code(()->staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(v,null,null,"OTHER",null,null,null,null,null))),"sex is male or female only");
+  assertEquals("invalid_field",code(()->staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(v,null,null,null,null,null,null,null,null))),"nothing changed");
+  assertEquals("permission_denied",code(()->staff.editDetails(reader,k(),s,new StaffService.DetailsRequest(v,null,null,"FEMALE",null,null,null,null,null))));
   UUID key=k();
-  var req=new StaffService.DetailsRequest(v,"Amina",null,"FEMALE",LocalDate.parse("1990-04-02"),"Cameroonian","CNI-123456","MARRIED");
+  var req=new StaffService.DetailsRequest(v,"Amina",null,"FEMALE",LocalDate.parse("1990-04-02"),"Cameroonian","CNI-123456","MARRIED",null);
   Map<String,Object> out=body(ok(staff.editDetails(hr,key,s,req)));
   assertEquals(v+1,ver(out));
   assertEquals("Amina",out.get("givenName"));
@@ -1866,7 +2064,234 @@ class HrPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.staff_detail_edits"));
   // nobody edits their own record through the HR edit
   admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",officerId,s);
-  assertEquals("editor_must_be_independent",code(()->staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,null,null,"Chadian",null,null))));
+  assertEquals("editor_must_be_independent",code(()->staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,null,null,"Chadian",null,null,null))));
+ }
+
+ /** V1542: a hire date that is not known yet is never counted from; HR enters the true one, never on their own file. */
+ @Test void aHireDateNotKnownYetGivesNoLeaveFigureUntilHumanResourcesEnterIt(){
+  UUID s=activeStaff("HIRE01","1000");
+  Actor hr=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ),leave=a(k(),Perm.LEAVE_DECIDE,Perm.LEAVE_READ,Perm.LEAVE_REQUEST);
+  UUID annual=id(body(ok(time.createLeaveType(leave,k(),new LeaveTypeRequest("HIREDATE",true,"2.0","30")))));
+  assertEquals(true,staff.get(hr,s).get("hireDateKnown"));
+  long v=ver(staff.get(hr,s));String first=(String)staff.get(hr,s).get("hireDate");
+  assertEquals("permission_denied",code(()->staff.setHireDate(reader,k(),s,new StaffService.HireDateRequest(v,null,false))));
+  assertEquals("invalid_field",code(()->staff.setHireDate(hr,k(),s,new StaffService.HireDateRequest(v,null,true))),"a known date is a date");
+  UUID key=k();var unknown=new StaffService.HireDateRequest(v,null,false);
+  assertEquals(false,body(ok(staff.setHireDate(hr,key,s,unknown))).get("hireDateKnown"));
+  assertEquals(v+1,ver(body(ok(staff.setHireDate(hr,key,s,unknown)))),"a retry replays");
+  assertEquals("stale_version",code(()->staff.setHireDate(hr,k(),s,unknown)));
+  var row=time.balances(leave,s).stream().filter(x->"HIREDATE".equals(x.get("leaveType"))).findFirst().orElseThrow();
+  assertEquals(false,row.get("hireDateKnown"));assertNull(row.get("balance"));assertNull(row.get("earned"));
+  LocalDate day=LocalDate.parse("2026-12-01");
+  assertEquals("hire_date_to_confirm",code(()->time.requestLeave(leave,k(),new LeaveRequestIn(s,annual,day,day))));
+  assertEquals("effective_date_conflict",code(()->staff.setHireDate(hr,k(),s,new StaffService.HireDateRequest(v+1,LocalDate.parse("2099-01-01"),true))));
+  Map<String,Object> done=body(ok(staff.setHireDate(hr,k(),s,new StaffService.HireDateRequest(v+1,LocalDate.parse("2015-03-02"),true))));
+  assertEquals("2015-03-02",done.get("hireDate"));assertEquals(true,done.get("hireDateKnown"));assertNotEquals(first,done.get("hireDate"));
+  assertEquals("30",new java.math.BigDecimal((String)time.balances(leave,s).stream().filter(x->"HIREDATE".equals(x.get("leaveType"))).findFirst().orElseThrow().get("earned")).stripTrailingZeros().toPlainString());
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='HIRE_DATE' AND aggregate_id=?",s));
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_hr.staff_detail_edits WHERE staff_id=?",s));
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",officerId,s);
+  assertEquals("editor_must_be_independent",code(()->staff.setHireDate(hr,k(),s,new StaffService.HireDateRequest(v+2,null,false))));
+  // the person's own profile, and the profile human resources read, say whether the date is known
+  ProfileService prof=new ProfileService(db);Actor self=a(officerId,Perm.SELF_PROFILE);
+  assertEquals(true,((Map<?,?>)prof.myProfile(self).get("employment")).get("hireDateKnown"));
+  ok(staff.setHireDate(a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ),k(),s,new StaffService.HireDateRequest(v+2,null,false)));
+  assertEquals(false,((Map<?,?>)prof.myProfile(self).get("employment")).get("hireDateKnown"));
+  assertEquals(false,((Map<?,?>)prof.staffProfile(a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),s).get("employment")).get("hireDateKnown"));
+ }
+
+ /** 22 December 2026: a colleague's staff_read gives name, number, department and job. Birth date, address, telephone, next of kin and notes are for
+  *  Human Resources, for m24:staff_private_read (hospital director, identity number masked) and for the person; each reading of someone else is audited. */
+ @Test void privateStaffFieldsAreForHumanResourcesTheDirectorAndThePerson(){
+  ProfileService prof=new ProfileService(db);StaffRecordService records=new StaffRecordService(db);
+  UUID s=activeStaff("PRV01","1000");
+  Actor hr=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),itAdmin=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ,Perm.CONTRACT_MANAGE),director=a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),nurse=a(k(),Perm.STAFF_READ,Perm.PAYROLL_READ),self=a(k(),Perm.STAFF_READ,Perm.SELF_PROFILE);
+  ok(staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,"FEMALE",LocalDate.parse("1990-04-02"),"Cameroonian","CNI-7654321",null,null)));
+  ok(prof.saveStaffProfile(hr,k(),s,new ProfileService.ProfileRequest(0,null,null,"+237 699 000 333",null,null,"Rue 9",null,null,null,"Next of kin",null,null,List.of(),List.of())));
+  ok(records.create(hr,k(),new StaffRecordService.RecordRequest("note",s,Map.of("note","Confirm the licence"))));
+  ok(records.create(hr,k(),new StaffRecordService.RecordRequest("leave-plan",s,Map.of("from","2026-07-01","to","2026-07-10"))));
+  java.util.function.LongSupplier reads=()->admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE' AND aggregate_id=?",Long.class,s);
+
+  long before=reads.getAsLong();
+  Map<String,Object> seen=staff.get(nurse,s);
+  assertEquals("PRV01",seen.get("staffNumber"));assertNotNull(seen.get("positionTitle"));
+  assertNull(seen.get("identity"));assertEquals(false,seen.get("privateShown"));
+  assertTrue(((List<?>)seen.get("changes")).stream().allMatch(c->((Map<?,?>)c).get("reason")==null),"the reason of a change is not for a colleague");
+  assertTrue(((List<?>)staff.listChanges(nurse,null,0,100).get("items")).stream().allMatch(c->((Map<?,?>)c).get("reason")==null));
+  assertEquals("permission_denied",code(()->prof.staffProfile(nurse,s)));
+  assertEquals("permission_denied",code(()->records.list(nurse,"note",s,null,0,25)));
+  assertEquals("permission_denied",code(()->records.list(nurse,"leave-plan,note",s,null,0,25)));
+  assertEquals(1L,((Number)records.list(nurse,null,s,null,0,25).get("total")).longValue(),"the general list leaves the note out");
+  assertEquals(before,reads.getAsLong(),"nothing private was read");
+
+  Map<?,?> idn=(Map<?,?>)staff.get(director,s).get("identity");
+  assertEquals("1990-04-02",idn.get("birthDate"));
+  assertEquals("••••••••321",idn.get("idCard"),"the director sees the last three characters");
+  assertEquals("+237 699 000 333",((Map<?,?>)prof.staffProfile(director,s).get("profile")).get("personalPhone"));
+  assertEquals(1L,((Number)records.list(director,"note",s,null,0,25).get("total")).longValue());
+  assertEquals(before+3,reads.getAsLong(),"each reading of another person is audited");
+  assertEquals("permission_denied",code(()->staff.editDetails(director,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),"Other",null,null,null,null,null,null,null))),"reading is not changing");
+  assertEquals("CNI-7654321",((Map<?,?>)staff.get(hr,s).get("identity")).get("idCard"));
+  Map<?,?> forAdmin=(Map<?,?>)staff.get(itAdmin,s).get("identity");
+  assertEquals("1990-04-02",forAdmin.get("birthDate"));assertEquals("••••••••321",forAdmin.get("idCard"),"the administrator sees the file, not the whole number");
+  assertEquals("invalid_field",code(()->staff.editDetails(itAdmin,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,null,null,null,"••••••••321",null,null))),"a masked number never replaces the real one");
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE details::text LIKE '%7654321%' OR details::text LIKE '%000 333%'",Long.class),"no value in the audit");
+
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",self.id(),s);
+  long own=reads.getAsLong();
+  assertEquals("CNI-7654321",((Map<?,?>)staff.get(self,s).get("identity")).get("idCard"),"the person sees their own");
+  assertEquals("1990-04-02",((Map<?,?>)prof.myProfile(self).get("identity")).get("birthDate"));
+  assertEquals(0L,((Number)records.list(self,"dependants",s,null,0,25).get("total")).longValue(),"their own records stay open to them");
+  assertEquals("permission_denied",code(()->records.list(self,"note",s,null,0,25)),"the notes of Human Resources do not");
+  assertEquals(own,reads.getAsLong());
+ }
+
+ /** 23 December 2026: sex in the staff list, only when asked for, only for readers of the private part of a file, and audited. */
+ @Test void theStaffListCarriesTheSexOnlyForThoseWhoReadThePrivatePart(){
+  UUID s=activeStaff("SEX01","1000");activeStaff("SEX02","1000");
+  Actor hr=a(officerId,Perm.STAFF_MANAGE,Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),nurse=a(k(),Perm.STAFF_READ,Perm.PAYROLL_READ);
+  ok(staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,"FEMALE",null,null,"P-7654321",null,"PASSPORT")));
+  assertEquals("invalid_field",code(()->staff.editDetails(hr,k(),s,new StaffService.DetailsRequest(ver(staff.get(hr,s)),null,null,null,null,null,null,null,"OTHER"))));
+  long before=count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE'");
+  assertEquals(false,staff.list(hr,null,null,null,0,25).get("sexShown"),"not asked for");
+  assertEquals(false,staff.list(nurse,null,null,null,0,25,true).get("sexShown"));
+  assertTrue(((List<?>)staff.list(nurse,null,null,null,0,25,true).get("items")).stream().allMatch(x->((Map<?,?>)x).get("sex")==null));
+  assertEquals(before,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE'"));
+  Map<String,Object> page=staff.list(hr,null,null,null,0,25,true);
+  assertEquals(true,page.get("sexShown"));
+  Map<Object,Object> sex=new HashMap<>();for(Object x:(List<?>)page.get("items"))sex.put(((Map<?,?>)x).get("staffNumber"),((Map<?,?>)x).get("sex"));
+  assertEquals("FEMALE",sex.get("SEX01"));assertTrue(sex.containsKey("SEX02"));assertNull(sex.get("SEX02"),"not recorded stays empty");
+  assertEquals(before+1,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE'"));
+
+  // the identity shown when an account is prepared
+  StaffFileReads reads=new StaffFileReads(db);
+  Map<String,Object> full=reads.onboardingIdentity(hr,s),end=reads.onboardingIdentity(a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ),s);
+  assertEquals("PASSPORT",full.get("documentType"));assertEquals("P-7654321",full.get("documentNumber"));assertEquals("SEX01",full.get("employmentReference"));
+  assertEquals(true,end.get("masked"));assertEquals("••••••321",end.get("documentNumber"));
+  assertEquals("permission_denied",code(()->reads.onboardingIdentity(nurse,s)));
+  assertEquals(before+3,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE'"));
+ }
+
+ /** 23 December 2026: the pay part of a staff file, and the latest activity without any value in it. */
+ @Test void thePayFileAndTheLatestActivityFollowTheExistingRights(){
+  Map<String,Object> run=approvedRun("400000","250000.50");
+  UUID s=admin.queryForObject("SELECT id FROM medicuria_hr.staff WHERE staff_number='S1'",UUID.class);
+  StaffFileReads reads=new StaffFileReads(db);StaffRecordService records=new StaffRecordService(db);
+  Actor hr=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_APPROVE,Perm.STAFF_READ),itAdmin=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ),nurse=a(k(),Perm.STAFF_READ,Perm.PAYROLL_READ),
+   desk=a(k(),Perm.STAFF_READ,Perm.PAYROLL_READ,Perm.PAYROLL_PREPARE);
+  assertNull(reads.payFile(hr,s).get("registration"),"nothing recorded is empty");
+  ok(records.create(hr,k(),new StaffRecordService.RecordRequest("cnps-registration",s,Map.of("cnps","CNPS-998877","niu","NIU-554433"))));
+  long before=count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE' AND aggregate_id=?",s);
+  Map<String,Object> mine=reads.payFile(desk,s);
+  assertEquals("CNPS-998877",((Map<?,?>)mine.get("registration")).get("cnpsNumber"));assertEquals(false,mine.get("masked"));
+  assertEquals(1,((List<?>)mine.get("payslips")).size());
+  assertEquals(String.valueOf(run.get("id")),String.valueOf(((Map<?,?>)((List<?>)mine.get("payslips")).getFirst()).get("runId")));
+  Map<String,Object> end=reads.payFile(itAdmin,s);
+  assertEquals(true,end.get("masked"));assertEquals("•••••••433",((Map<?,?>)end.get("registration")).get("taxNumber"),"only the end of the number");
+  assertEquals(false,end.get("payslipsShown"));assertEquals(List.of(),end.get("payslips"));
+  assertEquals(before+2,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE' AND aggregate_id=?",s));
+  assertEquals("permission_denied",code(()->reads.payFile(nurse,s)));
+  assertEquals("permission_denied",code(()->reads.payFile(nurse,k())),"a colleague cannot tell a file that does not exist");
+  assertEquals("not_found",code(()->reads.payFile(hr,k())));
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",nurse.id(),s);
+  assertEquals("NIU-554433",((Map<?,?>)reads.payFile(nurse,s).get("registration")).get("taxNumber"),"the person sees their own");
+
+  ok(records.create(hr,k(),new StaffRecordService.RecordRequest("missions",s,missionFields())));
+  List<?> items=(List<?>)reads.activity(hr,50).get("items");
+  assertEquals("missions",((Map<?,?>)items.getFirst()).get("kind"));assertEquals("ADDED",((Map<?,?>)items.getFirst()).get("change"));
+  assertTrue(items.stream().noneMatch(x->"cnps-registration".equals(((Map<?,?>)x).get("kind"))),"pay records are left out");
+  assertEquals(Set.of("id","type","kind","reference","change","at","byName"),new HashSet<>(((Map<?,?>)items.getFirst()).keySet()));
+  for(Actor other:List.of(nurse,desk,a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ)))assertEquals("permission_denied",code(()->reads.activity(other,5)));
+  assertEquals("invalid_pagination",code(()->reads.activity(hr,51)));
+  assertEquals(List.of(),reads.activity(new Actor(hr.id(),cell,k(),hr.grants()),5).get("items"),"another hospital's activity is not seen");
+ }
+ private static Map<String,String> missionFields(){
+  Map<String,String> f=new HashMap<>();
+  for(String r:StaffRecordService.SPECS.get("missions").required()){var o=StaffRecordService.OPTIONS.get("missions|"+r);f.put(r,o!=null?o.iterator().next():"date".equals(StaffRecordService.TYPES.get("missions|"+r))?"2027-01-01":"1");}
+  return f;
+ }
+
+ /** 22 December 2026, staff file: one person's shifts, clock records, absences and leave with totals of exactly those rows; without a sign-in account too. */
+ @Test void staffWorkIsForHumanResourcesTheDirectorTheAdministratorAndThePerson(){
+  UUID s=activeStaff("WRK01","1000"),colleague=activeStaff("WRK02","1000");
+  Actor itAdmin=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ),director=a(k(),Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ),nurse=a(k(),Perm.STAFF_READ,Perm.ROSTER_READ,Perm.LEAVE_READ,Perm.SELF_PROFILE);
+  LocalDate mon=LocalDate.parse("2026-11-09"),sun=mon.plusDays(6);
+  UUID template=id(body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("WDAY","08:00",480)))));
+  UUID roster=id(body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,mon,mon.plusDays(1))))));
+  for(int i=0;i<2;i++)ok(time.addShift(rosterMgr,k(),roster,new ShiftRequest(template,s,mon.plusDays(i),false)));
+  assertEquals(List.of(),time.staffWork(director,s,mon,sun).get("shifts"),"a roster that is not published shows nothing");
+  var submitted=body(ok(time.submit(rosterMgr,k(),roster,new TimeService.Transition(1))));
+  ok(time.review(rosterRev,k(),roster,new TimeService.Decision(ver(submitted),true,null)));
+  clock.now=Instant.parse("2026-11-12T09:00:00Z");
+  ok(time.capture(attendance,k(),new AttendanceRequest(s,mon,Instant.parse("2026-11-09T08:12:00Z"),Instant.parse("2026-11-09T16:00:00Z"),"MANUAL",null)));
+  ok(new StaffRecordService(db).create(officer,k(),new StaffRecordService.RecordRequest("absences",s,Map.of("date","2026-11-10","kind","ABS"))));
+
+  // DIR-D-20: the same person counted in the figures of the month, by the same rules
+  Map<?,?> month=(Map<?,?>)time.staffFigures(a(k(),Perm.ON_DUTY_READ),90).get("attendanceThisMonth");
+  assertEquals(true,month.get("recorded"));assertEquals(1L,month.get("lateArrivals"));assertEquals(1L,month.get("lateStaff"));
+  assertEquals(0L,month.get("shiftsWithoutClockRecord"),"the absence on file explains the second shift");
+  assertEquals(0L,month.get("unjustifiedAbsences"),"nobody decided so yet");assertEquals(1L,month.get("absencesToDecide"));
+
+  long before=count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE' AND aggregate_id=?",s);
+  for(Actor viewer:List.of(director,itAdmin,officer)){
+   Map<String,Object> w=time.staffWork(viewer,s,mon,sun);Map<?,?> totals=(Map<?,?>)w.get("totals");
+   assertEquals(false,w.get("accountLinked"));assertNull(w.get("accountRef"));
+   assertEquals(2,((List<?>)w.get("shifts")).size());
+   assertEquals(12L,((Map<?,?>)((List<?>)w.get("shifts")).getFirst()).get("minutesLate"));
+   assertEquals(960L,totals.get("minutesPlanned"));assertEquals(468L,totals.get("minutesWorked"));
+   assertEquals(1L,totals.get("lateArrivals"));assertEquals(1L,totals.get("shiftsWithoutClockRecord"));assertEquals(1,totals.get("absencesRecorded"));
+  }
+  assertEquals(before+3,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE' AND aggregate_id=?",s),"each reading is audited");
+  assertEquals("permission_denied",code(()->time.staffWork(nurse,s,mon,sun)),"a colleague reads nothing");
+  assertEquals("permission_denied",code(()->time.staffWork(nurse,k(),mon,sun)),"and cannot tell a file that does not exist");
+  assertEquals("not_found",code(()->time.staffWork(director,k(),mon,sun)));
+  assertEquals("invalid_range",code(()->time.staffWork(director,s,mon,mon.plusDays(45))));
+  assertEquals("invalid_range",code(()->time.staffWork(director,s,null,mon)));
+  assertEquals("NO_ERROR",code(()->time.balances(itAdmin,s)));
+  assertEquals("NO_ERROR",code(()->time.listLeave(itAdmin,s,null,0,25)));
+  assertEquals("permission_denied",code(()->time.listLeave(itAdmin,null,null,0,25)),"one person, not the whole list");
+  // the person reads their own, not a colleague's, and that is not audited as reading somebody else
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",nurse.id(),s);
+  assertEquals(true,time.staffWork(nurse,s,mon,sun).get("accountLinked"));
+  assertEquals("permission_denied",code(()->time.staffWork(nurse,colleague,mon,sun)));
+  assertEquals(before+3,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_PRIVATE' AND aggregate_id=?",s));
+ }
+
+ /** 22 December 2026: m24:payroll_read alone (the nurse job) reads the own pay; colleagues' pay needs a payroll, HR or director right. */
+ @Test void payrollReadAloneShowsOnlyTheOwnPay(){
+  StaffRecordService records=new StaffRecordService(db);PayRegisterService regs=new PayRegisterService(db);PayCatalogService cat=new PayCatalogService(db);PayRegisters reg=new PayRegisters(db);
+  UUID colleague=activeStaff("PAY01","300000"),mine=activeStaff("PAY02","300000");
+  Actor nurse=a(k(),Perm.STAFF_READ,Perm.PAYROLL_READ,Perm.LEAVE_READ,Perm.LEAVE_REQUEST),billing=a(k(),Perm.PAYROLL_READ,Perm.RECONCILE),
+   officerPay=a(k(),Perm.PAYROLL_READ,Perm.COMP_READ,Perm.PAYROLL_PREPARE,Perm.STAFF_READ),director=a(k(),Perm.PAYROLL_READ,Perm.COMP_READ,Perm.PAYROLL_APPROVE,Perm.STAFF_READ,Perm.STAFF_PRIVATE_READ);
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",nurse.id(),mine);
+  LocalDate month=LocalDate.parse("2026-08-01");
+  var other=body(ok(regs.requestAdvance(prep,k(),new PayRegisterService.AdvanceRequest(colleague,"ADVANCE","100000","40000",month,null,"school fees"))));
+  var own=body(ok(regs.requestAdvance(prep,k(),new PayRegisterService.AdvanceRequest(mine,"ADVANCE","50000","25000",month,null,"school fees"))));
+  for(UUID s:List.of(colleague,mine))ok(records.create(officer,k(),new StaffRecordService.RecordRequest("premiums",s,Map.of("kind","NIGHT","amount","15000","from","2026-08-01"))));
+
+  // the nurse: nothing of a colleague, everything of their own
+  UUID none=k();
+  for(org.junit.jupiter.api.function.Executable read:List.<org.junit.jupiter.api.function.Executable>of(()->payroll.listRuns(nurse,null,0,25),()->payroll.getRun(nurse,none),()->payroll.listPayments(nurse,null),
+    ()->payroll.listInstructions(nurse,none),()->payroll.listAdjustments(nurse,none),()->payroll.getReconciliation(nurse,none),()->reg.runMethods(nurse,none),()->cat.reportSummary(nurse,12),()->cat.journal(nurse,none),
+    ()->cat.declarationReturn(nurse,none,"CNPS"),()->cat.listDeclarations(nurse,null,0,25),()->reg.gradeAssignments(nurse,colleague),
+    ()->records.list(nurse,"premiums",colleague,null,0,25),()->records.list(nurse,"promotions,bonuses",null,null,0,25)))
+   assertEquals("permission_denied",assertThrows(Violation.class,read).code());
+  assertEquals("not_found",code(()->regs.getAdvance(nurse,id(other))));
+  assertEquals(id(own),regs.getAdvance(nurse,id(own)).get("id"));
+  assertEquals(List.of(id(own)),((List<?>)regs.listAdvances(nurse,null,null,0,25).get("items")).stream().map(x->((Map<?,?>)x).get("id")).toList());
+  assertEquals(0L,((Number)regs.listAdvances(nurse,colleague,null,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)regs.listPartMonth(nurse,colleague,null,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)regs.listSettlements(nurse,colleague,null,0,25).get("total")).longValue());
+  assertEquals(1L,((Number)records.list(nurse,"premiums",mine,null,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)records.list(nurse,null,colleague,null,0,25).get("total")).longValue(),"a general list leaves pay out");
+  assertNotNull(reg.gradeAssignments(nurse,mine).get("items"));
+
+  // every payroll job, billing and the director keep reading
+  for(Actor desk:List.of(billing,officerPay,director)){
+   assertNotNull(payroll.listRuns(desk,null,0,25).get("items"));assertNotNull(payroll.listPayments(desk,null).get("items"));assertNotNull(cat.reportSummary(desk,12));
+   assertEquals(1L,((Number)regs.listAdvances(desk,colleague,null,0,25).get("total")).longValue());
+  }
+  for(Actor desk:List.of(officerPay,director))assertEquals(1L,((Number)records.list(desk,"premiums,medical-cover",colleague,null,0,25).get("total")).longValue());
  }
 
  /** Owner decision 2026-12-19: with hr_occupational_health_visible_to_hr at its default (1), staff_read sees occupational-health
@@ -1879,13 +2304,15 @@ class HrPgIntegrationTest {
   Actor health=a(k(),Perm.STAFF_MANAGE,Perm.CONFIDENTIAL_READ,Perm.STAFF_READ);
   ok(records.create(health,k(),new StaffRecordService.RecordRequest("exposures",s,Map.of("date","2026-06-03","what","Needlestick"))));
   long before=admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_CONFIDENTIAL'",Long.class);
-  assertEquals(1L,((Number)records.list(reader,"exposures",s,null,0,25).get("total")).longValue(),"HR's staff_read sees it");
+  Actor hrReader=a(k(),Perm.STAFF_APPROVE,Perm.STAFF_READ);
+  assertEquals("permission_denied",code(()->records.list(reader,"exposures",s,null,0,25)),"a colleague's staff_read is not Human Resources");
+  assertEquals(1L,((Number)records.list(hrReader,"exposures",s,null,0,25).get("total")).longValue(),"Human Resources sees it");
   assertEquals(before+1,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE action='READ_CONFIDENTIAL'",Long.class),"the read is audited");
   Actor hrClerk=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ);
   assertEquals("permission_denied",code(()->records.create(hrClerk,k(),new StaffRecordService.RecordRequest("exposures",s,Map.of("date","2026-06-04","what","Splash")))),"seeing is not recording");
   Actor admin2=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
   ok(fs.change(admin2,k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Health service keeps its notes")));
-  assertEquals("permission_denied",code(()->records.list(reader,"exposures",s,null,0,25)));
+  assertEquals("permission_denied",code(()->records.list(hrReader,"exposures",s,null,0,25)));
  }
 
  /** V736: a printed card's signed token verifies while the card is current; reissue and revoke stop old cards; nothing leaks. */
@@ -1948,7 +2375,8 @@ class HrPgIntegrationTest {
   assertEquals("APPROVED",st("staff_grade_assignments",id(p1)),"the old grade stays until the change is approved");
   ok(reg.decideGradeAssignment(approver2,k(),id(p2),new PayRegisters.Decision(ver(p2),true,null)));
   assertEquals("SUPERSEDED",st("staff_grade_assignments",id(p1)));
-  Map<String,Object> list=reg.gradeAssignments(reader,s);
+  assertEquals("permission_denied",code(()->reg.gradeAssignments(reader,s)),"the monthly base of a colleague");
+  Map<String,Object> list=reg.gradeAssignments(prep,s);
   assertEquals(id(p2),((Map<?,?>)list.get("current")).get("id"));
   assertEquals(2,((List<?>)list.get("items")).size());
   // the proposer may not propose for themselves
@@ -1957,7 +2385,7 @@ class HrPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.staff_grade_assignments SET step=9 WHERE id=?",id(p2)));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.staff_grade_assignments"));
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='GRADE_ASSIGNMENT' AND action='SUPERSEDE'",Long.class));
-  assertEquals("not_found",code(()->reg.gradeAssignments(new Actor(k(),cell,k(),reader.grants()),s)));
+  assertEquals("not_found",code(()->reg.gradeAssignments(new Actor(k(),cell,k(),prep.grants()),s)));
  }
 
  /** Owner decision 2026-12-19: HR edits another person's contact details; versioned, retry-safe, never one's own record, no values in the audit. */
@@ -2342,5 +2770,184 @@ class HrPgIntegrationTest {
   assertEquals(0L,((Number)time.listRosters(elsewhere,null,null,0,10).get("total")).longValue(),"another facility lists no rosters");
   assertEquals("not_found",code(()->time.unitShifts(elsewhere,day.toString(),"WARD1")),"another facility cannot read the unit's shifts");
   assertEquals("permission_denied",code(()->time.myWorkday(elsewhere,day)),"the same person signed in at another facility has no workday here");
+ }
+ // ---------------------------------------------------------------- V1538 department heads, assistants and their rosters
+ /** An active person of WARD1 with a sign-in, holding only the self-service permission every staff member has. */
+ Actor member(String number,UUID staffId){
+  UUID ref=k();admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",ref,staffId);
+  return a(ref,Perm.SELF_PROFILE);
+ }
+ void setting(String key,Object value){
+  var fs=new FacilitySettings(db);
+  @SuppressWarnings("unchecked") List<Map<String,Object>> all=(List<Map<String,Object>>)fs.view(rosterMgr).get("settings");
+  long v=((Number)all.stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow().get("version")).longValue();
+  ok(fs.change(rosterMgr,k(),key,new FacilitySettings.Change(value,v,"synthetic change")));
+ }
+ @Test void aHeadPreparesOnlyTheOwnDepartmentAndTheDirectorPublishes(){
+  UUID h=activeStaff("H1","1000"),n=activeStaff("N1","1000");
+  Actor head=member("H1",h),nurse=member("N1",n),director=rosterRev;
+  UUID other=id(body(ok(staff.createDepartment(officer,k(),new DeptRequest("WARD2","Ward 2")))));
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  UUID tpl=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  assertEquals("permission_denied",code(()->time.createRoster(head,k(),new RosterRequest(dept,mon,mon))),"no post yet");
+  ok(staff.proposeDepartmentHead(director,k(),dept,new StaffService.HeadChange(h,"synthetic")));
+  assertEquals("permission_denied",code(()->time.createRoster(head,k(),new RosterRequest(other,mon,mon))),"another department stays closed");
+  assertEquals("permission_denied",code(()->time.createRoster(nurse,k(),new RosterRequest(dept,mon,mon))));
+  Map<String,Object> ro=body(ok(time.createRoster(head,k(),new RosterRequest(dept,mon,mon))));
+  assertEquals("HEAD",ro.get("createdAs"));
+  ok(time.addShift(head,k(),id(ro),new ShiftRequest(tpl,n,mon,false)));
+  assertEquals("NO_ERROR",code(()->time.getRoster(head,id(ro))));
+  assertEquals("permission_denied",code(()->time.getRoster(nurse,id(ro))),"a draft is not shown to members");
+  // the leave of the own department is readable to plan the week; a member and another department stay closed
+  assertEquals("NO_ERROR",code(()->time.listLeave(head,null,null,0,25)));
+  assertEquals("permission_denied",code(()->time.listLeave(nurse,null,null,0,25)));
+  Map<String,Object> sub=body(ok(time.submit(head,k(),id(ro),new TimeService.Transition(1))));
+  assertEquals(head.id().toString(),String.valueOf(sub.get("submittedBy")));
+  var decision=new TimeService.Decision(ver(sub),true,null);
+  assertEquals("permission_denied",code(()->time.review(a(k(),Perm.ROSTER_REVIEW),k(),id(sub),decision)),"the hospital has chosen the director");
+  Actor headAsDirector=a(head.id(),Perm.DEPARTMENT_HEAD_MANAGE);
+  assertEquals("reviewer_must_be_independent",code(()->time.review(headAsDirector,k(),id(sub),decision)));
+  assertTrue(asRuntime(head.id(),"UPDATE medicuria_hr.rosters SET status='PUBLISHED',reviewed_by='"+head.id()+"',reviewed_at=now(),version=version+1 WHERE id='"+id(sub)+"'").contains("m24_maker_checker"),"the database refuses it too");
+  var departments=new DepartmentService(db);
+  assertEquals(1,((List<?>)departments.awaitingApproval(director).get("items")).size());
+  assertTrue(((List<?>)departments.awaitingApproval(headAsDirector).get("items")).isEmpty(),"never one's own");
+  // returned with a reason, corrected from the returned copy, then published
+  assertEquals("reason_required",code(()->time.review(director,k(),id(sub),new TimeService.Decision(ver(sub),false,null))));
+  Map<String,Object> back=body(ok(time.review(director,k(),id(sub),new TimeService.Decision(ver(sub),false,"add a second nurse"))));
+  Map<String,Object> again=body(ok(time.revise(head,k(),id(back),new TimeService.Transition(ver(back)))));
+  assertEquals(2,((Number)again.get("revision")).intValue());
+  Map<String,Object> sub2=body(ok(time.submit(head,k(),id(again),new TimeService.Transition(1))));
+  assertEquals("PUBLISHED",body(ok(time.review(director,k(),id(sub2),new TimeService.Decision(ver(sub2),true,null)))).get("status"));
+ }
+ @Test void aPersonWhoFilledTheRosterCannotPublishItEvenIfSomebodyElseSubmittedIt(){
+  UUID n=activeStaff("N1","1000");LocalDate mon=LocalDate.parse("2026-11-09");
+  UUID tpl=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,mon,mon))));
+  Actor helper=a(k(),Perm.ROSTER_MANAGE,Perm.DEPARTMENT_HEAD_MANAGE);
+  ok(time.addShift(helper,k(),id(ro),new ShiftRequest(tpl,n,mon,false)));
+  Map<String,Object> sub=body(ok(time.submit(rosterMgr,k(),id(ro),new TimeService.Transition(1))));
+  assertEquals("reviewer_must_be_independent",code(()->time.review(helper,k(),id(sub),new TimeService.Decision(ver(sub),true,null))));
+  assertTrue(asRuntime(helper.id(),"UPDATE medicuria_hr.rosters SET status='PUBLISHED',reviewed_by='"+helper.id()+"',reviewed_at=now(),version=version+1 WHERE id='"+id(sub)+"'").contains("prepared or submitted"));
+ }
+ @Test void theAssistantIsNamedReplacedAndEndedAndStandsInWhileTheHeadIsAway(){
+  var departments=new DepartmentService(db);Actor director=rosterRev;
+  UUID h=activeStaff("H1","1000"),x=activeStaff("A1","1000"),y=activeStaff("A2","1000");
+  Actor assistant=member("A1",x);
+  ok(staff.proposeDepartmentHead(director,k(),dept,new StaffService.HeadChange(h,null)));
+  assertEquals("invalid_department_assistant",code(()->departments.nameAssistant(director,k(),dept,new DepartmentService.AssistantChange(h,null))),"not both");
+  assertEquals("decider_is_subject",code(()->departments.nameAssistant(a(assistant.id(),Perm.DEPARTMENT_HEAD_MANAGE),k(),dept,new DepartmentService.AssistantChange(x,null))));
+  assertEquals("permission_denied",code(()->departments.nameAssistant(assistant,k(),dept,new DepartmentService.AssistantChange(x,null))));
+  UUID cmd=k();var first=departments.nameAssistant(director,cmd,dept,new DepartmentService.AssistantChange(x,null));
+  assertEquals(String.valueOf(body(first).get("id")),String.valueOf(body(departments.nameAssistant(director,cmd,dept,new DepartmentService.AssistantChange(x,null))).get("id")),"a retry adds nothing");
+  assertEquals("invalid_department_head",code(()->staff.proposeDepartmentHead(director,k(),dept,new StaffService.HeadChange(x,null))));
+  @SuppressWarnings("unchecked") java.util.function.Supplier<Map<String,Object>> mine=()->((List<Map<String,Object>>)departments.mine(assistant).get("items")).getFirst();
+  assertEquals("ASSISTANT",mine.get().get("role"));assertEquals(true,mine.get().get("canPrepareRoster"));assertEquals(false,mine.get().get("actingHead"));
+  setting("department_assistant_prepares_roster",0);
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  assertEquals("permission_denied",code(()->time.createRoster(assistant,k(),new RosterRequest(dept,mon,mon))));
+  // the head is marked absent today: the assistant acts as head
+  LocalDate today=LocalDate.ofInstant(clock.instant(),ZoneOffset.UTC);
+  ok(new StaffRecordService(db).create(officer,k(),new StaffRecordService.RecordRequest("absences",h,Map.of("date",today.toString(),"kind","ABS"))));
+  assertEquals(true,mine.get().get("actingHead"));
+  assertEquals("ACTING_HEAD",body(ok(time.createRoster(assistant,k(),new RosterRequest(dept,mon,mon)))).get("createdAs"));
+  Actor service=a(k(),Perm.SHIFT_AUTHORITY_READ);
+  assertEquals(true,((Map<?,?>)((List<?>)departments.leadsOf(service,assistant.id(),"WARD1").get("items")).getFirst()).get("actsAsHead"));
+  assertTrue(((List<?>)departments.leadsOf(service,assistant.id(),"WARD9").get("items")).isEmpty());
+  // asked by HR staff id: the account reference comes back; exactly one id is accepted, and an unknown person has none
+  var byStaff=departments.leadsOf(service,null,x,null);
+  assertEquals(String.valueOf(assistant.id()),String.valueOf(byStaff.get("actorId")));assertEquals(1,((List<?>)byStaff.get("items")).size());
+  var nobody=departments.leadsOf(service,null,k(),null);
+  assertNull(nobody.get("actorId"));assertTrue(((List<?>)nobody.get("items")).isEmpty());
+  assertEquals("invalid_field",code(()->departments.leadsOf(service,assistant.id(),x,null)));
+  // replaced, then ended
+  ok(departments.nameAssistant(director,k(),dept,new DepartmentService.AssistantChange(y,"rotation")));
+  assertEquals("MEMBER",mine.get().get("role"));
+  assertEquals("reason_required",code(()->departments.endAssistant(director,k(),dept,new DepartmentService.AssistantEnd(" "))));
+  ok(departments.endAssistant(director,k(),dept,new DepartmentService.AssistantEnd("left the ward")));
+  assertEquals(1,departments.gaps(director).get("noAssistant"));
+  assertEquals(4,((List<?>)departments.history(director,dept).get("items")).size());
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.department_assistant_changes"),"history is never deleted");
+ }
+ @Test void onboardingChoosesDepartmentAndPostWithoutBypassingApproval(){
+  Actor director=rosterRev;
+  UUID ward2=id(body(ok(staff.createDepartment(officer,k(),new DeptRequest("WARD2","Ward 2")))));
+  UUID pos2=id(body(ok(staff.createPosition(officer,k(),new PositionRequest("NURSE2","Nurse",ward2)))));
+  UUID fresh=id(body(ok(staff.onboard(officer,k(),new OnboardRequest("F1","Given","Family",dept,pos,HIRE,"STANDARD",null)))));
+  assertEquals("invalid_transfer",code(()->staff.setDepartmentRole(officer,k(),fresh,new StaffService.DepartmentRole(ward2,null,null,null,null,null))));
+  // the HR officer may not name a head: the choice waits for the director
+  UUID cmd=k();var choice=new StaffService.DepartmentRole(ward2,pos2,"HEAD",null,null,null);
+  Reply r=staff.setDepartmentRole(officer,cmd,fresh,choice);
+  assertEquals(202,r.status());
+  Map<?,?> role=(Map<?,?>)body(r).get("role");
+  assertEquals("CHANGED",((Map<?,?>)body(r).get("department")).get("status"));assertEquals("WAITING_APPROVAL",role.get("status"));
+  assertEquals(202,staff.setDepartmentRole(officer,cmd,fresh,choice).status(),"retry");
+  assertEquals("WAITING_APPROVAL",((Map<?,?>)body(staff.setDepartmentRole(officer,k(),fresh,choice)).get("role")).get("status"),"asking again adds nothing");
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.department_head_changes"));
+  UUID change=UUID.fromString(String.valueOf(role.get("changeId")));
+  var yes=new StaffService.StepDecision(1,true,null);
+  assertEquals("permission_denied",code(()->staff.decideDepartmentHead(manager,k(),change,yes)),"m24:staff_approve alone cannot make a head");
+  ok(staff.decideDepartmentHead(director,k(),change,yes));
+  // the post is taken: refused unless replacing is asked for
+  UUID second=activeStaff("S2","1000");
+  Reply transfer=staff.setDepartmentRole(officer,k(),second,new StaffService.DepartmentRole(ward2,pos2,null,null,null,null));
+  assertEquals(202,transfer.status());
+  UUID moved=UUID.fromString(String.valueOf(((Map<?,?>)body(transfer).get("department")).get("changeId")));
+  assertEquals("invalid_transition",code(()->staff.setDepartmentRole(officer,k(),second,new StaffService.DepartmentRole(ward2,pos2,"HEAD",null,null,null))),"transfer first");
+  ok(staff.decideChange(manager,k(),moved,new StaffService.Decision(1,true,null)));
+  assertEquals("department_head_exists",code(()->staff.setDepartmentRole(director,k(),second,new StaffService.DepartmentRole(ward2,null,"HEAD",null,null,null))));
+  Reply replaced=staff.setDepartmentRole(director,k(),second,new StaffService.DepartmentRole(ward2,null,"HEAD",true,null,"new head"));
+  assertEquals(200,replaced.status());assertEquals("APPLIED",((Map<?,?>)body(replaced).get("role")).get("status"));
+ }
+ @Test void nobodyDecidesTheirOwnLeaveHoursOrOvertimeWhenAColleagueEnteredThem(){
+  UUID s=activeStaff("S1","400000");
+  Actor self=a(member("S1",s).id(),Perm.LEAVE_DECIDE,Perm.ATTENDANCE_REVIEW,Perm.OVERTIME_AUTHORIZE);
+  Map<String,Object> annual=body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("ANNUAL",true,"1.25","30"))));
+  Map<String,Object> lr=body(ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(s,id(annual),LocalDate.parse("2026-11-16"),LocalDate.parse("2026-11-17")))));
+  assertEquals("decider_is_subject",code(()->time.decideLeave(self,k(),id(lr),new TimeService.Decision(ver(lr),true,null))));
+  assertTrue(asRuntime(self.id(),"UPDATE medicuria_hr.leave_requests SET status='APPROVED',decided_by='"+self.id()+"',decided_at=now(),version=version+1 WHERE id='"+id(lr)+"'").contains("m24_decider_is_subject"));
+  Map<String,Object> rec=record(s,"05T07:00","05T15:00");
+  assertEquals("decider_is_subject",code(()->time.decideAttendance(self,k(),id(rec),new TimeService.Decision(ver(rec),true,null))));
+  assertTrue(asRuntime(self.id(),"UPDATE medicuria_hr.attendance_records SET status='APPROVED',decided_by='"+self.id()+"',decided_at=now(),version=version+1 WHERE id='"+id(rec)+"'").contains("m24_decider_is_subject"));
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  UUID tpl=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,mon,mon))));
+  UUID shift=id(body(ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(tpl,s,mon,true)))));
+  assertEquals("decider_is_subject",code(()->time.authorizeOvertime(self,k(),shift)));
+  assertTrue(asRuntime(self.id(),"UPDATE medicuria_hr.roster_shifts SET overtime_authorized_by='"+self.id()+"',overtime_authorized_at=now() WHERE id='"+shift+"'").contains("m24_decider_is_subject"));
+  // a colleague still can
+  ok(time.decideLeave(manager,k(),id(lr),new TimeService.Decision(ver(lr),true,null)));
+  ok(time.decideAttendance(attReviewer,k(),id(rec),new TimeService.Decision(ver(rec),true,null)));
+  ok(time.authorizeOvertime(rosterRev,k(),shift));
+ }
+ /** The Approve button of the payroll approvals page: an allowance entered by a colleague is still not approved by the person it pays. */
+ @Test void nobodyApprovesTheirOwnAllowanceWhenAColleagueEnteredIt(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
+  Actor self=a(member("S1",s).id(),Perm.PAYROLL_APPROVE,Perm.PAYROLL_READ);
+  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"ARREARS","20000","Q3 correction",null))));
+  assertEquals("decider_is_subject",code(()->payroll.decideAdjustment(self,k(),id(adj),new PayrollService.Decision(ver(adj),true,null))));
+  // a colleague still can
+  ok(payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null)));
+ }
+ @Test void theHeadDecidesSwapsAfterPublicationButNeverTheirOwn(){
+  Actor director=rosterRev;
+  UUID h=activeStaff("H1","1000"),n=activeStaff("N1","1000"),c=activeStaff("C1","1000");
+  Actor head=member("H1",h),nurse=member("N1",n);
+  ok(staff.proposeDepartmentHead(director,k(),dept,new StaffService.HeadChange(h,null)));
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  UUID tpl=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  Map<String,Object> ro=body(ok(time.createRoster(head,k(),new RosterRequest(dept,mon,mon))));
+  UUID nurseShift=id(body(ok(time.addShift(head,k(),id(ro),new ShiftRequest(tpl,n,mon,false))))),headShift=id(body(ok(time.addShift(head,k(),id(ro),new ShiftRequest(tpl,h,mon,false)))));
+  Map<String,Object> swap=body(ok(time.requestSwap(nurse,k(),new SwapRequest(n,nurseShift,c,"family event"))));
+  var yes=new TimeService.Decision(1,true,null);
+  assertEquals("permission_denied",code(()->time.decideSwap(head,k(),id(swap),yes)),"not before publication");
+  Map<String,Object> sub=body(ok(time.submit(head,k(),id(ro),new TimeService.Transition(1))));
+  ok(time.review(director,k(),id(sub),new TimeService.Decision(ver(sub),true,null)));
+  Map<String,Object> own=body(ok(time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(h,headShift,c,"asked by the office"))));
+  assertEquals("decider_is_subject",code(()->time.decideSwap(head,k(),id(own),yes)));
+  assertTrue(asRuntime(head.id(),"UPDATE medicuria_hr.roster_swap_requests SET status='REJECTED',decided_by='"+head.id()+"',decided_at=now(),decision_note='x',version=version+1 WHERE id='"+id(own)+"'").contains("m24_decider_is_subject"));
+  setting("department_head_decides_swaps",0);
+  assertEquals("permission_denied",code(()->time.decideSwap(head,k(),id(swap),yes)));
+  setting("department_head_decides_swaps",1);
+  ok(time.decideSwap(head,k(),id(swap),yes));
  }
 }

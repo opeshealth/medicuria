@@ -31,7 +31,7 @@ for (const patient of (process.env.PATIENTS || "").split(",").filter(Boolean)) {
   for (let j = 0; j < 2; j++) {
     const p = policies[n % policies.length], due = new Date(Date.now() + HOURS[n % HOURS.length] * 3600000).toISOString(); n++;
     const made = await planner.post(N + `encounters/${open.encounterId}/tasks`, {commandId: randomUUID(), patientId: patient, categorySystem: p.categorySystem, categoryCode: p.categoryCode,
-      categoryDisplay: (TEXT[p.categoryCode] ?? p.categoryCode).split(":")[0], description: (TEXT[p.categoryCode] ?? p.categoryCode) + " (SYNTHETIC demo task)", priority: "ROUTINE", dueAt: due});
+      categoryDisplay: (TEXT[p.categoryCode] ?? p.categoryCode).split(":")[0], description: (TEXT[p.categoryCode] ?? p.categoryCode), priority: "ROUTINE", dueAt: due});
     let state = made.ok ? "created" : `REFUSED HTTP ${made.status} ${JSON.stringify(made.data).slice(0, 200)}`;
     const id = made.data?.taskId ?? made.data?.id;
     if (made.ok && id) {

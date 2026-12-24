@@ -33,6 +33,7 @@ const pharmacy=async({method,path,body})=>{
   if(state.lost-->0)return [504,{error:"pharmacy_unavailable"}];
   state.queue[OA]={status:"RESERVED",dispense:DA};state.dispenses[DA]="RESERVED";return [201,{dispenseId:DA,status:"RESERVED"}];
  }
+ if(rel===`orders/${OA}/notes`)return [201,{noteId:"66666666-6666-4666-8666-666666666666"}];
  if(rel===`dispenses/${DA}/release-request`){state.dispenses[DA]="RELEASE_REQUESTED";state.queue[OA].status="RELEASE_REQUESTED";return [200,{status:"RELEASE_REQUESTED"}];}
  if(rel===`dispenses/${DA}/preparation`){state.dispenses[DA]="PREPARED";state.queue[OA].status="PREPARED";return [200,{status:"PREPARED"}];}
  if(rel===`dispenses/${DA}/release-consumption`&&state.secondRefusal)return [403,{error:"release_approver_must_be_independent"}];
@@ -71,11 +72,15 @@ try{
  await rowOf(OA).getByRole("button",{name:"Dispense",exact:true}).click();
  await dialog().getByText("Allergic to SYNTHETIC ALLERGEN",{exact:false}).waitFor();
  await dialog().getByText("SYNTHETIC OTHER MEDICINE",{exact:false}).waitFor();
- assert.match(await dialog().getAttribute("aria-label"),/^Give medicine · SYNTHETIC PATIENT A/);
+ assert.match(await dialog().evaluate(el=>document.getElementById(el.getAttribute("aria-labelledby"))?.textContent??""),/^Give medicine · SYNTHETIC PATIENT A/);
  const reserve=dialog().getByRole("button",{name:"Reserve stock and mark ready",exact:true});
  await reserve.click();
  assert.match(await alertText(),/Review the interaction first/);assert.equal(posts("/api/pharmacy/proxy/").length,0,"no command before the interaction review");pass();
  await dialog().getByLabel("I reviewed this interaction").check();
+ // An allergy on record holds the medicine until somebody writes why it can be given.
+ await reserve.click();
+ assert.match(await alertText(),/Held: allergy/);assert.equal(posts("/api/pharmacy/proxy/").length,0,"nothing is reserved while the allergy holds it");pass();
+ await dialog().getByLabel(/^Why it can be given despite the allergy/).fill("SYNTHETIC REASON");
  await reserve.click();
  assert.match(await alertText(),/Tick the preparation check/);assert.equal(posts("/api/pharmacy/proxy/").length,0);pass();
  await dialog().locator('input[type="checkbox"]').nth(1).check();
@@ -87,14 +92,17 @@ try{
  await reserve.click();
  await page.getByRole("dialog").waitFor({state:"detached"});
  const reserves=posts("/api/pharmacy/proxy/dispenses").filter(c=>c.path==="/api/pharmacy/proxy/dispenses");
+ const why=posts(`/api/pharmacy/proxy/orders/${OA}/notes`);
+ assert.equal(why.length,1,"the reason is recorded once, not again by the retry");assert.match(why[0].body.note,/SYNTHETIC ALLERGEN.*SYNTHETIC REASON/);
+ assert.ok(fixture.calls.indexOf(why[0])<fixture.calls.indexOf(reserves[0]),"the reason is recorded before anything is reserved");
  assert.equal(reserves.length,2);assert.ok(reserves[0].key);assert.equal(reserves[0].key,reserves[1].key,"the retry reuses the Idempotency-Key");
- assert.deepEqual(reserves[1].body,{orderRef:OA,productCode:"SYNTHETIC_PRODUCT_A",quantity:"2",unit:"UNIT",locationCode:"SYNTHETIC_LOCATION",substitutionId:null});pass();
+ assert.deepEqual(reserves[1].body,{orderRef:OA,productCode:"SYNTHETIC_PRODUCT_A",quantity:"2",unit:"UNIT",locationCode:"SYNTHETIC_LOCATION",substitutionId:null,partialReasonCode:null,restFollows:false});pass();
  const review=fixture.calls.filter(c=>c.method==="POST"&&c.path==="/api/medication/proxy/interactionReview/"+OA);
  assert.equal(review.length,1,"the interaction review is recorded before the release is asked");assert.equal(review[0].body.ifVersion,3);assert.ok(review[0].body.acknowledgement);assert.ok(review[0].body.commandId);
  const order=fixture.calls.filter(c=>c.method==="POST").map(c=>c.path.replace(/^\/api\/[a-z]+\/proxy\//,""));
  assert.ok(order.indexOf("interactionReview/"+OA)<order.indexOf(`dispenses/${DA}/release-request`));
  assert.deepEqual(posts(`/api/pharmacy/proxy/dispenses/${DA}/preparation`)[0].body,{checks:["SYNTHETIC_LABEL_CHECKED"]});pass();
- await page.getByRole("status").filter({hasText:"Sent for second check"}).waitFor();pass();
+ await page.getByRole("status").getByText("Sent for second check",{exact:false}).waitFor();pass();
 
  // Save and reload: the queue reads the server's state again.
  await page.reload();await rowOf(OA).getByRole("button",{name:"Check",exact:true}).waitFor();
@@ -118,13 +126,15 @@ try{
  await dialog().getByLabel("Identity check").selectOption({index:1});
  await dialog().getByLabel("Instructions explained to the patient").check();
  await dialog().getByRole("button",{name:"Hand over and print label",exact:true}).click();
- assert.match(await alertText(),/the witness/);assert.equal(posts(`/api/pharmacy/proxy/dispenses/${DB}/handover`).length,0,"no hand over without the witness");pass();
+ assert.match(await alertText(),/the witness/);assert.equal(posts(`/api/pharmacy/proxy/dispenses/${DB}/handover`).length,0,"no hand over without the witness");
+ await dialog().getByLabel("Witness staff ID").fill("SYNTHETIC-2");await dialog().getByRole("button",{name:"Hand over and print label",exact:true}).click();
+ assert.equal(posts(`/api/pharmacy/proxy/dispenses/${DB}/handover`).length,0,"nor without the witness's own PIN");pass();
 
- // "Change medicine" (kept pending owner decision, patient safety) opens the existing substitution flow with the order handed over.
+ // "Change medicine" (kept pending owner decision, patient safety) opens its own form for this prescription, in the drawer.
  await dialog().getByRole("button",{name:"Close",exact:true}).click();
- state.queue[OA]={status:null,dispense:null};await page.reload();await rowOf(OA).getByRole("button",{name:"Dispense",exact:true}).click();
- await dialog().getByRole("link",{name:/^Change medicine/}).click();
- assert.equal((await page.evaluate(()=>window.__followed??[])).at(-1),"/workforce/pharmacy/dispensing-workbench?view=substitution");
+ state.queue[OA]={status:null,dispense:null};await page.reload();await rowOf(OA).getByText("SYNTHETIC PATIENT A",{exact:false}).waitFor();await rowOf(OA).getByRole("button",{name:"Dispense",exact:true}).click();
+ await dialog().getByRole("button",{name:"Change medicine",exact:true}).click();
+ await page.getByRole("dialog",{name:/^Change medicine · SYNTHETIC PATIENT A/}).waitFor();
  assert.equal(fixture.calls.filter(c=>c.method==="POST"&&c.path.includes("substitution")).length,0,"opening the flow changes nothing");pass();
  await dialog().getByRole("button",{name:"Close",exact:true}).click();
 

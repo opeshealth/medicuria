@@ -75,5 +75,5 @@ jobs:
       - name: Exercise the committed case through the receiving clinician's worklist
         working-directory: services/clinical-core
         run: |
-          mvn -B -ntp test -Dtest=TriageSyntheticFlowPgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest,EmergencyIntakePgIntegrationTest,TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,TriageArrivalGatePgIntegrationTest,TriageEvidenceGatePgIntegrationTest
-          python3 ../../tools/assert_surefire_ran.py target/surefire-reports TriageSyntheticFlowPgIntegrationTest EmergencyIntakeHttpPgIntegrationTest EmergencyIntakePgIntegrationTest TriagePgIntegrationTest TriageAcuityPolicyPgIntegrationTest TriageArrivalGatePgIntegrationTest TriageEvidenceGatePgIntegrationTest
+          mvn -B -ntp test -Dtest=TriageSyntheticFlowPgIntegrationTest,EmergencyConsentRelayTest,M32HttpConsentEvidencePortTest,EmergencyIntakeHttpPgIntegrationTest,EmergencyIntakePgIntegrationTest,TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,TriageArrivalGatePgIntegrationTest,TriageEvidenceGatePgIntegrationTest
+          python3 ../../tools/assert_surefire_ran.py target/surefire-reports TriageSyntheticFlowPgIntegrationTest EmergencyConsentRelayTest M32HttpConsentEvidencePortTest EmergencyIntakeHttpPgIntegrationTest EmergencyIntakePgIntegrationTest TriagePgIntegrationTest TriageAcuityPolicyPgIntegrationTest TriageArrivalGatePgIntegrationTest TriageEvidenceGatePgIntegrationTest

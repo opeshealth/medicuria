@@ -24,29 +24,30 @@ public class M19ApprovalsSource implements ApprovalsSource {
   return core.scoped(a,()->{
    List<Map<String,Object>> out=new ArrayList<>();
    if(discounts)for(var r:core.jdbc.queryForList(
-    "SELECT c.charge_id,c.discount_requested_by,c.description,c.discount_requested_minor,c.currency,c.discount_requested_at,c.version FROM medicuria_operations.m19_charges c "+
+    "SELECT c.charge_id,c.discount_requested_by,c.description,c.discount_request_basis,c.discount_requested_minor,c.currency,c.discount_requested_at,c.version FROM medicuria_operations.m19_charges c "+
     "WHERE c.cell_id=? AND c.facility_id=? AND c.status='CALCULATED' AND c.discount_request_status='PENDING' "+
     "AND c.discount_requested_by<>? AND c.created_by<>? ORDER BY c.discount_requested_at,c.charge_id LIMIT ?",
     a.cell(),a.facility(),a.actor(),a.actor(),LIMIT)){
     out.add(item("DISCOUNT",r.get("charge_id"),"Discount: "+r.get("description"),r.get("discount_requested_minor"),r.get("currency"),
-     r.get("discount_requested_at"),r.get("version"),"m19:discount_approve",r.get("discount_requested_by")));
+     r.get("discount_requested_at"),r.get("version"),"m19:discount_approve",r.get("discount_requested_by"),r.get("discount_request_basis")));
    }
    if(refunds)for(var r:core.jdbc.queryForList(
     "SELECT f.refund_id,f.requested_by,f.amount_minor,f.currency,f.reason,f.requested_at,f.version FROM medicuria_operations.m19_deposit_refunds f "+
     "WHERE f.cell_id=? AND f.facility_id=? AND f.status='REQUESTED' AND f.requested_by<>? ORDER BY f.requested_at,f.refund_id LIMIT ?",
     a.cell(),a.facility(),a.actor(),LIMIT)){
     out.add(item("DEPOSIT_REFUND",r.get("refund_id"),"Deposit refund: "+r.get("reason"),r.get("amount_minor"),r.get("currency"),
-     r.get("requested_at"),r.get("version"),"m19:refund_approve",r.get("requested_by")));
+     r.get("requested_at"),r.get("version"),"m19:refund_approve",r.get("requested_by"),r.get("reason")));
    }
    return out;
   });
  }
 
- private static Map<String,Object> item(String kind,Object id,String title,Object amount,Object currency,Object since,Object version,String perm,Object requestedBy){
+ private static Map<String,Object> item(String kind,Object id,String title,Object amount,Object currency,Object since,Object version,String perm,Object requestedBy,Object reason){
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("source","M19");m.put("kind",kind);m.put("id",String.valueOf(id));m.put("title",title);
   m.put("amountMinor",amount);m.put("currency",currency);m.put("since",since);m.put("version",version);m.put("decidePermission",perm);
   if(requestedBy!=null)m.put("requestedBy",String.valueOf(requestedBy));
+  if(reason!=null)m.put("reason",reason);
   return m;
  }
 

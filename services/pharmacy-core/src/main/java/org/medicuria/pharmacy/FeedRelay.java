@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Carries M08 order changes and release stops from clinical_outbox to M13's /feed/orders and /feed/stop-requests (contract section 6). GATED BUILD, Issue #71: does nothing while the M13 gate is closed.
  * Modelled on the M34 audit relay: keyset capture with an overlap into durable state, leased delivery, backoff, and health that reports a failure rather than an empty queue.
  * Unlike M34, events do not form a chain, so one undeliverable event never holds back another. Stops go first and are never given up on, because a stop that does not arrive leaves an unsafe handover possible.
- * The relay stores identifiers and counters only. Order content is read from the immutable M08 version row at delivery and is exact: nothing is defaulted, rounded or converted.
+ * The relay stores identifiers, counters, and the patient label and medicine code the pharmacy queue shows. Order content is read from the immutable M08 version row at delivery and is exact: nothing is defaulted, rounded or converted.
  */
 public final class FeedRelay {
  @FunctionalInterface public interface Connections{Connection open()throws SQLException;}
@@ -181,24 +181,28 @@ public final class FeedRelay {
   return rows;
  }
  private void deliver(Scope s,Row r,int[] totals)throws SQLException{
-  Outcome o;boolean skipped=false;
+  Outcome o;boolean skipped=false;Map<String,Object> shown=Map.of();
   try{
    if("STOP".equals(r.kind()))o=classifyStop(client.stop(s,r.eventId(),r.dispenseId()));
    else{
     Feed feed=source(s,c->loadOrder(c,s,r));
+    if(feed.shown()!=null)shown=feed.shown();
     if(feed.skip()!=null){o=new Outcome(Result.DELIVERED,feed.skip());skipped=true;}
     else if(feed.refusal()!=null)o=new Outcome(Result.BLOCKED,feed.refusal());
     else o=classifyOrder(client.order(s,r.eventId(),r.orderRef(),feed.body()));
    }
   }catch(SQLException|RuntimeException e){o=new Outcome(Result.RETRY,"SOURCE_UNAVAILABLE");}
-  record(s,r,o,skipped);
+  record(s,r,o,skipped,shown);
   switch(o.result()){
    case DELIVERED->totals[skipped?1:0]++;
    case RETRY->totals[2]++;
    case BLOCKED->{totals[3]++;report(s,o.code());}
   }
  }
- record Feed(Map<String,Object> body,String skip,String refusal){}
+ /** {@code shown}: what the delivery keeps to name the prescription; the sent order itself, or the patient and medicine of one that is not sent. */
+ record Feed(Map<String,Object> body,String skip,String refusal,Map<String,Object> shown){
+  Feed(Map<String,Object> body,String skip,String refusal){this(body,skip,refusal,body);}
+ }
 
  private Feed loadOrder(Connection c,Scope s,Row r)throws SQLException{
   try(PreparedStatement p=c.prepareStatement("SELECT v.status,v.formulary_entry_id,v.priority,v.dispense_quantity_value,v.dispense_unit_system,v.dispense_unit_code,o.patient_id,d.legal_name "+
@@ -214,14 +218,20 @@ public final class FeedRelay {
  }
  /** The pharmacy queue shows who the order is for: the recorded name of the patient of this order, nothing else. Without one the reference stays. */
  static void named(Feed feed,String legalName){
-  if(feed.body()==null||legalName==null||legalName.isBlank())return;
+  if(feed.shown()==null||legalName==null||legalName.isBlank())return;
   String name=legalName.strip();
-  feed.body().put("patientLabel",name.length()>120?name.substring(0,120):name);
+  feed.shown().put("patientLabel",name.length()>120?name.substring(0,120):name);
  }
- /** A draft never reaches pharmacy, and an order with no dispense quantity is not a dispensing order. Every other non-active status closes the order at M13, so no new reservation can start. */
+ /** A draft never reaches pharmacy, and an order with no dispense quantity cannot be dispensed: it is listed as "quantity missing" (V572) until the doctor writes it. Every other non-active status closes the order at M13, so no new reservation can start. */
  static Feed feedOf(UUID event,long version,String status,UUID formularyEntry,String priority,BigDecimal quantity,String unitSystem,String unitCode,UUID patient){
   if("DRAFT".equals(status))return new Feed(null,"ORDER_DRAFT",null);
-  if(quantity==null)return new Feed(null,"NO_DISPENSE_QUANTITY",null);
+  if(quantity==null){
+   // Stopped or finished before a quantity was written: nobody has to fill it any more.
+   if(!"AUTHORIZED".equals(status))return new Feed(null,"ORDER_CLOSED",null);
+   Map<String,Object> who=new LinkedHashMap<>();
+   who.put("patientRef",patient);who.put("productCode",formularyEntry.toString().toUpperCase(Locale.ROOT));
+   return new Feed(null,"NO_DISPENSE_QUANTITY",null,who);
+  }
   BigDecimal exact=quantity.stripTrailingZeros();
   if(exact.scale()<0)exact=exact.setScale(0);
   if(exact.scale()>4||exact.precision()-exact.scale()>14)return new Feed(null,null,"QUANTITY_NOT_REPRESENTABLE");
@@ -257,7 +267,8 @@ public final class FeedRelay {
   String c=error==null?"HTTP_"+status:error.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9_]","_");
   return c.length()>64?c.substring(0,64):c;
  }
- private void record(Scope s,Row r,Outcome o,boolean skipped)throws SQLException{
+ /** {@code shown}: the order as it was sent. Its patient label and medicine code are kept with the delivery, so the list of prescriptions not received can name them (V569). */
+ private void record(Scope s,Row r,Outcome o,boolean skipped,Map<String,Object> shown)throws SQLException{
   Instant now=clock.instant();
   long factor=1L<<Math.min(20,r.attempts()-1);
   Duration wait=policy.baseBackoff().multipliedBy(factor);if(wait.compareTo(policy.maxBackoff())>0)wait=policy.maxBackoff();
@@ -265,9 +276,10 @@ public final class FeedRelay {
   String status=o.result()==Result.DELIVERED?(skipped?"SKIPPED":"DELIVERED"):o.result()==Result.BLOCKED?"BLOCKED":"PENDING";
   boolean retry=o.result()==Result.RETRY,finished=o.result()==Result.DELIVERED;
   local(s,c->{
-   try(PreparedStatement p=c.prepareStatement("UPDATE "+S+"feed_deliveries SET status=?,last_error=?,next_attempt_at=?,finished_at=?,lease_owner=NULL,lease_until=NULL WHERE cell_id=? AND facility_id=? AND source_event_id=? AND status='PENDING' AND lease_owner=? AND attempts=?")){
+   try(PreparedStatement p=c.prepareStatement("UPDATE "+S+"feed_deliveries SET status=?,last_error=?,next_attempt_at=?,finished_at=?,patient_label=COALESCE(?,patient_label),product_code=COALESCE(?,product_code),patient_ref=COALESCE(?,patient_ref),lease_owner=NULL,lease_until=NULL WHERE cell_id=? AND facility_id=? AND source_event_id=? AND status='PENDING' AND lease_owner=? AND attempts=?")){
     p.setString(1,status);p.setString(2,o.code());p.setTimestamp(3,retry?Timestamp.from(next):null);p.setTimestamp(4,finished?Timestamp.from(now):null);
-    p.setObject(5,s.cell());p.setObject(6,s.facility());p.setObject(7,r.eventId());p.setObject(8,worker);p.setInt(9,r.attempts());return p.executeUpdate();
+    p.setString(5,(String)shown.get("patientLabel"));p.setString(6,(String)shown.get("productCode"));p.setObject(7,shown.get("patientRef"),Types.OTHER);
+    p.setObject(8,s.cell());p.setObject(9,s.facility());p.setObject(10,r.eventId());p.setObject(11,worker);p.setInt(12,r.attempts());return p.executeUpdate();
    }
   });
  }
@@ -277,7 +289,7 @@ public final class FeedRelay {
   List<ScopeStatus> out=new ArrayList<>();
   for(Scope s:scopes)out.add(local(s,c->{
    try(PreparedStatement p=c.prepareStatement("SELECT count(*) FILTER(WHERE d.status='PENDING'),count(*) FILTER(WHERE d.status='BLOCKED'),count(*) FILTER(WHERE d.status='DELIVERED'),count(*) FILTER(WHERE d.status='SKIPPED'),"+
-     "min(d.captured_at) FILTER(WHERE d.status IN('PENDING','BLOCKED')),(array_agg(d.last_error ORDER BY d.occurred_at) FILTER(WHERE d.status IN('PENDING','BLOCKED') AND d.last_error IS NOT NULL))[1],"+
+     "min(d.captured_at) FILTER(WHERE d.status='PENDING'),(array_agg(d.last_error ORDER BY d.occurred_at) FILTER(WHERE d.status IN('PENDING','BLOCKED') AND d.last_error IS NOT NULL))[1],"+
      "(SELECT last_capture_at FROM "+S+"feed_relay_cursors k WHERE k.cell_id=? AND k.facility_id=?),(SELECT last_capture_error FROM "+S+"feed_relay_cursors k WHERE k.cell_id=? AND k.facility_id=?) "+
      "FROM "+S+"feed_deliveries d WHERE d.cell_id=? AND d.facility_id=?")){
     for(int i=0;i<3;i++){p.setObject(2*i+1,s.cell());p.setObject(2*i+2,s.facility());}
@@ -289,9 +301,10 @@ public final class FeedRelay {
   }));
   return out;
  }
- /** Healthy needs a recent successful capture, nothing blocked, and no event waiting beyond the limit. A source that cannot be read is not an empty queue. */
+ /** Healthy needs a recent successful capture and no event waiting beyond the limit. A prescription the pharmacy refused waits for a person, who sees it on
+  *  the pharmacy queue (OrderDeliveryService); it does not make the relay unhealthy for ever. A source that cannot be read is not an empty queue. */
  public static boolean healthy(List<ScopeStatus> scopes,Instant now,Duration maxAge){
-  return scopes.stream().allMatch(s->s.blocked()==0&&s.lastCaptureError()==null&&s.lastCaptureAt()!=null&&!s.lastCaptureAt().plus(maxAge).isBefore(now)&&(s.oldestUndelivered()==null||!s.oldestUndelivered().plus(maxAge).isBefore(now)));
+  return scopes.stream().allMatch(s->s.lastCaptureError()==null&&s.lastCaptureAt()!=null&&!s.lastCaptureAt().plus(maxAge).isBefore(now)&&(s.oldestUndelivered()==null||!s.oldestUndelivered().plus(maxAge).isBefore(now)));
  }
 
  /** SQL a clinical-core owner applies once: read-only, only the medication feed events and the columns needed, and still limited to the facility the relay sets. */

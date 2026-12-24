@@ -1,4 +1,5 @@
 "use client";
+import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {uuidV4} from "../../lib/uuid";
 import {ArrowDown,ArrowUp,Eye,FilePlus,Plus,Save,Trash2,X} from "lucide-react";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
@@ -14,6 +15,7 @@ import {FIELD_TYPES,blankDefinition,blankField,blankSection,linesOf,normalise,op
 import type {Definition,FieldType,Item,Section,StoredDefinition,TemplateField} from "../../lib/forms-and-documents/template-designer";
 import {DefinitionRequests,editorValueKey,isStoredDefinition,isTemplateItem,languageLinesComplete} from "../../lib/forms-and-documents/template-editor-state";
 import type {DefinitionRequest} from "../../lib/forms-and-documents/template-editor-state";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {OperationsError,TemplateFrame,TemplateList,call,message,useLocale,useTemplates} from "./TemplateFrame";
 
 type PendingAction={kind:"open";item:Item}|{kind:"create"}|{kind:"navigate";href:string};
@@ -66,11 +68,14 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
  };
  const rejectAccess=(error:unknown)=>{
   if(error instanceof OperationsError&&(error.status===401||error.status===403)){
-   scrub();setDenied(error.status===401?"signin":"forbidden");setNotice(error.status===401?t.signin:t.forbidden);return true;
+   // An ended sign-in keeps the design as it is; the same person signs in again and saves it.
+   if(error.status===401){setNotice(SIGN_IN_AGAIN[locale==="fr"?"fr":"en"]);return true;}
+   scrub();setDenied("forbidden");setNotice(t.forbidden);return true;
   }
   return false;
  };
- useEffect(()=>{if(state==="signin"||state==="forbidden"){scrub();setDenied(state);}},[state]);
+ useEffect(()=>{if(state==="forbidden"){scrub();setDenied(state);}},[state]);
+ useForgetOnNewPerson(scrub);
  useEffect(()=>()=>{requests.current.invalidate();commandGeneration.current++;},[]);
  useEffect(()=>{
   const guard=(event:BeforeUnloadEvent)=>{if(dirty||title.trim()||busyRef.current){event.preventDefault();event.returnValue="";}};
@@ -87,7 +92,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
    if((!dirty&&!title.trim()&&!busyRef.current)||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
    const anchor=(event.target as Element)?.closest?.("a[href]") as HTMLAnchorElement|null;
    if(!anchor||anchor.target==="_blank"||anchor.hasAttribute("download"))return;
-   const target=new URL(anchor.href,window.location.href),current=new URL(window.location.href);
+   const target=linkAddress(anchor),current=new URL(fullAddress().href);
    if(!["http:","https:"].includes(target.protocol)||target.href===current.href||(target.origin===current.origin&&target.pathname===current.pathname&&target.search===current.search))return;
    event.preventDefault();event.stopPropagation();if(!busyRef.current)setPending({kind:"navigate",href:target.href});
   };

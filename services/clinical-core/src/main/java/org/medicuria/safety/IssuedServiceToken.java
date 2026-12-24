@@ -19,6 +19,12 @@ public final class IssuedServiceToken {
  /** Longest life of a service token, and the part of it that is kept in reserve for the renewal. */
  public static final int MAX_SECONDS=900;
  private static final int RESERVE_SECONDS=60,MAX_BODY=32_768;
+ /** The issuer is up and does not give this client a token. Not an outage. */
+ public static final class Refused extends IOException{
+  private final int status;
+  Refused(int status){super("the issuer refused the service token");this.status=status;}
+  public int status(){return status;}
+ }
  private record Held(String token,Instant renewAt){}
  private final URI endpoint;private final String clientId,audience;private final Path secret;private final Clock clock;private final HttpClient http;
  private final Map<UUID,Held> held=new ConcurrentHashMap<>();
@@ -48,7 +54,8 @@ public final class IssuedServiceToken {
    answer=http.send(HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(4)).header("Authorization","Basic "+basic).header("Accept","application/json")
     .header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(form)).build(),HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),MAX_BODY));
   }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException("token request interrupted");}
-  if(answer.statusCode()!=200)throw new IOException("the issuer refused the service token");
+  if(Set.of(400,401,403).contains(answer.statusCode()))throw new Refused(answer.statusCode());
+  if(answer.statusCode()!=200)throw new IOException("the issuer gave no service token");
   try{
    var body=ContentJson.object(ContentJson.parse(answer.body()));
    String token=(String)body.get("access_token");

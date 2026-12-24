@@ -43,7 +43,7 @@ final class ObservationGovernanceHttpPgIntegrationTest {
   }
   Map<String,UUID> actors=Map.of(tok("MAKER"),maker,tok("CHECKER"),checker,tok("VIEW"),viewer,tok("ELSE"),elsewhere);Instant now=Instant.now();
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","medicuria-tests",a,tenant,a.equals(elsewhere)?fac2:fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
-   id->{UUID a=id.actor();Set<String> caps=a.equals(maker)?MAKER:a.equals(checker)?CHECKER:a.equals(elsewhere)?Set.copyOf(concat(MAKER,CHECKER)):Set.of("observation:policy_read");
+   id->{UUID a=id.actor();Set<String> caps=a.equals(maker)?MAKER:a.equals(checker)?CHECKER:a.equals(elsewhere)?Set.copyOf(concat(MAKER,CHECKER)):Set.of("observation:policy_read","observation.read");
     return Optional.of(new TrustedSessionAdmission.Privileges(caps,Set.of(),true,true));},"synthetic-issuer","medicuria-tests");
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
   server.createContext("/",new ObservationGovernanceHttpHandler(new BearerAdmission(session),this::gov,Clock.systemUTC()));server.start();
@@ -62,6 +62,17 @@ final class ObservationGovernanceHttpPgIntegrationTest {
  private TrustedAccessContext ctx(UUID actor,Set<String> caps){return new TrustedAccessContext(tenant,fac,actor,caps,Set.of());}
  private UUID patient()throws Exception{UUID p=UUID.randomUUID();try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",tenant,p,fac);}return p;}
 
+ @Test void criticalLimitsInForceAreGivenToWhoeverReadsObservations()throws Exception{
+  ready();start();try{
+   String url="/api/v1/clinical/observation-critical-limits",code="limit-"+UUID.randomUUID().toString().substring(0,8);
+   var r=call("POST","/api/v1/clinical/observation-policies",tok("MAKER"),proposal(UUID.randomUUID(),code,"CRITICAL","0.5","300"));assertEquals(201,r.statusCode(),r.body());
+   assertFalse(call("GET",url,tok("VIEW"),null).body().contains(code),"a proposal is not a limit in force");
+   assertEquals(200,call("POST","/api/v1/clinical/observation-policies/"+field(r.body(),"policyId")+"/activate",tok("CHECKER"),"{}").statusCode());
+   var in=call("GET",url,tok("VIEW"),null);assertEquals(200,in.statusCode(),in.body());
+   assertTrue(in.body().contains("{\"code\":\""+code+"\",\"unit\":\"unit-x\",\"lower\":\"0.5\",\"upper\":\"300\",\"ageFromMonths\":null,\"ageToMonths\":null}"),in.body());
+   assertEquals(403,call("GET",url,tok("MAKER"),null).statusCode(),"needs observation.read");
+  }finally{server.stop(0);}
+ }
  @Test void proposeReviewHistoryAndRetireOverRealHttpAndPostgres()throws Exception{
   ready();start();try{
    String code="code-"+UUID.randomUUID().toString().substring(0,8);UUID cmd=UUID.randomUUID();
@@ -91,7 +102,8 @@ final class ObservationGovernanceHttpPgIntegrationTest {
    assertEquals(422,call("POST","/api/v1/clinical/observation-policies/"+pid+"/reject",tok("CHECKER"),"{\"note\":\"\"}").statusCode(),"a rejection needs a reason");
    assertEquals(200,call("POST","/api/v1/clinical/observation-policies/"+pid+"/reject",tok("CHECKER"),"{\"note\":\"source does not support the value\"}").statusCode());
    assertEquals(409,call("POST","/api/v1/clinical/observation-policies/"+pid+"/activate",tok("CHECKER"),"{}").statusCode(),"a rejected proposal cannot be activated");
-   // a person who both holds propose and review rights cannot approve their own proposal
+   // the hospital asks for two people (V1220): whoever holds both rights cannot approve their own proposal
+   try(Connection c=admin()){exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'observation.policy_second_person',1,gen_random_uuid(),true,'HOSPITAL_CHOICE',gen_random_uuid(),clock_timestamp())",tenant,fac2);}
    var own=call("POST","/api/v1/clinical/observation-policies",tok("ELSE"),proposal(UUID.randomUUID(),code+"b","REFERENCE_RANGE","1","2"));assertEquals(201,own.statusCode(),own.body());
    assertEquals(409,call("POST","/api/v1/clinical/observation-policies/"+field(own.body(),"policyId")+"/activate",tok("ELSE"),"{}").statusCode(),"self review refused");
    assertEquals(0L,count("SELECT count(*) FROM observation_policy_versions WHERE observation_code=? AND status='ACTIVE'",code+"b"));

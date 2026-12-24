@@ -1,3 +1,4 @@
+/** The patient's own pages. The address names a screen in plain words; older coded addresses still work. */
 import {PatientPortalGate} from "../../../components/patient-portal/PatientPortalGate";
 import {requestLanguage} from "../../../lib/app-shell/request-language";
 import type {Screen} from "../../../components/patient-portal/PatientPortal";

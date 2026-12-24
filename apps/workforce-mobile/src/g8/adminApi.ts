@@ -1,5 +1,6 @@
 /** Admin staff directory + reports (AdminStaff, AdminReports designs). Real API with mocks when EXPO_PUBLIC_USE_MOCKS=1. */
 import { idempotencyKey, mx, notYet, seg } from '../medicuria/gateway';
+import { stepKey } from '../drawn/wire/util';
 import { mxPoints } from '../staff/api';
 import { auditEvents, auditVerify, backupList, privacyCases, staffList } from '../admin/api';
 import { statusHistory } from '../emergency/api';
@@ -168,9 +169,9 @@ export async function getDepartmentsAdmin(): Promise<Dept[]> {
   return (r.departments ?? []).map((d) => ({ id: d.id, name: d.name, code: d.code, is_active: true }));
 }
 /** POST /hr/departments {code, name} (m24:staff_manage). Code: [A-Z0-9_-]{1,32}, derived from the name. */
-export async function createDepartment(name: string): Promise<Dept> {
+export async function createDepartment(name: string, key = idempotencyKey()): Promise<Dept> {
   const code = name.trim().toUpperCase().replace(/[^A-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'DEPT';
-  const r = await mx.command<{ id: string; code: string; name: string }>('hr', 'POST', 'hr/departments', { code, name: name.trim() });
+  const r = await mx.command<{ id: string; code: string; name: string }>('hr', 'POST', 'hr/departments', { code, name: name.trim() }, key);
   return { id: r.id, name: r.name, code: r.code, is_active: true };
 }
 /** No server route renames or closes an HR department. */
@@ -184,22 +185,21 @@ export async function getRoomsAdmin(): Promise<ConsultPoint[]> {
   return (await mxPoints()).map((p) => ({ id: p.pointId, name: p.nameEn, name_fr: p.nameFr, door: p.code, department: p.department ? { id: p.department, name: p.department } : null, is_active: p.active, revision: p.revision }));
 }
 /** POST triage/consultation-points {commandId, code [A-Z][A-Z0-9_]{1,39}, nameEn, nameFr, department} (consultation:manage). */
-export async function createRoom(payload: { name: string; name_fr?: string; department_id?: string }): Promise<ConsultPoint> {
+export async function createRoom(payload: { name: string; name_fr?: string; department_id?: string }, key = idempotencyKey()): Promise<ConsultPoint> {
   const code = ('P_' + payload.name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_')).replace(/_+$/g, '').slice(0, 40);
-  const commandId = idempotencyKey();
   const r = await mx.command<{ pointId: string; revision: number }>('clinical', 'POST', 'triage/consultation-points',
-    { commandId, code, nameEn: payload.name.trim(), nameFr: (payload.name_fr ?? payload.name).trim(), department: payload.department_id ?? '' }, commandId);
+    { commandId: key, code, nameEn: payload.name.trim(), nameFr: (payload.name_fr ?? payload.name).trim(), department: payload.department_id ?? '' }, key);
   return { id: r.pointId, name: payload.name.trim(), door: code, is_active: true, revision: r.revision };
 }
 /** POST triage/consultation-points/{id} {expectedRevision, nameEn, nameFr, department, active} (consultation:manage). Needs the row as listed. */
-export async function updateRoom(id: string | number, patch: { name?: string; door?: string | null; department_id?: string | null; is_active?: boolean; current?: ConsultPoint }): Promise<ConsultPoint> {
+export async function updateRoom(id: string | number, patch: { name?: string; door?: string | null; department_id?: string | null; is_active?: boolean; current?: ConsultPoint }, key = idempotencyKey()): Promise<ConsultPoint> {
   const cur = patch.current ?? (await getRoomsAdmin()).find((p) => String(p.id) === String(id));
   if (!cur || cur.revision === undefined) throw new Error('not_found');
   const body = {
     expectedRevision: cur.revision, nameEn: patch.name ?? cur.name, nameFr: cur.name_fr ?? cur.name,
     department: patch.department_id ?? cur.department?.name ?? '', active: patch.is_active ?? cur.is_active !== false,
   };
-  const r = await mx.command<{ pointId: string; revision: number }>('clinical', 'POST', `triage/consultation-points/${seg(id)}`, body);
+  const r = await mx.command<{ pointId: string; revision: number }>('clinical', 'POST', `triage/consultation-points/${seg(id)}`, body, key);
   return { ...cur, name: body.nameEn, is_active: body.active, revision: r.revision };
 }
 
@@ -245,17 +245,18 @@ export async function updatePrice(id: number | string, patch: { name?: string; a
   return notYet('changing a price in place');
 }
 /** POST config/tariff-prices/{id}/retire (m19:config_approve). Retired, never deleted. */
-export async function deletePrice(id: number | string): Promise<{ note?: string | null }> {
-  await mx.command('operations', 'POST', `${M19}/config/tariff-prices/${seg(id)}/retire`);
+export async function deletePrice(id: number | string, key = idempotencyKey()): Promise<{ note?: string | null }> {
+  await mx.command('operations', 'POST', `${M19}/config/tariff-prices/${seg(id)}/retire`, undefined, key);
   return { note: null };
 }
 /** POST config/tariff-prices/{id}/approve (m19:config_approve); the server refuses the person who proposed it. */
-export async function signOffPrices(all = true, id?: number | string): Promise<{ signed_off?: number }> {
+export async function signOffPrices(all = true, id?: number | string, key = idempotencyKey()): Promise<{ signed_off?: number }> {
   const ids = all
     ? (await getPriceList()).filter((p) => p.status === 'DRAFT' && !p.proposed_by_me).map((p) => p.id)
     : id === undefined ? [] : [id];
   let n = 0;
-  for (const x of ids) { await mx.command('operations', 'POST', `${M19}/config/tariff-prices/${seg(x)}/approve`); n++; }
+  // Each price has its own key, made from its id: when the rest is sent again, no price takes the key of another.
+  for (const x of ids) { await mx.command('operations', 'POST', `${M19}/config/tariff-prices/${seg(x)}/approve`, undefined, stepKey(key, parseInt(String(x).slice(-6), 16) || 0)); n++; }
   return { signed_off: n };
 }
 
@@ -289,9 +290,8 @@ export async function updateLabTest(id: number | string, patch: { is_active?: bo
   return notYet('reactivating a lab test (propose a new version on the web)');
 }
 /** POST clinical/lab/config/versions/{id}/retire {commandId} (lab:config_review). Retired, never deleted. */
-export async function deleteLabTest(id: number | string): Promise<{ note?: string | null }> {
-  const commandId = idempotencyKey();
-  await mx.command('clinical', 'POST', `clinical/lab/config/versions/${seg(id)}/retire`, { commandId }, commandId);
+export async function deleteLabTest(id: number | string, key = idempotencyKey()): Promise<{ note?: string | null }> {
+  await mx.command('clinical', 'POST', `clinical/lab/config/versions/${seg(id)}/retire`, { commandId: key }, key);
   return { note: null };
 }
 /** rows: "CODE;Name;department;price[;French name]" lines (semicolon separated). */
@@ -311,18 +311,18 @@ export async function getPayers(): Promise<PayerRow[]> {
   return (await mx.get<MxPayer[]>('insurance', 'insurance/payers', { limit: 200 })).map(toPayer);
 }
 /** POST /insurance/payers {name} (m20:configure). New payers start DRAFT; the server has no code/type fields. */
-export async function createPayer(payload: { name: string; code?: string; type?: string }): Promise<PayerRow> {
-  const r = await mx.command<{ id: string; status: string; version: number }>('insurance', 'POST', 'insurance/payers', { name: payload.name });
+export async function createPayer(payload: { name: string; code?: string; type?: string }, key = idempotencyKey()): Promise<PayerRow> {
+  const r = await mx.command<{ id: string; status: string; version: number }>('insurance', 'POST', 'insurance/payers', { name: payload.name }, key);
   return toPayer({ id: r.id, name: payload.name, status: r.status ?? 'DRAFT', version: r.version ?? 1 });
 }
 /**
  * POST /insurance/payers/{id}/status {expectedVersion, target ACTIVE|SUSPENDED} (m20:payer_activate).
  * The server requires a second person (not the creator) and at least one configured code before ACTIVE. Renaming is not offered.
  */
-export async function updatePayer(id: number | string, patch: { name?: string; is_active?: boolean; version?: number }): Promise<PayerRow> {
+export async function updatePayer(id: number | string, patch: { name?: string; is_active?: boolean; version?: number }, key = idempotencyKey()): Promise<PayerRow> {
   if (patch.is_active === undefined || patch.version === undefined) return notYet('renaming insurers');
   const r = await mx.command<{ id: string; status: string; version: number }>('insurance', 'POST', `insurance/payers/${seg(id)}/status`,
-    { expectedVersion: patch.version, target: patch.is_active ? 'ACTIVE' : 'SUSPENDED' });
+    { expectedVersion: patch.version, target: patch.is_active ? 'ACTIVE' : 'SUSPENDED' }, key);
   return { id, name: patch.name ?? '', status: r.status, version: Number(r.version), is_active: r.status === 'ACTIVE' };
 }
 export async function addScheme(payerId: number | string, payload: { code: string; name: string }): Promise<{ id: number }> {
@@ -380,11 +380,10 @@ export interface OutboxMessageRow { id: number | string; event_type: string; agg
  * clinical-core POST /clinical/patients/merge-requests {commandId, sourcePatientId, targetPatientId, evidenceRef} (patient:merge-request).
  * Records a request only (PENDING); a different person decides it (POST /merge-requests/{id}/decision), as the server enforces.
  */
-export async function requestPatientMerge(sourcePatientId: string, targetPatientId: string, evidenceRef: string): Promise<{ requestId: string; status: string }> {
+export async function requestPatientMerge(sourcePatientId: string, targetPatientId: string, evidenceRef: string, key = idempotencyKey()): Promise<{ requestId: string; status: string }> {
   if (USE_MOCKS) return { requestId: 'mock-request', status: 'PENDING' };
-  const commandId = idempotencyKey();
   return mx.command<{ requestId: string; status: string }>('clinical', 'POST', 'clinical/patients/merge-requests',
-    { commandId, sourcePatientId, targetPatientId, evidenceRef }, commandId);
+    { commandId: key, sourcePatientId, targetPatientId, evidenceRef }, key);
 }
 /** Medicuria has no phone-number patient search, no merge preview and no one-step merge (merges need a second person). */
 export async function searchPatientsByPhone(phone: string): Promise<PatientRow[]> {

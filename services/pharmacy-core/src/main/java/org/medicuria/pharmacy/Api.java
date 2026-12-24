@@ -60,6 +60,8 @@ public class Api {
  public ResponseEntity<Object> proposeSubstitution(@PathVariable UUID order,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.NewSubstitution b,@AuthenticationPrincipal Jwt jwt){return out(dispense.proposeSubstitution(actor(jwt),key(k),order,req(b)));}
  @PostMapping("/substitutions/{id}/decision")
  public ResponseEntity<Object> decideSubstitution(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.Decide b,@AuthenticationPrincipal Jwt jwt){return out(dispense.decideSubstitution(actor(jwt),key(k),id,req(b)));}
+ @GetMapping("/substitutions/{id}/safety-check")
+ public ResponseEntity<Map<String,Object>> substituteCheck(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return ok(dispense.substituteCheck(actor(jwt),id));}
  @GetMapping("/substitutions")
  public ResponseEntity<List<Map<String,Object>>> substitutionList(@AuthenticationPrincipal Jwt jwt){return ok(dispense.substitutionList(actor(jwt)));}
  @PostMapping("/stops/{id}/confirmation")
@@ -73,13 +75,13 @@ public class Api {
  @GetMapping("/dispenses/{id}/fhir")
  public ResponseEntity<Map<String,Object>> fhir(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return ok(dispense.fhir(actor(jwt),id));}
  @PostMapping("/dispenses/{id}/reservation-release")
- public ResponseEntity<Object> releaseReservation(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return out(dispense.releaseReservation(actor(jwt),key(k),id));}
+ public ResponseEntity<Object> releaseReservation(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody(required=false) DispenseService.ReleaseReservation b,@AuthenticationPrincipal Jwt jwt){return out(dispense.releaseReservation(actor(jwt),key(k),id,b));}
  @PostMapping("/dispenses/{id}/preparation")
  public ResponseEntity<Object> prepare(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.Prepare b,@AuthenticationPrincipal Jwt jwt){return out(dispense.prepare(actor(jwt),key(k),id,req(b)));}
 
  // ---- S03 release
  @PostMapping("/dispenses/{id}/release-request")
- public ResponseEntity<Object> requestRelease(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return out(dispense.requestRelease(actor(jwt),key(k),id));}
+ public ResponseEntity<Object> requestRelease(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody(required=false) DispenseService.ReleaseRequest b,@AuthenticationPrincipal Jwt jwt){return out(dispense.requestRelease(actor(jwt),key(k),id,b));}
  @PostMapping("/dispenses/{id}/release-consumption")
  public ResponseEntity<Object> consume(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return out(dispense.consume(actor(jwt),key(k),id));}
  @PostMapping("/dispenses/{id}/status-lookup")
@@ -106,10 +108,14 @@ public class Api {
  public ResponseEntity<Object> proposeOutcome(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ExceptionService.Propose b,@AuthenticationPrincipal Jwt jwt){return out(exceptions.propose(actor(jwt),key(k),id,req(b)));}
  @PostMapping("/exceptions/{id}/resolution")
  public ResponseEntity<Object> resolve(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return out(exceptions.resolve(actor(jwt),key(k),id));}
+ @PostMapping("/exceptions/{id}/retry-stop")
+ public ResponseEntity<Object> retryStop(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return out(exceptions.retryStop(actor(jwt),key(k),id));}
 
  // ---- S06, S07 stock
  @GetMapping("/stock")
  public ResponseEntity<List<Map<String,Object>>> stockList(@AuthenticationPrincipal Jwt jwt){return ok(stock.stock(actor(jwt)));}
+ @GetMapping("/low-stock")
+ public ResponseEntity<List<Map<String,Object>>> lowStock(@AuthenticationPrincipal Jwt jwt){return ok(stock.lowStock(actor(jwt)));}
  @PostMapping("/batches")
  public ResponseEntity<Object> createBatch(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.NewBatch b,@AuthenticationPrincipal Jwt jwt){return out(stock.createBatch(actor(jwt),key(k),req(b)));}
  @GetMapping("/batches/{id}")
@@ -117,7 +123,7 @@ public class Api {
  @PostMapping("/batches/{id}/quarantine")
  public ResponseEntity<Object> quarantine(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.Hold b,@AuthenticationPrincipal Jwt jwt){return out(stock.quarantine(actor(jwt),key(k),id,req(b)));}
  @PostMapping("/batches/{id}/quarantine-release")
- public ResponseEntity<Object> releaseQuarantine(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return out(stock.releaseQuarantine(actor(jwt),key(k),id));}
+ public ResponseEntity<Object> releaseQuarantine(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody(required=false) StockService.ReleaseQuarantine b,@AuthenticationPrincipal Jwt jwt){return out(stock.releaseQuarantine(actor(jwt),key(k),id,b));}
  @PostMapping("/batches/{id}/recall")
  public ResponseEntity<Object> recall(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StockService.Hold b,@AuthenticationPrincipal Jwt jwt){return out(stock.recall(actor(jwt),key(k),id,req(b)));}
  @GetMapping("/supplier-returns")
@@ -156,12 +162,17 @@ public class Api {
  // ---- order care: prescriber questions, holds, pharmacist notes, medication review decisions (drawn pages)
  @GetMapping("/orders/{order}/care")
  public ResponseEntity<Map<String,Object>> orderCare(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.orderCare(actor(jwt),order));}
+ @GetMapping("/orders/{order}/delivery")
+ public ResponseEntity<Map<String,Object>> orderDelivery(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.orderDelivery(actor(jwt),order));}
  @GetMapping("/questions/open")
  public ResponseEntity<List<Map<String,Object>>> openQuestions(@AuthenticationPrincipal Jwt jwt){return ok(dispense.openQuestions(actor(jwt)));}
  @GetMapping("/orders/{order}/questions")
  public ResponseEntity<List<Map<String,Object>>> questionsOf(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.questionsOf(actor(jwt),order));}
  @PostMapping("/orders/{order}/questions")
  public ResponseEntity<Object> askDoctor(@PathVariable UUID order,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.AskDoctor b,@AuthenticationPrincipal Jwt jwt){return out(dispense.askDoctor(actor(jwt),key(k),order,req(b)));}
+ /** The question is saved but its message did not reach the doctor: send it again. Never a second message. */
+ @PostMapping("/questions/{id}/tell-doctor")
+ public ResponseEntity<Map<String,Object>> tellDoctor(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt jwt){return ok(dispense.tellAgain(actor(jwt),key(k),id));}
  @PostMapping("/questions/{id}/reply")
  public ResponseEntity<Object> replyQuestion(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.ReplyQuestion b,@AuthenticationPrincipal Jwt jwt){return out(dispense.replyQuestion(actor(jwt),key(k),id,req(b)));}
  @GetMapping("/orders/{order}/holds")

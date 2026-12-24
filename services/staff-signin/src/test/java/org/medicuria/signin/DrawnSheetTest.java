@@ -49,6 +49,21 @@ class DrawnSheetTest {
       assertTrue(page.contains("<div id=\"gate\" class=\"gx\">") && page.contains("<main class=\"gform\">") && page.contains("</main></div></body></html>"), page);
   }
 
+  @Test void aSecondTryKeepsTheChosenMethod() {
+    String in = Pages.signIn("en", "s", "c", null, null, true);
+    assertTrue(in.contains("value=\"PIN\" checked") && in.indexOf("value=\"PIN\"") < in.indexOf("value=\"PASSWORD\""), "staff ID and PIN first, password still possible");
+    assertTrue(Pages.signIn("en", "s", "c", "AB", "No", true).contains("value=\"PIN\" checked"));
+    assertTrue(Pages.signIn("en", "s", "c", "AB", "No", false).contains("value=\"PASSWORD\" checked"));
+  }
+
+  @Test void theHospitalIdentityKeepsOnlySafeValues() {
+    var v = HospitalIdentity.parse("{\"configured\":true,\"hospitalName\":\" Example Hospital \",\"address\":null,\"phone\":\"+237 000\",\"sealMediaType\":\"image/png\",\"sealBase64\":\"iVBO\\\"><script>\"}");
+    assertEquals("Example Hospital", v.name());
+    assertNull(v.address());
+    assertNull(v.seal(), "a seal that is not plain base64 is not shown");
+    assertEquals(HospitalIdentity.View.NONE, HospitalIdentity.parse("{\"configured\":false,\"hospitalName\":\"X\"}"));
+  }
+
   @Test void theRecoveryPagesWearTheDrawingsWrapperAndOwnMarkup() {
     String start = Pages.recoverStart("en", "csrf", java.util.List.of("SUPERVISOR", "IT_DESK"), "", "", null);
     assertTrue(start.contains("<div class=\"dw-22\"><header><b>MEDICURIA</b>"), start);

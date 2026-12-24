@@ -1,5 +1,7 @@
 # Go-live gaps: from the synthetic demo stack to a real hospital
 
+> **Older document.** Parts of it are wrong now. For what is missing or unproven, read [12-not-built-not-proven.md](../spec/12-not-built-not-proven.md).
+
 6 December 2026. Derived from the repository only. Nothing was run. No approval, credential or clinical value is invented here. Where I did not check something in code, it says so.
 
 The detailed chart inputs are in `deploy/production/REQUIRED_INPUTS.md`. An earlier audit is in `docs/program/handoffs/ui-v24-2026-12-05/GO-LIVE-BLOCKERS-2026-12-06.md`. This page adds the config keys, who supplies each item, and whether code changes are needed.

@@ -1,5 +1,7 @@
 # clinical-core: staged move to Spring Boot
 
+> **Older document.** Parts of it are wrong now. For how clinical-core runs on Spring Boot today, read [ADR-clinical-core-spring-mvc-2026-12-19.md](../architecture/decisions/ADR-clinical-core-spring-mvc-2026-12-19.md).
+
 Status: plan only; nothing was built or run. Baseline `main` 9b9c04956 (plus docs commit a98af71f3). Written 2026-12-12.
 
 **For the owner.** clinical-core (registration, triage, consultation, wards and the gated clinical modules) is the one large Java service that does not run on Spring Boot. It uses Spring Boot's version list only; it runs on the small web server built into Java, wired by hand. This plan first swaps the web server and start-up underneath the existing code, which stays untouched. A test suite that talks to both versions proves that callers see no change, starting with triage → doctor's queue → consultation. Only then is the demo switched, with a one-setting way back. Handlers are restyled for Spring afterwards, one package at a time. No database change, no new infrastructure, no rewrite.

@@ -1,6 +1,10 @@
 """Merge registers/facility-settings.json with registers/facility-settings.d/*.json, check every entry and write the list the M29-S01 settings area shows.
 
 --check fails when the generated file is out of date.
+
+registers/facility-settings-forms.json says how a setting without a module settings API is changed from that area. With that file present,
+every entry must have a way: the general form of its module, a form, the page that owns it, or the place at installation. A setting without
+one stops the build (owner's order of 23 December 2026: everything configurable has its screen).
 """
 import json
 import re
@@ -10,17 +14,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = "apps/web/lib/facility-configuration/facility-settings.json"
 REQUIRED = ("key", "module", "labelEn", "labelFr", "type", "scope", "ownerService", "readApi", "writeApi", "screenId", "permission", "effect", "basis")
-STATES = {"working", "form_here", "gap"}
+STATES = {"working", "form_here", "gap", "installation"}
+FORMS = "registers/facility-settings-forms.json"
 # Dedicated BFF routes allowed as web read/write paths: each checks origin and CSRF on its write and forwards only this path.
 DEDICATED_BFF = {"/api/clinical/triage/queue-calls/display-settings",  # lib/queue-calls/queue-calls.mjs (M03 V1154)
                  "/api/clinical/triage/arrivals/settings",  # lib/consultation/arrivals-bff.mjs (M03 V1157)
-                 "/api/clinical/triage/consultation/queue/home-settings"}  # lib/consultation-bff.mjs (M03 V1171)
+                 "/api/clinical/triage/consultation/queue/home-settings",  # lib/consultation-bff.mjs (M03 V1171)
+                 "/api/clinical/triage/emergency/settings",  # M03 emergency settings
+                 "/api/clinical/observation-governance/settings", "/api/clinical/observation-governance/device-verification",
+                 "/api/clinical/observation-governance/device-verification/mode",  # M06 observation governance
+                 "/api/identity-and-access/workforce/settings", "/api/identity-and-access/workforce/settings/proposals"}  # staff sign-in service (M33)
+# Entries whose own form is part of the settings area: ReceptionSettingsForm, ProfileSection, GovernanceSettingsForm.
+OWN_FORMS = {"POST /api/v1/clinical/patients/reception-settings": "reception", "PUT /api/v1/operations/M29/facility-profile": "profile",
+             "POST /api/v1/content/governance/settings": "governance"}
 # Service API prefix -> browser proxy. Longest first.
 PROXIES = [
     ("/api/v1/operations/M19/billing/", "/api/billing-and-cashier/proxy/"), ("/api/v1/operations/M36/", "/api/devices-and-gateways/proxy/"),
     ("/api/v1/operations/M15/", "/api/blood-bank/proxy/"), ("/api/v1/operations/", "/api/operations/proxy/"),
     ("/api/v1/clinical/lab/", "/api/lab/proxy/"), ("/api/v1/clinical/nursing/", "/api/nursing/proxy/"),
     ("/api/v1/imaging/", "/api/imaging/proxy/"), ("/api/v1/portal/", "/api/patient-portal/proxy/"),
+    ("/api/v1/integrations/", "/api/integrations/proxy/"), ("/api/v1/programmes/", "/api/programmes/proxy/"),
     *[(f"/api/v1/{name}/", f"/api/{name}/proxy/") for name in
       ("scheduling", "hr", "privacy", "reliability", "analytics", "insurance", "specialty", "nutrition", "offline", "fleet", "content", "referrals")],
 ]
@@ -33,6 +46,60 @@ def proxy_path(api: str) -> str:
     return next((web + path[len(prefix):] for prefix, web in PROXIES if path.startswith(prefix)), "")
 
 
+def module_settings(entry):
+    """The browser base and the service key of a setting kept behind a module's facility-settings API, or None."""
+    found = re.match(r"POST (/api/v1/[A-Za-z0-9/_-]+/facility-settings)/\{(?:key|settingKey)\}", entry["writeApi"])
+    if not found:
+        return None
+    path, key = found[1], entry.get("serviceKey") or re.sub(r"^programmes\.", "", entry["key"])
+    # The cashier's proxy gives the M19 settings the short name "settings".
+    base = "/api/billing-and-cashier/proxy/settings" if path == "/api/v1/operations/M19/facility-settings" else proxy_path("GET " + path)
+    return {"base": base, "key": key} if base and re.fullmatch(r"[a-z][a-z0-9_]{2,59}", key) else None
+
+
+def screens_of(forms):
+    """key -> ("form", form) | ("page", page) | ("installation", words). A key declared twice is returned in the second list."""
+    out, twice = {}, []
+    for kind, items in (("form", ((k, {**f, "valuePath": p}) for f in forms["forms"] for k, p in f["settings"].items())),
+                        ("page", ((k, p) for p in forms["pages"] for k in p["settings"])), ("installation", forms["installation"].items())):
+        for key, how in items:
+            if key in out:
+                twice.append(key)
+            out[key] = (kind, how)
+    return out, twice
+
+
+def give_screen(entry, web, declared, safety):
+    """Adds the way this setting is changed (web.screen). Returns False when there is none."""
+    kind, how = declared.get(entry["key"], (None, None))
+    module = module_settings(entry)
+    if kind == "installation":
+        entry["state"], entry["changedEn"], entry["changedFr"] = "installation", how["en"], how["fr"]
+    elif kind == "form":
+        web["read"], web["write"] = how["read"], how["write"]
+        if how["valuePath"]:
+            web["valuePath"] = how["valuePath"]
+        entry["state"] = "form_here"
+    elif kind == "page":
+        entry["state"] = "working"
+    elif web.get("write") and not (module and web["write"]["path"].startswith(module["base"] + "/")):
+        kind = "form"
+    elif module:
+        web.pop("write", None)
+        kind, web["module"], web["read"], web["valuePath"] = "module", module, module["base"], f"settings.key={module['key']}.value"
+        entry["state"] = "working"
+    else:
+        kind = OWN_FORMS.get(entry["writeApi"])
+    if not kind:
+        return False
+    web["screen"] = kind
+    entry.pop("gapEn", None)
+    entry.pop("gapFr", None)
+    if entry["key"] in safety:
+        entry["safety"] = True
+    return True
+
+
 def build(root: Path):
     errors, merged, seen = [], [], set()
     catalog = json.loads((root / "apps/web/lib/app-shell/catalog.json").read_text(encoding="utf-8"))
@@ -40,6 +107,9 @@ def build(root: Path):
     programmes = root / "registers/health-programmes.json"
     if programmes.exists():  # facility pages of the health programmes have their own register, outside the 261 canonical screens
         screens |= {page["id"] for page in json.loads(programmes.read_text(encoding="utf-8"))["pages"]}
+    forms = json.loads((root / FORMS).read_text(encoding="utf-8")) if (root / FORMS).exists() else None
+    declared, twice = screens_of(forms) if forms else ({}, [])
+    errors += [f"{FORMS}: {key} is declared twice" for key in twice]
     sources = [(root / "registers/facility-settings.json", True)] + [(p, False) for p in sorted((root / "registers/facility-settings.d").glob("*.json"))]
     for path, main in sources:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -73,6 +143,11 @@ def build(root: Path):
                 errors.append(f"{where}: a clinical value cannot be activated in the settings area")
             if entry["type"] == "secret" and (web.get("write") or entry.get("default")):
                 errors.append(f"{where}: a secret shows only set or not set")
+            if forms and state != "gap" or entry["key"] in declared:
+                if not give_screen(entry, web, declared, forms["safety"]):
+                    errors.append(f"{where}: no screen changes it. Declare its form, page or place in {FORMS}")
+            elif forms and module_settings(entry):
+                give_screen(entry, web, declared, forms["safety"])
             for target in [web.get("read"), (web.get("write") or {}).get("path"), (web.get("decision") or {}).get("path")]:
                 # A browser proxy path, or one of the few dedicated BFF routes that guard their own writes (origin + CSRF).
                 if target and not (re.fullmatch(r"/api/[a-z0-9-]+/proxy/[A-Za-z0-9/_{}-]+", target) or target in DEDICATED_BFF):
@@ -81,6 +156,19 @@ def build(root: Path):
                 web["read"] = proxy_path(entry["readApi"])
             entry["web"] = web
             merged.append(entry)
+    errors += [f"{FORMS}: {key} is not a registered setting" for key in [*declared, *(forms or {"safety": []})["safety"]] if key not in seen]
+    # A field that switches an automatic safety check off is marked in every form that carries it.
+    marked = set()
+    for item in merged:
+        write = item["web"].get("write")
+        if item.get("safety") and write:
+            yes_no = [f["name"] for f in write["fields"] if f["type"] == "boolean"]
+            last = (item["web"].get("valuePath") or "").split(".")[-1]
+            marked |= {(write["path"], json.dumps(write.get("fixed")), n) for n in yes_no if len(yes_no) == 1 or n.split(".")[-1] == last}
+    for item in merged:
+        write = item["web"].get("write")
+        if write:
+            item["web"]["write"] = {**write, "fields": [{**f, "safety": True} if (write["path"], json.dumps(write.get("fixed")), f["name"]) in marked else f for f in write["fields"]]}
     merged.sort(key=lambda item: item["module"])
     return errors, json.dumps(merged, ensure_ascii=False, indent=1) + "\n"
 

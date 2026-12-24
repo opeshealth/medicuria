@@ -1,0 +1,777 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria specialty clinics: a session that is paid first",
+  "version": "1.0.0",
+  "description": "Specialty V111. The hospital's switch is the billing setting specialty_sessions_wait_for_payment, off as shipped: nothing is planned here then, and a session is charged when it is recorded. On: the arrival of the patient puts the session on the bill, its start waits for the payment, and the assessment recorded for it takes the same id, so it is charged once. An admitted patient and an emergency never wait, nor does anybody when billing does not answer. Recording an assessment is never refused because of money. Every write is idempotent on Idempotency-Key and writes its audit record and outbox event in the same transaction. Scope comes only from the verified bearer."
+ },
+ "paths": {
+  "/api/v1/specialty/episodes/{id}/planned-session": {
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "description": "The episode.",
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getPlannedSession",
+    "summary": "Whether sessions are paid first here, the open session and what billing says of it",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-required-permission-any": [
+     "m17:read"
+    ],
+    "responses": {
+     "200": {
+      "description": "The open session, or nulls",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "waits",
+          "sessionId",
+          "state",
+          "paymentState",
+          "paysLater",
+          "paymentHolds"
+         ],
+         "properties": {
+          "waits": {
+           "type": "boolean"
+          },
+          "sessionId": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "state": {
+           "enum": [
+            "WAITING",
+            "STARTED",
+            null
+           ]
+          },
+          "paymentState": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "The word of billing (payment-states), or UNKNOWN when it does not answer."
+          },
+          "paysLater": {
+           "type": "boolean"
+          },
+          "paymentHolds": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token, or no current grant",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not_found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The service or its database is not available",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "planSession",
+    "summary": "The patient is here: the session is on the bill from now on",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-required-permission-any": [
+     "m17:assess",
+     "m17:followup"
+    ],
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "One key per intent: a retry of the same command reuses it.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Done, or the same answer for a retry",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "state"
+         ],
+         "properties": {
+          "sessionId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "state": {
+           "enum": [
+            "WAITING",
+            "STARTED",
+            "CANCELLED"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "malformed_request or invalid idempotency key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token, or no current grant",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not_found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "payment_required, payment_price_missing, payment_first_off, session_already_planned, session_not_planned, invalid_transition or idempotency_collision",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_payment_reason",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The service or its database is not available",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/specialty/episodes/{id}/planned-session/start": {
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "description": "The episode.",
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "startPlannedSession",
+    "summary": "Start the session; waits for the payment",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-required-permission-any": [
+     "m17:assess"
+    ],
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "One key per intent: a retry of the same command reuses it.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done, or the same answer for a retry",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "state"
+         ],
+         "properties": {
+          "sessionId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "state": {
+           "enum": [
+            "WAITING",
+            "STARTED",
+            "CANCELLED"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "malformed_request or invalid idempotency key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token, or no current grant",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not_found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "payment_required, payment_price_missing, payment_first_off, session_already_planned, session_not_planned, invalid_transition or idempotency_collision",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_payment_reason",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The service or its database is not available",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+         "paymentOverrideReason": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "minLength": 3,
+          "maxLength": 500,
+          "description": "Goes on unpaid; kept on the row and audited."
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/specialty/episodes/{id}/planned-session/cancel": {
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "description": "The episode.",
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "cancelPlannedSession",
+    "summary": "It does not take place: billing takes the charge back, or lists a paid one for a person",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-required-permission-any": [
+     "m17:assess",
+     "m17:followup"
+    ],
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "One key per intent: a retry of the same command reuses it.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done, or the same answer for a retry",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "state"
+         ],
+         "properties": {
+          "sessionId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "state": {
+           "enum": [
+            "WAITING",
+            "STARTED",
+            "CANCELLED"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "malformed_request or invalid idempotency key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token, or no current grant",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not_found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "payment_required, payment_price_missing, payment_first_off, session_already_planned, session_not_planned, invalid_transition or idempotency_collision",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_payment_reason",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The service or its database is not available",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "error"
+         ],
+         "properties": {
+          "error": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "reason"
+        ],
+        "properties": {
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "hospitalWorkforceBearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT"
+   }
+  }
+ }
+}

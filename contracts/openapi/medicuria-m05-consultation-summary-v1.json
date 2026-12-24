@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Medicuria M05 consultation summary",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Grouped counts for the signed-in clinician's Consultations page. diagnosesThisMonth: ACTIVE encounter_diagnoses the caller recorded since the first day of this month (hospital time zone), grouped by code, top 10. consultationsThisWeek: encounters with a note the caller signed (note_signature_worklist_index.signed_at, V513), by day from Monday of this week, seven entries. Scope from the verified bearer: caller's tenant, facility and care scope. Counts only; no patient identifier."
  },
  "components": {
@@ -265,6 +265,108 @@
            "type": "integer",
            "minimum": 0,
            "description": "Number of patients, over all pages."
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "No verified bearer"
+     },
+     "403": {
+      "description": "Caller lacks note.read"
+     },
+     "405": {
+      "description": "method_not_allowed"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/consultations/progress": {
+   "get": {
+    "operationId": "getMyConsultationProgress",
+    "x-capability": "note.read",
+    "description": "How far each of the caller's own consultations in progress has got: one row per open visit, in one read for the whole list (at most 200). Yes or no only; no text of a note, order or diagnosis. A step is null when the caller may not read it (notes and signed: note.read and current access to the patient's record; sent and results: lab:read or lab:order, and imaging:read or imaging:request; diagnosis: diagnosis:read); null never means that the step is not done. No query is accepted. Read only.",
+    "responses": {
+     "200": {
+      "description": "The caller's open visits",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "patientId",
+             "encounterId",
+             "notes",
+             "sent",
+             "results",
+             "diagnosis",
+             "signed"
+            ],
+            "properties": {
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "encounterId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "notes": {
+              "type": [
+               "boolean",
+               "null"
+              ],
+              "description": "A note is written in this visit (a note entered in error is not one)."
+             },
+             "sent": {
+              "type": [
+               "boolean",
+               "null"
+              ],
+              "description": "A laboratory or imaging order was made in this visit and not cancelled or declined."
+             },
+             "results": {
+              "type": [
+               "boolean",
+               "null"
+              ],
+              "description": "Every such order has a verified result."
+             },
+             "diagnosis": {
+              "type": [
+               "boolean",
+               "null"
+              ],
+              "description": "An active diagnosis that is not ruled out."
+             },
+             "signed": {
+              "type": [
+               "boolean",
+               "null"
+              ],
+              "description": "A note of this visit is signed."
+             }
+            }
+           }
           }
          }
         }

@@ -10,6 +10,10 @@ import java.util.UUID;
  * address), _REDEEM_SECRET (shared with the issuer, 32+ characters), _TRUST_FORWARDED (1 behind the hospital's reverse
  * proxy), _ATTEMPTS_PER_MINUTE (default 20), _PORT (default 8095), _BASE_PATH (where the browser reaches the pages, for example
  * /staff-signin behind the edge; default the root).
+ * Optional: _PHARMACY_WITNESS_JOBS (job accounts that may witness a controlled medicine at the pharmacy; WitnessJobs) and _PERSONAS_FILE.
+ * Notices about staff accounts to the notification service (StaffNoticeSender): MEDICURIA_SIGNIN_NOTICES_BASE_URL (unset: off), _TOKEN_ENDPOINT,
+ * _CLIENT_ID, _CLIENT_SECRET_FILE, _AUDIENCE, _CA_FILE.
+ * Staff administration (StaffTokenGate): MEDICURIA_SIGNIN_STAFF_ISSUER, _STAFF_AUDIENCE (the operations audience) and _STAFF_CA_FILE; unset: refused.
  * Demo stack only: {@code seed-demo <personas.txt> <handout>} gives each synthetic persona an account (see DemoAccounts).
  */
 public final class SignInMain {
@@ -24,7 +28,7 @@ public final class SignInMain {
     if (accountStatus != null) store.withAccountStatus(accountStatus);
     if (args.length == 3 && args[0].equals("seed-demo")) {
       // Demo stack only: seed-demo <issuer personas.txt> <handout file>. Appends one line per new account: staff ID|persona|label|one-time password.
-      var made = DemoAccounts.seed(store, cell, java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[1])), "DEMO",
+      var made = DemoAccounts.seed(store, cell, java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[1])), "NEW",
           java.util.List.of(System.getenv().getOrDefault("MEDICURIA_SIGNIN_DEMO_PASSWORD_ONLY", "itadmin").split(",")));
       var out = new StringBuilder();
       for (var m : made) out.append(m.staffId()).append('|').append(m.personaKey()).append('|').append(m.label()).append('|').append(m.oneTimePassword()).append(System.lineSeparator());
@@ -38,8 +42,15 @@ public final class SignInMain {
         System.getenv().getOrDefault("MEDICURIA_SIGNIN_BASE_PATH", ""),
         // The web server's back-channel secret for the screen lock; unset leaves the lock-screen addresses off.
         System.getenv().getOrDefault("MEDICURIA_SIGNIN_UNLOCK_SECRET", ""));
-    int port = new SignInServer(store, config, Clock.systemUTC()).start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
+    var server = new SignInServer(store, config, Clock.systemUTC());
+    server.withWitnessJobs(WitnessJobs.fromEnvironment(new StaffAdminController(server), server::cell));
+    var staffTokens = StaffTokenVerifier.fromEnvironment(System.getenv());
+    if (staffTokens == null) System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "staff administration is off: MEDICURIA_SIGNIN_STAFF_ISSUER and _STAFF_AUDIENCE are not set");
+    server.withStaffTokens(staffTokens);
+    int port = server.start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
     System.out.println("staff-signin listening on " + port);
+    StaffNoticeSender.startFromEnvironment(server::cell, new StaffAdminController(server), store);
+    AdministrationSettingsSync.start(server::cell, new StaffAdminController(server), store);
   }
 
   private static String need(String name) {

@@ -26,8 +26,15 @@ function cookieLanguage(): DisplayLanguage | null {
   }
 }
 
+/** A page shown inside a frame of another page (Reception's "Patient phone" shows the patient's page, in the patient's language). Its language is
+ * its own: it never becomes the choice of the person whose screen holds the frame. */
+function framed(): boolean {
+  try { return window.self !== window.top; } catch { return true; }
+}
+
 function saveCookie(language: DisplayLanguage) {
   try {
+    if (framed()) return;
     if (cookieLanguage() === language) return;
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie = LANGUAGE_PREFERENCE + "=" + language + "; Path=/; Max-Age=31536000; SameSite=Lax" + secure;
@@ -60,7 +67,7 @@ export function setShellLang(language: DisplayLanguage) {
   if (!displayLanguage(language)) return;
   inPageChoice = language;
   saveCookie(language);
-  try { window.localStorage.setItem(LANGUAGE_PREFERENCE, language); } catch { /* Storage is optional. */ }
+  if (!framed()) try { window.localStorage.setItem(LANGUAGE_PREFERENCE, language); } catch { /* Storage is optional. */ }
   document.documentElement.lang = language;
   window.dispatchEvent(new CustomEvent(SHELL_LANG_EVENT, {detail: language}));
 }

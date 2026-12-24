@@ -19,7 +19,7 @@ export function PayAttachments({register,recordId,open,onClose}:{register:PayReg
  const send=async()=>{if(!file)return;setBusy(true);
   const r=await attachPayFile(register,recordId,file,{note,key:key.current});setBusy(false);
   if(r.ok){key.current=newKey();setFile(null);setNote("");onClose();void load();}
-  else setErr(r.code==="attachment_too_large"?l("The file is larger than this hospital allows.","Le fichier dépasse la taille permise par l’hôpital."):l("The file was not attached.","Le fichier n’a pas été joint."));};
+  else setErr(r.code==="attachment_too_large"?l("The file is larger than this hospital allows.","Le fichier dépasse la taille permise par l’hôpital."):r.code==="attachment_type_refused"?l("The hospital does not accept this kind of file here.","L’hôpital n’accepte pas ce type de fichier ici."):r.code==="attachment_type_mismatch"?l("The content of this file is not what its name says.","Le contenu de ce fichier ne correspond pas à son type."):l("The file was not attached.","Le fichier n’a pas été joint."));};
  return <DwCard title={l("Attachments","Pièces jointes")}>
   {err&&<p role="alert">{err}</p>}
   {items&&items.length?<ul>{items.map(a=><li key={a.attachmentId}><a href={payAttachmentHref(register,recordId,a.attachmentId)} download={a.fileName}><Download aria-hidden="true" className="icon-md"/> {a.fileName}</a> · {Math.ceil(a.sizeBytes/1024)} KB · {a.attachedAt.slice(0,16).replace("T"," ")}{a.withdrawsAttachmentId?" · "+l("withdraws an earlier file","retire un fichier précédent"):""}{a.note?` · ${a.note}`:""}</li>)}</ul>

@@ -8,9 +8,10 @@
  */
 import Link from "next/link";
 import {useEffect,useState,type ReactNode} from "react";
-import {ArrowLeft,Building2,Coins,Contact,Files,FileText,History,Lock,Package,Receipt,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
+import {ArrowLeft,Building2,Coins,Contact,Files,FileText,History,Lock,Package,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
-import {showTime} from "../../../lib/facility-profile";
+import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {stateLabel} from "../../../lib/clinical/server-message";
 import {useCurrencyCode} from "../../../lib/facility-currency";
 import {css} from "./dw-classes";
 import {NotConnected} from "./NotConnected";
@@ -55,7 +56,7 @@ function Buys({lang,receipts,productCode=""}:{lang:Lang;receipts:Row[];productCo
 }
 /** Cost and margin of each batch, read from the goods-received line that delivered it (operations M21 batch-cost). A refused or
  * failed read (the cost is for the head of pharmacy only, enforced by the server) leaves the row out. */
-function useBatchCosts(batchNos:string[],productCode:string):BatchCost[]{
+export function useBatchCosts(batchNos:string[],productCode:string):BatchCost[]{
  const key=batchNos.join("|");const [rows,setRows]=useState<BatchCost[]>([]);
  useEffect(()=>{let live=true;const nos=key?key.split("|").filter(Boolean):[];setRows([]);if(!nos.length)return;
   Promise.all(nos.map(n=>readBatchCost(n,productCode).catch(()=>null))).then(r=>{if(live)setRows(r.filter((c):c is BatchCost=>Boolean(c&&c.received)));});
@@ -72,7 +73,7 @@ function Price({lang,batchNos=[],productCode="",onHand=""}:{lang:Lang;batchNos?:
   typeof c.marginMinor==="number"?showMoney(c.marginMinor,s(c.currency)):"—"]);
  return <><Card title={say("Price","Prix")}><div className={css.line}><span className={css.g}>{say("Selling price","Prix de vente")}</span><b>{sell??"—"}</b></div><div className={css.line}><span className={css.g}>{say("Value at selling price","Valeur au prix de vente")}</span><b>{value??"—"}</b></div></Card>
   <Card title={say("Purchase cost by batch","Coût d’achat par lot")}><Table lang={lang} head={[["Batch","Lot"],["Supplier","Fournisseur"],["Cost each","Coût unitaire"],["Margin each","Marge unitaire"]]} none={["No cost recorded","Aucun coût enregistré"]} rows={rows}/>
-   <div className={css.w+" "+css.n}><Lock aria-hidden="true"/><span>{say("Purchase cost is shown to the head of pharmacy only.","Le coût d’achat n’est montré qu’au chef de la pharmacie.")}</span></div></Card>
+   <div className={css.w+" "+css.n}><Lock aria-hidden="true"/><span>{say("Purchase cost is shown to the head of pharmacy only.","Le coût d’achat n’est visible que par le chef de la pharmacie.")}</span></div></Card>
   {!sell&&!rows.length&&gap(lang,[["Selling price","Prix de vente"],["Purchase cost","Coût d’achat"]])}</>;
 }
 /** Suppliers of a medicine: the supplier of each batch's goods-received line (same server read as the Price tab), one row per supplier with its batches and Open supplier. */
@@ -90,14 +91,14 @@ const receiptsOf=(moves:unknown,batchIds:Set<string>)=>list(moves).filter(m=>s(m
 export function MedicineSupplyPanel({lang,tab,batchIds,moves,batchNos,productCode,onHand}:{lang:Lang;tab:"sup"|"buy"|"price";batchIds:string[];moves:unknown;batchNos?:string[];productCode?:string;onHand?:string}){
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;const ids=new Set(batchIds.map(b=>b.toLowerCase()));
  if(tab==="sup")return <MedicineSuppliers lang={lang} batchNos={batchNos??[]} productCode={productCode??""}/>;
- if(tab==="buy")return <Card title={say("Purchase orders and goods received","Commandes et réceptions")}><Buys lang={lang} receipts={receiptsOf(moves,ids)} productCode={productCode}/></Card>;
+ if(tab==="buy")return <Card title={say("Purchase orders and goods received","Commandes et réceptions de marchandises")}><Buys lang={lang} receipts={receiptsOf(moves,ids)} productCode={productCode}/></Card>;
  return <Price lang={lang} batchNos={batchNos} productCode={productCode} onHand={onHand}/>;
 }
 /** The batch page's Supplier and receipt and Price tabs (drawing: Batch detail, tabs buy, price). */
-export function BatchSupplyTabs({lang,batchId,moves,batchNo,productCode,onHand}:{lang:Lang;batchId:string;moves:unknown;batchNo?:string;productCode?:string;onHand?:string}){
- type K="buy"|"price";const [t,setT]=useState<K>("buy");const say=(en:string,fr:string)=>lang==="fr"?fr:en;
+export function BatchSupplyTabs({lang,batchId,moves,batchNo,productCode,onHand,tab}:{lang:Lang;batchId:string;moves:unknown;batchNo?:string;productCode?:string;onHand?:string;/** The batch page's own six tabs choose the panel; without it this part shows its own two tabs. */tab?:"buy"|"price"}){
+ type K="buy"|"price";const [own,setT]=useState<K>("buy");const t=tab??own;const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  return <div data-pharmacy-360="batch">
-  <TabBar360<K> lang={lang} label={["Supply","Approvisionnement"]} active={t} onChange={setT} tabs={[["buy",FileText,["Supplier and receipt","Fournisseur et réception"]],["price",Coins,["Price","Prix"]]]}/>
+  {!tab&&<TabBar360<K> lang={lang} label={["Supply","Approvisionnement"]} active={t} onChange={setT} tabs={[["buy",FileText,["Supplier and receipt","Fournisseur et réception"]],["price",Coins,["Price","Prix"]]]}/>}
   {t==="buy"&&<Card title={say("Supplier and receipt","Fournisseur et réception")}><Buys lang={lang} receipts={receiptsOf(moves,new Set([batchId.toLowerCase()]))} productCode={productCode}/></Card>}
   {t==="price"&&<Price lang={lang} batchNos={batchNo?[batchNo]:[]} productCode={productCode} onHand={onHand}/>}
  </div>;
@@ -108,7 +109,7 @@ const SUP_TABS:[SK,LucideIcon,Pair][]=[["info",Building2,["Business information"
  ["history",History,["Supply history","Historique des livraisons"]],["expected",Truck,["Expected next","Prochaines livraisons"]],["orders",FileText,["Purchase orders","Bons de commande"]],
  ["claims",Undo2,["Returns and claims","Retours et réclamations"]],["docs",Files,["Documents","Documents"]]];
 /** The head of pharmacy's money tabs (drawing: shown only when HEAD()), placed after Purchase orders. */
-const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","Solde et paiements"]],["invoices",Receipt,["Invoices","Factures"]],["receipts",ReceiptText,["Receipts","Reçus"]]];
+const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","Solde et paiements"]],["invoices",FileText,["Invoices","Factures"]],["receipts",ReceiptText,["Receipts","Reçus"]]];
 /** The supplier profile page (drawing: Supplier profile), opened with ?supplier=<supplier id or name>. Business information, contacts,
  * supply history, expected deliveries, purchase orders and (head of pharmacy) invoices come from the procurement office reads
  * (GET M21/procurement/office/suppliers|orders|receipts|invoices, m21:read checked by the service). Products supplied, returns, payments,
@@ -117,10 +118,10 @@ const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","
 /** `accounts`: the viewer holds the head-of-pharmacy permission (pharmacy.stock.approve), checked on the server by the page that renders this. */
 type SupplyRead={sup:Row|null;orders:Row[];receipts:Row[];invoices:Row[];returns:Row[];payments:Row[];docs:Row[];contracts:Row[]}|"denied"|"failed"|null;
 const money=(minor:unknown,cur:unknown,lang:Lang,fallback:string|null)=>{const n=Number(minor);const c=s(cur)||fallback||"";if(minor===null||minor===undefined||!Number.isFinite(n)||!c)return "—";
- try{const f=new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{style:"currency",currency:c});const d=f.resolvedOptions().maximumFractionDigits??0;return f.format(n/Math.pow(10,d));}catch{return String(n);}};
+ try{const f=new Intl.NumberFormat(lang,{style:"currency",currency:c});const d=f.resolvedOptions().maximumFractionDigits??0;return f.format(n/Math.pow(10,d));}catch{return String(n);}};
 export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:string;lang:Lang;accounts?:boolean}){
  const [t,setT]=useState<SK>("info");const say=(en:string,fr:string)=>lang==="fr"?fr:en;const p=(x:Pair)=>lang==="fr"?x[1]:x[0];
- const [read,setRead]=useState<SupplyRead>(null);const cur=useCurrencyCode();
+ const [read,setRead]=useState<SupplyRead>(null);const cur=useCurrencyCode();useFacilityProfile();
  useEffect(()=>{let live=true;setRead(null);(async()=>{const {call,OperationsError}=await import("../../../lib/facility-configuration/api");
   try{const B="M21/procurement/office/";const [sups,orders,receipts,invoices,returns,payments,docs,contracts]=await Promise.all([call<Row[]>(B+"suppliers?limit=100"),call<Row[]>(B+"orders?limit=100"),call<Row[]>(B+"receipts?limit=100"),accounts?call<Row[]>(B+"invoices?limit=100"):Promise.resolve([] as Row[]),
     call<Row[]>(B+"supplier-returns?limit=100"),accounts?call<Row[]>(B+"supplier-payments?limit=100"):Promise.resolve([] as Row[]),call<Row[]>(B+"supplier-documents?limit=100"),call<Row[]>(B+"contracts?limit=100")]);
@@ -136,7 +137,9 @@ export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:str
     payments:list(payments).filter(mine),docs:list(docs).filter(mine),contracts:list(contracts).filter(r=>s(r.supplierId).toLowerCase()===id)});}
   catch(e){if(live)setRead(e instanceof OperationsError&&(e.status===403||e.status===401)?"denied":"failed");}})();return ()=>{live=false;};},[supplier,accounts]);
  const ok=read&&typeof read==="object"?read:null;const sup=ok?.sup??null;
- const stateWord=(v:unknown)=>s(v).replace(/_/g," ").toLowerCase()||"—";
+ // States in the reader's language, never the stored code.
+ const stateWord=(v:unknown)=>s(v)?stateLabel(s(v),lang):"—";
+ const supState=s(sup?.status).toUpperCase(),supTone=/^(ACTIVE|APPROVED)$/.test(supState)?"Given":/^(BLOCKED|SUSPENDED|REJECTED)$/.test(supState)?"Urgent":"Pending";
  const kv=(items:[Pair,string][])=><Card title={p(SUP_TABS[0][2])}>{items.map(([k,v])=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b>{v||"—"}</b></div>)}</Card>;
  const tbl=(title:Pair,head:Pair[],none:Pair,rows:ReactNode[][]=[])=><Card title={p(title)}><Table lang={lang} head={head} none={none} rows={rows}/></Card>;
  const inv=(ok?.invoices??[]).reduce((n,v)=>n+Number(v.amountMinor??0),0),paid=(ok?.payments??[]).reduce((n,v)=>n+Number(v.amountMinor??0),0);
@@ -168,11 +171,11 @@ export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:str
  const unread:SK[]=[];
  return <div className={css.page} data-pharmacy-page="supplier" lang={lang}>
   <h1>{say("Supplier profile","Fiche fournisseur")}</h1>
-  <div className={css.bar}><Link className={css.b} href={screenPath("M22-S01")}><ArrowLeft aria-hidden="true"/><span>{say("Back to Inventory","Retour à l’inventaire")}</span></Link><b>{supplier}</b></div>
+  <div className={css.bar}><Link className={css.b} href={screenPath("M22-S01")}><ArrowLeft aria-hidden="true"/><span>{say("Back to Inventory","Retour à l’inventaire")}</span></Link><b>{s(sup?.title)||supplier}</b>{supState&&<span className={css.pill+" "+css[supTone]}>{stateWord(supState)}</span>}</div>
   <TabBar360<SK> lang={lang} label={["Supplier profile","Fiche fournisseur"]} active={t} onChange={setT} tabs={accounts?[...SUP_TABS.slice(0,6),...HEAD_TABS,...SUP_TABS.slice(6)]:SUP_TABS}/>
   {read===null&&<p className={css.g} role="status">{say("Loading…","Chargement…")}</p>}
   {body[t]}
-  {read==="denied"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["Your role does not hold the procurement read permission (m21:read) the supplier records need.","Votre rôle n’a pas la permission de lecture des achats (m21:read) que demandent les fiches fournisseurs."]}/>}
+  {read==="denied"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["Your job does not include reading supplier records.","Votre poste ne permet pas de lire les fiches fournisseurs."]}/>}
   {read==="failed"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["The procurement records could not be read. This does not mean there are none.","Les dossiers d’achat n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas."]}/>}
   {ok&&!sup&&<p className={css.g} role="status">{say("No recorded supplier has this name or reference.","Aucun fournisseur enregistré ne porte ce nom ou cette référence.")}</p>}
   {unread.includes(t)&&<NotConnected lang={lang} parts={[[...SUP_TABS,...HEAD_TABS].find(x=>x[0]===t)![2]]} reason={["Procurement records no product, return, payment or supplier document against a supplier yet.","Les achats n’enregistrent encore ni produit, ni retour, ni paiement, ni document par fournisseur."]}/>}

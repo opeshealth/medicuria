@@ -32,10 +32,14 @@ public class ServerHealth {
  public record Probe(String name,String url){}
  static final Duration TIMEOUT=Duration.ofSeconds(3);
  final Db db;final BackupConfig cfg;final List<Probe> probes;final HttpClient http;final Instant started=Instant.now();
+ /** The stack's own https address (the one notices are sent through); its certificate is the one whose end date is shown. Null when none is configured. */
+ URI tls;
 
  @org.springframework.beans.factory.annotation.Autowired
  public ServerHealth(Db db,BackupConfig cfg,Environment env){
   this(db,cfg,Binder.get(env).bind("medicuria.reliability.server-health.probes",Bindable.listOf(Probe.class)).orElse(List.of()));
+  String origin=env.getProperty("medicuria.reliability.notify.origin","");
+  if(origin.startsWith("https://"))tls=URI.create(origin);
  }
  public ServerHealth(Db db,BackupConfig cfg,List<Probe> probes){
   for(Probe p:probes){
@@ -50,6 +54,7 @@ public class ServerHealth {
  public Map<String,Object> view(Actor a){
   a.require(Perm.SERVER_HEALTH_READ);
   List<CompletableFuture<Map<String,Object>>> checks=probes.stream().map(this::probe).toList();
+  CompletableFuture<Instant> certificate=certificateEnd();
   Map<String,Object> host=host();
   Map<String,Object> data=db.scoped(a,()->{
    Map<String,Object> d=m();
@@ -71,8 +76,23 @@ public class ServerHealth {
   List<Map<String,Object>> services=checks.stream().map(CompletableFuture::join).toList();
   Map<String,Object> out=m("serverTime",db.clock.instant().toString(),"host",host,"services",services,
    "servicesUp",services.stream().filter(s->Boolean.TRUE.equals(s.get("up"))).count(),"servicesTotal",services.size());
+  Instant ends=certificate.join();
+  out.put("certificate",m("expiresAt",ends==null?null:ends.toString(),"daysLeft",ends==null?null:Duration.between(db.clock.instant(),ends).toDays()));
   out.putAll(data);
   return out;
+ }
+
+ /** When the certificate the stack answers with ends; null when it cannot be read (no address, no answer). Any HTTP status will do. */
+ CompletableFuture<Instant> certificateEnd(){
+  if(tls==null)return CompletableFuture.completedFuture(null);
+  return http.sendAsync(HttpRequest.newBuilder(tls).timeout(TIMEOUT).GET().build(),HttpResponse.BodyHandlers.discarding()).thenApply(r->{
+   try{
+    Instant first=null;
+    for(var c:r.sslSession().orElseThrow().getPeerCertificates())
+     if(c instanceof java.security.cert.X509Certificate x&&(first==null||x.getNotAfter().toInstant().isBefore(first)))first=x.getNotAfter().toInstant();
+    return first;
+   }catch(javax.net.ssl.SSLPeerUnverifiedException|RuntimeException e){return null;}
+  }).exceptionally(x->null);
  }
 
  CompletableFuture<Map<String,Object>> probe(Probe p){
@@ -103,6 +123,9 @@ public class ServerHealth {
    FileStore fs=Files.getFileStore(cfg.archiveDir);
    disks.add(m("name","backups","totalBytes",fs.getTotalSpace(),"freeBytes",fs.getUsableSpace()));
   }catch(IOException e){disks.add(m("name","backups","totalBytes",null,"freeBytes",null));}
+  // The container's own root lies on the disk Docker uses, where the database volume lies too.
+  try{FileStore fs=Files.getFileStore(Path.of("/"));disks.add(m("name","server","totalBytes",fs.getTotalSpace(),"freeBytes",fs.getUsableSpace()));}
+  catch(IOException e){disks.add(m("name","server","totalBytes",null,"freeBytes",null));}
   h.put("disks",disks);
   return h;
  }

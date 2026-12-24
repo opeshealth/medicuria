@@ -22,8 +22,9 @@ public final class NoteActions {
      String action,Map<String,String> args){
   return run(core,scope,actor,command,action,args,tx->{},false);
  }
- /** @param singleSignatureExempt the gateway's stamped decision for a new draft (V513): the facility switched the second review off
-  *  and this author may sign alone. False keeps the two-person route; amendments inherit their parent note's stamp. */
+ /** @param singleSignatureExempt the gateway's decision (V513): the facility switched the second review off and this author may sign alone.
+  *  It is stamped on a new draft. It also frees a note stamped or sent for review earlier, so the author is never stuck behind a reviewer (owner,
+  *  22 December 2026). False keeps the two-person route for a note stamped as needing it; amendments inherit their parent note's stamp. */
  static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command command,
      String action,Map<String,String> args,Consumer<Persistence.Tx> admission){
   return run(core,scope,actor,command,action,args,admission,false);
@@ -65,7 +66,7 @@ public final class NoteActions {
  private static void apply(State s,Actor actor,Command cmd,String action,Map<String,String> in,boolean singleSignatureExempt){
   UUID id=requiredId(in,"noteId");
   switch(action){
-   case "note.create_draft" -> { require(s.stage==Stage.ACTIVE && !s.notes.containsKey(id));
+   case "note.create_draft" -> { require(takesNotes(s) && !s.notes.containsKey(id));
       var created=new Note(id,actor.id(),null);created.secondReviewRequired=!singleSignatureExempt;s.notes.put(id,created);}
    case "note.title_draft" -> {var n=draft(s,id);require(n.author.equals(actor.id()));n.title=required(in,"title",160);}
    case "note.write_draft" -> {var n=draft(s,id);require(n.author.equals(actor.id()));n.body=required(in,"body",8192);}
@@ -102,9 +103,11 @@ public final class NoteActions {
       n.reviewComment="";}
    case "note.ready_to_sign" -> {var n=note(s,id);require(n.status==Note.Status.REVIEW&&n.reviewer.equals(actor.id())&&hasContent(n));
       n.status=Note.Status.READY;}
-   // The two-person route signs from READY. A note stamped exempt from the second review (V513) may be signed straight from DRAFT
-   // by its author; the stamp, not the caller's say-so, decides, and a required note can never take this path.
-   case "note.sign" -> {var n=note(s,id);require((n.status==Note.Status.READY||n.status==Note.Status.DRAFT&&!n.secondReviewRequired)&&n.author.equals(actor.id())&&hasContent(n));
+   // The two-person route signs from READY. A note stamped exempt from the second review (V513) is signed straight from DRAFT by its author. When the
+   // rule is off now, an older draft or a note still waiting for its reviewer is signed too, and the stamp then says that no review was required.
+   case "note.sign" -> {var n=note(s,id);
+      if(singleSignatureExempt&&n.author.equals(actor.id())&&n.parent==null&&(n.status==Note.Status.DRAFT||n.status==Note.Status.REVIEW)){n.secondReviewRequired=false;n.status=Note.Status.DRAFT;}
+      require((n.status==Note.Status.READY||n.status==Note.Status.DRAFT&&!n.secondReviewRequired)&&n.author.equals(actor.id())&&hasContent(n));
       actor.require("note.sign");n.status=Note.Status.SIGNED;n.signer=actor.id();n.signedAt=cmd.at();}
    case "note.request_cosign" -> {var n=note(s,id);require(n.status==Note.Status.SIGNED&&n.signer.equals(actor.id())&&!n.requiresCosign);
       n.reviewer=requiredId(in,"reviewerId");require(!n.reviewer.equals(n.signer));n.requiresCosign=true;}

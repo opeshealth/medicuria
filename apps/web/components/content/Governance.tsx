@@ -17,15 +17,17 @@ const lines=(v:string)=>v.split("\n").map(x=>x.trim()).filter(Boolean);
 const NEW_SUB={moduleId:"",workflow:"",versionLabel:"",materialDigest:"",changeSummary:"",riskAssessmentRef:"",evidence:""};
 const NEW_DEC={choice:"",conditions:"",rationale:"",evidence:"",days:""};
 const NEW_COMP={reviewerId:"",moduleId:"",qualification:"",registrationRef:"",evidenceRef:"",days:""};
-type Limits={competencyMaxDays:number;approvalMaxDays:number;revision:number};
+type Limits={competencyMaxDays:number;approvalMaxDays:number;rulePackageApproval?:"THREE_JOBS"|"MEDICAL_DIRECTORS";revision:number};
 /** Longest validity periods of this facility, within the ceilings of the server. */
 function ReviewPeriods({limits,busy,run}:{limits:Limits;busy:boolean;run:(path:string,body:Record<string,unknown>,after:()=>void)=>Promise<void>}){
- const {t}=useContent(),[a,setA]=useState(String(limits.approvalMaxDays)),[c,setC]=useState(String(limits.competencyMaxDays));
+ const {t}=useContent(),[a,setA]=useState(String(limits.approvalMaxDays)),[c,setC]=useState(String(limits.competencyMaxDays)),[who,setWho]=useState(limits.rulePackageApproval);
  const ok=/^[0-9]+$/.test(a)&&+a>=1&&+a<=366&&/^[0-9]+$/.test(c)&&+c>=1&&+c<=1096;
  return <><h3>{t("gv.periods")}</h3><div className={styles.formGrid}>
   <Field id="gp-a" label={t("gv.maxApproval")}><input id="gp-a" className={styles.input} maxLength={3} value={a} onChange={e=>setA(e.target.value)}/></Field>
-  <Field id="gp-c" label={t("gv.maxCompetency")}><input id="gp-c" className={styles.input} maxLength={4} value={c} onChange={e=>setC(e.target.value)}/></Field></div>
-  <div className={styles.actions}><ActionButton icon={Save} label={t("gv.savePeriods")} busy={busy} reason={ok?null:t("disabled.input")} onClick={()=>void run("governance/settings",{competencyMaxDays:+c,approvalMaxDays:+a,expectedRevision:limits.revision},()=>{})}/></div></>;
+  <Field id="gp-c" label={t("gv.maxCompetency")}><input id="gp-c" className={styles.input} maxLength={4} value={c} onChange={e=>setC(e.target.value)}/></Field>
+  {who&&<Field id="gp-r" label={t("gv.rulePackage")} wide><select id="gp-r" className={styles.input} value={who} onChange={e=>setWho(e.target.value as Limits["rulePackageApproval"])}>
+   <option value="THREE_JOBS">{t("gv.rulePackage.THREE_JOBS")}</option><option value="MEDICAL_DIRECTORS">{t("gv.rulePackage.MEDICAL_DIRECTORS")}</option></select></Field>}</div>
+  <div className={styles.actions}><ActionButton icon={Save} label={t("gv.savePeriods")} busy={busy} reason={ok?null:t("disabled.input")} onClick={()=>void run("governance/settings",{competencyMaxDays:+c,approvalMaxDays:+a,expectedRevision:limits.revision,...(who?{rulePackageApproval:who}:{})},()=>{})}/></div></>;
 }
 export function GovernancePanel(){
  const {t,lang}=useContent();

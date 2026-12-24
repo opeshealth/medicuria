@@ -72,7 +72,7 @@ test("refuses scope members, unknown operations and malformed inputs before any 
   {...command("encounter.approve_admission",{}),commandId:COMMAND.toUpperCase()}
  ];
  for(const b of bad){const c=cell();assert.equal((await send(b,c)).status,400,JSON.stringify(b));assert.equal(c.calls.length,0);}
- for(const b of [{staffId:STAFF},{staffId:STAFF,privilege:"SUPERUSER"},{staffId:STAFF.toUpperCase(),privilege:"ADMIT"},{staffId:STAFF,privilege:"ADMIT",wardId:WARD},{staffId:STAFF,privilege:"ADMIT",validUntil:"tomorrow"}]){
+ for(const b of [{staffId:STAFF},{staffId:STAFF,privilege:"SUPERUSER"},{staffId:STAFF.toUpperCase(),privilege:"ADMIT"},{staffId:STAFF,privilege:"ADMIT",wardId:WARD},{staffId:STAFF,privilege:"FLOAT_ACCESS"},{staffId:STAFF,privilege:"ADMIT",staffName:"Any name"},{staffId:STAFF,privilege:"ADMIT",roleLabel:"Nurse"},{staffId:STAFF,privilege:"ADMIT",validUntil:"tomorrow"}]){
   const c=cell();assert.equal((await grant(b,c)).status,400,JSON.stringify(b));assert.equal(c.calls.length,0);
  }
 });

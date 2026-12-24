@@ -48,6 +48,18 @@ public final class ShiftAuthorityFeed {
   }
   return new ShiftAuthorityFeed(out);
  }
+ /**
+  * The first moment from {@code from} to {@code until} when none of these people is on shift; empty when the whole time is covered.
+  * Shifts that follow each other within a minute count as one.
+  */
+ public Optional<Instant> firstGap(Collection<UUID> people,Instant from,Instant until){
+  Instant covered=from;
+  for(Shift s:shifts.stream().filter(s->people.contains(s.actorId())).sorted(Comparator.comparing(Shift::startsAt)).toList()){
+   if(s.startsAt().isAfter(covered.plusSeconds(60)))break;
+   if(s.endsAt().isAfter(covered))covered=s.endsAt();
+  }
+  return covered.isBefore(until)?Optional.of(covered):Optional.empty();
+ }
  /** The shift that covers the actor at the instant, if the feed lists one. Absence means NOT authorised. */
  public Optional<Shift> coveringShift(UUID actor,Instant at){
   return shifts.stream().filter(s->s.actorId().equals(actor)&&!at.isBefore(s.startsAt())&&at.isBefore(s.endsAt())).findFirst();

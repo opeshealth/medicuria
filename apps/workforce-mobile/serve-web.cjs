@@ -1,3 +1,4 @@
+/** Small local server for the web build of the phone app, for a look during development. It is not deployed. */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

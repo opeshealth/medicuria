@@ -1,6 +1,6 @@
 # Integrated health programmes
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026. An addition to the 40 modules, not one of them.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. OHN not connected. All modules: [module table](README.md). An addition to the 40 modules, not one of them.
 
 ## Purpose
 
@@ -135,32 +135,37 @@ From `registers/health-programmes.json` (58 facility pages).
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (23 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `programmes.send_interval_seconds` | Seconds between automatic send passes | `30` |
-| `programmes.feedback_interval_seconds` | Seconds between checks for OHN feedback | `300` |
-| `programmes.reconcile_interval_hours` | Hours between automatic reconciliations | `24` |
-| `programmes.retry_base_seconds` | First wait after a failed send, in seconds | `30` |
-| `programmes.retry_max_seconds` | Longest wait between two attempts, in seconds | `3600` |
-| `programmes.max_attempts` | Attempts before a message is quarantined | `12` |
-| `programmes.max_redrives` | Approved resends of one quarantined message | `3` |
-| `programmes.request_timeout_ms` | Time limit for one OHN request, in milliseconds | `10000` |
-| `programmes.receipt_overdue_minutes` | Minutes before a message without receipt is raised | `60` |
-| `programmes.circuit_failures` | Failures in a row before sending pauses | `5` |
-| `programmes.circuit_open_seconds` | Length of the pause, in seconds | `300` |
-| `programmes.health_id_link` | OHN Health ID search, link and request (0 off, 1 on) | `0` |
-| `programmes.uhc_registry_adapter` | CSU national registry lookup (0 off, 1 on) | `0` |
-| `programmes.uhc_authority_adapter` | Enrolment authority decision lookup (0 off, 1 on) | `0` |
-| `programmes.uhc_eligibility_adapter` | Payer eligibility check (0 off, 1 on) | `0` |
-| `programmes.uhc_tariff_adapter` | Payer package and tariff lookup (0 off, 1 on) | `0` |
-| `programmes.commodity_stale_minutes` | Minutes after which a commodity balance read from Pharmacy dispensing or Stores is shown as stale | `15` |
-| `programmes.ageing_bucket_days` | Days in each payer ageing band (four bands; the last is open) | `30` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `programmes.ageing_bucket_days` | Days in each payer ageing band (four bands; the last is open) | `30` | Yes |
+| `programmes.circuit_failures` | Failures in a row before sending pauses | `5` | Yes |
+| `programmes.circuit_open_seconds` | Length of the pause, in seconds | `300` | Yes |
+| `programmes.commodity_stale_minutes` | Minutes after which a commodity balance read from M13 or M22 is shown as stale | `15` | Yes |
+| `programmes.estimate_scheme_share_percent` | Share of a covered service's approved tariff paid by the scheme in a benefit estimate, in percent | `80` | Yes |
+| `programmes.feedback_interval_seconds` | Seconds between checks for OHN feedback | `300` | Yes |
+| `programmes.health_id_link` | OHN Health ID search, link and request (0 off, 1 on) | `0` | Yes |
+| `programmes.max_attempts` | Attempts before a message is quarantined | `12` | Yes |
+| `programmes.max_redrives` | Approved resends of one quarantined message | `3` | Yes |
+| `programmes.receipt_overdue_minutes` | Minutes before a message without receipt is raised | `60` | Yes |
+| `programmes.reconcile_interval_hours` | Hours between automatic reconciliations | `24` | Yes |
+| `programmes.register_single_person_verify` | Let the author also take a programme register step drawn for a second person (0 off, 1 on) | `0` | Yes |
+| `programmes.request_timeout_ms` | Time limit for one OHN request, in milliseconds | `10000` | Yes |
+| `programmes.retry_base_seconds` | First wait after a failed send, in seconds | `30` | Yes |
+| `programmes.retry_max_seconds` | Longest wait between two attempts, in seconds | `3600` | Yes |
+| `programmes.send_interval_seconds` | Seconds between automatic send passes | `30` | Yes |
+| `programmes.surveillance_weekly_report_day` | Day the weekly surveillance report is due (ISO day: 1 Monday to 7 Sunday) | `1` | Yes |
+| `programmes.surveillance_weekly_threshold` | Cases of one condition in a week that raise an alert on the surveillance board | `5` | Yes |
+| `programmes.surveillance_zero_report_required` | Require a zero report when a week has no case (0 off, 1 on) | `1` | Yes |
+| `programmes.uhc_authority_adapter` | Enrolment authority decision lookup (0 off, 1 on) | `0` | Yes |
+| `programmes.uhc_eligibility_adapter` | Payer eligibility check (0 off, 1 on) | `0` | Yes |
+| `programmes.uhc_registry_adapter` | CSU national registry lookup (0 off, 1 on) | `0` | Yes |
+| `programmes.uhc_tariff_adapter` | Payer package and tariff lookup (0 off, 1 on) | `0` | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A surveillance report prepared and validated by different people | `workflowRules.programmes.surveillance_submission_second_person` | On | hardcoded | Official ministry reporting. |
 | A health-coverage (CSU) decision by a second person | `workflowRules.programmes.uhc_coverage_second_person` | On | hardcoded | Payer rules, money. |
@@ -170,13 +175,13 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. programmes-core (about 5,200 lines), programmes contract and OHN exchange contract, register of programme pages.
+- Service: programmes-core. Contract: 2 files, 138 operations, 137 with a described answer.
 - Nothing here is approved for clinical, financial or legal use.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - 17 of 24 programme workflows are not built; 3 are built on the facility side, 1 partly.
-- Medicuria has no immunisation register yet (overlaps the bedside charts branch).
+- Child vaccines are recorded with the birth record (nursing care module). There is no general immunisation register.
 
 ## Open decisions for the owner
 
@@ -200,4 +205,5 @@ The owner decided that the Doctor and Specialist doctor jobs open the health pro
 - Menu: `role-nav.json` maps `programmesclinician` to R52, so `tools/build_job_menus.mjs` adds the Malaria care, Prevention and vaccination and Commodities and reports groups to those jobs' menus.
 - Drawn role: `lib/programmes/drawn/routes.ts` shows the JOB-DOCTOR and JOB-SPECIALISTDOCTOR profiles the clinician's pages.
 - Test: `tests/programmes_doctor_access.test.mjs` proves both jobs are allowed in and a job without the grant (Cashier) is still refused.
+- The HIV and tuberculosis follow-up (V107) is NOT part of this grant: no job held an HIV register before 23 December 2026, so no doctor sees it by default. `programmes:followup:read` and `programmes:followup:command` belong to the account `followupcare`, in no job. An administrator adds them to a job on the role profiles page; the right then reaches the programmes service (`services/identity/db/job_roles_reserved_rights_v1.sql`). Whoever lacks it reads on the page which right is missing.
 - An existing demo stack picks the grant up after `init/refresh-personas.sh` and the job-account refresh. On live, a hospital gives the same access by assigning the grant to the job.

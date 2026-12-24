@@ -45,7 +45,7 @@ export function ChangesList({embedded}:{embedded?:boolean}){
  const addBtn=<PayBtn kind="p" label={t("changes.add")} icon={Plus} need={M24.payrollPrepare} onClick={()=>setDlg("new")} reason={adj.phase==="ready"&&open.length===0?t("runs.noOpenPeriod"):null}/>;
  const approvedRuns=(useApi<{items:Run[]}>("runs",{page:0,size:100},[]).data?.items??[]).filter(r=>["APPROVED","RECONCILED"].includes(r.status));
  const fields:FieldSpec[]=[
-  {name:"staff",label:l("Employee","Employé"),type:"select",required:true,options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`})),hint:staff.more?t("forms.moreStaff"):undefined},
+  {name:"staff",label:l("Employee","Employé"),type:"select",required:true,options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`}))},
   {name:"period",label:l("Month","Mois"),type:"select",required:true,options:open.map(p=>({value:p.id,label:`${runPeriod(p)} · ${p.employerCode}`}))},
   {name:"kind",label:l("Kind","Type"),type:"select",required:true,options:[
    ...ADJ_KINDS.map(k=>({value:k,label:enumLabel(lang,"adj",k)})),

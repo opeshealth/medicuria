@@ -132,7 +132,9 @@ public final class MortuaryRegisterStore {
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
   String k=kind==null||kind.isBlank()?null:kindOf(kind);
   return scoped(a,()->jdbc.query("SELECT "+COLS+" FROM medicuria_operations.mortuary_register_records x WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR kind=?::text)"
-   +" ORDER BY created_at DESC,record_id DESC LIMIT ?",this::row,a.cell(),a.facility(),k,k,limit));
+   // Work still to do first (asked, checked or authorised releases, moves to confirm), so an old open record is never pushed off the page by newer finished ones.
+   +" ORDER BY (status IN('DONE','REJECTED') OR (kind='RELEASE' AND status='OK' AND EXISTS(SELECT 1 FROM medicuria_operations.mortuary_register_records h"
+   +" WHERE h.cell_id=x.cell_id AND h.facility_id=x.facility_id AND h.kind='HANDOVER' AND h.release_record_id=x.record_id))),created_at DESC,record_id DESC LIMIT ?",this::row,a.cell(),a.facility(),k,k,limit));
  }
  public RecordView get(OperationWorkflow.Actor a,UUID id){
   a.require("m27:read");

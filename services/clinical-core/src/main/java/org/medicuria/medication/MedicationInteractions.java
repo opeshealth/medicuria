@@ -67,9 +67,9 @@ final class MedicationInteractions {
   try{return Optional.of(parse((Integer)row.get()[0],(String)row.get()[1],(Map<String,Object>)SafetyJson.parse(((String)row.get()[2]).getBytes(java.nio.charset.StandardCharsets.UTF_8))));}
   catch(SafetyRefused|ClassCastException e){throw new SafetyRefused("interaction_content_unavailable");}   // an approved version that no longer parses is never read as "no content"
  }
- /** Other AUTHORIZED or HELD orders of the patient, at their current version. */
+ /** Other AUTHORIZED or HELD orders of the patient, and of a record merged into it, at their current version. */
  static List<Other> others(Connection c,TrustedAccessContext a,UUID patient,UUID order) throws SQLException {
-  return SafetySql.query(c,"SELECT o.order_id,v.formulary_entry_id,v.medication_display FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.patient_id=? AND o.status IN ('AUTHORIZED','HELD') AND o.order_id<>? ORDER BY o.order_id",
+  return SafetySql.query(c,"SELECT o.order_id,v.formulary_entry_id,v.medication_display FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.patient_id IN "+org.medicuria.registration.PatientMergeReversal.CHART+" AND o.status IN ('AUTHORIZED','HELD') AND o.order_id<>? ORDER BY o.order_id",
    r->new Other(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3)),a.tenantId(),patient,order);
  }
  static UUID entryOf(Connection c,TrustedAccessContext a,UUID order,int version) throws SQLException {

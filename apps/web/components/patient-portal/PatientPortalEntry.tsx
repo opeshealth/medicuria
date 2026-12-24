@@ -1,4 +1,5 @@
 "use client";
+/** Entry to the portal when the patient is not signed in or the portal is not available. */
 import Link from "next/link";
 import {FileText,LogIn} from "lucide-react";
 import {usePortalLocale} from "./use-portal-locale";

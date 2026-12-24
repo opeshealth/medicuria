@@ -60,9 +60,13 @@ public class NotificationConfig {
   */
  @Bean OnDutyRoster onDutyRoster(@Value("${medicuria.ops.notify.roster-url:}")String url,
   @Value("${medicuria.ops.notify.roster-token-dir:}")String tokenDir,
-  @Value("${medicuria.ops.notify.roster-timeout-seconds:5}")int timeout,JsonMapper json){
-  if(url.isBlank()||tokenDir.isBlank())return OnDutyRoster.UNAVAILABLE;
-  return new OnDutyRoster.M02Http(URI.create(url),java.nio.file.Path.of(tokenDir),Duration.ofSeconds(timeout),json);
+  @Value("${medicuria.ops.notify.roster-timeout-seconds:5}")int timeout,
+  // HR's published rota: with rota-url and rota-token-dir ({facilityId}.jwt with m24:shift_authority_read) alerts reach the people HR has on duty.
+  @Value("${medicuria.ops.notify.rota-url:}")String rotaUrl,@Value("${medicuria.ops.notify.rota-token-dir:}")String rotaTokenDir,JsonMapper json){
+  OnDutyRoster routes=url.isBlank()||tokenDir.isBlank()?OnDutyRoster.UNAVAILABLE
+   :new OnDutyRoster.M02Http(URI.create(url),java.nio.file.Path.of(tokenDir),Duration.ofSeconds(timeout),json);
+  if(rotaUrl.isBlank()||rotaTokenDir.isBlank())return routes;
+  return new OnDutyRoster.WithPublished(routes,new OnDutyRoster.M24Http(URI.create(rotaUrl),java.nio.file.Path.of(rotaTokenDir),Duration.ofSeconds(timeout),json));
  }
  /** Staff via the workforce roster; patients via the M01 contact seam, which stays fail-closed until M01 exposes a contract. */
  @Bean RecipientDirectory.PatientContactResolver patientContactResolver(){return RecipientDirectory.PatientContactResolver.FAIL_CLOSED;}

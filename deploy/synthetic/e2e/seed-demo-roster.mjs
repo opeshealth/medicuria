@@ -1,8 +1,9 @@
 // SYNTHETIC DEMO ONLY. Gives the demo's clinical personas a real HR identity and a published, independently reviewed roster, through the app's own BFF
 // routes, so shift-bound nursing and ward commands (which read the M24 shift-authority feed) can find the person on shift. Nothing is written to the database
 // directly. Re-runnable: it only adds what is missing, and each re-run extends the roster to cover today and the next 14 days.
-//   1. The HR officer (hrofficer) creates the department, position, staff records (status ONBOARDING) and the ACTIVATE change of each one.
-//   2. The HR approver (hrapprover, a different person) approves each ACTIVATE change.
+//   1. The HR officer (hrofficer) creates the departments, positions, staff records (status ONBOARDING) and the ACTIVATE change of each one.
+//   2. The HR approver (hrapprover, a different person) approves each ACTIVATE change. A person still filed as "Clinical staff" by an earlier
+//      run is moved to the real job and department by a TRANSFER, asked and approved the same way.
 //   3. Each persona asks to link its own sign-in to its staff record (me/account-link); the HR approver approves every link (nobody approves their own).
 //   4. The HR officer drafts shift templates and a roster with one shift per person per day and submits it; the HR approver reviews and publishes it.
 // Shift pattern (facility time zone): 06:00-19:00 each day. The first day starts 03:00 so the shift is already running when the script is run in the early
@@ -11,9 +12,11 @@
 // Run: node deploy/synthetic/e2e/seed-demo-roster.mjs
 import {randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
+import {jobOf} from "./demo-jobs.mjs";
 
 const DAY_START = "06:00", DAY_MINUTES = 780, EARLY_START = "03:00", EARLY_MINUTES = 960, DAYS_AHEAD = 14, MIN_REST_H = 11;
-const DEPT = {code: "SYNDEMO", name: "SYNTHETIC Demo Clinical Department"}, POSITION = {code: "SYNDEMOSTAFF", title: "SYNTHETIC Demo Clinical Staff"};
+// The roster stays one department (one roster for everybody); each person's own job and department come from demo-jobs.mjs.
+const DEPT = {code: "SYNDEMO", name: "Clinical services"}, POSITION = {code: "SYNDEMOSTAFF", title: "Clinical staff"};
 // persona sign-in name, staff number, given name, family name. SYNJ-001 and SYNJ-002 keep the numbers earlier workflow testing used; they are created like the others when missing.
 const PEOPLE = [
   ["clinician", "SYNJ-001", "Doctor"], ["wardnurse", "SYNJ-002", "Ward Nurse"],
@@ -24,7 +27,7 @@ const PEOPLE = [
   ["nursechecker", "SYND-013", "Nursing Checker"], ["nurseplanner", "SYND-014", "Nurse Planner"], ["admissionapprover", "SYND-015", "Admission Approver"],
   ["wardclerk", "SYND-016", "Ward Clerk"], ["pharmtech", "SYND-017", "Pharmacy Technician"], ["dietitian", "SYND-018", "Dietitian"],
   // The hospital jobs (init/job-accounts.catalog): one staff record per job account, so the people who sign in by job have a name, a staff number and a shift.
-  ["jobaccessadministrator", "SYNK-001", "Access administrator"], ["jobanaesthetist", "SYNK-002", "Anaesthetist"], ["jobbillingandinsuranceofficer", "SYNK-003", "Billing officer"],
+  ["jobanaesthetist", "SYNK-002", "Anaesthetist"], ["jobbillingandinsuranceofficer", "SYNK-003", "Billing officer"],
   ["jobbiomedicalandfacilitiestechnician", "SYNK-004", "Biomedical and facilities technician"], ["jobbloodbankscientist", "SYNK-005", "Blood bank scientist"], ["jobcashier", "SYNK-006", "Cashier"],
   ["jobdietitian", "SYNK-007", "Dietitian"], ["jobdoctor", "SYNK-008", "Doctor"], ["jobdriverambulancecrew", "SYNK-009", "Driver / ambulance crew"],
   ["jobfinancemanager", "SYNK-010", "Finance manager"], ["jobgateattendant", "SYNK-011", "Gate attendant"], ["jobhrofficer", "SYNK-012", "HR officer"],
@@ -40,7 +43,7 @@ const PEOPLE = [
   ["jobnurse2", "SYNK-040", "Nurse Colleague"], ["jobpharmacist2", "SYNK-041", "Pharmacist Colleague"], ["jobradiologist2", "SYNK-042", "Radiologist Colleague"],
   ["jobinsuranceofficer", "SYNK-043", "Insurance officer"], ["jobinsuranceofficer2", "SYNK-044", "Insurance officer Head"],
   ["midwife", "SYNK-045", "Midwife"], ["recoverynurse", "SYNK-046", "Recovery nurse"], ["sterilisationtech", "SYNK-047", "Sterilisation technician"],
-].map(([persona, staffNumber, family]) => ({persona, staffNumber, given: "SYNTHETIC", family}));
+].map(([persona, staffNumber, family]) => ({persona, staffNumber, given: "Staff", family}));
 
 let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 240)}`); return r.data; };
@@ -78,6 +81,25 @@ await step("department and position", async () => {
 });
 if (!dept || !pos) { console.log("cannot continue without department and position"); process.exit(1); }
 
+const places = new Map(); // persona -> {departmentId, positionId, departmentCode, title}
+await step("jobs and departments", async () => {
+  const read = async () => must(await officer.get(hr + "organisation"), "organisation");
+  const jobs = PEOPLE.map(p => [p.persona, jobOf(p.persona)]).filter(([, j]) => j);
+  let org = await read();
+  for (const d of new Map(jobs.map(([, j]) => [j.dept.code, j.dept])).values())
+    if (!org.departments.some(x => x.code === d.code)) must(await officer.post(hr + "departments", d), "create department " + d.code);
+  org = await read();
+  for (const [, j] of new Map(jobs.map(([, j]) => [j.position.code, [0, j]])).values())
+    if (!org.positions.some(x => x.code === j.position.code))
+      must(await officer.post(hr + "positions", {...j.position, departmentId: org.departments.find(x => x.code === j.dept.code).id}), "create position " + j.position.code);
+  org = await read();
+  for (const [persona, j] of jobs) {
+    const position = org.positions.find(x => x.code === j.position.code);
+    places.set(persona, {departmentId: position.departmentId, positionId: position.id, title: position.title});
+  }
+  return `${places.size} people have a job and a department`;
+});
+
 // The staff list is paged (100 at most per page); with the job accounts the demo has more than one page.
 const staffByNumber = async () => {
   const all = new Map();
@@ -91,7 +113,7 @@ const staffByNumber = async () => {
 for (const p of PEOPLE.filter(p => p.family)) {
   await step(`staff ${p.staffNumber} (${p.persona})`, async () => {
     if ((await staffByNumber()).has(p.staffNumber)) return "already exists";
-    must(await officer.post(hr + "staff", {staffNumber: p.staffNumber, givenName: p.given, familyName: p.family, departmentId: dept.id, positionId: pos.id, hireDate: today, classification: "STANDARD"}), "onboard");
+    must(await officer.post(hr + "staff", {staffNumber: p.staffNumber, givenName: p.given, familyName: p.family, departmentId: places.get(p.persona)?.departmentId ?? dept.id, positionId: places.get(p.persona)?.positionId ?? pos.id, hireDate: today, classification: "STANDARD"}), "onboard");
     return "created (ONBOARDING)";
   });
 }
@@ -104,9 +126,25 @@ for (const p of PEOPLE) {
     if (s.status === "ACTIVE") return "already ACTIVE";
     const changes = must(await officer.get(hr + "changes?status=REQUESTED&size=100"), "changes").items ?? [];
     let change = changes.find(c => c.staffId === s.id && c.kind === "ACTIVATE");
-    if (!change) change = must(await officer.post(hr + `staff/${s.id}/changes`, {expectedVersion: s.version, kind: "ACTIVATE", effectiveDate: today, reason: "SYNTHETIC demo: activate for roster"}), "request");
-    must(await approver.post(hr + `changes/${change.id}/decision`, {expectedVersion: change.version, approve: true, note: "SYNTHETIC demo approval"}), "approve");
+    if (!change) change = must(await officer.post(hr + `staff/${s.id}/changes`, {expectedVersion: s.version, kind: "ACTIVATE", effectiveDate: today, reason: "Set-up: activate for the roster"}), "request");
+    must(await approver.post(hr + `changes/${change.id}/decision`, {expectedVersion: change.version, approve: true, note: "Set-up approval"}), "approve");
     return "approved";
+  });
+}
+
+// Only a person still filed under the shared "Clinical staff" position is moved: a job HR gave since is kept.
+for (const p of PEOPLE) {
+  await step(`job ${p.staffNumber}`, async () => {
+    const s = (await staffByNumber()).get(p.staffNumber), place = places.get(p.persona);
+    if (!s || !place) throw new Error("staff record or job missing");
+    if (s.departmentCode !== DEPT.code || s.positionTitle !== pos.title) return `${s.positionTitle}, kept`;
+    if (s.status !== "ACTIVE") return `not moved (${s.status})`;
+    const waiting = must(await officer.get(hr + "changes?status=REQUESTED&size=100"), "changes").items ?? [];
+    let change = waiting.find(c => c.staffId === s.id && c.kind === "TRANSFER");
+    if (!change) change = must(await officer.post(hr + `staff/${s.id}/changes`, {expectedVersion: s.version, kind: "TRANSFER", effectiveDate: today, reason: "Set-up: real job and department",
+      toDepartmentId: place.departmentId, toPositionId: place.positionId}), "request transfer");
+    must(await approver.post(hr + `changes/${change.id}/decision`, {expectedVersion: change.version, approve: true, note: "Set-up approval"}), "approve transfer");
+    return place.title;
   });
 }
 
@@ -121,7 +159,7 @@ for (const p of PEOPLE) {
     else if (prof.linkRequest.staffNumber !== p.staffNumber) throw new Error(`pending request is for ${prof.linkRequest.staffNumber}`);
     const pending = must(await approver.get(hr + "profile-reviews"), "reviews").links.find(l => l.staffNumber === p.staffNumber);
     if (!pending) throw new Error("request not visible to the approver");
-    must(await approver.post(hr + `account-links/${pending.id}/decision`, {expectedVersion: pending.version, approve: true, note: "SYNTHETIC demo link"}), "approve link");
+    must(await approver.post(hr + `account-links/${pending.id}/decision`, {expectedVersion: pending.version, approve: true, note: "Set-up link"}), "approve link");
     return "linked";
   });
 }
@@ -159,7 +197,7 @@ await step("roster", async () => {
       }
       let r = must(await officer.get(hr + `rosters/${draft.id}`), "roster");
       r = must(await officer.post(hr + `rosters/${draft.id}/submit`, {expectedVersion: r.version ?? draft.version}), "submit");
-      must(await approver.post(hr + `rosters/${draft.id}/review`, {expectedVersion: r.version, approve: true, note: "SYNTHETIC demo roster"}), "review");
+      must(await approver.post(hr + `rosters/${draft.id}/review`, {expectedVersion: r.version, approve: true, note: "Set-up roster"}), "review");
       done.push(`${latest.periodStart}..${latest.periodEnd}: ${added} day shifts for ${missing.length} people`);
     }
     return done.length ? "revised " + done.join("; ") : `already published to ${covered}`;
@@ -191,7 +229,7 @@ await step("roster", async () => {
   }
   let r = must(await officer.get(hr + `rosters/${roster.id}`), "roster");
   r = must(await officer.post(hr + `rosters/${roster.id}/submit`, {expectedVersion: r.version ?? roster.version}), "submit");
-  must(await approver.post(hr + `rosters/${roster.id}/review`, {expectedVersion: r.version, approve: true, note: "SYNTHETIC demo roster"}), "review");
+  must(await approver.post(hr + `rosters/${roster.id}/review`, {expectedVersion: r.version, approve: true, note: "Set-up roster"}), "review");
   return `published ${start}..${end} (${added} shifts, ${skipped} skipped for rest or overlap), drafted by hrofficer, reviewed by hrapprover`;
 });
 

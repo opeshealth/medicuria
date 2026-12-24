@@ -37,7 +37,7 @@ No migration is added. The existing scripts are enough, applied by a DBA in this
 
 1. In the identity database: `workforce_grant_admin_v1.sql`, then `workforce_grant_feed_reader_v1.sql`.
 2. The chart's provision job creates `medicuria_operations_grant_sync` as a restricted NOLOGIN role.
-3. After the operations-core migrations, in `medicuria_operations` as `medicuria_operations_migrator`: `services/identity/db/operations_workforce_grants_sync_authority_v1.sql`.
+3. After the operations-core migrations, in `medicuria_operations` as `medicuria_operations_migrator`: `services/identity/db/operations_workforce_grants_sync_authority_v1.sql`, then `services/identity/db/operations_staff_job_holders_sync_v1.sql` (after V1323). In the identity database, `services/identity/db/staff_job_holders_feed_v1.sql` lets the sync read who holds which job. Until both are applied the grants are synchronised as before and the log says `grant_sync_job_holders_skipped`.
 4. Create the two logins. The names are examples. Set the passwords with `\password` in `psql` and store them at `grant-sync/feed-db-password` and `grant-sync/operations-db-password`.
 
 ```sql
@@ -61,7 +61,9 @@ Then approve a grant for a test account on M33-S03, see it work in an operations
 
 ## Synthetic stack
 
-The synthetic stack has an operations database but no identity database, so this worker does not run there. `seed.sh` writes its `workforce_grants`. Its clinical-core uses the TEST-ONLY `SyntheticRoster` file. Neither shows how a real grant or revocation behaves.
+With `compose.identity.yaml` the stack has an identity database and runs this worker as `m33-grant-sync`. `init/identity-init.sh` creates the two logins and applies the operations authority script. `seed.sh` still writes the grants of the built-in accounts, with `source_ref` `SYNTHETIC-ROSTER-NOT-REAL`. `MEDICURIA_GRANT_SYNC_KEEP_SOURCE_REF` names that value, so the worker leaves those rows alone and synchronises everybody else. The setting is empty in the chart: a hospital has no such rows.
+
+Its clinical-core reads the people of the TEST-ONLY `SyntheticRoster` file first. Anybody else gets the rights of their approved jobs, read live from the identity database.
 
 ## Other authority tables without a feed
 

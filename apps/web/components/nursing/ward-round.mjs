@@ -14,6 +14,7 @@
 //    (observation-alerts), when the platform's NEWS2 response (lib/triage-news.mjs, owner decision 12-12) is urgent or emergency, or when the
 //    ward-check entry answer came back worrying from the server.
 import {triageNews} from "../../lib/triage-news.mjs";
+import {glucoseToMmol} from "../../lib/triage/vital-range.mjs";
 
 /**
  * Every check the round can offer, in the drawing's order of fields and choices. record: observation (existing M06 commands), entry (M10
@@ -62,7 +63,7 @@ export const CHECKS=Object.freeze([
   {id:"flow",type:"number",unit:"L/min",code:"OXYGEN_FLOW_RATE",required:true,min:0,step:"0.5"},
   {id:"spo2",type:"number",unit:"%",code:"SPO2",required:true,min:0,max:100}]},
  {id:"glucose",record:"observation",server:"BLOOD_SUGAR",fields:[
-  {id:"value",type:"number",unit:"mmol/L",code:"BLOOD_GLUCOSE",required:true,min:0,step:"0.1"},
+  {id:"value",type:"number",unit:"mmol/L",code:"BLOOD_GLUCOSE",required:true,min:0.5,max:50,step:"0.1"},
   {id:"timing",type:"select",options:["BEFORE_MEAL","AFTER_MEAL","FASTING","RANDOM"],initial:"BEFORE_MEAL",required:true},
   {id:"action",type:"select",options:["NONE","SUGAR_GIVEN","INSULIN_PER_ORDER","DOCTOR_ASKED"],initial:"NONE",required:true}]},
  {id:"falls",record:"entry",server:"FALLS_SKIN",fields:[
@@ -141,6 +142,14 @@ const clip=(s,n)=>String(s??"").trim().replace(/\s+/g," ").slice(0,n);
 const num=v=>String(readNumber(v));
 
 /**
+ * The typed answers in the units of the chart. Blood sugar is typed in the unit of the hospital's meters (setting glucoseUnit) and kept in mmol/L:
+ * 1.1 g/L is a normal patient, 1.1 mmol/L a dangerous one. Every check of the form and every saved value uses these, never the typed ones.
+ */
+export function inChartUnits(kindId,values={},glucoseUnit="MMOL_L"){
+ return kindId==="glucose"?{...values,value:glucoseToMmol(values.value,glucoseUnit)}:values;
+}
+
+/**
  * The observations one saved check makes, with the context sentence kept with each of them (observation.record_context, at most 256 characters).
  * Codes and units are the ones the observation capture screen already uses (ObservationCapture PRESETS); fluid amounts use FLUID_INTAKE_ORAL,
  * FLUID_INTAKE_IV, URINE_OUTPUT and FLUID_OUTPUT_OTHER in mL. Returns null for a check that is not recorded as observations.
@@ -172,12 +181,12 @@ export function fluidTotals(values={}){
 }
 
 /** The NEWS2 of a complete vital-signs entry, through the platform's one NEWS2 helper. null until every scored sign is typed. */
-export function newsFor(values={}){
+export function newsFor(values={},who){
  if(!validateCheck("vitals",values).ok)return null;
  return triageNews([
   {code:"RESPIRATORY_RATE",value:values.rr},{code:values.onO2===true?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",value:values.spo2},
   {code:"BP_SYSTOLIC",value:values.sbp},{code:"HEART_RATE",value:values.hr},{code:"BODY_TEMPERATURE",value:values.temp},{code:"AVPU",value:values.avpu},
- ]);
+ ],who);
 }
 
 /**
@@ -252,6 +261,20 @@ export function listedChecks(plan){
 /** "To check today" on the bed list: the listed checks a nurse records (not the incident note or the doctor's review), with their due time. */
 export function toCheckToday(plan){
  return [...listedChecks(plan).values()].filter(c=>c.kind!=="incident"&&c.kind!=="review").map(c=>({kind:c.kind,dueAt:c.dueAt}));
+}
+/**
+ * When a bed's vital signs are next due: the earlier of the time on its ward-check list (the ward round's own list) and the ward's round time.
+ * undefined: the list was read and asks for no vital signs, and no round time is set. null: vital signs are asked for, but no time is set.
+ */
+export function vitalsTime(nextRoundDueAt,plan){
+ const check=plan?.phase==="ready"?toCheckToday(plan).find(c=>c.kind==="vitals"):undefined;
+ const times=[check?.dueAt,nextRoundDueAt].filter(x=>Number.isFinite(Date.parse(x??""))).sort((a,b)=>Date.parse(a)-Date.parse(b));
+ return times[0]??(plan?.phase==="ready"&&!check?undefined:null);
+}
+/** Beds whose vital signs are past their time. null when none is past its time but a bed has no time set: that is never shown as 0. */
+export function vitalsDueCount(times,now=Date.now()){
+ const late=times.filter(x=>overdue(x,now)).length;
+ return late||(times.includes(null)?null:0);
 }
 /** Doctor's orders on the bedside summary: the checks that come from an order, with the order's words. */
 export function ordersOf(plan){
@@ -334,6 +357,18 @@ export async function readWardChecks(call,encounterId){
  return planOf(await call("GET",WARD_CHECK_ROUTES.checks(encounterId)));
 }
 /**
+ * The same checks for every stay of one list, in one read: {encounterId: plan}. A stay the service could not read has its failure, never an
+ * empty plan. null when the service does not know this read (404 or 400): the caller then asks stay by stay.
+ */
+export async function readWardChecksTogether(call,encounterIds){
+ const ids=encounterIds.filter(validId).map(x=>x.toLowerCase());
+ if(!ids.length)return {};
+ const r=await call("GET","ward-checks",undefined,"encounters="+ids.join(","));
+ if(!r?.ok)return [400,404].includes(r?.status)?null:Object.fromEntries(encounterIds.map(id=>[id,{phase:failureOf(r)}]));
+ const items=new Map((Array.isArray(r.data?.items)?r.data.items:[]).map(x=>[String(x?.encounterId).toLowerCase(),x]));
+ return Object.fromEntries(encounterIds.map(id=>{const x=items.get(id.toLowerCase());return [id,x?.wardChecks?planOf({ok:true,data:x.wardChecks}):{phase:x?.code==="not_found"?"notFound":x?.code==="encounter_not_in_bed"?"notInBed":"unavailable"}];}));
+}
+/**
  * POST a check to one patient with its reason. body: {commandId, expectedVersion, kind (screen id), reason}. The same commandId is sent again
  * after a lost reply, so the check is never added twice. Answers {ok:true, plan} or {ok:false, failure, definite}.
  */
@@ -385,7 +420,7 @@ export const WARD_ROUND_TEXT=Object.freeze({
   checksLeft:"Checks still to do",byBed:"By bed",warningScore:"Warning score",
   seePatient:"See patient",back:"Ward round",nextBed:"Next bed",noBeds:"No occupied beds with a stay on this ward.",
   nothingYet:"Nothing yet",nothingListed:"Nothing listed",overdue:"overdue",planUnread:"Could not be read",notListed:"Not recorded",
-  allergy:"Allergy",allergyNone:"No known allergy",allergyUnknown:"Not checked",
+  allergy:"Allergy",allergyNone:"No known allergy",
   checking:"What are you checking?",planFor:"Only the checks for: {r}",planForStay:"Only the checks for this stay.",
   plan_denied:"Your role cannot read this patient's check list, so every check is offered.",
   plan_off:"The ward check list is switched off for this hospital (nursing module not enabled), so every check is offered.",
@@ -405,6 +440,7 @@ export const WARD_ROUND_TEXT=Object.freeze({
   save:"Save to chart",saving:"Saving…",cancel:"Cancel",fillIn:"Fill in: {f}",looksWrong:"{f} looks wrong. Check and retype.",
   saved:"Saved to the chart",refused:"Not recorded: the chart refused this entry. Check the values and the patient's chart before trying again.",
   uncertain:"The save could not be confirmed. Press Save again: the same entry is sent, never a second one.",
+  otherPerson:"Someone else has signed in since these values were typed. They were cleared and nothing was recorded. Enter your own values.",
   verifyFailed:"Could not check the patient's stay. Nothing was recorded.",offline:"No connection. Nothing was recorded.",
   worrying:"Worrying",worryCritical:"outside the hospital's alert limits",worryNews:"warning score {n}",
   tellDoctor:"Tell the doctor now",telling:"Sending…",told:"Sent to the doctor or the on-duty team. This is not yet an acknowledgement by a person.",
@@ -449,23 +485,23 @@ export const WARD_ROUND_TEXT=Object.freeze({
   ward:"Ward",loading:"Loading…",denied:"Your role cannot view this ward.",unavailable:"Could not be read. This does not mean there is nothing to do.",login:"Sign in again to see this ward.",noWards:"No wards are set up yet.",tryAgain:"Try again",
  },
  fr:{
-  title:"Tournée du service",intro:"Lit par lit. Notez ce que vous constatez ; cela va dans le dossier du patient, sous votre nom.",
+  title:"Tour de salle",intro:"Lit par lit. Ce que vous saisissez va au dossier sous votre nom.",
   wardAndBed:"Service et lit",bed:"Lit",patient:"Patient",inFor:"Motif",dayN:"jour {n}",toCheck:"À contrôler",lastEntry:"Dernière saisie",action:"Action",
   useOffline:"Utiliser sans connexion",offlineLater:"Sans connexion, vous pouvez encore lire la tournée sur cet écran, mais les contrôles ne peuvent pas être enregistrés avant le retour de la connexion. Rien n’est gardé sur cet appareil.",
   searchList:"Chercher dans la liste",shownOf:"{n} sur {t}",noMatch:"Aucun lit ne correspond à cette recherche.",printSheet:"Imprimer la feuille de tour",printLater:"La feuille de tournée est imprimée depuis la tournée que vous avez lue.",
   checksLeft:"Contrôles restants",byBed:"Par lit",warningScore:"Score d’alerte",
-  seePatient:"Voir le patient",back:"Tournée du service",nextBed:"Lit suivant",noBeds:"Aucun lit occupé avec un séjour dans ce service.",
+  seePatient:"Voir le patient",back:"Tour de salle",nextBed:"Lit suivant",noBeds:"Aucun lit occupé avec un séjour dans ce service.",
   nothingYet:"Rien pour l’instant",nothingListed:"Rien de prévu",overdue:"en retard",planUnread:"Lecture impossible",notListed:"Non renseigné",
-  allergy:"Allergie",allergyNone:"Aucune allergie connue",allergyUnknown:"Non vérifiée",
-  checking:"Que surveillez-vous ?",planFor:"Seulement les surveillances pour : {r}",planForStay:"Seulement les surveillances de ce séjour.",
+  allergy:"Allergie",allergyNone:"Aucune allergie connue",
+  checking:"Que contrôlez-vous ?",planFor:"Contrôles liés à : {r}",planForStay:"Seulement les surveillances de ce séjour.",
   plan_denied:"Votre rôle ne permet pas de lire la liste des surveillances de ce patient : toutes les surveillances sont proposées.",
   plan_off:"La liste des surveillances est désactivée pour cet hôpital (module infirmier non activé) : toutes les surveillances sont proposées.",
   plan_unavailable:"La liste des surveillances n’a pas pu être lue : toutes sont proposées. Cela ne signifie pas que rien n’est à faire.",
   plan_login:"Reconnectez-vous pour lire la liste des surveillances. Toutes sont proposées en attendant.",plan_offline:"Pas de connexion : la liste des surveillances n’a pas pu être lue. Toutes sont proposées.",
   plan_notFound:"Ce séjour n’a pas de liste de surveillances (il n’est pas dans un lit). Toutes sont proposées.",plan_notInBed:"Ce séjour n’est pas dans un lit : il n’a pas de liste de surveillances. Toutes sont proposées.",
   plan_conflict:"La liste des surveillances n’a pas pu être lue. Toutes sont proposées.",plan_already:"La liste des surveillances n’a pas pu être lue. Toutes sont proposées.",plan_invalid:"La liste des surveillances n’a pas pu être lue. Toutes sont proposées.",plan_reused:"La liste des surveillances n’a pas pu être lue. Toutes sont proposées.",
-  due:"à faire",dueAt:"{k} à faire à {t}",orders:"Prescriptions du médecin",
-  addCheck:"Ajouter une surveillance",addKind:"Nouveau problème à surveiller",addReason:"Pourquoi c’est nécessaire",addSave:"Ajouter à ce patient",addChoose:"Choisissez la surveillance et dites pourquoi",
+  due:"à faire",dueAt:"{k} à {t}",orders:"Prescriptions médicales",
+  addCheck:"Ajouter un contrôle",addKind:"Nouveau problème à contrôler",addReason:"Pourquoi",addSave:"Ajouter à ce patient",addChoose:"Choisissez la surveillance et dites pourquoi",
   addNeedsPlan:"La liste des surveillances doit être lue avant d’en ajouter une.",added:"Ajoutée aux surveillances de ce patient.",
   fail_conflict:"Quelqu’un a modifié la liste des surveillances de ce patient. Elle a été relue : vérifiez-la et ajoutez de nouveau.",fail_already:"Cette surveillance est déjà dans la liste.",
   fail_denied:"Votre rôle ne permet pas de faire cela.",fail_off:"Les surveillances du service sont désactivées pour cet hôpital (module infirmier non activé).",
@@ -476,43 +512,44 @@ export const WARD_ROUND_TEXT=Object.freeze({
   save:"Enregistrer au dossier",saving:"Enregistrement…",cancel:"Annuler",fillIn:"À remplir : {f}",looksWrong:"{f} semble faux. Vérifiez et ressaisissez.",
   saved:"Enregistré au dossier",refused:"Non enregistré : le dossier a refusé cette saisie. Vérifiez les valeurs et le dossier du patient avant de réessayer.",
   uncertain:"L’enregistrement n’a pas pu être confirmé. Appuyez de nouveau sur Enregistrer : la même saisie est renvoyée, jamais une seconde.",
+  otherPerson:"Une autre personne s’est connectée depuis la saisie de ces valeurs. Elles ont été effacées et rien n’a été enregistré. Saisissez vos propres valeurs.",
   verifyFailed:"Impossible de vérifier le séjour du patient. Rien n’a été enregistré.",offline:"Pas de connexion. Rien n’a été enregistré.",
   worrying:"Inquiétant",worryCritical:"en dehors des limites d’alerte de l’hôpital",worryNews:"score d’alerte {n}",
   tellDoctor:"Prévenir le médecin maintenant",telling:"Envoi…",told:"Envoyé au médecin ou à l’équipe de garde. Ce n’est pas encore une prise en compte par une personne.",
   tellRefused:"Votre rôle ne permet pas d’envoyer cette alerte. Appelez directement le médecin.",tellFailed:"Non envoyé. Appelez directement le médecin, puis réessayez.",
   tellUnavailable:"Prévenir le médecin d’ici n’est pas encore disponible pour cette inquiétude. Appelez directement le médecin.",
   alertUnread:"La vérification d’alerte n’a pas pu être lue. Ne supposez pas que la valeur est normale.",
-  chart:"Dossier aujourd’hui et avant",nothingSaved:"Rien n’a encore été enregistré.",you:"Vous",fullChart:"Toutes les mesures",
+  chart:"Dossier, aujourd’hui et avant",nothingSaved:"Rien de saisi.",you:"Vous",fullChart:"Toutes les mesures",
   fluidsLine:"Entrées {i} mL · Sorties {o} mL",
-  required:"Obligatoire",errNumber:"Saisissez un nombre",errRange:"Hors de ce que ce champ peut contenir",errDbp:"La PA basse doit être inférieure à la PA haute",errOneAmount:"Saisissez au moins une quantité",errFlow:"Saisissez le débit pour lunettes ou masque",
+  required:"Obligatoire",errNumber:"Saisissez un nombre",errRange:"Hors de ce que ce champ peut contenir",errDbp:"La diastolique doit être inférieure à la systolique",errOneAmount:"Saisissez au moins une quantité",errFlow:"Saisissez le débit pour lunettes ou masque",
   reasonShort:"Indiquez le motif en 3 caractères au moins",reasonLong:"300 caractères au plus",choose:"Choisir",
-  check_vitals:"Signes vitaux",check_pain:"Douleur",check_oxygen:"Oxygène",check_glucose:"Glycémie",check_fluids:"Liquides",check_wound:"Soin de plaie",check_drip:"Voie veineuse",check_falls:"Chutes et escarres",check_incident:"Autre chose",check_review:"Visite du médecin",
-  vitals_temp:"Température (°C)",vitals_sbp:"PA haute (mmHg)",vitals_dbp:"PA basse (mmHg)",vitals_hr:"Pouls",vitals_rr:"Respirations par minute",vitals_spo2:"SpO₂ (%)",vitals_avpu:"Éveil et conscience",vitals_onO2:"Sous oxygène",
-  pain_score:"Score (0 à 10)",pain_site:"Où",pain_quality:"Ressentie comme",pain_action:"Ce qui a été fait",
-  oxygen_device:"Administré par",oxygen_flow:"Litres par minute",oxygen_spo2:"SpO₂ actuelle (%)",
+  check_vitals:"Signes vitaux",check_pain:"Douleur",check_oxygen:"Oxygène",check_glucose:"Glycémie",check_fluids:"Liquides",check_wound:"Soins de plaie",check_drip:"Perfusion",check_falls:"Chutes et escarres",check_incident:"Autre chose",check_review:"Visite du médecin",
+  vitals_temp:"Température (°C)",vitals_sbp:"TA systolique (mmHg)",vitals_dbp:"TA diastolique (mmHg)",vitals_hr:"Pouls",vitals_rr:"Respirations par minute",vitals_spo2:"SpO₂ (%)",vitals_avpu:"Conscience",vitals_onO2:"Sous oxygène",
+  pain_score:"Score (0 à 10)",pain_site:"Lieu",pain_quality:"Type",pain_action:"Ce qui a été fait",
+  oxygen_device:"Apport par",oxygen_flow:"Litres par minute",oxygen_spo2:"SpO₂ actuelle (%)",
   glucose_value:"Glycémie (mmol/L)",glucose_timing:"Prise",glucose_action:"Action",
-  fluids_oral:"Bu (mL)",fluids_iv:"Perfusé (mL)",fluids_urine:"Urines (mL)",fluids_other:"Vomissements, drain ou autre perte (mL)",
-  wound_site:"Localisation",wound_kind:"Type",wound_length:"Longueur (cm)",wound_width:"Largeur (cm)",wound_depth:"Profondeur (cm)",wound_look:"Aspect",wound_exudate:"Écoulement",wound_smell:"Mauvaise odeur",wound_pain:"Douleur (0 à 10)",wound_dressing:"Pansement utilisé",wound_nextChange:"Prochain changement",
-  drip_site:"Voie posée au",drip_look:"Aspect du point de ponction",drip_running:"La perfusion coule",drip_action:"Action",
-  falls_fallRisk:"Risque de chute",falls_skin:"Peau sur les points d’appui",falls_mobility:"Se déplace",falls_protection:"Protection",
+  fluids_oral:"Bu (mL)",fluids_iv:"Perfusé (mL)",fluids_urine:"Urines (mL)",fluids_other:"Vomissements, drain, autres pertes (mL)",
+  wound_site:"Endroit du corps",wound_kind:"Nature",wound_length:"Longueur (cm)",wound_width:"Largeur (cm)",wound_depth:"Profondeur (cm)",wound_look:"Aspect",wound_exudate:"Écoulement",wound_smell:"Mauvaise odeur",wound_pain:"Douleur (0 à 10)",wound_dressing:"Pansement utilisé",wound_nextChange:"Prochain changement",
+  drip_site:"Voie posée",drip_look:"Aspect du point",drip_running:"La perfusion coule",drip_action:"Action",
+  falls_fallRisk:"Risque de chute",falls_skin:"Peau sur les os",falls_mobility:"Mobilité",falls_protection:"Protection",
   incident_what:"Ce qui s’est passé",incident_note:"Ce que vous avez vu et fait",
-  opt_A:"Alerte",opt_C:"Confusion nouvelle",opt_V:"Réagit à la voix",opt_P:"Réagit à la douleur",opt_U:"Aucune réaction",
-  opt_SHARP:"Aiguë",opt_DULL:"Sourde",opt_BURNING:"Brûlure",opt_CRAMPING:"Crampe",opt_PRESSING:"Pression",
-  opt_MEDICINE_GIVEN:"Médicament donné (voir le tour)",opt_POSITION_CHANGED:"Position changée",opt_ICE_OR_HEAT:"Froid ou chaud",opt_DOCTOR_ASKED:"Médecin appelé",opt_NOTHING_NEEDED:"Rien de nécessaire",
-  opt_ROOM_AIR:"Air ambiant",opt_NASAL_PRONGS:"Lunettes nasales",opt_FACE_MASK:"Masque facial",
-  opt_BEFORE_MEAL:"Avant un repas",opt_AFTER_MEAL:"Après un repas",opt_FASTING:"À jeun",opt_RANDOM:"Au hasard",
-  opt_NONE:"Aucune",opt_SUGAR_GIVEN:"Sucre donné",opt_INSULIN_PER_ORDER:"Insuline selon la prescription",
+  opt_A:"Éveillé",opt_C:"Confusion nouvelle",opt_V:"Répond à la voix",opt_P:"Répond à la douleur",opt_U:"Ne répond pas",
+  opt_SHARP:"Vive",opt_DULL:"Sourde",opt_BURNING:"Brûlure",opt_CRAMPING:"Crampes",opt_PRESSING:"Oppressante",
+  opt_MEDICINE_GIVEN:"Médicament donné (voir tournée)",opt_POSITION_CHANGED:"Position changée",opt_ICE_OR_HEAT:"Froid ou chaud",opt_DOCTOR_ASKED:"Médecin consulté",opt_NOTHING_NEEDED:"Rien à faire",
+  opt_ROOM_AIR:"Air ambiant",opt_NASAL_PRONGS:"Lunettes nasales",opt_FACE_MASK:"Masque",
+  opt_BEFORE_MEAL:"Avant repas",opt_AFTER_MEAL:"Après repas",opt_FASTING:"À jeun",opt_RANDOM:"À tout moment",
+  opt_NONE:"Aucune",opt_SUGAR_GIVEN:"Sucre donné",opt_INSULIN_PER_ORDER:"Insuline selon prescription",
   opt_SURGICAL:"Chirurgicale",opt_CUT_OR_INJURY:"Coupure ou blessure",opt_BURN:"Brûlure",opt_PRESSURE_SORE:"Escarre",opt_ULCER:"Ulcère",
-  opt_CLEAN_HEALING:"Propre, en cicatrisation",opt_RED_SWOLLEN:"Rouge et gonflée",opt_YELLOW_GREEN:"Jaune ou verte",opt_BLACK_TISSUE:"Tissu noir",opt_OPENED_UP:"Désunie",
+  opt_CLEAN_HEALING:"Propre, cicatrise",opt_RED_SWOLLEN:"Rouge et gonflée",opt_YELLOW_GREEN:"Jaune ou verte",opt_BLACK_TISSUE:"Tissu noir",opt_OPENED_UP:"Désunie",
   opt_CLEAR:"Clair",opt_BLOODY:"Sanglant",opt_PUS:"Pus",opt_NO:"Non",opt_YES:"Oui",
   opt_IN_12_HOURS:"Dans 12 heures",opt_TOMORROW:"Demain",opt_IN_2_DAYS:"Dans 2 jours",opt_IN_3_DAYS:"Dans 3 jours",
   opt_LEFT_HAND:"Main gauche",opt_RIGHT_HAND:"Main droite",opt_LEFT_ARM:"Bras gauche",opt_RIGHT_ARM:"Bras droit",
-  opt_HEALTHY:"Saine",opt_RED:"Rouge",opt_SWOLLEN:"Gonflée",opt_PAINFUL:"Douloureuse",opt_LEAKING:"Fuit",
+  opt_HEALTHY:"Saine",opt_RED:"Rouge",opt_SWOLLEN:"Gonflé",opt_PAINFUL:"Douloureux",opt_LEAKING:"Fuit",
   opt_FLUSHED:"Rincée",opt_REPLACED:"Remplacée",opt_REMOVED:"Retirée",
   opt_LOW:"Faible",opt_MEDIUM:"Moyen",opt_HIGH:"Élevé",opt_BROKEN:"Lésée",
   opt_WALKS_ALONE:"Marche seul",opt_WALKS_WITH_HELP:"Marche avec aide",opt_STAYS_IN_BED:"Reste au lit",
   opt_BED_RAILS_UP:"Barrières relevées",opt_TURNED_REGULARLY:"Retourner toutes les 2 heures",opt_CALL_BELL_IN_REACH:"Sonnette à portée",opt_NONE_NEEDED:"Aucune nécessaire",
-  opt_FALL:"Chute",opt_BLEEDING:"Saignement",opt_CONVULSION:"Convulsion",opt_BREATHING_DIFFICULTY:"Difficulté à respirer",opt_LINE_PULLED_OUT:"Voie ou sonde arrachée",opt_FAMILY_CONCERN:"Inquiétude de la famille",opt_OTHER:"Autre",
+  opt_FALL:"Chute",opt_BLEEDING:"Saignement",opt_CONVULSION:"Convulsion",opt_BREATHING_DIFFICULTY:"Gêne respiratoire",opt_LINE_PULLED_OUT:"Voie ou sonde arrachée",opt_FAMILY_CONCERN:"Inquiétude de la famille",opt_OTHER:"Autre",
   reason_WOUND_SIGNS_OF_INFECTION:"infection possible de la plaie",reason_WOUND_NECROTIC_TISSUE:"tissu noir dans la plaie",reason_WOUND_DEHISCENCE:"plaie désunie",
   reason_WOUND_PURULENT_EXUDATE:"pus dans la plaie",reason_WOUND_MALODOUR:"mauvaise odeur de la plaie",reason_WOUND_SEVERE_PAIN:"douleur forte de la plaie",
   reason_DRIP_SITE_PHLEBITIS_SIGNS:"problème de voie veineuse : rouge, gonflée ou douloureuse",reason_DRIP_SITE_INFILTRATION:"problème de voie veineuse : fuite",reason_DRIP_NOT_RUNNING:"problème de voie veineuse : ne coule pas",

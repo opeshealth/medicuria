@@ -1,15 +1,16 @@
 "use client";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
-import {Archive,Gauge,PackagePlus,Receipt,FileText,Power,RotateCcw,ShieldAlert,ShieldCheck,ClipboardCheck,Send,Unlock,type LucideIcon} from "lucide-react";
+import {Archive,Gauge,PackagePlus,ReceiptText as Receipt,FileText,Power,RotateCcw,ShieldAlert,ShieldCheck,ClipboardCheck,Send,Unlock,type LucideIcon} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {codeLabel,langOf,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
-import {FacilityDateTimeInput,Field as KitField,RequiredNote} from "../dashboards/kit";
+import {facilityInputToIso,FacilityDateTimeInput,Field as KitField,RequiredNote} from "../dashboards/kit";
 import {useIntentCall} from "../../lib/operations/use-intent-call";
 
 /**
@@ -70,7 +71,7 @@ export function compact(values:Record<string,string>,instants:string[]=[]){
  const out:Record<string,string>={};
  for(const [k,raw] of Object.entries(values)){
   const v=(raw||"").trim();if(!v)continue;
-  if(instants.includes(k)){const d=new Date(v);if(Number.isNaN(d.getTime()))throw new Error("invalid_date_"+k);out[k]=d.toISOString();}
+  if(instants.includes(k)){const d=new Date(facilityInputToIso(v));if(Number.isNaN(d.getTime()))throw new Error("invalid_date_"+k);out[k]=d.toISOString();}
   else out[k]=v;
  }
  return out;
@@ -108,7 +109,7 @@ function Field({id,label,value,onChange,type="text",options,required,hint}:{id:s
    <option value="">—</option>{options.map(o=>typeof o==="string"?<option key={o} value={o}>{codeLabel(t,o)}</option>:<option key={o.code} value={o.code}>{o.label}</option>)}</select>:
    type==="datetime-local"?<FacilityDateTimeInput id={id} lang={lang} required={required} value={value} onChange={onChange}/>:
    type==="textarea"?<textarea id={id} rows={4} value={value} onChange={e=>onChange(e.target.value.replace(/[\r\n\t]+/g," "))} maxLength={2048} required={required}/>:
-   <input id={id} type={type} value={value} onChange={e=>onChange(e.target.value)} maxLength={160} autoComplete="off" required={required}/>}
+   <DateInput id={id} type={type} value={value} onChange={e=>onChange(e.target.value)} maxLength={160} autoComplete="off" required={required}/>}
  </KitField>;
 }
 function Dl({rows}:{rows:[string,unknown][]}){

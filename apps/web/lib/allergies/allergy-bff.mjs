@@ -7,6 +7,7 @@
  * The backend (AllergyHttpHandler) remains authoritative for every rule; nothing here supplies clinical content.
  */
 import {admission,validUuid,configuredCellOrigin} from "../clinical-cell.mjs";
+import {ASK_HEADER,reasonPatient} from "../restricted-records/record-reason.mjs";
 import {csrfMatches} from "../clinical-csrf.mjs";
 
 const privacy={"Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow","Content-Type":"application/json; charset=utf-8"};
@@ -31,6 +32,8 @@ export const VERBS=Object.freeze({
  prepare:{method:"POST",upstreamMethod:"POST",subject:"patient",cap:"allergy:reconcile",path:id=>P+"/patients/"+id+"/allergy-reconciliations"},
  decide:{method:"POST",upstreamMethod:"POST",subject:"reconciliation",cap:"allergy:reconcile:check",path:id=>P+"/allergy-reconciliations/"+id+"/decision"},
  /** Checker worklist of the facility (audit R-W3-02): the only verb without a subject; the service also requires allergy:read. */
+ /** The summaries of one list of patients, asked with ?patients=a,b (1 to 50); each patient is still checked and audited by the service. */
+ summaries:{method:"GET",subject:"none",list:"patients",cap:"allergy:read",path:()=>P+"/allergy-summaries"},
  pending:{method:"GET",subject:"none",cap:"allergy:reconcile:check",path:()=>P+"/allergy-reconciliations"}
 });
 
@@ -132,7 +135,7 @@ const PASS=new Set([200,201,400,401,403,404,409,412,422,503]);
 export async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch}){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
  try{
-  const headers={Accept:"application/json",Authorization:"Bearer "+bearer};
+  const headers={Accept:"application/json",Authorization:"Bearer "+bearer,...(method==="GET"?ASK_HEADER:{})};
   if(body!==undefined){headers["Content-Type"]="application/json";}
   if(ifMatch!==undefined)headers["If-Match"]='"'+ifMatch+'"';
   const r=await fetcher(origin+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
@@ -149,7 +152,8 @@ export async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch})
   if(!value||typeof value!=="object"||Array.isArray(value))return problem(503,"allergies_protocol_error");
   if(r.status>=400){   // only the stable refusal code crosses to the browser
    const code=typeof value.code==="string"&&/^[a-z][a-z0-9_]{2,63}$/.test(value.code)?value.code:"request_failed";
-   return problem(r.status,code);
+   const patientId=reasonPatient(r.status,value);
+   return patientId?reply(409,{status:409,code,patientId}):problem(r.status,code); // the page asks for the reason and reads again
   }
   return reply(r.status,value);
  }catch{return problem(503,"allergies_unavailable");}
@@ -167,7 +171,12 @@ export async function handleAllergyRequest(request,verb,subjectId,bodyText,optio
  if(!spec||(spec.subject==="none"?subjectId!==null:!validUuid(subjectId)))return problem(404,"not_found");
  if(request.method!==spec.method)return problem(405,"method_not_allowed");
  const url=new URL(request.url);
- if(url.search!=="")return problem(400,"invalid_request");
+ let query="";
+ if(spec.list){
+  const ids=url.searchParams.get(spec.list)?.split(",")??[];
+  if(url.searchParams.size!==1||ids.length<1||ids.length>50||!ids.every(validUuid)||new Set(ids.map(x=>x.toLowerCase())).size!==ids.length)return problem(400,"invalid_request");
+  query="?"+spec.list+"="+ids.join(",").toLowerCase();
+ }else if(url.search!=="")return problem(400,"invalid_request");
  let body;
  if(spec.method==="POST"){
   let web;
@@ -194,7 +203,7 @@ export async function handleAllergyRequest(request,verb,subjectId,bodyText,optio
  const capability=verb==="decide"&&body.decision==="CANCEL"?"allergy:reconcile":spec.cap;
  const scope=await admission(request,{...options,env,capability});
  if(scope.error)return scope.error;
- const path=spec.path(subjectId===null?null:subjectId.toLowerCase());
+ const path=spec.path(subjectId===null?null:subjectId.toLowerCase())+query;
  return upstream(scope.origin,path,scope.staff.bearer,scope.fetcher,{method:spec.upstreamMethod??"GET",body,ifMatch});
 }
 export {configuredCellOrigin};

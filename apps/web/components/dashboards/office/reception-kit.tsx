@@ -1,11 +1,13 @@
 "use client";
+import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
 import {Fragment,useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Info,Meh,PieChart,Search,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {csrfHeader,newIntentKey} from "../../../lib/clinical-bff";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import {Dw4} from "../../drawn/Dw4";
+import {confirmAccessible} from "../kit";
 import "./reception-overrides.css";
+import {deskReadPhase} from "../../../lib/dashboards/reception-read.mjs";
 import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 
 /**
@@ -19,12 +21,14 @@ export type KitText={retry:string;total:string;nothing:string};
 
 /* Same-origin reads and commands. A read answers ready, denied (401/403/404) or failed; never an invented empty list. */
 /** signedOut: the refusal was a 401, so a page can say "You are signed out" instead of "Not allowed". */
-export type ReadState<T>={phase:"off"|"loading"|"denied"|"failed";signedOut?:boolean}|{phase:"ready";data:T};
-export async function getJson<T>(url:string):Promise<{ok:true;data:T}|{ok:false;status:number}>{
+/** unlinked: human resources answered that this account has no staff record; it is not a lost connection. */
+export type ReadState<T>={phase:"off"|"loading"|"denied"|"failed"|"unlinked";signedOut?:boolean}|{phase:"ready";data:T};
+export async function getJson<T>(url:string):Promise<{ok:true;data:T}|{ok:false;status:number;code?:string}>{
  try{
   const res=await fetch(url,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
-  if(!res.ok)return {ok:false,status:res.status};
-  return {ok:true,data:await res.json() as T};
+  if(!res.ok){const e=await res.json().catch(()=>null) as {code?:unknown;error?:unknown}|null;return {ok:false,status:res.status,code:String(e?.code??e?.error??"")};}
+  const data=await res.json() as T;rememberPatientNumbers(data);
+  return {ok:true,data};
  }catch{return {ok:false,status:0};}
 }
 /** A command: CSRF double-submit header and one Idempotency-Key per intent (the caller keeps the key while it retries the same intent). */
@@ -44,7 +48,7 @@ export function useRead<T>(url:string|null,every=0,accept:(v:unknown)=>v is T=(v
  const read=useCallback(async()=>{
   if(!url){setState({phase:"off"});return;}
   const r=await getJson<unknown>(url);
-  setState(r.ok?(accept(r.data)?{phase:"ready",data:r.data}:{phase:"failed"}):r.status===401||r.status===403||r.status===404?{phase:"denied",signedOut:r.status===401}:{phase:"failed"});
+  setState(r.ok?(accept(r.data)?{phase:"ready",data:r.data}:{phase:"failed"}):deskReadPhase(r.status,r.code??""));
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[url]);
  useEffect(()=>{void read();},[read]);
@@ -54,7 +58,7 @@ export function useRead<T>(url:string|null,every=0,accept:(v:unknown)=>v is T=(v
 
 /* The day's arrivals (M03): the read the home and the drawn arrival pages share. */
 export type Answer={questionId:string;value:string;valueEn?:string;valueFr?:string};
-export type Arrival={arrivalId:string;pointId:string;pointNameEn?:string;pointNameFr?:string;queueNumber:number;channel:"SELF"|"GATE"|"TRIAGE"|"APPOINTMENT";identified:boolean;patientId:string|null;
+export type Arrival={arrivalId:string;pointId:string;pointNameEn?:string;pointNameFr?:string;serviceDay?:string;queueNumber:number;channel:"SELF"|"GATE"|"TRIAGE"|"APPOINTMENT";identified:boolean;patientId:string|null;
  declaredName:string|null;declaredPhone?:string|null;answers:Answer[];state:string;admission:string|null;queueState:string|null;revision:number;recordedAt:string;
  /** The drawn step 2 of Confirm identity (V521): recorded with the ticket when staff confirm who the person is. */
  visitType?:string|null;paymentIntent?:string|null;payLaterReason?:string|null;
@@ -73,8 +77,8 @@ export type ActivePoint={pointId:string;nameEn:string;nameFr:string;department?:
 /** Server-side day counts (uncapped; total/byHour/byChannel/byPoint exclude CANCELLED). Absent on older servers. */
 export type DayCounts={total:number;byStage:Partial<Record<"TO_CONFIRM"|"AT_CASHIER"|"WAITING"|"CALLED"|"SEEN"|"REMOVED",number>>;byHour:Record<string,number>;
  byChannel:Partial<Record<"SELF"|"GATE"|"TRIAGE"|"APPOINTMENT",number>>;byPoint:{pointId:string;nameEn:string;nameFr:string;arrivals:number;queued:number;seen:number}[]};
-export type Day={arrivals:Arrival[];canIdentify:boolean;canRegister:boolean;points?:ActivePoint[];lastSevenDays?:{serviceDay:string;arrivals:number}[];
- /** True when the list was cut at the server's limit (500). */
+export type Day={serviceDay?:string;arrivals:Arrival[];canIdentify:boolean;canRegister:boolean;points?:ActivePoint[];lastSevenDays?:{serviceDay:string;arrivals:number}[];
+ /** True when the list was cut at the server's limit. */
  truncated?:boolean;counts?:DayCounts};
 /** A count shown on a tile or sheet: the server count when present, else the list count, as "N+" when the list was cut. */
 export function shownCount(day:Day,server:number|undefined,listCount:number):number|string{
@@ -99,12 +103,14 @@ export function reason(a:Arrival,lang:Lang){
  const x=a.answers?.find(v=>v.value&&v.value!=="YES"&&v.value!=="NO");
  return x?(lang==="fr"?x.valueFr:x.valueEn)??x.value:a.bookingReason??"";
 }
+/** The day an arrival still waiting from before today came ("Yesterday" or its date); null for today's. Its number belongs to that day. */
+export function earlierDay(a:Arrival,day:Day|null,lang:Lang):string|null{
+ if(!day?.serviceDay||!a.serviceDay||a.serviceDay>=day.serviceDay)return null;
+ const gap=Math.round((Date.parse(day.serviceDay)-Date.parse(a.serviceDay))/86_400_000);
+ return gap===1?(lang==="fr"?"Hier":"Yesterday"):a.serviceDay.split("-").reverse().join("/");
+}
 export const initials=(n:string)=>n.split(/\s+/).filter(w=>/^\p{L}/u.test(w)).map(w=>w[0]).slice(0,2).join("").toUpperCase();
 
-/** The reception screen: the drawing's own sheet (Dw4 loads 4-reception.css and emits .dw-4 > .cx) around one `.cx-home` page. */
-export function Home({children,className,...rest}:{children:ReactNode;className?:string;style?:CSSProperties;[k:`data-${string}`]:string|undefined}){
- return <Dw4><div className={"cx-home"+(className?" "+className:"")} {...rest}>{children}</div></Dw4>;
-}
 export function Head({icon:I,title,sub,acts}:{icon:LucideIcon;title:string;sub:string;acts?:ReactNode}){
  return <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1>{title}</h1><p>{sub}</p></div></div>
   {acts&&<div className="cx-acts">{acts}</div>}</div>;
@@ -175,8 +181,8 @@ export function countBy<R>(rows:R[],key:(r:R)=>string):[string,number][]{
  const m=new Map<string,number>();for(const r of rows){const k=key(r);m.set(k,(m.get(k)??0)+1);}return [...m];
 }
 
-const LT={en:{openRow:"Open details",search:"Search",searchLabel:"Search this list",of:"of",all:"All",noMatch:"Nothing matches",changeSearch:"Change the search or the filter.",prev:"Previous",next:"Next",page:"Page",close:"Close",sortBy:"Sort by"},
- fr:{openRow:"Ouvrir le détail",search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",all:"Tout",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",prev:"Précédent",next:"Suivant",page:"Page",close:"Fermer",sortBy:"Trier par"}} as const;
+const LT={en:{openRow:"Open details",search:"Search",searchLabel:"Search this list",of:"of",all:"All",noMatch:"Nothing matches",nothing:"Nothing here",changeSearch:"Change the search or the filter.",prev:"Previous",next:"Next",page:"Page",close:"Close",sortBy:"Sort by"},
+ fr:{openRow:"Ouvrir le détail",search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",all:"Tout",noMatch:"Aucun résultat",nothing:"Rien ici",changeSearch:"Modifiez la recherche ou le filtre.",prev:"Précédent",next:"Suivant",page:"Page",close:"Fermer",sortBy:"Trier par"}} as const;
 /** One column: its heading, its cell and, when the drawing sorts by it, the sort key. */
 export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string};
 /**
@@ -185,8 +191,8 @@ export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string};
  * instead of filtering the rows on screen. The chosen row can be held by the page (`sel`/`onSel`) so a row button can open it.
  */
 /** rowIds: put data-row=<key> on every row even without a side panel (stable test hook).
- *  empty: the page's own words for an empty list; without it the list says "Nothing matches", as drawn. emptyIsState: those words say
- *  loading, failed or not available, so the drawn second line ("Change the search or the filter.") is left out.
+ *  empty: the page's own words for an empty list; without it an unsearched list says "Nothing here" and a searched one "Nothing matches", as drawn. emptyIsState: those words say
+ *  loading, failed or not available, so the drawn second line ("Change the search or the filter.") is left out. It is also left out when nobody searched or filtered.
  *  noMatch: the page's own words when rows exist but the search or chip leaves none. initialQ: the words already in the search box on opening.
  *  chipTotals: the whole register's count per chip ("all" included) for a list that has only read its first rows; onChip then asks the server. */
 export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,emptyIsState,lang,per=8,data,panel,sel,onSel,onSearch,total,rowIds,noMatch,initialQ,chipTotals,onChip}:{noMatch?:string;initialQ?:string;chipTotals?:Record<string,number>;onChip?:(c:string)=>void;rowIds?:boolean;emptyIsState?:boolean;rows:R[];cols:Col<R>[];rowKey:(r:R)=>string;chips?:[string,string][];chipOf?:(r:R)=>string;urgent?:(r:R)=>boolean;
@@ -207,7 +213,7 @@ export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,empty
    <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true"/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);onSearch?.(e.target.value);}} placeholder={t.search} aria-label={t.searchLabel} autoComplete="off"/></label>
     <span className="cx-count">{shown.length} {t.of} {total??rows.length}</span></div>
    {chips&&chipOf&&<div className="cx-chips">{[["all",t.all] as [string,string],...chips].map(([c,label])=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>{setChip(c);setPage(0);onChip?.(c);}}>{label}<em>{n(c)}</em></button>)}</div>}
-   {part.length===0?<div className="cx-empty"><Meh aria-hidden="true"/><b>{rows.length?noMatch??t.noMatch:empty||t.noMatch}</b>{!emptyIsState&&<span>{t.changeSearch}</span>}</div>
+   {part.length===0?<div className="cx-empty"><Meh aria-hidden="true"/><b>{rows.length?noMatch??t.noMatch:empty||(q||chip!=="all"?t.noMatch:t.nothing)}</b>{!emptyIsState&&(q||chip!=="all")&&<span>{t.changeSearch}</span>}</div>
     :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr>{cols.map((c,k)=><th key={c.t} scope="col" aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{c.sort
      ?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)} aria-label={t.sortBy+" "+c.t}>{c.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:c.t}</th>)}</tr></thead>
      <tbody>{part.map(r=><tr key={rowKey(r)} className={(rowKey(r)===chosen?"on":"")+(urgent?.(r)?" rurg":"")||undefined} data-on={rowKey(r)===chosen||undefined} data-urgent={urgent?.(r)||undefined} data-row={panel||rowIds?rowKey(r):undefined} tabIndex={panel?0:undefined} aria-label={panel?t.openRow+": "+search(r).replace(/\s+/g," ").trim():undefined}
@@ -238,6 +244,8 @@ export type ReceptionSettings={blocks:ReceptionOption[];floors:ReceptionOption[]
  noAnswerButton:boolean;panelVisitType:boolean;reviewQuestionRow:boolean;phonePointPicker:boolean;teamExtended:boolean;consentReminders:boolean;gateScan:boolean;
  /** The red Emergency pill and row edge: shown unless the hospital hides it, because it is a patient-safety cue. */
  emergencyMark:boolean;
+ /** V1215, m01.reception.identityDocumentType: the identity document type must be chosen at registration (default). */
+ identityDocumentRequired:boolean;
  /** Ward id and task kind (category code) of Add a task; empty: the form asks. */
  defaultTaskWard:string;defaultTaskKind:string;
  /** Message role key behind Records office; empty: not offered. */
@@ -254,7 +262,7 @@ export const RECEPTION_DEFAULTS:ReceptionSettings={
  departments:[opt("Outpatients","Outpatients","Consultations externes"),opt("Maternal and child health","Maternal and child health","Santé maternelle et infantile"),opt("Surgery","Surgery","Chirurgie"),
   opt("Emergency","Emergency","Urgences"),opt("Laboratory","Laboratory","Laboratoire"),opt("Pharmacy","Pharmacy","Pharmacie")],
  registrationLanguage:"fr",stockRequestsScreen:"STOCK_REQUESTS",frenchWording:"CORRECTED",unsavedChangesWarning:false,displayLocaleFr:"fr-CM",displayLocaleEn:"en-CM",
- noAnswerButton:false,panelVisitType:false,reviewQuestionRow:false,phonePointPicker:false,teamExtended:false,consentReminders:false,gateScan:false,emergencyMark:true,
+ noAnswerButton:false,panelVisitType:false,reviewQuestionRow:false,phonePointPicker:false,teamExtended:false,consentReminders:false,gateScan:false,emergencyMark:true,identityDocumentRequired:true,
  defaultTaskWard:"",defaultTaskKind:"",recordsOfficeRole:"RECORDS_OFFICE",
  preparation:{en:"Come 15 minutes early with an identity document and your insurance card.",fr:"Venez 15 minutes avant avec une pièce d’identité et votre carte d’assurance."}};
 /** A list value as the settings service sends it: "code|en|fr" lines, or {code,en,fr} objects. Anything else: null (keep the default). */
@@ -281,7 +289,7 @@ function readReceptionSettings():Promise<ReceptionSettings>{
    unsavedChangesWarning:uw===true||uw==="ON",
    noAnswerButton:val("m01.reception.noAnswerButton")==="SHOWN",panelVisitType:val("m01.reception.panelVisitType")==="SHOWN",reviewQuestionRow:val("m01.reception.reviewQuestionRow")==="SHOWN",
    phonePointPicker:val("m01.reception.phonePointPicker")==="SHOWN",teamExtended:val("m01.reception.teamView")==="EXTENDED",consentReminders:val("m01.reception.consentRemindersOnTasks")==="SHOWN",
-   gateScan:val("m01.reception.workdayGateScan")==="ON",emergencyMark:val("m01.reception.emergencyMark")!=="HIDDEN",
+   gateScan:val("m01.reception.workdayGateScan")==="ON",emergencyMark:val("m01.reception.emergencyMark")!=="HIDDEN",identityDocumentRequired:val("m01.reception.identityDocumentType")!=="OPTIONAL",
    defaultTaskWard:words("defaultTaskWard",""),defaultTaskKind:words("defaultTaskKind",""),recordsOfficeRole:words("recordsOfficeRole",RECEPTION_DEFAULTS.recordsOfficeRole),
    preparation:{en:words("appointmentPreparationEn","")||RECEPTION_DEFAULTS.preparation.en,fr:words("appointmentPreparationFr","")||RECEPTION_DEFAULTS.preparation.fr},
    displayLocaleFr:localeOk(val("m01.facility.displayLocaleFr")??val("m01.reception.displayLocaleFr"),RECEPTION_DEFAULTS.displayLocaleFr),
@@ -304,20 +312,30 @@ export function useDisplayLocale(lang:"en"|"fr"):string{
 export const UNSAVED_WORDS={en:"You have unsaved changes. Leave anyway?",fr:"Des modifications ne sont pas enregistrées. Quitter quand même ?"} as const;
 /**
  * Leave-with-unsaved-changes warning (m01.reception.unsavedChangesWarning, default OFF). When ON and `dirty`, the browser asks on
- * reload/close (beforeunload), and an in-app link click (shell links included) asks with the browser confirm first. OFF: nothing changes.
+ * reload/close (beforeunload), and an in-app link click (shell links included) asks in the shared dialog first. OFF: nothing changes.
  */
 export function useUnsavedWarning(dirty:boolean,lang?:"en"|"fr"){
  const {unsavedChangesWarning:on}=useReceptionSettings();
  useEffect(()=>{
   if(!on||!dirty)return;
-  const unload=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};
+  let leaving=false,asking=false;
+  const unload=(e:BeforeUnloadEvent)=>{if(leaving)return;e.preventDefault();e.returnValue="";};
   const click=(e:MouseEvent)=>{
    const a=(e.target as HTMLElement|null)?.closest?.("a[href]") as HTMLAnchorElement|null;
-   if(!a||a.target==="_blank"||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey)return;
+   if(leaving||!a||a.target==="_blank"||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey)return;
+   e.preventDefault();e.stopPropagation();
+   if(asking)return;
+   asking=true;
+   const l=lang??(document.documentElement.lang.startsWith("fr")?"fr":"en"),leaveWords=l==="fr"?"Quitter la page":"Leave the page";
    document.documentElement.dataset.receptionUnsavedDialog="open";   // data-reception-unsaved-dialog hook while the question is shown
-   const leave=window.confirm(UNSAVED_WORDS[lang??(document.documentElement.lang.startsWith("fr")?"fr":"en")]);
-   delete document.documentElement.dataset.receptionUnsavedDialog;
-   if(!leave){e.preventDefault();e.stopPropagation();}
+   void confirmAccessible(UNSAVED_WORDS[l],l,{title:leaveWords,confirmLabel:leaveWords,tone:"danger"}).then(leave=>{
+    asking=false;delete document.documentElement.dataset.receptionUnsavedDialog;
+    if(!leave)return;
+    // The same link is followed again, so the app's own navigation runs; a link that is no longer on the page is opened by its address.
+    leaving=true;
+    if(a.isConnected)a.click();else window.location.assign(a.href);
+    window.setTimeout(()=>{leaving=false;},1000);
+   });
   };
   addEventListener("beforeunload",unload);document.addEventListener("click",click,true);
   return()=>{removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};

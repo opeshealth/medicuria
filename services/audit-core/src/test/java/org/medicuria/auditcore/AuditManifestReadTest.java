@@ -38,7 +38,8 @@ class AuditManifestReadTest {
   admin.execute("DROP SCHEMA IF EXISTS medicuria_audit CASCADE");
   try(Connection c=root.getConnection();Statement s=c.createStatement()){
    for(String f:new String[]{"V001__m34_audit_provenance_evidence.sql",
-     "V002__m34_attested_envelope_and_chain_guards.sql","V003__m34_evidence_admission_integrity.sql"})
+     "V002__m34_attested_envelope_and_chain_guards.sql","V003__m34_evidence_admission_integrity.sql",
+     "V008__m34_local_sealing.sql"})
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=ds("medicuria_audit_runtime","m34-ci-only");

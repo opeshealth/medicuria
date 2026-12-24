@@ -86,4 +86,24 @@ export function useTheatreCases(){
  const open=useMemo(()=>cases.filter(c=>OPEN_STATES.includes(c.state)),[cases]);
  return {phase,setPhase,cases,open,config,load};
 }
+/** Counts the database makes for the theatre home (GET M14/cases/summary, exact-theatre 19): never cut at a page of 100. */
+export type TheatreSummary={from:string;to:string;zone:string;byState:Record<string,number>;byRoom:{roomCode:string|null;state:string;count:number}[];
+ byDay:{day:string;state:string;count:number}[];openByState:Record<string,number>;unscheduled:number;notReady:number};
+/** Today's counts in the hospital zone: cases today (not cancelled), ready today, in recovery and not ready. null while loading or refused,
+ * so a page can keep its own count from the list it already has. Reads one day either side of now so the hospital day is always inside. */
+export function useTheatreSummary(today:string){
+ const [summary,setSummary]=useState<TheatreSummary|null>(null);
+ useEffect(()=>{
+  const ctl=new AbortController();const now=Date.now();
+  const from=new Date(now-86400000).toISOString(),to=new Date(now+86400000).toISOString();
+  void get<TheatreSummary>(`cases/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,ctl.signal).then(r=>{if(!ctl.signal.aborted)setSummary(r.ok?r.data:null);});
+  return()=>ctl.abort();
+ },[today]);
+ return useMemo(()=>{
+  if(!summary)return null;
+  const day=summary.byDay.filter(d=>d.day===today);
+  return {today:day.filter(d=>d.state!=="CANCELLED").reduce((n,d)=>n+d.count,0),readyToday:day.filter(d=>d.state==="PRE_OP_VERIFIED").reduce((n,d)=>n+d.count,0),
+   recovery:summary.openByState.RECOVERY??0,notReady:summary.notReady,unscheduled:summary.unscheduled,summary};
+ },[summary,today]);
+}
 export type {CaseRow,ConfigRow,Details};

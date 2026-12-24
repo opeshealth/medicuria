@@ -70,8 +70,9 @@ class SchedulingPgIntegrationTest{
   assertEquals(1,store.list(actor("m02:read"),"slots",10).size());
   assertThrows(DataAccessException.class,()->store.slot(actor("m02:slot_publish"),key(),
     new Slot(res,future(4000),future(4100))));
-  // V100 added follow_ups (FORCE RLS); V564 added reception_publish_settings and reception_publish_setting_versions.
-  assertEquals(20,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON "+
+  // V100 added follow_ups (FORCE RLS); V564 added reception_publish_settings and reception_publish_setting_versions;
+  // V569 added follow_up_events; V570 added doctor_appointment_settings and doctor_appointment_setting_versions.
+  assertEquals(23,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON "+
    "n.oid=c.relnamespace WHERE n.nspname='medicuria_schedule' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   var foreign=new Actor(ACTOR,CELL,key(),Set.of("m02:read"));

@@ -407,5 +407,105 @@
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=stock_requests_menu.value"
   }
+ },
+ {
+  "key": "finance_manager_may_create_bill",
+  "module": "M19",
+  "labelEn": "The finance manager may record a supplier bill (New bill) (1 = yes, 0 = no)",
+  "labelFr": "Le responsable financier peut enregistrer une facture fournisseur (Nouvelle facture) (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 21 December 2026 (\"make that configurable, we will no longer hardcode critical decisions\"); drawing 1 shows the finance manager's New bill button. At 0 the server refuses the finance manager (m19:finance_manager) even holding the right.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=finance_manager_may_create_bill.value"
+  }
+ },
+ {
+  "key": "finance_manager_may_reconcile",
+  "module": "M19",
+  "labelEn": "The finance manager may start and close a bank reconciliation (1 = yes, 0 = no)",
+  "labelFr": "Le responsable financier peut ouvrir et clôturer un rapprochement bancaire (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 21 December 2026 (\"make that configurable, we will no longer hardcode critical decisions\"); drawing 1 shows the finance manager's New reconciliation button. At 0 the server refuses the finance manager (m19:finance_manager) even holding the right.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=finance_manager_may_reconcile.value"
+  }
+ },
+ {
+  "key": "finance_manager_may_propose_price",
+  "module": "M19",
+  "labelEn": "The finance manager may propose a new price-list or billing setup entry (Propose new) (1 = yes, 0 = no)",
+  "labelFr": "Le responsable financier peut proposer une nouvelle entrée de tarif ou de paramétrage (Proposer) (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 21 December 2026 (\"make that configurable, we will no longer hardcode critical decisions\"); drawing 1 shows the finance manager's Propose new button. At 0 the server refuses the finance manager (m19:finance_manager) even holding the right.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=finance_manager_may_propose_price.value"
+  }
+ },
+ {
+  "key": "finance_manager_may_change_settings",
+  "module": "M19",
+  "labelEn": "The finance manager may change the billing settings (Change settings) (1 = yes, 0 = no)",
+  "labelFr": "Le responsable financier peut modifier les paramètres de facturation (Modifier les paramètres) (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 21 December 2026 (\"make that configurable, we will no longer hardcode critical decisions\"); drawing 1 shows the finance manager's Change settings button. At 0 the server refuses the finance manager (m19:finance_manager) even holding the right.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=finance_manager_may_change_settings.value"
+  }
  }
 ]

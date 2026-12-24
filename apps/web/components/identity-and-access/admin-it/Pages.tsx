@@ -1,17 +1,22 @@
 "use client";
 /** The drawn pages of drawing 15 that are not one register: My work (home), Reports, Settings, Notifications and Help. */
 import {useRouter} from "next/navigation";
-import {useMemo,useState,type CSSProperties} from "react";
+import {useEffect,useMemo,useState,type CSSProperties} from "react";
 import {Dw15} from "../../drawn/Dw15";
 import {usePreview} from "../../drawn-support/DualPreview";
-import {showDate,useFacilityProfile} from "../../../lib/facility-profile";
+import {showDate,useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
-import {actsFor,bi,fieldLabel,isDone,registersFor,roleWords,type LogLine,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import {actsFor,bi,fieldLabel,isDone,notYoursList,registersFor,roleWords,type LogLine,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import {Bars,Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pill,Timeline,cx,stateText} from "./ui";
 import {pageHref} from "./nav";
 import {useAdminData} from "./useAdminData";
 import {m37When,useM37Inbox} from "../../../lib/m37-client";
+import {notificationHref} from "../../../lib/notification-links";
+import {M37PrefToggles} from "../../notifications/M37PrefToggles";
+import {HomeUrgentAlerts} from "../../notifications/HomeUrgentAlerts";
+import {decideSettings,proposeSettings,readModuleRows,readSettings,saveModuleRow,type ModuleRow,type SettingsChange,type SettingsRead} from "../../../lib/identity-and-access/admin-it/settings";
+import {MODULE_ROWS} from "../../../lib/identity-and-access/admin-it/module-rows.mjs";
 import css from "./admin-it.module.css";
 
 export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
@@ -22,7 +27,9 @@ export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
  const fp=useFacilityProfile() as {values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
  const readable=regs.filter(p=>data.reads[p]?.phase==="ready");
- const unread=regs.filter(p=>{const ph=data.reads[p]?.phase;return ph&&ph!=="ready"&&ph!=="loading"&&ph!=="none";});
+ // A list the service refuses to this job is not a failed read: it is named with who holds it. Every other failure stays "could not be read".
+ const refused=regs.filter(p=>data.reads[p]?.phase==="forbidden");
+ const unread=regs.filter(p=>{const ph=data.reads[p]?.phase;return ph&&ph!=="ready"&&ph!=="loading"&&ph!=="none"&&ph!=="forbidden";});
  const unconnected=regs.filter(p=>data.reads[p]?.phase==="none");
  const todo=readable.flatMap(p=>(data.rows[p]??[]).filter(r=>actsFor(SPEC.screens[p],r,role).length&&!isDone(r.st)).map(r=>[p,r] as [string,Row]));
  const first=todo.find(([,r])=>r.urgent)??todo[0];
@@ -31,19 +38,28 @@ export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
  const latest=readable.flatMap(p=>(data.rows[p]??[]).flatMap(r=>r.log.map(l=>({...l,note:r.title||undefined}) as LogLine))).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,6);
  const bars=readable.map(p=>[bi(SPEC.screens[p].n,lang),todo.filter(x=>x[0]===p).length] as [string,number]).filter(x=>x[1]);
  const loading=regs.some(p=>!data.reads[p]||data.reads[p].phase==="loading");
+ // The lists are read with a cap (50 or 100 rows, bindings.ts). A list that came back exactly at a cap may hold more, so its count is shown
+ // as "100+" rather than a number that stops at the cap; the waiting count gets the same "+" when any list it counts may be cut.
+ const READ_CAPS=[50,100];
+ const full=(p:string)=>READ_CAPS.includes(data.reads[p]?.raws.length??0);
+ const atLeast=(n:number,cut:boolean)=>cut?n+"+":String(n);
+ const waitingCut=readable.some(full);
  return <Dw15 className={css.root}>
   <div className={css.seal} style={seal?({"--hospital-seal":seal} as CSSProperties):undefined}>
    <h1 className="visually-hidden">{lang==="fr"?"Mon travail":"My work"}</h1>
+   <HomeUrgentAlerts lang={lang} href={pageHref("notices")}/>
    <div className="hero"><div className="greet"><span>{t.welcome}</span><b>{user||roleWords(role,lang)}</b><span>{roleWords(role,lang)} · {showDate(new Date().toISOString(),lang)}</span></div>
     {first?<Btn primary label={t.nextItem} icon="player-play" onClick={()=>go(first[0],first[1])}/>:mine[0]&&<Btn primary label={bi(SPEC.screens[mine[0]].n,lang)} icon="player-play" onClick={()=>go(mine[0])}/>}
-    {mine.map(p=><Btn key={p} label={bi(SPEC.screens[p].n,lang)} icon={SPEC.screens[p].icon} onClick={()=>go(p)}/>)}
+    {/* Without a next item the first area is the main button already: the two beside it are the next two, never the same one twice. */}
+    {(first?mine:regs.slice(1,3)).map(p=><Btn key={p} label={bi(SPEC.screens[p].n,lang)} icon={SPEC.screens[p].icon} onClick={()=>go(p)}/>)}
    </div>
+   {refused.length>0&&<p className="note" role="status" data-not-yours="">{t.notYoursLine(notYoursList(refused,lang))}</p>}
    {(unread.length>0||unconnected.length>0)&&<p className="note" role="status">
     {unread.length>0&&t.someNotRead(unread.length)}{unread.length>0&&unconnected.length>0&&" "}
-    {unconnected.length>0&&(lang==="fr"?unconnected.length+" liste(s) ne sont pas encore connectées et ne sont pas comptées.":unconnected.length+" list(s) are not connected yet and are not counted.")}</p>}
+    {unconnected.length>0&&(lang==="fr"?unconnected.length+" liste(s) ne sont pas encore disponibles et ne sont pas comptées.":unconnected.length+" list(s) are not available yet and are not counted.")}</p>}
    <div className="cx-kpis">
-    <button type="button" className="cx-kpi warn" onClick={()=>first?go(first[0],first[1]):regs[0]&&go(regs[0])}><span><Ico name="clock"/></span><div><small>{t.waitingForMe}</small><b>{loading?"…":todo.length}</b></div></button>
-    {regs.slice(0,3).map(p=>{const ph=data.reads[p]?.phase;return <button key={p} type="button" className="cx-kpi" onClick={()=>go(p)}><span><Ico name={SPEC.screens[p].icon}/></span><div><small>{bi(SPEC.screens[p].n,lang)}</small><b>{ph==="ready"?(data.rows[p]??[]).length:ph==="loading"||!ph?"…":t.notRead}</b></div></button>;})}
+    <button type="button" className="cx-kpi warn" onClick={()=>first?go(first[0],first[1]):regs[0]&&go(regs[0])}><span><Ico name="clock"/></span><div><small>{t.waitingForMe}</small><b>{loading?"…":atLeast(todo.length,waitingCut)}</b></div></button>
+    {regs.slice(0,3).map(p=>{const ph=data.reads[p]?.phase;return <button key={p} type="button" className="cx-kpi" onClick={()=>go(p)}><span><Ico name={SPEC.screens[p].icon}/></span><div><small>{bi(SPEC.screens[p].n,lang)}</small><b>{ph==="ready"?atLeast((data.rows[p]??[]).length,full(p)):ph==="loading"||!ph?"…":ph==="forbidden"?t.notYours:t.notRead}</b></div></button>;})}
    </div>
    <div className="stack">
     <Card title={t.workWaiting}>
@@ -77,11 +93,10 @@ export function ReportsPage({role}:{role:RoleKey}){
    const states=[...new Set(rows.map(r=>r.st))];
    const name=bi(s.n,lang);
    const cols=s.f.slice(0,3);
-   return <Card key={p} title={name} extra={undefined}>
+   return <Card key={p} title={name} extra={<Btn label={t.register} icon="printer" haspopup disabled={ph!=="ready"||!rows.length}
+     onClick={()=>preview.open({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}})}/>}>
     {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),rows.filter(r=>r.st===k).length] as [string,number])} empty={t.nothingYet}/>
-     :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:t.notRead} icon="alert-circle"/>}
-    <div className="cx-row"><Btn label={t.register} icon="printer" haspopup disabled={ph!=="ready"||!rows.length}
-     onClick={()=>preview.open({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}})}/></div>
+     :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:ph==="forbidden"?t.notYoursLine(notYoursList([p],lang)):t.notRead} icon="alert-circle"/>}
    </Card>;})}</div>
   {preview.node}
  </Dw15>;
@@ -92,12 +107,26 @@ export function NoticesPage(){
  const data=useAdminData([]);
  const {lang}=data,t=TEXT[lang];
  const inbox=useM37Inbox();
+ const router=useRouter();
  const [problem,setProblem]=useState("");
  const fr=lang==="fr";
  const unread=inbox.items.some(x=>!x.read);
+ /* Notification settings as drawn: ordinary messages are the person's own M37 delivery choices (saved at once); urgent ones are locked on.
+    The same toggles the shared drawn inbox (dashboards/dw/dw-inbox.tsx) uses, so nothing new is built. */
+ const [prefs,setPrefs]=useState(false);
+ const openNoticeSettings=()=>setPrefs(true);
+ if(prefs)return <Dw15 className={css.root}>
+  <p className="crumb"><button type="button" className="lnk" onClick={()=>setPrefs(false)}>{t.notices}</button> / {fr?"Réglages":"Settings"}</p>
+  <Head icon="settings" title={fr?"Réglages des notifications":"Notification settings"} sub={fr?"Choisissez ce que vous recevez. Effet immédiat.":"Choose what you receive. Changes apply at once."}/>
+  <div className="su"><div className="su-body"><section className="cx-card su-panel"><header><h2>{fr?"Messages désactivables":"Messages you can turn off"}</h2></header>
+   <M37PrefToggles lang={lang}/></section>
+   <section className="cx-card su-panel"><header><h2>{fr?"Messages urgents":"Urgent messages"}</h2></header>
+    <div className="su-row"><div><b>{fr?"Messages urgents":"Urgent messages"}</b><small>{fr?"Urgent : toujours actif.":"Urgent: cannot be turned off."}</small></div>
+     <span className="su-lock"><Ico name="lock"/>{t.alwaysOn}</span></div></section></div></div>
+ </Dw15>;
  return <Dw15 className={css.root}>
   <Head icon="bell" title={t.notices} sub={t.noticesSub} acts={<>
-   <Btn label={t.noticeSettings} icon="settings" disabled/><Btn label={t.markAllRead} icon="checks" disabled={inbox.phase!=="ready"||!unread}
+   <Btn label={t.noticeSettings} icon="settings" haspopup onClick={openNoticeSettings}/><Btn label={t.markAllRead} icon="checks" disabled={inbox.phase!=="ready"||!unread}
     onClick={()=>{setProblem("");void inbox.markAll().then(bad=>{if(bad)setProblem(fr?"Certaines notifications n’ont pas pu être marquées comme lues.":"Some notifications could not be marked read.");});}}/></>}/>
   {problem&&<p className="note" role="alert">{problem}</p>}
   <div className="cx-card">{inbox.phase==="ready"&&inbox.items.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{t.notices}</caption>
@@ -106,7 +135,7 @@ export function NoticesPage(){
     <td data-l={fr?"Quand":"When"}><div>{m37When(n.at)}</div></td>
     <td data-l="Message"><div>{n.read?n.title:<b>{n.title}</b>}</div></td>
     <td data-l={fr?"Priorité":"Priority"}><div><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?(fr?"Urgent":"Urgent"):n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></div></td>
-    <td><div>{!n.read&&<Btn label={fr?"Marquer lu":"Mark read"} icon="eye" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}/>}</div></td></tr>)}</tbody></table></div>
+    <td><div><Btn label={t.open} icon="eye" onClick={()=>router.push(notificationHref(n.id))}/>{!n.read&&<Btn label={fr?"Marquer lu":"Mark read"} icon="checks" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}/>}</div></td></tr>)}</tbody></table></div>
    :<Empty text={inbox.phase==="loading"?t.loading:inbox.phase==="ready"?t.noNotice:inbox.phase==="denied"?(fr?"Vous n’avez pas accès à vos notifications.":"You do not have access to your notifications."):(fr?"Vos notifications n’ont pas pu être lues. Rien n’a été modifié.":"Your notifications could not be read. Nothing was changed.")} icon={inbox.phase==="ready"||inbox.phase==="loading"?"circle-check":"alert-circle"}/>}</div>
  </Dw15>;
 }
@@ -120,37 +149,135 @@ export function HelpPage({role}:{role:RoleKey}){
  </Dw15>;
 }
 
-/** The drawing's settings page: section menu, one row per setting. No setting store sits behind it yet, so no value is shown and nothing is saved. */
+/**
+ * The drawing's settings page: section menu, one row per setting, the change waiting for a second person, the reason bar and the history.
+ * Values are read from and changed in the identity deployable (staff-signin V434, lib/identity-and-access/admin-it/settings.ts): a setter
+ * changes values, gives a reason and sends the change for approval; another setter approves or refuses it. The service checks the person's
+ * authority and refuses an approval by the proposer. The backup and offline rows are read from and changed in the services they rule
+ * (readModuleRows): they apply at once, with the same reason. A row the store does not keep (the second sign-in step) stays read-only with "—".
+ */
 export function SettingsPage({role}:{role:RoleKey}){
  const data=useAdminData([]);
  const {lang}=data,t=TEXT[lang];
+ const fr=lang==="fr";
  const [at,setAt]=useState(SPEC.settings[0].id);
  const sec=SPEC.settings.find(x=>x.id===at)??SPEC.settings[0];
  const can=SPEC.setters.includes(role);
- const why=t.settingsNote;
  const unit=(u:SettingUnit)=>u?(typeof u==="string"?u:bi(u,lang)):"";
  const sections=useMemo(()=>SPEC.settings,[]);
+ const store=useSettingsStore();
+ // Unsaved changes by drawing key, the reason typed in the bar, and the last refusal or problem in words.
+ const [draft,setDraft]=useState<Record<string,string>>({});
+ const [why,setWhy]=useState("");
+ const [err,setErr]=useState("");
+ const [busy,setBusy]=useState(false);
+ const stored=store.phase==="ready"?store.data:null;
+ const pending=stored?.pending??null;
+ const readOnly=!can||!stored||!!pending||busy;
+ const n=Object.keys(draft).length;
+ const allRows=sections.flatMap(x=>x.rows);
+ // A change of a value that is edited on the hospital settings page only is named here too, never by its key.
+ const elsewhere:Record<string,readonly [string,string]>={unl:["Wrong PINs at the lock screen","Mauvais codes PIN à l’écran verrouillé"],rcm:["Minutes a recovery code works","Durée d’un code de récupération (minutes)"],
+  rcs:["A supervisor may issue a recovery code","Un superviseur peut donner un code de récupération"],rci:["The IT desk may issue a recovery code","L’informatique peut donner un code de récupération"],
+  epr:["PIN again before emergency access","Code PIN redemandé avant l’accès d’urgence"],sp:["A settings change needs a second person","Un changement de paramètre exige une seconde personne"]};
+ const label=(k:string)=>{const r=allRows.find(x=>x.k===k);return r?bi(r.label,lang):elsewhere[k]?elsewhere[k][fr?1:0]:k;};
+ const shown=(k:string,v:string|undefined)=>{const r=allRows.find(x=>x.k===k);if(v==null||v==="")return "—";if(k in elsewhere&&(v==="true"||v==="false"))return v==="true"?(fr?"Oui":"Yes"):(fr?"Non":"No");const o=r?.opts?.find(x=>x[0]===v);return o?o[fr&&o[2]?2:1]!:v+(unit(r?.unit)?" "+unit(r?.unit):"");};
+ const inForce=(k:string)=>k in MODULE_ROWS?store.rows[k]?.value:stored?.values[k];
+ const valueOf=(k:string)=>k in draft?draft[k]:inForce(k);
+ // Only values that need the second person make the button say so.
+ const asks=n===0||Object.keys(draft).some(k=>!(k in MODULE_ROWS));
+ const set=(k:string,v:string)=>{setErr("");setDraft(d=>{const x={...d};if(v===(inForce(k)??""))delete x[k];else x[k]=v;return x;});};
+ const words=(code:string)=>code==="maker_checker_required"?(fr?"Une autre personne doit approuver : vous avez proposé ce changement.":"Another person must approve: you proposed this change.")
+  :code==="change_waiting"?(fr?"Un changement attend déjà une seconde personne.":"A change is already waiting for a second person.")
+  :code==="invalid_value"?(fr?"Une valeur est hors des limites permises.":"A value is outside the allowed range.")
+  :code==="stale_version"?(fr?"Une autre personne vient de modifier cette valeur. La page montre maintenant la nouvelle.":"Another person has just changed this value. The page now shows the new one.")
+  :code==="nothing_changed"?(fr?"Rien n’a changé.":"Nothing changed.")
+  :code==="reason_required"?(fr?"Indiquez le motif (5 à 300 caractères).":"Say why you are changing it (5 to 300 characters).")
+  :code==="authority_denied"||code==="forbidden"?(fr?"Votre poste ne permet pas cette action.":"Your job does not allow this.")
+  :code==="offline"?(fr?"Hors ligne : rien n’a été envoyé.":"Offline: nothing was sent.")
+  :(fr?"Le service n’a pas répondu. Rien n’a été modifié ; réessayez.":"The service did not answer. Nothing was changed; try again.");
+ const save=async()=>{
+  const bad=Object.entries(draft).find(([k,v])=>{const r=allRows.find(x=>x.k===k);return !String(v).trim()||(r?.type==="number"&&!(Number(v)>=0));});
+  if(bad){setErr((fr?"Vérifiez : ":"Check this value: ")+label(bad[0]));return;}
+  if(why.trim().length<5){setErr(words("reason_required"));return;}
+  setBusy(true);
+  // First the values other services keep: what was saved leaves the draft, so a second try sends only the rest.
+  const left={...draft};
+  let failed="";
+  for(const k of Object.keys(draft).filter(x=>x in MODULE_ROWS)){
+   const row=store.rows[k];
+   const r=row?await saveModuleRow(k,row,draft[k],why.trim()):{ok:false as const,code:"unavailable"};
+   if(r.ok||r.code==="stale_version")delete left[k];
+   if(!r.ok){failed=label(k)+": "+words(r.code);break;}
+  }
+  if(!failed&&Object.keys(left).length){
+   const r=await proposeSettings(left,why.trim());
+   if(r.ok)for(const k of Object.keys(left))delete left[k];else failed=words(r.code);
+  }
+  setBusy(false);
+  setDraft(left);setErr(failed);
+  if(!failed)setWhy("");
+  store.reload();
+ };
+ const decide=async(approve:boolean)=>{
+  if(!pending)return;
+  setBusy(true);
+  const r=await decideSettings(pending.proposalId,approve);
+  setBusy(false);
+  if(!r.ok){setErr(words(r.code));return;}
+  setErr("");store.reload();
+ };
+ const lines=(c:SettingsChange)=>Object.entries(c.changes).map(([k,x])=>[label(k),shown(k,x.from),shown(k,x.to)] as const);
+ const when=(iso?:string)=>iso?showDate(iso,lang)+" "+showTime(iso,{part:"time"}):"";
  return <Dw15 className={css.root}>
   <Head icon="settings" title={t.settings} sub={t.settingsSub}/>
-  <NotConnected lang={lang} text={t.notConnectedStep} why={why}/>
+  {store.phase==="error"&&<NotConnected lang={lang} text={store.code==="forbidden"||store.code==="authority_denied"?(fr?"Votre poste ne permet pas de lire ces paramètres.":"Your job cannot read these settings."):(fr?"Les paramètres n’ont pas pu être lus. Rien n’a été modifié.":"The settings could not be read. Nothing was changed.")}/>}
+  {pending&&<div className="tbb su-wait" role="status"><Ico name="clock"/><div><b>{fr?"Changement en attente d’une seconde personne":"Change waiting for a second person"}</b>
+   <span>{data.ctx.who(pending.proposedBy)}{pending.reason?" · "+pending.reason:""}</span>
+   <ul>{lines(pending).map(l=><li key={l[0]}>{l[0]}: <s>{l[1]}</s> → <b>{l[2]}</b></li>)}</ul></div>
+   {can&&<><Btn primary label={fr?"Approuver":"Approve"} icon="check" disabled={busy} onClick={()=>void decide(true)}/><Btn label={fr?"Refuser":"Refuse"} icon="x" disabled={busy} onClick={()=>void decide(false)}/></>}</div>}
   <div className="su"><nav className="su-nav" aria-label={t.sectionsLabel}>
    {sections.map(x=><button key={x.id} type="button" aria-current={x.id===sec.id} onClick={()=>setAt(x.id)}><Ico name={x.icon}/><span>{bi(x.name,lang)}</span></button>)}
   </nav>
   <div className="su-body"><section className="cx-card su-panel"><header><h2>{bi(sec.name,lang)}</h2></header>
-   {!can&&<p className="su-note"><Ico name="eye"/>{lang==="fr"?"Lecture seule : votre poste ne permet pas de les modifier.":"You can read these settings. Your job cannot change them."}</p>}
+   {!can&&<p className="su-note"><Ico name="eye"/>{fr?"Lecture seule : votre poste ne permet pas de les modifier.":"You can read these settings. Your job cannot change them."}</p>}
    {sec.rows.map(r=>{
-    const label=bi(r.label,lang);
-    return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_")}><div><b>{label}</b><small>{r.help?bi(r.help,lang):""}</small></div>
+    const name=bi(r.label,lang);
+    // A key the store keeps is editable by a setter; the second sign-in step is not kept yet, so it shows "—" and stays off.
+    const own=r.k in MODULE_ROWS,kept=own?!!store.rows[r.k]:SETTING_KEYS.includes(r.k);
+    const v=kept?valueOf(r.k):undefined;
+    const dis=readOnly||!kept||(own&&!store.rows[r.k]?.canEdit);
+    return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_",r.k in draft&&"ch_")}><div><b>{name}</b><small>{r.help?bi(r.help,lang):own&&!dis?(fr?"S’applique aussitôt enregistré.":"Applies as soon as it is saved."):""}</small></div>
      {r.type==="lock"?<span className="su-lock"><Ico name="lock"/>{t.alwaysOn}</span>
-      :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled aria-label={label}/><span/><em>{t.off}</em></label>
-      :r.type==="select"?<select disabled aria-label={label}><option value="">—</option>{(r.opts??[]).map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}</select>
-      :<div className="su-in"><input type={r.type==="number"?"number":r.type==="time"?"time":"text"} disabled aria-label={label}/>{unit(r.unit)&&<b>{unit(r.unit)}</b>}</div>}
+      :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled checked={false} aria-label={name}/><span/><em>—</em></label>
+      :r.type==="select"?<select disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}>{v==null&&<option value="">—</option>}{(r.opts??[]).map(o=><option key={o[0]} value={o[0]}>{fr&&o[2]?o[2]:o[1]}</option>)}</select>
+      :<div className="su-in"><input type={r.type==="number"?"number":r.type==="time"?"time":"text"} step={r.k==="off"?"any":undefined} disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}/>{unit(r.unit)&&<b>{unit(r.unit)}</b>}</div>}
     </div>;})}
   </section>
-  {can&&<div className="su-bar"><span>{lang==="fr"?"Aucun changement":"No unsaved change"}</span>
-   <button type="button" className="button-secondary b" disabled><Ico name="arrow-back-up"/><span>{t.discard}</span></button>
-   <button type="button" className="button-primary b" disabled title={why}><Ico name="check"/><span>{t.sendForApproval}</span></button></div>}
+  {stored&&(stored.log.length>0)&&<section className="cx-card su-log"><h2>{fr?"Historique des changements":"Changes to these settings"}</h2>
+   <ul className="tl">{stored.log.map(c=><li key={c.proposalId}><b>{c.approved?(fr?"Approuvé : ":"Approved: "):(fr?"Changement refusé : ":"Refused: ")}{lines(c).map(l=>l[0]+": "+l[2]).join(" · ")} ({c.reason})</b>
+    <small>{data.ctx.who(c.proposedBy)} → {data.ctx.who(c.decidedBy)} · {when(c.decidedAt)}</small></li>)}</ul>
+   {/* The service sends the 50 most recent; the total says when there are more, so the list is never cut silently. */}
+   {stored.logTotal>stored.log.length&&<p className="su-note">{fr?`${stored.log.length} changements les plus récents sur ${stored.logTotal}.`:`The ${stored.log.length} most recent of ${stored.logTotal} changes.`}</p>}
+  </section>}
+  {can&&stored&&!pending&&<div className={cx("su-bar",n>0&&"on")}><span>{n?`${n} ${fr?"changement(s) non enregistré(s)":"unsaved change(s)"}`:(fr?"Aucun changement":"No unsaved change")}</span>
+   <input value={why} onChange={e=>{setWhy(e.target.value);setErr("");}} maxLength={300} placeholder={fr?"Motif du changement":"Reason for the change"} aria-label={fr?"Motif":"Reason"}/>
+   <button type="button" className="button-secondary b" disabled={!n||busy} title={n?undefined:(fr?"Rien à annuler.":"Nothing to discard.")} onClick={()=>{setDraft({});setErr("");}}><Ico name="arrow-back-up"/><span>{t.discard}</span></button>
+   <button type="button" className="button-primary b" disabled={!n||busy} title={n?undefined:(fr?"Modifiez d’abord.":"Change something first.")} onClick={()=>void save()}><Ico name="check"/><span>{stored.secondPersonRequired&&asks?t.sendForApproval:(fr?"Enregistrer":"Save changes")}</span></button>
+   <p role="alert">{err}</p></div>}
+  {can&&pending&&err&&<p role="alert" className="su-note">{err}</p>}
   </div></div>
  </Dw15>;
 }
+/** The drawing-15 settings store, read once on open and again after each change. */
+function useSettingsStore(){
+ const [state,setState]=useState<{phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string}>({phase:"loading"});
+ const [rows,setRows]=useState<Record<string,ModuleRow>>({});
+ const [tick,setTick]=useState(0);
+ useEffect(()=>{let live=true;void readModuleRows().then(r=>{if(live)setRows(r);});return ()=>{live=false;};},[tick]);
+ useEffect(()=>{let live=true;void readSettings().then(r=>{if(live)setState(r.ok?{phase:"ready",data:r.data}:{phase:"error",code:r.status===403?"forbidden":r.code});});return ()=>{live=false;};},[tick]);
+ return {...state,rows,reload:()=>setTick(x=>x+1)} as ({phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string})&{rows:Record<string,ModuleRow>;reload:()=>void;data?:SettingsRead;code?:string};
+}
+/** The keys the store keeps (AdminSettingsStore.KEYS in staff-signin). */
+const SETTING_KEYS=["lock","try","len","ema","rev","lang","tz","otp","pfx","appr","hrs","unl","rcm","rcs","rci","epr","sp"];
 type SettingUnit=string|readonly [string,string]|undefined;

@@ -128,7 +128,7 @@
             "description": "Unauthenticated."
           },
           "403": {
-            "description": "Forbidden."
+            "description": "Forbidden; finance_manager_settings_off when an M19 change comes from the finance manager while finance_manager_may_change_settings is 0."
           },
           "404": {
             "description": "Unknown module or setting."

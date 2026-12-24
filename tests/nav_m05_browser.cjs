@@ -105,7 +105,7 @@ async function assertActive(page, screen, lang, drawnMenu = true) {
     await jump.waitFor({ timeout: 10000 });
     if (!(await jump.getByRole("button", { name: lang === "fr" ? "Retour aux consultations" : "Back to consultations", exact: true }).count())) throw new Error("no Back to consultations on " + screen);
   }
-  if (await page.getByText(lang === "fr" ? "Tous les espaces" : "All work areas", { exact: true }).count()) throw new Error("All work areas is shown; the drawing has none");
+  if (await page.getByText(lang === "fr" ? "Tous les espaces de travail" : "All work areas", { exact: true }).count()) throw new Error("All work areas is shown; the drawing has none");
   if (UUID.test(page.url())) throw new Error("identifier in URL");
 }
 const jumpSelect = page => page.locator("#app-content [data-consultation-jump] select");
@@ -322,6 +322,8 @@ async function keyboardMobile(browser, lang) {
     await page.locator("#app-sidebar").waitFor({ state: "attached" });
     await page.keyboard.press("Tab");
     if (!(await page.evaluate(() => document.activeElement?.getAttribute("href") === "#app-content"))) throw new Error("first Tab is not the skip link");
+    // The skip link shows over the corner that holds Menu while it has the focus: the next Tab moves on, as a keyboard user does (as nav_m08_browser.cjs).
+    await page.keyboard.press("Tab");
     const menu = await shellControls.openPhoneMenu(page);
     if ((await menu.getAttribute("aria-expanded")) === "true") await menu.click();
     await menu.focus(); await page.keyboard.press("Enter");

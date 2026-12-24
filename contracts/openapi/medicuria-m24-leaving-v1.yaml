@@ -1,0 +1,304 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M24 People who leave
+  version: 1.0.0
+  description: |
+    One case per person who leaves the hospital: reason, last working day, approval by a second person, a checklist, and the closure of the
+    sign-in. The employment itself ends through the existing dated change (`TERMINATE`); the case has the id of that change, also when it was
+    asked with `POST /staff/{id}/changes`.
+
+    **Rules that are never settings.** Nobody records, decides, confirms or makes urgent their own leaving (`decider_is_subject`); the sign-in
+    closes on the last working day at the hospital's hour even when a step is open; an urgent removal waits for no approval and no step; a
+    case is complete only after the sign-in service has confirmed the closure. Records, signatures and audit of the person stay.
+
+    **The sign-in.** `access.state` is `CLOSED` only after an answer of the sign-in service. An order that is due and unanswered is
+    `NOT_CLOSED_YET` with the last error code; the service tries again with the same order id.
+
+    **Scope, permissions, retries.** Hospital scope comes from the verified token and forced row-level security. Every POST needs
+    `Idempotency-Key`; a repeated key returns the first answer. Every change writes its audit record and outbox row in the same transaction.
+servers:
+- url: /api/v1/hr
+security:
+- bearer: []
+paths:
+  /leavings:
+    get:
+      operationId: listLeavings
+      summary: People leaving, next last day first (`m24:staff_read`)
+      parameters:
+      - {name: status, in: query, schema: {type: string, enum: [OPEN, FINISHED], default: OPEN}}
+      - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, size]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/LeavingRow'}}
+                  total: {type: integer}
+                  page: {type: integer}
+                  size: {type: integer}
+        default: {$ref: '#/components/responses/Refused'}
+  /leavings/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      operationId: getLeaving
+      summary: One case with its checklist, later shifts and sign-in (`m24:staff_read`)
+      responses:
+        '200': {$ref: '#/components/responses/Case'}
+        default: {$ref: '#/components/responses/Refused'}
+  /staff/{id}/leaving:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      operationId: getStaffLeaving
+      summary: The latest leaving of one person, or null (`m24:staff_read`)
+      responses:
+        '200':
+          description: The latest case
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [leaving, secondPersonRequired]
+                properties:
+                  leaving: {oneOf: [{$ref: '#/components/schemas/LeavingCase'}, {type: 'null'}]}
+                  secondPersonRequired: {type: boolean}
+        default: {$ref: '#/components/responses/Refused'}
+    post:
+      operationId: startLeaving
+      summary: Record that somebody leaves (`m24:staff_manage`)
+      parameters: [{$ref: '#/components/parameters/key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, reason, lastDay]
+              properties:
+                kind: {$ref: '#/components/schemas/Reason'}
+                reason: {type: string, minLength: 5, maxLength: 300}
+                lastDay: {type: string, format: date}
+                urgent: {type: boolean, default: false, description: The sign-in is suspended at once, before any approval}
+      responses:
+        '201': {$ref: '#/components/responses/Case'}
+        default: {$ref: '#/components/responses/Refused'}
+  /leavings/{id}/decision:
+    parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
+    post:
+      operationId: decideLeaving
+      summary: Approve or refuse (`m24:staff_approve`, never the person who recorded it)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve]
+              properties:
+                approve: {type: boolean}
+                note: {type: [string, 'null'], maxLength: 300, description: At least 5 letters for a refusal}
+      responses:
+        '200': {$ref: '#/components/responses/Case'}
+        default: {$ref: '#/components/responses/Refused'}
+  /leavings/{id}/urgent:
+    parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
+    post:
+      operationId: urgentLeaving
+      summary: Take the sign-in away now (`m24:staff_manage` or `m24:staff_approve`)
+      requestBody: {$ref: '#/components/requestBodies/Why'}
+      responses:
+        '200': {$ref: '#/components/responses/Case'}
+        default: {$ref: '#/components/responses/Refused'}
+  /leavings/{id}/steps/{step}:
+    parameters:
+    - {$ref: '#/components/parameters/id'}
+    - {$ref: '#/components/parameters/key'}
+    - {name: step, in: path, required: true, schema: {$ref: '#/components/schemas/StepCode'}}
+    post:
+      operationId: confirmLeavingStep
+      summary: Confirm a step, say it is not needed, or open it again (`m24:staff_manage` or `m24:staff_approve`)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state]
+              properties:
+                state: {type: string, enum: [DONE, NOT_NEEDED, OPEN]}
+                note: {type: [string, 'null'], maxLength: 500, description: At least 5 letters unless the state is DONE; always for CLINICAL_WORK}
+      responses:
+        '200': {$ref: '#/components/responses/Case'}
+        default: {$ref: '#/components/responses/Refused'}
+  /leavings/{id}/vacate-shifts:
+    parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
+    post:
+      operationId: vacateLeavingShifts
+      summary: Mark every shift after the last day vacant on its roster
+      responses:
+        '200': {$ref: '#/components/responses/Case'}
+        default: {$ref: '#/components/responses/Refused'}
+  /leavings/{id}/cancel:
+    parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
+    post:
+      operationId: cancelLeaving
+      summary: The person stays; only before the employment has ended (`m24:staff_approve`)
+      requestBody: {$ref: '#/components/requestBodies/Why'}
+      responses:
+        '200': {$ref: '#/components/responses/Case'}
+        default: {$ref: '#/components/responses/Refused'}
+  /leavings/{id}/complete:
+    parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
+    post:
+      operationId: completeLeaving
+      summary: Complete the case
+      responses:
+        '200': {$ref: '#/components/responses/Case'}
+        default: {$ref: '#/components/responses/Refused'}
+  /leavings/{id}/ask-access-again:
+    parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
+    post:
+      operationId: askAccessAgain
+      summary: For a person who came back or stays. Gives no access; a second person approves it in Administration
+      responses:
+        '200': {$ref: '#/components/responses/Case'}
+        default: {$ref: '#/components/responses/Refused'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    key: {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+  requestBodies:
+    Why:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [reason]
+            properties: {reason: {type: string, minLength: 5, maxLength: 300}}
+  responses:
+    Case:
+      description: The case as it now is
+      content: {application/json: {schema: {$ref: '#/components/schemas/LeavingCase'}}}
+    Refused:
+      description: >-
+        `error` is a code: permission_denied, not_found, decider_is_subject, approver_must_be_independent, reason_required, invalid_field,
+        invalid_transition, leaving_shifts_remain, leaving_steps_open (details: the open steps), leaving_employment_not_ended,
+        leaving_access_not_closed, idempotency_key_required, idempotency_collision.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties: {error: {type: string}, details: {type: array, items: {type: string}}}
+  schemas:
+    Reason: {type: string, enum: [RESIGNATION, END_OF_CONTRACT, RETIREMENT, DISMISSAL, DEATH, TRANSFER_OUT, OTHER]}
+    Status: {type: string, enum: [REQUESTED, APPROVED, REFUSED, CANCELLED, COMPLETED]}
+    StepCode: {type: string, enum: [TASKS, ROSTER, HEAD_ROLE, CLINICAL_WORK, FINAL_PAY, EQUIPMENT, DOCUMENTS]}
+    Access:
+      type: object
+      required: [state]
+      properties:
+        state: {type: string, enum: [OPEN, CLOSES_LATER, NOT_CLOSED_YET, SUSPENDED, CLOSED, ASKING_AGAIN, ASKED_AGAIN]}
+        dueAt: {type: string, format: date-time}
+        attempts: {type: integer}
+        lastError: {type: [string, 'null'], description: 'sign_in_not_configured, sign_in_unreachable, or the code of the sign-in service'}
+        result: {type: [string, 'null'], enum: [SUSPENDED, CLOSED, LOCKED, NO_SIGN_IN, REOPEN_PROPOSED, null]}
+        confirmedAt: {type: [string, 'null'], format: date-time}
+    LeavingRow:
+      type: object
+      required: [id, staffId, staffNumber, givenName, familyName, department, positionTitle, reasonKind, lastDay, status, stepsRequired, stepsDone, access]
+      properties:
+        id: {type: string, format: uuid}
+        staffId: {type: string, format: uuid}
+        staffNumber: {type: string}
+        givenName: {type: string}
+        familyName: {type: string}
+        department: {type: string}
+        positionTitle: {type: string}
+        reasonKind: {$ref: '#/components/schemas/Reason'}
+        lastDay: {type: string, format: date}
+        status: {$ref: '#/components/schemas/Status'}
+        urgentAt: {type: [string, 'null'], format: date-time}
+        accessEndsAt: {type: [string, 'null'], format: date-time}
+        stepsRequired: {type: integer}
+        stepsDone: {type: integer}
+        access: {$ref: '#/components/schemas/Access'}
+    LeavingCase:
+      type: object
+      required: [id, staffId, givenName, familyName, reasonKind, reason, lastDay, status, secondPersonRequired, steps, access, shiftsAfter, leads, clinicalWork, can, version]
+      properties:
+        id: {type: string, format: uuid}
+        staffId: {type: string, format: uuid}
+        staffNumber: {type: string}
+        signInId: {type: [string, 'null'], description: The staff ID used to sign in}
+        givenName: {type: string}
+        familyName: {type: string}
+        staffStatus: {type: string}
+        department: {type: string}
+        positionTitle: {type: string}
+        reasonKind: {$ref: '#/components/schemas/Reason'}
+        reason: {type: string}
+        lastDay: {type: string, format: date}
+        status: {$ref: '#/components/schemas/Status'}
+        changeStatus: {type: string, description: State of the dated change that ends the employment}
+        recordedAt: {type: string, format: date-time}
+        secondPersonRequired: {type: boolean}
+        decidedAt: {type: [string, 'null'], format: date-time}
+        urgentAt: {type: [string, 'null'], format: date-time}
+        urgentReason: {type: [string, 'null']}
+        employmentEndsAt: {type: [string, 'null'], format: date-time}
+        accessEndsAt: {type: [string, 'null'], format: date-time}
+        cancelReason: {type: [string, 'null']}
+        completedAt: {type: [string, 'null'], format: date-time}
+        version: {type: integer}
+        steps:
+          type: array
+          items:
+            type: object
+            required: [step, required, state]
+            properties:
+              step: {$ref: '#/components/schemas/StepCode'}
+              required: {type: boolean}
+              state: {type: string, enum: [DONE, NOT_NEEDED, OPEN]}
+              note: {type: [string, 'null']}
+              confirmedAt: {type: [string, 'null'], format: date-time}
+              confirmedByName: {type: [string, 'null']}
+        access: {$ref: '#/components/schemas/Access'}
+        shiftsAfter:
+          type: array
+          items:
+            type: object
+            properties:
+              startsAt: {type: string, format: date-time}
+              endsAt: {type: string, format: date-time}
+              shiftCode: {type: string}
+              department: {type: string}
+        leads:
+          type: array
+          description: Departments this person heads or assists today
+          items: {type: object, properties: {department: {type: string}, post: {type: string, enum: [HEAD, ASSISTANT]}}}
+        finalPayStatus: {type: [string, 'null'], description: State of the final settlement; never an amount}
+        clinicalWork:
+          type: object
+          description: The clinical services do not serve another person's open work. `readable` false means unknown, never none.
+          required: [readable]
+          properties: {readable: {type: boolean}}
+        can:
+          type: object
+          description: What the reader may do now. The service checks again on every command.
+          properties:
+            decide: {type: boolean}
+            confirmSteps: {type: boolean}
+            urgent: {type: boolean}
+            vacateShifts: {type: boolean}
+            cancel: {type: boolean}
+            complete: {type: boolean}
+            askAccessAgain: {type: boolean}

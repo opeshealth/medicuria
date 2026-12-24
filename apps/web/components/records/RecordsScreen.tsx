@@ -11,6 +11,6 @@ const SETTINGS_WHY=["The other rows of this panel are rules that are always on."
  * Drawing 21, records and corrections: duplicate patients and merges, documents, allergy, observation and administration corrections,
  * availability and waiting list, stock transfers and returns. `role` is the drawing's role key (records, doctor, nurse, clerk, store, admin).
  */
-export function RecordsScreen({screen,recordId,role}:{screen:string;recordId?:string|null;role?:string|null}){
- return <DrawnEntry dw={21} spec={SPEC_21} conns={CONNS_21} routes={ROUTES_21} slugs={SLUGS_21} slug={screen} recordId={recordId} role={role} settingsWhy={SETTINGS_WHY} toggles={TOGGLES_21}/>;
+export function RecordsScreen({screen,recordId,role,user}:{screen:string;recordId?:string|null;role?:string|null;user?:string|null}){
+ return <DrawnEntry dw={21} spec={SPEC_21} conns={CONNS_21} routes={ROUTES_21} slugs={SLUGS_21} slug={screen} recordId={recordId} role={role} user={user} settingsWhy={SETTINGS_WHY} toggles={TOGGLES_21}/>;
 }

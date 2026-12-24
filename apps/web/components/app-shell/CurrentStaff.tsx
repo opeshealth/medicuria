@@ -8,3 +8,6 @@ import {createContext,useContext} from "react";
  */
 export const CurrentStaff=createContext<string|null>(null);
 export const useCurrentStaff=()=>useContext(CurrentStaff);
+/** The facility of this session, only to tell whose unsaved text a page holds; null when it is not known. */
+export const CurrentFacility=createContext<string|null>(null);
+export const useCurrentFacility=()=>useContext(CurrentFacility);

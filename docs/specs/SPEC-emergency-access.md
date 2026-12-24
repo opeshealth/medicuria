@@ -10,7 +10,7 @@ Sources: Architecture v2.1 lines 187, 189 and 431 (section 23.1); UI/UX v1.1 G-S
 
 ## What exists today
 
-- **Identity database** (`services/identity/db/break_glass_v1.sql`): grants (exactly 30 minutes, reason required, cannot be extended or deleted), use log, hash-chained audit, revoke, review by a different person after the grant ends, a review queue with "overdue by the next staffed shift". Tested by `tests/break_glass_postgres.test.mjs`.
+- **Identity database** (`services/identity/db/break_glass_v1.sql`): grants (30 minutes unless two administrators approved another length on the settings page, 5 minutes to 24 hours; reason required, cannot be extended or deleted), use log, hash-chained audit, revoke, review by a different person after the grant ends, a review queue with "overdue by the next staffed shift". Tested by `tests/break_glass_postgres.test.mjs`.
 - **Access administrators' screen M33-S07**: request, revoke, review, audit read, through the web server.
 - **Not connected:** clinical-core never asks whether a grant exists, so a grant opens nothing. The clinician's screen G-S09 is a static page saying it is not switched on. The demo does not install the identity break-glass file. `EmergencyAccessPolicy.java` is an unused reference with a different time limit (600 seconds).
 
@@ -20,10 +20,10 @@ V1 connects these. It adds no second grant store.
 
 1. **Who may ask.** Only a person the hospital has listed as allowed to request (`bg_authorities.can_request`), for permissions the hospital has listed as eligible (`bg_eligible_permissions`). Both lists are hospital settings managed in the admin panel (M33 commissioning). Nothing is seeded for a real hospital. With empty lists every request is refused.
 2. **Asking (G-S09).** From a patient the clinician cannot open, the clinician chooses "Request emergency access", picks a reason category, types a reason of at least 10 characters, ticks an acknowledgement that the access is recorded and reviewed, and confirms their identity again (fresh sign-in, see Open question 1). The grant is for that one patient at that facility.
-3. **Effect.** For 30 minutes the patient counts as inside the clinician's care scope in clinical-core, for the eligible read permissions only. The clinician's other permissions do not change: emergency access never adds a capability the person does not already hold for their own patients.
+3. **Effect.** For the set time (30 minutes by default) the patient counts as inside the clinician's care scope in clinical-core, for the eligible read permissions only. The clinician's other permissions do not change: emergency access never adds a capability the person does not already hold for their own patients.
 4. **Visible indication.** While the grant is active the patient header shows a fixed banner: "Emergency access. Ends at HH:MM. Every action is recorded and will be reviewed." with an "End now" action. Stable id `emergency-access-banner`.
 5. **Recording.** While the clinician is working under a grant, one use record is written per grant per minute of activity, through `record_break_glass_use`. The exact records read are in the clinical read audit, which names the person and the patient. If the use cannot be recorded the patient is not opened. (Changed during build, 10 December 2026: the service admits a request before it knows which patient is being opened, so per-request recording would have logged unrelated activity. A denied attempt after the grant ends is an ordinary refusal and is not written as a break-glass use.)
-6. **End.** The grant ends at 30 minutes, when the clinician ends it, or when a reviewer revokes it. It cannot be extended. A new one needs a new request and reason.
+6. **End.** The grant ends when its time is over (30 minutes by default; the length it started with is stamped on it), when the clinician ends it, or when a reviewer revokes it. It cannot be extended. A new one needs a new request and reason.
 7. **Review (M33-S07).** A different person with review authority accepts or escalates each ended grant; escalation needs a note. The office dashboard already shows overdue reviews.
 8. **Failing safe.** If clinical-core cannot reach the identity database, emergency grants give no access and normal care-scope access is unaffected.
 9. **Offline.** Requesting needs the hospital's own server (identity database), not the internet. It works on the hospital network with the internet down. It is not available on a device that cannot reach the hospital server (see Deferred).
@@ -50,7 +50,7 @@ Each is a test that must pass on disposable PostgreSQL 18.6 with restricted role
 
 1. A clinician outside the care team gets 403 for the patient; after a valid request gets 200; a use record exists for the read.
 2. The same clinician still gets 403 for a second patient.
-3. At 30 minutes and after "End now" the next read is 403 and a denied use is recorded.
+3. When the time is over and after "End now" the next read is 403 and a denied use is recorded.
 4. A person not on the allowed list, an empty reason, a non-eligible permission, or no acknowledgement: refused, nothing granted.
 5. Emergency access does not add a capability: a clinician without prescribing rights cannot prescribe for the emergency patient.
 6. The requester cannot review their own grant; review is refused while the grant is active.
@@ -61,7 +61,7 @@ Each is a test that must pass on disposable PostgreSQL 18.6 with restricted role
 ## Boundaries
 
 - Always: fail closed; one patient per grant; record every use; hospital lists are settings, never hardcoded.
-- Ask first: any change to the 30-minute limit, to who reviews, or to which permissions are eligible by default in the demo.
+- Ask first: any change to the default of 30 minutes, to who reviews, or to which permissions are eligible by default in the demo.
 - Never: a shared account or password; extending a grant; emergency access to write or sign anything the person could not already do; bypassing Issue #71 clinical gates; switching off the review.
 
 ## Out of scope (deferred)

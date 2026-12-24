@@ -60,10 +60,10 @@ test("the BFF allow-list equals the OpenAPI contract route for route",()=>{
  for(const v of Object.values(VERBS))if(!v.path("x").includes("allergy-feed"))bff.add((v.upstreamMethod??"GET")+" "+v.path("{id}"));
  for(const s of bff)assert.ok(spec.has(s),"BFF route not in contract: "+s);
  // Governed configuration has its own allow-list (safetyConfigRoute), asserted in tests/ops_gated_wiring.test.mjs.
- const governed=new Set(["POST /api/v1/clinical/safety-config/{id}","GET /api/v1/clinical/safety-config/{id}/{id}","POST /api/v1/clinical/safety-config/{id}/{id}/approve"]);
+ const governed=new Set(["GET /api/v1/clinical/safety-config","POST /api/v1/clinical/safety-config/{id}","GET /api/v1/clinical/safety-config/{id}/{id}","POST /api/v1/clinical/safety-config/{id}/{id}/approve"]);
  for(const s of governed)assert.ok(spec.has(s),"governed route not in contract: "+s);
  for(const s of spec)if(!s.includes("allergy-feed")&&!governed.has(s))assert.ok(bff.has(s),"contract route missing in BFF: "+s);
- assert.equal(Object.keys(VERBS).length,9);
+ assert.equal(Object.keys(VERBS).length,10);
 });
 
 test("vocabulary of the BFF equals the contract and the closed bodies refuse scope and unknown fields",()=>{
@@ -114,6 +114,16 @@ test("origin, content type, size, query and If-Match are enforced before any ups
  assert.equal((await handleAllergyRequest(req("POST","correct",allergy,{body:fix}),"correct",allergy,fix,{env,fetcher:f})).status,400,"If-Match is required");
  assert.equal((await handleAllergyRequest(req("POST","correct",allergy,{body:fix,headers:{"If-Match":"W/\"1\""}}),"correct",allergy,fix,{env,fetcher:f})).status,400);
  assert.equal(calls.length,0,"every refusal happened before the cell was contacted");
+});
+
+test("the summaries of one list are one upstream read; only 1 to 50 different patients are accepted",async()=>{
+ const calls=[],other="00000000-0000-4000-8000-000000000777";
+ const run=search=>handleAllergyRequest(req("GET","summaries",null,{search,caps:["patient:view","allergy:read"]}),"summaries",null,null,{env,fetcher:cell(calls,{items:[]})});
+ for(const bad of ["","?patients=","?patients=x","?patients="+patient+","+patient,"?patients="+patient+"&limit=1"])assert.equal((await run(bad)).status,400,bad);
+ assert.equal(calls.length,0);
+ assert.equal((await run("?patients="+patient+","+other)).status,200);
+ assert.equal(calls.filter(c=>c.url.includes("allergy-summaries")).length,1);
+ assert.ok(calls.at(-1).url.endsWith("/api/v1/clinical/allergy-summaries?patients="+patient+","+other));
 });
 
 test("a capability the session lacks is a 404 and never reaches the cell; the bearer never reaches the browser",async()=>{
@@ -206,7 +216,7 @@ test("M07 substance comes from a terminology picker, an uncoded entry is flagged
  assert.ok(java.includes("UNCODED_ALLERGY_NOT_EVALUATED"),"an uncoded active allergy reaches the prescribing check as a warning to review");
 });
 
-test("the checker worklist (R-W3-02) is the only subject-less verb, needs the check capability, and the screen fences late reads and shows a stale-version banner (SY-08, SY-09)",async()=>{
+test("the checker worklist (R-W3-02) has no subject, needs the check capability, and the screen fences late reads and shows a stale-version banner (SY-08, SY-09)",async()=>{
  const calls=[];
  const pendingReq=(caps=ALL)=>new Request("https://staff.examplehospital.cm/api/allergies/proxy/pending",{method:"GET",headers:{cookie:STAFF_COOKIE+"="+cookie(caps)}});
  assert.equal((await handleAllergyRequest(pendingReq(),"pending",patient,null,{env,fetcher:cell(calls)})).status,404,"a subject is refused");
@@ -216,7 +226,7 @@ test("the checker worklist (R-W3-02) is the only subject-less verb, needs the ch
  const ok=await handleAllergyRequest(pendingReq(),"pending",null,null,{env,fetcher:cell(calls,{reconciliations:[]})});
  assert.equal(ok.status,200);assert.ok(calls.some(c=>c.url.endsWith("/api/v1/clinical/allergy-reconciliations")&&(c.init.method??"GET")==="GET"));
  const route=read("apps/web/app/api/allergies/proxy/[...segments]/route.ts");
- assert.match(route,/segments\.length===1&&segments\[0\]!=="pending"/);
+ assert.match(route,/segments\.length===1&&!\["pending","summaries"\]\.includes\(segments\[0\]\)/);
  const java=read("services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java");
  assert.match(java,/"allergy\.read\.pending",null,auth,"allergy:reconcile:check"[\s\S]{0,40}need\(a,"allergy:read"\)/);
  assert.match(java,/status='SUBMITTED' ORDER BY r\.prepared_at/);

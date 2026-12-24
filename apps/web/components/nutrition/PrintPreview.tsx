@@ -3,7 +3,7 @@ import {Printer,RotateCw} from "lucide-react";
 import {useEffect,useState} from "react";
 import {DualPreview} from "../drawn-support/DualPreview";
 import {call} from "../../lib/nutrition/client";
-import {fmtTime,styles,useNutrition,useStaffLabel} from "./ui";
+import {fmtTime,useNutrition,useStaffLabel} from "./ui";
 
 /**
  * PA-15 / R-W6-02: the diet order (HT-REH-001) and tray verification (HT-REH-002) print models. The templates are not approved, so the

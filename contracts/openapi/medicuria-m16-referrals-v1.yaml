@@ -32,13 +32,13 @@ components:
         version: {type: integer, minimum: 1}
     Referral:
       type: object
-      required: [patientRef, recipientFacility, reasonCode, summarySha256, consentProofId, urgency, responseDeadline]
+      required: [patientRef, recipientFacility, reasonCode, summarySha256, urgency, responseDeadline]
       properties:
         patientRef: {type: string, format: uuid}
         recipientFacility: {type: string, format: uuid}
         reasonCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
         summarySha256: {type: string, pattern: '^[0-9a-f]{64}$'}
-        consentProofId: {type: string, format: uuid}
+        consentProofId: {type: [string, "null"], format: uuid, description: Required only while the setting referral_consent_required is on (default off); a proof that is given is always checked}
         urgency: {type: string, enum: [ROUTINE, URGENT, EMERGENCY]}
         responseDeadline: {type: string, format: date-time, description: Must be in the future}
         attachments:
@@ -107,6 +107,11 @@ paths:
           in: query
           required: false
           schema: {type: string, pattern: '^[A-Za-z0-9_-]{20,120}$'}
+        - name: patient
+          in: query
+          required: false
+          description: Only this patient's referrals.
+          schema: {type: string, format: uuid}
       responses:
         '200':
           description: >
@@ -168,7 +173,7 @@ paths:
   /api/v1/referrals/{id}:
     get:
       operationId: getScopedReferral
-      description: Single scoped referral with set-once link, open escalation count and latest recorded reason. Proof ids are never returned. 404 outside the caller's cell and facility.
+      description: Single scoped referral with set-once link, open escalation count, latest recorded reason and recipientName (the receiving hospital's name and town from the list, or null when it is only known by its identifier). Proof ids are never returned. 404 outside the caller's cell and facility.
       parameters:
         - name: id
           in: path

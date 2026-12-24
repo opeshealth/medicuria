@@ -5,15 +5,16 @@
  * The caller imports that sheet BEFORE this file so the overrides in dw.module.css win. Data and every command come from the screens; nothing
  * here invents a figure. A screen with no service says so ("Not connected", with the reason) and its action is disabled; it never shows a sample.
  */
-import {createContext,useContext,useEffect,useId,useRef,useState,type CSSProperties,type FormEvent,type ReactNode} from "react";
+import {DateInput} from "../../ui/DateInput";
+import {WordIcon} from "../../ui/WordIcon";
+import {createContext,useContext,useEffect,useId,useRef,useState,type ComponentType,type CSSProperties,type FormEvent,type ReactNode} from "react";
 import type {LucideIcon} from "lucide-react";
-import {CircleCheck,Info,X,Check} from "lucide-react";
+import {CircleCheck,Info,Undo2,X,Check} from "lucide-react";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
-import {Dw10} from "../../drawn/Dw10";
-import {Dw12} from "../../drawn/Dw12";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {CriticalAlerts} from "../kit";
+import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import m from "./dw.module.css";
 
 export const dwm=m;
@@ -27,16 +28,15 @@ export const useDw=()=>useContext(DwCtx);
 export const useTr=()=>{const {L}=useDw();return (en:string,fr:string)=>L==="fr"?fr:en;};
 
 /** The wrapper of a drawn screen: dw-<n> carries the drawing's tokens and every rule. `home` puts the hospital seal behind the screen (facility setting). */
-export function Dw({n,home,children,attrs}:{n:"10"|"12";home?:boolean;children:ReactNode;attrs?:Record<string,string>}){
+export function Dw({wrap:W,home,children,attrs}:{/** Dw10 or Dw12, imported by the page before this file so its sheet comes first. */wrap:ComponentType<{children:ReactNode;className?:string}>;home?:boolean;children:ReactNode;attrs?:Record<string,string>}){
  const fp=useFacilityProfile();
  const seal=home&&fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
- const W=n==="10"?Dw10:Dw12;
  return <W className={m.root}><div className={seal?m.glass:undefined} data-seal-home={seal?"":undefined} style={seal?{"--hospital-seal":seal} as CSSProperties:undefined} {...attrs}>{children}</div></W>;
 }
 export const Head=({icon:I,title,sub,children}:{icon:LucideIcon;title:string;sub:ReactNode;children?:ReactNode})=>
  <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1>{title}</h1><p>{sub}</p></div></div><div className="cx-acts">{children}</div></div>;
 export const Card=({title,extra,id,children}:{title?:ReactNode;extra?:ReactNode;id?:string;children:ReactNode})=>
- <div className="cx-card" role="region" aria-labelledby={title&&id?id:undefined}>{title&&<div className="ch"><h2 id={id}>{title}</h2>{extra}</div>}{children}</div>;
+ <div className="cx-card" role="region" id={title?undefined:id} aria-labelledby={title&&id?id:undefined}>{title&&<div className="ch"><h2 id={id}>{title}</h2>{extra}</div>}{children}</div>;
 export type Kpi={label:string;value:ReactNode;icon:LucideIcon;tone?:"ok"|"warn"|"urg"|"off";hint?:string;go?:()=>void};
 export const Kpis=({items}:{items:Kpi[]})=><div className="cx-kpis">{items.map(k=>{
  const body=<><span><k.icon aria-hidden="true"/></span><div><small>{k.label}</small><b>{k.value}</b>{k.hint&&<small>{k.hint}</small>}</div></>;
@@ -165,11 +165,11 @@ export function FormDrawer({spec,onClose,onSaved}:{spec:FormSpec;onClose:()=>voi
     const common={id,name:f.k,disabled:off||done,"aria-required":f.req||undefined};
     return f.type==="checkbox"
      ?<label key={f.k} className="chk"><input type="checkbox" {...common} checked={v[f.k]==="1"} onChange={e=>set(f.k,e.target.checked?"1":"")}/> {f.label}</label>
-     :<label key={f.k} htmlFor={id}><span>{f.label}{f.req?" *":""}</span>
+     :<label key={f.k} htmlFor={id}><span><WordIcon words={f.label}/>{f.label}{f.req?" *":""}</span>
       {f.type==="textarea"?<textarea {...common} rows={3} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>
        :f.type==="select"?<select {...common} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{(f.options??[]).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>
        :f.type==="file"?<input {...common} type="file"/>
-       :<input {...common} type={f.type??"text"} min={f.min} max={f.max} inputMode={f.type==="number"?"numeric":undefined} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>}
+       :<DateInput {...common} type={f.type??"text"} min={f.min} max={f.max} inputMode={f.type==="number"?"numeric":undefined} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>}
      </label>;
    })}
    {spec.note}
@@ -190,7 +190,7 @@ export function useForms(){
 /** The drawn settings page (.su-*): section menu, rows with their explanation and control, and the reason/approval bar. Read only unless the caller connects a save. */
 export type SetRow={k:string;label:string;help?:string;type:"number"|"text"|"toggle"|"chips"|"lock"|"info"|"select";unit?:string;value?:string|number|boolean|string[];info?:ReactNode;options?:[string,string][]};
 export type SetSection={id:string;name:string;icon:LucideIcon;desc?:string;rows:SetRow[]};
-export function SetupPage({title,sub,icon:I,sections,at,onAt,off,children}:{title:string;sub:string;icon:LucideIcon;sections:SetSection[];at:string;onAt:(id:string)=>void;off:string;children?:ReactNode}){
+export function SetupPage({title,sub,icon:I,sections,at,onAt,off,acts,children}:{title:string;sub:string;icon:LucideIcon;sections:SetSection[];at:string;onAt:(id:string)=>void;off:string;/** Buttons of the page's heading. */acts?:ReactNode;children?:ReactNode}){
  const tr=useTr();
  const sec=sections.find(s=>s.id===at)??sections[0];
  const ctl=(r:SetRow)=>{
@@ -200,10 +200,10 @@ export function SetupPage({title,sub,icon:I,sections,at,onAt,off,children}:{titl
   if(r.type==="toggle")return <label className="su-sw"><input type="checkbox" checked={!!r.value} disabled aria-label={lab} readOnly/><span/><em>{r.value?tr("Yes","Oui"):tr("No","Non")}</em></label>;
   if(r.type==="chips")return <div className="su-chips">{(r.value as string[]??[]).map(x=><span key={x}>{x}</span>)}</div>;
   if(r.type==="select")return <select disabled aria-label={lab} value={String(r.value??"")}>{(r.options??[]).map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>;
-  return <div className="su-in"><input type={r.type} value={r.value==null?"":String(r.value)} disabled aria-label={lab} readOnly/>{r.unit&&<b>{r.unit}</b>}</div>;
+  return <div className="su-in"><DateInput type={r.type} value={r.value==null?"":String(r.value)} disabled aria-label={lab} readOnly/>{r.unit&&<b>{r.unit}</b>}</div>;
  };
  return <>
-  <Head icon={I} title={title} sub={sub}/>
+  <Head icon={I} title={title} sub={sub}>{acts}</Head>
   {children}
   <div className="su"><nav className="su-nav" aria-label={tr("Settings sections","Sections")}>{sections.map(s=><button key={s.id} type="button" aria-current={s===sec} onClick={()=>onAt(s.id)}><s.icon aria-hidden="true"/><span>{s.name}</span></button>)}</nav>
    <div className="su-body"><section className="cx-card su-panel"><header><h2>{sec.name}</h2>{sec.desc&&<p>{sec.desc}</p>}</header>
@@ -212,7 +212,7 @@ export function SetupPage({title,sub,icon:I,sections,at,onAt,off,children}:{titl
    </section>
    <div className="su-bar"><span>{tr("No unsaved change","Aucun changement")}</span>
     <input placeholder={tr("Reason for the change","Motif du changement")} aria-label={tr("Reason","Motif")} disabled/>
-    <Btn label={tr("Discard","Annuler")} why={off}/><Btn primary label={tr("Send for approval","Envoyer pour approbation")} why={off}/></div>
+    <Btn icon={Undo2} label={tr("Discard","Annuler")} why={off}/><Btn primary icon={Check} label={tr("Send for approval","Envoyer pour approbation")} why={off}/></div>
    </div></div></>;
 }
 
@@ -232,14 +232,14 @@ export function useAddress(){
  const [qs,setQs]=useState(()=>sp.toString());
  useEffect(()=>{setQs(sp.toString());},[sp]);
  useEffect(()=>{
-  const sync=()=>setQs(window.location.search.replace(/^\?/,""));
+  const sync=()=>setQs(fullAddress().search.replace(/^\?/,""));
   window.addEventListener("medicuria:navigation-change",sync);window.addEventListener("popstate",sync);
   sync();
   return()=>{window.removeEventListener("medicuria:navigation-change",sync);window.removeEventListener("popstate",sync);};
  },[]);
  const params=new URLSearchParams(qs);
  const navigate=(next:Record<string,string|null>,keep=false)=>{
-  const u=new URL(window.location.href);
+  const u=new URL(fullAddress().href);
   if(!keep)u.search="";
   for(const [k,v] of Object.entries(next)){if(v===null||v==="")u.searchParams.delete(k);else u.searchParams.set(k,v);}
   window.history.pushState(null,"",u.pathname+u.search);

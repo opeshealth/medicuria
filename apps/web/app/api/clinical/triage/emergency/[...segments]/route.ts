@@ -1,3 +1,4 @@
+/** Emergency room record: resuscitation, shift handover, case events and settings. */
 import {resuscitation} from "../../../../../../lib/emergency-resuscitation.mjs";
 import {handover} from "../../../../../../lib/emergency-handover.mjs";
 import {caseEvents,servesCaseEvents} from "../../../../../../lib/emergency-case-events.mjs";

@@ -45,8 +45,8 @@ class ReferralDetailWorklistIntegrationTest{
    "THEN CREATE ROLE medicuria_referral_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm16-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_referral CASCADE");
   try(Connection c=adminDb.getConnection();Statement s=c.createStatement()){
-   for(String f:List.of("V001__m16_referral_transition_evidence.sql","V002__m16_recorded_lifecycle_guards.sql","V003__m16_links_reasons_withdraw_escalation.sql","V004__m16_rejection_ownership_and_referral_fields.sql"))
-    s.execute(Files.readString(Path.of("db","migration",f)));
+   // Every migration in order, as an installed hospital has them: the store reads tables that later ones add (referral_notices, V563).
+   try(var files=Files.list(Path.of("db","migration"))){for(Path file:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(file));}
   }
   var runtime=ds("medicuria_referral_runtime","m16-ci-only");
   store=new ReferralStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_referral_runtime",e->{});
@@ -92,6 +92,11 @@ class ReferralDetailWorklistIntegrationTest{
   assertEquals(1,page.size());assertEquals(b,page.get(0).get("id"));
   problem("invalid_status",()->store.list(reader,25,"BOGUS'; --"));
   problem("invalid_status",()->store.page(reader,25,null,"bogus"));
+  String patient=String.valueOf(page.get(0).get("patient_ref"));
+  var ofPatient=(List<Map<String,Object>>)store.page(reader,100,null,null,patient).get("items");
+  assertTrue(ofPatient.size()>=1&&ofPatient.stream().allMatch(r->patient.equals(String.valueOf(r.get("patient_ref")))));
+  assertEquals(List.of(),store.page(reader,100,null,null,UUID.randomUUID().toString()).get("items"));
+  problem("invalid_patient",()->store.page(reader,25,null,null,"x' OR 1=1"));
   assertEquals(0,store.list(actorAt(FAC_OTHER,CREATOR,"m16:read"),25,"DRAFT").size());
  }
 }

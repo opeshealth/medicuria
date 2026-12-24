@@ -25,7 +25,10 @@ public final class FluidBalance {
   public Refused(String code){super(code);this.code=code;}
   public String code(){return code;}
  }
- public record Entry(UUID command,String direction,String description,Integer volumeMl,Instant measuredAt,UUID corrects){}
+ /** startedAt and endedAt: when an infusion ran (V1240), only for a volume going in; both empty otherwise. */
+ public record Entry(UUID command,String direction,String description,Integer volumeMl,Instant measuredAt,UUID corrects,Instant startedAt,Instant endedAt){
+  public Entry(UUID command,String direction,String description,Integer volumeMl,Instant measuredAt,UUID corrects){this(command,direction,description,volumeMl,measuredAt,corrects,null,null);}
+ }
  public record Outcome(boolean replayed,UUID entryId){}
 
  public static void checkRead(TrustedAccessContext a){if(!a.capabilities().contains(READ)&&!a.capabilities().contains(RECORD))throw new Refused("permission_denied");}
@@ -34,7 +37,10 @@ public final class FluidBalance {
   if(e.command()==null||e.measuredAt()==null||e.description()==null)throw new Refused("invalid_entry");
   String d=e.description().strip();
   if(d.isEmpty()||d.length()>120||d.chars().anyMatch(Character::isISOControl))throw new Refused("invalid_entry");
-  if(e.measuredAt().isAfter(now.plusSeconds(300)))throw new Refused("invalid_entry");
+  Instant latest=now.plusSeconds(300);
+  if(e.measuredAt().isAfter(latest))throw new Refused("invalid_entry");
+  if((e.startedAt()!=null||e.endedAt()!=null)&&(!"IN".equals(e.direction())||e.startedAt()==null||e.startedAt().isAfter(latest)
+   ||e.endedAt()!=null&&(e.endedAt().isBefore(e.startedAt())||e.endedAt().isAfter(latest))))throw new Refused("invalid_entry");
   switch(e.direction()==null?"":e.direction()){
    case "IN","OUT"->{if(e.volumeMl()==null||e.volumeMl()<1||e.volumeMl()>MAX_ML||e.corrects()!=null)throw new Refused("invalid_entry");}
    case "ERROR"->{if(e.volumeMl()!=null||e.corrects()==null)throw new Refused("invalid_entry");}
@@ -46,13 +52,15 @@ public final class FluidBalance {
  public static Map<String,Object> list(Connection c,TrustedAccessContext a,UUID encounter,UUID patient)throws SQLException{
   checkRead(a);
   List<Map<String,Object>> rows=new ArrayList<>();Set<String> wrong=new HashSet<>();
-  try(PreparedStatement s=c.prepareStatement("SELECT entry_id,direction,description,volume_ml,measured_at,corrects_entry_id,recorded_by,recorded_at FROM adt_fluid_balance_entries WHERE tenant_id=? AND facility_id=? AND encounter_id=? AND patient_id=? ORDER BY measured_at DESC,recorded_at DESC LIMIT "+(MAX_ROWS+1))){
+  try(PreparedStatement s=c.prepareStatement("SELECT entry_id,direction,description,volume_ml,measured_at,corrects_entry_id,recorded_by,recorded_at,started_at,ended_at FROM adt_fluid_balance_entries WHERE tenant_id=? AND facility_id=? AND encounter_id=? AND patient_id=? ORDER BY measured_at DESC,recorded_at DESC LIMIT "+(MAX_ROWS+1))){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,encounter);s.setObject(4,patient);
    try(ResultSet r=s.executeQuery()){while(r.next()){
     if("ERROR".equals(r.getString(2))){wrong.add(r.getString(6));continue;}
     Map<String,Object> m=new LinkedHashMap<>();
     m.put("entryId",r.getString(1));m.put("direction",r.getString(2));m.put("description",r.getString(3));m.put("volumeMl",r.getInt(4));
     m.put("measuredAt",r.getObject(5,OffsetDateTime.class).toInstant().toString());m.put("recordedBy",r.getString(7));m.put("recordedAt",r.getObject(8,OffsetDateTime.class).toInstant().toString());
+    if(r.getObject(9)!=null)m.put("startedAt",r.getObject(9,OffsetDateTime.class).toInstant().toString());
+    if(r.getObject(10)!=null)m.put("endedAt",r.getObject(10,OffsetDateTime.class).toInstant().toString());
     rows.add(m);
    }}
   }
@@ -87,6 +95,9 @@ public final class FluidBalance {
   return res;
  }
 
+ private static Instant instant(ResultSet r,int i)throws SQLException{OffsetDateTime t=r.getObject(i,OffsetDateTime.class);return t==null?null:t.toInstant();}
+ private static void time(PreparedStatement s,int i,Instant t)throws SQLException{if(t==null)s.setNull(i,Types.TIMESTAMP_WITH_TIMEZONE);else s.setObject(i,OffsetDateTime.ofInstant(t,ZoneOffset.UTC));}
+
  /** Stores one entry. Same command with the same values = replay; other values = command_id_reused. */
  public static Outcome record(Connection c,TrustedAccessContext a,UUID encounter,UUID patient,Entry e,Instant now)throws SQLException{
   checkRecord(a,e,now);
@@ -94,12 +105,12 @@ public final class FluidBalance {
    s.setQueryTimeout(5);s.setString(1,"fluid-balance|"+a.tenantId()+"|"+a.facilityId()+"|"+encounter);s.executeQuery().close();
   }
   String desc=e.description().strip();
-  try(PreparedStatement s=c.prepareStatement("SELECT entry_id,encounter_id,direction,description,volume_ml,corrects_entry_id,recorded_by,measured_at FROM adt_fluid_balance_entries WHERE tenant_id=? AND facility_id=? AND command_id=?")){
+  try(PreparedStatement s=c.prepareStatement("SELECT entry_id,encounter_id,direction,description,volume_ml,corrects_entry_id,recorded_by,measured_at,started_at,ended_at FROM adt_fluid_balance_entries WHERE tenant_id=? AND facility_id=? AND command_id=?")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,e.command());
    try(ResultSet r=s.executeQuery()){if(r.next()){
     boolean same=encounter.equals(r.getObject(2,UUID.class))&&e.direction().equals(r.getString(3))&&desc.equals(r.getString(4))
      &&Objects.equals(e.volumeMl(),(Integer)r.getObject(5))&&Objects.equals(e.corrects(),r.getObject(6,UUID.class))&&a.actorId().equals(r.getObject(7,UUID.class))
-     &&e.measuredAt().equals(r.getObject(8,OffsetDateTime.class).toInstant());
+     &&e.measuredAt().equals(r.getObject(8,OffsetDateTime.class).toInstant())&&Objects.equals(e.startedAt(),instant(r,9))&&Objects.equals(e.endedAt(),instant(r,10));
     if(!same)throw new Refused("command_id_reused");
     return new Outcome(true,r.getObject(1,UUID.class));
    }}
@@ -114,10 +125,11 @@ public final class FluidBalance {
    }
   }
   UUID id=UUID.randomUUID();
-  try(PreparedStatement s=c.prepareStatement("INSERT INTO adt_fluid_balance_entries(tenant_id,facility_id,entry_id,command_id,encounter_id,patient_id,direction,description,volume_ml,measured_at,corrects_entry_id,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")){
+  try(PreparedStatement s=c.prepareStatement("INSERT INTO adt_fluid_balance_entries(tenant_id,facility_id,entry_id,command_id,encounter_id,patient_id,direction,description,volume_ml,measured_at,corrects_entry_id,recorded_by,recorded_at,started_at,ended_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,id);s.setObject(4,e.command());s.setObject(5,encounter);s.setObject(6,patient);
    s.setString(7,e.direction());s.setString(8,desc);if(e.volumeMl()==null)s.setNull(9,Types.INTEGER);else s.setInt(9,e.volumeMl());
    s.setObject(10,OffsetDateTime.ofInstant(e.measuredAt(),ZoneOffset.UTC));s.setObject(11,e.corrects());s.setObject(12,a.actorId());s.setObject(13,OffsetDateTime.ofInstant(now,ZoneOffset.UTC));
+   time(s,14,e.startedAt());time(s,15,e.endedAt());
    s.executeUpdate();
   }
   return new Outcome(false,id);

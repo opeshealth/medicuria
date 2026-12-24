@@ -1,10 +1,12 @@
 "use client";
-import {MousePointerClick,RefreshCw,Search,ShieldCheck} from "lucide-react";
+/** Backups and the checks that prove one can be restored. */
+import {MousePointerClick,RefreshCw,Search,ShieldCheck,DatabaseBackup,ListChecks} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
+import {partWord} from "./state-words";
 import {BackupRuns} from "./BackupRuns";
 import {Destinations} from "./Destinations";
 
@@ -43,7 +45,7 @@ function Body(){
  };
  return <>
   <section className={styles.panel} aria-labelledby="c-h">
-   <h2 id="c-h">{t("bk.catalogue")}</h2>
+   <h2 id="c-h"><DatabaseBackup aria-hidden="true" size={20}/> {t("bk.catalogue")}</h2>
    <div className={styles.filters}>
     <Field id="bk-k" label={t("bk.filterKind")}><select id="bk-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="">{t("common.any")}</option>{["FULL","INCREMENTAL","WAL_ARCHIVE"].map(x=><option key={x} value={x}>{enumLabel(lang,"kind",x)}</option>)}</select></Field>
     <Field id="bk-s" label={t("bk.filterStatus")}><select id="bk-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">{t("common.any")}</option>{["RECORDED","VERIFIED","VERIFICATION_FAILED"].map(x=><option key={x} value={x}>{enumLabel(lang,"bk",x)}</option>)}</select></Field>
@@ -54,20 +56,20 @@ function Body(){
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t("bk.snapshot")}</th><th>{t("bk.filterKind")}</th><th>{t("bk.wal")}</th><th>{t("common.status")}</th><th>{t("bk.retention")}</th><th>{t("common.actions")}</th></tr></thead>
      <tbody>{list.data.items.map(x=><tr key={x.id} className={sel===x.id?styles.sel:undefined}>
-      <td className={styles.mono}>{x.snapshotId}</td><td>{enumLabel(lang,"kind",x.kind)}</td><td className={styles.mono}>{x.walStart} → {x.walEnd}</td>
+      <td>{partWord(lang,x.snapshotId)}<small className={styles.hint}> {fmtTime(lang,x.finishedAt)}</small></td><td>{enumLabel(lang,"kind",x.kind)}</td><td className={styles.mono}>{x.walStart} → {x.walEnd}</td>
       <td><Badge tone={toneFor(x.status)}>{enumLabel(lang,"bk",x.status)}</Badge></td>
       <td>{fmtTime(lang,x.retentionUntil)}{x.expired&&<> <Badge tone="danger">{t("bk.expired")}</Badge></>}</td>
       <td><button type="button" className="button-secondary" aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></td>
      </tr>)}</tbody>
     </table></div>
-    <ul className={styles.cards}>{list.data.items.map(x=><li key={x.id} className={styles.card}><strong className={styles.mono}>{x.snapshotId}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"bk",x.status)}</Badge>
+    <ul className={styles.cards}>{list.data.items.map(x=><li key={x.id} className={styles.card}><strong>{partWord(lang,x.snapshotId)}</strong> {fmtTime(lang,x.finishedAt)} <Badge tone={toneFor(x.status)}>{enumLabel(lang,"bk",x.status)}</Badge>
      <dl><dt>{t("bk.filterKind")}</dt><dd>{enumLabel(lang,"kind",x.kind)}</dd><dt>{t("bk.wal")}</dt><dd className={styles.mono}>{x.walStart} → {x.walEnd}</dd></dl>
      <button type="button" className="button-secondary" aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
   </section>
   <section className={styles.panel} aria-labelledby="v-h" aria-live="polite">
-   <h2 id="v-h">{t("bk.verification")}</h2>
+   <h2 id="v-h"><ShieldCheck aria-hidden="true" size={20}/> {t("bk.verification")}</h2>
    {!sel?<p className={styles.hint}>{t("bk.pick")}</p>:detail.phase==="loading"&&!b?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:!b?<Empty/>:<>
     <dl className={styles.kv}><dt>{t("bk.digest")}</dt><dd className={styles.mono}>{b.digest}</dd><dt>{t("bk.key")}</dt><dd className={styles.mono}>{b.keyRef}</dd>
      <dt>{t("bk.objects")}</dt><dd>{b.objectRefs.length}</dd><dt>{t("common.status")}</dt><dd><Badge tone={toneFor(b.status)}>{enumLabel(lang,"bk",b.status)}</Badge> {t("bk.size",{n:b.sizeBytes})}</dd></dl>
@@ -88,9 +90,9 @@ function Body(){
   <BackupRuns selected={b?{id:b.id,status:b.status}:null} onChanged={()=>{list.reload();detail.reload();fulls.reload();setRuns(n=>n+1);}}/>
   <Destinations refreshKey={runs}/>
   <section className={styles.panel} aria-labelledby="w-h" aria-live="polite">
-   <h2 id="w-h">{t("bk.walCheck")}</h2>
+   <h2 id="w-h"><ListChecks aria-hidden="true" size={20}/> {t("bk.walCheck")}</h2>
    <div className={styles.formGrid}>
-    <Field id="bk-b" label={t("bk.baseBackup")}><select id="bk-b" className={styles.input} value={base} onChange={e=>{setBase(e.target.value);setCont(null);}}><option value="">{t("common.none")}</option>{(fulls.data?.items??[]).map(x=><option key={x.id} value={x.id}>{x.snapshotId}</option>)}</select></Field>
+    <Field id="bk-b" label={t("bk.baseBackup")}><select id="bk-b" className={styles.input} value={base} onChange={e=>{setBase(e.target.value);setCont(null);}}><option value="">{t("common.none")}</option>{(fulls.data?.items??[]).map(x=><option key={x.id} value={x.id}>{partWord(lang,x.snapshotId)} · {fmtTime(lang,x.finishedAt)}</option>)}</select></Field>
     <Field id="bk-t" label={t("bk.target")}><input id="bk-t" inputMode="numeric" className={styles.input} value={target} onChange={e=>{setTarget(e.target.value);setCont(null);}}/></Field>
    </div>
    <div className={styles.actions}><ActionButton label={t("bk.walAction")} icon={Search} tone="secondary" busy={busy} reason={walWhy} onClick={walCheck}/></div>

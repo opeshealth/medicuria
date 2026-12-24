@@ -16,7 +16,7 @@ class Parity(unittest.TestCase):
         documented = {(m, re.sub(r'\{[A-Za-z]+\}', '{id}', p)) for m, p in re.findall(r'\* +(GET|POST) +(/api/v1/\S+)', JAVA)}
         got = {(m.upper(), re.sub(r'\{[A-Za-z]+\}', '{id}', p)) for p, ops in SPEC['paths'].items() for m in ops}
         self.assertEqual(got, documented)
-        self.assertEqual(len(got), 7)
+        self.assertEqual(len(got), 9)
 
     def test_fields_equal_the_handler_allow_lists(self):
         allowed = []

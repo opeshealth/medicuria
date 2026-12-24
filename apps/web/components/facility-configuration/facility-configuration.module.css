@@ -3,6 +3,12 @@
 .head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3) var(--space-4)}
 .head>div:first-child{flex:1 1 0;min-width:0}
 .head h1{margin:0}
+/* The drawn page head: the icon on its tile, the title and its line beside it. */
+.titleRow{display:flex;align-items:center;gap:var(--space-3)}
+.titleRow>div{min-width:0}
+.mark{flex:none;display:grid;place-items:center;inline-size:40px;block-size:40px;border-radius:var(--radius-control);background:var(--selected-bg);color:var(--navy)}
+.mark svg{inline-size:22px;block-size:22px}
+.titleRow .lead{max-width:none}
 .lead{margin:var(--space-1) 0 0;color:var(--secondary);font-size:var(--type-body);line-height:var(--lh-body);max-width:var(--content-reading-max)}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .toolbar button,.row button,.rowActions a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);cursor:pointer}

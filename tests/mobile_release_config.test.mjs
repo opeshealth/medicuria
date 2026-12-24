@@ -78,8 +78,14 @@ test("RR-11: both apps pin Android min/target/compile SDK and the iOS deployment
     const helpers = {withGradleProperties: (c, fn) => (mods.push(["gradle", fn]), c), withPodfileProperties: (c, fn) => (mods.push(["podfile", fn]), c)};
     const module = {exports: {}};
     new Function("require", "module", "exports", src)(name => { assert.equal(name, "expo/config-plugins"); return helpers; }, module, module.exports);
-    const base = {name: "x"};
+    // A hospital's build never contacts Expo's update servers; the rest of app.json passes through unchanged. A test build says so itself.
+    const base = {name: "x", updates: {url: "https://u.expo.dev/x"}}, asked = process.env.APP_OUTSIDE_UPDATES;
+    delete process.env.APP_OUTSIDE_UPDATES;
+    assert.deepEqual(module.exports({config: base}), {name: "x", updates: {enabled: false, checkAutomatically: "NEVER"}}, app);
+    process.env.APP_OUTSIDE_UPDATES = "1";
     assert.equal(module.exports({config: base}), base, app + ": app.json config passes through unchanged");
+    if (asked === undefined) delete process.env.APP_OUTSIDE_UPDATES; else process.env.APP_OUTSIDE_UPDATES = asked;
+    assert.equal(json(app + "/eas.json").build.production.env?.APP_OUTSIDE_UPDATES, undefined, app);
     const gradle = mods.find(m => m[0] === "gradle")[1]({modResults: [{type: "property", key: "android.minSdkVersion", value: "21"}, {type: "comment", value: "keep"}]}).modResults;
     const prop = k => gradle.filter(p => p.type === "property" && p.key === k).map(p => p.value);
     assert.deepEqual(prop("android.minSdkVersion"), ["24"], app + ": min SDK replaced, not duplicated");

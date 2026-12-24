@@ -59,7 +59,7 @@ if [ -f "$ADM" ] && [ -n "${DEMO_PATIENTS:-}" ]; then
     if [ "$(field stage)" = PLANNED ]; then
       cmd "$TC" encounter.checkin '{}' || return 1
       cmd "$TC" encounter.activate '{}' || return 1
-      cmd "$TC" encounter.request_admission '{"reason":"SYNTHETIC-DEMO admission from the demo baseline"}' || return 1
+      cmd "$TC" encounter.request_admission '{"reason":"Admission entered at set-up"}' || return 1
       cmd "$TA" encounter.approve_admission '{}' || return 1
       cmd "$TC" encounter.propose_bed "{\"bedId\":\"$3\"}" || return 1
     fi

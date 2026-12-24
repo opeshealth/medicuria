@@ -1,6 +1,6 @@
 # Transport and ambulances
 
-**State:** Partly built. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built; not accepted. Checked against the code on 23 December 2026. All modules: [module table](README.md).
 
 ## Purpose
 
@@ -33,17 +33,22 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (8 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `position_stale_minutes` | Minutes before a vehicle position is shown as stale | `15` |
-| `position_max_age_minutes` | Oldest vehicle position accepted from the tracker, in minutes | `1440` |
-| `exception_kinds` | Trip exception types | `[{"code": "DELAY", "en": "Delay", "fr": "Retard"}, {"code...` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `exception_kinds` | Trip exception types | `[{"code": "DELAY", "en": "Delay", "fr": "Retard"}, {"code...` | Yes |
+| `position_max_age_minutes` | Oldest vehicle position accepted from the tracker, in minutes | `1440` | Yes |
+| `position_stale_minutes` | Minutes before a vehicle position is shown as stale | `15` | Yes |
+| `refuse_unfit_vehicle` | Refuse to dispatch a vehicle out of service or with an unfixed fault (1 = yes, 0 = no) | `1` | Yes |
+| `register_single_person_allowed` | Let one person take the second-person steps of the drawn transport registers | `0` | Yes |
+| `transport_handover_check` | A patient is handed over only with their consent and the receiving hospital's acceptance (1 = yes, 0 = no) | `0` | Yes |
+| `vehicle_check_before_dispatch` | Vehicle check needed before dispatch (1 = yes, 0 = no) | `0` | Yes |
+| `vehicle_check_valid_hours` | Hours a signed vehicle check stays valid for dispatch | `24` | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A trip exception resolved by a second person | `workflowRules.transport.exception_second_person` | Off | hardcoded | Shortest real path. |
 
@@ -55,10 +60,10 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Partly built. operations-core transport (about 560 lines) and tracking, 4 migrations, contract without response schemas. Thin.
+- Service: operations-core. Contract: 3 files, 26 operations, 13 with a described answer.
 - Acceptance: 0 of 40 items in `registers/acceptance/modules/transport-and-ambulances.json` are verified. Engineering accepted: no.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - No driver picker source (drivers list missing in Human resources).
 
@@ -73,7 +78,7 @@ None recorded.
 | Module ID | M25 |
 | File stem | transport-and-ambulances |
 | Issue #71 gate | not gated |
-| Contracts (`contracts/openapi/`) | medicuria-operations-m25-transport-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-operations-m25-fleet-v1.yaml`, `medicuria-operations-m25-registers-v1.yaml`, `medicuria-operations-m25-transport-v1.json` |
 | Screens | M25-S01, M25-S02, M25-S03, M25-S04, M25-S05 |
 | Requirement IDs (`registers/acceptance/specifications/transport-and-ambulances.json`) | M25-SPEC-LIFECYCLE, M25-UX-PERSONAS, M25-UX-WORKFLOW, M25-S01-FIELDS, M25-S01-ACTION, M25-S02-FIELDS, M25-S02-ACTION, M25-S03-FIELDS, M25-S03-ACTION, M25-S04-FIELDS, M25-S04-ACTION, M25-S05-FIELDS, M25-S05-ACTION, M25-UX01, M25-UX02, M25-UX03, M25-UX04, M25-UX05, M25-UX06, M25-UX07, M25-UX08, M25-UX09, M25-UX10 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | none |

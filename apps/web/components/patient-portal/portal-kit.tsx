@@ -5,7 +5,7 @@
  * block whose data no service gives yet says so on one honest "Not connected" line instead of showing made-up rows.
  */
 import {Fragment,useId,useState,type ComponentType,type ReactNode,type SVGProps} from "react";
-import {Ban,BellRing,BookUser,CalendarDays,CalendarPlus,ChartColumn,Check,CircleCheck,CircleHelp,Clock,Download,House,IdCard,MessagesSquare,Pencil,Play,Plus,Printer,QrCode,Receipt,Rocket,Search,Settings,TriangleAlert,Tv,Users,X,Bell,FileText,HeartPulse,Smartphone,Tablet,CloudOff,Info,Paperclip,Undo2,Send,Forward,Eye,LogOut,User,Menu} from "lucide-react";
+import {Ban,BellRing,BookUser,CalendarDays,CalendarPlus,ChartColumn,Check,CircleCheck,CircleHelp,Clock,Download,House,IdCard,MessagesSquare,Pencil,Play,Plus,Printer,QrCode,ReceiptText as Receipt,Rocket,Search,Settings,TriangleAlert,Tv,Users,X,Bell,FileText,HeartPulse,Smartphone,Tablet,CloudOff,Info,Paperclip,Undo2,Send,Forward,Eye,LogOut,User,Menu} from "lucide-react";
 import styles from "./portal-drawn.module.css";
 
 export type Icon=ComponentType<SVGProps<SVGSVGElement>>;

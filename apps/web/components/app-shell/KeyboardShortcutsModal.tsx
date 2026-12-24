@@ -1,4 +1,5 @@
 "use client";
+/** List of the keyboard shortcuts. */
 import {useEffect,useId,useRef} from "react";
 import {Keyboard,X} from "lucide-react";
 import styles from "./app-shell.module.css";

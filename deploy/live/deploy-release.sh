@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Live (app.medicuria.com) deploy of one commit from PREBUILT GHCR images. Runs ON the server; nothing is compiled there.
-#   bash deploy/live/deploy-release.sh <full-sha>
+#   bash deploy/live/deploy-release.sh <full-sha> [--images-local] [--dry-run | --rehearse ...]
+# --images-local: the images were made here by build-images.sh; no login, no registry, no token.
 # Run it from the release folder of that commit: /opt/medicuria/releases/<sha> (git archive of exactly <sha>, LF endings).
 # Order: GHCR login from a token file -> keep the running images as :pre-<sha> -> deploy/release/deploy.sh --target live
 #   (pg_dumpall + secrets backup, pull, migrations, swap one service at a time with readiness, overlap where safe,
@@ -31,7 +32,9 @@ fi
 
 # ---- 1. registry login (token from a file, never on the command line or in the log)
 LOGGED_IN=0
-if [ -r "$TOKEN_FILE" ]; then
+case " $* " in *" --images-local "*) LOCAL=1 ;; *) LOCAL=0 ;; esac
+if [ "$LOCAL" = 1 ]; then echo "images made on this server: no registry is asked"
+elif [ -r "$TOKEN_FILE" ]; then
   perm=$(stat -c %a "$TOKEN_FILE")
   case "$perm" in 600|400) ;; *) echo "refused: $TOKEN_FILE must be mode 600 or 400 (is $perm)" >&2; exit 1 ;; esac
   user=${MEDICURIA_GHCR_USER:-$(cat "$USER_FILE" 2>/dev/null || true)}
@@ -41,8 +44,14 @@ if [ -r "$TOKEN_FILE" ]; then
 else
   echo "no $TOKEN_FILE: pulling anonymously (works only if the GHCR packages are public)"
 fi
+# shellcheck source=/dev/null
+. "$REPO/deploy/release/shielded.sh"
 cleanup() { [ "$LOGGED_IN" = 1 ] && docker logout ghcr.io >/dev/null 2>&1 || true; }
 trap cleanup EXIT
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # before deploy.sh runs nothing is changed; while it runs they are handed on to it
+
+# A dry run lists what would happen, a rehearsal works on a copy of its own: no tag, no backup, no link.
+case " $* " in *" --dry-run "*|*" --rehearse "*) shielded bash "$REPO/deploy/release/deploy.sh" "$SHA" --target live "$@"; exit ;; esac
 
 # ---- 2. keep what runs now as :pre-<sha>, so rollback never needs a pull or a rebuild and a prune never deletes it
 echo "== tagging running images as :pre-$SHA"
@@ -50,16 +59,19 @@ for id in $(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --
   svc=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$id")
   img=$(docker inspect -f '{{.Image}}' "$id")
   case "$(docker inspect -f '{{.Config.Image}}' "$id")" in postgres:*|*pg-ha*) continue ;; esac  # databases are never swapped
-  docker tag "$img" "${REG}${svc}:pre-$SHA"
+  # A second attempt with the same commit keeps the first tag: what ran before the FIRST attempt.
+  if docker image inspect "${REG}${svc}:pre-$SHA" >/dev/null 2>&1; then echo "  $svc: kept from the first attempt"; continue; fi
+  docker tag "$img" "${REG}${svc}:pre-$SHA" || { echo "FAILED: $svc runs from an image that is no longer on this server, so it has no way back. Recreate it from the release that runs now (docker compose up -d --no-deps --force-recreate $svc), then start again. Nothing was changed." >&2; exit 1; }
   echo "  $svc -> ${REG}${svc}:pre-$SHA"
 done
 
 # ---- 3. the shared pull-based deploy (backup first, migrations, one-at-a-time swaps, automatic rollback)
 export MEDICURIA_SWAP_MODE=${MEDICURIA_SWAP_MODE:-overlap}
-bash "$REPO/deploy/release/deploy.sh" "$SHA" --target live "$@"
+shielded bash "$REPO/deploy/release/deploy.sh" "$SHA" --target live "$@"
 
 # ---- 4. success: move the current link, prune older :pre-* tags (keep the newest $KEEP_PRE releases)
-ln -sfn "$REPO" "$ROOT/current"
+trap '' HUP INT TERM; set +e   # the release is done: a lost terminal must not keep the link on the earlier one
+ln -sfn "$REPO" "$ROOT/current" || { echo "FAILED: the link $ROOT/current was not moved; run: ln -sfn $REPO $ROOT/current" >&2; exit 1; }
 echo "current -> $REPO"
 mapfile -t pres < <(docker images --format '{{.Tag}} {{.CreatedAt}}' "${REG}*" | awk '$1 ~ /^pre-/ {print $1}' | sort -u)
 if [ "${#pres[@]}" -gt "$KEEP_PRE" ]; then

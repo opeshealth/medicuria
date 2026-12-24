@@ -17,7 +17,7 @@ try{
  await writeFile(path.join(dir,'css.cjs'),'module.exports=()=>"export default new Proxy({},{get:(_,k)=>String(k)});";');
  await writeFile(path.join(dir,'link.cjs'),`const R=require(${JSON.stringify(react)});module.exports=({children,...p})=>R.createElement('a',{...p,onClick:e=>e.preventDefault()},children);`);
  await writeFile(path.join(dir,'entry.tsx'),`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {SpecialtyPackageScreen} from ${JSON.stringify(path.join(root,'apps/web/components/specialty/SpecialtyPackageScreen.tsx'))};import {SpecialtyWorkbench} from ${JSON.stringify(path.join(root,'apps/web/components/specialty/SpecialtyWorkbench.tsx'))};import {ALL_PACKAGE_SCREENS as PACKAGE_SCREENS} from ${JSON.stringify(path.join(root,'apps/web/lib/specialty/package-screens.ts'))};function Fixture(){const [id,setId]=useState('M17-S01');window.__screen=setId;const screen=PACKAGE_SCREENS.find(s=>s.id===id);return screen?<SpecialtyPackageScreen screen={screen}/>:<SpecialtyWorkbench screen={id}/>;}createRoot(document.getElementById('root')).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
- await new Promise((resolve,reject)=>webpack({mode:'development',entry:path.join(dir,'entry.tsx'),output:{path:dir,filename:'bundle.js'},module:{rules:[{test:/\.tsx?$/,use:path.join(dir,'ts.cjs')},{test:/\.css$/,use:path.join(dir,'css.cjs')}]},resolve:{extensions:['.tsx','.ts','.mjs','.js'],modules:[path.join(root,'node_modules'),'node_modules'],alias:{react,'react-dom':reactDom,'next/link$':path.join(dir,'link.cjs')}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ await new Promise((resolve,reject)=>webpack({mode:'development',entry:path.join(dir,'entry.tsx'),output:{path:dir,filename:'bundle.js'},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:path.join(dir,'ts.cjs')},{test:/\.css$/,use:path.join(dir,'css.cjs')}]},resolve:{extensions:['.tsx','.ts','.mjs','.js'],modules:[path.join(root,'node_modules'),'node_modules'],alias:{react,'react-dom':reactDom,'next/link$':path.join(dir,'link.cjs')}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})});
  const context=await browser.newContext(),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  await context.addCookies([{name:'__Host-synq_ops_csrf',value:'synthetic-session',url:'https://fixture.invalid/',secure:true,sameSite:'Strict'}]);
@@ -47,30 +47,32 @@ try{
  await page.addScriptTag({content:await readFile(path.join(dir,'bundle.js'),'utf8')});
  const worklist=page.locator('tbody tr');
  await worklist.nth(1).waitFor();
- assert.equal(await worklist.nth(0).locator('td').last().innerText(),'2026-05-29 (1)');
- assert.equal(await worklist.nth(1).locator('td').last().innerText(),'—');
+ // The next follow-up column stands before the Open button: the date, and how many follow-ups are due.
+ const due=row=>worklist.nth(row).locator('td').nth(3).innerText();
+ assert.match(await due(0),/^2026-05-29\s*Follow-up due: 1$/);
+ assert.equal((await due(1)).trim(),'—');
  await page.evaluate(()=>window.__screen('M17-S03'));
  const episode=page.locator('select').filter({has:page.locator('option[value="'+A+'"]')}).first();
  await episode.selectOption(A);
- const followup=page.locator('li').filter({hasText:'CALENDAR_REVIEW'});
+ const followup=page.locator('li').filter({hasText:'Calendar review'});
  await followup.waitFor();
  assert.equal((await followup.innerText()).split(' · ')[0],'2026-05-29');
  await episode.selectOption(B);
- await page.waitForFunction(()=>!document.body.innerText.includes('CALENDAR_REVIEW'));
+ await page.waitForFunction(()=>!/calendar.review/i.test(document.body.innerText));
  assert.deepEqual(errors,[]);
  if(calendarOnly){
   console.log(JSON.stringify({scope:'synthetic_API_actual_React_Chrome',screens:['M17-S01','M17-S03'],calendarAssertions:4}));
  }else{
  await page.evaluate(()=>window.__screen('M17-P03-S01'));
  const selector=()=>page.getByLabel(/^Specialty episode/);
- await selector().waitFor({timeout:5000}).catch(async e=>{throw Error(JSON.stringify({errors,body:await page.locator("body").innerText()}));});await selector().selectOption(A);await page.locator('textarea').first().waitFor();
- await page.waitForFunction(()=>!document.querySelector('textarea').disabled);await page.locator('textarea').first().fill('SYNTHETIC A DRAFT');
- await selector().selectOption(B);await page.waitForFunction(()=>!document.querySelector('textarea').disabled);assert.equal(await page.locator('textarea').first().inputValue(),'');assertions++;
- delayA=true;await selector().selectOption(A);await page.waitForFunction(()=>document.querySelector('textarea').disabled);await selector().selectOption(B);await page.waitForFunction(()=>!document.querySelector('textarea').disabled);hold?.();delayA=false;
+ await selector().waitFor({timeout:5000}).catch(async e=>{throw Error(JSON.stringify({errors,body:await page.locator("body").innerText()}));});await selector().selectOption(A);await page.locator('form textarea').first().waitFor();
+ await page.waitForFunction(()=>!document.querySelector('form textarea').disabled);await page.locator('form textarea').first().fill('SYNTHETIC A DRAFT');
+ await selector().selectOption(B);await page.waitForFunction(()=>!document.querySelector('form textarea').disabled);assert.equal(await page.locator('form textarea').first().inputValue(),'');assertions++;
+ delayA=true;await selector().selectOption(A);await page.waitForFunction(()=>document.querySelector('form textarea').disabled);await selector().selectOption(B);await page.waitForFunction(()=>!document.querySelector('form textarea').disabled);hold?.();delayA=false;
  await page.waitForTimeout(80);assert.equal(await selector().inputValue(),B);assert.equal(await page.getByText('SYNTHETIC A HISTORY',{exact:true}).count(),0);assertions++;
- await page.locator('textarea').first().fill('SYNTHETIC B NOTE');losePost=true;
+ await page.locator('form textarea').first().fill('SYNTHETIC B NOTE');losePost=true;
  await page.getByRole('button',{name:'Save specialty assessment',exact:true}).click();await page.getByRole('button',{name:'Retry the same request'}).waitFor();assert.equal(await selector().isDisabled(),true);assertions++;
- await page.getByRole('button',{name:'Retry the same request'}).click();await page.waitForFunction(()=>!document.querySelector('fieldset').disabled);assert.equal(commands.length,2);assert.deepEqual(commands[0],commands[1]);assert.equal(await page.locator('textarea').first().inputValue(),'');assertions++;
+ await page.getByRole('button',{name:'Retry the same request'}).click();await page.waitForFunction(()=>!document.querySelector('fieldset').disabled);assert.equal(commands.length,2);assert.deepEqual(commands[0],commands[1]);assert.equal(await page.locator('form textarea').first().inputValue(),'');assertions++;
  // Every existing specialty stage and shared workstation, with real CSS at narrow and wide widths.
  const ids=[...Array.from({length:8},(_,p)=>Array.from({length:3},(_,s)=>`M17-P${String(p+1).padStart(2,'0')}-S0${s+1}`)).flat(),...Array.from({length:4},(_,s)=>`M17-S0${s+1}`)];
  for(const width of [320,360,390,412,768,1024,1280,1440,1920]){

@@ -7,7 +7,9 @@ import { minTarget, radius, space, type } from '../../src/theme';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { P, useCan } from '../../src/medicuria/permissions';
 import { amendOrder, DIETS, getOrder, getPatientDetail, MEALS, nowIso, TEXTURES, type Order, type PatientDetail } from '../../src/nutrition/api';
-import { nutError, useNutT, word } from '../../src/nutrition/i18n';
+import { maybeRecorded } from '../../src/ward/answers';
+import { codeList, nutError, useNutT, word } from '../../src/nutrition/i18n';
+import { showDate } from '../../src/drawn/wire/util';
 
 /**
  * One patient's diet orders, allergies, fasting and recent meals (GET nutrition/worklist/{patient}); an approved order can be changed with
@@ -17,7 +19,7 @@ import { nutError, useNutT, word } from '../../src/nutrition/i18n';
 export default function DietPatient() {
   const t = useNutT();
   const { patient } = useLocalSearchParams<{ patient: string }>();
-  const { palette, highContrast, textScale } = useA11y();
+  const { palette, highContrast, textScale, language } = useA11y();
   const canAmend = useCan(P.nutritionOrderAmend);
   const [d, setD] = useState<PatientDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +27,8 @@ export default function DietPatient() {
   const [form, setForm] = useState({ diet: '', texture: '', mealTiming: [] as string[], specialInstructions: '', reason: '' });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const key = useRef(idempotencyKey());
+  /** The entry's key and its start time: a resend after a lost reply must be the same entry, time included. */
+  const entry = useRef({ key: idempotencyKey(), from: '' });
 
   const load = useCallback(async () => {
     if (!patient) return;
@@ -40,7 +43,7 @@ export default function DietPatient() {
     setMsg(null);
     try {
       const o = await getOrder(id);
-      key.current = idempotencyKey();
+      entry.current = { key: idempotencyKey(), from: '' };
       setForm({ diet: o.dietCategory, texture: o.texture, mealTiming: o.mealTiming ?? [], specialInstructions: o.specialInstructions ?? '', reason: '' });
       setEditing(o);
     } catch (e) { setMsg({ ok: false, text: nutError(t, e) }); }
@@ -50,11 +53,11 @@ export default function DietPatient() {
     if (!form.reason.trim()) { setMsg({ ok: false, text: t.codes.reason_required }); return; }
     setBusy(true); setMsg(null);
     try {
-      await amendOrder(editing, form.reason.trim(), form, nowIso(), key.current);
-      key.current = idempotencyKey();
+      await amendOrder(editing, form.reason.trim(), form, (entry.current.from ||= nowIso()), entry.current.key);
+      entry.current = { key: idempotencyKey(), from: '' };
       setEditing(null); setMsg({ ok: true, text: t.submitted });
       load();
-    } catch (e) { setMsg({ ok: false, text: nutError(t, e) }); }
+    } catch (e) { if (!maybeRecorded(e)) entry.current = { key: idempotencyKey(), from: '' }; setMsg({ ok: false, text: nutError(t, e) }); }
     setBusy(false);
   };
   const toggleMeal = (m: string) => setForm((f) => ({ ...f, mealTiming: f.mealTiming.includes(m) ? f.mealTiming.filter((x) => x !== m) : [...f.mealTiming, m] }));
@@ -71,7 +74,7 @@ export default function DietPatient() {
         {!error && !d ? <StateView kind="loading" message={t.loading} /> : null}
         {d ? (
           <>
-            {codes.length ? <CriticalAlert headline={`${t.allergyAlert}: ${codes.join(', ')}`} detail={t.allergyDetail} />
+            {codes.length ? <CriticalAlert headline={`${t.allergyAlert}: ${codeList(t, codes)}`} detail={t.allergyDetail} />
               : <AppText variant="secondary">{allergy?.noKnownAllergies ? t.nka : t.allergyUnknown}</AppText>}
             {msg ? <AppText color={msg.ok ? palette.success : palette.danger} accessibilityLiveRegion="polite">{msg.text}</AppText> : null}
             {d.orders.length === 0 ? <StateView kind="empty" message={t.noOrder} /> : null}
@@ -110,7 +113,7 @@ export default function DietPatient() {
             ) : null}
             <AppText variant="headline" accessibilityRole="header">{t.meals}</AppText>
             {d.meals.slice(0, 10).map((m) => (
-              <ListRow key={m.id} title={`${m.mealDate} · ${word(t, m.mealType)}`} subtitle={word(t, m.status)}
+              <ListRow key={m.id} title={`${showDate(m.mealDate, language)} · ${word(t, m.mealType)}`} subtitle={word(t, m.status)}
                 values={m.holdReason ? [{ label: t.exceptions, value: word(t, m.holdReason), tone: 'warning' }] : undefined} />
             ))}
           </>

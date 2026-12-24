@@ -21,9 +21,15 @@ public final class DirectorGovernance {
  private static final String S="medicuria_operations.";
  private static final Set<String> SOURCES=Set.of("PATIENT","FAMILY","STAFF","VISITOR","OTHER");
  private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;private final org.medicuria.operations.api.SystemMessages notices;
+ private final java.util.function.BiFunction<UUID,UUID,Optional<java.time.ZoneId>> zones;
  public DirectorGovernance(OperationsStore store,JdbcTemplate jdbc,JsonMapper json){this(store,jdbc,json,null);}
+ public DirectorGovernance(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,org.medicuria.operations.api.SystemMessages notices){this(store,jdbc,json,notices,"");}
  @org.springframework.beans.factory.annotation.Autowired
- public DirectorGovernance(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,org.medicuria.operations.api.SystemMessages notices){this.store=store;this.jdbc=jdbc;this.json=json;this.notices=notices;}
+ public DirectorGovernance(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,org.medicuria.operations.api.SystemMessages notices,
+   @org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  this.store=store;this.jdbc=jdbc;this.json=json;this.notices=notices;this.zones=org.medicuria.operations.api.FacilityClock.zones(facilityZone);}
+ /** Today at the hospital (UTC while no zone is set). Read before the transaction: it may ask M02 over the network. */
+ private LocalDate today(Actor a){return LocalDate.now(zones.apply(a.cell(),a.facility()).orElse(java.time.ZoneOffset.UTC));}
 
  /* ---------- small helpers ---------- */
  static String text(Object o,int min,int max,String err){
@@ -72,17 +78,19 @@ public final class DirectorGovernance {
    "answered_at AS \"answeredAt\",closed_at AS \"closedAt\",created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_complaints "+
    "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY created_at DESC LIMIT ?",a.cell(),a.facility(),state,state,limit(lim))));
  }
+ /** The desk and the ward register a complaint with gov:complaints_register, a right that shows no complaint and answers none. */
  public Map<String,Object> registerComplaint(Actor a,Map<String,Object> b){
-  a.require("gov:complaints_manage");
+  if(!a.permissions().contains("gov:complaints_register"))a.require("gov:complaints_manage");
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");
   String source=String.valueOf(b.get("source"));if(!SOURCES.contains(source))throw new WorkflowViolation("invalid_source");
   String subject=text(b.get("subject"),3,200,"invalid_subject"),detail=text(b.get("detail"),3,2000,"invalid_detail");
   UUID dept=b.get("departmentId")==null?null:uuid(b.get("departmentId"),"invalid_department");
+  int year=today(a).getYear();
   return store.scoped(a,()->{
    var r=replay(a,cmd,"complaint:");if(r!=null)return r;
    UUID id=UUID.randomUUID();
    Long n=jdbc.queryForObject("SELECT count(*)+1 FROM "+S+"gov_complaints WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility());
-   String code="CMP-"+LocalDate.now().getYear()+"-"+String.format("%05d",n)+"-"+id.toString().substring(0,4).toUpperCase(Locale.ROOT);
+   String code="CMP-"+year+"-"+String.format("%05d",n)+"-"+id.toString().substring(0,4).toUpperCase(Locale.ROOT);
    jdbc.update("INSERT INTO "+S+"gov_complaints(cell_id,facility_id,complaint_id,code,source,subject,detail,department_id,created_by) VALUES(?,?,?,?,?,?,?,?,?)",
     a.cell(),a.facility(),id,code,source,subject,detail,dept,a.actor());
    audit(a,cmd,"complaint:"+id,"COMPLAINT_REGISTERED",null,"OPEN",1,Map.of("source",source));
@@ -131,10 +139,11 @@ public final class DirectorGovernance {
  /* ---------- follow-up actions ---------- */
  public Map<String,Object> actions(Actor a,String state,Integer lim){
   a.require("gov:read");
+  LocalDate today=today(a);
   return store.scoped(a,()->Map.of("items",jdbc.queryForList(
-   "SELECT action_id::text AS \"actionId\",title,owner_id::text AS \"ownerId\",due_on AS \"dueOn\",state,(state='OPEN' AND due_on<current_date) AS late,"+
+   "SELECT action_id::text AS \"actionId\",title,owner_id::text AS \"ownerId\",due_on AS \"dueOn\",state,(state='OPEN' AND due_on<?::date) AS late,"+
    "done_at AS \"doneAt\",done_note AS \"doneNote\",created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_actions "+
-   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY due_on,created_at LIMIT ?",a.cell(),a.facility(),state,state,limit(lim))));
+   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) ORDER BY due_on,created_at LIMIT ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),state,state,limit(lim))));
  }
  public Map<String,Object> giveAction(Actor a,Map<String,Object> b){
   a.require("gov:actions_manage");
@@ -228,10 +237,11 @@ public final class DirectorGovernance {
  /* ---------- acting director (V1220) ---------- */
  public Map<String,Object> delegations(Actor a,Integer lim){
   a.require("gov:read");
+  LocalDate today=today(a);
   return store.scoped(a,()->Map.of("items",jdbc.queryForList(
    "SELECT delegation_id::text AS \"delegationId\",delegate_id::text AS \"delegateId\",starts_on AS \"startsOn\",ends_on AS \"endsOn\",reason,"+
-   "CASE WHEN state='ACTIVE' AND ends_on<current_date THEN 'EXPIRED' ELSE state END AS state,created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_delegations "+
-   "WHERE cell_id=? AND facility_id=? ORDER BY starts_on DESC LIMIT ?",a.cell(),a.facility(),limit(lim))));
+   "CASE WHEN state='ACTIVE' AND ends_on<?::date THEN 'EXPIRED' ELSE state END AS state,created_by::text AS \"createdBy\",created_at AS \"createdAt\",version FROM "+S+"gov_delegations "+
+   "WHERE cell_id=? AND facility_id=? ORDER BY starts_on DESC LIMIT ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),limit(lim))));
  }
  public Map<String,Object> delegate(Actor a,Map<String,Object> b){
   a.require("gov:actions_manage");
@@ -262,14 +272,18 @@ public final class DirectorGovernance {
 
  /* ---------- director's account (V1220): added to, never edited ---------- */
  private static final Set<String> KINDS=Set.of("ADVANCE","REPAYMENT","EXPENSE","REIMBURSEMENT");
+ /** A refused correction replaced nothing: the entry it named may be corrected again (V1397). */
+ private static final String NOT_REFUSED=" AND NOT EXISTS(SELECT 1 FROM "+S+"gov_account_refusals x WHERE x.cell_id=n.cell_id AND x.facility_id=n.facility_id AND x.entry_id=n.entry_id)";
  public Map<String,Object> accountEntries(Actor a,Integer lim){
   a.require("gov:read");
   return store.scoped(a,()->Map.of("items",jdbc.queryForList(
    "SELECT e.entry_id::text AS \"entryId\",e.entry_on AS \"entryOn\",e.kind,e.amount_minor AS \"amountMinor\",e.currency,e.note,e.corrects_entry_id::text AS \"correctsEntryId\","+
    "e.recorded_by::text AS \"recordedBy\",e.recorded_at AS \"recordedAt\",c.confirmed_by::text AS \"confirmedBy\",c.confirmed_at AS \"confirmedAt\","+
-   "EXISTS(SELECT 1 FROM "+S+"gov_account_entries n WHERE n.cell_id=e.cell_id AND n.facility_id=e.facility_id AND n.corrects_entry_id=e.entry_id) AS replaced,"+
-   "CASE WHEN NOT e.second_person_required OR c.entry_id IS NOT NULL THEN 'CONFIRMED' ELSE 'WAITING' END AS state FROM "+S+"gov_account_entries e "+
+   "f.refused_by::text AS \"refusedBy\",f.refused_at AS \"refusedAt\",f.reason AS \"refusalReason\","+
+   "EXISTS(SELECT 1 FROM "+S+"gov_account_entries n WHERE n.cell_id=e.cell_id AND n.facility_id=e.facility_id AND n.corrects_entry_id=e.entry_id"+NOT_REFUSED+") AS replaced,"+
+   "CASE WHEN f.entry_id IS NOT NULL THEN 'REFUSED' WHEN NOT e.second_person_required OR c.entry_id IS NOT NULL THEN 'CONFIRMED' ELSE 'WAITING' END AS state FROM "+S+"gov_account_entries e "+
    "LEFT JOIN "+S+"gov_account_confirmations c ON c.cell_id=e.cell_id AND c.facility_id=e.facility_id AND c.entry_id=e.entry_id "+
+   "LEFT JOIN "+S+"gov_account_refusals f ON f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.entry_id=e.entry_id "+
    "WHERE e.cell_id=? AND e.facility_id=? ORDER BY e.entry_on DESC,e.recorded_at DESC LIMIT ?",a.cell(),a.facility(),limit(lim))));
  }
  /** Records an entry, or a complete corrected entry that replaces an earlier one (correctsEntryId; each entry is replaced once). */
@@ -284,7 +298,7 @@ public final class DirectorGovernance {
   return store.scoped(a,()->{
    var r=replay(a,cmd,"account:");if(r!=null)return r;
    if(corrects!=null&&jdbc.queryForObject("SELECT count(*) FROM "+S+"gov_account_entries WHERE cell_id=? AND facility_id=? AND entry_id=?",Long.class,a.cell(),a.facility(),corrects)!=1)throw new WorkflowViolation("not_found");
-   if(corrects!=null&&jdbc.queryForObject("SELECT count(*) FROM "+S+"gov_account_entries WHERE cell_id=? AND facility_id=? AND corrects_entry_id=?",Long.class,a.cell(),a.facility(),corrects)>0)throw new WorkflowViolation("already_corrected");
+   if(corrects!=null&&jdbc.queryForObject("SELECT count(*) FROM "+S+"gov_account_entries n WHERE n.cell_id=? AND n.facility_id=? AND n.corrects_entry_id=?"+NOT_REFUSED,Long.class,a.cell(),a.facility(),corrects)>0)throw new WorkflowViolation("already_corrected");
    boolean second=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M19","director_account_second_person")==1;
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO "+S+"gov_account_entries(cell_id,facility_id,entry_id,entry_on,kind,amount_minor,currency,note,corrects_entry_id,second_person_required,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
@@ -295,20 +309,27 @@ public final class DirectorGovernance {
   });
  }
  /** A second, different person confirms an entry that waits for one. */
- public Map<String,Object> confirmEntry(Actor a,UUID id,Map<String,Object> b){
+ public Map<String,Object> confirmEntry(Actor a,UUID id,Map<String,Object> b){return answerEntry(a,id,b,true);}
+ /** The same person who may confirm may refuse instead, with a reason. The entry stays as written and no longer waits. */
+ public Map<String,Object> refuseEntry(Actor a,UUID id,Map<String,Object> b){return answerEntry(a,id,b,false);}
+ private Map<String,Object> answerEntry(Actor a,UUID id,Map<String,Object> b,boolean confirm){
   a.require("gov:budget_manage");
   UUID cmd=uuid(b.get("commandId"),"idempotency_key_required");
+  String reason=confirm?null:text(b.get("reason"),3,500,"invalid_reason"),state=confirm?"CONFIRMED":"REFUSED";
   return store.scoped(a,()->{
    var r=replay(a,cmd,"account:"+id);if(r!=null)return r;
    var rows=jdbc.queryForList("SELECT recorded_by,second_person_required FROM "+S+"gov_account_entries WHERE cell_id=? AND facility_id=? AND entry_id=?",a.cell(),a.facility(),id);
    if(rows.size()!=1)throw new WorkflowViolation("not_found");
    if(a.actor().equals(rows.getFirst().get("recorded_by")))throw new WorkflowViolation("self_approval_refused");
-   if(!Boolean.TRUE.equals(rows.getFirst().get("second_person_required"))||
-      jdbc.queryForObject("SELECT count(*) FROM "+S+"gov_account_confirmations WHERE cell_id=? AND facility_id=? AND entry_id=?",Long.class,a.cell(),a.facility(),id)>0)throw new WorkflowViolation("invalid_state");
-   jdbc.update("INSERT INTO "+S+"gov_account_confirmations(cell_id,facility_id,entry_id,confirmed_by) VALUES(?,?,?,?)",a.cell(),a.facility(),id,a.actor());
-   audit(a,cmd,"account:"+id,"ACCOUNT_ENTRY_CONFIRMED","WAITING","CONFIRMED",2,Map.of());
-   return result(id,"CONFIRMED",2);
+   if(!Boolean.TRUE.equals(rows.getFirst().get("second_person_required"))||answered(a,"confirmations",id)||answered(a,"refusals",id))throw new WorkflowViolation("invalid_state");
+   if(confirm)jdbc.update("INSERT INTO "+S+"gov_account_confirmations(cell_id,facility_id,entry_id,confirmed_by) VALUES(?,?,?,?)",a.cell(),a.facility(),id,a.actor());
+   else jdbc.update("INSERT INTO "+S+"gov_account_refusals(cell_id,facility_id,entry_id,refused_by,reason) VALUES(?,?,?,?,?)",a.cell(),a.facility(),id,a.actor(),reason);
+   audit(a,cmd,"account:"+id,"ACCOUNT_ENTRY_"+state,"WAITING",state,2,confirm?Map.of():Map.of("reason",reason));
+   return result(id,state,2);
   });
+ }
+ private boolean answered(Actor a,String table,UUID id){
+  return jdbc.queryForObject("SELECT count(*) FROM "+S+"gov_account_"+table+" WHERE cell_id=? AND facility_id=? AND entry_id=?",Long.class,a.cell(),a.facility(),id)>0;
  }
 
  /* ---------- reports that leave the hospital (V1221) ---------- */
@@ -377,13 +398,13 @@ public final class DirectorGovernance {
   if(!subject.matches("[A-Z0-9]{2,4}:[A-Z_]{2,30}:[A-Za-z0-9._-]{1,80}"))throw new WorkflowViolation("invalid_subject");
   String question=text(b.get("question"),3,500,"invalid_question");
   String title=("Information requested: "+question);if(title.length()>200)title=title.substring(0,197)+"...";
-  String fTitle=title;
+  String fTitle=title;LocalDate today=today(a);
   return store.scoped(a,()->{
    var r=replay(a,cmd,"action:");if(r!=null)return r;
    long days=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M19","director_info_request_days");
    UUID id=UUID.randomUUID();
-   jdbc.update("INSERT INTO "+S+"gov_actions(cell_id,facility_id,action_id,title,owner_id,due_on,created_by,subject_ref) VALUES(?,?,?,?,?,current_date+?::int,?,?)",
-    a.cell(),a.facility(),id,fTitle,owner,(int)days,a.actor(),subject);
+   jdbc.update("INSERT INTO "+S+"gov_actions(cell_id,facility_id,action_id,title,owner_id,due_on,created_by,subject_ref) VALUES(?,?,?,?,?,?::date+?::int,?,?)",
+    a.cell(),a.facility(),id,fTitle,owner,java.sql.Date.valueOf(today),(int)days,a.actor(),subject);
    audit(a,cmd,"action:"+id,"INFO_REQUESTED",null,"OPEN",1,Map.of("owner",owner.toString(),"subject",subject));
    // Told through M37's api as a system message sent by governance on the director's behalf; no user permission is added.
    if(notices!=null)notices.sendToStaff(a,"GOV",UUID.nameUUIDFromBytes((cmd+"|notice").getBytes(StandardCharsets.UTF_8)),owner,

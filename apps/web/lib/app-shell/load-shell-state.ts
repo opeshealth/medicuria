@@ -1,3 +1,7 @@
+/**
+ * Reads who is signed in and what they may open, on the server, for the bar and the menu. It decides what is shown; every service still checks each
+ * request itself.
+ */
 import {createHash} from "node:crypto";
 import {cache} from "react";
 import {cookies} from "next/headers";
@@ -10,23 +14,44 @@ import {featureStatuses,moduleStatus,type ExchangeResult,type ModuleStatus} from
 import catalog from "./catalog.json";
 import {sessionTag,workspaceScopeKey} from "./scope-key.mjs";
 import {hiddenMenuEntries,resolveRoleProfile} from "./role-profile.mjs";
-import {demoLoginEnabled,demoRole} from "../demo-login.mjs";
+import {ownHomePage} from "./own-home";
+import {demoLoginEnabled,demoReviewersOnly,demoRole} from "../demo-login.mjs";
+import {isReviewerPersona} from "./reviewer.mjs";
+import {readReviewerProof} from "./reviewer-proof.mjs";
+import {sessionId} from "../session-renewal.mjs";
+import {readShellPerson,type ShellPerson} from "./shell-person";
 
 export type ShellState={
  signedIn:boolean;identityReady:boolean;
+ /** The person's own name from their staff record, else the account's name: one name for the bar and every welcome card. */
  user:string|null;facility:string|null;
+ /** The account's name from the sign-in token (for job sign-ins the job, "Doctor"), when user is the person's own name. */
+ account?:string|null;
+ /** The signed-in person's words, read on the server; null when they could not be read in time (the bar then reads them in the browser). */
+ person?:ShellPerson|null;
  statuses:Record<string,ModuleStatus>;
  scopeKey?:string|null;
  /** One-way tag of this sign-in. It only says whose remembered role menu the browser holds. */
  sessionTag?:string|null;
  /** Role menu profile (role-nav.json) from verified claims or granted permissions; null when unknown. Chooses a menu only, grants nothing. */
  roleProfile?:string|null;
+ /** The address of this job's "My work" when it is a page of its own (own-home.ts), so the menu can mark "My work" there; null when /workforce shows it. */
+ homePage?:string|null;
  /** Menu entries (screen ids or address prefixes) this session is known not to hold any permission for. No grant itself reaches the browser. */
  hiddenMenu?:string[];
  /** The signed-in person's own subject, for hiding an approve action from its proposer (presentation only; services enforce). */
  staffId?:string|null;
  /** The viewer holds pharmacy.stock.approve (head of pharmacy): shows the supplier money tabs. Presentation only; services enforce. */
  pharmacyAccounts?:boolean;
+ /** The viewer holds pharmacy.stock.propose: may register batches and record movements. Presentation only; the service enforces. */
+ pharmacyRecords?:boolean;
+ /** The viewer holds pharmacy.config.propose: may propose a pharmacy rule or classify a medicine. Presentation only; the service enforces. */
+ pharmacyRules?:boolean;
+ /** How the viewer dispenses: "technician" holds pharmacy.dispense without the pharmacist's right to settle exceptions (the rule pharmacy-core
+  * applies); null when they do not dispense. Chooses the pages and the wording; the service enforces. */
+ pharmacyDispenser?:"pharmacist"|"technician"|null;
+ /** The hospital administrator who reviews the platform, also inside a job account they opened: shows "Switch account". Presentation only. */
+ reviewer?:boolean;
  /** The viewer holds m21:match (supplier invoice matching and credit notes): shows the stock 360 money tabs. Presentation only; services enforce. */
  stockAccounts?:boolean;
 };
@@ -102,7 +127,7 @@ async function exchangeResult(token:string,service:ServiceName,issuer:string,jwk
 }
 
 /** Server only. Reads the HttpOnly session and turns real signals into module statuses; no token or grant reaches the browser. */
-export const loadShellState=cache(async():Promise<ShellState>=>{
+const readSession=cache(async():Promise<ShellState>=>{
  let config:ReturnType<typeof opsConfig>|null=null;
  try{config=opsConfig();}catch{/* identity is not configured */}
  const identityReady=!!config?.clientSecret;
@@ -122,7 +147,8 @@ export const loadShellState=cache(async():Promise<ShellState>=>{
   const issuer=config.issuer;
   const answers=await Promise.all(services.map(service=>exchangeResult(token,service,issuer,jwks)));
   services.forEach((service,i)=>{exchanges[service]=answers[i].result;facility=facility||answers[i].facility;});
-  scopeKey=workspaceScopeKey(token,answers.map((answer,i)=>({service:services[i],scope:answer.scope??null,result:answer.result})));
+  // Every token of one sign-in carries the same sid, so a renewal does not empty the open forms. A token without one counts as its own sign-in.
+  scopeKey=workspaceScopeKey(typeof claims?.sid==="string"?"sid:"+claims.sid:token,answers.map((answer,i)=>({service:services[i],scope:answer.scope??null,result:answer.result})));
  }
  // The role menu follows the signed-in person: a role claim of the identity provider, then (synthetic stack only) the demo sign-in the
  // issuer signed into the token, then the persona claim, then the permissions the services granted. Never the display name.
@@ -133,5 +159,16 @@ export const loadShellState=cache(async():Promise<ShellState>=>{
  const roleProfile=signedIn?resolveRoleProfile({claims,demoMenu:demo?.menu??null,permissions:Object.values(known).flatMap(list=>list??[])}):null;
  // Fail closed: a module whose access could not be decided ("check") is not offered in any menu, action or dashboard.
  const statuses={...Object.fromEntries(modules.map(m=>{const status=moduleStatus(m,process.env,{signedIn,identityReady},exchanges);return [m.id,status==="check"?"unreachable" as const:status];})),...featureStatuses(exchanges)};
- return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false)};
+ const reviewer=signedIn&&demoLoginEnabled(process.env)&&(demoReviewersOnly(process.env)
+  ?readReviewerProof(config?.clientSecret,jar.get(OPS_COOKIE.reviewer)?.value,sessionId(claims))!==null
+  :isReviewerPersona(claims?.medicuria_persona)||jar.get(OPS_COOKIE.reviewer)?.value==="1");
+ return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,homePage:ownHomePage(roleProfile,statuses),hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyDispenser:!signedIn||!known.pharmacy?.includes("pharmacy.dispense")?null:known.pharmacy.includes("pharmacy.exception.resolve")?"pharmacist":"technician",pharmacyRecords:signedIn&&(known.pharmacy?.includes("pharmacy.stock.propose")??false),pharmacyRules:signedIn&&(known.pharmacy?.includes("pharmacy.config.propose")??false),pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false),reviewer};
+});
+
+/** The session with the person's own name, position and department, read at the same time, so the first picture names the person and nothing is
+ * replaced afterwards. The record is used only for a session the token check accepted. */
+export const loadShellState=cache(async():Promise<ShellState>=>{
+ const token=(await cookies()).get(OPS_COOKIE.token)?.value;
+ const [state,person]=await Promise.all([readSession(),token?readShellPerson(token):Promise.resolve(null)]);
+ return state.signedIn&&person?{...state,person,account:state.user,user:person.name??state.user}:state;
 });

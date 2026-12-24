@@ -13,7 +13,7 @@
  *  - Triage assessment: the case is picked from the facility queue; ASSESSMENT_BEGIN (when not yet
  *    assessing), ASSESSMENT_NARRATIVE and OBSERVATION_RECORD steps run in order on the case revision
  *    (sendTriageSteps, one command id per step), then ASSESSMENT_ATTEST signs. The drawn Acuity is
- *    shown from the hospital's acuity policy but disabled: a second clinician sets it after signing.
+ *    shown from the hospital's acuity policy but disabled: it is set after signing (by a second clinician only when the hospital asks for that).
  *  - Triage reassessment: REASSESSMENT_REQUESTED / STARTED / DOCUMENTED / COMPLETED in order (the
  *    nurse panel's sequence, lib/nursing/carry-out againSteps), the typed readings written in the
  *    findings text, and CLINICIAN_PRIORITY_REVISED when a new acuity is chosen for a prioritised case.
@@ -39,7 +39,7 @@ const TEXT={
   needPatient:"Type the patient's name or record number first.",complaintSaved:"The complaint was saved on the case.",complaintFailed:"The arrival is registered, but the complaint was not saved. Record it in the triage assessment.",
   assessTitle:"Triage assessment",patient:"Patient",temp:"Temperature (°C)",bp:"Blood pressure",bpHint:"Systolic/diastolic, for example 118/76.",pulse:"Pulse",resp:"Respiratory rate",spo2:"SpO₂ (%)",pain:"Pain (0–10)",
   oxygen:"Breathing",oxygenNone:"Select",roomAir:"On room air",onOxygen:"On oxygen",notes:"Triage notes and answers",acuity:"Acuity",signTriage:"Sign triage",
-  acuityWhy:"Acuity comes from the hospital's priority policy and is set by a second clinician after signing.",noPolicy:"The hospital has not published its priority levels yet.",
+  acuityWhy:"Acuity comes from the hospital's priority policy and is set after signing.",noPolicy:"The hospital has not published its priority levels yet.",
   reassessTitle:"Triage reassessment",changed:"What changed",newAcuity:"New acuity",saveReassessment:"Save reassessment",saved:"Reassessment saved.",signed:"Triage assessment signed.",
   needCase:"Choose a patient first.",needChanged:"Write what changed first.",needVitals:"Enter the complaint or at least one reading.",badBp:"Blood pressure needs both numbers, the lower one second.",
   breathFirst:"Say whether the patient is breathing room air or oxygen before saving SpO₂.",e401:"Your session has ended. Sign in again.",e404:"Your role cannot do this, or the patient is no longer open here.",
@@ -54,7 +54,7 @@ const TEXT={
   needPatient:"Saisissez d’abord le nom du patient ou son numéro de dossier.",complaintSaved:"La plainte a été enregistrée sur le dossier.",complaintFailed:"L’arrivée est enregistrée, mais la plainte n’a pas été enregistrée. Notez-la dans l’évaluation de triage.",
   assessTitle:"Évaluation de triage",patient:"Patient",temp:"Température (°C)",bp:"Tension artérielle",bpHint:"Systolique/diastolique, par exemple 118/76.",pulse:"Pouls",resp:"Fréquence respiratoire",spo2:"SpO₂ (%)",pain:"Douleur (0–10)",
   oxygen:"Respiration",oxygenNone:"Sélectionner",roomAir:"À l’air ambiant",onOxygen:"Sous oxygène",notes:"Notes et réponses du triage",acuity:"Priorité",signTriage:"Signer le triage",
-  acuityWhy:"La gravité vient de la politique de priorité de l’hôpital et est définie par un second clinicien après la signature.",noPolicy:"L’hôpital n’a pas encore publié ses niveaux de priorité.",
+  acuityWhy:"La gravité vient de la politique de priorité de l’hôpital et se définit après la signature.",noPolicy:"L’hôpital n’a pas encore publié ses niveaux de priorité.",
   reassessTitle:"Réévaluation du triage",changed:"Ce qui a changé",newAcuity:"Nouvelle gravité",saveReassessment:"Enregistrer la réévaluation",saved:"Réévaluation enregistrée.",signed:"Évaluation de triage signée.",
   needCase:"Choisissez d’abord un patient.",needChanged:"Écrivez d’abord ce qui a changé.",needVitals:"Saisissez le motif ou au moins une mesure.",badBp:"La tension demande les deux chiffres, le plus petit en second.",
   breathFirst:"Indiquez si le patient respire à l’air ambiant ou sous oxygène avant d’enregistrer la SpO₂.",e401:"Votre session est terminée. Reconnectez-vous.",e404:"Votre rôle ne permet pas cette action, ou le patient n’est plus ouvert ici.",

@@ -2,11 +2,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, ListRow, RowAction, Screen, StateView } from '../../src/components';
+import { currentRequestLanguage } from '../../src/api/client';
+import { showDateTime } from '../../src/drawn/wire/util';
 import { space } from '../../src/theme';
 import { useCan, P } from '../../src/medicuria/permissions';
 import { myRound, type RoundRow } from '../../src/round/api';
+import { usePatientNumbers } from '../../src/reception/numbers';
 import { useRoundT } from '../../src/round/i18n';
 import { useWardT, wardError } from '../../src/ward/i18n';
+import { usePatientLines } from '../../src/ward/names';
 
 /** Doctor's ward round: admitted visits where I am the responsible doctor or on the care team (server-filtered). */
 export default function WardRound() {
@@ -26,7 +30,9 @@ export default function WardRound() {
     if (canRead) load();
   }, [canRead, load]);
 
-  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—');
+  const no = usePatientNumbers((rows ?? []).map((r) => r.patientId));
+  const who = usePatientLines((rows ?? []).map((r) => r.patientId));
+  const when = (iso: string | null) => showDateTime(iso, currentRequestLanguage()) || '—';
 
   return (
     <Screen scroll={false}>
@@ -40,8 +46,8 @@ export default function WardRound() {
         {rows?.map((r) => (
           <ListRow
             key={r.encounterId}
-            title={`${t.patient} ${r.patientId.slice(0, 8)}`}
-            subtitle={(t as Record<string, string>)[`stage_${r.stage}`] ?? r.stage}
+            title={who(r.patientId) || `${t.patient} ${no(r.patientId)}`}
+            subtitle={[`${t.patient} ${no(r.patientId)}`, (t as Record<string, string>)[`stage_${r.stage}`] ?? r.stage].join(' · ')}
             values={[
               { label: t.since, value: when(r.startedAt) },
               { label: t.role, value: r.responsibleIsMe ? t.responsible : t.team },

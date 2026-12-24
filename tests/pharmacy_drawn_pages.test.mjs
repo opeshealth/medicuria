@@ -35,18 +35,19 @@ test("a record address opens the drawn page that holds it; any other screen is n
  assert.deepEqual(pharmacyRoute("M13-S03",{view:"interactions"}),{page:"interactions"});
  for(const x of ["M04-S01","M19-S01","M11-S01","M37-S01","M28-S02"])assert.deepEqual(pharmacyRoute(x,{}),{none:true},x);
  const page=read(web+"app/workforce/clinical/[screenId]/page.tsx");
- const start=page.indexOf('if(drawnRole==="R11")'),block=page.slice(start,page.indexOf("// </total-pharmacy-lab>",start));
+ assert.match(page,/const pharmacyDrawn=drawnRole==="R11"\|\|/);
+ const start=page.indexOf('if(pharmacyDrawn)'),block=page.slice(start,page.indexOf("// </total-pharmacy-lab>",start));
  assert.match(block,/if\("none" in route\)redirect\("\/workforce\?refused=1"\)/);
  assert.match(block,/if\(lab===null\)redirect\("\/workforce\?refused=1"\)/);
  // Kept pending owner decision (patient safety): the one old pharmacy screen left is the substitution flow, opened from the drawer's "Change medicine".
  assert.deepEqual(pharmacyRoute("M13-S02",{view:"substitution"}),{page:"substitution"});
  assert.deepEqual(pharmacyRoute("M13-S02",{}),{page:"dispensing"});
  // The workbench renders only its drawn flows for the pharmacist: substitution (pending owner decision, above) and the drawn detail pages (prescription, drug, batch, expiry, out of stock, interaction list), which are built inside it and read their record from the address.
-  assert.deepEqual([...block.matchAll(/<PharmacyWorkbench [^>]*>/g)].map(m=>m[0]),['<PharmacyWorkbench screen="M13-S02"/>','<PharmacyWorkbench screen={screenId as PharmacyScreen}/>','<PharmacyWorkbench screen="M13-S03"/>'],"only the substitution flow and the drawn detail pages");
+  assert.deepEqual([...block.matchAll(/<PharmacyWorkbench [^>]*>/g)].map(m=>m[0]),['<PharmacyWorkbench screen="M13-S02"/>','<PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true}/>','<PharmacyWorkbench screen="M13-S03"/>'],"only the substitution flow and the drawn detail pages");
  assert.match(block,/if\(route\.page==="substitution"\)return <PharmacyWorkbench screen="M13-S02"\/>;/);
  assert.doesNotMatch(block,/LabWorkbench/,"no older laboratory screen for these roles");
  const drawer=read(web+"components/pharmacy/drawn/dispense.tsx");
- assert.match(drawer,/href=\{screenPath\("M13-S02"\)\+"\?view="\+SUBSTITUTION_VIEW\} onClick=\{\(\)=>stashOrder\(row\)\}/,"Change medicine opens the substitution flow with the order handed over");
+ assert.match(drawer,/onClick=\{\(\)=>onCare\("subst"\)\}>\{say\("Change medicine"/,"Change medicine opens its own drawer, as drawn, on the same prescription");
  // Lab result amendment (append-only correction of a verified result) stays reachable: the drawn Report panel's Correct.
  assert.match(read(web+"components/lab/drawn/LabFlow.tsx"),/post\("results\/"\+s\(r\.resultId\)\+"\/amendments"/);
  assert.match(block,/<LabDrawnScreen page=/);

@@ -15,6 +15,7 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * M05 structured-diagnosis HTTP adapter (opt-in; production OIDC/DB wiring is the integration lead's). Scope comes only from the verified bearer.
  *   GET  /api/v1/clinical/encounters/{id}/diagnoses              full lineage (superseded and erroneous rows included)
+ *   GET  /api/v1/clinical/diagnoses/patients/{id}                diagnoses in force of one patient over every visit
  *   POST /api/v1/clinical/encounters/{id}/diagnoses              record     {commandId,patientId,codeSystem,code,display,certainty,role[,differentialOf,evidenceNoteRef,onsetOn]}
  *   POST /api/v1/clinical/diagnoses/{id}/correction              supersede  {commandId,codeSystem,code,display,certainty,role[,differentialOf,evidenceNoteRef,onsetOn]}
  *   POST /api/v1/clinical/diagnoses/{id}/error                   {reasonCode}
@@ -23,7 +24,7 @@ import org.medicuria.security.TrustedAccessContext;
 public final class DiagnosisHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:encounters/("+U+")/diagnoses|diagnoses/("+U+")/(correction|error))$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:encounters/("+U+")/diagnoses|diagnoses/("+U+")/(correction|error)|diagnoses/patients/("+U+"))$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;
@@ -57,15 +58,15 @@ public final class DiagnosisHttpHandler implements HttpHandler {
   if(!all.containsAll(b.keySet()))throw new IllegalArgumentException("fields");
  }
  private static final Set<String> ENTRY=Set.of("codeSystem","code","display","certainty","role");
- private static final Set<String> ENTRY_OPT=Set.of("differentialOf","evidenceNoteRef","onsetOn");
+ private static final Set<String> ENTRY_OPT=Set.of("differentialOf","evidenceNoteRef","onsetOn","codeVersion");
  private static DiagnosisJdbc.Entry entry(Map<String,Object> b){
-  return new DiagnosisJdbc.Entry(text(b,"codeSystem"),text(b,"code"),text(b,"display"),text(b,"certainty"),text(b,"role"),optUuid(b,"differentialOf"),optUuid(b,"evidenceNoteRef"),optDate(b,"onsetOn"));
+  return new DiagnosisJdbc.Entry(text(b,"codeSystem"),text(b,"code"),text(b,"display"),text(b,"certainty"),text(b,"role"),optUuid(b,"differentialOf"),optUuid(b,"evidenceNoteRef"),optDate(b,"onsetOn"),b.get("codeVersion")==null?null:text(b,"codeVersion"));
  }
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied"->403;case "not_found"->404;
    case "primary_exists","code_already_recorded","command_id_reused","conflict","diagnosis_closed","patient_merged","invalid_differential"->409;
-   case "invalid_diagnosis","differential_must_be_suspected","invalid_reason","constraint_violation"->422;
+   case "invalid_diagnosis","invalid_icd10_code","differential_must_be_suspected","invalid_reason","constraint_violation"->422;
    default->503;
   };
  }
@@ -79,10 +80,10 @@ public final class DiagnosisHttpHandler implements HttpHandler {
    var m=ROUTE.matcher(uri.getRawPath());
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod();
-   boolean onEncounter=m.group(1)!=null;
-   String kind=onEncounter?(method.equals("GET")?"lineage":"record"):m.group(3);
-   UUID id=UUID.fromString(onEncounter?m.group(1):m.group(2));
-   boolean read=kind.equals("lineage");
+   boolean onEncounter=m.group(1)!=null,ofPatient=m.group(4)!=null;
+   String kind=ofPatient?"patient":onEncounter?(method.equals("GET")?"lineage":"record"):m.group(3);
+   UUID id=UUID.fromString(ofPatient?m.group(4):onEncounter?m.group(1):m.group(2));
+   boolean read=kind.equals("lineage")||ofPatient;
    if(!method.equals(read?"GET":"POST")){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -107,6 +108,7 @@ public final class DiagnosisHttpHandler implements HttpHandler {
    var svc=new DiagnosisJdbc(connections.forActor(a));
    try{
     switch(kind){
+     case "patient"->send(x,200,"{\"diagnoses\":"+render(svc.activeOfPatient(a,id))+"}",rid);
      case "lineage"->send(x,200,"{\"diagnoses\":"+render(svc.lineage(a,id))+"}",rid);
      case "record"->{
       allow(body,Set.of("commandId","patientId","codeSystem","code","display","certainty","role"),ENTRY_OPT);
@@ -127,6 +129,7 @@ public final class DiagnosisHttpHandler implements HttpHandler {
    }catch(IllegalArgumentException e){
     send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
    }
+  }catch(org.medicuria.persistence.RecordReasonRequired ask){send(x,409,ask.problem(),rid);
   }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

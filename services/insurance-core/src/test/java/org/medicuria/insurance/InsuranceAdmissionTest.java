@@ -42,10 +42,9 @@ class InsuranceAdmissionTest{
    assertEquals("identity_denied",code(with(key,"not-a-uuid")),key);
   }
  }
- @Test void grantsOutsideTheClosedVocabularyOrDuplicatedOrEmptyOrOversizedAreRefused(){
-  assertEquals("grant_denied",code(with("medicuria_permissions",List.of("m20:read","m20:root"))));
+ @Test void anUnknownOrDoubledGrantGivesNothingAndWithoutAKnownOneTheTokenIsRefused(){
+  assertEquals(java.util.Set.of("m20:read"),actor(jwt(with("medicuria_permissions",List.of("m20:read","m20:root","m20:read"))),NOW).permissions());
   assertEquals("grant_denied",code(with("medicuria_permissions",List.of("m02:book"))));
-  assertEquals("grant_denied",code(with("medicuria_permissions",List.of("m20:read","m20:read"))));
   assertEquals("grant_denied",code(with("medicuria_permissions",List.of())));
   assertEquals("grant_denied",code(without("medicuria_permissions")));
   var many=new ArrayList<String>();for(int i=0;i<65;i++)many.add("m20:read"+i);

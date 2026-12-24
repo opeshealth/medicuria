@@ -6,14 +6,17 @@
  * vital-sign alerts from M06 observation alerts. Women in labour (midwife) come from the maternity service. Requests
  * waiting for a bed come from M04 adt/admission-requests (V1163): approval first (Open), then Give a bed. A list that cannot be read says so.
  */
-import {Baby,Bed,BedDouble,Clock,DoorOpen,HeartPulse,Play,UserPlus,Users} from "lucide-react";
+import {Bed,BedDouble,Clock,DoorOpen,HeartPulse,Play,UserPlus,Users} from "lucide-react";
+import {BedMark} from "../ui/BedMark";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {readBoards} from "../../lib/beds/read-boards";
 import {facilityDay} from "../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {maternity,type Labour} from "../../lib/maternity/client";
+import {alertVerdict,listState} from "../../lib/dashboards/alert-verdict.mjs";
+import {maternity,type Birth,type Labour} from "../../lib/maternity/client";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {StateMessage} from "../dashboards/kit";
@@ -22,7 +25,11 @@ import {Bars,Card,Empty,Kpis,Pill,Table,glassClass} from "../drawn-work/DrawnWor
 import {DueRow,Grid2,Hero,HeroLink,NotConnected,Stack,pick,type L} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
+import {useStaffNames} from "../signing/Signatures";
+import {PageMore} from "../dashboards/doctor/PageMore";
+import {askForAttendance} from "../app-shell/HomeOrWorkday";
 import {WARD_ROUTES} from "./ward-routes";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 
 import {wardRoleFor,type WardRole} from "./ward-routes";
 export {wardRoleFor,type WardRole};
@@ -40,22 +47,22 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const [phase,setPhase]=useState<Phase>("loading");
  const [wards,setWards]=useState<WardRow[]>([]);
  const [beds,setBeds]=useState<(BedRow&{wardLabel:string})[]>([]);
+ const [unreadWards,setUnreadWards]=useState<string[]>([]);
  const load=useCallback(async()=>{
   const occ=await bff<{wards:WardRow[]}>("beds","GET","occupancy");
   if(!occ.ok){setPhase(occ.status===401||occ.status===403?"denied":"unavailable");return;}
   const ws=Array.isArray(occ.data.wards)?occ.data.wards:[];
   const all:(BedRow&{wardLabel:string})[]=[];
-  for(const x of ws.slice(0,12)){
-   const b=await bff<{beds:BedRow[]}>("beds","GET","board/"+x.wardId);
-   if(b.ok&&Array.isArray(b.data.beds))for(const bed of b.data.beds)all.push({...bed,wardLabel:x.ward});
-  }
+  const first=ws.slice(0,12),boards=await readBoards(first.map(x=>x.wardId),id=>bff<{beds:BedRow[]}>("beds","GET","board/"+id));
+  first.forEach((x,i)=>{for(const bed of boards[i]??[])all.push({...bed,wardLabel:x.ward});});
+  setUnreadWards(first.filter((_,i)=>boards[i]===null).map(x=>x.name||x.ward));
   setWards(ws);setBeds(all);setPhase("ready");
  },[]);
  useEffect(()=>{void load();},[load]);
 /* M06 unresolved observation alerts of the facility and M04 outcomes awaiting a second person. Each read is optional: a refusal or a failure
     keeps the drawn line saying so, never an empty list or a zero. */
  const [alerts,setAlerts]=useState<{alertId:string;patientId:string;kind:string;reason:string|null}[]|"off"|null>(null);
- const [toAuthorise,setToAuthorise]=useState<number|null>(null);
+ const [toAuthorise,setToAuthorise]=useState<number|null>(null),mayOutcomes=useMayRead("bedOutcomes");
  useEffect(()=>{
   let live=true;
   void (async()=>{
@@ -64,11 +71,12 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
     const j=r.status===200?await r.json().catch(()=>null):null;
     if(live)setAlerts(Array.isArray(j?.items)?j.items.filter((a:{alertId?:unknown;patientId?:unknown})=>typeof a?.alertId==="string"&&typeof a?.patientId==="string"):"off");
    }catch{if(live)setAlerts("off");}
+   if(!mayOutcomes)return;// a job that neither proposes nor confirms a discharge does not ask for the list
    const o=await bff<{items:unknown[]}>("beds","GET","outcomes-pending");
    if(live)setToAuthorise(o.ok&&Array.isArray(o.data?.items)?o.data.items.length:null);
   })();
   return()=>{live=false;};
- },[]);
+ },[mayOutcomes]);
  /* Admissions asked for and not yet in a bed. "off": not readable for this role or not answered; never shown as nobody waiting. */
  const [requests,setRequests]=useState<BedRequest[]|"off"|null>(null);
  useEffect(()=>{
@@ -77,44 +85,84 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
   return()=>{live=false;};
  },[]);
  const requestWho=usePatientIdentities(role==="clerk"&&Array.isArray(requests)?requests.map(x=>x.patientId):[]);
- /* Midwife: the women in labour, from the maternity service (V524/V900). A refusal or failure keeps the drawn place with one honest line. */
+ // The clerk is never given the maternity lists; any other job only when it holds the right to read them. The page then says so instead of asking.
+ const mayMaternity=useMayRead("maternity"),readsMaternity=role!=="clerk"&&mayMaternity;
+ /* Mothers to check now (blood loss at the limit, or placenta not complete) among today's births, for everyone who may read maternity. */
+ const [mothers,setMothers]=useState<Birth[]>([]);
+ const [mothersRead,setMothersRead]=useState<"off"|"read"|null>(null);
+ useEffect(()=>{
+  if(!readsMaternity)return;
+  let live=true;
+  void maternity<{items:Birth[]}>("GET","births").then(r=>{if(!live)return;const items=r.ok&&Array.isArray(r.data?.items)?r.data.items:null;setMothers(items?items.filter(b=>b.motherAlert):[]);setMothersRead(items?"read":"off");});
+  return()=>{live=false;};
+ },[readsMaternity]);
+ /* Women in labour (the midwife's list, and the danger signs under "Needs attention" for the nurse, the manager and the doctor), from the maternity service (V524/V900). A refusal or failure keeps the drawn place with one honest line. */
  const [labours,setLabours]=useState<Labour[]|"off"|null>(null);
  useEffect(()=>{
-  if(role!=="midwife")return;
+  if(!readsMaternity){if(role!=="clerk")setLabours("off");return;}
   let live=true;
   void maternity<{items:Labour[]}>("GET","labours",{query:{state:"ACTIVE"}}).then(r=>{if(live)setLabours(r.ok&&Array.isArray(r.data?.items)?r.data.items:"off");});
   return()=>{live=false;};
- },[role]);
- const labourWho=usePatientIdentities(Array.isArray(labours)?labours.map(x=>x.patientId):[]);
+ },[role,readsMaternity]);
+ const labourWho=usePatientIdentities([...(Array.isArray(labours)?labours.map(x=>x.patientId):[]),...mothers.map(b=>b.motherPatientId)]);
  const alertWho=usePatientIdentities(Array.isArray(alerts)?alerts.map(a=>a.patientId):[]);
  const occupied=useMemo(()=>beds.filter(b=>b.patientId&&b.assignmentId),[beds]);
  const identities=usePatientIdentities(occupied.map(b=>b.patientId as string));
+ /* The drawn Reason column: the admission reason with the responsible doctor under it, from each stay's details (GET beds stay-details, the read
+    the ward record uses). Read four at a time; a stay whose details cannot be read keeps "—". */
+ const staff=useStaffNames();
+ const [stayWhy,setStayWhy]=useState<Record<string,{reason:string;doctor:string|null}>>({});
+ useEffect(()=>{
+  let live=true;const ids=occupied.map(b=>b.encounterId).filter((x):x is string=>!!x);
+  void (async()=>{
+   const found:Record<string,{reason:string;doctor:string|null}>={};
+   for(let i=0;i<ids.length;i+=4){
+    await Promise.all(ids.slice(i,i+4).map(async id=>{
+     const r=await bff<{details?:{admissionReason?:string;responsibleDoctorId?:string|null}|null}>("beds","GET","stay-details/"+id.toLowerCase());
+     const d=r.ok?r.data?.details:null;
+     if(d&&typeof d.admissionReason==="string")found[id]={reason:d.admissionReason,doctor:typeof d.responsibleDoctorId==="string"?d.responsibleDoctorId:null};
+    }));
+    if(!live)return;
+   }
+   if(live)setStayWhy(found);
+  })();
+  return()=>{live=false;};
+ },[occupied]);
  const who=(id:string|null)=>id?patientLabel(identities[id],l):"—";
  const now=Date.now();
+ const today=facilityDay(now,profile.timeZone);
+ const mothersToday=mothers.filter(b=>facilityDay(b.bornAt,profile.timeZone)===today);
+ const labourDanger=Array.isArray(labours)?labours.filter(x=>x.lastAlert||x.theatreCalledAt):[];
  const overdue=occupied.filter(b=>b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now);
+ // T8: "Nothing urgent" only when vital-sign alerts, women in labour and today's mothers were all read (maternity counts only for a job that may read it; the card says when it may not).
+ const attn=alertVerdict([listState(alerts),unreadWards.length>0?"unread" as const:"ok" as const,...(!readsMaternity?[]:[listState(labours),mothersRead===null?"loading" as const:mothersRead==="off"?"unread" as const:"ok" as const])]);
  const freeBeds=wards.reduce((n,x)=>n+x.free,0);
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
  const dateLine=facilityDay(Date.now(),profile.timeZone).split("-").reverse().join("/");
- const frame=(c:React.ReactNode)=><div lang={l} data-ward-home={role}><WardShell glass={glassClass}>{c}</WardShell></div>;
+ // The drawing has no visible page title: the one h1 names the page "My work" in every state, as on the other drawn homes.
+ const frame=(c:React.ReactNode)=><div lang={l} data-ward-home={role}><h1 id="my-work" className="visually-hidden">{pick(l,"My work","Mon travail")}</h1><WardShell glass={glassClass}>{c}</WardShell></div>;
  if(phase==="loading")return frame(<StateMessage kind="loading" message={pick(l,"Loading the wards…","Chargement des services…")} lang={l}/>);
  if(phase==="denied")return frame(<StateMessage kind="denied" message={pick(l,"Your role cannot view the wards.","Votre rôle ne permet pas de consulter les services.")} lang={l}/>);
  if(phase==="unavailable")return frame(<StateMessage kind="unavailable" message={pick(l,"The wards could not be loaded. Nothing was changed.","Les services n'ont pas pu être chargés. Rien n'a été modifié.")} lang={l} onRetry={()=>{setPhase("loading");void load();}} retryLabel={pick(l,"Try again","Réessayer")}/>);
 
  const first=occupied[0];
  const m=role==="midwife",c=role==="clerk";
+ // Open goes to the patient's ward record, as drawn; the record needs the patient and the stay to read and save.
  const patientRows=occupied.map(b=>({key:b.bedId,urgent:Boolean(b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now),cells:[
-  b.bed,<b key="n">{who(b.patientId)}</b>,"—",
+  <span key="b"><BedMark/>{b.bed}</span>,<b key="n">{who(b.patientId)}</b>,
+  b.encounterId&&stayWhy[b.encounterId]?.reason?<span key="r">{stayWhy[b.encounterId].reason}{stayWhy[b.encounterId].doctor&&<><br/><small>{staff(stayWhy[b.encounterId].doctor!)}</small></>}</span>:"—",
   b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now?<Pill key="a" tone="waiting">{pick(l,"Round overdue","Tournée en retard")}</Pill>:b.lastNews2!=null?"NEWS2 "+b.lastNews2:"—",
   <Pill key="s" tone="info">{pick(l,"Admitted","Admis")}</Pill>,
-  b.patientId?<Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={screenPath("M04-S04")+"?ward="+(wards.find(x=>x.ward===b.wardLabel)?.wardId??"")}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>:null]}));
+  b.patientId?<Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={"/workforce/wards/views/record?"+new URLSearchParams({patientId:b.patientId.toLowerCase(),bed:b.bed,...(b.encounterId?{encounter:b.encounterId.toLowerCase()}:{})}).toString()}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>:null]}));
  return frame(<>
   <Hero welcome={w("Welcome back,")} name={user??undefined} role={roleLine+" · "+dateLine}>
    <HeroLink primary icon={m?HeartPulse:c?UserPlus:Play} label={m?w("Labour ward"):c?w("Admissions"):w("Next patient")} href={m?WARD_ROUTES.maternity+"?view=labour":c?screenPath("M04-S03"):first?screenPath("M04-S04"):screenPath("M04-S04")}/>
    <HeroLink icon={BedDouble} label={w("Bed board")} href={screenPath("M04-S04")}/>
    {!c&&<HeroLink icon={m?HeartPulse:UserPlus} label={m?w("Antenatal clinic"):w("Admissions")} href={m?WARD_ROUTES.maternity+"?view=anc":screenPath("M04-S03")}/>}
-  </Hero>
+   <PageMore always lang={l} items={[{key:"attendance",icon:Clock,label:pick(l,"My shifts and attendance","Mes postes et ma présence"),onClick:askForAttendance}]}/></Hero>
   <Kpis label={w("On the wards")} items={[
-   {key:"on",icon:Users,label:w("On the wards"),value:occupied.length,href:screenPath("M04-S01")},
+   // "On the wards" counts from the occupancy totals of every ward, not from the bed lists read below (those stop at 12 wards).
+   {key:"on",icon:Users,label:w("On the wards"),value:wards.reduce((n,x)=>n+x.occupied,0),href:screenPath("M04-S01")},
    {key:"free",icon:Bed,label:w("Free beds"),value:freeBeds,tone:"ok",href:screenPath("M04-S04")},
    {key:"wait",icon:Clock,label:w("Waiting for a bed"),value:Array.isArray(requests)?requests.length:"—",tone:"warn",href:screenPath("M04-S03")},
    m?{key:"lab",icon:HeartPulse,label:w("In labour"),value:Array.isArray(labours)?labours.length:"—",tone:"urg",href:WARD_ROUTES.maternity+"?view=labour"}:{key:"dc",icon:DoorOpen,label:w("Discharges to authorise"),value:toAuthorise??"—",tone:"warn",href:screenPath("M04-S07")}]}/>
@@ -138,12 +186,22 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
        <span key="a" className="cx-row"><PatientTaskLink screen="M04-S03" patient={x.patientId} encounter={x.encounterId} className="button-secondary b"><Play aria-hidden="true"/><span>{w("Open")}</span></PatientTaskLink>
         {x.state==="WAITING_FOR_BED"&&<PatientTaskLink screen="M04-S04" patient={x.patientId} encounter={x.encounterId} className="button-primary b"><Bed aria-hidden="true"/><span>{w("Give a bed")}</span></PatientTaskLink>}</span>]}))}/>}
     </Card>
-   :<Card id="wh-pat" title={w("Patients on the ward")}>{patientRows.length===0?<Empty>{w("Nobody here.")}</Empty>:<Table caption={w("Patients on the ward")} cols={[w("Bed"),w("Patient"),w("Reason"),w("Alerts"),w("State"),""]} rows={patientRows}/>}</Card>}
+   :<Card id="wh-pat" title={w("Patients on the ward")}>{patientRows.length===0?(unreadWards.length>0?null:<Empty>{w("Nobody here.")}</Empty>):<Table caption={w("Patients on the ward")} cols={[w("Bed"),w("Patient"),w("Reason"),w("Alerts"),w("State"),""]} rows={patientRows}/>}
+     {/* A bed board that could not be read is named: its patients are missing from the list, the ward is not empty. */}
+     {unreadWards.length>0&&<StateMessage kind="unavailable" lang={l} message={pick(l,"These wards could not be read, so their patients are not listed: ","Ces services n'ont pas pu être lus, leurs patients ne sont donc pas listés : ")+unreadWards.join(", ")} onRetry={()=>void load()} retryLabel={pick(l,"Try again","Réessayer")}/>}{wards.length>12&&<p className="fnote">{pick(l,"Patients of the first 12 wards are listed; open the bed board for the others.","Les patients des 12 premiers services sont listés ; ouvrez le tableau des lits pour les autres.")}</p>}</Card>}
    <Grid2>
-    <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.ward,x.occupied] as [string,number])}/>}</Card>
+    <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.name||x.ward,x.occupied] as [string,number])}/>}</Card>
     <Card id="wh-attn" title={w("Needs attention")}>
-     {overdue.length===0&&!(Array.isArray(alerts)&&alerts.length>0)?<Empty>{w("Nothing urgent.")}</Empty>:overdue.map(b=><DueRow key={b.bedId} title={who(b.patientId)} sub={b.bed+" · "+pick(l,"Round overdue","Tournée en retard")}/>)}
+     {/* danger signs of maternity first: the drawing tells the doctor and the midwife at once */}
+     {labourDanger.map(x=><DueRow key={x.labourId} title={patientLabel(labourWho[x.patientId],l)} sub={(x.theatreCalledAt?pick(l,"Emergency caesarean requested","Césarienne demandée")+(x.theatreIndication?" · "+x.theatreIndication:""):pick(l,"Labour reading out of range","Mesure du travail hors limites"))+" · "+w("Bed")+" "+x.bed}
+      action={<Link className="button-secondary b" href={WARD_ROUTES.maternity+"?view=labour"}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>}/>)}
+     {mothersToday.map(b=><DueRow key={b.birthId} title={patientLabel(labourWho[b.motherPatientId],l)} sub={pick(l,"Check the mother now","Voir la mère maintenant")+(b.bloodLossMl==null?"":" · "+b.bloodLossMl+" mL")}
+      action={<Link className="button-secondary b" href={WARD_ROUTES.maternity+"?view=births"}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>}/>)}
+     {overdue.length===0&&labourDanger.length===0&&mothersToday.length===0&&!(Array.isArray(alerts)&&alerts.length>0)?(attn==="clear"?<Empty>{w("Nothing urgent.")}</Empty>:attn==="loading"?<StateMessage kind="loading" message={pick(l,"Loading…","Chargement…")} lang={l}/>:null):overdue.map(b=><DueRow key={b.bedId} title={who(b.patientId)} sub={b.bed+" · "+pick(l,"Round overdue","Tournée en retard")}/>)}
      {Array.isArray(alerts)&&alerts.slice(0,8).map(a=><DueRow key={a.alertId} title={patientLabel(alertWho[a.patientId],l)} sub={pick(l,"Vital-sign alert","Alerte de constantes")+(a.reason?" · "+a.reason:"")}/>)}
+     {role!=="clerk"&&!readsMaternity&&<p className="fnote">{pick(l,"The danger signs of maternity are not shown to your job. The maternity team follows them.","Les signes de danger de la maternité ne sont pas montrés à votre poste. L’équipe de maternité les suit.")}</p>}
+     {readsMaternity&&(labours==="off"||mothersRead==="off")&&<NotConnected lang={l} why={pick(l,"The danger signs of maternity could not be read. This does not mean there are none.","Les signes de danger de la maternité n'ont pas pu être lus. Cela ne signifie pas qu'il n'y en a pas.")}/>}
+     {unreadWards.length>0&&<NotConnected lang={l} why={pick(l,"Overdue rounds could not be read on every ward.","Les tournées en retard n'ont pas pu être lues dans tous les services.")}/>}
      {alerts==="off"&&<NotConnected lang={l} why={pick(l,"Vital-sign alerts could not be read for your role; only overdue rounds are shown.","Les alertes de constantes n'ont pas pu être lues pour votre rôle ; seules les tournées en retard sont affichées.")}/>}
     </Card>
    </Grid2>

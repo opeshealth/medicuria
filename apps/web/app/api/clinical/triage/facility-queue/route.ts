@@ -1,3 +1,4 @@
+/** The triage queue of the facility. */
 import {readFacilityTriageQueue} from "../../../../../lib/clinical-cell.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

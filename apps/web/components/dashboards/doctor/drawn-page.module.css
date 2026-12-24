@@ -12,8 +12,8 @@
 .headText p{margin:0;font-size:16px;line-height:normal;color:var(--muted)}
 .headActions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 /* Drawn head action (.sm.p at 53px, 17px, its icon 27px), over the platform primary button. */
-.headAction.headAction.headAction{height:53px;min-height:0;padding:0 16px;gap:10px;border-radius:5px;font-size:17px;font-weight:600;text-decoration:none}
-.headAction.headAction.headAction svg{width:27px;height:27px}
+.headAction.headAction.headAction{height:var(--control-height);min-height:0;padding:0 14px;gap:8px;border-radius:5px;font-size:14px;font-weight:600;text-decoration:none}
+.headAction.headAction.headAction svg{width:16px;height:16px}
 /* 19 Dec measured (drawing 2 Orders "Transfusion"): a secondary page action is the drawn .sm button: 36px (44px kept), 0 14px, 1px border-strong, radius 5, 13px semibold, icon 14px. */
 .headMinor.headMinor.headMinor{display:inline-flex;align-items:center;gap:8px;height:44px;min-height:0;padding:0 14px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
 .headMinor.headMinor.headMinor svg{width:14px;height:14px;flex:none}

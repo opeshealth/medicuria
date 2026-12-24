@@ -1,3 +1,7 @@
+/**
+ * Web door to the hospital's settings for giving medicines. Answers 503 until the module is switched on with its authorisation reference. Only the fixed
+ * settings routes pass, with a size limit on what is sent.
+ */
 import {moduleAuthorized,upstream} from "../../../../../lib/dose-administration/dose-administration-bff.mjs";
 import {handleGovernedConfig,administrationPolicyRoute,MAX_CONFIG_BODY} from "../../../../../lib/clinical/governed-config-bff.mjs";
 import {readBoundedBody} from "../../../../../lib/bounded-body";

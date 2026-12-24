@@ -15,14 +15,20 @@ above the existing per-person grants (`medicuria_identity.workforce_grants`).
 ## Owner decisions
 
 1. Job plus assignment is the rule. The tick-box matrix is used only to define a job and to give a named person a dated exception.
-2. The 40 jobs below.
+2. The jobs below (40 when approved; see decision 8).
 6. The clinical lead is two jobs: Medical director and Chief nursing officer.
 7. A ward manager never approves an admission they requested; emergency admission has its own route.
 3. Dashboards merge with the accounts: one home per job.
 4. A dashboard never shows what its viewer has no permission for.
 5. The Hospital director approves a statistics report before it leaves the hospital.
+8. 22 December 2026: there is no "Access administrator" job any more. The IT administrator prepares a staff account and its job, Human Resources
+   is notified and approves or refuses. Who approves is a hospital setting, `m33.staff.accountApprover`: Human Resources (default) or a second
+   administrator. Nobody approves an account they prepared, or their own: that is a rule, not a setting.
 
-## The 40 jobs
+## The jobs
+
+Forty were approved on 10 December; without the Access administrator (decision 8) the table holds 39. The jobs an installation starts with are in
+`deploy/synthetic/init/job-accounts.catalog`.
 
 Owner decision, 16 December 2026: insurance is its own job, split from billing.
 The billing officer keeps billing only; the insurance officer holds the payer and claims work.
@@ -33,13 +39,13 @@ The billing officer keeps billing only; the insurance officer holds the payer an
 | Diagnostics and pharmacy (7) | Laboratory scientist; Laboratory manager; Radiographer; Radiologist; Pharmacy technician; Pharmacist; Blood bank scientist |
 | Front desk and money (7) | Receptionist; Cashier; Billing officer; Insurance officer; Finance manager; Medical records officer; Statistician |
 | Support (9) | Procurement officer; Storekeeper; Biomedical and facilities technician; Transport officer; Driver / ambulance crew; Kitchen staff; HR officer; Payroll officer; Gate attendant |
-| Management and system (4) | Hospital director; Access administrator; Privacy and audit officer; IT administrator |
+| Management and system (3) | Hospital director; Privacy and audit officer; IT administrator |
 
 The patient portal account is not a staff job. Queue displays are devices, not people.
 
 ## How it works
 
-1. **Job.** A named set of permissions from the existing permission catalogue. Jobs are hospital settings: the Access
+1. **Job.** A named set of permissions from the existing permission catalogue. Jobs are hospital settings: the IT
    administrator edits them in the admin panel through a matrix grouped by work area (View, Record, Approve, Configure).
    A change to a job needs a second administrator's approval and applies to everyone holding it.
 2. **Assignment.** Person, job, facility, department, optional ward, start and end date, and a "department head" tick.
@@ -49,14 +55,14 @@ The patient portal account is not a staff job. Queue displays are devices, not p
 4. **Separation of duties.**
    - Nobody approves their own work, whatever permissions they hold. Already enforced per function; this spec adds a test per maker-checker pair.
    - Refused job combinations are a hospital setting, seeded with: Cashier with Finance manager; Payroll officer with HR officer;
-     Access administrator with any clinical job; Privacy and audit officer with IT administrator.
-   - An Access administrator cannot change their own assignment.
+     IT administrator with any clinical job; Privacy and audit officer with IT administrator.
+   - An administrator cannot change or approve their own assignment.
 5. **Exceptions.** One extra permission for one person, with a reason, an approver and an end date. Listed on a review screen for the director.
 6. **Leaving or moving.** Ending an assignment removes its permissions at the end date without anyone remembering to do it.
 
 ## Dashboards
 
-- One home per job (40). A person with two jobs gets one home holding both sets of work.
+- One home per job. A person with two jobs gets one home holding both sets of work.
 - Homes are composed from panels. Each panel declares the permission it needs. A panel whose permission the viewer lacks
   is not rendered and its data is not requested.
 - Merged, not stacked: where two old homes listed the same things, the merged home has one list.
@@ -99,7 +105,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 | M11 | `labverifier` | M11 result verifier | Laboratory scientist |
 | M11 | `labtechbench` | M11 bench technician without facility access | Laboratory scientist |
 | M11 | `labreceiver` | M11 second laboratory technician (specimen receipt) | Laboratory scientist |
-| M11 | `labconfigmaker` | M11 configuration maker | Laboratory manager |
+| M11 | `labconfigmaker` | M11 configuration maker | Laboratory manager, Laboratory scientist |
 | M11 | `labconfigchecker` | M11 configuration checker | Laboratory manager |
 | M12 | `imagingorder` | M12 ordering clinician | Doctor |
 | M12 | `imagingtech` | M12 radiographer | Radiographer |
@@ -192,7 +198,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 | M32 | `directiveactivator` | M32 directive activator | Privacy and audit officer |
 | M32 | `privacyevidencerequester` | M32 privacy evidence requester | Medical records officer |
 | M32 | `privacyevidenceissuer` | M32 privacy evidence issuer | Medical records officer |
-| M33 | `identityreviewer` | M33 identity and grant reviewer | Access administrator |
+| M33 | `identityreviewer` | M33 identity and grant reviewer | No single job since 22 December 2026: approving staff accounts moved to HR officer (setting `m33.staff.accountApprover`) |
 | M34 | `auditclerk` | M34 audit search clerk | Privacy and audit officer |
 | M34 | `auditreviewer` | M34 audit reviewer | Privacy and audit officer |
 | M35 | `integrationengineer` | M35 integration engineer | IT administrator |
@@ -216,6 +222,7 @@ All 191 current accounts, none omitted. "+ department head" means the account's 
 | PROGRAMMES | `financechecker` | hospital finance approver | Finance manager + department head |
 | PROGRAMMES | `surveillancemaker` | disease surveillance officer | Statistician |
 | PROGRAMMES | `surveillancechecker` | disease surveillance reviewer | Medical director |
+| PROGRAMMES | `followupcare` | HIV and tuberculosis follow-up staff | No job at the start: confidential. An administrator gives `programmes:followup:read` and `programmes:followup:command` to a job on the role profiles page |
 | M38 | `offlinechecker` | M38 contract and transfer checker | IT administrator |
 | M39 | `fleetoperator` | M39 fleet operator | IT administrator |
 | M39 | `fleetapprover` | M39 fleet approver | Hospital director |

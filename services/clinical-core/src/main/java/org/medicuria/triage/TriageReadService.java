@@ -5,13 +5,28 @@ import java.util.*;
 import java.util.function.*;
 /** Security-filtered read projections only; not a cache, HTTP handler or authorized replacement for PostgreSQL RLS. */
 public final class TriageReadService {
- public record Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency,String priorityCode,String consultationPoint,String arrivalChannel,Instant signedAt){
+ public record Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency,String priorityCode,String consultationPoint,String arrivalChannel,Instant signedAt,String visitReason){
+  /** Without what the patient said (older callers and tests). */
+  public Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency,String priorityCode,String consultationPoint,String arrivalChannel,Instant signedAt){
+   this(id,stage,station,assignee,revision,arrivedAt,paused,safetyHold,manuallyEscalated,firstLook,paymentState,paymentCheckedAt,emergency,priorityCode,consultationPoint,arrivalChannel,signedAt,null);}
   /** Without the arrival channel and the signing time (older callers and tests). */
   public Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency,String priorityCode,String consultationPoint){
-   this(id,stage,station,assignee,revision,arrivedAt,paused,safetyHold,manuallyEscalated,firstLook,paymentState,paymentCheckedAt,emergency,priorityCode,consultationPoint,null,null);}
+   this(id,stage,station,assignee,revision,arrivedAt,paused,safetyHold,manuallyEscalated,firstLook,paymentState,paymentCheckedAt,emergency,priorityCode,consultationPoint,null,null,null);}
  }
  private Summary project(TriageCase c){return new Summary(c.id(),c.stage(),c.station(),c.assignee(),c.revision(),c.arrivedAt(),c.paused(),c.safetyHold(),c.escalationReason()!=null,
-  c.metadata().get("firstLook"),c.metadata().get("paymentState"),c.metadata().containsKey("paymentCheckedAt")?Instant.parse(c.metadata().get("paymentCheckedAt")):null,TriageQueueService.emergency(c),c.clinicianPriority(),c.metadata().get("handoverDestination"),c.metadata().get("arrivalChannel"),ConsultationJdbc.triagedAt(c));}
+  c.metadata().get("firstLook"),c.metadata().get("paymentState"),c.metadata().containsKey("paymentCheckedAt")?Instant.parse(c.metadata().get("paymentCheckedAt")):null,TriageQueueService.emergency(c),c.clinicianPriority(),c.metadata().get("handoverDestination"),c.metadata().get("arrivalChannel"),ConsultationJdbc.triagedAt(c),visitReason(c.metadata()));}
+ static final int VISIT_REASON_MAX=200;
+ /** What the patient came for, as one short line for a list: the reason recorded at arrival, else the first line of the nurse's note; null when neither is recorded. */
+ static String visitReason(Map<String,String> metadata){
+  for(String key:List.of("arrivalReason","assessmentNarrative")){
+   String line=Objects.toString(metadata.get(key),"").strip().lines().findFirst().orElse("").strip();
+   if(line.isEmpty())continue;
+   if(line.length()<=VISIT_REASON_MAX)return line;
+   int end=Character.isHighSurrogate(line.charAt(VISIT_REASON_MAX-1))?VISIT_REASON_MAX-1:VISIT_REASON_MAX;
+   return line.substring(0,end);
+  }
+  return null;
+ }
  private boolean allowed(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,Instant now){
   if(c==null)return false;
   return ClinicalAccessPolicy.authorize(a,e,c.tenant(),c.facility(),c.patient(),"triage:read",now)==ClinicalAccessPolicy.Decision.ALLOWED;

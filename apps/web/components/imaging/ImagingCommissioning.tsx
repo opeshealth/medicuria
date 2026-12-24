@@ -1,4 +1,5 @@
 "use client";
+/** Imaging outside the request flow: examinations the scanner has not confirmed, and the settings of the image archive. */
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {commandIds,imaging,uuid} from "../../lib/imaging/client";

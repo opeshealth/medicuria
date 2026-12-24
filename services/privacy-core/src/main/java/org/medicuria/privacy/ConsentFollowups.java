@@ -105,21 +105,31 @@ public class ConsentFollowups {
   * returned unchanged (200) instead of a second one, so a repeated "Not possible now" never piles up.
   */
  public PrivacyStore.Reply open(Actor actor,UUID key,Open req){
-  actor.require("m32:directive_create");
+  if(Collections.disjoint(actor.permissions(),Set.of("m32:directive_create","m32:care_consent_record","m32:consent_followup_open")))throw new Problem("permission_denied");
   if(req==null)throw new Problem("invalid_subject");
   return store.command(actor,key,"OPEN_CONSENT_FOLLOWUP",req,()->{
    var jdbc=store.jdbc();
    // One writer per patient at a time, so two desks cannot both create an open follow-up.
-   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,32))::text",
-    "m32|consent-followup|"+actor.cell()+"|"+actor.facility()+"|"+req.subjectRef());
-   var existing=jdbc.queryForList("SELECT id FROM medicuria_privacy.consent_followups WHERE cell_id=? AND facility_id=? "+
+   CareConsents.lock(store,actor,req.subjectRef());
+   // A patient whose consent for care is in force needs no follow-up (a known patient arriving at the emergency).
+   var care=CareConsents.state(store,actor,req.subjectRef());
+   if("RECORDED".equals(care.get("state")))return new PrivacyStore.Reply(200,Map.of("subjectRef",req.subjectRef().toString(),"status","CONSENT_RECORDED"));
+   var existing=jdbc.queryForList("SELECT id,version,coalesce(care_until>clock_timestamp(),false) AS running FROM medicuria_privacy.consent_followups WHERE cell_id=? AND facility_id=? "+
     "AND subject_ref=? AND status='OPEN'",actor.cell(),actor.facility(),req.subjectRef());
-   if(!existing.isEmpty())return new PrivacyStore.Reply(200,view(row(actor,(UUID)existing.get(0).get("id")),Instant.now()));
+   if(!existing.isEmpty()){
+    var e=existing.get(0);UUID old=(UUID)e.get("id");
+    if(Boolean.TRUE.equals(e.get("running")))return new PrivacyStore.Reply(200,view(row(actor,old),Instant.now()));
+    // Its care period is over (or it has none): a person says again that consent is still not possible, on a new follow-up with a new end.
+    jdbc.update("UPDATE medicuria_privacy.consent_followups SET status='CLOSED',version=version+1,closed_by=?,closed_at=clock_timestamp(),"+
+     "close_reason='RENEWED' WHERE id=? AND cell_id=? AND facility_id=?",actor.id(),old,actor.cell(),actor.facility());
+    store.event(actor,key,"consent_followup",old,"CLOSE",((Number)e.get("version")).longValue()+1);
+   }
+   int careHours=CareConsents.inForce(store,actor).emergencyHours();
    int hours=((Number)currentSetting(actor).get("dueHours")).intValue();
    UUID id=UUID.randomUUID();
-   jdbc.update("INSERT INTO medicuria_privacy.consent_followups(id,cell_id,facility_id,subject_ref,reason,source,due_hours,due_at,created_by) "+
-    "VALUES(?,?,?,?,?,?,?,clock_timestamp()+make_interval(hours=>?),?)",
-    id,actor.cell(),actor.facility(),req.subjectRef(),req.reason(),req.source(),hours,hours,actor.id());
+   jdbc.update("INSERT INTO medicuria_privacy.consent_followups(id,cell_id,facility_id,subject_ref,reason,source,due_hours,due_at,care_until,created_by) "+
+    "SELECT ?::uuid,?::uuid,?::uuid,?::uuid,?,?,?::int,t+make_interval(hours=>?),t+make_interval(hours=>?),?::uuid FROM (SELECT clock_timestamp() AS t) moment",
+    id,actor.cell(),actor.facility(),req.subjectRef(),req.reason(),req.source(),hours,hours,careHours,actor.id());
    store.event(actor,key,"consent_followup",id,"OPEN",1);
    return new PrivacyStore.Reply(201,view(row(actor,id),Instant.now()));
   });
@@ -142,12 +152,12 @@ public class ConsentFollowups {
  }
 
  /**
-  * Called by PrivacyStore.create inside the directive's own transaction: closes the patient's open
-  * follow-up (if any) with CONSENT_RECORDED and links the directive. No-op when none is open.
+  * Called inside the directive's own transaction: closes the patient's open follow-up (if any) with CONSENT_RECORDED and links the directive.
+  * {@code care}: consent for care is now in force. Otherwise a follow-up that allows care for a time is left open. No-op when none is open.
   */
- static void closeOnConsentRecorded(PrivacyStore store,Actor actor,UUID key,UUID subject,UUID directiveId){
+ static void closeOnConsentRecorded(PrivacyStore store,Actor actor,UUID key,UUID subject,UUID directiveId,boolean care){
   var open=store.jdbc().queryForList("SELECT id,version FROM medicuria_privacy.consent_followups WHERE cell_id=? AND facility_id=? "+
-   "AND subject_ref=? AND status='OPEN' FOR UPDATE",actor.cell(),actor.facility(),subject);
+   "AND subject_ref=? AND status='OPEN' AND (? OR care_until IS NULL) FOR UPDATE",actor.cell(),actor.facility(),subject,care);
   for(var r:open){
    UUID id=(UUID)r.get("id");long v=((Number)r.get("version")).longValue();
    store.jdbc().update("UPDATE medicuria_privacy.consent_followups SET status='CLOSED',version=version+1,closed_by=?,"+
@@ -213,6 +223,7 @@ public class ConsentFollowups {
   m.put("closeReason",r.get("close_reason"));
   m.put("directiveId",r.get("directive_id")==null?null:String.valueOf(r.get("directive_id")));
   m.put("version",((Number)r.get("version")).longValue());
+  m.put("careUntil",r.get("care_until")==null?null:((Timestamp)r.get("care_until")).toInstant().toString());
   // Elapsed for ordering hints only; the screen formats dates itself.
   m.put("minutesUntilDue",Duration.between(now,due).toMinutes());
   return m;

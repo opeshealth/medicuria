@@ -24,47 +24,47 @@ public final class StockOfficeApi {
  private org.medicuria.operations.domain.OperationWorkflow.Actor actor(Jwt jwt) { return admission.requireAuthoritativeGrant(jwt); }
 
  @GetMapping("/items-overview")
- public List<Map<String, Object>> items(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.itemsOverview(actor(jwt), limit);
+ public List<Map<String, Object>> items(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.itemsOverview(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/stores-bins")
- public List<Map<String, Object>> bins(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.storesAndBins(actor(jwt), limit);
+ public List<Map<String, Object>> bins(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.storesAndBins(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/ledger")
- public List<Map<String, Object>> ledger(@RequestParam(defaultValue = "100") int limit,
+ public List<Map<String, Object>> ledger(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q,
    @RequestParam(required = false) UUID itemId, @RequestParam(required = false) String lot, @AuthenticationPrincipal Jwt jwt) {
-  return service.ledger(actor(jwt), limit, itemId, lot);
+  return service.ledger(actor(jwt), ListPage.of(limit, offset, q), itemId, lot);
  }
  @GetMapping("/batch-reconciliation")
- public List<Map<String, Object>> batchReconciliation(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.batchReconciliation(actor(jwt), limit);
+ public List<Map<String, Object>> batchReconciliation(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.batchReconciliation(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/bin-stores")
  public List<Map<String, Object>> binStores(@AuthenticationPrincipal Jwt jwt) { return service.binStores(actor(jwt)); }
  @GetMapping("/transfers")
- public List<Map<String, Object>> transfers(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.transfers(actor(jwt), limit);
+ public List<Map<String, Object>> transfers(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.transfers(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/held-batches")
- public List<Map<String, Object>> held(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.heldBatches(actor(jwt), limit);
+ public List<Map<String, Object>> held(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.heldBatches(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/counts")
- public List<Map<String, Object>> counts(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.allCounts(actor(jwt), limit);
+ public List<Map<String, Object>> counts(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.allCounts(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/ward-consumption")
  public List<Map<String, Object>> consumption(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
   return service.wardConsumption(actor(jwt), limit);
  }
  @GetMapping("/controlled")
- public List<Map<String, Object>> controlled(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.controlledSummary(actor(jwt), limit);
+ public List<Map<String, Object>> controlled(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.controlledSummary(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/audit")
- public List<Map<String, Object>> audit(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.auditTrail(actor(jwt), limit);
+ public List<Map<String, Object>> audit(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.auditTrail(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/barcode")
  public List<Map<String, Object>> barcode(@RequestParam String code, @AuthenticationPrincipal Jwt jwt) {
@@ -81,8 +81,8 @@ public final class StockOfficeApi {
  }
 
  @GetMapping("/par-levels")
- public List<Map<String, Object>> parLevels(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.parLevels(actor(jwt), limit);
+ public List<Map<String, Object>> parLevels(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.parLevels(actor(jwt), ListPage.of(limit, offset, q));
  }
  @PostMapping("/par-levels") @ResponseStatus(HttpStatus.CREATED)
  public Map<String, Object> parLevel(@RequestBody StockOfficeService.ParRequest r, @AuthenticationPrincipal Jwt jwt) {
@@ -173,8 +173,8 @@ public final class StockOfficeApi {
  }
 
  @GetMapping("/disposals")
- public List<Map<String, Object>> disposals(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.disposals(actor(jwt), limit);
+ public List<Map<String, Object>> disposals(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.disposals(actor(jwt), ListPage.of(limit, offset, q));
  }
  @PostMapping("/disposals") @ResponseStatus(HttpStatus.CREATED)
  public Map<String, Object> disposal(@RequestBody StockOfficeService.DisposalRequest r, @AuthenticationPrincipal Jwt jwt) {
@@ -196,6 +196,13 @@ public final class StockOfficeApi {
  @PostMapping("/recalls") @ResponseStatus(HttpStatus.CREATED)
  public Map<String, Object> recall(@RequestBody StockOfficeService.RecallRequest r, @AuthenticationPrincipal Jwt jwt) {
   return service.startRecall(actor(jwt), r);
+ }
+ /** Open recalls of the batches the caller's own departments received (m22:request). */
+ @GetMapping("/recalls/department")
+ public List<Map<String, Object>> departmentRecalls(@AuthenticationPrincipal Jwt jwt) { return service.departmentRecalls(actor(jwt)); }
+ @PostMapping("/recalls/{recallId}/answers")
+ public Map<String, Object> answerRecall(@PathVariable UUID recallId, @RequestBody StockOfficeService.RecallAnswerRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.answerRecall(actor(jwt), recallId, r);
  }
  @PostMapping("/recalls/{recallId}/close")
  public Map<String, Object> closeRecall(@PathVariable UUID recallId, @RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {
@@ -239,8 +246,8 @@ public final class StockOfficeApi {
     new StockOfficeService.IntakeDecisionRequest(note, command(body)));
  }
  @GetMapping("/items/{itemId}/stock-card")
- public Map<String, Object> stockCard(@PathVariable UUID itemId, @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.stockCard(actor(jwt), itemId, limit);
+ public Map<String, Object> stockCard(@PathVariable UUID itemId, @RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @AuthenticationPrincipal Jwt jwt) {
+  return service.stockCard(actor(jwt), itemId, new ListPage(limit, offset, null));
  }
  @GetMapping("/count-plan")
  public List<Map<String, Object>> countPlan(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {

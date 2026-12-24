@@ -2,6 +2,7 @@
 // Preparing a report: choose the type and the period, read the areas the report needs, see how complete they are, then save the draft.
 // The draft stores the rows that are on screen, their digest, the template and the areas read. It is prepared on the hospital's form in force for
 // its period (read from the service); with none assigned, the monthly activity report uses the draft layout and says so.
+import {DateInput} from "../ui/DateInput";
 import {Download,ExternalLink,RefreshCw,Save} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import {Button,CheckField,Field} from "../dashboards/kit";
@@ -115,10 +116,10 @@ export function PrepareReport({types,preset,onCreated,onOpen}:{types:StatReportT
     </select>
    </Field>}
    {fixed?<Field label={t("prep.day")} lang={lang} required hint={t(("prep.fit."+active) as Key)}>
-    <input type="date" value={day} max={today||undefined} onChange={e=>edit(()=>setDay(e.target.value))}/>
+    <DateInput type="date" value={day} max={today||undefined} onChange={e=>edit(()=>setDay(e.target.value))}/>
    </Field>:<>
-    <Field label={t("period.from")} lang={lang} required><input type="date" value={adHoc.from} max={adHoc.to||today||undefined} onChange={e=>edit(()=>setAdHoc({...adHoc,from:e.target.value}))}/></Field>
-    <Field label={t("period.to")} lang={lang} required hint={t("period.tooLong",{n:MAX_DAYS})}><input type="date" value={adHoc.to} min={adHoc.from||undefined} max={today||undefined} onChange={e=>edit(()=>setAdHoc({...adHoc,to:e.target.value}))}/></Field>
+    <Field label={t("period.from")} lang={lang} required><DateInput type="date" value={adHoc.from} max={adHoc.to||today||undefined} onChange={e=>edit(()=>setAdHoc({...adHoc,from:e.target.value}))}/></Field>
+    <Field label={t("period.to")} lang={lang} required hint={t("period.tooLong",{n:MAX_DAYS})}><DateInput type="date" value={adHoc.to} min={adHoc.from||undefined} max={today||undefined} onChange={e=>edit(()=>setAdHoc({...adHoc,to:e.target.value}))}/></Field>
    </>}
   </div>
   <p role="status">{range?t("prep.period",{period:periodWords(range.from,range.to)}):t("prep.choosePeriod")}{range&&today&&range.to>=today&&!future?" "+t("prep.running"):""}</p>

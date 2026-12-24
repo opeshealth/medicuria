@@ -1,3 +1,4 @@
+/** Browser calls to the operations service through the web app's own address. A write carries the form token; the access token is never seen here. */
 export class OperationsError extends Error{constructor(code:string,public status:number){super(code);}}
 export function csrf(){
  if(typeof document==="undefined")return "";

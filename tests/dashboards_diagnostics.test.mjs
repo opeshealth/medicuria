@@ -2,6 +2,7 @@ import {screenPath,homeArea} from "../apps/web/lib/app-shell/workforce-routes.mj
 // Diagnostics role homes (pharmacist M13, laboratory M11, imaging M12, blood bank M15): data rules, BFF allow-lists, EN/FR rendering and style rules.
 import test from "node:test";
 import assert from "node:assert/strict";
+import {dynamicSync} from "./fixtures/next_dynamic_sync.mjs";
 import {readFileSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
@@ -23,7 +24,8 @@ function load(relative){
  const module={exports:{}};cache.set(file,module);
  const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const from=createRequire(file);
- new Function("require","module","exports",out)(name=>{
+ const localRequire=name=>{
+  if(name==="next/dynamic")return dynamicSync(React,localRequire);
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   // The reception home reads ?desk= (its drawn Arrivals and Check-in points pages); outside the router there is no query.
   if(name==="next/navigation")return {useSearchParams:()=>null,usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){}})};
@@ -34,7 +36,8 @@ function load(relative){
   if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);const f=[".ts",".tsx","/index.ts","/index.tsx"].map(x=>t+x).find(x=>existsSync(x));return load(path.relative(root,f??t+".tsx"));}
   if(name==="lucide-react")return appRequire(name);
   return from(name);
- },module,module.exports);return module.exports;
+ };
+ new Function("require","module","exports",out)(localRequire,module,module.exports);return module.exports;
 }
 const NOW=Date.UTC(2026,11,4,12,0,0);
 const ok=(rows,capped=false)=>({phase:rows.length?"ready":"empty",rows,capped});
@@ -237,15 +240,18 @@ test("each home renders real rows, links to canonical screens and its urgent str
  // Pharmacist home (owner's drawing v5): its own Quick Actions card of four tiles; what has no screen yet is a disabled tile, never a dead link.
  for(const lang of ["en","fr"]){
   const row=nav(view("pharmacy",lang,pharmacyReads()));
-  assert.ok(row.includes('href="'+screenPath("M13-S02")+'"'),"Dispense opens the dispensing workbench");
+  // 5-pharmacy.html: F4 opens the dispense drawer of the chosen prescription; with an empty queue there is nothing to dispense and it opens the queue page.
+  const waiting=pharmacyReads();waiting.queue=ok([{orderRef:"00000000-0000-4000-8000-000000000001",priority:"ROUTINE",patientLabel:"Synthetic A",productCode:"AMX",quantity:1}]);
+  assert.match(nav(view("pharmacy",lang,waiting)),/<button type="button" class="phQTile" data-key="F4"[^>]*aria-haspopup="dialog"/,"Dispense opens the drawer of the chosen prescription");
+  assert.match(nav(view("pharmacy",lang,{...pharmacyReads(),queue:ok([])})),new RegExp('<a href="'+screenPath("M13-S01")+'" class="phQTile" data-key="F4"'),"with no prescription waiting, Dispense opens the queue page");
   assert.ok(row.includes(lang==="en"?"Dispense":"Dispenser"));assert.ok(row.includes(lang==="en"?"Find Patient":"Trouver un patient"));
-  assert.equal((row.match(/<button type="button" class="phQTile" disabled=""/g)||[]).length,0,"every drawn tile is on (owner order 14 Dec 2026)");assert.match(row,/<button type="button" class="phQTile"[^>]*aria-controls="ph-scan-form"/,"Scan Prescription opens its form");
+  assert.equal((row.match(/<button type="button" class="phQTile" disabled=""/g)||[]).length,0,"every drawn tile is on (owner order 14 Dec 2026)");assert.match(row,/<button type="button" class="phQTile" data-key="F2"[^>]*aria-haspopup="dialog"/,"Scan Prescription opens its drawer");
   assert.equal((row.match(/class="phQTile"/g)||[]).length,4,"the drawn four tiles");
  }
  const lab=view("laboratory","en",labReads());
  // Owner's approved laboratory drawing (12 December): its quick actions open real screens; what has no source says so and no button pretends to work.
  for(const screen of ["M11-S01","M11-S05","M11-S09"])assert.ok(lab.includes('href="'+screenPath(screen)+'"'),"laboratory quick action opens "+screen);
- assert.equal((lab.match(/Not available yet:/g)||[]).length,1,"the one list with no source (the stock read is connected since 14 Dec) says it is not available yet");assert.equal((lab.match(/Trend not available yet/g)||[]).length,4,"no made-up trend");assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,0,"every drawn tile is on (owner order 14 Dec 2026)");
+ assert.equal((lab.match(/Not available yet:/g)||[]).length,0,"every list has a source; the reagent figures come from the stores");assert.equal((lab.match(/title="No comparison available">—<\/em>/g)||[]).length,4,"no made-up trend: a dash until the day figures were read");assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,0,"every drawn tile is on (owner order 14 Dec 2026)");
  // Updated 2026-12-13: the drawn pharmacy home has no interventions or register panels; they are on Dispensing (exceptions) and Returns & Waste (movements).
  assert.doesNotMatch(view("pharmacy","en",pharmacyReads()),/id="diag-interventions"|id="diag-register"/);
  assert.match(view("bloodbank","fr",bloodReads()),/Non connecté/);
@@ -363,10 +369,12 @@ test("owner's drawings copied verbatim: pharmacy queue beside the prescription w
   // Updated 2026-12-13 (exact drawing): what no read gives keeps its drawn place and shows a dash, with "Not available yet" on hover; never invented.
   const na=lang==="en"?"Not available yet":"Pas encore disponible";
   assert.equal((html.match(new RegExp('<td title="'+na+'">—</td>','g'))||[]).length,2,"dose and instructions are dashes");
-  assert.match(html,lang==="en"?/Patient Verified(?:<!-- -->)?: —/:/Patient vérifié(?:<!-- -->)?: —/,"the drawn Patient Verified pill shows a dash, never a claim");
-  assert.match(html,/class="phCnps"[^>]*>.*?CNPS<\/span>/,"the drawn CNPS chip");assert.match(html,lang==="en"?/Coverage(?:<!-- -->)? —/:/Couverture(?:<!-- -->)? —/,"cover: a dash");
+  // The pill stays hidden until a read says the identity was checked (DiagnosticsDashboard.tsx, P20): the page never makes that claim.
+  assert.doesNotMatch(html,/Patient Verified|Patient vérifié/,"no unproven claim that the patient's identity was checked");
+  // The chip names the cover billing recorded for the patient; no insurer is written in the code, so without a record it is off and says only "Cover".
+  assert.match(html,lang==="en"?/class="phCnps" disabled=""[^>]*>.*?Cover<\/span>/:/class="phCnps" disabled=""[^>]*>.*?Couverture<\/span>/,"the drawn cover chip");assert.doesNotMatch(html,/CNPS/,"no insurer is invented");assert.match(html,lang==="en"?/Coverage(?:<!-- -->)? —/:/Couverture(?:<!-- -->)? —/,"cover: a dash");
   assert.match(html,lang==="en"?/Prescriber<\/span><br\/><b>—<\/b>/:/Prescripteur<\/span><br\/><b>—<\/b>/,"prescriber: a dash");
-  assert.match(html,lang==="en"?/ · 1 Normal · — couns\./:/ · 1 normales · — cons\./,"counselling count: a dash");
+  assert.match(html,lang==="en"?/ · 1 Normal · 0 couns\./:/ · 1 normales · 0 cons\./,"counselling count: the queue read says who needs counselling, none of these four");
   assert.doesNotMatch(html,/phAllergy|Dose and instructions/,"no line the drawing does not have");
   // Updated 2026-12-13 (5-pharmacy.html): Dispensed Today, Patients Served and Common Medicines come from the dispenses read.
   for(const block of lang==="en"?["Dispensed Today","Patients Served","Common Medicines"]:["Dispensés aujourd’hui","Patients servis","Médicaments courants"])assert.ok(html.includes(block),block);
@@ -374,11 +382,12 @@ test("owner's drawings copied verbatim: pharmacy queue beside the prescription w
   assert.match(html,/Patients (?:Served|servis)<\/b><strong>2<\/strong>/);
   assert.match(html,lang==="en"?/aria-label="Medicines handed over most often"/:/aria-label="Médicaments les plus remis"/);
   assert.equal((html.match(lang==="en"?/Not available yet/g:/Pas encore disponible/g)||[]).length>=3,true,"each drawn part without a source says it is not available yet");
-  // The drawn queue: nine columns (select, #, time, patient, prescription, priority, status, action, more), Counselling shown but off, Filter.
+  // The drawn queue: eight columns (#, time, patient, prescription, priority, status, action, more), Counselling and Filter. The drawn tick
+  // boxes are the hospital's setting QUEUE_BULK_SELECT, off until its configuration was read.
   const queuePart=work.slice(0,work.indexOf('id="diag-detail"'));
-  assert.equal((queuePart.match(/<col[ >\/]/g)||[]).length,9,"the drawn nine columns");
+  assert.equal((queuePart.match(/<col[ >\/]/g)||[]).length,8,"the drawn columns without the tick boxes");assert.doesNotMatch(queuePart,/type="checkbox"/,"no tick boxes before the setting was read");
   assert.equal((queuePart.match(lang==="en"?/<td data-label="More">/g:/<td data-label="Plus">/g)||[]).length,4,"each row has the drawn dots");
-  assert.match(queuePart,/class="tbtn toneCounsel" disabled=""/,"Counselling has no source yet");
+  assert.match(queuePart,/class="tbtn toneCounsel" aria-pressed="false"/,"the drawn Counselling filter, fed by the queue read");
   assert.match(queuePart,/aria-controls="ph-filter-menu"/,"the drawn Filter button");
   for(const key of ["F2","F3","F4","F5"])assert.match(html,new RegExp('data-key="'+key+'"'),key+" is shown on its tile");
   const detail=html.slice(html.indexOf('id="diag-detail"'),html.indexOf("data-home-actions"));
@@ -413,7 +422,10 @@ test("pharmacy home v2 (FINAL-pharmacy-v2): names open the prescription and drug
   assert.equal((queuePart.match(/<td data-label="#">/g)||[]).length,8,"eight rows a page");
   assert.match(queuePart,lang==="en"?/Page 1 of 2/:/Page 1 sur 2/);
   assert.match(queuePart,lang==="en"?/>Stop</:/>Arrêt</,"the doctor's stop request is visible in the queue");
-  assert.ok(queuePart.includes('href="'+screenPath("M13-S01")+"?order="+id(1)+'"'),"the stop opens the prescription detail page");
+  // 5-pharmacy.html dispense(no): a stopped prescription opens the drawer that asks for the stop to be confirmed; it is never offered for dispensing.
+  const stopRow=queuePart.slice(queuePart.indexOf("Synthetic 0"),queuePart.indexOf("Synthetic 1"));
+  assert.match(stopRow,lang==="en"?/<td data-label="Action"><button[^>]*aria-haspopup="dialog"[^>]*>Stop</:/<td data-label="Action"><button[^>]*aria-haspopup="dialog"[^>]*>Arrêt</,"the stop's own action opens the drawer");
+  assert.doesNotMatch(stopRow,lang==="en"?/>Dispense</:/>Dispenser</,"a stopped prescription is not offered for dispensing");
   const detail=html.slice(html.indexOf('id="diag-detail"'),html.indexOf('id="diag-stock"'));
   assert.ok(detail.includes('href="'+screenPath("M13-S01")+"?order="+id(1)+'"'),"the patient name opens the prescription detail page");
   assert.ok(detail.includes('href="'+screenPath("M13-S06")+"?medicine="+id(200)+'"'),"the medicine opens the drug detail page");

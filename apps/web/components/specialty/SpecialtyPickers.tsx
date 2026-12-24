@@ -101,7 +101,8 @@ async function ownerRecords(owner:string,kind:string,patient:string,lang:Locale,
  if(owner==="M11"){
   const orders=listOf(await read("/api/lab/proxy/patients/"+encodeURIComponent(patient)+"/orders",signal),["orders","items"]);
   if(!orders)throw new ReadError(503);
-  const valid=orders.filter(o=>uuid.test(str(o.orderId)||str(o.id)));
+  // A specialty record links to orders of this record only, not to those of a record merged into it.
+  const valid=orders.filter(o=>(!str(o.patientId)||str(o.patientId).toLowerCase()===patient.toLowerCase())&&uuid.test(str(o.orderId)||str(o.id)));
   if(kind==="ORDER")return valid.map(o=>({value:(str(o.orderId)||str(o.id)).toLowerCase(),label:`${t.labOrder} ${day(o.requestedAt)} · ${stateLabel(o.status,lang)}`}));
   const out:Option[]=[];
   for(const o of valid.slice(0,20)){

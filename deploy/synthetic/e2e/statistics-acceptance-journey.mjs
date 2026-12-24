@@ -86,7 +86,7 @@ const registrar = await signIn("registrar");
 const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
 const legalName = `Synthetic Statjourney ${stamp}`;
 const reg = await must("2 register the patient", "receptionist", registrar.post("/api/registry/proxy/register", {commandId: randomUUID(), legalName, dateOfBirth: "1990-01-01",
-  estimatedAgeYears: null, birthInformation: "KNOWN", language: "en", administrativeSex: "female", duplicateReviewCleared: true}));
+  estimatedAgeYears: null, birthInformation: "KNOWN", language: "en", administrativeSex: "female", duplicateReviewCleared: true, identityDocumentType: "NONE"}));
 const patientId = reg.data?.patientId;
 if (reg.status !== 201 || typeof patientId !== "string") stop("2 register the patient", `receptionist: HTTP ${reg.status} without a new patient (${brief(reg.data)})`);
 say({step: "2 register the patient", result: "DONE", patientId, legalName, note: "SYNTHETIC patient, invented name and date of birth"});

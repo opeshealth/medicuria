@@ -1,25 +1,5 @@
 [
  {
-  "id": "job-accessadministrator",
-  "persona": "jobaccessadministrator",
-  "area": "M33",
-  "menu": "JOB-ACCESSADMINISTRATOR",
-  "en": "Access administrator",
-  "fr": "Administrateur des accès",
-  "like": "access-approver",
-  "second": false
- },
- {
-  "id": "job-accessadministrator-2",
-  "persona": "jobaccessadministrator2",
-  "area": "M33",
-  "menu": "JOB-ACCESSADMINISTRATOR",
-  "en": "Access administrator, colleague",
-  "fr": "Administrateur des accès, collègue",
-  "like": "access-approver",
-  "second": true
- },
- {
   "id": "job-anaesthetist",
   "persona": "jobanaesthetist",
   "area": "M14",
@@ -326,7 +306,7 @@
   "menu": "JOB-LABORATORYMANAGER",
   "en": "Laboratory manager",
   "fr": "Responsable du laboratoire",
-  "like": "lab-config-maker",
+  "like": "lab-technician",
   "second": false
  },
  {
@@ -336,7 +316,7 @@
   "menu": "JOB-LABORATORYMANAGER",
   "en": "Laboratory manager, colleague",
   "fr": "Responsable du laboratoire, collègue",
-  "like": "lab-config-maker",
+  "like": "lab-technician",
   "second": true
  },
  {

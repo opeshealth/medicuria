@@ -2,12 +2,16 @@
 // Tokens are not verified here: every service verifies signature, issuer and audience itself.
 // The claim checks below only stop the app from presenting a wrong or expired token as a session.
 import { secureBase } from "../../offline-device-sdk/src/mobile.ts";
+import { within } from "./limit.ts";
 
 export type HttpLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 export type Primitives = { randomBytes(n: number): Uint8Array; sha256(data: Uint8Array): Promise<ArrayBuffer | Uint8Array> };
-export type OidcConfig = { issuer: string; clientId: string; redirectUri: string };
+/** aliases: other names this same hospital's sign-in service may still give itself (a hospital that moved to a new address keeps
+ * its old issuer name until the server is renamed). Settings only; never learned from the network. */
+export type OidcConfig = { issuer: string; clientId: string; redirectUri: string; aliases?: string[] };
 /** endSession and revocation are optional in discovery; sign-out uses whichever the issuer advertises (audit PM-03). */
-export type Endpoints = { authorization: string; token: string; endSession?: string | null; revocation?: string | null };
+/** issuer: the name the tokens carry (the configured issuer, or the configured alias that answered). */
+export type Endpoints = { issuer?: string; authorization: string; token: string; endSession?: string | null; revocation?: string | null };
 export type Claims = { sub: string; exp: number; cell: string | null; facility: string | null; permissions: string[] };
 export type OidcResult<T> = { ok: true; value: T; idToken?: string } | { ok: false; code: string };
 
@@ -21,20 +25,31 @@ export async function createPkce(p: Primitives): Promise<{ verifier: string; cha
  return { verifier, challenge: b64url(digest instanceof Uint8Array ? digest : new Uint8Array(digest)), state: b64url(p.randomBytes(16)) };
 }
 
-/** Reads discovery and refuses endpoints that are not on the configured issuer's origin. */
-export async function discover(http: HttpLike, issuer: string): Promise<OidcResult<Endpoints>> {
+/** Reads discovery from the hospital's own address and refuses any issuer that is not configured, and any endpoint outside that
+ * issuer. Under a configured alias, each endpoint path is moved onto the hospital's address, so the phone only ever talks to it. */
+export async function discover(http: HttpLike, issuer: string, aliases: string[] = []): Promise<OidcResult<Endpoints>> {
  const base = secureBase(issuer);
  if (!base) return { ok: false, code: "issuer_not_secure" };
  try {
-  const r = await http(base + "/.well-known/openid-configuration", { method: "GET", headers: { Accept: "application/json" } });
+  const { r, j } = await within((async () => {
+   const r = await http(base + "/.well-known/openid-configuration", { method: "GET", headers: { Accept: "application/json" } });
+   return { r, j: r.ok ? await r.json() : null };
+  })());
   if (!r.ok) return { ok: false, code: "issuer_unavailable" };
-  const d = await r.json() as { issuer?: unknown; authorization_endpoint?: unknown; token_endpoint?: unknown; end_session_endpoint?: unknown; revocation_endpoint?: unknown };
-  if (d.issuer !== issuer || typeof d.authorization_endpoint !== "string" || typeof d.token_endpoint !== "string") return { ok: false, code: "issuer_mismatch" };
-  const origin = new URL(base).origin;
-  if (new URL(d.authorization_endpoint).origin !== origin || new URL(d.token_endpoint).origin !== origin) return { ok: false, code: "issuer_mismatch" };
+  const d = j as { issuer?: unknown; authorization_endpoint?: unknown; token_endpoint?: unknown; end_session_endpoint?: unknown; revocation_endpoint?: unknown };
+  const named = typeof d.issuer === "string" && (d.issuer === issuer || aliases.includes(d.issuer)) ? secureBase(d.issuer) : null;
+  if (!named || typeof d.authorization_endpoint !== "string" || typeof d.token_endpoint !== "string") return { ok: false, code: "issuer_mismatch" };
+  const origin = new URL(named).origin;
+  const here = (v: string): string | null => {
+   if (new URL(v).origin !== origin) return null;
+   if (d.issuer === issuer) return v;
+   return v.startsWith(named + "/") ? base + v.slice(named.length) : null;
+  };
+  const authorization = here(d.authorization_endpoint), token = here(d.token_endpoint);
+  if (!authorization || !token) return { ok: false, code: "issuer_mismatch" };
   // Optional sign-out endpoints are used only when they are on the issuer's own origin; anything else is ignored, never followed.
-  const same = (v: unknown) => { try { return typeof v === "string" && new URL(v).origin === origin ? v : null; } catch { return null; } };
-  return { ok: true, value: { authorization: d.authorization_endpoint, token: d.token_endpoint, endSession: same(d.end_session_endpoint), revocation: same(d.revocation_endpoint) } };
+  const same = (v: unknown) => { try { return typeof v === "string" ? here(v) : null; } catch { return null; } };
+  return { ok: true, value: { issuer: d.issuer as string, authorization, token, endSession: same(d.end_session_endpoint), revocation: same(d.revocation_endpoint) } };
  } catch { return { ok: false, code: "issuer_unavailable" }; }
 }
 
@@ -57,7 +72,7 @@ export function endSessionUrl(c: OidcConfig, e: Endpoints, idToken: string | nul
 /** RFC 7009 revocation for a public client. Best effort: true only when the issuer answered 200. */
 export async function revokeToken(http: HttpLike, e: Endpoints, c: OidcConfig, token: string): Promise<boolean> {
  if (!e.revocation) return false;
- try { const r = await http(e.revocation, { method: "POST", headers: FORM, body: form({ token, token_type_hint: "access_token", client_id: c.clientId }) }); return r.ok; } catch { return false; }
+ try { const r = await within(http(e.revocation, { method: "POST", headers: FORM, body: form({ token, token_type_hint: "access_token", client_id: c.clientId }) })); return r.ok; } catch { return false; }
 }
 
 /** The redirect must be our exact redirect URI and carry the state we generated. */
@@ -73,8 +88,10 @@ export function parseCallback(url: string, redirectUri: string, state: string): 
 
 async function postToken(http: HttpLike, endpoint: string, body: Record<string, string>): Promise<OidcResult<string>> {
  try {
-  const r = await http(endpoint, { method: "POST", headers: FORM, body: form(body) });
-  const j = await r.json().catch(() => null) as { access_token?: unknown; id_token?: unknown; error?: unknown } | null;
+  const { r, j } = await within((async () => {
+   const r = await http(endpoint, { method: "POST", headers: FORM, body: form(body) });
+   return { r, j: await r.json().catch(() => null) as { access_token?: unknown; id_token?: unknown; error?: unknown } | null };
+  })());
   if (!r.ok || typeof j?.access_token !== "string") return { ok: false, code: typeof j?.error === "string" ? j.error : "token_unavailable" };
   return typeof j.id_token === "string" ? { ok: true, value: j.access_token, idToken: j.id_token } : { ok: true, value: j.access_token };
  } catch { return { ok: false, code: "token_unavailable" }; }

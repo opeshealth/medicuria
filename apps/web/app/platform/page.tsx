@@ -1,3 +1,4 @@
+/** Home of the platform pages. */
 import {ModuleHome} from "../../components/app-shell/ModuleHome";
 import {loadShellState} from "../../lib/app-shell/load-shell-state";
 import {bilingualTitle} from "../../lib/app-shell/page-title";

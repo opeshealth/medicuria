@@ -1,4 +1,5 @@
 "use client";
+/** Puts approved clinical content into use, shows its effect first, and takes it back. */
 import {Power,RefreshCw,SearchCheck,TimerReset,Undo2,X} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey} from "../../lib/content/client";

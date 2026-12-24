@@ -128,7 +128,7 @@ public final class TriageReadHttpHandler implements HttpHandler {
      catch(RuntimeException ex){reply(x,503,"service_unavailable",requestId);}
   }
   /** The handoff member is written as the answer to a signature writes it (TriageCommandHttpHandler); ticketState is null unless the patient is queued. */
-  private static String handoff(Handoff h){
+  static String handoff(Handoff h){
     if(h==null||!Set.of("QUEUED","HELD","CONSULTED","NONE").contains(h.outcome()))throw new IllegalStateException("handoff unavailable");
     boolean queued="QUEUED".equals(h.outcome());
     if(queued&&(h.ticketState()==null||!Set.of("WAITING","CALLED","IN_CONSULTATION").contains(h.ticketState())))throw new IllegalStateException("handoff unavailable");

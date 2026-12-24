@@ -9,12 +9,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppText, Button, Screen, Watermark } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
 import { space } from '../../../src/theme';
-import { Duty, getMyShifts, setDuty, Shift } from '../../../src/g9/api';
+import { Duty, getMyShifts, jobName, setDuty, Shift } from '../../../src/g9/api';
 import { FEATURE_READY } from '../../../src/medicuria/features';
 import { keepsDay, ShiftFilterBar, type ShiftFilter } from '../../../src/g9/shiftFilter';
 import { useT } from '../../../src/i18n/g9';
 import { useT as useTT } from '../../../src/i18n/timetable';
 import { hm, isNight, StatusLine, statusText } from '../../../src/timetable/ui';
+import { daysAfter, hospitalHour, hospitalToday, showAs } from '../../../src/drawn/wire/util';
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   const { palette, highContrast } = useA11y();
@@ -37,6 +38,7 @@ export default function ShiftDetail() {
 
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [recent, setRecent] = useState<Shift[]>([]);
+  const [weekKnown, setWeekKnown] = useState(false);
   const [duty, setDutyState] = useState<Duty | null>(null);
   const [filter, setFilter] = useState<ShiftFilter>('all');
   const [busy, setBusy] = useState(false);
@@ -47,6 +49,7 @@ export default function ShiftDetail() {
       const r = await getMyShifts();
       setShifts(r.shifts);
       setRecent(r.recent);
+      setWeekKnown(r.weekKnown);
       setDutyState(r.duty);
       setError(null);
     } catch {
@@ -81,15 +84,14 @@ export default function ShiftDetail() {
   const all = [...(shifts ?? []), ...recent];
   const shift = all.find((s) => s.id === id) ?? null;
 
-  const locale = language === 'fr' ? 'fr-FR' : 'en-GB';
-  const dayLong = (d: Date) => d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const dayLong = (d: string) => showAs(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, language);
   const kindOf = (s: Shift): 'day' | 'evening' | 'night' =>
-    isNight({ ...s, attendance: s.attendance ?? null }) ? 'night' : new Date(s.starts_at).getHours() >= 14 ? 'evening' : 'day';
+    isNight({ ...s, attendance: s.attendance ?? null }) ? 'night' : hospitalHour(s.starts_at) >= 14 ? 'evening' : 'day';
   const kindWord = (k: 'day' | 'evening' | 'night') => (k === 'day' ? tt.day : k === 'night' ? tt.night : t.evening);
 
-  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
-  const sameDay = (iso: string, d: Date) => new Date(iso).toDateString() === d.toDateString();
-  const days = Array.from({ length: 7 }, (_, i) => new Date(today0.getTime() + i * 86400000));
+  const today0 = hospitalToday();
+  const sameDay = (iso: string, d: string) => hospitalToday(new Date(iso)) === d;
+  const days = Array.from({ length: 7 }, (_, i) => daysAfter(today0, i));
 
   if (!shifts && !error) {
     return (
@@ -109,7 +111,7 @@ export default function ShiftDetail() {
         <Watermark />
         <View style={{ padding: space(5), gap: space(3), maxWidth: 640, alignSelf: 'center', width: '100%' }}>
           {error ? <AppText color={palette.danger} accessibilityRole="alert">{error}</AppText> : null}
-          <AppText>{t.shiftMissing}</AppText>
+          {error ? null : <AppText>{t.shiftMissing}</AppText>}
           <Button label={t.allShifts} onPress={() => router.replace('/(staff)/shifts' as never)} />
         </View>
       </Screen>
@@ -118,7 +120,7 @@ export default function ShiftDetail() {
 
   const kind = kindOf(shift);
   const status = statusText(tt, shift.attendance ?? null, shift.starts_at);
-  const dayEntries = days.map((d) => ({ d, list: (shifts ?? []).filter((s) => sameDay(s.starts_at, d)) }));
+  const dayEntries = days.map((d) => ({ d, list: all.filter((s) => sameDay(s.starts_at, d)) })).filter((x, i) => weekKnown || i === 0 || x.list.length > 0);
 
   return (
     <Screen padded={false} style={{ gap: 0 }}>
@@ -126,7 +128,7 @@ export default function ShiftDetail() {
       <View style={[styles.hero, { backgroundColor: highContrast ? '#000000' : palette.clinicalNavy }]}>
         <AppText variant="caption" weight="semibold" color={highContrast ? '#FFFFFF' : palette.iceCyan} style={styles.caps}>{t.shiftDetail}</AppText>
         <AppText color={highContrast ? '#FFFFFF' : palette.glacier} weight="bold" accessibilityRole="header"
-          style={{ fontSize: 24 * textScale, lineHeight: 30 * textScale }}>{dayLong(new Date(shift.starts_at))}</AppText>
+          style={{ fontSize: 24 * textScale, lineHeight: 30 * textScale }}>{dayLong(shift.starts_at)}</AppText>
         <AppText color={highContrast ? '#FFFFFF' : palette.glacier} weight="bold" style={{ fontSize: 34 * textScale, lineHeight: 40 * textScale }}>
           {hm(shift.starts_at)} – {hm(shift.ends_at)}
         </AppText>
@@ -146,7 +148,7 @@ export default function ShiftDetail() {
         {error ? <AppText color={palette.danger} accessibilityRole="alert">{error}</AppText> : null}
 
         <Card title={t.when}>
-          <AppText weight="semibold">{dayLong(new Date(shift.starts_at))}</AppText>
+          <AppText weight="semibold">{dayLong(shift.starts_at)}</AppText>
           <AppText variant="secondary" color={palette.slate}>{hm(shift.starts_at)} – {hm(shift.ends_at)} · {kindWord(kind)}</AppText>
         </Card>
 
@@ -156,7 +158,7 @@ export default function ShiftDetail() {
         </Card>
 
         <Card title={t.role}>
-          <AppText weight="semibold" style={{ textTransform: 'capitalize' }}>{shift.role}</AppText>
+          <AppText weight="semibold" >{jobName(language) || '—'}</AppText>
         </Card>
 
         <Card title={t.attendance}>
@@ -192,7 +194,7 @@ export default function ShiftDetail() {
               {busy ? <ActivityIndicator color="#FFFFFF" /> : <AppText weight="bold" color="#FFFFFF">{duty.on_duty ? t.clockOut : t.clockIn}</AppText>}
             </Pressable> : null}
             <AppText variant="secondary" color={palette.slate}>{language === 'fr' ? 'Votre présence est enregistrée au portail du personnel.' : 'Your attendance is recorded at the staff gate.'}</AppText>
-            <Button variant="secondary" label={language === 'fr' ? 'Ouvrir la présence au portail' : 'Open gate attendance'} onPress={() => router.push('/(staff)/gate-attendance' as never)} />
+            <Button variant="secondary" label={language === 'fr' ? 'Pointage' : 'Attendance'} onPress={() => router.push('/(staff)/gate-attendance' as never)} />
           </Card>
         ) : null}
 
@@ -204,10 +206,10 @@ export default function ShiftDetail() {
               const isCurrent = list.some((s) => s.id === shift.id);
               if (!list.length) {
                 return (
-                  <View key={`off-${d.getTime()}`} accessible accessibilityLabel={`${dayLong(d)}. ${t.restDay}`}
+                  <View key={`off-${d}`} accessible accessibilityLabel={`${dayLong(d)}. ${t.noShiftPublished}`}
                     style={[styles.weekRow, { borderColor: highContrast ? '#000' : palette.silverMist }]}>
-                    <AppText variant="secondary" weight="semibold" color={palette.slate} style={{ width: 92 }}>{d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })}</AppText>
-                    <AppText variant="secondary" color={palette.slate} style={{ flex: 1 }}>{t.restDay}</AppText>
+                    <AppText variant="secondary" weight="semibold" color={palette.slate} style={{ width: 92 }}>{showAs(d, { weekday: 'short', day: 'numeric' }, language)}</AppText>
+                    <AppText variant="secondary" color={palette.slate} style={{ flex: 1 }}>{t.noShiftPublished}</AppText>
                   </View>
                 );
               }
@@ -226,7 +228,7 @@ export default function ShiftDetail() {
                       backgroundColor: on && !highContrast ? palette.primaryBg : palette.white,
                     }]}
                   >
-                    <AppText variant="secondary" weight={on ? 'bold' : 'semibold'} color={palette.clinicalNavy} style={{ width: 92 }}>{d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })}</AppText>
+                    <AppText variant="secondary" weight={on ? 'bold' : 'semibold'} color={palette.clinicalNavy} style={{ width: 92 }}>{showAs(d, { weekday: 'short', day: 'numeric' }, language)}</AppText>
                     <AppText variant="secondary" color={palette.slate} style={{ flex: 1 }}>{hm(s.starts_at)} – {hm(s.ends_at)} · {s.department?.name ?? '—'}</AppText>
                   </Pressable>
                 );

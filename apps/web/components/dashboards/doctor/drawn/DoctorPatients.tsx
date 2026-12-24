@@ -11,8 +11,7 @@
  */
 import {useEffect,useMemo,useState} from "react";
 import {FileHeart,IdCard,LockOpen,MousePointerClick,Plus,Search,Signature,Stethoscope,User,UserPlus,Users,Activity,CalendarDays} from "lucide-react";
-import {uuidV4} from "../../../../lib/uuid";
-import {csrfHeader} from "../../../../lib/clinical-bff";
+import {findPatients} from "../../../../lib/registry/find-patients";
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
 import {parseQueue,type QueueTicket} from "../../../../lib/dashboards/doctor.mjs";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
@@ -37,10 +36,10 @@ function parseVisits(body:unknown):Visit[]|null{
 }
 const TEXT={
  en:{list:"Patient search ({n})",search:"Search patient or MRN",open:"Open record",consult:"Consult",patient:"Patient",sexAge:"Sex and age",last:"Last visit",state:"State",action:"Action",active:"Active",
-  showing:"Showing {a}–{b} of {n}",searching:"Searching…",searchFailed:"The search could not be run. Try again.",more:"Only the first {n} matches are shown. Type more of the name or the record number.",what:"your patients of today",mrn:"MRN: {m}",buttons:"Patient pages",
+  showing:"Showing {a}–{b} of {n}",searching:"Searching…",searchFailed:"The search could not be run. Try again.",more:"Only the first {n} matches are shown. Type more of the name or the record number.",what:"your patients of today",whatQueue:"the patient queue",whatMine:"your open visits",mrn:"MRN: {m}",buttons:"Patient pages",
   consent:"Consent",register:"Register patient",record:"Health record",emergency:"Emergency access"},
  fr:{list:"Recherche de patient ({n})",search:"Chercher un patient ou un n° de dossier",open:"Ouvrir le dossier",consult:"Consulter",patient:"Patient",sexAge:"Sexe et âge",last:"Dernière visite",state:"État",action:"Action",active:"Actif",
-  showing:"Affichage de {a} à {b} sur {n}",searching:"Recherche…",searchFailed:"La recherche n’a pas pu être faite. Réessayez.",more:"Seules les {n} premières correspondances sont affichées. Précisez le nom ou le n° de dossier.",what:"vos patients du jour",mrn:"N° de dossier : {m}",buttons:"Pages des patients",
+  showing:"Affichage de {a} à {b} sur {n}",searching:"Recherche…",searchFailed:"La recherche n’a pas pu être faite. Réessayez.",more:"Seules les {n} premières correspondances sont affichées. Précisez le nom ou le n° de dossier.",what:"vos patients du jour",whatQueue:"la file d’attente",whatMine:"vos visites ouvertes",mrn:"N° de dossier : {m}",buttons:"Pages des patients",
   consent:"Consentement",register:"Enregistrer un patient",record:"Dossier de santé",emergency:"Accès d’urgence"},
 } as const;
 /** One search answers this many patients; a fuller answer is said on the page, never cut in silence. */
@@ -66,12 +65,9 @@ export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?
   const c=new AbortController();setHits(h=>({state:"busy",rows:h.rows}));
   const timer=setTimeout(()=>{void (async()=>{
    try{
-    const r=await fetch("/api/registry/proxy/search",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},
-     credentials:"same-origin",cache:"no-store",body:JSON.stringify({query:q,legalName:q,limit:SEARCH_LIMIT}),signal:c.signal});
-    if(!r.ok){setHits({state:"failed",rows:[]});return;}
-    const body=await r.json() as unknown;
-    const raw=Array.isArray(body)?body:body&&typeof body==="object"?((body as {items?:unknown[];patients?:unknown[]}).items??(body as {patients?:unknown[]}).patients??[]):[];
-    setHits({state:"ready",rows:(raw as unknown[]).filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>({id:String(x.patientId??x.id??"").toLowerCase(),mrn:typeof x.mrn==="string"?x.mrn:typeof x.recordNumber==="string"?x.recordNumber:null})).filter(h=>UUID.test(h.id))});
+    const found=await findPatients(q,{signal:c.signal});
+    if(c.signal.aborted)return;
+    setHits(found.state==="ready"||found.state==="short"?{state:"ready",rows:found.patients.map(p=>({id:p.id,mrn:null}))}:{state:"failed",rows:[]});
    }catch{if(!c.signal.aborted)setHits({state:"failed",rows:[]});}
   })();},300);
   return()=>{clearTimeout(timer);c.abort();};
@@ -95,6 +91,8 @@ export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?
     <p className={cx.showing} aria-live="polite">{searching&&hits.state==="busy"?t.searching:searching&&hits.state==="failed"?t.searchFailed:fill(t.showing,{a:rows.length?1:0,b:rows.length,n:rows.length})}</p>
     {searching&&hits.state==="ready"&&hits.rows.length>=SEARCH_LIMIT&&<p className={cx.showing}>{fill(t.more,{n:SEARCH_LIMIT})}</p>}
     {!searching&&<Unread phase={phase} lang={lang} what={t.what}/>}
+    {/* One of the two lists behind this page did not answer: the rows shown are not all of them, and the page says so. */}
+    {!searching&&phase==="ready"&&[queue.phase,mine.phase].filter(p=>p!=="ready").map((p,i)=><Unread key={i} phase={p} lang={lang} what={queue.phase==="ready"?t.whatMine:t.whatQueue}/>)}
     {(searching||phase==="ready")&&<Table lang={lang} caption={fill(t.list,{n:rows.length})} empty={rows.length===0} cols={[{icon:User,label:t.patient},{icon:Users,label:t.sexAge},{icon:CalendarDays,label:t.last},{icon:Activity,label:t.state},{icon:MousePointerClick,label:t.action}]}>
      {rows.map(r=><tr key={r.id}>
       <td><PatientWho who={who[r.id]} lang={lang} line={r.mrn?fill(t.mrn,{m:r.mrn}):null}/></td>

@@ -5,6 +5,11 @@
  */
 export type ScreeningQuestion={code:string;label:string};
 export const SCREEN_OUTCOMES=["CLEARED","NOT_CLEARED","UNKNOWN","REFERRED_TO_REVIEWER"] as const;
+/** A question about pregnancy, found by its code or its wording; it is answered with Yes, No or Not known (the service looks for the same words). */
+export const asksPregnancy=(q:ScreeningQuestion)=>/pregnan|grossesse|enceinte/i.test(q.code+" "+q.label);
+export const PREGNANCY_ANSWERS:readonly [string,string,string][]=[["NO","No, or does not apply","Non, ou sans objet"],["YES","Yes","Oui"],["UNKNOWN","Not known","Inconnu"]];
+/** Cleared although the patient is, or may be, pregnant: the doctor writes why. */
+export const needsPregnancyReason=(questions:readonly ScreeningQuestion[],answers:Record<string,string>,outcome:string)=>outcome==="CLEARED"&&questions.some(q=>asksPregnancy(q)&&["YES","UNKNOWN"].includes(answers[q.code]??""));
 export function protocolQuestions(content:Record<string,unknown>|undefined,lang:"en"|"fr"):ScreeningQuestion[]{
  const label=(v:unknown,fallback:string)=>{
   if(typeof v==="string"&&v.trim())return v;

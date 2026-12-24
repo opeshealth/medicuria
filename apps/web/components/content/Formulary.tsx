@@ -1,4 +1,5 @@
 "use client";
+/** The hospital's medicine list by version: a proposal, its decision and its history. */
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {Check,Pencil,Save,Send,Undo2,X} from "lucide-react";
 import {TabList,TabPanel} from "../dashboards/kit";

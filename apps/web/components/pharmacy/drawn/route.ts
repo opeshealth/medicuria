@@ -30,6 +30,8 @@ export function pharmacyRoute(screenId:string,q:Query):PharmacyRoute{
  if(screenId==="M13-S03"){
   if(one(q,"view")==="interactions")return {page:"interactions"};
   if(one(q,"view")==="settings")return {page:"settings"};
+  // The pharmacy's own reports, from its own records: they need no right to the hospital's analytics (M28).
+  if(one(q,"view")==="reports")return {page:"reports"};
  }
  const page=MAP[screenId];
  return page?{page}:{none:true};

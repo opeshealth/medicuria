@@ -24,13 +24,40 @@ const WORDS:Record<string,{en:string;fr:string}>={
  "nursing_task.cancelled":{en:"Task cancelled",fr:"Tâche annulée"},
  "nursing_task.commented":{en:"Comment on a task",fr:"Commentaire sur une tâche"},
  "nursing_task.reminder_due":{en:"Task reminder",fr:"Rappel de tâche"},
+ "ward.privilege_granted":{en:"Ward right given",fr:"Droit de service accordé"},
+ "ward.privilege_revoked":{en:"Ward right withdrawn",fr:"Droit de service retiré"},
+ "ward.created":{en:"Ward created",fr:"Service créé"},
+ "ward.doctor_round_recorded":{en:"Ward round recorded",fr:"Visite enregistrée"},
+ "admission.consent_recorded":{en:"Consent to admission recorded",fr:"Consentement à l'hospitalisation enregistré"},
+ "admission.request_recorded":{en:"Admission asked for",fr:"Hospitalisation demandée"},
+ "outcome.proposed":{en:"End of stay entered",fr:"Fin de séjour saisie"},
+ "outcome.confirmed":{en:"End of stay confirmed",fr:"Fin de séjour confirmée"},
+ "outcome.withdrawn":{en:"End of stay withdrawn",fr:"Fin de séjour retirée"},
+ "death.confirmation_recorded":{en:"Death confirmed",fr:"Décès constaté"},
+ "bed.created":{en:"Bed created",fr:"Lit créé"},
+ "bed.assigned":{en:"Patient placed in a bed",fr:"Patient installé dans un lit"},
+ "bed.transferred":{en:"Patient moved to another bed",fr:"Patient changé de lit"},
+ "bed.released":{en:"Bed freed",fr:"Lit libéré"},
+ "bed.in_service":{en:"Bed back in service",fr:"Lit remis en service"},
+ "bed.out_of_service":{en:"Bed out of service",fr:"Lit hors service"},
+ "diagnosis.recorded":{en:"Diagnosis recorded",fr:"Diagnostic enregistré"},
+ "diagnosis.corrected":{en:"Diagnosis corrected",fr:"Diagnostic corrigé"},
+ "diagnosis.entered_in_error":{en:"Diagnosis marked as an error",fr:"Diagnostic marqué comme erreur"},
+ "authority.granted":{en:"Professional right given",fr:"Droit professionnel accordé"},
+ "authority.revoked":{en:"Professional right withdrawn",fr:"Droit professionnel retiré"},
 };
 const SOURCE:Record<string,{en:string;fr:string}>={M10:{en:"Nursing",fr:"Soins"},M11:{en:"Laboratory",fr:"Laboratoire"}};
+/** Reads that several areas share, by their last words. */
+const TAIL:Record<string,{en:string;fr:string}>={
+ "read summary":{en:"Summary opened",fr:"Résumé ouvert"},"read witness requests":{en:"Witness requests opened",fr:"Demandes de témoin ouvertes"},
+};
 /** Plain words for an operation; an unknown one keeps its module and its own words (never an invented meaning). */
 export function activityWords(item:Pick<ActivityItem,"source"|"operation">,lang:"en"|"fr"):string{
  const w=WORDS[item.operation];if(w)return w[lang];
- const src=SOURCE[item.source]?.[lang]??item.source;
+ // An area without a name here is left out: a module code says nothing to a nurse.
+ const src=SOURCE[item.source]?.[lang]??(/^M\d+$/i.test(item.source)?"":item.source);
  const op=item.operation.replace(/^[a-z0-9]+[._]/,"").replace(/[._:-]+/g," ").trim();
+ const said=TAIL[op.toLowerCase()];if(said)return (src?src+" · ":"")+said[lang];
  return (src?src+" · ":"")+(op?op.charAt(0).toUpperCase()+op.slice(1):"—");
 }
 export function startOfToday(now=new Date()):number{return new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();}

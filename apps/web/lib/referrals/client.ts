@@ -1,3 +1,4 @@
+/** Browser calls to the referral service through the web app's own address. A write carries the form token; the access token is never seen here. */
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export const hex=/^[0-9a-f]{64}$/;

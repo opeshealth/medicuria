@@ -14,6 +14,8 @@ const GET_ROUTES=[
  "tasks-assigned-by-me",
  // V1158: the tasks the caller created, also those given to a department and not to a person
  "tasks-created-by-me",
+ // V1209: the tasks of a department (its head or assistant) and the ones the caller holds
+ "departments/"+U+"/tasks","my-department-tasks",
  // V1159: reception's own department tasks that nobody has started
  "desk-tasks",
  // V1175: the signed-in person's own handover draft
@@ -23,6 +25,8 @@ const GET_ROUTES=[
  "my-completed-tasks","handovers","handover-notes","handover-settings",
  // V507 shared ward round: the checks of a stay, and the hospital's ward-round settings
  "encounters/"+U+"/ward-checks","ward-round-settings",
+ // The Inpatients page: ward checks and open care plans of every stay it lists, one read each (?encounters=a,b)
+ "ward-checks","care-plans",
  // V600 every round of a repeating task; V601 the effect checks after a dose
  "tasks/"+U+"/rounds","doses/"+U+"/effect-checks",
  // V610-V612: a handover's to-do items, questions and stability marks; the caller's unstable patients
@@ -31,8 +35,12 @@ const GET_ROUTES=[
  "task-reminder-settings","my-activity",
  // 19 Dec: the caller's own work totals for a period (My reports)
  "my-work-totals",
+ // 22 Dec: how many tasks one named person was given and finished in a period (staff file; the service asks for its own right)
+ "staff-task-totals",
  // V1153: who may reopen a task marked done (read by staff; changed by an administrator with clinical:workflow_rules on the hospital settings screen)
  "task-reopen-settings",
+ // V1240: whether a care plan waits for another person
+ "care-plan-settings",
  // V1165/V1166: a report to the doctor and whether it arrived, the report behind a notification, and who receives them
  "doctor-reports/"+U,"doctor-reports/by-message/"+U,"doctor-report-settings",
  // V1177: the review target and the "By when" words of the doctor's own report (hospital settings screen)
@@ -46,6 +54,8 @@ const POST_ROUTES=[
  "doses/"+U+"/effect-checks","death-reports",
  // V496: a ward-level task directed by the head of department or an administrator
  "wards/"+U+"/tasks",
+ // V1209: department tasks, directed by the head or assistant and done by the person who holds them
+ "departments/"+U+"/tasks","department-tasks/"+U+"/(?:assign|start|complete|cancel|stop-repeating)",
  // V1175: keep or empty the signed-in person's own handover draft
  "handover-draft","handover-draft/clear",
  "encounters/"+U+"/handovers","handovers/"+U+"/(?:acknowledge|reject|withdraw)",
@@ -59,6 +69,8 @@ const POST_ROUTES=[
  "task-reminder-settings","tasks/reminder-sweep",
  // V1153: change who may reopen a task marked done (hospital settings screen)
  "task-reopen-settings",
+ // V1240: whether a care plan waits for another person
+ "care-plan-settings",
  // V1165: the nurse tells the doctor; V1166: change who receives it (hospital settings screen)
  "doctor-reports","doctor-report-settings",
  // V1177: change the review target and the "By when" words of the doctor's own report
@@ -81,7 +93,14 @@ export function validSegments(parts:unknown):parts is string[]{
 export function policy(method:"GET"|"POST",route:string){return (method==="GET"?GET_RE:POST_RE).some(r=>r.test(route));}
 export function upstreamRoute(route:string){return "/api/v1/clinical/nursing/"+route.toLowerCase();}
 /** Only the keyset paging parameters are allowed, and only on the paged task lists. */
+/** The stays of one list: exactly one key, 1 to 50 different canonical ids. */
+const TOGETHER=/^(?:ward-checks|care-plans)$/i;
+function staysQuery(search:URLSearchParams){
+ const ids=search.get("encounters")?.toLowerCase().split(",")??[];
+ return search.size===1&&ids.length>=1&&ids.length<=50&&new Set(ids).size===ids.length&&ids.every(id=>new RegExp("^"+U+"$").test(id))?new URLSearchParams({encounters:ids.join(",")}):null;
+}
 export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchParams){
+ if(method==="GET"&&TOGETHER.test(route))return staysQuery(search);
  if(search.size===0)return new URLSearchParams();
  // V614 own activity: only limit and an instant to page back from (UTC, the handler parses it strictly)
  if(method==="GET"&&/^my-activity$/i.test(route)){
@@ -105,6 +124,16 @@ export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchPar
   }
   return out;
  }
+ if(method==="GET"&&/^staff-task-totals$/i.test(route)){
+  const out=new URLSearchParams();
+  for(const [k,v] of search.entries()){
+   if(out.has(k))return null;
+   if((k==="from"||k==="to")&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(v))out.set(k,v);
+   else if((k==="staffId"||k==="accountRef")&&new RegExp("^"+U+"$","i").test(v))out.set(k,v.toLowerCase());
+   else return null;
+  }
+  return out;
+ }
  if(method==="GET"&&SCOPED.some(r=>r.test(route))){
   const out=new URLSearchParams();
   for(const [k,v] of search.entries()){
@@ -117,12 +146,15 @@ export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchPar
   }
   return out;
  }
- if(method!=="GET"||!PAGED.some(r=>r.test(route)))return null;
+ // V1209 department tasks: the paging parameters and open or finished
+ const department=method==="GET"&&/^(?:departments\/[^/]+\/tasks|my-department-tasks)$/i.test(route);
+ if(!department&&(method!=="GET"||!PAGED.some(r=>r.test(route))))return null;
  const out=new URLSearchParams();
  for(const [k,v] of search.entries()){
   if(out.has(k))return null;
   if(k==="limit"&&/^[1-9][0-9]{0,2}$/.test(v)&&Number(v)<=100)out.set(k,v);
   else if(k==="after"&&new RegExp("^"+U+"$","i").test(v))out.set(k,v.toLowerCase());
+  else if(department&&k==="scope"&&/^(open|finished)$/.test(v))out.set(k,v);
   else return null;
  }
  return out;

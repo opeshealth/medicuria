@@ -37,7 +37,7 @@ test('CSS-02/07/17, CSS-04, CSS-09: flat, no clamped clinical text, no pulsing',
   // Updated 2026-12-09: the owner's 8 December shell design (restored after a211e72fa) gives the top bar and the workspace tabs a
   // frosted surface (backdrop-filter). Only those two shell rules may blur; every other screen sheet stays flat.
   // Updated 2026-12-09: the consultation drawer is flat now (user request; UI rules 4.1 win), so it has no exemption any more.
-  const flatCss=/app-shell[\\/]app-shell\.module\.css$/.test(p)?css.replace(/\.(?:top|workspaceTabs)\{[^}]*\}/g,""):css;
+  const flatCss=/app-shell[\\/]app-shell\.module\.css$/.test(p)?css.replace(/\.top\{[^}]*\}/g,""):css;
   assert.doesNotMatch(flatCss,/backdrop-filter|filter:\s*blur|(?:linear|radial)-gradient\(/,p);
   assert.doesNotMatch(css,/line-clamp/,p);
   assert.doesNotMatch(css,/@keyframes\s+\w*pulse/i,p);
@@ -56,10 +56,9 @@ test('L-01, CSS-05, CSS-16: offline always shows its words, on phones too',()=>{
  assert.match(shell,/\.online:not\(\[data-online="false"\]\)/);
 });
 test('CSS-14, L-02/03: names and tab labels wrap instead of being cut off',()=>{
- const nurse=read('components/dashboards/nurse/nurse.module.css'),office=read('components/dashboards/office/office.module.css'),billing=read('components/billing-and-cashier/billing.module.css');
+ const nurse=read('components/dashboards/nurse/nurse.module.css'),office=read('components/dashboards/office/office.module.css');
  assert.match(nurse,/\.censusWardName\{[^}]*overflow-wrap:anywhere/);assert.doesNotMatch(nurse,/\.censusWardName\{[^}]*ellipsis/);
  assert.match(office,/\.tabs button\{[^}]*white-space:normal/);
- assert.match(billing,/\.queueTab\{[^}]*overflow-wrap:anywhere/);
 });
 test('L-09, L-16, L-04: dashboard tab buttons wrap; the tab strip wraps instead of scrolling the page',()=>{
  const dash=screenSheets.filter(({p})=>/[\/]components[\/]dashboards[\/]/.test(p));
@@ -75,7 +74,7 @@ test('L-04: nurse patient labels and the cards that hold them can shrink and wra
  const nurse=read('components/dashboards/nurse/nurse.module.css');
  assert.doesNotMatch(nurse,/\.ref\{[^}]*nowrap/);
  // Patients are always a list (owner rule): handover and bed cards became list rows; the ward cards hold no patients.
- for(const sel of ['censusCard'])assert.match(nurse,new RegExp('\.'+sel.replace('>','>')+'\{[^}]*min-width:0'),sel);
+ for(const sel of ['censusCard'])assert.match(nurse,new RegExp('\\.'+sel+'\\{[^}]*min-width:0'),sel);
 });
 test('L-13: the visually hidden statistics header row is clipped (overflow:clip, not hidden) inside its positioned frame',()=>{
  const stats=read('components/statistics/statistics.module.css');
@@ -100,7 +99,7 @@ test('CSS-05: the connection chip is never colour alone: offline shows its word 
  assert.match(app,/online\?<Wifi size=\{20\} aria-hidden="true"\/>:<WifiOff size=\{20\} aria-hidden="true"\/>/);
  assert.match(app,/className=\{styles\.onlineWord\}/);
  // Updated 2026-12-13: the drawn chip reads "Server: Online"; the visible words are its accessible name.
- assert.match(app,/<span className=\{styles\.onlineWord\}>\{t\.server\}\{online\?t\.online:t\.offline\}/,'the word stays in the accessible name');
+ assert.match(app,/<span className=\{styles\.onlineWord\}>\{t\.server\}\{connectionWord\}/,'the word stays in the accessible name');
  assert.match(app,/className=\{styles\.menuConnection\}/);assert.match(shell,/@media\(max-width:767px\)\{\.menuConnection\{display:flex\}\}/,'phones read the state in the account menu');
 });
 test('L-14: the account label wraps instead of being cut with an ellipsis',()=>{
@@ -108,13 +107,11 @@ test('L-14: the account label wraps instead of being cut with an ellipsis',()=>{
  const rule=shell.match(/\.profileName\{([^}]*)\}/)[1];
  assert.doesNotMatch(rule,/nowrap|overflow:hidden|ellipsis|(?:^|;)width:/);assert.match(rule,/overflow-wrap:break-word/);
 });
-// Updated 2026-12-09 for the owner's 8 December shell (restored after a211e72fa): frosted top bar and workspace tabs with 16px tab icons.
-// Kept: no gradient or shadow there, tab icons from the icon scale, and rail labels on focus as well as hover.
-test('CSS-02/16: no gradient or shadow on the top bar and work-area tabs, tab icons from the icon scale, rail labels on focus as well as hover',()=>{
+// Updated 2026-12-22: the row of page tabs and the icon rail went with the old shell; the menu shows its labels at every width.
+test('CSS-02/16: no gradient or shadow on the top bar, and the sidebar labels are always shown',()=>{
  const shell=read('components/app-shell/app-shell.module.css');
- for(const sel of ['top','workspaceTabs'])assert.doesNotMatch(shell.match(new RegExp('\\.'+sel+'\\{([^}]*)\\}'))[1],/gradient|shadow|rgba/,sel);
- assert.match(shell,/\.workspaceTabs a svg\{width:var\(--icon-sm\);height:var\(--icon-sm\)/);
- assert.match(shell,/\.sidebar a:is\(:focus-visible,:hover\)>span/);
+ assert.doesNotMatch(shell.match(/\.top\{([^}]*)\}/)[1],/gradient|shadow|rgba/);
+ assert.doesNotMatch(shell,/workspaceTabs|railToggle|\.sidebar a span\{[^}]*clip-path/);
 });
 test('CSS-03: nurse and bed-board controls use the 48px bedside height at every width',()=>{
  const nurse=read('components/dashboards/nurse/nurse.module.css'),beds=read('components/beds/bed-board.module.css');
@@ -145,9 +142,8 @@ test('CSS-06/07: consultation drawer: 44px close and inputs, 16px input text, 24
 test('CSS-09: no pulsing badges in the office dashboard or billing',()=>{
  for(const p of ['components/dashboards/office/office.module.css','components/billing-and-cashier/billing.module.css'])assert.doesNotMatch(read(p),/animation|@keyframes/,p);
 });
-test('L-18: on narrow screens a dashboard or cashier tab is at least 12rem and fills its row, never a tall narrow column',()=>{
+test('L-18: on narrow screens a dashboard tab is at least 12rem and fills its row, never a tall narrow column',()=>{
  for(const p of ['components/dashboards/office/office.module.css','components/dashboards/diagnostics/diagnostics.module.css']){const css=read(p);assert.match(css,/\.tabs button\{flex:1 1 12rem\}/,p);assert.doesNotMatch(css,/flex:1 1 45%/,p);}
- assert.match(read('components/billing-and-cashier/billing.module.css'),/@media \(max-width:600px\)\{\.queueTab\{flex:1 1 12rem\}\}/);
 });
 test('L-08: ?lang in the address sets the language of that view, read again for each new address',()=>{
  const sync=read('lib/app-shell/lang-sync.ts'),proxy=read('proxy.ts');

@@ -6,16 +6,31 @@ const catalog = require("../apps/web/lib/app-shell/catalog.json");
 
 const origin = new URL(process.env.E2E_WEB_ORIGIN || "https://web-synthetic.test:13443");
 const screens = [...catalog.shared.screens, ...catalog.groups.flatMap(group => group.modules.flatMap(module => module.screens))];
-const ids = ["G-S01", "M01-S05", "M04-S06", "M05-S01", "M06-S03", "M06-S05", "M10-S01", "M11-S01", "M13-S01"];
+const ids = ["G-S01", "M01-S05", "M04-S06", "M05-S01", "M06-S03", "M06-S05", "M10-S01", "M11-S01", "M13-S01", "M02-S01", "M03-S01", "M31-S01"];
 const paths = ["/login", "/workforce", "/platform", ...ids.map(id => {
   const screen = screens.find(item => item.id === id);
   assert.ok(screen, id);
   return screen.route;
 })];
-const frenchHeadings = ["Connexion", "Votre espace de travail", "Votre espace de travail",
-  "Connexion du personnel vérifiée", "Examen des doublons d'identité", "Plan de sortie",
-  "Espace clinique", "Vérification des observations", "Historique des corrections",
-  "Liste de travail infirmière du service", "Demandes de laboratoire", "File de dispensation"];
+// This lane has no sign-in service: the home says so. It has no switched-on nursing, laboratory or pharmacy either, so those three
+// addresses lead to that home (a page that is off is not shown), which must also arrive in the saved language.
+const homeWithoutSignIn = "La connexion hospitalière doit être configurée";
+const frenchHeadings = ["Se connecter", homeWithoutSignIn, homeWithoutSignIn,
+  "Connexion", "Examen des doublons d'identité", "Planification de la sortie",
+  "Espace clinique", "Vérification des observations", "Correction d’observation",
+  homeWithoutSignIn, homeWithoutSignIn, homeWithoutSignIn,
+  "Calendrier des rendez-vous", "File de triage", "Catalogue des modèles"];
+
+/** Waits until the page says it is in this language. Asked from here again and again: the site's own security rule refuses the polling of waitForFunction. */
+async function waitForLanguage(page, language) {
+  const until = Date.now() + 10000;
+  for (;;) {
+    const now = await page.evaluate(() => document.documentElement.lang).catch(() => null); // null: the page is just being replaced
+    if (now === language) return;
+    if (Date.now() > until) throw Error(`the page stayed in "${now}" instead of "${language}"`);
+    await new Promise(done => setTimeout(done, 100));
+  }
+}
 
 async function scanCatalogue(page, language) {
   const entries = screens.map(({id, route}) => ({id, route}));
@@ -53,10 +68,11 @@ async function scan(page, language, results) {
         shell: shell?.closest("[lang]")?.lang || null,
         content: main?.closest("[lang]")?.lang || null,
         regions: [...doc.querySelectorAll("main[lang], section[lang], [data-refusal][lang]")].map(el => el.lang),
-        heading: main?.querySelector("h1")?.textContent?.trim() || null
+        // The first heading of the sign-in page is the hospital's name; its form has the translated one.
+        heading: (main?.querySelector("[data-login-gate] .gform h2") ?? main?.querySelector("h1"))?.textContent?.trim() || null
       };
     }, markup);
-    await page.waitForFunction(lang => document.documentElement.lang === lang, language, {timeout: 10000}).catch(() => {});
+    await waitForLanguage(page, language).catch(() => {});
     const hydrated = await page.evaluate(() => document.documentElement.lang);
     results.push({path, language, status: response.status(), ...observed, hydrated});
   }
@@ -89,11 +105,11 @@ async function readPreferenceCases(browser, page) {
   try {
     const oldPage = await legacy.newPage();
     await oldPage.goto(new URL("/workforce/workspace/sign-in", origin).href);
-    await oldPage.waitForFunction(() => document.documentElement.lang === "fr");
+    await waitForLanguage(oldPage, "fr");
     const markup = await (await oldPage.reload()).text();
     const migrated = await oldPage.evaluate(html => {
       const doc = new DOMParser().parseFromString(html, "text/html");
-      return doc.documentElement.lang === "fr" && doc.querySelector("main h1")?.textContent === "Connexion du personnel vérifiée";
+      return doc.documentElement.lang === "fr" && doc.querySelector("main h1")?.textContent === "Connexion";
     }, markup);
     return {explicit, unchangedAfterPrefetch, migrated, patientEntries};
   } finally {
@@ -120,12 +136,18 @@ async function run() {
   try {
     await page.goto(new URL("/login", origin).href);
     await page.getByRole("link", {name: "Passer en français"}).click();
-    await page.waitForFunction(() => document.documentElement.lang === "fr");
+    await waitForLanguage(page, "fr");
+    // The page saves the choice once it runs. Leaving in the same instant would lose it, and every page below would rightly arrive in English.
+    // Asked from outside the page: its security rules refuse a check that is sent in as text.
+    for (let i = 0; i < 120 && (await page.context().cookies(origin.origin)).find(c => c.name === "synq_lang")?.value !== "fr"; i++) await page.waitForTimeout(250);
     await scan(page, "fr", cases);
     if (process.argv.includes("--all-routes")) catalogue.push(...await scanCatalogue(page, "fr"));
-    await page.goto(new URL("/workforce", origin).href);
-    await page.getByRole("button", {name: /EN, /}).click();
-    await page.waitForFunction(() => document.documentElement.lang === "en");
+    await page.goto(new URL("/workforce", origin).href, {waitUntil: "networkidle"});
+    // One menu in the bar holds both languages.
+    const languages = page.locator("header details").filter({has: page.locator('button[lang="en"]')});
+    await languages.locator("summary").click();
+    await languages.locator('button[lang="en"]').click();
+    await waitForLanguage(page, "en");
     await scan(page, "en", cases);
     if (process.argv.includes("--all-routes")) catalogue.push(...await scanCatalogue(page, "en"));
     const preferences = await readPreferenceCases(browser, page);

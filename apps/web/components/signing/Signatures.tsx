@@ -7,6 +7,7 @@ import styles from "../../app/workforce/operations/operations.module.css";
 import {KEY_REASONS,SIGNATURE_REASONS,STRINGS,refusal,say} from "../../lib/signing/strings";
 import type {SignatureRow,SignerKey} from "../../lib/signing/strings";
 import {Commands,SigningError,clinical,operations} from "../../lib/signing/client";
+import {mayRead} from "../../lib/app-shell/viewer-access";
 import actions from "../shared-pickers/actions.module.css";
 import {Field,InFrontDisclosure} from "../dashboards/kit";
 
@@ -29,10 +30,10 @@ export function useSigning(){
  };
  return {locale,t,busy,notice,setNotice,run};
 }
-/** Staff names from the practitioner registry. A refused or failed read leaves the short reference. */
+/** Staff names from the practitioner registry. A refused or failed read leaves the short reference; a job without the right does not ask. */
 export function useStaffNames(){
  const [names,setNames]=useState<Record<string,string>>({});
- useEffect(()=>{let live=true;void (async()=>{
+ useEffect(()=>{if(!mayRead("staffNames"))return;let live=true;void (async()=>{
   try{const r=await clinical<{practitioners?:{practitionerId:string;displayName:string}[]}>("practitioners/all");
    if(live)setNames(Object.fromEntries((r.practitioners??[]).map(p=>[p.practitionerId,p.displayName])));}catch{/* short references stay */}
  })();return()=>{live=false;};},[]);

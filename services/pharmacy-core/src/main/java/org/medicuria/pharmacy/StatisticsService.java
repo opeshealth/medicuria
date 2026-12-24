@@ -145,8 +145,8 @@ public class StatisticsService {
   quality(r,cutoff,today);
   if(tracers==null)r.notCaptured(P+"tracer_medicines","Tracer medicines availability and stock-out days (the hospital has not yet approved its tracer medicines list in the pharmacy configuration; stock figures are given for every product)",
     "Disponibilité et jours de rupture des médicaments traceurs (l'hôpital n'a pas encore approuvé sa liste de médicaments traceurs dans la configuration de la pharmacie ; les chiffres de stock sont donnés pour chaque produit)","NEEDS_HOSPITAL_DEFINITION");
-  r.notCaptured(P+"reversal_after_handover","Dispensing reversed after handover (a handover is final: no reversal or return against a dispense is recorded; stock returned to the pharmacy is given without a link to the dispense)",
-    "Délivrances annulées après la remise (une remise est définitive : aucune annulation ni aucun retour lié à une délivrance n'est enregistré ; les retours en stock sont donnés sans lien avec la délivrance)","NO_SOURCE_FIELD")
+  r.notCaptured(P+"reversal_after_handover","Dispensing reversed after handover (a handover is final; a return against a dispense is recorded in Returns & Waste and is not counted here)",
+    "Délivrances annulées après la remise (une remise est définitive ; un retour lié à une délivrance est enregistré dans Retours et pertes et n'est pas compté ici)","NO_SOURCE_FIELD")
    ;
   if(losses==null)r.notCaptured(P+"stock_losses","Stock losses (recorded only as a downward adjustment; the hospital has not yet approved, in the pharmacy configuration, which adjustment reasons are losses; downward adjustments are given by reason)",
     "Pertes de stock (enregistrées seulement comme ajustement négatif ; l'hôpital n'a pas encore approuvé, dans la configuration de la pharmacie, les motifs d'ajustement qui sont des pertes ; les ajustements négatifs sont donnés par motif)","NEEDS_HOSPITAL_DEFINITION");

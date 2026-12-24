@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {dispenseInOne} from "../apps/web/lib/pharmacy/dispense-in-one.mjs";
 
 const ORDER="11111111-1111-4111-8111-111111111111",ID="22222222-2222-4222-8222-222222222222";
-const INPUT={orderRef:ORDER,productCode:"SYNTH_PARACETAMOL",quantity:"9",unit:"UNIT",locationCode:"MAIN",checks:["PRODUCT","LABEL"],recipientRef:"Patient",recipientCheckCode:"NAME_CHECKED",instructionsAcknowledged:true,witnessId:"",occurredAt:"2026-12-10T12:00:00.000Z"};
+const INPUT={orderRef:ORDER,productCode:"SYNTH_PARACETAMOL",quantity:"9",unit:"UNIT",locationCode:"MAIN",checks:["PRODUCT","LABEL"],recipientRef:"Patient",recipientCheckCode:"NAME_CHECKED",instructionsAcknowledged:true};
 /** A pharmacy service that walks RESERVED -> RELEASE_REQUESTED -> PREPARED -> AUTHORIZED -> HANDED_OVER; `refuse` names a route suffix it refuses. */
 function service({refuse="",start="",witnessRequired=false,decision="AUTHORIZED"}={}){
  const calls=[];let status=start;
@@ -16,8 +16,8 @@ function service({refuse="",start="",witnessRequired=false,decision="AUTHORIZED"
    if(route==="dispenses/"+ID)return {dispenseId:ID,status,witnessRequired,quantity:"9",unit:"UNIT"};
    return null;
   },
-  post:async(route,body)=>{
-   const step=route.split("/").pop();calls.push([step,body]);
+  post:async(route,body,secret)=>{
+   const step=route.split("/").pop();calls.push(secret?[step,body,secret]:[step,body]);
    if(step===refuse)return false;
    status=next[step];return true;
   }};
@@ -30,7 +30,7 @@ test("a new prescription is reserved, released, prepared, authorised and handed 
  assert.deepEqual(s.calls.map(c=>c[0]),["dispenses","release-request","preparation","release-consumption","handover"]);
  assert.deepEqual(s.calls[0][1],{orderRef:ORDER,productCode:"SYNTH_PARACETAMOL",quantity:"9",unit:"UNIT",locationCode:"MAIN",substitutionId:null,partialReasonCode:null}); // updated 2026-12-19: the M13 reservation carries partialReasonCode (cf543aaef)
  assert.deepEqual(s.calls[2][1],{checks:["PRODUCT","LABEL"]});
- assert.deepEqual(s.calls[4][1],{recipientRef:"Patient",recipientCheckCode:"NAME_CHECKED",quantity:"9",instructionsAcknowledged:true,witnessId:null,occurredAt:"2026-12-10T12:00:00.000Z"});
+ assert.deepEqual(s.calls[4][1],{recipientRef:"Patient",recipientCheckCode:"NAME_CHECKED",quantity:"9",instructionsAcknowledged:true,witnessId:null});
 });
 test("a dispense already under way continues from where it stands and never reserves twice",async()=>{
  const s=service({start:"PREPARED"});
@@ -55,10 +55,12 @@ test("a medicine that needs a witness is not handed over without one",async()=>{
  const r=await dispenseInOne(s,INPUT);
  assert.deepEqual(r,{done:false,dispenseId:ID,stoppedAt:"handover",reason:"witness_required"});
  assert.ok(!s.calls.some(c=>c[0]==="handover"));
- const w="33333333-3333-4333-8333-333333333333";
- const again=await dispenseInOne(s,{...INPUT,dispenseId:ID,witnessId:w});
+ const w={witnessStaffId:"SYNTHETIC-2",witnessPin:"synthetic-pin"};
+ assert.equal((await dispenseInOne(s,{...INPUT,dispenseId:ID,witness:{...w,witnessPin:""}})).reason,"witness_required","an ID without the PIN is not a witness");
+ const again=await dispenseInOne(s,{...INPUT,dispenseId:ID,witness:w});
  assert.equal(again.done,true);
- assert.equal(s.calls.at(-1)[1].witnessId,w);
+ assert.deepEqual(s.calls.at(-1)[2],w,"beside the body, never in it");
+ assert.equal(s.calls.at(-1)[1].witnessId,null);
 });
 test("the interaction review is recorded once, before the release is requested, and a refused review stops the run",async()=>{
  const s=service();const order=[];

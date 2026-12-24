@@ -14,6 +14,7 @@ const src = path.join(root, "docs", "drawings");
 const out = path.join(root, "apps", "web", "styles", "drawn");
 const check = process.argv.includes("--check");
 
+const DRAWN_RESET = "@drawn-reset";
 const PAGE = /^(:root|html|body)$/;
 // A leading page prefix (html, :root, body, html:root, html:root body, html:root :is(#app,body), :is(#app,body)) names the drawing's
 // page, which is the .dw-<n> wrapper here. Without this, `html:root X` became `.dw-<n>:root X`, which never matches.
@@ -27,9 +28,10 @@ function scopeSelector(sel, wrap) {
     const rest = s.slice(pm[0].length);
     return rest.trim() ? `${wrap}${/^\s*[>+~]/.test(rest) ? rest : " " + rest.trim()}` : wrap;
   }
-  // The drawing's own reset has no weight. For the doctor it is written that way, so the page's own spacing wins over it; the other accounts
-  // keep the heavier form until each has been looked at.
-  if (s === "*") return wrap === ".dw-2" ? `:where(${wrap}, ${wrap} *)` : `${wrap}, ${wrap} *`;
+  // The drawing's own reset. For the doctor it has no weight. For the other accounts it stands once in app/globals.css (DRAWN_RESET), which every
+  // page loads first: kept in the drawing's own file it had the same weight as a component's own class, so it removed the padding of every card
+  // whenever that file happened to load after the component's (triage page, 23 December 2026).
+  if (s === "*") return wrap === ".dw-2" ? `:where(${wrap}, ${wrap} *)` : DRAWN_RESET;
   if (PAGE.test(s)) return wrap;
   const m = /^(:root|html|body)(?=[\s>+~.:#\[])(.*)$/.exec(s);
   if (m) return m[2].startsWith(" ") || m[2].startsWith(">") || m[2].startsWith("+") || m[2].startsWith("~")
@@ -41,7 +43,16 @@ function scopeContainer(node, wrap, id, names) {
   node.each((child) => {
     if (child.type === "rule") {
       if (child.parent.type === "atrule" && /keyframes$/i.test(child.parent.name)) return;
-      child.selectors = child.selectors.map((s) => scopeSelector(s, wrap));
+      const scoped = child.selectors.map((s) => scopeSelector(s, wrap));
+      if (scoped.includes(DRAWN_RESET)) {
+        // Only the spacing reset moves; a drawing's other `*` rules (box-shadow:none) stay in its own file.
+        const text = child.nodes.filter((d) => d.type === "decl").map((d) => `${d.prop}:${d.value}`).sort().join(";");
+        if (text === "box-sizing:border-box;margin:0;padding:0" && scoped.length === 1) { child.remove(); return; }
+        if (/(^|;)(margin|padding)/.test(text)) throw new Error(`${wrap}: this reset differs from the one in app/globals.css: ${child}`);
+        child.selectors = scoped.flatMap((s) => (s === DRAWN_RESET ? [`${wrap}, ${wrap} *`] : [s]));
+        return;
+      }
+      child.selectors = scoped;
     } else if (child.type === "atrule") {
       if (/keyframes$/i.test(child.name)) {
         names.set(child.params, `dw${id}-${child.params}`);
@@ -70,6 +81,36 @@ function flattenGradients(rootNode) {
     if (colours && /^background/i.test(d.prop)) { d.prop = "background"; d.value = colours[colours.length - 1]; d.important = important; }
     else d.remove();
   });
+}
+
+// A drawing hides its whole page in print and shows only its own paper (.rsheet, or #cx-preview directly under the page). On the platform those
+// papers exist only while one is open, so without a condition every ordinary page printed as a blank sheet (Ctrl+P, training note T42).
+// The hiding rules therefore apply only while the paper they make room for is on the page (:where keeps their weight as drawn). (.dw-5 keeps its own preview inside #cx-preview.)
+function printOnlyWithPaper(rootNode, wrap) {
+  rootNode.walkAtRules("media", (at) => {
+    if (!/\bprint\b/.test(at.params)) return;
+    const paper = at.toString().includes(".rsheet") ? ".rsheet" : '#cx-preview,[role="dialog"][aria-modal="true"]';
+    at.walkRules((r) => {
+      const hides = r.nodes.some((d) => (d.prop === "visibility" && d.value === "hidden") || (d.prop === "display" && d.value === "none"));
+      if (!hides) return;
+      r.selectors = r.selectors.map((sel) => sel === `${wrap} *` ? `${wrap}:has(:where(${paper})) *`
+        : sel === `${wrap}>*:not(#cx-preview)` ? `${wrap}:has(>:where(#cx-preview))>*:not(#cx-preview)` : sel);
+    });
+  });
+}
+
+// The drawing paints its sample seal (a Medicuria picture of 110 KB) behind the home page. On the platform that is the hospital's own seal, which the
+// page gives as --hospital-seal; without one nothing is painted. The sample picture won over the hospital's on the homes that use .mc-glass.
+function hospitalSeal(rootNode) {
+  rootNode.walkRules(/\.mc-glass::before/, (r) => r.walkDecls(/^background(-image)?$/i, (d) => {
+    d.value = d.value.replace(/url\(\s*(["']?)data:image\/[^)]*\1\s*\)/i, "var(--hospital-seal,none)");
+  }));
+}
+
+// The words under two small charts are drawn below 12px (reception 11.5px, imaging 11px); the platform's smallest text is 12px.
+function smallestText(rootNode, wrap) {
+  const at = {".dw-4": [".dw-4 .cx-cols em", ".dw-4 .cx-cols span"], ".dw-8": [".dw-8 .cols div"]}[wrap];
+  if (at) rootNode.walkRules((r) => { if (r.selectors.some((x) => at.includes(x))) r.walkDecls("font-size", (d) => { if (parseFloat(d.value) < 12) d.value = "12px"; }); });
 }
 
 function renameAnimations(rootNode, names) {
@@ -175,6 +216,9 @@ for (const f of files) {
   renameAnimations(tree, names);
   dropTemplatePlaceholders(tree);
   flattenGradients(tree);
+  printOnlyWithPaper(tree, wrap);
+  hospitalSeal(tree);
+  smallestText(tree, wrap);
   // The drawings' body keeps the browser's line-height:normal; the app body sets 24px, which inherits into every
   // drawn tile. Unless the drawing sets its own page line-height, the wrapper restores normal (first rule, so the
   // drawing's own rules still win).

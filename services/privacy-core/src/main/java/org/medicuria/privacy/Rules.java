@@ -16,6 +16,8 @@ public final class Rules {
   }
  }
  public static final Set<String> PERMISSIONS=Set.of("m32:read","m32:directive_create",
+  // Narrow desk permissions: record a consent for care; report that consent could not be taken (the emergency intake's service account).
+  "m32:care_consent_record","m32:consent_followup_open",
   "m32:directive_verify","m32:directive_activate","m32:directive_revoke",
   "m32:disclosure_request","m32:disclosure_review","m32:policy_evaluate",
   "m32:case_create","m32:case_review","m32:retention_manage","m32:retention_review",
@@ -62,8 +64,17 @@ public final class Rules {
   public PrivacyCase{
    Objects.requireNonNull(subjectRef);
    category=code(category);reason=code(reason);
-   if(!Set.of("ACCESS","CORRECTION","COMPLAINT","INCIDENT").contains(category))
+   if(!Set.of("ACCESS","CORRECTION","COMPLAINT","INCIDENT","OBJECTION","RESTRICTION","PORTABILITY").contains(category))
     throw new Problem("invalid_case_category");
+  }
+ }
+ /** What is known about a data breach (an INCIDENT case). A correction is a new entry; only when it was found and what kinds of data are asked for. */
+ public record Breach(java.time.Instant foundAt,String dataKinds,Integer peopleCount,java.time.Instant authorityToldAt,java.time.Instant personsToldAt,String measures){
+  public Breach{
+   if(foundAt==null||dataKinds==null||dataKinds.isBlank()||dataKinds.length()>500||(measures!=null&&measures.length()>2000)||
+      (peopleCount!=null&&peopleCount<0)||(authorityToldAt!=null&&authorityToldAt.isBefore(foundAt))||(personsToldAt!=null&&personsToldAt.isBefore(foundAt)))
+    throw new Problem("invalid_breach");
+   dataKinds=dataKinds.strip();measures=measures==null||measures.isBlank()?null:measures.strip();
   }
  }
  public record RetentionPolicy(String recordClass,int retentionDays,String disposition,String basisRef){

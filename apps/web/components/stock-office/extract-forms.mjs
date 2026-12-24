@@ -64,7 +64,7 @@ const OVERRIDE_FR={"Urgent or after-hours issue":"Sortie urgente ou hors heures"
  "Reason for difference":"Motif de l’écart","Close month":"Clôturer le mois","Sign the close":"Signer la clôture","Close enquiry":"Clôturer l’enquête","Credit note":"Avoir","Inspection failed":"Inspection non conforme",
  "Quarantine batch":"Mettre le lot en quarantaine","Controlled balance check":"Contrôle du solde des stupéfiants","Start a recall":"Lancer un rappel","Record temperature":"Relever la température",
  "Return to supplier":"Retour au fournisseur","New contract":"Nouveau contrat","Receive donation":"Recevoir un don","Plan a count":"Planifier un inventaire","New adjustment":"Nouvel ajustement",
- "Add category":"Ajouter une catégorie","New transfer":"Nouveau transfert","New item":"Nouvel article","Record inspection":"Enregistrer une inspection",
+ "Add category":"Ajouter une catégorie","New transfer":"Nouveau transfert","New item":"Nouvel article","Record inspection":"Noter une inspection",
  "Approve {ref}":"Approuver {ref}","Reject {ref}":"Rejeter {ref}","Cancel {ref}":"Annuler {ref}","Edit {ref}":"Modifier {ref}","Accept {ref}":"Accepter {ref}","Inspect {ref}":"Inspecter {ref}",
  "Receive goods: {ref}":"Réception : {ref}","Match {ref}":"Rapprocher {ref}","Prepare {ref}":"Préparer {ref}","Sign off {ref}":"Viser {ref}","Regularise {ref}":"Régulariser {ref}","Extend {ref}":"Prolonger {ref}",
  "End {ref}":"Mettre fin à {ref}","Kit line: {ref}":"Ligne du kit : {ref}","Keeper of {ref}":"Responsable de {ref}","Confirm change: {ref}":"Confirmer la modification : {ref}","Refuse change: {ref}":"Refuser la modification : {ref}",
@@ -73,8 +73,23 @@ const OVERRIDE_FR={"Urgent or after-hours issue":"Sortie urgente ou hors heures"
  "Department":"Service","Store":"Magasin","Supplier":"Fournisseur","Category":"Catégorie","Type":"Type","From":"Du","To":"Au","Par level":"Niveau de l’armoire","Quantity in the cupboard now":"Quantité dans l’armoire maintenant"};
 const EXTRA=JSON.parse(readFileSync(new URL("./stock-forms-fr.json",import.meta.url),"utf8"));
 const fr=s=>{if(!s)return "";const c=s.replace(CUR,"{currency}");if(EXTRA[c])return EXTRA[c];if(OVERRIDE_FR[s])return OVERRIDE_FR[s];if(DICT[s])return DICT[s];const h=s.replace(/\d+/g,"#");return DICT[h]??null;};
+// French the drawing gives for a field on one form only (the same English word reads differently elsewhere): "<form>/<field>".
+const FIELD_FR={"urgissue/dept":"Département","newct/from":"De","wpar/q":"Niveau de dotation"};
+// The line under a pop-up's title. The French is written here: the drawing's dictionary does not hold these sentences.
+const INTRO_FR={"The stores manager regularises it afterwards. Controlled medicines need a normal request.":"Le responsable des magasins régularise ensuite. Les stupéfiants exigent une demande normale.",
+ "A person other than the sender accepts it.":"Une autre personne que l’expéditeur l’accepte.",
+ "Count the locked cupboard with a pharmacist.":"Comptez l’armoire fermée à clé avec un pharmacien.",
+ "Count in stock units. Rejected quantity is not taken into stock.":"Comptez en unités de stock. La quantité rejetée n’entre pas en stock.",
+ "Donated goods wait in quarantine until another person releases them.":"Les dons attendent en quarantaine jusqu’à ce qu’une autre personne les libère.",
+ "The stock figure changes only through a count or an adjustment.":"Le chiffre du stock ne change que par un inventaire ou un ajustement.",
+ "Another person approves before stock moves.":"Une autre personne approuve avant tout mouvement de stock.",
+ "Every location of this batch is held at once. Departments that received it are asked to account for it.":"Tous les emplacements de ce lot sont bloqués immédiatement. Les services qui l’ont reçu doivent en rendre compte.",
+ "Count what is on the shelf. Do not copy from any screen.":"Comptez ce qui est en rayon. Ne recopiez aucun écran.",
+ "Quantity 0 removes the item.":"La quantité 0 retire l’article."};
 const missingFr=new Set();
 const tr=s=>{const f=fr(s);if(f==null){missingFr.add(s);return s;}return f;};
+// Only the drawing's general sentences are kept: a sentence that carries a sample record, quantity, amount or its outcome is dropped.
+const introOf=t=>String(t||"").split(/(?<=\.)\s+/).filter(x=>x.endsWith(".")&&!/[1-9]/.test(x)&&!/^(Within|Outside) tolerance/.test(x)).join(" ");
 const byPage={};
 for(const f of forms){
  if(BUILT_ELSEWHERE.has(f.act))continue;
@@ -91,7 +106,7 @@ for(const f of forms){
  const list=(byPage[page]??=[]);
  if(list.some(x=>x.id===id&&x.en===title))continue;
  const fields=(f.fields||[]).map(x=>{const [k,label,type="text",opt]=x;const en=String(label).replace(CUR,"{currency}");
-  const out={k,en,fr:tr(String(label)).replace(CUR,"{currency}"),type:type==="num"?"number":["text","number","date","area","select","check","note"].includes(type)?type:"text"};
+  const out={k,en,fr:FIELD_FR[f.act+"/"+k]??tr(String(label)).replace(CUR,"{currency}"),type:type==="num"?"number":["text","number","date","area","select","check","note"].includes(type)?type:"text"};
   if(type==="select"&&Array.isArray(opt)){
    const vals=opt.map(o=>Array.isArray(o)?o[0]:o);
    const src=opt.some(o=>Array.isArray(o))?(/lot|^b\d|batch/i.test(k)?"batches":/po/.test(k)?"orders":/cs/.test(k)?"categories":"items")
@@ -107,14 +122,15 @@ for(const f of forms){
  for(const x of fields)if(x.opts&&x.opts.some(([v])=>/^(Central|Medical|Laboratory|Theatre) store |^Cold room /.test(v))){delete x.opts;x.source="bins";}
  // Per-record lines ("Syringe 5 mL (approved 60)") are sample values: such a form keeps only its fixed fields.
  if(fields.some(x=>/\(approved \d+\)/.test(x.en)))continue;
- list.push({id,en:title,fr:tr(title),intro:"",ok:f.ok?[f.ok,tr(f.ok)]:null,record:title.includes("{ref}"),fields});
+ const intro=introOf(f.intro);if(intro&&!INTRO_FR[intro])missingFr.add(intro);
+ list.push({id,en:title,fr:tr(title),intro,...(intro?{introFr:INTRO_FR[intro]??intro}:{}),ok:f.ok?[f.ok,tr(f.ok)]:null,record:title.includes("{ref}"),fields});
 }
 const body="// Generated by components/stock-office/extract-forms.mjs from docs/drawings/7-stock-office.html. Do not edit by hand: change the drawing, then rerun.\n"+
  "// Form titles, fields and choices only. No sample rows and no sample values.\n"+
  "export type DrawnFieldType=\"text\"|\"number\"|\"date\"|\"area\"|\"select\"|\"check\"|\"note\";\n"+
  "export type DrawnSource=\"items\"|\"batches\"|\"orders\"|\"staff\"|\"departments\"|\"stores\"|\"bins\"|\"categories\"|\"suppliers\"|\"supplier-categories\"|\"kits\";\n"+
  "export type DrawnField={k:string;en:string;fr:string;type:DrawnFieldType;opts?:[string,string][];source?:DrawnSource};\n"+
- "export type DrawnForm={id:string;en:string;fr:string;intro:string;ok:[string,string]|null;record:boolean;fields:DrawnField[]};\n"+
+ "export type DrawnForm={id:string;en:string;fr:string;intro:string;introFr?:string;ok:[string,string]|null;record:boolean;fields:DrawnField[]};\n"+
  "export const STOCK_FORMS:Record<string,DrawnForm[]>="+JSON.stringify(byPage,null,1)+";\n";
 writeFileSync(here+"stock-forms-generated.ts",body);
 if(missingFr.size)console.log("No French in the drawing for:\n"+[...missingFr].join("\n"));

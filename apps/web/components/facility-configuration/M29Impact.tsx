@@ -1,4 +1,5 @@
 "use client";
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {Check,RefreshCw} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
@@ -48,12 +49,12 @@ export function M29ImpactScreen({name,nameFr}:{name:string;nameFr:string}){
  const [notice,setNotice]=useState<{ok:boolean;text:string}|null>(null);
  const loadItems=useCallback(async()=>{
   try{setItems(await call<Item[]>("M29/items?limit=100"));setState("authorized");}
-  catch(e){const status=e instanceof OperationsError?e.status:0;setState(status===401?"signin":status===403?"forbidden":"unavailable");}
+  catch(e){const status=e instanceof OperationsError?e.status:0;setState(status===401?stayOpen("authorized","signin"):status===403?"forbidden":"unavailable");}
  },[]);
  const loadImpact=useCallback(async(id:string)=>{
   setImpact(null);setImpactFailed(false);
   try{setImpact(await call<Impact>("M29/items/"+id+"/impact"));}
-  catch(e){if(e instanceof OperationsError&&e.status===401)setState("signin");else setImpactFailed(true);}
+  catch(e){if(e instanceof OperationsError&&e.status===401)setState(stayOpen("authorized","signin"));else setImpactFailed(true);}
  },[]);
  useEffect(()=>{void loadItems();},[loadItems]);
  useEffect(()=>{if(selected)void loadImpact(selected);else setImpact(null);},[selected,loadImpact]);

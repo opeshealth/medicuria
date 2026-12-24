@@ -1,9 +1,10 @@
+import {bilingualTitle} from "../../../../../lib/app-shell/page-title";
 import {notFound,redirect} from "next/navigation";
 import {loadShellState} from "../../../../../lib/app-shell/load-shell-state";
 import {PayRouter} from "../../../../../components/hr/pay/PayRouter";
 
 export const dynamic="force-dynamic";
-export const metadata={title:"Payroll"};
+export const generateMetadata=bilingualTitle("Payroll · Medicuria","Paie · Medicuria");
 
 /**
  * The drawn payroll workspace (drawing 11-payroll). The first segment names the screen, the next ones a record:

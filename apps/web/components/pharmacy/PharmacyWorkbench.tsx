@@ -1,5 +1,6 @@
 "use client";
-import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
+import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
+import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -8,13 +9,15 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {mayReadAgain} from "../../lib/pharmacy/keep-reading.mjs";
+import {useMedicineNames as useDrawnMedicineNames} from "./drawn/data";
 import Link from "next/link";
-import {useCallback,useContext,useEffect,useRef,useState} from "react";
+import {useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {DrugDetailPage,PrescriptionDetailPage} from "./PharmacyDetailPages";
 import {BatchExpiryPage,ExpiryListPage,InteractionListPage,OutOfStockPage,StockCountPage} from "./PharmacyStockPages";
 import {batchHref,interactionListHref,medicineHref,prescriptionHref,stockViewHref,validBatchRef,validMedicineRef,validOrderRef,validStockView} from "./detail-links";
-import type {ReactNode} from "react";
+import type {ReactNode,RefObject} from "react";
 import {Barcode,BookOpen,CalendarClock,ClipboardList,PackageX,ShieldAlert,MessageCircleQuestion,PauseCircle,Play,RefreshCw,Repeat,SlidersHorizontal,Truck,Plus,type LucideIcon} from "lucide-react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -25,8 +28,9 @@ import {PharmacySettings} from "./PharmacySettings";
 import {DrawnHost} from "./drawn/dw-classes";
 import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
 import {dispenseInOne} from "../../lib/pharmacy/dispense-in-one.mjs";
+import {WITNESS_WORDS} from "../../lib/pharmacy/witness-words.mjs";
 import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {Badge,FacilityDateTimeInput,InFrontDialog,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,useConfirmDialog,useInFrontAwareConfirm} from "../dashboards/kit";
+import {Badge,InFrontDialog,PatientBanner,StateMessage,TabList,TabPanel,useConfirmDialog,useInFrontAwareConfirm} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {InteractionPanel,type InteractionChoice,type InteractionScreen} from "../medication/InteractionPanel";
 import {medicationCall} from "../../lib/medication/client";
@@ -50,7 +54,7 @@ export type Screen="M13-S01"|"M13-S02"|"M13-S03"|"M13-S04"|"M13-S05"|"M13-S06"|"
 type Locale="en"|"fr";
 type Row=Record<string,unknown>;
 const dict={
- en:{openRecord:"Open record",tryAgain:"Try again",sweepLast:"Overdue-release check last ran",sweepNever:"The overdue-release check has not run yet in this facility.",sweepFailed:"When the overdue-release check last ran could not be read. This does not mean it ran.",sweepOpened:"exceptions opened",sweepEscalated:"escalated",sweepUnconfigured:"timings not set",subNoStock:"No other medicine is in stock to substitute.",pick:"Select",chosen:"Selected record",nameUnavailable:"Medicine name unavailable",fieldRequired:"Complete this field.",badQty:"Enter a quantity above zero, with at most four decimals.",orderSection:"Prescription and stock",subSection:"Substitution",prepSection:"Preparation and release",subWaiting:"Substitution waiting for approval",subReject:"Reject substitution",noChecks:"Your hospital has not set this list yet. Ask an authorised person to add it in the pharmacy settings.",checksLegend:"Preparation checks",prescribed:"Prescribed",denial:"Reason for denial",witnessNeeded:"This medicine needs a witness.",evidenceTitle:"Selected exception",recorded:"Recorded details",proposedEvidence:"Evidence of the proposed outcome",newException:"Outcome and evidence",when:"Time",statusReason:"Reason for hold",note:"Decision note (optional)",newMovement:"Stock movement",language:"Language",
+ en:{openRecord:"Open record",tryAgain:"Try again",sweepLast:"Overdue-release check last ran",sweepNever:"The overdue-release check has not run yet in this facility.",sweepFailed:"When the overdue-release check last ran could not be read. This does not mean it ran.",sweepOpened:"exceptions opened",sweepEscalated:"escalated",sweepUnconfigured:"timings not set",subNoStock:"No other medicine is in stock to substitute.",pick:"Select",chosen:"Selected record",fieldRequired:"Complete this field.",badQty:"Enter a quantity above zero, with at most four decimals.",orderSection:"Prescription and stock",subSection:"Substitution",prepSection:"Preparation and release",subWaiting:"Substitution waiting for approval",subReject:"Reject substitution",noChecks:"Your hospital has not set this list yet. Ask an authorised person to add it in the pharmacy settings.",checksLegend:"Preparation checks",prescribed:"Prescribed",denial:"Reason for denial",witnessNeeded:"This medicine needs a witness.",evidenceTitle:"Selected exception",recorded:"Recorded details",proposedEvidence:"Evidence of the proposed outcome",newException:"Outcome and evidence",when:"Time",statusReason:"Reason for hold",note:"Decision note (optional)",newMovement:"Stock movement",language:"Language",
   offTitle:"Dispensing is not switched on",offBody:"Your hospital has not switched on dispensing in Medicuria, so nothing can be dispensed here. An administrator switches it on.",
   setupTitle:"Dispensing is not set up yet",setupBody:"Nothing can be prepared or handed over until your hospital sets:",setupLink:"Open pharmacy settings",setupKinds:{PREPARATION_CHECKS:"preparation checks",RECIPIENT_CHECKS:"recipient identity checks"} as Record<string,string>,
   reviewTab:"Release review",settingsTab:"Pharmacy settings",
@@ -71,7 +75,7 @@ const dict={
   available:"Available",reserved:"Reserved",onHand:"On hand",status:"Status",openBatch:"Open batch record",ledger:"Stock history",reason:"Reason",quarantine:"Quarantine batch",quarantineRelease:"Release quarantine (different person)",recall:"Recall batch",newBatch:"Register batch",expiredState:"Expired",expiredNote:"Batches past their expiry date that still hold stock. They are never dispensed; quarantine or write them off with a second person's approval.",batchNo:"Batch number",
   movementType:"Movement type",source:"Source",reasonCode:"Reason for the movement",approval:"Approval",submit:"Submit stock movement",approve:"Approve (different person)",rejectIt:"Reject",types:{RECEIPT:"Receipt",RETURN:"Return",ADJUST_IN:"Adjustment in",ADJUST_OUT:"Adjustment out"} as Record<string,string>,
   invalid:"Check the entered values.",denied:"Action refused: ",ok:"Saved."},
- fr:{openRecord:"Ouvrir le dossier",tryAgain:"Réessayer",sweepLast:"Dernier contrôle des libérations en retard",sweepNever:"Le contrôle des libérations en retard n'a pas encore été exécuté dans cet établissement.",sweepFailed:"La date du dernier contrôle des libérations en retard n'a pas pu être lue. Cela ne signifie pas qu'il a été exécuté.",sweepOpened:"exceptions ouvertes",sweepEscalated:"escaladées",sweepUnconfigured:"délais non définis",subNoStock:"Aucun autre médicament en stock pour la substitution.",pick:"Choisir",chosen:"Dossier choisi",nameUnavailable:"Nom du médicament indisponible",fieldRequired:"Remplissez ce champ.",badQty:"Saisissez une quantité supérieure à zéro, avec quatre décimales au plus.",orderSection:"Prescription et stock",subSection:"Substitution",prepSection:"Préparation et libération",subWaiting:"Substitution en attente d'approbation",subReject:"Rejeter la substitution",noChecks:"Votre établissement n'a pas encore défini cette liste. Demandez à une personne autorisée de l'ajouter dans les paramètres de la pharmacie.",checksLegend:"Contrôles de préparation",prescribed:"Prescrit",denial:"Motif du refus",witnessNeeded:"Ce médicament exige un témoin.",evidenceTitle:"Exception choisie",recorded:"Détails enregistrés",proposedEvidence:"Preuve du résultat proposé",newException:"Résultat et preuve",when:"Heure",statusReason:"Motif du blocage",note:"Note de décision (facultatif)",newMovement:"Mouvement de stock",language:"Langue",
+ fr:{openRecord:"Ouvrir le dossier",tryAgain:"Réessayer",sweepLast:"Dernier contrôle des libérations en retard",sweepNever:"Le contrôle des libérations en retard n'a pas encore été exécuté dans cet établissement.",sweepFailed:"La date du dernier contrôle des libérations en retard n'a pas pu être lue. Cela ne signifie pas qu'il a été exécuté.",sweepOpened:"exceptions ouvertes",sweepEscalated:"escaladées",sweepUnconfigured:"délais non définis",subNoStock:"Aucun autre médicament en stock pour la substitution.",pick:"Choisir",chosen:"Dossier choisi",fieldRequired:"Remplissez ce champ.",badQty:"Saisissez une quantité supérieure à zéro, avec quatre décimales au plus.",orderSection:"Prescription et stock",subSection:"Substitution",prepSection:"Préparation et libération",subWaiting:"Substitution en attente d'approbation",subReject:"Rejeter la substitution",noChecks:"Votre établissement n'a pas encore défini cette liste. Demandez à une personne autorisée de l'ajouter dans les paramètres de la pharmacie.",checksLegend:"Contrôles de préparation",prescribed:"Prescrit",denial:"Motif du refus",witnessNeeded:"Ce médicament exige un témoin.",evidenceTitle:"Exception choisie",recorded:"Détails enregistrés",proposedEvidence:"Preuve du résultat proposé",newException:"Résultat et preuve",when:"Heure",statusReason:"Motif du blocage",note:"Note de décision (facultatif)",newMovement:"Mouvement de stock",language:"Langue",
   offTitle:"La dispensation n'est pas activée",offBody:"Votre établissement n'a pas activé la dispensation dans Medicuria : rien ne peut être dispensé ici. Un administrateur l'active.",
   setupTitle:"La dispensation n'est pas encore configurée",setupBody:"Rien ne peut être préparé ni remis tant que votre établissement n'a pas défini :",setupLink:"Ouvrir les paramètres de la pharmacie",setupKinds:{PREPARATION_CHECKS:"les contrôles de préparation",RECIPIENT_CHECKS:"les vérifications d'identité du destinataire"} as Record<string,string>,
   reviewTab:"Revue de libération",settingsTab:"Paramètres de la pharmacie",
@@ -94,7 +98,7 @@ const dict={
   invalid:"Vérifiez les valeurs saisies.",denied:"Action refusée : ",ok:"Enregistré."},
 };
 type T=(typeof dict)["en"];
-type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void;notice?:string};
+type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>,secret?:Record<string,string>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void;notice?:string};
 const s=(v:unknown)=>v==null?"":String(v);
 const qty=/^[0-9]{1,14}([.][0-9]{1,4})?$/;
 // The queue's "not set up" state opens the release screen on its settings tab: one read, in memory only.
@@ -104,12 +108,11 @@ function takeSettingsTab(){const value=settingsTabHandoff;settingsTabHandoff=fal
 const langOfT=(t:unknown):Locale=>t===(dict.fr as unknown)?"fr":"en";
 const label=(t:T,v:unknown)=>t.states[s(v)]??stateLabel(s(v),langOfT(t));
 /** Now as a datetime-local value, so the time field shows the browser clock instead of a raw ISO string. */
-const localNow=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 type Err=Record<string,string>;
 type Option={value:string;label:string};
 type InputProps={t:T;id:string;label:string;value:string;onChange:(v:string)=>void;required?:boolean;error?:string;hint?:string;type?:string;list?:string[]};
 function Input({t,id,label:text,value,onChange,required,error,hint,type,list}:InputProps){
- return <div><Field lang={langOfT(t)} label={text} required={required} error={error} hint={hint}><input id={id} type={type} value={value} list={list?id+"-list":undefined} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></Field>{list&&<datalist id={id+"-list"}>{list.map(v=><option key={v} value={v}/>)}</datalist>}</div>;
+ return <div><Field lang={langOfT(t)} label={text} required={required} error={error} hint={hint}><DateInput id={id} type={type} value={value} list={list?id+"-list":undefined} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></Field>{list&&<datalist id={id+"-list"}>{list.map(v=><option key={v} value={v}/>)}</datalist>}</div>;
 }
 /** A list to pick from. options null means the list was not read: that is said, never shown as "none". A value outside the list stays selected. */
 function Pick({t,id,label:text,value,onChange,options,required,error,hint}:{t:T;id:string;label:string;value:string;onChange:(v:string)=>void;options:Option[]|null;required?:boolean;error?:string;hint?:string}){
@@ -153,7 +156,10 @@ function useMissingSetup():string[]|null{
 }
 const codeText=(t:T,code:unknown)=>stateLabel(s(code),langOfT(t));
 /** Plain sentences for the refusals the pharmacy service gives. Wording only: the code and the server's decision are never changed. Any other code keeps the general sentence. */
-const REFUSALS:Record<string,[string,string]>={
+const REFUSALS:Record<string,[string,string]>={...WITNESS_WORDS,
+ batch_recalled:["This batch was recalled. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.","Ce lot a été rappelé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot."],
+ batch_quarantined:["This batch is on hold. Do not hand it over until the hold is lifted, or prepare another batch.","Ce lot est mis en attente. Ne le remettez pas avant la levée de l’attente, ou préparez un autre lot."],
+ batch_expired:["This batch has expired. Do not hand it over. Record it as not handed over under Exceptions, then prepare another batch.","Ce lot est périmé. Ne le remettez pas. Consignez-le comme non remis dans Exceptions, puis préparez un autre lot."],
  stop_requested:["The prescriber stopped this order. Do not hand it over. Record what physically happened under exceptions.","Le prescripteur a arrêté cette ordonnance. Ne la remettez pas. Consignez ce qui s’est réellement passé dans les exceptions."],
  release_authorization_required:["The clinical release has not been authorized, so this cannot be handed over. Complete the release review first.","La libération clinique n’est pas autorisée : la remise est impossible. Terminez d’abord la revue de libération."],
  release_ticket_required:["There is no valid release request. Request the clinical release first.","Aucune demande de libération valide. Demandez d’abord la libération clinique."],
@@ -167,6 +173,7 @@ const REFUSALS:Record<string,[string,string]>={
  release_outcome_unknown:["The prescribing service did not answer, so the release outcome is unknown. Do not hand over. Check the outcome (look up the status) before doing anything else.","Le service de prescription n’a pas répondu : le résultat de la libération est inconnu. Ne remettez pas. Vérifiez le résultat (consultation de l’état) avant toute autre action."],
  outcome_unknown_use_status_lookup:["The release outcome is unknown. Do not hand over. Use the status lookup to find out.","Le résultat de la libération est inconnu. Ne remettez pas. Utilisez la consultation de l’état."],
  release_authority_unavailable:["The clinical release service cannot be reached. Nothing was released. Try again shortly.","Le service de libération clinique est injoignable. Rien n’a été libéré. Réessayez bientôt."],
+ patient_deceased:["This patient is recorded as deceased. Nothing is released or handed over.","Ce patient est enregistré comme décédé. Rien n’est délivré ni remis."],
  order_not_active:["The prescription is no longer active (stopped, cancelled or changed). Nothing can be dispensed from it.","La prescription n’est plus active (arrêtée, annulée ou modifiée). Rien ne peut en être dispensé."],
  stale_order_version:["The prescription changed. Reload the queue and check before continuing.","La prescription a changé. Rechargez la file et vérifiez avant de continuer."],
  invalid_transition:["This step is not allowed at the dispense's current stage. Reload it and check its state.","Cette étape n’est pas permise à ce stade de la dispensation. Rechargez-la et vérifiez son état."],
@@ -178,9 +185,7 @@ const REFUSALS:Record<string,[string,string]>={
  reviewer_must_be_independent:["The person who proposed this cannot review it. Ask a different authorised person.","La personne qui l’a proposé ne peut pas le revoir. Demandez à une autre personne autorisée."],
  resolver_must_be_independent:["The person who proposed this outcome cannot confirm it. Ask a different authorised person.","La personne qui a proposé ce résultat ne peut pas le confirmer. Demandez à une autre personne autorisée."],
  reconciler_must_be_independent:["The person who handed this over cannot reconcile it. Ask a different authorised person.","La personne qui a effectué la remise ne peut pas la rapprocher. Demandez à une autre personne autorisée."],
- witness_must_be_independent:["The witness must be a different person from the one handing over.","Le témoin doit être une autre personne que celle qui effectue la remise."],
  release_approver_must_be_independent:["The person who prepared this medicine cannot check it. Ask a different authorised person.","La personne qui a préparé ce médicament ne peut pas le contrôler. Demandez à une autre personne autorisée."],
- witness_required:["This product needs a witness. Enter the witness before handing over.","Ce produit exige un témoin. Indiquez le témoin avant la remise."],
  already_handed_over:["This dispense was already handed over.","Cette dispensation a déjà été remise."],
  unresolved_exception:["There is an open exception on this dispense. Resolve it first.","Une exception est ouverte pour cette dispensation. Résolvez-la d’abord."],
  outcome_not_applicable:["That outcome does not fit this dispense's state.","Ce résultat ne correspond pas à l’état de la dispensation."],
@@ -215,38 +220,16 @@ function details(v:unknown):string{
  if(!v||typeof v!=="object")return s(v)||"—";
  return Object.entries(v as Row).filter(([k])=>k==="note"||k==="evidence").map(([,x])=>s(x)).join(" · ")||"—";
 }
-/** Medicine names for the product references pharmacy rows carry: one read of the approved formulary under the reader's own sign-in, shared by every list on the screen.
- * A plain product code is shown as it is; an unresolved identifier is never shown to staff, the row says the name is unavailable instead. */
-let medicineRead:Promise<Record<string,string>|null>|null=null;
+/** Medicine names for the product references pharmacy rows carry: the one read of the medicines list shared with the drawn pages (drawn/data). */
 let pharmacyResetBound=false;
 function ensurePharmacySessionReset(){
  if(pharmacyResetBound||typeof window==="undefined")return;
  pharmacyResetBound=true;
- window.addEventListener("medicuria:session-reset",()=>{medicineRead=null;clearPharmacySelection();});
+ window.addEventListener("medicuria:session-reset",clearPharmacySelection);
 }
-function readMedicines(){
- ensurePharmacySessionReset();
- if(!medicineRead)medicineRead=(async()=>{try{
-  // The list is read page by page: a hospital list is longer than one page, and a medicine past the first page must still show its name.
-  // Every status is read, not only APPROVED: an order or batch keeps the formulary entry id it was written with, and once that entry is
-  // superseded by a newer version an APPROVED-only read left it as "Medicine name unavailable". Each id names exactly one version.
-  type Page={items?:{id:string;status?:string;productCode?:string;productDisplayEn?:string;formulation?:string}[];total?:number};
-  const v:{items:NonNullable<Page["items"]>}={items:[]};
-  for(let page=0;page<50;page++){
-   const r=await fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
-   const p=r.ok?await r.json() as Page:null;
-   if(!p||!Array.isArray(p.items)){medicineRead=null;return null;}
-   v.items.push(...p.items);
-   if(p.items.length<100||(typeof p.total==="number"&&v.items.length>=p.total))break;
-  }
-  return Object.fromEntries(v.items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),n]]:[])];}));
- }catch{medicineRead=null;return null;}})();
- return medicineRead;
-}
-function useMedicineNames(t:T):((code:unknown)=>string)&{ids:string[]}{
- const [names,setNames]=useState<Record<string,string>|null>(null);
- useEffect(()=>{let live=true;void readMedicines().then(n=>{if(live)setNames(n??{});});const onReset=()=>{if(live)setNames(null);};window.addEventListener("medicuria:session-reset",onReset);return()=>{live=false;window.removeEventListener("medicuria:session-reset",onReset);};},[]);
- return Object.assign((code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n){const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),langOfT(t));}return uuid.test(k)?(names===null?"…":t.nameUnavailable):k;},{ids:Object.keys(names??{}).filter(k=>uuid.test(k)).map(k=>k.toUpperCase())});
+function useMedicineNames(t:T){
+ useEffect(ensurePharmacySessionReset,[]);
+ return useDrawnMedicineNames(langOfT(t));
 }
 function useDispenseOptions(t:T,get:Props["get"]){
  const [rows,load]=useList(get,"dispenses");
@@ -262,7 +245,7 @@ function Table({head,rows,pick,selected,idKey,empty,action=false}:{head:string[]
  return <div className={"list-rows-wrap "+styles.listWrap}><table className="list-rows"><thead><tr>{pick&&<th scope="col">{idKey}</th>}{head.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
   <tbody>{rows.map((r,i)=><tr key={i} data-handed={selected===i||undefined}>{pick&&<td data-action=""><button type="button" className="button-open" aria-pressed={selected===i} onClick={()=>pick(i)}><MousePointerClick {...I}/>{idKey}</button></td>}{r.map((c,j)=><td key={j} data-label={head[j]||undefined} data-primary={j===0?"":undefined} data-action={action&&j===r.length-1?"":undefined}>{c}</td>)}</tr>)}</tbody></table></div>;
 }
-export function PharmacyWorkbench({screen}:{screen:Screen}){
+export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May register batches and record movements (pharmacy.stock.propose). */records?:boolean}){
  useFacilityProfile();
  // The drawing's two record pages open inside the screens the pharmacist already has: ?order= on the queue, ?medicine= on stock.
  const address=useSearchParams();
@@ -281,7 +264,10 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
  useEffect(()=>{const handoff=screen==="M13-S03"&&takeSettingsTab();setS03Tab(screen==="M13-S03"&&(handoff||viewParam==="settings")?"settings":"review");},[screen,viewParam]);
  const {value:reads,track,reset}=useListReads(),[attempt,setAttempt]=useState(0);
  useEffect(()=>{admissionDenied.current=false;setBlocked("");setNotice("");return()=>{admissionDenied.current=true;reset();};},[screen,reset]);
+ const opened=useRef(false);
  const explain=useCallback((status:number,error:string,action=false)=>{
+  // The sign-in ended on an open page: the form and its command ids stay for the same person.
+  if(status===401&&opened.current){stayOpen("ready","signin");setNotice(SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]);return;}
   if(status===401||(status===403&&!(action&&(error==="permission_denied"||error.endsWith("_must_be_independent"))))||error==="module_not_authorized"||error==="cell_not_integrated"){admissionDenied.current=true;clearPharmacySelection();}
   if(error==="module_not_authorized"){setBlocked("dark");return;}
   if(error==="cell_not_integrated"){setBlocked("nocell");return;}
@@ -289,24 +275,26 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   if(status===403&&!(action&&(error==="permission_denied"||error.endsWith("_must_be_independent")))){setBlocked("forbidden");return;}
   setNotice(t.denied+refusalText(error,lang));
  },[t.denied,lang]);
- const get=useCallback(async<X,>(route:string):Promise<X|null>=>{
+ const outages=useRef(new Set<string>());
+ const get=useMemo(()=>Object.assign(async<X,>(route:string):Promise<X|null>=>{
   const requested=screen;const r=await track(route,bff<X>("pharmacy","GET",route));
+  if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);
   if(requestScope.current!==requested||admissionDenied.current)return null;
-  if(r.ok)return r.data;
+  if(r.ok){opened.current=true;return r.data;}
   // An outage is a page state, not a refused action. A new attempt gives every list reader a new `get`, which reads again.
   if(r.error==="cell_not_integrated"||!isOutage({status:r.status,code:r.error}))explain(r.status,r.error);
   return null;
- },[explain,screen,track,attempt]);
+ },{/** The last read of this route met an outage, so the page asks again by itself. */mayRetry:(route:string)=>outages.current.has(route)&&!admissionDenied.current}),[explain,screen,track,attempt]);
  // One command id (Idempotency-Key) per intent: the same route with the same values reuses it after a lost or unanswered reply, so a retry replays instead of acting twice.
  // Success or a definite answer retires it; changed values are a new intent and get a new id.
  const intents=useRef<Record<string,string>>({});
- const post=async(route:string,body:Record<string,unknown>):Promise<boolean>=>{
+ const post=async(route:string,body:Record<string,unknown>,secret?:Record<string,string>):Promise<boolean>=>{
   if(pending.current||admissionDenied.current)return false;pending.current=true;setBusy(true);setNotice("");
   const intent=route+" "+JSON.stringify(body);
   const idempotencyKey=intents.current[intent]??(intents.current[intent]=uuidV4());
   try{
-   const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey});
-   if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
+   const r=await bff<Row>("pharmacy","POST",route,{body:secret?{...body,...secret}:body,idempotencyKey});
+   if(r.ok||(r.status!==0&&r.status!==401&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
    if(!r.ok){explain(r.status,r.error,true);return false;}
    if(!r.data||typeof r.data!=="object"){setNotice(t.denied+serverMessage("invalid_response",lang));return false;}
    // A dispense can raise a charge: the cashier's queue on this tab reads again at once (as the MAR does).
@@ -314,6 +302,9 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
    setNotice(r.data.stopConfirmationStatus==="PENDING"?t.pendingStop:t.ok);return true;
   }finally{pending.current=false;setBusy(false);}
  };
+ // Another person (or a sign-out): the step screen starts new, so no prescription, patient or typed value of the person before stays in its form.
+ const [person,setPerson]=useState(0);
+ useForgetOnNewPerson(()=>{intents.current={};opened.current=false;clearPharmacySelection();setNotice("");setAttempt(n=>n+1);setPerson(n=>n+1);});
  const num=screen.slice(4);
  const medicineName=useMedicineNames(t);
  const p:Props={t,get,post,busy,setNotice,notice};
@@ -327,10 +318,10 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   {blocked==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {!blocked&&reads.failure&&isOutage(reads.failure)&&<div role="alert"><RefusalState status={reads.failure.status} code={reads.failure.code}>
    {num!=="S02"&&<button type="button" disabled={busy||reads.reading} onClick={()=>setAttempt(n=>n+1)}><RotateCw {...I}/>{t.retryRead}</button>}</RefusalState></div>}
-  <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen} disabled={busy} className={styles.content}>
+  <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen+":"+person} disabled={busy} className={styles.content}>
   {detail&&<DrawnHost>
   {detail==="order"&&<PrescriptionDetailPage key={orderParam} orderRef={orderParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
-  {detail==="medicine"&&<DrugDetailPage key={medicineParam} medicine={medicineParam} lang={lang} get={get} stateWord={v=>label(t,v)}/>}
+  {detail==="medicine"&&<DrugDetailPage records={records} key={medicineParam} medicine={medicineParam} lang={lang} get={get} stateWord={v=>label(t,v)}/>}
   {detail==="batch"&&<BatchExpiryPage key={batchParam} batchId={batchParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="expiry"&&<ExpiryListPage lang={lang} get={get} medicine={medicineName}/>}
   {detail==="out"&&<OutOfStockPage lang={lang} get={get} medicine={medicineName}/>}
@@ -358,6 +349,7 @@ function stageOf(r:Row):Stage{
  const state=s(r.latestDispenseStatus);
  if(Boolean(r.stopRequested)||state==="CONSUME_PENDING"||state==="DENIED")return "exception";
  if(state==="RESERVED")return "prepare";
+ if(state==="HANDED_OVER"&&r.waiting===true)return "verify";
  if(state==="PREPARED"||state==="RELEASE_REQUESTED"||state==="HANDED_OVER")return "check";
  if(state==="AUTHORIZED")return "handover";
  return "verify";
@@ -373,7 +365,7 @@ const ONE={
  en:{action:"Dispense",title:"Dispense this prescription",lead:"One form: stock is reserved, the release is requested from the medication service, your checks are recorded and the medicine is handed over. If the service refuses a step, the dispense stops there and you can continue it from this queue.",
   location:"Take stock from",noStock:"No stock of this medicine is available. Open the record to propose a substitution.",checks:"Preparation checks: tick each one you have done",done:"Dispensed and handed over.",
   stopped:"Stopped at",reviewFirst:"Answer the drug interaction check above before dispensing.",steps:{dispenses:"reserving stock","interaction-review":"the drug interaction review",read:"reading the dispense","release-request":"requesting the release",preparation:"recording the preparation checks","release-consumption":"the release decision",handover:"the handover"},
-  reasons:{blocked:"An interaction on the hospital's list stops this prescription. It cannot be dispensed.",refused:"The pharmacy service refused this step.",unavailable:"The dispense could not be read. Refresh the queue and try again.",witness_required:"This medicine needs a witness. Choose the witness and dispense again.",stop_requested:"The prescriber asked to stop this dispense. Open Dispensing exceptions.",DENIED:"The medication service denied the release. Open Dispensing exceptions.",CONSUME_PENDING:"The release decision is not known yet. Open Dispensing exceptions."}},
+  reasons:{blocked:"An interaction on the hospital's list stops this prescription. It cannot be dispensed.",refused:"The pharmacy service refused this step.",unavailable:"The dispense could not be read. Refresh the queue and try again.",witness_required:"This medicine needs a witness. The witness types their staff ID and PIN; then dispense again.",stop_requested:"The prescriber asked to stop this dispense. Open Dispensing exceptions.",DENIED:"The medication service denied the release. Open Dispensing exceptions.",CONSUME_PENDING:"The release decision is not known yet. Open Dispensing exceptions."}},
  fr:{action:"Dispenser",title:"Dispenser cette prescription",lead:"Un seul formulaire : le stock est réservé, la libération est demandée au service des médicaments, vos contrôles sont enregistrés et le médicament est remis. Si le service refuse une étape, la dispensation s'arrête là et vous pouvez la reprendre depuis cette file.",
   location:"Prendre le stock de",noStock:"Aucun stock de ce médicament n'est disponible. Ouvrez le dossier pour proposer une substitution.",checks:"Contrôles de préparation : cochez chacun de ceux que vous avez faits",done:"Dispensé et remis.",
   stopped:"Arrêt à l'étape",reviewFirst:"Répondez au contrôle des interactions ci-dessus avant de dispenser.",steps:{dispenses:"réservation du stock","interaction-review":"revue des interactions médicamenteuses",read:"lecture de la dispensation","release-request":"demande de libération",preparation:"enregistrement des contrôles de préparation","release-consumption":"décision de libération",handover:"remise"},
@@ -386,7 +378,7 @@ function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onD
  const prep=useCodes(get,"PREPARATION_CHECKS","DEFAULT"),recipientChecks=useCodes(get,"RECIPIENT_CHECKS","DEFAULT");
  const product=s(row.productCode),started=uuid.test(s(row.latestDispenseId))&&["RESERVED","RELEASE_REQUESTED","PREPARED","AUTHORIZED"].includes(s(row.latestDispenseStatus));
  const places=stock?unique(stock.filter(r=>s(r.productCode)===product&&Number(s(r.available)||"0")>0).map(r=>s(r.locationCode))):null;
- const [f,setF]=useState({location:"",recipient:patient,check:"",witness:""});
+ const [f,setF]=useState({location:"",recipient:patient,check:"",witness:""});const pin=useRef<HTMLInputElement>(null);
  const [picked,setPicked]=useState<string[]>([]),[ack,setAck]=useState(false),[errors,setErrors]=useState<Err>({}),[stoppedAt,setStoppedAt]=useState("");
  const [dispenseId,setDispenseId]=useState(started?s(row.latestDispenseId):"");
  // The interaction screening of this prescription and what the pharmacist decided about it; recorded with the dispense, before the release is requested.
@@ -416,7 +408,8 @@ function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onD
   setErrors(found);setStoppedAt("");setReviewError("");
   if(Object.keys(found).length)return;
   const r=await dispenseInOne({get,post,...(needsReview?{review}:{})},{dispenseId,orderRef:s(row.orderRef).toLowerCase(),productCode:product,quantity:s(row.quantity),unit:s(row.unit),locationCode:location,checks:picked,
-   recipientRef:f.recipient.trim(),recipientCheckCode:f.check,instructionsAcknowledged:ack,witnessId:f.witness,occurredAt:new Date().toISOString()});
+   recipientRef:f.recipient.trim(),recipientCheckCode:f.check,instructionsAcknowledged:ack,...(f.witness.trim()?{witness:{witnessStaffId:f.witness.trim(),witnessPin:pin.current?.value??""}}:{})});
+  if(pin.current)pin.current.value="";
   if(r.dispenseId)setDispenseId(r.dispenseId);
   if(r.done){onDone();return;}
   if(r.reason==="witness_required")setErrors({witness:t.witnessNeeded});
@@ -438,7 +431,7 @@ function DispenseDialog({t,get,post,busy,notice,row,patient,medicine,onClose,onD
    <FormSection legend={t.names["M13-S04"]} columns={2}>
     <Input t={t} id="pd-r" label={t.recipient} required error={errors.recipient} value={f.recipient} onChange={set("recipient")}/>
     <Pick t={t} id="pd-c" label={t.recipientCheck} required error={errors.check} value={f.check} onChange={set("check")} options={recipientChecks?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={recipientChecks&&!recipientChecks.length?t.noChecks:undefined}/>
-    <StaffPicker id="pd-w" label={t.witness} lang={lang} error={errors.witness} value={f.witness} onChange={set("witness")}/>
+    <WitnessFields t={t} id="pd-w" lang={lang} error={errors.witness} value={f.witness} onChange={set("witness")} pin={pin}/>
    </FormSection>
    <CheckField id="pd-a" lang={lang} label={t.instructions} required error={errors.ack} checked={ack} onChange={setAck}/>
    <div aria-live="polite">{stoppedAt&&<p role="alert">{stoppedAt}{reviewError?" "+reviewError:notice?" "+notice:""}</p>}</div>
@@ -455,7 +448,7 @@ function Queue({t,get,post,busy,setNotice,notice}:Props){
  const [rows,setRows]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
  const [query,setQuery]=useState(""),[tab,setTab]=useState<Stage>("verify");
  // A failed refresh keeps the rows already on screen and says the list may be out of date; it is never shown as an empty queue.
- const load=useCallback(async()=>{const r=await get<Row[]>("queue");if(Array.isArray(r)){setRows(r);setFailed(false);}else setFailed(true);},[get]);
+ const load=useCallback(async()=>{const r=await get<Row[]>("queue");if(Array.isArray(r)){setRows(r.filter(x=>x.waiting!==false));setFailed(false);}else setFailed(true);},[get]);
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,!busy);
  const missing=useMissingSetup();
@@ -489,7 +482,7 @@ function Queue({t,get,post,busy,setNotice,notice}:Props){
  if(!rows)return failed?(outage?null:<StateMessage kind="error" title={t.queueFailedTitle} message={t.queueFailed} action={retry}/>):<StateMessage kind="loading" message={t.queueLoading}/>;
  return <>
   {failed&&!outage&&<StateMessage kind="error" message={t.queueStale} action={retry}/>}
-  <DrawnBar lang={lang} items={[{icon:Play,en:"Take next prescription",fr:"Prendre l’ordonnance suivante",primary:true,href:nextUp?screenPath("M13-S02"):undefined,onGo:nextUp?()=>stashOrder(nextUp):undefined,off:!nextUp},
+  <DrawnBar lang={lang} items={[{icon:Play,en:"Take next prescription",fr:"Prendre l’ordonnance suivante",primary:true,href:nextUp?screenPath("M13-S02"):undefined,onGo:nextUp?()=>stashOrder(nextUp):undefined,off:!nextUp,why:lang==="fr"?"Aucune ordonnance n’attend d’être vérifiée.":"No prescription is waiting to be verified."},
    {icon:Barcode,en:"Scan barcode",fr:"Scanner le code-barres",onClick:()=>setScanOpen(true)}]}/>
   <div className={styles.search}><Field lang={lang} label={t.queueSearch}><input id="pq-search" type="search" value={query} onChange={e=>setQuery(e.target.value)}/></Field></div>
   <TabList idPrefix="pharmacy-queue" label={t.names["M13-S01"]} active={tab} onChange={setTab} tabs={STAGES.map(k=>({key:k,label:t.stages[k],count:count(k),urgent:k==="exception"&&count(k)>0}))}/>
@@ -520,13 +513,13 @@ function Queue({t,get,post,busy,setNotice,notice}:Props){
  * A bar of the drawing's buttons. A drawn action that a screen of the app already does links there; one with no service yet is shown at
  * its drawn size, disabled, with the drawing's "to be built" tag saying "Not available yet" (owner: "Not available yet" at drawn size).
  */
-type Drawn={icon:LucideIcon;en:string;fr:string;href?:string;onGo?:()=>void;onClick?:()=>void;primary?:boolean;off?:boolean};
+type Drawn={icon:LucideIcon;en:string;fr:string;href?:string;onGo?:()=>void;onClick?:()=>void;primary?:boolean;off?:boolean;why?:string};
 function DrawnBar({lang,items}:{lang:Locale;items:Drawn[]}){
  const notYet=lang==="fr"?"Pas encore disponible":"Not available yet";
  return <div className={drawn.bar+" "+drawn.barDrawn} data-drawn-bar="">{items.map(a=>{const cls=drawn.b+(a.primary?" "+drawn.p:""),text=lang==="fr"?a.fr:a.en,Icon=a.icon;
   return a.href&&!a.off?<Link key={a.en} className={cls} href={a.href} onClick={a.onGo}><Icon aria-hidden="true"/><span>{text}</span></Link>
    :a.onClick&&!a.off?<button key={a.en} type="button" className={cls} onClick={a.onClick}><Icon aria-hidden="true"/><span>{text}</span></button>
-   :<span key={a.en} className={drawn.item}><button type="button" className={cls} disabled><Icon aria-hidden="true"/><span>{text}</span></button>{!a.off&&<span className={drawn.new}>{notYet}</span>}</span>;})}</div>;
+   :<span key={a.en} className={drawn.item}><button type="button" className={cls} disabled><Icon aria-hidden="true"/><span>{text}</span></button>{a.off?a.why&&<span className={drawn.why}>{a.why}</span>:<span className={drawn.new}>{notYet}</span>}</span>;})}</div>;
 }
 /** A name that opens its record page (the drawing's prescription and drug detail pages); plain text when the reference is not valid. */
 function DetailLink({href,children}:{href:string|undefined;children:ReactNode}){return href?<Link className={styles.recordLink} href={href}>{children}</Link>:<>{children}</>;}
@@ -617,7 +610,7 @@ function Workbench({t,get,post,busy,setNotice}:Props){
    <FormSection legend={t.orderSection} columns={2}>
     <Pick t={t} id="pw-order" label={t.order} required error={errors.order} value={f.order.toLowerCase()} onChange={choose} options={queue?.map(r=>({value:s(r.orderRef).toLowerCase(),label:orderName(r,patientName)+" · "+med(r.productCode)+" · "+s(r.quantity)+" "+s(r.unit)}))??null} hint={selected?t.prescribed+": "+s(selected.quantity)+" "+s(selected.unit):undefined}/>
     <Pick t={t} id="pw-product" label={t.product} required error={errors.product} value={f.product} onChange={set("product")} options={stock?unique([f.product,...stock.map(r=>s(r.productCode))]).map(c=>({value:c,label:med(c)})):null}/>
-    <Input t={t} id="pw-qty" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")}/>
+    <Input t={t} id="pw-qty" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={med.packs(f.product,f.quantity)||undefined}/>
     <Input t={t} id="pw-unit" label={t.unit} required error={errors.unit} value={f.unit} onChange={set("unit")}/>
     <Input t={t} id="pw-loc" label={t.location} required error={errors.location} value={f.location} onChange={set("location")} list={unique(stock?.filter(r=>s(r.productCode)===f.product).map(r=>s(r.locationCode))??[])}/>
     <Pick t={t} id="pw-sub" label={t.substitution} value={f.substitution} onChange={set("substitution")} options={subOptions("APPROVED")}/>
@@ -679,6 +672,12 @@ function Release({t,get,post,busy,setNotice}:Props){
      :<button className={PRIMARY} type="button" disabled={busy||d.status!=="PREPARED"} onClick={()=>act("release-consumption")}><KeyRound {...I}/>{t.consume}</button>}</div></div>}
  </>;
 }
+/** The second person: their own staff ID and PIN. The PIN field is read once and cleared, never kept in state. */
+function WitnessFields({t,id,lang,required,error,value,onChange,pin}:{t:T;id:string;lang:string;required?:boolean;error?:string;value:string;onChange:(v:string)=>void;pin:RefObject<HTMLInputElement|null>}){
+ const fr=lang==="fr";
+ return <><Input t={t} id={id} label={t.witness} required={required} error={error} value={value} onChange={onChange} hint={fr?"Identifiant du personnel : un second infirmier, pharmacien ou médecin.":"Staff ID: a second nurse, pharmacist or doctor."}/>
+  <label htmlFor={id+"-pin"}>{fr?"PIN du témoin":"Witness PIN"}<input id={id+"-pin"} ref={pin} type="password" inputMode="numeric" autoComplete="off" data-lpignore="true" data-1p-ignore="" maxLength={256} defaultValue=""/></label></>;
+}
 function HandoverScreen({t,get,post,busy,setNotice}:Props){
  const lang=langOfT(t);
  const {ask,dialog}=useConfirmDialog(lang);
@@ -686,11 +685,11 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
  const [options,reload]=useDispenseOptions(t,get);
  const codes=useCodes(get,"RECIPIENT_CHECKS","DEFAULT");
  const patientName=usePatientNames([d?s(d.patientRef):""]);const med=useMedicineNames(t);
- const [f,setF]=useState({recipient:"",check:"",quantity:"",witness:"",occurred:localNow()});const [ack,setAck]=useState(false),[errors,setErrors]=useState<Err>({});
+ const [f,setF]=useState({recipient:"",check:"",quantity:"",witness:""});const pin=useRef<HTMLInputElement>(null);const [ack,setAck]=useState(false),[errors,setErrors]=useState<Err>({});
  const set=(k:keyof typeof f)=>(v:string)=>{setErrors(x=>({...x,[k]:""}));setF(x=>({...x,[k]:v}));};
  const [labelOpen,setLabelOpen]=useState(false);
  const allergyStatus=usePatientAllergyStatus(s(d?.patientRef)||null,lang);
- useEffect(()=>{setF({recipient:"",check:"",quantity:s(d?.quantity)||"",witness:"",occurred:localNow()});setAck(false);setErrors({});setLabelOpen(false);},[id,d?.quantity]);
+ useEffect(()=>{setF({recipient:"",check:"",quantity:s(d?.quantity)||"",witness:""});setAck(false);setErrors({});setLabelOpen(false);},[id,d?.quantity]);
  const decision=((d?.decision as Row[]|undefined)??[])[0];
  const witnessRequired=Boolean(d?.witnessRequired);
  const refresh=()=>{void load();void reload();};
@@ -699,14 +698,14 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
   if(!f.recipient.trim())found.recipient=t.fieldRequired;
   if(!f.check.trim())found.check=t.fieldRequired;
   if(!qty.test(f.quantity))found.quantity=t.badQty;
-  if(witnessRequired&&!f.witness)found.witness=t.witnessNeeded;else if(f.witness&&!uuid.test(f.witness))found.witness=t.invalid;
-  if(Number.isNaN(Date.parse(f.occurred)))found.occurred=t.fieldRequired;
+  if(witnessRequired&&(!f.witness.trim()||!pin.current?.value))found.witness=t.witnessNeeded;
   if(!ack)found.ack=t.fieldRequired;
   setErrors(found);
   if(!uuid.test(id)||Object.keys(found).length){setNotice(t.invalid);return;}
   const ok=await ask({title:t.handover,message:`${patientName(d?.patientRef)} · ${med(d?.productCode)} · ${f.quantity} ${s(d?.unit)}`,confirmLabel:t.handover,tone:"primary"});
   if(!ok)return;
-  void post("dispenses/"+id+"/handover",{recipientRef:f.recipient.trim(),recipientCheckCode:f.check.trim(),quantity:f.quantity,instructionsAcknowledged:ack,witnessId:f.witness?f.witness.toLowerCase():null,occurredAt:new Date(f.occurred).toISOString()}).then(refresh);
+  void post("dispenses/"+id+"/handover",{recipientRef:f.recipient.trim(),recipientCheckCode:f.check.trim(),quantity:f.quantity,instructionsAcknowledged:ack,witnessId:null},witnessRequired?{witnessStaffId:f.witness.trim(),witnessPin:pin.current?.value??""}:undefined).then(refresh);
+  if(pin.current)pin.current.value="";
  };
  const switchDispense=async(value:string)=>{
   if(f.recipient||f.check||f.quantity||f.witness||ack){
@@ -717,6 +716,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
  };
  return <>
   <div className={"form-stack "+PANEL}><Pick t={t} id="ph-id" label={t.dispense} value={id} options={options} onChange={value=>void switchDispense(value)}/></div>
+  {!d&&options&&!options.length&&<StateMessage kind="empty" message={t.stageEmpty.handover+(lang==="fr"?" Ici vous remettez au patient un médicament déjà préparé et contrôlé. Il apparaît dès que la préparation est terminée.":" Here you hand a medicine that is prepared and checked to the patient. It appears as soon as its preparation is finished.")}/>}
   {d&&<PatientBanner name={patientName(d.patientRef)} demographics={med(d.productCode)+" · "+s(d.quantity)+" "+s(d.unit)+" · "+t.batch+" "+(s(d.batchNo)||"—")} location={label(t,d.status)} allergy={allergyStatus} lang={lang}/>}
   {d&&<form className={"form-stack "+PANEL} noValidate onSubmit={e=>{e.preventDefault();void confirm();}}>
    <div className={BAR}><Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}><TriangleAlert {...I}/>{t.exceptionsLink}</Link></div>
@@ -726,9 +726,8 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
    <FormSection legend={t.names["M13-S04"]} columns={2}>
     <Input t={t} id="ph-r" label={t.recipient} required error={errors.recipient} value={f.recipient} onChange={set("recipient")}/>
     <Pick t={t} id="ph-c" label={t.recipientCheck} required error={errors.check} value={f.check} onChange={set("check")} options={codes?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={codes&&!codes.length?t.noChecks:undefined}/>
-    <Input t={t} id="ph-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={t.prescribed+": "+s(d.quantity)+" "+s(d.unit)}/>
-    <StaffPicker id="ph-w" label={t.witness} lang={lang} required={witnessRequired} error={errors.witness} value={f.witness} onChange={set("witness")}/>
-    <FacilityDateTimeInput id="ph-o" label={t.occurred} lang={lang} required value={f.occurred} onChange={set("occurred")}/>
+    <Input t={t} id="ph-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={t.prescribed+": "+s(d.quantity)+" "+s(d.unit)+(med.packs(d.productCode,f.quantity)?" · "+med.packs(d.productCode,f.quantity):"")}/>
+    {witnessRequired&&<WitnessFields t={t} id="ph-w" lang={lang} required error={errors.witness} value={f.witness} onChange={set("witness")} pin={pin}/>}
    </FormSection>
    <CheckField id="ph-a" lang={lang} label={t.instructions} required error={errors.ack} checked={ack} onChange={setAck}/>
    <FormActions primary={t.handover} icon={<HandHelping {...I}/>} primaryClassName={PRIMARY} disabled={busy||d.status!=="AUTHORIZED"||Boolean(d.stopRequested)}
@@ -871,7 +870,7 @@ function Movements({t,get,post,busy,setNotice}:Props){
     <Field lang={lang} label={t.movementType} required><select id="pm-t" value={f.type} onChange={e=>set("type")(e.target.value)}>{Object.entries(t.types).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
     <Pick t={t} id="pm-b" label={t.batch} required error={errors.batch} value={f.batch} onChange={set("batch")} options={batches}/>
     <Input t={t} id="pm-l" label={t.location} required error={errors.location} value={f.location} onChange={set("location")} list={unique(stock?.map(r=>s(r.locationCode))??[])}/>
-    <Input t={t} id="pm-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")}/>
+    <Input t={t} id="pm-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={med.packs(stock?.find(r=>s(r.batchId).toLowerCase()===f.batch)?.productCode,f.quantity)||undefined}/>
     <Input t={t} id="pm-s" label={t.source} required error={errors.source} value={f.source} onChange={set("source")}/>
     <Pick t={t} id="pm-r" label={t.reasonCode} required error={errors.reason} value={f.reason} onChange={set("reason")} options={reasons?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={reasons&&!reasons.length?t.noChecks:undefined}/>
    </FormSection>

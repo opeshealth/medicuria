@@ -48,6 +48,9 @@ final class StockRequestDraftReceiptPgTest {
     "{\"title\":\"synthetic gloves\",\"sku\":\"" + sku + "\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
   return item;
  }
+ private static Map<String, Object> listedValue(StockRequestService s, OperationWorkflow.Actor a, String no, String scope) {
+  return s.listRequests(a, scope, null, null, null, 100).stream().filter(r -> no.equals(r.get("requestNo"))).findFirst().orElseThrow();
+ }
  private long version(Map<String, Object> view) { return ((Number) view.get("version")).longValue(); }
 
  @Test void draftIsTheAuthorsUntilSubmittedThenTheDepartmentConfirmsReceipt() {
@@ -113,6 +116,19 @@ final class StockRequestDraftReceiptPgTest {
   admin().update("UPDATE medicuria_operations.stock_requests SET status='ISSUED',issued_by=?,issued_at=now(),issue_ref='ISS-T1',version=version+1"
     + " WHERE request_id=?", author, requestId);
   long issuedVersion = version(s.getRequest(me, no));
+
+  // The value of the issue note: empty while the cost of one batch is unknown, never a part of it; a department is not shown it.
+  for (Object[] p : new Object[][]{{1, gloves, 3L}, {2, masks, 1L}}) {
+   admin().update("INSERT INTO medicuria_operations.stock_lots(cell_id,facility_id,item_id,lot_code,recorded_by) VALUES(?,?,?,'L1',?)", cell, facility, p[1], officer);
+   admin().update("INSERT INTO medicuria_operations.stock_request_picks(pick_id,cell_id,facility_id,request_id,line_no,lot_code,bin_code,quantity,state,pick_ref,issue_ref,picked_by,command_id)"
+     + " VALUES(?,?,?,?,?,'L1','B1',?,'ISSUED','PCK-T1','ISS-T1',?,?)", UUID.randomUUID(), cell, facility, requestId, p[0], p[2], storeman, UUID.randomUUID());
+  }
+  admin().update("UPDATE medicuria_operations.stock_lots SET unit_cost_minor=200,currency='XAF' WHERE item_id=?", gloves);
+  assertNull(listedValue(s, office, no, "queue").get("issuedValueMinor"));
+  admin().update("UPDATE medicuria_operations.stock_lots SET unit_cost_minor=50,currency='XAF' WHERE item_id=?", masks);
+  assertEquals(650L, ((Number) listedValue(s, office, no, "queue").get("issuedValueMinor")).longValue());
+  assertEquals("XAF", listedValue(s, office, no, "queue").get("currency"));
+  assertNull(listedValue(s, me, no, "mine").get("issuedValueMinor"));
 
   // The issuer cannot confirm their own issue (stamped setting, default on).
   assertEquals("receipt_by_issuer_denied", denied(() -> s.confirmReceipt(me, no, new StockRequestService.ReceiptRequest(

@@ -67,8 +67,11 @@ public final class MedicationConfig {
  }
  /** For the screens: which versions exist and in what state. */
  public static List<Map<String,Object>> list(Connection c,TrustedAccessContext a) throws SQLException {
-  return SafetySql.query(c,"SELECT config_kind,config_version,status,payload_hash,evidence_ref,proposed_by,approved_by FROM medication_governed_config WHERE tenant_id=? ORDER BY config_kind,config_version DESC",r->{
+  boolean content=a.capabilities().contains("medication:config:propose")||a.capabilities().contains("medication:config:approve");
+  return SafetySql.query(c,"SELECT config_kind,config_version,status,payload_hash,evidence_ref,proposed_by,approved_by,CASE WHEN status<>'RETIRED' AND config_kind<>'M08_INTERACTION_CONTENT' THEN payload::text END FROM medication_governed_config WHERE tenant_id=? ORDER BY config_kind,config_version DESC",r->{
    Map<String,Object> m=new LinkedHashMap<>();m.put("kind",r.getString(1));m.put("version",(long)r.getInt(2));m.put("status",r.getString(3));m.put("payloadHash",r.getString(4));m.put("evidenceRef",r.getString(5));
-   m.put("proposedBy",r.getObject(6,UUID.class).toString());UUID b=r.getObject(7,UUID.class);m.put("approvedBy",b==null?null:b.toString());return m;},a.tenantId());
+   m.put("proposedBy",r.getObject(6,UUID.class).toString());UUID b=r.getObject(7,UUID.class);m.put("approvedBy",b==null?null:b.toString());
+   // The approver reads what they approve. The interaction list is long and has its own read, so it is not repeated here.
+   m.put("proposedByMe",r.getObject(6,UUID.class).equals(a.actorId()));if(content&&r.getString(8)!=null)m.put("payload",parse(r.getString(8)));return m;},a.tenantId());
  }
 }

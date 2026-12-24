@@ -34,7 +34,7 @@ for (const [name, dob, sex, language] of PEOPLE) {
   try {
     const hits = must(await reg.post(R + "search", {legalName: name, dateOfBirth: dob}), "duplicate search").items ?? [];
     let patient = hits[0]?.patientId, note = "reused";
-    if (!patient) { patient = must(await reg.post(R + "register", {commandId: randomUUID(), legalName: name, dateOfBirth: dob, estimatedAgeYears: null, birthInformation: "KNOWN", language, administrativeSex: sex, duplicateReviewCleared: true}), "register").patientId; note = "registered"; }
+    if (!patient) { patient = must(await reg.post(R + "register", {commandId: randomUUID(), legalName: name, dateOfBirth: dob, estimatedAgeYears: null, birthInformation: "KNOWN", language, administrativeSex: sex, duplicateReviewCleared: true, identityDocumentType: "NONE"}), "register").patientId; note = "registered"; }
     if (held.has(patient)) { console.log(`${name}: already has an appointment on ${day}`); continue; }
     const rec = must(await reg.get(R + "read/" + patient), "read");
     if (rec.identityStatus !== "VERIFIED") must(await admin.post(R + "verify/" + patient, {commandId: randomUUID(), expectedRevision: rec.revision, evidenceRef: "SYNTHETIC-DEMO-ID-CHECK-" + String(k + 1).padStart(4, "0")}), "verify identity (identityadmin)");

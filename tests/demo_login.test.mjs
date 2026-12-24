@@ -7,7 +7,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const enabled={MEDICURIA_DEMO_LOGIN:"true",MEDICURIA_OPS_OIDC_ISSUER:SYNTHETIC_ISSUER};
 // Every persona line of the synthetic seed: key -> {label, entitlements by audience}.
 const seed=read("deploy/synthetic/init/secrets.sh");
-const personas=new Map(seed.split("\n").filter(l=>/^[a-z]+\|SYNTHETIC [^|]*\|(?:\$[A-Z]+|\$\(cat \/proc\/sys\/kernel\/random\/uuid\))\|\$TENANT\|\$FACILITY\|\$CELL\|/.test(l)).map(l=>{
+const personas=new Map(seed.split("\n").filter(l=>/^[a-z]+\|[^|]+\|(?:\$[A-Z]+|\$\(cat \/proc\/sys\/kernel\/random\/uuid\))\|\$TENANT\|\$FACILITY\|\$CELL\|/.test(l)).map(l=>{
  const f=l.trim().split("|");return [f[0],{label:f[1],ents:f[6].split(";")}];
 }));
 // Catalogue personas are written to the issuer by secrets.sh at seed time, with the same fields.
@@ -50,7 +50,7 @@ test("only deploy/synthetic sets the flag",()=>{
  const walk=d=>{for(const n of readdirSync(new URL("../"+d,import.meta.url))){
   const p=d+"/"+n;
   if(statSync(new URL("../"+p,import.meta.url)).isDirectory())walk(p);
-  else if(read(p).includes("MEDICURIA_DEMO_LOGIN"))hits.push(p);
+  else if(/MEDICURIA_DEMO_LOGIN(?!_FOR)/.test(read(p)))hits.push(p);
  }};
  walk("deploy");
  assert.deepEqual(hits,["deploy/synthetic/compose.e2e.yaml"]);
@@ -69,7 +69,7 @@ test("server routes re-check the gate and demo sign-in is POST, same-origin",()=
  const startRoute=read("apps/web/app/api/operations/auth/start/route.ts");
  const preview=startRoute.indexOf("if(syntheticInProcessEnabled(process.env)){"),previewEnd=startRoute.indexOf("return response;",preview);
  assert.ok(preview>0&&previewEnd>preview,"the preview branch is gated and returns");
- assert.match(read("apps/web/lib/synthetic-preview/oidc.mjs"),/return demoLoginEnabled\(env\) && env\?\.MEDICURIA_SYNTHETIC_IN_PROCESS === "true";/);
+ assert.match(read("apps/web/lib/synthetic-preview/oidc.mjs"),/return demoLoginEnabled\(env\) && !demoReviewersOnly\(env\) && env\?\.MEDICURIA_SYNTHETIC_IN_PROCESS === "true";/);
  assert.doesNotMatch(startRoute.slice(0,preview)+startRoute.slice(previewEnd),/login_hint|persona|demo/i);
  assert.match(startRoute.slice(previewEnd),/return await opsBeginLogin\(\);/);
  assert.match(read("apps/web/app/login/page.tsx"),/const demo=demoLoginEnabled\(process\.env\)/);
@@ -86,10 +86,10 @@ test("the requested role cards exist, each mapped to one distinct seeded persona
  for(const [persona,cards] of byPersona)if(cards.length>1)assert.deepEqual([persona,cards.map(r=>r.id)],["clinician",["doctor","emergency-physician","specialty-physician"]]);
  // Every seeded persona has a card, or is named as one without (a test account with no everyday job).
  for(const key of personas.keys())assert.ok(byPersona.has(key)||Object.hasOwn(NO_SIGN_IN,key),key+" has no sign-in card");
- for(const key of Object.keys(NO_SIGN_IN))assert.ok((personas.has(key)||seed.includes("'"+key+"|SYNTHETIC "))&&!byPersona.has(key),key);
+ for(const key of Object.keys(NO_SIGN_IN))assert.ok((personas.has(key)||seed.includes("'"+key+"|"))&&!byPersona.has(key),key);
  for(const r of DEMO_ROLES){
   assert.ok(personas.has(r.persona),r.persona);
-  assert.match(personas.get(r.persona).label,/^SYNTHETIC /);
+  assert.doesNotMatch(personas.get(r.persona).label,/SYNTHETIC|DEMO|TEST/i);
   assert.ok(r.en&&r.fr,r.id);assert.match(r.home,r.portal?/^\/portal\//:/^\/workforce\/[a-z][a-z-]*$/);
  }
  assert.equal(demoRole("nobody"),null);assert.equal(demoRole(undefined),null);
@@ -132,7 +132,7 @@ test("the patient persona is portal-only and gets no staff session",()=>{
  assert.doesNotMatch(portal,/OPS_COOKIE\.token|OPS_COOKIE\.csrf/);
  assert.match(portal,/serviceBearer\(result\.access_token,"portal"\)/);
 });
-test("issuer honours login_hint only for a known persona, on the same code path, and the page has no password field",()=>{
+test("issuer honours login_hint only for a known persona, on the same code path, and the page itself holds no password field",()=>{
  const issuer=read("deploy/synthetic/oidc-issuer/Issuer.java");
  assert.match(issuer,/hinted == null \|\| q\.get\("state"\) == null\) \{ send\(x, 400/);
  // Three places issue a code: login_hint, the persona form, and the return from staff sign-in (staff ID with password or PIN).
@@ -145,7 +145,22 @@ test("issuer honours login_hint only for a known persona, on the same code path,
  assert.match(fn("session"),/role == null \? "" : ",\\"medicuria_role\\":" \+ q\(role\)/);
  for(const name of ["mint","platform"])assert.doesNotMatch(fn(name),/medicuria_persona|medicuria_role/,name);
  assert.match(issuer,/role != null && role\.matches\("\[a-z\]\[a-z-\]\{0,47\}"\) \? role : null/,"only a plain card slug is signed in");
- assert.doesNotMatch(read("apps/web/app/login/page.tsx"),/password/i);
+ // The drawn page (22 December) shows the two staff fields only when the staff sign-in service answers under the same web address. The page itself
+ // holds no field and checks nothing; the form hands what was typed to that service by POST and never puts it in an address, storage or the log.
+ const page=read("apps/web/app/login/page.tsx"),form=read("apps/web/app/login/StaffSignInForm.tsx");
+ assert.doesNotMatch(page,/type="password"|name="(?:secret|pin|staff_id)"|current-password/i);
+ assert.match(page,/fieldsHere=!operations&&new URL\(found\.authorization_endpoint\)\.origin===new URL\(config\.webOrigin\)\.origin/);
+ assert.match(form,/form\.method="post";form\.action=SERVICE\+"\/signin"/);assert.match(form,/const SERVICE="\/staff-signin"/);
+ assert.doesNotMatch(form,/localStorage|sessionStorage|document\.cookie|console\./);
+ const send=form.slice(form.indexOf("const submit=async"),form.indexOf(" return <form"));
+ assert.equal((send.match(/typed/g)||[]).length,4,"the typed secret is read once, checked for being empty, told apart as password or PIN and posted, nothing else");
+ assert.match(form,/useState<"PIN"\|"PASSWORD">\("PIN"\)/,"staff ID and PIN first (owner decision, 22 December 2026)");
+ assert.ok(form.indexOf('choose("PIN")')<form.indexOf('choose("PASSWORD")'),"PIN is the first button, password stays possible");
+ const words=read("apps/web/app/login/login-text.ts");
+ assert.match(words,/staffId:"Staff ID or email"/);assert.match(words,/staffId:"Matricule ou e-mail"/);assert.doesNotMatch(words,/lock the account|verrouillent/);
+ assert.match(words,/First time, or no PIN yet: choose Password/);assert.match(words,/Première fois, ou pas encore de PIN : choisissez Mot de passe/);
+ const methodOf=new Function("typed","chosen","return "+form.match(/=>(\/\^.*?:chosen);/)[1]);
+ assert.equal(methodOf("482913","PASSWORD"),"PIN");assert.equal(methodOf("a long password","PIN"),"PASSWORD");assert.equal(methodOf("48291375","PIN"),"PIN");
 });
 test("triage officer is least privilege, scoped to care patients, and clinician owns priority and receipt",()=>{
  const lines=seed.split("\n");
@@ -157,7 +172,7 @@ test("triage officer is least privilege, scoped to care patients, and clinician 
  const roles=new Map(read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>/^(clinician|wardnurse)\|clinical\|/.test(l)).map(l=>[l.split("|")[0],l.split("|")[3].split(",")]));
  assert.ok(roles.get("clinician").includes("triage:prioritize")&&roles.get("clinician").includes("triage:receive")&&roles.get("clinician").includes("triage:read"));
  assert.ok(!roles.get("clinician").includes("triage:queue"));
- assert.ok(!roles.get("wardnurse").includes("triage:prioritize"));
+ assert.ok(roles.get("wardnurse").includes("triage:prioritize"),"whoever does the triage sets the priority (22 December 2026)");
  const m03=JSON.parse(read("apps/web/lib/app-shell/catalog.json")).groups.flatMap(g=>g.modules??[]).find(m=>m.id==="M03");
  assert.deepEqual(m03.permissionPrefixes,["triage:"]);
 });

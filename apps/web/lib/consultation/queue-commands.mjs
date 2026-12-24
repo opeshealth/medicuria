@@ -11,15 +11,15 @@ const lower=v=>typeof v==="string"?v.toLowerCase():"";
 const same=(a,b)=>lower(a)!==""&&lower(a)===lower(b);
 const text=v=>typeof v==="string"?v:"";
 
-/** One action on one ticket, exactly as it is sent. Keep the object and send it again to retry; build a new one for a new press. */
-export function queueCommand(entry,action,commandId,reason){
+/** One action on one ticket, exactly as it is sent; `seen` holds the critical results the doctor confirmed having seen (COMPLETE only). Keep the object and send it again to retry; build a new one for a new press. */
+export function queueCommand(entry,action,commandId,reason,pointId,seen){
  if(typeof commandId!=="string"||!UUID.test(commandId))throw new TypeError("commandId");
- return {entryId:entry.entryId,body:{action,expectedRevision:entry.revision,commandId:commandId.toLowerCase(),...(reason?{reason}:{})}};
+ return {entryId:entry.entryId,body:{action,expectedRevision:entry.revision,commandId:commandId.toLowerCase(),...(reason?{reason}:{}),...(pointId?{pointId}:{}),...(seen?.length?{seenCriticalResults:[...seen]}:{})}};
 }
 
 /** True when a kept command is this very press again (same ticket, action, revision and reason): its command id is then reused. */
-export function sameCommand(command,entry,action,reason){
- return Boolean(command&&command.entryId===entry.entryId&&command.body.action===action&&command.body.expectedRevision===entry.revision&&(command.body.reason??"")===(reason??""));
+export function sameCommand(command,entry,action,reason,pointId){
+ return Boolean(command&&command.entryId===entry.entryId&&command.body.action===action&&command.body.expectedRevision===entry.revision&&(command.body.reason??"")===(reason??"")&&(command.body.pointId??"")===(pointId??""));
 }
 
 /** No answer from the service: the request failed on the way, timed out, or a gateway answered for it. The command may have been applied. */
@@ -75,7 +75,7 @@ export function refusalReason(outcome,after,me){
  const refused=outcome.kind==="refused";
  if(refused&&outcome.status===401)return "session";
  if(refused&&(outcome.status===403||outcome.status===404))return after===null?"gone":"denied";
- if(outcome.kind==="stale"||(refused&&outcome.status===409&&["state_conflict","in_consultation","conflict","serialization_conflict"].includes(outcome.code))){
+ if(outcome.kind==="stale"||(refused&&outcome.status===409&&["state_conflict","in_consultation","conflict","serialization_conflict","started_by_colleague"].includes(outcome.code))){
   if(after===null)return "gone";
   return after&&rowAction(after,me)==="with-other"?"taken":"changed";
  }

@@ -1,0 +1,25 @@
+[
+ {
+  "key": "m16.doctor.mayEscalateAnswerClose",
+  "module": "M16",
+  "labelEn": "A doctor may make a referral urgent, answer a received referral and close a referral",
+  "labelFr": "Le médecin peut rendre une référence urgente, répondre à une référence reçue et clôturer une référence",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "web": {"read": "/api/referrals/proxy/register-settings"},
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: m16.doctor.mayEscalateAnswerClose, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "basis": "Owner decision of 21 December 2026 (\"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\"): the doctor job (clinician, pilot-roles.catalog) holds m16:escalate, m16:receiving_review and m16:close, as on the drawn doctor and referral pages (drawing 17), so the default is 1 (on). 0 refuses those three steps to a doctor with 403 doctor_referral_right_off (ReferralStore.requireDoctorRight), on the referral lifecycle, escalation, received-referral notices and the drawn register steps. A doctor is recognised by m16:create without m16:authorize; coordinators keep the rights. It only ever narrows: independent acknowledgement of an escalation and the two-person register steps are unchanged. Stored as a yes/no proposal in register_setting_changes (V565); the service sends it as value true/false (true = 1); the proposer can never approve their own change, also in the database.",
+  "table": "register_setting_changes",
+  "state": "working",
+  "clinical": true
+ }
+]

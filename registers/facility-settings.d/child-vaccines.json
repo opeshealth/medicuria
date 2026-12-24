@@ -1,0 +1,80 @@
+[
+ {
+  "key": "maternity.vaccine_calendar",
+  "module": "M10",
+  "labelEn": "Vaccine calendar for children (one dose at a time)",
+  "labelFr": "Calendrier vaccinal des enfants (une dose à la fois)",
+  "type": "integer",
+  "default": 0,
+  "allowed": "One line per vaccine and dose number (0 to 20): age in days (0 to 7300), in use or not",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/vaccine-calendar",
+  "writeApi": "POST /api/v1/clinical/maternity/vaccine-calendar",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "table": "maternity_vaccine_calendar (V1300)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "Starts empty (0 doses). The national calendar changes and no published copy could be checked line by line when this was built, so no schedule is guessed: the hospital enters the calendar it follows. Doses are recorded with or without it.",
+  "helpEn": "The value shown is the number of doses in the calendar. Enter each dose with the age in days at which it is due (6 weeks is 42). To change a dose, save it again; to remove it, save it as not in use. Every change is kept.",
+  "helpFr": "La valeur affichée est le nombre de doses du calendrier. Saisissez chaque dose avec l’âge en jours auquel elle est due (6 semaines = 42). Pour modifier une dose, enregistrez-la à nouveau ; pour la retirer, enregistrez-la comme non utilisée. Chaque modification est conservée.",
+  "web": {
+   "read": "/api/maternity/proxy/vaccine-calendar",
+   "valuePath": "doses",
+   "write": {
+    "path": "/api/maternity/proxy/vaccine-calendar",
+    "command": true,
+    "fields": [
+     {
+      "name": "vaccine",
+      "labelEn": "Vaccine",
+      "labelFr": "Vaccin",
+      "type": "text",
+      "required": true,
+      "min": 2,
+      "max": 60
+     },
+     {
+      "name": "doseNumber",
+      "labelEn": "Dose number (0 at birth)",
+      "labelFr": "Numéro de dose (0 à la naissance)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 20
+     },
+     {
+      "name": "dueAgeDays",
+      "labelEn": "Age when due, in days",
+      "labelFr": "Âge prévu, en jours",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 7300
+     },
+     {
+      "name": "inUse",
+      "labelEn": "In use",
+      "labelFr": "Utilisée",
+      "type": "boolean",
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

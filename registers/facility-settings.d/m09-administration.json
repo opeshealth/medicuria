@@ -35,7 +35,7 @@
   "effect": "after approval by a second person",
   "state": "working",
   "clinical": true,
-  "basis": "Drawing 3-nurse (Give medicines, Witness). Optional key bedsideWitnessPin of the reviewed M09 administration policy, stored per tenant. Switched off, the witness confirms from their own sign-in. Whether a dose needs a witness, and that the witness is another person, is never a setting.",
+  "basis": "Drawing 3-nurse (Give medicines, Witness). Optional key bedsideWitnessPin of the reviewed M09 administration policy, stored per tenant. Switched off, the witness confirms from their own sign-in. Whether a controlled medicine needs a witness, and that the witness is another person, is never a setting; the second person for a dose given without scanning is workflowRules.medication.manual_dose_second_person.",
   "helpEn": "The PIN is checked by the sign-in service and is never stored.",
   "helpFr": "Le code PIN est vérifié par le service de connexion et n’est jamais enregistré."
  }

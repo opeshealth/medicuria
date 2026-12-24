@@ -114,7 +114,7 @@ SWITCH = re.compile(r"\b[A-Z][A-Z0-9_]*PG_TEST\b")
 GUARD = "tools/assert_surefire_ran.py"
 LANE_DEBT_FILE = ROOT / "tools/pg_lane_known_debt.txt"
 # The debt list may only shrink. Lower this number whenever entries are removed; never raise it.
-LANE_DEBT_CEILING = 20
+LANE_DEBT_CEILING = 17
 
 
 def read_workflows(root=ROOT):

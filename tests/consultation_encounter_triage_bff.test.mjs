@@ -26,7 +26,7 @@ test("the existing queue routes are unchanged",()=>{
 
 test("clinical-core keeps the triage() checks for the read by visit and returns patient and visit",()=>{
  const src=readFileSync(new URL("../services/clinical-core/src/main/java/org/medicuria/triage/ConsultationHttpHandler.java",import.meta.url),"utf8");
- assert.match(src,/queue\/encounter\/\("\+U\+"\)\/triage\)\$/);
+ assert.match(src,/\|queue\/encounter\/\("\+U\+"\)\/triage(?:\||\)\$)/);
  const forVisit=src.slice(src.indexOf("private void triageForVisit("),src.indexOf("private void sendTriage("));
  assert.match(forVisit,/need\(a,"triage:read"\)/);
  assert.match(forVisit,/sendTriage\(/);

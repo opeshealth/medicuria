@@ -29,7 +29,11 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified): clinical V1155 attaches the M39 cell write fence to nursing_task_reopen_settings (V1153) and consultation_display_settings (V1154), same idempotent call as V1141."
-    }
+    },
+    "2026-12-22 engineering only, no requirement status changed (unverified): clinical V1210 attaches the M39 cell write fence to imaging_arrival_screenings, the M12 arrival table added by V1187 without it. The fleet screens are loaded through app/workforce/clinical/[screenId]/screens.tsx and tests/m39_fleet_frontend.test.mjs reads both files. Not run against PostgreSQL here.",
+    "Engineering only, 23 December 2026 (limits on what is sent): the web proxy reads a request body through the shared size-limited reader and refuses one that is too large while it is still arriving. Test: tests/bounded_body_bff.test.mjs run. No requirement status changed; not built, not type-checked as a whole, not seen in a browser.",
+    "Engineering only, 23 December 2026: the fleet service accepts up to 512 rights of one person, the same ceiling as every other service, so a member of staff with several jobs is not refused. No right given or taken. No requirement status changed; not built, not deployed. Test: tests/rights_ceiling.test.mjs (run).",
+    "Engineering only, 23 December 2026: a right the service does not know, or one named twice, is ignored and logged instead of refusing the whole person; nothing known at all is still refused. No requirement status changed; Java tests not run, not deployed. Test: tests/rights_ceiling.test.mjs (run)."
   ],
   "coverageComplete": false,
   "coverageReview": null,
@@ -514,7 +518,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Engineering only, 22 December 2026: panels asking for the same list in the same instant share one read. No production approval.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/tenant-and-cell-fleet.json",
     "extractedItems": 25,

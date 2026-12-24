@@ -1,4 +1,6 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {shownPatientNumber} from "../registry/patient-number.mjs";
+import {allergyName,allergyWords,readAllergySummary} from "../allergies/allergy-reading.mjs";
 // Nursing role home (G-S04) for the ward nurse, the ward manager / charge nurse and the administering nurse.
 // Every row comes from an existing authorised BFF list route; each read is re-authorised by its service. Nothing is invented:
 // a failed read is never shown as "nothing waiting", and data the platform does not hold yet is reported as not connected.
@@ -39,6 +41,20 @@ export const SOURCES=Object.freeze({
 export const boardUrl=wardId=>validId(wardId)?"/api/beds/proxy/board/"+wardId.toLowerCase():null;
 export const wardTasksUrl=wardId=>validId(wardId)?"/api/nursing/proxy/wards/"+wardId.toLowerCase()+"/tasks?limit=100":null;
 export const allergyUrl=patientId=>validId(patientId)?"/api/allergies/proxy/summary/"+patientId.toLowerCase():null;
+/** The summaries of the ward's patients in one read (at most 50). */
+export const allergiesUrl=patientIds=>{const ids=[...new Set(patientIds.filter(validId).map(x=>x.toLowerCase()))].slice(0,50);return ids.length?"/api/allergies/proxy/summaries?patients="+ids.join(","):null;};
+/** The answer of that read as {patientId: read}; null when it is not recognisable. A patient that could not be read says so, never "no allergies". */
+export function allergiesOf(status,body){
+ if(status!==200||!isObj(body)||!Array.isArray(body.items))return null;
+ return new Map(body.items.filter(x=>isObj(x)&&validId(x.patientId)).map(x=>[x.patientId.toLowerCase(),x.summary?readPhase(200,x.summary,PARSERS.allergy):{phase:["not_found","permission_denied"].includes(x.code)?"denied":"unavailable"}]));
+}
+/** One patient's allergy read as the kit's allergy state: every substance is named (never cut short), and a gap says why. */
+export function allergyStateOfRead(phase,x,lang){
+ if(phase!=="ready"||!x)return phase==="denied"?{status:"unknown",why:"denied"}:phase==="loading"?{status:"unknown",why:"reading"}:!phase||phase==="unread"?{status:"unknown"}:{status:"unknown",why:"unread"};
+ if(x.state==="HAS_ALLERGIES")return {status:"present",summary:(x.substances??[]).join(", ")||allergyWords({status:"present",summary:""},lang)};
+ if(x.state==="NO_KNOWN_ALLERGIES")return {status:"none"};
+ return {status:"unknown",why:x.state==="NOT_ASSESSED"?"not-assessed":x.state==="UNKNOWN"?"incomplete":"unread"};
+}
 export const rosterUrl=id=>validId(id)?"/api/hr/proxy/rosters/"+id.toLowerCase():null;
 /** At most this many allergy summaries are read for one ward board (one bounded read per occupied bed). */
 export const MAX_ALLERGY_READS=40;
@@ -49,6 +65,24 @@ export const PANEL_ROWS=8;
 export function sourcesFor(area){
  const base=["occupancy","throughput","encounters","doses","myTasks","verify","handovers","observations","duty","consultQueue","triageQueue","myAssignments"];
  return isChargeView(area)?[...base,"census","rosters"]:base;
+}
+/**
+ * What each nurse page shows, and so what it reads: a page never waits for the lists of another page.
+ * lists: the sources above. board: the beds of the chosen ward. ward: that ward's tasks and its patients' allergies (the charge view and the
+ * administering nurse work from them on the ward page; the drawn nurse page has neither). due: doctor's orders and samples waiting.
+ */
+const PAGE_READS=Object.freeze({
+ home:{lists:["occupancy","triageQueue","doses","observations","myTasks","handovers","duty"],board:true,due:true},
+ workday:{lists:["occupancy","triageQueue","doses","myTasks","handovers"],board:true,due:true},
+ reports:{lists:["occupancy","triageQueue","doses","observations","myTasks","handovers"],board:true,due:true},
+ vitals:{lists:["occupancy","observations"],board:true},
+ incidents:{lists:["myTasks"]},
+ team:{lists:["rosters"]},
+ orders:{lists:[]},samples:{lists:[]},patientrecord:{lists:[]},
+});
+export function readsForPage(page,area,drawnNurse=false){
+ const r=page==="ward"?(drawnNurse?{lists:["occupancy","handovers"],board:true}:{lists:sourcesFor(area),board:true,ward:true}):PAGE_READS[page]??{lists:sourcesFor(area),board:true,ward:true};
+ return {lists:[...r.lists],board:!!r.board,ward:!!r.ward,due:!!r.due};
 }
 const navigable=s=>s==="available"||s==="check";
 /** A source is read only when the server lets this session open its module. */
@@ -64,23 +98,25 @@ const pick=(o,...keys)=>{for(const k of keys)if(o[k]!==undefined&&o[k]!==null)re
 export const PARSERS=Object.freeze({
  myAssignments:b=>isObj(b)&&Array.isArray(b.patients)?b.patients.filter(x=>isObj(x)&&validId(x.patientId)&&validId(x.encounterId)&&validId(x.assignmentId)).map(x=>({assignmentId:x.assignmentId.toLowerCase(),wardId:validId(x.wardId)?x.wardId.toLowerCase():null,ward:str(x.ward)??"",bedId:validId(x.bedId)?x.bedId.toLowerCase():null,bed:str(x.bed),patientId:x.patientId.toLowerCase(),encounterId:x.encounterId.toLowerCase()})):null,
  consultQueue:b=>isObj(b)&&Array.isArray(b.entries)?b.entries.filter(x=>isObj(x)&&validId(x.entryId)&&validId(x.patientId)).map(x=>({entryId:x.entryId.toLowerCase(),patientId:x.patientId.toLowerCase(),encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,pointNameEn:str(x.pointNameEn)??"",pointNameFr:str(x.pointNameFr)??"",state:str(x.state)??""})):null,
- triageQueue:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.caseId)&&validId(x.patientId)).map(x=>({caseId:x.caseId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:str(x.stage)??"",arrivedAt:time(x.arrivedAt),emergency:x.emergency===true})):null,
+ triageQueue:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.caseId)&&validId(x.patientId)).map(x=>({caseId:x.caseId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:str(x.stage)??"",arrivedAt:time(x.arrivedAt),emergency:x.emergency===true,
+  // absent (undefined) from an older service: the home then reads the record of the few rows it shows
+  visitReason:x.visitReason===undefined?undefined:str(x.visitReason)})):null,
  occupancy:b=>isObj(b)&&Array.isArray(b.wards)?b.wards.filter(w=>isObj(w)&&validId(w.wardId)).map(w=>({wardId:w.wardId.toLowerCase(),ward:str(w.ward)??"",wardNumber:str(w.wardNumber)??"",name:str(w.name)??"",specialty:str(w.specialty)??"",floor:str(w.floor)??"",wing:str(w.wing)??"",roundingHours:int(w.roundingHours)>0?int(w.roundingHours):null,bedsInService:int(w.bedsInService)??0,bedsOutOfService:int(w.bedsOutOfService)??0,occupied:int(w.occupied)??0,free:int(w.free)??0})):null,
  census:b=>isObj(b)&&Array.isArray(b.wards)?b.wards.filter(isObj).map(w=>({wardId:str(w.wardId),ward:str(w.ward)??"",wardNumber:str(w.wardNumber)??"",name:str(w.name)??"",specialty:str(w.specialty)??"",floor:str(w.floor)??"",wing:str(w.wing)??"",bedsInService:int(w.bedsInService)??0,bedsOutOfService:int(w.bedsOutOfService)??0,occupied:int(w.occupied)??0,free:int(w.free)??0,occupancyPercent:typeof w.occupancyPercent==="number"?w.occupancyPercent:null})):null,
  throughput:b=>isObj(b)&&isObj(b.facility)?[{admissions:int(b.facility.admissions),discharged:int(b.facility.discharged),deceased:int(b.facility.deceased),transfersOut:int(b.facility.transfersOut)}]:null,
  board:b=>isObj(b)&&Array.isArray(b.beds)?b.beds.filter(x=>isObj(x)&&validId(x.bedId)).map(x=>({bedId:x.bedId.toLowerCase(),bed:str(x.bed)??"",room:str(x.room)??"",status:str(x.status)??"",revision:int(x.revision)??1,assignmentId:validId(x.assignmentId)?x.assignmentId.toLowerCase():null,patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,assignedAt:time(x.assignedAt),equipment:Array.isArray(x.equipment)?x.equipment.filter(e=>typeof e==="string"):[],meta:isObj(x.meta)?x.meta:null,lastRoundAt:time(x.lastRoundAt),lastRoundBy:str(x.lastRoundBy),nextRoundDueAt:time(x.nextRoundDueAt),lastNews2:typeof x.lastNews2==="number"?x.lastNews2:null})):null,
  encounters:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.encounterId)&&validId(x.patientId)).map(x=>({encounterId:x.encounterId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:str(x.stage)??"",startedAt:time(x.startedAt),updatedAt:time(x.updatedAt)})):null,
- doses:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.doseId)).map(x=>({doseId:x.doseId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,medication:str(x.medicationDisplay)??"",scheduledAt:time(x.scheduledAt),overdue:x.overdue===true})):null,
- tasks:b=>isObj(b)&&Array.isArray(b.tasks)?b.tasks.filter(x=>isObj(x)&&validId(x.taskId)).map(x=>({taskId:x.taskId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,description:str(x.description)??str(x.categoryDisplay)??"",category:str(x.categoryDisplay)??"",priority:str(x.priority)??"",status:str(x.status)??"",dueAt:time(x.dueAt),overdue:x.overdue===true,critical:x.critical===true,verificationPending:x.verificationPending===true})):null,
+ doses:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.doseId)).map(x=>({doseId:x.doseId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,medication:str(x.medicationDisplay)??"",scheduledAt:time(x.scheduledAt),overdue:x.overdue===true})):null,
+ tasks:b=>isObj(b)&&Array.isArray(b.tasks)?b.tasks.filter(x=>isObj(x)&&validId(x.taskId)).map(x=>({taskId:x.taskId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,description:str(x.description)??str(x.categoryDisplay)??"",category:str(x.categoryDisplay)??"",priority:str(x.priority)??"",status:str(x.status)??"",dueAt:time(x.dueAt),overdue:x.overdue===true,critical:x.critical===true,verificationPending:x.verificationPending===true,assignedBy:str(x.assignedBy)})):null,
  handovers:b=>isObj(b)&&Array.isArray(b.handovers)?b.handovers.filter(x=>isObj(x)&&validId(x.handoverId)).map(x=>({handoverId:x.handoverId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,status:str(x.status)??"",submittedAt:time(x.submittedAt),situation:str(x.situation),outstanding:Array.isArray(x.outstandingTaskIds)?x.outstandingTaskIds.length:0})):null,
  observations:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.alertId)).map(x=>({alertId:x.alertId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,kind:str(x.kind)??"",direction:str(x.direction),reason:str(x.reason),raisedAt:time(x.raisedAt),acknowledged:!!x.acknowledgedBy,resolved:x.resolved===true,route:str(x.route)??""})):null,
  duty:b=>{const list=Array.isArray(b)?b:isObj(b)&&Array.isArray(b.items)?b.items:null;if(!list)return null;
   return list.filter(isObj).map(x=>({id:str(pick(x,"item_id","itemId"))??"",title:str(x.title)??"",severity:str(x.severity),state:str(x.state)??"",escalated:!!pick(x,"local_escalated_at","localEscalatedAt")||x.state==="ESCALATED",ackDeadline:time(pick(x,"ack_deadline_at","ackDeadlineAt")),createdAt:time(pick(x,"created_at","createdAt"))})).filter(x=>x.id);},
  rosters:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.id)).map(x=>({id:x.id.toLowerCase(),department:str(x.departmentCode)??"",periodStart:str(x.periodStart),periodEnd:str(x.periodEnd),status:str(x.status)??""})):null,
  roster:b=>isObj(b)&&Array.isArray(b.shifts)?b.shifts.filter(isObj).map(x=>({id:str(x.id)??"",template:str(x.templateCode)??"",staffNumber:str(x.staffNumber),familyName:str(x.familyName),startsAt:time(x.startsAt),endsAt:time(x.endsAt),overtime:x.overtime===true})):null,
- allergy:b=>{if(!isObj(b)||!["HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED"].includes(b.assessmentState))return null;
-  const entries=Array.isArray(b.entries)?b.entries.filter(isObj):[];
-  return [{state:b.assessmentState,substances:entries.map(e=>str(e.substance?.display)??str(e.substance?.text)).filter(Boolean),high:entries.some(e=>e.criticality==="high")}];},
+ // An unreadable list or an unknown state is "unavailable"; an active allergy always wins over "no known allergies".
+ allergy:b=>{const read=readAllergySummary(b);if(read.status==="unknown"&&read.why==="unread")return null;
+  return [{state:read.status==="present"?"HAS_ALLERGIES":b.assessmentState,substances:read.active.map(allergyName).filter(Boolean),high:read.active.some(e=>e.criticality==="high")}];},
 });
 const PARSER_OF={myTasks:"tasks",verify:"tasks",wardTasks:"tasks"};
 export const parserFor=key=>PARSERS[PARSER_OF[key]??key];
@@ -102,11 +138,14 @@ export function readPhase(status,body,parse){
  const overdue=isObj(body)&&int(body.overdue)!==null?body.overdue:undefined;
  return rows.length===0?{phase:"empty",rows:[],total:0}:{phase:"ready",rows,more,total,...(overdue===undefined?{}:{overdue})};
 }
+/** Why a client call gave nothing: signed out, not part of the role, switched off, or not answered. A sign-out or a refusal is never called a list that could not be read. */
+export const whyUnread=r=>readPhase(r.ok?0:r.status,{code:r.error},null).phase;
 export const hasRows=s=>s?.phase==="ready"||s?.phase==="empty";
 
 // ---------------------------------------------------------------- display helpers
 /** A short, non-identifying reference for a row; never a substitute for checking two identifiers on the record. */
-export function patientRef(id){return validId(id)?id.slice(0,4).toUpperCase()+"-"+id.slice(4,8).toUpperCase():"—";}
+/** The hospital patient number; a dash while it is not known. */
+export function patientRef(id){return shownPatientNumber(id);}
 const DAY=86400000;
 /** Local calendar day [start,end) of now. */
 export function dayWindow(now=new Date()){const s=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();return [s,s+DAY];}
@@ -297,6 +336,7 @@ export const NURSE_TEXT=Object.freeze({
   title:"Ward nursing",
   ward:"Ward",chooseWard:"Choose a ward",asOf:"Updated {t}",urgent:"Needs attention now",
   u_doses:"Doses overdue",u_myTasks:"Nursing tasks overdue",u_observations:"Observation alerts open",u_duty:"On-duty alerts waiting",u_handovers:"Handovers to acknowledge",
+  u1_doses:"Dose overdue",u1_myTasks:"Nursing task overdue",u1_observations:"Observation alert open",u1_duty:"On-duty alert waiting",u1_handovers:"Handover to acknowledge",
   attention:"Act now",clear:"None waiting",open:"Open",openList:"Open full list",more:"more than ",firstPage:"From the first page of results.",
   loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",off:"This module is not switched on at this hospital.",unavailable:"Could not be read. This does not mean there is nothing waiting.",
   board:"Ward board",boardCaption:"Beds on {w}, with tasks, doses and alerts for each patient",boardNone:"Choose a ward to see its beds.",bed:"Bed",patient:"Patient",since:"In bed since",allergies:"Allergies",tasks:"Tasks",doses:"Doses",alerts:"Alerts",flags:"Flags",
@@ -326,6 +366,7 @@ export const NURSE_TEXT=Object.freeze({
   title:"Soins infirmiers du service",
   ward:"Service",chooseWard:"Choisir un service",asOf:"Mis à jour à {t}",urgent:"À traiter maintenant",
   u_doses:"Doses en retard",u_myTasks:"Tâches infirmières en retard",u_observations:"Alertes d’observation ouvertes",u_duty:"Alertes de garde en attente",u_handovers:"Transmissions à acquitter",
+  u1_doses:"Dose en retard",u1_myTasks:"Tâche infirmière en retard",u1_observations:"Alerte d’observation ouverte",u1_duty:"Alerte de garde en attente",u1_handovers:"Transmission à acquitter",
   attention:"À traiter",clear:"Rien en attente",open:"Ouvrir",openList:"Ouvrir la liste complète",more:"plus de ",firstPage:"D’après la première page de résultats.",
   loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",off:"Ce module n’est pas activé dans cet hôpital.",unavailable:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien en attente.",
   board:"Tableau du service",boardCaption:"Lits de {w}, avec les tâches, doses et alertes de chaque patient",boardNone:"Choisissez un service pour voir ses lits.",bed:"Lit",patient:"Patient",since:"Au lit depuis",allergies:"Allergies",tasks:"Tâches",doses:"Doses",alerts:"Alertes",flags:"Signalements",

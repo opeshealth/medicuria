@@ -5,6 +5,8 @@
  * same operations wording as the workbench; a stored reference to another record is never shown as an identifier.
  * Transitions and stock movements stay on the existing workbench.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import {Dw7} from "../drawn/Dw7";
 import {useCallback} from "react";
 import {Badge,Panel,StateMessage,WorklistTable} from "./drawn-kit";
 import {codeLabel,columnLabel,type TFn} from "../OpsLang";
@@ -54,7 +56,7 @@ export function OperationsItemDetail({kind,itemId}:{kind:Kind;itemId:string}){
  };
  const detailRows=details.kind==="ready"?rows(details.data.rows):[];
  const balanceRows=balances.kind==="ready"?rows(balances.data):[];
- return <RecordPage kind={kind} title={x[kind]} lead={item?s(fields.title)||undefined:undefined} state={state} onRetry={()=>void reload()}>
+ return <RecordPage kind={kind} wrap={Dw7} title={x[kind]} lead={item?s(fields.title)||undefined:undefined} state={state} onRetry={()=>void reload()}>
   {item&&<>
    <Facts facts={[
     {label:d.status,value:<Badge tone="info">{codeLabel(t,s(item.status))}</Badge>},

@@ -8,5 +8,5 @@ import {Plug} from "lucide-react";
 import {Dw6} from "../../drawn/Dw6";
 
 export function NotConnected({lang,title,reason}:{lang:"en"|"fr";title:string;reason:string}){
- return <Dw6><div className="w y" role="status" style={{margin:"10px 0"}}><Plug aria-hidden="true" width={16} height={16}/><span><b>{lang==="fr"?"Non connecté":"Not connected"}</b> · {title}<br/>{reason}</span></div></Dw6>;
+ return <Dw6><div className="w y" role="status" style={{margin:"10px 0"}}><Plug aria-hidden="true" width={16} height={16}/><span><b>{lang==="fr"?"Pas encore disponible":"Not available yet"}</b> · {title}<br/>{reason}</span></div></Dw6>;
 }

@@ -42,6 +42,7 @@ public final class DirectorGovernanceApi {
  @GetMapping("/account-entries") public ResponseEntity<Map<String,Object>> entries(@RequestParam(required=false)Integer limit,@AuthenticationPrincipal Jwt jwt){return ok(service.accountEntries(actor(jwt),limit));}
  @PostMapping("/account-entries") public ResponseEntity<Map<String,Object>> record(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.recordEntry(actor(jwt),body));}
  @PostMapping("/account-entries/{id}/confirm") public ResponseEntity<Map<String,Object>> confirm(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.confirmEntry(actor(jwt),id,body));}
+ @PostMapping("/account-entries/{id}/refuse") public ResponseEntity<Map<String,Object>> refuse(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.refuseEntry(actor(jwt),id,body));}
 
  @GetMapping("/records/{register}/{ref}") public ResponseEntity<AdminRecordStore.Trail> trail(@PathVariable String register,@PathVariable String ref,@AuthenticationPrincipal Jwt jwt){return ok(records.trail(actor(jwt),register(register),ref,"gov:read"));}
  @PostMapping("/records/{register}/{ref}/attachments") public ResponseEntity<AdminRecordStore.AttachmentView> attach(@PathVariable String register,@PathVariable String ref,@RequestBody AdminRecordStore.NewAttachment body,@AuthenticationPrincipal Jwt jwt){return ok(records.attach(actor(jwt),register(register),ref,body,"gov:actions_manage"));}
@@ -52,6 +53,7 @@ public final class DirectorGovernanceApi {
    .header("X-Content-Type-Options","nosniff").contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM).body(f.content());
  }
  @GetMapping("/money-summary") public ResponseEntity<Map<String,Object>> money(@RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@AuthenticationPrincipal Jwt jwt){return ok(Map.of("items",money.summary(actor(jwt),from,to)));}
+ @GetMapping("/money-by-method") public ResponseEntity<Map<String,Object>> moneyByMethod(@RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@AuthenticationPrincipal Jwt jwt){return ok(money.byMethod(actor(jwt),from,to));}
 
  @GetMapping("/reports") public ResponseEntity<Map<String,Object>> reports(@RequestParam(required=false)String state,@RequestParam(required=false)Integer limit,@AuthenticationPrincipal Jwt jwt){return ok(service.reports(actor(jwt),state,limit));}
  @PostMapping("/reports") public ResponseEntity<Map<String,Object>> recordReport(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.recordReport(actor(jwt),body));}

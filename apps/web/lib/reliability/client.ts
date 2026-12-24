@@ -1,3 +1,4 @@
+import {readTogether} from "../same-moment-read.ts";
 import {clientIntents,requestIntent,uuidV4} from "../uuid.ts";
 // Typed browser client for the M40 proxy. Never throws for expected failures: it classifies them so
 // every screen renders loading / empty / error / offline / unauthorized / forbidden states explicitly.
@@ -45,13 +46,14 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
    headers["Idempotency-Key"] = opts?.key ?? clientIntents.id(requestIntent(method, buildPath(path, opts?.query), opts?.body));
    headers["x-synq-ops-csrf"] = csrf();
   }
-  const res = await fetch(buildPath(path, opts?.query), {
-   method, headers, credentials: "same-origin", cache: "no-store", signal: opts?.signal,
-   body: method === "POST" ? JSON.stringify(opts?.body ?? {}) : undefined
+  // Two panels asking for the same list in the same instant share one read (same-moment-read.ts).
+  const res = method === "GET" ? await readTogether(buildPath(path, opts?.query), opts?.signal) : await fetch(buildPath(path, opts?.query), {
+   method, headers, credentials: "same-origin", cache: "no-store", signal: opts?.signal, body: JSON.stringify(opts?.body ?? {})
   });
   if (method === "POST" && !opts?.key) clientIntents.settle(requestIntent(method, buildPath(path, opts?.query), opts?.body), res.status);
   let json: any = null;
-  try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
+  if (!(res instanceof Response)) json = res.json;
+  else try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
   if (res.ok) return { ok: true, status: res.status, data: json as T };
   const code = typeof json?.error === "string" ? json.error : "reliability_unavailable";
   const kind = code === "reliability_not_configured" ? "notconfigured" : classify(res.status);

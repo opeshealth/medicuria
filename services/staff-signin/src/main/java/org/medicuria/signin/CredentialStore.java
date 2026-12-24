@@ -41,7 +41,7 @@ public final class CredentialStore {
 
   public enum Outcome { GRANTED, MUST_SET_PASSWORD_AND_PIN, MUST_SET_PIN, REFUSED, LOCKED, PIN_NOT_ALLOWED }
 
-  public enum SetResult { OK, WRONG_CURRENT_SECRET, PASSWORD_TOO_SHORT, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED }
+  public enum SetResult { OK, WRONG_CURRENT_SECRET, PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED }
 
   public record Result(Outcome outcome, String staffId, UUID userRef) {}
 
@@ -54,19 +54,19 @@ public final class CredentialStore {
   /**
    * @param screenUnlockTries wrong PINs at the lock screen before the person must sign in again (1 to 10)
    * @param idleLockMinutes minutes without use before the screen locks itself (1 to 120)
+   * @param lockAfter wrong recovery codes before the code is closed. With lockMinutes and adminLockAfter it once paused accounts; no wrong
+   *     try does that any more (V439)
    */
   public record Settings(int pinLength, int lockAfter, int lockMinutes, int adminLockAfter, boolean pinSignInEnabled, int screenUnlockTries, int idleLockMinutes) {
     public Settings {
       new PinPolicy(pinLength);
-      limiter(lockAfter, lockMinutes, adminLockAfter);
+      if (lockAfter < 1 || lockMinutes < 1 || adminLockAfter <= lockAfter) throw new IllegalArgumentException("lockAfter and lockMinutes must be at least 1, adminLockAfter above lockAfter");
       if (screenUnlockTries < 1 || screenUnlockTries > 10) throw new IllegalArgumentException("screenUnlockTries must be 1 to 10");
       if (idleLockMinutes < 1 || idleLockMinutes > 120) throw new IllegalArgumentException("idleLockMinutes must be 1 to 120");
     }
     public Settings(int pinLength, int lockAfter, int lockMinutes, int adminLockAfter, boolean pinSignInEnabled) {
       this(pinLength, lockAfter, lockMinutes, adminLockAfter, pinSignInEnabled, DEFAULT_SCREEN_UNLOCK_TRIES, DEFAULT_IDLE_LOCK);
     }
-    SignInLimiter limiter() { return limiter(lockAfter, lockMinutes, adminLockAfter); }
-    private static SignInLimiter limiter(int a, int m, int b) { return new SignInLimiter(a, Duration.ofMinutes(m), b); }
   }
 
   /** Minimum password length, per NIST SP 800-63B for a password used on its own. */
@@ -98,12 +98,14 @@ public final class CredentialStore {
    * Ends every session of this person issued before now (V405 sessions_valid_after, read by the web server's session check). Used when
    * the account is suspended or closed. Returns false when the person has no credentials here.
    */
-  public boolean endSessions(UUID cell, UUID userRef, Instant now) throws Exception {
+  public boolean endSessions(UUID cell, UUID userRef, Instant now) throws Exception { return endSessions(cell, userRef, now, "account suspended or closed"); }
+  /** The same, with the reason written in the audit: also used when a job was given or taken away, so the next sign-in carries it. */
+  public boolean endSessions(UUID cell, UUID userRef, Instant now, String why) throws Exception {
     try (var c = tx()) {
       Row row = lockRowByUserRef(c, cell, userRef);
       if (row == null) return false;
       update(c, "UPDATE medicuria_signin.credentials SET sessions_valid_after=? WHERE cell_id=? AND staff_id=?", Timestamp.from(now), cell, row.staffId);
-      audit(c, cell, row.staffId, "SESSIONS_ENDED", null, null, "account suspended or closed", now);
+      audit(c, cell, row.staffId, "SESSIONS_ENDED", null, null, why, now);
       c.commit();
       return true;
     }
@@ -113,6 +115,27 @@ public final class CredentialStore {
     this.db = db;
     this.hasher = hasher;
   }
+
+  /** How an answer waits after repeated wrong tries (SignInLimiter.waitSeconds); tests give their own and wait for nothing. */
+  interface Waits { void seconds(int n) throws InterruptedException; }
+  private Waits waits = n -> { if (n > 0) Thread.sleep(Duration.ofSeconds(n)); };
+  CredentialStore withWaits(Waits w) { waits = java.util.Objects.requireNonNull(w); return this; }
+
+  /**
+   * Tries with a name that has no account, counted in memory like the wrong tries of an account, so the wait does not tell which names exist.
+   * Bounded: the names not used for the longest time are forgotten first.
+   */
+  private static final int UNKNOWN_NAMES = 10_000;
+  private final java.util.Map<String, Integer> unknownTries = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(16, 0.75f, true) {
+    @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, Integer> e) { return size() > UNKNOWN_NAMES; }
+  });
+  private int unknownTry(String name) {
+    String key = name == null ? "" : name.strip().toUpperCase(java.util.Locale.ROOT);
+    return unknownTries.merge(key.length() > 80 ? key.substring(0, 80) : key, 1, (a, b) -> Math.min(a + b, 1000));
+  }
+
+  /** The cell-scoped sign-in database connections, for the drawing-15 settings store (AdminSettingsStore, V434). */
+  Connections connections() { return db; }
 
   // ---- settings ------------------------------------------------------------------------------------------------------------
 
@@ -138,6 +161,11 @@ public final class CredentialStore {
       audit(c, cell, null, "SETTINGS_CHANGED", null, actor, reason.strip(), Instant.now());
       c.commit();
     }
+  }
+
+  /** This hospital has no sign-in settings yet (the installation writes them). Its name is all the log says, so the cause can be read there. */
+  static final class SignInSettingsMissing extends IllegalStateException {
+    SignInSettingsMissing() { super("sign-in settings are not configured for this hospital"); }
   }
 
   public Settings settings(UUID cell) throws Exception {
@@ -177,26 +205,50 @@ public final class CredentialStore {
   // ---- sign-in --------------------------------------------------------------------------------------------------------------
 
   /**
+   * The staff ID behind what the person typed: a staff ID as on the badge, or the login name (an email address, V437) of an account. Empty when it
+   * is neither; the caller then answers exactly as for a wrong password, so nobody can find out which addresses have an account.
+   */
+  private java.util.Optional<String> accountId(UUID cell, String typed) throws Exception {
+    if (typed == null || typed.indexOf('@') < 0) return StaffId.normalise(typed);
+    String name = typed.strip().toLowerCase(java.util.Locale.ROOT);
+    if (name.length() > 120) return java.util.Optional.empty();
+    try (Connection c = db.open(); var q = c.prepareStatement("SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND login_name=?")) {
+      q.setObject(1, cell);
+      q.setString(2, name);
+      try (var r = q.executeQuery()) { return r.next() ? java.util.Optional.of(r.getString(1)) : java.util.Optional.empty(); }
+    }
+  }
+
+  /**
    * @param pinAllowedForRole false for roles that must use a password (admin and platform powers, spec D6).
    */
   public Result signIn(UUID cell, String typedId, Method method, char[] secret, boolean pinAllowedForRole, Instant now) throws Exception {
+    int[] wait = {0};
+    Result r = checkSignIn(cell, typedId, method, secret, pinAllowedForRole, now, wait);
+    waits.seconds(wait[0]); // after the transaction: no row lock and no connection is held meanwhile
+    return r;
+  }
+
+  private Result checkSignIn(UUID cell, String typedId, Method method, char[] secret, boolean pinAllowedForRole, Instant now, int[] wait) throws Exception {
     try {
-      var id = StaffId.normalise(typedId);
+      var id = accountId(cell, typedId);
       if (id.isEmpty() || secret == null || secret.length == 0 || secret.length > 256) {
         hasher.verifyAgainstNothing(secret == null ? new char[0] : secret);
+        wait[0] = SignInLimiter.waitSeconds(unknownTry(typedId));
         return refused();
       }
       try (var c = tx()) {
         Settings s = settings(c, cell);
-        var limiter = s.limiter();
         Row row = lockRow(c, cell, id.get());
         if (row == null) {
           hasher.verifyAgainstNothing(secret);
+          wait[0] = SignInLimiter.waitSeconds(unknownTry(id.get()));
           return refused();
         }
         if (method == Method.PIN && (!s.pinSignInEnabled() || !pinAllowedForRole || row.passwordOnly)) return new Result(Outcome.PIN_NOT_ALLOWED, null, null);
         var state = row.state();
-        if (limiter.status(state, now) != SignInLimiter.Status.OPEN) {
+        wait[0] = SignInLimiter.waitSeconds(state.failures());
+        if (state.adminLocked()) {
           audit(c, cell, row.staffId, "SIGNIN_DENIED", method.name(), null, null, now);
           c.commit();
           return new Result(Outcome.LOCKED, null, null);
@@ -204,12 +256,16 @@ public final class CredentialStore {
         String stored = method == Method.PIN ? row.pinHash : row.passwordHash;
         boolean ok = stored == null ? hasher.verifyAgainstNothing(secret) : hasher.verify(secret, stored);
         if (!ok) {
-          var after = limiter.afterFailure(state, now);
+          var after = state.afterFailure();
           saveState(c, cell, row.staffId, after);
+          wait[0] = SignInLimiter.waitSeconds(after.failures());
           audit(c, cell, row.staffId, "SIGNIN_DENIED", method.name(), null, null, now);
-          var status = limiter.status(after, now);
-          if (status == SignInLimiter.Status.ADMIN_LOCKED && !state.adminLocked()) audit(c, cell, row.staffId, "ACCOUNT_LOCKED", null, null, null, now);
-          else if (status == SignInLimiter.Status.TEMPORARILY_LOCKED) audit(c, cell, row.staffId, "SIGNIN_LOCKED", null, null, null, now);
+          c.commit();
+          return refused();
+        }
+        if (row.oneTimePasswordExpired(now)) {
+          // Right one-time password, but too late: the same refusal as any other, audited with why. A new one is issued by an administrator.
+          audit(c, cell, row.staffId, "ONE_TIME_PASSWORD_EXPIRED", method.name(), null, null, now);
           c.commit();
           return refused();
         }
@@ -219,7 +275,7 @@ public final class CredentialStore {
           c.commit();
           return refused();
         }
-        saveState(c, cell, row.staffId, limiter.afterSuccess());
+        saveState(c, cell, row.staffId, SignInLimiter.State.FRESH);
         Outcome outcome = row.mustSetPassword ? Outcome.MUST_SET_PASSWORD_AND_PIN : row.mustSetPin ? Outcome.MUST_SET_PIN : Outcome.GRANTED;
         if (outcome == Outcome.GRANTED) audit(c, cell, row.staffId, "SIGNIN_GRANTED", method.name(), null, null, now);
         c.commit();
@@ -238,7 +294,13 @@ public final class CredentialStore {
         Row row = lockRow(c, cell, staffId);
         if (row == null || !row.mustSetPassword) return SetResult.NOT_EXPECTED;
         if (row.state().adminLocked() || !hasher.verify(oneTimePassword, row.passwordHash)) return SetResult.WRONG_CURRENT_SECRET;
+        if (row.oneTimePasswordExpired(now)) {
+          audit(c, cell, staffId, "ONE_TIME_PASSWORD_EXPIRED", null, null, null, now);
+          c.commit();
+          return SetResult.WRONG_CURRENT_SECRET;
+        }
         if (newPassword == null || newPassword.length < MIN_PASSWORD || Arrays.equals(newPassword, oneTimePassword)) return SetResult.PASSWORD_TOO_SHORT;
+        if (CommonPasswords.refuses(newPassword, staffId)) return SetResult.PASSWORD_TOO_COMMON;
         SetResult pinCheck = pinCheck(s, newPin, staffId);
         if (pinCheck != SetResult.OK) return pinCheck;
         update(c, "UPDATE medicuria_signin.credentials SET password_hash=?,must_set_password=false,pin_hash=?,must_set_pin=false,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
@@ -279,7 +341,7 @@ public final class CredentialStore {
    */
   public SetResult changePin(UUID cell, String typedId, char[] password, char[] newPin, Instant now) throws Exception {
     try {
-      var id = StaffId.normalise(typedId);
+      var id = accountId(cell, typedId);
       if (id.isPresent()) {
         SetResult pinCheck = pinCheck(settings(cell), newPin, id.get());
         if (pinCheck != SetResult.OK) return pinCheck;
@@ -306,13 +368,42 @@ public final class CredentialStore {
    * Unlocks the locked screen of a person who is still signed in, with that person's own PIN. The caller (the web server, over the
    * back channel) names the person by the user_ref of their verified session, never by what the browser typed.
    *
-   * <p>Nothing is weaker than sign-in: wrong PINs count in the same failure counter, so they lock the account exactly as wrong
-   * sign-ins do, and a success resets it as a sign-in does. On top of that, once the person has {@code screenUnlockTries} failures in
-   * a row (or the account is locked, password-only, PIN sign-in is off, or the PIN still has to be set) the answer is
-   * {@link UnlockOutcome#SIGN_OUT}: the screen cannot be unlocked and the person signs in again. Every attempt is audited without the PIN.
+   * <p>Wrong PINs count in the same failure counter as wrong sign-ins and slow the answers in the same way; a success
+   * resets it. A wrong PIN that makes {@code screenUnlockTries} failures in a row answers {@link UnlockOutcome#SIGN_OUT}: the person signs in
+   * again. So does any PIN while the account is locked, password-only, without a PIN of its own, or PIN sign-in is off. Otherwise the
+   * right PIN is always accepted, however many wrong ones came before. Every attempt is audited without the PIN.
    */
   public UnlockOutcome unlockScreen(UUID cell, UUID userRef, char[] pin, Instant now) throws Exception {
-    return pinCheck(cell, userRef, pin, now, "SCREEN_UNLOCKED", "SCREEN_UNLOCK_DENIED", null);
+    return unlockScreen(cell, userRef, pin, null, now);
+  }
+  /** The same for one named session (V441): only that session's lock ends, a screen of the same person at another computer stays locked. */
+  public UnlockOutcome unlockScreen(UUID cell, UUID userRef, char[] pin, String sessionId, Instant now) throws Exception {
+    return pinCheck(cell, userRef, pin, now, "SCREEN_UNLOCKED", "SCREEN_UNLOCK_DENIED", sessionId);
+  }
+
+  /** The screen of one session was locked (V441). The lock is kept here, so it outlives the memory of the web server. */
+  public void lockSession(UUID cell, UUID userRef, String sessionId, Instant now) throws Exception {
+    try (var c = tx()) {
+      try (var q = c.prepareStatement("INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,actor_id,reason,occurred_at) "
+          + "SELECT ?,staff_id,'SCREEN_LOCKED',?,?,? FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?")) {
+        q.setObject(1, cell); q.setObject(2, userRef); q.setString(3, sessionId); q.setTimestamp(4, Timestamp.from(now)); q.setObject(5, cell); q.setObject(6, userRef);
+        q.executeUpdate();
+      }
+      c.commit();
+    }
+  }
+
+  /**
+   * Whether the screen of this session is locked now. An unlock without a session id counts for every session of the person: the version before V441
+   * wrote it that way. Somebody without a sign-in account has no PIN and so no kept lock.
+   */
+  public boolean sessionLocked(UUID cell, UUID userRef, String sessionId) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT 1 FROM medicuria_signin.audit l WHERE l.cell_id=? AND l.kind='SCREEN_LOCKED' AND l.reason=? AND l.actor_id=? "
+        + "AND NOT EXISTS(SELECT 1 FROM medicuria_signin.audit u WHERE u.cell_id=l.cell_id AND u.staff_id=l.staff_id AND u.occurred_at>=l.occurred_at "
+        + "AND u.kind='SCREEN_UNLOCKED' AND (u.reason=l.reason OR u.reason IS NULL)) LIMIT 1")) {
+      q.setObject(1, cell); q.setString(2, sessionId); q.setObject(3, userRef);
+      try (var r = q.executeQuery()) { return r.next(); }
+    }
   }
 
   /**
@@ -325,7 +416,7 @@ public final class CredentialStore {
 
   /** The account of a typed staff ID, for a PIN step-up of somebody other than the session's person (the witness of a dose). Empty when unknown or not well formed. */
   public java.util.Optional<UUID> userRefOf(UUID cell, String typedStaffId) throws Exception {
-    var id = StaffId.normalise(typedStaffId);
+    var id = accountId(cell, typedStaffId);
     if (id.isEmpty()) return java.util.Optional.empty();
     try (Connection c = db.open(); var q = c.prepareStatement("SELECT user_ref FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?")) {
       q.setObject(1, cell);
@@ -339,13 +430,20 @@ public final class CredentialStore {
     try (Connection c = db.open(); var q = c.prepareStatement("SELECT emergency_access_pin_recheck FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return r.getBoolean(1);
       }
     }
   }
 
   private UnlockOutcome pinCheck(UUID cell, UUID userRef, char[] pin, Instant now, String okKind, String deniedKind, String reason) throws Exception {
+    int[] wait = {0};
+    UnlockOutcome o = checkPin(cell, userRef, pin, now, okKind, deniedKind, reason, wait);
+    waits.seconds(wait[0]); // after the transaction, as at sign-in
+    return o;
+  }
+
+  private UnlockOutcome checkPin(UUID cell, UUID userRef, char[] pin, Instant now, String okKind, String deniedKind, String reason, int[] wait) throws Exception {
     try {
       if (userRef == null || pin == null || pin.length == 0 || pin.length > 256) {
         hasher.verifyAgainstNothing(pin == null ? new char[0] : pin);
@@ -358,31 +456,29 @@ public final class CredentialStore {
           hasher.verifyAgainstNothing(pin);
           return UnlockOutcome.SIGN_OUT;
         }
-        var limiter = s.limiter();
         var state = row.state();
+        wait[0] = SignInLimiter.waitSeconds(state.failures());
         if (!s.pinSignInEnabled() || row.passwordOnly || row.mustSetPassword || row.mustSetPin || row.pinHash == null
-            || limiter.status(state, now) != SignInLimiter.Status.OPEN || state.failures() >= s.screenUnlockTries()) {
+            || state.adminLocked()) {
           hasher.verifyAgainstNothing(pin);
           audit(c, cell, row.staffId, deniedKind, Method.PIN.name(), null, reason, now);
           c.commit();
           return UnlockOutcome.SIGN_OUT;
         }
         if (!hasher.verify(pin, row.pinHash)) {
-          var after = limiter.afterFailure(state, now);
+          var after = state.afterFailure();
           saveState(c, cell, row.staffId, after);
+          wait[0] = SignInLimiter.waitSeconds(after.failures());
           audit(c, cell, row.staffId, deniedKind, Method.PIN.name(), null, reason, now);
-          var status = limiter.status(after, now);
-          if (status == SignInLimiter.Status.ADMIN_LOCKED && !state.adminLocked()) audit(c, cell, row.staffId, "ACCOUNT_LOCKED", null, null, null, now);
-          else if (status == SignInLimiter.Status.TEMPORARILY_LOCKED) audit(c, cell, row.staffId, "SIGNIN_LOCKED", null, null, null, now);
           c.commit();
-          return status != SignInLimiter.Status.OPEN || after.failures() >= s.screenUnlockTries() ? UnlockOutcome.SIGN_OUT : UnlockOutcome.REFUSED;
+          return after.failures() >= s.screenUnlockTries() ? UnlockOutcome.SIGN_OUT : UnlockOutcome.REFUSED;
         }
         if (barred(cell, row.userRef)) {
           audit(c, cell, row.staffId, "ACCOUNT_STATUS_REFUSED", Method.PIN.name(), null, reason, now);
           c.commit();
           return UnlockOutcome.SIGN_OUT;
         }
-        saveState(c, cell, row.staffId, limiter.afterSuccess());
+        saveState(c, cell, row.staffId, SignInLimiter.State.FRESH);
         audit(c, cell, row.staffId, okKind, Method.PIN.name(), null, reason, now);
         c.commit();
         return UnlockOutcome.OK;
@@ -394,20 +490,29 @@ public final class CredentialStore {
 
   // ---- administrator actions ------------------------------------------------------------------------------------------------
 
+  /** Ends every lock of the account and its count of wrong tries. Nothing is written when there is nothing to end, so a repeated call is safe. */
   public void adminUnlock(UUID cell, String staffId, UUID actor, String reason) throws Exception {
     requireReason(reason);
     try (var c = tx()) {
-      if (lockRow(c, cell, staffId) == null) throw new IllegalArgumentException("unknown staff ID");
+      Row row = lockRow(c, cell, staffId);
+      if (row == null) throw new IllegalArgumentException("unknown staff ID");
+      if (row.userRef.equals(actor)) throw new IllegalArgumentException("nobody unlocks their own account");
+      if (row.state().equals(SignInLimiter.State.FRESH)) return;
       saveState(c, cell, staffId, SignInLimiter.State.FRESH);
       audit(c, cell, staffId, "ACCOUNT_UNLOCKED", null, actor, reason.strip(), Instant.now());
       c.commit();
     }
   }
 
+  /** The person chooses a new PIN after their next sign-in with the password. An account without a PIN of its own to replace is left as it is. */
   public void adminResetPin(UUID cell, String staffId, UUID actor, String reason) throws Exception {
     requireReason(reason);
     try (var c = tx()) {
-      if (lockRow(c, cell, staffId) == null) throw new IllegalArgumentException("unknown staff ID");
+      Row row = lockRow(c, cell, staffId);
+      if (row == null) throw new IllegalArgumentException("unknown staff ID");
+      if (row.userRef.equals(actor)) throw new IllegalArgumentException("nobody resets their own PIN here");
+      if (row.passwordOnly) throw new NotIssued("password_only");
+      if (row.mustSetPin) return;
       update(c, "UPDATE medicuria_signin.credentials SET pin_hash=NULL,must_set_pin=true,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?", cell, staffId);
       audit(c, cell, staffId, "PIN_RESET", null, actor, reason.strip(), Instant.now());
       c.commit();
@@ -420,7 +525,7 @@ public final class CredentialStore {
   public enum RecoveryIssuer { SUPERVISOR, IT_DESK }
 
   /** What a recovery answers. Everything a stranger could probe (unknown ID, wrong or expired code) is the same {@link #REFUSED}. */
-  public enum RecoverResult { OK, REFUSED, ACCOUNT_LOCKED, PASSWORD_TOO_SHORT, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY }
+  public enum RecoverResult { OK, REFUSED, ACCOUNT_LOCKED, PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY }
 
   /**
    * Hospital settings (registers/facility-settings.d/account-recovery.json, V005 column defaults): how long a code works, and whether a
@@ -444,7 +549,7 @@ public final class CredentialStore {
     try (var c = db.open(); var q = c.prepareStatement("SELECT recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return new RecoverySettings(r.getInt(1), r.getBoolean(2), r.getBoolean(3));
       }
     }
@@ -489,7 +594,7 @@ public final class CredentialStore {
    */
   public RecoverResult recover(UUID cell, String typedId, String typedCode, char[] newSecret, Instant now) throws Exception {
     try {
-      var id = StaffId.normalise(typedId);
+      var id = accountId(cell, typedId);
       String code = typedCode == null ? "" : typedCode.replaceAll("[\\s-]", "").toUpperCase(java.util.Locale.ROOT);
       if (id.isEmpty() || code.length() != 8 || newSecret == null || newSecret.length == 0 || newSecret.length > 256) {
         hasher.verifyAgainstNothing(newSecret == null ? new char[0] : newSecret);
@@ -530,6 +635,7 @@ public final class CredentialStore {
               hasher.hash(newSecret), cell, row.staffId);
         } else {
           if (newSecret.length < MIN_PASSWORD) return RecoverResult.PASSWORD_TOO_SHORT;
+          if (CommonPasswords.refuses(newSecret, row.staffId)) return RecoverResult.PASSWORD_TOO_COMMON;
           update(c, "UPDATE medicuria_signin.credentials SET password_hash=?,must_set_password=false,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
               hasher.hash(newSecret), cell, row.staffId);
         }
@@ -559,7 +665,7 @@ public final class CredentialStore {
     try (var q = c.prepareStatement("SELECT recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return new RecoverySettings(r.getInt(1), r.getBoolean(2), r.getBoolean(3));
       }
     }
@@ -600,6 +706,75 @@ public final class CredentialStore {
     }
   }
 
+  /** What a renewal needs to know: may this session go on, does the person have a sign-in here, and the hospital's longest sign-in in hours. */
+  public record SessionCheck(boolean allowed, boolean known, int maxHours) {}
+  /**
+   * Whether one running session may be renewed (V438). Refused when the person signed out of it, when it began before the account's sessions
+   * were ended (recovery, suspension, closure, changed job, blocked device), when the account is locked, when
+   * the workforce account is suspended or closed, and when it is older than the hospital's maximum. The answer never says which.
+   * signedInAt is in whole seconds, so a session of the very second in which the sessions were ended is refused too.
+   */
+  public SessionCheck sessionCheck(UUID cell, UUID userRef, String sessionId, Instant signedInAt, Instant now) throws Exception {
+    int hours;
+    boolean allowed = false, known = false, open;
+    try (var c = db.open()) {
+      try (var q = c.prepareStatement("SELECT session_max_hours FROM medicuria_signin.settings WHERE cell_id=?")) {
+        q.setObject(1, cell);
+        try (var r = q.executeQuery()) {
+          if (!r.next()) throw new SignInSettingsMissing();
+          hours = r.getInt(1);
+        }
+      }
+      try (var q = c.prepareStatement("SELECT 1 FROM medicuria_signin.audit WHERE cell_id=? AND kind='SIGNED_OUT' AND reason=? LIMIT 1")) {
+        q.setObject(1, cell);
+        q.setString(2, sessionId);
+        try (var r = q.executeQuery()) { open = !r.next(); }
+      }
+      open = open && now.isBefore(signedInAt.plus(Duration.ofHours(hours)));
+      try (var q = c.prepareStatement("SELECT admin_locked,sessions_valid_after FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?")) {
+        q.setObject(1, cell);
+        q.setObject(2, userRef);
+        try (var r = q.executeQuery()) {
+          if (r.next()) {
+            known = true;
+            Timestamp after = r.getTimestamp(2);
+            allowed = open && !r.getBoolean(1) && (after == null || !signedInAt.isBefore(after.toInstant()));
+          } else allowed = open;
+        }
+      }
+    }
+    return new SessionCheck(allowed && !barred(cell, userRef), known, hours);
+  }
+
+  /** The person signed out of one session: an audit row that also stops its renewal. A repeated call adds nothing. */
+  public void endSession(UUID cell, UUID userRef, String sessionId, Instant now) throws Exception {
+    try (var c = tx()) {
+      try (var q = c.prepareStatement("INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,reason,occurred_at) "
+          + "SELECT ?,(SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?),'SIGNED_OUT',?,? "
+          + "WHERE NOT EXISTS(SELECT 1 FROM medicuria_signin.audit WHERE cell_id=? AND kind='SIGNED_OUT' AND reason=?)")) {
+        q.setObject(1, cell); q.setObject(2, cell); q.setObject(3, userRef); q.setString(4, sessionId); q.setTimestamp(5, Timestamp.from(now));
+        q.setObject(6, cell); q.setString(7, sessionId);
+        q.executeUpdate();
+      }
+      c.commit();
+    }
+  }
+
+  /** A job account was opened with one click (no staff ID, password or PIN): one audit row per session, naming the person. A repeated call adds nothing. */
+  public void oneClickSignIn(UUID cell, UUID userRef, String sessionId, Instant now) throws Exception {
+    try (var c = tx()) {
+      try (var q = c.prepareStatement("INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,actor_id,reason,occurred_at) "
+          + "SELECT ?,(SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?),'SIGNIN_GRANTED',?,?,? "
+          + "WHERE NOT EXISTS(SELECT 1 FROM medicuria_signin.audit WHERE cell_id=? AND kind='SIGNIN_GRANTED' AND actor_id=? AND reason=?)")) {
+        String reason = "one click " + sessionId;
+        q.setObject(1, cell); q.setObject(2, cell); q.setObject(3, userRef); q.setObject(4, userRef); q.setString(5, reason); q.setTimestamp(6, Timestamp.from(now));
+        q.setObject(7, cell); q.setObject(8, userRef); q.setString(9, reason);
+        q.executeUpdate();
+      }
+      c.commit();
+    }
+  }
+
   /** One sign-in attempt in the person's history (V430). */
   public record SignInEvent(Instant at, boolean succeeded, String device, String address) {}
 
@@ -614,7 +789,7 @@ public final class CredentialStore {
   public boolean recordSignInEvent(UUID cell, UUID userRef, String typedStaffId, boolean succeeded, String device, String address, String deviceHash, Instant at) throws Exception {
     try (var c = db.open()) {
       UUID ref = userRef;
-      var typed = typedStaffId == null ? java.util.Optional.<String>empty() : StaffId.normalise(typedStaffId);
+      var typed = typedStaffId == null ? java.util.Optional.<String>empty() : accountId(cell, typedStaffId);
       if (ref == null && typed.isPresent()) {
         try (var q = c.prepareStatement("SELECT user_ref FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?")) {
           q.setObject(1, cell);
@@ -644,7 +819,7 @@ public final class CredentialStore {
   /** A sign-in refused because its device is blocked: audited, never says why to the person. */
   public void auditBlockedDevice(UUID cell, String typedStaffId, Instant now) throws Exception {
     try (var c = tx()) {
-      String staff = typedStaffId == null ? null : StaffId.normalise(typedStaffId).orElse(null);
+      String staff = typedStaffId == null ? null : accountId(cell, typedStaffId).orElse(null);
       String known = null;
       if (staff != null) try (var q = c.prepareStatement("SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?")) {
         q.setObject(1, cell); q.setString(2, staff);
@@ -695,6 +870,15 @@ public final class CredentialStore {
     }
   }
 
+  /** The staff ID of the person's sign-in here; empty when they have none. */
+  public java.util.Optional<String> staffIdOf(UUID cell, UUID userRef) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?")) {
+      q.setObject(1, cell);
+      q.setObject(2, userRef);
+      try (var r = q.executeQuery()) { return r.next() ? java.util.Optional.of(r.getString(1)) : java.util.Optional.empty(); }
+    }
+  }
+
   /** The person's own last sign-in attempts, newest first (at most 30). */
   public java.util.List<SignInEvent> signInEvents(UUID cell, UUID userRef) throws Exception {
     try (var c = db.open(); var q = c.prepareStatement(
@@ -719,6 +903,146 @@ public final class CredentialStore {
     return browser + " on " + system;
   }
 
+  // ---- one-time password of a new staff account (V435) ------------------------------------------------------------------------
+
+  /** The value is in this answer only; the database holds its hash. */
+  public record OneTimePassword(String value, Instant expiresAt) {}
+  /** Why no one-time password was issued: already_issued (this command id), already_active (own password set) or staff_id_taken. */
+  public static final class NotIssued extends Exception {
+    public NotIssued(String code) { super(code, null, false, false); }
+  }
+
+  /**
+   * Issues the one-time password of an approved account, or a new one when it was lost or has expired. The caller has checked, in the identity
+   * database, that the issuer may do it and that the account is approved. The first issue creates the sign-in account; the next ones replace
+   * the hash, so an earlier value stops working, and clear a lock that wrong attempts left. Refused once the person has set their own
+   * password: recovery is another path. The hash, the issue record and the audit row (without the value) commit together. A repeated command
+   * id is refused, because the value cannot be shown again.
+   */
+  public OneTimePassword issueOneTimePassword(UUID cell, String staffId, UUID userRef, boolean passwordOnly, UUID issuer, UUID command, Instant now) throws Exception {
+    return issueOneTimePassword(cell, staffId, userRef, passwordOnly, issuer, command, null, now);
+  }
+  /**
+   * With a reason, also for a person who already has their own password and cannot get in: their password and PIN stop working, a lock is
+   * lifted, their sessions end, and they choose new ones at the next sign-in. The audit row holds the reason.
+   */
+  public OneTimePassword issueOneTimePassword(UUID cell, String staffId, UUID userRef, boolean passwordOnly, UUID issuer, UUID command, String resetReason, Instant now) throws Exception {
+    if (resetReason != null) requireReason(resetReason);
+    if (!StaffId.isValid(staffId)) throw new IllegalArgumentException("not a generated staff ID");
+    if (userRef.equals(issuer)) throw new IllegalArgumentException("nobody issues a one-time password to themselves");
+    char[] value = new char[14];
+    for (int i = 0; i < value.length; i++) value[i] = CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length()));
+    String shown = new String(value), hash;
+    try { hash = hasher.hash(value); } finally { wipe(value); }
+    try (var c = tx()) {
+      // One issue at a time for a command and for a person.
+      for (String key : new String[] {"command:" + command, "person:" + userRef})
+        try (var q = c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")) { q.setString(1, "one-time-password:" + key); q.executeQuery().close(); }
+      try (var q = c.prepareStatement("SELECT 1 FROM medicuria_signin.one_time_password_issues WHERE cell_id=? AND command_id=?")) {
+        q.setObject(1, cell); q.setObject(2, command);
+        try (var r = q.executeQuery()) { if (r.next()) throw new NotIssued("already_issued"); }
+      }
+      settings(c, cell);
+      Instant expires;
+      try (var q = c.prepareStatement("SELECT one_time_password_hours FROM medicuria_signin.settings WHERE cell_id=?")) {
+        q.setObject(1, cell);
+        try (var r = q.executeQuery()) { r.next(); expires = now.plus(Duration.ofHours(r.getInt(1))); }
+      }
+      Row row = lockRowByUserRef(c, cell, userRef);
+      if (row == null) {
+        if (lockRow(c, cell, staffId) != null) throw new NotIssued("staff_id_taken");
+        update(c, "INSERT INTO medicuria_signin.credentials(cell_id,staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,created_by,password_only,one_time_password_expires_at) VALUES (?,?,?,?,true,NULL,true,?,?,?)",
+            cell, staffId, userRef, hash, issuer, passwordOnly, Timestamp.from(expires));
+        audit(c, cell, staffId, "ACCOUNT_CREATED", null, issuer, null, now);
+      } else {
+        if (!row.staffId.equals(staffId)) throw new NotIssued("staff_id_taken");
+        if (!row.mustSetPassword && resetReason == null) throw new NotIssued("already_active");
+        update(c, "UPDATE medicuria_signin.credentials SET password_hash=?,one_time_password_expires_at=?,password_only=?,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
+            hash, Timestamp.from(expires), passwordOnly, cell, staffId);
+        if (!row.mustSetPassword) update(c, "UPDATE medicuria_signin.credentials SET must_set_password=true,pin_hash=NULL,must_set_pin=true,sessions_valid_after=? WHERE cell_id=? AND staff_id=?",
+            Timestamp.from(now), cell, staffId);
+        if (row.adminLocked) audit(c, cell, staffId, "ACCOUNT_UNLOCKED", null, issuer, resetReason, now);
+        saveState(c, cell, staffId, SignInLimiter.State.FRESH);
+      }
+      update(c, "INSERT INTO medicuria_signin.one_time_password_issues(cell_id,command_id,staff_id,issued_by,issued_at,expires_at) VALUES (?,?,?,?,?,?)",
+          cell, command, staffId, issuer, Timestamp.from(now), Timestamp.from(expires));
+      audit(c, cell, staffId, "ONE_TIME_PASSWORD_ISSUED", null, issuer, resetReason == null ? null : resetReason.strip(), now);
+      c.commit();
+      return new OneTimePassword(shown, expires);
+    }
+  }
+
+  /** The staff ID each of these people signs in with; a person without credentials is left out. */
+  public java.util.Map<UUID, String> staffIds(UUID cell, java.util.Collection<UUID> people) throws Exception {
+    var out = new java.util.HashMap<UUID, String>();
+    if (people.isEmpty()) return out;
+    try (var c = db.open(); var q = c.prepareStatement("SELECT user_ref,staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=ANY(?)")) {
+      q.setObject(1, cell);
+      q.setArray(2, c.createArrayOf("uuid", people.toArray()));
+      try (var r = q.executeQuery()) { while (r.next()) out.put(r.getObject(1, UUID.class), r.getString(2)); }
+    }
+    return out;
+  }
+  /** The sign-in half of an account's state, by person: is their own password set, and until when does the one-time password work, and does a lock refuse them. */
+  public record FirstSignIn(boolean ownPasswordSet, Instant oneTimePasswordExpiresAt, boolean locked) {
+    public FirstSignIn(boolean ownPasswordSet, Instant oneTimePasswordExpiresAt) { this(ownPasswordSet, oneTimePasswordExpiresAt, false); }
+  }
+  public java.util.Map<UUID, FirstSignIn> firstSignIns(UUID cell, java.util.Collection<UUID> people) throws Exception {
+    var out = new java.util.HashMap<UUID, FirstSignIn>();
+    if (people.isEmpty()) return out;
+    try (var c = db.open(); var q = c.prepareStatement("SELECT user_ref,must_set_password,one_time_password_expires_at,admin_locked FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=ANY(?)")) {
+      q.setObject(1, cell);
+      q.setArray(2, c.createArrayOf("uuid", people.toArray()));
+      try (var r = q.executeQuery()) {
+        while (r.next()) {
+          Timestamp t = r.getTimestamp(3);
+          out.put(r.getObject(1, UUID.class), new FirstSignIn(!r.getBoolean(2), t == null ? null : t.toInstant(), r.getBoolean(4)));
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Hospital setting identity.staff_account_id_prefix: for an account added without a staff ID from HR. */
+  public String accountIdPrefix(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT staff_account_id_prefix FROM medicuria_signin.settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { if (!r.next()) throw new SignInSettingsMissing(); return r.getString(1); }
+    }
+  }
+  /** The hospital's default language (fr or en), for messages written by the service itself. */
+  public String defaultLanguage(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT default_language FROM medicuria_signin.admin_settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : "fr"; }
+    }
+  }
+  /** Hospital time zone (V434), for the times written in a message. */
+  public String timeZone(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT time_zone FROM medicuria_signin.admin_settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : "Africa/Douala"; }
+    }
+  }
+  /** The approved length of an emergency access (minutes) and time between two reviews of all access (months); the column defaults without a row. */
+  int[] accessValues(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT emergency_access_minutes,access_review_months FROM medicuria_signin.admin_settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? new int[] {r.getInt(1), r.getInt(2)} : new int[] {30, 6}; }
+    }
+  }
+  /** Hospital setting m33.staff.accountApprover (V436): who approves a new staff account or an added job. Stamped on the request. */
+  public String accountApprover(UUID cell) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT staff_account_approver FROM medicuria_signin.settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { if (!r.next()) throw new SignInSettingsMissing(); return r.getString(1); }
+    }
+  }
+  /** True when a sign-in account already uses this staff ID. */
+  public boolean staffIdUsed(UUID cell, String staffId) throws Exception {
+    return exists("SELECT 1 FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?", cell, staffId);
+  }
+
   /** The highest six-digit number already used with this prefix, or 0. */
   public int highestSequence(UUID cell, String prefix) throws Exception {
     try (var c = db.open(); var q = c.prepareStatement(
@@ -739,8 +1063,10 @@ public final class CredentialStore {
   // ---- helpers --------------------------------------------------------------------------------------------------------------
 
   private record Row(String staffId, UUID userRef, String passwordHash, boolean mustSetPassword, String pinHash, boolean mustSetPin,
-      int failures, Instant lockedUntil, boolean adminLocked, boolean passwordOnly) {
-    SignInLimiter.State state() { return new SignInLimiter.State(failures, lockedUntil, adminLocked); }
+      int failures, boolean adminLocked, boolean passwordOnly, Instant oneTimePasswordExpiresAt) {
+    /** A one-time password handed over by an administrator has an end (V435); earlier accounts have none. It no longer matters once the person set their own. */
+    boolean oneTimePasswordExpired(Instant now) { return mustSetPassword && oneTimePasswordExpiresAt != null && !now.isBefore(oneTimePasswordExpiresAt); }
+    SignInLimiter.State state() { return new SignInLimiter.State(failures, adminLocked); }
   }
 
   private static Result refused() { return new Result(Outcome.REFUSED, null, null); }
@@ -768,13 +1094,13 @@ public final class CredentialStore {
     try (var q = c.prepareStatement("SELECT pin_length,lock_after,lock_minutes,admin_lock_after,pin_signin_enabled,screen_unlock_tries,idle_lock_minutes FROM medicuria_signin.settings WHERE cell_id=?")) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        if (!r.next()) throw new SignInSettingsMissing();
         return new Settings(r.getInt(1), r.getInt(2), r.getInt(3), r.getInt(4), r.getBoolean(5), r.getInt(6), r.getInt(7));
       }
     }
   }
 
-  private static final String ROW_COLUMNS = "SELECT staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,failures,locked_until,admin_locked,password_only FROM medicuria_signin.credentials ";
+  private static final String ROW_COLUMNS = "SELECT staff_id,user_ref,password_hash,must_set_password,pin_hash,must_set_pin,failures,admin_locked,password_only,one_time_password_expires_at FROM medicuria_signin.credentials ";
 
   private static Row lockRow(Connection c, UUID cell, String staffId) throws SQLException {
     try (var q = c.prepareStatement(ROW_COLUMNS + "WHERE cell_id=? AND staff_id=? FOR UPDATE")) {
@@ -795,15 +1121,15 @@ public final class CredentialStore {
   private static Row row(PreparedStatement q) throws SQLException {
     try (ResultSet r = q.executeQuery()) {
       if (!r.next()) return null;
-      Timestamp until = r.getTimestamp(8);
+      Timestamp otpEnd = r.getTimestamp(10);
       return new Row(r.getString(1), r.getObject(2, UUID.class), r.getString(3), r.getBoolean(4), r.getString(5), r.getBoolean(6), r.getInt(7),
-          until == null ? null : until.toInstant(), r.getBoolean(9), r.getBoolean(10));
+          r.getBoolean(8), r.getBoolean(9), otpEnd == null ? null : otpEnd.toInstant());
     }
   }
 
   private static void saveState(Connection c, UUID cell, String staffId, SignInLimiter.State s) throws SQLException {
-    update(c, "UPDATE medicuria_signin.credentials SET failures=?,locked_until=?,admin_locked=?,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
-        s.failures(), s.lockedUntil() == null ? null : Timestamp.from(s.lockedUntil()), s.adminLocked(), cell, staffId);
+    update(c, "UPDATE medicuria_signin.credentials SET failures=?,admin_locked=?,updated_at=clock_timestamp() WHERE cell_id=? AND staff_id=?",
+        s.failures(), s.adminLocked(), cell, staffId);
   }
 
   private static void audit(Connection c, UUID cell, String staffId, String kind, String method, UUID actor, String reason, Instant at) throws SQLException {

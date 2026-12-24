@@ -33,8 +33,11 @@ public class LedgerReportService {
   if(!c.matches(CUR))throw BillingException.bad("invalid_currency");
   return c;
  }
- private static LocalDate dateParam(String s,String field){
-  if(s==null||s.isBlank())return LocalDate.now(ZoneOffset.UTC);
+ /** The hospital's time zone. Read it before the transaction starts: the answer may come from another service. */
+ ZoneId zone(OperationWorkflow.Actor a){return zones.apply(a.cell(),a.facility()).orElse(ZoneOffset.UTC);}
+ private static String sql(ZoneId z){return z.equals(ZoneOffset.UTC)?"UTC":z.getId();}
+ private static LocalDate dateParam(String s,String field,ZoneId zone){
+  if(s==null||s.isBlank())return LocalDate.now(zone);
   try{return LocalDate.parse(s);}catch(DateTimeParseException e){throw BillingException.bad("invalid_"+field);}
  }
  private static long num(Object o){return o==null?0L:((Number)o).longValue();}
@@ -67,7 +70,7 @@ public class LedgerReportService {
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("currency",cur);
    List<Map<String,Object>> bal=cur==null?List.of():core.jdbc.queryForList(
-    "SELECT x.code,x.name,x.account_type AS type,coalesce(sum(l.debit_minor),0) AS d,coalesce(sum(l.credit_minor),0) AS c,"+
+    "SELECT x.code,"+LedgerAccountNames.shown("x.name")+" AS name,x.account_type AS type,coalesce(sum(l.debit_minor),0) AS d,coalesce(sum(l.credit_minor),0) AS c,"+
     "coalesce(sum(l.debit_minor-l.credit_minor) FILTER(WHERE s.f IS NULL OR j.posted_at>=s.f),0) AS p "+
     "FROM (SELECT ?::timestamptz AS f,?::timestamptz AS u) s CROSS JOIN "+S+"m19_journal_lines l JOIN "+S+"m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
     "JOIN "+S+"m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
@@ -134,10 +137,10 @@ public class LedgerReportService {
  private static final String AGING_CTE=
   "WITH o AS (SELECT i.invoice_id,i.invoice_number,i.currency,i.issued_at,a.patient_ref,l.display_name,"+
   "(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS pd,(i.payer_allocated_minor-i.payer_settled_minor) AS idue,"+
-  "(?::date-(i.issued_at AT TIME ZONE 'UTC')::date) AS days "+
-  "FROM "+S+"m19_invoices i JOIN "+S+"m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id "+
+  "(?::date-(i.issued_at AT TIME ZONE z.id)::date) AS days "+
+  "FROM "+S+"m19_invoices i CROSS JOIN (SELECT ?::text AS id) z JOIN "+S+"m19_accounts a ON a.cell_id=i.cell_id AND a.facility_id=i.facility_id AND a.account_id=i.account_id "+
   "LEFT JOIN "+S+"m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
-  "WHERE i.cell_id=? AND i.facility_id=? AND i.status='ISSUED' AND i.currency=? AND (i.issued_at AT TIME ZONE 'UTC')::date<=?::date "+
+  "WHERE i.cell_id=? AND i.facility_id=? AND i.status='ISSUED' AND i.currency=? AND (i.issued_at AT TIME ZONE z.id)::date<=?::date "+
   "AND (i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor>0 OR i.payer_allocated_minor-i.payer_settled_minor>0)) ";
  private static final String BUCKET="CASE WHEN days<=30 THEN 'd0_30' WHEN days<=60 THEN 'd31_60' WHEN days<=90 THEN 'd61_90' ELSE 'd90p' END";
  private static String sums(String col){
@@ -147,12 +150,12 @@ public class LedgerReportService {
  }
  /**
   * Accounts-receivable aging of ISSUED invoices with an outstanding patient share or payer share, bucketed by days since issue as of
-  * {@code asOf} (default today, UTC): 0-30, 31-60, 61-90, over 90. Summaries cover every outstanding invoice; rows are the oldest 500.
+  * {@code asOf} (default today; days are the hospital's): 0-30, 31-60, 61-90, over 90. Summaries cover every outstanding invoice; rows are the oldest 500.
   * Payables (supplier bills) are not kept by this service: payableSummary is zero and payableRows empty.
   */
  public Map<String,Object> aging(OperationWorkflow.Actor a,String currency,String asOf){
   a.require("m19:read");
-  String asked=currencyParam(currency);LocalDate day=dateParam(asOf,"asOf");
+  String asked=currencyParam(currency);ZoneId zone=zone(a);LocalDate day=dateParam(asOf,"asOf",zone);
   return core.scoped(a,()->{
    String cur=reportCurrency(a,asked);
    Map<String,Object> out=new LinkedHashMap<>();
@@ -162,7 +165,7 @@ public class LedgerReportService {
    // Supplier payables (fault 3 side): approved-but-unpaid bills age by due date (bill date when no due date was recorded).
    // The as-of date is bound once per query: the age is computed in a lateral and reused by every bucket.
    String payAge="d.pdays";
-   String payFrom=S+"m19_expenses e CROSS JOIN LATERAL (SELECT (?::date-coalesce(e.due_date,e.bill_date,e.created_at AT TIME ZONE 'UTC')::date) AS pdays) d";
+   String payFrom=S+"m19_expenses e CROSS JOIN LATERAL (SELECT (?::date-(coalesce(e.due_date,e.bill_date,e.created_at) AT TIME ZONE ?::text)::date) AS pdays) d";
    out.put("payableSummary",core.jdbc.queryForMap(
     "SELECT coalesce(sum(e.net_minor+e.tax_minor),0) AS total,"+
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+"<=30),0) AS d0_30,"+
@@ -170,14 +173,14 @@ public class LedgerReportService {
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+" BETWEEN 61 AND 90),0) AS d61_90,"+
     "coalesce(sum(e.net_minor+e.tax_minor) FILTER(WHERE "+payAge+">90),0) AS d90p,count(*) AS count "+
     "FROM "+payFrom+" WHERE e.cell_id=? AND e.facility_id=? AND e.status='APPROVED' AND e.currency=?",
-    day.toString(),a.cell(),a.facility(),cur));
+    day.toString(),sql(zone),a.cell(),a.facility(),cur));
    out.put("payableRows",core.jdbc.queryForList(
     "SELECT e.expense_id::text AS \"expenseId\",e.vendor_name AS \"vendorName\",coalesce(e.bill_number,'EXP-'||e.voucher_number) AS \"billNumber\","+
     "e.due_date::text AS \"dueDate\",e.bill_date::text AS \"billDate\",(e.net_minor+e.tax_minor) AS \"totalMinor\",e.currency,"+
     payAge+" AS \"daysOutstanding\",CASE WHEN "+payAge+"<=30 THEN 'd0_30' WHEN "+payAge+"<=60 THEN 'd31_60' WHEN "+payAge+"<=90 THEN 'd61_90' ELSE 'd90p' END AS bucket "+
     "FROM "+payFrom+" WHERE e.cell_id=? AND e.facility_id=? AND e.status='APPROVED' AND e.currency=? ORDER BY coalesce(e.due_date,e.bill_date,e.created_at) LIMIT 500",
-    day.toString(),a.cell(),a.facility(),cur));
-   Object[] p={day.toString(),a.cell(),a.facility(),cur,day.toString()};
+    day.toString(),sql(zone),a.cell(),a.facility(),cur));
+   Object[] p={day.toString(),sql(zone),a.cell(),a.facility(),cur,day.toString()};
    out.put("patientSummary",core.jdbc.queryForMap(AGING_CTE+"SELECT "+sums("pd")+" FROM o",p));
    out.put("insurerSummary",core.jdbc.queryForMap(AGING_CTE+"SELECT "+sums("idue")+" FROM o",p));
    List<Map<String,Object>> rows=core.jdbc.queryForList(AGING_CTE+"SELECT invoice_id::text AS \"invoiceId\",invoice_number AS \"invoiceNumber\",patient_ref::text AS \"patientRef\","+
@@ -204,8 +207,8 @@ public class LedgerReportService {
   String label=b.text("label",240);
   String cur=b.currency("currency");
   Instant postedAt=b.optInstant("postedAt");
-  LocalDate today=LocalDate.now(ZoneOffset.UTC);
-  LocalDate valueDate=postedAt==null?today:LocalDate.ofInstant(postedAt,ZoneOffset.UTC);
+  ZoneId zone=zone(a);LocalDate today=LocalDate.now(zone);
+  LocalDate valueDate=postedAt==null?today:LocalDate.ofInstant(postedAt,zone);
   if(valueDate.isAfter(today))throw BillingException.bad("invalid_postedAt");
   if(!(raw.get("lines") instanceof List<?> rawLines)||rawLines.size()<2||rawLines.size()>100)throw BillingException.bad("invalid_lines");
   List<Line> lines=new ArrayList<>();List<String> labels=new ArrayList<>();Set<String> codes=new TreeSet<>();
@@ -252,7 +255,7 @@ public class LedgerReportService {
  // ------------------------------------------------------------------ reconciliations
  private static final String RECONCILABLE="x.status='ACTIVE' AND x.account_type='ASSET' AND (x.code LIKE '5%' OR EXISTS(SELECT 1 FROM "+S+"m19_tender_types t "+
   "WHERE t.cell_id=x.cell_id AND t.facility_id=x.facility_id AND t.ledger_account_code=x.code AND t.status='ACTIVE'))";
- private static final String REC_SQL="SELECT r.reconciliation_id::text AS \"reconciliationId\",r.account_code AS \"accountCode\",x.name AS \"accountName\","+
+ private static final String REC_SQL="SELECT r.reconciliation_id::text AS \"reconciliationId\",r.account_code AS \"accountCode\","+LedgerAccountNames.shown("x.name")+" AS \"accountName\","+
   "r.period_label AS \"periodLabel\",r.period_end::text AS \"periodEnd\",r.currency,r.book_balance_minor AS \"bookBalanceMinor\","+
   "r.statement_ending_minor AS \"statementEndingMinor\",r.difference_minor AS \"differenceMinor\",cardinality(r.cleared_entry_ids) AS \"clearedCount\","+
   // the entries ticked as cleared, and what they add up to on this account ("Ticked as cleared")
@@ -289,11 +292,11 @@ public class LedgerReportService {
    Long.class,a.cell(),a.facility(),account,arr(cleared));
   if(found==null||found!=cleared.size())throw BillingException.bad("invalid_clearedEntryIds");
  }
- /** Ledger balance of the account at the end of that day (UTC). */
- private long bookBalance(OperationWorkflow.Actor a,String account,String currency,String end){
+ /** Ledger balance of the account at the end of that day in the hospital's time zone. */
+ private long bookBalance(OperationWorkflow.Actor a,String account,String currency,String end,ZoneId zone){
   return num(core.jdbc.queryForObject("SELECT coalesce(sum(l.debit_minor-l.credit_minor),0) FROM "+S+"m19_journal_lines l JOIN "+S+"m19_journals j "+
    "ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id WHERE l.cell_id=? AND l.facility_id=? AND l.account_code=? AND j.currency=? "+
-   "AND j.posted_at<((?::date+1)::timestamp AT TIME ZONE 'UTC')",Long.class,a.cell(),a.facility(),account,currency,end));
+   "AND j.posted_at<((?::date+1)::timestamp AT TIME ZONE ?::text)",Long.class,a.cell(),a.facility(),account,currency,end,sql(zone)));
  }
 
  /** Reconciliations, newest first (bounded), and the treasury accounts that can be reconciled. */
@@ -304,7 +307,7 @@ public class LedgerReportService {
   return core.scoped(a,()->Map.of(
    "items",core.jdbc.queryForList(REC_SQL+"WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.created_at DESC,r.reconciliation_id LIMIT 200",
     a.cell(),a.facility(),st,st).stream().map(LedgerReportService::recView).toList(),
-   "ledgerAccounts",core.jdbc.queryForList("SELECT x.code,x.name FROM "+S+"m19_ledger_accounts x WHERE x.cell_id=? AND x.facility_id=? AND "+RECONCILABLE+" ORDER BY x.code",
+   "ledgerAccounts",core.jdbc.queryForList("SELECT x.code,"+LedgerAccountNames.shown("x.name")+" AS name FROM "+S+"m19_ledger_accounts x WHERE x.cell_id=? AND x.facility_id=? AND "+RECONCILABLE+" ORDER BY x.code",
     a.cell(),a.facility())));
  }
 
@@ -317,20 +320,22 @@ public class LedgerReportService {
  }
 
  /**
-  * Starts a reconciliation: {accountCode, periodLabel? (YYYY-MM = month end, or YYYY-MM-DD; default today, UTC like the books), statementEndingMinor?,
+  * Starts a reconciliation: {accountCode, periodLabel? (YYYY-MM = month end, or YYYY-MM-DD; default today in the hospital's time zone), statementEndingMinor?,
   * clearedEntryIds?}. As drawn the account is enough: the statement and the ticks come when it is closed (V1281), and an account has one such
-  * reconciliation open at a time. The server computes the ledger (book) balance of the account at the end of that day (UTC) and, when the statement
+  * reconciliation open at a time. The server computes the ledger (book) balance of the account at the end of that day and, when the statement
   * is given, the difference statement - book.
   */
  public Map<String,Object> createReconciliation(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:post");
   Body b=Body.of(raw,"accountCode","periodLabel","statementEndingMinor","clearedEntryIds");
   String account=b.code("accountCode");
-  String asked=b.optText("periodLabel",10),label=asked==null?LocalDate.now(ZoneOffset.UTC).toString():asked;
+  String asked=b.optText("periodLabel",10),label=asked==null?LocalDate.now(zone(a)).toString():asked;ZoneId zone=zone(a);
   LocalDate end=periodEnd(label);
   Long statement=b.optMinor("statementEndingMinor");
   Set<String> cleared=clearedIds(raw.get("clearedEntryIds"));
   return core.command(c,BillingCore.fingerprint("reconciliation.create","body",new TreeMap<>(raw)),()->{
+   // Owner decision 21 December 2026: the finance manager reconciles only while finance_manager_may_reconcile is 1 (shipped, as drawn).
+   if(org.medicuria.operations.FacilitySettings.financeManagerRightOff(core.jdbc,a,"finance_manager_may_reconcile"))throw BillingException.denied("finance_manager_reconcile_off");
    // Setting reconciliation_statement_at_start (0 ships, as drawn): a hospital may want the statement at the start.
    if(statement==null&&org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","reconciliation_statement_at_start")==1)throw BillingException.bad("statement_required");
    Long ok=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_ledger_accounts x WHERE x.cell_id=? AND x.facility_id=? AND x.code=? AND "+RECONCILABLE,
@@ -350,7 +355,7 @@ public class LedgerReportService {
     Long.class,a.cell(),a.facility(),account,end.toString(),statement==null);
    if(open!=null&&open>0)throw BillingException.conflict("reconciliation_already_open");
    requireOnAccount(a,account,cleared);
-   long bookBalance=bookBalance(a,account,cur,end.toString());
+   long bookBalance=bookBalance(a,account,cur,end.toString(),zone);
    Long difference=statement==null?null:Long.valueOf(statement-bookBalance);
    UUID id=UUID.randomUUID();
    core.jdbc.update("INSERT INTO "+S+"m19_reconciliations(cell_id,facility_id,reconciliation_id,account_code,period_label,period_end,currency,book_balance_minor,"+
@@ -373,8 +378,10 @@ public class LedgerReportService {
   Body b=Body.of(raw==null?Map.of():raw,"note","statementEndingMinor","clearedEntryIds");
   String note=b.optText("note",500);
   Long sent=b.optMinor("statementEndingMinor");
-  Set<String> ticked=clearedIds(raw==null?null:raw.get("clearedEntryIds"));
+  Set<String> ticked=clearedIds(raw==null?null:raw.get("clearedEntryIds"));ZoneId zone=zone(a);
   return core.command(c,BillingCore.fingerprint("reconciliation.close","id",id,"note",note,"statement",sent,"cleared",ticked),()->{
+   // Same setting as the start: a finance manager whose right was switched off cannot close one either.
+   if(org.medicuria.operations.FacilitySettings.financeManagerRightOff(core.jdbc,a,"finance_manager_may_reconcile"))throw BillingException.denied("finance_manager_reconcile_off");
    List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT status,account_code,currency,period_end::text AS period_end,book_balance_minor,statement_ending_minor,array_to_string(cleared_entry_ids,',') AS cleared FROM "+S+"m19_reconciliations WHERE cell_id=? AND facility_id=? AND reconciliation_id=? FOR UPDATE",
     a.cell(),a.facility(),id);
    if(rows.isEmpty())throw BillingException.notFound("reconciliation_not_found");
@@ -385,7 +392,7 @@ public class LedgerReportService {
    if(stored==null&&sent==null)throw BillingException.bad("statement_required");
    if(stored!=null&&sent!=null&&stored.longValue()!=sent)throw BillingException.conflict("statement_already_recorded");
    long statement=stored==null?sent:stored.longValue();
-   long book=stored==null?bookBalance(a,account,r.get("currency").toString(),(String)r.get("period_end")):num(r.get("book_balance_minor"));
+   long book=stored==null?bookBalance(a,account,r.get("currency").toString(),(String)r.get("period_end"),zone):num(r.get("book_balance_minor"));
    long diff=statement-book;
    if(diff!=0&&note==null)throw BillingException.bad("close_note_required");
    requireOnAccount(a,account,ticked);
@@ -429,28 +436,34 @@ public class LedgerReportService {
 
  // ------------------------------------------------------------------ journal reversal (corrections are reversing entries only)
  /**
-  * Reverses one journal with a mirror journal dated today ({reason} required). A reversal cannot itself be reversed and a
-  * journal cannot be reversed twice; a locked current month refuses. The original entry never changes.
+  * Reverses one manual entry with a mirror journal dated today ({reason} required). An entry that belongs to another document (payment, refund,
+  * deposit, bill, expense, transfer) is corrected through that document, so it is refused here. The person who posted the entry never reverses it.
+  * A reversal cannot itself be reversed and an entry cannot be reversed twice; a locked current month refuses. The original entry never changes.
+  * The database refuses the same cases (V1319).
   */
  public Map<String,Object> reverseJournal(Cmd c,UUID journalId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:post");
   Body b=Body.of(raw==null?Map.of():raw,"reason");
-  String reason=b.text("reason",240);
+  String reason=b.text("reason",240);LocalDate today=LocalDate.now(zone(a));
   return core.command(c,BillingCore.fingerprint("journal.reverse","id",journalId,"reason",reason),()->{
+   // Journals are only ever added, so the runtime role may not lock the row: two people reversing one entry take turns on this lock instead.
+   core.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended('m19.journal.reverse|'||?::text,0))::text",journalId.toString());
    Map<String,Object> j;
-   try{j=core.jdbc.queryForMap("SELECT journal_id,kind,currency,reverses_journal_id FROM "+S+"m19_journals WHERE cell_id=? AND facility_id=? AND journal_id=? FOR UPDATE",a.cell(),a.facility(),journalId);}
+   try{j=core.jdbc.queryForMap("SELECT kind,currency,reverses_journal_id,posted_by FROM "+S+"m19_journals WHERE cell_id=? AND facility_id=? AND journal_id=?",a.cell(),a.facility(),journalId);}
    catch(org.springframework.dao.EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
    if(j.get("reverses_journal_id")!=null)throw BillingException.conflict("reversal_cannot_be_reversed");
+   if(!"MANUAL_JOURNAL".equals(j.get("kind")))throw BillingException.conflict("journal_belongs_to_document");
+   if(a.actor().equals(j.get("posted_by")))throw BillingException.denied("journal_reversal_same_person");
    Long done=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_journals WHERE cell_id=? AND facility_id=? AND reverses_journal_id=?",Long.class,a.cell(),a.facility(),journalId);
    if(done!=null&&done>0)throw BillingException.conflict("journal_already_reversed");
-   assertPeriodOpen(a,LocalDate.now(ZoneOffset.UTC));
+   assertPeriodOpen(a,today);
    List<Line> mirror=core.jdbc.query("SELECT account_code,debit_minor,credit_minor FROM "+S+"m19_journal_lines WHERE cell_id=? AND facility_id=? AND journal_id=? ORDER BY line_no",
     (rs,i)->new Line(rs.getString(1),rs.getLong(3),rs.getLong(2)),a.cell(),a.facility(),journalId);
    String cur=((String)j.get("currency")).trim();
    UUID reversal=core.post(a,"JOURNAL_REVERSAL","MANUAL_JOURNAL",journalId,cur,journalId,mirror);
    long n=core.nextNumber(a,"MANUAL_JOURNAL");
    core.jdbc.update("INSERT INTO "+S+"m19_manual_journals(cell_id,facility_id,journal_id,entry_number,journal_code,reference,label,value_date,line_labels,posted_by) "+
-    "VALUES(?,?,?,?,?,?,?,CURRENT_DATE,?::jsonb,?)",a.cell(),a.facility(),reversal,n,"AN","REV-"+String.valueOf(journalId).substring(0,8),reason,core.encode(mirror.stream().map(l->"").toList()),a.actor());
+    "VALUES(?,?,?,?,?,?,?,?::date,?::jsonb,?)",a.cell(),a.facility(),reversal,n,"AN","REV-"+String.valueOf(journalId).substring(0,8),reason,today.toString(),core.encode(mirror.stream().map(l->"").toList()),a.actor());
    core.event(c,"JOURNAL",reversal,"REVERSED",null,"POSTED","m19.journal.reversed",Map.of("reversesJournalId",journalId.toString(),"entryNumber",n,"currency",cur));
    return Map.of("journalId",reversal.toString(),"reversesJournalId",journalId.toString(),"entryNumber",n,"currency",cur);
   });
@@ -458,9 +471,10 @@ public class LedgerReportService {
 
  // ------------------------------------------------------------------ treasury transfers (V518)
  /**
-  * Moves money between two ACTIVE ledger accounts of one currency: BANK_DEPOSIT (cash out of the cashier's drawer to the
-  * bank, the drawn "Deposit to bank"), INTERNAL_TRANSFER or PETTY_CASH. Both accounts are the hospital's configuration; no
-  * account number is assumed. With a shiftId the drawer must be the caller's own OPEN shift in that currency.
+  * Moves money between two of the hospital's money accounts (class 5, or the account of a way of paying; the same accounts that can be reconciled) of
+  * one currency: BANK_DEPOSIT, INTERNAL_TRANSFER or PETTY_CASH. With a shiftId the cash leaves the caller's own OPEN drawer in that currency, never
+  * more than it holds, and the expected cash of the shift falls. Without one, cash comes from what was already counted
+  * ({@link CashDrawer#countedCashHolds}). The database checks accounts and drawer too (V1326).
   */
  public Map<String,Object> transferMoney(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
@@ -473,17 +487,22 @@ public class LedgerReportService {
   if(!List.of("BANK_DEPOSIT","INTERNAL_TRANSFER","PETTY_CASH").contains(kind))throw BillingException.bad("invalid_kind");
   if(amount<=0)throw BillingException.bad("invalid_amountMinor");
   if(from.equals(to))throw BillingException.bad("same_account");
-  if(shiftId!=null&&!"BANK_DEPOSIT".equals(kind))throw BillingException.bad("invalid_kind");
+  LocalDate today=LocalDate.now(zone(a));
   return core.command(c,BillingCore.fingerprint("treasury.transfer","body",new TreeMap<>(raw)),()->{
-   assertPeriodOpen(a,LocalDate.now(ZoneOffset.UTC));
+   assertPeriodOpen(a,today);
    for(String code:List.of(from,to)){
     Long ok=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE'",Long.class,a.cell(),a.facility(),code);
     if(ok==null||ok==0)throw BillingException.notConfigured("ledger_account_not_active");
+    ok=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_ledger_accounts x WHERE x.cell_id=? AND x.facility_id=? AND x.code=? AND "+RECONCILABLE,Long.class,a.cell(),a.facility(),code);
+    if(ok==null||ok==0)throw BillingException.conflict("transfer_money_accounts_only");
    }
+   boolean cash=CashDrawer.isCashAccount(core,a,from);
    if(shiftId!=null){
     List<Map<String,Object>> sh=core.jdbc.queryForList("SELECT shift_id FROM "+S+"m19_shifts WHERE cell_id=? AND facility_id=? AND shift_id=? AND cashier_id=? AND status='OPEN' FOR SHARE",a.cell(),a.facility(),shiftId,a.actor());
     if(sh.isEmpty())throw BillingException.conflict("open_shift_required");
-   }
+    if(!cash)throw BillingException.conflict("drawer_holds_cash_only");
+    CashDrawer.takeOut(core,a,cur,amount);
+   }else if(cash)CashDrawer.countedCashHolds(core,a,from,cur,amount);
    String feeAcc=null;
    if(fee>0){
     feeAcc=String.valueOf(org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","bank_charges_account"));
@@ -551,8 +570,9 @@ public class LedgerReportService {
  public Map<String,Object> exportJournals(OperationWorkflow.Actor a,String currency,String from,String to){
   a.require("m19:read");
   String asked=currencyParam(currency);
-  LocalDate f=(from==null||from.isBlank())?null:LocalDate.parse(from);
-  LocalDate t=(to==null||to.isBlank())?null:LocalDate.parse(to);
+  ZoneId zone=zone(a);
+  LocalDate f=(from==null||from.isBlank())?null:dateParam(from,"from",zone);
+  LocalDate t=(to==null||to.isBlank())?null:dateParam(to,"to",zone);
   if(f!=null&&t!=null&&t.isBefore(f))throw BillingException.bad("invalid_period");
   return core.scoped(a,()->{
    String cur=reportCurrency(a,asked);
@@ -561,8 +581,8 @@ public class LedgerReportService {
    out.put("items",core.jdbc.queryForList(
     "SELECT j.journal_id::text AS \"journalId\",j.posted_at::text AS \"postedAt\",j.kind,l.line_no AS \"lineNo\",l.account_code AS \"accountCode\",l.debit_minor AS \"debitMinor\",l.credit_minor AS \"creditMinor\" "+
     "FROM "+S+"m19_journal_lines l JOIN "+S+"m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
-    "WHERE l.cell_id=? AND l.facility_id=? AND j.currency=? AND (?::date IS NULL OR (j.posted_at AT TIME ZONE 'UTC')::date>=?) AND (?::date IS NULL OR (j.posted_at AT TIME ZONE 'UTC')::date<=?) "+
-    "ORDER BY j.posted_at,l.line_no LIMIT 5000",a.cell(),a.facility(),cur,f,f,t,t));
+    "WHERE l.cell_id=? AND l.facility_id=? AND j.currency=? AND (?::date IS NULL OR (j.posted_at AT TIME ZONE ?::text)::date>=?) AND (?::date IS NULL OR (j.posted_at AT TIME ZONE ?::text)::date<=?) "+
+    "ORDER BY j.posted_at,l.line_no LIMIT 5000",a.cell(),a.facility(),cur,f,sql(zone),f,t,sql(zone),t));
    return out;
   });
  }

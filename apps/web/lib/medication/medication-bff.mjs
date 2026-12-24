@@ -6,6 +6,7 @@
  * The backend (MedicationHttpHandler) stays authoritative. No clinical content lives here. The M13 release routes are service-to-service and deliberately not exposed to the browser.
  */
 import {admission,validUuid,configuredCellOrigin} from "../clinical-cell.mjs";
+import {ASK_HEADER,reasonPatient} from "../restricted-records/record-reason.mjs";
 
 const privacy={"Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow","Content-Type":"application/json; charset=utf-8"};
 const reply=(status,value)=>new Response(JSON.stringify(value),{status,headers:privacy});
@@ -36,6 +37,11 @@ export const VERBS=Object.freeze({
  reassess:{method:"POST",subject:"order",cap:"medication:assess",path:id=>P+"/orders/"+id+"/reassess"},
  // M08 -> M09 hand-over: the times a dose is due, supplied by the person issuing them (no schedule is worked out here). Service permission medication:dose:issue.
  doses:{method:"POST",subject:"order",cap:"medication:dose:issue",path:id=>P+"/orders/"+id+"/doses"},
+ // One dose of an as-needed order, now, for the nurse at the bedside.
+ asNeededDose:{method:"POST",subject:"order",cap:"medication:administer",path:id=>P+"/orders/"+id+"/as-needed-dose"},
+ // The hospital's round times, from which the doses of a signed ward order are made.
+ roundTimes:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/round-times"},
+ roundTimesChange:{method:"POST",subject:"none",cap:"clinical:workflow_rules",path:()=>P+"/round-times"},
  transition:{method:"POST",subject:"order",cap:"medication:lifecycle",path:id=>P+"/orders/"+id+"/transition"},
  contentReview:{method:"POST",subject:"none",cap:"medication:lifecycle",path:()=>P+"/content-review"},
  prepare:{method:"POST",subject:"patient",cap:"medication:reconcile",path:id=>P+"/patients/"+id+"/reconciliations"},
@@ -44,6 +50,9 @@ export const VERBS=Object.freeze({
  interactionScreen:{method:"GET",subject:"order",cap:"medication:read",path:id=>P+"/orders/"+id+"/interaction-screen"},
  // Display only: the ACTIVE approved interaction pairs (drawn pharmacy interaction list). Decisions repeat the screening server-side.
  interactionList:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/interaction-list"},
+ // The routes the prescriber may choose for one formulary entry (browser subject "<entry id>-<version>"), and the patient's allergies to read before signing.
+ entryRoutes:{method:"GET",subject:"entryVersion",cap:"medication:prescribe",path:id=>P+"/formulary/"+entryVersionPath(id)+"/routes"},
+ allergyCheck:{method:"GET",subject:"patient",cap:"medication:read",path:id=>P+"/patients/"+id+"/allergy-check"},
  // Pharmacy role (M13): the prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight). Published M08 read, release-read capability.
  prescription:{method:"GET",subject:"order",cap:"medication:release:read",path:id=>P+"/orders/"+id+"/prescription"},
  // Pharmacy verification before a release ticket: acknowledge "not configured" or record a reviewed override reason. Same capability M13 uses to ask for a ticket.
@@ -56,6 +65,9 @@ export const VERBS=Object.freeze({
 });
 /** Browser subject "rules-3", "policy-3" or "interactions-3" (segments allow only letters, digits and dashes) to the service path "M08_RULE_PACKAGE/3". */
 const CONFIG_SUBJECT=/^(rules|policy|interactions)-([1-9][0-9]{0,8})$/;
+const ENTRY_VERSION=/^([0-9a-fA-F-]{36})-([1-9][0-9]{0,8})$/;
+const entryVersion=x=>{const m=typeof x==="string"?ENTRY_VERSION.exec(x):null;return m&&validUuid(m[1])?m:null;};
+function entryVersionPath(id){const m=entryVersion(id);return m?m[1]+"/versions/"+m[2]:id;}
 const CONFIG_KINDS={rules:"M08_RULE_PACKAGE",policy:"M08_RELEASE_POLICY",interactions:"M08_INTERACTION_CONTENT"};
 function configVersionPath(id){const m=CONFIG_SUBJECT.exec(id);return m?CONFIG_KINDS[m[1]]+"/"+m[2]:id;}
 
@@ -99,13 +111,20 @@ function line(l){
 }
 export function parseBody(verb,v){
  switch(verb){
-  case "draft":{const b=closed(v,ORDER_REQ,ORDER_OPT);return b&&order(b)?Object.freeze(clean(b)):null;}
+  case "draft":{const b=closed(v,ORDER_REQ,[...ORDER_OPT,"category"]);return b&&order(b)&&opt(b,"category",x=>["INPATIENT","OUTPATIENT","DISCHARGE"].includes(x))?Object.freeze(clean(b)):null;}
   case "revise":{const b=closed(v,[...ORDER_REQ,"ifVersion"],ORDER_OPT);return b&&order(b)&&count(b.ifVersion)?Object.freeze(clean(b)):null;}
   case "assess":case "check":{const b=closed(v,["commandId","ifVersion"]);return b&&cmd(b.commandId)&&count(b.ifVersion)?Object.freeze(b):null;}
-  case "authorize":{const b=closed(v,["commandId","ifVersion","basisRevision"],["overrideReasonCode","interactionAcknowledgement","interactionOverrideReasonCode"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&count(b.basisRevision)&&opt(b,"overrideReasonCode",reason)&&opt(b,"interactionAcknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"interactionOverrideReasonCode",reason)?Object.freeze(clean(b)):null;}
+  case "authorize":{const b=closed(v,["commandId","ifVersion","basisRevision"],["overrideReasonCode","interactionAcknowledgement","interactionOverrideReasonCode","allergiesReadDigest","acceptedUnknownInputs","allergyMatchReason"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&count(b.basisRevision)&&opt(b,"overrideReasonCode",reason)&&opt(b,"interactionAcknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"interactionOverrideReasonCode",reason)&&opt(b,"allergyMatchReason",x=>typeof x==="string"&&x.trim().length>=2&&x.length<=300&&!/[\u0000-\u001f]/.test(x))&&opt(b,"allergiesReadDigest",x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x))&&opt(b,"acceptedUnknownInputs",x=>Array.isArray(x)&&x.length>0&&x.length<=64&&x.every(i=>typeof i==="string"&&/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(i)))?Object.freeze(clean(b)):null;}
   case "interactionReview":{const b=closed(v,["commandId","ifVersion"],["acknowledgement","overrideReasonCode"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&opt(b,"acknowledgement",x=>x===INTERACTION_ACK)&&opt(b,"overrideReasonCode",reason)?Object.freeze(clean(b)):null;}
   case "doses":{
-   const b=closed(v,["commandId","ifVersion","scheduledTimes"]);
+   // Without times the service makes them from the frequency and the hospital's round times.
+   const b=closed(v,["commandId","ifVersion"],["scheduledTimes","replacesDoseId","notGivenConfirmed","gapReason"]);
+   // "Give a new time for the missed dose": exactly one time, chosen by the doctor, for one named dose.
+   if(b&&b.replacesDoseId!==undefined&&(!cmd(b.replacesDoseId)||!Array.isArray(b.scheduledTimes)||b.scheduledTimes.length!==1))return null;
+   // The doctor's words with it: the missed dose was not given, and why the next dose may follow sooner. The service refuses when one is missing.
+   if(b&&b.replacesDoseId===undefined&&(b.notGivenConfirmed!==undefined||b.gapReason!==undefined))return null;
+   if(b&&(!opt(b,"notGivenConfirmed",x=>x===true)||!opt(b,"gapReason",x=>typeof x==="string"&&x.trim().length>=2&&x.length<=300&&!/[\u0000-\u001f]/.test(x))))return null;
+   if(b&&b.scheduledTimes===undefined)return cmd(b.commandId)&&count(b.ifVersion)?Object.freeze(b):null;
    if(!b||!cmd(b.commandId)||!count(b.ifVersion)||!Array.isArray(b.scheduledTimes)||b.scheduledTimes.length<1||b.scheduledTimes.length>100)return null;
    if(!b.scheduledTimes.every(x=>typeof x==="string"&&INSTANT.test(x)&&!Number.isNaN(Date.parse(x)))||new Set(b.scheduledTimes.map(x=>Date.parse(x))).size!==b.scheduledTimes.length)return null;
    return Object.freeze(b);
@@ -113,7 +132,13 @@ export function parseBody(verb,v){
   case "reviewSettingsChange":{const b=closed(v,["commandId","enabled","reviewAfterHours","reasonCode"],["expectedVersion"]);
    return b&&cmd(b.commandId)&&typeof b.enabled==="boolean"&&Number.isInteger(b.reviewAfterHours)&&b.reviewAfterHours>=12&&b.reviewAfterHours<=720&&reason(b.reasonCode)
     &&(b.expectedVersion===undefined||(Number.isInteger(b.expectedVersion)&&b.expectedVersion>=0))?Object.freeze(b):null;}
-  case "reassess":case "contentReview":{const b=closed(v,["commandId"]);return b&&cmd(b.commandId)?Object.freeze(b):null;}
+  case "roundTimesChange":{
+   const lists=["onceDaily","twiceDaily","threeTimesDaily","fourTimesDaily","bedtime"],b=closed(v,["commandId",...lists,"daysAhead","reasonCode"],["expectedVersion"]);
+   return b&&cmd(b.commandId)&&lists.every(k=>typeof b[k]==="string"&&/^([01]\d|2[0-3]):[0-5]\d(\s*,\s*([01]\d|2[0-3]):[0-5]\d){0,3}$/.test(b[k].trim()))&&Number.isInteger(b.daysAhead)&&b.daysAhead>=1&&b.daysAhead<=30&&reason(b.reasonCode)
+    &&(b.expectedVersion===undefined||(Number.isInteger(b.expectedVersion)&&b.expectedVersion>=0))?Object.freeze(b):null;}
+  // The reason is asked by the service only when the medicine matches an allergy recorded since the signing.
+  case "reassess":{const b=closed(v,["commandId"],["allergyMatchReason"]);return b&&cmd(b.commandId)&&(b.allergyMatchReason===undefined||(text(b.allergyMatchReason,300)&&b.allergyMatchReason.trim().length>=2))?Object.freeze(b):null;}
+  case "contentReview":case "asNeededDose":{const b=closed(v,["commandId"]);return b&&cmd(b.commandId)?Object.freeze(b):null;}
   case "transition":{const b=closed(v,["commandId","ifVersion","action","reasonCode","effectiveAt"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&ACTIONS.includes(b.action)&&reason(b.reasonCode)&&typeof b.effectiveAt==="string"&&INSTANT.test(b.effectiveAt)?Object.freeze(b):null;}
   case "prepare":{
    const b=closed(v,["commandId","encounterId","lines"]);
@@ -156,7 +181,7 @@ const PASS=new Set([200,201,400,401,403,404,409,412,422,503]);
 async function upstream(origin,path,bearer,fetcher,{method,body}){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
  try{
-  const headers={Accept:"application/json",Authorization:"Bearer "+bearer};
+  const headers={Accept:"application/json",Authorization:"Bearer "+bearer,...(method==="GET"?ASK_HEADER:{})};
   if(body!==undefined)headers["Content-Type"]="application/json";
   const r=await fetcher(origin+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
   if(r.redirected===true||(r.url&&new URL(r.url).origin!==origin)||!PASS.has(r.status))return problem(503,"medication_upstream_unavailable");
@@ -172,7 +197,8 @@ async function upstream(origin,path,bearer,fetcher,{method,body}){
   if(!value||typeof value!=="object"||Array.isArray(value))return problem(503,"medication_protocol_error");
   if(r.status>=400){   // only the stable refusal code crosses to the browser
    const code=typeof value.code==="string"&&/^[a-z][a-z0-9_]{2,63}$/.test(value.code)?value.code:"request_failed";
-   return problem(r.status,code);
+   const patientId=reasonPatient(r.status,value);
+   return patientId?reply(409,{status:409,code,patientId}):problem(r.status,code); // the page asks for the reason and reads again
   }
   return reply(r.status,value);
  }catch{return problem(503,"medication_unavailable");}
@@ -185,7 +211,7 @@ export async function handleMedicationRequest(request,verb,subjectId,bodyText,op
  if(!moduleAuthorized(env))return problem(503,"module_not_authorized");
  const spec=typeof verb==="string"&&Object.hasOwn(VERBS,verb)?VERBS[verb]:null;
  if(!spec)return problem(404,"not_found");
- if(spec.subject==="none"?subjectId!==null:spec.subject==="configVersion"?!(typeof subjectId==="string"&&CONFIG_SUBJECT.test(subjectId)):!validUuid(subjectId))return problem(404,"not_found");
+ if(spec.subject==="none"?subjectId!==null:spec.subject==="configVersion"?!(typeof subjectId==="string"&&CONFIG_SUBJECT.test(subjectId)):spec.subject==="entryVersion"?!entryVersion(subjectId):!validUuid(subjectId))return problem(404,"not_found");
  if(request.method!==spec.method)return problem(405,"method_not_allowed");
  const url=new URL(request.url);
  if(url.search!=="")return problem(400,"invalid_request");

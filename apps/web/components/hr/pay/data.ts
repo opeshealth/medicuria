@@ -7,7 +7,32 @@ export type Variance={previousRunId?:string|null;previousPeriodStart?:string;pre
  lines:{staffId:string;staffNumber?:string;kind:string;previousNet?:string;net?:string;netDelta?:string}[];truncated?:boolean};
 export type Run={id:string;runNo:number;periodId:string;employerCode:string;countryCode:string;periodStart:string;periodEnd:string;status:string;version:number;staffCount:number;
  totalGross?:string;totalNet:string;totalEmployerCharges?:string;currency:string;batchHash?:string;preparedBy?:string|null;submittedBy?:string|null;approvedBy?:string|null;reversedBy?:string|null;
+ /** True when the signed-in person prepared or submitted this run (sent by the server); the approve button then shows why it is refused. */
+ preparedByMe?:boolean;
+ /** Steps stamped when the run was sent (2: officer, director; 3: officer, accountant, director) and the accountant's check (V1537). */
+ approvalSteps?:number|null;checkedBy?:string|null;checkedAt?:string|null;
+ /** V1546: nobody approves their own pay. paysMe: this run pays the reader; heldPayWaiting: the approver's own line still waits for another approver; heldPayIsMine: that line is the reader's. */
+ paysMe?:boolean;/** The reader has no staff file, so the service cannot tell whether a line is theirs. */ownPayUnknown?:boolean;heldPayWaiting?:boolean;heldPayIsMine?:boolean;heldStaffId?:string|null;heldApprovedBy?:string|null;heldApprovedAt?:string|null;
  submittedAt?:string|null;approvedAt?:string|null;reversedAt?:string|null;createdAt?:string|null;decisionNote?:string|null;lines?:Line[];adjustments?:Adjustment[];variance?:Variance};
+/** What a first month or a first rate form starts from: the approved rule set, else the one waiting, so nobody types a code that then matches nothing. */
+export function payHome(rules:readonly RuleSet[]):{employer:string;country:string;currency:string}{
+ const by=(status:string)=>[...rules].filter(x=>x.status===status).sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom)||b.ruleVersion-a.ruleVersion)[0];
+ const r=by("APPROVED")??by("DRAFT");
+ return {employer:r?.employerCode??"",country:r?.countryCode??"",currency:String(r?.currency??"").trim()};
+}
+/** First and last day of the month of a date, "YYYY-MM-DD"; `add` months later. */
+export function monthDays(day:string,add=0):{start:string;end:string}{
+ const [y,m]=day.split("-").map(Number),iso=(d:number,x:number)=>new Date(Date.UTC(y,m-1+x,d)).toISOString().slice(0,10);
+ return {start:iso(1,add),end:iso(0,add+1)};
+}
+/**
+ * The day new rates start: the first of this month, because a run needs one rule set that covers its whole month (rates starting on the 22nd can
+ * never pay that month). When rates already start this month or later, the month after them.
+ */
+export function ratesStart(today:string,current?:Pick<RuleSet,"effectiveFrom">):string{
+ const first=monthDays(today).start;
+ return current&&current.effectiveFrom>=first?monthDays(current.effectiveFrom,1).start:first;
+}
 export type Period={id:string;employerCode:string;countryCode:string;currency:string;periodStart:string;periodEnd:string;status:string;version:number};
 export type Adjustment={id:string;staffId?:string;staffNumber?:string;familyName?:string;kind:string;amount:string;currency?:string;reason:string;status:string;requestedBy?:string|null;
  approvedBy?:string|null;version:number;correctsRunId?:string|null;periodId?:string};
@@ -15,7 +40,7 @@ export type RuleSet={id:string;countryCode:string;employerCode:string;ruleVersio
  createdBy?:string|null;approvedBy?:string|null;version:number};
 export type Payment={id:string;status:string;staffNumber:string;amount:string;currency:string;reference:string;accountMask:string;providerRef?:string|null;confirmedAt?:string|null;failureReason?:string|null};
 export type AccountChange={id:string;staffId:string;staffNumber?:string;familyName?:string;givenName?:string;accountMask?:string;status:string;requestedBy?:string|null;decidedBy?:string|null;version:number;createdAt?:string|null};
-export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;departmentCode:string;positionTitle:string;hireDate:string};
+export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean};
 
 /** The tone comes from the stored status, never from the word (COLOURS.md). */
 export function runTone(status:string):PillTone{

@@ -1,12 +1,15 @@
 "use client";
+/** Quick search (Ctrl + K) for patients and for the screens this person may open. */
 import {orderSearchUrl,parseOrderSearch} from "../../lib/dashboards/order-search";
-import {uuidV4} from "../../lib/uuid";
+import {findPatients,type FoundPatient,type PatientSearch} from "../../lib/registry/find-patients";
+import {matchOwn,OWN_SEARCH_WORDS,readOwnPatients,type OwnList,type OwnPatients} from "../../lib/registry/own-patients";
+import {searchAddress} from "../../lib/app-shell/search-words.ts";
+import {recordNumber} from "../../lib/registry/patient-search";
 import {useEffect,useId,useMemo,useRef,useState,type KeyboardEvent} from "react";
 import {useRouter} from "next/navigation";
 import {ArrowRight,LayoutGrid,Search,UserRound,X} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {csrfHeader} from "../../lib/clinical-bff";
-import {setPatientHandoff} from "../encounters/patient-handoff";
+import {handOffActivePatient} from "../../lib/patient-context/active-patient";
 import styles from "./app-shell.module.css";
 
 export type SearchableScreen = {
@@ -14,14 +17,6 @@ export type SearchableScreen = {
  label: string;
  moduleLabel: string;
  route: string;
-};
-
-type PatientHit = {
- id: string;
- name: string;
- mrn?: string;
- dob?: string;
- phone?: string;
 };
 
 type ResultItem =
@@ -37,9 +32,20 @@ const T = {
   empty: "Type at least 2 characters to search patients, or filter authorized screens below.",
   noMatch: "No matching patients or screens found.",
   fullSearch: "Open full patient search",
+  noName: "Name not known",
+  problem: { denied: "Your job may not search patients. You can still open the screens below.", signin: "Your sign-in has ended. Sign in again to search patients.", limited: "Too many searches in one minute. Wait a moment and type again.", failed: "The patient search could not be run. Try again.", short: "Type a name, a phone number, a record number or a date of birth (day/month/year)." },
+  ownEmpty: "Type at least 2 characters to search, or choose a page below.",
+  ownNone: "Nobody on your lists and no page matches.",
+  ownPart: "One of your lists could not be read in full, so a patient may be missing here.",
+  nobody: "No patient matched.",
+  nobodyOwn: "No patient on your own lists matched. Your job searches only its own patients.",
+  noScreen: "No page has this name.",
   close: "Close search",
   searching: "Searching patients…",
   hint: "Use ↑ ↓ to navigate, Enter to open, Esc to close",
+  allTitle: "All my pages",
+  allPlaceholder: "Find a page by its name",
+  noPage: "No page has this name.",
   findTitle: "Find a patient or order",
   findPlaceholder: "Name, patient number or order number",
   ordersLabel: "Orders",
@@ -56,9 +62,20 @@ const T = {
   empty: "Saisissez au moins 2 caractères pour rechercher un patient, ou filtrez vos écrans autorisés.",
   noMatch: "Aucun patient ni écran correspondant.",
   fullSearch: "Ouvrir la recherche patient complète",
+  noName: "Nom inconnu",
+  problem: { denied: "Votre poste ne permet pas de rechercher des patients. Vous pouvez ouvrir les écrans ci-dessous.", signin: "Votre session est terminée. Reconnectez-vous pour rechercher des patients.", limited: "Trop de recherches en une minute. Patientez un instant puis saisissez à nouveau.", failed: "La recherche de patients n’a pas pu être faite. Réessayez.", short: "Saisissez un nom, un téléphone, un numéro de dossier ou une date de naissance (jour/mois/année)." },
+  ownEmpty: "Saisissez au moins 2 caractères pour chercher, ou choisissez une page ci-dessous.",
+  ownNone: "Personne sur vos listes et aucune page ne correspond.",
+  ownPart: "Une de vos listes n’a pas pu être lue en entier : un patient peut manquer ici.",
+  nobody: "Aucun patient ne correspond.",
+  nobodyOwn: "Aucun patient de vos listes ne correspond. Votre poste ne cherche que ses propres patients.",
+  noScreen: "Aucune page ne porte ce nom.",
   close: "Fermer la recherche",
   searching: "Recherche de patients…",
   hint: "Utilisez ↑ ↓ pour naviguer, Entrée pour ouvrir, Échap pour fermer",
+  allTitle: "Toutes mes pages",
+  allPlaceholder: "Trouver une page par son nom",
+  noPage: "Aucune page ne porte ce nom.",
   findTitle: "Trouver un patient ou une demande",
   findPlaceholder: "Nom, numéro de patient ou numéro de demande",
   ordersLabel: "Demandes",
@@ -75,9 +92,11 @@ export function GlobalSearchModal({
  screens,
  patientSearchHref,
  canSearchPatients,
+ ownPatients = null,
  lang,
  drawnFind = false,
  patientsDesk = null,
+ allPages = false,
  onNavigate,
 }: {
  open: boolean;
@@ -85,11 +104,15 @@ export function GlobalSearchModal({
  screens: readonly SearchableScreen[];
  patientSearchHref: string | null;
  canSearchPatients: boolean;
+ /** The lists of this job's own work to look in, when it may not search the registry. */
+ ownPatients?: OwnList | null;
  lang: "en" | "fr";
  /** Drawing 8 (8-F13): titled "Find a patient or order" dialog from the drawn top-bar search. */
  drawnFind?: boolean;
- /** Reception (drawing 4): the drawn Patients page. A patient opens there on their record (&patient=), the full search on the words (&q=). */
+ /** Reception (drawing 4): the drawn Patients page. A patient opens there on their record (&patient=), the full search on the words (&search=, search-words.ts). */
  patientsDesk?: string | null;
+ /** "All my pages" of the account menu: every page of the session under its work area, not only the first matches, and no patient search. */
+ allPages?: boolean;
  /** Tells the shell where a choice goes, so its menu follows when only the query of the address changes. */
  onNavigate?: (href: string) => void;
 }) {
@@ -102,7 +125,7 @@ export function GlobalSearchModal({
  /** Doctor order search (clinical-core GET /api/v1/clinical/orders/search through the beds proxy); the server limits it to the doctor's own patients. */
  const [orders, setOrders] = useState<number | "denied" | "off" | null>(null);
  useEffect(() => {
-  if (!open || !drawnFind) return;
+  if (!open || !drawnFind || !canSearchPatients) return;
   const url = orderSearchUrl(query);
   if (!url) { setOrders(null); return; }
   const controller = new AbortController();
@@ -113,9 +136,23 @@ export function GlobalSearchModal({
     .catch(() => { if (!controller.signal.aborted) setOrders("off"); });
   }, 250);
   return () => { clearTimeout(timer); controller.abort(); };
- }, [open, drawnFind, query]);
- const [patients, setPatients] = useState<PatientHit[]>([]);
+ }, [open, drawnFind, query, canSearchPatients]);
+ const [patients, setPatients] = useState<FoundPatient[]>([]);
+ /** Why no patients are shown, when the search was not simply answered: never told as "nobody found". */
+ const [problem, setProblem] = useState<Exclude<PatientSearch["state"], "ready"> | null>(null);
  const [loading, setLoading] = useState(false);
+ /** The words the patient search has answered: "nobody matched" is said for these words only, never while a search is still running. */
+ const [answered, setAnswered] = useState("");
+ /** The patients of the job's own lists, read once each time the box is opened. */
+ const [own, setOwn] = useState<OwnPatients | null>(null);
+ useEffect(() => {
+  setOwn(null);
+  if (!open || !ownPatients) return;
+  const ctrl = new AbortController();
+  void readOwnPatients(ownPatients, { signal: ctrl.signal }).catch((): OwnPatients => ({ state: "failed", whole: false, patients: [] })).then((read) => { if (!ctrl.signal.aborted) setOwn(read); });
+  return () => ctrl.abort();
+ }, [open, ownPatients]);
+ const ownPart = Boolean(ownPatients && own?.state === "ready" && !own.whole && query.trim().length >= 2);
  const [activeIndex, setActiveIndex] = useState(0);
 
  useEffect(() => {
@@ -131,83 +168,64 @@ export function GlobalSearchModal({
  }, [open]);
 
  useEffect(() => {
-  if (!open || !canSearchPatients) return;
+  if (!open || !(canSearchPatients || ownPatients)) return;
   const q = query.trim();
+  setProblem(null);
+  setPatients([]);
+  setAnswered("");
+  if (ownPatients) {
+   setLoading(q.length >= 2 && !own);
+   if (q.length < 2 || !own) return;
+   if (own.state === "ready") { setPatients(matchOwn(own.patients, q, 6)); setAnswered(q); } else setProblem(own.state);
+   return;
+  }
   if (q.length < 2) {
-   setPatients([]);
    setLoading(false);
    return;
   }
   const ctrl = new AbortController();
-  const timer = setTimeout(async () => {
-   setLoading(true);
-   try {
-    const res = await fetch("/api/registry/proxy/search", {
-     method: "POST",
-     headers: { Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": uuidV4(), ...csrfHeader() },
-     credentials: "same-origin",
-     cache: "no-store",
-     body: JSON.stringify({ query: q, legalName: q, limit: 6 }),
-     signal: ctrl.signal,
-    });
-    if (!res.ok) {
-     setPatients([]);
-     return;
-    }
-    const body = await res.json();
-    const raw: unknown[] = Array.isArray(body)
-     ? body
-     : Array.isArray(body?.items)
-      ? body.items
-      : Array.isArray(body?.patients)
-       ? body.patients
-       : [];
-    const mapped: PatientHit[] = raw
-     .filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
-     .slice(0, 6)
-     .map((r) => ({
-      id: String(r.patientId ?? r.id ?? ""),
-      name: String(r.legalName ?? r.fullName ?? r.name ?? "Unnamed patient"),
-      mrn: typeof r.mrn === "string" ? r.mrn : typeof r.recordNumber === "string" ? r.recordNumber : undefined,
-      dob: typeof r.dateOfBirth === "string" ? r.dateOfBirth : undefined,
-      phone: typeof r.phone === "string" ? r.phone : undefined,
-     }))
-     .filter((p) => p.id.length > 0);
-    setPatients(mapped);
-   } catch {
-    if (!ctrl.signal.aborted) setPatients([]);
-   } finally {
-    if (!ctrl.signal.aborted) setLoading(false);
-   }
-  }, 180);
+  setLoading(true);
+  const timer = setTimeout(() => {
+   void findPatients(q, { signal: ctrl.signal, limit: 6 }).catch((): PatientSearch => ({ state: "failed", patients: [] })).then((found) => {
+    if (ctrl.signal.aborted) return;
+    setPatients(found.patients);
+    setProblem(found.state === "ready" ? null : found.state);
+    if (found.state === "ready") setAnswered(q);
+    setLoading(false);
+   });
+  }, 350);
   return () => {
    clearTimeout(timer);
    ctrl.abort();
   };
- }, [open, query, canSearchPatients]);
+ }, [open, query, canSearchPatients, ownPatients, own]);
+
+ /** This job has neither the registry nor lists of its own to look in: the box finds pages only. */
+ const limitedToPages = !canSearchPatients && !ownPatients;
 
  const matchingScreens = useMemo(() => {
   const q = query.trim().toLowerCase();
-  if (!q) return screens.slice(0, 8);
-  return screens
-   .filter((s) => s.label.toLowerCase().includes(q) || s.moduleLabel.toLowerCase().includes(q))
-   .slice(0, 8);
- }, [screens, query]);
+  const found = q ? screens.filter((s) => s.label.toLowerCase().includes(q) || s.moduleLabel.toLowerCase().includes(q)) : screens;
+  return allPages ? found : found.slice(0, 8);
+ }, [screens, query, allPages]);
 
  const allResults = useMemo<ResultItem[]>(() => {
   const out: ResultItem[] = [];
+  // The laboratory opens the patient on its orders page and billing on the accounts; their own services know the patient there.
+  const ownTarget = ownPatients === "laboratory" ? "M11-S01" : ownPatients === "billing" ? "M19-S01" : null;
   const patientTarget =
+   (ownTarget ? screens.find((s) => s.id === ownTarget)?.route ?? screenPath(ownTarget) : null) ??
    screens.find((s) => s.id === "M05-S01")?.route ??
    screens.find((s) => s.id === "M01-S03")?.route ??
    patientSearchHref ??
    screenPath("M01-S03");
   for (const p of patients) {
-   const meta = [p.mrn && `MRN ${p.mrn}`, p.dob, p.phone].filter(Boolean).join(" · ");
+   const born = p.dob && /^\d{4}-\d{2}-\d{2}$/.test(p.dob) ? p.dob.split("-").reverse().join("/") : null;
    out.push({
     kind: "patient",
     key: `p-${p.id}`,
-    title: p.name,
-    subtitle: meta || p.id.slice(0, 8).toUpperCase(),
+    title: p.name ?? t.noName,
+    subtitle: [recordNumber(p.id), born].filter(Boolean).join(" · "),
     href: patientsDesk ? `${patientsDesk}&patient=${encodeURIComponent(p.id)}` : patientTarget,
     patientId: p.id,
    });
@@ -222,14 +240,14 @@ export function GlobalSearchModal({
    });
   }
   return out;
- }, [patients, matchingScreens, screens, patientSearchHref, patientsDesk]);
+ }, [patients, matchingScreens, screens, patientSearchHref, patientsDesk, ownPatients, t]);
 
  useEffect(() => {
   setActiveIndex(0);
  }, [query, patients.length]);
 
  const go = (href: string, patientId?: string) => {
-  if (patientId) setPatientHandoff(patientId);
+  if (patientId) handOffActivePatient({ patient: patientId });
   onClose();
   setQuery("");
   onNavigate?.(href);
@@ -250,8 +268,22 @@ export function GlobalSearchModal({
   }
  };
 
+ /** The list of pages can match while no patient does: that is said on its own line, so pages alone never read as "the patient is missing". */
+ const nobody = !allPages && !loading && !problem && answered !== "" && answered === query.trim() && patients.length === 0;
+ // A job that may search no patient at all is told so, instead of being shown pages as the answer to a name.
+ const mayNot = !allPages && limitedToPages && query.trim().length >= 2;
  const patientResults = allResults.filter((r) => r.kind === "patient");
  const screenResults = allResults.filter((r) => r.kind === "screen");
+ // The quick search shows one list of screens; "All my pages" one list for each work area, in the order of the menu.
+ const screenGroups = allPages
+  ? [...new Set(screenResults.map((r) => r.subtitle))].map((label) => ({ label, items: screenResults.filter((r) => r.subtitle === label) }))
+  : screenResults.length > 0 ? [{ label: t.screens as string, items: screenResults }] : [];
+ // A job that may not search the registry is told what this box does look in, never "search patients".
+ const limited = !allPages && !canSearchPatients;
+ const title = allPages ? t.allTitle : limited ? t.title : drawnFind ? t.findTitle : t.title;
+ const placeholder = allPages ? t.allPlaceholder : limited ? OWN_SEARCH_WORDS[ownPatients ?? "none"][lang] : drawnFind ? t.findPlaceholder : t.placeholder;
+ // Two of these dialogs can be on one page (search and all pages), so their lists have their own ids.
+ const listId = allPages ? "all-pages-listbox" : "global-search-listbox", optionId = allPages ? "ap-opt-" : "gs-opt-";
 
  return (
   <dialog
@@ -268,20 +300,20 @@ export function GlobalSearchModal({
   >
    <div className={styles.searchDialogHeader}>
     <Search size={20} aria-hidden="true" />
-    <h2 id={titleId} className={drawnFind ? styles.searchDialogTitle : "visually-hidden"}>{drawnFind ? t.findTitle : t.title}</h2>
+    <h2 id={titleId} className={drawnFind || allPages ? styles.searchDialogTitle : "visually-hidden"}>{title}</h2>
     <input
      ref={inputRef}
      type="search"
      role="combobox"
      aria-expanded={allResults.length > 0}
-     aria-controls="global-search-listbox"
-     aria-activedescendant={allResults[activeIndex] ? `gs-opt-${activeIndex}` : undefined}
+     aria-controls={listId}
+     aria-activedescendant={allResults[activeIndex] ? optionId + activeIndex : undefined}
      aria-autocomplete="list"
      value={query}
      onChange={(e) => setQuery(e.target.value)}
      onKeyDown={onKeyDown}
-     placeholder={drawnFind ? t.findPlaceholder : t.placeholder}
-     aria-label={drawnFind ? t.findPlaceholder : t.placeholder}
+     placeholder={placeholder}
+     aria-label={placeholder}
      className={styles.searchDialogInput}
     />
     <button type="button" onClick={onClose} className={styles.searchDialogClose} aria-label={t.close}>
@@ -289,10 +321,14 @@ export function GlobalSearchModal({
     </button>
    </div>
    <div className={styles.searchDialogBody}>
-    {drawnFind && <p className={styles.searchDialogMeta} data-order-search={orders === "off" ? "not-connected" : "connected"}><strong>{t.ordersLabel}:</strong> {orders === null ? t.ordersHint : orders === "denied" ? t.ordersDenied : orders === "off" ? t.ordersNotConnected : t.ordersFound(orders)}</p>}
+    {drawnFind && !limited && <p className={styles.searchDialogMeta} data-order-search={orders === "off" ? "not-connected" : "connected"}><strong>{t.ordersLabel}:</strong> {orders === null ? t.ordersHint : orders === "denied" ? t.ordersDenied : orders === "off" ? t.ordersNotConnected : t.ordersFound(orders)}</p>}
     {loading && <p className={styles.searchDialogMeta} role="status">{t.searching}</p>}
+    {!loading && problem && <p className={styles.searchDialogMeta} role="status" data-patient-search={problem}>{t.problem[problem]}</p>}
+    {nobody && !ownPart && <p className={styles.searchDialogMeta} role="status" data-patient-search="none">{ownPatients ? t.nobodyOwn : t.nobody}</p>}
+    {mayNot && <p className={styles.searchDialogMeta} role="status" data-patient-search="pages-only">{t.problem.denied}</p>}
+    {!loading && ownPart && <p className={styles.searchDialogMeta} role="status" data-patient-search="part">{t.ownPart}</p>}
     {allResults.length > 0 && (
-     <div id="global-search-listbox" role="listbox" aria-label={t.title}>
+     <div id={listId} role="listbox" aria-label={title}>
       {patientResults.length > 0 && (
        <div className={styles.searchGroup} role="group" aria-label={t.patients}>
         <p className={styles.searchGroupLabel} aria-hidden="true">{t.patients}</p>
@@ -302,7 +338,7 @@ export function GlobalSearchModal({
           return (
            <li
             key={item.key}
-            id={`gs-opt-${idx}`}
+            id={optionId + idx}
             role="option"
             aria-selected={idx === activeIndex}
             className={styles.searchItem}
@@ -322,16 +358,16 @@ export function GlobalSearchModal({
         </ul>
        </div>
       )}
-      {screenResults.length > 0 && (
-       <div className={styles.searchGroup} role="group" aria-label={t.screens}>
-        <p className={styles.searchGroupLabel} aria-hidden="true">{t.screens}</p>
+      {screenGroups.map((group) => (
+       <div key={group.label} className={styles.searchGroup} role="group" aria-label={group.label}>
+        <p className={styles.searchGroupLabel} aria-hidden="true">{group.label}</p>
         <ul className={styles.searchList} role="presentation">
-         {screenResults.map((item) => {
+         {group.items.map((item) => {
           const idx = allResults.indexOf(item);
           return (
            <li
             key={item.key}
-            id={`gs-opt-${idx}`}
+            id={optionId + idx}
             role="option"
             aria-selected={idx === activeIndex}
             className={styles.searchItem}
@@ -342,7 +378,7 @@ export function GlobalSearchModal({
             <LayoutGrid size={18} aria-hidden="true" />
             <span>
              <strong>{item.title}</strong>
-             <small>{item.subtitle}</small>
+             {!allPages && <small>{item.subtitle}</small>}
             </span>
             <ArrowRight size={16} aria-hidden="true" />
            </li>
@@ -350,20 +386,20 @@ export function GlobalSearchModal({
          })}
         </ul>
        </div>
-      )}
+      ))}
      </div>
     )}
-    {!loading && allResults.length === 0 && (
-     <p className={styles.searchDialogMeta}>{query.trim() ? t.noMatch : t.empty}</p>
+    {!loading && !problem && allResults.length === 0 && !mayNot && (!nobody || ownPart) && (
+     <p className={styles.searchDialogMeta}>{allPages ? t.noPage : limited ? (query.trim() ? (ownPatients ? t.ownNone : t.noScreen) : t.ownEmpty) : query.trim() ? t.noMatch : t.empty}</p>
     )}
    </div>
    <div className={styles.searchDialogFoot}>
     <span>{t.hint}</span>
-    {patientSearchHref && (
+    {patientSearchHref && canSearchPatients && (
      <button
       type="button"
       className={styles.searchFullBtn}
-      onClick={() => { const base = patientsDesk ?? patientSearchHref, q = query.trim(); go(q ? `${base}${base.includes("?") ? "&" : "?"}q=${encodeURIComponent(q)}` : base); }}
+      onClick={() => go(searchAddress(patientsDesk ?? patientSearchHref, query))}
      >
       <span>{t.fullSearch}</span>
       <ArrowRight size={16} aria-hidden="true" />

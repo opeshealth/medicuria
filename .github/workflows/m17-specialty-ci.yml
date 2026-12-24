@@ -178,7 +178,8 @@ jobs:
           export POSTGRES_PASSWORD="$MEDICURIA_M17_TEST_ADMIN_PASSWORD"
           docker run -d --name m17-candidate-pg -e POSTGRES_PASSWORD -p 127.0.0.1:5432:5432 postgres:18.6
           for i in $(seq 1 60); do
-            if docker exec m17-candidate-pg psql -U postgres -d postgres -Atc 'SELECT 1' 2>/dev/null | grep -qx 1; then break; fi
+            # Over TCP: the short first start of the image listens on its socket only and then stops again.
+            if docker exec m17-candidate-pg psql -h 127.0.0.1 -U postgres -d postgres -Atc 'SELECT 1' 2>/dev/null | grep -qx 1; then break; fi
             sleep 1
           done
           test "$(docker exec m17-candidate-pg psql -U postgres -d postgres -Atc 'SHOW server_version_num')" = 180006

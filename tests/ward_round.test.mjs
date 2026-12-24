@@ -224,3 +224,23 @@ test("a doctor's menu gets the doctor's round; any other or unknown role gets th
  for(const menu of ["R01","R02","R03","R04","R20"])assert.equal(wr.wardRoundRole(menu),"doctor",menu);
  for(const menu of ["R06","R07","R05","R57",null,undefined,"","JOB-DOCTOR"])assert.equal(wr.wardRoundRole(menu),"nurse",String(menu));
 });
+
+test("blood sugar is typed in the unit of the hospital's meters and kept in mmol/L",()=>{
+ const typed={value:"1,1",timing:"FASTING",action:"NONE"},kept=(v,u)=>wr.observationEntries("glucose",wr.inChartUnits("glucose",v,u)).entries[0];
+ assert.deepEqual(kept(typed,"G_L"),{code:"BLOOD_GLUCOSE",value:"6.11",unit:"mmol/L",categorical:false},"1.1 g/L is a normal patient");
+ assert.equal(kept({...typed,value:"110"},"MG_DL").value,"6.11");
+ assert.equal(kept(typed,"MMOL_L").value,"1.1");
+ const ok=(value,unit)=>wr.validateCheck("glucose",wr.inChartUnits("glucose",{...typed,value},unit)).ok;
+ assert.ok(ok("1.1","G_L"));assert.ok(!ok("110","MMOL_L"),"a value of another meter is refused, not saved");assert.ok(!ok("0","G_L"));assert.ok(!ok("","G_L"));
+ const other={value:"5"};assert.equal(wr.inChartUnits("pain",other,"G_L"),other);
+ const src=readFileSync(new URL("../apps/web/components/nursing/WardRound.tsx",import.meta.url),"utf8");
+ assert.match(src,/validateCheck\(kind,inChartUnits\(kind,values,glucoseUnit\)\)/);assert.match(src,/observationEntries\(k,sent\)/);
+});
+
+test("values typed by one person are never recorded under the next person on a shared computer",()=>{
+ const src=read("apps/web/components/nursing/WardRound.tsx"),save=src.slice(src.indexOf("const save=async()"),src.indexOf("const add=async()"));
+ assert.match(src,/const choose=\(k:CheckId\)=>\{begunUnder\.current=observationSessionBoundary\(\)/,"the sign-in is noted when a check is opened");
+ const asks=save.indexOf("handsSince(begunUnder.current"),clears=save.indexOf('if(hands==="other"){choose(kind);setFormMsg(t.otherPerson);return;}');
+ assert.ok(asks>0&&clears>asks,"somebody else: the values are cleared and the save ends");
+ for(const send of ["await saveEntry(kind)","await saveObservation(kind)"])assert.ok(save.indexOf(send)>clears,send+" comes only after the question who is signed in");
+});

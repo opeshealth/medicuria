@@ -22,14 +22,15 @@ final class MedicationPgSupport {
  final ModuleGate on=new ModuleGate("M08",Map.of("MEDICURIA_M08_ENABLED","true","MEDICURIA_M08_AUTHORIZATION_REF",AUTH)::get);
  final ModuleGate m07=new ModuleGate("M07",Map.of("MEDICURIA_M07_ENABLED","true","MEDICURIA_M07_AUTHORIZATION_REF",AUTH)::get);
  volatile boolean highAlert=false;
+ /** The name the formulary gives; null keeps the made-up one. */ String drugName;
  static DrugReferencePort drugs(MedicationPgSupport s){
   return new DrugReferencePort(){
-   @Override public ResolvedDrug resolve(TrustedAccessContext a,UUID id,long v){return new ResolvedDrug("Synthetic drug "+id.toString().substring(0,8),null,null,s.highAlert,true);}
+   @Override public ResolvedDrug resolve(TrustedAccessContext a,UUID id,long v){return new ResolvedDrug(s.drugName!=null?s.drugName:"Synthetic drug "+id.toString().substring(0,8),null,null,s.highAlert,true);}
    @Override public void validateCoding(TrustedAccessContext a,String kind,String system,String code){if(!system.startsWith("urn:synthetic:"))throw new SafetyRefused("invalid_order");}
   };
  }
- volatile Verdict verdict=Verdict.PASS;volatile boolean overridable=true;
- final RuleEvaluator evaluator=(r,o,s)->new Evaluation(verdict,verdict==Verdict.PASS?List.of():List.of(new Finding("SYNTH_FINDING","SYNTH","urn:synthetic:rule/1")),overridable);
+ volatile Verdict verdict=Verdict.PASS;volatile boolean overridable=true;volatile String finding="SYNTH_FINDING",basis="synthetic facts";
+ final RuleEvaluator evaluator=(r,o,s)->new Evaluation(verdict,verdict==Verdict.PASS?List.of():List.of(new Finding(finding,"SYNTH","urn:synthetic:rule/1")),overridable,List.of(),basis);
  MedicationJdbc svc(TrustedAccessContext a){return new MedicationJdbc(fx.scoped(a),on,drugs(this),evaluator);}
  MedicationJdbc svc(BedOccupancyJdbc.Connections c){return new MedicationJdbc(c,on,drugs(this),evaluator);}
  MedicationRelease rel(TrustedAccessContext a){return new MedicationRelease(fx.scoped(a),on);}

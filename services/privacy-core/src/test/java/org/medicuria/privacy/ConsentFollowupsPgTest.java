@@ -48,7 +48,9 @@ class ConsentFollowupsPgTest {
   admin.execute("DROP SCHEMA IF EXISTS medicuria_privacy CASCADE");
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:List.of("V001__m32_consent_privacy_governance.sql","V002__m32_evidence_revocation_advisory_fence.sql",
-     "V003__m32_retention_erasure_legal_hold.sql","V004__m32_directive_lifecycle_capture_fields.sql","V008__m32_consent_followups.sql"))
+     "V003__m32_retention_erasure_legal_hold.sql","V004__m32_directive_lifecycle_capture_fields.sql","V008__m32_consent_followups.sql",
+     "V009__m32_care_consent_at_desk.sql","V010__m32_care_consent_optional.sql",
+     "V011__m32_case_types_due_dates_breach_and_consent_giver.sql","V012__m32_restriction_takes_effect_and_guardian_of_a_child.sql"))
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=ds("medicuria_privacy_runtime","m32-ci-only");
@@ -82,15 +84,18 @@ class ConsentFollowupsPgTest {
   // Wrong role refused.
   assertThrows(Problem.class,()->followups.open(new Actor(CLERK,CELL,FAC,Set.of("m32:read")),UUID.randomUUID(),open));
   assertThrows(Problem.class,()->followups.worklist(new Actor(CLERK,CELL,FAC,Set.of("m32:directive_create")),null,false,null,25,0));
-  // Consent recorded later: directive creation closes the follow-up in the same transaction.
-  var directive=store.create(clerk(FAC),UUID.randomUUID(),new Directive(subject,"TREATMENT","CARE_TEAM","READ",
-   Instant.now(),Instant.now().plus(Duration.ofDays(365))));
+  // A draft for another purpose leaves the follow-up open: it carries the time in which care is allowed.
+  assertEquals(201,store.create(clerk(FAC),UUID.randomUUID(),new Directive(subject,"TREATMENT","CARE_TEAM","READ",
+   Instant.now(),Instant.now().plus(Duration.ofDays(365)))).status());
+  assertEquals(1L,((Number)followups.worklist(clerk(FAC),null,false,null,25,0).get("openCount")).longValue());
+  // Consent for care recorded later closes the follow-up in the same transaction.
+  var directive=new CareConsents(store).record(clerk(FAC),UUID.randomUUID(),new CareConsents.Statement(subject,"GIVEN","PATIENT",null,null,null,null));
   assertEquals(201,directive.status());
   var closed=followups.worklist(clerk(FAC),"CLOSED",false,subject,25,0);
   @SuppressWarnings("unchecked")var items=(List<Map<String,Object>>)closed.get("items");
   assertEquals(1,items.size());
   assertEquals("CONSENT_RECORDED",items.get(0).get("closeReason"));
-  assertEquals(body(directive).get("id"),items.get(0).get("directiveId"));
+  assertEquals(body(directive).get("directiveId"),items.get(0).get("directiveId"));
   assertEquals(0L,((Number)followups.worklist(clerk(FAC),null,false,null,25,0).get("openCount")).longValue());
   // Audit + outbox written for OPEN and CLOSE.
   assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_privacy.audit_events WHERE aggregate_type='consent_followup'",Integer.class));

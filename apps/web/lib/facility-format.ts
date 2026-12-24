@@ -1,6 +1,6 @@
 // Dates in the hospital's format (M29 facility profile). Pure, so it is unit tested without a browser.
-/** part: only the date, or only the time, of the moment. */
-export type DateStyle={utc?:boolean;seconds?:boolean;part?:"date"|"time"};
+/** part: only the date, or only the time, of the moment. noZone: the zone name is left out. zone: read by showTime only, which leaves the name out unless it is asked for (printed documents, exports, activity log). */
+export type DateStyle={utc?:boolean;seconds?:boolean;part?:"date"|"time";noZone?:boolean;zone?:boolean};
 const two=(n:number)=>String(n).padStart(2,"0");
 /** The clock of a time zone at one moment, as if it were UTC. Null for a zone this browser does not know. */
 function clockIn(zone:string,d:Date):Date|null{
@@ -16,7 +16,7 @@ export function showDateTime(value:string|number|Date,format:{dateFormat:string;
  if(Number.isNaN(d.getTime()))return "—";
  const browser=new Date(d.getTime()-d.getTimezoneOffset()*60000),facility=zone&&!style.utc?clockIn(zone,d):null;
  const at=style.utc?d:facility??browser;
- const other=facility&&Math.floor(facility.getTime()/60000)!==Math.floor(browser.getTime()/60000)?" "+zone:"";
+ const other=facility&&!style.noZone&&Math.floor(facility.getTime()/60000)!==Math.floor(browser.getTime()/60000)?" "+zone:"";
  const day=two(at.getUTCDate()),month=two(at.getUTCMonth()+1),year=String(at.getUTCFullYear()).padStart(4,"0"),hour=at.getUTCHours();
  const date=format.dateFormat==="MM/DD/YYYY"?month+"/"+day+"/"+year:format.dateFormat==="YYYY-MM-DD"?year+"-"+month+"-"+day:day+"/"+month+"/"+year;
  const rest=":"+two(at.getUTCMinutes())+(style.seconds?":"+two(at.getUTCSeconds()):"");

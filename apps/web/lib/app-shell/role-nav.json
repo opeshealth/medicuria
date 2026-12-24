@@ -229,6 +229,11 @@
   "analyticsengineer": "R38E",
   "reportdesigner": "R38",
   "orgeditor": "R39",
+  "hospitalreviewer": "R39",
+  "hospitalreviewer2": "R38",
+  "hospitalreviewer3": "R39",
+  "hospitalreviewer4": "R39",
+  "hospitalreviewer5": "R39",
   "orgreviewer": "R61",
   "evidencerequester": "R39",
   "evidenceissuer": "R61",
@@ -349,6 +354,12 @@
    "programmes:inbox:surveillance"
   ],
   [
+   "R55L",
+   "programmes:outbox:read",
+   "programmes:coverage:read",
+   "programmes:finance:read"
+  ],
+  [
    "R53",
    "programmes:coverage:read"
   ],
@@ -360,7 +371,8 @@
    "R51C",
    "programmes:surveillance:signal",
    "!programmes:surveillance:command",
-   "!programmes:inbox:read"
+   "!programmes:inbox:read",
+   "!lab:read"
   ],
   [
    "R55L",
@@ -368,7 +380,8 @@
   ],
   [
    "R51",
-   "programmes:surveillance:read"
+   "programmes:surveillance:read",
+   "!lab:read"
   ],
   [
    "R38S",
@@ -531,11 +544,13 @@
   ],
   [
    "R41",
-   "m32:read"
+   "m32:read",
+   "!patient:register"
   ],
   [
    "R41",
-   "m32:directive_create"
+   "m32:directive_create",
+   "!patient:register"
   ],
   [
    "R41",
@@ -547,7 +562,9 @@
   ],
   [
    "R40",
-   "m30:package_read"
+   "m30:package_read",
+   "!m30:package_author_shared",
+   "!m30:review_policy_shared"
   ],
   [
    "R01",
@@ -577,7 +594,8 @@
   ],
   [
    "R05",
-   "triage:emergency-intake"
+   "triage:emergency-intake",
+   "!consultation:arrival"
   ],
   [
    "R07",
@@ -635,6 +653,11 @@
   [
    "R01",
    "imaging:request"
+  ],
+  [
+   "R12",
+   "pharmacy.dispense",
+   "!pharmacy.exception.resolve"
   ],
   [
    "R11",
@@ -941,6 +964,7 @@
   ],
   "M14-S04": [
    "operations",
+   "m14:read",
    "m14:anaesthesia"
   ],
   "M14-S05": [
@@ -1117,8 +1141,9 @@
    "programmes",
    "programmes:inbox:read"
   ],
-  "/workforce/surgery/theatre-schedule#theatre-configuration": [
+  "/workforce/surgery/theatre-schedule?view=settings": [
    "operations",
+   "m14:read",
    "m14:configure",
    "m14:configure_approve"
   ],
@@ -1128,6 +1153,11 @@
    "lab:config_review"
   ],
   "/workforce/radiology/study-viewer-launch?view=settings": [
+   "clinical",
+   "imaging:config-draft",
+   "imaging:config-approve"
+  ],
+  "/workforce/radiology/settings": [
    "clinical",
    "imaging:config-draft",
    "imaging:config-approve"
@@ -1487,6 +1517,11 @@
        "href": "/workforce/nurse?view=my-patients",
        "en": "My patients",
        "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/surgery/recovery-and-handover",
+       "en": "Patients from theatre",
+       "fr": "Patients venant du bloc"
       }
      ]
     },
@@ -1840,7 +1875,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -1921,7 +1956,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -4106,7 +4141,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -4123,7 +4158,7 @@
        "fr": "Paramètres du laboratoire"
       },
       {
-       "href": "/workforce/radiology/study-viewer-launch?view=settings",
+       "href": "/workforce/radiology/settings",
        "en": "Imaging settings",
        "fr": "Paramètres de l’imagerie"
       }
@@ -4266,7 +4301,7 @@
      "ids": [],
      "links": [
       {
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "en": "Theatre configuration",
        "fr": "Configuration du bloc opératoire"
       }
@@ -4651,8 +4686,8 @@
   },
   "R18S": {
    "name": "Staff member (phone)",
-   "en": "Patient portal support",
-   "fr": "Support du portail patient",
+   "en": "Staff member",
+   "fr": "Membre du personnel",
    "groups": [
     {
      "en": "My work",
@@ -4949,7 +4984,7 @@
       {
        "en": "Invoices",
        "fr": "Factures",
-       "icon": "ReceiptText",
+       "icon": "FileText",
        "ids": [
         "M19-S03"
        ]
@@ -4967,6 +5002,14 @@
        "icon": "ChartColumn",
        "href": "/workforce/billing/billing-account?tab=reports",
        "area": "M19"
+      },
+      {
+       "en": "Billing setup",
+       "fr": "Paramètres de facturation",
+       "icon": "Settings",
+       "ids": [
+        "M19-S08"
+       ]
       },
       {
        "en": "Help",
@@ -4990,6 +5033,143 @@
       "hideWhen": "HIDDEN",
       "read": "/api/billing-and-cashier/proxy/settings"
      }
+    }
+   ],
+   "phone": "top"
+  },
+  "JOB-PHARMACYTECHNICIAN": {
+   "role": "pharmacy",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "LayoutDashboard"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, prescription, medicine, or scan barcode...",
+     "fr": "Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner un code-barres"
+    },
+    "hospitalPicker": true,
+    "sideLogo": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Prescription Queue",
+       "fr": "File des ordonnances",
+       "icon": "FileText",
+       "ids": [
+        "M13-S01"
+       ],
+       "count": "pharmacyQueue"
+      },
+      {
+       "en": "Dispensing",
+       "fr": "Dispensation",
+       "icon": "Pill",
+       "ids": [
+        "M13-S02",
+        "M13-S05"
+       ]
+      },
+      {
+       "en": "Patient Medications",
+       "fr": "Médicaments du patient",
+       "icon": "User",
+       "ids": [
+        "M08-S01",
+        "M09-S01"
+       ]
+      },
+      {
+       "en": "Drug Information",
+       "fr": "Information sur les médicaments",
+       "icon": "BookOpen",
+       "ids": [
+        "M30-S02",
+        "M30-S01"
+       ]
+      }
+     ]
+    },
+    {
+     "en": "Stock",
+     "fr": "Stock",
+     "gap": 21,
+     "items": [
+      {
+       "en": "Stock & Expiry",
+       "fr": "Stock et péremption",
+       "icon": "Clock",
+       "ids": [
+        "M13-S06"
+       ]
+      },
+      {
+       "en": "Returns & Waste",
+       "fr": "Retours et pertes",
+       "icon": "Undo2",
+       "ids": [
+        "M13-S07"
+       ]
+      },
+      {
+       "en": "Stores",
+       "fr": "Magasin",
+       "icon": "Warehouse",
+       "ids": [
+        "M22-S01"
+       ]
+      },
+      {
+       "en": "Procurement",
+       "fr": "Achats",
+       "icon": "ShoppingCart",
+       "ids": [
+        "M21-S01"
+       ]
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "ids": [
+        "M22-S03"
+       ]
+      }
+     ]
+    },
+    {
+     "en": null,
+     "fr": null,
+     "gap": 21,
+     "items": [
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
     }
    ]
   },
@@ -5048,7 +5228,7 @@
       },
       {
        "en": "Drug Information",
-       "fr": "Informations sur les médicaments",
+       "fr": "Information sur les médicaments",
        "icon": "BookOpen",
        "ids": [
         "M30-S02",
@@ -5062,8 +5242,7 @@
        "href": "/workforce/pharmacy/medication-stock-and-expiry?view=stock",
        "area": "M13",
        "ids": [
-        "M22-S01",
-        "M22-S03"
+        "M22-S01"
        ]
       },
       {
@@ -5073,7 +5252,9 @@
        "ids": [
         "M28-S04",
         "M28-S05"
-       ]
+       ],
+       "href": "/workforce/pharmacy/clinical-release-review?view=reports",
+       "area": "M13"
       }
      ]
     },
@@ -5084,7 +5265,7 @@
      "items": [
       {
        "en": "Medication Review",
-       "fr": "Revue des traitements",
+       "fr": "Revue médicamenteuse",
        "icon": "ShieldCheck",
        "ids": [
         "M13-S03"
@@ -5092,7 +5273,7 @@
       },
       {
        "en": "Counselling",
-       "fr": "Conseil au patient",
+       "fr": "Conseil",
        "icon": "MessageSquare",
        "ids": [
         "M13-S04"
@@ -5117,19 +5298,12 @@
       },
       {
        "en": "Returns & Waste",
-       "fr": "Retours et déchets",
+       "fr": "Retours et pertes",
        "icon": "Undo2",
        "ids": [
         "M13-S07"
        ]
-      }
-     ]
-    },
-    {
-     "en": "Administration",
-     "fr": "Administration",
-     "gap": 21,
-     "items": [
+      },
       {
        "en": "Stock requests",
        "fr": "Demandes de stock",
@@ -5143,7 +5317,7 @@
     }
    ]
   },
-  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All work areas (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it. setting (20 December 2026): an item shown or hidden by a hospital setting; it is hidden while the setting read from \"read\" equals \"hideWhen\" (reception Stock requests, m01.reception.stockRequestsScreen = HIDDEN), and shown when the setting cannot be read (the registered default).",
+  "_note": "Sidebars exactly as the owner drew them (13 December 2026: doctor, nurse, reception, laboratory and pharmacy drawings): only the drawn sections, items and order. An item opens the first of its pages (ids) or its address (href) that this session may open, and is hidden when there is none; a job menu uses the drawing of the designed menu it behaves as. gap: extra pixels above an item or section title where the drawing has them. Labels and destinations only: they grant nothing. Undrawn pages stay reachable through All my pages (account menu) and search. Laboratory (13 December 2026, total replacement): every drawn item opens a page under /workforce/laboratory, so each laboratory job sees the whole drawn menu; the ids only mark the item current on the wider pages. Results and Patients open the drawn laboratory pages /workforce/laboratory/results and /workforce/laboratory/patients; their old ids stay so the item is lit on those screens. after: items drawn below Help (Stock requests), shown by the same rule. Cashier (R25, JOB-CASHIER), billing officer (R26, JOB-BILLINGANDINSURANCEOFFICER) and finance manager (JOB-FINANCEMANAGER) follow 1-cashier-billing-finance.html: Help is a drawn item in their list (not the foot); Price list, Reports, Help and Stock requests open the drawn billing pages ?tab=prices, ?tab=reports, ?tab=help and ?tab=stock-requests. place (cashier, billing officer, finance manager): the line the drawing shows under the hospital in the top bar (Cashier, Billing and insurance, Finance); the hospital and its seal stay the facility profile. bar (pharmacy, 5-pharmacy.html): the drawing's own top bar: the white medicuria logo at the top of a full-height sidebar, a wide search with a barcode button, the bell, a hospital button and the person; language, lock and server state move to the account menu. Stock office and imaging (13 December 2026, 7-stock-office.html and 8-imaging.html): R28, R29, R17, R18, R19 and the head radiologist job draw their own menus. 18 December 2026 (drawings 9 to 21): each profile of 9-hr, 10-emergency, 11-payroll, 12-director, 13-theatre, 14-wards-maternity, 15-administration-it, 16-blood-bank-mortuary, 17-insurance-referrals-transport, 18-support-services-clinics, 19-health-programmes, 20-patient-portal-staff-phone and 21-records-corrections draws its own sidebar from that drawing (set b: 34 px rows). A value \"@R31\" is another profile's drawn menu; Notifications and Help are drawn items of the list (help false). An item with no page or address is drawn but not shown until a page exists for it. setting (20 December 2026): an item shown or hidden by a hospital setting; it is hidden while the setting read from \"read\" equals \"hideWhen\" (reception Stock requests, m01.reception.stockRequestsScreen = HIDDEN), and shown when the setting cannot be read (the registered default). phone \"top\": the drawing has its phone bar at the top (drawings 1 to 4); every other menu has it at the foot. 22 December 2026: R12, R13, R14, R16, R50, R59 and R61 have no drawing of their own and use the closest drawn account (pharmacy, laboratory, or drawings 9 to 21) with the pages their permissions open. JOB-ITADMINISTRATOR (22 December 2026): there is no access administrator job, so this job has the System administrator menu of drawing 15 as drawn, then the IT engineer lines under Systems and devices.",
   "R01": {
    "home": {
     "en": "My work",
@@ -5211,7 +5385,7 @@
     },
     {
      "en": "IPD · Inpatients",
-     "fr": "Hospitalisation",
+     "fr": "Hospitalisés",
      "gap": 11,
      "items": [
       {
@@ -5305,7 +5479,7 @@
     },
     {
      "en": "My department",
-     "fr": "Mon service",
+     "fr": "Mon département",
      "gap": 12,
      "items": [
       {
@@ -5380,7 +5554,8 @@
       "M22-S03"
      ]
     }
-   ]
+   ],
+   "phone": "top"
   },
   "R06": {
    "role": "nurse",
@@ -5397,7 +5572,7 @@
    "sections": [
     {
      "en": "Outpatients and triage",
-     "fr": "Consultations externes et triage",
+     "fr": "Consultations et triage",
      "items": [
       {
        "en": "Triage queue",
@@ -5510,7 +5685,7 @@
     },
     {
      "en": "My department",
-     "fr": "Mon service",
+     "fr": "Mon département",
      "gap": 12,
      "items": [
       {
@@ -5538,7 +5713,7 @@
       },
       {
        "en": "Handover",
-       "fr": "Transmissions",
+       "fr": "Relève",
        "icon": "ArrowRightLeft",
        "ids": [
         "M10-S04",
@@ -5591,7 +5766,8 @@
       "M22-S03"
      ]
     }
-   ]
+   ],
+   "phone": "top"
   },
   "R08": {
    "home": {
@@ -5764,7 +5940,7 @@
       },
       {
        "en": "Handover",
-       "fr": "Transmission",
+       "fr": "Relève",
        "icon": "ArrowRightLeft",
        "href": "/workforce?desk=handover",
        "ids": [
@@ -5870,7 +6046,8 @@
       "read": "/api/registry/proxy/reception-settings"
      }
     }
-   ]
+   ],
+   "phone": "top"
   },
   "R15": {
    "allAreas": false,
@@ -5891,11 +6068,6 @@
     },
     "topBrand": true,
     "scanEvent": true
-   },
-   "brand": {
-    "en": "LAB",
-    "fr": "LABO",
-    "icon": "Microscope"
    },
    "help": false,
    "sections": [
@@ -6099,7 +6271,7 @@
       },
       {
        "en": "Drug Information",
-       "fr": "Informations sur les médicaments",
+       "fr": "Information sur les médicaments",
        "icon": "BookOpen",
        "ids": [
         "M30-S02",
@@ -6113,8 +6285,7 @@
        "href": "/workforce/pharmacy/medication-stock-and-expiry?view=stock",
        "area": "M13",
        "ids": [
-        "M22-S01",
-        "M22-S03"
+        "M22-S01"
        ]
       },
       {
@@ -6133,7 +6304,9 @@
        "ids": [
         "M28-S04",
         "M28-S05"
-       ]
+       ],
+       "href": "/workforce/pharmacy/clinical-release-review?view=reports",
+       "area": "M13"
       }
      ]
     },
@@ -6144,7 +6317,7 @@
      "items": [
       {
        "en": "Medication Review",
-       "fr": "Revue des traitements",
+       "fr": "Revue médicamenteuse",
        "icon": "ShieldCheck",
        "ids": [
         "M13-S03"
@@ -6152,7 +6325,7 @@
       },
       {
        "en": "Counselling",
-       "fr": "Conseil au patient",
+       "fr": "Conseil",
        "icon": "MessageSquare",
        "ids": [
         "M13-S04"
@@ -6177,7 +6350,7 @@
       },
       {
        "en": "Returns & Waste",
-       "fr": "Retours et déchets",
+       "fr": "Retours et pertes",
        "icon": "Undo2",
        "ids": [
         "M13-S07"
@@ -6201,7 +6374,7 @@
       },
       {
        "en": "Settings",
-       "fr": "Paramètres",
+       "fr": "Réglages",
        "icon": "Settings",
        "href": "/workforce/pharmacy/clinical-release-review?view=settings",
        "area": "M13",
@@ -6254,7 +6427,7 @@
       {
        "en": "Receipts & refunds",
        "fr": "Reçus et remboursements",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M19-S05",
         "M19-S06"
@@ -6312,7 +6485,8 @@
       "read": "/api/billing-and-cashier/proxy/settings"
      }
     }
-   ]
+   ],
+   "phone": "top"
   },
   "R26": {
    "home": {
@@ -6353,7 +6527,7 @@
       {
        "en": "Invoices",
        "fr": "Factures",
-       "icon": "ReceiptText",
+       "icon": "FileText",
        "ids": [
         "M19-S03"
        ]
@@ -6395,7 +6569,8 @@
       "read": "/api/billing-and-cashier/proxy/settings"
      }
     }
-   ]
+   ],
+   "phone": "top"
   },
   "JOB-FINANCEMANAGER": {
    "home": {
@@ -6451,7 +6626,7 @@
       {
        "en": "Receipts & refunds",
        "fr": "Reçus et remboursements",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M19-S05",
         "M19-S06"
@@ -6467,7 +6642,7 @@
       {
        "en": "Invoices",
        "fr": "Factures",
-       "icon": "ReceiptText",
+       "icon": "FileText",
        "ids": [
         "M19-S03"
        ]
@@ -6525,6 +6700,13 @@
        "area": "M19"
       },
       {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
+       "area": "M19"
+      },
+      {
        "en": "Billing setup",
        "fr": "Paramètres de facturation",
        "icon": "Settings",
@@ -6555,7 +6737,8 @@
       "read": "/api/billing-and-cashier/proxy/settings"
      }
     }
-   ]
+   ],
+   "phone": "top"
   },
   "R17": {
    "home": {
@@ -6571,7 +6754,7 @@
    "sections": [
     {
      "en": "Queues",
-     "fr": "Files d'attente",
+     "fr": "Files d’attente",
      "items": [
       {
        "en": "Arrival queue",
@@ -6582,14 +6765,14 @@
       },
       {
        "en": "Scanning queue",
-       "fr": "Examens à réaliser",
+       "fr": "File des examens",
        "icon": "ScanLine",
        "href": "/workforce/radiology/scanning-queue",
        "area": "M12"
       },
       {
        "en": "Reporting queue",
-       "fr": "Comptes rendus à rédiger",
+       "fr": "File des comptes rendus",
        "icon": "FileText",
        "href": "/workforce/radiology/reporting-queue",
        "area": "M12"
@@ -6618,7 +6801,7 @@
     },
     {
      "en": "Records",
-     "fr": "Registres et dossiers",
+     "fr": "Dossiers",
      "items": [
       {
        "en": "Studies and images",
@@ -6652,7 +6835,7 @@
     },
     {
      "en": "Equipment",
-     "fr": "Équipements",
+     "fr": "Équipement",
      "items": [
       {
        "en": "Rooms and machines",
@@ -6708,7 +6891,7 @@
    "sections": [
     {
      "en": "Queues",
-     "fr": "Files d'attente",
+     "fr": "Files d’attente",
      "items": [
       {
        "en": "Arrival queue",
@@ -6719,7 +6902,7 @@
       },
       {
        "en": "Scanning queue",
-       "fr": "Examens à réaliser",
+       "fr": "File des examens",
        "icon": "ScanLine",
        "href": "/workforce/radiology/scanning-queue",
        "area": "M12"
@@ -6748,7 +6931,7 @@
     },
     {
      "en": "Records",
-     "fr": "Registres et dossiers",
+     "fr": "Dossiers",
      "items": [
       {
        "en": "Studies and images",
@@ -6789,7 +6972,7 @@
     },
     {
      "en": "Equipment",
-     "fr": "Équipements",
+     "fr": "Équipement",
      "items": [
       {
        "en": "Rooms and machines",
@@ -6852,7 +7035,7 @@
    "sections": [
     {
      "en": "Queues",
-     "fr": "Files d'attente",
+     "fr": "Files d’attente",
      "items": [
       {
        "en": "Request queue",
@@ -6863,28 +7046,28 @@
       },
       {
        "en": "Screening review",
-       "fr": "Revue des questionnaires de sécurité",
+       "fr": "Examen du dépistage",
        "icon": "ShieldCheck",
        "href": "/workforce/radiology/screening-review",
        "area": "M12"
       },
       {
        "en": "Reporting queue",
-       "fr": "Comptes rendus à rédiger",
+       "fr": "File des comptes rendus",
        "icon": "FileText",
        "href": "/workforce/radiology/reporting-queue",
        "area": "M12"
       },
       {
        "en": "Verification queue",
-       "fr": "Comptes rendus à vérifier",
+       "fr": "File de vérification",
        "icon": "Signature",
        "href": "/workforce/radiology/verification-queue",
        "area": "M12"
       },
       {
        "en": "Critical findings",
-       "fr": "Résultats critiques",
+       "fr": "Constatations critiques",
        "icon": "TriangleAlert",
        "href": "/workforce/radiology/critical-findings",
        "area": "M12"
@@ -6913,7 +7096,7 @@
     },
     {
      "en": "Records",
-     "fr": "Registres et dossiers",
+     "fr": "Dossiers",
      "items": [
       {
        "en": "Studies and images",
@@ -7003,11 +7186,11 @@
     },
     {
      "en": "Buying",
-     "fr": "Achats",
+     "fr": "Achat",
      "items": [
       {
        "en": "Reorder",
-       "fr": "Réapprovisionnement",
+       "fr": "Réapprovisionner",
        "icon": "ShoppingCart",
        "href": "/workforce/procurement/reorder",
        "area": "M21"
@@ -7048,13 +7231,6 @@
        "area": "M21"
       },
       {
-       "en": "Supplier returns",
-       "fr": "Retours fournisseurs",
-       "icon": "PackageMinus",
-       "href": "/workforce/stores/supplier-returns",
-       "area": "M22"
-      },
-      {
        "en": "Suppliers",
        "fr": "Fournisseurs",
        "icon": "Store",
@@ -7066,13 +7242,6 @@
        "fr": "Catégories de fournisseurs",
        "icon": "Shapes",
        "href": "/workforce/procurement/supplier-categories",
-       "area": "M21"
-      },
-      {
-       "en": "Contracts",
-       "fr": "Contrats",
-       "icon": "FileBadge",
-       "href": "/workforce/procurement/contracts",
        "area": "M21"
       },
       {
@@ -7103,6 +7272,13 @@
        "area": "M22"
       },
       {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
+       "area": "M21"
+      },
+      {
        "en": "Help",
        "fr": "Aide",
        "icon": "CircleHelp",
@@ -7113,7 +7289,7 @@
     },
     {
      "en": "Reconciliation",
-     "fr": "Rapprochements",
+     "fr": "Rapprochement",
      "items": [
       {
        "en": "Three-way match",
@@ -7171,7 +7347,7 @@
       },
       {
        "en": "Picking queue",
-       "fr": "File de préparation",
+       "fr": "File de prélèvement",
        "icon": "ShoppingBasket",
        "href": "/workforce/stores/picking-queue",
        "area": "M22"
@@ -7185,7 +7361,7 @@
       },
       {
        "en": "Ward par levels",
-       "fr": "Niveaux des unités",
+       "fr": "Niveaux des services",
        "icon": "Layers",
        "href": "/workforce/stores/ward-par-levels",
        "area": "M22"
@@ -7206,7 +7382,7 @@
       },
       {
        "en": "Loans and consignment",
-       "fr": "Prêts et dépôts",
+       "fr": "Prêts et consignation",
        "icon": "Replace",
        "href": "/workforce/stores/loans-and-consignment",
        "area": "M22"
@@ -7233,7 +7409,7 @@
       },
       {
        "en": "Stores and bins",
-       "fr": "Magasins et emplacements",
+       "fr": "Magasins et casiers",
        "icon": "Warehouse",
        "href": "/workforce/stores/stores-and-bins",
        "area": "M22"
@@ -7273,13 +7449,6 @@
        "area": "M21"
       },
       {
-       "en": "Supplier returns",
-       "fr": "Retours fournisseurs",
-       "icon": "PackageMinus",
-       "href": "/workforce/stores/supplier-returns",
-       "area": "M22"
-      },
-      {
        "en": "Donations",
        "fr": "Dons",
        "icon": "HeartHandshake",
@@ -7308,14 +7477,14 @@
       },
       {
        "en": "Recall and quarantine",
-       "fr": "Rappels et quarantaine",
+       "fr": "Rappel et quarantaine",
        "icon": "OctagonAlert",
        "href": "/workforce/stores/recall-and-quarantine",
        "area": "M22"
       },
       {
        "en": "Disposal",
-       "fr": "Destruction",
+       "fr": "Élimination",
        "icon": "Trash2",
        "href": "/workforce/stores/disposal",
        "area": "M22"
@@ -7329,7 +7498,7 @@
       },
       {
        "en": "Store inspections",
-       "fr": "Inspections du magasin",
+       "fr": "Inspections des magasins",
        "icon": "ClipboardCheck",
        "href": "/workforce/stores/store-inspections",
        "area": "M22"
@@ -7338,32 +7507,32 @@
     },
     {
      "en": "Reconciliation",
-     "fr": "Rapprochements",
+     "fr": "Rapprochement",
      "items": [
       {
        "en": "Count reconciliation",
-       "fr": "Rapprochement des inventaires",
+       "fr": "Rapprochement d’inventaire",
        "icon": "Diff",
        "href": "/workforce/stores/count-reconciliation",
        "area": "M22"
       },
       {
        "en": "Issued vs received",
-       "fr": "Servi et reçu",
+       "fr": "Sorti contre reçu",
        "icon": "ArrowRightLeft",
        "href": "/workforce/stores/issued-vs-received",
        "area": "M22"
       },
       {
        "en": "Controlled register",
-       "fr": "Registre des produits contrôlés",
+       "fr": "Registre des stupéfiants",
        "icon": "LockKeyhole",
        "href": "/workforce/stores/controlled-register",
        "area": "M22"
       },
       {
        "en": "Batch trace",
-       "fr": "Traçabilité des lots",
+       "fr": "Traçabilité de lot",
        "icon": "Route",
        "href": "/workforce/stores/batch-trace",
        "area": "M22"
@@ -7379,6 +7548,13 @@
        "fr": "Rapports",
        "icon": "ChartColumn",
        "href": "/workforce/stores/reports",
+       "area": "M22"
+      },
+      {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
        "area": "M22"
       },
       {
@@ -7419,7 +7595,7 @@
     },
     {
      "en": "Queues",
-     "fr": "Files d'attente",
+     "fr": "Files d’attente",
      "items": [
       {
        "en": "Request queue",
@@ -7430,7 +7606,7 @@
       },
       {
        "en": "Screening review",
-       "fr": "Revue des questionnaires de sécurité",
+       "fr": "Examen du dépistage",
        "icon": "ShieldCheck",
        "href": "/workforce/radiology/screening-review",
        "area": "M12"
@@ -7444,35 +7620,35 @@
       },
       {
        "en": "Scanning queue",
-       "fr": "Examens à réaliser",
+       "fr": "File des examens",
        "icon": "ScanLine",
        "href": "/workforce/radiology/scanning-queue",
        "area": "M12"
       },
       {
        "en": "Reporting queue",
-       "fr": "Comptes rendus à rédiger",
+       "fr": "File des comptes rendus",
        "icon": "FileText",
        "href": "/workforce/radiology/reporting-queue",
        "area": "M12"
       },
       {
        "en": "Verification queue",
-       "fr": "Comptes rendus à vérifier",
+       "fr": "File de vérification",
        "icon": "Signature",
        "href": "/workforce/radiology/verification-queue",
        "area": "M12"
       },
       {
        "en": "Critical findings",
-       "fr": "Résultats critiques",
+       "fr": "Constatations critiques",
        "icon": "TriangleAlert",
        "href": "/workforce/radiology/critical-findings",
        "area": "M12"
       },
       {
        "en": "Results to release",
-       "fr": "Résultats à remettre",
+       "fr": "Résultats à publier",
        "icon": "Send",
        "href": "/workforce/radiology/results-to-release",
        "area": "M12"
@@ -7501,7 +7677,7 @@
     },
     {
      "en": "Equipment",
-     "fr": "Équipements",
+     "fr": "Équipement",
      "items": [
       {
        "en": "Rooms and machines",
@@ -7549,7 +7725,7 @@
     },
     {
      "en": "Money",
-     "fr": "Finances",
+     "fr": "Argent",
      "items": [
       {
        "en": "Payment and cover",
@@ -7569,7 +7745,7 @@
     },
     {
      "en": "Records",
-     "fr": "Registres et dossiers",
+     "fr": "Dossiers",
      "items": [
       {
        "en": "Studies and images",
@@ -7601,7 +7777,7 @@
       },
       {
        "en": "Settings",
-       "fr": "Paramètres",
+       "fr": "Réglages",
        "icon": "Settings",
        "href": "/workforce/radiology/settings",
        "area": "M12"
@@ -8166,7 +8342,7 @@
       {
        "en": "Payslips",
        "fr": "Bulletins",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M24-S06"
        ],
@@ -8318,6 +8494,22 @@
        "area": "M28"
       },
       {
+       "en": "Staff list",
+       "fr": "Liste du personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Beds and wards",
+       "fr": "Lits et services",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
        "en": "Supplies",
        "fr": "Approvisionnement",
        "icon": "Package",
@@ -8357,6 +8549,13 @@
        "fr": "Rapports",
        "icon": "ChartColumn",
        "href": "/workforce/analytics/director?view=reports",
+       "area": "M28"
+      },
+      {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
        "area": "M28"
       },
       {
@@ -8549,7 +8748,7 @@
        "en": "Theatre settings",
        "fr": "Paramètres",
        "icon": "Settings",
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "area": "M14"
       },
       {
@@ -8624,7 +8823,7 @@
        "en": "Theatre settings",
        "fr": "Paramètres",
        "icon": "Settings",
-       "href": "/workforce/surgery/theatre-schedule#theatre-configuration",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
        "area": "M14"
       },
       {
@@ -8840,6 +9039,45 @@
        "icon": "Baby",
        "href": "/workforce/wards/views/newborn",
        "area": "M04"
+      },
+      {
+       "en": "Theatre schedule",
+       "fr": "Programme",
+       "icon": "Calendar",
+       "ids": [
+        "M14-S01"
+       ],
+       "setting": {
+        "key": "theatre_ward_manager_menu",
+        "hideWhen": "HIDDEN",
+        "read": "/api/operations/proxy/M14/facility-settings"
+       }
+      },
+      {
+       "en": "Book a procedure",
+       "fr": "Programmer",
+       "icon": "CalendarPlus",
+       "ids": [
+        "M14-S02"
+       ],
+       "setting": {
+        "key": "theatre_ward_manager_menu",
+        "hideWhen": "HIDDEN",
+        "read": "/api/operations/proxy/M14/facility-settings"
+       }
+      },
+      {
+       "en": "Readiness",
+       "fr": "Préparation",
+       "icon": "ClipboardCheck",
+       "ids": [
+        "M14-S03"
+       ],
+       "setting": {
+        "key": "theatre_ward_manager_menu",
+        "hideWhen": "HIDDEN",
+        "read": "/api/operations/proxy/M14/facility-settings"
+       }
       },
       {
        "en": "Notifications",
@@ -9227,6 +9465,22 @@
        ]
       },
       {
+       "en": "Staff list",
+       "fr": "Liste du personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Beds and wards",
+       "fr": "Lits et services",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
        "en": "Onboarding and verification",
        "fr": "Intégration et vérification",
        "icon": "UserCheck",
@@ -9331,6 +9585,13 @@
         "M31-S02",
         "M31-S03"
        ]
+      },
+      {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
+       "area": "M29"
       },
       {
        "en": "Reports",
@@ -9818,7 +10079,633 @@
    ]
   },
   "R45": "@R44",
-  "R47": "@R44",
+  "JOB-ITADMINISTRATOR": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Staff accounts",
+       "fr": "Comptes du personnel",
+       "icon": "Users",
+       "ids": [
+        "M33-S01"
+       ]
+      },
+      {
+       "en": "Staff list",
+       "fr": "Liste du personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Beds and wards",
+       "fr": "Lits et services",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      },
+      {
+       "en": "Onboarding and verification",
+       "fr": "Intégration et vérification",
+       "icon": "UserCheck",
+       "ids": [
+        "M33-S02"
+       ]
+      },
+      {
+       "en": "Roles and permissions",
+       "fr": "Rôles et permissions",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M33-S03"
+       ]
+      },
+      {
+       "en": "Clinical privileges",
+       "fr": "Privilèges cliniques",
+       "icon": "Award",
+       "ids": [
+        "M33-S04"
+       ]
+      },
+      {
+       "en": "Module competency",
+       "fr": "Habilitations par module",
+       "icon": "Award",
+       "href": "/workforce/access/clinical-privilege-review?view=competency",
+       "area": "M33",
+       "match": "exact"
+      },
+      {
+       "en": "Access reviews",
+       "fr": "Revues d’accès",
+       "icon": "ListChecks",
+       "ids": [
+        "M33-S05"
+       ]
+      },
+      {
+       "en": "Sessions and devices signed in",
+       "fr": "Sessions ouvertes",
+       "icon": "MonitorSmartphone",
+       "ids": [
+        "M33-S06"
+       ]
+      },
+      {
+       "en": "Emergency access review",
+       "fr": "Revue des accès d’urgence",
+       "icon": "Siren",
+       "ids": [
+        "M33-S07"
+       ]
+      },
+      {
+       "en": "Access requests",
+       "fr": "Demandes d’accès",
+       "icon": "KeyRound",
+       "href": "/workforce/access/account-onboarding-and-verification?view=requests",
+       "area": "M33",
+       "match": "exact"
+      },
+      {
+       "en": "Facility hierarchy",
+       "fr": "Organisation",
+       "icon": "Hospital",
+       "ids": [
+        "M29-S01"
+       ]
+      },
+      {
+       "en": "Locations",
+       "fr": "Lieux",
+       "icon": "MapPin",
+       "ids": [
+        "M29-S02"
+       ]
+      },
+      {
+       "en": "Service catalogue",
+       "fr": "Catalogue des services",
+       "icon": "List",
+       "ids": [
+        "M29-S03"
+       ]
+      },
+      {
+       "en": "Configuration changes",
+       "fr": "Publication des paramètres",
+       "icon": "Rocket",
+       "ids": [
+        "M29-S04"
+       ]
+      },
+      {
+       "en": "Forms and document templates",
+       "fr": "Modèles de documents",
+       "icon": "FileText",
+       "ids": [
+        "M31-S01",
+        "M31-S02",
+        "M31-S03"
+       ]
+      },
+      {
+       "en": "Former system records",
+       "fr": "Archives de l’ancien système",
+       "icon": "Archive",
+       "href": "/workforce/former-records",
+       "area": "M29"
+      }
+     ]
+    },
+    {
+     "en": "Systems and devices",
+     "fr": "Systèmes et appareils",
+     "items": [
+      {
+       "en": "Devices and gateways",
+       "fr": "Appareils et passerelles",
+       "icon": "HeartPulse",
+       "ids": [
+        "M36-S01",
+        "M36-S05"
+       ]
+      },
+      {
+       "en": "Device enrolment and mapping",
+       "fr": "Enrôlement des appareils",
+       "icon": "Plug",
+       "ids": [
+        "M36-S02"
+       ]
+      },
+      {
+       "en": "Patient and device links",
+       "fr": "Patient et appareil",
+       "icon": "Link",
+       "ids": [
+        "M36-S03"
+       ]
+      },
+      {
+       "en": "Device data held back",
+       "fr": "Données retenues",
+       "icon": "DatabaseZap",
+       "ids": [
+        "M36-S04"
+       ]
+      },
+      {
+       "en": "Partner integrations",
+       "fr": "Partenaires",
+       "icon": "Network",
+       "ids": [
+        "M35-S01"
+       ]
+      },
+      {
+       "en": "Developer applications",
+       "fr": "Applications externes",
+       "icon": "KeyRound",
+       "ids": [
+        "M35-S03",
+        "M35-S02"
+       ]
+      },
+      {
+       "en": "Message monitor",
+       "fr": "Messages échangés",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M35-S04"
+       ]
+      },
+      {
+       "en": "Mapping and contract checks",
+       "fr": "Correspondances",
+       "icon": "Merge",
+       "ids": [
+        "M35-S05"
+       ]
+      },
+      {
+       "en": "Held messages and replay",
+       "fr": "Rejeu des messages",
+       "icon": "Repeat",
+       "ids": [
+        "M35-S06"
+       ]
+      },
+      {
+       "en": "Offline and pending changes",
+       "fr": "Hors ligne et file d’envoi",
+       "icon": "RefreshCw",
+       "ids": [
+        "M38-S02",
+        "M38-S01"
+       ]
+      },
+      {
+       "en": "Sync conflicts",
+       "fr": "Conflits",
+       "icon": "GitMerge",
+       "ids": [
+        "M38-S03"
+       ]
+      },
+      {
+       "en": "Ownership transfer and history",
+       "fr": "Transfert de site",
+       "icon": "ArrowRightLeft",
+       "ids": [
+        "M38-S04"
+       ]
+      },
+      {
+       "en": "Service interruptions",
+       "fr": "Interruptions",
+       "icon": "WifiOff",
+       "ids": [
+        "M38-S05"
+       ]
+      },
+      {
+       "en": "Service health",
+       "fr": "Santé des services",
+       "icon": "HeartPulse",
+       "ids": [
+        "M40-S01"
+       ]
+      },
+      {
+       "en": "IT incidents",
+       "fr": "Incidents",
+       "icon": "Siren",
+       "ids": [
+        "M40-S02"
+       ]
+      },
+      {
+       "en": "Backups",
+       "fr": "Sauvegardes",
+       "icon": "Database",
+       "ids": [
+        "M40-S03",
+        "M40-S07"
+       ]
+      },
+      {
+       "en": "Recovery",
+       "fr": "Restauration",
+       "icon": "LifeBuoy",
+       "ids": [
+        "M40-S04",
+        "M40-S05"
+       ]
+      },
+      {
+       "en": "Delivery failures",
+       "fr": "Échecs d’envoi",
+       "icon": "MailWarning",
+       "ids": [
+        "M37-S04"
+       ]
+      },
+      {
+       "en": "Sites and cells",
+       "fr": "Sites et cellules",
+       "icon": "Server",
+       "ids": [
+        "M39-S01"
+       ]
+      },
+      {
+       "en": "New hospital set-up",
+       "fr": "Installation d’un hôpital",
+       "icon": "SquarePlus",
+       "ids": [
+        "M39-S02"
+       ]
+      },
+      {
+       "en": "Version rollout",
+       "fr": "Déploiement des versions",
+       "icon": "CloudUpload",
+       "ids": [
+        "M39-S04"
+       ]
+      }
+     ]
+    },
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Paramètres",
+       "icon": "Settings",
+       "href": "/workforce/facility/facility-hierarchy?view=settings",
+       "area": "M29",
+       "match": "exact"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R47": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": "Staff accounts",
+     "fr": "Comptes du personnel",
+     "items": [
+      {
+       "en": "Staff accounts",
+       "fr": "Comptes du personnel",
+       "icon": "Users",
+       "ids": [
+        "M33-S01"
+       ]
+      },
+      {
+       "en": "Add staff",
+       "fr": "Ajouter du personnel",
+       "icon": "UserCheck",
+       "ids": [
+        "M33-S02"
+       ]
+      },
+      {
+       "en": "Staff list",
+       "fr": "Liste du personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Beds and wards",
+       "fr": "Lits et services",
+       "icon": "Bed",
+       "ids": [
+        "M04-S04"
+       ]
+      }
+     ]
+    },
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Devices and gateways",
+       "fr": "Appareils et passerelles",
+       "icon": "HeartPulse",
+       "ids": [
+        "M36-S01",
+        "M36-S05"
+       ]
+      },
+      {
+       "en": "Device enrolment and mapping",
+       "fr": "Enrôlement des appareils",
+       "icon": "Plug",
+       "ids": [
+        "M36-S02"
+       ]
+      },
+      {
+       "en": "Patient and device links",
+       "fr": "Patient et appareil",
+       "icon": "Link",
+       "ids": [
+        "M36-S03"
+       ]
+      },
+      {
+       "en": "Device data held back",
+       "fr": "Données retenues",
+       "icon": "DatabaseZap",
+       "ids": [
+        "M36-S04"
+       ]
+      },
+      {
+       "en": "Partner integrations",
+       "fr": "Partenaires",
+       "icon": "Network",
+       "ids": [
+        "M35-S01"
+       ]
+      },
+      {
+       "en": "Developer applications",
+       "fr": "Applications externes",
+       "icon": "KeyRound",
+       "ids": [
+        "M35-S03",
+        "M35-S02"
+       ]
+      },
+      {
+       "en": "Message monitor",
+       "fr": "Messages échangés",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M35-S04"
+       ]
+      },
+      {
+       "en": "Mapping and contract checks",
+       "fr": "Correspondances",
+       "icon": "Merge",
+       "ids": [
+        "M35-S05"
+       ]
+      },
+      {
+       "en": "Held messages and replay",
+       "fr": "Rejeu des messages",
+       "icon": "Repeat",
+       "ids": [
+        "M35-S06"
+       ]
+      },
+      {
+       "en": "Offline and pending changes",
+       "fr": "Hors ligne et file d’envoi",
+       "icon": "RefreshCw",
+       "ids": [
+        "M38-S02",
+        "M38-S01"
+       ]
+      },
+      {
+       "en": "Sync conflicts",
+       "fr": "Conflits",
+       "icon": "GitMerge",
+       "ids": [
+        "M38-S03"
+       ]
+      },
+      {
+       "en": "Ownership transfer and history",
+       "fr": "Transfert de site",
+       "icon": "ArrowRightLeft",
+       "ids": [
+        "M38-S04"
+       ]
+      },
+      {
+       "en": "Service interruptions",
+       "fr": "Interruptions",
+       "icon": "WifiOff",
+       "ids": [
+        "M38-S05"
+       ]
+      },
+      {
+       "en": "Service health",
+       "fr": "Santé des services",
+       "icon": "HeartPulse",
+       "ids": [
+        "M40-S01"
+       ]
+      },
+      {
+       "en": "IT incidents",
+       "fr": "Incidents",
+       "icon": "Siren",
+       "ids": [
+        "M40-S02"
+       ]
+      },
+      {
+       "en": "Backups",
+       "fr": "Sauvegardes",
+       "icon": "Database",
+       "ids": [
+        "M40-S03",
+        "M40-S07"
+       ]
+      },
+      {
+       "en": "Recovery",
+       "fr": "Restauration",
+       "icon": "LifeBuoy",
+       "ids": [
+        "M40-S04",
+        "M40-S05"
+       ]
+      },
+      {
+       "en": "Delivery failures",
+       "fr": "Échecs d’envoi",
+       "icon": "MailWarning",
+       "ids": [
+        "M37-S04"
+       ]
+      },
+      {
+       "en": "Sites and cells",
+       "fr": "Sites et cellules",
+       "icon": "Server",
+       "ids": [
+        "M39-S01"
+       ]
+      },
+      {
+       "en": "New hospital set-up",
+       "fr": "Installation d’un hôpital",
+       "icon": "SquarePlus",
+       "ids": [
+        "M39-S02"
+       ]
+      },
+      {
+       "en": "Version rollout",
+       "fr": "Déploiement des versions",
+       "icon": "CloudUpload",
+       "ids": [
+        "M39-S04"
+       ]
+      },
+      {
+       "en": "Reports",
+       "fr": "Rapports",
+       "icon": "ChartColumn",
+       "ids": [
+        "M28-S04",
+        "M28-S05"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
   "R48": "@R44",
   "R60": "@R44",
   "R23": {
@@ -10073,7 +10960,7 @@
       {
        "en": "Claim preparation",
        "fr": "Préparation des factures assurance",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M20-S04"
        ],
@@ -11446,7 +12333,7 @@
       {
        "en": "Cover tariffs",
        "fr": "Tarifs de couverture",
-       "icon": "Banknote",
+       "icon": "Coins",
        "href": "/workforce/programmes/health-financing/cover-tariffs",
        "area": "programmes"
       },
@@ -11693,7 +12580,11 @@
       {
        "en": "Installer",
        "fr": "Assistant d’installation",
-       "icon": "Rocket"
+       "icon": "Rocket",
+       "ids": [
+        "M18-S07"
+       ],
+       "href": "/workforce/patient-portal/proxy-access-management?section=installer"
       },
       {
        "en": "Reports",
@@ -11707,7 +12598,11 @@
       {
        "en": "Settings",
        "fr": "Paramètres",
-       "icon": "Settings"
+       "icon": "Settings",
+       "ids": [
+        "M18-S07"
+       ],
+       "href": "/workforce/patient-portal/proxy-access-management?section=portal"
       },
       {
        "en": "Notifications",
@@ -12113,7 +13008,7 @@
       {
        "en": "Payslips",
        "fr": "Bulletins",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M24-S06"
        ],
@@ -12293,7 +13188,7 @@
       {
        "en": "Payslips",
        "fr": "Bulletins",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M24-S06"
        ],
@@ -12433,7 +13328,7 @@
       {
        "en": "Payslips",
        "fr": "Bulletins",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M24-S06"
        ],
@@ -12512,7 +13407,7 @@
       {
        "en": "Payslips",
        "fr": "Bulletins",
-       "icon": "Receipt",
+       "icon": "ReceiptText",
        "ids": [
         "M24-S06"
        ],
@@ -12852,21 +13747,21 @@
       {
        "en": "Community and event surveillance",
        "fr": "Surveillance communautaire",
-       "icon": "Megaphone",
+       "icon": "UsersRound",
        "href": "/workforce/programmes/surveillance/community-events",
        "area": "programmes"
       },
       {
        "en": "Community interventions",
        "fr": "Interventions communautaires",
-       "icon": "Heart",
+       "icon": "Truck",
        "href": "/workforce/programmes/malaria/community-interventions",
        "area": "programmes"
       },
       {
        "en": "Community visits",
        "fr": "Visites",
-       "icon": "MapPin",
+       "icon": "CalendarDays",
        "href": "/workforce/programmes/surveillance/community-visits",
        "area": "programmes"
       },
@@ -13078,9 +13973,29 @@
    "help": false,
    "sections": [
     {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Scan",
+       "fr": "Scanner",
+       "icon": "ScanBarcode",
+       "href": "/workforce/stores/scan",
+       "area": "M22"
+      }
+     ]
+    },
+    {
      "en": "Requests",
      "fr": "Demandes",
      "items": [
+      {
+       "en": "Request queue",
+       "fr": "File des demandes",
+       "icon": "Inbox",
+       "href": "/workforce/stores/request-queue",
+       "area": "M22"
+      },
       {
        "en": "Approval queue",
        "fr": "File d’approbation",
@@ -13089,8 +14004,15 @@
        "area": "M22"
       },
       {
+       "en": "Issue notes",
+       "fr": "Bons de sortie",
+       "icon": "FileOutput",
+       "href": "/workforce/stores/issue-notes",
+       "area": "M22"
+      },
+      {
        "en": "Ward par levels",
-       "fr": "Niveaux des unités",
+       "fr": "Niveaux des services",
        "icon": "Layers",
        "href": "/workforce/stores/ward-par-levels",
        "area": "M22"
@@ -13107,6 +14029,13 @@
        "fr": "Retours",
        "icon": "Undo2",
        "href": "/workforce/stores/returns",
+       "area": "M22"
+      },
+      {
+       "en": "Loans and consignment",
+       "fr": "Prêts et consignation",
+       "icon": "Replace",
+       "href": "/workforce/stores/loans-and-consignment",
        "area": "M22"
       }
      ]
@@ -13131,7 +14060,7 @@
       },
       {
        "en": "Stores and bins",
-       "fr": "Magasins et emplacements",
+       "fr": "Magasins et casiers",
        "icon": "Warehouse",
        "href": "/workforce/stores/stores-and-bins",
        "area": "M22"
@@ -13154,11 +14083,11 @@
     },
     {
      "en": "Buying",
-     "fr": "Achats",
+     "fr": "Achat",
      "items": [
       {
        "en": "Reorder",
-       "fr": "Réapprovisionnement",
+       "fr": "Réapprovisionner",
        "icon": "ShoppingCart",
        "href": "/workforce/procurement/reorder",
        "area": "M21"
@@ -13183,6 +14112,20 @@
        "icon": "Truck",
        "href": "/workforce/stores/receiving-queue",
        "area": "M22"
+      },
+      {
+       "en": "Suppliers",
+       "fr": "Fournisseurs",
+       "icon": "Store",
+       "href": "/workforce/procurement/suppliers",
+       "area": "M21"
+      },
+      {
+       "en": "Supplier categories",
+       "fr": "Catégories de fournisseurs",
+       "icon": "Shapes",
+       "href": "/workforce/procurement/supplier-categories",
+       "area": "M21"
       }
      ]
     },
@@ -13206,14 +14149,14 @@
       },
       {
        "en": "Recall and quarantine",
-       "fr": "Rappels et quarantaine",
+       "fr": "Rappel et quarantaine",
        "icon": "OctagonAlert",
        "href": "/workforce/stores/recall-and-quarantine",
        "area": "M22"
       },
       {
        "en": "Disposal",
-       "fr": "Destruction",
+       "fr": "Élimination",
        "icon": "Trash2",
        "href": "/workforce/stores/disposal",
        "area": "M22"
@@ -13223,6 +14166,89 @@
        "fr": "Grand livre du stock",
        "icon": "BookOpen",
        "href": "/workforce/stores/stock-ledger",
+       "area": "M22"
+      },
+      {
+       "en": "Period close",
+       "fr": "Clôture de période",
+       "icon": "Lock",
+       "href": "/workforce/stores/period-close",
+       "area": "M22"
+      },
+      {
+       "en": "Quality complaints",
+       "fr": "Réclamations qualité",
+       "icon": "MessageSquareWarning",
+       "href": "/workforce/stores/quality-complaints",
+       "area": "M22"
+      },
+      {
+       "en": "Store inspections",
+       "fr": "Inspections des magasins",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/stores/store-inspections",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Reconciliation",
+     "fr": "Rapprochement",
+     "items": [
+      {
+       "en": "Count reconciliation",
+       "fr": "Rapprochement d’inventaire",
+       "icon": "Diff",
+       "href": "/workforce/stores/count-reconciliation",
+       "area": "M22"
+      },
+      {
+       "en": "Issued vs received",
+       "fr": "Sorti contre reçu",
+       "icon": "ArrowRightLeft",
+       "href": "/workforce/stores/issued-vs-received",
+       "area": "M22"
+      },
+      {
+       "en": "Three-way match",
+       "fr": "Rapprochement à trois",
+       "icon": "GitCompare",
+       "href": "/workforce/procurement/three-way-match",
+       "area": "M21"
+      },
+      {
+       "en": "Ward consumption",
+       "fr": "Consommation des unités",
+       "icon": "Activity",
+       "href": "/workforce/stores/ward-consumption",
+       "area": "M22"
+      },
+      {
+       "en": "Controlled register",
+       "fr": "Registre des stupéfiants",
+       "icon": "LockKeyhole",
+       "href": "/workforce/stores/controlled-register",
+       "area": "M22"
+      },
+      {
+       "en": "Supplier statements",
+       "fr": "Relevés fournisseurs",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/procurement/supplier-statements",
+       "area": "M21"
+      },
+      {
+       "en": "Stock and accounts",
+       "fr": "Stock et comptabilité",
+       "icon": "Calculator",
+       "href": "/workforce/stores/stock-and-accounts",
+       "area": "M22"
+      },
+      {
+       "en": "Batch trace",
+       "fr": "Traçabilité de lot",
+       "icon": "Route",
+       "href": "/workforce/stores/batch-trace",
        "area": "M22"
       }
      ]
@@ -13240,7 +14266,7 @@
       },
       {
        "en": "Settings",
-       "fr": "Paramètres",
+       "fr": "Réglages",
        "icon": "Settings",
        "href": "/workforce/stores/settings",
        "area": "M22"
@@ -13301,7 +14327,7 @@
      "items": [
       {
        "en": "Ward par levels",
-       "fr": "Niveaux des unités",
+       "fr": "Niveaux des services",
        "icon": "Layers",
        "href": "/workforce/stores/ward-par-levels",
        "area": "M22"
@@ -13315,7 +14341,7 @@
       },
       {
        "en": "Recall and quarantine",
-       "fr": "Rappels et quarantaine",
+       "fr": "Rappel et quarantaine",
        "icon": "OctagonAlert",
        "href": "/workforce/stores/recall-and-quarantine",
        "area": "M22"
@@ -13361,8 +14387,8 @@
      "fr": "Contrôle",
      "items": [
       {
-       "en": "Approvals",
-       "fr": "Approbations",
+       "en": "Approval queue",
+       "fr": "File d’approbation",
        "icon": "SquareCheck",
        "href": "/workforce/stores/approval-queue",
        "area": "M22"
@@ -13382,10 +14408,107 @@
        "area": "M22"
       },
       {
+       "en": "Period close",
+       "fr": "Clôture de période",
+       "icon": "Lock",
+       "href": "/workforce/stores/period-close",
+       "area": "M22"
+      },
+      {
        "en": "Audit trail",
        "fr": "Piste d’audit",
        "icon": "History",
        "href": "/workforce/stores/audit-trail",
+       "area": "M22"
+      },
+      {
+       "en": "Loans and consignment",
+       "fr": "Prêts et consignation",
+       "icon": "Replace",
+       "href": "/workforce/stores/loans-and-consignment",
+       "area": "M22"
+      },
+      {
+       "en": "Quality complaints",
+       "fr": "Réclamations qualité",
+       "icon": "MessageSquareWarning",
+       "href": "/workforce/stores/quality-complaints",
+       "area": "M22"
+      },
+      {
+       "en": "Store inspections",
+       "fr": "Inspections des magasins",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/stores/store-inspections",
+       "area": "M22"
+      },
+      {
+       "en": "Issue notes",
+       "fr": "Bons de sortie",
+       "icon": "FileOutput",
+       "href": "/workforce/stores/issue-notes",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Reconciliation",
+     "fr": "Rapprochement",
+     "items": [
+      {
+       "en": "Count reconciliation",
+       "fr": "Rapprochement d’inventaire",
+       "icon": "Diff",
+       "href": "/workforce/stores/count-reconciliation",
+       "area": "M22"
+      },
+      {
+       "en": "Issued vs received",
+       "fr": "Sorti contre reçu",
+       "icon": "ArrowRightLeft",
+       "href": "/workforce/stores/issued-vs-received",
+       "area": "M22"
+      },
+      {
+       "en": "Three-way match",
+       "fr": "Rapprochement à trois",
+       "icon": "GitCompare",
+       "href": "/workforce/procurement/three-way-match",
+       "area": "M21"
+      },
+      {
+       "en": "Ward consumption",
+       "fr": "Consommation des unités",
+       "icon": "Activity",
+       "href": "/workforce/stores/ward-consumption",
+       "area": "M22"
+      },
+      {
+       "en": "Controlled register",
+       "fr": "Registre des stupéfiants",
+       "icon": "LockKeyhole",
+       "href": "/workforce/stores/controlled-register",
+       "area": "M22"
+      },
+      {
+       "en": "Supplier statements",
+       "fr": "Relevés fournisseurs",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/procurement/supplier-statements",
+       "area": "M21"
+      },
+      {
+       "en": "Stock and accounts",
+       "fr": "Stock et comptabilité",
+       "icon": "Calculator",
+       "href": "/workforce/stores/stock-and-accounts",
+       "area": "M22"
+      },
+      {
+       "en": "Batch trace",
+       "fr": "Traçabilité de lot",
+       "icon": "Route",
+       "href": "/workforce/stores/batch-trace",
        "area": "M22"
       }
      ]
@@ -13412,8 +14535,15 @@
     },
     {
      "en": "Buying",
-     "fr": "Achats",
+     "fr": "Achat",
      "items": [
+      {
+       "en": "Suppliers",
+       "fr": "Fournisseurs",
+       "icon": "Store",
+       "href": "/workforce/procurement/suppliers",
+       "area": "M21"
+      },
       {
        "en": "Purchase orders",
        "fr": "Bons de commande",
@@ -13579,6 +14709,523 @@
         "G-S11"
        ],
        "href": "/workforce/surgery/help"
+      }
+     ]
+    }
+   ]
+  },
+  "R12": {
+   "role": "pharmacy",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "LayoutDashboard"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, prescription, medicine, or scan barcode...",
+     "fr": "Rechercher un patient, une ordonnance, un médicament ou scanner un code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner un code-barres"
+    },
+    "hospitalPicker": true,
+    "sideLogo": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Prescription Queue",
+       "fr": "File des ordonnances",
+       "icon": "FileText",
+       "ids": [
+        "M13-S01"
+       ],
+       "count": "pharmacyQueue"
+      },
+      {
+       "en": "Stock & Expiry",
+       "fr": "Stock et péremption",
+       "icon": "Clock",
+       "ids": [
+        "M13-S06"
+       ]
+      },
+      {
+       "en": "Returns & Waste",
+       "fr": "Retours et pertes",
+       "icon": "Undo2",
+       "ids": [
+        "M13-S07"
+       ]
+      },
+      {
+       "en": "Stores",
+       "fr": "Magasin",
+       "icon": "Warehouse",
+       "ids": [
+        "M22-S01"
+       ]
+      },
+      {
+       "en": "Procurement",
+       "fr": "Achats",
+       "icon": "ShoppingCart",
+       "ids": [
+        "M21-S01"
+       ]
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Package",
+       "ids": [
+        "M22-S03"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R13": {
+   "role": "laboratory",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "House"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, sample, test, or barcode...",
+     "fr": "Chercher patient, échantillon, analyse ou code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner le code-barres"
+    },
+    "topBrand": true,
+    "scanEvent": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Laboratory orders",
+       "fr": "Demandes de laboratoire",
+       "icon": "ClipboardList",
+       "ids": [
+        "M11-S01",
+        "M11-S02"
+       ]
+      },
+      {
+       "en": "Sample reception",
+       "fr": "Réception des échantillons",
+       "icon": "TestTube",
+       "ids": [
+        "M11-S04"
+       ]
+      },
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "User",
+       "ids": [
+        "M01-S01"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R14": {
+   "role": "laboratory",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "House"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, sample, test, or barcode...",
+     "fr": "Chercher patient, échantillon, analyse ou code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner le code-barres"
+    },
+    "topBrand": true,
+    "scanEvent": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Laboratory orders",
+       "fr": "Demandes de laboratoire",
+       "icon": "ClipboardList",
+       "ids": [
+        "M11-S01"
+       ]
+      },
+      {
+       "en": "Sample collection",
+       "fr": "Prélèvements",
+       "icon": "TestTube",
+       "ids": [
+        "M11-S03"
+       ]
+      },
+      {
+       "en": "Patients",
+       "fr": "Patients",
+       "icon": "User",
+       "ids": [
+        "M01-S01"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R16": {
+   "role": "laboratory",
+   "home": {
+    "en": "Dashboard",
+    "fr": "Tableau de bord",
+    "icon": "House"
+   },
+   "bar": {
+    "search": {
+     "en": "Search patient, sample, test, or barcode...",
+     "fr": "Chercher patient, échantillon, analyse ou code-barres..."
+    },
+    "scan": {
+     "en": "Scan barcode",
+     "fr": "Scanner le code-barres"
+    },
+    "topBrand": true,
+    "scanEvent": true
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Results to release",
+       "fr": "Résultats à valider",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M11-S07"
+       ]
+      },
+      {
+       "en": "Critical results",
+       "fr": "Résultats critiques",
+       "icon": "OctagonAlert",
+       "ids": [
+        "M11-S08"
+       ],
+       "count": "critical"
+      },
+      {
+       "en": "Corrected results",
+       "fr": "Résultats corrigés",
+       "icon": "FileText",
+       "ids": [
+        "M11-S09"
+       ]
+      },
+      {
+       "en": "Worklist",
+       "fr": "Liste de travail",
+       "icon": "ListChecks",
+       "ids": [
+        "M11-S05"
+       ]
+      },
+      {
+       "en": "Settings",
+       "fr": "Réglages",
+       "icon": "Settings",
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "area": "M11"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R50": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Staff roster",
+       "fr": "Planning du personnel",
+       "icon": "CalendarClock",
+       "ids": [
+        "M24-S03"
+       ]
+      },
+      {
+       "en": "Staff directory",
+       "fr": "Annuaire du personnel",
+       "icon": "Users",
+       "ids": [
+        "M24-S01"
+       ]
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R59": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Notification inbox",
+       "fr": "Boîte de notifications",
+       "icon": "Inbox",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Message templates and routing",
+       "fr": "Modèles et acheminement",
+       "icon": "MessageSquare",
+       "ids": [
+        "M37-S03"
+       ]
+      },
+      {
+       "en": "Delivery failures",
+       "fr": "Échecs d’envoi",
+       "icon": "MailWarning",
+       "ids": [
+        "M37-S04"
+       ]
+      },
+      {
+       "en": "Message monitor",
+       "fr": "Messages échangés",
+       "icon": "ArrowLeftRight",
+       "ids": [
+        "M35-S04"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R61": {
+   "set": "b",
+   "home": {
+    "en": "My work",
+    "fr": "Mon travail",
+    "icon": "House"
+   },
+   "help": false,
+   "sections": [
+    {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Settings to approve",
+       "fr": "Paramètres à approuver",
+       "icon": "ShieldCheck",
+       "ids": [
+        "M29-S04"
+       ]
+      },
+      {
+       "en": "Hospital settings",
+       "fr": "Paramètres de l’hôpital",
+       "icon": "Hospital",
+       "ids": [
+        "M29-S01"
+       ]
+      },
+      {
+       "en": "Prices and payers",
+       "fr": "Tarifs et assureurs",
+       "icon": "Tags",
+       "ids": [
+        "M19-S08"
+       ]
+      },
+      {
+       "en": "Document templates",
+       "fr": "Modèles de documents",
+       "icon": "FileText",
+       "ids": [
+        "M31-S03"
+       ]
+      },
+      {
+       "en": "Theatre configuration",
+       "fr": "Configuration du bloc opératoire",
+       "icon": "SlidersHorizontal",
+       "href": "/workforce/surgery/theatre-schedule?view=settings",
+       "area": "M14"
+      },
+      {
+       "en": "Laboratory settings",
+       "fr": "Paramètres du laboratoire",
+       "icon": "FlaskConical",
+       "href": "/workforce/laboratory/laboratory-orders?view=settings",
+       "area": "M11"
+      },
+      {
+       "en": "Imaging settings",
+       "fr": "Paramètres de l’imagerie",
+       "icon": "Settings",
+       "href": "/workforce/radiology/settings",
+       "area": "M12"
+      },
+      {
+       "en": "Notifications",
+       "fr": "Notifications",
+       "icon": "Bell",
+       "ids": [
+        "M37-S01",
+        "M37-S02"
+       ]
+      },
+      {
+       "en": "Help",
+       "fr": "Aide",
+       "icon": "CircleHelp",
+       "ids": [
+        "G-S11"
+       ]
       }
      ]
     }

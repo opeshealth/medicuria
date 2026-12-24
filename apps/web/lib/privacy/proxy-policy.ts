@@ -10,7 +10,7 @@ const creatable=["directives","disclosures","cases","retention-policies","legal-
 const transitions:Record<string,string[]>={
  directives:["verify","activate","revoke"],
  disclosures:["review"],
- cases:["close"],
+ cases:["close","breach"],
  "retention-policies":["activate","retire"],
  "legal-holds":["release"],
  "erasure-requests":["review","fulfil"]
@@ -26,15 +26,19 @@ export function safeSegments(parts:unknown):parts is string[]{
 }
 // Consent follow-ups (M32): list/raise, read/propose the due-hours setting, and close one by hand.
 const followupClose=new RegExp("^consent-followups/"+id+"/close$");
+const breachRead=new RegExp("^cases/"+id+"/breach$");
 export function isAllowed(method:"GET"|"POST",path:string){
+ if(method==="GET"&&breachRead.test(path))return true;
  if(path==="consent-followups"||path==="consent-followups/settings")return true;
+ // Consent for care: one patient's state, what the patient or relative said, and the facility settings.
+ if(path==="care-consents"||path==="care-consents/settings")return true;
  if(method==="POST"&&followupClose.test(path))return true;
  if(path==="evidence/requests")return true;
  if(method==="GET"&&path==="evidence/settings")return true;
  if(method==="POST"&&(evidenceAction.test(path)||evidenceSettingWrite.test(path)))return true;
  if(method==="GET")return (COLLECTIONS as readonly string[]).includes(path)||
   path==="authorization/evaluate"||path==="disclosure-accounting";
- if(creatable.includes(path)||path==="directives/expire-due")return true;
+ if(creatable.includes(path)||path==="directives/expire-due"||path==="retention-policies/usual")return true;
  const parts=path.split("/");
  if(parts.length!==3||!UUID.test(parts[1]))return false;
  return (transitions[parts[0]]||[]).includes(parts[2]);
@@ -67,6 +71,9 @@ export function safeQuery(path:string,search:URLSearchParams):URLSearchParams|nu
   copy.set("subject",subject);
   if(search.has("limit")){if(!limit(search.get("limit")))return null;copy.set("limit",search.get("limit")!);}
   if(search.has("offset")){if(!offset(search.get("offset")))return null;copy.set("offset",search.get("offset")!);}
+ }else if(path==="care-consents"){
+  if(keys.some(k=>k!=="subjectRef"))return null;
+  if(search.has("subjectRef")){const ref=search.get("subjectRef")!;if(!UUID.test(ref))return null;copy.set("subjectRef",ref);}
  }else if(path==="consent-followups"){
   // GET filters only; POST carries no query.
   if(keys.some(k=>!["status","overdueOnly","subjectRef","limit","offset"].includes(k)))return null;

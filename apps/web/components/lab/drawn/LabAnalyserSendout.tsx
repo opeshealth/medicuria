@@ -6,26 +6,29 @@
  * Machine messages without a known sample come from GET analyser-messages (matched or rejected by a person). Analyser results waiting for review are read from GET results/submissions (wired 19 Dec);
  * Sent out tests read and write the send-out record and the outside laboratory register (V620: GET/POST sendouts, outside-labs; 19 Dec).
  */
+import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
+import {DateInput} from "../../ui/DateInput";
 import {useState,type ReactNode} from "react";
 import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
 import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
 import {TaskLink,useLab,useLabList,usePatientLabel,s as str,when,type Row} from "../lab-kit";
 import {plainCode} from "../lab-text";
-import {DrawnTable,EmptyLine} from "../lab-drawn-bits";
+import {criticalGap} from "../../../lib/lab/critical-check.mjs";
+import {DrawnTable,EmptyLine,ReadLine} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {pages as css,f} from "../lab-classes";
 
 const WORDS={
- en:{later:"Not connected",
+ en:{later:"Not available yet",
   anNone:"The laboratory service does not list analyser results waiting for review. A result from a machine reaches the patient record only through the service.",
   anCols:["Received","Analyser","Sample","Patient","Values","Machine note","State"],anEmpty:"No analyser result is waiting for review.",anFailed:"The analyser results could not be read. This does not mean there are none.",anLabel:"Analyser results",review:"Review",log:"Connection log",printList:"Print worklist of analyser results",
   soTabs:["All","To send","Sent","Result received","Reviewed"],soCols:["N°","Patient","Test","Outside laboratory","Result due","State"],soLabel:"Tests sent to outside laboratories",
   soNone:"The laboratory service has no record of tests sent to outside laboratories.",soNew:"New send-out",soFailed:"The send-outs could not be read. This does not mean there are none.",soEmpty:"No send-out in this list.",labsFailed:"The outside laboratories could not be read.",labsEmpty:"No outside laboratory is registered yet. Add one; another person approves it.",
   labsTitle:"Outside laboratories",labsCols:["Name","Does","Telephone"],labsNone:"The laboratory service keeps no list of the hospital's outside laboratories.",labsAdd:"Add a laboratory",logCols:["Time","Analyser","Message"],steps:"Steps for one result (not connected)",logNone:"The laboratory service does not keep a log of analyser connections."},
- fr:{later:"Non connecté",
+ fr:{later:"Pas encore disponible",
   anNone:"Le service du laboratoire ne liste pas les résultats d’automate à vérifier. Un résultat d’appareil n’entre dans le dossier du patient que par le service.",
   anCols:["Reçu","Automate","Échantillon","Patient","Valeurs","Note de l’appareil","État"],anEmpty:"Aucun résultat d’automate n’attend de vérification.",anFailed:"Les résultats des automates n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a pas.",anLabel:"Résultats des automates",review:"Vérifier",log:"Journal de connexion",printList:"Imprimer la liste des résultats d’automate",
   soTabs:["Toutes","À envoyer","Envoyées","Résultat reçu","Vérifiées"],soCols:["N°","Patient","Analyse","Laboratoire extérieur","Résultat attendu","État"],soLabel:"Analyses envoyées à des laboratoires extérieurs",
@@ -36,7 +39,7 @@ const WORDS={
 
 type Field={id:string;en:string;fr:string;kind?:"text"|"select"|"date"|"number"|"tel"|"file";options?:[string,string][]};
 /** A drawn dialog or form (6-laboratory.html MP.box / MP.form) shown in its place with its fields; it saves nothing: the save button is
- * disabled and the "Not connected" panel says why. */
+ * disabled and the "Not available yet" panel says why. */
 function DrawnDialog({lang,title,fields,save,why,onClose,children,extra}:{lang:"en"|"fr";title:string;fields?:Field[];save?:string;why:string;onClose:()=>void;children?:ReactNode;extra?:ReactNode}){
  const id="lab-dlg-"+title.replace(/\W+/g,"-").toLowerCase();
  return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
@@ -44,7 +47,7 @@ function DrawnDialog({lang,title,fields,save,why,onClose,children,extra}:{lang:"
   <h3 id={id}>{title}</h3>{children}
   {fields?.map(x=><div key={x.id} className={f.f}><label htmlFor={id+x.id}>{lang==="fr"?x.fr:x.en}</label>
    {x.kind==="select"?<select id={id+x.id} className={f.in} disabled><option value="">—</option>{x.options?.map(o=><option key={o[0]}>{lang==="fr"?o[1]:o[0]}</option>)}</select>
-    :<input id={id+x.id} className={f.in} type={x.kind??"text"} disabled/>}</div>)}
+    :<DateInput id={id+x.id} className={f.in} type={x.kind??"text"} disabled/>}</div>)}
   {why&&<NotConnected lang={lang} title={title} reason={why}/>}
   {save&&<div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled>{save}</button>
    <button type="button" className={css.chip} onClick={onClose}>{lang==="fr"?"Annuler":"Cancel"}</button></div>}
@@ -81,7 +84,7 @@ function paper(kind:string,lang:"en"|"fr",why:string):PreviewContent{
   manifest:["SPECIMEN DISPATCH LIST","BORDEREAU D’ENVOI D’ÉCHANTILLONS",[E("N°","N°"),E("Patient","Patient"),E("Test","Examen"),E("Reason","Motif"),E("Temperature","Température")]],
  };
  const [en,frT,cols]=P[kind]!;
- return {title:fr?frT:en,warning:(fr?"Non connecté : ":"Not connected: ")+why,table:{columns:cols.map(c=>fr?c[1]:c[0]),rows:[]}};
+ return {title:fr?frT:en,warning:(fr?"Pas encore disponible : ":"Not available yet: ")+why,table:{columns:cols.map(c=>fr?c[1]:c[0]),rows:[]}};
 }
 /** Patient names for the printed papers of a whole list: the same registry read as the rows; empty while a record has no patient. */
 function usePaperNames(list:Row[],lang:"en"|"fr"){
@@ -105,9 +108,9 @@ function AnalyserRow({r,lang,review,onReview}:{r:Row;lang:"en"|"fr";review:strin
 /** The connection log (GET analyser-connections): what arrived, never a claim that a machine is connected. */
 function ConnectionLog({lang,label,head}:{lang:"en"|"fr";label:string;head:string[]}){
  const fr=lang==="fr",log=useLabList("analyser-connections","log");
- return <><DrawnTable label={label} head={head}>{(log.rows??[]).map((r,n)=><tr key={n}><td>{when(r.receivedAt)}</td><td>{str(r.sourceSystem)}</td>
-   <td>{r.outcome==="WAITING"?(fr?"Résultat reçu, échantillon inconnu":"Result received, sample unknown"):fr?"Résultat reçu":"Result received"}{str(r.accessionNo)?" · "+str(r.accessionNo):""}{str(r.machineNote)?" · "+str(r.machineNote):""}</td></tr>)}</DrawnTable>
-  {log.failed&&!log.rows?<p role="alert">{fr?"Le journal n’a pas pu être lu.":"The log could not be read."}</p>:log.rows&&!log.rows.length?<EmptyLine>{fr?"Aucun message reçu.":"No message received."}</EmptyLine>:null}</>;
+ return <DrawnTable label={label} head={head} note={!log.rows?<ReadLine inside failed={log.failed} reload={()=>void log.load()} words={fr?"Le journal n’a pas pu être lu.":"The log could not be read."}/>
+   :!log.rows.length&&<EmptyLine inside>{fr?"Aucun message reçu.":"No message received."}</EmptyLine>}>{(log.rows??[]).map((r,n)=><tr key={n}><td>{when(r.receivedAt)}</td><td>{str(r.sourceSystem)}</td>
+   <td>{r.outcome==="WAITING"?(fr?"Résultat reçu, échantillon inconnu":"Result received, sample unknown"):fr?"Résultat reçu":"Result received"}{str(r.accessionNo)?" · "+str(r.accessionNo):""}{str(r.machineNote)?" · "+str(r.machineNote):""}</td></tr>)}</DrawnTable>;
 }
 /** Machine messages whose sample number the laboratory does not know (GET analyser-messages): matched by a person who says how they checked. */
 function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void}){
@@ -168,6 +171,8 @@ export function AnalyserResults(){
   {cur&&!mode&&<LiveDialog lang={l} title={AN_DLG.review!.title[i]+" · "+(str(cur.sourceSystem)||"—")} busy={busy} onClose={closeAn}>
    <DrawnTable label={AN_DLG.review!.title[i]} head={AN_DLG.review!.table!.map(x=>x[i])}><tr><td>{plainCode(str(cur.analyteCode),l)}</td><td>{valueOf(cur)||"—"}</td><td>{str(cur.unit)||"—"}</td><td>{str(cur.referenceLower)||str(cur.referenceUpper)?(str(cur.referenceLower)||"…")+"–"+(str(cur.referenceUpper)||"…"):"—"}</td>
     <td>{str(cur.interpretation)&&str(cur.interpretation)!=="NOT_EVALUATED"?plainCode(str(cur.interpretation),l):"—"}</td><td>{str(cur.previousValueNumeric)||str(cur.previousValueText)?[str(cur.previousValueNumeric)||str(cur.previousValueText),str(cur.previousUnit)].filter(Boolean).join(" "):"—"}</td></tr></DrawnTable>
+   {/* No critical limit was compared with this value: the person who accepts it is told. */}
+   {criticalGap(cur,l)&&<p role="note">{criticalGap(cur,l)!.words}</p>}
    <div className={f.acts}>
     {/* Drawn: only a result without a sample offers this. The service matches by sample number before a result is listed here. */}
     {!str(cur.accessionNo)&&<TaskLink screen="M11-S07" icon={Link2}>{AN_DLG.review!.acts![0]![i]}</TaskLink>}
@@ -185,8 +190,7 @@ export function AnalyserResults(){
   </LiveDialog>}
   <DualPreview content={pv} lang={l} onClose={()=>setPv(null)}/>
   {log&&<DrawnDialog lang={l} title={w.log} why="" onClose={()=>setLog(false)}><ConnectionLog lang={l} label={w.log} head={w.logCols}/></DrawnDialog>}
-  <DrawnTable label={w.anLabel} head={[...w.anCols,<span key="a" className="visually-hidden">{w.review}</span>]}>{(list.rows??[]).map(r=><AnalyserRow key={str(r.resultId)} r={r} lang={l} review={w.review} onReview={x=>{setCur(x);setMode("");}}/>)}</DrawnTable>
-  {list.failed&&!list.rows?<NotConnected lang={l} title={w.anLabel} reason={w.anFailed}/>:list.rows&&!list.rows.length?<EmptyLine>{w.anEmpty}</EmptyLine>:null}
+  <DrawnTable label={w.anLabel} head={[...w.anCols,<span key="a" className="visually-hidden">{w.review}</span>]} note={!list.rows?<ReadLine inside failed={list.failed} reload={()=>void list.load()} words={w.anFailed}/>:!list.rows.length&&<EmptyLine inside>{w.anEmpty}</EmptyLine>}>{(list.rows??[]).map(r=><AnalyserRow key={str(r.resultId)} r={r} lang={l} review={w.review} onReview={x=>{setCur(x);setMode("");}}/>)}</DrawnTable>
   <UnmatchedMessages lang={l} onMatched={()=>void list.load()}/>
   {/* Drawn order: the table, then Connection log and Print worklist under it. */}
   <div className={css.bar}>
@@ -199,7 +203,7 @@ export function AnalyserResults(){
 const SO_STATUS=["","TO_SEND","SENT","RESULT_RECEIVED","REVIEWED"] as const;
 const SO_WORD:Record<string,[string,string]>={TO_SEND:["To send","À envoyer"],SENT:["Sent","Envoyée"],RESULT_RECEIVED:["Result received","Résultat reçu"],REVIEWED:["Reviewed","Vérifiée"],CANCELLED:["Cancelled","Annulée"],
  PROPOSED:["Awaiting approval","En attente d’approbation"],ACTIVE:["Approved","Approuvé"],INACTIVE:["No longer used","Plus utilisé"]};
-const SO_REASONS:[string,string,string][]=[["NOT_DONE_ON_SITE","Not done on site","Non réalisé sur place"],["ANALYZER_OUT_OF_SERVICE","Analyzer out of service","Automate hors service"],["CONFIRMATION","Confirmation","Confirmation"],["DOCTOR_ASKED","Doctor asked","Demandé par le médecin"]];
+const SO_REASONS:[string,string,string][]=[["NOT_DONE_ON_SITE","Not done on site","Non réalisé sur place"],["ANALYZER_OUT_OF_SERVICE","Analyser out of service","Automate hors service"],["CONFIRMATION","Confirmation","Confirmation"],["DOCTOR_ASKED","Doctor asked","Demandé par le médecin"]];
 const SO_TEMPS:[string,string,string][]=[["COLD_2_8","2–8 °C","2–8 °C"],["ROOM","Room temperature","Température ambiante"],["FROZEN","Frozen","Congelé"]];
 const pick=(list:[string,string,string][],code:unknown,i:number)=>list.find(x=>x[0]===str(code))?.[i+1]??(str(code)||"—");
 const lastEvent=(r:Row,kind:string)=>(Array.isArray(r.events)?r.events as Row[]:[]).filter(e=>e.eventKind===kind).at(-1);
@@ -236,7 +240,7 @@ function SendoutRow({r,lang,onOpen}:{r:Row;lang:"en"|"fr";onOpen:(r:Row,step:str
 }
 function OrderOption({o,lang}:{o:Row;lang:"en"|"fr"}){
  const who=usePatientLabel(o.patientId);
- return <option value={str(o.orderId)}>{(who||str(o.patientId).slice(0,8))+" · "+(Array.isArray(o.testCodes)?(o.testCodes as unknown[]).map(c=>plainCode(str(c),lang)).join(", "):"")+" · "+when(o.requestedAt)}</option>;
+ return <option value={str(o.orderId)}>{(who||shownPatientNumber(str(o.patientId)))+" · "+(Array.isArray(o.testCodes)?(o.testCodes as unknown[]).map(c=>plainCode(str(c),lang)).join(", "):"")+" · "+when(o.requestedAt)}</option>;
 }
 
 export function SentOutTests(){
@@ -278,7 +282,10 @@ export function SentOutTests(){
   else if(dlg==="result"){// The drawn message also names the scan; no store holds that file yet, so only what can be given is asked for.
    if(!need(!!sf.res.trim()&&!!sf.ref.trim(),"Result and report number are needed.","Résultat et numéro requis."))return;route="result";body={resultText:sf.res.trim(),theirReportNo:sf.ref.trim()};}
   else if(dlg==="review"){
-   if(!need(sf.ok==="yes","It can only be attached when it matches.","Il ne peut être joint que s’il est conforme."))return;route="review";body={reportMatches:true,...(sf.c.trim()?{comment:sf.c.trim()}:{})};}
+   if(!need(!!sf.ok,"Say whether the report matches.","Indiquez si le rapport est conforme."))return;
+   // It does not match: back to "Sent" with a note, so the outside laboratory can send the right one.
+   if(sf.ok==="no"){if(!need(!!sf.c.trim(),"Write what does not match.","Écrivez ce qui n’est pas conforme."))return;route="return";body={note:sf.c.trim()};}
+   else{route="review";body={reportMatches:true,...(sf.c.trim()?{comment:sf.c.trim()}:{})};}}
   else if(dlg==="cancel"){if(!need(!!sf.why.trim(),"Give the reason.","Indiquez le motif."))return;route="cancel";body={reason:sf.why.trim()};}
   if(!route)return;
   if(await post("sendouts/"+id+"/"+route,body)){setSf({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""});setCur(null);close();reload();}
@@ -292,7 +299,7 @@ export function SentOutTests(){
   return {...base,warning:null,table:{columns:base.table!.columns,rows:rowsK}};
  };
  const step=SO_DLG[dlg];const st=str(cur?.status);
- const inp=(k:keyof typeof sf,label:string,extra:Record<string,unknown>={})=><Fld id={"so-"+k} label={label}><input id={"so-"+k} className={f.in} value={sf[k]} onChange={e=>setSf({...sf,[k]:e.target.value})} {...extra}/></Fld>;
+ const inp=(k:keyof typeof sf,label:string,extra:Record<string,unknown>={})=><Fld id={"so-"+k} label={label}><DateInput id={"so-"+k} className={f.in} value={sf[k]} onChange={e=>setSf({...sf,[k]:e.target.value})} {...extra}/></Fld>;
  return <div className={css.page}>
   {cur&&dlg==="open"&&<LiveDialog lang={l} title={SO_DLG.open!.title[i]} busy={busy} onClose={()=>{setCur(null);close();}}>
    <dl>{([[0,<PatientName id={cur.patientId}/>],[1,str(cur.testText)],[2,str(cur.outsideLabName)],[3,pick(SO_REASONS,cur.reasonCode,i)],[4,str(cur.resultDueOn)||"—"],
@@ -315,7 +322,8 @@ export function SentOutTests(){
    {/* As drawn: the reviewer reads the patient, the test and the outside result above the question. */}
    {dlg==="review"&&<><p><b><PatientName id={cur.patientId}/></b> · {str(cur.testText)}<br/>{str(lastEvent(cur,"RESULT_RECEIVED")?.resultText)||"—"}{str(lastEvent(cur,"RESULT_RECEIVED")?.theirReportNo)&&<small> · {str(lastEvent(cur,"RESULT_RECEIVED")?.theirReportNo)}</small>}</p>
     <Fld id="so-ok" label={i?step.fields![0]!.fr:step.fields![0]!.en}><select id="so-ok" className={f.in} value={sf.ok} onChange={e=>setSf({...sf,ok:e.target.value})}><option value="">—</option><option value="yes">{i?"Oui":"Yes"}</option><option value="no">{i?"Non":"No"}</option></select></Fld>
-    {inp("c",i?step.fields![1]!.fr:step.fields![1]!.en)}</>}
+    {inp("c",sf.ok==="no"?(i?"Ce qui n’est pas conforme":"What does not match"):i?step.fields![1]!.fr:step.fields![1]!.en)}
+    {sf.ok==="no"&&<p>{i?"La demande repasse à « Envoyée ». Ce résultat ne sera pas joint au dossier.":"The request goes back to “Sent”. This result is not attached to the record."}</p>}</>}
    {dlg==="cancel"&&inp("why",i?step.fields![0]!.fr:step.fields![0]!.en)}
    {err&&<p role="alert">{err}</p>}
   </LiveDialog>}
@@ -325,7 +333,7 @@ export function SentOutTests(){
    <Fld id="so-new-test" label={i?"Examen":"Test"}><input id="so-new-test" className={f.in} value={nf.test} onChange={e=>setNf({...nf,test:e.target.value})}/></Fld>
    <Fld id="so-new-lab" label={i?"Laboratoire extérieur":"Outside laboratory"}><select id="so-new-lab" className={f.in} value={nf.lab} onChange={e=>setNf({...nf,lab:e.target.value})}><option value="">—</option>{activeLabs.map(x=><option key={str(x.outsideLabId)} value={str(x.outsideLabId)}>{str(x.name)}</option>)}</select></Fld>
    <Fld id="so-new-why" label={i?"Motif":"Reason"}><select id="so-new-why" className={f.in} value={nf.why} onChange={e=>setNf({...nf,why:e.target.value})}><option value="">—</option>{SO_REASONS.map(o=><option key={o[0]} value={o[0]}>{o[i+1]}</option>)}</select></Fld>
-   <Fld id="so-new-due" label={i?"Résultat attendu":"Result expected"}><input id="so-new-due" type="date" className={f.in} value={nf.due} onChange={e=>setNf({...nf,due:e.target.value})}/></Fld>
+   <Fld id="so-new-due" label={i?"Résultat attendu":"Result expected"}><DateInput id="so-new-due" type="date" className={f.in} value={nf.due} onChange={e=>setNf({...nf,due:e.target.value})}/></Fld>
    <Fld id="so-new-cost" label={(i?"Prix annoncé au patient":"Price told to the patient")+(money?` (${money})`:"")}><input id="so-new-cost" type="number" min={0} step="0.01" inputMode="decimal" className={f.in} value={nf.cost} onChange={e=>setNf({...nf,cost:e.target.value})}/></Fld>
    {err&&<p role="alert">{err}</p>}
   </LiveDialog>}
@@ -340,16 +348,14 @@ export function SentOutTests(){
    <span className={css.spacer}/>
    <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("new");}}><Plus aria-hidden="true"/>{w.soNew}</button>
   </div>
-  <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{SO_DLG.open!.title[i]}</span>]}>{shown.map(r=><SendoutRow key={str(r.sendoutId)} r={r} lang={l} onOpen={start}/>)}</DrawnTable>
-  {so.failed&&!so.rows?<NotConnected lang={l} title={w.soLabel} reason={w.soFailed}/>:so.rows&&!shown.length?<EmptyLine>{w.soEmpty}</EmptyLine>:null}
-  <h3 className={css.secTitle}>{w.labsTitle}</h3>
-  <DrawnTable label={w.labsTitle} head={[...w.labsCols,<span key="a" className="visually-hidden">{i?"Actions":"Actions"}</span>]}>{(labs.rows??[]).map(x=><tr key={str(x.outsideLabId)}>
+  <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{SO_DLG.open!.title[i]}</span>]} note={!so.rows?<ReadLine inside failed={so.failed} reload={()=>void so.load()} words={w.soFailed}/>:!shown.length&&<EmptyLine inside>{w.soEmpty}</EmptyLine>}>{shown.map(r=><SendoutRow key={str(r.sendoutId)} r={r} lang={l} onOpen={start}/>)}</DrawnTable>
+  <section className={css.sectionCard} aria-labelledby="so-labs"><h3 id="so-labs" className={css.secTitle}>{w.labsTitle}</h3>
+  <DrawnTable label={w.labsTitle} head={[...w.labsCols,<span key="a" className="visually-hidden">{i?"Actions":"Actions"}</span>]} note={!labs.rows?<ReadLine inside failed={labs.failed} reload={()=>void labs.load()} words={w.labsFailed}/>:!labs.rows.length&&<EmptyLine inside>{w.labsEmpty}</EmptyLine>}>{(labs.rows??[]).map(x=><tr key={str(x.outsideLabId)}>
    <td><b>{str(x.name)}</b>{x.status!=="ACTIVE"&&<small> · {SO_WORD[str(x.status)]?.[i]}</small>}</td><td>{str(x.testsDone)||"—"}</td><td>{str(x.telephone)||"—"}</td>
    <td>{x.status==="PROPOSED"&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"approve")}><Check aria-hidden="true"/>{i?"Approuver":"Approve"}</button>}
     {x.status!=="INACTIVE"&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"retire")}><X aria-hidden="true"/>{i?"Ne plus utiliser":"Stop using"}</button>}</td>
   </tr>)}</DrawnTable>
-  {labs.failed&&!labs.rows?<NotConnected lang={l} title={w.labsTitle} reason={w.labsFailed}/>:labs.rows&&!labs.rows.length?<EmptyLine>{w.labsEmpty}</EmptyLine>:null}
-  <div className={css.bar}><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("lab");}}><Plus aria-hidden="true"/>{w.labsAdd}</button></div>
+  <div className={css.bar} style={{margin:0}}><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("lab");}}><Plus aria-hidden="true"/>{w.labsAdd}</button></div></section>
  </div>;
 }
 function PatientName({id}:{id:unknown}){return <>{usePatientLabel(id)||"—"}</>;}

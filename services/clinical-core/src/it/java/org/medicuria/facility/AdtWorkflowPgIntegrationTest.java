@@ -63,14 +63,52 @@ final class AdtWorkflowPgIntegrationTest {
  private BedOccupancyJdbc guarded(TrustedAccessContext a,EncounterAdmissionGateway g,Instant clockAt){
   return new BedOccupancyJdbc(scoped(a),new GatedPlacementGuard(g,Clock.fixed(clockAt,ZoneOffset.UTC)));
  }
- private AdtWorkflowJdbc adt(TrustedAccessContext a,EncounterAdmissionGateway g){return new AdtWorkflowJdbc(scoped(a),g,GatedPlacementGuard.PatientGate.NONE);}
+ private AdtWorkflowJdbc adt(TrustedAccessContext a,EncounterAdmissionGateway g){return new AdtWorkflowJdbc(scoped(a),g,GatedPlacementGuard.PatientGate.NONE).dischargePayment(PAID);}
+ // Billing answers "paid" here; the wait for the cashier has its own test (DischargePaymentPgIntegrationTest).
+ private static final DischargePaymentClearance PAID=(a,p,e)->new DischargePaymentClearance.Answer("PAID",true,"account:synthetic");
+
+ /** The hospital that wants a person named for each ward switches admission.ward_grant_required on (V1222). */
+ private void namedPerWard()throws SQLException{
+  try(Connection c=admin()){exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'admission.ward_grant_required',1,?,true,'HOSPITAL_POLICY',?,?)",tenant,fac,UUID.randomUUID(),UUID.randomUUID(),Timestamp.from(now));}
+ }
+ @Test void aNewWardIsUsableAtOnceByTheHoldersOfBedAssignAndARevokedGrantStillRefuses()throws Exception{
+  ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);UUID p=patient(nurse),enc=UUID.randomUUID();
+  var g=new FakeGateway();var admin=adt(mgr,g);
+  g.set(enc,p,Stage.ACTIVE,true,w.b1(),false,false);
+  var reader=who(Set.of("bed:read"));
+  refused("permission_denied",()->guarded(reader,g,now).assign(reader,UUID.randomUUID(),w.b1(),enc,p,now));
+  assertFalse(guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now).replayed(),"nobody was named for the new ward");
+  assertEquals(w.b2(),guarded(nurse,g,now).transfer(nurse,UUID.randomUUID(),enc,w.b2(),"BED_CHANGE",now).bedId());
+  assertEquals(2L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=? AND ward_grant_required IS FALSE AND assigned_by=?",enc,nurse.actorId()),"each placement names who made it and carries the rule");
+  // access to this ward taken away from one person: refused by the service, and by the database without the service
+  var other=who(NURSE);UUID enc2=UUID.randomUUID(),p2=patient(other);g.set(enc2,p2,Stage.ACTIVE,true,w.b3(),false,false);
+  for(String privilege:List.of("ADMIT","TRANSFER"))admin.revokeWardPrivilege(mgr,admin.grantWardPrivilege(mgr,w.ward(),other.actorId(),privilege,null,now),now);
+  refused("ward_privilege_required",()->guarded(other,g,now).assign(other,UUID.randomUUID(),w.b3(),enc2,p2,now));
+  refused("constraint_violation",()->new BedOccupancyJdbc(scoped(other)).assign(other,UUID.randomUUID(),w.b3(),enc2,p2,now));
+  admin.grantWardPrivilege(mgr,w.ward(),other.actorId(),"ADMIT",null,now);
+  assertFalse(guarded(other,g,now).assign(other,UUID.randomUUID(),w.b3(),enc2,p2,now).replayed(),"named again");
+ }
+ @Test void aHospitalThatWantsNamedStaffPerWardIsObeyedByTheServiceAndTheDatabase()throws Exception{
+  ready();fixtures();namedPerWard();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);UUID p=patient(nurse),enc=UUID.randomUUID();
+  var g=new FakeGateway();g.set(enc,p,Stage.ACTIVE,true,w.b1(),false,false);
+  refused("ward_privilege_required",()->guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
+  refused("constraint_violation",()->new BedOccupancyJdbc(scoped(nurse)).assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
+  adt(mgr,g).grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"ADMIT",null,now);
+  guarded(nurse,g,now).assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now);
+  assertEquals(1L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=? AND ward_grant_required",enc));
+ }
 
  @Test void guardedPlacementNeedsPrivilegeConsentAndTheApprovedAdmissionWithTheProposedBed()throws Exception{
-  ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);UUID p=patient(nurse),enc=UUID.randomUUID();
+  ready();fixtures();namedPerWard();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);UUID p=patient(nurse),enc=UUID.randomUUID();
   var g=new FakeGateway();var gated=guarded(nurse,g,now);var admin=adt(mgr,g);var nurseAdt=adt(nurse,g);
   g.set(enc,p,Stage.ACTIVE,false,null,false,false);
   refused("ward_privilege_required",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
   UUID admit=admin.grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"ADMIT",null,now);
+  // Consent to admission is off by default (V1216): without it the next check speaks. A hospital that switches the rule on is refused first.
+  refused("admission_not_approved",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
+  try(Connection c=admin();PreparedStatement on=c.prepareStatement("INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'admission.consent_required',1,?,true,'HOSPITAL_POLICY',?,?)")){
+   on.setObject(1,nurse.tenantId());on.setObject(2,nurse.facilityId());on.setObject(3,UUID.randomUUID());on.setObject(4,UUID.randomUUID());on.setTimestamp(5,Timestamp.from(now));on.executeUpdate();
+  }
   refused("consent_required",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
   assertFalse(nurseAdt.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","PATIENT","CONSENT-FORM #A-100",now));
   refused("admission_not_approved",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
@@ -176,6 +214,37 @@ final class AdtWorkflowPgIntegrationTest {
   assertThrows(SQLException.class,()->{try(Connection c=admin();Statement s=c.createStatement()){s.executeUpdate("UPDATE ward_staff_grants SET privilege='DISCHARGE' WHERE grant_id='"+grant+"'");}});
  }
 
+ /** V1219: by default the doctor who recorded the outcome confirms it, and the row says that no second person was asked for. */
+ @Test void theDoctorConfirmsTheirOwnOutcomeByDefault()throws Exception{
+  ready();fixtures();var doctor=who(NURSE);UUID p=patient(doctor),enc=UUID.randomUUID();var g=new FakeGateway();g.set(enc,p,Stage.ACTIVE,false,null,false,false);
+  var alone=new TrustedAccessContext(tenant,fac,doctor.actorId(),Set.of("bed:read","adt:outcome:propose","adt:outcome:confirm"),doctor.permittedPatientIds());
+  var mine=adt(alone,g).proposeOutcome(alone,UUID.randomUUID(),enc,p,"LEFT_AGAINST_ADVICE","left against advice",now);
+  assertEquals("CONFIRMED",adt(alone,g).confirmOutcome(alone,UUID.randomUUID(),mine.outcomeId(),now).status());
+  assertEquals(1L,count("SELECT count(*) FROM encounter_outcomes WHERE encounter_id=? AND second_person_required IS FALSE AND confirmed_by=proposed_by",enc));
+ }
+
+ /** V1330: a signed death is declared at the civil registry and coded in revisions; the signed confirmation stays as it is, and a year holds only its own deaths. */
+ @Test void aSignedDeathIsDeclaredAndCodedInRevisionsAndReadByYear()throws Exception{
+  ready();fixtures();UUID p=patient(who(CHARGE_DEATH)),enc=UUID.randomUUID(),death=UUID.randomUUID(),cmd=UUID.randomUUID();
+  var a=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),CHARGE_DEATH,Set.of(p));var s=adt(a,new FakeGateway());
+  try(Connection c=admin()){exec(c,"INSERT INTO death_confirmations(tenant_id,facility_id,confirmation_id,encounter_id,patient_id,command_id,identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,manner_code,witness_name,content_digest,confirmed_by,confirmed_at) VALUES(?,?,?,?,?,?,true,true,true,'Pneumonia','NATURAL','A. Witness','digest',?,?)",
+   tenant,fac,death,enc,p,UUID.randomUUID(),a.actorId(),Timestamp.from(now));}
+  LocalDate day=LocalDate.ofInstant(now,ZoneOffset.UTC);
+  var first=new AdtWorkflowJdbc.CivilRegistration(0,day,"ACT 1","Douala",null,null,"j18.9");
+  assertNull(s.deathRegister(a,now.minusSeconds(5),now.plusSeconds(5),10).getFirst().civil());
+  refused("permission_denied",()->s.registerDeath(who(NURSE),UUID.randomUUID(),death,first,day,now));
+  refused("not_found",()->s.registerDeath(who(CHARGE),UUID.randomUUID(),death,first,day,now));
+  refused("invalid_civil_registration",()->s.registerDeath(a,UUID.randomUUID(),death,new AdtWorkflowJdbc.CivilRegistration(0,null,null,null,null,null,null),day,now));
+  assertEquals(1,s.registerDeath(a,cmd,death,first,day,now).revision());
+  assertEquals(1,s.registerDeath(a,cmd,death,first,day,now).revision(),"a repeated command writes nothing");
+  refused("stale_revision",()->s.registerDeath(a,UUID.randomUUID(),death,first,day,now));
+  assertEquals(2,s.registerDeath(a,UUID.randomUUID(),death,new AdtWorkflowJdbc.CivilRegistration(1,day,"ACT 1","Douala I",null,null,"J18.9"),day,now).revision());
+  var row=s.deathRegister(a,now.minusSeconds(5),now.plusSeconds(5),10).getFirst();
+  assertEquals("Douala I",row.civil().registryOffice());assertEquals("J18.9",row.civil().codeUnderlying());assertEquals("Pneumonia",row.causeDirect());
+  assertTrue(s.deathRegister(a,now.plusSeconds(5),now.plusSeconds(9),10).isEmpty());
+  try(Connection c=admin()){assertThrows(SQLException.class,()->exec(c,"UPDATE death_civil_registrations SET act_number='X' WHERE confirmation_id=?",death));}
+ }
+
  @Test void consentEvidenceIsAppendOnlyReplaySafeAndNeedsARealEncounter()throws Exception{
   ready();fixtures();var nurse=who(NURSE);UUID p=patient(nurse),enc=UUID.randomUUID();var g=new FakeGateway();var s=adt(nurse,g);
   refused("encounter_unverified",()->s.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","PATIENT","CONSENT-FORM #D-1",now));
@@ -218,6 +287,8 @@ final class AdtWorkflowPgIntegrationTest {
   // maker-checker: the proposer may not confirm (use a proposer that also holds confirm rights)
   UUID enc2=UUID.randomUUID();g.set(enc2,p,Stage.ACTIVE,true,null,false,false);
   var selfOutcome=adt(selfConfirm,g).proposeOutcome(selfConfirm,UUID.randomUUID(),enc2,p,"LEFT_AGAINST_ADVICE","left the ward against advice",now);
+  // V1219: a second person is asked for only where the hospital switched the rule on.
+  try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'encounter.outcome_second_person',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",tenant,fac);}
   refused("maker_checker_required",()->adt(selfConfirm,g).confirmOutcome(selfConfirm,UUID.randomUUID(),selfOutcome.outcomeId(),now));
   refused("permission_denied",()->adt(charge,g).confirmOutcome(charge,UUID.randomUUID(),proposed.outcomeId(),now),"death needs its own capability");
   assertEquals(1L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=? AND released_at IS NULL",enc),"a refused confirmation changes nothing");
@@ -259,16 +330,25 @@ final class AdtWorkflowPgIntegrationTest {
   refused("not_found",()->adt(elsewhere,g).confirmOutcome(elsewhere,UUID.randomUUID(),lama.outcomeId(),now));
  }
 
+ /** A bed a patient has left is "To clean"; the ward marks it clean before the next patient (setting m04.wards.cleanBeforeReuse, on at installation). */
+ private void cleaned(TrustedAccessContext a,UUID bed){new WardBoardJdbc(scoped(a)).setMarkers(a,bed,new WardBoardJdbc.Markers(1,"CLEAN","NONE","ANY","STANDARD",null),now);}
  @Test void censusThroughputAndLengthOfStayAreScopedProjectionsOfTheLedger()throws Exception{
-  ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);var beds=new BedOccupancyJdbc(scoped(mgr));var g=new FakeGateway();var s=adt(mgr,g);
+  ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);var beds=new BedOccupancyJdbc(scoped(mgr)).dischargePayment(PAID);var g=new FakeGateway();var s=adt(mgr,g);
   Instant t0=now.minus(48,ChronoUnit.HOURS);
   UUID p1=patient(mgr),p2=patient(mgr),p3=patient(mgr),e1=UUID.randomUUID(),e2=UUID.randomUUID(),e3=UUID.randomUUID();
   beds.assign(mgr,UUID.randomUUID(),w.b1(),e1,p1,t0.plus(1,ChronoUnit.HOURS));
   var moved=beds.transfer(mgr,UUID.randomUUID(),e1,w.b2(),"BED_CHANGE",t0.plus(3,ChronoUnit.HOURS));
+  cleaned(mgr,w.b1());
   var s2=beds.assign(mgr,UUID.randomUUID(),w.b1(),e2,p2,t0.plus(4,ChronoUnit.HOURS));
+  // A bed is freed for a death only once the death is recorded (V1231).
+  refused("death_not_recorded",()->beds.release(mgr,UUID.randomUUID(),s2.assignmentId(),"DECEASED",t0.plus(6,ChronoUnit.HOURS)));
+  g.set(e2,p2,Stage.ACTIVE,true,null,false,false);var nurse=who(NURSE);adt(nurse,g).proposeOutcome(nurse,UUID.randomUUID(),e2,p2,"DECEASED","synthetic reason",t0.plus(6,ChronoUnit.HOURS));
   beds.release(mgr,UUID.randomUUID(),s2.assignmentId(),"DECEASED",t0.plus(6,ChronoUnit.HOURS));
   beds.release(mgr,UUID.randomUUID(),moved.assignmentId(),"DISCHARGED",t0.plus(7,ChronoUnit.HOURS));
   beds.assign(mgr,UUID.randomUUID(),w.b3(),e3,p3,t0.plus(10,ChronoUnit.HOURS));
+  // Each change left one record in the command audit, in the person's own name.
+  for(var expected:Map.of("bed.assigned",1L,"bed.transferred",1L,"bed.released",1L).entrySet())
+   assertEquals(expected.getValue(),count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M04' AND operation=? AND actor_id=? AND outcome='OK'",p1,expected.getKey(),mgr.actorId()),expected.getKey());
   var census=s.census(mgr,now);
   @SuppressWarnings("unchecked") var wards=(List<Map<String,Object>>)census.get("wards");
   assertEquals(1,wards.size());var row=wards.get(0);

@@ -134,7 +134,7 @@
   "labelEn": "Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no)",
   "labelFr": "Consentement transfusionnel enregistré exigé avant une demande de sang (1 = oui, 0 = non)",
   "type": "INTEGER",
-  "default": 1,
+  "default": 0,
   "min": 0,
   "max": 1,
   "scope": "facility",
@@ -144,6 +144,6 @@
   "screenId": "M15-S01",
   "permission": "m15:configure",
   "effect": "immediate",
-  "basis": "WHO and AABB: informed consent for transfusion is recorded before blood is requested. A request without it is refused (transfusion_consent_required) while this is 1."
+  "basis": "Owner decision of 22 December 2026: a doctor is not stopped by a missing consent when asking for blood, so the default is 0. The tick is recorded either way and the consent before the transfusion itself does not change. WHO and AABB: informed consent for transfusion is recorded before blood is requested. A request without it is refused (transfusion_consent_required) while this is 1."
  }
 ]

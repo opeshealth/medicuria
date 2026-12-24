@@ -82,16 +82,16 @@ async function journey(t){
  const v=vitals.get(t.encounter_id);
  const plan=[
   [NURSE,"ARRIVAL_REASON",{text:t.chief_complaint.replace(/^SYNTHETIC:\s*/,"")||"Not stated"}],
-  [NURSE,"FIRST_LOOK",emergency?{text:"EMERGENCY",rationale:"SYNTHETIC-DEMO: critical in the demo dataset"}:{text:"NO_EMERGENCY_SIGNS"}],
+  [NURSE,"FIRST_LOOK",emergency?{text:"EMERGENCY",rationale:"Emergency signs at first look"}:{text:"NO_EMERGENCY_SIGNS"}],
   [NURSE,"QUEUE_ENQUEUE",{reference:STATION}],
   ...(emergency?[]:[[NURSE,"PAYMENT_CHECK",{}]]),
   [NURSE,"QUEUE_CALL",{}],
   [NURSE,"ASSESSMENT_BEGIN",{}],
-  [NURSE,"ASSESSMENT_NARRATIVE",{text:"Presenting complaint: "+(t.chief_complaint.replace(/^SYNTHETIC:\s*/,"")||"not stated")+" (SYNTHETIC-DEMO)"}],
+  [NURSE,"ASSESSMENT_NARRATIVE",{text:"Presenting complaint: "+(t.chief_complaint.replace(/^SYNTHETIC:\s*/,"")||"not stated")}],
   ...(v?VITALS.filter(([k])=>v[k]!==""&&v[k]!=null).map(([k,code,unit])=>[NURSE,"OBSERVATION_RECORD",{observation:{id:sid(caseId,"obs",code),code,value:String(v[k]),unit,takenAt:new Date().toISOString()}},code]):[]),  // server refuses times before arrival; fixture time stays in the receipt
   [NURSE,"ASSESSMENT_ATTEST",{}],
   ...(PRIORITY_LABEL?.[t.priority]?[[DOCTOR,"CLINICIAN_PRIORITY_SET",{text:PRIORITY_LABEL[t.priority]}]]:[]),
-  ...(t.status==="reassessment_due"&&PRIORITY_LABEL?.[t.priority]?[[DOCTOR,"REASSESSMENT_REQUESTED",{rationale:"SYNTHETIC-DEMO: reassessment due in the demo dataset"}]]:[]),
+  ...(t.status==="reassessment_due"&&PRIORITY_LABEL?.[t.priority]?[[DOCTOR,"REASSESSMENT_REQUESTED",{rationale:"Reassessment due"}]]:[]),
  ];
  for(const [actor,action,extra,tag] of plan){
   // Routine visits: the registration is paid at the cashier (M19) before the payment check and the call, as the dataset says.

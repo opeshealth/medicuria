@@ -7,7 +7,8 @@
 import {b,first,getRows,phaseOf,short,str,upper,words} from "./connect-util";
 import type {ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
 import {currencyCodeNow} from "../../../lib/facility-currency";
-import {withCases,patientUuid,type CaseAnswer,type CaseIO} from "./connect-cases";
+import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
+import {linkedPatient,withPatient} from "./patient-lookup";
 
 const base="/api/operations/proxy/M25/transport/";
 const classic="/workforce/transport/transport-dispatch-board";
@@ -117,7 +118,11 @@ const tripcost:Connector={classic,
   const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits??0;
   const list=await board(d=>(d.trips??[]).map(r=>tripRow(r,"PROGRESS",{})));
   if(list.phase!=="ready")return {ok:false,error:"trips_unavailable",status:0};
-  const hits=list.rows.filter(x=>x.id===ref||x.key.toUpperCase()===ref);
+  // A trip started on the drawn Trips page is a register record; the service accepts a cost on either kind.
+  const drawn=await caseCall("trips?limit=100");
+  if(!drawn.ok||!Array.isArray(drawn.data))return {ok:false,error:"trips_unavailable",status:0};
+  const known=[...list.rows,...(drawn.data as Record<string,unknown>[]).map(r=>({id:short(r.id),key:str(r.id)}))];
+  const hits=known.filter(x=>x.id===ref||x.key.toUpperCase()===ref);
   if(hits.length!==1)return {ok:false,error:hits.length?"trip_reference_ambiguous":"trip_not_found",status:404};
   const kind=upper(input.f1);
   const centre=["FUEL","TOLL","REPAIR","OTHER"].includes(kind)?kind:"";
@@ -127,6 +132,7 @@ const tripcost:Connector={classic,
  },
  reasonCreate:b("the trip is found by its reference on the dispatch board; the hospital currency must be set in the hospital profile.","la course est retrouvée par sa référence sur le tableau de répartition ; la devise de l’hôpital doit être réglée dans le profil.")};
 
+const VEHICLE_REFUSALS=["vehicle_check_required","vehicle_out_of_service","vehicle_fault_open","trip_already_started"];
 /** Drawn register cases (V920): what the drawn forms record when the trip workflow needs a trip identifier and coded values. */
 async function caseCall(path:string,payload?:Record<string,unknown>):Promise<CaseAnswer>{
  try{
@@ -135,7 +141,9 @@ async function caseCall(path:string,payload?:Record<string,unknown>):Promise<Cas
    :{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
   if(res.ok)return {ok:true,data:body};
-  return {ok:false,error:body&&typeof body==="object"&&"error" in body?str((body as Record<string,unknown>).error):"request_failed",status:res.status};
+  const error=body&&typeof body==="object"&&"error" in body?str((body as Record<string,unknown>).error):"request_failed";
+  // These refusals are about the vehicle or the trip, not about the person's role: the form then shows their own words.
+  return {ok:false,error,status:VEHICLE_REFUSALS.includes(error)?422:res.status};
  }catch{return {ok:false,error:"operations_unavailable",status:0};}
 }
 /** One command key per drawn write, kept until the service answers, so a retry after a lost reply makes no duplicate. */
@@ -145,7 +153,7 @@ const keyed=async(path:string,body:Record<string,unknown>)=>{
  const commandId=pending.get(intent)??crypto.randomUUID();
  pending.set(intent,commandId);
  const r=await caseCall(path,{commandId,...body});
- if(r.ok||(r.status>=400&&r.status<500))pending.delete(intent);
+ if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))pending.delete(intent);
  return r;
 };
 const io:CaseIO={
@@ -167,13 +175,35 @@ const fleetStep=(action:"OUT"|"BACK")=>async(row:RegRow,input:Record<string,stri
  if(!v)return {ok:false,error:"vehicle_not_registered",status:404};
  return send("vehicles/"+v.key+"/step",{expectedVersion:v.version,action,note:note(input)});
 };
+/** Return to service: a reported fault is marked fixed (V622, the dispatcher's step, with the note), then the vehicle comes back from service. */
+const returnToService=async(row:RegRow,input:Record<string,string|boolean>):Promise<ActResult>=>{
+ const raw=row.raw as Record<string,unknown>,fault=str(raw.fault_check_id);
+ if(fault){
+  const r=await send("vehicle-checks/"+fault+"/step",{expectedVersion:Number(raw.fault_check_version),action:"FIXED",note:note(input)});
+  if(!r.ok||str(raw.fleet_status)!=="OUT_OF_SERVICE")return r;
+ }
+ return fleetStep("BACK")(row,input);
+};
+/** Accepted requests that have no assignment yet, on the page where the dispatcher assigns: the number to write, the route and the destination. */
+const assignWaiting:Connector={...assign,read:async()=>{
+ const [base_,asked,given]=await Promise.all([assign.read!(),caseCall("trequest?limit=100"),caseCall("assign?limit=100")]);
+ if(base_.phase!=="ready")return base_;
+ if(!asked.ok||!given.ok||!Array.isArray(asked.data)||!Array.isArray(given.data))return {phase:"unavailable"};
+ const taken=new Set((given.data as Record<string,unknown>[]).map(r=>str(r.source_case)));
+ const waiting=(asked.data as Record<string,unknown>[]).filter(r=>str(r.status)==="PROGRESS"&&!taken.has(str(r.id))).map((r):RegRow=>{
+  const f=(r.fields??{}) as Record<string,unknown>;
+  return {id:short(r.id),key:str(r.id),st:"PROGRESS",raw:r,at:str(r.updated_at)||null,log:[],patientRef:str(r.patient_ref)||undefined,
+   v:{f0:short(r.id),f1:"",f2:"",f3:[str(f.f1),str(f.f2)].filter(Boolean).join(" \u2192 "),f4:str(f.f2)}};
+ });
+ return {...base_,rows:[...waiting,...base_.rows]};
+}};
 /** Mark busy / Back and free: a manual availability (V921), with a reason when one is typed, shown on the board until the vehicle's next trip event. */
 const availability=(value:"BUSY"|"FREE")=>async(row:RegRow,input:Record<string,string|boolean>):Promise<ActResult>=>
  send("vehicles/"+row.key+"/availability",{availability:value,reason:note(input)});
-const boardWired:Connector={...board_,act:{a0:availability("BUSY"),a1:availability("FREE"),a2:fleetStep("OUT"),a3:fleetStep("BACK")}};
+const boardWired:Connector={...board_,act:{a0:availability("BUSY"),a1:availability("FREE"),a2:fleetStep("OUT"),a3:returnToService}};
 export const TRANSPORT:Connectors={board:boardWired,
- trequest:withCases(trequest,"trequest",io,{patient:patientUuid("f0")}),
- assign:withCases(assign,"assign",io),
+ trequest:withPatient(withCases(trequest,"trequest",io,{patient:linkedPatient}),"f0"),
+ assign:withCases(assignWaiting,"assign",io),
  trips:withCases(trips,"trips",io),
  exceptions:withCases(exceptions,"exceptions",io),
  fleet,checks,tripcost};

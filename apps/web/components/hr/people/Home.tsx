@@ -3,17 +3,23 @@
 import {CalendarPlus,History,Inbox,LogIn,Play,Search} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";
+import {leaveFigure} from "../../../lib/hr/hire-date";
 import {call} from "../../../lib/hr/client";
+import {readMyWorkday} from "../../../lib/hr/my-workday";
 import {AREAS,ROLE_TITLE,col,listed,pick,statusOf} from "../../../lib/hr/people/model";
-import {COLLECTIONS} from "../../../lib/hr/people/catalogue";
+import {COLLECTIONS,type Collection} from "../../../lib/hr/people/catalogue";
 import {HR_PATH} from "../../../lib/hr/people/routes";
-import {EXPIRY_FALLBACK_DAYS,isConnected,loadExpiring,loadStaffPage,setExpiryWindow,type Expiring as ExpiringCounts,type StaffRow} from "../../../lib/hr/people/source";
+import {EXPIRY_FALLBACK_DAYS,isConnected,loadActivity,loadExpiring,loadStaffPage,setExpiryWindow,type Expiring as ExpiringCounts,type StaffRow} from "../../../lib/hr/people/source";
 import {useFacilityNumber} from "../../../lib/settings/use-facility-codes";
 import {DwCard,DwChips,DwEmpty,DwHead,DwKv,DwTable,DwWho} from "../dw/Dw";
-import {Bars,Btn,Kpi,Kpis,NotConnected,Pill} from "./blocks";
+import {activityLine,type Activity} from "../../../lib/hr/people/activity";
+import {homeTime,facilityToday} from "../../../lib/facility-profile";
+import {M24} from "../ui";
+import {Bars,Btn,Kpi,Kpis,NotConnected,Pill,Timeline} from "./blocks";
 import {createSpec} from "./forms";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
+import {AccountRequestsCard} from "./AccountRequests";
 import {DecisionsCard,MyRequestsCard} from "./Decisions";
 import {useOrg,useWaiting,fmtDate,type Waiting} from "./lists";
 
@@ -43,10 +49,25 @@ function UnconnectedLists({role}:{role:ReturnType<typeof usePeople>["role"]}){
  </details>;
 }
 
+/** "Latest activity": for Human Resources only, so nothing is asked for another job. */
+function ActivityCard(){
+ const {t,lang,caps}=usePeople();
+ const hr=caps.can(M24.staffManage)===true||caps.can(M24.staffApprove)===true;
+ const [read,setRead]=useState<Activity[]|"failed"|"denied"|null>(null);
+ useEffect(()=>{if(!hr)return;const c=new AbortController();
+  void loadActivity(c.signal).then(r=>{if(!c.signal.aborted)setRead(r.ok?r.data.items:r.kind==="forbidden"?"denied":"failed");});
+  return()=>c.abort();},[hr]);
+ return <DwCard title={t("Latest activity","Activité récente")}>{caps.phase==="loading"||hr&&read===null?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>
+  :!hr||read==="denied"?<p className="fnote">{t("Only Human Resources sees the latest activity.","Seules les ressources humaines voient l’activité récente.")}</p>
+  :read==="failed"||read===null?<p className="fnote" role="alert">{t("The latest activity did not answer. Open the page again.","L’activité récente n’a pas répondu. Rouvrez la page.")}</p>
+  :read.length?<Timeline items={read.map(x=>activityLine(x,lang==="fr",at=>homeTime(at),k=>{const c=col(k);return c?pick(c.one,lang):undefined;}))}/>
+  :<DwEmpty>{t("Nothing yet.","Rien pour l’instant.")}</DwEmpty>}</DwCard>;
+}
+
 export function WorkHome(){
- const p=usePeople();const {t,lang,role}=p;
+ const p=usePeople();const {t,lang,role,caps}=p;
  const router=useRouter();
- const w=useWaiting(role);
+ const w=useWaiting(role,caps.phase!=="loading");
  const org=useOrg();
  const [me,setMe]=useState<{name?:string}|null>(null);
  const [staff,setStaff]=useState<{rows:StaffRow[];total:number}|null>(null);
@@ -57,7 +78,7 @@ export function WorkHome(){
  useEffect(()=>{
   const c=new AbortController();
   void call<any>("GET","me/profile",{signal:c.signal}).then(r=>{if(r.ok&&!c.signal.aborted)setMe({name:r.data?.givenName??r.data?.displayName});});
-  void call<any>("GET","me/workday",{signal:c.signal}).then(r=>{if(r.ok&&!c.signal.aborted)setDay(r.data);});
+  void readMyWorkday<any>(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setDay(r.data);});
   if(mine)void call<any>("GET","me/leave",{signal:c.signal}).then(r=>{if(r.ok&&!c.signal.aborted)setLeave(r.data?.balances??[]);});
   else void loadStaffPage({page:0,size:100},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff({rows:r.data.items,total:r.data.total});});
   try{const x=sessionStorage.getItem(RESUME_KEY);if(x)setResume(JSON.parse(x));}catch{/* none */}
@@ -69,7 +90,7 @@ export function WorkHome(){
   for(const s of staff?.rows??[])if(s.status!=="TERMINATED")m.set(s.departmentCode,(m.get(s.departmentCode)??0)+1);
   return [...m].map(([k,v])=>[org?.departments.find(d=>d.code===k)?.name??k,v] as [string,number]).sort((a,b)=>b[1]-a[1]);
  },[staff,org]);
- const today=new Date().toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ const today=new Date(facilityToday()+"T12:00:00Z").toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
  const env={lang,t,role,openForm:p.openForm,say:p.say};
  const first=w.items[0];
  const clock=day?.attendance?.[0];
@@ -85,22 +106,24 @@ export function WorkHome(){
    <Kpi key={a.id} icon={a.icon} label={pick(a.title,lang)} value={n} sub={t("waiting for me","en attente pour moi")} tone={n?"warn":"ok"} href={HR_PATH.area(a.id)}/>)}</Kpis>
   <div className="home2">
    <div>
+    <AccountRequestsCard/>
     <DwCard title={t("Waiting for me","En attente pour moi")}>
      {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:
       w.items.length?<><WaitingTable items={w.items} limit={8}/>{w.items.length>8&&<Btn label={`${t("View all","Tout voir")} (${w.items.length})`} icon={Inbox} href={HR_PATH.waiting}/>}</>:
-      <DwEmpty>{t("Nothing is waiting for you in the lists that are connected.","Rien ne vous attend dans les listes reliées.")}</DwEmpty>}
-     {w.failed>0&&<p className="fnote">{t(`${w.failed} connected lists did not answer.`,`${w.failed} listes reliées n’ont pas répondu.`)}</p>}
+      <DwEmpty>{t("Nothing is waiting for you.","Rien ne vous attend.")}</DwEmpty>}
+     <Unread lists={w.failed} again={w.reload}/>
+     {w.notAllowed>0&&<p className="fnote">{notAllowedWords(t,w.notAllowed)}</p>}
      {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} of your lists have no service yet, so their waiting items are not counted.`,`${w.unconnected} de vos listes n’ont pas encore de service : leurs éléments en attente ne sont pas comptés.`)}/>}
     </DwCard>
     {mine?<MyRequestsCard/>:<DecisionsCard/>}
-    <DwCard title={t("Latest activity","Activité récente")}><NotConnected reason={t("The HR service has no activity feed yet (see contracts-needed/9-hr.yaml).","Le service RH n’a pas encore de fil d’activité (voir contracts-needed/9-hr.yaml).")}/></DwCard>
+    <ActivityCard/>
    </div>
    <div>
     <ExpiringCard t={t}/>
-    {mine?<DwCard title={t("My leave balance","Mon solde de congés")}>{leave?(leave.length?<DwKv rows={leave.map(b=>[b.leaveType,b.balance] as [string,string])}/>:<DwEmpty>{t("No balance recorded.","Aucun solde enregistré.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>
+    {mine?<DwCard title={t("My leave balance","Mon solde de congés")}>{leave?(leave.length?<DwKv rows={leave.map(b=>[b.leaveType,leaveFigure(b.balance,lang==="fr")] as [string,string])}/>:<DwEmpty>{t("No balance recorded.","Aucun solde enregistré.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>
      :<DwCard title={t("Staff by department","Personnel par service")}>{staff?(byDept.length?<><Bars rows={byDept}/>{staff.total>staff.rows.length&&<p className="fnote">{t(`The first ${staff.rows.length} of ${staff.total} are counted.`,`Les ${staff.rows.length} premiers sur ${staff.total} sont comptés.`)}</p>}</>:<DwEmpty>{t("No staff to count.","Aucun employé à compter.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>}
     <DwCard title={t("My attendance today","Ma présence du jour")}>
-     <DwKv rows={[[t("Clocked in","Arrivée"),clock?new Date(clock.startsAt).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"—"],[t("Clocked out","Départ"),clock?.endsAt?new Date(clock.endsAt).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"—"]]}/>
+     <DwKv rows={[[t("Clocked in","Arrivée"),clock?homeTime(clock.startsAt,{part:"time"}):"—"],[t("Clocked out","Départ"),clock?.endsAt?homeTime(clock.endsAt,{part:"time"}):"—"]]}/>
      <Btn label={clock&&!clock.endsAt?t("Clock out","Pointer le départ"):t("Clock in","Pointer l’arrivée")} icon={LogIn} disabled title={t("Not connected: clocking is done by the gate scan, not from this page.","Non connecté : le pointage se fait au scan de la porte, pas depuis cette page.")}/>
     </DwCard>
    </div>
@@ -109,19 +132,29 @@ export function WorkHome(){
  </>;
 }
 
+/** Lists another person of the hospital decides: said apart, because they did not fail. */
+/** The lists that did not answer, by name, and a button that reads them again. */
+function Unread({lists,again}:{lists:Collection[];again:()=>void}){
+ const {t,lang}=usePeople();
+ return lists.length?<p className="fnote" role="alert">{t("Did not answer: ","Sans réponse : ")}{lists.map(c=>pick(c.title,lang)).join(", ")}. <button type="button" className="lnk" onClick={again}>{t("Try again","Réessayer")}</button></p>:null;
+}
+const notAllowedWords=(t:(en:string,fr:string)=>string,n:number)=>n===1?t("1 list is not open to your job; other people decide it.","1 liste n’est pas ouverte à votre poste ; d’autres personnes la traitent."):t(`${n} lists are not open to your job; other people decide them.`,`${n} listes ne sont pas ouvertes à votre poste ; d’autres personnes les traitent.`);
+
 export function WaitingPage(){
- const {t,lang,role}=usePeople();
- const w=useWaiting(role);
+ const {t,lang,role,caps}=usePeople();
+ const w=useWaiting(role,caps.phase!=="loading");
  const [kind,setKind]=useState("All");
  const kinds=useMemo(()=>[...new Set(w.items.map(x=>x.c.key))],[w.items]);
  const shown=w.items.filter(x=>kind==="All"||x.c.key===kind);
  return <>
-  <DwHead title={t("Waiting for me","En attente pour moi")} sub={t("Oldest first, one queue per kind of work.","Les plus anciens d’abord, une file par type de travail.")} icon={icon("Inbox")}/>
+  <DwHead title={t("Waiting for me","En attente pour moi")} sub={t("Oldest first.","Les plus anciens d’abord.")} icon={icon("Inbox")}/>
+  <AccountRequestsCard/>
   <div className="cx-card">
    {kinds.length>0&&<DwChips label={t("Kind of work","Type de travail")} value={kind} onChange={setKind} chips={[{key:"All",label:t("All","Tous"),count:w.items.length},...kinds.map(k=>({key:k,label:pick(col(k)!.title,lang),count:w.items.filter(x=>x.c.key===k).length}))]}/>}
-   {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:shown.length?<WaitingTable items={shown}/>:<DwEmpty>{t("Nothing is waiting for you in the lists that are connected.","Rien ne vous attend dans les listes reliées.")}</DwEmpty>}
+   {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:shown.length?<WaitingTable items={shown}/>:<DwEmpty>{t("Nothing is waiting for you.","Rien ne vous attend.")}</DwEmpty>}
   </div>
-  {w.failed>0&&<p className="fnote">{t(`${w.failed} connected lists did not answer.`,`${w.failed} listes reliées n’ont pas répondu.`)}</p>}
+  <Unread lists={w.failed} again={w.reload}/>
+  {w.notAllowed>0&&<p className="fnote">{notAllowedWords(t,w.notAllowed)}</p>}
   {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} lists you can see have no service yet; their waiting items are not counted.`,`${w.unconnected} listes visibles n’ont pas encore de service ; leurs éléments en attente ne sont pas comptés.`)}/>}
   <UnconnectedLists role={role}/>
  </>;
@@ -132,9 +165,11 @@ function ExpiringCard({t}:{t:(en:string,fr:string)=>string}){
  const setting=useFacilityNumber("/api/hr/proxy/facility-settings","hr_expiry_warning_days");
  const days=setting??EXPIRY_FALLBACK_DAYS;
  const [d,setD]=useState<{phase:"loading"}|{phase:"failed"}|{phase:"ready";x:ExpiringCounts}>({phase:"loading"});
- useEffect(()=>{if(setting!==null)setExpiryWindow(setting);const ctl=new AbortController();setD({phase:"loading"});
+ useEffect(()=>{if(setting!==null)setExpiryWindow(setting);},[setting]);
+ // Read again only when the hospital's window differs from the one already counted.
+ useEffect(()=>{const ctl=new AbortController();setD({phase:"loading"});
   void loadExpiring(days,ctl.signal).then(r=>{if(!ctl.signal.aborted)setD(r.ok?{phase:"ready",x:r.data}:{phase:"failed"});}).catch(()=>{if(!ctl.signal.aborted)setD({phase:"failed"});});
-  return()=>ctl.abort();},[days,setting]);
+  return()=>ctl.abort();},[days]);
  return <DwCard title={t("Expiring soon","Échéances proches")}>
   {d.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:
    d.phase==="failed"?<NotConnected reason={t("End dates are not shown: not allowed for your role or not answered.","Les échéances ne sont pas affichées : non autorisé pour votre rôle ou sans réponse.")}/>:

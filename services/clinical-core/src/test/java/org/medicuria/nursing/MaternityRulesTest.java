@@ -80,6 +80,19 @@ public final class MaternityRulesTest {
   ok(MaternityHttpHandler.route("/api/v1/clinical/maternity/birth-alert-settings").name().equals("birth-alert-settings"),"birth alert settings route");
   ok(MaternityRules.motherAlert(500,true,500),"500 mL at the default limit alerts");
   ok(!MaternityRules.motherAlert(499,true,500),"below the limit, placenta complete: no alert");
+  ok(!MaternityRules.motherAlert(100,false,false,500),"the placenta is judged with the last baby");
+  ok(MaternityRules.motherAlert(500,true,false,500),"blood loss is judged after every baby");
+  ok(MaternityRules.pressureAlert(140,80,80,140,90)&&MaternityRules.pressureAlert(120,90,80,140,90)&&MaternityRules.pressureAlert(79,50,80,140,90),"pressure outside the limits");
+  ok(!MaternityRules.pressureAlert(139,89,80,140,90)&&!MaternityRules.pressureAlert(80,50,80,140,90),"pressure inside the limits");
+  refused("invalid_settings",()->MaternityRules.pressureSettings(110,105,90));
+  java.time.Instant t=java.time.Instant.parse("2026-12-22T10:00:00Z");
+  ok(MaternityRules.happenedAt(null,t,"invalid_time").equals(t)&&MaternityRules.happenedAt(t.minusSeconds(7200),t,"invalid_time").equals(t.minusSeconds(7200)),"written up later");
+  refused("invalid_time",()->MaternityRules.happenedAt(t.plusSeconds(60),t,"invalid_time"));
+  for(String k:List.of("labours/caesarean-withdrawal","labours/closure","births/correction","pregnancies/checks")){
+   String[] x=k.split("/");ok(MaternityHttpHandler.route("/api/v1/clinical/maternity/"+x[0]+"/"+u+"/"+x[1]).name().equals(k)&&MaternityHttpHandler.allowed(k,false),k);}
+  ok(MaternityHttpHandler.period("from=2026-12-01&to=2026-12-31").to().toString().equals("2026-12-31")&&MaternityHttpHandler.period("to=2026-12-31").from()==null&&MaternityHttpHandler.period("from=2026-12-01").to()==null,"period");
+  for(String bad:List.of("","&to=2026-12-31","from=2026-12-01to=2026-12-31","from=1")){boolean no=false;try{MaternityHttpHandler.period(bad);}catch(IllegalArgumentException e){no=true;}ok(no,"bad period "+bad);}
+  String why=String.valueOf(CaesareanTheatreRelay.request(p0(),p0(),p0(),"x".repeat(2000)).get("reason"));ok(why.length()==1000,"theatre reads at most 1000 characters");
   ok(MaternityRules.motherAlert(100,false,500),"incomplete placenta always alerts");
   ok(!MaternityRules.motherAlert(700,true,1000),"limit is the hospital's setting");
   ok(MaternityHttpHandler.route("/api/v1/clinical/maternity/newborns/"+u+"/confirmation").name().equals("newborns/confirmation"),"confirmation route");
@@ -107,6 +120,7 @@ public final class MaternityRulesTest {
   ok(MaternityRules.requiredNote(" Fetal distress ",2000).equals("Fetal distress"),"indication trimmed");
   ok(MaternityHttpHandler.statusFor("labour_closed")==409&&MaternityHttpHandler.statusFor("permission_denied")==403&&MaternityHttpHandler.statusFor("invalid_sex")==422,"status map");
  }
+ private static java.util.UUID p0(){return java.util.UUID.randomUUID();}
  static void defaultsHaveOneSource()throws Exception{
   String v901=Files.readString(find("services/clinical-core/db/migration/V901__maternity_mother_alert_after_birth.sql"));
   ok(Files.readString(find("services/clinical-core/db/migration/V902__maternity_newborn_record_confirmation.sql")).contains("maternity_default_newborn_single_person() RETURNS boolean LANGUAGE sql IMMUTABLE AS $d$ SELECT false $d$"),"V902 single person default");
@@ -124,6 +138,12 @@ public final class MaternityRulesTest {
   ok(Long.valueOf(160).equals(byKey.get("maternity.partograph.fetal_heart_high")),"register high == V524");
   ok(Long.valueOf(5).equals(byKey.get("maternity.partograph.max_contractions_per_10_min")),"register contractions == V524");
   ok(Long.valueOf(500).equals(byKey.get("maternity.birth.blood_loss_alert_ml")),"register blood loss == V901");
-  ok(Boolean.FALSE.equals(byKey.get("maternity.newborn.confirm_single_person_allowed")),"register single person == V902");
+  String v1242=Files.readString(find("services/clinical-core/db/migration/V1242__m10_maternity_babies_pressure_and_closures.sql"));
+  ok(v1242.contains("maternity_default_newborn_single_person() RETURNS boolean LANGUAGE sql IMMUTABLE AS $d$ SELECT true $d$"),"V1242 single person default");
+  ok(Boolean.TRUE.equals(byKey.get("maternity.newborn.confirm_single_person_allowed")),"register single person == V1242");
+  for(var e:Map.of("systolic_low",80L,"systolic_high",140L,"diastolic_high",90L).entrySet()){
+   ok(v1242.contains("maternity_default_"+e.getKey()+"() RETURNS integer LANGUAGE sql IMMUTABLE AS $d$ SELECT "+e.getValue()+" $d$"),"V1242 "+e.getKey());
+   ok(e.getValue().equals(byKey.get("maternity.pressure."+e.getKey())),"register "+e.getKey()+" == V1242");
+  }
  }
 }

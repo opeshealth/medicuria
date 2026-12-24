@@ -112,7 +112,7 @@ export function shiftHours(shifts: { startsAt: string; endsAt: string | null }[]
  }, 0);
  return Math.round(ms / 1_800_000) / 2;
 }
-/** True when one licence to practise is verified and not past its expiry date (`today` is the hospital's YYYY-MM-DD). */
-export function hasActiveLicence(items: { kind: string; status: string; expiresOn: string | null }[], today: string): boolean {
- return items.some(c => c.kind === "LICENCE" && c.status === "VERIFIED" && (!c.expiresOn || c.expiresOn >= today));
+/** True when one licence to practise is verified, has its original on file and is not past its expiry date (`today` is the hospital's YYYY-MM-DD). */
+export function hasActiveLicence(items: { kind: string; status: string; expiresOn: string | null; documentRef?: string | null }[], today: string): boolean {
+ return items.some(c => c.kind === "LICENCE" && c.status === "VERIFIED" && Boolean(c.documentRef?.trim()) && (!c.expiresOn || c.expiresOn >= today));
 }

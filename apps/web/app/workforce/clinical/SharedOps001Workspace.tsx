@@ -1,4 +1,6 @@
 "use client";
+import {rememberPatientNumbers,patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
+import {DateInput} from "../../../components/ui/DateInput";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {CalendarDays,FolderOpen,House,KeyRound,LifeBuoy,LogIn,LogOut,ShieldCheck,UserRoundSearch,X} from "lucide-react";
@@ -108,16 +110,17 @@ function PatientLookup({locale}:{locale:Locale}){
   if(!q&&!dob&&!phone){setStatus("invalid");return;}
   const ctl=new AbortController();ctrl.current=ctl;setStatus("loading");
   try{
-   // The registry serves search as POST "search" with the text in the body (never the URL); it matches on legal name and date of birth only.
+   // The registry serves search as POST "search" with the text in the body (never the URL); it matches on the patient number, or on legal name and date of birth.
    if(!q&&!dob){setStatus("invalid");return;}
    const r=await fetch("/api/registry/proxy/search",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal:ctl.signal,
     headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},
-    body:JSON.stringify({...(q?{legalName:q}:{}),...(dob?{dateOfBirth:dob}:{})})});
+    body:JSON.stringify(patientNumberSearch(q)??{...(q?{legalName:q}:{}),...(dob?{dateOfBirth:dob}:{})})});
    if(ctl.signal.aborted)return;
    if(r.status===401){setStatus("signin");return;}
    if(r.status===403||r.status===404){setStatus("denied");return;}
    if(!r.ok){setStatus("unavailable");return;}
    const dto:unknown=await r.json();
+   rememberPatientNumbers(dto);
    if(ctl.signal.aborted)return;
    const raw=Array.isArray(dto)?dto:Array.isArray((dto as {items?:unknown[]})?.items)?(dto as {items:unknown[]}).items:[];
    setMatches(raw.map((row:unknown)=>{
@@ -154,7 +157,7 @@ function PatientLookup({locale}:{locale:Locale}){
      error={status==="invalid"?t(locale,"Enter a name, a record number, a date of birth or a phone number.","Saisissez un nom, un numéro de dossier, une date de naissance ou un téléphone."):null}>
      <input type="search" value={query} maxLength={120} autoCapitalize="off" spellCheck={false} onChange={e=>{ctrl.current?.abort();setQuery(e.target.value);setStatus("idle");}}/>
     </Field>
-    <Field label={t(locale,"Date of birth","Date de naissance")} lang={locale} optional><input type="date" value={dob} onChange={e=>{setDob(e.target.value);setStatus("idle");}}/></Field>
+    <Field label={t(locale,"Date of birth","Date de naissance")} lang={locale} optional><DateInput type="date" value={dob} onChange={e=>{setDob(e.target.value);setStatus("idle");}}/></Field>
     <Field label={t(locale,"Phone number","Téléphone")} lang={locale} optional><input type="tel" value={phone} onChange={e=>{setPhone(e.target.value);setStatus("idle");}}/></Field>
     <FormActions primary={t(locale,"Search","Rechercher")} icon={<UserRoundSearch aria-hidden="true"/>} busy={status==="loading"} busyLabel={t(locale,"Searching","Recherche")}
      secondary={<Button icon={X} onClick={erase}>{t(locale,"Clear","Effacer")}</Button>}/>

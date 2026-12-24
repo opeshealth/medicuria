@@ -6,6 +6,8 @@ import { minTarget, space } from '../theme';
 import type { G8Strings } from '../i18n/g8';
 import type { ConsultVisit } from './api';
 import { ApiError } from '../api/client';
+import { flagWord } from './vitals';
+import { acuityWord as acuityInWords } from '../staff/AcuityBadge';
 import { reviewIntake } from './api';
 import {
   AcuityChip, AnatomyFigure, Avatar, ICON, Icon, IconButton, T, figureFor, figureWord, sexAge, tewsOf, useConsole, vitalNum, vitalTiles,
@@ -31,13 +33,13 @@ export function visitFacts(visit: ConsultVisit, t: G8Strings) {
   const bpm = Number(vitalNum(visit.vitals, 'pulse', 'heart_rate', 'hr')) || 0;
   const tews = tewsOf(visit.vitals);
   const acuity = visit.acuity?.colour ?? null;
-  const acuityWord = acuity ? acuity.toUpperCase() : t.notTriaged;
+  const acuityWord = acuity ? acuityInWords(acuity) : t.notTriaged;
   const kind = figureFor(p);
   return {
     p, answers, reasons, levelWord, bpm, tews, acuity, acuityWord, kind,
     summaryText: typeof pc?.summary === 'string' ? pc.summary : '',
     meta: [sexAge(p, t), `${t.ticket} ${visit.ticket}`, p?.medical_id ?? null].filter(Boolean).join(' · '),
-    tiles: vitalTiles(visit.vitals, t),
+    tiles: vitalTiles(visit.vitals, t, p?.age),
   };
 }
 
@@ -82,14 +84,14 @@ export function FigureVitalsLight({ visit, t }: { visit: ConsultVisit; t: G8Stri
       </View>
       <View style={styles.grid}>
         {f.tiles.length ? f.tiles.map((v) => (
-          <View key={v.key} accessible accessibilityLabel={`${v.long}: ${v.value} ${v.unit}${v.high ? `, ${t.dr.high}` : ''}`}
+          <View key={v.key} accessible accessibilityLabel={`${v.long}: ${v.value} ${v.unit}${v.flag ? `, ${flagWord(v.flag)}` : ''}`}
             style={[styles.vTile, { backgroundColor: palette.white, borderColor: highContrast ? '#000' : palette.silverMist }]}>
             <View style={styles.inline}>
               <Icon d={v.icon} size={16} color={highContrast ? '#000' : palette.slate} />
               <T size={13} color={palette.slate}>{v.short}</T>
             </View>
-            <T size={22} weight="bold" color={v.high ? palette.techBlue : palette.clinicalNavy}>{v.value}</T>
-            <T size={12} color={palette.slate}>{v.unit}{v.high ? ` · ${t.dr.high}` : ''}</T>
+            <T size={22} weight="bold" color={v.flag ? palette.techBlue : palette.clinicalNavy}>{v.value}</T>
+            <T size={12} color={palette.slate}>{v.unit}{v.flag ? ` · ${flagWord(v.flag)}` : ''}</T>
           </View>
         )) : <T size={14} color={palette.slate}>{t.noVitals}</T>}
       </View>
@@ -157,7 +159,7 @@ export function FigurePanelDark({ visit, t }: { visit: ConsultVisit; t: G8String
   const col = (list: typeof f.tiles, right: boolean) => (
     <View style={[styles.overlayCol, right ? { right: 12, alignItems: 'flex-end' } : { left: 12 }]}>
       {list.map((v) => (
-        <View key={v.key} accessible accessibilityLabel={`${v.long}: ${v.value} ${v.unit}${v.high ? `, ${t.dr.high}` : ''}`}
+        <View key={v.key} accessible accessibilityLabel={`${v.long}: ${v.value} ${v.unit}${v.flag ? `, ${flagWord(v.flag)}` : ''}`}
           style={[styles.overlay, { backgroundColor: c.highContrast ? '#000' : 'rgba(4,45,104,0.85)', alignItems: right ? 'flex-end' : 'flex-start', borderWidth: c.highContrast ? 1 : 0, borderColor: '#FFF' }]}>
           <T size={12} color={c.sub}>{v.short}</T>
           <T size={16} weight="bold" color={c.text}>{v.value}{v.unit === '%' || v.unit === '/min' ? v.unit : ` ${v.unit}`}</T>

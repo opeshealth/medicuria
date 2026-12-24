@@ -53,6 +53,11 @@ public final class LegacyHandlerServlet extends HttpServlet {
  }
 
  @Override protected void service(HttpServletRequest request,HttpServletResponse response)throws IOException{
+  // Whether this caller can show the question of a restricted record (V1332); it holds for this request only.
+  org.medicuria.persistence.RestrictedRecords.request(request.getMethod(),request.getHeader(org.medicuria.persistence.RestrictedRecords.HEADER));
+  try{answer(request,response);}finally{org.medicuria.persistence.RestrictedRecords.requestEnded();}
+ }
+ private void answer(HttpServletRequest request,HttpServletResponse response)throws IOException{
   URI uri=requestTarget(request);
   if(uri==null){refuseTarget(response);return;}
   Connection connection=request.getAttribute(CONNECTION) instanceof Connection held?held:null;

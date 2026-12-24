@@ -1,3 +1,4 @@
+/** Public check of a printed document by its QR code: whether this hospital issued it. No sign-in is needed. */
 import {styles} from "../../components/billing-and-cashier/ui";
 import {VerifyPanel} from "../../components/billing-and-cashier/VerifyPanel";
 

@@ -1,0 +1,55 @@
+[
+ {
+  "key": "workflowRules.admission.ward_grant_required",
+  "module": "M04",
+  "labelEn": "Only staff named for a ward may place patients in it",
+  "labelFr": "Seul le personnel désigné pour un service peut y placer des patients",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/admission.ward_grant_required",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner rule: the shortest real path by default, extra steps are hospital settings. Off by default: a new ward can be used at once by everyone who holds bed:assign in the facility. Whatever the value, bed:assign is required, nobody grants to themselves and a revoked right still refuses. Enforced by the service and the database, which stamps the rule on each placement (V1222). Changing this rule is audited (author, time and reason are kept with every version).",
+  "table": "clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "Off (default): everyone allowed to assign beds places and moves patients in every ward; a person whose right to a ward was revoked cannot. On: somebody else must first name the person for each ward.",
+  "helpFr": "Désactivé (défaut) : toute personne autorisée à attribuer les lits place et déplace des patients dans chaque service ; une personne dont le droit sur un service a été révoqué ne le peut pas. Activé : une autre personne doit d'abord désigner l'agent pour chaque service.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "admission_ward_grant_required",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "admission.ward_grant_required"
+    }
+   }
+  }
+ }
+]

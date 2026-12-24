@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import {allPages} from "../../../lib/hr/all-pages";
 import {call} from "../../../lib/hr/client";
 import type {Failure,Page} from "../../../lib/hr/client";
 import type {Adjustment,Line,Period,Run} from "./data";
@@ -29,14 +30,14 @@ export function useAllAdjustments(limit=12,on=true){
 }
 
 export type StaffOption={id:string;staffNumber:string;givenName:string;familyName:string};
-/** Active staff for an Employee select: the first 100 (the service's page limit), with whether there are more. */
+/** Every active member of staff, for an Employee select. */
 export function useStaffOptions(){
- const [state,setState]=useState<{phase:"loading"|"ready"|"failed";items:StaffOption[];more:boolean;failure?:Failure}>({phase:"loading",items:[],more:false});
+ const [state,setState]=useState<{phase:"loading"|"ready"|"failed";items:StaffOption[];failure?:Failure}>({phase:"loading",items:[]});
  useEffect(()=>{
   const ctl=new AbortController();
-  void call<Page<StaffOption>>("GET","staff",{signal:ctl.signal,query:{status:"ACTIVE",page:0,size:100}}).then(r=>{
+  void allPages<StaffOption>((page,size)=>call<Page<StaffOption>>("GET","staff",{signal:ctl.signal,query:{status:"ACTIVE",page,size}})).then(r=>{
    if(ctl.signal.aborted)return;
-   setState(r.ok?{phase:"ready",items:r.data.items,more:r.data.total>r.data.items.length}:{phase:"failed",items:[],more:false,failure:r});
+   setState(r.ok?{phase:"ready",items:r.data}:{phase:"failed",items:[],failure:r});
   });
   return()=>ctl.abort();
  },[]);

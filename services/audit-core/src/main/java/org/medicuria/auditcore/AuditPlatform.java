@@ -26,6 +26,24 @@ import static org.medicuria.auditcore.Rules.*;
 public class AuditPlatform{
  public static void main(String[] args){SpringApplication.run(AuditPlatform.class,args);}
  @Bean Clock clock(){return Clock.systemUTC();}
+ /**
+  * The rights of this service that the token carries. A right this service does not know (another service's, or one of a newer or older release) is left
+  * out and named in the log once: it gives nothing, and it does not take the person's other rights away. Without any known right the answer is grant_denied.
+  */
+ private static final Set<String> UNKNOWN_SEEN=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ static Set<String> known(List<?> grants,Set<String> known){
+  if(grants==null||grants.isEmpty()||grants.size()>MAX_GRANTS)throw new Problem("grant_denied");
+  Set<String> kept=new HashSet<>();
+  for(Object grant:grants){
+   if(grant instanceof String name&&known.contains(name))kept.add(name);
+   else if(UNKNOWN_SEEN.size()<200&&UNKNOWN_SEEN.add(String.valueOf(grant)))
+    System.getLogger("org.medicuria.grants").log(System.Logger.Level.WARNING,"a right this service does not know was ignored: "+String.valueOf(grant).replaceAll("[^A-Za-z0-9:._-]","?"));
+  }
+  if(kept.isEmpty())throw new Problem("grant_denied");
+  return kept;
+ }
+ private static final int MAX_GRANTS=512;
+
  public static Actor actor(Jwt jwt,Instant now){
   if(jwt==null)throw new Problem("identity_denied");
   try{
@@ -33,9 +51,7 @@ public class AuditPlatform{
    UUID cell=UUID.fromString(jwt.getClaimAsString("medicuria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("medicuria_facility"));
    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
-   if(grants==null||grants.size()>64||grants.isEmpty())throw new Problem("grant_denied");
-   Set<String> distinct=new HashSet<>(grants);
-   if(distinct.size()!=grants.size()||!PERMISSIONS.containsAll(distinct))throw new Problem("grant_denied");
+   Set<String> distinct=known(grants,PERMISSIONS);
    Number expires=jwt.getClaim("medicuria_grant_expires");
    long n=now.getEpochSecond();
    if(expires==null||expires.longValue()<=n||expires.longValue()>n+900)

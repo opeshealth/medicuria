@@ -23,6 +23,13 @@ for src in sorted((ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/
         path = path[len("/api/v1/hr"):] if path.startswith("/api/v1/hr/") else path
         code.add((verb.lower(), re.sub(r"\{(\w+)\}", "{}", path)))
 doc = set()
+# People who leave have a contract of their own (medicuria-m24-leaving-v1.yaml): the same rules for its routes.
+leaving = yaml.safe_load((ROOT / "contracts/openapi/medicuria-m24-leaving-v1.yaml").read_text(encoding="utf-8"))
+for path, item in leaving["paths"].items():
+    refs = [p.get("$ref", "") for p in item.get("parameters", []) + item.get("post", {}).get("parameters", [])]
+    if "post" in item and "#/components/parameters/key" not in refs:
+        errors.append(f"post {path} lacks Idempotency-Key")
+    doc |= {(verb, re.sub(r"\{(\w+)\}", "{}", path)) for verb in item if verb in ("get", "post", "put")}
 for path, ops in spec["paths"].items():
     for verb in ops:
         if verb in ("get", "post", "put"):

@@ -1,3 +1,4 @@
+/** One screen of the design catalogue. */
 import {ArrowLeft,ArrowRight,Blocks,ExternalLink,LayoutGrid,List,Monitor,Printer,Workflow} from "lucide-react";
 import Link from "next/link";
 import {MODULE_ICONS} from "../../../../components/app-shell/module-icons.mjs";
@@ -38,7 +39,7 @@ const TEXT={
   titleNote:"Each canonical data group is represented. Shared controls remain proposals until per-screen field, clinical, permission and workflow reviews are completed.",
   designStage:"Design-stage preview",
   noSystem:"No connected clinical system",
-  noSystemNote:"Do not enter real patient information. Interface entries are demonstration-only, never stored or sent. Final clinical actions, reports and exports remain locked.",
+  noSystemNote:"Do not enter real patient information. Interface entries are examples only, never stored or sent. Final clinical actions, reports and exports remain locked.",
   workspace:"Screen workspace",
   moduleNav:"Module navigation",
   dialogs:"Dialogs, controls and print catalogue",
@@ -74,7 +75,7 @@ const TEXT={
   titleNote:"Chaque groupe de données de référence est représenté. Les contrôles partagés restent des propositions tant que les revues des champs, cliniques, des droits et des parcours de chaque écran ne sont pas terminées.",
   designStage:"Aperçu en phase de conception",
   noSystem:"Aucun système clinique connecté",
-  noSystemNote:"Ne saisissez aucune information réelle de patient. Les saisies sont des démonstrations, jamais enregistrées ni envoyées. Les actions cliniques finales, les rapports et les exports restent verrouillés.",
+  noSystemNote:"Ne saisissez aucune information réelle de patient. Les saisies sont des exemples, jamais enregistrées ni envoyées. Les actions cliniques finales, les rapports et les exports restent verrouillés.",
   workspace:"Espace de l’écran",
   moduleNav:"Navigation du module",
   dialogs:"Catalogue des dialogues, contrôles et impressions",

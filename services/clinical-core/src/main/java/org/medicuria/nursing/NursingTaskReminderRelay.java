@@ -14,11 +14,12 @@ import org.medicuria.security.TrustedAccessContext;
  * Hands {@code nursing_task.reminder_due} (V613) from the clinical outbox to the assignee's M37 notifications inbox through M37's governed MESSAGE
  * workflow, the path the laboratory alerts use. The message carries a fixed title and the task reference only: no patient and no clinical content;
  * the reader opens the task, where the care scope applies. It claims only that event type, so the other task events stay with their own consumers.
- * The outbox event id is the M37 command id, so a retry after a lost answer finds the same message. Without MEDICURIA_M10_REMINDERS_* the events
+ * The outbox event id is the M37 command id, so a retry after a lost answer finds the same message. Without MEDICURIA_M10_REMINDERS_* the connection of
+ * the clinical alerts (MEDICURIA_M06_ALERTS_*, the same right at M37) is used, so every installation that has alerts has reminders; without both the events
  * stay pending and nothing is claimed (a warning says so).
  */
 public final class NursingTaskReminderRelay implements ClinicalOutboxDispatcher.Sink {
- public static final String PREFIX="MEDICURIA_M10_REMINDERS_",TEMPLATE="M10_TASK_REMINDER";
+ public static final String PREFIX="MEDICURIA_M10_REMINDERS_",SHARED_PREFIX="MEDICURIA_M06_ALERTS_",TEMPLATE="M10_TASK_REMINDER";
  static final Set<String> PERMISSIONS=Set.of("m37:create");
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000010a7");
  private static final System.Logger LOG=System.getLogger(NursingTaskReminderRelay.class.getName());
@@ -27,8 +28,9 @@ public final class NursingTaskReminderRelay implements ClinicalOutboxDispatcher.
 
  public static ClinicalOutboxRunner configured(Map<String,String> env,ClinicalOutboxDispatcher.Connections dispatcher,UUID cell,UUID tenant,Clock clock,List<String> warnings){
   try{
-   if(env.keySet().stream().anyMatch(k->k.startsWith(PREFIX))){
-    var relay=new NursingTaskReminderRelay(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock));
+   String prefix=env.keySet().stream().anyMatch(k->k.startsWith(PREFIX))?PREFIX:SHARED_PREFIX;
+   if(env.keySet().stream().anyMatch(k->k.startsWith(prefix))){
+    var relay=new NursingTaskReminderRelay(new ServiceReader.Https(env,prefix,PERMISSIONS,cell,tenant,clock));
     return runner(dispatcher,Set.of("nursing_task"),Set.of(NursingTaskReminders.EVENT),relay,clock);
    }
    warnings.add(PREFIX+"* is not configured: task reminders are recorded on the task but no M37 inbox message is sent.");

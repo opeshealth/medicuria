@@ -14,7 +14,9 @@
  * wrapper below takes them from the shared patient context, like the vital-signs form.
  */
 import {useEffect,useState} from "react";
+import {BedMark} from "../ui/BedMark";
 import {Activity,ClipboardList,FileText,HeartPulse,LayoutGrid,NotebookText,Pill,Stethoscope,TriangleAlert} from "lucide-react";
+import {WordIcon} from "../ui/WordIcon";
 import {useRouter} from "next/navigation";
 import {takeActivePatient,handOffActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -24,7 +26,9 @@ import {nursingCall} from "../../lib/nursing/client";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
+import {newsApplies} from "../../lib/triage-news.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {SOURCES,hasRows,parserFor,patientRef,readPhase,type TriageWaiting} from "../../lib/dashboards/nurse.mjs";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
@@ -48,13 +52,13 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 
 export const PATIENT_RECORD_TEXT={
  en:{title:"Patient record",summary:"Summary",vitals:"Vital signs",medicines:"Medicines",orders:"Orders and samples",chart:"Ward chart",careplan:"Care plan",documents:"Documents",
-  tabs:"Patient record sections",years:"years",female:"Female",male:"Male",notRecorded:"Not recorded",allergy:"Allergy: {a}",noAllergy:"No known allergy",allergyUnknown:"Allergies not checked yet",
+  tabs:"Patient record sections",years:"years",female:"Female",male:"Male",notRecorded:"Not recorded",allergy:"Allergy: {a}",noAllergy:"No known allergy",
   inFor:"In for",dueToday:"Checks due today",nothingDue:"Nothing listed for today.",planUnread:"The check list could not be read.",loading:"Loading…",failed:"This part could not be loaded. This does not mean there is nothing here.",
   when:"Time",by:"By",readings:"Readings",medicine:"Medicine",route:"Route",due:"Due",state:"State",orderOrSample:"Order or sample",sample:"Sample: {t}",latestVitals:"Latest vital signs",bloodGroup:"Blood group",today:"Today",where:"Where",score:"Warning score",triage:"Triage",noReadings:"No readings yet.",noMedicine:"No medicine is prescribed.",noOrder:"No order.",conscious:"Consciousness",problem:"Problem",review:"Review",
   recordVitals:"Record vital signs",wardRound:"Bedside",giveMedicines:"Give medicines",openCarePlan:"Open care plan",noPatient:"Choose the patient from Inpatients first.",backInpatients:"Inpatients",
   ordersWord:"Doctor's orders",noTitle:"No title written",newCarePlan:"New care plan"},
  fr:{title:"Dossier patient",summary:"Résumé",vitals:"Signes vitaux",medicines:"Médicaments",orders:"Prescriptions et prélèvements",chart:"Feuille du service",careplan:"Plan de soins",documents:"Documents",
-  tabs:"Sections du dossier patient",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",noAllergy:"Aucune allergie connue",allergyUnknown:"Allergies pas encore vérifiées",
+  tabs:"Sections du dossier patient",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",noAllergy:"Aucune allergie connue",
   inFor:"Motif",dueToday:"Contrôles dus aujourd’hui",nothingDue:"Rien n’est listé pour aujourd’hui.",planUnread:"La liste des contrôles n’a pas pu être lue.",loading:"Chargement…",failed:"Cette partie n’a pas pu être chargée. Cela ne veut pas dire qu’il n’y a rien.",
   when:"Heure",by:"Par",readings:"Mesures",medicine:"Médicament",route:"Voie",due:"À faire",state:"État",orderOrSample:"Prescription ou prélèvement",sample:"Prélèvement : {t}",latestVitals:"Dernières constantes",bloodGroup:"Groupe sanguin",today:"Aujourd’hui",where:"Lieu",score:"Score d’alerte",triage:"Triage",noReadings:"Aucune mesure pour l’instant.",noMedicine:"Aucun médicament n’est prescrit.",noOrder:"Aucune prescription.",conscious:"Conscience",problem:"Problème",review:"Révision",
   recordVitals:"Noter les constantes",wardRound:"Au chevet",giveMedicines:"Donner les médicaments",openCarePlan:"Ouvrir le plan",noPatient:"Choisissez d’abord le patient dans Hospitalisés.",backInpatients:"Hospitalisés",
@@ -90,7 +94,10 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
  const summary=tab==="summary";
  // Where the patient lies (the stay's bed), and whether they still wait for triage: only then is the drawn Triage button shown.
  useEffect(()=>{let live=true;
-  void bff<{patientId?:string;ward?:string;bed?:string}>("beds","GET","placement/"+enc).then(r=>{if(live&&r.ok&&r.data?.patientId?.toLowerCase()===pid)setWhere([str(r.data.ward),str(r.data.bed)].filter(Boolean).join(" · "));});
+  void bff<{patientId?:string;ward?:string;bed?:string}>("beds","GET","placement/"+enc).then(async r=>{
+   if(live&&r.ok&&r.data?.patientId?.toLowerCase()===pid)setWhere([str(r.data.ward),str(r.data.bed)].filter(Boolean).join(" · "));
+   // Admitted, but no bed is free yet: nursing goes on, and the place says so.
+   else if(live&&!r.ok&&r.status===404){const q=await bff<{items?:{encounterId?:string}[]}>("beds","GET","admission-requests");if(live&&q.ok&&q.data?.items?.some(x=>x.encounterId?.toLowerCase()===enc.toLowerCase()))setWhere("waiting-for-bed");}});
   void (async()=>{try{
    const r=await fetch(SOURCES.triageQueue.url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
    const q=readPhase(r.status,await r.json().catch(()=>null),parserFor("triageQueue"));
@@ -141,7 +148,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   if(vitals.phase==="failed")return failedLine(vitals);
   if(vitals.phase==="loading")return <p className={s.g} role="status">{t.loading}</p>;
   if(!rows.length)return failedLine(vitals)??<p className={s.g}>{t.noReadings}</p>;
-  return <>{failedLine(vitals)}<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.when}</th><th scope="col">{t.by}</th><th scope="col">{t.readings}</th></tr></thead>
+  return <>{failedLine(vitals)}<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.when}/>{t.when}</th><th scope="col"><WordIcon words={t.by}/>{t.by}</th><th scope="col"><WordIcon words={t.readings}/>{t.readings}</th></tr></thead>
    <tbody>{rows.map((r,i)=>{const authors=[...new Set(itemsOf(r).map(x=>str(x.author)).filter(Boolean))];return <tr key={i}><td data-time="" data-label={t.when}>{str(r.at)?showTime(str(r.at)):"—"}</td>
     <td data-label={t.by}>{authors.map(a=>staffName(staff,a,L)).join(", ")||"—"}</td>
     <td data-label={t.readings}>{itemsOf(r).map(x=>vitLabel(str(x.code))+" "+(str(x.code)==="CONSCIOUSNESS_AVPU"?w["opt_"+str(x.value)]??str(x.value):str(x.value)+(str(x.unit)?" "+str(x.unit):""))+(VOID_STATES.includes(str(x.status))?" ("+stateLabel(str(x.status),L)+")":"")).join(" · ")||"—"}</td></tr>;})}</tbody></table></div></>;
@@ -150,7 +157,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   if(meds.phase==="failed")return failedLine(meds);
   if(meds.phase==="loading")return <p className={s.g} role="status">{t.loading}</p>;
   if(!meds.rows.length)return <p className={s.g}>{t.noMedicine}</p>;
-  return <div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.medicine}</th><th scope="col">{t.route}</th><th scope="col">{t.due}</th><th scope="col">{t.state}</th></tr></thead>
+  return <div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.medicine}/>{t.medicine}</th><th scope="col"><WordIcon words={t.route}/>{t.route}</th><th scope="col"><WordIcon words={t.due}/>{t.due}</th><th scope="col"><WordIcon words={t.state}/>{t.state}</th></tr></thead>
    <tbody>{meds.rows.map((r,i)=><tr key={i}><td data-label={t.medicine}><b>{str(r.medicationDisplay)||"—"}</b><small className={s.small}>{[str(r.doseValue),str(r.unit).split(" | ").pop()].filter(Boolean).join(" ")||"—"}</small></td>
     <td data-label={t.route}>{str(r.route).split(" | ").pop()||"—"}</td>
     <td data-time="" data-label={t.due}>{str(r.scheduledAt)?showTime(str(r.scheduledAt)):"—"}</td>
@@ -160,7 +167,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   if(tasks.phase==="loading"||lab.phase==="loading")return <p className={s.g} role="status">{t.loading}</p>;
   const failedPart=failedLine(tasks)??failedLine(lab);
   if(!tasks.rows.length&&!lab.rows.length)return failedPart??<p className={s.g}>{t.noOrder}</p>;
-  return <>{failedPart}<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col">{t.orderOrSample}</th><th scope="col">{t.by}</th><th scope="col">{t.state}</th></tr></thead>
+  return <>{failedPart}<div className="list-rows-wrap"><table className={listClass}><thead><tr><th scope="col"><WordIcon words={t.orderOrSample}/>{t.orderOrSample}</th><th scope="col"><WordIcon words={t.by}/>{t.by}</th><th scope="col"><WordIcon words={t.state}/>{t.state}</th></tr></thead>
    <tbody>
     {tasks.rows.map((r,i)=><tr key={"t"+(str(r.taskId)||i)}><td data-label={t.orderOrSample}><b>{str(r.description)||str(r.categoryDisplay)||"—"}</b>{str(r.dueAt)?<small className={s.small}>{t.due+" "+showTime(str(r.dueAt))}</small>:null}</td>
      <td data-label={t.by}>—</td><td data-label={t.state}>{stateLabel(str(r.status),L)}</td></tr>)}
@@ -178,7 +185,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
    {demo?<div className={s.g}>{demo}</div>:null}
    {allergy.status==="present"?<div className={s.pill+" "+s.mt8} data-tone="urg"><TriangleAlert aria-hidden="true"/>{t.allergy.replace("{a}",allergy.summary)}</div>
     :allergy.status==="none"?<div className={s.pill+" "+s.mt8} data-tone="ok">{t.noAllergy}</div>
-    :<div className={s.pill+" "+s.mt8} data-tone="warn">{t.allergyUnknown}</div>}
+    :<div className={s.pill+" "+s.mt8} data-tone="warn"><TriangleAlert aria-hidden="true"/>{allergyGapWords(allergy.why,L)}</div>}
    <div className={s.row}>
     {waiting&&<PatientTaskLink screen="M03-S03" patient={pid} encounter={enc} triageCase={waiting.caseId} className={"button-primary "+s.btn}><Stethoscope aria-hidden="true"/>{t.triage}</PatientTaskLink>}
     <PatientTaskLink screen="M06-S01" patient={pid} encounter={enc} className={"button-secondary "+s.btn}><HeartPulse aria-hidden="true"/>{t.recordVitals}</PatientTaskLink>
@@ -193,9 +200,9 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   <section id="npr-panel" role="tabpanel" aria-labelledby={"npr-tab-"+tab} data-nurse-record-panel={tab}>
    {summary&&<>
     <ChartGrid data-nurse-record-summary="">
-     <ChartCard title={t.today}><dl className="cx-kv"><dt>{t.where}</dt><dd>{where||"—"}</dd>
+     <ChartCard title={t.today}><dl className="cx-kv"><dt>{t.where}</dt><dd>{where==="waiting-for-bed"?(lang==="fr"?"En attente d’un lit":"Waiting for a bed"):where?<><BedMark/>{where}</>:"—"}</dd>
       <dt>{t.inFor}</dt><dd>{plan===null?"…":ready?(ready.admissionReason??"—"):<span className={s.g}>{t.planUnread}</span>}</dd>
-      <dt>{t.bloodGroup}</dt><dd>—</dd><dt>{t.score}</dt><dd>{score??"—"}</dd></dl></ChartCard>
+      <dt>{t.bloodGroup}</dt><dd>—</dd><dt>{t.score}</dt><dd>{score!==null&&newsApplies(who)?score:"—"}</dd></dl></ChartCard>
      <ChartCard title={t.latestVitals}>{vitalsTable(vitals.rows.slice(0,1))}</ChartCard>
      <ChartCard title={t.medicines}>{medicinesTable()}</ChartCard>
      <ChartCard title={t.orders}>{ordersTable()}</ChartCard>

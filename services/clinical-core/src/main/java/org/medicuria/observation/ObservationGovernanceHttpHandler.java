@@ -24,7 +24,7 @@ import org.medicuria.security.TrustedAccessContext;
  * it carries clinician-entered policy proposals to the maker-checker store and lets a second person decide a quarantine.
  *   GET  /api/v1/clinical/observation-policies?code={code}            full version history for a code (every status)
  *   POST /api/v1/clinical/observation-policies                        propose {commandId,kind,code,unit,sourceRef[,lower,upper,maxAgeSeconds,maxFutureSkewSeconds,populationNote]}
- *   POST /api/v1/clinical/observation-policies/{id}/activate          {[note]}      (a different person than the proposer)
+ *   POST /api/v1/clinical/observation-policies/{id}/activate          {[note]}      (another person than the proposer only when the rule observation.policy_second_person is on)
  *   POST /api/v1/clinical/observation-policies/{id}/reject            {note}
  *   POST /api/v1/clinical/observation-policies/{id}/retire            {}
  *   GET  /api/v1/clinical/observation-quarantine[?afterId=&limit=]    open items, sealed payload never returned
@@ -41,6 +41,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/observation-device-verification             {commandId,version,required,reason}   (observation:settings_manage; a proposal when the approval mode is on)
  *   POST /api/v1/clinical/observation-device-verification/mode        {commandId,version,secondPerson,reason}  second-person approval on/off (V1062, default off)
  *   POST /api/v1/clinical/observation-device-verification/proposals/{id}/approve|reject   {}  by a person other than the proposer
+ *   GET  /api/v1/clinical/observation-critical-limits                 the critical limits in force, for the screens where readings are signed (observation.read)
  *   POST /api/v1/clinical/observation-settings                        {commandId,version,onDutyRole,alertTemplate,reminderMinutes,retryMaxSeconds[,scanMaxAgeSeconds]}
  * Decimal bounds are JSON strings (for example "36.5") so no binary floating point is ever involved.
  */
@@ -48,7 +49,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
  public interface Governance { ObservationGovernanceJdbc forActor(TrustedAccessContext actor); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String BASE="/api/v1/clinical/";
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:(observation-policies)(?:/("+U+")/(activate|reject|retire))?|(observation-quarantine)(?:/("+U+")/(resolve|reenter))?|(observation-alerts)(?:/("+U+")/(acknowledge|action|escalate))?|(observation-settings)|(observation-corrections)|(observation-device-verification)(?:/(mode)|/proposals/("+U+")/(approve|reject))?)$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:(observation-policies)(?:/("+U+")/(activate|reject|retire))?|(observation-quarantine)(?:/("+U+")/(resolve|reenter))?|(observation-alerts)(?:/("+U+")/(acknowledge|action|escalate))?|(observation-settings)|(observation-corrections)|(observation-device-verification)(?:/(mode)|/proposals/("+U+")/(approve|reject))?|(observation-critical-limits))$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9._:\\-]{1,128}$");
@@ -72,7 +73,8 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
   return "{\"policyId\":"+json(p.policyId().toString())+",\"kind\":"+json(p.kind().name())+",\"code\":"+json(p.code())+",\"unit\":"+json(p.unit())
    +",\"version\":"+p.version()+",\"lower\":"+num(p.lower())+",\"upper\":"+num(p.upper())+",\"maxAgeSeconds\":"+(p.maxAgeSeconds()==null?"null":p.maxAgeSeconds().toString())
    +",\"maxFutureSkewSeconds\":"+(p.maxFutureSkewSeconds()==null?"null":p.maxFutureSkewSeconds().toString())+",\"sourceRef\":"+json(p.sourceRef())
-   +",\"status\":"+json(p.status())+",\"proposedBy\":"+json(p.proposedBy()==null?null:p.proposedBy().toString())+",\"reviewedBy\":"+json(p.reviewedBy()==null?null:p.reviewedBy().toString())+"}";
+   +",\"status\":"+json(p.status())+",\"proposedBy\":"+json(p.proposedBy()==null?null:p.proposedBy().toString())+",\"reviewedBy\":"+json(p.reviewedBy()==null?null:p.reviewedBy().toString())
+   +",\"ageFromMonths\":"+p.fromMonths()+",\"ageToMonths\":"+p.toMonths()+"}";
  }
  private static String quarantineJson(ObservationGovernanceJdbc.QuarantineRow r){
   return "{\"quarantineId\":"+json(r.quarantineId().toString())+",\"patientId\":"+json(r.patient().toString())+",\"encounterId\":"+json(r.encounter()==null?null:r.encounter().toString())
@@ -131,7 +133,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    if(q.containsKey("observationId")&&q.size()>1)throw new IllegalArgumentException("query");
    var page=q.containsKey("observationId")?svc.forObservation(a,uuid(q.get("observationId")))
     :svc.open(a,q.get("afterId")==null?null:uuid(q.get("afterId")),q.get("limit")==null?25:Integer.parseInt(q.get("limit")));
-   send(x,200,"{\"items\":["+String.join(",",page.rows().stream().map(ObservationGovernanceHttpHandler::alertJson).toList())+"],\"nextCursor\":"+id(page.nextCursor())+"}",rid);
+   send(x,200,"{\"items\":["+String.join(",",page.rows().stream().map(ObservationGovernanceHttpHandler::alertJson).toList())+"],\"nextCursor\":"+id(page.nextCursor())+",\"criticalLimitsSet\":"+svc.criticalLimitsSet(a)+"}",rid);
    return;
   }
   boolean act=action.equals("action");
@@ -170,14 +172,14 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean policies=m.group(1)!=null;
    boolean alert=m.group(7)!=null,settings=m.group(10)!=null;
-   boolean corrections=m.group(11)!=null,device=m.group(12)!=null;
+   boolean corrections=m.group(11)!=null,device=m.group(12)!=null,limits=m.group(16)!=null;
    String action=policies?m.group(3):alert?m.group(9):m.group(6);
    String id=policies?m.group(2):alert?m.group(8):m.group(5);
    boolean item=action!=null;
    String method=x.getRequestMethod();
    boolean deviceSub=device&&(m.group(13)!=null||m.group(14)!=null);
    boolean read=!item&&!deviceSub&&method.equals("GET");
-   boolean writeOk=method.equals("POST")&&!corrections&&(item||policies||settings||device);
+   boolean writeOk=method.equals("POST")&&!corrections&&!limits&&(item||policies||settings||device);
    if(!read&&!writeOk){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -185,7 +187,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    var accept=h.get("Accept");
    if(accept!=null&&(accept.size()!=1||!Set.of("application/json","*/*").contains(accept.get(0).trim().toLowerCase(Locale.ROOT)))){send(x,406,ClinicalResponse.problem(406,"not_acceptable"),rid);return;}
    Map<String,String> q;
-   try{q=query(uri.getRawQuery(),read?(settings||device?Set.of():corrections?Set.of("limit"):policies?Set.of("code"):alert?Set.of("afterId","limit","observationId"):Set.of("afterId","limit","state")):Set.of());}
+   try{q=query(uri.getRawQuery(),read?(settings||device||limits?Set.of():corrections?Set.of("limit"):policies?Set.of("code"):alert?Set.of("afterId","limit","observationId"):Set.of("afterId","limit","state")):Set.of());}
    catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    if(!read){
     var ct=h.get("Content-Type");var len=h.get("Content-Length");
@@ -225,6 +227,9 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
       +",\"secondPerson\":"+d.secondPerson()+",\"modeVersion\":"+d.modeVersion()+",\"pending\":"+pending+"}",rid);
      return;
     }
+    if(limits){
+     send(x,200,"{\"limits\":["+String.join(",",svc.criticalLimits(a).stream().map(l->"{\"code\":"+json(l.code())+",\"unit\":"+json(l.unit())+",\"lower\":"+num(l.lower())+",\"upper\":"+num(l.upper())+",\"ageFromMonths\":"+l.fromMonths()+",\"ageToMonths\":"+l.toMonths()+"}").toList())+"]}",rid);return;
+    }
     if(corrections){
      int limit=q.get("limit")==null?100:Integer.parseInt(q.get("limit"));
      StringBuilder b=new StringBuilder("{\"items\":[");boolean first=true;
@@ -254,10 +259,10 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
      b.append("],\"nextCursor\":").append(json(page.nextCursor()==null?null:page.nextCursor().toString())).append('}');
      send(x,200,b.toString(),rid);
     }else if(policies&&!item){
-     allow(body,Set.of("commandId","kind","code","unit","sourceRef"),Set.of("lower","upper","maxAgeSeconds","maxFutureSkewSeconds","populationNote"));
+     allow(body,Set.of("commandId","kind","code","unit","sourceRef"),Set.of("lower","upper","maxAgeSeconds","maxFutureSkewSeconds","populationNote","ageFromMonths","ageToMonths"));
      PolicyKind kind;try{kind=PolicyKind.valueOf(text(body,"kind"));}catch(IllegalArgumentException e){throw new IllegalArgumentException("kind");}
      var proposal=new ObservationGovernanceJdbc.PolicyProposal(kind,text(body,"code"),text(body,"unit"),dec(body,"lower"),dec(body,"upper"),
-      optInt(body,"maxAgeSeconds"),optInt(body,"maxFutureSkewSeconds"),text(body,"sourceRef"),optText(body,"populationNote"));
+      optInt(body,"maxAgeSeconds"),optInt(body,"maxFutureSkewSeconds"),text(body,"sourceRef"),optText(body,"populationNote"),optInt(body,"ageFromMonths"),optInt(body,"ageToMonths"));
      var r=svc.propose(a,uuid(body.get("commandId")),proposal,now);
      send(x,r.replayed()?200:201,"{\"policyId\":"+json(r.id().toString())+",\"status\":\"PROPOSED\",\"replay\":"+r.replayed()+"}",rid);
     }else if(policies){

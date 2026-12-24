@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {labelHtml} from "./specimen-label.ts";
 
-const steps=readFileSync(new URL("./LabSpecimenSteps.tsx",import.meta.url),"utf8");
+const flow=readFileSync(new URL("./drawn/LabFlow.tsx",import.meta.url),"utf8");
+const steps=flow.slice(flow.indexOf("function Collect("),flow.indexOf("type Line="));
 
 test("the read-back is never filled from the expected specimen number",()=>{
  assert.doesNotMatch(steps,/autoBarcode|Auto-Fill|Remplir/i,"no auto-fill helper or button");
@@ -13,7 +14,10 @@ test("the read-back is never filled from the expected specimen number",()=>{
 });
 
 test("the container is never guessed from the specimen type",()=>{
- assert.doesNotMatch(steps,/EDTA|SERUM-GOLD|URINE-STERILE/,"no default container code");
+ // The refusal of an empty container may name one as an example; no other place names a container.
+ const example='"Say which container you used, for example EDTA tube.","Indiquez le contenant utilisé, par exemple tube EDTA."';
+ assert.equal(steps.split(example).length,2);
+ assert.doesNotMatch(steps.replace(example,""),/EDTA|SERUM-GOLD|URINE-STERILE/,"no default container code");
  assert.match(steps,/\[container,setContainer\]=useState\(""\)/,"the container starts empty");
  assert.doesNotMatch(steps,/setContainer\((?!e\.target|"")/,"the container is set only by the person");
 });
@@ -30,5 +34,6 @@ test("the label carries two identifiers, the collection time and the collector",
 
 test("label text is escaped",()=>{
  const html=labelHtml({accession:"LABABCDEFGH23",patient:"<script>",recordNo:"x",tests:"t",type:"y",collectedAt:"z",lang:"en"});
- assert.doesNotMatch(html,/<script>/);
+ assert.doesNotMatch(html,/<script/i);
+ assert.ok(html.includes("&lt;script&gt;"),"the words are kept, as text");
 });

@@ -5,6 +5,7 @@
 // drawing lacks is opened. No patient data is put in URLs or logs: only page addresses and HTTP statuses are logged.
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const shellControls = require("./helpers/shell-controls.cjs");
@@ -32,7 +33,14 @@ async function run(cfg) {
   const uniqueId = (id, item) => { const out = seenIds.has(id) ? `${id} ${item.en}` : id; seenIds.add(id); return out; };
   const pages = nav.sections.flatMap(s => s.items).map(item => ({ id: uniqueId(item.ids?.[0] || item.href, item), en: item.en, fr: item.fr,
     route: (item.href || screenPath(item.ids[0])).split("#")[0] })).filter(p => p.route && p.route.startsWith("/workforce/"));
-  const atRoute = (u, route) => { const want = new URL(route, WEB); return u.pathname === want.pathname && (!want.search || u.search === want.search); };
+  // Two drawn items may share one address and differ only in the query (Reports is ?view=reports on the address of Medication Review). An item without
+  // a query is reached only when the address does not ask for one of those other views; otherwise a click between the two counts as done before it is.
+  const atRoute = (u, route) => {
+    const want = new URL(route, WEB);
+    if (u.pathname !== want.pathname) return false;
+    if (want.search) return u.search === want.search;
+    return !pages.some(p => { const other = new URL(p.route, WEB); return other.search && other.pathname === u.pathname && other.search === u.search; });
+  };
   const fileSafe = s => s.replace(/[^A-Za-z0-9._-]+/g, "-");
   const OUT = process.env.E2E_OUT || path.join(process.cwd(), cfg.out);
   const results = [];
@@ -55,7 +63,8 @@ async function run(cfg) {
     const root = page.locator(cfg.marker);
     await root.first().waitFor({ timeout: 15000 }).catch(() => { throw new Error("the drawn page is not rendered"); });
     if (await page.locator('main[data-testid^="pharmacy-M13-"], [data-lab-workbench], [data-domain-state="unintegrated"]').count()) throw new Error("an older screen is rendered");
-    if (await page.getByText(lang === "fr" ? "Tous les espaces" : "All work areas", { exact: true }).count()) throw new Error("All work areas is shown; the drawing has none");
+    // The account menu keeps the entry (AppShell.tsx, role-nav.json "allAreas"); on the page and the drawn sidebar it is never shown, in either language.
+    if (await page.getByText(lang === "fr" ? "Tous les espaces de travail" : "All work areas", { exact: true }).locator("visible=true").count()) throw new Error("All work areas is shown; the drawing has none");
     const title = root.first().locator("h1, h2").first();
     if (!(await title.count()) || !((await title.textContent()) || "").trim()) throw new Error("the drawn page has no named title");
   }
@@ -120,7 +129,7 @@ async function run(cfg) {
       });
       await check(screen.id, lang, "locale", async () => {
         await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
-        await page.waitForFunction(({ sel, l }) => { const el = document.querySelector(sel); return el && el.closest("[lang]")?.getAttribute("lang") === l; }, { sel: cfg.marker, l: lang }, { timeout: 10000 })
+        await waitUntil(page, ({ sel, l }) => { const el = document.querySelector(sel); return el && el.closest("[lang]")?.getAttribute("lang") === l; }, { sel: cfg.marker, l: lang }, 10000)
           .catch(() => { throw new Error(`the drawn page did not follow the shell language ${lang}`); });
       });
       await check(screen.id, lang, "keyboard focus", async () => {

@@ -6,6 +6,7 @@
  * hospital settings (V1177). Also here: the two other printouts, today's patient list and the handover sheet.
  */
 import {Fragment,type ReactNode,type Ref} from "react";
+import {ClipboardList,FileText,ListChecks} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../../../print/Letterhead";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {recordNumber} from "../../../../lib/registry/patient-search";
@@ -27,7 +28,7 @@ export const REPORT_TYPES=[["all","Consolidated report (everything)","Rapport co
  ["cons","Consultations","Consultations",["about","register","waiting","limits","sign"]],["rx","Prescriptions","Prescriptions",["about","rx","limits","sign"]],
  ["lab","Laboratory orders and results","Examens de laboratoire et résultats",["about","results","lab","limits","sign"]],["img","Imaging","Imagerie",["about","img","limits","sign"]],
  ["blood","Blood requests","Demandes de sang",["about","blood","limits","sign"]],["ward","Inpatients","Patients hospitalisés",["about","wards","limits","sign"]],
- ["ref","Referrals and follow-ups","Références et suivis",["about","referrals","follow","limits","sign"]],["safe","Safety and matters needing action","Sécurité et points à traiter",["about","matters","safety","limits","sign"]],
+ ["ref","Referrals and follow-ups","Orientations et suivis",["about","referrals","follow","limits","sign"]],["safe","Safety and matters needing action","Sécurité et points à traiter",["about","matters","safety","limits","sign"]],
  ["doc","Documents","Documents",["about","documents","limits","sign"]]] as const satisfies readonly (readonly [string,string,string,readonly SectionKey[]])[];
 export type ReportType=typeof REPORT_TYPES[number][0];
 
@@ -54,10 +55,10 @@ const TEXT={
   certify:"I confirm that this report reflects the records under my care on the date above.",doctor:"Physician · date and time",director:"Medical Director",directorLine:"Name, date and stamp",comments:"Director’s comments:",checkCode:"Check code",
   male:"male",female:"female",notRecorded:"sex not recorded",years:"{n} years",today:"Today’s patient list",handover:"Clinical handover sheet",bedCol:"Bed",tasks:"Your tasks",diagnosisCol:"Diagnosis",reportNo:"Report number"},
  fr:{sheetTitle:"Rapport d’activité clinique",consolidated:"Rapport clinique consolidé",generalTitle:"Rapport général",about:"À propos de ce rapport",summary:"Résumé",matters:"Points à traiter",figures:"Chiffres d’activité et leur signification",register:"Registre des consultations",
-  waiting:"Patients en attente",wards:"Patients hospitalisés",results:"Résultats à examiner",rx:"Prescriptions",lab:"Examens de laboratoire demandés",img:"Examens d’imagerie demandés",blood:"Demandes de sang",referrals:"Références",follow:"Suivis prévus aujourd’hui",
+  waiting:"Patients en attente",wards:"Patients hospitalisés",results:"Résultats à examiner",rx:"Prescriptions",lab:"Examens de laboratoire demandés",img:"Examens d’imagerie demandés",blood:"Demandes de sang",referrals:"Orientations",follow:"Suivis prévus aujourd’hui",
   safety:"Sécurité des patients et transmissions",documents:"Documents",limits:"Limites de ce rapport",sign:"Certification",
   item:"Élément",detail:"Détail",preparedBy:"Établi par",preparedFor:"Destinataire",preparedForValue:"Directeur médical ; à la disposition des inspecteurs de la santé",period:"Période couverte",until:"jusqu’à l’heure d’impression",
-  sourceWord:"Sources",sourceValue:"File d’attente, consultations, demandes, résultats, liste des hospitalisés, références, suivis, incidents et documents",confidential:"Confidentialité",confidentialValue:"Les patients sont désignés par numéro de dossier, sexe et âge seulement",
+  sourceWord:"Sources",sourceValue:"File d’attente, consultations, demandes, résultats, liste des hospitalisés, orientations, suivis, incidents et documents",confidential:"Confidentialité",confidentialValue:"Les patients sont désignés par numéro de dossier, sexe et âge seulement",
   sumQueue:"{waiting} patients attendent, dont {urgent} urgents. {open} de vos consultations sont encore ouvertes. L’attente la plus longue est de {longest}.",sumPeriod:"Sur la période, vous avez vu {seen} patients et signé {signed} notes.",
   sumWards:"{stays} patients hospitalisés sont sous votre responsabilité. {results} résultats sont à examiner, dont {critical} critiques. {orders} demandes et prescriptions ont été faites sur la période.",sumMatters:"{n} points demandent une action ; ils figurent sous « Points à traiter ».",
   matter:"Point",position:"Situation actuelle",responsible:"Responsable",byWhen:"Échéance",AT_ONCE:"Immédiatement",TODAY:"Aujourd’hui",END_OF_SHIFT:"Avant la fin du poste",HOSPITAL_POLICY:"Selon la règle de l’hôpital",
@@ -67,7 +68,7 @@ const TEXT={
   bed:"lit {b}",stayLine:"{who}{place}, jour {d}.",diagnosis:"Diagnostic : {d}.",noDiagnosis:"Aucun diagnostic n’est enregistré.",unreadDiagnosis:"Le diagnostic n’a pas pu être lu.",unreadPlace:"place non lue",noWard:"Aucun patient hospitalisé.",
   test:"Examen",received:"Reçu",flag:"Alerte",critical:"Critique",normal:"—",noResult:"Aucun résultat en attente.",raised:"{n} demandes ont été faites.",order:"Demande",orderedAt:"Demandé le",
   noRx:"Aucun médicament prescrit.",noLab:"Aucun examen de laboratoire demandé.",noImg:"Aucun examen d’imagerie demandé.",noBlood:"Aucune demande de sang.",units:"{n} unités",
-  refLine:"{who} a été référé le {d} : {why} ({state}).",noRef:"Aucune référence.",purpose:"Objet",due:"Prévu le",noFollow:"Aucun suivi prévu.",
+  refLine:"{who} a été référé le {d} : {why} ({state}).",noRef:"Aucune orientation.",purpose:"Objet",due:"Prévu le",noFollow:"Aucun suivi prévu.",
   incidentLine:"Incident {no} : {what}, patient {who}, {d}. Dommage : {h}. Examen : {state}.",noPatient:"aucun désigné",noIncident:"Aucun incident déclaré.",handLine:"Transmission {no} du {d} par {from} : {n} patients, {state}.",noHandover:"Aucune transmission sur la période.",
   document:"Document",date:"Date",state:"État",noDocument:"Aucun document.",untitled:"Note sans titre",consultation:"Consultation",noRegister:"Aucune consultation signée n’est datée de cette période.",
   limitsText:"Ce rapport montre la situation au moment de l’impression : la file, les hospitalisés, les résultats à examiner, les tâches et les suivis sont ceux de maintenant, même si un jour passé est choisi. Il ne contient ni chiffres financiers ni travail d’autres médecins. Une section vide signifie que rien n’a été enregistré, non que rien ne s’est passé.",
@@ -125,7 +126,7 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
   ...late.map(x=>{const what=(s(x.description)||s(x.categoryDisplay)),p=s(x.patientId).toLowerCase();return [p?fill(t.mTask,{what,who:who(p)}):fill(t.mTaskWard,{what}),
    fill(t.lateBy,{t:typeof x.overdueSeconds==="number"?waitPhrase(Math.max(1,Math.floor(x.overdueSeconds/60)),lang):"—"}),mine,by(rules?.overdueTaskBy)] as const;}),
   ...drafts.map(x=>[fill(t.mDocument,{what:titleOf(x.noteId),no:documentNo(x.documentNumber)}),stateLabel(x.status??"DRAFT",lang),mine,by(rules?.unsignedDocumentBy)] as const),
-  ...open.map(e=>[fill(t.mConsult,{who:who(e.patientId)}),e.startedAt?fill(t.startedAt,{t:showTime(e.startedAt)}):"—",mine,by(rules?.openConsultationBy)] as const),
+  ...open.map(e=>[fill(t.mConsult,{who:who(e.patientId)}),e.startedAt?fill(t.startedAt,{t:showTime(e.startedAt,{zone:true})}):"—",mine,by(rules?.openConsultationBy)] as const),
   ...review.map(i=>[fill(t.mIncident,{no:incidentNo(i),what:category(i.category),who:i.patientId?who(i.patientId.toLowerCase()):t.noPatient}),fill(t.harm,{h:harm(i.severity)}),t.lead,by(rules?.incidentBy)] as const)];
  const n=(ready:boolean,v:number)=>ready?String(v):"—",tot=d.totals.data?.totals;
  const orders=d.rx.rows.length+d.lab.rows.length+d.img.rows.length+d.blood.rows.length,ordersRead=d.rx.ready||d.lab.ready||d.img.ready||d.blood.ready;
@@ -136,7 +137,7 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
  const partial=[...new Set([...listed.filter(([,l])=>l.ready&&!l.complete).map(([k])=>t[k]),...(kept.includes("matters")?matterReads.filter(([,l])=>l.ready&&!l.complete).map(x=>x[0]):[])])];
  /** A list that was not read says so, never "none"; a list cut short says so after its rows. */
  const of=(l:Listed<unknown>,body:ReactNode)=>!l.ready?<p>{t.unread}</p>:<>{body}{!l.complete&&<p>{t.part}</p>}</>;
- const orderSection=(l:Listed<Order>,none:string)=>of(l,<><p>{fill(t.raised,{n:l.rows.length})}</p><PaperTable cols={[t.patient,t.order,t.orderedAt,t.position]} none={none} rows={l.rows.map(o=>[who(o.patientId),o.what||"—",showTime(o.at),stateLabel(o.status,lang)])}/></>);
+ const orderSection=(l:Listed<Order>,none:string)=>of(l,<><p>{fill(t.raised,{n:l.rows.length})}</p><PaperTable cols={[t.patient,t.order,t.orderedAt,t.position]} none={none} rows={l.rows.map(o=>[who(o.patientId),o.what||"—",showTime(o.at,{zone:true}),stateLabel(o.status,lang)])}/></>);
  const dx=(encounter:string)=>{const v=d.diagnoses[encounter.toLowerCase()];return v===undefined?"…":v==="unread"?t.unreadDiagnosis:v.length?v.join("; "):t.noDiagnosis;};
  // One handover is one sending, whatever the number of patients in it.
  const sends=new Map<string,{no:string;at:string;from:string;n:number;state:string}>();
@@ -155,14 +156,14 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
   wards:()=>of(d.wards,d.wards.rows.length?d.wards.rows.map(w=>{const place=w.place==="unread"?", "+t.unreadPlace:w.place?", "+[w.place.ward,w.place.bed?fill(t.bed,{b:w.place.bed}):""].filter(Boolean).join(", "):"";
     const from=w.place!=="unread"&&w.place?.assignedAt||w.startedAt,days=from?Math.floor((d.now.getTime()-Date.parse(from))/86400000)+1:null,v=dx(w.encounterId);
     return <p key={w.encounterId}><b>{fill(t.stayLine,{who:who(w.patientId),place,d:days??"—"})}</b> {v===t.unreadDiagnosis||v===t.noDiagnosis||v==="…"?v:fill(t.diagnosis,{d:v})}</p>;}):<p>{t.noWard}</p>),
-  results:()=>of(d.results,<PaperTable cols={[t.patient,t.test,t.received,t.flag]} none={t.noResult} rows={d.results.rows.map(r=>[who(r.patientId),r.procedure??r.modality??(r.source==="imaging"?t.img:t.lab),r.at?showTime(r.at):"—",r.critical?t.critical:t.normal])}/>),
+  results:()=>of(d.results,<PaperTable cols={[t.patient,t.test,t.received,t.flag]} none={t.noResult} rows={d.results.rows.map(r=>[who(r.patientId),r.procedure??r.modality??(r.source==="imaging"?t.img:t.lab),r.at?showTime(r.at,{zone:true}):"—",r.critical?t.critical:t.normal])}/>),
   rx:()=>orderSection(d.rx,t.noRx),lab:()=>orderSection(d.lab,t.noLab),img:()=>orderSection(d.img,t.noImg),
   blood:()=>of(d.blood,<><p>{fill(t.raised,{n:d.blood.rows.length})}</p><PaperTable cols={[t.patient,t.order,t.orderedAt,t.position]} none={t.noBlood}
-   rows={d.blood.rows.map(b=>[who(b.patientRef.toLowerCase()),stateLabel(b.product,lang)+" · "+fill(t.units,{n:b.units}),showTime(b.createdAt),stateLabel(b.status,lang)])}/></>),
+   rows={d.blood.rows.map(b=>[who(b.patientRef.toLowerCase()),stateLabel(b.product,lang)+" · "+fill(t.units,{n:b.units}),showTime(b.createdAt,{zone:true}),stateLabel(b.status,lang)])}/></>),
   referrals:()=>of(d.referrals,d.referrals.rows.length?d.referrals.rows.map(r=><p key={s(r.id)}>{fill(t.refLine,{who:who(s(r.patient_ref).toLowerCase()),d:showDate(s(r.created_at),lang),why:stateLabel(s(r.reason_code),lang),state:stateLabel(s(r.status),lang)})}</p>):<p>{t.noRef}</p>),
   follow:()=>of(d.follow,<PaperTable cols={[t.patient,t.purpose,t.due,t.position]} none={t.noFollow} rows={d.follow.rows.map(f=>[who(f.patientId),f.purpose||"—",showDate(f.due+"T12:00:00Z",lang),stateLabel(f.state,lang)])}/>),
   safety:()=><>{of(d.incidents,d.incidents.rows.length?d.incidents.rows.map(i=><p key={i.id}>{fill(t.incidentLine,{no:incidentNo(i),what:category(i.category),who:i.patientId?who(i.patientId.toLowerCase()):t.noPatient,d:i.createdAt?showDate(i.createdAt,lang):"—",h:harm(i.severity),state:stateLabel(i.status,lang)})}</p>):<p>{t.noIncident}</p>)}
-   {of(d.handovers,sends.size?[...sends].map(([k,h])=><p key={k}>{fill(t.handLine,{no:h.no,d:h.at?showTime(h.at):"—",from:h.from,n:h.n,state:h.state.toLocaleLowerCase(lang)})}</p>):<p>{t.noHandover}</p>)}</>,
+   {of(d.handovers,sends.size?[...sends].map(([k,h])=><p key={k}>{fill(t.handLine,{no:h.no,d:h.at?showTime(h.at,{zone:true}):"—",from:h.from,n:h.n,state:h.state.toLocaleLowerCase(lang)})}</p>):<p>{t.noHandover}</p>)}</>,
   documents:()=>of(d.documents,<PaperTable cols={[t.number,t.document,t.patient,t.date,t.state]} none={t.noDocument} rows={d.documents.rows.map(x=>[documentNo(x.documentNumber),titleOf(x.noteId),who(x.patientId.toLowerCase()),showDate(x.signedAt??x.writtenAt,lang),x.status?stateLabel(x.status,lang):"—"])}/>),
   limits:()=><><p>{t.limitsText}</p>{unread.length>0&&<p>{fill(t.limitsUnread,{list:unread.join(", ")})}</p>}{partial.length>0&&<p>{fill(t.limitsPart,{list:partial.join(", ")})}</p>}</>,
   sign:()=><><p>{t.certify}</p>
@@ -175,10 +176,10 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
   <style>{PAPER_CSS}</style>
   <PrintWatermark model={head}/><PrintLetterhead model={head} lang={lang}/>
   <p>{t.reportNo}: <b>{number}</b></p>
-  <h2 className={cx.sheetTitle}>{type==="all"?t.consolidated:type==="gen"?t.generalTitle:t.sheetTitle+" · "+typeName}</h2>
+  <h2 className={cx.sheetTitle}><FileText aria-hidden="true"/>{type==="all"?t.consolidated:type==="gen"?t.generalTitle:t.sheetTitle+" · "+typeName}</h2>
   <h3>{[me?.department,periodWords].filter(Boolean).join(" · ")}</h3>
   {kept.map((k,i)=><Fragment key={k}><h4>{i+1+". "+t[k]}</h4>{sections[k]()}</Fragment>)}
-  <PrintFooter model={head} lang={lang} printedAt={showTime(d.now)} printedBy={me?.displayName??null}/>
+  <PrintFooter model={head} lang={lang} printedAt={showTime(d.now,{zone:true})} printedBy={me?.displayName??null}/>
  </div>;
 }
 
@@ -193,9 +194,9 @@ export function OtherPrintout({kind,data:d,lang,innerRef}:{kind:"queue"|"hand";d
  return <div ref={innerRef} className={cx.sheet+" mc-lh-paper"} data-paper="" data-report-printout={kind}>
   <style>{PAPER_CSS}</style>
   <PrintWatermark model={head}/><PrintLetterhead model={head} lang={lang}/>
-  <h2 className={cx.sheetTitle}>{kind==="queue"?t.today:t.handover}</h2><h3>{showTime(d.now)}</h3>
+  <h2 className={cx.sheetTitle}>{kind==="queue"?<ListChecks aria-hidden="true"/>:<ClipboardList aria-hidden="true"/>}{kind==="queue"?t.today:t.handover}</h2><h3>{showTime(d.now,{zone:true})}</h3>
   {kind==="queue"?(d.queue.ready?<PaperTable cols={[t.patient,t.reason,t.acuity]} none={t.noneWaiting} rows={list.map(e=>[patient(e.patientId),e.reason||"—",(lang==="fr"?e.priorityFr:e.priorityEn)||(e.emergency?t.urgent:t.notGiven)])}/>:<p>{t.unread}</p>)
    :d.wards.ready?<PaperTable cols={[t.bedCol,t.patient,t.diagnosisCol]} none={t.noWard} rows={d.wards.rows.map(w=>[w.place==="unread"||!w.place?t.unreadPlace:[w.place.ward,w.place.bed].filter(Boolean).join(" · "),patient(w.patientId),dx(w.encounterId)])}/>:<p>{t.unread}</p>}
-  <PrintFooter model={head} lang={lang} printedAt={showTime(d.now)} printedBy={directory.find(d.me)?.displayName??null}/>
+  <PrintFooter model={head} lang={lang} printedAt={showTime(d.now,{zone:true})} printedBy={directory.find(d.me)?.displayName??null}/>
  </div>;
 }

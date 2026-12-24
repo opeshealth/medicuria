@@ -6,6 +6,10 @@ await withIntakeBrowser(async({browser,origin})=>{
   for(const lang of ["en","fr"]){
     const context=await browser.newContext({viewport:{width:lang==="fr"?320:1280,height:900}});
     await context.addInitScript(language=>window.localStorage.setItem("synq_lang",language),lang);
+    // The server says who is signed in; the page was opened for the first of these two.
+    const first="aaaaaaaa-1111-4111-8111-111111111111",second="bbbbbbbb-2222-4222-8222-222222222222";let signedIn=first;
+    await context.addInitScript(id=>{window.__staff=id;},first);
+    await context.route("**/api/operations/auth/screen-lock",route=>route.fulfill({json:{state:"active",person:signedIn,tag:"t",expiresIn:900}}));
     const page=await context.newPage();page.setDefaultTimeout(7000);
     const errors=[];page.on("pageerror",e=>{errors.push(e.message);console.error(e.message);});
     await page.goto(origin+"/workforce/triage/triage-queue");
@@ -41,9 +45,9 @@ await withIntakeBrowser(async({browser,origin})=>{
     assert.equal(await page.locator("#ei-name").inputValue(),"");
     assert.equal(await page.getByText(receipt.caseId,{exact:true}).count(),0);
     await page.unroute("**/api/clinical/triage/emergency-intake");
-    let malformedRequests=0;
+    let malformedRequests=0;const again=[];
     await page.route("**/api/clinical/triage/emergency-intake",route=>{
-      malformedRequests++;
+      malformedRequests++;again.push(route.request().postData());
       return route.fulfill({json:{...receipt,caseId:"invalid"}});
     });
     await submit.click();
@@ -52,13 +56,21 @@ await withIntakeBrowser(async({browser,origin})=>{
     await page.getByRole("button",{name:lang==="fr"?"Enregistrer un autre patient":"Register a different patient"}).click();
     await page.getByRole("dialog").getByText(lang==="fr"?"Annuler":"Cancel",{exact:true}).click();
     assert.equal(await page.locator("#ei-name").isDisabled(),true);
-    await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=rotated-test-session; Path=/; Secure; SameSite=Strict";});
+    const signIn=mark=>page.evaluate(value=>{document.cookie="__Host-synq_ops_csrf="+value+"; Path=/; Secure; SameSite=Strict";},mark);
+    // The same person after signing in again repeats the very same request.
+    await signIn("signed-in-again");
+    const [repeated]=await Promise.all([page.waitForResponse("**/api/clinical/triage/emergency-intake"),submit.click()]);await repeated.finished();
+    assert.equal(malformedRequests,2);assert.equal(again[0],again[1],"signing in again repeats the original request");
+    await page.getByRole("alert").filter({hasText:lang==="fr"?"reste à confirmer":"unconfirmed"}).waitFor();
+    assert.equal(await page.locator("#ei-name").isDisabled(),true);
+    // Another person signed in on this computer: the first person's arrival is neither sent nor shown.
+    signedIn=second;await signIn("another-person");
     await submit.click();
     await page.getByRole("alert").filter({hasText:lang==="fr"?"Vérifiez l’arrivée précédente":"Check the previous arrival"}).waitFor();
-    assert.equal(malformedRequests,1,"changing the session must not retransmit the previous arrival");
+    assert.equal(malformedRequests,2,"another person must not retransmit the previous arrival");
     assert.equal(await page.locator("#ei-name").isEnabled(),true);
     assert.deepEqual(errors,[]);
     await context.close();
-    console.log(lang+" passed: queue entry, unknown identity, lost reply, exact replay, receipt, next arrival, malformed receipt, cancel, changed session.");
+    console.log(lang+" passed: queue entry, unknown identity, lost reply, exact replay, receipt, next arrival, malformed receipt, cancel, same person signed in again, another person signed in.");
   }
 });

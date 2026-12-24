@@ -2,7 +2,7 @@
 import {StateMessage,Badge} from "../dashboards/kit";
 import type {Tone} from "../dashboards/kit";
 import type {Failure} from "../../lib/hr/client";
-import {showTime} from "../../lib/facility-profile";
+import {showTime,facilityToday} from "../../lib/facility-profile";
 import styles from "./profile.module.css";
 
 export type Lang="en"|"fr";
@@ -11,10 +11,10 @@ export type Contacts={preferredName?:string|null;workPhone?:string|null;personal
  emergencyPhone?:string|null;languages?:string[];consultationPoints?:string[];version:number};
 export type Credential={id:string;kind:string;title:string;number:string|null;issuer:string|null;issuedOn:string|null;expiresOn:string|null;
  documentRef:string|null;status:string;decisionNote?:string|null;version:number};
-export type Employment={staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;departmentName?:string;positionTitle?:string;hireDate:string;terminationDate:string|null};
+export type Employment={staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;departmentName?:string;positionTitle?:string;hireDate:string;/** false: not known yet (lib/hr/hire-date.ts) */hireDateKnown?:boolean;terminationDate:string|null};
 
 const en={
- employment:"Employment",staffNumber:"Staff ID",name:"Name",department:"Department",position:"Position",status:"Employment status",hired:"Hire date",
+ employment:"Employment",changeWorkspace:"Change job or shift",staffNumber:"Staff ID",name:"Name",department:"Department",position:"Position",status:"Employment status",hired:"Hire date",
  changeHr:"To correct these details, contact human resources.",
  oldNumber:"Previous staff number",signin:"Signing in",signinNote:"You sign in with your staff ID and your password or PIN. Changing your PIN needs your password.",changePin:"Change my PIN",
  contacts:"Contacts and address",preferredName:"Preferred name",workPhone:"Work phone",personalPhone:"Personal phone",workEmail:"Work email",personalEmail:"Personal email",
@@ -33,7 +33,7 @@ const en={
  required:"Fill in this field.",notRecorded:"Not recorded",
 };
 const fr:typeof en={
- employment:"Emploi",staffNumber:"Matricule",name:"Nom",department:"Service",position:"Poste",status:"Statut d’emploi",hired:"Date d’embauche",
+ employment:"Emploi",changeWorkspace:"Changer de poste ou d’équipe",staffNumber:"Matricule",name:"Nom",department:"Service",position:"Poste",status:"Statut d’emploi",hired:"Date d’embauche",
  changeHr:"Pour corriger ces informations, contactez les ressources humaines.",
  oldNumber:"Ancien matricule",signin:"Connexion",signinNote:"Vous vous connectez avec votre matricule et votre mot de passe ou votre code PIN. Changer le code PIN demande votre mot de passe.",changePin:"Changer mon PIN",
  contacts:"Coordonnées et adresse",preferredName:"Nom d’usage",workPhone:"Téléphone professionnel",personalPhone:"Téléphone personnel",workEmail:"Courriel professionnel",personalEmail:"Courriel personnel",
@@ -64,9 +64,18 @@ const STATUS:Record<string,Record<Lang,string>>={
  CLEARED:{en:"Cleared",fr:"Soldé"},RECOVERING:{en:"Being recovered",fr:"En recouvrement"},ARCHIVED:{en:"Archived",fr:"Archivé"},SUPERSEDED:{en:"Replaced",fr:"Remplacé"},ENDED:{en:"Ended",fr:"Terminé"},CLOSED:{en:"Closed",fr:"Clôturé"}};
 export const label=(value:string,lang:Lang)=>STATUS[value]?.[lang]??value;
 const TONE:Record<string,Tone>={PENDING:"warning",VERIFIED:"good",REJECTED:"urgent"};
+/** Kinds that rest on a paper somebody can look at; a speciality does not. */
+const ON_PAPER=new Set(["LICENCE","REGISTRATION","CERTIFICATE","QUALIFICATION"]);
+/** Accepted by Human Resources, but the entry does not name the original that was seen. */
+export const noOriginal=(c:{kind:string;status:string;documentRef:string|null})=>c.status==="VERIFIED"&&ON_PAPER.has(c.kind)&&!c.documentRef?.trim();
+/** The state of a licence or certificate. "Verified" alone is said only when the entry names the original that was seen. */
+export function CredentialBadge({c,lang}:{c:{kind:string;status:string;documentRef:string|null};lang:Lang}){
+ return noOriginal(c)
+  ?<Badge tone="warning">{lang==="fr"?"Accepté, aucun original enregistré":"Accepted, no original on file"}</Badge>:<StatusBadge status={c.status} lang={lang}/>;
+}
 export function StatusBadge({status,lang}:{status:string;lang:Lang}){return <Badge tone={TONE[status]??"info"}>{label(status,lang)}</Badge>;}
 export const day=(value:string|null|undefined)=>value?showTime(value+"T12:00:00Z",{utc:true}).split(" ")[0]:"—";
-export const expired=(c:Credential)=>!!c.expiresOn&&c.expiresOn<new Date().toISOString().slice(0,10);
+export const expired=(c:Credential)=>!!c.expiresOn&&c.expiresOn<facilityToday();
 
 const ERRORS:Record<string,Record<Lang,string>>={
  stale_version:{en:"This changed since you opened it. Reload and try again.",fr:"Ces données ont changé depuis leur ouverture. Rechargez puis réessayez."},

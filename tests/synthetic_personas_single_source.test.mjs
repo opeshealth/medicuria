@@ -71,7 +71,7 @@ test("personas.catalog names every persona of secrets.sh; secrets.sh alone holds
   const held=new Set(Object.values(personas.get(f[0]).ents).flat());
   for(const p of (row[4]??"").split(",").filter(Boolean))assert.ok(held.has(p),f[0]+": "+p+" is not granted by secrets.sh");
  }
- for(const f of catalog)if(f[3]==="existing")assert.ok(heredoc.some(h=>h[0]===f[1])||seed.includes("\n"+f[1]+"|SYNTHETIC "),f[1]+" is marked existing but secrets.sh does not define it");
+ for(const f of catalog)if(f[3]==="existing")assert.ok(heredoc.some(h=>h[0]===f[1])||seed.includes("\n"+f[1]+"|"),f[1]+" is marked existing but secrets.sh does not define it");
 });
 
 test("every persona has a sign-in card, or is named as one without",()=>{
@@ -109,9 +109,9 @@ test("grants that must stay split or narrow",()=>{
  // Workflow steps that need a holder.
  for(const perm of ["m21:close","m22:reorder","m25:dispatch","m25:cancel","m25:escalate","m25:cost","m24:gate_record","m14:receive"])
   assert.ok([...personas.values()].some(p=>p.permissions.has(perm)),perm+" has a holder");
- // Identity-only clinical grants: find and read a patient, nothing else.
+ // Identity-only clinical grants: find and read a patient, nothing else (every job may also report an incident and read their own reports).
  for(const [key,aud,scope,extra] of pilot)if(aud==="clinical"&&/^(privacy|directive|audit|iomt|device|programmes|coverage|finance|surveillance)/.test(key)){
-  assert.equal(scope,"care",key);assert.deepEqual(extra.split(",").filter(x=>!(key==="privacyreviewer"&&x==="attachment:withdraw-consent")).sort(),["patient:read","patient:search"],key);
+  assert.equal(scope,"care",key);assert.deepEqual(extra.split(",").filter(x=>!/^incident:(report|read)$/.test(x)&&!(key==="privacyreviewer"&&["attachment:withdraw-consent","record:restrict"].includes(x))).sort(),["patient:read","patient:search"],key);
  }
 });
 

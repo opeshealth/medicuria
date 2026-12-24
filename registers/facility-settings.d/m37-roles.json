@@ -117,5 +117,86 @@
    "read": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
    "valuePath": "rule"
   }
+ },
+ {
+  "key": "m37.urgentAlertJobs",
+  "module": "M37",
+  "labelEn": "Jobs whose holders receive every urgent clinical alert",
+  "labelFr": "Postes dont les titulaires reçoivent chaque alerte clinique urgente",
+  "type": "list",
+  "default": [
+   "JOB_HOSPITAL_DIRECTOR",
+   "JOB_IT_ADMINISTRATOR"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings/urgent-alert-receivers",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings/urgent-alert-receivers",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Owner decision of 22 December 2026: \"director and hospital administrator receives alerts\". The hospital administrator holds the job IT administrator. Everybody with an approved assignment to one of the jobs receives a separate copy, on duty or not; the alert to the care team is unchanged. Stored in notification_settings.urgent_alert_jobs (V1323), audited by the V194 trigger.",
+  "helpEn": "Choose the jobs, not the people: whoever holds one of them receives a copy of every critical vital sign, laboratory, imaging and birth alert, without the patient's name. Acknowledging the copy does not close the clinical follow-up.",
+  "helpFr": "Choisissez des postes, pas des personnes : chaque titulaire reçoit une copie de toute alerte critique (constantes, laboratoire, imagerie, naissance), sans le nom du patient. Accuser réception de la copie ne clôt pas le suivi clinique.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": true,
+  "web": {
+   "read": "/api/operations/proxy/connectors/M37/settings/urgent-alert-receivers",
+   "valuePath": "jobs"
+  }
+ },
+ {
+  "key": "m37.escalationJobs",
+  "module": "M37",
+  "labelEn": "Jobs told when nobody answers a critical alert in time",
+  "labelFr": "Postes prévenus quand personne ne répond à temps à une alerte critique",
+  "type": "list",
+  "default": [
+   "JOB_DOCTOR",
+   "JOB_MEDICAL_DIRECTOR"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings/alert-cover",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings/alert-cover",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Industry practice for critical results (CLSI GP47, Joint Commission NPSG.02.03.01): an unanswered critical message passes to another responsible clinician. Stored in notification_settings.escalation_jobs (V1333), audited by the V194 trigger.",
+  "helpEn": "After the acknowledgement time, every holder of these jobs also receives the alert. The people told first keep it.",
+  "helpFr": "Après le délai d’accusé de réception, chaque titulaire de ces postes reçoit aussi l’alerte. Les premières personnes prévenues la gardent.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": true,
+  "web": {
+   "read": "/api/operations/proxy/connectors/M37/settings/alert-cover",
+   "valuePath": "escalationJobs"
+  }
+ },
+ {
+  "key": "m37.doctorAlertJobs",
+  "module": "M37",
+  "labelEn": "Jobs that answer an alert to the doctor on duty",
+  "labelFr": "Postes qui répondent à une alerte au médecin de garde",
+  "type": "list",
+  "default": [
+   "JOB_DOCTOR",
+   "JOB_SPECIALIST_DOCTOR"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings/alert-cover",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings/alert-cover",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "The people of these jobs who are on the rota HR published receive the alert; when the rota names none of them, every holder does. The other alert roles are set on the same page. Stored in notification_settings.role_jobs (V1333), audited by the V194 trigger.",
+  "helpEn": "Choose the jobs, not the people: the published rota decides who is on duty.",
+  "helpFr": "Choisissez des postes, pas des personnes : le planning publié décide qui est de garde.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": true,
+  "web": {
+   "read": "/api/operations/proxy/connectors/M37/settings/alert-cover",
+   "valuePath": "roles.0.jobs"
+  }
  }
 ]

@@ -15,40 +15,45 @@ import {imaging} from "../../../../lib/imaging/client";
 import {intentIds} from "../../../../lib/uuid";
 import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {plainCode} from "../../../../lib/dashboards/plain-code";
+import {criticalGap} from "../../../../lib/lab/critical-check.mjs";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {recordNumber} from "../../../../lib/registry/patient-search";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {usePatientAllergyStatus} from "../../../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../../../lib/allergies/allergy-reading.mjs";
 import type {PatientIdentity} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
+import {notReported,type EmptyLine} from "../../../lab/lab-workflow";
 import {printElement} from "../../../consultation/print-document";
 import {fill,text,type Desk,type ResultItem} from "../desk";
 import {Acts,Btn,Drawer,Field,Ic,PatientWho,Pill,cx,type Lang,type Tone} from "./Kit";
 
 const TEXT={
- en:{title:"Result · {n}",mrn:"MRN",allergy:"Allergy: ",noAllergy:"No known allergy",allergyUnknown:"Allergies not recorded",critical:"Critical: {v}. Act and record what you did.",reading:"Reading the result…",failed:"The result could not be read here. Open the full result.",
+ en:{title:"Result · {n}",mrn:"MRN",allergy:"Allergy: ",noAllergy:"No known allergy",critical:"Critical: {v}. Act and record what you did.",notValidated:"Not yet validated by the laboratory. You can act now; the same alert will show when it is validated.",replaced:"The laboratory replaced or withdrew this value. Read the order again.",reading:"Reading the result…",failed:"The result could not be read here. Open the full result.",
   test:"Test",result:"Result",range:"Normal range",unit:"Unit",flag:"Flag",below:"Below {v}",above:"Above {v}",report:"Report",detail:"Detail",findings:"Findings",conclusion:"Conclusion",compared:"Compared with",earlier:"Earlier: ",noEarlier:"No earlier result",
   unverified:"{n} value(s) are not verified yet and are not shown.",none:"No verified value is recorded.",notEvaluated:"No range set",normal:"Normal",high:"High",low:"Low",outside:"Out of range",did:"What did you do?",choose:"Choose an action…",readBack:"I read this critical result back and confirm it.",
-  ack:"Acknowledge and record, then next",mark:"Mark reviewed, then next",needAction:"Choose what you did before acknowledging.",needRead:"Confirm that you read the critical result back.",notYours:"Only the doctor the laboratory told, or their escalation, can acknowledge this value.",
+  ack:"Acknowledge and record, then next",mark:"Mark reviewed, then next",needAction:"Choose what you did before acknowledging.",needRead:"Confirm that you read the critical result back.",notYours:"Only the doctor who was told, a doctor caring for this patient, or the escalation can acknowledge this result.",
   notKept:"The result is acknowledged, but it could not be added to your Reviewed list: ",retry:"Add to Reviewed",next:"Next result",reviewed:"Reviewed by you",
   rx:"Prescribe",repeat:"Repeat test",call:"Call patient",admit:"Admit",follow:"Follow-up",record:"Full record",print:"Print",full:"Open full result",grouping:"Blood group",crossmatch:"Cross-match",
   phone:"Phone",message:"Message",saveCall:"Record the call",callNot:"Write what you told the patient.",callDone:"Call recorded.",callBad:"The number must be digits, with + ( ) . - or spaces.",refused:"Not recorded: "},
- fr:{title:"Résultat · {n}",mrn:"N° de dossier",allergy:"Allergie : ",noAllergy:"Aucune allergie connue",allergyUnknown:"Allergies non renseignées",critical:"Critique : {v}. Agissez et notez ce que vous avez fait.",reading:"Lecture du résultat…",failed:"Le résultat n’a pas pu être lu ici. Ouvrez le résultat complet.",
+ fr:{title:"Résultat · {n}",mrn:"N° de dossier",allergy:"Allergie : ",noAllergy:"Aucune allergie connue",critical:"Critique : {v}. Agissez et notez ce que vous avez fait.",notValidated:"Pas encore validé par le laboratoire. Vous pouvez agir dès maintenant ; la même alerte indiquera la validation.",replaced:"Le laboratoire a remplacé ou retiré cette valeur. Relisez la demande.",reading:"Lecture du résultat…",failed:"Le résultat n’a pas pu être lu ici. Ouvrez le résultat complet.",
   test:"Examen",result:"Résultat",range:"Valeurs normales",unit:"Unité",flag:"Alerte",below:"Moins de {v}",above:"Plus de {v}",report:"Compte rendu",detail:"Détail",findings:"Description",conclusion:"Conclusion",compared:"Comparé à",earlier:"Avant : ",noEarlier:"Aucun résultat antérieur",
   unverified:"{n} valeur(s) ne sont pas encore validées et ne sont pas affichées.",none:"Aucune valeur validée n’est enregistrée.",notEvaluated:"Aucune norme définie",normal:"Normal",high:"Élevé",low:"Bas",outside:"Hors norme",did:"Qu’avez-vous fait ?",choose:"Choisir une action…",readBack:"J’ai relu ce résultat critique et je le confirme.",
-  ack:"Accuser réception et noter, puis suivant",mark:"Marquer comme lu, puis suivant",needAction:"Choisissez ce que vous avez fait avant d’accuser réception.",needRead:"Confirmez que vous avez relu le résultat critique.",notYours:"Seul le médecin prévenu par le laboratoire, ou son relais, peut accuser réception de cette valeur.",
+  ack:"Accuser réception et noter, puis suivant",mark:"Marquer comme lu, puis suivant",needAction:"Choisissez ce que vous avez fait avant d’accuser réception.",needRead:"Confirmez que vous avez relu le résultat critique.",notYours:"Seul le médecin prévenu, un médecin qui suit ce patient, ou le relais peut accuser réception de ce résultat.",
   notKept:"L’accusé de réception est enregistré, mais le résultat n’a pas pu être ajouté à vos résultats examinés : ",retry:"Ajouter aux examinés",next:"Résultat suivant",reviewed:"Examiné par vous",
   rx:"Prescrire",repeat:"Refaire le test",call:"Appeler le patient",admit:"Hospitaliser",follow:"Suivi",record:"Dossier complet",print:"Imprimer",full:"Ouvrir le résultat complet",grouping:"Groupe sanguin",crossmatch:"Épreuve de compatibilité",
   phone:"Téléphone",message:"Message",saveCall:"Noter l’appel",callNot:"Écrivez ce que vous avez dit au patient.",callDone:"Appel noté.",callBad:"Le numéro ne contient que des chiffres, + ( ) . - ou des espaces.",refused:"Non enregistré : "},
 } as const;
 type Row=Record<string,unknown>;
 type Alert={id:string;version:number;may:boolean};
-type Loaded={values:Row[];unverified:number;/** The laboratory's latest released report, and whether it is already acknowledged. */report:{id:string;acknowledged:boolean}|null;study:Row|null;alerts:Alert[]};
-const EMPTY:Loaded={values:[],unverified:0,report:null,study:null,alerts:[]};
+type Loaded={values:Row[];unverified:number;/** Lines the released report has no value for. */notReported:EmptyLine[];/** The laboratory's latest released report, and whether it is already acknowledged. */report:{id:string;acknowledged:boolean}|null;study:Row|null;alerts:Alert[]};
+const EMPTY:Loaded={values:[],unverified:0,notReported:[],report:null,study:null,alerts:[]};
 const rowsOf=(b:unknown,k:string)=>Array.isArray((b as Row|null)?.[k])?(b as Record<string,Row[]>)[k]:[];
 const show=(num:unknown,words:unknown)=>num!==null&&num!==undefined&&num!==""?String(num):text(words);
 
+/** A critical value the laboratory has entered but not validated: the doctor was alerted about it, so it is shown, marked. */
+const early=(v:Row)=>v.status==="ENTERED"&&String(v.interpretation??"").startsWith("CRITICAL_");
 async function load(item:ResultItem):Promise<Loaded|null>{
  if(item.source==="BLOOD")return EMPTY;
  if(item.source==="IMAGING"){
@@ -61,7 +66,7 @@ async function load(item:ResultItem):Promise<Loaded|null>{
  const [values,reports]=await Promise.all([bff<Row>("lab","GET","orders/"+item.sourceId+"/results"),bff<Row>("lab","GET","orders/"+item.sourceId+"/reports")]);
  if(!values.ok||!reports.ok)return null;
  const all=rowsOf(values.data,"results"),last=rowsOf(reports.data,"reports").sort((a,b)=>Number(b.reportVersion)-Number(a.reportVersion))[0];
- return {...EMPTY,values:all.filter(v=>v.status==="VERIFIED"),unverified:all.filter(v=>v.status==="ENTERED").length,report:last?{id:String(last.reportId).toLowerCase(),acknowledged:!!last.acknowledgedAt}:null};
+ return {...EMPTY,values:all.filter(v=>v.status==="VERIFIED"||early(v)),unverified:all.filter(v=>v.status==="ENTERED"&&!early(v)).length,notReported:notReported(last),report:last?{id:String(last.reportId).toLowerCase(),acknowledged:!!last.acknowledgedAt}:null};
 }
 
 export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:{lang:Lang;item:ResultItem;who:PatientIdentity|undefined;desk:Desk;/** Set when it is opened from Reviewed. */done?:{action:string|null}|null;
@@ -129,16 +134,21 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
  return <Drawer title={fill(t.title,{n:patient})} onClose={onClose} width={860} lang={lang}>
   <div ref={paper}>
    <PatientWho who={who} lang={lang} line={[facts,t.mrn+" "+recordNumber(item.patientId)].filter(Boolean).join(" · ")}/>
-   <p><Pill tone={allergy.status==="present"?"urg":allergy.status==="none"?"ok":"warn"} icon={AlertTriangle}>{allergy.status==="present"?t.allergy+allergy.summary:allergy.status==="none"?t.noAllergy:t.allergyUnknown}</Pill></p>
+   <p><Pill tone={allergy.status==="present"?"urg":allergy.status==="none"?"ok":"warn"} icon={AlertTriangle}>{allergy.status==="present"?t.allergy+allergy.summary:allergy.status==="none"?t.noAllergy:allergyGapWords(allergy.why,lang)}</Pill></p>
    <p><b>{item.name}</b><br/><small>{item.dept+(item.at?" · "+showTime(item.at):"")}</small></p>
    {item.critical&&<p><Pill tone="urg" icon={AlertTriangle}>{fill(t.critical,{v:item.value??item.name})}</Pill></p>}
+   {item.state==="NOT_VALIDATED"&&<p className={cx.note}><Ic icon={AlertTriangle}/> {t.notValidated}</p>}
+   {item.state==="REPLACED"&&<p className={cx.note} role="alert"><Ic icon={AlertTriangle}/> {t.replaced}</p>}
    {phase==="reading"&&<p role="status">{t.reading}</p>}
    {phase==="failed"&&<p role="alert">{t.failed}</p>}
    {data&&item.blood&&table([t.test,t.result],[[item.blood.kind==="GROUPING"?t.grouping:t.crossmatch,item.blood.value]])}
    {data?.study&&table([t.report,t.detail],[[t.findings,text(data.study.findings)??"—"],[t.conclusion,text(data.study.impression)??"—"],...(text(data.study.comparison)?[[t.compared,text(data.study.comparison)]]:[])])}
    {data&&(item.source==="LAB"||item.source==="LAB_CRITICAL")&&<>
     {data.values.length?table([t.test,t.result,t.range,t.unit,t.flag],data.values.map(r=>{const flag=text(r.interpretation);return [text(r.analyteName)??stateLabel(r.analyteCode,lang),<b key="v">{show(r.valueNumeric,r.valueText)??stateLabel(r.valueKind,lang)}</b>,range(r),text(r.unit)??"—",
-     <Pill key="f" tone={tone(flag)}>{flagWord(r,flag)}</Pill>];})):<p>{t.none}</p>}
+     <Pill key="f" tone={tone(flag)}>{flagWord(r,flag)+(early(r)?" · "+(lang==="fr"?"pas encore validé":"not yet validated"):"")}</Pill>];})):<p>{t.none}</p>}
+    {/* Values no critical limit was compared with: no alert would have been raised for them. */}
+    {data.values.map(r=>({r,g:criticalGap(r,lang)})).filter(x=>x.g).map(({r,g})=><p key={String(r.resultId)} className={cx.note}>{g!.warn&&<><Ic icon={AlertTriangle}/>{" "}</>}{(text(r.analyteName)??stateLabel(r.analyteCode,lang))+": "+g!.words}</p>)}
+    {data.notReported.length>0&&<p className={cx.note}>{(lang==="fr"?"Non rendu : ":"Not reported: ")+data.notReported.map(l=>stateLabel(l.analyteCode,lang)).join(", ")}</p>}
     {data.unverified>0&&<p className={cx.note}>{fill(t.unverified,{n:data.unverified})}</p>}
     <small>{t.earlier+(before.length?before.join("; "):t.noEarlier)}</small></>}
   </div>

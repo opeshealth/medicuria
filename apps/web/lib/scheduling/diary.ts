@@ -86,6 +86,8 @@ const REFUSED:Record<string,{en:string;fr:string}>={
  stale_version:{en:"This was already changed by someone else. The page was read again.",fr:"Quelqu’un l’a déjà modifié. La page a été relue."},
  follow_up_booked:{en:"This follow-up has an appointment. Reschedule it on Appointments.",fr:"Ce suivi a un rendez-vous. Reportez-le dans Rendez-vous."},
  follow_up_offer_open:{en:"Reception has offered this patient a time. Wait for the answer, or ask Reception to withdraw the offer.",fr:"L’accueil a proposé un créneau à ce patient. Attendez la réponse, ou demandez à l’accueil de retirer la proposition."},
+ // The hospital switched m02.doctor.mayManageAppointments OFF (V570): reception confirms, cancels and closes appointments instead.
+ doctor_appointments_off:{en:"This hospital has switched off appointment changes by doctors. Ask Reception to do it.",fr:"Cet hôpital a désactivé la modification des rendez-vous par les médecins. Demandez à l’accueil de le faire."},
  invalid_follow_up:{en:"Check the date and the reason. A new date must be today or later, and different.",fr:"Vérifiez la date et le motif. La nouvelle date doit être aujourd’hui ou plus tard, et différente."},
 };
 REFUSED.booking_conflict=REFUSED.database_conflict=REFUSED.slot_not_open;

@@ -7,3 +7,4 @@ StatisticsHttpPgIntegrationTest
 StatisticsPgIntegrationTest
 AdminRequestPgIntegrationTest
 MedicineReferencePgIntegrationTest
+MedicineCodesPgIntegrationTest

@@ -10,3 +10,8 @@ test("staff screens use showTime with the facility zone, not the browser clock",
  for(const f of SCREENS){const s=read(f);assert.ok(s.includes("showTime(")&&s.includes("useFacilityProfile()"),f);assert.ok(!/toLocale(Date|Time)?String\(/.test(s),f);}
  assert.ok(read("components/signing/Signatures.tsx").includes("showTime(v)"));
 });
+// 22 Dec 2026, training: the triage nurse's home kept the server's UTC time (one hour behind in Douala), because its greeting is never corrected on the first picture.
+test("the emergency home is drawn on the hospital clock once it runs in the browser",()=>{
+ const s=read("components/dashboards/triage/emergency/EmergencyWorkspace.tsx");
+ assert.ok(s.includes("useFacilityProfile()"));assert.match(s,/<HomeView key=\{inBrowser\?"browser":"server"\}\/>/);assert.match(s,/names,now,zone,/);
+});

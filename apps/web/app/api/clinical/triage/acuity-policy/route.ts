@@ -1,3 +1,4 @@
+/** Reads the hospital's triage levels and proposes a new version. */
 import {readAcuityPolicy,proposeAcuityPolicy} from "../../../../../lib/triage-acuity-policy.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

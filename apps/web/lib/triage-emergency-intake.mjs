@@ -5,7 +5,7 @@
  */
 import {csrfMatches} from "./clinical-csrf.mjs";
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
-export const ARRIVAL_MODES=Object.freeze(["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER"]);
+export const ARRIVAL_MODES=Object.freeze(["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER","PRIVATE_VEHICLE","POLICE","OTHER"]);
 export const BIRTH_INFORMATION=Object.freeze(["KNOWN","ESTIMATED_AGE","UNKNOWN"]);
 // language is optional, as in EmergencyIntakeHttpHandler: the drawn arrival form has no patient-language field (absent = not recorded).
 const required=["arrivalMode","birthInformation","commandId"];

@@ -95,6 +95,12 @@ public class BillingCore {
   }
  }
 
+ /** Who opened a bill (V1392). Call inside the transaction of the read: without the line the bill is not shown. */
+ void opened(OperationWorkflow.Actor a,String what,UUID record,Object patient){
+  jdbc.update("INSERT INTO medicuria_operations.m19_bill_reads(cell_id,facility_id,opened,record_id,patient_ref,actor_id) VALUES(?,?,?,?,?::uuid,?)",
+   a.cell(),a.facility(),what,record,patient==null?null:patient.toString(),a.actor());
+ }
+
  long nextNumber(OperationWorkflow.Actor a,String kind){
   return jdbc.queryForObject("INSERT INTO medicuria_operations.m19_counters(cell_id,facility_id,kind,last_value) VALUES(?,?,?,1) "+
    "ON CONFLICT(cell_id,facility_id,kind) DO UPDATE SET last_value=medicuria_operations.m19_counters.last_value+1 RETURNING last_value",
@@ -108,6 +114,15 @@ public class BillingCore {
    "WHERE s.cell_id=? AND s.facility_id=? AND s.role=? AND s.status='ACTIVE' AND l.status='ACTIVE'",String.class,a.cell(),a.facility(),role);
   if(r.isEmpty())throw BillingException.notConfigured("posting_account_not_configured:"+role);
   return r.getFirst();
+ }
+
+ /**
+  * Refuses a mobile money, card or bank transaction number that is already on another payment or deposit of the same tender (V1320). The database
+  * trigger refuses it as well; asking first gives the cashier a plain answer before anything is recorded. Call inside the scoped transaction.
+  */
+ void transactionNumberFree(OperationWorkflow.Actor a,String tender,String externalRef){
+  if(externalRef!=null&&Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_operations.m19_transaction_number_used(?,?,?,?)",Boolean.class,a.cell(),a.facility(),tender,externalRef)))
+   throw BillingException.conflict("external_ref_reused");
  }
 
  /** Writes one balanced journal (checked again by deferred database triggers). */

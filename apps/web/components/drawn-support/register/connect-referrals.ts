@@ -1,6 +1,6 @@
 /**
- * Referral registers (drawing 17) joined to the referral service (BFF /api/referrals/proxy). Connected: the lists (one read of the referral page),
- * the history of an open record, and the two steps that need nothing but the referral's version: Sign the referral (authorize) and Send.
+ * Referral registers (drawing 17) joined to the referral service (BFF /api/referrals/proxy). Connected: the lists (this hospital's own referrals,
+ * page after page, and on the worklist and Acceptance also those other hospitals sent here), the history of an open record, and the two steps that need nothing but the referral's version: Sign the referral (authorize) and Send.
  * The other steps need an issued proof, a coded reason or an outcome the drawn form does not carry: they stay on the working screen.
  * Every write keeps its intent key in the browser until the service answers, so a retry after a lost reply never sends twice.
  */
@@ -8,7 +8,8 @@ import {api,type Detail,type History,type Page,type Row} from "../../../lib/refe
 import {browserReferralIntents} from "../../../lib/referrals/intents";
 import {b,day,phaseOf,str,upper,words,short} from "./connect-util";
 import type {ActFn,ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
-import {withCases,patientUuid,type CaseAnswer,type CaseIO} from "./connect-cases";
+import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
+import {linkedPatient,withPatient} from "./patient-lookup";
 
 type Scope={scope:string};
 /** The command scope the referral service gave on its last page read (the same one the working screen uses for its writes). */
@@ -18,12 +19,50 @@ const WHY:Bi=b("this step needs an issued proof, a coded reason or a clinical ou
  "cette étape exige une preuve délivrée, un motif codé ou un résultat clinique que le formulaire dessiné ne porte pas. Utilisez l’écran de travail.");
 const NO_CREATE:Bi=b("a referral is created for a registered patient with a coded reason and a destination; a typed record number is not enough.","une référence est créée pour un patient enregistré avec un motif codé et une destination ; un numéro de dossier saisi ne suffit pas.");
 
+/** Every page of this hospital's referrals. The bound only stops an endless answer; reaching it is a failed read, never a short list. */
+const PAGES=50;
 const page=async():Promise<ReadResult>=>{
- const r=await api<Page>("GET","page",{query:{limit:100}});
- if(!r.ok)return {phase:phaseOf(r.status,r.error)};
- if(r.commandScope)lastScope=r.commandScope;
- return {phase:"ready",rows:r.data.items.map(rowOf),ctx:{scope:r.commandScope??""} as Scope};
+ const rows:RegRow[]=[];let after="",scope="";
+ for(let i=0;i<PAGES;i++){
+  const r=await api<Page>("GET","page",{query:after?{limit:100,after}:{limit:100}});
+  if(!r.ok)return {phase:phaseOf(r.status,r.error)};
+  if(r.commandScope)scope=lastScope=r.commandScope;
+  rows.push(...r.data.items.map(rowOf));
+  after=r.data.nextCursor??"";
+  if(!after)return {phase:"ready",rows,ctx:{scope} as Scope};
+ }
+ return {phase:"unavailable"};
 };
+/** A referral another hospital sent here (V100), with what this hospital already told it (V563). */
+type Incoming=Row&{direction:"RECEIVED";from_facility:string;received_at:string|null;receiver_answer:string|null;raised_urgency:string|null};
+const incoming=(row:RegRow)=>(row.raw as {direction?:string}|undefined)?.direction==="RECEIVED";
+const withIncoming=(conn:Connector,state:(r:Incoming)=>string|null,fields:(r:Incoming)=>Record<string,string>):Connector=>{
+ const own=conn.read!;
+ return {...conn,
+  read:async()=>{
+   const [mine,theirs]=await Promise.all([own(),api<Incoming[]>("GET","received",{query:{limit:100}})]);
+   if(mine.phase!=="ready")return mine;
+   // An incoming referral that could not be read is never left out in silence: the list says it was not read.
+   if(!theirs.ok)return {phase:phaseOf(theirs.status,theirs.error)};
+   const rows=theirs.data.flatMap(r=>{const st=state(r);return st?[{...rowOf(r),st,v:fields(r)}]:[];});
+   return {...mine,rows:[...rows,...mine.rows]};
+  },
+  detail:async row=>{
+   if(!incoming(row))return conn.detail?conn.detail(row):null;
+   const r=await api<{kind:string;message:string|null;recorded_by:string;recorded_at:string}[]>("GET","notices/"+row.key);
+   return r.ok?{log:r.data.map(n=>({at:n.recorded_at,by:short(n.recorded_by),what:b(NOTICE[n.kind]?.[0]??words(n.kind),NOTICE[n.kind]?.[1]??words(n.kind)),note:n.message??undefined}))}:null;
+  }};
+};
+const NOTICE:Record<string,[string,string]>={RECEIVED:["Received","Reçue"],INFORMATION_REQUEST:["More information asked","Informations demandées"],ACCEPTED:["Accepted","Acceptée"],
+ DECLINED:["Refused","Refusée"],REMINDER:["Reminder","Rappel"],URGENT:["Marked urgent","Marquée urgente"]};
+/** One notice to the hospital that sent the referral. Any other row of these lists keeps its step on the working screen. */
+const tell=(body:(why:string)=>Record<string,unknown>):ActFn=>async(row,input):Promise<ActResult>=>{
+ if(!incoming(row))return {ok:false,error:"use_working_screen",status:422};
+ const r=await caseWrite("notice/"+row.key,body(str(input.why).trim()));
+ return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
+};
+/** Accepting names the receiving person and the bed or slot, as drawn: "Review a referral" with this referral's number, then Accept there. */
+const acceptIncoming:ActFn=async row=>({ok:false,error:incoming(row)?"review_referral_first":"use_working_screen",status:422});
 const OWN:Record<string,string>={OUTGOING:"Outgoing",INCOMING:"Incoming",SENDER:"Outgoing",RECIPIENT:"Incoming"};
 function rowOf(x:Row):RegRow{
  return {id:short(x.id),key:x.id,st:x.status,version:x.version,raw:x,patientRef:x.patient_ref,at:x.updated_at,
@@ -72,7 +111,6 @@ const io:CaseIO={
  create:body=>caseWrite("register-create",body),
  step:(id,body)=>caseWrite("register-step/"+id,body),
 };
-const pf=patientUuid("f0");
 const DRAWN:Connectors={
  rprep:{...common,classic:base+"referral-preparation?classic=1",act:{a0:step("authorize"),a1:step("send")},
   read:as(s=>s==="DRAFT"?"NEW":s==="AUTHORIZED"?"PENDING":s==="REJECTED"?"REJECTED":"SENT",["DRAFT","AUTHORIZED","REJECTED","SENT"],()=>({}))},
@@ -85,16 +123,20 @@ const DRAWN:Connectors={
   },
   read:as(worklistState,null,(_x,raw)=>worklistFields(raw))},
  raccept:{...common,classic:base+"referral-acceptance-review?classic=1",
-  read:as(s=>s==="SENT"?"PENDING":s==="REJECTED"?"REJECTED":"OK",["SENT","ACCEPTED","REJECTED"],()=>({f0:"",f1:"",f2:""}))},
+  read:as(s=>s==="SENT"?"PENDING":s==="REJECTED"?"REJECTED":"OK",["SENT","ACCEPTED","REJECTED"],(x)=>({f0:x.id,f1:"",f2:""}))},
  rhandover:{...common,classic:base+"transition-handover?classic=1",
   read:as(s=>s==="ACCEPTED"?"NEW":"SENT",["ACCEPTED","TRANSFERRED"],()=>({f0:"",f1:"",f2:"",f3:"",f4:""}))},
  rfollow:{...common,classic:base+"referral-follow-up-and-closure?classic=1",
   read:as(s=>s==="CLOSED"?"CLOSED":"OPEN",["TRANSFERRED","ATTENDED","CLOSED"],(_x,raw)=>({f1:["ATTENDED","CLOSED"].includes(upper(raw.status))?"Yes":"",f0:"",f2:"",f3:""}))},
 } satisfies Record<string,Connector>;
 export const REFERRALS:Connectors={
- rworklist:withCases(DRAWN.rworklist,"rworklist",io,{patient:pf}),
- rprep:withCases(DRAWN.rprep,"rprep",io,{patient:pf}),
- raccept:withCases(DRAWN.raccept,"raccept",io),
- rhandover:withCases(DRAWN.rhandover,"rhandover",io,{patient:pf}),
+ rworklist:withPatient(withCases(withIncoming({...DRAWN.rworklist,act:{a0:tell(()=>({kind:"RECEIVED"}))}},
+  r=>["CLOSED"].includes(upper(r.status))||r.receiver_answer==="DECLINED"?"CLOSED":r.received_at||r.receiver_answer||upper(r.status)!=="SENT"?"PROGRESS":"NEW",
+  r=>({f0:"",f1:"Incoming",f2:str(r.from_facility),f3:words(str(r.raised_urgency)||str(r.urgency)),f4:day(r.response_deadline)})),"rworklist",io,{patient:linkedPatient}),"f0"),
+ rprep:withPatient(withCases(DRAWN.rprep,"rprep",io,{patient:linkedPatient}),"f0"),
+ raccept:withCases(withIncoming({...DRAWN.raccept,act:{a0:acceptIncoming,a1:tell(why=>({kind:"DECLINED",message:why}))}},
+  r=>upper(r.status)==="REJECTED"||r.receiver_answer==="DECLINED"?"REJECTED":r.receiver_answer==="ACCEPTED"||["ACCEPTED","TRANSFERRED","ATTENDED"].includes(upper(r.status))?"OK":upper(r.status)==="SENT"?"PENDING":null,
+  r=>({f0:(short(r.id)+" "+str(r.from_facility)).trim(),f1:"",f2:""})),"raccept",io),
+ rhandover:withPatient(withCases(DRAWN.rhandover,"rhandover",io,{patient:linkedPatient}),"f0"),
  rfollow:withCases(DRAWN.rfollow,"rfollow",io),
 };

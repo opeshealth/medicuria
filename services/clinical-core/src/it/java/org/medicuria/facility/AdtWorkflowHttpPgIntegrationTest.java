@@ -57,6 +57,10 @@ final class AdtWorkflowHttpPgIntegrationTest {
 
  @Test void privilegeConsentGuardedAssignmentOutcomeAndProjectionsOverRealHttpAndPostgres()throws Exception{
   ready();start();try{
+   // V1222: a named ward right is asked for only where the hospital switched the rule on.
+   try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'admission.ward_grant_required',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",tenant,fac);}
+   // V1216: consent before the bed is asked for only where the hospital switched the rule on.
+   try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'admission.consent_required',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",tenant,fac);}
    String ward=field(call("POST","/api/v1/clinical/wards",tok("MGR"),"{\"code\":\"ADT1\",\"name\":\"ADT Ward\"}").body(),"wardId");
    String b1=field(call("POST","/api/v1/clinical/wards/"+ward+"/beds",tok("MGR"),"{\"code\":\"B1\"}").body(),"bedId");
    UUID p=patient(),enc=UUID.randomUUID();gateway.set(enc,p,Stage.ACTIVE,true,UUID.fromString(b1),false,false);

@@ -187,4 +187,42 @@ final class BloodRequestPgTest {
   as(doctor,fac,DOC);
   mvc.perform(get(U)).andExpect(jsonPath("$[0].status").value("REFUSED"));
  }
+
+ /** V1334: urgent requests, signed releases and refusals send a message; a retry sends no second one; the review is by another person, once. */
+ @Test void urgentRequestsReleasesAndRefusalsAreToldAndTheReleaseIsReviewedByAnother()throws Exception{
+  pgOnly();rosterAll();
+  UUID senior=UUID.randomUUID(),reviewer=UUID.randomUUID();
+  record Sent(UUID command,UUID to,String title,String body){}
+  List<Sent> sent=new ArrayList<>();
+  org.medicuria.operations.api.SystemMessages messages=(by,module,command,to,title,text,locale)->{sent.add(new Sent(command,to,title,text));return UUID.randomUUID();};
+  var ds=runtime();var jdbc=new JdbcTemplate(ds);
+  var store=new BloodRequestStore(jdbc,new DataSourceTransactionManager(ds),JsonMapper.builder().build(),"medicuria_operations_runtime",messages);
+  var asks=new org.medicuria.operations.domain.OperationWorkflow.Actor(doctor,cell,fac,Set.of("m15:request"));
+  var signs=new org.medicuria.operations.domain.OperationWorkflow.Actor(senior,cell,fac,Set.of("m15:request","m15:reaction_review"));
+  var prepares=new org.medicuria.operations.domain.OperationWorkflow.Actor(bank,cell,fac,Set.of(BANK));
+  var ordinary=new BloodRequestStore.NewRequest(UUID.randomUUID(),patient,"PACKED_RED_CELLS",1,"ROUTINE",null,"Planned, synthetic test",true,null,null);
+  store.create(asks,ordinary);
+  assertTrue(sent.isEmpty());
+  var urgent=new BloodRequestStore.NewRequest(UUID.randomUUID(),patient,"PACKED_RED_CELLS",1,"EMERGENCY",null,"Bleeding, synthetic test",true,null,null);
+  var made=store.create(asks,urgent);store.create(asks,urgent);
+  assertEquals(1,sent.size());assertEquals(bank,sent.getFirst().to());assertFalse(sent.getFirst().body().contains(patient.toString()));
+  // only a doctor signs
+  assertThrows(RuntimeException.class,()->store.emergencyRelease(asks,made.requestId(),new BloodRequestStore.EmergencyRelease(UUID.randomUUID(),"Cannot wait")));
+  var sign=new BloodRequestStore.EmergencyRelease(UUID.randomUUID(),"Cannot wait, synthetic test");
+  assertEquals(senior,store.emergencyRelease(signs,made.requestId(),sign).emergencySignedBy());
+  store.emergencyRelease(signs,made.requestId(),sign);
+  assertEquals(2,sent.size());
+  var review=new BloodRequestStore.EmergencyReview(UUID.randomUUID(),"JUSTIFIED",null);
+  assertThrows(RuntimeException.class,()->store.emergencyReview(signs,made.requestId(),review));
+  var other=new org.medicuria.operations.domain.OperationWorkflow.Actor(reviewer,cell,fac,Set.of("m15:screen_review"));
+  assertEquals("JUSTIFIED",store.emergencyReview(other,made.requestId(),review).emergencyReviewOutcome());
+  assertThrows(RuntimeException.class,()->store.emergencyReview(other,made.requestId(),new BloodRequestStore.EmergencyReview(UUID.randomUUID(),"NOT_JUSTIFIED","Other view")));
+  store.decide(prepares,made.requestId(),new BloodRequestStore.Decision(UUID.randomUUID(),1,"REFUSE","No stock, synthetic test"));
+  assertEquals(3,sent.size());assertEquals(doctor,sent.getLast().to());
+  // Nobody of the blood bank is on shift: they are told all the same, and the doctor reads that they must call.
+  admin().update("UPDATE medicuria_operations.workforce_grants SET shift_from=clock_timestamp()-interval '2 hours',shift_until=clock_timestamp()-interval '1 hour' WHERE cell_id=? AND actor_id=?",cell,bank);
+  sent.clear();
+  store.create(asks,new BloodRequestStore.NewRequest(UUID.randomUUID(),patient,"PACKED_RED_CELLS",1,"URGENT",null,"Bleeding at night, synthetic test",true,null,null));
+  assertEquals(List.of(doctor,bank),sent.stream().map(Sent::to).toList());assertTrue(sent.getFirst().title().startsWith("Nobody of the blood bank is on shift"));
+ }
 }

@@ -47,7 +47,7 @@ jobs:
       - run: python tools/audit_postgres_migrations.py
       - run: python tools/verify_module_acceptance.py
       - name: BFF policy, dark-by-default gate and screen contracts
-        run: node --test tests/m11_lab_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/bounded_body_bff.test.mjs
+        run: node --test tests/m11_lab_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/bounded_body_bff.test.mjs apps/web/components/lab/lab-flow.test.mjs apps/web/lib/lab/laboratory-result-report.test.mjs apps/web/lib/lab/test-list.test.mjs apps/web/lib/lab/settings.test.mjs
   java25-pg18:
     name: M11 Java25 + PostgreSQL18.6 (restricted NOBYPASSRLS runtime role, FORCE RLS, skip == FAIL)
     runs-on: ubuntu-latest

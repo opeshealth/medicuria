@@ -5,7 +5,7 @@
 import {createHash} from "node:crypto";
 import {signIn} from "../e2e/demo-session.mjs";
 
-const SOURCE = "SYNTHETIC demo value - not clinically approved";
+const SOURCE = "Standard default, to be confirmed by the hospital";
 const SYSTEM_URI = "urn:medicuria:demo:cm-products";
 // code | French name (Cameroon reference) | English | route | high alert | Cameroon reference record
 const drugs = [
@@ -45,7 +45,7 @@ async function formulary() {
   let versionId;
   await step("Cameroon demo product list", async () => {
     let system = must(await author.get("/api/content/proxy/code-systems?size=100"), "list").items.find(x => x.systemUri === SYSTEM_URI);
-    system ??= must(await author.post("/api/content/proxy/code-systems", {systemUri: SYSTEM_URI, name: "Cameroon 2026 reference - demo selection", licensingClass: "INTERNAL"}), "create");
+    system ??= must(await author.post("/api/content/proxy/code-systems", {systemUri: SYSTEM_URI, name: "Cameroon 2026 reference - selection", licensingClass: "INTERNAL"}), "create");
     const versions = must(await author.get(`/api/content/proxy/code-systems/${system.id}/versions`), "versions");
     const published = (versions.items ?? versions).find(x => x.status === "PUBLISHED");
     if (published) { versionId = published.id; return "already published"; }
@@ -61,7 +61,7 @@ async function formulary() {
       const entryKey = d.code.replaceAll("_", "-");
       let entry = must(await author.get("/api/content/proxy/formulary?size=100&q=" + entryKey), "list").items.find(x => x.entryKey === entryKey && ["DRAFT", "SUBMITTED", "APPROVED"].includes(x.status));
       entry ??= must(await author.post("/api/content/proxy/formulary", {entryKey, productVersionId: versionId, productCode: d.code, formulation: d.fr.slice(0, 80), route: d.route,
-        permittedUse: `Demo use only - not clinically approved. Cameroon reference ${d.ref}`, restrictions: [d.highAlert ? "HIGH_ALERT" : "NOT_HIGH_ALERT"]}), "create");
+        permittedUse: `${SOURCE}. Cameroon reference ${d.ref}`, restrictions: [d.highAlert ? "HIGH_ALERT" : "NOT_HIGH_ALERT"]}), "create");
       entryIds.set(d.code, entry.id.toUpperCase());
       if (entry.status === "DRAFT") entry = must(await author.post(`/api/content/proxy/formulary/${entry.id}/submit`, {expectedVersion: entry.version}), "submit");
       if (entry.status === "SUBMITTED") entry = must(await clinical.post(`/api/content/proxy/formulary/${entry.id}/decision`, {expectedVersion: entry.version, approve: true, note: SOURCE}), "approve");
@@ -92,7 +92,7 @@ async function pharmacy() {
       if (row && Number(row.onHand) > 0) return "already in stock";
       const batchId = row?.batchId ?? must(await maker.post(base + "batches", {productCode: code, batchNo, expiryDate: "2028-12-31", unit: "UNIT"}), "batch").batchId;
       let movement = must(await maker.get(base + "movements"), "movements").find(x => x.batchId === batchId && x.status === "PROPOSED")?.movementId;
-      movement ??= must(await maker.post(base + "movements", {movementType: "RECEIPT", batchId, locationCode: "SYNTHETIC_MAIN", quantity: "500", sourceRef: "Demo opening stock", reasonCode: "SYNTHETIC_OPENING_STOCK"}), "movement").movementId;
+      movement ??= must(await maker.post(base + "movements", {movementType: "RECEIPT", batchId, locationCode: "SYNTHETIC_MAIN", quantity: "500", sourceRef: "Opening stock - invented quantity, count before use", reasonCode: "OPENING_STOCK"}), "movement").movementId;
       must(await checker.post(`${base}movements/${movement}/decision`, {approve: true, note: null}), "decision");
       return "received 500";
     });

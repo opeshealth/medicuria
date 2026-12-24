@@ -1,0 +1,95 @@
+# What reset-demo-hospital.sh removes and keeps, table by table. DEMO stack only.
+# database (without _synthetic_test) | table names, * allowed, separated by spaces | action | condition | reason
+#   keep     no row is touched
+#   clear    every row goes
+#   where    the rows that match the condition go (x is the table); the others stay
+#   orphans  only rows that point (foreign key) at a removed row go; decided after all other rules of the database
+# The FIRST line that names a table wins; conditions run in the order of this file. A database that is not listed here stops the script.
+# m39_* (which cell may write) and signin_migrations are always kept, whatever this file says.
+# medicuria.reset_jobs holds the subjects of the job accounts (init/job-accounts.catalog), comma separated; the script sets it.
+# A new table falls under the last line of its database: read the dry run after every migration.
+analytics|stat_template_retirements|orphans||retirements of the removed templates
+analytics|audit_events|keep||audit history
+analytics|command_idempotency outbox|clear||repeat-protection and message queue
+analytics|facts ingest_events metric_values programme_indicator_values|clear||figures computed from the old demo
+analytics|report_runs exports export_downloads schedules|clear||reports made from the old demo
+analytics|stat_reports stat_report_outputs stat_report_transmissions stat_corrections stat_manual_entries|clear||statistics made from the old demo
+analytics|stat_template_activations|where|template_id IN (SELECT id FROM medicuria_analytics.stat_templates WHERE layout->>'key'='live-check')|leftover of an automated check
+analytics|stat_templates|where|layout->>'key'='live-check'|leftover of an automated check
+analytics|suppression_policies metric_definitions report_definitions sources source_credentials facility_settings facility_setting_history feed_settings|keep||definitions, settings and the feed registry
+analytics_feed|cursors|keep||time-based position: later events are still read, old ones are not read again
+audit|*|keep||audit evidence
+audit_relay|*|keep||audit evidence chain and its time-based position
+content|command_idempotency outbox|clear||repeat-protection and message queue
+content|*|keep||medicine list, code lists, rules, national references and their approvals
+fleet|command_idempotency outbox|clear||repeat-protection and message queue
+fleet|*|keep||platform registry
+hr|audit_events|keep||audit history
+hr|*facility_setting* rule_sets leave_types allowance_types overtime_rates holidays pay_grades bank_file_layouts gate_authorities|keep||settings and reference lists
+hr|departments positions|keep||the one department and post the kept job accounts belong to (the row is renamed)
+hr|staff_id_counters|keep||a staff ID already given is never given again
+hr|staff|where|user_ref IS NULL OR user_ref::text <> ALL(string_to_array(current_setting('medicuria.reset_jobs'),','))|demo staff; the job accounts keep their record
+hr|staff_changes staff_credentials|orphans||records of the removed staff
+hr|account_link_requests|where|user_ref::text <> ALL(string_to_array(current_setting('medicuria.reset_jobs'),','))|links of the removed staff
+hr|*|clear||staff files, rosters, leave, pay, gate and visitors
+identity|staff_request_people *audit* *authorities bg_eligible_permissions *catalog* m33_role_definitions job_access job_audience_access job_conflicts job_head_permissions role_profile* grant_revocation_reasons|keep||who may administer access, and the job catalogue
+identity|*|clear||accounts, grants, sessions and emergency access made by use
+insurance|audit_events|keep||audit history
+insurance|payers payer_rules payer_term_proposals register_screens register_transitions register_setting_changes transition_reasons|keep||payer contracts, register definitions and settings
+insurance|*|clear||claims, authorisations and register cases
+integration|audit_events|keep||audit history
+integration|commands dead_letters delivery_attempts delivery_schedules messages outbox replay_requests|clear||messages and repeat-protection
+integration|*|keep||connections, contracts and settings
+nutrition|audit_events *facility_setting*|keep||audit history and settings
+nutrition|*|clear||diet orders, patient context and message positions
+offline|audit_events contracts *facility_setting*|keep||audit history, contracts and settings
+offline|*|clear||devices, offline records and repeat-protection
+pharmacy|audit_events audit_chain_heads|keep||audit history: one unbroken chain
+pharmacy|governed_config_versions medicine_reference medicine_relations|keep||medicine list and governed settings
+pharmacy|feed_relay_cursors|keep||time-based position
+pharmacy|*|clear||prescriptions, dispensing, stock batches, balances and movements
+portal|audit_events config_values setting_changes|keep||audit history and settings
+portal|*|clear||patient accounts, sessions, messages and requests
+privacy|audit_events *_settings retention_policies|keep||audit history and settings
+privacy|*|clear||consents, evidence and requests of the old patients
+programmes|audit_events *facility_setting* code_lists connections cost_centres indicator_definitions mapping_* prog_reg_maps prog_reg_tariffs report_routes sharing_policies sur_conditions sur_report_roster uhc_adapters uhc_tariffs worker_scopes dataset_switches|keep||audit history, settings, code lists and connections
+programmes|*|clear||programme registers, cases and message queues
+referrals|audit_events *_settings register_screens register_transitions register_setting_changes|keep||audit history, register definitions and settings
+referrals|*|clear||referrals, proofs and message queues
+reliability|posture_alarms recoveries|orphans||alarms and recoveries of the removed incidents
+reliability|incidents incident_timeline support_requests restore_requests|clear||incidents and requests of the old demo
+reliability|*|keep||the real backup history of this installation
+scheduling|audit_events facility_settings reception_publish_setting* doctor_appointment_setting*|keep||audit history and settings
+scheduling|resources|where|resource_code NOT LIKE 'SYN\_%'|clinics and rooms; the four message-routing resources stay
+scheduling|staff_resource_map|where|resource_id NOT IN (SELECT id FROM medicuria_schedule.resources)|staff of the removed clinics
+scheduling|roster_shifts|where|resource_id NOT IN (SELECT id FROM medicuria_schedule.resources)|shifts of the removed clinics; the on-duty wiring of alerts stays
+scheduling|inbox_messages|where|source<>'synthetic-seed'|receipts of the removed shifts
+scheduling|*|clear||appointments, slots, waiting list and message queues
+signin|*|keep||sign-in accounts, settings and history
+specialty|audit_events package_definitions package_activations compiled_definition_installations correlation_issuers closure_reasons statistics_settings|keep||audit history, specialty packages and settings
+specialty|*|clear||episodes, assessments and message queues
+clinical|clinical_read_audit consultation_audit patient_registration_audit patient_registration_review_audit safety_command_audit triage_command_audit|orphans||audit history: only the lines about removed patients go, all others stay
+clinical|lab_qc_plan_versions|orphans||quality-control plans of analysers that stay
+clinical|hospital_cells hospital_tenants hospital_facilities|keep||the installation itself
+clinical|bindings|keep||delivery authority of this installation
+clinical|patient_search_audit lab_command_audit nursing_audit_chain statistics_record_read_audit *_command_audit_quarantine|keep||audit history
+clinical|*_settings *_settings_decisions *_settings_proposals *_settings_versions clinical_workflow_rules ward_task_rules ward_task_rule_events|keep||settings
+clinical|imaging_config_items lab_config_versions lab_config_retirements lab_outside_laboratories medication_admin_policy medication_governed_config safety_governed_config nursing_task_policies observation_policy_versions observation_device_verification_* triage_acuity_labels triage_acuity_policy_versions patient_attribute_codes imaging_stock_items lab_alert_relay_starts|keep||catalogues, governed clinical settings and the start mark of laboratory alerts
+clinical|professional_authority_grants practitioner_credentials practitioner_registry|where|practitioner_id::text <> ALL(string_to_array(current_setting('medicuria.reset_jobs'),','))|demo practitioners; what a job account holds stays
+clinical|*|clear||patients, visits, orders, results, wards, beds, rooms and queues
+operations|facility_setting_history|where|x.setting_key='hospital_areas'|history of the one removed setting: its version numbers start again
+operations|audit_events blood_audit_events mortuary_audit_events stored_document_audit stored_document_reads|orphans||audit history: only the lines about removed records go, all others stay
+operations|stock_item_profiles stock_item_costs stock_kit_lines facility_publications template_definitions document_retention_catalogue|orphans||details of the items that stay
+operations|notification_audit_chain|orphans||history of the messages: only the lines about removed messages go
+operations|*audit_events *_audit m19_bill_reads facility_setting_history|keep||audit history
+operations|workforce_grants|keep||permissions of the sign-in accounts
+operations|staff_job_holders|keep||who holds which job, for the urgent alerts to hospital management
+operations|items|where|NOT (x.module_id='M22' AND x.record_type='STOCK_ITEM' AND coalesce(x.fields->>'title','') NOT LIKE 'SYNTHETIC-DEMO %' AND NOT EXISTS (SELECT 1 FROM medicuria_operations.audit_events e WHERE e.item_id=x.id AND e.event_id=md5(concat('SYNTHETIC-DEMO:event:',x.id))::uuid))|demo beds, departments and messages; the stock item list stays
+operations|facility_settings|where|setting_key='hospital_areas'|areas that point at removed wards, rooms and departments
+operations|*_settings *_settings_decisions facility_setting_proposals facility_profile_versions|keep||settings and the hospital profile
+operations|m19_currencies m19_ledger_accounts m19_charge_codes m19_service_tariffs m19_tariff_prices m19_tax_rates m19_tender_types m19_system_accounts m19_print_templates m19_clearance_policies m19_relay_consumers|keep||price list, chart of accounts and billing templates
+operations|m19_capture_cursors|keep||time-based position: nothing old is billed again
+operations|notification_templates notification_role_routes notification_role_route_decisions notification_provider_allocations *_register_screens *_register_transitions|keep||templates, message routes and register definitions
+operations|stock_kits stock_variance_reasons stock_request_units|keep||stock item list
+operations|procurement_policy procurement_policy_activations procurement_code_activations procurement_code_proposals blood_compat_policy blood_screening_policy blood_policy_proposals pm_policy_versions m14_config_entries m36_device_models m36_facility_policy|keep||policies and code lists
+operations|*|clear||bills, payments, stock movements, theatre, blood bank, transport, mortuary, documents and message queues

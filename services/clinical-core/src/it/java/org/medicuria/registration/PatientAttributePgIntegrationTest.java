@@ -60,7 +60,7 @@ final class PatientAttributePgIntegrationTest {
    assertEquals(1L,count("SELECT count(*) FROM pg_class WHERE relname=? AND relrowsecurity AND relforcerowsecurity AND pg_get_userbyid(relowner)<>?",t,env("MEDICURIA_CC_TEST_DB_USER")),t);
   assertEquals(0L,count("SELECT count(*) FROM pg_roles WHERE rolname=? AND (rolsuper OR rolbypassrls)",env("MEDICURIA_CC_TEST_DB_USER")));
   fixtures();var a=who(fac,ALL);
-  assertEquals(8,svc(a).codes(a).size(),"the standard list is usable from installation");
+  assertEquals(9,svc(a).codes(a).size(),"the standard list is usable from installation");
   assertEquals(List.of(),svc(a).codes(a).stream().filter(m->!Boolean.TRUE.equals(m.get("installed"))).toList(),"nothing else is pre-configured");
   try(Connection c=runtime()){c.setAutoCommit(false);try(ResultSet r=c.createStatement().executeQuery("SELECT count(*) FROM patient_identity_attributes")){r.next();assertEquals(0,r.getLong(1),"no scope, no rows");}}
  }
@@ -104,15 +104,34 @@ final class PatientAttributePgIntegrationTest {
   ready();fixtures();var a=who(fac,ALL);var b=who(fac,ALL);UUID p=register(a,"Default Codes");UUID command=UUID.randomUUID();
   var none=who(fac,Set.of(PatientAttributeService.READ));
   assertEquals("permission_denied",refused(()->svc(none).proposeDefaults(none,UUID.randomUUID(),"HOSPITAL_SETUP",now)));
-  var made=svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now);assertEquals(8,made.size());
+  var made=svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now);assertEquals(9,made.size());
   assertEquals(made,svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now),"a retry after a lost reply answers the same proposals");
   assertEquals(List.of(),svc(a).proposeDefaults(a,UUID.randomUUID(),"HOSPITAL_SETUP",now),"a second press proposes nothing twice");
-  assertEquals(8L,count("SELECT count(*) FROM patient_attribute_codes WHERE tenant_id=? AND status='PROPOSED'",tenant));
+  assertEquals(9L,count("SELECT count(*) FROM patient_attribute_codes WHERE tenant_id=? AND status='PROPOSED'",tenant));
   assertFalse(svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000001"),now).replayed(),"usable before anyone decides");
   UUID phone=UUID.fromString((String)made.stream().filter(m->"PHONE".equals(m.get("code"))).findFirst().orElseThrow().get("codeId"));
   assertEquals("maker_checker_same_person",refused(()->svc(a).decide(a,UUID.randomUUID(),phone,false,"TEST_REJECTED",now)));
   assertEquals("REJECTED",svc(b).decide(b,UUID.randomUUID(),phone,false,"TEST_REJECTED",now).status());
   assertEquals("code_not_active",refused(()->svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000002"),now)),"the hospital removed it");
+ }
+
+ /** V1360, REG-16: the child's record names the parent's record; brothers and sisters are found together; a wrong link is retired, never edited. */
+ @Test void aChildIsLinkedToTheParentsRecordAndSiblingsAreFoundTogether()throws Exception{
+  ready();fixtures();var a=who(fac,ALL);
+  UUID mother=register(a,"Synthetic Mother"),one=register(a,"Synthetic Child One"),two=register(a,"Synthetic Child Two"),cmd=UUID.randomUUID();
+  var link=svc(a).add(a,cmd,one,"PARENT",null,null,Map.of("value",mother.toString()),now);
+  assertTrue(svc(a).add(a,cmd,one,"PARENT",null,null,Map.of("value",mother.toString()),now).replayed(),"a retry links once");
+  svc(a).add(a,UUID.randomUUID(),two,"PARENT",null,null,Map.of("value",mother.toString()),now);
+  assertEquals("conflict",refused(()->svc(a).add(a,UUID.randomUUID(),one,"PARENT",null,null,Map.of("value",mother.toString()),now)));
+  assertEquals("conflict",refused(()->svc(a).add(a,UUID.randomUUID(),mother,"PARENT",null,null,Map.of("value",one.toString()),now)),"a parent is not the child's child");
+  assertEquals("invalid_value",refused(()->svc(a).add(a,UUID.randomUUID(),one,"PARENT",null,null,Map.of("value",one.toString()),now)));
+  assertEquals("not_found",refused(()->svc(a).add(a,UUID.randomUUID(),one,"PARENT",null,null,Map.of("value",UUID.randomUUID().toString()),now)));
+  var family=svc(a).family(a,one,now);
+  assertEquals(Set.of("PARENT "+mother,"SIBLING "+two),family.stream().map(m->m.get("relation")+" "+m.get("patientId")).collect(java.util.stream.Collectors.toSet()));
+  assertEquals(2,svc(a).family(a,mother,now).stream().filter(m->"CHILD".equals(m.get("relation"))).count());
+  assertTrue(svc(a).list(a,one,now).stream().noneMatch(m->"PARENT".equals(m.get("kind"))),"the link is not shown as a value");
+  svc(a).retire(a,UUID.randomUUID(),link.attributeId(),"ENTERED_IN_ERROR",now);
+  assertEquals(0,svc(a).family(a,one,now).size());
  }
 
  @Test void nameAloneAndBirthDateAloneFindTheFacilitysPatients()throws Exception{
@@ -186,6 +205,22 @@ final class PatientAttributePgIntegrationTest {
   for(int i=0;i<8;i++){UUID target=i%2==0?p:q;race.add(pool.submit(()->{try{svc(a).add(a,UUID.randomUUID(),target,"IDENTIFIER","SYN.RACE",null,Map.of("value","RACE-1"),now);return "ok";}catch(PatientIdentityJdbc.Refused r){return r.code();}}));}
   int ok=0;for(var f:race){String r=f.get();if(r.equals("ok"))ok++;else assertEquals("identifier_in_use",r);}
   pool.shutdown();assertEquals(1,ok);
+ }
+
+ /** V1387: the limit per person and minute is the hospital's own setting, 120 until an administrator changes it, and it can never be off. */
+ @Test void theSearchLimitIsAHospitalSettingWithinItsRange()throws Exception{
+  ready();fixtures();var a=who(fac,ALL);var admin=who(fac,Set.of(ReceptionSettings.CHANGE));
+  for(int i=0;i<31;i++)new PatientAttributeService(scoped(a),KEYS).searchByName(a,"Nobody Here",now);   // the former fixed limit was 30
+  var d=ReceptionSettings.DEFAULT;assertEquals(120,d.patientSearchesPerMinute());
+  for(String bad:List.of("0","29","601","","off","1000"))
+   assertEquals("invalid_settings",refused(()->ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),limited(d,bad),"HOSPITAL_POLICY",now)),bad);
+  assertEquals("permission_denied",refused(()->ReceptionSettings.change(scoped(a),who(fac,Set.of()),UUID.randomUUID(),limited(d,"600"),"HOSPITAL_POLICY",now)));
+  ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),limited(d,"30"),"HOSPITAL_POLICY",now);
+  assertEquals("rate_limited",refused(()->new PatientAttributeService(scoped(a),KEYS).searchByName(a,"Nobody Here",now)));
+  assertEquals(1L,count("SELECT count(*) FROM patient_search_audit WHERE actor_id=? AND outcome='RATE_LIMITED'",a.actorId()));
+ }
+ private static ReceptionSettings limited(ReceptionSettings d,String perMinute){
+  return new ReceptionSettings(0,d.pointBlocks(),d.pointFloors(),d.pointDepartments(),d.defaultRegistrationLanguage(),null,null,null,null,null,Map.of("patientSearchesPerMinute",perMinute));
  }
 
  @Test void unconfiguredKeysAndRateLimitRefuseAndAreAudited()throws Exception{

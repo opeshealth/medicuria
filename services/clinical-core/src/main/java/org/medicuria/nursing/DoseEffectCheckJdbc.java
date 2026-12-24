@@ -41,7 +41,7 @@ public final class DoseEffectCheckJdbc {
    var dose=DoseEffectChecks.dose(c,doseId).orElseThrow(()->new Refused("not_found"));
    UUID patient=dose.patientId();String outcome=dose.outcome();
    if(!"ADMINISTERED".equals(outcome))throw new Refused("dose_not_administered");
-   NursingDb.checkPatient(c,patient);
+   NursingDb.checkPatient(c,a,patient);
    UUID id=UUID.randomUUID();
    DoseEffectChecks.insert(c,a.tenantId(),a.facilityId(),id,command,doseId,patient,effect,n,a.actorId(),now,authRef);
    NursingDb.outbox(c,a,"medication_effect_check",id,1,"nursing_effect.checked",command,authRef,

@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Medicuria encounter worklist (clinical-core, M04-S01)",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Engineering contract for org.medicuria.longitudinal.EncounterWorklistHttpHandler. Requires encounter.worklist; returns only encounters of patients in the caller's verified care scope (an empty scope is an empty list). Tenant, facility and actor come only from the bearer. 1.1.0 (19 Dec 2026, doctor X009) adds recordNumber, read through the M01 api package (never its tables). Latest vital signs are not in the index: observations live in the audited encounter record and are read per stay through the M06 observation read (observation.read). Read only."
  },
  "paths": {
@@ -40,7 +40,8 @@
        "type": "string",
        "enum": [
         "ADMISSION_APPROVAL",
-        "TRANSFER_ACCEPTANCE"
+        "TRANSFER_ACCEPTANCE",
+        "TRANSFER_MOVE"
        ]
       }
      },
@@ -85,6 +86,30 @@
         "me"
        ]
       }
+     },
+     {
+      "name": "inpatient",
+      "in": "query",
+      "required": false,
+      "description": "true: only stays, that is an active or planned-discharge visit with a bed, or one whose admission is requested or approved and which has had no bed yet.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "true"
+       ]
+      }
+     },
+     {
+      "name": "chart",
+      "in": "query",
+      "required": false,
+      "description": "true, only with patient (400 without it): also the visits of the records that were merged into this patient, for reading the chart. New work is written on visits listed without it.",
+      "schema": {
+       "type": "boolean",
+       "enum": [
+        true
+       ]
+      }
      }
     ],
     "responses": {
@@ -125,9 +150,11 @@
               "format": "uuid"
              },
              "recordNumber": {
-              "type": "string",
-              "pattern": "^[0-9A-F]{8}$",
-              "description": "The patient's short record number from org.medicuria.registration.api.PatientRecordNumbers (first block of the patient reference, upper case), as printed at reception."
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "The hospital patient number (M01, V1380), for example SPH-0000123, as on the patient's card; null when this facility holds none."
              },
              "encounterId": {
               "type": "string",
@@ -168,6 +195,11 @@
              },
              "onMyCareTeam": {
               "type": "boolean"
+             },
+             "chartPatientId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only with chart=true: the patient asked for. patientId is then the record the visit was written on."
              }
             }
            }

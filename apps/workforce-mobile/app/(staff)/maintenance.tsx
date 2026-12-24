@@ -6,6 +6,7 @@ import { P, useCan } from '../../src/medicuria/permissions';
 import { createItem, fieldText, listItems, REF, settingCodes, transitionItem, type CodeEntry, type OpsItem } from '../../src/stores/ops';
 import { Chips, errorText, Field, NoticeView, useSender, useWords } from '../../src/stores/kit';
 import { ItemSteps, type StepDef } from '../../src/stores/steps';
+import { hospitalInstant, showDateTime } from '../../src/drawn/wire/util';
 
 /**
  * Maintenance (M23, operations-core). Fault report = FACILITY_REQUEST (building faults: category from the hospital list, location);
@@ -37,7 +38,8 @@ const W = {
   openWork: { en: 'Open work order', fr: 'Ouvrir l’ordre de travail' }, complete: { en: 'Mark work done', fr: 'Marquer le travail fait' },
   verify: { en: 'Verify and return to service', fr: 'Vérifier et remettre en service' },
   technician: { en: 'Technician staff code', fr: 'Code du technicien' }, resolution: { en: 'What was done', fr: 'Travail effectué' },
-  dueAt: { en: 'Due date (YYYY-MM-DD)', fr: 'Échéance (AAAA-MM-JJ)' },
+  dueAt: { en: 'Due date (dd/mm/yyyy)', fr: 'Échéance (jj/mm/aaaa)' }, due: { en: 'Due', fr: 'Échéance' },
+  badDate: { en: 'Write the due date as dd/mm/yyyy, for example 31/01/2027.', fr: 'Écrivez l’échéance en jj/mm/aaaa, par exemple 31/01/2027.' },
   inspection: { en: 'Inspection record reference', fr: 'Référence du contrôle' }, inspectionHint: { en: 'Issued by the inspector; the server checks it.', fr: 'Délivrée par l’inspecteur ; le serveur la vérifie.' },
   workRef: { en: 'Work order reference', fr: 'Référence de l’ordre de travail' },
   stepDone: { en: 'Step recorded.', fr: 'Étape enregistrée.' },
@@ -45,10 +47,9 @@ const W = {
   FACILITY_REQUESTED: { en: 'Reported', fr: 'Signalé' }, FACILITY_TRIAGED: { en: 'Triaged', fr: 'Trié' }, FACILITY_ASSIGNED: { en: 'Assigned', fr: 'Affecté' },
   FACILITY_RESOLVED: { en: 'Resolved', fr: 'Résolu' }, FACILITY_CLOSED: { en: 'Closed', fr: 'Clôturé' }, FACILITY_CANCELLED: { en: 'Cancelled', fr: 'Annulé' },
   WORK_DRAFT: { en: 'Reported', fr: 'Signalé' }, WORK_OPEN: { en: 'Open', fr: 'Ouvert' }, WORK_ASSIGNED: { en: 'Assigned', fr: 'Affecté' },
-  WORK_COMPLETE_PENDING_VERIFICATION: { en: 'Done, to verify', fr: 'Fait, à vérifier' }, WORK_VERIFIED: { en: 'Verified', fr: 'Vérifié' },
+  WORK_COMPLETE_PENDING_VERIFICATION: { en: 'Done, to verify', fr: 'Fait, à vérifier' }, WORK_HELD: { en: 'Waiting for parts', fr: 'En attente de pièces' }, WORK_ESCALATED: { en: 'Needs help', fr: 'Aide demandée' }, WORK_VERIFIED: { en: 'Verified', fr: 'Vérifié' },
 };
 const SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 type Tab = 'faults' | 'work';
 
 export default function Maintenance() {
@@ -79,7 +80,7 @@ export default function Maintenance() {
   const faults = (items ?? []).filter((x) => x.recordType === 'FACILITY_REQUEST');
   const work = (items ?? []).filter((x) => x.recordType === 'WORK_ORDER');
   const assets = (items ?? []).filter((x) => x.recordType === 'ASSET' && x.status !== 'RETIRED');
-  const assetName = (id: string) => { const a = assets.find((x) => x.id === id); return a ? `${fieldText(a, 'title')} ${fieldText(a, 'serial')}`.trim() : id; };
+  const assetName = (id: string) => { const a = (items ?? []).find((x) => x.id === id); return a ? `${fieldText(a, 'title')} ${fieldText(a, 'serial')}`.trim() : t.none; };
 
   const facilitySteps: StepDef[] = [
     { action: 'TRIAGE_REQUEST', from: ['FACILITY_REQUESTED'], label: t.triage, icon: 'filter', allowed: canWork, keep: ['requestCategory', 'locationRef'], ok: t.stepDone },
@@ -95,8 +96,15 @@ export default function Maintenance() {
     { action: 'COMPLETE_WORK', from: ['WORK_ASSIGNED'], label: t.complete, icon: 'tick', allowed: canWork, inputs: [{ key: 'inspectionRef', label: t.inspection, hint: t.inspectionHint }], ok: t.stepDone },
     { action: 'VERIFY_WORK', from: ['WORK_COMPLETE_PENDING_VERIFICATION'], label: t.verify, icon: 'shieldCheck', allowed: canVerify, inputs: [{ key: 'workOrderRef', label: t.workRef }], ok: t.stepDone },
   ];
-  const run = (item: OpsItem, s: StepDef, fields: Record<string, unknown>) => {
-    if (s.action === 'OPEN_WORK' && !DATE.test(String(fields.dueAt ?? ''))) { setNotice({ kind: 'problem', text: t.dueAt }); return; }
+  const catName = (code: string) => { const c = cats?.find((x) => x.code === code); return c ? (t.lang === 'fr' ? c.fr : c.en) : code; };
+  const run = (item: OpsItem, s: StepDef, typed: Record<string, unknown>) => {
+    let fields = typed;
+    if (s.action === 'OPEN_WORK') {
+      // The service keeps a moment, not a day (OperationsDomainEffects.time): end of the working day, as on the drawn page.
+      const dueAt = hospitalInstant(String(typed.dueAt ?? ''), '17:00');
+      if (!dueAt) { setNotice({ kind: 'problem', text: t.badDate }); return; }
+      fields = { ...typed, dueAt };
+    }
     send(`${item.id}|${item.version}|${s.action}|${JSON.stringify(fields)}`, (k) => transitionItem('M23', item, s.action, fields, k), s.ok);
   };
 
@@ -160,12 +168,12 @@ export default function Maintenance() {
           const sev = fieldText(x, 'severity');
           return (
             <ListRow key={x.id} title={fieldText(x, 'title')}
-              subtitle={tab === 'faults' ? `${fieldText(x, 'requestCategory')} · ${fieldText(x, 'locationRef')}` : `${t.asset}: ${assetName(fieldText(x, 'assetRef'))}`}
+              subtitle={tab === 'faults' ? `${catName(fieldText(x, 'requestCategory'))} · ${fieldText(x, 'locationRef')}` : `${t.asset}: ${assetName(fieldText(x, 'assetRef'))}`}
               leading={<Badge tone={x.status.endsWith('CLOSED') || x.status.endsWith('VERIFIED') ? 'success' : x.status.endsWith('CANCELLED') ? 'neutral' : 'primary'} label={word(x.status)} />}
               values={[
                 ...(sev ? [{ label: t.severity, value: word(sev), tone: (sev === 'CRITICAL' || sev === 'HIGH' ? 'danger' : 'normal') as 'danger' | 'normal' }] : []),
                 ...(fieldText(x, 'technicianRef') ? [{ label: t.assigned, value: fieldText(x, 'technicianRef') }] : []),
-                ...(fieldText(x, 'dueAt') ? [{ label: t.dueAt, value: fieldText(x, 'dueAt') }] : []),
+                ...(fieldText(x, 'dueAt') ? [{ label: t.due, value: showDateTime(fieldText(x, 'dueAt'), t.lang) }] : []),
               ]}>
               <ItemSteps item={x} steps={tab === 'faults' ? facilitySteps : workSteps} busy={busy} notice={notice} run={run} words={t} />
             </ListRow>

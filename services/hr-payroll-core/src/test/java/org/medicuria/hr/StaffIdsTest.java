@@ -29,6 +29,20 @@ class StaffIdsTest {
     assertTrue(StaffIds.format("ABCDEF", 999_999).matches("[A-Z0-9_-]{1,32}"));
   }
 
+  @Test void aStaffIdStartsWithTheLettersOfTheDepartment() {
+    String shipped = StaffIds.DEPARTMENT_LETTERS;
+    assertEquals("EMG", StaffIds.lettersFor("EMERGENCY", shipped, "STF"));
+    assertEquals("PHA", StaffIds.lettersFor("PHARMACY", shipped, "STF"));
+    assertEquals("WAR", StaffIds.lettersFor("WARD1", shipped, "STF"));
+    assertEquals("NUR", StaffIds.lettersFor("WARD1", "X=AB, WARD1=NUR", "STF"));
+    assertEquals("STF", StaffIds.lettersFor("7", shipped, "STF"), "a code without two letters");
+    assertEquals("PPH", StaffIds.lettersFor("PHARMACY", StaffIds.HOSPITAL, "PPH"));
+    var spec = FacilitySettings.SPECS.stream().filter(s -> s.key().equals("staff_id_department_letters")).findFirst().orElseThrow();
+    assertEquals(shipped, spec.check(spec.fallback()));
+    for (Object bad : new Object[] {"", "WARD1", "WARD1=A", "WARD1=nur", "WARD1=NUR,", "ward=NUR"})
+      assertThrows(IllegalArgumentException.class, () -> spec.check(bad), String.valueOf(bad));
+  }
+
   @Test void prefixSettingIsTextOfTwoToSixCapitals() {
     var spec = FacilitySettings.SPECS.stream().filter(s -> s.key().equals("staff_id_prefix")).findFirst().orElseThrow();
     assertEquals(SettingSpec.Type.TEXT, spec.type());

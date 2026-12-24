@@ -33,14 +33,6 @@ export function screenLabel(id,lang="en"){return byId.get(id)?.[lang==="fr"?"fr"
 export function moduleLabel(id,lang="en"){return (id==="SHARED"?catalog.shared:modules.find(m=>m.id===id))?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
 export function homePath(area){return Object.hasOwn(roleHomes,area??"")?roleHomes[area]:"/workforce";}
 export function homeArea(path){return byHome.get(path)??null;}
-// The role menu a browser last showed for this person. Presentation only: it grants nothing and every page re-authorises.
-export const ROLE_HINT_COOKIE="medicuria_role_home";
-export function roleHintValue(area,person){return Object.hasOwn(roleHomes,area??"")&&/^[a-f0-9]{16}$/.test(person??"")?area+"."+person:null;}
-/** The remembered role area, or null when the value is malformed, names no role home or belongs to another person. */
-export function roleHintArea(value,person){
- const [area,owner,...rest]=typeof value==="string"?value.split("."):[];
- return area&&owner&&!rest.length&&owner===person&&roleHintValue(area,person)?area:null;
-}
 export function moduleAnchor(id){return id==="SHARED"?"shared-workspace":homePath(id).replace(/^\/workforce\//,"");}
 function pathScreenId(path){return byPath.get(path)?.id??null;}
 // Compatibility for the existing alias pages, not permission grants or new screens.
@@ -64,6 +56,11 @@ function legacyScreenId(path){
  return null;
 }
 const ORIGIN="https://medicuria.invalid";
+/** Do two addresses ask for the same view of a page? The language (?lang=fr) is how the page is read, not which page it is. */
+export function sameView(a,b){
+ const plain=search=>{const p=new URLSearchParams(search);p.delete("lang");return p.toString();};
+ return plain(a)===plain(b);
+}
 export function screenIdForHref(href){
  const u=new URL(href||"/",ORIGIN);if(u.origin!==ORIGIN)return null;
  const direct=pathScreenId(u.pathname)??legacyScreenId(u.pathname);
@@ -106,6 +103,8 @@ export function canonicalRedirect(pathname,search){
  // The staff office was once addressed by an abbreviation. A saved link is an input only: it redirects to the words.
  const staffOffice=pathname.match(/^\/workforce\/hr(-manager|\/[a-z0-9-]+)$/);
  if(staffOffice){const words="/workforce/human-resources"+staffOffice[1];if(byPath.has(words)||byHome.has(words))return local(words,["area","screen"]);}
+ // An address noted without the last "s" of the registered one opens the registered page.
+ if(pathname==="/workforce/integrations/developer-application-and-credential")return local(pathname+"s",["area","screen"]);
  const legacy=legacyScreenId(pathname);
  if(legacy)return local(screenPath(legacy),["area","screen"]);
  // The first billing set-up address is an old address like any other: one redirect, then the registered page.

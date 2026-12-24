@@ -3,8 +3,8 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {cachedGetJson,setRequestCacheScope} from "../../../lib/request-cache.mjs";
-import {LIMITS,SOURCES,navigable,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,selectSources,sourceUrl,
- type Allergy,type Data,type PatientName,type Phase,type Placement,type SourceId} from "../../../lib/dashboards/doctor.mjs";
+import {LIMITS,SOURCES,homePatients,navigable,notReviewed,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,sourceUrl,viewSources,
+ type Allergy,type Data,type DoctorView,type PatientName,type Phase,type Placement,type Result,type SourceId} from "../../../lib/dashboards/doctor.mjs";
 
 export type Loaded=Phase|"loading"|"off";
 /** A patient detail: the value, "denied"/"unavailable" when the read failed, undefined while loading. */
@@ -34,6 +34,8 @@ export async function getJson(url:string,signal:AbortSignal):Promise<{status:num
 /** Patient details shared across panels and quick revisits: names change rarely; a bed may change, so it is kept shorter than the 30-second refresh.
  * Allergy flags are safety data and are never kept: identical reads on the way are only shared. */
 const NAME_TTL_MS=30_000,PLACEMENT_TTL_MS=25_000,ALLERGY_TTL_MS=0;
+/** Slow lists of the home that only add a line to "Needs attention" (measured 22 December: referrals 3.3 s, triage queue 2.8 s). */
+const LATER:readonly SourceId[]=["medication","referrals","triage"],LATER_WAIT_MS=3000;
 const failed=(status:number)=>status===401||status===403||status===404?"denied" as const:"unavailable" as const;
 
 /** The instant whose calendar day the day lists (clinic, theatre) read: noon of a chosen YYYY-MM-DD day, or now. */
@@ -45,10 +47,15 @@ export function dayInstant(day?:string|null):Date{
 /**
  * Reads every panel the session may open, then enriches the rows with names (M01), beds (M04) and allergy flags (M07).
  * Restarts when the user, facility, module statuses or a refresh change; an aborted read never writes state.
+ * `view` limits the reads to what the page draws: the home and "Notes to sign" show no bed or allergy flag, so none is read for them, and the
+ * home reads only the names of the results it shows (the queue panel names its own rows).
  * `day` (YYYY-MM-DD, from the home's date control) moves the day lists to that day; every other list is "now".
  */
-export function useDoctorData(state:ShellState,day?:string|null):DoctorData{
- const sources=useMemo(()=>selectSources(state.statuses),[state.statuses]);
+export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView="lists",/** Resolves when the page's first list (the home's queue) has answered: the lists of LATER start then. */first?:Promise<void>):DoctorData{
+ // The shared reads belong to this user, facility and session. Set before the panels inside this page start theirs; in the browser only.
+ const scope=[state.scopeKey,state.user,state.facility].join("|");
+ if(typeof window!=="undefined")setRequestCacheScope(scope);
+ const sources=useMemo(()=>viewSources(state.statuses,view),[state.statuses,view]);
  const key=[state.scopeKey,state.user,state.facility,...sources.map(s=>s.id)].join("|");
  const offPhases=()=>Object.fromEntries(SOURCES.map(s=>[s.id,sources.includes(s)?"loading":"off"])) as Record<SourceId,Loaded>;
  const [phases,setPhases]=useState<Record<SourceId,Loaded>>(offPhases);
@@ -67,15 +74,33 @@ export function useDoctorData(state:ShellState,day?:string|null):DoctorData{
  useEffect(()=>{
   const controller=new AbortController(),signal=controller.signal,now=dayInstant(day),fresh=forced.current;
   forced.current=false;
-  setRequestCacheScope([state.scopeKey,state.user,state.facility].join("|"));
+  setRequestCacheScope(scope);
   // A refresh of the same session keeps what is on screen until each new answer arrives; a new session starts empty.
   if(shown.current!==key){shown.current=key;setPhases(offPhases());setData({});setNames({});setPlacements({});setAllergies({});setSettled(false);}
+  // Names are read once per refresh. On the home the names behind a critical or ready result are asked for as soon as that list arrives: they used
+  // to wait for the slowest of all lists, and a critical result stood there without its patient.
+  const asked=new Set<string>();
+  const readNames=(ids:string[])=>pool(ids.filter(id=>!asked.has(id)&&!!asked.add(id)),LIMITS.concurrency,async id=>{
+   const r=await cachedGetJson("/api/registry/proxy/read/"+id,{signal,ttlMs:NAME_TTL_MS,fresh});
+   const v=r.status===200?parseName(r.body)??"unavailable":failed(r.status);
+   if(!signal.aborted)setNames(n=>({...n,[id]:v}));
+  });
+  const early:Promise<unknown>[]=[];
+  // The home: the queue and the critical results are asked for first. The three slow lists behind single lines of "Needs attention" follow, so they
+  // never hold a connection or a database reader the queue is waiting for; they start by themselves after LATER_WAIT_MS at the latest.
+  const turn=view==="home"&&first?Promise.race([first,new Promise<void>(go=>setTimeout(go,LATER_WAIT_MS))]):null;
   void (async()=>{
+   // What this doctor already reviewed leaves My work as it leaves the Results inbox. A failed read hides nothing: every result then stays.
+   const reviews=sources.some(s=>s.id==="labResults")?getJson("/api/beds/proxy/result-reviews",signal):null;
    const results=await Promise.all(sources.map(async source=>{
+    if(turn&&LATER.includes(source.id)){await turn;if(signal.aborted)return [source.id,null] as const;}
     const {status,body}=await getJson(sourceUrl(source,now),signal);
-    const rows=status>=200&&status<300?source.parse(body):null;
+    let rows=status>=200&&status<300?source.parse(body):null;
+    if(rows&&reviews&&source.id==="labResults")rows=notReviewed(rows as Result[],(await reviews).body);
     const phase=readPhase(status,rows);
     if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));if(rows!==null)setData(d=>({...d,[source.id]:rows}));}
+    if(!signal.aborted&&rows&&view==="home"&&namesConnected&&(source.id==="labCritical"||source.id==="imagingResults"||source.id==="labResults"))
+     early.push(readNames(patientsToName(homePatients({[source.id]:rows} as Data))));
     return [source.id,rows] as const;
    }));
    if(signal.aborted)return;
@@ -84,7 +109,7 @@ export function useDoctorData(state:ShellState,day?:string|null):DoctorData{
    // The visits assigned to this clinician come first, so their beds, names and allergies are read even in a large census.
    const seenVisit=new Set<string>();
    const active=[...(got.assigned??[]),...(got.encounters??[])].filter(e=>(e.stage==="ACTIVE"||e.stage==="DISCHARGE_PLANNED")&&!seenVisit.has(e.encounterId)&&!!seenVisit.add(e.encounterId)).slice(0,LIMITS.patients);
-   const jobs:Promise<unknown>[]=[];
+   const jobs:Promise<unknown>[]=[...early];
    // Beds: one placement read per active encounter in care scope. 404 = no active bed; any other failure is unknown, never "no bed".
    jobs.push(pool(active,LIMITS.concurrency,async e=>{
     const r=await cachedGetJson("/api/beds/proxy/placement/"+e.encounterId,{signal,ttlMs:PLACEMENT_TTL_MS,fresh});
@@ -99,12 +124,8 @@ export function useDoctorData(state:ShellState,day?:string|null):DoctorData{
     }));
    }
    if(namesConnected){
-    const ids=patientsToName([active,got.labCritical,got.imagingResults,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
-    jobs.push(pool(ids,LIMITS.concurrency,async id=>{
-     const r=await cachedGetJson("/api/registry/proxy/read/"+id,{signal,ttlMs:NAME_TTL_MS,fresh});
-     const v=r.status===200?parseName(r.body)??"unavailable":failed(r.status);
-     if(!signal.aborted)setNames(n=>({...n,[id]:v}));
-    }));
+    const ids=patientsToName(view==="home"?homePatients(got):[active,got.labCritical,got.imagingResults,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
+    jobs.push(readNames(ids));
    }
    await Promise.all(jobs);
    if(!signal.aborted)setSettled(true);

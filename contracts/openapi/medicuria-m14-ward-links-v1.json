@@ -1,0 +1,414 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Medicuria M14 hand-offs with the ward, maternity and the emergency department",
+    "version": "1.0.0",
+    "description": "Drawings 13-theatre.html, 3-nurse.html, 10-emergency.html and 14-wards-maternity.html (V1291, V1300). Theatre to ward: the theatre record of one patient (medicines given, orders after the operation, SBAR handover). Ward to theatre: the nurse's Before theatre form. Emergency and maternity to theatre: a request that waits in Book a procedure until the surgeon books the case or closes it with a reason. Writes take a commandId (idempotent replay) and write their audit record and outbox event in the same transaction. Gated with M14 (Issue #71)."
+  },
+  "paths": {
+    "/api/v1/operations/M14/patients/{patientRef}/cases": {
+      "get": {
+        "operationId": "listM14PatientCases",
+        "summary": "Theatre cases of one patient",
+        "description": "Newest first, with the ward preparation, medicines given in theatre, orders after the operation and the handover. Permission: m14:read.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cases/{caseId}/ward-preparation": {
+      "post": {
+        "operationId": "recordM14WardPreparation",
+        "summary": "Before theatre (ward nurse)",
+        "description": "All six lines ticked (m14_ward_prep_not_complete), last food and drink not in the future. Case PROPOSED, BOOKED or PRE_OP_VERIFIED (m14_ward_prep_wrong_case_state). Add-only. Permission: m14:receive or m14:readiness.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId",
+                  "nameBand",
+                  "consentSigned",
+                  "siteMarked",
+                  "allergiesWritten",
+                  "jewelleryRemoved",
+                  "vitalsTaken",
+                  "lastFoodAt",
+                  "lastDrinkAt"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "nameBand": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "consentSigned": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "siteMarked": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "allergiesWritten": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "jewelleryRemoved": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "vitalsTaken": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "lastFoodAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "lastDrinkAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/theatre-requests": {
+      "get": {
+        "operationId": "listM14TheatreRequests",
+        "summary": "Patients sent to theatre and not booked yet",
+        "description": "Oldest first; at most 200 with truncated true when there are more. Permission: m14:read.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createM14TheatreRequest",
+        "summary": "Send a patient to theatre",
+        "description": "From an emergency record or a maternity caesarean call. A second request for the same source record answers with the first (alreadySent true); another patient is refused (m14_theatre_request_other_patient). Tells the theatre team on shift. Permission: m14:request or m14:book.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId",
+                  "source",
+                  "sourceRef",
+                  "patientRef",
+                  "reason"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "EMERGENCY",
+                      "MATERNITY"
+                    ]
+                  },
+                  "sourceRef": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The emergency record or the maternity call it comes from; one request per source record."
+                  },
+                  "patientRef": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/theatre-requests/{requestId}/close": {
+      "post": {
+        "operationId": "closeM14TheatreRequest",
+        "summary": "End a request",
+        "description": "With the case booked for the same patient, or with the reason. Ends once (m14_theatre_request_closed, 409). Permission: m14:book.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "caseId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The case booked for the same patient."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why no operation is booked; required without caseId."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "staffBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Refusal",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

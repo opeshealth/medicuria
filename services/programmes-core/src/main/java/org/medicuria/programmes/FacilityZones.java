@@ -54,6 +54,8 @@ public final class FacilityZones {
   URI u=URI.create(url);
   return u.getHost()!=null&&u.getRawUserInfo()==null&&("https".equals(u.getScheme())||"http".equals(u.getScheme())&&"127.0.0.1".equals(u.getHost()));
  }
+ /** The hospital's day of a moment, for a read or a "not in the future" check that must still work while no zone can be told: UTC then, as before. */
+ public ZoneId readOrUtc(UUID cell,UUID facility){return read(cell,facility).orElse(ZoneId.of("UTC"));}
  /** Empty when no zone can be told. */
  public Optional<ZoneId> read(UUID cell,UUID facility){
   if(connection.isEmpty())return Optional.ofNullable(deployment);

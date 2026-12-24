@@ -7,15 +7,19 @@ import type {FormEvent} from "react";
 import {screens,screenPath,screenLabel,moduleLabel,permissionLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {programmePageReference,programmeDisplayText} from "../../lib/programmes/pages";
 import {csrf} from "../../lib/facility-configuration/api";
-import {TEXT,changedAt,changedBy,describe,limits,proposal,reviewState,rowsOf,valueAt} from "../../lib/facility-configuration/facility-settings";
+import {settingRight,whoChanges} from "../../lib/facility-configuration/setting-rights.mjs";
+import {useMayChange} from "../../lib/app-shell/viewer-access";
+import {TEXT,changedAt,changedBy,describe,limits,presentInput,proposal,reviewState,rowsOf,switchedOff,unanswered,valueAt} from "../../lib/facility-configuration/facility-settings";
 import type {Setting} from "../../lib/facility-configuration/facility-settings";
+import type {Setting as ModuleSetting} from "../../lib/settings/client";
+import {SettingRow,shown} from "../settings/ModuleSettingsPanel";
 import {showTime} from "../../lib/facility-profile";
 import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDialog,Panel,RequiredNote,StateMessage,useInFrontConfirm} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
 import {AREA,fill,isId,person,type Locale} from "./text";
 import styles from "./facility-configuration.module.css";
 
-export type Read={state:"loading"|"ready"|"denied"|"failed";data?:unknown};
+export type Read={state:"loading"|"ready"|"denied"|"failed";data?:unknown;/** X-Referral-Scope of the answer: a referral setting is changed for the scope it was read in. */scope?:string};
 export type Reads=Record<string,Read>;
 /** Reads each address once for the settings on screen. A failed read is reported as failed, never as an empty value. */
 export function useReads(urls:string[]){
@@ -26,7 +30,7 @@ export function useReads(urls:string[]){
   let next:Read;
   try{
    const res=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
-   next=res.ok?{state:"ready",data:await res.json()}:{state:res.status===401||res.status===403?"denied":"failed"};
+   next=res.ok?{state:"ready",data:await res.json(),scope:res.headers.get("X-Referral-Scope")??undefined}:{state:res.status===401||res.status===403?"denied":"failed"};
   }catch{next={state:"failed"};}
   setReads(old=>({...old,[url]:next}));
  },[]);
@@ -34,9 +38,9 @@ export function useReads(urls:string[]){
  useEffect(()=>{reload();},[reload]);
  return {reads,load,reload};
 }
-export async function post(path:string,body:unknown,key:string){
- const res=await fetch(path,{method:"POST",credentials:"same-origin",cache:"no-store",
-  headers:{"Accept":"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf(),"Idempotency-Key":key},body:JSON.stringify(body)});
+export async function post(path:string,body:unknown,key:string,method:"POST"|"PUT"="POST",headers:Record<string,string>={}){
+ const res=await fetch(path,{method,credentials:"same-origin",cache:"no-store",
+  headers:{"Accept":"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf(),"Idempotency-Key":key,...headers},body:JSON.stringify(body)});
  return res.status;
 }
 export const when=(v:string)=>!v?"":/^\d{4}-\d{2}-\d{2}T/.test(v)&&!Number.isNaN(Date.parse(v))?showTime(v):v;
@@ -71,25 +75,38 @@ export function SettingGroups({settings,locale,headingLevel=3}:{settings:Setting
  })}</>;
 }
 
-function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;reload:()=>void}){
+export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;reload:()=>void}){
  const t=AREA[locale],words=TEXT[locale];
  const [editing,setEditing]=useState(false);
  const [done,setDone]=useState("");
+ const [notice,setNotice]=useState("");
  const name=settingName(s,locale),gap=locale==="fr"?s.gapFr:s.gapEn,help=locale==="fr"?s.helpFr:s.helpEn;
  const owner=ownerOf(s,locale);
  const data=read?.data;
  const rows=read?.state!=="ready"?[]:s.web.valuePath?[{value:valueAt(data,s.web.valuePath)}]:rowsOf(data);
  const meta=(row:Record<string,unknown>)=>s.web.valuePath&&data&&typeof data==="object"?data as Record<string,unknown>:row;
  const show=(row:Record<string,unknown>)=>s.type==="secret"?(row.value===null||row.value===undefined||row.value===""?words.notSet:t.secret):s.web.valuePath?describe(row.value,words):plain(row,locale);
+ // Where the service says whether the reader may change the value, a reader who may not sees who can, and no form that would end in a refusal.
+ // Elsewhere the right named in the register is compared with the rights of this sign-in (module-status.mjs, "set.").
+ const holdsRight=useMayChange(settingRight(s.permission));
+ // The form opens on the values in force, so it waits for them: a blank form would send every untouched yes/no as "no".
+ const mayWrite=!!s.web.write&&holdsRight&&(!s.web.read||read?.state==="ready")&&(!s.web.write.mayPath||(read?.state==="ready"&&valueAt(data,s.web.write.mayPath)===true));
+ // The module's own settings API answers with the setting, its rule and whether this sign-in may change it.
+ const inModule=s.web.module,view=inModule&&read?.state==="ready"?data as {settings?:ModuleSetting[];canEdit?:boolean}|undefined:undefined;
+ const own=view?.settings?.find(x=>x.key===inModule!.key);
+ const mayEdit=!!own&&view?.canEdit===true;
+ const installed=s.state==="installation";
+ const secondPerson=!!s.clinical||!!s.web.decision||s.web.write?.secondPerson===true||(!!s.web.write?.secondPersonFrom&&valueAt(data,s.web.write.secondPersonFrom)===true);
  const single=rows.length===1&&(s.web.valuePath||rows[0]===data);
- const current=!s.web.read?t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.state==="failed"?null:
+ const current=own?shown(own.value,locale):!s.web.read?installed?t.installationValue:t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.state==="failed"?null:
   rows.length===0?t.noEntries:single?show(rows[0]):fill(t.entries,{n:rows.length});
  const who=single?person(changedBy(meta(rows[0])),t):"",at=single?when(changedAt(meta(rows[0]))):"";
  return <article className={styles.row} aria-label={name} data-setting-key={s.key}>
   <div className={styles.rowHead}><h4>{name}</h4>
-   {s.clinical&&<Badge tone="info">{t.secondPerson}</Badge>}{s.state==="gap"&&<Badge tone="warning">{t.notReady}</Badge>}</div>
+   {s.clinical&&<Badge tone="info">{t.secondPerson}</Badge>}{s.state==="gap"&&<Badge tone="warning">{t.notReady}</Badge>}{installed&&<Badge tone="info">{t.installation}</Badge>}</div>
   {s.clinical&&<p className={styles.note}>{t.clinicalValueNote}</p>}
   {help&&<p className={styles.note}>{help}</p>}
+  {installed&&<p className={styles.note} data-setting-installation>{t.installationWhere}: {locale==="fr"?s.changedFr:s.changedEn}</p>}
   {gap&&<p className={styles.note}>{programmeDisplayText(gap,locale)}</p>}
   <dl className={styles.values}>
    <div><dt>{t.current}</dt><dd>{current??<StateMessage kind="error" message={t.valueFailed} action={<button type="button" className="button-secondary" onClick={reload}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>}
@@ -110,19 +127,28 @@ function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;
     <div><dt>{t.basis}</dt><dd lang="en">{programmeDisplayText(s.basis,"en")}</dd></div>
    </dl></details>
   <div className={styles.rowActions}>
-   {owner&&<span className={styles.note}>{t.whereChanged}: <Link data-screen-id={s.screenId} href={owner.href}>{owner.label}</Link></span>}
-   {s.web.write&&<button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={editing} onClick={()=>{setDone("");setEditing(true);}}><Pencil aria-hidden="true"/>{t.propose}</button>}
+   {owner&&!installed&&<span className={styles.note}>{t.whereChanged}: <Link data-screen-id={s.screenId} href={owner.href}>{owner.label}</Link></span>}
+   {mayWrite&&<button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={editing} onClick={()=>{setDone("");setEditing(true);}}><Pencil aria-hidden="true"/>{secondPerson?t.propose:t.change}</button>}
+   {mayEdit&&<button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={editing} onClick={()=>{setNotice("");setEditing(true);}}><Pencil aria-hidden="true"/>{t.change}</button>}
   </div>
-  {s.web.write&&<InFrontDialog open={editing} onClose={()=>setEditing(false)} title={t.propose} description={name} icon={Pencil} lang={locale}>
-   <ProposalForm s={s} locale={locale} read={read?.state==="ready"?read.data:undefined} onClose={()=>setEditing(false)} onSent={()=>{setEditing(false);setDone(t.sent);reload();}}/>
+  {s.web.write?.mayPath?!mayWrite&&read&&read.state!=="loading"&&<p className={styles.note} role="note">{locale==="fr"?s.web.write.whoFr:s.web.write.whoEn}</p>
+   :!holdsRight&&!inModule&&!installed&&<p className={styles.note} role="note" data-setting-who>{whoChanges(s.permission,locale)}</p>}
+  {view&&!own&&<p className={styles.note} role="note">{t.notOffered}</p>}
+  {own&&!mayEdit&&<p className={styles.note} role="note" data-setting-who>{whoChanges(s.permission,locale)??t.noRight}</p>}
+  {own&&mayEdit&&<InFrontDialog open={editing} onClose={()=>setEditing(false)} title={t.change} description={name} icon={Pencil} lang={locale}>
+   <SettingRow key={own.key+"@"+own.version} base={inModule!.base} lang={locale} setting={own} canEdit safety={s.safety} onView={()=>reload()} reload={async()=>reload()} notice={notice} setNotice={setNotice}/>
+  </InFrontDialog>}
+  {mayWrite&&<InFrontDialog open={editing} onClose={()=>setEditing(false)} title={secondPerson?t.propose:t.change} description={name} icon={Pencil} lang={locale}>
+   <ProposalForm s={s} locale={locale} secondPerson={secondPerson} read={read?.data} scope={read?.scope} onClose={()=>setEditing(false)} onSent={waits=>{setEditing(false);setDone(waits?t.sent:t.savedChange);reload();}}/>
   </InFrontDialog>}
   <p className={styles.status} role="status" aria-live="polite">{done}</p>
  </article>;
 }
 
-function ProposalForm({s,locale,read,onSent,onClose}:{s:Setting;locale:Locale;read?:unknown;onSent:()=>void;onClose:()=>void}){
+function ProposalForm({s,locale,read,scope,secondPerson,onSent,onClose}:{s:Setting;locale:Locale;read?:unknown;scope?:string;secondPerson:boolean;onSent:(waits:boolean)=>void;onClose:()=>void}){
  const t=AREA[locale],words=TEXT[locale],write=s.web.write!;
- const [input,setInput]=useState<Record<string,string|boolean>>({});
+ const [before]=useState(()=>presentInput(s.web,read));
+ const [input,setInput]=useState<Record<string,string|boolean>>(before);
  const [error,setError]=useState("");
  const [bad,setBad]=useState("");
  const [busy,setBusy]=useState(false);
@@ -131,43 +157,51 @@ function ProposalForm({s,locale,read,onSent,onClose}:{s:Setting;locale:Locale;re
  const label=(field:string)=>{const f=write.fields.find(x=>x.name===field)!;return locale==="fr"?f.labelFr:f.labelEn;};
  const name=settingName(s,locale);
  const inFrontConfirm=useInFrontConfirm();
+ const asks={title:secondPerson?t.confirmSend:t.confirmNow,send:secondPerson?t.send:t.saveNow,
+  body:()=>{const off=switchedOff(write,before,input);return (off.length?fill(t.safetyOff,{names:off.map(f=>label(f.name)).join(", ")})+" ":"")+fill(secondPerson?t.confirmSendBody:t.confirmNowBody,{name});}};
  const submit=(e:FormEvent)=>{
   e.preventDefault();
   const content=JSON.stringify(input);
   if(command.current.content!==content)command.current={content,id:uuidV4()};
+  const open=unanswered(write,input);
+  if(open){setBad(open);setError(fill(t.badField,{name:label(open)}));return;}
   const made=proposal(write,input,command.current.id,read);
   if("bad" in made){setBad(made.bad);setError(fill(t.badField,{name:label(made.bad)}));return;}
   setBad("");setError("");
   // Inside the in-front proposal dialog the question is its own bar, so no second modal stacks on the form.
-  if(inFrontConfirm)void inFrontConfirm({title:t.confirmSend,message:fill(t.confirmSendBody,{name}),confirmLabel:t.send,cancelLabel:t.cancel}).then(ok=>{if(ok)void send(made.body);});
+  if(inFrontConfirm)void inFrontConfirm({title:asks.title,message:asks.body(),confirmLabel:asks.send,cancelLabel:t.cancel}).then(ok=>{if(ok)void send(made.body);});
   else setBody(made.body);
  };
  const send=async(body:Record<string,unknown>|null)=>{
   if(!body)return;
   setBusy(true);
-  const status=await post(write.path,body,command.current.id).catch(()=>0);
+  const status=await post(write.path,body,command.current.id,write.method,write.scopeHeader&&scope?{[write.scopeHeader]:scope}:{}).catch(()=>0);
   setBusy(false);setBody(null);
-  if(status>=200&&status<300){command.current={content:"",id:""};onSent();return;}
+  if(status>=200&&status<300){command.current={content:"",id:""};onSent(secondPerson||status===202);return;}
   setError(status===401||status===403?t.cannotSave:t.notSaved);
  };
  const change=(field:string,value:string|boolean)=>setInput(old=>({...old,[field]:value}));
  return <>
   <form className="form-stack" noValidate onSubmit={submit}>
    {write.fields.some(f=>f.required)&&<RequiredNote lang={locale}/>}
-   <FormSection legend={fill(t.proposeFor,{name})} columns={2}>
-    {write.fields.map(f=>f.type==="boolean"?<CheckField key={f.name} lang={locale} label={label(f.name)} checked={input[f.name]===true} onChange={checked=>change(f.name,checked)}/>:
-     <Field key={f.name} lang={locale} label={label(f.name)} required={f.required} wide={f.type==="json"||f.type==="codes"} error={bad===f.name?fill(t.badField,{name:label(f.name)}):null}
-      hint={f.type==="integer"?(limits(f)?t.allowed+": "+limits(f):undefined):f.type==="list"?t.listHint:f.type==="codes"?(locale==="fr"?"Un par ligne : code|anglais|français":"One per line: code|English|French"):undefined}>
-      {f.type==="select"?<select value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}><option value="">{words.choose}</option>{f.options!.map(o=><option key={o} value={o}>{o==="en"?"English":o==="fr"?"Français":o}</option>)}</select>:
-       f.type==="json"||f.type==="codes"?<textarea rows={5} value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}/>:
-       <input type="text" inputMode={f.type==="integer"?"numeric":undefined} maxLength={f.type==="text"?f.max:undefined} value={String(input[f.name]??"")} autoComplete="off" onChange={e=>change(f.name,e.target.value)}/>}
+   <FormSection legend={fill(secondPerson?t.proposeFor:t.changeFor,{name})} columns={2}>
+    {write.fields.map(f=>(f.type==="boolean"||f.type==="flag")&&before[f.name]===undefined?
+     <Field key={f.name} lang={locale} label={label(f.name)} required error={bad===f.name?fill(t.badField,{name:label(f.name)}):null}>
+      <select value={input[f.name]===undefined?"":input[f.name]?"yes":"no"} onChange={e=>setInput(old=>{const next={...old};if(e.target.value)next[f.name]=e.target.value==="yes";else delete next[f.name];return next;})}><option value="">{t.choose}</option><option value="yes">{t.yes}</option><option value="no">{t.no}</option></select>
+     </Field>:
+     f.type==="boolean"||f.type==="flag"?<CheckField key={f.name} lang={locale} label={label(f.name)} checked={input[f.name]===true} onChange={checked=>change(f.name,checked)}/>:
+     <Field key={f.name} lang={locale} label={label(f.name)} required={f.required} wide={f.type==="json"||f.type==="codes"||f.type==="lines"} error={bad===f.name?fill(t.badField,{name:label(f.name)}):null}
+      hint={f.type==="integer"||f.type==="number"?(limits(f)?t.allowed+": "+limits(f):undefined):f.type==="list"?t.listHint:f.type==="lines"?t.linesHint:f.type==="codes"?(locale==="fr"?"Un par ligne : code|anglais|français":"One per line: code|English|French"):undefined}>
+      {f.type==="select"?<select value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}><option value="">{words.choose}</option>{f.options!.map(o=><option key={o} value={o}>{o==="en"?"English":o==="fr"?"Français":f.optionLabels?.[o]?.[locale==="fr"?1:0]??o}</option>)}</select>:
+       f.type==="json"||f.type==="codes"||f.type==="lines"?<textarea rows={5} value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}/>:
+       <input type="text" inputMode={f.type==="integer"||f.type==="number"?"numeric":undefined} maxLength={f.type==="text"?f.max:undefined} value={String(input[f.name]??"")} autoComplete="off" onChange={e=>change(f.name,e.target.value)}/>}
      </Field>)}
    </FormSection>
    <FormError message={error||null}/>
-   <FormActions primary={t.send} icon={<Send aria-hidden="true"/>} busy={busy}
+   <FormActions primary={asks.send} icon={<Send aria-hidden="true"/>} busy={busy}
     secondary={<button type="button" className="button-secondary" disabled={busy} onClick={onClose}><X aria-hidden="true"/>{t.cancel}</button>}/>
   </form>
-  <ConfirmDialog open={body!==null} lang={locale} tone="primary" busy={busy} title={t.confirmSend} confirmLabel={t.send} cancelLabel={t.cancel}
-   message={fill(t.confirmSendBody,{name})} onConfirm={()=>void send(body)} onCancel={()=>setBody(null)}/>
+  <ConfirmDialog open={body!==null} lang={locale} tone="primary" busy={busy} title={asks.title} confirmLabel={asks.send} cancelLabel={t.cancel}
+   message={body===null?"":asks.body()} onConfirm={()=>void send(body)} onCancel={()=>setBody(null)}/>
  </>;
 }

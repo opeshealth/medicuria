@@ -46,7 +46,7 @@ test("InFrontDialog look: flat, tokens only, below the top bar, full screen with
  assert.match(rules,/::backdrop\{background:var\(--overlay\)\}/);
  const phone=rules.slice(rules.indexOf("@media (max-width:600px)"));
  assert.ok(rules.includes("@media (max-width:600px)"),"phone rule exists");
- assert.match(phone,/block-size:100dvh/);
+ assert.match(phone,/block-size:var\(--window-h\)/);
  assert.match(phone,/var\(--space-8\)/,"48px controls on phones");
  assert.match(rules,/min-block-size:var\(--control-height\)/,"44px close button on larger screens");
  assert.match(rules,/\.head\{[^}]*flex:none/,"header stays visible while the body scrolls");
@@ -61,8 +61,8 @@ const converted=[
  "components/settings/ModuleSettingsPanel.tsx","components/nutrition/PrintPreview.tsx",
  // Section C: a chosen record opens in front of its list.
  "components/audit/AuditWorkbench.tsx","components/blood-bank/BloodBankWorkbench.tsx","components/patient-portal/PatientPortal.tsx","components/devices-and-gateways/M36Workbench.tsx",
- "components/insurance/InsuranceWorkbench.tsx","components/pharmacy/PharmacyWorkbench.tsx",
- "components/lab/ExpectedResultWorklist.tsx","components/lab/LabResultSteps.tsx",
+ "components/pharmacy/PharmacyWorkbench.tsx",
+ "components/lab/ExpectedResultWorklist.tsx",
  "components/referrals/ReferralWorkbench.tsx",
 ];
 test("converted screens open their forms and panels in front, not as a disclosure below the trigger",()=>{
@@ -146,7 +146,7 @@ test("a confirmation asked inside an open dialog is its inline bar, never a seco
  assert.match(read("components/settings/ModuleSettingsPanel.tsx"),/useInFrontConfirm\(\)/);
  assert.match(read("components/facility-configuration/SettingsRegister.tsx"),/useInFrontConfirm\(\)/);
  assert.match(read("components/identity-and-access/ScreensWorkbench.tsx"),/runDlg\(inFront\?\?ask\)/);
- for(const file of ["components/blood-bank/BloodBankWorkbench.tsx","components/devices-and-gateways/M36Workbench.tsx","components/surgery-and-theatre/M14Workbench.tsx","components/insurance/InsuranceWorkbench.tsx"])
+ for(const file of ["components/blood-bank/BloodBankWorkbench.tsx","components/devices-and-gateways/M36Workbench.tsx","components/surgery-and-theatre/M14Workbench.tsx"])
   assert.match(read(file),/useInFrontAwareConfirm\(/,file);
 });
 

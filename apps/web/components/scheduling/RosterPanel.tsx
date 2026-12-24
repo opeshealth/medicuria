@@ -7,6 +7,7 @@
  * Shifts themselves are written only by the HR roster feed (machine to machine, m02:roster_ingest); this screen never creates or revokes one.
  * One idempotency key per user intent; a stale version reloads the list and shows the shared EN/FR banner. No clinical values.
  */
+import {DateInput} from "../ui/DateInput";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ArrowLeft,ArrowRight,Link2,RefreshCw,UserRoundCheck,UserRoundX} from "lucide-react";
 import {uuidV4} from "../../lib/uuid";
@@ -114,7 +115,7 @@ export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resour
    const intent=JSON.stringify(body);
    const idempotencyKey=(intents.current[intent]??=uuidV4());
    const r=await api<{status?:string}>("POST","staff-resources",{body,idempotencyKey});
-   if(r.ok||(r.status>=400&&r.status<500))delete intents.current[intent];
+   if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete intents.current[intent];
    if(r.ok){setMessage(t.done);setPick({staffRef:"",resourceId:""});setTick(n=>n+1);return;}
    if(r.error==="offline"){setMessage(t.offline);return;}
    // Someone else changed this link after it was read: show the latest version, never a generic refusal.
@@ -131,7 +132,7 @@ export function RosterPanel({lang,resources,staff,online,when}:{lang:Lang;resour
 
   <FormSection legend={t.shifts} columns={2}>
    <ResourceSelect label={t.resource} lang={lang} list={resources} value={resourceId} onChange={setResourceId}/>
-   <Field label={t.week} lang={lang}><input type="date" value={week} onChange={e=>setWeek(e.target.value)}/></Field>
+   <Field label={t.week} lang={lang}><DateInput type="date" value={week} onChange={e=>setWeek(e.target.value)}/></Field>
   </FormSection>
   <div className={styles.actions}>
    <button type="button" className={act.secondary} onClick={()=>setWeek(w=>shiftDate(w,-7))}><ArrowLeft aria-hidden="true"/>{t.prev}</button>

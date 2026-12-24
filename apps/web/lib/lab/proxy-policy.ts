@@ -29,6 +29,8 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^results/submissions$"),
  // What waits for a second person, with values and corrections (V1167).
  new RegExp("^results/pending$"),
+ // The first result of up to 20 orders in one read, for the short lists of the home.
+ new RegExp("^results/first/"+U+"(?:,"+U+"){0,19}$"),
  new RegExp("^reports/(?:today|week|month)$"),
  new RegExp("^lab-settings$"),
  // Send-outs to outside laboratories (V620).
@@ -50,7 +52,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^orders/"+U+"/(accept|cancel|report|call|return)$"),
  new RegExp("^specimens/"+U+"/(collect|receive|reject|results)$"),
  // results/submissions is the analyser/LIS server-to-server contract: never reachable from a browser (audit PA-14).
- new RegExp("^results/"+U+"/(supersede|verifications|amendments|accept)$"),
+ new RegExp("^results/"+U+"/(supersede|verifications|amendments|accept|critical)$"),
  new RegExp("^critical/"+U+"/(attempts|acknowledge)$"),
  new RegExp("^critical/sweep$"),
  new RegExp("^expected-results/"+U+"/(plan|offer|accept|decline|chase)$"),
@@ -62,7 +64,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^outside-labs$"),
  new RegExp("^outside-labs/"+U+"/(approve|retire)$"),
  new RegExp("^sendouts$"),
- new RegExp("^sendouts/"+U+"/(dispatch|result|review|cancel)$"),
+ new RegExp("^sendouts/"+U+"/(dispatch|result|review|return|cancel)$"),
  new RegExp("^config/versions/"+U+"/retirement$"),
  new RegExp("^config/retirements/"+U+"/review$"),
  new RegExp("^analyser-messages/"+U+"/(match|reject)$"),

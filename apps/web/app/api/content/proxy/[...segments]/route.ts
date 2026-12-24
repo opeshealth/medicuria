@@ -1,7 +1,9 @@
 import {serviceBearer} from "../../../../../lib/service-token";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/content/proxy-policy";
+import {CONTENT_FIELDS,plainFields} from "../../../../../lib/plain-label.mjs";
 
 /**
  * Same-origin proxy for the M30 browser screens. It adds the bearer token from the HttpOnly session
@@ -41,8 +43,9 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   const key=request.headers.get("idempotency-key")||"";
   if(!/^[0-9a-fA-F-]{36}$/.test(key))return send("idempotency_key_required",422);
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
-  body=await request.text();
-  if(body.length>32768)return send("payload_too_large",413);
+  const read=await readBoundedBody(request,32768);
+  if(!read.ok)return send(read.status===413?"payload_too_large":"malformed_request",read.status);
+  body=read.text;
   try{const parsed=JSON.parse(body);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();}
   catch{return send("malformed_request",400);}
  }
@@ -53,7 +56,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   if(raw.length>2097152)return send("content_unavailable",503);
   let data;
   try{data=JSON.parse(raw);}catch{return send("content_unavailable",503);}
-  return NextResponse.json(data,{status:upstream.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+  return NextResponse.json(method==="GET"?plainFields(data,CONTENT_FIELDS):data,{status:upstream.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return send("content_unavailable",503);}
 }
 export async function GET(request:NextRequest,context:RouteContext){return proxy(request,context,"GET");}

@@ -30,6 +30,7 @@ public class ProfileService {
  public record WithdrawRequest(long expectedVersion){}
  public record CredentialDecision(long expectedVersion,boolean approve,String note){}
  public record LinkRequest(String staffNumber){}
+ public record LinkForRequest(UUID userRef){}
  public record LinkDecision(long expectedVersion,boolean approve,String note){}
 
  private static final Set<String> KINDS=Set.of("LICENCE","REGISTRATION","CERTIFICATE","QUALIFICATION","SPECIALITY");
@@ -82,6 +83,10 @@ public class ProfileService {
    "emergency_relationship,emergency_phone,languages,consultation_points,updated_at,version FROM medicuria_hr.staff_profiles WHERE staff_id=?",staffId);
   return r.isEmpty()?null:r.getFirst();
  }
+ private Map<String,Object> identity(Object staffId){
+  List<Map<String,Object>> r=db.rows("SELECT sex,birth_date,nationality,id_card,marital_status FROM medicuria_hr.staff_identity WHERE staff_id=?",staffId);
+  return r.isEmpty()?null:r.getFirst();
+ }
  private List<Map<String,Object>> credentials(Object staffId){
   return db.rows("SELECT "+CREDENTIAL_COLUMNS+" FROM medicuria_hr.staff_credentials WHERE staff_id=? ORDER BY kind,entered_at DESC,id LIMIT 200",staffId);
  }
@@ -96,9 +101,12 @@ public class ProfileService {
     return m("linked",false,"linkRequest",request.isEmpty()?null:request.getFirst());
    }
    Object id=s.get("id");
-   List<Map<String,Object>> contract=db.rows("SELECT employer_code,currency,pay_basis,base_amount::text AS base_amount,effective_from,effective_to FROM medicuria_hr.contracts WHERE staff_id=? AND status='ACTIVE'",id);
+   Date today=Date.valueOf(LocalDate.ofInstant(db.clock.instant(),db.zone()));
+   List<Map<String,Object>> contract=db.rows("SELECT employer_code,currency,pay_basis,base_amount::text AS base_amount,effective_from,effective_to FROM medicuria_hr.contracts WHERE staff_id=?"+PayRegisterService.IN_FORCE,id,today,today,today);
    List<Map<String,Object>> account=db.rows("SELECT account_mask FROM medicuria_hr.payment_accounts WHERE staff_id=?",id);
-   return m("linked",true,"employment",employment(s),"profile",contacts(id),"credentials",credentials(id),
+   // V1542: the person is told when the date is not known yet, instead of reading the loading day as their own.
+   Map<String,Object> job=employment(s);job.put("hireDateKnown",db.one("SELECT medicuria_hr.self_hire_date_known() AS known").get("known"));
+   return m("linked",true,"employment",job,"profile",contacts(id),"credentials",credentials(id),"identity",identity(id),
     "pay",m("contract",contract.isEmpty()?null:contract.getFirst(),"accountMask",account.isEmpty()?null:account.getFirst().get("accountMask")));
   });
  }
@@ -197,12 +205,46 @@ public class ProfileService {
   });
  }
 
+ /**
+  * V1540: the administrator who prepared a sign-in account asks for its link to the person's staff record. The link takes effect only when a
+  * second person of HR decides it (decideLink). The same account and record asked again answer the request that waits, so nothing doubles.
+  */
+ public Reply requestLinkFor(Actor a,UUID cmd,UUID staffId,LinkForRequest r){
+  a.require(Perm.STAFF_MANAGE);
+  if(r.userRef()==null)throw new Violation("invalid_staff");
+  if(a.id().equals(r.userRef()))throw new Violation("approver_must_be_independent");
+  return db.command(a,cmd,"LINK_REQUEST_FOR|"+staffId,r,()->{
+   List<Map<String,Object>> s=db.rows("SELECT staff_number,user_ref,status FROM medicuria_hr.staff WHERE id=? FOR UPDATE",staffId);
+   if(s.isEmpty())throw new Violation("not_found");
+   String number=(String)s.getFirst().get("staffNumber");
+   List<Map<String,Object>> open=db.rows("SELECT id,staff_number,status,requested_at,user_ref,version,requested_by FROM medicuria_hr.account_link_requests WHERE (staff_number=? OR user_ref=?) AND status='REQUESTED' FOR UPDATE",number,r.userRef());
+   if(open.size()==1&&r.userRef().equals(open.getFirst().get("userRef"))&&number.equals(open.getFirst().get("staffNumber"))){
+    var same=new LinkedHashMap<>(open.getFirst());same.remove("userRef");same.remove("requestedBy");return new Reply(200,same);}
+   // Asked by an administrator for an account that was refused since, and prepared again: the waiting request now names the new account. Its
+   // version moves, so whoever was looking at the old one is refused (stale_version). A request the person made themselves is never touched.
+   boolean replace=open.size()==1&&open.getFirst().get("requestedBy")!=null&&number.equals(open.getFirst().get("staffNumber"));
+   if(!open.isEmpty()&&!replace)throw new Violation("duplicate_record");
+   if(s.getFirst().get("userRef")!=null||"TERMINATED".equals(s.getFirst().get("status"))
+      ||!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE user_ref=? AND status<>'TERMINATED'",r.userRef()).isEmpty())throw new Violation("invalid_transition");
+   if(replace){
+    UUID old=(UUID)open.getFirst().get("id");long next=((Number)open.getFirst().get("version")).longValue()+1;
+    db.jdbc.update("UPDATE medicuria_hr.account_link_requests SET user_ref=?,requested_by=?,requested_at=clock_timestamp(),version=? WHERE id=?",r.userRef(),a.id(),next,old);
+    db.audit(a,cmd,"ACCOUNTLINK",old,"REPLACE_ACCOUNT","REQUESTED","REQUESTED",next,m("staffId",staffId.toString()));
+    return new Reply(200,db.one("SELECT id,staff_number,status,requested_at,version FROM medicuria_hr.account_link_requests WHERE id=?",old));
+   }
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO medicuria_hr.account_link_requests(id,cell_id,facility_id,user_ref,staff_number,status,version,requested_by) VALUES (?,?,?,?,?,'REQUESTED',1,?)",id,a.cell(),a.facility(),r.userRef(),number,a.id());
+   db.audit(a,cmd,"ACCOUNTLINK",id,"REQUEST",null,"REQUESTED",1,m("staffId",staffId.toString()));
+   return new Reply(201,db.one("SELECT id,staff_number,status,requested_at,version FROM medicuria_hr.account_link_requests WHERE id=?",id));
+  });
+ }
+
  // ---------------------------------------------------------------- second person (HR)
  public Map<String,Object> pendingReviews(Actor a){
   a.require(Perm.STAFF_APPROVE);
   return db.scoped(a,()->m(
-   "links",db.rows("SELECT l.id,l.staff_number,l.requested_at,l.version,s.given_name,s.family_name,(s.user_ref IS NOT NULL) AS already_linked,(l.user_ref=?) AS own "+
-    "FROM medicuria_hr.account_link_requests l LEFT JOIN medicuria_hr.staff s ON s.staff_number=l.staff_number WHERE l.status='REQUESTED' ORDER BY l.requested_at,l.id LIMIT 100",a.id()),
+   "links",db.rows("SELECT l.id,l.staff_number,l.user_ref,l.requested_at,l.version,s.given_name,s.family_name,(s.user_ref IS NOT NULL) AS already_linked,(l.user_ref=? OR l.requested_by IS NOT DISTINCT FROM ?) AS own "+
+    "FROM medicuria_hr.account_link_requests l LEFT JOIN medicuria_hr.staff s ON s.staff_number=l.staff_number WHERE l.status='REQUESTED' ORDER BY l.requested_at,l.id LIMIT 500",a.id(),a.id()),
    "credentials",db.rows("SELECT c.id,c.kind,c.title,c.number,c.issuer,c.issued_on,c.expires_on,c.document_ref,c.entered_at,c.version,s.staff_number,s.given_name,s.family_name,"+
     "(c.entered_by=? OR s.user_ref IS NOT DISTINCT FROM ?) AS own FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id "+
     "WHERE c.status='PENDING' ORDER BY c.entered_at,c.id LIMIT 200",a.id(),a.id())));
@@ -235,7 +277,7 @@ public class ProfileService {
    Map<String,Object> l=rows.getFirst();
    if(((Number)l.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"REQUESTED".equals(l.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(l.get("userRef")))throw new Violation("approver_must_be_independent");
+   if(a.id().equals(l.get("userRef"))||a.id().equals(l.get("requestedBy")))throw new Violation("approver_must_be_independent");
    String note=d.note()==null||d.note().isBlank()?null:d.note().strip();
    if(note!=null&&note.length()>300||!d.approve()&&note==null)throw new Violation("reason_required");
    UUID staffId=null;
@@ -254,11 +296,62 @@ public class ProfileService {
    return new Reply(200,m("id",id,"status",to));
   });
  }
- /** HR view of one person: employment, contacts and credentials. Never salary (that stays behind m24:comp_read on the employment record). */
- public Map<String,Object> staffProfile(Actor a,UUID staffId){
-  if(!a.has(Perm.STAFF_MANAGE))a.require(Perm.STAFF_APPROVE);
+ /** An account a second person approved, as the sign-in service answers it (AccountLinkWorker). */
+ record ApprovedAccount(UUID cell,UUID facility,UUID userRef,String staffId,UUID approvedBy){
+  /** On behalf of the person who approved the account with this staff ID, as in LeavingService.Work; a confidential file is linked like any other. */
+  Actor actor(){return new Actor(approvedBy,cell,facility,Set.of(Perm.STAFF_APPROVE,Perm.CONFIDENTIAL_READ));}
+ }
+ /**
+  * Links every staff file that has no account to the approved account with exactly its staff ID; never by name. Left alone: a file that has an
+  * account, a person who left, a staff ID two accounts claim, an account another file holds, and a link HR refused. Returns the files linked.
+  */
+ int linkApproved(List<ApprovedAccount> approved){
+  record Place(UUID cell,UUID facility){}
+  Map<Place,Map<String,List<ApprovedAccount>>> places=new LinkedHashMap<>();
+  for(ApprovedAccount x:approved)if(!x.approvedBy().equals(x.userRef()))
+   places.computeIfAbsent(new Place(x.cell(),x.facility()),p->new LinkedHashMap<>()).computeIfAbsent(x.staffId(),s->new ArrayList<>()).add(x);
+  int linked=0;
+  for(var place:places.values()){
+   Actor reader=place.values().iterator().next().getFirst().actor();
+   // One reading a minute when there is nothing to do.
+   List<Map<String,Object>> waiting=db.scoped(reader,()->db.rows("SELECT staff_id FROM medicuria_hr.staff WHERE user_ref IS NULL AND status<>'TERMINATED' AND staff_id IS NOT NULL ORDER BY staff_id"));
+   for(Map<String,Object> w:waiting){
+    List<ApprovedAccount> claims=place.getOrDefault((String)w.get("staffId"),List.of());
+    if(claims.stream().map(ApprovedAccount::userRef).distinct().count()!=1)continue;
+    try{if(linkOne(claims.getFirst()))linked++;}
+    // One person's fault never holds up the next; the next pass tries again.
+    catch(Violation|org.springframework.dao.DataAccessException e){System.getLogger(ProfileService.class.getName()).log(System.Logger.Level.WARNING,"account link not made: "+(e instanceof Violation v?v.code():e.getClass().getSimpleName()));}
+   }
+  }
+  return linked;
+ }
+ private boolean linkOne(ApprovedAccount x){
+  Actor a=x.actor();
+  UUID cmd=UUID.nameUUIDFromBytes(("m24-account-link|"+x.staffId()+"|"+x.userRef()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
   return db.scoped(a,()->{
-   Map<String,Object> s=db.one("SELECT id,staff_number,given_name,family_name,status,department_id,position_id,hire_date,termination_date FROM medicuria_hr.staff WHERE id=?",staffId);
+   // The request first, then the file: the same order as decideLink, so the two never wait for each other.
+   List<Map<String,Object>> asked=db.rows("SELECT id,staff_number,status,requested_by,version FROM medicuria_hr.account_link_requests WHERE user_ref=? ORDER BY requested_at,id FOR UPDATE",x.userRef());
+   List<Map<String,Object>> s=db.rows("SELECT id,staff_number,status,version FROM medicuria_hr.staff WHERE staff_id=? AND user_ref IS NULL AND status<>'TERMINATED' FOR UPDATE",x.staffId());
+   if(s.size()!=1||!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE user_ref=? AND status<>'TERMINATED'",x.userRef()).isEmpty())return false;
+   Map<String,Object> file=s.getFirst();Object number=file.get("staffNumber");
+   if(asked.stream().anyMatch(r->"REJECTED".equals(r.get("status"))&&number.equals(r.get("staffNumber"))))return false;
+   UUID staffId=(UUID)file.get("id");String status=(String)file.get("status");
+   db.jdbc.update("UPDATE medicuria_hr.staff SET user_ref=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",x.userRef(),staffId);
+   db.audit(a,cmd,"STAFF",staffId,"LINK_ACCOUNT",status,status,((Number)file.get("version")).longValue()+1,m("source","ACCOUNT_APPROVED"));
+   // The request that waited for this link is answered by it, unless its author is the one who approved: nobody decides their own request.
+   for(Map<String,Object> r:asked)if("REQUESTED".equals(r.get("status"))&&number.equals(r.get("staffNumber"))&&!a.id().equals(r.get("requestedBy"))){
+    db.jdbc.update("UPDATE medicuria_hr.account_link_requests SET status='APPROVED',decided_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),r.get("id"));
+    db.audit(a,cmd,"ACCOUNTLINK",(UUID)r.get("id"),"APPROVE","REQUESTED","APPROVED",((Number)r.get("version")).longValue()+1,m("source","ACCOUNT_APPROVED"));
+   }
+   return true;
+  });
+ }
+ /** HR and hospital director (m24:staff_private_read) view of one person, each reading audited: employment, contacts and credentials. Never salary (that stays behind m24:comp_read on the employment record). */
+ public Map<String,Object> staffProfile(Actor a,UUID staffId){
+  if(!a.readsPrivate())throw new Violation("permission_denied");
+  return db.scoped(a,()->{
+   Map<String,Object> s=db.one("SELECT id,staff_id,staff_number,given_name,family_name,status,department_id,position_id,hire_date,hire_date_known,termination_date FROM medicuria_hr.staff WHERE id=?",staffId);
+   if(!db.ownRecord(staffId))db.auditPrivateRead(a,staffId,"contacts");
    return m("employment",employment(s),"profile",contacts(staffId),"credentials",credentials(staffId));
   });
  }

@@ -1,4 +1,5 @@
 "use client";
+/** Changes made offline that clash with the hospital's record. A person chooses; nothing is overwritten silently. */
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 import {useState} from "react";
 import {Check,Eye,RefreshCw} from "lucide-react";

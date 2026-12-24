@@ -26,7 +26,10 @@ export type CaseRow = {
   caseId: string; patientRef: string; procedureCode: string; laterality: string; surgeonId: string; priority: string; roomCode: string | null;
   scheduledStart: string | null; scheduledEnd: string | null; state: string; version: number; signIn?: string; readinessConfirmed?: boolean;
   resourceNeeds?: string | null; cancelReason?: string | null;
+  /** When an emergency took the room: the planned time and room no longer stand until the case is booked again. */
+  displacedAt?: string | null;
 };
+export const needsNewTime = (c: CaseRow): boolean => !!c.displacedAt && ['PROPOSED', 'BOOKED', 'PRE_OP_VERIFIED'].includes(c.state);
 export type ConfigRow = { kind: string; code: string; phase: string | null; labelEn: string; labelFr: string; requiresLaterality: boolean; status: string };
 export type ChecklistAnswer = { phase: string; itemCode: string; result: string; note: string | null; recordedBy: string; recordedAt: string };
 export type ConsentProof = { proofId: string; externalRef: string; issuerRef: string; validFrom: string; validUntil: string | null; revokedAt: string | null };

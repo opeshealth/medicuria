@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: >
     operations-core, migration V610. Cell and facility come from the verified token. Permissions gov:read,
-    gov:complaints_manage, gov:actions_manage, gov:budget_manage (the owner of an action may mark it done).
+    gov:complaints_register (register a complaint only), gov:complaints_manage, gov:actions_manage, gov:budget_manage (the owner of an action may mark it done).
     Every change is audited with its outbox event in the same transaction; commandId makes a retry replay, never duplicate.
 servers: [{url: /api/v1/operations/governance}]
 security: [{bearer: []}]
@@ -95,7 +95,7 @@ paths:
   /account-entries:
     get:
       operationId: listAccountEntries
-      summary: The director's own account (V1220), added to and never edited. state CONFIRMED or WAITING (for a second person); replaced is true once a correction replaces it. gov:read.
+      summary: The director's own account (V1220), added to and never edited. state CONFIRMED, WAITING (for a second person) or REFUSED (V1397, with refusedBy, refusedAt and refusalReason); replaced is true once a correction that was not refused replaces it. gov:read.
       parameters: [{name: limit, in: query, schema: {type: integer, maximum: 500}}]
       responses: {'200': {$ref: '#/components/responses/List'}}
     post:
@@ -111,6 +111,15 @@ paths:
       summary: gov:budget_manage, by a person other than the one who recorded it (self_approval_refused).
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId], properties: {commandId: {type: string, format: uuid}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /account-entries/{id}/refuse:
+    post:
+      operationId: refuseAccountEntry
+      summary: >
+        gov:budget_manage, by a person other than the one who recorded it (self_approval_refused), only while the entry waits (invalid_state).
+        The entry stays as written, in state REFUSED. A refused correction replaces nothing: the entry it named may be corrected again.
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, reason], properties: {commandId: {type: string, format: uuid}, reason: {type: string, minLength: 3, maxLength: 500}}}}}}
       responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
   /money-summary:
     get:
@@ -131,6 +140,30 @@ paths:
                   items:
                     type: array
                     items: {type: object, required: [currency, minorDigits, revenueMinor, invoicedMinor, owedByInsurersMinor], properties: {currency: {type: string}, minorDigits: {type: integer}, revenueMinor: {type: integer}, invoicedMinor: {type: integer}, owedByInsurersMinor: {type: integer}}}
+        '403': {$ref: '#/components/responses/Refused'}
+  /money-by-method:
+    get:
+      operationId: moneyByMethod
+      summary: >
+        What was received and paid back in [from,to) by way of payment, read from billing (M19) through its api (MoneyFigures). items: confirmed
+        payments and deposits; refunds and deposits given back are a figure of their own and are not taken off. A kind of tender that moved no money has no row.
+        insurers: shares billed in the period and shares the insurers paid in it. Whole minor units. gov:read or m19:read.
+      parameters: [{name: from, in: query, required: true, schema: {type: string, format: date-time}}, {name: to, in: query, required: true, schema: {type: string, format: date-time}}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, insurers]
+                properties:
+                  items:
+                    type: array
+                    items: {type: object, required: [currency, minorDigits, method, receivedMinor, paidBackMinor], properties: {currency: {type: string}, minorDigits: {type: integer}, method: {enum: [CASH, MOBILE_MONEY, CARD, BANK_TRANSFER, OTHER]}, receivedMinor: {type: integer}, paidBackMinor: {type: integer}}}
+                  insurers:
+                    type: array
+                    items: {type: object, required: [currency, minorDigits, billedMinor, settledMinor], properties: {currency: {type: string}, minorDigits: {type: integer}, billedMinor: {type: integer}, settledMinor: {type: integer}}}
         '403': {$ref: '#/components/responses/Refused'}
   /records/{register}/{ref}:
     get:
@@ -211,7 +244,7 @@ paths:
       description: >
         M21 requisitions (m21:approve; stage APPROVE, FIRST_SIGNATURE or SECOND_SIGNATURE when the total is above the M21 setting
         two_signatures_above_minor), M22 stock requests (m22:approve), M19 discount and deposit refund requests (m19:discount_approve,
-        m19:refund_approve) and, when X-Medicuria-Hr-Token is sent, HR leave and payroll runs read from hr-payroll-core
+        m19:refund_approve) and, when X-Medicuria-Hr-Token is sent, HR leave, payroll runs and the pay of an approver held out of a run, read from hr-payroll-core
         GET /api/v1/hr/pending-decisions with the viewer's own HR token. Never an item the viewer created, asked for or already signed.
         A source that could not be read is named in unavailable.
       parameters: [{name: X-Medicuria-Hr-Token, in: header, required: false, schema: {type: string, maxLength: 16000}}]
@@ -233,7 +266,7 @@ paths:
                       required: [source, kind, id, title, decidePermission]
                       properties:
                         source: {enum: [M19, M21, M22, M24]}
-                        kind: {enum: [REQUISITION, STOCK_REQUEST, DISCOUNT, DEPOSIT_REFUND, LEAVE, PAYROLL_RUN]}
+                        kind: {enum: [REQUISITION, STOCK_REQUEST, DISCOUNT, DEPOSIT_REFUND, LEAVE, PAYROLL_RUN, PAYROLL_HELD_PAY]}
                         id: {type: string}
                         title: {type: string}
                         since: {type: [string, "null"]}
@@ -244,6 +277,15 @@ paths:
                         version: {type: integer}
                         decidePermission: {type: string}
                         requestedBy: {type: string, description: "Staff reference of the person who asked (created, requested or prepared it); the director never decides their own."}
+                        reason: {type: [string, "null"], description: "Why it is asked, in the words of the person who asked. M19, M21 and M22 only."}
+                        costCentre: {type: [string, "null"], description: "REQUISITION only: the department whose budget pays."}
+                        quotes:
+                          type: array
+                          description: "REQUISITION only: the quotations received so far, cheapest first."
+                          items:
+                            type: object
+                            required: [quoteRef, amountMinor, currency, expired]
+                            properties: {quoteRef: {type: string}, amountMinor: {type: integer}, currency: {type: string}, expired: {type: boolean}}
               example: {count: 1, unavailable: [], items: [{source: M21, kind: REQUISITION, id: 7b0c2a52-5d0e-4b51-9a3a-2f0f2a3c9e10, title: Oxygen concentrators, amountMinor: 2500000, currency: XAF, stage: FIRST_SIGNATURE, twoSignatures: true, version: 3, decidePermission: "m21:approve"}]}
         '403': {$ref: '#/components/responses/Refused'}
   /approvals-policy:

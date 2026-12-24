@@ -8,11 +8,12 @@ import org.medicuria.operations.domain.OperationWorkflow;
 
 /**
  * Consultation fee before triage (owner patient-arrival flow, V486). Every triage arrival is a billable service of kind {@value #KIND}; the
- * capture worker charges it only through the hospital's ACTIVE mapping TRIAGE_ARRIVAL/ARRIVAL and the ACTIVE tariff of the mapped charge code
+ * capture worker charges it only through the hospital's ACTIVE mapping of the arrival's consultation point, else TRIAGE_ARRIVAL/ARRIVAL ({@link ConsultationFeePoints}), and the ACTIVE tariff of the mapped charge code
  * (amount and currency are never in code), on the account of that visit. This service then posts the charge and puts it on a draft invoice,
  * lists the arrivals for the cashier, and lets the cashier issue that invoice and take the payment in one intent. The payment changes the
  * derived visit clearance, which is what releases the patient to the triage call; emergencies never wait for it (M03).
- * A fee that is not set up stays visible as NOT_CONFIGURED and the visit is answered FEE_NOT_CONFIGURED: never cleared silently.
+ * A fee that is not set up stays visible as NOT_CONFIGURED and the visit is answered FEE_NOT_CONFIGURED: the patient goes on
+ * (cleared, with that state as the reason) unless the facility setting {@link PaymentClearance#MISSING_FEE_SETTING} holds them.
  */
 @Service
 public class ConsultationFeeService {
@@ -106,7 +107,7 @@ public class ConsultationFeeService {
  /**
   * The cashier's list of arriving patients and their consultation fee, oldest arrival first, within the facility's window. {@code pending} keeps
   * the arrivals still owing (NOT_CONFIGURED, PREPARING, AWAITING_PAYMENT). {@code notConfigured} counts the arrivals of the window that cannot be
-  * charged, so the screen can tell the administrator what to set up.
+  * charged, so the screen can say what to set up; {@code holdsPatient} is true when the hospital makes those patients wait.
   */
  public Map<String,Object> worklist(OperationWorkflow.Actor a,boolean pending,int offset,int limit){
   a.require("m19:read");
@@ -122,7 +123,8 @@ public class ConsultationFeeService {
    List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->(String)x.get("patientRef")).distinct().sorted().toList();
    if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","CONSULTATION_FEES","patients",named));
    Map<String,Object> out=new LinkedHashMap<>();
-   out.put("total",total);out.put("offset",offset);out.put("windowHours",hours);out.put("notConfigured",notConfigured);out.put("items",items);
+   out.put("total",total);out.put("offset",offset);out.put("windowHours",hours);out.put("notConfigured",notConfigured);
+   out.put("holdsPatient",org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",PaymentClearance.MISSING_FEE_SETTING)==1);out.put("items",items);
    return out;
   });
  }

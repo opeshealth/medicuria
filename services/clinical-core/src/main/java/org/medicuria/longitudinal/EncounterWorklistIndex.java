@@ -11,10 +11,10 @@ import org.medicuria.longitudinal.ClinicalCaseCore.State;
  */
 final class EncounterWorklistIndex {
  private EncounterWorklistIndex(){}
- private static final String SQL="INSERT INTO encounter_worklist_index (tenant_id,facility_id,patient_id,encounter_id,stage,revision,started_at,updated_at,admission_awaiting_approval,transfer_awaiting_acceptance,responsible_clinician,care_team,proposed_bed_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) "+
+ private static final String SQL="INSERT INTO encounter_worklist_index (tenant_id,facility_id,patient_id,encounter_id,stage,revision,started_at,updated_at,admission_awaiting_approval,transfer_awaiting_acceptance,responsible_clinician,care_team,proposed_bed_id,transfer_accepted_ward_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
   "ON CONFLICT (tenant_id,facility_id,encounter_id) DO UPDATE SET stage=EXCLUDED.stage,revision=EXCLUDED.revision,started_at=EXCLUDED.started_at,updated_at=EXCLUDED.updated_at,"+
   "admission_awaiting_approval=EXCLUDED.admission_awaiting_approval,transfer_awaiting_acceptance=EXCLUDED.transfer_awaiting_acceptance,"+
-  "responsible_clinician=EXCLUDED.responsible_clinician,care_team=EXCLUDED.care_team,proposed_bed_id=EXCLUDED.proposed_bed_id "+
+  "responsible_clinician=EXCLUDED.responsible_clinician,care_team=EXCLUDED.care_team,proposed_bed_id=EXCLUDED.proposed_bed_id,transfer_accepted_ward_id=EXCLUDED.transfer_accepted_ward_id "+
   "WHERE encounter_worklist_index.revision<EXCLUDED.revision";
 
  /** An admission requested and not yet approved by a second person, on a visit in progress. */
@@ -34,6 +34,9 @@ final class EncounterWorklistIndex {
    p.setArray(12,db.createArrayOf("uuid",state.careTeam.stream().sorted().limit(64).toArray()));
    // V1176: the bed proposed on this visit (identifier only), so the bed board can say who a free bed is held for.
    if(state.bedReservation==null)p.setNull(13,Types.OTHER);else p.setObject(13,state.bedReservation);
+   // V1182: the receiving ward of an accepted transfer whose bed move is still due (identifier only); NULL once the move is recorded.
+   boolean moveDue=state.stage==ClinicalCaseCore.Stage.ACTIVE&&state.transferRequested&&state.transferAccepted;
+   if(moveDue&&state.transferDestination!=null)p.setObject(14,state.transferDestination);else p.setNull(14,Types.OTHER);
    p.executeUpdate();
   }
  }

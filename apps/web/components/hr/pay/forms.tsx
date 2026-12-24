@@ -12,15 +12,17 @@ export type NcKind="gradeNew"|"gradeChange"|"stepChange"|"typeNew"|"allowanceGiv
  |"finalSettle"|"bankAdd"|"answer"|"ask"|"attach"|"check"|"putInUse"|"advanceAsk";
 
 /** `onSend`: when a service receives this form, the caller passes the call; Save is then on and nothing else about the form changes. */
-export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string;onSend?:(v:Values)=>Promise<string|null>;
+export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,initial}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string;onSend?:(v:Values)=>Promise<string|null>;
  /** approved salary grades (value = grade id), for "Change grade or step" (V737) */
- gradeOptions?:[string,string][]}){
+ gradeOptions?:[string,string][];
+ /** fields the service needs before the drawn ones, and the values the form opens with */
+ first?:FieldSpec[];initial?:Values}){
  const {t,l}=usePay();
  const staff=useStaffOptions();
  // 11-payroll draws money fields with the currency, e.g. "Monthly salary (XAF)": the facility currency setting, never a fixed XAF.
  const hospital=useFacilityProfile();const cur=(text:string)=>localiseCurrency(text+" ({currency})",hospital.values.defaultCurrency);
  const who:FieldSpec={name:"staff",label:l("Employee","Employé"),type:"select",required:true,value:staffId,
-  options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`})),hint:staff.more?t("forms.moreStaff"):undefined};
+  options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`}))};
  const why:FieldSpec={name:"why",label:l("Why","Motif"),type:"area",required:true};
  const months:FieldSpec={name:"month",label:l("Month","Mois"),type:"select",required:true,options:[]};
  const n=(name:string,label:string,more?:Partial<FieldSpec>):FieldSpec=>({name,label,type:"number",required:true,...more});
@@ -50,8 +52,8 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions}:{kind:NcK
    n("ot1",`${l("Weekday, first 8 hours","Semaine, 8 premières h")} %`),n("ot2",`${l("Weekday, next 8 hours","Semaine, 8 h suivantes")} %`),n("ot3",`${l("Weekday, beyond","Semaine, au-delà")} %`),
    n("otNight",`${l("Night","Nuit")} %`),n("otSun",`${l("Sunday or holiday","Dimanche ou férié")} %`),
    ...["IRPP","RAV","TDL"].map(b=>({name:b.toLowerCase(),label:`${b} · ${l("one band per line: limit ; value (last line has no limit)","une tranche par ligne : plafond ; valeur")}`,type:"area" as const,required:true}))]},
-  accountNew:{title:l("Payment account change","Changement de compte"),submit:send,fields:[who,sel("method",l("Method","Mode"),[["BANK","BANK"],["MOMO","MOMO"],["CASH","CASH"]]),
-   txt("account",l("Account or number (sample)","Compte ou numéro (exemple)"))],reason:t("nc.accountNew")},
+  accountNew:{title:l("Payment account change","Changement de compte"),submit:send,fields:[who,sel("method",l("Method","Mode"),[["BANK",l("Bank","Banque")],["MOMO",l("Mobile money","Mobile money")],["CASH",l("Cash","Espèces")]]),
+   txt("account",l("Account or number","Compte ou numéro"))],reason:t("nc.accountNew")},
   partAdd:{title:l("Add","Ajouter"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",cur(l("Monthly salary","Salaire mensuel"))),n("days",l("Working days in the month","Jours ouvrables du mois")),
    n("worked",l("Days worked","Jours travaillés")),sel("why",l("Why","Motif"),[["starter",l("New starter","Nouvel employé")],["leaver",l("Leaver","Départ")]])],reason:t("nc.partMonth")},
   partCorrect:{title:l("Correct details","Corriger"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",cur(l("Monthly salary","Salaire mensuel"))),n("days",l("Working days in the month","Jours ouvrables du mois")),
@@ -73,5 +75,5 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions}:{kind:NcK
   putInUse:{title:l("Put into use","Mettre en service"),submit:l("Put into use","Mettre en service"),fields:[{name:"ok",label:l("I have checked this","J’ai vérifié"),type:"check"}],reason:t("nc.bank")},
  };
  const s=spec[kind];
- return <PayForm title={s.title} intro={s.intro} fields={s.fields} submit={s.submit} onClose={onClose} offReason={onSend?null:s.reason??off} onSubmit={onSend??(async()=>t("nc.formOff"))}/>;
+ return <PayForm title={s.title} intro={s.intro} fields={[...(first??[]),...s.fields]} initial={initial} submit={s.submit} onClose={onClose} offReason={onSend?null:s.reason??off} onSubmit={onSend??(async()=>t("nc.formOff"))}/>;
 }

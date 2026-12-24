@@ -1,3 +1,4 @@
+/** Shown when an address does not exist. */
 import {PageProblem} from "../components/app-shell/PageProblem";
 
 export default function NotFoundPage(){

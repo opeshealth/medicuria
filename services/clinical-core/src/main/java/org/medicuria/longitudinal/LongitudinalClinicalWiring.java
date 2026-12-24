@@ -32,7 +32,8 @@ public final class LongitudinalClinicalWiring {
   Objects.requireNonNull(admission);Objects.requireNonNull(evidence);Objects.requireNonNull(clock);
   // No OIDC, data source, clinical consent provider, KMS or server is created implicitly.
   var gateway=new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(dataSource,keys),signing);
-  if(workflowRules!=null)gateway.workflowRules(workflowRules);
+  // The deployed service supplies the rule reader; it also keeps the record of who read a chart.
+  if(workflowRules!=null)gateway.workflowRules(workflowRules).readAudit(org.medicuria.persistence.RecordReadAudit::writeForChart);
   return new LongitudinalHttpHandler(admission,evidence,gateway,clock);
  }
  /**

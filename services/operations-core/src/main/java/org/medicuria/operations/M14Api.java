@@ -36,6 +36,22 @@ public final class M14Api {
   try{f=from==null?null:Instant.parse(from);t=to==null?null:Instant.parse(to);}catch(RuntimeException e){throw new WorkflowViolation("invalid_range");}
   return service.listCases(actor(jwt),state,f,t,limit,offset);
  }
+ /** Hospital time zone for the summary's days (M02 when connected, else the deployment zone); never guessed. Set by Spring after construction. */
+ private FacilityZones zones=FacilityZones.fixed(null);
+ @org.springframework.beans.factory.annotation.Autowired
+ void installZone(@org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){zones=FacilityZones.operations(facilityZone);}
+ /** Counts for the drawn theatre home and schedule (exact-theatre 19), read by the database. Dates arrive percent-encoded: decoded before parsing. */
+ @GetMapping("/cases/summary") public Map<String,Object> summary(@RequestParam String from,@RequestParam String to,@AuthenticationPrincipal Jwt jwt){
+  Instant f,t;
+  try{f=Instant.parse(decoded(from));t=Instant.parse(decoded(to));}
+  catch(RuntimeException e){throw new WorkflowViolation("invalid_range");}
+  Actor a=actor(jwt);
+  // The zone is read outside the database transaction (FacilityZones contract); no zone means the summary is refused, not guessed.
+  java.time.ZoneId zone=zones.read(a.cell(),a.facility()).orElseThrow(()->new WorkflowViolation("facility_zone_not_configured"));
+  return service.caseSummary(a,f,t,zone);
+ }
+ /** A date still percent-encoded by a proxy (%3A) is decoded once; a plain one is left alone so a '+' offset is not turned into a space. */
+ private static String decoded(String v){return v.indexOf('%')<0?v:java.net.URLDecoder.decode(v.replace("+","%2B"),java.nio.charset.StandardCharsets.UTF_8);}
  @GetMapping("/cases/{id}") public Map<String,Object> details(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return service.details(actor(jwt),id);}
  @PostMapping("/cases/{id}/schedule") public Map<String,Object> schedule(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.schedule(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/consent") public Map<String,Object> consent(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordConsent(actor(jwt),id,body);}
@@ -50,6 +66,8 @@ public final class M14Api {
  @PostMapping("/cases/{id}/start") public Map<String,Object> start(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.startProcedure(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/anaesthesia") public Map<String,Object> anaesthesia(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordAnaesthesia(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/intraop") public Map<String,Object> intraop(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordIntraop(actor(jwt),id,body);}
+ /** Closes a case the usual handover cannot close: died, intensive care, other hospital, operation abandoned (V1331). */
+ @PostMapping("/cases/{id}/closure") public Map<String,Object> closure(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.closeCase(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/outcome") public Map<String,Object> outcome(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordOutcome(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/recovery") public Map<String,Object> recovery(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.assessRecovery(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/handover") public Map<String,Object> handover(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.requestHandover(actor(jwt),id,body);}
@@ -66,9 +84,9 @@ public final class M14Api {
  static HttpStatus status(String c){
   if(c.equals("not_found"))return HttpStatus.NOT_FOUND;
   if(Set.of("workforce_grant_source_not_integrated","database_role_denied").contains(c))return HttpStatus.SERVICE_UNAVAILABLE;
-  if(Set.of("stale_version","idempotency_collision","invalid_case_state","decision_already_made","stale_handover_request","m14_stale_handover_request","invalid_config_state","m14_room_conflict","m14_room_turnover_conflict","m14_invalid_case_transition").contains(c))return HttpStatus.CONFLICT;
+  if(Set.of("stale_version","idempotency_collision","invalid_case_state","decision_already_made","stale_handover_request","m14_stale_handover_request","invalid_config_state","m14_room_conflict","m14_room_turnover_conflict","m14_invalid_case_transition","m14_displace_not_allowed","m14_case_waits_for_a_new_time","m14_anaesthesia_chart_already_signed","payment_required","payment_price_missing").contains(c))return HttpStatus.CONFLICT; // a chart is signed once
   if(c.endsWith("_not_configured")||c.endsWith("_not_complete")||c.endsWith("_not_met")||c.endsWith("_missing")||c.endsWith("_incomplete")||c.endsWith("_wrong_case_state")
-     ||c.startsWith("m14_consent_")||c.startsWith("m14_gate_")||c.equals("m14_site_mismatch")||c.equals("consent_basis_required")||c.equals("identity_confirmation_required")
+     ||c.startsWith("m14_consent_")||c.startsWith("m14_gate_")||c.equals("m14_site_mismatch")||c.equals("m14_readiness_check_required")||c.equals("consent_basis_required")||c.equals("identity_confirmation_required")
      ||c.equals("m14_receiver_not_on_shift")||c.equals("m14_laterality_required")||c.startsWith("m14_exception_")||c.equals("m14_sign_in_not_complete")||c.equals("m14_counts_incomplete")||c.startsWith("m14_recovery_")||c.equals("m14_scrub_and_circulating_differ"))return HttpStatus.UNPROCESSABLE_ENTITY;
   if(c.startsWith("invalid_")||c.equals("note_required")||c.equals("count_discrepancy_note_required")||c.equals("idempotency_key_required"))return HttpStatus.BAD_REQUEST;
   return HttpStatus.FORBIDDEN;

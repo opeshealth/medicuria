@@ -21,7 +21,9 @@ final class ImagingDirectSqlPgIntegrationTest {
   // Drawn imaging department tables added since (critical alerts and attempts, dose badges, machines and maintenance, price requests,
   // repeats and rejects, settings, stock, study measurements); each is held to the same FORCE RLS and no-DELETE checks below.
   "imaging_critical_alerts","imaging_critical_attempts","imaging_dose_badges","imaging_machines","imaging_maintenance_records","imaging_price_requests",
-  "imaging_repeat_rejects","imaging_settings","imaging_stock_items","imaging_stock_movements","imaging_study_measurements");
+  "imaging_repeat_rejects","imaging_settings","imaging_stock_items","imaging_stock_movements","imaging_study_measurements",
+  // V1187: the safety screening asked again when the patient arrives.
+  "imaging_arrival_screenings");
 
  private Connection as(TrustedAccessContext a)throws SQLException{Connection c=ImagingPgSupport.runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;}
  /** True when the statement is refused outright or silently matches no row (an RLS USING filter); the caller then re-checks the stored state. */
@@ -71,6 +73,7 @@ final class ImagingDirectSqlPgIntegrationTest {
 
  @Test void reportVerificationSeparationOfDutiesHoldsInTheDatabase()throws Exception{
   ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID req=s.acquiredRequest("CT",p);UUID v=submittedReport(req);
+  try(Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}   // V1219: a second reader only where the hospital asks for one
   // the author, bound as themselves, cannot verify (policy filters the row) and cannot stamp someone else as verifier
   assertTrue(blocked(rl(),VERIFY,s.radiologist,v));
   assertTrue(blocked(rl(),VERIFY,s.radiologist2,v),"authors cannot impersonate a verifier");
@@ -97,6 +100,7 @@ final class ImagingDirectSqlPgIntegrationTest {
 
  @Test void submittedAndVerifiedContentIsImmutableAndNothingIsDeleted()throws Exception{
   ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();UUID req=s.acquiredRequest("CT",p);UUID v=submittedReport(req);
+  try(Connection on=ImagingPgSupport.admin()){s.exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'imaging.report_second_reader',1,gen_random_uuid(),true,'HOSPITAL_POLICY',gen_random_uuid(),now())",s.tenant,s.fac);}   // V1219: a second reader only where the hospital asks for one
   assertTrue(blocked(rl(),"UPDATE imaging_report_versions SET findings='edited after submission',row_version=row_version+1 WHERE version_id=?",v));
   assertEquals("ROWS:0",actorMsg(rl(),"UPDATE imaging_report_versions SET findings='edited after submission',row_version=row_version+1 WHERE version_id=?",v),"policy: only DRAFT rows are editable by their author");
   assertTrue(ownerMsg("UPDATE imaging_report_versions SET findings='edited after submission',row_version=row_version+1 WHERE version_id=?",v).contains("submitted report content is immutable"));
@@ -129,7 +133,7 @@ final class ImagingDirectSqlPgIntegrationTest {
  }
 
  @Test void screeningReviewSeparationAndLifecycleEvidenceRulesHoldInTheDatabase()throws Exception{
-  ready();s.fixtures();s.seedConfiguration("CT");UUID p=s.patient();
+  ready();s.fixtures();s.seedConfiguration("CT");s.secondReviewOn();UUID p=s.patient();
   var rq=s.who(s.requester,REQUESTER);
   UUID req=s.svc(rq).createRequest(rq,UUID.randomUUID(),request(p,"CT","REFERRED_TO_REVIEWER"),s.now).id();
   String review="INSERT INTO imaging_screening_reviews (tenant_id,facility_id,review_id,command_id,request_id,reviewer_id,decision,reason_code,reviewed_at,authorization_ref) VALUES (?,?,gen_random_uuid(),gen_random_uuid(),?,?,'APPROVED','SYN_OK',now(),'SYNTH-AUTH-REF-0001')";
@@ -137,6 +141,10 @@ final class ImagingDirectSqlPgIntegrationTest {
   assertTrue(ownerMsg(review,s.tenant,s.fac,req,s.requester).contains("separation of duties: the screening reviewer must differ"));
   assertTrue(actorMsg(rq,review,s.tenant,s.fac,req,s.requester).contains("separation of duties: the screening reviewer"),"the trigger, not the policy, refuses the requester");
   assertTrue(blocked(s.who(s.reviewer,REVIEWER),review,s.tenant,s.fac,req,s.requester),"reviewer_id is the session actor");
+  // V1232: the database writes the rule in force on the review.
+  UUID stamped=s.svc(rq).createRequest(rq,UUID.randomUUID(),request(p,"CT","REFERRED_TO_REVIEWER"),s.now).id();var reviewer=s.who(s.reviewer,REVIEWER);
+  s.svc(reviewer).reviewScreening(reviewer,UUID.randomUUID(),stamped,"APPROVED","SYN_OK",s.now);
+  assertEquals("true",s.str("SELECT second_person_required::text FROM imaging_screening_reviews WHERE request_id=?",stamped));
   // screening state cannot be flipped without a review row; lifecycle cannot jump or skip its evidence
   assertTrue(blocked(rq,"UPDATE imaging_requests SET screening_state='REVIEW_APPROVED',version=version+1 WHERE request_id=?",req));
   assertTrue(ownerBlocked("UPDATE imaging_requests SET screening_state='REVIEW_APPROVED',version=version+1 WHERE request_id=?",req));

@@ -9,7 +9,9 @@ import type {Conns,DrawnSpec,SettingToggle} from "./types";
 export type EntryProps={
  dw:18|21;spec:DrawnSpec;conns:Conns;routes:Record<string,string>;slugs:Record<string,string>;
  /** The address segment (a slug), or a screen id. */
- slug:string;recordId?:string|null;role?:string|null;settingsWhy:readonly [string,string];
+ slug:string;recordId?:string|null;role?:string|null;
+ /** The signed-in person, greeted by name on My work. */
+ user?:string|null;settingsWhy:readonly [string,string];
  /** Settings toggles a service stores, by row key; the other rows stay as drawn. */
  toggles?:Record<string,SettingToggle>;
 };
@@ -20,7 +22,7 @@ function Inner(p:EntryProps){
  const record=p.recordId??sp?.get("record")??null;
  const role=p.role??sp?.get("role")??null;
  const href=(s:string,rec?:string)=>(p.routes[s]??"/workforce")+(rec?"?record="+encodeURIComponent(rec):"");
- return <Workspace dw={p.dw} spec={spec} conns={p.conns} screen={screen} recordId={record} role={role} href={href} settingsWhy={p.settingsWhy} toggles={p.toggles}/>;
+ return <Workspace dw={p.dw} spec={spec} conns={p.conns} screen={screen} recordId={record} role={role} user={p.user} href={href} settingsWhy={p.settingsWhy} toggles={p.toggles}/>;
 }
 export function DrawnEntry(p:EntryProps){
  return <Suspense fallback={null}><Inner {...p}/></Suspense>;

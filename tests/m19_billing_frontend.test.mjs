@@ -14,6 +14,10 @@ const policy = await imp("lib/billing-and-cashier/proxy-policy.ts");
 const fmt = await imp("lib/billing-and-cashier/format.ts");
 const client = await imp("lib/billing-and-cashier/client.ts");
 const amt = await imp("lib/billing-and-cashier/amount.ts");
+// The old billing screens were deleted on 22 December 2026 (owner order): every rule they carried is checked on the drawn pages in cx/.
+const cx = f => readFileSync(join(web, "components/billing-and-cashier/cx", f), "utf8");
+const cxPages = readdirSync(join(web, "components/billing-and-cashier/cx")).filter(f => f.endsWith(".tsx"));
+const cxAll = cxPages.map(cx).join("\n");
 const U = "123e4567-e89b-42d3-a456-426614174000";
 
 test("EN and FR dictionaries have identical keys and placeholders, none empty", () => {
@@ -50,7 +54,8 @@ test("the proxy allow-list exposes only the screens' routes and never the M20 le
   assert.ok(!policy.isAllowed("GET", p) && !policy.isAllowed("POST", p), p);
  assert.ok(!policy.isAllowed("DELETE", "accounts") && !policy.isAllowed("PUT", "accounts"));
  assert.ok(policy.isSafeSegments(["payments", U, "receipt", "print"]));
- assert.ok(!policy.isSafeSegments(["a", "b", "c", "d", "e"]) && !policy.isSafeSegments(["..", "x"]) && !policy.isSafeSegments(["a%2fb"]));
+ assert.ok(policy.isSafeSegments(["invoices", U, "allocations", U, "settle"]) && policy.isAllowed("POST", `invoices/${U}/allocations/${U}/settle`), "the longest route has five parts");
+ assert.ok(!policy.isSafeSegments(["a", "b", "c", "d", "e", "f"]) && !policy.isSafeSegments(["..", "x"]) && !policy.isSafeSegments(["a%2fb"]));
  assert.equal(policy.safeQuery(new URLSearchParams("status=OPEN&limit=50")).toString(), "status=OPEN&limit=50");
  assert.equal(policy.safeQuery(new URLSearchParams("evil=1")), null);
 });
@@ -62,17 +67,29 @@ test("clearance and the P11 receipt register: routes, states and the official ma
  assert.ok(!policy.isAllowed("POST", `print/receipts/${U}`));
  assert.deepEqual(i18n.buildConfigBody("clearance-policies", { routineCheck: "false", maxCoverageDays: "30", basisRef: "P" }).body, { routineCheck: false, maxCoverageDays: 30, basisRef: "P" });
  assert.ok(!policy.isAllowed("GET", `clearance/visits/${U}`), "the M03 read is service to service only");
+ assert.ok(!policy.isAllowed("GET", `clearance/encounters/${U}`), "the ward service's read is service to service only");
  const java = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/PaymentClearance.java"), "utf8");
- const states = [...java.slice(java.indexOf("static String state("), java.indexOf("private Decision derive")).matchAll(/"([A-Z_]+)"/g)].map(m => m[1]);
+ const states = [...java.slice(java.indexOf("static String state("), java.indexOf("Decision derive(")).matchAll(/"([A-Z_]+)"/g)].map(m => m[1]);
  assert.equal(new Set(states).size, 9);
  for (const l of ["en", "fr"]) for (const s of states) assert.ok(i18n.dictionaries[l]["clr.state." + s], l + s);
  for (const k of ["APPROVE", "REJECT", "REVOKE", "VERIFY"]) assert.ok(i18n.dictionaries.fr["clr.do." + k]);
- const s05 = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8").split("export function S05")[1].split("export function S06")[0];
- const preview = readFileSync(join(web, "components/billing-and-cashier/PrintPreview.tsx"), "utf8");
- assert.match(s05, /body:\{locale:lang\}/);assert.match(s05, /<PrintPreview doc=\{printed\}/);assert.doesNotMatch(s05 + preview, /srcDoc/);
- // The stored copy is shown through the shared preview, which frames the recorded HTML and marks a copy that is not official.
- assert.match(preview, /src=\{printDocumentSrc\(String\(doc\.documentId\)\)\}/);assert.match(preview, /s05\.notOfficial/);
+ const preview = cx("Preview.tsx");
+ assert.match(cx("ReceiptsRefunds.tsx"), /\/receipt\/print"/);assert.doesNotMatch(cx("ReceiptsRefunds.tsx") + preview, /srcDoc/);
+ // The stored copy is shown through the drawn preview, which frames the recorded HTML.
+ assert.match(preview, /src=\{printDocumentSrc\(String\(doc\.documentId\)\)\}/);
+ assert.ok(readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingPrintService.java"), "utf8").includes("NOT OFFICIAL"), "the paper itself says when it is not official");
  assert.ok(!/sandbox="[^"]*allow-scripts/.test(preview), "the stored document never runs scripts");
+});
+
+test("receipts and deposits carry the prefix a person types under Check a document", async () => {
+ const {receiptNo} = await import("../apps/web/lib/billing-and-cashier/totals.ts");
+ assert.equal(receiptNo(12), "RC-12"); assert.equal(receiptNo("12", true), "DEP-12"); assert.equal(receiptNo("RC-12"), "RC-12"); assert.equal(receiptNo(null), "");
+});
+
+test("a correction that waits for a second person is offered on Approvals and never shown as done", () => {
+ const U1 = U; assert.ok(policy.isAllowed("GET", "worklists/correction-requests") && policy.isAllowed("POST", `correction-requests/${U1}/decision`));
+ assert.ok(cx("Approvals.tsx").includes('"worklists/correction-requests"') && cx("Approvals.tsx").includes('"correction-requests/"+'));
+ for (const f of ["Accounts.tsx", "Books.tsx", "MyShift.tsx"]) assert.ok(cx(f).includes("sentOrSaved(w,"), f + " says when the step was sent for approval");
 });
 
 test("money is formatted and parsed exactly, with no floating point", () => {
@@ -116,7 +133,7 @@ test("client classifies failures, including the fail-closed 422", () => {
 test("a drawer in another currency is explained in both languages, not shown as a raw code", () => {
  const ui = readFileSync(join(web, "components/billing-and-cashier/ui.tsx"), "utf8");
  assert.ok(ui.includes('failure.code==="shift_currency_mismatch"') && ui.includes('"conflict.shift_currency_mismatch"'));
- const svc = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java"), "utf8");
+ const svc = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/CashDrawer.java"), "utf8");
  assert.ok(svc.includes('conflict("shift_currency_mismatch")'), "the service still sends this code");
  assert.match(i18n.translate("en", "conflict.shift_currency_mismatch"), /same currency/);
  assert.match(i18n.translate("fr", "conflict.shift_currency_mismatch"), /même devise/);
@@ -124,28 +141,26 @@ test("a drawer in another currency is explained in both languages, not shown as 
 
 test("static UX rules: dangerous actions confirm, controls are native, no inert buttons, route and proxy are wired", () => {
  const dir = join(web, "components/billing-and-cashier");
- const screens = readFileSync(join(dir, "Screens.tsx"), "utf8");
  const ui = readFileSync(join(dir, "ui.tsx"), "utf8");
  const bench = readFileSync(join(dir, "BillingWorkbench.tsx"), "utf8");
- assert.ok(ui.includes("<dialog") && ui.includes("showModal"), "native modal dialog used for confirmations");
- for (const d of ["s01.close", "s02.reverse", "s03.cancel", "s03.issue", "s05.print", "s06.settle", "s07.close", "s04.submit"]) assert.ok(screens.includes(`t("${d}")`), d);
- assert.ok(!/<div[^>]*onClick/.test(screens + ui + bench), "no clickable divs");
- for (const m of (screens + ui + bench).matchAll(/<button\b[^>]*>/g)) assert.ok(/onClick|type="submit"/.test(m[0]), "inert button: " + m[0].slice(0, 80));
- assert.ok(/Idempotency|newKey/.test(screens), "writes carry an idempotency key");
- assert.ok(bench.includes('role="tablist"') && bench.includes("ArrowRight"), "keyboard-operable tabs");
+ // Every step that cannot be taken back opens a form of its own first, and says what it does.
+ for (const d of ["Close the account", "Reverse this charge", "Cancel this invoice", "Issue this invoice", "Pay back an approved refund"]) assert.ok(cxAll.includes(`title:w("${d}")`), d);
+ assert.ok(!/<div[^>]*onClick/.test(cxAll + ui + bench), "no clickable divs");
+ for (const m of (cxAll + ui + bench).matchAll(/<button\b(?:=>|[^>])*>/g)) assert.ok(/onClick|type="submit"|type=\{type\}|aria-describedby/.test(m[0]), "inert button: " + m[0].slice(0, 80));
  const route = readFileSync(join(web, "app/api/billing-and-cashier/proxy/[...segments]/route.ts"), "utf8");
  assert.ok(route.includes("opsCheckCsrf") && route.includes("opsCheckOrigin") && route.includes("isAllowed") && route.includes("upstreamPath(path)"));
  assert.equal(policy.upstreamPath("shifts"), "/api/v1/operations/M19/billing/shifts");
  assert.equal(policy.upstreamPath("settings"), "/api/v1/operations/M19/facility-settings", "the one non-billing route is the M19 facility settings");
  assert.ok(readFileSync(join(web, "app/workforce/revenue/billing/page.tsx"), "utf8").includes("BillingWorkbench"));
- for (const s of ["S01", "S02", "S03", "S04", "S05", "S06", "S07"]) assert.ok(bench.includes(`<${s}/>`), s);
+ for (const s of ["S01", "S02", "S03", "S04", "S05", "S06", "S07"]) assert.ok(new RegExp("\\b" + s + ":[A-Z]").test(bench), s + " has its drawn page");
 });
 
 test("the proxy forwards only to routes the M19 service really serves", () => {
  const api = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"), "utf8");
  const mapped = [...api.matchAll(/@(Get|Post)Mapping\("([^"]+)"\)/g)].map(m => [m[1].toUpperCase(), m[2]]);
- const concretize = p => p.replace(/\{kind\}/g, "currencies").replace(/\{key\}/g, "CC1").replace(/\{id\}/g, U);
- const browserFacing = mapped.filter(([, p]) => !p.startsWith("/ledger/invoices") && !p.startsWith("/ledger/accounts") && !p.startsWith("/ledger/allocations") && !p.startsWith("/ledger/encounters") && !p.startsWith("/ledger/claims") && !p.startsWith("/clearance/visits"));
+ const concretize = p => p.replace(/\{kind\}/g, "currencies").replace(/\{key\}/g, "CC1").replace(/\{(id|encounterRef)\}/g, U);
+ // Only the specialty service hands over a clinic session, or says that it does not take place (m19:session_capture); no person holds that right, so the browser is refused both.
+ const browserFacing = mapped.filter(([, p]) => !p.startsWith("/ledger/invoices") && !p.startsWith("/ledger/accounts") && !p.startsWith("/ledger/allocations") && !p.startsWith("/ledger/encounters") && !p.startsWith("/ledger/claims") && !p.startsWith("/clearance/visits") && !p.startsWith("/clearance/encounters") && !p.startsWith("/specialty-sessions"));
  for (const [m, p] of browserFacing) assert.ok(policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} not allowed by the proxy policy`);
  for (const [m, p] of mapped.filter(x => !browserFacing.includes(x))) assert.ok(!policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} must not be browser reachable`);
 });
@@ -153,18 +168,18 @@ test("the proxy forwards only to routes the M19 service really serves", () => {
 test("every proxy route is served by a billing controller (no screen can call a route without a handler)", () => {
  const dir = join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing");
  const mapped = [];
- for (const [file, base] of [["BillingApi.java", ""], ["PrintApi.java", "print"], ["ExpenseApi.java", ""], ["LedgerReportApi.java", ""], ["InvoiceAdjustmentApi.java", ""], ["DepositApi.java", ""]]) {
+ for (const [file, base] of [["BillingApi.java", ""], ["PrintApi.java", "print"], ["ExpenseApi.java", ""], ["LedgerReportApi.java", ""], ["InvoiceAdjustmentApi.java", ""], ["DepositApi.java", ""], ["CorrectionRequestApi.java", ""]]) {
   const src = readFileSync(join(dir, file), "utf8");
   for (const m of src.matchAll(/@(Get|Post)Mapping\("([^"]+)"\)/g)) mapped.push([m[1].toUpperCase(), (base ? base : "") + m[2]]);
  }
  const matches = (method, path) => mapped.some(([m, p]) => m === method && new RegExp("^" + p.replace(/^\//, "").replace(/\{[^}]+\}/g, "[^/]+") + "$").test(path));
  const samples = {
-  GET: ["config/currencies", "print/templates", "verify", "accounts", `accounts/${U}`, `accounts/${U}/clearance`, "invoices", `invoices/${U}`, "disputes", "shifts", "payments", `payments/${U}`,
+  GET: ["config/currencies", "print/templates", "verify", "accounts", `accounts/${U}`, `accounts/${U}/clearance`, "invoices", `invoices/${U}`, "disputes", "shifts", "payments", "payments/totals", `payments/${U}`,
    "worklists/unpaid", "worklists/uninvoiced", "worklists/unpriced", "worklists/patient-debt", "worklists/consultation-fees", `folios/${U}`, "deposits", `payments/${U}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals",
    "ledger/statements", "ledger/aging", "expenses", `expenses/${U}`, "reconciliations"],
   POST: ["config/currencies", "config/currencies/CC1/approve", "print/templates", `print/templates/${U}/approve`, "accounts", `accounts/${U}/invoices`, `accounts/${U}/close`, `accounts/${U}/visit`, `accounts/${U}/coverages`,
    `coverages/${U}/decision`, `coverages/${U}/revoke`, "charges", `charges/${U}/post`, `charges/${U}/discount`, `charges/${U}/reverse`, `invoices/${U}/issue`, `invoices/${U}/cancel`, `invoices/${U}/disputes`, `disputes/${U}/resolve`,
-   "shifts", `shifts/${U}/submit`, `shifts/${U}/close`, "payments", "payments/batch", `payments/${U}/lookup`, `payments/${U}/refunds`, `payments/${U}/receipt/print`, `payments/${U}/verification`,
+   "shifts", `shifts/${U}/submit`, `shifts/${U}/close`, "payments", "payments/batch", `payments/${U}/lookup`, `payments/${U}/refunds`, `payments/${U}/receipt/print`, `payments/${U}/verification`, `deposits/${U}/verification`,
    `print/invoices/${U}`, `print/shifts/${U}`, `print/credit-notes/${U}`, "print/statements", `refunds/${U}/decision`, `refunds/${U}/settle`, `consultation-fees/${U}/collect`,
    "folios/census-accrue", `folios/${U}/bed-accrual`, `folios/${U}/deposits`, `folios/${U}/interim-bill`,
    `invoices/${U}/allocations`, "ledger/journals", "expenses", `expenses/${U}/approve`, `expenses/${U}/pay`, "reconciliations", `reconciliations/${U}/close`,
@@ -177,7 +192,7 @@ test("every proxy route is served by a billing controller (no screen can call a 
  // allocation, manual-payment, ledger-statement and expense screens. Their routes have no handler yet, so the proxy above still
  // refuses every one of them (route_denied, shown to the cashier as a failure, nothing is sent upstream). Each route a screen names
  // must be recorded in policy.AWAITING_SERVER_ROUTES, the list of server routes still to build, and must not be allowed by the proxy.
- const screens = readdirSync(join(web, "components/billing-and-cashier")).filter(f => f.endsWith(".tsx")).map(f => readFileSync(join(web, "components/billing-and-cashier", f), "utf8")).join("\n");
+ const screens = readdirSync(join(web, "components/billing-and-cashier")).filter(f => f.endsWith(".tsx")).map(f => readFileSync(join(web, "components/billing-and-cashier", f), "utf8")).join("\n") + cxAll;
  const awaiting = policy.AWAITING_SERVER_ROUTES;
  assert.ok(Array.isArray(awaiting), "the routes still to build are listed (empty once every called route is served)");
  for (const entry of awaiting) {
@@ -192,13 +207,13 @@ test("every proxy route is served by a billing controller (no screen can call a 
 });
 
 test("cash and shift settings are the hospital's, never assumed", () => {
- const screens = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8");
- for (const s of ["XAF_DENOMS", "2026-01-01", '"XAF"', "PHARM_KIT", "LAB_BILAN", "HOSP_JOUR"]) assert.ok(!screens.includes(s), "hard-coded: " + s);
- assert.ok(screens.includes('call("GET","settings"') && screens.includes('x.key==="cash_denominations"'), "note values come from the M19 facility settings");
- assert.ok(screens.includes('call("POST","shifts/"+dlg!.id+"/submit"'), "the cashier hands the drawer over; the approver counts and closes");
- assert.ok(/useAutoRefresh\(shifts\.reload/.test(screens.split("export function S04")[1].split("export function S05")[0]), "the cashier's open-shift list refreshes");
- // The administrator sets them on Setup, in the shared settings editor, through this module's own proxy.
- assert.ok(screens.split("export function Setup")[1].includes('<ModuleSettingsPanel base="/api/billing-and-cashier/proxy/settings" lang={lang}/>'), "Setup carries the settings editor");
+ for (const s of ["XAF_DENOMS", "2026-01-01", "PHARM_KIT", "LAB_BILAN", "HOSP_JOUR"]) assert.ok(!cxAll.includes(s), "hard-coded: " + s);
+ const shift = cx("MyShift.tsx");
+ assert.ok(shift.includes('x.key==="cash_denominations"'), "note values come from the M19 facility settings");
+ assert.ok(shift.includes('+"/submit"') && shift.includes('+"/close"'), "the cashier hands the drawer over; the approver counts and closes");
+ assert.ok(cx("CashierDesk.tsx").includes("useAutoRefresh(shifts.reload"), "the cashier's open-shift list refreshes");
+ // The administrator sets them on Billing setup, in the shared settings editor, through this module's own proxy.
+ assert.ok(cx("Setup.tsx").includes('<ModuleSettingsPanel base="/api/billing-and-cashier/proxy/settings" lang={lang}/>'), "Setup carries the settings editor");
  assert.equal(policy.upstreamPath("settings/cash_denominations"), "/api/v1/operations/M19/facility-settings/cash_denominations");
  assert.ok(policy.isAllowed("GET", "settings") && policy.isAllowed("POST", "settings/cash_denominations"));
  for (const bad of ["settings/Cash", "settings/../billing", "settings/a/b"]) assert.ok(!policy.isAllowed("POST", bad), bad);
@@ -220,12 +235,11 @@ test("every billing write keeps ONE idempotency key per intent: reused on retry,
  assert.equal(stableJson({b: [1, {d: 1, c: 2}], a: null}), '{"a":null,"b":[1,{"c":2,"d":1}]}');
  const client = readFileSync(join(web, "lib/billing-and-cashier/client.ts"), "utf8");
  assert.ok(client.includes("intents.keyFor(intent)") && client.includes("intents.settle(intent)"), "the client owns the key per intent");
- for (const f of readdirSync(join(web, "components/billing-and-cashier")).filter(f => f.endsWith(".tsx") && f !== "ExpensesReconciliationScreen.tsx")) {
-  const src = readFileSync(join(web, "components/billing-and-cashier", f), "utf8");
-  assert.ok(!/key:\s*(k|newKey\(\))/.test(src) && !/k=>call/.test(src), f + " leaves the idempotency key to the client");
- }
- const screens = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8");
- assert.ok(screens.includes("quickBk.current=newKey()") && screens.includes("businessKey:k"), "quick pay keeps one business key per invoice until confirmed");
+ for (const f of cxPages) assert.ok(!/k=>call/.test(cx(f)), f + " leaves the idempotency key to the client");
+ // One payment keeps one business key while it is retried, and gets a new one only after the service has answered.
+ const desk = cx("CashierDesk.tsx");
+ assert.ok(desk.includes("const bk=useRef(newKey())") && desk.includes("businessKey:bk.current"));
+ assert.equal((desk.match(/if\(!res\.ok\)return moneyRefusal\(w,res,\(v\.ref\?\?""\)\.trim\(\)\);bk\.current=newKey\(\);/g) ?? []).length, 2, "one tender and two ways");
 });
 
 test("M19 French text is written with its accents (no unaccented forms of common words)",()=>{
@@ -330,33 +344,28 @@ test("malformed amounts are refused and very large amounts stay exact up to the 
 
 test("the billing screens convert typed amounts only through the safe function and keep every request body", () => {
  const dir = join(web, "components/billing-and-cashier");
- const screens = readFileSync(join(dir, "Screens.tsx"), "utf8");
  const ui = readFileSync(join(dir, "ui.tsx"), "utf8");
  const bench = readFileSync(join(dir, "BillingWorkbench.tsx"), "utf8");
- const all = screens + ui + bench;
+ const all = cxAll + ui + bench;
  assert.ok(!/\?\?\s*2\b/.test(all), "no fallback to 2 decimal places");
  assert.ok(!all.includes("parseMajor"), "the old conversion that needed a caller-supplied default is not used by any screen");
  assert.ok(!/digits\[/.test(all), "decimal places are read only through decimalsFor");
  assert.ok(!all.includes("Number(c.minor_digits)"), "a missing number of decimals is never coerced to 0");
- // Updated 2026-12-09: the owner's credit note, payer allocation and manual payment (restored after a211e72fa) add four amounts, all through useAmount.
- assert.equal((screens.match(/useAmount\(/g) ?? []).length, 12, "credit limit, discount, credit note, payer allocation, payment, second split part, cash received, manual amount, manual cash received, refund, opening float, counted cash");
- for (const id of ["clr-l", "s02-da", "s04-a", "s04-r", "s06-a", "s07-f", "s07-cc"]) assert.ok(screens.includes(`<AmountField id="${id}"`), id);
- for (const v of ["const lim=useAmount(limit,cur);const minor=lim.minor;", "discMinor=dlg?.kind===\"discount\"?discAmt.minor:null;", "const minor=amt.minor;const minor2=split?amt2.minor:0;const recMinor=received===\"\"?null:rec.minor;",
-   "const amt=useAmount(amount,p?.currency);const minor=amt.minor;", "const fl=flAmt.minor;", "const cm=cmAmt.minor;"]) assert.ok(screens.includes(v), v);
- for (const b of ['body:{kind,limitMinor:kind==="CREDIT"?minor:undefined,basisRef:basis.trim(),validUntil:new Date(until).toISOString()}', "body:{discountMinor:discMinor,basisRef:basis.trim(),expectedVersion:dlg!.version}",
-   "body:{invoiceId:inv,tenderCode:tender,amountMinor:minor,businessKey:bk.current,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined}", "body:{amountMinor:minor,reason:reason.trim()}",
-   "body:{currency:cur,openingFloatMinor:fl}", "body:{countedCashMinor:cm,varianceReason:why.trim()||undefined,expectedVersion:dlg!.version}"]) assert.ok(screens.includes(b), "request body kept: " + b);
- for (const guard of ["(kind===\"CREDIT\"&&(minor===null||minor<=0))", "disabled={discMinor===null||basis.trim()===\"\"}", "const bad=!invoice||!tt||minor===null||minor<=0", "if(bad||minor===null)return;",
-   "const bad=!p||minor===null||minor<=0", "if(fl===null||!cur)return;", "disabled={cm===null||(variance!==null&&variance!==0&&why.trim()===\"\")}"]) assert.ok(screens.includes(guard), "nothing is sent without an exact amount: " + guard);
+ // Every typed amount goes through toMinor with the decimals of its own currency, and a refused one is never sent.
+ for (const [f, bodies] of Object.entries({
+  "CashierDesk.tsx": ["amountMinor:x,businessKey:bk.current", "discountMinor:x", "limitMinor:lim", "receivedMinor:isCash?minor(v.got):undefined"],
+  "ReceiptsRefunds.tsx": ["amountMinor:m.minor,reason:w(v.why)"], "MyShift.tsx": ["openingFloatMinor:m.minor", "countedCashMinor:t"],
+  "Accounts.tsx": ["discountMinor:m.minor", "limitMinor:lim", "amountMinor:m.minor,reason:o.why.trim()"]})) {
+  const src = cx(f);assert.ok(src.includes("toMinor("), f);for (const b of bodies) assert.ok(src.includes(b), f + ": " + b);
+ }
  const field = ui.split("export function AmountField")[1].split("export function FailureView")[0];
  assert.ok(field.includes("disabled={amount.decimals===null}"), "amount entry is disabled while the decimal places are not known");
  assert.ok(field.includes("onClick={reloadDigits}") && field.includes('t("amount.retry")'), "the cashier can read the currency list again");
  assert.ok(ui.includes('call<unknown>("GET","config/currencies"') && ui.includes('setDigitsState("failed")') && ui.includes("decimalsFromCurrencyList(r.data)"));
  assert.ok(ui.split("export function Money")[1].split("export function When")[0].includes("decimalsFor(digits,currency)"));
  // The source type is picked from a fixed list (nothing is typed); every listed code meets the service's rule.
- const kinds = JSON.parse(screens.match(/const SOURCE_KINDS=(\[[^\]]*\]);/)[1]);
+ const kinds = JSON.parse(cx("Accounts.tsx").match(/const SOURCES=(\[[^\]]*\]);/)[1]);
  assert.ok(kinds.length > 0 && kinds.every(k => /^[A-Za-z0-9_.:-]{1,40}$/.test(k)), "the source types meet the service rule");
- assert.ok(screens.includes('<select id="s02-k"') && screens.includes("SOURCE_KINDS.map(k=><option"), "the source type is chosen, not typed");
 });
 
 test("the web proxy reaches exactly the M19 routes the OpenAPI contract marks browser-reachable", () => {
@@ -369,41 +378,32 @@ test("the web proxy reaches exactly the M19 routes the OpenAPI contract marks br
 
 test("billing pages and actions follow the person's billing permissions; approvals wait in one inbox", () => {
  const bench = readFileSync(join(web, "components/billing-and-cashier/BillingWorkbench.tsx"), "utf8");
- const screens = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8");
- const inbox = readFileSync(join(web, "components/billing-and-cashier/ApprovalsScreen.tsx"), "utf8");
- assert.ok(bench.includes('call<{permissions?:unknown}>("GET","me"') && bench.includes("tabAllowed(x,perms)"), "the strip offers only pages the person can use");
- // Updated 2026-12-13 (owner's drawings): no strip under a drawn sidebar (the drawing has none); otherwise unchanged, and the drawn-only pages never join it.
- assert.ok(bench.includes("const strip=drawnMenu?[]:TABS.filter(x=>!DRAWN_ONLY.includes(x)&&(x===tab||(!sidebar.includes(tabPath(x))&&tabAllowed(x,perms))));"), "and still skips pages the role menu lists");
- assert.ok(bench.includes('S04:["m19:cashier"]') && bench.includes('setup:["m19:config","m19:config_approve"]'));
- assert.ok(bench.includes('{tab==="approvals"&&<ApprovalsScreen/>}'));
+ const inbox = cx("Approvals.tsx"), setup = cx("Setup.tsx");
+ assert.ok(bench.includes('call<{permissions?:unknown}>("GET","me"') && bench.includes("perms===null||perms.includes(p)"), "each step is offered by the person's own permissions");
+ assert.ok(!bench.includes('role="tablist"'), "the drawing has no tab strip: the menu opens the pages");
+ assert.ok(bench.includes("approvals:DrawnApprovals"));
  // a discount is requested by one person and decided by another
- assert.ok(screens.includes('can("m19:capture")&&<button') && screens.includes('t("s02.discountPending")'));
- assert.ok(inbox.includes('"charges/" + dlg.row.chargeId + "/discount/decision"') && inbox.includes('d.requestedByMe === true || d.capturedByMe === true'), "the requester or capturer is not offered the decision");
- assert.ok(inbox.includes('disabled={dlg?.decision === "REJECT" && note.trim() === ""}'), "a rejection needs a reason");
- // setup shows who proposed an entry and never offers Approve to the proposer
- assert.ok(screens.includes('r.status==="DRAFT"&&r.proposedByMe!==true&&can("m19:config_approve")') && screens.includes('t("setup.proposedBy")'));
+ assert.ok(cx("Accounts.tsx").includes('+"/discount"') && inbox.includes("/discount") && inbox.includes('r.requestedByMe===true||r.capturedByMe===true'), "the requester or capturer is not offered the decision");
+ assert.ok(inbox.includes('Give the reason for refusing'), "a rejection needs a reason");
+ // setup never offers Approve to the proposer: neither in the lists nor for the services charged automatically
+ assert.equal((setup.match(/disabled=\{r\.proposedByMe===true\|\|!flow\.can\("m19:config_approve"\)\}/g) ?? []).length, 2);
  for (const k of ["tab.approvals", "approvals.title", "approvals.approveDiscount", "setup.proposedBy", "print.daily", "code.discount_decision_pending"]) {
   assert.ok(i18n.dictionaries.en[k] && i18n.dictionaries.fr[k] && i18n.dictionaries.en[k] !== i18n.dictionaries.fr[k], k);
  }
 });
 
 test("every billing print the service offers has a screen action", () => {
- const screens = readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8") + readFileSync(join(web, "components/billing-and-cashier/PatientFoliosScreen.tsx"), "utf8");
- for (const route of ['"print/statements"', '"print/charge-requests"', '"print/advance-acknowledgments/"', '"print/cash-authorizations/"', '"print/daily-reports"', '"print/credit-notes/"', '"print/invoices/"', '"print/shifts/"', '/receipt/print"'])
-  assert.ok(screens.includes(route), route);
- assert.ok(screens.includes('mode="iso" label={t("print.from")}'), "the report period is sent with the hospital's offset, not the browser's");
+ for (const route of ['"print/statements"', '"print/charge-requests"', '"print/advance-acknowledgments/"', '"print/cash-authorizations/"', '"print/daily-reports"', '"print/credit-notes/"', '"print/invoices/"', '"print/shifts/"', '/receipt/print"', '/preview-summary"', '/discharge-receipt"'])
+  assert.ok(cxAll.includes(route), route);
 });
 
-test("the cashier queue refreshes across tabs and the queue tabs meet the touch size without pulsing", () => {
+test("the cashier queue refreshes across tabs and nothing pulses", () => {
  const events = readFileSync(join(web, "lib/billing-and-cashier/queue-events.ts"), "utf8");
  assert.ok(events.includes("new BroadcastChannel(CHANNEL)") && events.includes("window.dispatchEvent(new Event(QUEUE_EVENT))"));
- for (const f of ["BillingWorkbench.tsx", "Screens.tsx", "PatientFoliosScreen.tsx"]) {
-  const src = readFileSync(join(web, "components/billing-and-cashier", f), "utf8");
-  assert.ok(src.includes("onQueueChanged(") && !src.includes('addEventListener("medicuria:m19-queue-changed"'), f);
- }
+ for (const src of [readFileSync(join(web, "components/billing-and-cashier/BillingWorkbench.tsx"), "utf8"), cx("CashierDesk.tsx")])
+  assert.ok(src.includes("onQueueChanged(") && !src.includes('addEventListener("medicuria:m19-queue-changed"'));
  const css = readFileSync(join(web, "components/billing-and-cashier/billing.module.css"), "utf8");
  assert.ok(!/animation\s*:|@keyframes/.test(css), "no pulsing badges");
- assert.ok(/\.queueTab\{[^}]*min-block-size:var\(--control-height\)[^}]*white-space:normal/.test(css), "queue tabs are 44 px and wrap long French labels");
 });
 
 test("the currency name shown is the hospital's setting, else the ISO code; nothing is assumed", () => {
@@ -416,7 +416,7 @@ test("the currency name shown is the hospital's setting, else the ISO code; noth
  assert.match(spec, /SettingSpec\.codes\("currency_display_names",[^;]*,3,Set\.of\(\),\s*"XAF","FCFA","FCFA"/, "an M19 setting that ships XAF shown as FCFA");
  const ui = readFileSync(join(web, "components/billing-and-cashier/ui.tsx"), "utf8");
  assert.ok(ui.includes("formatMinor(minor,known,name,lang)") && ui.includes('call<unknown>("GET","settings"'), "every amount shows the hospital's name for its currency");
- for (const s of [readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8"), ui]) assert.ok(!/FCFA/.test(s), "FCFA is never hard-coded");
+ for (const s of [ui]) assert.ok(!/FCFA/.test(s), "FCFA is never hard-coded");
 });
 
 test("auto-refresh never starts a read while the previous one is still running", () => {

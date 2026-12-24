@@ -27,6 +27,8 @@ public class MedicineReferenceApi {
 
  @GetMapping("/medicines/{code}/reference")
  public ResponseEntity<Map<String,Object>> read(@PathVariable String code,@AuthenticationPrincipal Jwt jwt){return ok(service.read(actor(jwt),code));}
+ @GetMapping("/medicine-reference/active")
+ public ResponseEntity<Map<String,Object>> active(@AuthenticationPrincipal Jwt jwt){return ok(service.active(actor(jwt)));}
  @GetMapping("/medicine-reference/pending")
  public ResponseEntity<Map<String,Object>> pending(@AuthenticationPrincipal Jwt jwt){return ok(service.pending(actor(jwt)));}
  @PostMapping("/medicines/{code}/reference")

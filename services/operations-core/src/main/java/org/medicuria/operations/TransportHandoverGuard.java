@@ -6,9 +6,10 @@ import org.medicuria.operations.domain.WorkflowViolation;
 
 /**
  * M25 receiving-facility handover guard. A PATIENT trip (the default; NON_PATIENT must be declared at ASSIGN and is then immutable) cannot be
- * HANDED_OVER without two current, unrevoked, independently issued external proofs bound to this trip, this exact aggregate version and the
- * references supplied on the trip: the patient's transfer consent and the receiving facility's acceptance. The service never issues, infers or
- * waives either proof, and never stores patient identifiers or consent content.
+ * HANDED_OVER, while the hospital asks for this check, without two current, unrevoked, independently issued external proofs bound to this trip, this exact aggregate version and the
+ * references supplied on the trip: the patient's transfer consent and the receiving facility's acceptance. The service never issues or infers
+ * either proof, and never stores patient identifiers or consent content. The check is the facility setting transport_handover_check (default off);
+ * it is stamped on the trip at handover and repeated by the database (V1329).
  */
 final class TransportHandoverGuard {
  private TransportHandoverGuard(){}
@@ -20,7 +21,10 @@ final class TransportHandoverGuard {
  }
  /** Anything other than an explicit NON_PATIENT declaration is treated as a patient transfer (fail closed). */
  static String transferKind(String declared){return "NON_PATIENT".equals(declared)?"NON_PATIENT":"PATIENT";}
+ static final String SETTING="transport_handover_check";
  static void require(JdbcTemplate jdbc,OperationWorkflow.Item before,OperationWorkflow.Item after){
+  // Stamped with the state change of the handover (OperationsDomainEffects.transport); the database reads the same setting.
+  if(!required(jdbc,after))return;
   String kind=jdbc.queryForObject("SELECT transfer_kind FROM medicuria_operations.transport_assignments WHERE cell_id=? AND facility_id=? AND item_id=? AND active",
    String.class,after.cell(),after.facility(),after.id());
   if("NON_PATIENT".equals(kind))return;
@@ -34,4 +38,6 @@ final class TransportHandoverGuard {
    Long.class,after.cell(),after.facility(),after.id(),proofKind,before.version(),reference,before.createdBy(),after.lastActor());
   if(n==null||n<1)throw new WorkflowViolation(code);
  }
+ /** Whether this hospital asks for the check now. */
+ static boolean required(JdbcTemplate jdbc,OperationWorkflow.Item item){return FacilitySettings.number(jdbc,item.cell(),item.facility(),"M25",SETTING)==1;}
 }

@@ -46,6 +46,7 @@ PostgreSQL and staff-signin keep Docker's 1024. No hard memory limits are set: a
 |---|---|---|
 | `MEDICURIA_EDGE_HTTP2` | `1` | HTTP/2 with HTTP/1.1 fallback; `0` = HTTP/1.1 only |
 | `MEDICURIA_EDGE_UPSTREAM_SOCKETS` | `64` | Kept-alive upstream connections per backend |
+| `MEDICURIA_EDGE_KEEPALIVE_MS` | `65000` | How long an idle HTTP/1.1 connection to the edge stays open (Node's own 5 s made each page load repeat its TLS handshakes) |
 | `MEDICURIA_EDGE_STATIC_CACHE_CONTROL` | `public, max-age=31536000, immutable` | Cache header for `/_next/static/*` (build-hashed names) |
 
 Also: the CA file is read once at start instead of synchronously on every proxied TLS request; hop-by-hop headers are stripped.

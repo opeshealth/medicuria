@@ -52,6 +52,9 @@ public class ExceptionService {
  public Reply resolve(Actor a,UUID key,UUID id){
   a.require(Perm.EXCEPTION_RESOLVE);
   Reply reply=db.command(a,key,"exception.resolve",id,()->{
+   // The prescription first, as at the counter: its "supplied" mark may be written below.
+   UUID order=Db.uuid(db.one("SELECT d.order_ref FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses d ON d.cell_id=e.cell_id AND d.facility_id=e.facility_id AND d.dispense_id=e.dispense_id WHERE e.exception_id=?",id).get("orderRef"));
+   db.one("SELECT order_ref FROM "+S+"order_feed WHERE order_ref=? FOR UPDATE",order);
    Map<String,Object> e=db.one("SELECT status,dispense_id,kind,proposed_outcome,proposed_by FROM "+S+"dispense_exceptions WHERE exception_id=? FOR UPDATE",id);
    if("RESOLVED".equals(e.get("status"))&&"STOP_REQUESTED".equals(e.get("kind")))
     return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",e.get("dispenseId"),"stopOutcome",true));
@@ -61,6 +64,8 @@ public class ExceptionService {
    Map<String,Object> d=db.one("SELECT * FROM "+S+"dispenses WHERE dispense_id=? FOR UPDATE",did);
    String status=(String)d.get("status"),outcome=(String)e.get("proposedOutcome");
    boolean unsettled=UNSETTLED.contains(status);
+   // Without a stop from the doctor, the prescribing service is told here that nothing was given; after a stop, its own answer does that.
+   boolean stop="STOP_REQUESTED".equals(e.get("kind")),notGiven="NOT_HANDED_OVER".equals(outcome)&&!Boolean.TRUE.equals(d.get("stopRequested"));
    BigDecimal q=new BigDecimal(d.get("quantity").toString());
    switch(outcome){
     case "HANDED_OVER"->{
@@ -69,24 +74,44 @@ public class ExceptionService {
       a.cell(),a.facility(),did,id,q,a.id(),db.ts(db.now()));
      dispenses.ledger(a,Db.uuid(d.get("batchId")),(String)d.get("locationCode"),"DISPENSE",q.negate(),q.negate(),did);
      db.jdbc.update("UPDATE "+S+"dispenses SET status='RECONCILED',reconciled_by=?,row_version=row_version+1 WHERE dispense_id=?",a.id(),did);
+     dispenses.settleSupplied(order);
     }
     case "NOT_HANDED_OVER"->{
      if(!unsettled)throw new Violation("outcome_not_applicable");
      dispenses.unreserve(a,d);
-     db.jdbc.update("UPDATE "+S+"dispenses SET status='RESERVATION_RELEASED',row_version=row_version+1 WHERE dispense_id=?",did);
+     db.jdbc.update("UPDATE "+S+"dispenses SET status='RESERVATION_RELEASED',not_given_by=?,row_version=row_version+1 WHERE dispense_id=?",notGiven?a.id():null,did);
     }
     default->{if(unsettled)throw new Violation("physical_outcome_required");}
    }
    db.jdbc.update("UPDATE "+S+"dispense_exceptions SET status='RESOLVED',resolved_by=?,resolved_at=?,row_version=row_version+1 WHERE exception_id=?",a.id(),db.ts(db.now()),id);
    db.audit(a,key,"EXCEPTION",id,"RESOLVED","PROPOSED","RESOLVED",m("outcome",outcome,"dispenseId",did.toString()));
-   return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",did,"stopOutcome","STOP_REQUESTED".equals(e.get("kind"))?true:null));
+   return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",did,"stopOutcome",stop?true:null,"notGiven",notGiven?true:null));
   });
   Map<String,Object> out=new LinkedHashMap<>(db.map(reply.body()));
+  if(out.remove("notGiven")!=null)out.put("m08Told",dispenses.notGivenAtM08(a,key,Db.uuid(out.get("dispenseId"))));
   if(out.remove("stopOutcome")!=null){
    boolean confirmed=dispenses.resolveStopAtM08(a,key,Db.uuid(out.get("dispenseId")));
    out.put("m08StopResolved",confirmed);
    out.put("stopConfirmationStatus",confirmed?"CONFIRMED":"PENDING");
   }
+  return new Reply(reply.status(),out);
+ }
+
+ /**
+  * Drawn "Retry stop": sends the settled outcome of a stop to the prescribing service again when it did not confirm it. Only after two people settled the
+  * stop (status RESOLVED): before that there is no outcome to send. It never moves stock, and the peer keeps one answer for each dispense.
+  */
+ public Reply retryStop(Actor a,UUID key,UUID id){
+  a.require(Perm.EXCEPTION_RESOLVE);
+  Reply reply=db.command(a,key,"exception.retry_stop",id,()->{
+   Map<String,Object> e=db.one("SELECT status,dispense_id,kind FROM "+S+"dispense_exceptions WHERE exception_id=? FOR UPDATE",id);
+   if(!"STOP_REQUESTED".equals(e.get("kind"))||!"RESOLVED".equals(e.get("status")))throw new Violation("invalid_transition");
+   db.audit(a,key,"EXCEPTION",id,"STOP_RETRY","RESOLVED","RESOLVED",m("dispenseId",e.get("dispenseId").toString()));
+   return new Reply(200,m("exceptionId",id,"dispenseId",e.get("dispenseId")));
+  });
+  Map<String,Object> out=new LinkedHashMap<>(db.map(reply.body()));
+  boolean confirmed=dispenses.resolveStopAtM08(a,key,Db.uuid(out.get("dispenseId")));
+  out.put("stopConfirmationStatus",confirmed?"CONFIRMED":"PENDING");
   return new Reply(reply.status(),out);
  }
 
@@ -100,6 +125,8 @@ public class ExceptionService {
     "(SELECT 1 FROM "+S+"dispense_exceptions e WHERE e.cell_id=d.cell_id AND e.facility_id=d.facility_id AND e.dispense_id=d.dispense_id AND e.kind='STOP_REQUESTED' AND e.status='RESOLVED') "+
     "ORDER BY d.m08_stop_attempted_at NULLS FIRST,d.dispense_id LIMIT 5");
    result.put("stopConfirmationIds",pending.stream().map(d->d.get("dispenseId").toString()).toList());
+   var untold=db.rows("SELECT dispense_id FROM "+S+"dispenses WHERE not_given_by IS NOT NULL AND m08_not_given_confirmed_at IS NULL ORDER BY m08_not_given_attempted_at NULLS FIRST,dispense_id LIMIT 5");
+   result.put("notGivenIds",untold.stream().map(d->d.get("dispenseId").toString()).toList());
    // W6-04: the run itself is on the audit chain, so the exceptions screen can show when the sweep last ran and who ran it.
    db.audit(a,key,"EXCEPTION_SWEEP",a.facility(),"RUN",null,null,m("configured",result.get("configured"),"opened",result.get("opened"),"escalated",result.get("escalated")));
    return new Reply(200,result);
@@ -107,6 +134,8 @@ public class ExceptionService {
   // Only completed human decisions may be retried. M08 independently authorizes this caller.
   Map<String,Object> result=new LinkedHashMap<>(db.map(reply.body()));
   List<?> selected=(List<?>)result.remove("stopConfirmationIds");
+  List<?> untold=result.remove("notGivenIds") instanceof List<?> l?l:List.of();
+  for(Object id:untold)dispenses.notGivenAtM08(a,key,Db.uuid(id));
   int confirmed=0;
   for(Object id:selected)if(dispenses.resolveStopAtM08(a,key,Db.uuid(id)))confirmed++;
   result.put("stopConfirmationsAttempted",selected.size());
@@ -153,6 +182,6 @@ public class ExceptionService {
 
  public List<Map<String,Object>> list(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT e.exception_id,e.dispense_id,e.kind,e.status,e.evidence,e.opened_at,e.escalated_at,e.proposed_outcome,e.proposed_evidence,e.proposed_by,e.resolved_by,e.resolved_at,d.status AS dispense_status, CASE WHEN e.kind='STOP_REQUESTED' AND e.status='RESOLVED' THEN CASE WHEN d.m08_stop_confirmed_at IS NULL THEN 'PENDING' ELSE 'CONFIRMED' END END AS stop_confirmation_status FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses d ON d.cell_id=e.cell_id AND d.facility_id=e.facility_id AND d.dispense_id=e.dispense_id ORDER BY (e.status='RESOLVED' AND (e.kind<>'STOP_REQUESTED' OR d.m08_stop_confirmed_at IS NOT NULL)),e.opened_at DESC LIMIT 200"));
+  return db.scoped(a,()->dispenses.disclosed(a,"EXCEPTIONS",db.rows("SELECT e.exception_id,e.dispense_id,e.kind,e.status,e.evidence,e.opened_at,e.escalated_at,e.proposed_outcome,e.proposed_evidence,e.proposed_by,e.resolved_by,e.resolved_at,d.status AS dispense_status,d.order_ref,d.patient_ref,o.patient_label,d.product_code,d.quantity,d.unit, CASE WHEN e.kind='STOP_REQUESTED' AND e.status='RESOLVED' THEN CASE WHEN d.m08_stop_confirmed_at IS NULL THEN 'PENDING' ELSE 'CONFIRMED' END END AS stop_confirmation_status FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses d ON d.cell_id=e.cell_id AND d.facility_id=e.facility_id AND d.dispense_id=e.dispense_id JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref ORDER BY (e.status='RESOLVED' AND (e.kind<>'STOP_REQUESTED' OR d.m08_stop_confirmed_at IS NOT NULL)),e.opened_at DESC LIMIT 200")));
  }
 }

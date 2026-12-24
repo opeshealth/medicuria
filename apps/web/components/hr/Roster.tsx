@@ -1,5 +1,7 @@
 "use client";
-import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarPlus,FolderOpen,ListChecks,Pencil,Plus,Save,Send,ShieldCheck,Trash2,X} from "lucide-react";
+/** Duty rosters: draft, submit and publish. A published roster is replaced by a new version, not changed. */
+import {DateInput} from "../ui/DateInput";
+import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarPlus,Copy,FolderOpen,ListChecks,Pencil,Plus,Save,Send,ShieldCheck,Trash2,X} from "lucide-react";
 import {StaffPicker} from "./StaffPicker";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {SettingProposals} from "../operations/SettingProposals";
@@ -12,7 +14,8 @@ import {DetailPanel} from "../ui/DetailPanel";
 import {SwapAsk,SwapList,useSwapAskReason} from "./Swaps";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwNote,DwPages,DwPill,DwRoot,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
 import {PrintListButton} from "./HrPrint";
-import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {ActionButton,M24,ActionError,FailureView,fmtDay,fmtTime,HrFrame,Loading,Notice,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {PrintListLink} from "../print-lists/PrintListLink";
 
 const STATUSES=["DRAFT","SUBMITTED","PUBLISHED","SUPERSEDED","REJECTED"] as const;
 
@@ -72,8 +75,8 @@ function Inner(){
     <h3>{t("ro.new")}</h3>
     <DwField required label={t("common.department")}><select value={nr.dept} onChange={e=>{setNr({...nr,dept:e.target.value});key.current=newKey();}}>
      <option value="">-</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
-    <DwField required label={t("ro.periodStart")}><input type="date" value={nr.start} onChange={e=>{setNr({...nr,start:e.target.value});key.current=newKey();}}/></DwField>
-    <DwField required label={t("ro.periodEnd")}><input type="date" value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></DwField>
+    <DwField required label={t("ro.periodStart")}><DateInput type="date" value={nr.start} onChange={e=>{setNr({...nr,start:e.target.value});key.current=newKey();}}/></DwField>
+    <DwField required label={t("ro.periodEnd")}><DateInput type="date" value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></DwField>
     <DwRow><ActionButton need={M24.rosterManage} icon={CalendarPlus} tone="primary" label={t("ro.create")} reason={newReason} busy={busy}
      onClick={()=>void run<any>(()=>call("POST","rosters",{key:key.current,body:{departmentId:nr.dept,periodStart:nr.start,periodEnd:nr.end}}),d=>{key.current=newKey();setSel(d.id);setDone(t("ro.create"));})}/></DwRow>
    </form>
@@ -120,10 +123,13 @@ function Inner(){
      <DwTools>
       <ActionButton icon={ListChecks} label={t("ro.check")} reason={r?null:t("disabled.select")} busy={busy} onClick={()=>void run<any>(()=>call("GET",`rosters/${r.id}/check`),d=>setChk(d))}/>
       <ActionButton need={M24.rosterManage} icon={Send} tone="primary" label={t("ro.submit")} confirmFor={rosterName} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/submit`,{body:{expectedVersion:r.version}}),()=>setDone(t("ro.submit")))}/>
-      <ActionButton need={M24.rosterReview} icon={CalendarCheck} label={t("ro.publish")} confirmFor={rosterName} reason={why(["SUBMITTED"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
+      {/* Drawing 9 "Copy last week": the server copies last week's published shifts into this draft (POST rosters/{id}/copy-last-week). */}
+      <ActionButton need={M24.rosterManage} icon={Copy} label={t("ro.copyWeek")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/copy-last-week`,{body:{expectedVersion:r.version}}),()=>setDone(t("ro.copied")))}/>
+      {/* The person who made the roster never publishes it: the server and the database refuse it too (roster_reviewer_independent); createdByMe comes from GET rosters/{id}. */}
+      <ActionButton need={M24.rosterReview} icon={CalendarCheck} label={t("ro.publish")} confirmFor={rosterName} reason={why(["SUBMITTED"])??(r.createdByMe===true?t("ro.selfSubmitted"):null)} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
       <ActionButton need={M24.rosterReview} icon={X} label={t("common.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
       <ActionButton need={M24.rosterManage} icon={Pencil} label={t("ro.revise")} reason={why(["PUBLISHED"])} busy={busy} onClick={()=>void run<any>(()=>call("POST",`rosters/${r.id}/revise`,{body:{expectedVersion:r.version}}),d=>{setSel(d.id);setDone(t("ro.revise"));})}/>
-      <PrintListButton title={`${t("pr.roster")} ${rosterName??""}`} columns={[t("common.date"),t("pr.colShift"),t("pr.colTime"),t("pr.colStaff")]}
+      <PrintListLink list="duty-roster" className="button-secondary b" label={["Print duty roster","Imprimer le planning"]}/><PrintListButton title={`${t("pr.roster")} ${rosterName??""}`} columns={[t("common.date"),t("pr.colShift"),t("pr.colTime"),t("pr.colStaff")]}
        load={()=>(r.shifts??[]).map((x:any)=>[fmtDay(String(x.startsAt).slice(0,10)),x.templateCode,`${fmtTime(lang,x.startsAt)} - ${fmtTime(lang,x.endsAt)}`,x.staffId?`${x.familyName} ${x.staffNumber}`:t("ro.vacancy")])}/>
      </DwTools>
      {rejecting&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
@@ -134,6 +140,10 @@ function Inner(){
      {chk&&<DwNote tone={chk.ok?"ok":"warn"}>
       <div><strong>{chk.ok?t("ro.ok"):t("ro.problems")}</strong> · {t("ro.vacancies",{n:chk.vacancies})}
       {chk.problems.length>0&&<ul>{chk.problems.map((p:string)=><li key={p}>{safetyLabel(lang,p.replace(/:[0-9a-f-]{36}.*$/,""))}</li>)}</ul>}</div></DwNote>}
+     {/* Drawing 9 "Cover warning": days and shifts below the department minimum, counted by the server check (GET rosters/{id}/check, field cover). */}
+     {chk&&Array.isArray(chk.cover)&&chk.cover.length>0&&<DwCard title={t("ro.coverage")}>
+      <DwTable label={t("ro.coverage")} keys={chk.cover.map((c:any)=>`${c.day}|${c.templateCode}`)} cols={[t("ro.day"),t("ro.shift"),t("ro.onDuty"),t("ro.minimum")]}
+       rows={chk.cover.map((c:any)=>[fmtDay(c.day),c.templateCode,String(c.onDuty),String(c.minimum)])}/></DwCard>}
      <h3>{t("ro.shifts")}</h3>
      {(r.shifts??[]).length===0?<DwEmpty>{t("state.empty")}</DwEmpty>:<DwTable label={t("ro.shifts")} keys={r.shifts.map((x:any)=>x.id)} cols={[t("pr.colShift"),t("pr.colTime"),t("pr.colStaff"),t("common.actions")]}
       rows={r.shifts.map((x:any)=>[
@@ -149,7 +159,7 @@ function Inner(){
      <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
       <h3>{t("ro.addShift")}</h3>
       <DwField required label={t("ro.template")}><select value={sh.template} onChange={e=>setSh({...sh,template:e.target.value})}><option value="">-</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></DwField>
-      <DwField required label={t("common.date")}><input type="date" value={sh.date} onChange={e=>setSh({...sh,date:e.target.value})}/></DwField>
+      <DwField required label={t("common.date")}><DateInput type="date" value={sh.date} onChange={e=>setSh({...sh,date:e.target.value})}/></DwField>
       <StaffPicker key={sel} id="as-q" label={t("ro.staffOpt")} status="ACTIVE" value={sh.staff} onQuery={()=>setSh(x=>({...x,staff:""}))} onPick={x=>setSh(v=>({...v,staff:x.id}))}/>
       <DwField label={t("ro.isOvertime")}><input type="checkbox" checked={sh.ot} onChange={e=>setSh({...sh,ot:e.target.checked})}/></DwField>
       <DwRow><ActionButton need={M24.rosterManage} icon={CalendarPlus} label={t("ro.add")} reason={shiftReason} busy={busy}
@@ -161,5 +171,6 @@ function Inner(){
  </DetailPanel>
  </>;
 }
-function Settings(){const {lang}=useHr();return <><ModuleSettingsPanel base="/api/hr/proxy/facility-settings" lang={lang}/><SettingProposals base="/api/hr/proxy/facility-settings" lang={lang}/></>;}
+// Drawing 9 leave settings: the self-approval rule is shown as a fixed line, never a toggle (AGENTS 5); the leave service refuses it on the server.
+function Settings(){const {t,lang}=useHr();return <><p role="note"><strong>{t("lv.selfRule")}</strong></p><ModuleSettingsPanel base="/api/hr/proxy/facility-settings" lang={lang}/><SettingProposals base="/api/hr/proxy/facility-settings" lang={lang}/></>;}
 export function Roster({lead}:{lead?:{en:string;fr:string}}={}){return <HrFrame screen="M24-S03" intro="ro.intro" lead={lead} drawn={9} icon={CalendarDays}><Inner/><Settings/></HrFrame>;}

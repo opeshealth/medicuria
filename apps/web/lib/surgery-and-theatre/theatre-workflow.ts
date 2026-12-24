@@ -9,11 +9,15 @@ export type Locale="en"|"fr";
 export type ScreenId="M14-S01"|"M14-S02"|"M14-S03"|"M14-S04"|"M14-S05"|"M14-S06";
 export const SCREENS:ScreenId[]=["M14-S01","M14-S02","M14-S03","M14-S04","M14-S05","M14-S06"];
 export type CaseRow={caseId:string;patientRef:string;procedureCode:string;laterality:string;surgeonId:string;priority:string;roomCode:string|null;
- scheduledStart:string|null;scheduledEnd:string|null;state:string;version:number;signIn:string;readinessConfirmed:boolean};
+ scheduledStart:string|null;scheduledEnd:string|null;state:string;version:number;signIn:string;readinessConfirmed:boolean;displacedAt?:string|null};
 export type ConfigRow={kind:string;code:string;phase:string|null;labelEn:string;labelFr:string;requiresLaterality:boolean;status:string};
 export type Row=Record<string,unknown>;
 export type Details={case:Row;checklist:Row[];phaseStatus:Record<string,string>;consentProofs:Row[];exceptions:Row[];readiness:Row[];
- anaesthesia:Row[];intraop:Row[];outcome:Row|null;recovery:Row[];canRequestHandover:boolean;handoverRequest:Row|null;handoverHistory:Row[];handover:Row|null;audit:Row[]};
+ anaesthesia:Row[];intraop:Row[];outcome:Row|null;recovery:Row[];canRequestHandover:boolean;handoverRequest:Row|null;handoverHistory:Row[];handover:Row|null;audit:Row[];
+ /** Setting theatre_readiness_check in force; absent from an older service, where the check is always asked. */
+ readinessCheckRequired?:boolean;
+ /** Settings theatre_exception_before_confirmation and theatre_emergency_may_displace, and how an unusual case ended (V1331); absent from an older service. */
+ exceptionBeforeConfirmation?:boolean;emergencyMayDisplace?:boolean;closure?:Row|null};
 
 /** The SBAR parts of a recovery handover, in the order they are given. */
 export const SBAR=["situation","background","assessment","recommendation"] as const;
@@ -29,9 +33,9 @@ export const REQUIRES:Record<ScreenId,string[]>={
 export const STRINGS:Record<Locale,Record<string,string>>={
  en:{
   lang:"Language / Langue",loading:"Loading…",patient:"Patient",patientShort:"Patient",staffShort:"Staff",worklist:"Cases for this step",allStates:"All states",action:"Action",by:"By",externalToggle:"Patient not in the hospital list? Enter an external reference",staffHint:"The staff identifier from the workforce roster (36 characters).",retry:"Retry",refresh:"Refresh",cancel:"Cancel",confirm:"Confirm",busy:"Working…",none:"Nothing recorded yet.",
-  forbidden:"You do not have permission for this (the required m14 permission is missing).",
+  forbidden:"Your job does not include this action.",
   unavailable:"The surgery service is unavailable right now. Nothing was changed. Try again.",signIn:"Sign in required.",
-  banner:"Built at the product owner's direction. Source for this module was unknown (Issue #71) and it is awaiting independent review; it is not clinically accepted. Clinical content is facility configuration; nothing is pre-filled.",
+  banner:"Built at the product owner's direction. Source for this module was unknown and it is awaiting independent review; it is not clinically accepted. Clinical content is facility configuration; nothing is pre-filled.",
   notConfigured:"Not configured: an authorised configuration administrator must define and a second person approve the following before this screen can be used:",
   select:"Select…",selectCase:"Select a case",noCases:"No cases match.",case:"Case",patientRef:"Patient reference (external)",procedure:"Procedure",laterality:"Laterality",
   surgeon:"Surgeon identifier",priority:"Priority",resources:"Resource needs",room:"Room",start:"Start",end:"End",state:"State",version:"Version",
@@ -66,9 +70,13 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   e_m14_gate_sign_out_not_complete:"Sign out is not done.",e_m14_consent_proof_invalid:"There is no valid, unrevoked consent proof for this case.",
   e_m14_consent_exception_not_approved:"The emergency exception has not been independently approved.",e_consent_basis_required:"Choose either a consent proof or an approved exception.",
   e_identity_confirmation_required:"Identity confirmation is required.",e_m14_counts_not_configured:"Counts are not configured, so the outcome cannot be recorded.",
-  e_m14_counts_incomplete:"The counts are missing or wrong.",e_count_discrepancy_note_required:"A count discrepancy needs a note.",
+  e_m14_counts_incomplete:"The counts are missing or wrong.",
+  e_payment_required:"Waiting for payment: send the patient to the cashier.",e_payment_price_missing:"Waiting for the bill, or no price yet: try again in a minute, or ask the cashier.",e_invalid_payment_reason:"Write the reason (3 to 500 letters).",
+  e_m14_displace_not_allowed:"Only an emergency can take a booked room, and only where the hospital allows it.",e_invalid_displace_reason:"Write why the emergency takes the room.",e_m14_case_waits_for_a_new_time:"An emergency took this room. Give the case a new time first.",e_invalid_closure:"Choose how the case ended.",e_m14_closure_wrong_case_state:"Record the end of the operation first, then close the case.",
+  e_m14_readiness_check_required:"This hospital asks for the readiness check before theatre. The theatre nurse confirms the identity, the site, the consent and the sign-in list. The case did not change.",e_m14_gate_readiness_review_missing:"The readiness check is not done. The theatre nurse confirms it before the patient goes to theatre.",
+  e_m14_team_missing:"Name the team before the operation starts.",e_m14_first_count_missing:"Do the first count of every item before the incision.",e_invalid_consent_giver:"Say who gave consent. For the next of kin, write their name and relationship.",e_count_discrepancy_note_required:"A count discrepancy needs a note.",
   e_m14_recovery_criteria_not_configured:"Recovery criteria are not configured.",e_m14_recovery_criteria_not_met:"Not every configured recovery criterion is met.",
-  e_m14_destination_not_configured:"This destination is not configured or not approved.",e_m14_monitoring_field_not_configured:"This field is not configured or not approved.",
+  e_m14_destination_not_configured:"This destination is not configured or not approved.",e_m14_monitoring_field_not_configured:"This field is not configured or not approved.",e_m14_anaesthesia_chart_already_signed:"This anaesthesia chart is already signed.",
   e_m14_checklist_item_not_configured:"This checklist item is not configured for this phase.",e_m14_checklist_wrong_case_state:"Do the previous check first.",
   e_m14_exception_requires_open_emergency_case:"Only an open emergency-priority case can have an exception.",e_m14_emergency_reason_not_configured:"This emergency reason is not configured or not approved.",
   e_m14_laterality_required:"This procedure requires a laterality.",e_idempotency_collision:"This request id was already used for different content.",
@@ -96,9 +104,9 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   e_decision_already_made:"A decision was already made."},
  fr:{
   lang:"Language / Langue",loading:"Chargement…",patient:"Patient",patientShort:"Patient",staffShort:"Personnel",worklist:"Dossiers pour cette étape",allStates:"Tous les états",action:"Action",by:"Par",externalToggle:"Patient absent de la liste de l’hôpital ? Saisissez une référence externe",staffHint:"L’identifiant du personnel dans le planning (36 caractères).",retry:"Réessayer",refresh:"Actualiser",cancel:"Annuler",confirm:"Confirmer",busy:"En cours…",none:"Rien d'enregistré.",
-  forbidden:"Vous n'avez pas l'autorisation requise (permission m14 manquante).",
+  forbidden:"Votre poste ne permet pas cette action.",
   unavailable:"Le service de chirurgie est indisponible. Rien n'a été modifié. Réessayez.",signIn:"Connexion requise.",
-  banner:"Construit sur instruction du propriétaire du produit. La source de ce module était inconnue (Issue #71) et il attend une revue indépendante ; il n'est pas accepté cliniquement. Le contenu clinique est une configuration de l'établissement ; rien n'est pré-rempli.",
+  banner:"Construit sur instruction du propriétaire du produit. La source de ce module était inconnue et il attend une revue indépendante ; il n'est pas accepté cliniquement. Le contenu clinique est une configuration de l'établissement ; rien n'est pré-rempli.",
   notConfigured:"Non configuré : un administrateur autorisé doit définir, et une seconde personne approuver, les éléments suivants avant d'utiliser cet écran :",
   select:"Choisir…",selectCase:"Choisir un dossier",noCases:"Aucun dossier.",case:"Dossier",patientRef:"Référence patient (externe)",procedure:"Intervention",laterality:"Latéralité",
   surgeon:"Identifiant du chirurgien",priority:"Priorité",resources:"Besoins en ressources",room:"Salle",start:"Début",end:"Fin",state:"État",version:"Version",
@@ -133,9 +141,13 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   e_m14_gate_sign_out_not_complete:"Contrôle de sortie non fait.",e_m14_consent_proof_invalid:"Aucune preuve de consentement valide et non révoquée pour ce dossier.",
   e_m14_consent_exception_not_approved:"L'exception d'urgence n'a pas été approuvée de manière indépendante.",e_consent_basis_required:"Choisissez une preuve de consentement ou une exception approuvée.",
   e_identity_confirmation_required:"La confirmation d'identité est requise.",e_m14_counts_not_configured:"Les comptages ne sont pas configurés : le résultat ne peut pas être enregistré.",
-  e_m14_counts_incomplete:"Les comptes manquent ou sont faux.",e_count_discrepancy_note_required:"Un écart de comptage exige une note.",
+  e_m14_counts_incomplete:"Les comptes manquent ou sont faux.",
+  e_payment_required:"En attente du paiement : envoyez le patient à la caisse.",e_payment_price_missing:"En attente de la facture, ou pas encore de prix : réessayez dans une minute, ou demandez à la caisse.",e_invalid_payment_reason:"Écrivez le motif (3 à 500 lettres).",
+  e_m14_displace_not_allowed:"Seule une urgence peut prendre une salle réservée, et seulement si l’hôpital le permet.",e_invalid_displace_reason:"Écrivez pourquoi l’urgence prend la salle.",e_m14_case_waits_for_a_new_time:"Une urgence a pris cette salle. Donnez d’abord une nouvelle heure à ce dossier.",e_invalid_closure:"Choisissez l’issue du dossier.",e_m14_closure_wrong_case_state:"Enregistrez d’abord la fin de l’opération, puis clôturez le dossier.",
+  e_m14_readiness_check_required:"Cet hôpital demande le contrôle de préparation avant le bloc. L’infirmier du bloc confirme l’identité, le site, le consentement et la liste d’entrée. Le dossier n’a pas changé.",e_m14_gate_readiness_review_missing:"Le contrôle de préparation n’est pas fait. L’infirmier du bloc le confirme avant l’entrée du patient au bloc.",
+  e_m14_team_missing:"Nommez l’équipe avant le début de l’intervention.",e_m14_first_count_missing:"Faites le premier comptage de chaque élément avant l’incision.",e_invalid_consent_giver:"Indiquez qui a donné le consentement. Pour un proche, écrivez son nom et son lien de parenté.",e_count_discrepancy_note_required:"Un écart de comptage exige une note.",
   e_m14_recovery_criteria_not_configured:"Les critères de réveil ne sont pas configurés.",e_m14_recovery_criteria_not_met:"Tous les critères de réveil configurés ne sont pas atteints.",
-  e_m14_destination_not_configured:"Cette destination n'est pas configurée ou approuvée.",e_m14_monitoring_field_not_configured:"Ce champ n'est pas configuré ou approuvé.",
+  e_m14_destination_not_configured:"Cette destination n'est pas configurée ou approuvée.",e_m14_monitoring_field_not_configured:"Ce champ n'est pas configuré ou approuvé.",e_m14_anaesthesia_chart_already_signed:"Cette feuille d'anesthésie est déjà signée.",
   e_m14_checklist_item_not_configured:"Cet élément n'est pas configuré pour cette phase.",e_m14_checklist_wrong_case_state:"Faites d'abord le contrôle précédent.",
   e_m14_exception_requires_open_emergency_case:"Seul un dossier ouvert de priorité urgence peut avoir une exception.",e_m14_emergency_reason_not_configured:"Ce motif d'urgence n'est pas configuré ou approuvé.",
   e_m14_laterality_required:"Cette intervention exige une latéralité.",e_idempotency_collision:"Cet identifiant de requête a déjà servi pour un autre contenu.",

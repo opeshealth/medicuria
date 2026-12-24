@@ -1,3 +1,4 @@
+/** Reads and changes which staff may work on one ward. The clinical service checks the right of the person who asks. */
 import {readWardPrivilegeGrants,revokeWardPrivilegeGrant,writeWardPrivilegeGrant} from "../../../../../../../lib/adt-commands.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";

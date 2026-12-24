@@ -1,0 +1,28 @@
+[
+ {
+  "key": "m33.emergencyAccess.reviewHours",
+  "module": "M33",
+  "labelEn": "Hours to review an emergency access after it ended",
+  "labelFr": "Heures pour examiner un accès d'urgence après sa fin",
+  "type": "integer",
+  "default": 24,
+  "min": 1,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "web identity administration",
+  "readApi": "GET /api/identity-and-access/screens/break-glass",
+  "writeApi": "",
+  "screenId": "M33-S07",
+  "permission": "emergency access reviewer",
+  "effect": "immediate",
+  "basis": "Used when the hospital wrote down no review shifts. Industry default: reviewed by the next working day, 24 hours.",
+  "table": "medicuria_identity.bg_review_delays.review_hours",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the identity database (default 24). No settings screen or write API yet; the installer changes it there.",
+  "gapFr": "Enregistré dans la base d'identité (24 par défaut). Pas encore d'écran ni d'API d'écriture ; l'installateur le modifie dans cette base.",
+  "web": {
+   "read": ""
+  }
+ }
+]

@@ -37,15 +37,63 @@ import javax.net.ssl.SSLContext;
  */
 public final class Issuer {
   private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
-  private record Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements) {}
-  private record ServiceClient(String id, String secret, String aud, String cell, String facility, List<String> perms, String sub) {}
+  /** revision and until: the workforce grant behind the rights. A persona of the file has the fixed revision 1 and no end. */
+  private record Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements, long revision, long until) {
+    Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements) {
+      this(key, label, sub, tenant, facility, cell, entitlements, 1, Long.MAX_VALUE);
+    }
+  }
+  private record ServiceClient(String id, String secret, String aud, String cell, String facility, List<String> perms, String sub, String tenant) {}
   /**
    * A service that exchanges the token of the person it is serving for a token of one other service (RFC 8693), the production design of M13 asking M08. It names the
    * only audience its subject token may carry and the only audience it may ask for. The claims of the new token still come from the persona file.
    */
   private record ExchangeClient(String id, String secret, String subjectAudience, List<String> targetAudiences) {}
   /** role: the demo sign-in card the visitor chose (presentation only: it picks the menu, never a permission), or null. */
-  private record Grant(Persona p, String challenge, String redirect, String client, String role) {}
+  private record Grant(Persona p, String challenge, String redirect, String client, String role, String how, long expiresAt) {}
+  /** The web server fetches the session with the code at once. */
+  private static final long CODE_MILLIS = 60_000;
+  /** Most sign-ins under way at one time, far above a whole hospital signing in together; then the oldest gives way, so nobody new is refused. */
+  private static final int MOST_WAITING = 5_000;
+  private static <T> void makeRoom(Map<String, T> waiting, java.util.function.ToLongFunction<T> ends) {
+    long now = System.currentTimeMillis();
+    waiting.values().removeIf(v -> ends.applyAsLong(v) < now);
+    while (waiting.size() >= MOST_WAITING) {
+      var oldest = waiting.entrySet().stream().min(java.util.Comparator.comparingLong(e -> ends.applyAsLong(e.getValue())));
+      if (oldest.isEmpty()) return;
+      waiting.remove(oldest.get().getKey());
+    }
+  }
+  /** What a sign-in request may carry at most in one value that is kept until the person has signed in. */
+  private static boolean tooLong(String v) { return v != null && v.length() > 1024; }
+  /**
+   * How a sign-in was made, written into the session token as medicuria_sign_in: "password" after the staff sign-in pages, "reviewer" for a job account
+   * the web server opened for a reviewer. A job account opened by anybody (the default) carries no such claim, so it never counts as either.
+   */
+  private static final String BY_PASSWORD = "password", BY_REVIEWER = "reviewer";
+  /**
+   * Who may open a job account without a password (MEDICURIA_DEMO_LOGIN_FOR, the same variable as the web server's): everyone when it is absent or says
+   * so; any other value means reviewers only. Then this address opens one only with the web server's signed request, and account buttons are off.
+   */
+  private static boolean reviewersOnly = reviewersOnly(System.getenv("MEDICURIA_DEMO_LOGIN_FOR"));
+  private static boolean reviewersOnly(String who) { return who != null && !who.equals("everyone"); }
+  /**
+   * The web server's signed request (apps/web/lib/app-shell/reviewer-proof.mjs, demoTicket): "end in epoch seconds.signature", made with the web
+   * client's secret over every value that decides who signs in and where the code goes. Bound to one attempt by its state and PKCE challenge.
+   */
+  private static boolean demoTicketOk(Map<String, String> q, String secret, long now) {
+    String ticket = q.get("demo_ticket");
+    if (ticket == null || secret == null || secret.length() < 32 || !ticket.matches("[0-9]{1,12}\\.[A-Za-z0-9_-]{43}")) return false;
+    String end = ticket.substring(0, ticket.indexOf('.'));
+    if (Long.parseLong(end) <= now) return false;
+    try {
+      var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+      mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+      String text = String.join("\n", "medicuria-demo-ticket-v1", end, q.getOrDefault("login_hint", ""), q.getOrDefault("demo_role", ""), q.getOrDefault("client_id", ""),
+          q.getOrDefault("redirect_uri", ""), q.getOrDefault("state", ""), q.getOrDefault("code_challenge", ""));
+      return same(B64.encodeToString(mac.doFinal(text.getBytes(StandardCharsets.UTF_8))), ticket.substring(ticket.indexOf('.') + 1));
+    } catch (java.security.GeneralSecurityException e) { return false; }
+  }
   /** A public native client: no secret, one exact redirect, and only the listed service audiences. */
   private record MobileClient(String id, String redirect, List<String> audiences) {}
   private static final Map<String, Grant> CODES = new ConcurrentHashMap<>();
@@ -53,7 +101,8 @@ public final class Issuer {
    * Staff sign-in (spec docs/specs/SPEC-staff-id-and-pin.md, slice 5). When staff_signin_url is set, /authorize sends the person to the
    * staff sign-in pages (staff ID with password or PIN) instead of the persona page; the pages send them back to /staff-signin-return
    * with a one-time code, redeemed here over the back channel. The persona whose subject equals the account's user_ref signs in; its
-   * grants still come only from the persona file. Persona buttons and login_hint stay available only when demo_personas is "1".
+   * grants still come only from the persona file. A person who is not in the file (a staff member added on screen) gets the rights the
+   * sign-in service computes from their approved, running jobs, asked for again at every token (staffMember). Persona buttons and login_hint stay available only when demo_personas is "1".
    */
   private static String staffSigninUrl, staffSigninInternalUrl, staffSigninSecret;
   private static boolean demoPersonas = true;
@@ -84,6 +133,11 @@ public final class Issuer {
     byte[] b = body.getBytes(StandardCharsets.UTF_8);
     x.getResponseHeaders().set("Content-Type", type);
     x.getResponseHeaders().set("Cache-Control", "no-store");
+    // The pages here are plain text and links with their own style: no script, no picture from elsewhere, never inside another page.
+    x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+    x.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+    x.getResponseHeaders().set("X-Frame-Options", "DENY");
+    x.getResponseHeaders().set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'");
     x.sendResponseHeaders(code, b.length);
     try (var out = x.getResponseBody()) { out.write(b); }
     x.close();
@@ -109,43 +163,104 @@ public final class Issuer {
       if (line.isBlank() || line.startsWith("#")) continue;
       String[] f = line.split("\\|", -1);
       if (f.length != 7) throw new IOException("bad persona line");
-      Map<String, List<String>> ent = new LinkedHashMap<>();
-      for (String pair : f[6].split(";")) {
-        int eq = pair.indexOf('=');
-        if (eq < 1) throw new IOException("bad entitlement");
-        ent.put(pair.substring(0, eq), pair.length() == eq + 1 ? List.of() : List.of(pair.substring(eq + 1).split(",")));
-      }
-      out.put(f[0], new Persona(f[0], f[1], f[2], f[3], f[4], f[5], Map.copyOf(ent)));
+      out.put(f[0], new Persona(f[0], f[1], f[2], f[3], f[4], f[5], entitlements(f[6])));
     }
     return out;
   }
+  private static Map<String, List<String>> entitlements(String text) throws IOException {
+    Map<String, List<String>> ent = new LinkedHashMap<>();
+    for (String pair : text.split(";")) {
+      int eq = pair.indexOf('=');
+      if (eq < 1) throw new IOException("bad entitlement");
+      ent.put(pair.substring(0, eq), pair.length() == eq + 1 ? List.of() : List.of(pair.substring(eq + 1).split(",")));
+    }
+    return Map.copyOf(ent);
+  }
+
+  /** Asks the sign-in service for one person's rights; returns its answer line, or null. Replaced in tests. */
+  private static java.util.function.UnaryOperator<String> staffRights = Issuer::entitlementsOverBackChannel;
+  private static final java.util.regex.Pattern ID = java.util.regex.Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+  private static final java.util.regex.Pattern PERMISSION = java.util.regex.Pattern.compile("[a-z][a-z0-9_.:-]{1,95}");
+
+  /** The person with this subject: from the personas file, unchanged; otherwise a staff member with an approved job running now; otherwise null (no access). */
+  private static Persona person(String sub) {
+    if (sub == null) return null;
+    for (Persona p : personas.values()) if (p.sub.equals(sub)) return p;
+    return staffMember(sub);
+  }
+  /**
+   * menu|name|subject|tenant|facility|cell|audience=permission,...;...|grant revision|end in epoch seconds, from the approved jobs in the identity
+   * database. Nothing is kept: every sign-in and every token asks again, so a suspension or an ended job stops the next token. An answer that is
+   * missing, for somebody else, malformed or already over means no access; no right is ever filled in here.
+   */
+  private static Persona staffMember(String sub) {
+    if (!ID.matcher(sub).matches()) return null;
+    try {
+      String line = staffRights.apply(sub);
+      if (line == null) return null;
+      String[] f = line.strip().split("\\|", -1);
+      if (f.length != 9 || !f[2].equals(sub) || f[0].isBlank() || f[1].isBlank()) return null;
+      for (int i = 3; i <= 5; i++) if (!ID.matcher(f[i]).matches()) return null;
+      Map<String, List<String>> rights = entitlements(f[6]);
+      for (List<String> held : rights.values()) for (String p : held) if (!PERMISSION.matcher(p).matches()) return null;
+      long revision = Long.parseLong(f[7]), until = Long.parseLong(f[8]);
+      if (revision < 1 || until <= Instant.now().getEpochSecond()) return null;
+      return new Persona(f[0], f[1], sub, f[3], f[4], f[5], rights, revision, until);
+    } catch (Exception e) {
+      System.err.println("staff rights unreadable: " + e.getClass().getSimpleName());
+      return null;
+    }
+  }
+  /** Back channel to the sign-in service with the redeem secret; null unless it answers 200. */
+  private static String entitlementsOverBackChannel(String sub) {
+    if (staffSigninInternalUrl == null || staffSigninSecret == null) return null;
+    try {
+      var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/entitlements"))
+          .timeout(java.time.Duration.ofSeconds(5)).header("Authorization", "Bearer " + staffSigninSecret).header("Content-Type", "application/x-www-form-urlencoded")
+          .POST(java.net.http.HttpRequest.BodyPublishers.ofString("user_ref=" + sub)).build();
+      var res = BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      return res.statusCode() == 200 ? res.body() : null;
+    } catch (Exception e) {
+      System.err.println("staff rights call failed: " + e.getClass().getSimpleName());
+      return null;
+    }
+  }
+  private static final java.net.http.HttpClient BACK_CHANNEL = java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(3)).build();
 
   /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint.
    * medicuria_persona (and medicuria_role, the chosen demo card) let the web pick the role menu; they grant nothing. Only this token carries them:
-   * service tokens keep each service's exact claim contract. */
-  private static String session(Persona p, String client, String role) throws Exception {
+   * service tokens keep each service's exact claim contract. A renewed token keeps the sign-in's own sid and auth_time and never runs past end. */
+  private static String session(Persona p, String client, String role, String sid, long signedIn, long end, String how) throws Exception {
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(client) + ",\"sub\":" + q(p.sub) + ",\"name\":" + q(p.label)
-        + ",\"medicuria_persona\":" + q(p.key) + (role == null ? "" : ",\"medicuria_role\":" + q(role)) + ",\"jti\":" + q(jti())
-        + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
+        + ",\"medicuria_persona\":" + q(p.key) + (role == null ? "" : ",\"medicuria_role\":" + q(role)) + (how == null ? "" : ",\"medicuria_sign_in\":" + q(how)) + ",\"jti\":" + q(jti()) + ",\"sid\":" + q(sid)
+        + (end == Long.MAX_VALUE ? "" : ",\"session_end\":" + end) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, Math.min(p.until, end)) + ",\"auth_time\":" + signedIn + ",\"synthetic\":true}");
+  }
+  private static String session(Persona p, String client, String role, String sid, long signedIn, long end) throws Exception { return session(p, client, role, sid, signedIn, end, null); }
+  /** The first token of a new sign-in. */
+  private static String session(Persona p, String client, String role) throws Exception { return firstSession(p, client, role, null); }
+  private static String firstSession(Persona p, String client, String role, String how) throws Exception {
+    return session(p, client, role, jti(), Instant.now().getEpochSecond(), Long.MAX_VALUE, how);
   }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
-  private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception { return platform(aud, sub, cell, facility, perms, null); }
+  private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception { return platform(aud, sub, cell, facility, perms, null, 1, Long.MAX_VALUE, Instant.now().getEpochSecond()); }
   /** tenant, when given, is the issuer's mapping of this cell to clinical-core's tenant; M13 needs it to exchange the token for M08. */
-  private static String platform(String aud, String sub, String cell, String facility, List<String> perms, String tenant) throws Exception {
+  private static String platform(String aud, String sub, String cell, String facility, List<String> perms, String tenant, long revision, long until, long signedIn) throws Exception {
     long now = Instant.now().getEpochSecond();
     List<String> ps = new ArrayList<>();
     for (String v : perms) ps.add(q(v));
     return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(aud) + "],\"sub\":" + q(sub) + ",\"medicuria_cell\":" + q(cell) + ",\"medicuria_facility\":" + q(facility) + (tenant == null ? "" : ",\"tenant_id\":" + q(tenant))
-        + ",\"medicuria_permissions\":[" + String.join(",", ps) + "],\"medicuria_grant_expires\":" + (now + 600) + ",\"medicuria_grant_revision\":1,\"jti\":" + q(jti())
-        + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
+        + ",\"medicuria_permissions\":[" + String.join(",", ps) + "],\"medicuria_grant_expires\":" + Math.min(now + 600, until) + ",\"medicuria_grant_revision\":" + revision + ",\"jti\":" + q(jti())
+        + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, until) + ",\"auth_time\":" + signedIn + ",\"synthetic\":true}");
   }
-  /** A token for exactly one service, in that service's own claim contract. The claims come from the issuer's persona file, never from the request. */
-  private static String mint(Persona p, String aud) throws Exception {
-    if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud), p.tenant);
+  /** A token for exactly one service, in that service's own claim contract. The claims come from the issuer's persona file or the person's approved jobs, never from the request. */
+  private static String mint(Persona p, String aud) throws Exception { return mint(p, aud, Instant.now().getEpochSecond()); }
+  /** signedIn: when the person signed in, said to every service. mfa is false: a staff ID with a password or PIN is one factor, and the token says so. */
+  private static String mint(Persona p, String aud, long signedIn) throws Exception {
+    if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud), p.tenant, p.revision, p.until, signedIn);
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(aud) + ",\"sub\":" + q(p.sub) + ",\"tenant_id\":" + q(p.tenant) + ",\"facility_id\":" + q(p.facility)
-        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"mfa\":true,\"synthetic\":true}");
+        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + signedIn + ",\"mfa\":false,\"synthetic\":true}");
   }
   private static String sign(String header, String payload) throws Exception {
     String input = B64.encodeToString(header.getBytes(StandardCharsets.UTF_8)) + "." + B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
@@ -168,10 +283,10 @@ public final class Issuer {
     };
     StringBuilder html = new StringBuilder("""
       <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-      <title>Medicuria · Demo sign-in / Connexion de démonstration</title>
+      <title>Medicuria · Choose a job / Choisir un poste</title>
       <style>*{box-sizing:border-box}body{margin:0;background:#f7f5f0;color:#172b4d;font:20px/1.5 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:48px 24px}h1{font-size:34px;line-height:1.2;margin:12px 0 16px;font-weight:650}h2{font-size:24px;margin:0 0 20px}p{margin:8px 0}.brand{font-weight:700;letter-spacing:.06em;color:#073656}.notice{padding:20px 24px;border:1px solid #a8b3bb;border-radius:8px;background:#fff;margin:28px 0}.accounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}form{margin:0;min-width:0}.account{font:inherit;color:#172b4d;background:#fff;border:1px solid #9daab3;border-radius:8px;padding:24px;text-align:left;width:100%;min-height:160px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:8px;overflow-wrap:anywhere}.account strong{font-size:20px;color:#073656;font-weight:650}.account .fr{color:#475569}.account .scope{font-size:20px;margin-top:8px}.account:hover{border-color:#073656}.account:focus-visible,summary:focus-visible{outline:3px solid #1664d4;outline-offset:4px}details{margin-top:32px;border-top:1px solid #cbd2d5;padding-top:24px}summary{font-size:20px;cursor:pointer;min-height:48px;padding:8px 0}details .accounts{margin-top:20px}.other{min-height:96px}footer{margin-top:32px;color:#475569}footer p{font-size:20px}@media(max-width:600px){main{padding:28px 16px}h1{font-size:30px}.account{padding:20px;min-height:140px}.notice{padding:20px}}</style></head><body><main>
-      <p class="brand">Medicuria</p><h1>Choose your demo workspace<br><span lang="fr">Choisissez votre espace de démonstration</span></h1>
-      <div class="notice" role="note"><strong>SYNTHETIC TEST SIGN-IN · DEMONSTRATION ONLY</strong><p>No real identities or patient data. Choose an existing synthetic account; its permissions remain unchanged.</p><p lang="fr">Aucune identité ni donnée patient réelle. Choisissez un compte fictif existant ; ses autorisations restent inchangées.</p></div>
+      <p class="brand">Medicuria</p><h1>Choose a job<br><span lang="fr">Choisir un poste</span></h1>
+      <div class="notice" role="note"><strong>Shared job accounts · Comptes de poste partagés</strong><p>These accounts are not personal. Choosing one does not change its permissions.</p><p lang="fr">Ces comptes ne sont pas personnels. Votre choix ne change pas leurs autorisations.</p></div>
       <section aria-labelledby="featured-heading"><h2 id="featured-heading">Work accounts / <span lang="fr">Comptes de travail</span></h2><div class="accounts">
       """);
     List<String> displayed = new ArrayList<>();
@@ -197,16 +312,17 @@ public final class Issuer {
     if (m.equals("GET")) {
       var q = form(x.getRequestURI().getRawQuery());
       if (!knownRedirect(q.get("client_id"), q.get("redirect_uri")) || !"code".equals(q.get("response_type"))
-          || !"S256".equals(q.get("code_challenge_method")) || q.get("code_challenge") == null) { send(x, 400, "text/plain", "invalid synthetic authorization request"); return; }
+          || !"S256".equals(q.get("code_challenge_method")) || q.get("code_challenge") == null || tooLong(q.get("code_challenge")) || tooLong(q.get("state"))) { send(x, 400, "text/plain", "invalid synthetic authorization request"); return; }
       // login_hint names one persona of this stack, chosen on the web demo panel. It selects who signs in, never what they may do: claims still come from the persona file.
       String hint = q.get("login_hint");
       if (hint != null && !demoPersonas) { send(x, 400, "text/plain", "persona sign-in is switched off; sign in with your staff ID"); return; }
+      if (hint != null && reviewersOnly && !demoTicketOk(q, clientSecret, Instant.now().getEpochSecond())) { send(x, 403, "text/plain", "persona sign-in is for reviewers only; sign in with your staff ID"); return; }
       if (hint != null) {
         Persona hinted = personas.get(hint);
         if (hinted == null || q.get("state") == null) { send(x, 400, "text/plain", "invalid synthetic login_hint"); return; }
         // demo_role: the card chosen on the web demo panel, a plain slug; anything else is ignored.
         String role = q.get("demo_role");
-        issueCode(x, hinted, q.get("code_challenge"), q.get("redirect_uri"), q.get("state"), q.get("client_id"), role != null && role.matches("[a-z][a-z-]{0,47}") ? role : null);
+        issueCode(x, hinted, q.get("code_challenge"), q.get("redirect_uri"), q.get("state"), q.get("client_id"), role != null && role.matches("[a-z][a-z-]{0,47}") ? role : null, reviewersOnly ? BY_REVIEWER : null);
         return;
       }
       String handoff = startStaffSignin(q);
@@ -216,22 +332,24 @@ public final class Issuer {
         x.close();
         return;
       }
+      if (reviewersOnly) { send(x, 503, "text/plain", "staff sign-in is not set up and persona sign-in is for reviewers only"); return; }
       send(x, 200, "text/html; charset=utf-8", accountPicker(q));
       return;
     }
     if (!demoPersonas) { send(x, 400, "text/plain", "persona sign-in is switched off; sign in with your staff ID"); return; }
+    if (reviewersOnly) { send(x, 403, "text/plain", "persona sign-in is for reviewers only; sign in with your staff ID"); return; }
     if (!m.equals("POST")) { send(x, 405, "text/plain", "method"); return; }
     var f = form(new String(x.getRequestBody().readNBytes(16384), StandardCharsets.UTF_8));
     Persona p = personas.get(f.get("persona"));
-    if (p == null || !knownRedirect(f.get("client_id"), f.get("redirect_uri"))) { send(x, 400, "text/plain", "invalid"); return; }
-    issueCode(x, p, f.get("code_challenge"), f.get("redirect_uri"), f.get("state"), f.get("client_id"), null);
+    if (p == null || !knownRedirect(f.get("client_id"), f.get("redirect_uri")) || tooLong(f.get("code_challenge")) || tooLong(f.get("state"))) { send(x, 400, "text/plain", "invalid"); return; }
+    issueCode(x, p, f.get("code_challenge"), f.get("redirect_uri"), f.get("state"), f.get("client_id"), null, null);
   }
 
   /** Remembers the validated authorization request under an opaque key and returns where to send the person, or null when staff sign-in is off. */
   private static String startStaffSignin(Map<String, String> q) {
     if (staffSigninUrl == null) return null;
     long now = System.currentTimeMillis();
-    PENDING.values().removeIf(p -> p.expiresAt < now);
+    makeRoom(PENDING, Pending::expiresAt);
     byte[] raw = new byte[32];
     new java.security.SecureRandom().nextBytes(raw);
     String key = B64.encodeToString(raw);
@@ -247,8 +365,8 @@ public final class Issuer {
     String answer = code == null ? null : redeem.apply(code, staffSigninSecret);
     if (answer == null) return new Finish(null, null, "code");
     String userRef = claim(answer, "user_ref");
-    for (Persona persona : personas.values()) if (persona.sub.equals(userRef)) return new Finish(persona, p, null);
-    return new Finish(null, null, "no_access");
+    Persona persona = person(userRef);
+    return persona != null ? new Finish(persona, p, null) : new Finish(null, null, "no_access");
   }
 
   /** Back channel to the sign-in service; null unless it answers 200. */
@@ -269,20 +387,21 @@ public final class Issuer {
     if (!x.getRequestMethod().equals("GET") || staffSigninUrl == null) { send(x, 404, "text/plain", "not found"); return; }
     var q = form(x.getRequestURI().getRawQuery());
     Finish f = finishStaffSignin(q.get("code"), q.get("state"), Issuer::redeemOverBackChannel);
-    if (f.persona() != null) { issueCode(x, f.persona(), f.pending().challenge(), f.pending().redirect(), f.pending().state(), f.pending().client(), null); return; }
+    if (f.persona() != null) { issueCode(x, f.persona(), f.pending().challenge(), f.pending().redirect(), f.pending().state(), f.pending().client(), null, BY_PASSWORD); return; }
     String body = switch (f.refusal()) {
-      case "no_access" -> "Your staff account has no access to Medicuria yet. Ask an access administrator. / Votre compte d’agent n’a pas encore accès à Medicuria. Demandez à un administrateur des accès.";
+      case "no_access" -> "Your staff account has no access to Medicuria yet. Ask the IT administrator. / Votre compte d’agent n’a pas encore accès à Medicuria. Demandez à l’administrateur informatique.";
       default -> "This sign-in has expired. Go back to Medicuria and sign in again. / Cette connexion a expiré. Revenez à Medicuria et connectez-vous à nouveau.";
     };
     send(x, f.refusal().equals("no_access") ? 403 : 400, "text/plain; charset=utf-8", body);
   }
 
   /** The single-use, PKCE-bound authorization code, returned to the registered redirect URI. */
-  private static void issueCode(HttpExchange x, Persona p, String challenge, String redirect, String state, String client, String role) throws IOException {
+  private static void issueCode(HttpExchange x, Persona p, String challenge, String redirect, String state, String client, String role, String how) throws IOException {
     byte[] raw = new byte[32];
     new java.security.SecureRandom().nextBytes(raw);
     String code = B64.encodeToString(raw);
-    CODES.put(code, new Grant(p, challenge, redirect, client, role));
+    makeRoom(CODES, Grant::expiresAt);
+    CODES.put(code, new Grant(p, challenge, redirect, client, role, how, System.currentTimeMillis() + CODE_MILLIS));
     x.getResponseHeaders().set("Location", redirect + "?code=" + URLEncoder.encode(code, StandardCharsets.UTF_8) + "&state=" + URLEncoder.encode(state, StandardCharsets.UTF_8));
     x.sendResponseHeaders(303, -1);
     x.close();
@@ -299,6 +418,11 @@ public final class Issuer {
   }
   /** Verifies a session token this issuer minted and returns its persona, or null. */
   private static Persona sessionPersona(String token, String client) throws Exception {
+    String body = sessionClaims(token, client);
+    return body == null ? null : person(claim(body, "sub"));
+  }
+  /** The claims of a running session token this issuer minted for this client, or null. */
+  private static String sessionClaims(String token, String client) throws Exception {
     String[] part = token == null ? new String[0] : token.split("\\.");
     if (part.length != 3) return null;
     Signature v = Signature.getInstance("SHA256withRSA");
@@ -307,10 +431,124 @@ public final class Issuer {
     if (!v.verify(Base64.getUrlDecoder().decode(part[2]))) return null;
     String body = new String(Base64.getUrlDecoder().decode(part[1]), StandardCharsets.UTF_8);
     if (!issuer.equals(claim(body, "iss")) || !client.equals(claim(body, "aud")) || number(body, "exp") <= Instant.now().getEpochSecond()) return null;
-    String sub = claim(body, "sub");
-    for (Persona p : personas.values()) if (p.sub.equals(sub)) return p;
-    return null;
+    return body;
   }
+
+  // ---- renewal of a running session ------------------------------------------------------------------------------------------
+  /** The grant type of a renewal: the web server hands in the running session token and gets the next short one. */
+  private static final String RENEWAL = "urn:medicuria:params:oauth:grant-type:session-renewal";
+  /** Longest sign-in in hours on a stack without the staff sign-in service, which otherwise answers with the hospital's setting. */
+  private static final int DEFAULT_SESSION_HOURS = 12;
+  /** Tells the sign-in service one form of a one-click sign-in; true when it was written down. Replaced in tests. */
+  private static java.util.function.Predicate<String> oneClickRecord = Issuer::oneClickOverBackChannel;
+  private static boolean oneClickOverBackChannel(String form) {
+    try {
+      var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/session-start"))
+          .timeout(java.time.Duration.ofSeconds(5)).header("Authorization", "Bearer " + staffSigninSecret).header("Content-Type", "application/x-www-form-urlencoded")
+          .POST(java.net.http.HttpRequest.BodyPublishers.ofString(form)).build();
+      return BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
+    } catch (Exception e) { return false; }
+  }
+  /**
+   * A job account opened with one click never passes the sign-in pages, which write every other sign-in to the sign-in audit; it is told to the same
+   * audit here, for the activity log. In the background and three times at most: a sign-in service that is away must not keep a person out.
+   */
+  private static void recordOneClick(String sub, String sid) {
+    if (sid == null) return;
+    String form = "user_ref=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8);
+    Thread.ofVirtual().start(() -> {
+      try {
+        for (int i = 0; i < 3; i++) {
+          if (oneClickRecord.test(form)) return;
+          Thread.sleep(2000L * (i + 1));
+        }
+      } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+      System.err.println("a one-click sign-in was not written to the sign-in audit");
+    });
+  }
+  /** Asks the sign-in service whether a session may go on: takes the form, returns its JSON answer, or null when it does not answer 200. Replaced in tests. */
+  private static java.util.function.UnaryOperator<String> sessionCheck = Issuer::sessionCheckOverBackChannel;
+  private static String sessionCheckOverBackChannel(String form) {
+    try {
+      var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/session-check"))
+          .timeout(java.time.Duration.ofSeconds(5)).header("Authorization", "Bearer " + staffSigninSecret).header("Content-Type", "application/x-www-form-urlencoded")
+          .POST(java.net.http.HttpRequest.BodyPublishers.ofString(form)).build();
+      var res = BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      return res.statusCode() == 200 ? res.body() : null;
+    } catch (Exception e) {
+      System.err.println("session check failed: " + e.getClass().getSimpleName());
+      return null;
+    }
+  }
+  /**
+   * The next token of a running session, or a refusal word. Nothing is kept here and the old token is not spent, so tabs that renew at the same
+   * moment each get a good token of the same sign-in. Every renewal asks the sign-in service about the account again:
+   *   access_denied            the account or this session may not go on; the web ends the session now
+   *   temporarily_unavailable  no answer; nothing is renewed and the running token ends at its own time
+   *   invalid_grant            no running session, or no rights now; nothing is renewed
+   */
+  private static String renew(String token, String client) throws Exception {
+    String body = sessionClaims(token, client);
+    if (body == null) return "invalid_grant";
+    // A token from before this change has no sid: its own id names the session.
+    String sub = claim(body, "sub"), sid = claim(body, "sid") == null ? claim(body, "jti") : claim(body, "sid"), role = claim(body, "medicuria_role"), how = claim(body, "medicuria_sign_in");
+    long signedIn = number(body, "auth_time"), hours = DEFAULT_SESSION_HOURS;
+    if (sub == null || sid == null || signedIn == 0) return "invalid_grant";
+    // Reviewers only: a job account somebody opened without a password before the change is not carried on; it ends with its short token.
+    if (reviewersOnly && !BY_PASSWORD.equals(how) && !BY_REVIEWER.equals(how)) return "access_denied";
+    if (staffSigninUrl != null) {
+      String answer = sessionCheck.apply("user_ref=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8) + "&signed_in_at=" + signedIn);
+      if (answer == null) return "temporarily_unavailable";
+      if (answer.contains("\"allowed\":false")) return "access_denied";
+      hours = number(answer, "maxHours");
+      if (!answer.contains("\"allowed\":true") || hours < 1) return "temporarily_unavailable";
+      // Somebody without a sign-in account can only have come in by the job buttons, and only while these are on.
+      if (!answer.contains("\"known\":true") && !(demoPersonas && personas.values().stream().anyMatch(p -> p.sub.equals(sub)))) return "access_denied";
+    }
+    long end = signedIn + hours * 3600;
+    if (end <= Instant.now().getEpochSecond()) return "access_denied";
+    // Two job accounts may stand for one person: the one that signed in stays.
+    Persona named = personas.get(claim(body, "medicuria_persona")), p = named != null && named.sub.equals(sub) ? named : person(sub);
+    return p == null ? "invalid_grant" : session(p, client, role, sid, signedIn, end, how);
+  }
+  private record Asked(long until, java.util.concurrent.FutureTask<Boolean> refused) {}
+  private static final Map<String, Asked> ASKED = new ConcurrentHashMap<>();
+  /** How long one answer about a session is used again: a page asks for tokens of many services at once. */
+  private static final long ASKED_MILLIS = 15_000;
+  private static final long ASK_WAIT_MILLIS = 1_500;
+  /** Whether the sign-in service says this running session may not go on, as at a renewal. No answer in time refuses nobody: the token's own end still holds. */
+  private static boolean sessionRefused(String token, String client) throws Exception {
+    String body = staffSigninUrl == null ? null : sessionClaims(token, client);
+    if (body == null) return false;
+    String sub = claim(body, "sub"), sid = claim(body, "sid") == null ? claim(body, "jti") : claim(body, "sid");
+    long signedIn = number(body, "auth_time"), now = System.currentTimeMillis();
+    if (sub == null || sid == null || signedIn == 0) return false;
+    String form = "user_ref=" + URLEncoder.encode(sub, StandardCharsets.UTF_8) + "&session_id=" + URLEncoder.encode(sid, StandardCharsets.UTF_8) + "&signed_in_at=" + signedIn;
+    ASKED.values().removeIf(a -> a.until < now);
+    Asked fresh = new Asked(now + ASKED_MILLIS, new java.util.concurrent.FutureTask<>(() -> {
+      String answer = sessionCheck.apply(form);
+      return answer != null && answer.contains("\"allowed\":false");
+    }));
+    Asked kept = ASKED.putIfAbsent(form, fresh);
+    if (kept == null) { kept = fresh; Thread.startVirtualThread(fresh.refused); }
+    try { return kept.refused.get(ASK_WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS); }
+    catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) { return false; }
+  }
+  /** When the person of this checked session signed in; now for a token that does not say. */
+  private static long signedInAt(String token, String client) throws Exception {
+    String body = sessionClaims(token, client);
+    long at = body == null ? 0 : number(body, "auth_time");
+    return at > 0 ? at : Instant.now().getEpochSecond();
+  }
+  /** Only the web server, with its secret, may renew; a phone app or a service may not. */
+  private static void renewal(HttpExchange x, Map<String, String> f) throws Exception {
+    if (!same(f.get("client_id"), clientId) || !same(f.get("client_secret"), clientSecret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
+    String next = renew(f.get("subject_token"), clientId);
+    if (next.indexOf('.') < 0) { json(x, next.equals("access_denied") ? 403 : next.equals("invalid_grant") ? 400 : 503, "{\"error\":" + q(next) + "}"); return; }
+    long left = number(new String(Base64.getUrlDecoder().decode(next.split("\\.")[1]), StandardCharsets.UTF_8), "exp") - Instant.now().getEpochSecond();
+    json(x, 200, "{\"access_token\":" + q(next) + ",\"token_type\":\"Bearer\",\"expires_in\":" + Math.max(0, left) + "}");
+  }
+
   /** The persona behind a service token this issuer minted for exactly the given audience (the subject token of a service-to-service exchange), or null. */
   private static Persona servicePersona(String token, String audience) throws Exception {
     String[] part = token == null ? new String[0] : token.split("\\.");
@@ -322,9 +560,12 @@ public final class Issuer {
     String body = new String(Base64.getUrlDecoder().decode(part[1]), StandardCharsets.UTF_8);
     if (!issuer.equals(claim(body, "iss")) || number(body, "exp") <= Instant.now().getEpochSecond()) return null;
     if (!body.contains("\"aud\":[" + q(audience) + "]")) return null;
-    String sub = claim(body, "sub");
-    for (Persona p : personas.values()) if (p.sub.equals(sub)) return p;
-    return null;
+    return person(claim(body, "sub"));
+  }
+  /** When the person of this service token (already checked by servicePersona) signed in; now for a token that does not say. */
+  private static long signedInOf(String token) {
+    long at = number(new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8), "auth_time");
+    return at > 0 ? at : Instant.now().getEpochSecond();
   }
   private static void exchange(HttpExchange x, Map<String, String> f) throws Exception {
     ExchangeClient service = f.get("client_id") == null ? null : exchangeClients.get(f.get("client_id"));
@@ -335,7 +576,7 @@ public final class Issuer {
       if (who == null) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
       String target = f.get("audience");
       if (target == null || !service.targetAudiences.contains(target) || !who.entitlements.containsKey(target)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(mint(who, target)) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      json(x, 200, "{\"access_token\":" + q(mint(who, target, signedInOf(f.get("subject_token")))) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
       return;
     }
     MobileClient mobile = f.get("client_id") == null ? null : mobileClients.get(f.get("client_id"));
@@ -343,10 +584,10 @@ public final class Issuer {
     if (mobile != null && !mobile.audiences.contains(f.get("audience"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
     if (!"urn:ietf:params:oauth:token-type:access_token".equals(f.get("subject_token_type"))) { json(x, 400, "{\"error\":\"invalid_request\"}"); return; }
     Persona p = sessionPersona(f.get("subject_token"), f.get("client_id"));
-    if (p == null) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
+    if (p == null || sessionRefused(f.get("subject_token"), f.get("client_id"))) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
     String aud = f.get("audience");
     if (aud == null || !p.entitlements.containsKey(aud)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
-    json(x, 200, "{\"access_token\":" + q(mint(p, aud)) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+    json(x, 200, "{\"access_token\":" + q(mint(p, aud, signedInAt(f.get("subject_token"), f.get("client_id")))) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
   }
   private static void clientCredentials(HttpExchange x, Map<String, String> f) throws Exception {
     String id = f.get("client_id"), secret = f.get("client_secret");
@@ -360,7 +601,11 @@ public final class Issuer {
     if (client == null || !same(secret, client.secret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
     if (!client.aud.equals(f.get("audience")) || !client.facility.equals(f.get("medicuria_facility"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
     String sub = client.sub != null ? client.sub : UUID.nameUUIDFromBytes(client.id.getBytes(StandardCharsets.UTF_8)).toString();
-    String token = platform(client.aud, sub, client.cell, client.facility, client.perms);
+    // clinical-core has its own claim contract (a tenant, no permissions: its roster says what the service may do), so its clients name the tenant (field 8).
+    if (client.aud.equals(clinicalAudience) && client.tenant == null) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
+    String token = client.aud.equals(clinicalAudience)
+        ? mint(new Persona(client.id, client.id, sub, client.tenant, client.facility, client.cell, Map.of(client.aud, client.perms), 1, Long.MAX_VALUE), client.aud)
+        : platform(client.aud, sub, client.cell, client.facility, client.perms);
     json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
   }
   private static void token(HttpExchange x) throws IOException {
@@ -369,11 +614,14 @@ public final class Issuer {
       var f = form(new String(x.getRequestBody().readNBytes(16384), StandardCharsets.UTF_8));
       String grant = f.get("grant_type");
       if ("urn:ietf:params:oauth:grant-type:token-exchange".equals(grant)) { exchange(x, f); return; }
+      if (RENEWAL.equals(grant)) { renewal(x, f); return; }
       if ("client_credentials".equals(grant)) { clientCredentials(x, f); return; }
       Grant g = f.get("code") == null ? null : CODES.remove(f.get("code"));
-      if (g == null || !"authorization_code".equals(grant) || !g.client.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
+      if (g == null || g.expiresAt < System.currentTimeMillis() || !"authorization_code".equals(grant) || !g.client.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
           || f.get("code_verifier") == null || !challenge(f.get("code_verifier")).equals(g.challenge)) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(session(g.p, g.client, g.role)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      String first = firstSession(g.p, g.client, g.role, g.how);
+      if (staffSigninUrl != null && !BY_PASSWORD.equals(g.how)) recordOneClick(g.p.sub, claim(sessionClaims(first, g.client), "sid"));
+      json(x, 200, "{\"access_token\":" + q(first) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
     } catch (Exception e) { json(x, 500, "{\"error\":\"server_error\"}"); }
   }
 
@@ -396,7 +644,7 @@ public final class Issuer {
     for (String line : Files.readAllLines(Path.of(dir + "service_clients"), StandardCharsets.UTF_8)) {
       if (line.isBlank()) continue;
       String[] sc = line.split("\\|", -1);
-      clients.put(sc[0], new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(",")), sc.length > 6 && !sc[6].isBlank() ? sc[6] : null));
+      clients.put(sc[0], new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(",")), sc.length > 6 && !sc[6].isBlank() ? sc[6] : null, sc.length > 7 && !sc[7].isBlank() ? sc[7] : null));
     }
     serviceClients = Map.copyOf(clients);
     publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(new BigInteger(1, Base64.getUrlDecoder().decode(read(dir + "jwk_n"))), BigInteger.valueOf(65537)));
@@ -432,7 +680,7 @@ public final class Issuer {
 
     String discovery = "{\"issuer\":" + q(issuer) + ",\"jwks_uri\":" + q(issuer + "/jwks") + ",\"subject_types_supported\":[\"public\"],"
         + "\"id_token_signing_alg_values_supported\":[\"RS256\"],\"response_types_supported\":[\"code\"],\"code_challenge_methods_supported\":[\"S256\"],"
-        + "\"grant_types_supported\":[\"authorization_code\",\"urn:ietf:params:oauth:grant-type:token-exchange\",\"client_credentials\"],\"authorization_endpoint\":" + q(issuer + "/authorize") + ",\"token_endpoint\":" + q(issuer + "/token") + "}";
+        + "\"grant_types_supported\":[\"authorization_code\",\"urn:ietf:params:oauth:grant-type:token-exchange\",\"client_credentials\"," + q(RENEWAL) + "],\"authorization_endpoint\":" + q(issuer + "/authorize") + ",\"token_endpoint\":" + q(issuer + "/token") + "}";
     String jwks = "{\"keys\":[{\"kty\":\"RSA\",\"use\":\"sig\",\"alg\":\"RS256\",\"kid\":" + q(kid) + ",\"e\":\"AQAB\",\"n\":" + q(read(dir + "jwk_n")) + "}]}";
 
     HttpsServer server = listen(443, tls);

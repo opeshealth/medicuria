@@ -3,3 +3,4 @@
 HrJwtHttpIntegrationTest
 HrPgIntegrationTest
 PayRegistersPgIntegrationTest
+LeavingPgIntegrationTest

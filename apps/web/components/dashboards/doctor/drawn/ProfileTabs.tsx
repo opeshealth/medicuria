@@ -10,13 +10,15 @@
  *  - licence: the credentials sent with me/profile, POST me/credentials (pending until a second person verifies), POST me/credentials/{id}/withdraw.
  * What no service sends (blood group, card validity, duty names and places, payslips) is "—" with the reason; nothing is invented.
  */
+import {DateInput} from "../../../ui/DateInput";
+import {leaveFigure} from "../../../../lib/hr/hire-date";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {BadgeCheck,CalendarClock,CalendarDays,ChevronLeft,ChevronRight,Clock,Eye,EyeOff,FileText,Lock,MapPin,Plus,Printer,Send,Trash2,User,Wallet} from "lucide-react";
 import {call,HIDDEN_AMOUNT,newKey,shiftHours,shownAmount,uniqueShifts,weekDates,type Failure,type Result} from "../../../../lib/hr/client";
 import {enumLabel} from "../../../../lib/hr/i18n";
 import {facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
-import {day,errorText,expired,KIND_LABEL,label,type Contacts,type Credential,type Employment} from "../../../profile/profile-ui";
+import {day,errorText,expired,KIND_LABEL,label,noOriginal,type Contacts,type Credential,type Employment} from "../../../profile/profile-ui";
 import type {Pay} from "../../../profile/MyPay";
 import {useSubmit} from "../../../profile/use-submit";
 import {Acts,Btn,Drawer,Field,Ic,Pill,Table,cx,type Lang,type Tone} from "./Kit";
@@ -32,7 +34,7 @@ const T={
   photo:"No staff photo is stored yet",qr:"QR code with the staff ID",notSent:"Not sent by the staff record service.",
   prevWeek:"Previous week",thisWeek:"This week",nextWeek:"Next week",printBtn:"Print",hours:"Hours this week",shiftsN:"Shifts",attendanceN:"Attendance entries",nextDuty:"Next duty",
   noShift:"No published shift",clockOut:"Clock-out pending",onSite:"Entry recorded",readingWeek:"Reading your week…",weekWhat:"your schedule",
-  scheduleWhy:"Places and duty names are not sent with published shifts.",swap:"Swap a duty",swapWhy:"Not connected yet: duty swaps have no service for the doctor.",
+  scheduleWhy:"Places and duty names are not sent with published shifts.",swap:"Swap a duty",swapWhy:"Not available yet: duty swaps have no service for the doctor.",
   leaveTitle:"Leave record",requestLeave:"Request leave",type:"Type",from:"From",to:"To",days:"Working days",state:"State",note:"Reviewer note",daysLeft:"{t} days remaining: {n}",
   unpaid:"unpaid",leaveWhat:"your leave",unlinked:"Your account is not linked to a staff record yet.",leaveNote:"A second authorised person decides; nobody decides their own leave.",
   leaveType:"Leave type",firstDay:"First day",lastDay:"Last day",send:"Send request",needs:"Choose a leave type and both dates.",sent:"Leave request sent for approval.",
@@ -41,10 +43,10 @@ const T={
   payslips:"Payslips",period:"Period",gross:"Gross",deductions:"Deductions",net:"Net pay",reading:"Reading…",slipsFailed:"Your payslips could not be read. Try again later.",
   licTitle:"Licence and qualifications",add:"Add an entry",kind:"Type",title:"Title",number:"Number",issuer:"Issued by",issuedOn:"Issue date",expiresOn:"Expiry date",docRef:"Where the original is filed",
   withdraw:"Withdraw",expiredW:"Expired",noCreds:"No entry recorded yet.",credNote:"A new entry stays pending until a second authorised person verifies it. It never grants a clinical privilege by itself.",
-  required:"Required",added:"Entry added. It is pending verification.",training:"Training and experience",trainingWhy:"Not connected yet: the training and posts history has no read.",
+  required:"Required",added:"Entry added. It is pending verification.",training:"Training and experience",trainingWhy:"Not available yet: the training and posts history has no read.",
   pqTitle:"Ask HR about my pay",pqReason:"What is the question? *",pqPeriod:"Pay month (if it is about one month)",pqSend:"Send to HR",pqSent:"Your pay question was sent to HR. Payroll answers it.",pqNeed:"Write the question in at least 3 characters.",
   trReading:"Reading your training history…",trFailed:"Your training history could not be read.",trNone:"No training is recorded for you yet.",
-  addTitle:"Add a licence or qualification",cancel:"Cancel",save:"Add",askHr:"Ask HR about my pay",viewPayslip:"View payslip",askHrWhy:"Not connected: there is no pay-query service for staff yet. Ask human resources in person.",trainingPost:"Training or post",where:"Where",when:"When",
+  addTitle:"Add a licence or qualification",cancel:"Cancel",save:"Add",askHr:"Ask HR about my pay",viewPayslip:"View payslip",askHrWhy:"Not available: there is no pay-query service for staff yet. Ask human resources in person.",trainingPost:"Training or post",where:"Where",when:"When",
   docs:"Documents",docsReading:"Reading your documents…",docsFailed:"Your documents could not be read. Try again later.",docsNone:"No signed document of this type is recorded for you.",docDate:"Date",docOther:"Other",docsNote:"Only your own documents, once signed or verified by HR. Each time you open this list, HR records that you read it.",docAll:"All",docContract:"Contract",docPay:"Pay",docAgreements:"Agreements",docLicences:"Licences",docTraining:"Training",docReviews:"Reviews",docKinds:"Document types"},
  fr:{cardTitle:"Carte d’identité professionnelle — recto et verso",print:"Imprimer la carte",card:"Carte d’identité professionnelle",staffId:"Matricule",blood:"Groupe sanguin",validTo:"Valable jusqu’au",
   verify:"Scanner pour vérifier",qrOnly:"Le code contient uniquement le matricule ; la vérification qu’une carte est encore valide n’est pas encore disponible.",council:"Ordre des médecins",department:"Service",
@@ -53,7 +55,7 @@ const T={
   photo:"Aucune photo du personnel n’est encore enregistrée",qr:"Code QR contenant le matricule",notSent:"Non envoyé par le service du dossier du personnel.",
   prevWeek:"Semaine précédente",thisWeek:"Cette semaine",nextWeek:"Semaine suivante",printBtn:"Imprimer",hours:"Heures cette semaine",shiftsN:"Gardes",attendanceN:"Présences enregistrées",nextDuty:"Prochaine garde",
   noShift:"Aucune garde publiée",clockOut:"Heure de sortie en attente",onSite:"Entrée enregistrée",readingWeek:"Lecture de votre semaine…",weekWhat:"votre planning",
-  scheduleWhy:"Les lieux et intitulés de garde ne sont pas envoyés avec les gardes publiées.",swap:"Échanger une garde",swapWhy:"Pas encore relié : l’échange de garde n’a pas de service pour le médecin.",
+  scheduleWhy:"Les lieux et intitulés de garde ne sont pas envoyés avec les gardes publiées.",swap:"Échanger une garde",swapWhy:"Pas encore disponible : l’échange de garde n’a pas de service pour le médecin.",
   leaveTitle:"Mes congés",requestLeave:"Demander un congé",type:"Type",from:"Du",to:"Au",days:"Jours ouvrés",state:"État",note:"Note du décideur",daysLeft:"{t} : {n} jours restants",
   unpaid:"non payé",leaveWhat:"vos congés",unlinked:"Votre compte n’est pas encore associé à un dossier du personnel.",leaveNote:"Une autre personne habilitée décide ; personne ne décide de son propre congé.",
   leaveType:"Type de congé",firstDay:"Premier jour",lastDay:"Dernier jour",send:"Envoyer la demande",needs:"Choisissez un type de congé et les deux dates.",sent:"Demande de congé envoyée pour approbation.",
@@ -62,15 +64,14 @@ const T={
   payslips:"Bulletins de paie",period:"Période",gross:"Brut",deductions:"Retenues",net:"Net à payer",reading:"Lecture…",slipsFailed:"Vos bulletins n’ont pas pu être lus. Réessayez plus tard.",
   licTitle:"Autorisation et diplômes",add:"Ajouter une entrée",kind:"Type",title:"Intitulé",number:"Numéro",issuer:"Délivré par",issuedOn:"Date de délivrance",expiresOn:"Date d’expiration",docRef:"Classement de l’original",
   withdraw:"Retirer",expiredW:"Expiré",noCreds:"Aucune entrée enregistrée.",credNote:"Une nouvelle entrée reste en attente jusqu’à sa vérification par une seconde personne autorisée. Elle n’accorde jamais à elle seule un privilège clinique.",
-  required:"Obligatoire",added:"Entrée ajoutée. Elle attend sa vérification.",training:"Formation et expérience",trainingWhy:"Pas encore relié : l’historique des formations et postes n’a pas de lecture.",
+  required:"Obligatoire",added:"Entrée ajoutée. Elle attend sa vérification.",training:"Formation et expérience",trainingWhy:"Pas encore disponible : l’historique des formations et postes n’a pas de lecture.",
   pqTitle:"Interroger les RH sur ma paie",pqReason:"Quelle est la question ? *",pqPeriod:"Mois de paie (si la question porte sur un mois)",pqSend:"Envoyer aux RH",pqSent:"Votre question sur la paie a été envoyée aux RH. La paie y répond.",pqNeed:"Écrivez la question en au moins 3 caractères.",
   trReading:"Lecture de votre historique de formation…",trFailed:"Votre historique de formation n’a pas pu être lu.",trNone:"Aucune formation n’est encore enregistrée pour vous.",
-  addTitle:"Ajouter une autorisation ou un diplôme",cancel:"Annuler",save:"Ajouter",askHr:"Interroger les RH sur ma paie",viewPayslip:"Voir le bulletin",askHrWhy:"Non connecté : il n’existe pas encore de service de questions sur la paie pour le personnel. Adressez-vous aux ressources humaines.",trainingPost:"Formation ou poste",where:"Lieu",when:"Date",
+  addTitle:"Ajouter une autorisation ou un diplôme",cancel:"Annuler",save:"Ajouter",askHr:"Interroger les RH sur ma paie",viewPayslip:"Voir le bulletin",askHrWhy:"Non disponible : il n’existe pas encore de service de questions sur la paie pour le personnel. Adressez-vous aux ressources humaines.",trainingPost:"Formation ou poste",where:"Lieu",when:"Date",
   docs:"Documents",docsReading:"Lecture de vos documents…",docsFailed:"Vos documents n’ont pas pu être lus. Réessayez plus tard.",docsNone:"Aucun document signé de ce type n’est enregistré pour vous.",docDate:"Date",docOther:"Autre",docsNote:"Uniquement vos propres documents, une fois signés ou vérifiés par les RH. Chaque ouverture de cette liste est enregistrée par les RH.",docAll:"Tous",docContract:"Contrat",docPay:"Paie",docAgreements:"Accords",docLicences:"Autorisations",docTraining:"Formation",docReviews:"Évaluations",docKinds:"Types de documents"}
 } as const;
 type W=(typeof T)[keyof typeof T];
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
-const Dash=({why}:{why:string})=><><span aria-hidden="true">—</span><span className={cx.why}>{why}</span></>;
 function Sheet({icon,title,id,actions,children}:{icon:typeof User;title:string;id:string;actions?:ReactNode;children:ReactNode}){
  return <section className={p.sheet} aria-labelledby={id}><div className={p.sheetHead}><h2 className={p.sheetTitle} id={id}><Ic icon={icon}/>{title}</h2>{actions}</div>{children}</section>;
 }
@@ -140,7 +141,7 @@ export function DrawnSchedule({lang,onLeave}:{lang:Lang;onLeave:()=>void}){
 
 /* ---------- Leave ---------- */
 type LeaveReq={id:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null};
-type Own={linked:boolean;leaveTypes?:{id:string;code:string;paid:boolean}[];balances?:{leaveType:string;paid:boolean;balance:string}[];requests?:LeaveReq[]};
+type Own={linked:boolean;leaveTypes?:{id:string;code:string;paid:boolean}[];balances?:{leaveType:string;paid:boolean;balance:string|null}[];requests?:LeaveReq[]};
 const LEAVE_TONE:Record<string,Tone>={APPROVED:"ok",REJECTED:"urg",SUBMITTED:"warn"};
 const LEAVE_CODES:Record<Lang,Record<string,string>>={
  en:{insufficient_leave:"Your balance is too low for these days.",duplicate_record:"You already have a leave request covering these dates.",invalid_leave:"These dates cannot be requested. Check the dates and that they include a working day.",
@@ -174,15 +175,15 @@ export function DrawnLeave({lang,asking,onAsk}:{lang:Lang;asking:boolean;onAsk:(
     {(data.requests??[]).map(r=><tr key={r.id}><td>{r.leaveType}{r.decisionNote?<small className={p.small}>{t.note}: {r.decisionNote}</small>:null}</td><td>{day(r.fromDate)}</td><td>{day(r.toDate)}</td><td>{String(r.days)}</td>
      <td><Pill tone={LEAVE_TONE[r.status]??"grey"}>{enumLabel(lang,"leave",r.status)}</Pill></td></tr>)}
    </Table>
-   {(data.balances??[]).map(b=><small key={b.leaveType} className={p.small}>{fill(t.daysLeft,{t:b.leaveType,n:b.paid?b.balance:t.unpaid})}</small>)}
+   {(data.balances??[]).map(b=><small key={b.leaveType} className={p.small}>{b.paid&&b.balance===null?`${b.leaveType}: ${leaveFigure(null,lang==="fr")}`:fill(t.daysLeft,{t:b.leaveType,n:b.paid?b.balance??"—":t.unpaid})}</small>)}
    <small className={p.small}>{t.leaveNote}</small>
   </>}
   {asking&&data?.linked&&<Drawer title={t.requestLeave} onClose={()=>onAsk(false)} lang={lang}>
    <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();void send();}}>
     <div className={cx.full}><Field label={t.leaveType} id="dp-lv-type"><select id="dp-lv-type" className={cx.in} value={form.type} onChange={set("type")} required>
      <option value="">—</option>{(data.leaveTypes??[]).map(x=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field></div>
-    <Field label={t.firstDay} id="dp-lv-from"><input id="dp-lv-from" type="date" className={cx.in} value={form.from} onChange={set("from")} required/></Field>
-    <Field label={t.lastDay} id="dp-lv-to"><input id="dp-lv-to" type="date" className={cx.in} value={form.to} min={form.from||undefined} onChange={set("to")} required/></Field>
+    <Field label={t.firstDay} id="dp-lv-from"><DateInput id="dp-lv-from" type="date" className={cx.in} value={form.from} onChange={set("from")} required/></Field>
+    <Field label={t.lastDay} id="dp-lv-to"><DateInput id="dp-lv-to" type="date" className={cx.in} value={form.to} min={form.from||undefined} onChange={set("to")} required/></Field>
     {msg&&!msg.ok&&<p role="alert" className={cx.full}>{msg.text}</p>}
     <div className={cx.full}><Acts><Btn icon={ChevronLeft} onClick={()=>onAsk(false)}>{t.cancel}</Btn><Btn primary type="submit" icon={Send} busy={busy}>{t.send}</Btn></Acts></div>
    </form>
@@ -253,7 +254,7 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
   <Sheet icon={BadgeCheck} title={t.licTitle} id="dp-licence" actions={<Btn icon={Plus} onClick={()=>setAdding(true)}>{t.add}</Btn>}>
    {shown.length===0?<p>{t.noCreds}</p>:<Facts rows={shown.map(c=>[(KIND_LABEL[c.kind]?.[lang]??c.kind)+" · "+c.title,<>
     {[c.number,c.issuer].filter(Boolean).join(" · ")}{c.expiresOn?" · "+t.expiresOn+" "+day(c.expiresOn):""}{" "}
-    <Pill tone={CRED_TONE[c.status]??"grey"}>{label(c.status,lang)}</Pill>{expired(c)&&<> <Pill tone="urg">{t.expiredW}</Pill></>}
+    {noOriginal(c)?<Pill tone="warn">{lang==="fr"?"Accepté, aucun original enregistré":"Accepted, no original on file"}</Pill>:<Pill tone={CRED_TONE[c.status]??"grey"}>{label(c.status,lang)}</Pill>}{expired(c)&&<> <Pill tone="urg">{t.expiredW}</Pill></>}
     {c.decisionNote&&<small className={p.small}>{c.decisionNote}</small>}
     {" "}<Btn icon={Trash2} busy={withdraw.busy} onClick={()=>void withdraw.send("me/credentials/"+c.id+"/withdraw",{expectedVersion:c.version},onDone(""))}>{t.withdraw}</Btn>
    </>] as [string,ReactNode])}/>}
@@ -266,8 +267,8 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
     <Field label={t.title+" *"} id="dp-cr-title"><input id="dp-cr-title" className={cx.in} maxLength={160} value={draft.title} onChange={set("title")}/>{err(true,draft.title)}</Field>
     <Field label={t.number+(needsNumber?" *":"")} id="dp-cr-num"><input id="dp-cr-num" className={cx.in} maxLength={80} value={draft.number} onChange={set("number")}/>{err(needsNumber,draft.number)}</Field>
     <Field label={t.issuer+(needsIssuer?" *":"")} id="dp-cr-iss"><input id="dp-cr-iss" className={cx.in} maxLength={160} value={draft.issuer} onChange={set("issuer")}/>{err(needsIssuer,draft.issuer)}</Field>
-    <Field label={t.issuedOn} id="dp-cr-on"><input id="dp-cr-on" type="date" className={cx.in} value={draft.issuedOn} onChange={set("issuedOn")}/></Field>
-    <Field label={t.expiresOn} id="dp-cr-exp"><input id="dp-cr-exp" type="date" className={cx.in} min={draft.issuedOn||undefined} value={draft.expiresOn} onChange={set("expiresOn")}/></Field>
+    <Field label={t.issuedOn} id="dp-cr-on"><DateInput id="dp-cr-on" type="date" className={cx.in} value={draft.issuedOn} onChange={set("issuedOn")}/></Field>
+    <Field label={t.expiresOn} id="dp-cr-exp"><DateInput id="dp-cr-exp" type="date" className={cx.in} min={draft.issuedOn||undefined} value={draft.expiresOn} onChange={set("expiresOn")}/></Field>
     <div className={cx.full}><Field label={t.docRef} id="dp-cr-doc"><input id="dp-cr-doc" className={cx.in} maxLength={120} value={draft.documentRef} onChange={set("documentRef")}/></Field></div>
     {add.failure&&<p role="alert" className={cx.full}>{errorText(add.failure,lang)}</p>}
     <div className={cx.full}><Acts><Btn icon={ChevronLeft} onClick={()=>setAdding(false)}>{t.cancel}</Btn><Btn primary type="submit" icon={Plus} busy={add.busy}>{t.save}</Btn></Acts></div>

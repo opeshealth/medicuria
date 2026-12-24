@@ -67,11 +67,13 @@ public final class LabKernel {
     if (m.contains("lab_config_retirements_one_open")) return "proposal_pending";
     return "conflict";
    case "23514":
-    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off", "supervisor_required", "retirement_proposal_required"))
+    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off", "supervisor_required", "retirement_proposal_required", "specimen_has_results"))
      if (m.contains(code)) return code;
     if (m.contains("separation of duties") || m.contains("lab_analyser_messages_two_people")) return "separation_of_duties";
-    if (m.contains("lab_config_retirements_two_people")) return "self_review_refused";
+    if (m.contains("lab_config_retirements_two_people") || m.contains("lab_config_versions_two_people")) return "self_review_refused";
+    if (m.contains("lab_specimens_receipt_two_people")) return "self_receipt_refused";
     if (m.contains("LAB_RESULT_VERIFIER")) return "verifier_not_qualified";
+    if (m.contains("payment before the sample")) return "payment_required";
     if (m.contains("(H05)")) return "critical_notification_missing";
     // lab_result_verifications_guard: this decision read ENTERED, then a rival decision committed before its INSERT reached the trigger
     if (m.contains("only an ENTERED result can be verified or returned")) return "already_decided";
@@ -161,14 +163,29 @@ public final class LabKernel {
  /** The laboratory supervisor of the drawing: whoever may propose or approve the laboratory's catalogue and settings. */
  static boolean supervisor(TrustedAccessContext a) { return a.capabilities().contains("lab:config_propose") || a.capabilities().contains("lab:config_review"); }
  static boolean inScope(TrustedAccessContext a, UUID patient) { return facilityWide(a) || a.permittedPatientIds().contains(patient); }
+ /** The answer to one's own request stays readable for the doctor who asked, also after the patient left their care (as on the imaging reports). */
+ static boolean mayReadOrder(TrustedAccessContext a, UUID patient, UUID orderedBy) { return a.actorId().equals(orderedBy) || inScope(a, patient); }
+ /** The same for an order that may be filed under a record merged into another one: who may read the record in use may read it. Reading only. */
+ static boolean mayReadOrder(Connection c, TrustedAccessContext a, UUID patient, UUID orderedBy) throws SQLException {
+  return mayReadOrder(a, patient, orderedBy) || inScope(a, org.medicuria.registration.api.ChartRecords.holder(c, patient));
+ }
  static void requireScope(TrustedAccessContext a, UUID patient) { if (!inScope(a, patient)) throw new Refused("not_found"); }
 
  /** The patient must exist in scope, must not have been merged since (stale identity), and must be inside the scope of the session. */
  public void checkPatient(Connection c, TrustedAccessContext a, UUID patient) throws SQLException {
   requireScope(a, patient);
+  checkIdentity(c, patient);
+ }
+ private static void checkIdentity(Connection c, UUID patient) throws SQLException {
   String st = one(c, "SELECT identity_status FROM patient_master_index WHERE patient_id = ?", r -> r.getString(1), patient);
   if (st == null) throw new Refused("not_found");
   if ("MERGED".equals(st)) throw new Refused("patient_merged");
+ }
+
+ /** checkPatient for the reader of an order: the doctor who asked for it passes without the patient in their list. */
+ public void checkOrderReader(Connection c, TrustedAccessContext a, UUID patient, UUID orderedBy) throws SQLException {
+  if (!mayReadOrder(a, patient, orderedBy)) throw new Refused("not_found");
+  checkIdentity(c, patient);
  }
 
  public static String iso(Timestamp t) { return t == null ? null : t.toInstant().toString(); }

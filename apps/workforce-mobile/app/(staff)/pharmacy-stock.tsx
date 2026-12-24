@@ -11,6 +11,7 @@ import { FEATURE_READY } from '../../src/medicuria/features';
 import { useSession } from '../../src/shell';
 import { ApiError } from '../../src/api/client';
 import { mmYYYY, num, Pill, Seal } from '../../src/g6/ui';
+import { namer } from '../../src/drawn/wire/pharmacy/kit';
 import { BatchActions, useCanHoldBatches } from '../../src/pharmacy/BatchActions';
 import { pharmacyError, usePharmacyText } from '../../src/pharmacy/text';
 
@@ -59,6 +60,8 @@ export default function PharmacyStock() {
   const [all, setAll] = useState<FormularyItem[]>([]);
   const [low, setLow] = useState<FormularyItem[]>([]);
   const [expiry, setExpiry] = useState<ExpiryBatch[]>([]);
+  // Stock carries only the code of a medicine: its name comes from the hospital's list, and the code stays when that list cannot be read.
+  const [nameOf, setNameOf] = useState<((code: unknown) => string) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lowError, setLowError] = useState<string | null>(null);
   const [held, setHeld] = useState<{ id: string; label: string; status: string } | null>(null);
@@ -85,10 +88,15 @@ export default function PharmacyStock() {
   }, [t.loadError, language, pt.lowNoGrant]);
 // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let live = true;
+    namer({ desk: session.role ?? '', lang: language === 'fr' ? 'fr' : 'en', userId: String(session.id ?? '') }).then((f) => { if (live) setNameOf(() => f); }, () => undefined);
+    return () => { live = false; };
+  }, [language, session.role, session.id]);
 
   const lowIds = new Set(low.map((i) => i.id));
   const expBatchIds = new Set(expiry.map((b) => b.id));
-  const label = (i: FormularyItem) => [i.generic_name, i.strength, i.form].filter(Boolean).join(' ');
+  const label = (i: FormularyItem) => [i.generic_name === i.code && nameOf ? nameOf(i.code) : i.generic_name, i.strength, i.form].filter(Boolean).join(' ');
 
   // One row per item (earliest batch); expiring batches and low items always appear, worst first.
   const rows: Row[] = [];

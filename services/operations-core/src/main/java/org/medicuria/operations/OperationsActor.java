@@ -8,7 +8,8 @@ import org.medicuria.operations.domain.WorkflowViolation;
 
 /** JWT must be issuer/audience/signature validated by Spring Security before use. */
 public final class OperationsActor {
- private static final java.util.regex.Pattern OWNED=java.util.regex.Pattern.compile("m(21|22|23|25|27|29|31|37):[a-z_]{1,40}|m(14|15|36):[a-z_]{1,40}");
+ /** documents: (stored files) and gov: (the hospital director) are checked behind this admission too; a name left out here is refused to everybody. */
+ private static final java.util.regex.Pattern OWNED=java.util.regex.Pattern.compile("m(21|22|23|25|27|29|31|37):[a-z_]{1,40}|m(14|15|36):[a-z_]{1,40}|(documents|gov):[a-z_]{1,40}");
  private OperationsActor(){}
  public static OperationWorkflow.Actor fromVerifiedJwt(Jwt jwt){
   if(jwt==null)throw new WorkflowViolation("identity_denied");

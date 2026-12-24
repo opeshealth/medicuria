@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 // SYNTHETIC-DATA ONLY browser evidence for the drawn Reception queue pages (docs/drawings/4-reception.INTEGRATION.md; ReceptionDesk.tsx,
 // ReceptionPages.tsx, ReceptionWorkflows.tsx, ReceptionOutputs.tsx, components/check-in/SelfRegistration.tsx). Journeys:
 //  - Today's queue (/workforce?desk=queue): by service, Call next, print the queue list preview -> M31 print-release row.
@@ -18,6 +19,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
+const { proveIdentity } = require("./helpers/prove-identity.cjs");
 const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const { releaseArrival } = require("./helpers/release-arrival.cjs");
@@ -82,7 +84,7 @@ async function signIn(page, persona) {
 }
 async function setLang(page, lang) {
   await setShellLanguage(page, lang);
-  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
+  await waitUntil(page, l => document.querySelector("main")?.lang === l, lang, 10000);
 }
 async function open(page, lang, p) {
   await page.goto(WEB + desk(p), { waitUntil: "domcontentloaded" });
@@ -161,11 +163,13 @@ async function ensurePlaces(page) {
 // slot (API), registrar books it through the drawn form (the booking needs the desk's identity proof, which only the form makes).
 async function ensureAppointment(page, lang, s) {
   const t = AP[lang];
-  await signIn(page, "registrar");
+  // The triage nurse registers: whoever registered a provisional patient may not also prove that patient's identity
+  // (PatientIdentityProofService, second_person_required), and the receptionist proves it in the booking form below.
+  await signIn(page, "triagenurse");
   s.legalName = `SYNTHETIC-E2E docs ${s.label}`;
   const cid = newUuid();
   const reg = await bffPost(page, "/api/registry/proxy/register", { commandId: cid, legalName: s.legalName, dateOfBirth: DOB, estimatedAgeYears: null,
-    birthInformation: "KNOWN", language: lang, administrativeSex: "female", duplicateReviewCleared: true }, cid);
+    birthInformation: "KNOWN", language: lang, administrativeSex: "female", duplicateReviewCleared: true, identityDocumentType: "NONE" }, cid);
   if (reg.status !== 201 || !reg.json?.patientId) throw new Blocked(`registration ${reg.status}`);
   s.patient = reg.json.patientId;
   await signIn(page, "scheduler");
@@ -183,8 +187,7 @@ async function ensureAppointment(page, lang, s) {
   await setLang(page, lang);
   const f = page.locator('[data-reception-form="book"]');
   await f.waitFor({ timeout: 15000 });
-  await f.getByLabel(t.proof, { exact: true }).selectOption("3");
-  await f.getByLabel(t.proofDob, { exact: true }).fill(DOB);
+  await proveIdentity(f, t, DOB);
   await f.getByLabel(t.service, { exact: true }).selectOption(res.json.id);
   await f.getByLabel(t.date, { exact: true }).fill(day);
   await f.getByLabel(t.time, { exact: true }).fill("09:00");
@@ -273,7 +276,8 @@ async function displayLocaleSetting(page, lang) {
 async function fillStep(card, label) {
   for (const inp of await card.locator('input[type="text"], input:not([type])').all()) {
     if (!(await inp.isVisible()) || (await inp.inputValue())) continue;
-    await inp.fill(`SYN ${label}`.slice(0, 60));
+    // A door holds 24 characters at most (QueueCalls.door), a name 60.
+    await inp.fill(`SYN ${label}`.slice(0, (await inp.getAttribute("data-point-field")) === "door" ? 24 : 60).trim());
   }
   for (const s of await card.locator("select").all()) {
     if (!(await s.isVisible()) || (await s.inputValue())) continue;
@@ -291,6 +295,15 @@ async function newPoint(page, lang, s) {
   // Step 2 (place): block and floor options must come from the reception settings, not from code.
   const before = Number(sql(CLIN, "SELECT count(*) FROM consultation_points"));
   for (let k = 0; k < 4; k++) {
+    if (k === 1) {
+      // A door longer than the service accepts is refused here in words, before anything is saved.
+      const door = card.locator('[data-point-field="door"]');
+      await door.fill("X".repeat(25));
+      await fillStep(card, `${s.label} ${k}`);
+      await card.locator("button.button-primary").last().click();
+      await page.locator("[data-reception-point-wizard] [role=alert]").first().waitFor({ timeout: 5000 }).catch(() => { throw new Error("the wizard accepted a door of 25 characters"); });
+      await door.fill("");
+    }
     await fillStep(card, `${s.label} ${k}`);
     if (k === 1) {
       const opts = await card.locator("select").first().locator("option").count();
@@ -303,6 +316,10 @@ async function newPoint(page, lang, s) {
   const saved = awaitResponse(page, r => r.request().method() === "POST" && /points/.test(new URL(r.url()).pathname));
   await (await need(page, "[data-reception-save-point]")).click();
   const r = await saved; if (!r || ![200, 201].includes(r.status())) throw new Error(`point save ${r?.status()}`);
+  // The place, the staff and the question are saved after the point itself; the wizard closes only when all of them are kept.
+  await page.locator("[data-reception-point-wizard]").waitFor({ state: "detached", timeout: 20000 }).catch(async () => {
+    throw new Error("the new point was not saved whole: " + ((await page.locator("[data-reception-point-wizard] [role=alert]").allTextContents()).join(" ").trim() || "the wizard stayed open"));
+  });
   const after = Number(sql(CLIN, "SELECT count(*) FROM consultation_points"));
   if (after !== before + 1) throw new Error(`consultation_points ${before} -> ${after}, expected +1`);
   const row = sql(CLIN, "SELECT point_id||'|'||qr_token||'|'||name_en FROM consultation_points ORDER BY created_at DESC LIMIT 1").split("|");
@@ -332,7 +349,7 @@ async function editPoint(page, lang, s) {
   // Walk to the review step; a step the wizard refuses (door already used, no doctor) is reported with its own words.
   for (let k = 0; k < 4; k++) {
     // The saved block, floor and door arrive after the wizard opens: typing before that would replace the point's own door.
-    if (k === 1) await page.waitForFunction(() => { const i = document.querySelector('[data-point-wizard-step="1"] input'); return !!i && !!i.value; }, null, { timeout: 10000 })
+    if (k === 1) await waitUntil(page, () => { const i = document.querySelector('[data-point-wizard-step="1"] input'); return !!i && !!i.value; }, null, 10000)
       .catch(() => { throw new Error("the edit wizard did not show the point's saved door"); });
     await fillStep(card, `edit ${k}`);
     await card.locator("[data-point-wizard-next]").click();
@@ -458,8 +475,9 @@ async function callNext(page, lang, s) {
     if (!res.released) throw new Blocked(`arrival not released: ${res.blockedReason}`);
     await signIn(page, "registrar");
     await open(page, lang, "queue");
+    // The list is read after the page opens: wait for the row before deciding that it is not there.
     row = page.locator(`main tr[data-row="${s.arrivalId}"]`);
-    if (!(await row.count()) && s.queueNumber) row = page.locator("main table.list-rows tbody tr").filter({ hasText: new RegExp(`\\b${s.queueNumber}\\b`) });
+    await row.first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
     call = row.locator('[data-reception-queue="CALL"]').first();
     await call.waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
   }
@@ -557,7 +575,7 @@ async function patientsList(page, lang) {
   const more = page.locator("[data-patients-more]");
   if (await more.count()) {
     await more.click();
-    await page.waitForFunction(n => document.querySelectorAll("main table.list-rows tbody tr").length > n, n0, { timeout: 15000 })
+    await waitUntil(page, n => document.querySelectorAll("main table.list-rows tbody tr").length > n, n0, 15000)
       .catch(() => { throw new Error("Show more added no rows"); });
   } else missing.add(`[data-patients-more] (${t.showMore})`);
   // Health ID shows "—" unless OHN issued one; never an invented id.
@@ -637,6 +655,19 @@ async function journey(browser, page, lang, vp) {
     if (o > 1) throw new Error(`page overflows horizontally by ${o}px`);
   });
   await step(page, lang, screen, "wrong-role-refused", () => wrongRole(page, lang, s));
+  // A doctor may stand at one open point only: this run's point is closed with its own button, or the next run cannot place the same doctor.
+  if (s.pointId) await step(page, lang, screen, "points-close", () => closePoint(page, lang, s));
+}
+async function closePoint(page, lang, s) {
+  const active = () => sql(CLIN, `SELECT active FROM consultation_points WHERE point_id='${s.pointId}'`);
+  if (active() !== "t") return;
+  await signIn(page, "registrar");
+  await open(page, lang, "points");
+  const row = await need(page, `[data-point="${s.pointId}"]`);
+  const saved = awaitResponse(page, r => isPost(r, new RegExp(`/points/${s.pointId}$`)));
+  await row.locator('[data-point-admin="toggle"]').click();
+  const r = await saved; if (!r || ![200, 201].includes(r.status())) throw new Error(`closing the point answered ${r?.status()}`);
+  if (active() !== "f") throw new Error("the point is still open in the database after Close");
 }
 
 drawnNav.run({

@@ -13,6 +13,7 @@
  * on-screen draft the same way), and nothing is handed over until the receiver accepts.
  */
 import {useEffect,useRef,useState} from "react";
+import {BedMark} from "../ui/BedMark";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
@@ -21,7 +22,7 @@ import {SOURCES,boardUrl,hasRows,parserFor,readPhase,validId,type Read} from "..
 import {nursingCall} from "../../lib/nursing/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {usePatientIdentities} from "../shared-pickers/pickers";
-import {ordersOf,readWardChecks,toCheckToday,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
+import {ordersOf,readWardChecks,readWardChecksTogether,toCheckToday,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
 import d2 from "./nurse-drawn-2.module.css";
 
 type Lang="en"|"fr";
@@ -72,6 +73,10 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
    setBeds(list);setPhase(list.length?"ready":"none");
    const queue=[...list];
    const call=nursingCall as unknown as NursingCall;
+   // The whole ward in one read; a service that does not know that read yet is asked stay by stay.
+   const all=list.length?await readWardChecksTogether(call,list.map(b=>b.encounterId as string).slice(0,50)):{};
+   if(c.signal.aborted)return;
+   if(all){setPlans(m=>({...m,...all}));queue.splice(0,50);}
    const worker=async()=>{for(let b=queue.shift();b;b=queue.shift()){const p=await readWardChecks(call,b.encounterId as string);if(c.signal.aborted)return;const id=b.encounterId as string;setPlans(m=>({...m,[id]:p}));}};
    await Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
   })();
@@ -106,7 +111,7 @@ export function NurseHandoverRound({lang}:{lang:Lang}){
   <h2 id="ho-round-title">{t.title}</h2>
   {phase==="loading"?<p className={d2.quiet} role="status">{t.loading}</p>:phase==="failed"?<p className={d2.quiet} role="status">{t.failed}</p>:phase==="none"?<p className={d2.quiet} role="status">{t.noBeds}</p>
    :<ul className={d2.roundList}>{beds.map(b=>{const id=(b.patientId as string).toLowerCase(),n=who[id];
-    return <li key={b.bedId}><b>{n?.loading?"…":n?.name??"—"}</b> · {[wardName,t.bed+" "+b.bed].filter(Boolean).join(" · ")}<br/>{line(b)}</li>;})}</ul>}
+    return <li key={b.bedId}><b>{n?.loading?"…":n?.name??"—"}</b> · <BedMark/>{[wardName,t.bed+" "+b.bed].filter(Boolean).join(" · ")}<br/>{line(b)}</li>;})}</ul>}
   <div className={d2.roundForm}>
    <label htmlFor="ho-round-to"><span><Pencil aria-hidden="true"/>{t.handTo}</span>
     <select id="ho-round-to" value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option>{people.map(e=><option key={e.userRef!} value={e.userRef!}>{e.displayName}</option>)}</select>

@@ -1,6 +1,6 @@
 # Laboratory
 
-**State:** Gated by Issue #71. Checked against `main` 7a4c9c82a on 13 December 2026.
+**State:** Built, gated by Issue #71; not accepted. Checked against the code on 23 December 2026. Normal ranges and critical limits are entered by the hospital. How the work goes, step by step: [workflow page](../../workflows/05-laboratory.md). All modules: [module table](README.md).
 
 ## Purpose
 
@@ -39,20 +39,41 @@ Names and addresses from `registers/canonical-screens.json`. Every screen below 
 
 ## Settings
 
-Registered today in `registers/facility-settings.json` and `registers/facility-settings.d/`:
+Made from the settings register on 23 December 2026 (27 settings). "On screen: No" means the value works but only the installer or a developer can change it today. How settings work: [04-configuration.md](../04-configuration.md).
 
-| Setting key | Meaning | Default |
-|---|---|---|
-| `m11.config.ESCALATION_TIMER` | Critical result escalation time | none (entered at installation) |
-| `m11.config.REJECTION_REASON` | Specimen rejection reasons | none (entered at installation) |
-| `m11.config.REFERENCE_INTERVAL` | Reference intervals | none (entered at installation) |
-| `m11.config.CRITICAL_LIMIT` | Critical limits | none (entered at installation) |
-| `m11.config.TEST` | Laboratory tests and panels | none (entered at installation) |
-| `orderFlow.labAutoAccept` | Laboratory orders accepted automatically | `true` |
+| Setting key | Meaning | Default | On screen |
+|---|---|---|---|
+| `lab.analyserSecondPerson` | Second person validates an accepted analyser result | On | Yes |
+| `lab.criticalEscalationMinutes` | Minutes before an unacknowledged critical result goes to the doctors on duty | `30` | Yes |
+| `lab.criticalPhoneAcknowledgement` | Laboratory may record a critical result read back by telephone | On | Yes |
+| `lab.emptyResultLinesAllowed` | Result lines may be left empty (at least one line filled) | `1` | Yes |
+| `lab.managerMayApproveOwnProposal` | The laboratory manager may approve their own proposal | `1` | Yes |
+| `lab.ownResultValidationAllowed` | One person may validate the result they entered | `0` | Yes |
+| `lab.paperRequestCallSecondPerson` | Another person must record the call to the doctor of a paper request | `0` | Yes |
+| `lab.qcStopOnFail` | Stop patient results when a control fails | On | Yes |
+| `lab.resultReleaseRoles` | Who may validate and release results | `SUPERVISOR_AND_TECHNICIANS` | Yes |
+| `lab.retireSecondPerson` | A second person approves the retirement of a test or limit | On | Yes |
+| `lab.samePersonMayReceive` | The person who collected a sample may receive it in the laboratory | `1` | Yes |
+| `lab.settingsVisibleTo` | Who sees the laboratory settings page | `SUPERVISOR_ONLY` | Yes |
+| `lab.showControlRunTable` | Show the table of control runs | Off | Yes |
+| `lab.showEquipmentAdministration` | Show Register analyzer, Maintenance done and Return to service | Off | Yes |
+| `lab.showSampleTypesTab` | Show the Sample types tab of the test catalogue | Off | Yes |
+| `lab.statTurnaroundMinutes` | Turnaround target for a STAT sample (minutes) | `60` | Yes |
+| `lab.stockRequestsPage` | Which stock request page the laboratory opens | `SHARED` | Yes |
+| `lab.urgentTurnaroundMinutes` | Turnaround target for an urgent sample (minutes) | `120` | Yes |
+| `m08.manager.mayValidate` | The laboratory manager may validate and release results | `1` | Yes |
+| `m11.config.CRITICAL_LIMIT` | Critical limits | none (entered by the hospital) | Yes |
+| `m11.config.ESCALATION_TIMER` | Critical result escalation time | none (entered by the hospital) | Yes |
+| `m11.config.REFERENCE_INTERVAL` | Reference intervals | none (entered by the hospital) | Yes |
+| `m11.config.REJECTION_REASON` | Specimen rejection reasons | none (entered by the hospital) | Yes |
+| `m11.config.TEST` | Laboratory tests and panels | none (entered by the hospital) | Yes |
+| `m11.reagent_store_categories` | Words that mark a stores item as the laboratory's | `["LAB", "REAGENT", "ANALYS", "TEST KIT", "STRIP", "TUBE",...` | Yes |
+| `orderFlow.labAutoAccept` | Laboratory orders accepted automatically | On | Yes |
+| `workflowRules.lab.payment_before_collection` | A laboratory test is paid before the sample is taken | On | Yes |
 
-Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
+Rules found in the code on 13 December, with the setting name proposed then. The register above is right where the two differ. A proposed name that is not in the register does not exist as a setting.
 
-| Rule | Setting | Default | Today | Reason |
+| Rule | Proposed setting | Proposed default | On 13 December | Reason |
 |---|---|---|---|---|
 | A laboratory result is validated before release | `workflowRules.lab.results_need_verification` | On | hardcoded | ISO 15189 practice. |
 | The validator differs from the person who entered the result | `workflowRules.lab.verifier_differs_from_enterer` | Off | hardcoded | Small laboratories; a qualified scientist may validate own results. |
@@ -74,14 +95,14 @@ Also applies: the cross-module configuration-approval settings and the fixed rul
 
 ## Current state
 
-- Gated by Issue #71. Laboratory code (about 2,200 lines), 10 migrations, contract that is a route list without response schemas.
+- Service: clinical-core. Contract: 1 file, 93 operations, 0 with a described answer.
 - Acceptance: 0 of 57 items in `registers/acceptance/modules/laboratory.json` are verified. Engineering accepted: no.
-- Issue #71: gated. Dark in production until the independent reviewer's reference is configured; on in the demo with a synthetic reference.
+- Issue #71: gated. The module answers only when its two installation values are set. The independent review is still outstanding. See [quality and release](../06-quality-and-release.md), section 5.
 
-## Known gaps
+## Known gaps (noted on 13 December, not all checked again)
 
 - Test catalogue and critical limits need laboratory manager approval (Issue #71 input).
-- A one-person night shift cannot release results today (validator must differ from enterer; see Settings).
+- Nobody validates a result they entered unless the hospital allows it (`lab.ownResultValidationAllowed`, off by default). A laboratory with one person on duty needs this setting.
 - The alert relay to notifications must be confirmed.
 
 ## Open decisions for the owner
@@ -95,7 +116,7 @@ None recorded.
 | Module ID | M11 |
 | File stem | laboratory |
 | Issue #71 gate | `MEDICURIA_M11_ENABLED` and `MEDICURIA_M11_AUTHORIZATION_REF` |
-| Contracts (`contracts/openapi/`) | medicuria-m11-laboratory-v1.json |
+| Contracts (`contracts/openapi/`) | `medicuria-m11-laboratory-v1.json` |
 | Screens | M11-S01, M11-S02, M11-S03, M11-S04, M11-S05, M11-S06, M11-S07, M11-S08, M11-S09 |
 | Requirement IDs (`registers/acceptance/specifications/laboratory.json`) | M11-SPEC-LIFECYCLE, M11-UX-PERSONAS, M11-UX-WORKFLOW, M11-S01-FIELDS, M11-S01-ACTION, M11-S02-FIELDS, M11-S02-ACTION, M11-S03-FIELDS, M11-S03-ACTION, M11-S04-FIELDS, M11-S04-ACTION, M11-S05-FIELDS, M11-S05-ACTION, M11-S06-FIELDS, M11-S06-ACTION, M11-S07-FIELDS, M11-S07-ACTION, M11-S08-FIELDS, M11-S08-ACTION, M11-S09-FIELDS, M11-S09-ACTION, M11-FLOW-W03, M11-PRINT-P03, M11-PRINT-P04, M11-SAFETY-H05, M11-UX01, M11-UX02, M11-UX03, M11-UX04, M11-UX05, M11-UX06, M11-UX07, M11-UX08, M11-UX09, M11-UX10, M11-ARCH-001 |
 | Platform items (`registers/acceptance/specifications/platform.json`) | PLATFORM-T17, PLATFORM-W03, PLATFORM-P03, PLATFORM-P04, PLATFORM-H05 |

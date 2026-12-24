@@ -112,6 +112,14 @@ public final class IssuedServiceTokenTest {
    var tokens4=holder(secret,clock,issuer4);
    tokens4.forFacility(facility);tokens4.discard(facility);tokens4.forFacility(facility);
    check(issuer4.requests==2,"a discarded token is asked for again");
+
+   // The start-up line and the payment question tell a billing service that is down from one that refuses.
+   var asker=new org.medicuria.security.TrustedAccessContext(UUID.randomUUID(),facility,UUID.randomUUID(),Set.of(),Set.of());
+   for(boolean down:new boolean[]{true,false}){
+    ServiceReader reader=(a,path)->{throw down?new SafetyRefused("unavailable"):new ServiceReader.Answered(403);};
+    var answer=org.medicuria.workflowrules.ServicePayment.over(reader).read(asker,org.medicuria.workflowrules.ServicePayment.LAB,List.of(facility),List.of());
+    check(down?answer==null:answer!=null&&"NOT_CHARGED".equals(answer.together(List.of(facility))),"down lets the service go on, refused holds it");
+   }
   }finally{Files.deleteIfExists(secret);}
   System.out.println("IssuedServiceTokenTest: "+checks+" checks passed");
  }

@@ -1,5 +1,7 @@
 # Medicuria UI rules
 
+> **Older document.** Parts of it are wrong now. For the interface rules, which win over this page, read [03-ui.md](../spec/03-ui.md).
+
 These rules replace every earlier UI/UX manual and specification. Where an older document disagrees, this file wins.
 They describe defaults only: anything a hospital may reasonably want different (labels of work areas, which steps are required,
 limits, reason codes, queue order, documents) is a setting in the admin panel, never a constant in a screen.

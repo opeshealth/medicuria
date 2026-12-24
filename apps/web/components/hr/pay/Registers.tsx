@@ -14,8 +14,10 @@ import {usePreview} from "../../drawn-support/DualPreview";
 import type {PaperSection} from "../../drawn-support/print-html";
 import {NcForm,type NcKind} from "./forms";
 import {PayAttachments,PAY_ATTACH_REGISTER} from "./Attachments";
-import {Acts,Crumb,M24,NotConnected,PayBtn,PayHead,PayList,usePay} from "./kit";
+import {Acts,Crumb,M24,NotConnected,PayBtn,PayHead,PayList,refusal,usePay} from "./kit";
 import {payHref,type PaySlug} from "./routes";
+import {gridDoc,type GradeRow} from "./printouts";
+import {call,type Page} from "../../../lib/hr/client";
 import {CatalogueCard,sendAllowanceType} from "./Catalogue";
 import {useAllowanceRows,useOvertimeRows} from "./RegisterData";
 import {LiveRegisterForm,hasLiveForm,liveAct,useLiveRecord,useLiveRows,type LiveAct} from "./RegisterLive";
@@ -47,17 +49,17 @@ const REGS:Record<RegKey,Reg>={
  advances:{slug:"advances",icon:Scale,titleKey:"advances.title",sub:["Repaid from pay each month until nothing is left.","Retenues chaque mois jusqu’à solde."],
   cols:[f("Employee","Employé"),f("Kind","Type"),f("Total","Total"),f("Each month","Par mois"),f("Left","Reste"),f("State","État")],create:[{en:"New advance or deduction",fr:"Nouvelle avance ou saisie",icon:Plus,kind:"p",form:"loan"}],nc:"nc.advances",
   record:{en:"Advance or deduction",fr:"Avance ou saisie",kind:"request",extra:"schedule",fields:[f("Employee","Employé"),f("State","État"),f("Asked by","Demandé par"),f("Decided by","Décidé par"),f("Kind","Type"),f("Total","Total"),f("Each month","Par mois"),f("Left","Reste"),f("Reference","Référence")],
-   acts:[...approveRefuse,{en:"Stop",fr:"Arrêter",icon:X,off:"nc.formOff" as const},printAct]}},
+   acts:[...approveRefuse,{en:"Stop deduction",fr:"Arrêter la retenue",icon:X,kind:"p" as const,off:"nc.formOff" as const},printAct]}},
  "part-month":{slug:"part-month",icon:CalendarRange,titleKey:"partMonth.title",sub:["For people who start or leave during a month.","Entrées et sorties en cours de mois."],
-  cols:[f("Staff member","Employé"),f("Monthly salary","Salaire mensuel"),f("Working days in the month","Jours ouvrables du mois"),f("State","État")],create:[{en:"Add",fr:"Ajouter",icon:Plus,kind:"p",form:"partAdd"}],nc:"nc.partMonth",
-  record:{en:"Part-month pay",fr:"Paie au prorata",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire mensuel"),f("Working days in the month","Jours ouvrables du mois"),f("Days worked","Jours travaillés"),f("Why","Motif"),f("Pay for the days worked","Paie des jours travaillés")],
+  cols:[f("Staff member","Employé"),f("Monthly salary","Salaire mensuel"),f("Working days in the month","Jours ouvrables"),f("State","État")],create:[{en:"Add",fr:"Ajouter",icon:Plus,kind:"p",form:"partAdd"}],nc:"nc.partMonth",
+  record:{en:"Part-month pay",fr:"Paie au prorata",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire mensuel"),f("Working days in the month","Jours ouvrables"),f("Days worked","Jours travaillés"),f("Why","Motif"),f("Pay for the days worked","Paie des jours travaillés")],
    acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},...registerActs]}},
  settlement:{slug:"settlement",icon:Calculator,titleKey:"settlement.title",sub:["Worked out line by line from the figures entered.","Calculé ligne par ligne."],
-  cols:[f("Staff member","Employé"),f("Monthly salary","Salaire mensuel"),f("Days worked, not yet paid","Jours travaillés non payés"),f("State","État")],create:[{en:"New settlement",fr:"Nouveau solde",icon:Plus,kind:"p",form:"settlementNew"}],nc:"nc.settlement",
-  record:{en:"Final settlement calculation",fr:"Calcul du solde de tout compte",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire mensuel"),f("Days worked, not yet paid","Jours travaillés non payés"),f("Leave days owed","Jours de congé dus"),f("Notice pay","Préavis"),f("End of service pay","Indemnité de fin de service"),f("Advances still owed","Avances restant dues"),f("To pay, before tax","À payer, avant impôt")],
+  cols:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("State","État")],create:[{en:"New settlement",fr:"Nouveau solde",icon:Plus,kind:"p",form:"settlementNew"}],nc:"nc.settlement",
+  record:{en:"Final settlement calculation",fr:"Calcul du solde de tout compte",kind:"register",fields:[f("Staff member","Employé"),f("Monthly salary","Salaire"),f("Days worked, not yet paid","Jours non payés"),f("Leave days owed","Congés dus"),f("Notice pay","Préavis"),f("End of service pay","Indemnité de départ"),f("Advances still owed","Avances restantes"),f("To pay, before tax","À payer, avant impôt")],
    acts:[{en:"Check",fr:"Contrôler",icon:Check,kind:"p",form:"check"},{en:"Approve",fr:"Approuver",icon:Check,off:"nc.formOff" as const},{en:"Send back",fr:"Renvoyer",icon:Undo2,off:"nc.formOff" as const},...registerActs]}},
  "bank-layouts":{slug:"bank-layouts",icon:Landmark,titleKey:"bank.title",sub:["Each bank gets its own columns and order.","Chaque banque a son format."],
-  cols:[f("Bank","Banque"),f("Columns in order","Colonnes dans l’ordre"),f("Separator","Séparateur"),f("State","État")],create:[{en:"Add a bank",fr:"Ajouter une banque",icon:Plus,kind:"p",form:"bankAdd"}],nc:"nc.bank",
+  cols:[f("Bank","Banque"),f("Columns in order","Colonnes dans l’ordre"),f("Separator","Séparateur"),f("State","État")],create:[{en:"Add a bank",fr:"Ajouter",icon:Plus,kind:"p",form:"bankAdd"}],nc:"nc.bank",
   record:{en:"Bank file layout",fr:"Format de fichier bancaire",kind:"register",fields:[f("Bank","Banque"),f("Columns in order","Colonnes dans l’ordre"),f("Separator","Séparateur"),f("Tested with the bank","Testé avec la banque")],
    acts:[{en:"Put into use",fr:"Mettre en service",icon:Check,kind:"p",form:"putInUse"},{en:"Stop using",fr:"Retirer",icon:X,off:"nc.formOff" as const},...registerActs]}},
  questions:{slug:"questions",icon:MessageCircleQuestion,titleKey:"questions.title",sub:["Staff ask, the payroll officer answers.","Les employés demandent, la paie répond."],
@@ -70,6 +72,10 @@ export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactN
  const {t,l,lang}=usePay();
  const r=REGS[reg];
  const [form,setForm]=useState<NcKind|null>(null);
+ const prev=usePreview(lang);
+ const [gridFail,setGridFail]=useState<string|null>(null);
+ /** The same salary grid document as on the Reports page. */
+ const printGrid=async()=>{const x=await call<Page<GradeRow>>("GET","pay-grades",{query:{page:0,size:100}});setGridFail(refusal(lang,x));if(x.ok)prev.open(gridDoc(lang,x.data.items??[]));};
  const cols=[...r.cols.map(c=>l(c[0],c[1])),""];
  const ot=useOvertimeRows(reg==="overtime"),al=useAllowanceRows(reg==="allowances");
  const lv=useLiveRows(reg);
@@ -78,13 +84,15 @@ export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactN
  return <>
   <PayHead title={t(r.titleKey)} sub={l(r.sub[0],r.sub[1])} icon={r.icon} acts={<>{r.create.map(a=>
    <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} need={M24.payrollPrepare} onClick={a.form?()=>setForm(a.form!):undefined}/>)}
-   {reg==="structures"&&<PayBtn label={l("Print the grid","Imprimer la grille")} icon={Printer} reason={t("nc.doc")}/>}</>}/>
+   {reg==="structures"&&<PayBtn label={l("Print the grid","Imprimer la grille")} icon={Printer} onClick={()=>void printGrid()}/>}</>}/>
+  {gridFail&&<p className="crit" role="alert">{gridFail}</p>}
   {reg==="allowances"&&<CatalogueCard kind="allowance" noPropose/>}
   {reg==="overtime"&&<CatalogueCard kind="overtime"/>}
   {children}
   {live?<PayList title={t(r.titleKey)} exportName={r.slug} cols={cols} rows={live.rows} loading={live.loading} failure={live.failure} onRetry={live.reload}/>
    :<PayList title={t(r.titleKey)} exportName={r.slug} cols={cols} rows={[]} notConnected={t(r.nc)}/>}
   {al?.node}
+  {reg==="structures"&&prev.node}
   <p><Link className="lnk" href={payHref(r.slug,"layout")}>{t("nc.layout")}</Link></p>
   {form&&hasLiveForm(form,reg,false)&&<LiveRegisterForm kind={form} reg={reg} onClose={()=>setForm(null)} onDone={()=>lv?.reload()}/>}
   {form&&!hasLiveForm(form,reg,false)&&<NcForm kind={form} onClose={()=>setForm(null)} onSend={form==="typeNew"?v=>sendAllowanceType(v,lang):(lay??gr)?v=>(lay??gr)!.send(form,v):undefined}/>}

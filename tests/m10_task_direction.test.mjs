@@ -111,3 +111,11 @@ test("head of department and administrator hold a real assign permission; the ad
  for(const p of ["nursing_task:assign","nursing_task:create","nursing_task:read","nursing_task:perform"])assert.ok(!admin.has(p),"administrator must not hold "+p);
  assert.ok(!ward.has("nursing_task:perform"),"the head assigns; performing stays with the nurse");
 });
+
+test("the button above the tasks I assigned says Refresh; Try again is kept for a list that failed",()=>{
+ assert.equal(td.TEXT.en.refresh,"Refresh");assert.equal(td.TEXT.fr.refresh,"Actualiser");
+ const ui=read("apps/web/components/nursing/TaskAssignment.tsx");
+ const start=ui.indexOf('<h2 id="ta-heading">'),head=ui.slice(start,ui.indexOf("{list.error&&",start));
+ assert.ok(head.includes("{t.refresh}")&&!head.includes("{t.retry}"));
+ assert.ok(ui.slice(ui.indexOf("{list.error&&",start)).includes("{t.retry}"));
+});

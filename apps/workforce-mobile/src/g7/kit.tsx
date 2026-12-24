@@ -3,13 +3,15 @@
  * AdminTablet, AdminIncident designs). Local to this group: never imported by other groups.
  * Every colour comes from the seal palette; in high contrast everything collapses to black on white.
  */
-import React from 'react';
+import React, { useContext } from 'react';
 import { AppState , ActivityIndicator, Image, Pressable, ScrollView, StyleProp, TextInput as KInput, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { AppText, Watermark } from '../components';
+import { DarkTopBar } from '../components/Screen';
 import { useA11y } from '../a11y/A11yProvider';
+import { showTime } from '../drawn/wire/util';
 import { fonts, minTarget, radius, space, tintBorder } from '../theme';
 
 export const KI = {
@@ -49,19 +51,19 @@ export function useKit(dark: boolean) {
 export type Kit = ReturnType<typeof useKit>;
 
 /** Full-bleed console screen with the seal watermark (designs: seal centred at ~55% height). */
-export function KScreen({ dark, children, label, scroll = true, maxWidth = 1194, padded = true, footer }: { dark: boolean; children: React.ReactNode; label: string; scroll?: boolean; maxWidth?: number; padded?: boolean; footer?: React.ReactNode }) {
+export function KScreen({ dark, children, label, scroll = true, maxWidth = 1194, padded = true }: { dark: boolean; children: React.ReactNode; label: string; scroll?: boolean; maxWidth?: number; padded?: boolean }) {
   const k = useKit(dark);
+  const darkBar = useContext(DarkTopBar);
   const inner: ViewStyle = { padding: padded ? space(5) : 0, gap: space(4), width: '100%', maxWidth, alignSelf: 'center' };
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} accessibilityLabel={label}>
-      <StatusBar style={k.dark ? 'light' : 'dark'} />
+      <StatusBar style={k.dark || darkBar ? 'light' : 'dark'} />
       <Watermark opacity={k.dark ? 0.05 : 0.06} size={k.dark ? 280 : 420} />
       {scroll ? (
         <ScrollView contentContainerStyle={[inner, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       ) : (
         <View style={[inner, { flex: 1 }]}>{children}</View>
       )}
-      {footer}
     </SafeAreaView>
   );
 }
@@ -198,9 +200,10 @@ export function KAvatar({ k, name, size = 40 }: { k: Kit; name: string; size?: n
   );
 }
 
-/** Whole XAF without currency (design shows "6 500" in lists). */
-export const amount = (minor: number) => Math.round(minor / 100).toLocaleString('fr-FR');
-export const hhmm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
+/** The amount without its currency (design shows "6 500" in lists). */
+export { figure as amount } from '../money/units';
+/** Time of day on the hospital's clock, whatever the phone's own clock zone. */
+export const hhmm = (iso?: string | null) => showTime(iso, 'en');
 /** Elapsed h:mm since an ISO time. */
 export function elapsed(iso?: string | null, now = Date.now()) {
   if (!iso) return '';

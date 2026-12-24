@@ -17,5 +17,25 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "5 MiB holds a scanned page or a phone photo of a receipt; same default as the administration attachments (operations V1240)."
+ },
+ {
+  "key": "pay_attachment_kinds",
+  "module": "M24",
+  "labelEn": "Kinds of file accepted on a pay record: JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (comma separated), or ANY",
+  "labelFr": "Types de fichier acceptés sur un dossier de paie : JPEG, PNG, WEBP, HEIC, PDF, XLSX, DOCX, CSV (séparés par des virgules), ou ANY",
+  "type": "TEXT",
+  "default": "JPEG,PNG,WEBP,HEIC,PDF,XLSX,DOCX,CSV",
+  "min": 3,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "The usual office and phone photo formats. Whatever the setting, a file whose first bytes do not match its stated type is refused.",
+  "allowed": "Pattern ANY|(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)(,(JPEG|PNG|WEBP|HEIC|PDF|XLSX|DOCX|CSV)){0,7}"
  }
 ]

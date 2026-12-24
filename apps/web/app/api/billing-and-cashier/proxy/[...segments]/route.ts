@@ -1,8 +1,10 @@
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {isAllowed,isSafeSegments,safeQuery,upstreamPath,isSettingsChange} from "../../../../../lib/billing-and-cashier/proxy-policy";
+import {BILLING_FIELDS,plainFields} from "../../../../../lib/plain-label.mjs";
 
 /**
  * Same-origin proxy for the M19 billing screens. Adds the bearer token from the HttpOnly operations session cookie,
@@ -36,8 +38,9 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   const key=request.headers.get("idempotency-key")||"";
   if(!/^[0-9a-fA-F-]{36}$/.test(key))return send("idempotency_key_required",422);
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
-  body=await request.text();
-  if(body.length>16384)return send("payload_too_large",413);
+  const read=await readBoundedBody(request,16384);
+  if(!read.ok)return send(read.status===413?"payload_too_large":"malformed_request",read.status);
+  body=read.text;
   let parsed:Record<string,unknown>={};
   try{parsed=JSON.parse(body);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();}
   catch{return send("malformed_request",400);}
@@ -46,6 +49,11 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
    body=JSON.stringify({...parsed,commandId:key});
   }
  }
+ // A share typed for an insurer is compared with the agreement of the insurance service (AgreedShare): billing reads it with the person's own insurance token.
+ if(method==="POST"&&/^invoices\/[^/]+\/allocations(?:\/percent)?$/.test(path)){
+  try{const ins=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"insurance");if(ins.ok&&ins.token&&ins.token.length>=80&&ins.token.length<=16000)headers["X-Medicuria-Insurance-Token"]=ins.token;}
+  catch{/* insurance cannot be asked here: billing keeps the share and marks it as not checked */}
+ }
  try{
   const upstream=await fetch(url,{method,headers,body,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
   if(![200,201,400,401,403,404,409,422,503].includes(upstream.status))return send("billing_unavailable",503);
@@ -53,7 +61,8 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   if(raw.length>2097152)return send("billing_unavailable",503);
   let data;
   try{data=JSON.parse(raw);}catch{return send("billing_unavailable",503);}
-  return NextResponse.json(data,{status:upstream.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+  const plain=method==="GET"?plainFields(data,path.startsWith("config/")?[...BILLING_FIELDS,"name"]:BILLING_FIELDS):data;
+  return NextResponse.json(plain,{status:upstream.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return send("billing_unavailable",503);}
 }
 export async function GET(request:NextRequest,context:RouteContext){return proxy(request,context,"GET");}

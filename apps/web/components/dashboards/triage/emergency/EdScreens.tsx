@@ -5,14 +5,13 @@
  *  Emergency settings and Help. Real data: the M03 facility queue and the hospital's priority names; the M22 department stock requests.
  *  Everything the drawing shows that no service records yet is drawn in full with a "Not connected" line saying why; its actions are disabled.
  */
-import {Activity,Ambulance,ArrowRight,BedDouble,CircleHelp,ClipboardList,DoorOpen,Download,Eye,HeartPulse,History,Info,MessagesSquare,PackageOpen,Pencil,Play,Plus,Printer,Search,Settings,ShieldCheck,Siren,UserPlus,Users,Wifi,Check,X,type LucideIcon} from "lucide-react";
-import Link from "next/link";
+import {Activity,Ambulance,BedDouble,CircleHelp,ClipboardList,Download,Eye,HeartPulse,History,Info,MessagesSquare,PackageOpen,Pencil,Play,Plus,Printer,Search,Settings,ShieldCheck,Siren,UserPlus,Users,Check,X,type LucideIcon} from "lucide-react";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {CriticalAlert,StateMessage} from "../../kit";
-import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Due,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useDw,useForms,type PillTone,type SetSection} from "../../dw/dw";
-import {showTime} from "../../../../lib/facility-profile";
+import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useDw,useForms,type PillTone,type SetSection} from "../../dw/dw";
+import {homeTime,showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
-import {SCREENS,durationText,edBoard,hasRows,screenRoute,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {SCREENS,attentionStates,durationText,edBoard,hasRows,screenRoute,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
 import {failure,getRequest,listRequests,type Failure,type StockRequest,type StockRequestSummary} from "../../../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TONE} from "../../../../lib/stock-requests/labels";
 import {EmergencyIntakeWorkbench} from "../../../triage/EmergencyIntakeWorkbench";
@@ -22,21 +21,24 @@ import {useMass} from "./ed-m29";
 import {usePendingOutcomes,useProvisional} from "./useEdAdt";
 import {RESULT_WORDS,useResusList,type ResusRecord} from "./ed-resus";
 import {useHandoverCommands,useHandovers,type Handover} from "./ed-handover";
-import {MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
+import {MODE_WORDS,latestSteps,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
-import {BEING_STAGES,DOCTOR_STAGES,hasLeft,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,targetOf,useEd,useTrEd} from "./ed-context";
+import {BEING_STAGES,DOCTOR_STAGES,WAITING_DOCTOR,hasLeft,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,targetOf,useEd,useTrEd} from "./ed-context";
+import {alertVerdict,listState,UNREAD_ALERTS,type ListState} from "../../../../lib/dashboards/alert-verdict.mjs";
+import {sessionMemory} from "../../../../lib/ui/session-memory";
 import {MENUS,PAGE} from "./ed-config";
 import type {EmText} from "./emergency-text";
 
-const RESUME_KEY="medicuria.emergency.resume";
-export const rememberCase=(caseId:string,patientId:string)=>{try{sessionStorage.setItem(RESUME_KEY,caseId+"|"+patientId);}catch{/* private mode: nothing to resume */}};
-const readResume=()=>{try{const v=sessionStorage.getItem(RESUME_KEY);return v?v.split("|") as [string,string]:null;}catch{return null;}};
+/** The case last opened, for "Resume" on My work. In memory only: it names a patient. */
+const lastCase=sessionMemory<[string,string]>("medicuria.emergency.resume");
+export const rememberCase=(caseId:string,patientId:string)=>lastCase.keep([caseId,patientId]);
+const readResume=()=>lastCase.read();
 
 /** Opens one of the drawn forms with the hospital's own priority names. */
 export function useEdForms(){
  const ed=useEd();const tr=useTrEd();const forms=useForms();
  const levels=useMemo<[string,string][]>(()=>(ed.labels??[]).map(l=>[l.code,ed.L==="fr"?l.fr:l.en]),[ed.labels,ed.L]);
- const open=useCallback((id:FormId,x:{reassessHref?:string;stockOpenHref?:string;run?:FormCtx["run"];doctors?:[string,string][];beds?:[string,string][];reviewMinutes?:number;toWard?:boolean;wards?:[string,string][]}={})=>forms.open(edForm(id,tr,{levels,stockNewHref:"/workforce/stock-requests/new",...x})),[forms,tr,levels]);
+ const open=useCallback((id:FormId,x:{reassessHref?:string;linkHref?:string;stockOpenHref?:string;run?:FormCtx["run"];doctors?:[string,string][];beds?:[string,string][];reviewMinutes?:number;toWard?:boolean;wards?:[string,string][]}={})=>forms.open(edForm(id,tr,{levels,stockNewHref:"/workforce/stock-requests/new",...x})),[forms,tr,levels]);
  return {open,node:forms.node};
 }
 
@@ -50,47 +52,56 @@ export function HomeView(){
  const {states,board:obsBoard}=ed;
  const inDept=queue.filter(r=>!hasLeft(r,states.get(r.caseId)));
  const toTriage=inDept.filter(r=>TRIAGE_STAGES.has(r.stage));
- const forDoctor=inDept.filter(r=>DOCTOR_STAGES.has(r.stage));
+ const forDoctor=inDept.filter(r=>WAITING_DOCTOR.has(r.stage));
+ // "Take next" opens the hand-over screen, which takes a patient once a priority is set; the others are opened from the list.
+ const ready=forDoctor.filter(r=>DOCTOR_STAGES.has(r.stage));
  const main=role==="triage"?toTriage:role==="doctor"?forDoctor:role==="director"?[]:inDept;
- const next=(role==="triage"?toTriage:role==="doctor"?forDoctor:toTriage.length?toTriage:forDoctor)[0];
+ const next=(role==="triage"?toTriage:role==="doctor"?ready:toTriage.length?toTriage:ready)[0];
  const title=role==="triage"?t.toTriage:role==="doctor"?t.waitingDoctor:role==="director"?tr("Outcomes to confirm","Issues à confirmer"):t.inDept;
  const clinical=role==="nurse"||role==="doctor"||role==="charge";
  const q4=(v:number)=>queueState?"—":v;
+ // The triage queue is read; the patients already past triage are still on their way: no empty list and no total is claimed for them yet.
+ const laterWaiting=!!loaded.queue?.waiting;
  const figures=urgentFigures(loaded);const fview=urgentView(figures);
  const attention=fview.shown.filter(x=>x.count!==undefined&&x.count>0);
- const attentionKey:Record<string,keyof EmText>={emergency:"uEmergency",reassess:"uReassess",holds:"uHolds",handovers:"uHandovers"};
+ const attentionKey:Record<string,keyof EmText["uOne"]>={emergency:"uEmergency",reassess:"uReassess",holds:"uHolds",handovers:"uHandovers"};
  const ed2=edBoard(loaded.queue,{labels:labels??null,lang:L,now,unrankedLabel:t.notTriaged});
- const latest=[...inDept].sort((a,b)=>b.arrivedAt.localeCompare(a.arrivedAt)).slice(0,5);
+ const latest=latestSteps(inDept,states.values(),5);
  const canArrival=MENUS[role].includes("arrival");
  const resumeRow=resume?queue.find(r=>r.caseId===resume[0]):undefined;
  const st=mass.status;
  const outcomes=usePendingOutcomes(role==="director");
- const resusList=useResusList(clinical);
+ // The triage nurse sees the figure too, as drawn; the service lets who reads the triage queue read it.
+ const resusList=useResusList(clinical||role==="triage");
  const resusRunning=Array.isArray(resusList)?resusList.filter(x=>x.running).length:undefined;
  const provisional=useProvisional(role==="clerk");
  // 10-H1: emergency outcomes nobody confirmed yet, from the department board; the ward-stay outcomes stay listed below them for the director.
  const confirmable=role==="director"||role==="doctor"?[...states.values()].filter(toConfirm).sort((a,b)=>String(a.outcomeAt).localeCompare(String(b.outcomeAt))):[];
  const openOutcome=(c:{caseId:string;patientId:string})=>go("patients",{case:c.caseId,patient:c.patientId,tab:"outcome",key:null});
- const confirmTable=<Table cols={[t.patient,tr("Outcome","Issue"),tr("Decided","Décidée"),""]} rows={confirmable.slice(0,8).map(c=>({key:c.caseId,cells:[ed.nameOf(c.patientId),word(OUTCOME_WORDS,c.outcome,L==="fr"),c.outcomeAt?showTime(c.outcomeAt):"—",<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} onClick={()=>openOutcome(c)}/>]}))}/>;
+ const confirmTable=<Table cols={[t.patient,tr("Outcome","Issue"),tr("Decided","Décidée"),""]} rows={confirmable.slice(0,8).map(c=>({key:c.caseId,cells:[ed.nameOf(c.patientId),word(OUTCOME_WORDS,c.outcome,L==="fr"),c.outcomeAt?homeTime(c.outcomeAt):"—",<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} onClick={()=>openOutcome(c)}/>]}))}/>;
  // 10-H10: observation reviews past their time, for the people who do them. 10-H5: ambulances announced and not here yet, for everyone.
  const late=clinical?[...states.values()].filter(c=>reviewOverdue(c,now)):[];
  const pre=usePreAlerts();
+ // T8: the tick only when every list behind the card was read; the observation board and the resuscitations count for those who act on them.
+ const attnStates=[...attentionStates(loaded),...(clinical?[obsBoard.value,resusList].filter(v=>v!=="denied").map(listState):[])];
+ const clear=(states:ListState[])=>{const v=alertVerdict(states);return v==="clear"?<Empty>{t.nothingUrgent}</Empty>
+  :v==="loading"?<StateMessage kind="loading" message={t.loading} lang={L}/>:<StateMessage kind="unavailable" message={UNREAD_ALERTS[L]} lang={L} onRetry={ed.reload} retryLabel={t.retry}/>;};
  const coming=Array.isArray(pre.value)?pre.value.filter(p=>!p.outcome):[];
- const outWord=(o:string)=>o==="DISCHARGED"?tr("Discharge","Sortie"):o==="LEFT_AGAINST_ADVICE"?tr("Left against advice","Sortie contre avis"):o==="DECEASED"?tr("Death","Décès"):o==="ADMISSION_CANCELLED"?tr("Admission cancelled","Admission annulée"):o;
+ const outWord=(o:string)=>o==="DISCHARGED"?tr("Discharge","Sortie"):o==="LEFT_AGAINST_ADVICE"?tr("Left against advice","Sortie contre avis médical"):o==="DECEASED"?tr("Death","Décès"):o==="ADMISSION_CANCELLED"?tr("Admission cancelled","Admission annulée"):o;
  return <>
   {st&&typeof st!=="string"&&st.level!=="NORMAL"&&<Alerts label={t.mcStatus}><CriticalAlert id="mass-status" title={st.level==="MASS_CASUALTY"?t.mcMass:t.mcAlert} detail={[st.incident,st.location].filter(Boolean).join(" · ")} href="/workforce/emergency?view=mass" actionLabel={tr("Open board","Ouvrir le tableau")}/></Alerts>}
-  {coming.length>0&&<Alerts label={t.ambulance}>{coming.map(p=><CriticalAlert key={p.alertId} id={"ambulance-"+p.alertId} title={tr("Ambulance expected ","Ambulance attendue ")+showTime(p.expectedAt)} detail={p.what+" · "+p.from}
+  {coming.length>0&&<Alerts label={t.ambulance}>{coming.map(p=><CriticalAlert key={p.alertId} id={"ambulance-"+p.alertId} title={tr("Ambulance expected ","Ambulance attendue ")+homeTime(p.expectedAt)} detail={p.what+" · "+p.from}
     href={canArrival?"/workforce/emergency?view=arrival":undefined} actionLabel={canArrival?t.uOpen:undefined}/>)}</Alerts>}
   <div className="hero">
-   <div className="greet"><span>{t.welcome}</span><b>{person??PAGE.home[L]}</b><span suppressHydrationWarning>{(L==="fr"?ROLE_FR:ROLE_EN)[role]} · {showTime(now.toISOString())}</span></div>
-   {next?<OpenLink href={targetOf(next)} patientId={next.patientId} label={t.takeNext} primary icon={Play}/>:<Btn primary icon={Play} label={t.takeNext} why={queueState?t.unavailable:t.nothingWaiting}/>}
+   <div className="greet"><span>{t.welcome}</span><b>{person??PAGE.home[L]}</b><span suppressHydrationWarning>{(L==="fr"?ROLE_FR:ROLE_EN)[role]} · {homeTime(now.toISOString())}</span></div>
+   {next?<OpenLink href={targetOf(next)} patientId={next.patientId} label={t.takeNext} primary icon={Play}/>:forDoctor[0]&&role!=="triage"&&role!=="director"?<Btn primary icon={Play} label={t.takeNext} onClick={()=>go("patients",{case:forDoctor[0].caseId,patient:forDoctor[0].patientId,tab:null,key:null})}/>:<Btn primary icon={Play} label={t.takeNext} why={queueState?queueState.message:laterWaiting&&role!=="triage"?t.loading:t.nothingWaiting}/>}
    {canArrival?<Btn icon={UserPlus} label={t.newArrival} onClick={()=>go("arrival")}/>:<Btn icon={Search} label={t.findPatient} onClick={()=>go("patients")}/>}
    <Btn icon={History} label={tr("Resume","Reprendre")} onClick={()=>resumeRow&&go("patients",{case:resumeRow.caseId,patient:resumeRow.patientId})} why={resumeRow?undefined:tr("Nothing to resume","Rien à reprendre")}/>
   </div>
   <Kpis items={[
-   {label:t.kInDept,value:q4(inDept.length),icon:Users,go:()=>go("patients")},
+   {label:t.kInDept,value:laterWaiting?"—":q4(inDept.length),icon:Users,go:()=>go("patients")},
    {label:t.kTriage,value:q4(toTriage.length),icon:ClipboardList,tone:toTriage.length?"warn":undefined,go:()=>go("patients")},
-   {label:t.kResus,value:resusRunning===undefined?"—":resusRunning,icon:HeartPulse,tone:resusRunning===undefined?"off":resusRunning?"warn":undefined,hint:resusRunning===undefined?t.notConnected:undefined,go:clinical?()=>go("resus"):undefined},
+   {label:t.kResus,value:resusRunning===undefined?"—":resusRunning,icon:HeartPulse,tone:resusRunning===undefined?"off":resusRunning?"warn":undefined,hint:resusRunning!==undefined?undefined:!(clinical||role==="triage")||resusList==="denied"?tr("Shown to the care team","Visible par l’équipe de soins"):resusList==="unavailable"?tr("Could not be read","Lecture impossible"):t.loading,go:clinical?()=>go("resus"):undefined},
    {label:t.kObs,value:obsBoard.value&&typeof obsBoard.value==="object"?obsBoard.value.observationBedsInUse:"—",icon:BedDouble,tone:obsBoard.value&&typeof obsBoard.value==="object"?undefined:"off",hint:obsBoard.value&&typeof obsBoard.value==="object"?undefined:obsBoard.value===undefined?t.loading:t.unavailable,go:clinical?()=>go("obs"):undefined},
   ]}/>
   <div className="home2">
@@ -98,29 +109,32 @@ export function HomeView(){
     <Card title={title} id="em-main">
      {role==="director"&&confirmable.length>0&&confirmTable}
      {role==="director"?(Array.isArray(outcomes)?(outcomes.length===0?confirmable.length>0?null:<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
-      :<Table cols={[t.patient,tr("Outcome","Issue"),tr("Proposed","Proposée"),""]} rows={outcomes.slice(0,8).map(o=>({key:o.outcomeId,cells:[ed.nameOf(o.patientId),outWord(o.outcome),showTime(o.proposedAt),<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} href={screenRoute("M04-S07")}/>]}))}/>)
+      :<Table cols={[t.patient,tr("Outcome","Issue"),tr("Proposed","Proposée"),""]} rows={outcomes.slice(0,8).map(o=>({key:o.outcomeId,cells:[ed.nameOf(o.patientId),outWord(o.outcome),homeTime(o.proposedAt),<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} href={screenRoute("M04-S07")}/>]}))}/>)
       :<NcTable cols={[t.patient,t.priority,t.waiting,""]} why={outcomes===null?t.loading:outcomes==="denied"?tr("Your role may not read the outcomes waiting for confirmation.","Votre rôle ne peut pas lire les issues en attente de confirmation."):tr("The outcomes could not be read. Try again later.","Les issues n’ont pas pu être lues. Réessayez plus tard.")}/>)
-      :queueState?<StateMessage {...queueState}/>:main.length===0?<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
+      :queueState?<StateMessage {...queueState}/>:main.length===0&&laterWaiting&&role!=="triage"?<StateMessage kind="loading" message={t.loading} lang={L}/>:main.length===0?<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
       :<Table cols={[t.patient,t.priority,t.waiting,""]} rows={main.slice(0,8).map(r=>({key:r.caseId,urgent:isUrgentRow(r),cells:[<Who key="w" r={r}/>,<PriorityPill key="p" r={r}/>,<Wait key="t" r={r}/>,<OpenCase key="o" r={r}/>]}))}/>}
     </Card>
     {role==="doctor"&&confirmable.length>0&&<Card title={tr("Outcomes to confirm","Issues à confirmer")} id="em-confirm">{confirmTable}</Card>}
     <Card title={t.latest} id="em-latest">
      <p className="note">{t.latestSub}</p>
-     {queueState?<StateMessage {...queueState}/>:<Timeline empty={t.nothingHere} items={latest.map(r=>({key:r.caseId,what:ed.nameOf(r.patientId),meta:showTime(r.arrivedAt)+" · "+ed.labelOf(r)}))}/>}
+     {queueState?<div style={queueState.kind==="loading"?{minBlockSize:"13rem"}:undefined}><StateMessage {...queueState}/></div>:<Timeline empty={t.nothingHere} items={latest.map(x=>{const row=inDept.find(r=>r.caseId===x.caseId);
+      return {key:x.caseId,what:ed.nameOf(x.patientId),meta:homeTime(x.at)+" · "+(x.outcome?word(OUTCOME_WORDS,x.outcome,L==="fr"):x.stage?word(STAGE_WORDS,x.stage,L==="fr"):row?tr("Arrived","Arrivé")+" · "+ed.labelOf(row):tr("Arrived","Arrivé"))};})}/>}
     </Card>
    </div>
    <div>
     <Card title={t.attention} id="em-attn">
      {role==="clerk"||role==="director"?<>{(()=>{const list=role==="clerk"?provisional:outcomes;const n=Array.isArray(list)?(role==="clerk"&&provisional!=="denied"&&provisional!=="unavailable"&&provisional?.total!==undefined?provisional.total:list.length+(role==="director"?confirmable.length:0)):role==="director"?confirmable.length:0; // clerk: uncapped total
-      return n>0?<Alerts label={t.attention}><CriticalAlert id={role==="clerk"?"ed-provisional":"ed-outcomes"} title={role==="clerk"?n+" "+tr("identities to complete","identités à compléter"):n+" "+tr("outcomes to confirm","issues à confirmer")} href={role==="director"&&confirmable.length>0?"/workforce/emergency?view=leaving":screenRoute(role==="clerk"?"M01-S05":"M04-S07")} actionLabel={t.uOpen}/></Alerts>:<Empty>{t.nothingUrgent}</Empty>;})()}
+      return n>0?<Alerts label={t.attention}><CriticalAlert id={role==="clerk"?"ed-provisional":"ed-outcomes"} title={role==="clerk"?n+" "+tr("identities to complete","identités à compléter"):n+" "+tr("outcomes to confirm","issues à confirmer")} href={role==="director"&&confirmable.length>0?"/workforce/emergency?view=leaving":screenRoute(role==="clerk"?"M01-S05":"M04-S07")} actionLabel={t.uOpen}/></Alerts>:typeof list==="string"?null:clear(role==="clerk"?[listState(provisional)]:[listState(outcomes),listState(obsBoard.value)]);})()}
       {(role==="clerk"?provisional:outcomes)==="denied"||(role==="clerk"?provisional:outcomes)==="unavailable"?<NotConnected why={role==="clerk"?tr("Identities left to complete could not be read for your role.","Les identités à compléter n’ont pas pu être lues pour votre rôle."):tr("Outcomes to confirm could not be read for your role.","Les issues à confirmer n’ont pas pu être lues pour votre rôle.")}/>:null}
       {role==="director"&&<NotConnected why={tr("Emergency accesses to review are on the access review screen.","Les accès d’urgence à revoir sont sur l’écran de revue des accès.")}/>}</>
 
       :fview.allLocked?<StateMessage kind="denied" message={t.denied} lang={L}/>:attention.length>0?
-       <Alerts label={t.attention}>{attention.map(x=><CriticalAlert key={x.key} id={x.key} title={(x.more?"+":"")+x.count+" "+t[attentionKey[x.key]]} href={screenRoute(x.screen)} actionLabel={t.uOpen}/>)}</Alerts>
-       :queueState&&queueState.kind!=="loading"?<StateMessage {...queueState}/>:<Empty>{t.nothingUrgent}</Empty>}
-     {late.length>0&&<Alerts label={t.attention}>{late.map(c=><CriticalAlert key={c.caseId} id={"obs-"+c.caseId} title={tr("Observation review overdue: ","Revue d’observation en retard : ")+ed.nameOf(c.patientId)} detail={[c.observationBed,tr("Due ","Prévue ")+showTime(c.reviewDueAt!)].filter(Boolean).join(" · ")} href={"/workforce/emergency?view=patients&case="+c.caseId+"&patient="+c.patientId+"&tab=obs"} actionLabel={t.uOpen}/>)}</Alerts>}
-     {clinical&&(resusRunning??0)>0&&<Alerts label={t.attention}><CriticalAlert id="ed-resus-running" title={resusRunning+" "+tr("resuscitations running","réanimations en cours")} href="/workforce/emergency?view=resus" actionLabel={t.uOpen}/></Alerts>}
+       <Alerts label={t.attention}>{attention.map(x=><CriticalAlert key={x.key} id={x.key} title={(x.more?"+":"")+x.count+" "+(x.count===1&&!x.more?t.uOne[attentionKey[x.key]]:t[attentionKey[x.key]])} href={screenRoute(x.screen)} actionLabel={t.uOpen}/>)}</Alerts>
+       :late.length>0||(clinical&&(resusRunning??0)>0)?null:queueState&&queueState.kind!=="loading"?<StateMessage {...queueState}/>:clear(attnStates)}
+     {/* Some lists gave alerts and another could not be read: said under the alerts, so the card never looks complete. */}
+     {role!=="clerk"&&role!=="director"&&!fview.allLocked&&(attention.length>0||late.length>0||(clinical&&(resusRunning??0)>0))&&alertVerdict(attnStates)==="unread"&&<NotConnected why={UNREAD_ALERTS[L]}/>}
+     {late.length>0&&<Alerts label={t.attention}>{late.map(c=><CriticalAlert key={c.caseId} id={"obs-"+c.caseId} title={tr("Observation review overdue: ","Revue d’observation en retard : ")+ed.nameOf(c.patientId)} detail={[c.observationBed,tr("Due ","Prévue ")+homeTime(c.reviewDueAt!)].filter(Boolean).join(" · ")} href={"/workforce/emergency?view=patients&case="+c.caseId+"&patient="+c.patientId+"&tab=obs"} actionLabel={t.uOpen}/>)}</Alerts>}
+     {clinical&&(resusRunning??0)>0&&<Alerts label={t.attention}><CriticalAlert id="ed-resus-running" title={resusRunning+" "+(resusRunning===1?tr("resuscitation running","réanimation en cours"):tr("resuscitations running","réanimations en cours"))} href="/workforce/emergency?view=resus" actionLabel={t.uOpen}/></Alerts>}
     </Card>
     <Card title={t.byPriority} id="em-prio">
      {ed2?<Bars items={ed2.segments.map(g=>[g.label,g.value] as [string,number])} empty={t.nothingHere}/>:<StateMessage {...(queueState??{kind:"loading",message:t.loading,lang:L})}/>}
@@ -142,21 +156,22 @@ export function ArrivalView(){
   // Urgent message to the doctor on duty and the emergency team (settings m37.doctorOnDutyRole and m37.emergencyAlertRole); the red line on My work shows it to everyone.
   const title=tr("Ambulance pre-alert","Pré-alerte ambulance"),text=(v.what??"").trim()+" · "+(v.from??"").trim()+" · "+(v.eta??"")+" min";
   const told=await Promise.all([sendEscalationAlert("DOCTOR",title,text,L),sendEscalationAlert("CHARGE",title,text,L)]);
-  setNotice(told.every(Boolean)?tr("Pre-alert saved. The doctor on duty and the emergency team were told.","Pré-alerte enregistrée. Le médecin de garde et l’équipe des urgences sont prévenus."):tr("Pre-alert saved and shown on My work, but a message could not be sent: tell the doctor and the charge nurse.","Pré-alerte enregistrée et visible sur Mon travail, mais un message n’est pas parti : prévenez le médecin et l’infirmière-cheffe."));};
- /** "Arrived" closes the pre-alert and brings the clerk to the arrival form, with what was announced, so the patient is registered. */
- const arrive=async(p:PreAlert)=>{const e=await preCmd.close(p.alertId,"ARRIVED");if(e){setNotice(refusalText(e,L==="fr"));return;}
-  setNotice("");setArrived(p);const form=document.getElementById("em-arr");form?.scrollIntoView({block:"start"});form?.querySelector<HTMLElement>("input,select,button")?.focus();};
+  setNotice(told.every(x=>x==="told")?tr("Pre-alert saved. The doctor on duty and the emergency team were told.","Pré-alerte enregistrée. Le médecin de garde et l’équipe des urgences sont prévenus."):tr("Pre-alert saved and shown on My work, but a message is not confirmed as received: call the doctor and the charge nurse.","Pré-alerte enregistrée et visible sur Mon travail, mais rien ne confirme qu’un message a été reçu : appelez le médecin et l’infirmière-cheffe."));};
+ /** "Arrived" brings the clerk to the arrival form, with what was announced. The pre-alert stays listed until the patient is registered ("Done"), so
+  *  an ambulance patient nobody registered is not lost from every list. */
+ const arrive=(p:PreAlert)=>{setNotice("");setArrived(p);const form=document.getElementById("em-arr");form?.scrollIntoView({block:"start"});form?.querySelector<HTMLElement>("input,select,button")?.focus();};
+ const registered=async()=>{if(!arrived)return;const e=await preCmd.close(arrived.alertId,"ARRIVED");if(e){setNotice(refusalText(e,L==="fr"));return;}setArrived(null);};
  return <>
   <Head icon={UserPlus} title={t.v_arrival} sub={tr("Register first. Unknown details stay empty. Care is never delayed for payment or papers.","Enregistrez d’abord. Les informations inconnues restent vides. Les soins ne sont jamais retardés.")}/>
   {/* 10-emergency New arrival: one card with the drawn form in its order (Already registered?, Arrival mode *, Name, Sex, Estimated age,
       Presenting concern, Accompanying person, Register arrival). Fields the intake service does not take yet are drawn switched off with the reason. */}
   {notice&&<p className="note" role="status">{notice}</p>}
-  {arrived&&<Banner icon={Ambulance} title={tr("Register this patient now","Enregistrez ce patient maintenant")} action={<Btn icon={Check} label={tr("Done","Fait")} onClick={()=>setArrived(null)}/>}>{tr("Arrived by ambulance","Arrivé en ambulance")+" · "+arrived.what+" · "+arrived.from}</Banner>}
+  {arrived&&<Banner icon={Ambulance} title={tr("Register this patient now","Enregistrez ce patient maintenant")} action={<Btn icon={Check} label={tr("Registered: remove the pre-alert","Enregistré : retirer la pré-alerte")} onClick={()=>void registered()}/>}>{tr("Arrived by ambulance","Arrivé en ambulance")+" · "+arrived.what+" · "+arrived.from}</Banner>}
   <Card id="em-arr"><EmergencyIntakeWorkbench embedded/></Card>
   <Card title={t.ambulance} id="em-amb" extra={<Btn icon={Ambulance} label={tr("Record pre-alert","Noter une pré-alerte")} onClick={()=>f.open("prealert",{run:{prealert:recordPre}})}/>}>
    {Array.isArray(pre.value)?(pre.value.length?<Table cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} rows={pre.value.map(p=>({key:p.alertId,cells:[showTime(p.expectedAt),p.what,p.from,
      p.outcome?<Pill key="o" tone={p.outcome==="ARRIVED"?"ok":undefined}>{p.outcome==="ARRIVED"?tr("Arrived","Arrivé"):tr("Cancelled","Annulée")}</Pill>
-      :<Row key="a"><Btn icon={Check} label={tr("Arrived","Arrivé")} onClick={()=>void arrive(p)}/><Btn icon={X} label={tr("Cancel","Annuler")} onClick={()=>void preCmd.close(p.alertId,"CANCELLED")}/></Row>]}))}/>
+      :<Row key="a">{arrived?.alertId===p.alertId&&<Pill tone="warn">{tr("Arrived, not registered yet","Arrivé, pas encore enregistré")}</Pill>}<Btn primary icon={Check} label={tr("Has arrived","Est arrivé")} onClick={()=>arrive(p)}/><Btn icon={X} label={tr("Cancel","Annuler")} onClick={()=>void preCmd.close(p.alertId,"CANCELLED")}/></Row>]}))}/>
      :<Empty>{tr("No ambulance announced.","Aucune ambulance annoncée.")}</Empty>)
     :<NcTable cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} why={pre.value===undefined?t.loading:t.unavailable}/>}
   </Card>
@@ -169,15 +184,19 @@ export function ListView({kind}:{kind:ListKind}){
  const ed=useEd();const {t,L,queue,queueState,now,role,go}=ed;const tr=useTrEd();const {doc}=useDw();
  const [chip,setChip]=useState("all");
  const [query,setQuery]=useState(""),[sort,setSort]=useState<"urgent"|"wait"|"name">("urgent"),[arrival,setArrival]=useState("");
+ // E28: the arrival filter lists the hospital's own arrival modes (emergency settings, V711), filtering on the mode recorded for the case
+ // (or the intake channel when none was recorded). Until the settings are read, the drawing's modes are offered.
+ const edSet=useEdSettings();
+ const arrivalOpts=edSet.value&&typeof edSet.value==="object"&&edSet.value.arrivalModes.length?edSet.value.arrivalModes:["WALK_IN","AMBULANCE","REFERRAL"];
  const page=PAGE[kind];
  const {board,states}=ed;
  const boardOk=!!board.value&&typeof board.value==="object";
  // V710 stages: the latest recorded stage of a case still without an outcome; leaving lists cases moved to leaving or with an outcome today.
  const inStage=(r:{caseId:string},st:string)=>{const c=states.get(r.caseId);return !!c&&!c.outcome&&c.stage===st;};
  const isLeaving=(r:{caseId:string})=>{const c=states.get(r.caseId);return !!c&&(c.stage==="LEAVING"||!!c.outcome);};
- // Drawn "Leaving: to confirm": decided and not yet confirmed by a second person (an outcome moves the patient there; no separate step is recorded).
+ // Drawn "Leaving: to confirm": decided and not yet confirmed (an outcome moves the patient there; no separate step is recorded).
  const leavingToConfirm=(r:{caseId:string})=>toConfirm(states.get(r.caseId))||inStage(r,"LEAVING");
- const inChip=(r:typeof queue[number])=>chip==="all"?(kind!=="leaving"||isLeaving(r)):chip==="triage"?TRIAGE_STAGES.has(r.stage):chip==="being"?BEING_STAGES.has(r.stage):chip==="doctor"?DOCTOR_STAGES.has(r.stage):chip==="handed"?r.stage==="HANDED_OVER"
+ const inChip=(r:typeof queue[number])=>chip==="all"?(kind!=="leaving"||isLeaving(r)):chip==="triage"?TRIAGE_STAGES.has(r.stage):chip==="being"?BEING_STAGES.has(r.stage):chip==="doctor"?WAITING_DOCTOR.has(r.stage):chip==="handed"?r.stage==="HANDED_OVER"
   :chip==="treat"?inStage(r,"TREATMENT"):chip==="obs"?inStage(r,"OBSERVATION"):chip==="leave"||chip==="confirm"?leavingToConfirm(r):false;
  const resus=useResusList(kind==="resus");
  const resusOf=useMemo(()=>new Map<string,ResusRecord>(Array.isArray(resus)?resus.map(x=>[x.caseId,x]):[]),[resus]);
@@ -185,7 +204,7 @@ export function ListView({kind}:{kind:ListKind}){
  const shown=useMemo(()=>{
   if(!live)return [];
   const q=query.trim().toLowerCase();
-  const list=queue.filter(r=>(kind!=="resus"||resusOf.has(r.caseId))&&inChip(r)&&(!arrival||r.arrivalChannel===arrival)&&(!q||(ed.nameOf(r.patientId)+" "+ed.labelOf(r)).toLowerCase().includes(q)));
+  const list=queue.filter(r=>(kind!=="resus"||resusOf.has(r.caseId))&&inChip(r)&&(!arrival||(states.get(r.caseId)?.arrivalMode??r.arrivalChannel)===arrival)&&(!q||(ed.nameOf(r.patientId)+" "+ed.labelOf(r)+" "+(r.concern??"")).toLowerCase().includes(q)));
   if(sort==="wait")return [...list].sort((a,b)=>a.arrivedAt.localeCompare(b.arrivedAt));
   if(sort==="name")return [...list].sort((a,b)=>ed.nameOf(a.patientId).localeCompare(ed.nameOf(b.patientId),L));
   return list;
@@ -193,16 +212,19 @@ export function ListView({kind}:{kind:ListKind}){
  },[queue,chip,query,sort,live,L,ed.nameOf,kind,resusOf,arrival,states]);
  const q4=(n:number)=>queueState||!live?"—":n;
  const b4=(n:number)=>queueState||!boardOk?"—":n;
+ // E30: the stage chips show the service's own counts (every visible case), and fall back to counting the rows read when an older service answers.
+ const sc=boardOk?(board.value as {stageCounts?:Record<string,number>}).stageCounts:undefined;
+ const bs=(code:string,n:number)=>!boardOk?"—":sc&&typeof sc[code]==="number"?sc[code]:b4(n);
  const chips=kind==="leaving"
-  ?[{id:"all",label:t.cAll,n:b4(queue.filter(isLeaving).length)},{id:"confirm",label:tr("Leaving: to confirm","Sortie à confirmer"),n:b4(queue.filter(leavingToConfirm).length)}]
+  ?[{id:"all",label:t.cAll,n:b4(queue.filter(isLeaving).length)},{id:"confirm",label:tr("Leaving: to confirm","Sortie à confirmer"),n:bs("LEAVING_TO_CONFIRM",queue.filter(leavingToConfirm).length)}]
   :kind==="resus"?[]:[
    {id:"all",label:t.cAll,n:q4(queue.length)},{id:"triage",label:t.cTriage,n:q4(queue.filter(r=>TRIAGE_STAGES.has(r.stage)).length)},{id:"being",label:t.cBeing,n:q4(queue.filter(r=>BEING_STAGES.has(r.stage)).length)},
-   {id:"doctor",label:t.cDoctor,n:q4(queue.filter(r=>DOCTOR_STAGES.has(r.stage)).length)},{id:"handed",label:t.cHanded,n:q4(queue.filter(r=>r.stage==="HANDED_OVER").length)},
-   {id:"treat",label:tr("In treatment","En soins"),n:b4(queue.filter(r=>inStage(r,"TREATMENT")).length)},{id:"obs",label:tr("In observation","En observation"),n:b4(queue.filter(r=>inStage(r,"OBSERVATION")).length)},{id:"leave",label:tr("Leaving: to confirm","Sortie à confirmer"),n:b4(queue.filter(leavingToConfirm).length)}];
+   {id:"doctor",label:t.cDoctor,n:q4(queue.filter(r=>WAITING_DOCTOR.has(r.stage)).length)},{id:"handed",label:t.cHanded,n:q4(queue.filter(r=>r.stage==="HANDED_OVER").length)},
+   {id:"treat",label:tr("In treatment","En soins"),n:bs("TREATMENT",queue.filter(r=>inStage(r,"TREATMENT")).length)},{id:"obs",label:tr("In observation","En observation"),n:bs("OBSERVATION",queue.filter(r=>inStage(r,"OBSERVATION")).length)},{id:"leave",label:tr("Leaving: to confirm","Sortie à confirmer"),n:bs("LEAVING_TO_CONFIRM",queue.filter(leavingToConfirm).length)}];
  const lastCol=kind==="resus"?tr("Resuscitation","Réanimation"):kind==="leaving"?tr("Outcome","Issue"):t.where;
  const listHead=[t.patient,t.priority,t.waiting,tr("Concern","Motif"),lastCol];
  const resusWord=(x:ResusRecord|undefined)=>!x?"—":x.running?tr("Running since ","En cours depuis ")+showTime(x.startedAt):(x.result&&RESULT_WORDS[x.result]?RESULT_WORDS[x.result][L==="fr"?1:0]:tr("Ended","Terminée"))+(x.endedAt?" · "+showTime(x.endedAt):"");
- const listRows=shown.map(r=>[ed.nameOf(r.patientId),r.emergency&&!r.priorityCode?t.emergencyWord:ed.priorityName(r.priorityCode)??t.notTriaged,durationText(waitMinutes(r.arrivedAt,now),L),"—",kind==="resus"?resusWord(resusOf.get(r.caseId)):kind==="leaving"?outWord(r.caseId):(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:"")]);
+ const listRows=shown.map(r=>[ed.nameOf(r.patientId),r.emergency&&!r.priorityCode?t.emergencyWord:ed.priorityName(r.priorityCode)??t.notTriaged,durationText(waitMinutes(r.arrivedAt,now),L),r.concern??"—",kind==="resus"?resusWord(resusOf.get(r.caseId)):kind==="leaving"?outWord(r.caseId):(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:"")]);
  const printList=()=>doc(page[L],<table><thead><tr>{listHead.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{listRows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>);
  function outWord(caseId:string){const c=states.get(caseId);return c?.outcome?word(OUTCOME_WORDS,c.outcome,L==="fr")+(c.outcomeAt?" · "+showTime(c.outcomeAt):"")+(c.outcomeConfirmedAt?"":" · "+tr("to confirm","à confirmer")):word(STAGE_WORDS,c?.stage,L==="fr");}
  const ncWhy=kind==="leaving"&&(board.value==="denied"||board.value==="unavailable")?t.unavailable:kind==="leaving"&&board.value===undefined?t.loading:kind==="resus"?(resus==="denied"||resus==="unavailable"?t.unavailable:resus===undefined?t.loading:t.nc_resusWhy):t.nc_leavingWhy;
@@ -214,14 +236,14 @@ export function ListView({kind}:{kind:ListKind}){
    {chips.length>0&&<Chips items={chips} value={chip} onChange={setChip} label={page[L]}/>}
    <div className="cx-bar fil">
     <label className="cx-search"><Search aria-hidden="true"/><span className={dwm.sr}>{t.searchLabel}</span><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={tr("Name, record or concern","Nom, dossier ou motif")} autoComplete="off" disabled={!live}/></label>
-    <label className="fsel">{tr("Arrival","Arrivée")}<select value={arrival} onChange={e=>setArrival(e.target.value)} disabled={!live}><option value="">{t.cAll}</option><option value="WALK_IN">{tr("Walk-in","Sans rendez-vous")}</option><option value="AMBULANCE">Ambulance</option><option value="REFERRAL">{tr("Referral","Référence")}</option><option value="TRANSFER">Transfer</option><option value="APPOINTMENT">{tr("Appointment","Rendez-vous")}</option></select></label>
+    <label className="fsel">{tr("Arrival","Arrivée")}<select value={arrival} onChange={e=>setArrival(e.target.value)} disabled={!live}><option value="">{t.cAll}</option>{arrivalOpts.map(m=><option key={m} value={m}>{word(MODE_WORDS,m,L==="fr")}</option>)}</select></label>
     <label className="fsel">{t.sort}<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="urgent">{t.sUrgent}</option><option value="wait">{t.sWait}</option><option value="name">{t.sName}</option></select></label>
     <span className="cx-count" role="status">{live?shown.length+" / "+(kind==="resus"?resusOf.size:queue.length):"0 / 0"}</span>
    </div>
    {!live?<NcTable cols={[...listHead,""]} why={ncWhy}/>
     :queueState?<StateMessage {...queueState}/>:nonChip?<><Empty>{t.nothingHere}</Empty><NotConnected why={board.value===undefined?t.loading:t.unavailable}/></>
     :shown.length===0?<Empty>{queue.length===0?t.empty:t.nothingHere}</Empty>
-    :<Table cols={[...listHead,""]} rows={shown.map(r=>({key:r.caseId,urgent:isUrgentRow(r),cells:[<Who key="w" r={r}/>,<PriorityPill key="p" r={r}/>,<Wait key="t" r={r}/>,"—",kind==="resus"?<span key="s">{resusOf.get(r.caseId)?.running?<Pill tone="crit">{resusWord(resusOf.get(r.caseId))}</Pill>:resusWord(resusOf.get(r.caseId))}</span>:kind==="leaving"?<span key="s">{outWord(r.caseId)}</span>:<span key="s"><StagePill r={r}/>{r.consultationPoint&&<small>{r.consultationPoint}</small>}</span>,<OpenCase key="o" r={r}/>]}))}/>}
+    :<Table cols={[...listHead,""]} rows={shown.map(r=>({key:r.caseId,urgent:isUrgentRow(r),cells:[<Who key="w" r={r}/>,<PriorityPill key="p" r={r}/>,<Wait key="t" r={r}/>,r.concern??"—",kind==="resus"?<span key="s">{resusOf.get(r.caseId)?.running?<Pill tone="crit">{resusWord(resusOf.get(r.caseId))}</Pill>:resusWord(resusOf.get(r.caseId))}</span>:kind==="leaving"?<span key="s">{outWord(r.caseId)}</span>:<span key="s"><StagePill r={r}/>{r.consultationPoint&&<small>{r.consultationPoint}</small>}</span>,<OpenCase key="o" r={r}/>]}))}/>}
    {live&&hasRows(ed.loaded.queue)&&ed.loaded.queue!.more&&<p className="note" role="status">{t.truncated}</p>}
   </div>
   <ListTools>
@@ -271,7 +293,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
   return <>
   <Crumb items={[{label:t.v_handover,go:()=>nav(null)}]} current={h?.reference??keyId}/>
   <Head icon={MessagesSquare} title={t.v_handover+" "+(h?.reference??keyId)} sub={h?who(h.writtenBy)+" · "+showTime(h.writtenAt):"—"}>
-   <Btn icon={Printer} label={tr("Print","Imprimer")} onClick={h?()=>doc(tr("Shift handover","Relève de service")+" "+h.reference,<><p>{who(h.writtenBy)} · {showTime(h.writtenAt)}</p><p style={{whiteSpace:"pre-wrap"}}>{h.message}</p><table><thead><tr><th>{tr("Patient","Patient")}</th><th>{tr("Where","Situation")}</th></tr></thead><tbody>{patientRows.map(r=><tr key={r.key}><td>{r.cells[0]}</td><td>{r.cells[1]}</td></tr>)}</tbody></table></>):undefined} why={h?undefined:unav}/>
+   <Btn icon={Printer} label={tr("Print","Imprimer")} onClick={h?()=>doc(tr("Shift handover","Relève")+" "+h.reference,<><p>{who(h.writtenBy)} · {showTime(h.writtenAt)}</p><p style={{whiteSpace:"pre-wrap"}}>{h.message}</p><table><thead><tr><th>{tr("Patient","Patient")}</th><th>{tr("Where","Situation")}</th></tr></thead><tbody>{patientRows.map(r=><tr key={r.key}><td>{r.cells[0]}</td><td>{r.cells[1]}</td></tr>)}</tbody></table></>):undefined} why={h?undefined:unav}/>
    <Btn primary icon={Check} label={tr("Accept handover","Accepter la relève")} onClick={h&&h.status==="WAITING"?()=>void cmd.accept(h.handoverId).then(e=>setErr(e??null)):undefined}
     why={!h?unav:h.status!=="WAITING"?tr("Accepted by ","Acceptée par ")+who(h.acceptedBy)+(h.acceptedAt?" · "+showTime(h.acceptedAt):""):undefined}/></Head>
   {err&&<StateMessage kind="error" message={err}/>}
@@ -314,7 +336,7 @@ export function StockView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>vo
    <Head icon={PackageOpen} title={keyId} sub={r?showTime(r.createdAt):"—"}>
     {r&&<Pill tone={stockTone(r.status)}>{DEPT_STATUS[L][r.status]}</Pill>}
     <Btn icon={Eye} label={tr("Open the request","Ouvrir la demande")} href={"/workforce/stock-requests/"+encodeURIComponent(keyId)}/>
-    <Btn icon={Plus} label={tr("Cancel request","Annuler la demande")} onClick={()=>f.open("stockCancel",{stockOpenHref:"/workforce/stock-requests/"+encodeURIComponent(keyId)})} why={r&&["SUBMITTED","APPROVED","DRAFT"].includes(r.status)?undefined:tr("Only a request not yet picked can be cancelled.","Seule une demande non encore préparée peut être annulée.")}/>
+    <Btn icon={Plus} label={tr("Cancel request","Annuler")} onClick={()=>f.open("stockCancel",{stockOpenHref:"/workforce/stock-requests/"+encodeURIComponent(keyId)})} why={r&&["SUBMITTED","APPROVED","DRAFT"].includes(r.status)?undefined:tr("Only a request not yet picked can be cancelled.","Seule une demande non encore préparée peut être annulée.")}/>
     <Btn icon={Printer} label={tr("Print requisition","Imprimer le bon")} disabled={!r} onClick={()=>r&&doc(tr("Stock requisition","Bon de demande"),<><p>{r.reason}</p><table><thead><tr><th>{tr("Item","Article")}</th><th>{tr("Asked","Demandé")}</th><th>{tr("Issued","Servi")}</th><th>{tr("Received","Reçu")}</th></tr></thead><tbody>{r.lines.map(l=><tr key={l.lineNo}><td>{l.title}</td><td>{l.quantityRequested}</td><td>{l.quantityIssued}</td><td>{l.quantityReceived}</td></tr>)}</tbody></table></>)}/>
    </Head>
    {problem}
@@ -338,10 +360,10 @@ export function SettingsView(){
  const [at,setAt]=useState("levels");
  const boss=role==="charge"||role==="director";
  // V711: observation beds, arrival modes and common concerns of this hospital; a change is a new version (author, time, reason), refused by the
- // service without clinical:workflow_rules. Target times are the priority policy's; the second person for an outcome is not a stored setting yet.
+ // service without clinical:workflow_rules. Target times are the priority policy's; the second person for an outcome is the rule emergency.outcome_second_person in the hospital settings.
  const set=useEdSettings();const save=useSaveSettings();const forms=useForms();
  const cur=set.value&&typeof set.value==="object"?set.value:null;
- const off=cur?tr("Version ","Version ")+cur.version+(cur.changedAt?" · "+showTime(cur.changedAt):tr(" · install defaults"," · valeurs d’installation"))+". "+tr("Target times are set in the priority policy. The second person for an outcome is not connected.","Les délais cibles se règlent dans la politique de priorité. La seconde personne pour l’issue n’est pas reliée.")
+ const off=cur?tr("Version ","Version ")+cur.version+(cur.changedAt?" · "+showTime(cur.changedAt):tr(" · install defaults"," · valeurs d’installation"))+". "+tr("Target times are set in the priority policy. A second person for an outcome is set in the hospital settings.","Les délais cibles se règlent dans la politique de priorité. La seconde personne pour l’issue se règle dans les paramètres de l’hôpital.")
   :set.value===undefined?t.loading:t.unavailable;
  const lines=(v:string)=>v.split("\n").map(x=>x.trim()).filter(Boolean);
  const edit=()=>cur&&forms.open({title:tr("Change emergency settings","Modifier les paramètres des urgences"),submit:tr("Save","Enregistrer"),

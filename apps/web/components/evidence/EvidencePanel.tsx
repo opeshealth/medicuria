@@ -1,4 +1,5 @@
 "use client";
+import {showTime} from "../../lib/facility-profile";
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {Ban,Check,FileCheck2,FileUp,RefreshCw,RotateCw,Send,ShieldCheck,X} from "lucide-react";
@@ -119,7 +120,7 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
  const shown=(f:FieldSpec,value:unknown):string|null=>{
   if(value===null||value===undefined||value==="")return t.notGiven;
   if(f.kind==="choice"||f.kind==="code")return words(String(value),lang);
-  if(f.kind==="instant"){const d=new Date(String(value));return Number.isNaN(d.getTime())?String(value):d.toLocaleString(lang==="fr"?"fr-FR":"en-GB");}
+  if(f.kind==="instant"){const d=new Date(String(value));return Number.isNaN(d.getTime())?String(value):showTime(d);}
   if(STAFF_KEYS.has(f.key))return staffName(value);
   if((PATIENT_KEYS as readonly string[]).includes(f.key))return patientLabel(identities[String(value)],lang);
   if(f.kind==="uuid"||f.kind==="sha256")return null;
@@ -139,7 +140,7 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
       ?<select value={values[f.key]??""} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}>
         <option value="">—</option>{f.choices!.map(c=><option key={c} value={c}>{words(c,lang)}</option>)}</select>
       :f.kind==="instant"
-       ?<FacilityDateTimeInput lang={lang} disabled={busy} value={values[f.key]??""} onChange={val=>setValues(v=>({...v,[f.key]:val}))}/>
+       ?<FacilityDateTimeInput mode="iso" lang={lang} disabled={busy} value={values[f.key]??""} onChange={val=>setValues(v=>({...v,[f.key]:val}))}/>
        :<input type="text" inputMode={f.kind==="integer"?"numeric":undefined} spellCheck={false} autoComplete="off"
         value={values[f.key]??""} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>}</Field></div>)}
    </FormSection>
@@ -158,7 +159,7 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
   {!problem&&rows&&(rows.length===0?<p role="status">{t.empty}</p>:<div className="table-scroll"><table>
    <thead><tr><th scope="col">{t.requestedAt}</th><th scope="col">{t.kind}</th><th scope="col">{t.subject}</th><th scope="col">{t.state}</th><th scope="col">{t.reason}</th></tr></thead>
    <tbody>{rows.flatMap((r,i)=>[<tr key={r.request_id}>
-    <td>{new Date(r.requested_at).toLocaleString(lang==="fr"?"fr-FR":"en-GB")}</td><td>{words(r.kind,lang)}</td><td>{subjectLabel(r)}</td><td>{t[r.state]}</td>
+    <td>{showTime(r.requested_at)}</td><td>{words(r.kind,lang)}</td><td>{subjectLabel(r)}</td><td>{t[r.state]}</td>
     <td>{(r.state==="PENDING"||r.state==="ISSUED")&&<div className="form-actions">
      <input aria-label={t.reason+" "+(i+1)} maxLength={500} value={reasons[r.request_id]??""} disabled={busy} onChange={e=>setReasons(o=>({...o,[r.request_id]:e.target.value}))}/>
      {r.state==="PENDING"&&<><button type="button" disabled={busy} aria-expanded={reviewing===r.request_id} aria-controls={id+"-review-"+i} onClick={()=>startReview(r.request_id)} style={withIcon}><Check aria-hidden="true"/>{t.issue}</button>
@@ -169,7 +170,7 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
     <section aria-labelledby={id+"-review-title-"+i}><h4 id={id+"-review-title-"+i}>{t.review}</h4>
      <dl>
       <div><dt>{t.requestedBy}</dt><dd>{staffName(r.requested_by)}</dd></div>
-      <div><dt>{t.requestedAt}</dt><dd>{new Date(r.requested_at).toLocaleString(lang==="fr"?"fr-FR":"en-GB")}</dd></div>
+      <div><dt>{t.requestedAt}</dt><dd>{showTime(r.requested_at)}</dd></div>
       {spec.fields.map(f=>{const v=shown(f,r.claim?.[f.key]);return v===null?null:<div key={f.key}><dt>{f[lang]}</dt><dd>{v}</dd></div>;})}
      </dl>
      <details><summary>{t.technical}</summary><dl>{spec.fields.filter(f=>shown(f,r.claim?.[f.key])===null).map(f=><div key={f.key}><dt>{f.kind==="sha256"?t.fingerprint:f[lang]}</dt><dd><code>{String(r.claim?.[f.key])}</code></dd></div>)}</dl></details>

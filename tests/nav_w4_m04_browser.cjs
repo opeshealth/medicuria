@@ -77,9 +77,11 @@ drawnNav.run({
         await row.waitFor({ timeout: 15000 }).catch(() => {});
         if (!(await row.count())) throw new Blocked("no encounter on the M04-S01 worklist in this synthetic run");
         const encounter = await row.getAttribute("data-worklist-encounter");
+        // The overview has no box holding the visit's code any more: it reads the visit it was handed, so that read is the proof.
+        const carried = page.waitForResponse(r => new URL(r.url()).pathname.toLowerCase().endsWith("/" + encounter.toLowerCase() + "/summary"), { timeout: 20000 }).catch(() => null);
         await Promise.all([page.waitForURL(u => u.pathname === OVERVIEW, { timeout: 15000 }), row.locator(`a[href="${OVERVIEW}"]`).first().click()]);
         await realTask(page, "M04-S02", Broken);
-        if (!(await page.locator(`input[value="${encounter}"]`).count())) throw new Broken("encounter context did not carry from the M04-S01 row into M04-S02");
+        if (!(await carried)) throw new Broken("encounter context did not carry from the M04-S01 row into M04-S02");
         if (page.url().includes(encounter)) throw new Broken("encounter identifier placed in the URL");
         await page.goBack({ waitUntil: "domcontentloaded" });
         if (new URL(page.url()).pathname !== WORKLIST) throw new Broken("Back from the record did not return to the worklist");

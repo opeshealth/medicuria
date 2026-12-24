@@ -42,36 +42,12 @@ public class CashierService {
    return Map.of("shiftId",id.toString(),"status","OPEN","version",1);
   });
  }
- /** Expected cash = opening float + confirmed cash receipts + cash deposits - settled cash refunds (payments and deposits) of this shift. */
- private long expectedCash(OperationWorkflow.Actor a,UUID shiftId,long opening){
-  long in=core.jdbc.queryForObject("SELECT COALESCE(sum(p.amount_minor),0) FROM medicuria_operations.m19_payments p JOIN medicuria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
-   "WHERE p.cell_id=? AND p.facility_id=? AND p.shift_id=? AND p.status='CONFIRMED' AND t.kind='CASH'",Long.class,a.cell(),a.facility(),shiftId);
-  long out=core.jdbc.queryForObject("SELECT COALESCE(sum(r.amount_minor),0) FROM medicuria_operations.m19_refunds r JOIN medicuria_operations.m19_payments p ON p.cell_id=r.cell_id AND p.facility_id=r.facility_id AND p.payment_id=r.payment_id "+
-   "JOIN medicuria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code JOIN medicuria_operations.m19_shifts s ON s.cell_id=r.cell_id AND s.facility_id=r.facility_id AND s.shift_id=r.shift_id AND s.currency=r.currency "+
-   "WHERE r.cell_id=? AND r.facility_id=? AND r.shift_id=? AND r.status='SETTLED' AND t.kind='CASH'",Long.class,a.cell(),a.facility(),shiftId);
-  // Cash advance deposits taken on patient folios into this drawer (FolioService, V500).
-  long deposits=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND shift_id=?",Long.class,a.cell(),a.facility(),shiftId);
-  // Deposit refunds paid out of this drawer in cash (DepositService, V511): only a cash refund carries a shift.
-  long depositRefunds=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_deposit_refunds WHERE cell_id=? AND facility_id=? AND shift_id=? AND status='SETTLED'",
-   Long.class,a.cell(),a.facility(),shiftId);
-  // Cash handed to the bank from this drawer (V518) leaves the drawer: Dr bank / Cr cash.
-  long bankDeposits=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.m19_treasury_transfers WHERE cell_id=? AND facility_id=? AND shift_id=? AND kind='BANK_DEPOSIT'",
-   Long.class,a.cell(),a.facility(),shiftId);
-  return opening+in+deposits-out-depositRefunds-bankDeposits;
- }
- /**
-  * The cashier's own OPEN drawer, which must hold the currency of the cash moving in or out (one ISO 4217 currency per drawer; no conversion).
-  * FOR SHARE makes a close-out in progress and this cash movement take turns, so a closed drawer's expected cash never changes.
-  */
- private UUID cashDrawer(OperationWorkflow.Actor a,Object currency){
-  Map<String,Object> s=one("SELECT shift_id,currency FROM medicuria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND cashier_id=? AND status='OPEN' FOR SHARE",a,a.actor());
-  if(s==null)throw BillingException.conflict("open_shift_required");
-  if(!s.get("currency").equals(currency))throw BillingException.conflict("shift_currency_mismatch");
-  return (UUID)s.get("shift_id");
- }
+ /** What the drawer of this shift should hold ({@link CashDrawer#expected}). */
+ private long expectedCash(OperationWorkflow.Actor a,UUID shiftId,long opening){return CashDrawer.expected(core,a,shiftId,opening);}
+ private UUID cashDrawer(OperationWorkflow.Actor a,Object currency){return CashDrawer.own(core,a,currency);}
  /**
   * The cashier who owns an OPEN drawer hands it over for close-out (V442). No cash moves in or out of a SUBMITTED drawer, so the expected cash the
-  * approver counts against no longer changes. The cashier does not enter a count: the independent approver counts the cash at close.
+  * approver counts against no longer changes. The cashier does not enter a count here: the cash is counted at close.
   */
  public Map<String,Object> submitShift(Cmd c,UUID shiftId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
@@ -90,9 +66,18 @@ public class CashierService {
    return Map.of("shiftId",shiftId.toString(),"status","SUBMITTED","expectedCashMinor",expected,"version",((Number)s.get("version")).longValue()+1);
   });
  }
- /** Independent approver counts the cash and closes the drawer (OPEN or SUBMITTED); a non-zero variance needs a recorded reason. */
+ /** The hospital setting shift_close_second_person: 1 = another person than the cashier counts and closes; 0 (ships) = the cashier may close the own shift. */
+ private boolean secondPersonCloses(OperationWorkflow.Actor a){
+  return org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","shift_close_second_person")==1;
+ }
+ /**
+  * Counts the cash and closes the drawer (OPEN or SUBMITTED); a non-zero variance needs a recorded reason. A person with m19:shift_approve closes a
+  * colleague's shift; the cashier closes the own shift while the hospital does not ask for a second person. The database stamps the rule in force
+  * on the shift and checks it (V1326).
+  */
  public Map<String,Object> closeShift(Cmd c,UUID shiftId,Map<String,Object> raw){
-  OperationWorkflow.Actor a=c.actor();a.require("m19:shift_approve");
+  OperationWorkflow.Actor a=c.actor();
+  if(!a.permissions().contains("m19:cashier"))a.require("m19:shift_approve");
   Body b=Body.of(raw,"countedCashMinor","varianceReason","expectedVersion");
   return core.command(c,BillingCore.fingerprint("shift.close","id",shiftId,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> s;
@@ -101,13 +86,15 @@ public class CashierService {
    if(b.optMinor("expectedVersion")!=null&&b.optMinor("expectedVersion")!=((Number)s.get("version")).longValue())throw BillingException.conflict("stale_version");
    String from=(String)s.get("status");
    if(!"OPEN".equals(from)&&!"SUBMITTED".equals(from))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(s.get("cashier_id")))throw BillingException.denied("maker_checker_violation");
+   boolean mine=a.actor().equals(s.get("cashier_id"));
+   if(!mine)a.require("m19:shift_approve");
+   else if(secondPersonCloses(a))throw BillingException.denied("shift_close_needs_second_person");
    long expected=expectedCash(a,shiftId,((Number)s.get("opening_float_minor")).longValue()),counted=b.minor("countedCashMinor"),variance=counted-expected;
    String reason=b.optText("varianceReason",240);
    if(variance!=0&&reason==null)throw BillingException.conflict("variance_reason_required");
    core.jdbc.update("UPDATE medicuria_operations.m19_shifts SET status='CLOSED',counted_cash_minor=?,expected_cash_minor=?,variance_minor=?,variance_reason=?,closed_by=?,closed_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND shift_id=?",
     counted,expected,variance,variance==0?null:reason,a.actor(),a.cell(),a.facility(),shiftId);
-   core.event(c,"SHIFT",shiftId,"CLOSED",from,"CLOSED","m19.shift.closed",Map.of("expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance));
+   core.event(c,"SHIFT",shiftId,"CLOSED",from,"CLOSED","m19.shift.closed",Map.of("expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance,"closedByCashier",mine));
    return Map.of("shiftId",shiftId.toString(),"status","CLOSED","expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance);
   });
  }
@@ -147,6 +134,7 @@ public class CashierService {
     "FROM (SELECT n.*,row_number() OVER(ORDER BY n.opened_at,n.shift_id) AS shift_no FROM medicuria_operations.m19_shifts n WHERE n.cell_id=? AND n.facility_id=?) s "+
     "WHERE (?::text IS NULL OR s.status=?) ORDER BY s.opened_at DESC LIMIT 100",a.cell(),a.facility(),status,status);
    Map<UUID,List<Map<String,Object>>> taken=taken(a,rows.stream().filter(r->!"CLOSED".equals(r.get("status"))).map(r->r.get("shiftId").toString()).toList());
+   boolean second=secondPersonCloses(a);
    List<Map<String,Object>> out=new ArrayList<>();
    for(Map<String,Object> r:rows){
     Map<String,Object> m=new LinkedHashMap<>(r);
@@ -158,11 +146,11 @@ public class CashierService {
      m.put("receiptsCount",by.stream().mapToLong(x->((Number)x.get("receipts")).longValue()).sum());
     }
     // What this person may do with the row, so the screen offers only the step the service will accept: the owner hands the drawer over,
-    // a different person with the approval grant counts it and closes it.
+    // a different person with the approval grant counts it and closes it, or the owner when the hospital asks for no second person.
     boolean mine=a.actor().equals(r.get("cashierId"));
     m.put("mine",mine);
     m.put("canSubmit",mine&&"OPEN".equals(st)&&a.permissions().contains("m19:cashier"));
-    m.put("canClose",!mine&&!"CLOSED".equals(st)&&a.permissions().contains("m19:shift_approve"));
+    m.put("canClose",!"CLOSED".equals(st)&&(mine?!second:a.permissions().contains("m19:shift_approve")));
     out.add(m);
    }
    return out;
@@ -202,6 +190,7 @@ public class CashierService {
     if(ext==null&&!gw)throw BillingException.bad("invalid_externalRef");
    }
    if(gw&&!gateway().configured())throw BillingException.notConfigured("gateway_not_configured");
+   core.transactionNumberFree(a,tender,ext);
    UUID id=UUID.randomUUID();
    try{
     core.jdbc.update("INSERT INTO medicuria_operations.m19_payments(cell_id,facility_id,payment_id,invoice_id,shift_id,tender_code,amount_minor,currency,received_minor,business_key,external_ref,status,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,'INITIATED',?)",
@@ -254,6 +243,16 @@ public class CashierService {
    long due=((Number)inv.get("total_minor")).longValue()-((Number)inv.get("paid_minor")).longValue()-((Number)inv.get("payer_allocated_minor")).longValue()-((Number)inv.get("credited_minor")).longValue()-billing.pending(a,invoiceId);
    // Parts of this intent already recorded are inside paid/pending: only a first attempt has to fit in the balance as a whole.
    if(recorded==0&&total>due)throw BillingException.conflict("amount_exceeds_balance");
+   // A transaction number already used, on an earlier receipt or twice in this list, is refused before any part is taken. Parts this intent
+   // recorded earlier keep their number. The numbers are asked in one fixed order, so two cashiers never wait for each other.
+   TreeSet<String> numbers=new TreeSet<>();
+   for(int n=1;n<=parts.size();n++){
+    Body lb=Body.of(parts.get(n-1),"tenderCode","amountMinor","externalRef","receivedMinor");
+    String tender=lb.code("tenderCode"),ext=lb.optText("externalRef",120);
+    if(ext==null||one("SELECT 1 FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND business_key=?",a,key+"#"+n)!=null)continue;
+    if(!numbers.add(tender+"|"+ext.replaceAll("\\s+","").toUpperCase(Locale.ROOT))&&numbered(a,tender))throw BillingException.conflict("external_ref_reused");
+   }
+   for(String t:numbers)core.transactionNumberFree(a,t.substring(0,t.indexOf('|')),t.substring(t.indexOf('|')+1));
    return 0;
   });
   List<Map<String,Object>> results=new ArrayList<>();String stopped=null;
@@ -278,6 +277,10 @@ public class CashierService {
   out.put("invoiceId",invoiceId.toString());out.put("legs",results);out.put("primary",results.getFirst());
   out.put("complete",results.stream().allMatch(r->"CONFIRMED".equals(r.get("status"))));
   return out;
+ }
+ /** True for a tender whose transaction number belongs to one receipt (V1320); a provider-confirmed tender carries the payer's phone number instead. */
+ private boolean numbered(OperationWorkflow.Actor a,String tender){
+  return one("SELECT 1 FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND kind IN('MOBILE_MONEY','CARD','BANK_TRANSFER') AND NOT requires_gateway",a,tender)!=null;
  }
  /** Resolve an INITIATED / UNKNOWN_PENDING_LOOKUP payment by asking the provider; never creates a new charge. */
  public Map<String,Object> lookup(Cmd c,UUID paymentId){
@@ -352,7 +355,7 @@ public class CashierService {
   core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET paid_minor=paid_minor+?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amount,a.cell(),a.facility(),invoiceId);
   Number rec=(Number)p.get("received_minor");
   core.jdbc.update("INSERT INTO medicuria_operations.m19_receipts(cell_id,facility_id,receipt_number,payment_id,invoice_id,invoice_number,amount_minor,currency,tender_code,received_minor,change_minor,balance_after_minor,issued_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-   a.cell(),a.facility(),receipt,paymentId,invoiceId,inv.get("invoice_number"),amount,p.get("currency"),p.get("tender_code"),rec,rec==null?null:rec.longValue()-amount,total-paid-amount-al,a.actor());
+   a.cell(),a.facility(),receipt,paymentId,invoiceId,inv.get("invoice_number"),amount,p.get("currency"),p.get("tender_code"),rec,rec==null?null:rec.longValue()-amount,total-paid-amount-al-cr,a.actor());
   core.event(c,"PAYMENT",paymentId,"CONFIRMED",from,"CONFIRMED","m19.payment.confirmed",
    Map.of("invoiceId",invoiceId.toString(),"amountMinor",amount,"currency",p.get("currency").toString(),"receiptNumber",receipt));
   billing.reconcile(c,invoiceId);billing.clearance.recalculateInvoice(c,invoiceId);
@@ -370,10 +373,12 @@ public class CashierService {
   "(SELECT ac.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
   "WHERE i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id) AS \"patientRef\" "+
   "FROM medicuria_operations.m19_payments p LEFT JOIN medicuria_operations.m19_payment_verifications v ON v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id ";
- public List<Map<String,Object>> payments(OperationWorkflow.Actor a,UUID invoiceId,String status){
+ public List<Map<String,Object>> payments(OperationWorkflow.Actor a,UUID invoiceId,String status){return payments(a,invoiceId,status,false);}
+ /** {@code unchecked}: only the transfers and mobile payments a second person has still to check, the oldest first, so none is hidden behind newer payments. */
+ public List<Map<String,Object>> payments(OperationWorkflow.Actor a,UUID invoiceId,String status,boolean unchecked){
   a.require("m19:read");
   return core.scoped(a,()->{
-   List<Map<String,Object>> rows=core.jdbc.queryForList(PAYMENT_SQL+"WHERE p.cell_id=? AND p.facility_id=? AND (?::uuid IS NULL OR p.invoice_id=?) AND (?::text IS NULL OR p.status=?) ORDER BY p.created_at DESC LIMIT 200",
+   List<Map<String,Object>> rows=core.jdbc.queryForList(PAYMENT_SQL+"WHERE p.cell_id=? AND p.facility_id=? AND (?::uuid IS NULL OR p.invoice_id=?) AND (?::text IS NULL OR p.status=?) "+(unchecked?UNCHECKED+"ORDER BY p.created_at,p.payment_id":"ORDER BY p.created_at DESC")+" LIMIT 200",
     a.cell(),a.facility(),invoiceId,invoiceId,status,status);
    // What the paid bill is for (drawn Receipts list): the categories of its lines, each with the bill's own amount, not the part this payment covered.
    Map<UUID,List<Map<String,Object>>> categories=BillCategories.of(core,a,rows.stream().map(r->(UUID)r.get("invoiceId")).toList());
@@ -381,9 +386,79 @@ public class CashierService {
     List<Map<String,Object>> of=categories.getOrDefault((UUID)r.get("invoiceId"),List.of());
     r.put("categories",of);r.put("orderCategory",BillCategories.main(of));
    }
+   // The name the billing office already keeps for the patient: a cashier has no right to the patient register, and a receipt under a code helps nobody.
+   // Who saw which names is recorded, as in the lists of deposits and accounts.
+   Object[] refs=rows.stream().map(r->r.get("patientRef")).filter(java.util.Objects::nonNull).distinct().toArray();
+   if(refs.length==0)return rows;
+   Map<Object,Object> names=new java.util.HashMap<>();
+   core.jdbc.query("SELECT patient_ref,display_name FROM medicuria_operations.m19_patient_labels WHERE cell_id=? AND facility_id=? AND patient_ref::text=ANY(string_to_array(?,','))",
+    (java.sql.ResultSet x)->{names.put(x.getString(1),x.getString(2));},a.cell(),a.facility(),java.util.Arrays.stream(refs).map(Object::toString).collect(java.util.stream.Collectors.joining(",")));
+   for(Map<String,Object> r:rows)if(r.get("patientRef")!=null)r.put("patientName",names.get(r.get("patientRef").toString()));
+   List<String> named=names.keySet().stream().map(Object::toString).sorted().toList();
+   if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","PAYMENTS","patients",named));
    return rows;
   });
  }
+
+ /**
+  * GET payments/totals?days=n: money received on each of the last n days of the hospital (today included) and today's money by hour, way to pay and
+  * category, added up here over every confirmed payment. The lists of payments stop at 200 rows, so no screen adds up a day from them.
+  * Payments only, on the day they were confirmed, as on the receipts: refunds are not taken off and deposits are not included. Currencies are never
+  * added together. A payment is shared over the categories of its bill in proportion to their amounts on it; the parts add up to the payment.
+  */
+ public Map<String,Object> totals(OperationWorkflow.Actor a,int days){
+  a.require("m19:read");
+  if(days<1||days>366)throw BillingException.bad("invalid_days");
+  java.time.ZoneId zone=billing.zone(a);
+  java.time.LocalDate today=java.time.LocalDate.now(zone),first=today.minusDays(days-1L);
+  java.sql.Timestamp from=java.sql.Timestamp.from(first.atStartOfDay(zone).toInstant()),day=java.sql.Timestamp.from(today.atStartOfDay(zone).toInstant()),
+   until=java.sql.Timestamp.from(today.plusDays(1).atStartOfDay(zone).toInstant());
+  String tz=zone.equals(java.time.ZoneOffset.UTC)?"UTC":zone.getId();
+  String where="WHERE p.cell_id=? AND p.facility_id=? AND p.status='CONFIRMED' AND p.resolved_at>=? AND p.resolved_at<? ";
+  return core.scoped(a,()->{
+   Map<String,Map<String,Object>> out=new TreeMap<>();
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT p.currency,to_char(p.resolved_at AT TIME ZONE ?,'YYYY-MM-DD') AS d,sum(p.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_payments p "+where+"GROUP BY 1,2",
+     tz,a.cell(),a.facility(),from,until)){
+    Map<String,Object> c=out.computeIfAbsent(r.get("currency").toString().trim(),k->{
+     Map<String,Object> m=new LinkedHashMap<>();List<Map<String,Object>> all=new ArrayList<>();
+     for(java.time.LocalDate x=first;!x.isAfter(today);x=x.plusDays(1))all.add(amount("day",x.toString(),0,0));
+     m.put("currency",k);m.put("todayMinor",0L);m.put("todayReceipts",0L);m.put("byDay",all);
+     m.put("byHour",new ArrayList<Map<String,Object>>());m.put("byTender",new ArrayList<Map<String,Object>>());m.put("byCategory",new ArrayList<Map<String,Object>>());
+     return m;});
+    long amount=((Number)r.get("amount")).longValue(),receipts=((Number)r.get("receipts")).longValue();
+    for(Map<String,Object> x:list(c,"byDay"))if(x.get("day").equals(r.get("d"))){x.put("amountMinor",amount);x.put("receipts",receipts);}
+    if(today.toString().equals(r.get("d"))){c.put("todayMinor",amount);c.put("todayReceipts",receipts);}
+   }
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT p.currency,extract(hour FROM p.resolved_at AT TIME ZONE ?)::int AS h,sum(p.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_payments p "+where+"GROUP BY 1,2 ORDER BY 1,2",
+     tz,a.cell(),a.facility(),day,until))
+    list(out.get(r.get("currency").toString().trim()),"byHour").add(amount("hour",((Number)r.get("h")).intValue(),((Number)r.get("amount")).longValue(),((Number)r.get("receipts")).longValue()));
+   for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.currency,x.tender_code,x.kind,sum(x.amount_minor) AS amount,count(*) AS receipts,COALESCE(sum(x.amount_minor) FILTER(WHERE NOT x.checked),0) AS waiting FROM ("+
+     "SELECT p.currency,p.tender_code,t.kind,p.amount_minor,(t.kind='CASH' OR t.requires_gateway OR EXISTS(SELECT 1 FROM medicuria_operations.m19_payment_verifications v WHERE v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id)) AS checked "+
+     "FROM medicuria_operations.m19_payments p JOIN medicuria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+where+") x GROUP BY 1,2,3 ORDER BY 1,2",
+     a.cell(),a.facility(),day,until)){
+    long amount=((Number)r.get("amount")).longValue(),waiting=((Number)r.get("waiting")).longValue();
+    Map<String,Object> m=amount("tenderCode",r.get("tender_code"),amount,((Number)r.get("receipts")).longValue());
+    m.put("kind",r.get("kind"));m.put("checkedMinor",amount-waiting);m.put("toCheckMinor",waiting);
+    list(out.get(r.get("currency").toString().trim()),"byTender").add(m);
+   }
+   List<Map<String,Object>> bills=core.jdbc.queryForList("SELECT p.currency,p.invoice_id,sum(p.amount_minor) AS amount FROM medicuria_operations.m19_payments p "+where+"GROUP BY 1,2",a.cell(),a.facility(),day,until);
+   Map<UUID,List<Map<String,Object>>> categories=BillCategories.of(core,a,bills.stream().map(r->(UUID)r.get("invoice_id")).toList());
+   Map<String,Map<String,Long>> shares=new TreeMap<>();
+   for(Map<String,Object> r:bills){
+    Map<String,Long> into=shares.computeIfAbsent(r.get("currency").toString().trim(),k->new HashMap<>());
+    BillCategories.share(categories.getOrDefault((UUID)r.get("invoice_id"),List.of()),((Number)r.get("amount")).longValue()).forEach((k,v)->into.merge(k,v,Long::sum));
+   }
+   shares.forEach((cur,by)->{for(String k:BillCategories.ORDER)if(by.getOrDefault(k,0L)!=0){Map<String,Object> m=new LinkedHashMap<>();m.put("category",k);m.put("amountMinor",by.get(k));list(out.get(cur),"byCategory").add(m);}});
+   Map<String,Object> answer=new LinkedHashMap<>();
+   answer.put("today",today.toString());answer.put("days",days);answer.put("timeZone",tz);answer.put("currencies",new ArrayList<>(out.values()));
+   return answer;
+  });
+ }
+ private static Map<String,Object> amount(String key,Object value,long amount,long receipts){
+  Map<String,Object> m=new LinkedHashMap<>();m.put(key,value);m.put("amountMinor",amount);m.put("receipts",receipts);return m;
+ }
+ /** One list of a currency; a currency first received while the totals are being read appears on the next read. */
+ @SuppressWarnings("unchecked") private static List<Map<String,Object>> list(Map<String,Object> m,String key){return m==null?new ArrayList<>():(List<Map<String,Object>>)m.get(key);}
 
  // ------------------------------------------------------------------ receipts
  public Map<String,Object> receipt(OperationWorkflow.Actor a,UUID paymentId){
@@ -401,18 +476,63 @@ public class CashierService {
  // ------------------------------------------------------------------ refunds / reversals
  public Map<String,Object> requestRefund(Cmd c,UUID paymentId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:refund_request");
-  Body b=Body.of(raw,"amountMinor","reason");
+  // correctBill: the service was cancelled or charged too much, so the bill falls by the same amount when the money is given back.
+  Body b=Body.of(raw,"amountMinor","reason","correctBill");
+  Object correct=raw.get("correctBill");
+  if(correct!=null&&!(correct instanceof Boolean))throw BillingException.bad("invalid_correctBill");
   return core.command(c,BillingCore.fingerprint("refund.request","id",paymentId,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> p=one("SELECT * FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND payment_id=?",a,paymentId);
    if(p==null)throw BillingException.notFound("not_found");
    billing.lockInvoice(a,(UUID)p.get("invoice_id"));
    UUID id=UUID.randomUUID();long amt=b.minor("amountMinor");
    if(amt<=0)throw BillingException.bad("invalid_amountMinor");
-   core.jdbc.update("INSERT INTO medicuria_operations.m19_refunds(cell_id,facility_id,refund_id,payment_id,invoice_id,amount_minor,currency,reason,requested_by) VALUES(?,?,?,?,?,?,?,?,?)",
-    a.cell(),a.facility(),id,paymentId,p.get("invoice_id"),amt,p.get("currency"),b.text("reason",240),a.actor());
+   core.jdbc.update("INSERT INTO medicuria_operations.m19_refunds(cell_id,facility_id,refund_id,payment_id,invoice_id,amount_minor,currency,reason,requested_by,with_credit_note) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,paymentId,p.get("invoice_id"),amt,p.get("currency"),b.text("reason",240),a.actor(),Boolean.TRUE.equals(correct));
    core.event(c,"REFUND",id,"REQUESTED",null,"REQUESTED","m19.refund.requested",Map.of("paymentId",paymentId.toString(),"amountMinor",amt));
    return Map.of("refundId",id.toString(),"status","REQUESTED","version",1);
   });
+ }
+ /** Confirmed, not cash, not confirmed by an operator's own system, not checked, and not already taken off the bill. */
+ private static final String UNCHECKED="AND p.status='CONFIRMED' AND v.payment_id IS NULL AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m19_tender_types t WHERE t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code AND (t.kind='CASH' OR t.requires_gateway)) "+
+  "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m19_refunds n WHERE n.cell_id=p.cell_id AND n.facility_id=p.facility_id AND n.payment_id=p.payment_id AND n.kind='NOT_RECEIVED') ";
+ /**
+  * The person who checks transfers found that this money never reached the hospital. The payment stays on record; its amount is taken off the bill with
+  * the mirror of its journal, so the patient owes it again. Never by the cashier who recorded it, never after it was checked as received, and
+  * nothing is paid out. The entry is made by the billing service and decided by the person who checked, whose reason is kept.
+  */
+ public Map<String,Object> notReceived(Cmd c,UUID paymentId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:payment_verify");
+  Body b=Body.of(raw,"reason");String reason=b.text("reason",240);
+  return core.command(c,BillingCore.fingerprint("payment.not_received","id",paymentId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> seen=one("SELECT * FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND payment_id=?",a,paymentId);
+   if(seen==null)throw BillingException.notFound("not_found");
+   UUID invoiceId=(UUID)seen.get("invoice_id");Map<String,Object> inv=billing.lockInvoice(a,invoiceId);
+   Map<String,Object> p=one("SELECT * FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND payment_id=? FOR UPDATE",a,paymentId);
+   Map<String,Object> t=one("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",a,p.get("tender_code"));
+   if(!"CONFIRMED".equals(p.get("status"))||"CASH".equals(t.get("kind"))||Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.conflict("verification_not_applicable");
+   if(a.actor().equals(p.get("created_by")))throw BillingException.denied("maker_checker_violation");
+   if(one("SELECT payment_id FROM medicuria_operations.m19_payment_verifications WHERE cell_id=? AND facility_id=? AND payment_id=?",a,paymentId)!=null)throw BillingException.conflict("payment_already_verified");
+   if(one("SELECT refund_id FROM medicuria_operations.m19_refunds WHERE cell_id=? AND facility_id=? AND payment_id=? AND status<>'REJECTED' LIMIT 1",a,paymentId)!=null)throw BillingException.conflict("payment_has_refund");
+   UUID id=UUID.randomUUID();long amt=((Number)p.get("amount_minor")).longValue();
+   core.jdbc.update("INSERT INTO medicuria_operations.m19_refunds(cell_id,facility_id,refund_id,payment_id,invoice_id,amount_minor,currency,reason,requested_by,kind) VALUES(?,?,?,?,?,?,?,?,?,'NOT_RECEIVED')",
+    a.cell(),a.facility(),id,paymentId,invoiceId,amt,p.get("currency"),reason,ChargeCaptureService.CAPTURE_PRINCIPAL);
+   core.jdbc.update("UPDATE medicuria_operations.m19_refunds SET status='APPROVED',decided_by=?,decided_at=clock_timestamp(),version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",a.actor(),a.cell(),a.facility(),id);
+   core.post(a,"REFUND","REFUND",id,p.get("currency").toString(),null,
+    List.of(new Line(core.systemAccount(a,"PATIENT_RECEIVABLE"),amt,0),new Line((String)t.get("ledger_account_code"),0,amt)));
+   core.jdbc.update("UPDATE medicuria_operations.m19_refunds SET status='SETTLED',settled_by=?,settled_at=clock_timestamp(),settlement_ref='NOT_RECEIVED',version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",a.actor(),a.cell(),a.facility(),id);
+   takeOffBill(c,inv,amt);
+   core.event(c,"PAYMENT",paymentId,"NOT_RECEIVED","CONFIRMED","CONFIRMED","m19.payment.not_received",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amt,"reversalId",id.toString()));
+   billing.clearance.recalculateInvoice(c,invoiceId);
+   return Map.of("paymentId",paymentId.toString(),"status","NOT_RECEIVED","amountMinor",amt);
+  });
+ }
+ /** The bill holds this much less money; one that was settled is open again. The caller holds the invoice. */
+ private void takeOffBill(Cmd c,Map<String,Object> inv,long amt){
+  OperationWorkflow.Actor a=c.actor();UUID invoiceId=(UUID)inv.get("invoice_id");
+  boolean reopens="SETTLED".equals(inv.get("status"));   // the balance and the state change in one statement
+  core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET paid_minor=paid_minor-?,status=CASE WHEN status='SETTLED' THEN 'ISSUED' ELSE status END,"+
+   "settled_at=CASE WHEN status='SETTLED' THEN NULL ELSE settled_at END,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amt,a.cell(),a.facility(),invoiceId);
+  if(reopens)core.event(c,"INVOICE",invoiceId,"REOPENED","SETTLED","ISSUED","m19.invoice.reopened",Map.of("reason","refund_settled"));
  }
  /** Independent decision: the approver must not be the requester. */
  public Map<String,Object> decideRefund(Cmd c,UUID refundId,Map<String,Object> raw){
@@ -450,11 +570,11 @@ public class CashierService {
     List.of(new Line(core.systemAccount(a,"PATIENT_RECEIVABLE"),amt,0),new Line((String)t.get("ledger_account_code"),0,amt)));
    core.jdbc.update("UPDATE medicuria_operations.m19_refunds SET status='SETTLED',shift_id=?,settled_by=?,settled_at=clock_timestamp(),settlement_ref=?,version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",
     shift,a.actor(),b.text("settlementRef",160),a.cell(),a.facility(),refundId);
-   boolean reopens="SETTLED".equals(invRow.get("status"));   // a refund of a settled invoice reopens its balance in the same statement
-   core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET paid_minor=paid_minor-?,status=CASE WHEN status='SETTLED' THEN 'ISSUED' ELSE status END,"+
-    "settled_at=CASE WHEN status='SETTLED' THEN NULL ELSE settled_at END,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amt,a.cell(),a.facility(),invoiceId);
+   takeOffBill(c,invRow,amt);
    core.event(c,"REFUND",refundId,"SETTLED","APPROVED","SETTLED","m19.refund.settled",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amt));
-   if(reopens)core.event(c,"INVOICE",invoiceId,"REOPENED","SETTLED","ISSUED","m19.invoice.reopened",Map.of("reason","refund_settled"));
+   // The refund was asked for because the service is not owed: the approved correction of the bill follows at once, so the patient does not owe it again.
+   if(Boolean.TRUE.equals(r.get("with_credit_note")))billing.creditNote(new Cmd(new OperationWorkflow.Actor(ChargeCaptureService.CAPTURE_PRINCIPAL,a.cell(),a.facility(),Set.of("m19:cancel_invoice")),
+     UUID.nameUUIDFromBytes(("m19-refund-credit|"+refundId).getBytes(java.nio.charset.StandardCharsets.UTF_8))),invoiceId,Map.of("amountMinor",amt,"reason",r.get("reason")));
    billing.clearance.recalculateInvoice(c,invoiceId);
    return Map.of("refundId",refundId.toString(),"status","SETTLED");
   });
@@ -462,7 +582,7 @@ public class CashierService {
  public List<Map<String,Object>> refunds(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT refund_id AS \"refundId\",payment_id AS \"paymentId\",invoice_id AS \"invoiceId\",amount_minor AS \"amountMinor\",currency,reason,status,requested_by AS \"requestedBy\",requested_at AS \"requestedAt\","+
-   "decided_by AS \"decidedBy\",decision_note AS \"decisionNote\",settled_at AS \"settledAt\",settlement_ref AS \"settlementRef\",version FROM medicuria_operations.m19_refunds "+
+   "decided_by AS \"decidedBy\",decision_note AS \"decisionNote\",settled_at AS \"settledAt\",settlement_ref AS \"settlementRef\",with_credit_note AS \"correctBill\",kind,version FROM medicuria_operations.m19_refunds "+
    "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY requested_at DESC LIMIT 200",a.cell(),a.facility(),status,status));
  }
  private Map<String,Object> lockRefund(OperationWorkflow.Actor a,UUID id){

@@ -22,8 +22,8 @@ public final class MedicineRequestApi {
 
  @GetMapping
  public List<Map<String, Object>> list(@RequestParam String scope, @RequestParam(defaultValue = "100") int limit,
-   @AuthenticationPrincipal Jwt jwt) {
-  return service.list(actor(jwt), scope, limit);
+   @RequestParam(defaultValue = "0") int offset, @AuthenticationPrincipal Jwt jwt) {
+  return service.list(actor(jwt), scope, limit, offset);
  }
  @PostMapping @ResponseStatus(HttpStatus.CREATED)
  public Map<String, Object> create(@RequestBody MedicineRequestService.NewMedicineRequest r, @AuthenticationPrincipal Jwt jwt) {

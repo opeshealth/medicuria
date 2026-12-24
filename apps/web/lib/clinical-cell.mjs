@@ -10,6 +10,7 @@ import {requireClinicalCellAffinity} from "./clinical-cell-affinity.mjs";
 import {createExchangedSessionResolver,exchangeSessionConfigured} from "./staff-session-resolver.mjs";
 import {boundClinicalAuthority} from "./verified-staff-auth-route.mjs";
 import {demoLoginEnabled} from "./demo-login.mjs";
+import {readHandoffState} from "./triage-handoff.mjs";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const triageStages=new Set(["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"]);
@@ -36,11 +37,11 @@ async function refusalCode(r,allowed){
   const code=JSON.parse(text)?.code;return allowed.includes(code)?code:null;
  }catch{return null;}finally{reader.releaseLock();}
 }
-export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,timeoutMs=7000,requireNoStore=process.env.MEDICURIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false}={}){
+export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,timeoutMs=7000,requireNoStore=process.env.MEDICURIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false,extraHeaders={}}={}){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),Math.min(Math.max(Number(timeoutMs)||7000,1000),25000));
  try{
-  const headers={Accept:"application/json"};
+  const headers={...extraHeaders,Accept:"application/json"};
   if(bearer)headers.Authorization="Bearer "+bearer;
   if(method==="POST"&&!noContentType)headers["Content-Type"]="application/json";
   const r=await fetcher(origin+path,{method,headers,...(body===null?{}:{body:JSON.stringify(body)}),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
@@ -108,11 +109,14 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
   sessionResolver=authority.authorize;
   auditWriter=authority.auditWriter;
  }
+ let facilityRead=null;
  // Staff session cookie resolved through per-service token exchange. Only when the opaque session is not mandated and a real cell origin is configured.
  if(sessionResolver===null&&!opaqueRequired&&exchangeSessionConfigured(env)){
   const cellOrigin=configuredCellOrigin(env);
   if(!cellOrigin)return {error:reject(503,"cell_not_integrated")};
-  sessionResolver=createExchangedSessionResolver({env,origin:cellOrigin,fetcher});
+  // The facility read needs only the bearer, so it travels beside the session read instead of after it. Both are read afresh for every request,
+  // and the facility's answer is looked at only after the session and its rights were accepted. safeFetch never rejects.
+  sessionResolver=createExchangedSessionResolver({env,origin:cellOrigin,fetcher,beside:bearer=>{facilityRead={bearer,answer:safeFetch(cellOrigin,"/api/v1/facility/context",bearer,fetcher)};}});
  }
  if(opaqueRequired&&typeof sessionResolver!=="function")
   return {error:reject(503,"opaque_session_not_integrated")};
@@ -126,7 +130,7 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
    staff.sessionExpiresAt>Date.now()&&typeof staff.bearer==="string"&&
    /^[A-Za-z0-9_.~-]{16,8192}$/.test(staff.bearer)&&
    Array.isArray(staff.capabilities)&&staff.capabilities.length>0&&
-   staff.capabilities.length<=128&&new Set(staff.capabilities).size===staff.capabilities.length&&
+   staff.capabilities.length<=512&&new Set(staff.capabilities).size===staff.capabilities.length&&
    staff.capabilities.every(x=>typeof x==="string"&&/^[a-z][a-z0-9:._-]{2,63}$/.test(x));
   if(!validSession)return {error:reject(401,"authentication_required")};
  }else staff=readSessionCookie(request.headers.get("cookie"),{env});
@@ -139,7 +143,7 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
  if(!staff.capabilities.includes(capability)||!additionalCapabilities.every(c=>staff.capabilities.includes(c)))return {error:reject(404,"not_found")};
  const origin=configuredCellOrigin(env);
  if(!origin)return {error:reject(503,"cell_not_integrated")};
- const facility=await safeFetch(origin,"/api/v1/facility/context",staff.bearer,fetcher);
+ const facility=await (facilityRead?.bearer===staff.bearer?facilityRead.answer:safeFetch(origin,"/api/v1/facility/context",staff.bearer,fetcher));
  if(facility.status!==200)return {error:reject(facility.status===401?401:facility.status===404?404:503,"facility_unavailable")};
  if(!verifyFacility(facility.body,staff))return {error:reject(404,"not_found")};
  return {staff,origin,fetcher,facility:facility.body,auditWriter};
@@ -329,7 +333,7 @@ export async function readTriageAudit(request,patientId,caseId,options={}){
 
 const FACILITY_QUEUE_VIEWS=new Set(["FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE","AWAITING_PRIORITY","AWAITING_ASSIGNMENT","CONSULTATION_WAITING"]);
 const QUEUE_ITEM_KEYS="arrivedAt,assignee,caseId,emergency,firstLook,manualEscalation,patientId,paused,paymentCheckedAt,paymentState,revision,safetyHold,stage,station";
-const QUEUE_PAYMENT=new Set([null,"EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","POLICY_NOT_CONFIGURED","FEE_NOT_CONFIGURED"]);
+const QUEUE_PAYMENT=new Set([null,"EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","POLICY_NOT_CONFIGURED","FEE_NOT_CONFIGURED","PAY_LATER","EMERGENCY_PAYMENT_DEFERRED","TO_BE_PAID"]);
 const optionalText=(v,max)=>v===undefined||v===null||(typeof v==="string"&&v.length<=max);
 /** M03-S01 facility queue. Query is a closed allowlist; the service lists only patients in the verified actor's care scope, each with its own evidence. */
 export async function readFacilityTriageQueue(request,options={}){
@@ -358,26 +362,31 @@ export async function readFacilityTriageQueue(request,options={}){
  const scope=await admission(request,{...options,capability:"triage:read",additionalCapabilities:["patient:view"]});// Reading the list is triage:read (the doctor sees the waiting board); operating it is triage:queue on each command.
  if(scope.error)return scope.error;
  const query=new URLSearchParams({view,...(station?{stationOrClinician:station.toLowerCase()}:{}),...(after?{after}:{})});
- const result=await safeFetch(scope.origin,"/api/v1/triage/facility-queue?"+query.toString(),scope.staff.bearer,scope.fetcher,{maxBytes:1048576,timeoutMs:25000});
+ const result=await safeFetch(scope.origin,"/api/v1/triage/facility-queue?"+query.toString(),scope.staff.bearer,scope.fetcher,{maxBytes:2097152,timeoutMs:25000});
  if(result.status!==200)return reject(result.status===401?401:result.status===404?404:503,"triage_unavailable");
  const b=result.body;
  if(Object.keys(b).sort().join(",")!=="items,truncated"||!Array.isArray(b.items)||b.items.length>1000||typeof b.truncated!=="boolean")return reject(503,"invalid_source_record");
  for(const row of b.items){
-  if(!row||Object.keys(row).filter(k=>k!=="priorityCode"&&k!=="consultationPoint"&&k!=="paymentCleared"&&k!=="arrivalChannel"&&k!=="signedAt").sort().join(",")!==QUEUE_ITEM_KEYS||!validUuid(row.patientId))return reject(503,"invalid_source_record");
+  if(!row||Object.keys(row).filter(k=>k!=="priorityCode"&&k!=="consultationPoint"&&k!=="paymentCleared"&&k!=="arrivalChannel"&&k!=="signedAt"&&k!=="visitReason"&&k!=="standing").sort().join(",")!==QUEUE_ITEM_KEYS||!validUuid(row.patientId))return reject(503,"invalid_source_record");
   // paymentCleared: the live M19 answer the routine call gate also uses (null when not read, for example for an emergency). Display only.
-  const {patientId:_patient,emergency,firstLook,paymentState,paymentCheckedAt,priorityCode,consultationPoint,paymentCleared,arrivalChannel,signedAt,...summary}=row;
+  const {patientId:_patient,emergency,firstLook,paymentState,paymentCheckedAt,priorityCode,consultationPoint,paymentCleared,arrivalChannel,signedAt,visitReason,standing,...summary}=row;
   if(!(paymentCleared===undefined||paymentCleared===null||typeof paymentCleared==="boolean"))return reject(503,"invalid_source_record");
   // arrivalChannel: how the patient arrived (emergency arrival filter, 19 Dec). Display only.
   if(!optionalText(priorityCode,64)||!optionalText(consultationPoint,128)||!optionalText(arrivalChannel,64))return reject(503,"invalid_source_record");
   // signedAt: when the triage assessment was signed; null while unsigned, absent from an older service. Display only.
   if(!(signedAt===undefined||signedAt===null||typeof signedAt==="string"&&Number.isFinite(Date.parse(signedAt))))return reject(503,"invalid_source_record");
+  // visitReason: what the patient came for, one short line. standing: on the lists of signed cases, the answer of the single handoff read
+  // (null: it could not be read). Both are absent from an older service; the screens then ask case by case.
+  if(!optionalText(visitReason,200)||!(standing===undefined||standing===null||readHandoffState(standing)!==null))return reject(503,"invalid_source_record");
   if(typeof emergency!=="boolean"||![null,"EMERGENCY","NO_EMERGENCY_SIGNS"].includes(firstLook)||!QUEUE_PAYMENT.has(paymentState)||!(paymentCheckedAt===null||typeof paymentCheckedAt==="string"&&Number.isFinite(Date.parse(paymentCheckedAt))))return reject(503,"invalid_source_record");
   if(!verifyTriageCase({case:summary},row.caseId))return reject(503,"invalid_source_record");
  }
  // Whether this session may send a patient on to a consultation point (triage:queue or triage:handover): the triage screens then offer
  // "Sign and send to the doctor". A display hint only; the command route and clinical-core check the right itself on every request.
  const canSendToConsultation=["triage:queue","triage:handover"].some(x=>scope.staff.capabilities.includes(x));
- return ok({items:b.items,truncated:b.truncated,facilityId:scope.staff.facilityId,view,canSendToConsultation});
+ // Whether the priority names may be read (triage:prioritize): without it the screens do not ask for them (lib/triage/priority-names.ts).
+ const canReadPriorityNames=scope.staff.capabilities.includes("triage:prioritize");
+ return ok({items:b.items,truncated:b.truncated,facilityId:scope.staff.facilityId,view,canSendToConsultation,canReadPriorityNames});
 }
 /**
  * 19 Dec, My profile > Privileges: the signed-in person's OWN capabilities, as clinical-core resolved them for this bearer

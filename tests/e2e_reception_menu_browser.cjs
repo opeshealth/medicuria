@@ -20,6 +20,7 @@
 // Usage: node tests/e2e_reception_menu_browser.cjs [--lang en|fr|both]
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
+const { waitUntil } = require("./helpers/wait-until.cjs");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
@@ -68,7 +69,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, screenEviden
 const signIn = (page, persona = PERSONA) => personaSignIn(page, WEB, persona, Blocked);
 async function setLang(page, lang) {
   await setShellLanguage(page, lang);
-  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 }).catch(() => {});
+  await waitUntil(page, l => document.querySelector("main")?.lang === l, lang, 10000).catch(() => {});
 }
 // The value of an item's hiding setting, read through the address AppShell reads (null when unreadable: the shown default applies).
 async function settingValue(page, setting) {
@@ -151,7 +152,7 @@ async function printOptions(page, lang) {
   const before = await sheetState(page);
   const target = ["A5", "A4", "80mm"].find(p => p !== before.paper);
   await paperSel.selectOption(target);
-  await page.waitForFunction(t => document.querySelector("[data-reception-print-preview] article.pv-paper")?.getAttribute("data-paper") === t, target, { timeout: 5000 })
+  await waitUntil(page, t => document.querySelector("[data-reception-print-preview] article.pv-paper")?.getAttribute("data-paper") === t, target, 5000)
     .catch(() => { throw new Error(`Paper ${target} chosen but the sheet stayed ${before.paper}`); });
   const afterPaper = await sheetState(page);
   if (!afterPaper.cls.includes("pv-" + target)) throw new Error(`sheet class "${afterPaper.cls}" lacks pv-${target}`);
@@ -161,7 +162,8 @@ async function printOptions(page, lang) {
   for (const v of ["en", "fr", "both"]) if (!values.includes(v)) throw new Error(`Language option ${v} not offered (${values.join(",")})`);
   const chosen = lang === "en" ? "fr" : "en"; // the language other than the screen's, so a change proves the choice and not the shell
   const seen = {};
-  for (const v of ["both", chosen]) {
+  // The preview may open on "both" already (the hospital print-language setting): the other language comes first, so each choice is a real change.
+  for (const v of [chosen, "both"]) {
     const prev = await sheetState(page);
     await langSel.selectOption(v);
     await page.waitForTimeout(800);
@@ -174,7 +176,7 @@ async function printOptions(page, lang) {
   await page.evaluate(() => { window.print = () => {}; document.querySelectorAll("iframe").forEach(f => { try { f.contentWindow.print = () => {}; } catch {} }); });
   // Print once per language: the chosen single language, then FR + EN, which V1274 records as "both" (not as its first language).
   for (const v of [chosen, "both"]) {
-    if (v !== chosen) { await langSel.selectOption(v); await page.waitForTimeout(800); }
+    await langSel.selectOption(v); await page.waitForTimeout(800); // the walk above ended on "both"
     const t0 = sql(OPS, "SELECT clock_timestamp()");
     await dlg.locator("[data-reception-print-confirm]").click();
     await dlg.locator("[role=status]").first().waitFor({ timeout: 15000 }).catch(() => {});
@@ -222,6 +224,7 @@ async function linkStaffRecord(browser) {
     });
     const res = await as(process.env.E2E_HR_PERSONA || "hrofficer", p => fx.ensureRegistrarStaffRecord({ page: p, bff, me }));
     console.log(`fixture registrar staff record: ${res.status}`);
+    console.log(`fixture registrar staff record activated: ${await fx.activateRegistrarStaffRecord({ as, bff, staffNumber: res.staffNumber })}`);
   } catch (e) { console.log(`fixture registrar staff record: failed: ${String(e.message).slice(0, 200)}`); }
 }
 

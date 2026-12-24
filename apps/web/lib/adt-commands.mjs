@@ -7,6 +7,7 @@
  */
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 import {csrfMatches} from "./clinical-csrf.mjs";
+import {boundedText} from "./bounded-text.mjs";
 import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
 
 const MAX_BODY=16384;
@@ -25,7 +26,8 @@ const OPERATIONS=new Map([
  ["encounter.submit_discharge_plan",{keys:["plan"],valid:i=>printable(i.plan,4096),capabilities:[]}],
  ["encounter.authorize_discharge",{keys:["authority"],valid:i=>printable(i.authority,256),capabilities:["encounter.discharge.authorize"]}]
 ]);
-const PRIVILEGES=new Set(["ADMIT","TRANSFER","DISCHARGE","FLOAT_ACCESS"]);
+/** The rights the service accepts (V040). */
+const PRIVILEGES=new Set(["ADMIT","TRANSFER","DISCHARGE"]);
 const INSTANT=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/;
 
 /** Origin, CSRF and media type, before the body is read or any upstream is called. Returns a refusal or null. */
@@ -41,7 +43,7 @@ async function readObject(request){
  const length=request.headers.get("content-length");
  if(length!==null&&(!/^\d{1,5}$/.test(length)||Number(length)>MAX_BODY))return null;
  let text;
- try{text=await request.text();}catch{return null;}
+ text=await boundedText(request,MAX_BODY);if(text===null)return null;
  if(new TextEncoder().encode(text).byteLength>MAX_BODY)return null;
  try{
   const value=JSON.parse(text);
@@ -85,6 +87,8 @@ export async function readWardPrivilegeGrants(request,wardId,options={}){
  const scope=await admission(request,{...options,capability:"bed:read"});
  if(scope.error)return scope.error;
  const canManage=Array.isArray(scope.staff?.capabilities)&&scope.staff.capabilities.includes("bed:manage");
+ // The service lists the grants for bed:manage only. Whoever may only read beds is told so, and the service is not asked for a list it refuses.
+ if(!canManage)return ok({wardId,facilityId:scope.staff.facilityId,canManage:false,grants:[]});
  const r=await safeFetch(scope.origin,"/api/v1/clinical/adt/wards/"+wardId+"/staff-grants",scope.staff.bearer,scope.fetcher,{method:"GET",maxBytes:65536});
  if(r.status!==200)return upstreamRefusal(r,"ward_grant_unavailable");
  const grants=Array.isArray(r.body?.grants)?r.body.grants:[];
@@ -99,19 +103,15 @@ export async function writeWardPrivilegeGrant(request,wardId,options={}){
  const v=await readObject(request);
  if(!v)return reject(400,"invalid_request");
  const keys=Object.keys(v);
- if(!keys.includes("staffId")||!keys.includes("privilege")||!keys.every(k=>["staffId","privilege","validUntil","staffName","roleLabel"].includes(k))||
+ if(!keys.includes("staffId")||!keys.includes("privilege")||!keys.every(k=>["staffId","privilege","validUntil"].includes(k))||
     !canonical(v.staffId)||!PRIVILEGES.has(v.privilege))return reject(400,"invalid_request");
  if("validUntil" in v&&(typeof v.validUntil!=="string"||!INSTANT.test(v.validUntil)||!Number.isFinite(Date.parse(v.validUntil))))return reject(400,"invalid_request");
- if("staffName" in v&&!printable(v.staffName,120))return reject(400,"invalid_request");
- if("roleLabel" in v&&!printable(v.roleLabel,120))return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"bed:manage"});
  if(scope.error)return scope.error;
  const body={
   staffId:v.staffId,
   privilege:v.privilege,
   ...("validUntil" in v?{validUntil:v.validUntil}:{}),
-  ...("staffName" in v?{staffName:v.staffName.trim()}:{}),
-  ...("roleLabel" in v?{roleLabel:v.roleLabel.trim()}:{}),
  };
  const r=await safeFetch(scope.origin,"/api/v1/clinical/adt/wards/"+wardId+"/staff-grants",scope.staff.bearer,scope.fetcher,
   {method:"POST",body,maxBytes:1024,acceptStatuses:[201],passthroughStatuses:[409,422]});

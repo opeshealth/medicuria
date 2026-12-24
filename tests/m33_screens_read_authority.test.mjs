@@ -16,17 +16,17 @@ const admin="33333333-3333-4333-8333-333333333333",nurse="44444444-4444-4444-844
 const id=adminId=>({adminId,cell,facility});
 
 // The authorities the write functions already check: m33s_authority (m33_authorities) and bg_assert_authority (bg_authorities).
-const SCREENS_CAPS=["ONBOARD","VERIFY","PRIV_REQUEST","PRIV_APPROVE","SESSION_REVOKE"];
-const BG_CAPS=["REQUEST","REVIEW"];
+const SCREENS_CAPS=["ONBOARD","VERIFY","PRIV_REQUEST","PRIV_APPROVE","SESSION_REVOKE","SESSION_VIEW"];
+const BG_CAPS=["REQUEST","REVIEW","VIEW"];
 // route -> [list function of the service, which authority table, which authorities may read it]
 const READS={
  accounts:["listAccounts","screens",["ONBOARD","VERIFY","PRIV_REQUEST"]],
  roles:["listRoles","screens",["ONBOARD","VERIFY"]],
  privileges:["listPrivileges","screens",["PRIV_REQUEST","PRIV_APPROVE"]],
  procedures:["listProcedures","screens",["PRIV_REQUEST","PRIV_APPROVE"]],
- sessions:["listSessions","screens",["SESSION_REVOKE"]],
- audit:["listAudit","screens",SCREENS_CAPS],
- "break-glass":["listBreakGlass","breakGlass",["REQUEST","REVIEW"]],
+ sessions:["listSessions","screens",["SESSION_REVOKE","SESSION_VIEW"]],
+ audit:["listAudit","screens",SCREENS_CAPS.filter(c=>c!=="SESSION_VIEW")],// seeing the sessions list does not open the history of account changes
+ "break-glass":["listBreakGlass","breakGlass",["REQUEST","REVIEW","VIEW"]],
  "break-glass-eligible":["listBgEligible","breakGlass",["REQUEST","REVIEW"]],
  "break-glass-audit":["readBreakGlassAudit","breakGlass",["REVIEW"]],
 };
@@ -77,6 +77,15 @@ test("each list opens only for the authorities that work with it",async()=>{
    }
   }
  }
+});
+
+test("a person reads their own authorities, never a list with them; without identity or an answer nothing is said",async()=>{
+ const none=recordingService({screens:[],breakGlass:[]});
+ assert.deepEqual(await get(id(nurse),"my-authorities",none.service),{status:200,body:{screens:[],emergencyAccess:[]}});
+ assert.deepEqual(none.calls,["screensAuthority","breakGlassAuthority"]);
+ assert.deepEqual((await get(id(admin),"my-authorities",recordingService({screens:["ONBOARD"],breakGlass:["VIEW"]}).service)).body,{screens:["ONBOARD"],emergencyAccess:["VIEW"]});
+ assert.equal((await get(null,"my-authorities",none.service)).status,401);
+ assert.equal((await get(id(nurse),"my-authorities",recordingService({}).service)).status,403);
 });
 
 test("an authority of the other kind opens nothing: an emergency access reviewer reads no accounts, an account administrator reads no emergency access",async()=>{

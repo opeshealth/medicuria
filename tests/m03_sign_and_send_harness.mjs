@@ -74,7 +74,7 @@ module.exports=function(text){
  * `held` is a handoff kept back ({pointId,waitingReason}); `handoffRead` false makes the handoff read unavailable and `queueRead` false the
  * doctors' queues; `record` "unreadable" makes the saved assessment unreadable; `saved` is what is already on the record.
  */
-export function syntheticHospital({points=ONE,arrivals=[],canSend=true,sign,send,queuedAt=null,stage="ASSESSING",held=null,handoffRead=true,queueRead=true,record="live",saved=null,safetyHold=false,ticket="WAITING",arrivedAt="2026-12-12T08:15:00Z"}={}){
+export function syntheticHospital({points=ONE,arrivals=[],canSend=true,sign,send,queuedAt=null,stage="ASSESSING",held=null,handoffRead=true,queueRead=true,record="live",saved=null,safetyHold=false,ticket="WAITING",arrivedAt="2026-12-12T08:15:00Z",policy=false}={}){
  const state={escalated:false,declined:[],stage,revision:7,queuedAt,held,narrative:saved?.narrative??null,observations:[...(saved?.observations??[])],signs:[],sends:[],commands:[],reads:{handoff:0,assessment:0}};
  const row=()=>({patientId:PATIENT,caseId:CASE,stage:state.stage,revision:state.revision,station:null,assignee:null,arrivedAt,paused:false,safetyHold,manualEscalation:state.escalated,
   emergency:false,firstLook:"NO_EMERGENCY_SIGNS",paymentState:"PAID",paymentCheckedAt:"2026-12-12T08:20:00Z",paymentCleared:null,priorityCode:null,consultationPoint:null});
@@ -109,6 +109,8 @@ export function syntheticHospital({points=ONE,arrivals=[],canSend=true,sign,send
     return json(res,200,{caseId:CASE,patientId:PATIENT,stage:state.stage,revision:state.revision,signed:state.stage==="ASSESSED",arrivalReason:null,narrative:state.narrative,addenda:[],declinedMeasurements:state.declined,observations:state.observations});
    }
    if(p==="/api/clinical/triage/arrivals")return json(res,200,{serviceDay:"2026-12-12",arrivals,truncated:false,points:[],canRegister:false,canIdentify:false});
+   // `policy`: the signed-in person may read the priority policy (none is set yet). Otherwise 404, "no right", and the card hides itself.
+   if(policy&&p==="/api/clinical/triage/acuity-policy")return json(res,200,{active:null,versions:[]});
    if(p==="/api/registry/proxy/read/"+PATIENT)return json(res,200,{patientId:PATIENT,legalName:NAME,identityStatus:"VERIFIED",dateOfBirth:"1990-01-01",administrativeSex:"F"});
    return json(res,404,{status:404,code:"not_found"});
   }
@@ -181,8 +183,9 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
     await page.goto(served.origin+pathname+"?"+new URLSearchParams({patient:PATIENT,case:CASE,lang}).toString());
     // Opens the screen again with no patient in the address, as a reload does once the old link has been tidied away.
     const reopen=()=>page.goto(served.origin+pathname+"?"+new URLSearchParams({lang}).toString());
+    const refresh=async()=>{await ask("(setTimeout(()=>location.reload(),50),1)");await wait(1500);};
     const shot=name=>page.shot?.(name+"-"+lang+"-"+width)??Promise.resolve();
-    await run({ask,until,sees,press,fits,filledIs,reopen,shot,state:hospital.state});
+    await run({ask,until,sees,press,fits,filledIs,reopen,refresh,shot,state:hospital.state});
    }finally{await page.close();await served.close();}
   };
   const receipt=(handoff,replay=false)=>({status:200,body:{revision:8,eventDigest:DIGEST,replay,...(handoff?{handoff}:{})}});
@@ -396,6 +399,8 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      await visit(syntheticHospital({}),{lang,width,pathname:"/queue"},async c=>{
       const link="__t.find('a',"+JSON.stringify(T[lang].resume)+")";
       await c.until("!!"+link,"the next step of the row");
+      // Only up and down: whether the row fits sideways is what is measured.
+      await c.ask("(window.scrollBy(0,"+link+".getBoundingClientRect().top-innerHeight/2),true)");
       const inView=await c.ask("(e=>{const r=e.getBoundingClientRect(),w=e.closest('.list-rows-wrap').getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);"+
        "return r.left>=w.left-0.5&&r.right<=Math.min(w.right,innerWidth)+0.5&&!!hit&&(hit===e||e.contains(hit));})("+link+")");
       assert.equal(inView,true,"the next step is inside the visible list ["+lang+" "+width+"]");
@@ -411,7 +416,7 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
    async "the assessment form fits every width and its cards line up with the rest of the screen"(view){
     if(view.width<768)return;
     for(const lang of ["en","fr"])for(const width of [320,375,768,1024,1280,1440]){
-     await visit(syntheticHospital({}),{lang,width},async c=>{
+     await visit(syntheticHospital({policy:true}),{lang,width},async c=>{
       const where="["+lang+" "+width+"]";
       await c.until("!!document.querySelector('#m03-s03-sign button')&&!!document.querySelector('section[data-m03-assessment] form')&&!!document.querySelector('[data-m03-recorded]')","the assessment form");
       await c.fits("on the assessment form");
@@ -564,9 +569,13 @@ export async function runSignAndSendCases(openPage,{log=console.log,only=null}={
      assert.match(sent[0].rationale,/^NEWS2 3/,"the score is the reason: "+sent[0].rationale);
      assert.equal(await c.ask("sessionStorage.getItem('medicuria.m03-s03.case')"),CASE,"the case is kept for this tab");
      assert.equal(await c.ask("location.search.includes("+JSON.stringify(CASE)+")"),false,"never in the address");
-     await c.reopen();
-     await c.until("document.querySelector('[data-m03-recorded-sign]')!==null","the same patient after reopening");
+     // A refresh keeps the patient; the address opened again by hand opens nobody (plain-address.ts pageRefreshed).
+     await c.refresh();
+     await c.until("document.querySelector('[data-m03-recorded-sign]')!==null","the same patient after a refresh");
      await c.sees(t.escDone);
+     await c.reopen();
+     await c.until("document.querySelectorAll('select option').length>1","the list of patients");
+     assert.equal(await c.ask("document.querySelector('[data-m03-recorded-sign]')===null"),true,"an address opened by hand opens no patient");
     });
    },
    // Owner request 2026-12-12 (borrowed workflow): a measurement not taken is recorded with its reason, never left as a silent gap.

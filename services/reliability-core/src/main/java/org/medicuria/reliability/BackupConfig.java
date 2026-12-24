@@ -22,20 +22,27 @@ import org.medicuria.reliability.domain.Domain.Violation;
  */
 @Component
 public class BackupConfig {
- /** One database schema to back up. The reader needs SELECT on every table and BYPASSRLS (read-only, never superuser); the restore role owns the empty target database. */
- public record Target(String name,String schema,String jdbcUrl,String readerUser,String readerSecretRef,String migrationsDir,String restoreJdbcUrl,String restoreUser,String restoreSecretRef){}
+ /**
+  * One database schema to back up. The reader needs SELECT on every table and BYPASSRLS (read-only, never superuser); the restore role owns the empty target database.
+  * restoreOwnerRole (optional): a no-login role the restore works as, for a schema whose files accept only a no-login owner (identity).
+  */
+ public record Target(String name,String schema,String jdbcUrl,String readerUser,String readerSecretRef,String migrationsDir,String restoreJdbcUrl,String restoreUser,String restoreSecretRef,String restoreOwnerRole){}
  static final String REF="[a-z0-9][a-z0-9._-]{1,80}";
  final Path archiveDir,secretsDir;final List<Target> targets;
+ /** The hospital's time zone (medicuria.reliability.facility-zone), for the time the nightly backup starts. */
+ java.time.ZoneId zone=java.time.ZoneOffset.UTC;
  @org.springframework.beans.factory.annotation.Autowired public BackupConfig(Environment env){
   this(Binder.get(env).bind("medicuria.reliability.backup.archive-dir",String.class).orElse(""),
    Binder.get(env).bind("medicuria.reliability.backup.secrets-dir",String.class).orElse(""),
    Binder.get(env).bind("medicuria.reliability.backup.targets",Bindable.listOf(Target.class)).orElse(List.of()));
+  Binder.get(env).bind("medicuria.reliability.facility-zone",String.class).ifBound(z->this.zone=java.time.ZoneId.of(z));
  }
  public BackupConfig(String archiveDir,String secretsDir,List<Target> targets){
   this.archiveDir=archiveDir==null||archiveDir.isBlank()?null:Path.of(archiveDir).toAbsolutePath().normalize();
   this.secretsDir=secretsDir==null||secretsDir.isBlank()?null:Path.of(secretsDir).toAbsolutePath().normalize();
   Set<String> names=new HashSet<>();
-  for(Target t:targets)if(t.name()==null||!t.name().matches("[a-z][a-z0-9_-]{1,59}")||!names.add(t.name())||t.schema()==null||!t.schema().matches("[a-z_][a-z0-9_]{0,62}"))
+  for(Target t:targets)if(t.name()==null||!t.name().matches("[a-z][a-z0-9_-]{1,59}")||!names.add(t.name())||t.schema()==null||!t.schema().matches("[a-z_][a-z0-9_]{0,62}")
+    ||t.restoreOwnerRole()!=null&&!t.restoreOwnerRole().matches("[a-z_][a-z0-9_]{0,62}"))
    throw new IllegalStateException("backup_target_invalid");
   this.targets=List.copyOf(targets);
  }
@@ -60,6 +67,11 @@ public class BackupConfig {
    }
    return out;
   }catch(IOException e){throw new IllegalStateException("backup_auto_scope_invalid");}
+ }
+ /** The key reference this facility's automatic backups use, so that nobody has to know it to take one by hand; null when none is set up. Never the key. */
+ String facilityKeyRef(UUID cell,UUID facility){
+  try{return autoScopes().stream().filter(s->s.cell().equals(cell)&&s.facility().equals(facility)).map(AutoScope::keyRef).findFirst().orElse(null);}
+  catch(IllegalStateException e){return null;}
  }
  public List<String> names(){return targets.stream().map(Target::name).toList();}
  Target target(String name){return targets.stream().filter(t->t.name().equals(name)).findFirst().orElseThrow(()->new Violation("backup_target_unknown"));}
@@ -96,8 +108,22 @@ public class BackupConfig {
   if(t.restoreJdbcUrl()==null||t.restoreJdbcUrl().isBlank())throw new Violation("restore_target_unavailable");
   return DriverManager.getConnection(t.restoreJdbcUrl(),t.restoreUser(),password(t.restoreSecretRef()));
  }
+ /** Files that carry no version number name their order in this file of the same folder, one file name per line. */
+ static final String ORDER_FILE="restore-order.txt";
  List<Path> migrations(Target t){
   if(t.migrationsDir()==null||t.migrationsDir().isBlank())throw new Violation("restore_target_unavailable");
+  Path order=Path.of(t.migrationsDir(),ORDER_FILE);
+  if(Files.isRegularFile(order))try{
+   List<Path> out=new ArrayList<>();
+   for(String line:Files.readAllLines(order,StandardCharsets.UTF_8)){
+    if(line.isBlank()||line.startsWith("#"))continue;
+    Path f=Path.of(t.migrationsDir(),line.strip());
+    if(!line.strip().matches("[A-Za-z0-9_]+\\.sql")||!Files.isRegularFile(f)||out.contains(f))throw new Violation("restore_target_unavailable");
+    out.add(f);
+   }
+   if(out.isEmpty())throw new Violation("restore_target_unavailable");
+   return out;
+  }catch(IOException e){throw new Violation("restore_target_unavailable");}
   try(var s=Files.list(Path.of(t.migrationsDir()))){
    List<Path> out=s.filter(p->p.getFileName().toString().matches("V\\d+__[A-Za-z0-9_]+\\.sql")).sorted(Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().substring(1,p.getFileName().toString().indexOf("__"))))).toList();
    if(out.isEmpty())throw new Violation("restore_target_unavailable");

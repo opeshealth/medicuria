@@ -42,7 +42,7 @@ const PLAN={
  admitted:["checkin","activate","request_admission","approve_admission"],discharge_ready:["checkin","activate","request_admission","approve_admission"],
 };
 const ACTOR={checkin:DOCTOR,activate:DOCTOR,request_admission:DOCTOR,approve_admission:APPROVER};
-const INPUTS={request_admission:{reason:"SYNTHETIC-DEMO admission from dataset v4"}};
+const INPUTS={request_admission:{reason:"Admission entered at set-up"}};
 
 let encounters=parseCsv(CSV+"/encounters.csv").filter(e=>PLAN[e.status]);
 if(LIMIT>0)encounters=encounters.slice(0,LIMIT);

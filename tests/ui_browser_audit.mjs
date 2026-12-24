@@ -57,8 +57,8 @@ try{
    await page.screenshot({path:resolve(out,screenEvidenceName(id+"-"+width+".png")),fullPage:true});
    if(layout==="F"&&width===1440){
     await page.locator(".syn-specific-form input:not([disabled])").first().fill("SYNTHETIC UI TEST ONLY");
-    await page.getByRole("button",{name:"Review synthetic draft"}).click();
-    assert.match(await page.locator(".syn-specific-attrs").innerText(),/Synthetic entry supplied/);
+    await page.getByRole("button",{name:"Review example draft"}).click();
+    assert.match(await page.locator(".syn-specific-attrs").innerText(),/Example entry supplied/);
    }
    if(layout==="L"&&width===1440){
     await page.getByRole("button",{name:"Show filters"}).first().click();

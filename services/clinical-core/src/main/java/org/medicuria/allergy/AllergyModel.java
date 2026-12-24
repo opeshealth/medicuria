@@ -52,7 +52,9 @@ public final class AllergyModel {
  public enum Mode{RECORD,CORRECT,INCOMING}
 
  /** Shape rules that need no configuration. Configuration-dependent rules (accepted terminology systems) are applied by {@link #checkBindings}. */
- public static void validate(Entry e,Mode mode,Instant now){
+ public static void validate(Entry e,Mode mode,Instant now){validate(e,mode,now.atZone(ZoneOffset.UTC).toLocalDate());}
+ /** @param today the calendar day in the hospital (HospitalDay): an allergy that began today is accepted from midnight on */
+ public static void validate(Entry e,Mode mode,LocalDate today){
   if(e==null||e.type()==null||!TYPES.contains(e.type())||(e.category()!=null&&!CATEGORIES.contains(e.category()))||(e.criticality()!=null&&!CRITICALITY.contains(e.criticality()))
      ||e.verificationStatus()==null||!VERIFICATION.contains(e.verificationStatus())||(e.clinicalStatus()!=null&&!CLINICAL.contains(e.clinicalStatus())))throw new SafetyRefused("invalid_entry");
   // FHIR ait-1 / ait-2
@@ -68,7 +70,7 @@ public final class AllergyModel {
   for(Reaction r:e.reactions()){
    if(r==null||r.system()==null||!SYSTEM.matcher(r.system()).matches()||r.code()==null||!CODE.matcher(r.code()).matches()||(r.display()!=null&&!text(r.display(),200))||(r.severity()!=null&&!SEVERITY.contains(r.severity())))throw new SafetyRefused("invalid_entry");
   }
-  if(e.onsetOn()!=null&&e.onsetOn().isAfter(now.atZone(ZoneOffset.UTC).toLocalDate()))throw new SafetyRefused("invalid_entry");
+  if(e.onsetOn()!=null&&e.onsetOn().isAfter(today))throw new SafetyRefused("invalid_entry");
   if(e.sourceType()==null||!SOURCES.contains(e.sourceType())||(e.sourceRef()!=null&&!REF.matcher(e.sourceRef()).matches()))throw new SafetyRefused("invalid_entry");
   if(e.reasonCode()!=null&&!REASON.matcher(e.reasonCode()).matches())throw new SafetyRefused("invalid_entry");
   switch(mode){

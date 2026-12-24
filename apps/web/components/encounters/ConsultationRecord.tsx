@@ -8,15 +8,16 @@
  */
 import qr from "./qr-placeholder.module.css";
 import {Fragment,useMemo,useRef} from "react";
-import {ArrowLeft,CircleDashed,ClipboardCheck,FlaskConical,HeartPulse,Pill,Printer,ScanLine,ShieldCheck,Stethoscope,StickyNote} from "lucide-react";
+import {ArrowLeft,ClipboardCheck,FlaskConical,HeartPulse,Pill,Printer,ScanLine,ShieldCheck,Stethoscope,StickyNote} from "lucide-react";
 import {Dw2} from "../drawn/Dw2";
 import {showDate,showTime} from "../../lib/facility-profile";
 import {rowFacts} from "../../lib/consultation/queue-row-words.mjs";
+import {criticalGap} from "../../lib/lab/critical-check.mjs";
 import {printElement} from "../consultation/print-document";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {
- codeWords,parseAudit,parseDiagnoses,parseDispenses,parseImaging,parseLabOrders,parseLabResults,parseMeds,parseNote,parseNoteIndex,stepOf,useParsed,useReads,
+ codeWords,parseAudit,parseDiagnoses,parseDispenses,parseImaging,parseLabOrders,parseLabResults,parseMeds,parseNote,parseNoteIndex,stepOf,useParsed,useReads,VISIT_VITALS,vitalRows,
  type AuditRow,type Dispense,type LabResult,type StepKey
 } from "./record-data";
 import r from "./record.module.css";
@@ -29,7 +30,7 @@ const T={
   verifiedBy:"Verified by",study:"Study",reportedBy:"Reported and verified by",note:"Note",author:"Author",signedBy:"Signed by",none:"None recorded for this visit.",
   reading:"Reading…",denied:"Your role cannot read this.",failed:"Could not be read. This does not mean there is nothing.",
   nc:"Not connected: {r}",noActor:"the service does not return who did this",noTime:"the service does not return the time",
-  auditNone:"Not recorded in this visit's audit",vitalsWhy:"this page does not read vital-sign values yet: see the Vitals tab of the chart",triage:"triage is read per queue entry, not per visit",
+  auditNone:"Not recorded in this visit's audit",temp:"Temp °C",bp:"Blood pressure",pulse:"Pulse",spo2:"SpO₂",weight:"Weight",triage:"triage is read per queue entry, not per visit",
   seen:"no service records which doctor opened a result",
   sArrival:"Arrival at the visit",sTriage:"Triage",sStart:"Doctor assigned",sVitals:"Vital signs recorded",sNote:"Note written",sOrders:"Tests requested",sResults:"Results verified",
   sSeen:"Results seen by the doctor",sRx:"Prescribed",sDispense:"Dispensed",sSign:"Signed off",sAdmission:"Admission",sDischarge:"Discharge",
@@ -42,7 +43,7 @@ const T={
   verifiedBy:"Validé par",study:"Examen",reportedBy:"Interprété et validé par",note:"Note",author:"Auteur",signedBy:"Signée par",none:"Rien d’enregistré pour cette visite.",
   reading:"Lecture…",denied:"Votre rôle ne peut pas lire ceci.",failed:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien.",
   nc:"Pas encore relié : {r}",noActor:"le service ne renvoie pas qui l’a fait",noTime:"le service ne renvoie pas l’heure",
-  auditNone:"Non enregistré dans l’audit de cette visite",vitalsWhy:"cette page ne lit pas encore les valeurs des constantes : voir l’onglet Constantes du dossier",triage:"le triage est lu par entrée de file, pas par visite",
+  auditNone:"Non enregistré dans l’audit de cette visite",temp:"Temp °C",bp:"Tension artérielle",pulse:"Pouls",spo2:"SpO₂",weight:"Poids",triage:"le triage est lu par entrée de file, pas par visite",
   seen:"aucun service n’enregistre quel médecin a ouvert un résultat",
   sArrival:"Arrivée à la visite",sTriage:"Triage",sStart:"Médecin affecté",sVitals:"Constantes enregistrées",sNote:"Note rédigée",sOrders:"Analyses demandées",sResults:"Résultats vérifiés",
   sSeen:"Résultats vus par le médecin",sRx:"Prescrit",sDispense:"Dispensé",sSign:"Signé",sAdmission:"Admission",sDischarge:"Sortie",
@@ -61,15 +62,18 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
  const staff=useStaffNames(),identity=usePatientIdentities([patientId])[patientId];
  const base=`/api/clinical/longitudinal/${p}/${e}/`;
  const A=base+"audit?limit=100",NI=base+"note-index",DX=`/api/diagnoses/proxy/lineage/${e}`,MED=`/api/medication/proxy/patientOrders/${p}`,LAB=`/api/lab/proxy/patients/${p}/orders`;
- const IR="/api/imaging/proxy/worklists/requests",IS="/api/imaging/proxy/worklists/results";
- const first=useReads([A,NI,DX,MED,LAB,IR,IS]);
+ const IR=`/api/imaging/proxy/patients/${p}/requests`,IS=`/api/imaging/proxy/patients/${p}/results`;
+ const obsUrls=VISIT_VITALS.map(([code])=>`${base}observations?code=${code}&limit=20`);
+ const first=useReads([A,NI,DX,MED,LAB,IR,IS,...obsUrls]);
+ const vitals=vitalRows(first,obsUrls),vitalPhases=obsUrls.map(u=>first[u]?.phase??"reading");
+ const vitalsPhase=vitalPhases.includes("reading")?"reading":vitalPhases.includes("ready")?"ready":vitalPhases.every(x=>x==="denied")?"denied":"failed";
  const audit=useParsed(first,A,parseAudit),noteIx=useParsed(first,NI,parseNoteIndex),dx=useParsed(first,DX,parseDiagnoses),meds=useParsed(first,MED,parseMeds),
   labs=useParsed(first,LAB,parseLabOrders);
  const imaging=useMemo(()=>{const a=first[IR],b=first[IS];return a?.phase==="ready"||b?.phase==="ready"?parseImaging(a?.body,b?.body,p):null;},[first,p]);
  const imgPhase=first[IR]?.phase==="reading"||first[IS]?.phase==="reading"||!first[IR]?"reading":imaging?"ready":first[IR]?.phase==="denied"?"denied":"failed";
  const anyTagged=(meds.data??[]).some(m=>m.encounterId);
- const visitMeds=(meds.data??[]).filter(m=>!anyTagged||m.encounterId===e).slice(0,8);
- const visitLabs=(labs.data??[]).filter(o=>o.encounterId===e).slice(0,8);
+ const visitMeds=(meds.data??[]).filter(m=>!anyTagged||m.encounterId===e);
+ const visitLabs=(labs.data??[]).filter(o=>o.encounterId===e);
  const visitImg=(imaging??[]).filter(i=>i.encounterId===e);
  const signed=(noteIx.data??[]).filter(n=>!n.confidential&&/SIGNED/i.test(n.status));
  const latestSigned=signed[signed.length-1]??null;
@@ -108,7 +112,6 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
  const first0=(audit.data??[])[0]?.at??(latestSigned?note.data?.signedAt:null)??null;
  const date=first0?showDate(first0,lang):"—";
  const facts=identity&&!identity.loading?rowFacts({administrativeSex:identity.sex??null,ageYears:identity.age},lang):"";
- const ncLine=(why:string)=><p className={r.notConnected}><CircleDashed aria-hidden="true"/>{nc(why)}</p>;
  const state=(ph:string)=>ph==="ready"?null:<p className={r.state}>{phaseWords(ph)}</p>;
 
  return <Dw2><div className={r.mv} data-consultation-record="">
@@ -128,7 +131,10 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
       <dt>{t.record}</dt><dd>{noteIx.phase==="ready"?(signed.length?t.signed:t.unsigned):phaseWords(noteIx.phase)}</dd>
      </dl></section>
     <section className={r.box} aria-label={t.vitals}><h2><HeartPulse aria-hidden="true"/>{t.vitals}</h2>
-     {ncLine(t.vitalsWhy)}</section>
+     {vitalsPhase!=="ready"?state(vitalsPhase):!vitals.length?<p className={r.state}>{t.none}</p>:
+      <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.when}</th><th>{t.temp}</th><th>{t.bp}</th><th>{t.pulse}</th><th>{t.spo2}</th><th>{t.weight}</th></tr></thead>
+       <tbody>{vitals.map(v=><tr key={v.at}><td>{showTime(v.at)}</td><td>{v.temp||"—"}</td><td>{v.sys||v.dia?(v.sys||"—")+"/"+(v.dia||"—"):"—"}</td><td>{v.pulse||"—"}</td><td>{v.spo2||"—"}</td><td>{v.weight||"—"}</td></tr>)}</tbody></table></div>}
+     {vitalsPhase==="ready"&&vitalPhases.some(x=>x!=="ready")&&<p className={r.state}>{t.failed}</p>}</section>
    </div>
    <section className={r.box} aria-label={t.notes}><h2><StickyNote aria-hidden="true"/>{t.notes}</h2>
     {noteIx.phase!=="ready"?state(noteIx.phase):!(noteIx.data??[]).length?<p className={r.state}>{t.none}</p>:
@@ -149,7 +155,7 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
    <section className={r.box} aria-label={t.lab}><h2><FlaskConical aria-hidden="true"/>{t.lab}</h2>
     {labs.phase!=="ready"?state(labs.phase):!visitLabs.length?<p className={r.state}>{t.none}</p>:
      <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.test}</th><th>{t.result}</th><th>{t.requestedBy}</th><th>{t.verifiedBy}</th></tr></thead>
-      <tbody>{visitLabs.flatMap(o=>{const res=results(o.orderId);return res&&res.length?res.map((x:LabResult,i)=><tr key={o.orderId+i}><td>{x.test}</td><td>{x.value}</td><td>{name(o.by)}</td><td>{name(x.by)}</td></tr>)
+      <tbody>{visitLabs.flatMap(o=>{const res=results(o.orderId);return res&&res.length?res.map((x:LabResult,i)=><tr key={o.orderId+i}><td>{x.test}</td><td>{x.value}{criticalGap(x.raw,lang)&&<small><br/>{criticalGap(x.raw,lang)!.words}</small>}</td><td>{name(o.by)}</td><td>{name(x.by)}</td></tr>)
        :[<tr key={o.orderId}><td>{o.tests}</td><td>{res===null?"—":words(o.status)}</td><td>{name(o.by)}</td><td>—</td></tr>];})}</tbody></table></div>}
    </section>
    <section className={r.box} aria-label={t.imaging}><h2><ScanLine aria-hidden="true"/>{t.imaging}</h2>

@@ -38,6 +38,15 @@ public final class ObservationPorts {
  /** Returns only ACTIVE, reviewed policies for the caller's tenant and facility. An empty list means "nothing to evaluate against". */
  public interface PolicySource {
   List<ActivePolicy> active(UUID tenant,UUID facility,String code,String unit) throws SourceUnavailableException;
+  /** The policies for one patient: a critical limit entered for an age counts only for patients of that age. A source without ages answers the same for everyone. */
+  default List<ActivePolicy> active(UUID tenant,UUID facility,UUID patient,String code,String unit) throws SourceUnavailableException {return active(tenant,facility,code,unit);}
+  /** A source that opens the store it reads from for the asked facility. */
+  static PolicySource of(java.util.function.BiFunction<UUID,UUID,PolicySource> store){
+   return new PolicySource(){
+    @Override public List<ActivePolicy> active(UUID t,UUID f,String code,String unit){return store.apply(t,f).active(t,f,code,unit);}
+    @Override public List<ActivePolicy> active(UUID t,UUID f,UUID patient,String code,String unit){return store.apply(t,f).active(t,f,patient,code,unit);}
+   };
+  }
  }
  /** The facility setting "Device readings must be verified" (V1061, default off). Throws SourceUnavailableException when it cannot be read. */
  public interface DeviceVerificationSource {

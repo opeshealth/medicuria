@@ -6,11 +6,11 @@ import {AlertTriangle,Banknote,Building2,CheckCheck,Clock,Coins,FileSearch,Histo
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {mainTotals,receiptNo,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {TEXT,billingHref,dayWords,fill,isToday,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,words,
+import {TEXT,billingHref,dayWords,fill,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,tenderWord,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
-import {Card,Chart,Columns,Hero,Kpis,Pill,ReadState,Ring,Rows,Tiles,stateWhy,styles,type Point} from "./FinanceHomeParts";
-import {Dw1} from "../../drawn/Dw1";
+import {Card,Chart,Columns,Hero,HomePage,Kpis,Pill,ReadState,Ring,Rows,Tiles,stateWhy,styles,type Point} from "./FinanceHomeParts";
 
 export function FinanceManagerHome(props:{lang:Lang;statuses:Statuses;who?:Who;now?:Date}){
  const {src,refresh}=useFinanceHome("finance",props.statuses);
@@ -18,13 +18,16 @@ export function FinanceManagerHome(props:{lang:Lang;statuses:Statuses;who?:Who;n
 }
 /** The drawn home from already-read sources (the hook above reads them). */
 export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang:Lang;statuses:Statuses;who?:Who;now?:Date;src:Record<string,Src>;refresh:()=>void}){
- const t=TEXT[lang];const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;const zone=profile?.timeZone;
+ const t=TEXT[lang];const profile=useFacilityProfile() as {timeZone?:string|null;values?:{hospitalName?:string|null}}|undefined;const zone=profile?.timeZone;
+ // The drawn hero names the hospital under the job; empty until the hospital profile is read.
+ const hospital=profile?.values?.hospitalName??"";
  const money=useMoney(src,lang);
  const directory=useStaffDirectory();
  const today=now??new Date(),todayDay=facilityDay(today,zone);
  const ph=(id:string)=>src[id]?.phase??"loading";
- const payments=rows(src.payments)??[],confirmed=payments.filter(p=>p.status==="CONFIRMED");
- const paidToday=confirmed.filter(p=>isToday(p.createdAt,zone,today)),toCheck=payments.filter(p=>p.status==="UNKNOWN_PENDING_LOOKUP").length;
+ const payments=rows(src.payments)??[];
+ // Today's money and the seven days are added up by the service over whole days; the list of payments stops at 200 and only gives the latest receipts.
+ const received=totalsOf(src.totals?.phase==="ready"?src.totals.data:null),main=mainTotals(received),toCheck=payments.filter(p=>p.status==="UNKNOWN_PENDING_LOOKUP").length;
  const refunds=rows(src.refunds)??[],discounts=rows(src.discounts)??[],coverages=rows(src.coverages)??[];
  const waiting=[...refunds.map(r=>({kind:"refund" as const,r})),...discounts.map(r=>({kind:"discount" as const,r})),...coverages.map(r=>({kind:"coverage" as const,r}))];
  const patientName=usePatientNames([...discounts.slice(0,6),...coverages.slice(0,6)].map(r=>str(r.patientRef)));
@@ -32,30 +35,34 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const bills=rows(src.expenses)??[],overdue=bills.filter(e=>str(e.dueDate)&&str(e.dueDate)<todayDay);
  const recs=(rows(src.reconciliations)??[]).filter(r=>r.status!=="CLOSED");
  const shifts=rows(src.shifts)??[];
- const prices=[...(rows(src.tariffs)??[]),...(rows(src.serviceTariffs)??[])].filter(p=>p.status==="DRAFT").length;
+ // The service counts what waits for approval; the price list itself is not read here.
+ const waitingIn=(s:Src|undefined)=>s?.phase==="ready"?Number((s.data as {total?:number}|null)?.total??0):0;
+ const prices=waitingIn(src.tariffs)+waitingIn(src.serviceTariffs);
  const disputes=(rows(src.disputes)??[]).filter(d=>d.status==="OPEN").length;
  const claims=(rows(src.claims)??[]).filter(c=>c.status==="SUBMITTED").length,auths=(rows(src.auths)??[]).filter(a=>a.status==="SUBMITTED").length;
  const attention=[src.disputes?.phase==="ready"&&fill(t.disputedInvoice,disputes),src.claims?.phase==="ready"&&fill(t.claimAwaiting,claims),
   src.auths?.phase==="ready"&&fill(t.permAwaiting,auths),src.payments?.phase==="ready"&&fill(t.paymentsToCheck,toCheck)].filter(Boolean).join(" · ");
- const cur=mainCurrency(confirmed);
+ // The line keeps its place from the start while its figures are on their way, so the welcome card under it does not move.
+ const attentionReading=[src.disputes,src.claims,src.auths,src.payments].some(s=>s?.phase==="loading");
+ const cur=main?.currency??"";
  const days:Point[]=[6,5,4,3,2,1,0].map(k=>{const d=facilityDay(today.getTime()-k*86400000,zone);
   const label=new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{timeZone:"UTC",day:"numeric",month:"short"}).format(new Date(d+"T00:00:00Z"));
-  return [label,confirmed.filter(p=>str(p.currency)===cur&&typeof p.createdAt==="string"&&facilityDay(p.createdAt,zone)===d).reduce((s,p)=>s+num(p.amountMinor),0)];});
+  return [label,main?.byDay.find(x=>x.day===d)?.amountMinor??0];});
  const trial=rows(src.trial)??[];
  const held:Point[]=trial.filter(a=>/^5/.test(str(a.accountCode))).map(a=>[str(a.accountCode)+" "+(str(a.name)||str(a.accountName)),num(a.debitMinor)-num(a.creditMinor)] as Point).filter(x=>x[1]);
  const tcur=mainCurrency(trial)||cur;
  const approvals=billingHref(statuses,"approvals"),expensesHref=billingHref(statuses,"expenses"),receiptHref=screenHref(statuses,"M19-S05");
  const asker=(id:unknown)=>{const e=directory.find(str(id));return e?.displayName?.trim()||"—";};
 
- return <Dw1><div className={styles.home} data-finance-home="finance">
-  {attention&&<div className={styles.note+" "+styles.warn} role="status" data-finance-attention><AlertTriangle aria-hidden="true"/><span>{t.needsAttention}{attention}</span></div>}
-  <Hero who={who} job={t.finance} dept="" day={dayWords(today,lang,zone)} lang={lang} t={t} actions={[
+ return <HomePage name="finance">
+  {(attention||attentionReading)&&<div className={styles.note+" "+styles.warn} role="status" data-finance-attention><AlertTriangle aria-hidden="true"/><span>{t.needsAttention}{attention||"…"}</span></div>}
+  <Hero who={who} job={t.finance} dept={hospital} day={dayWords(today,lang,zone)} lang={lang} t={t} actions={[
    {key:"next",label:t.decideNext,icon:Play,href:approvals,primary:true},{key:"find",label:t.findDocument,icon:FileSearch,href:billingHref(statuses,"verify")},
    {key:"resume",label:t.resumeRec,icon:History,href:recs.length?expensesHref:undefined,title:t.resumeSoon}]}/>
   <Kpis t={t} items={[
    {key:"approval",label:t.waitingApproval,value:joined(src.refunds,src.discounts)==="ready"?waiting.length:null,sub:t.discountsRefunds,icon:CheckCheck,tone:waiting.length?"warn":"ok",href:approvals,why:stateWhy(joined(src.refunds,src.discounts),t)},
-   {key:"received",label:t.receivedToday,value:src.payments?.phase==="ready"?money.sum(paidToday,"amountMinor"):null,sub:fill(t.receipts,paidToday.length),icon:Banknote,tone:"ok",href:screenHref(statuses,"M28-S04"),why:stateWhy(ph("payments"),t)},
-   {key:"owed",label:t.stillOwedK,value:src.debt?.phase==="ready"?money.sum(debt,"outstandingDebtMinor"):null,sub:t.byPatients,icon:Coins,tone:"warn",href:billingHref(statuses,"folios"),why:stateWhy(ph("debt"),t)},
+   {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"todayMinor"):null,sub:fill(t.receipts,receiptsToday(received)),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
+   {key:"owed",label:t.stillOwedK,value:src.debt?.phase==="ready"?money.sum(debt,"outstandingDebtMinor"):null,sub:t.byPatients,icon:Coins,tone:"warn",href:billingHref(statuses,"reports"),why:stateWhy(ph("debt"),t)},
    {key:"bills",label:t.billsToPay,value:src.expenses?.phase==="ready"?money.sum(bills,"totalMinor"):null,sub:fill(t.overdue,overdue.length),icon:Wallet,tone:overdue.length?"urg":"",href:expensesHref,why:stateWhy(ph("expenses"),t)}]}/>
   <div className={styles.grid3}>
    <Card id="decision" title={t.decision} href={approvals} t={t}>
@@ -74,14 +81,14 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
       {key:"shifts",icon:Clock,title:t.cashierShifts,sub:src.shifts?.phase==="ready"?(shifts.length?fill(t.toClose,shifts.length):t.noneWaiting):stateWhy(ph("shifts"),t),href:screenHref(statuses,"M19-S07"),tone:shifts.length?"urg":"ok"},
       {key:"bank",icon:Building2,title:t.bankRec,sub:src.reconciliations?.phase==="ready"?fill(t.nOpen,recs.length):stateWhy(ph("reconciliations"),t),href:expensesHref},
       {key:"overdue",icon:Wallet,title:t.overdueBills,sub:src.expenses?.phase==="ready"?fill(t.nBills,overdue.length):stateWhy(ph("expenses"),t),href:expensesHref,tone:overdue.length?"urg":"ok"},
-      {key:"prices",icon:Tags,title:t.priceChanges,sub:joined(src.tariffs,src.serviceTariffs)==="ready"?fill(t.toApprove,prices):stateWhy(joined(src.tariffs,src.serviceTariffs),t),href:approvals}]}/>
+      {key:"prices",icon:Tags,title:t.priceChanges,sub:joined(src.tariffs,src.serviceTariffs)==="ready"?fill(t.toApprove,prices):stateWhy(joined(src.tariffs,src.serviceTariffs),t),href:billingHref(statuses,"prices")}]}/>
     </Card>
    </div>
   </div>
   <div className={styles.grid2}>
-   <Chart id="received7" title={t.received7} sub={payments.length>=200?t.last200:t.todayDarker}>
-    <ReadState phase={ph("payments")} t={t} onRetry={refresh}/>
-    {src.payments?.phase==="ready"&&<Columns list={days} label={t.received7} short={v=>money.short(v,cur)} show={v=>money.one(v,cur)}/>}
+   <Chart id="received7" title={t.received7} sub={t.todayDarker}>
+    <ReadState phase={ph("totals")} t={t} onRetry={refresh}/>
+    {src.totals?.phase==="ready"&&<Columns list={days} label={t.received7} short={v=>money.short(v,cur)} show={v=>money.one(v,cur)}/>}
    </Chart>
    <Chart id="held" title={t.moneyHeld} sub={t.heldSub}>
     <ReadState phase={ph("trial")} t={t} onRetry={refresh}/>
@@ -92,8 +99,8 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
    <ReadState phase={ph("payments")} t={t} onRetry={refresh}/>
    {src.payments?.phase==="ready"&&<Rows caption={t.latestReceipts} empty={t.nothingYet} cols={[{key:"r",label:t.receipt},{key:"p",label:t.patient},{key:"h",label:t.how},{key:"a",label:t.amount},{key:"s",label:t.state}]}
     rows={payments.filter(p=>p.status!=="REVERSED").slice(0,5).map((p:Row)=>{const [st,tone]=stateOf(p.status,lang);return {key:str(p.paymentId),cells:[
-     <span key="r"><b>{str(p.receiptNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),{part:"time"}):""}</small></span>,<span key="p">—</span>,
-     <span key="h">{words(p.tenderCode)}</span>,<b key="a">{money.one(p.amountMinor,p.currency)}</b>,<Pill key="s" text={st} tone={tone}/>]};})}/>}
+     <span key="r"><b>{receiptNo(p.receiptNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),{part:"time"}):""}</small></span>,<span key="p">—</span>,
+     <span key="h">{tenderWord(p.tenderCode,lang)}</span>,<b key="a">{money.one(p.amountMinor,p.currency)}</b>,<Pill key="s" text={st} tone={tone}/>]};})}/>}
   </Card>
- </div></Dw1>;
+ </HomePage>;
 }

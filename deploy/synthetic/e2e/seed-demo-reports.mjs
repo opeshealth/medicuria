@@ -4,15 +4,15 @@
 // Run: node deploy/synthetic/e2e/seed-demo-reports.mjs
 import {signIn} from "./demo-session.mjs";
 
-const LABEL = "SYNTHETIC demo - not approved for reporting";
+const LABEL = "not approved for reporting";
 const P = "/api/analytics/proxy/";
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
 const maker = await signIn("analyticsengineer"), checker = await signIn("analyticschecker"), viewer = await signIn("analyticsviewer");
 
 const reports = [
-  {reportKey: "demo.activity.monthly", nameEn: `Monthly activity summary (${LABEL})`, nameFr: `Synthèse mensuelle d'activité (${LABEL})`,
+  {reportKey: "demo.activity.monthly", nameEn: `Monthly activity summary (${LABEL})`, nameFr: `Synthèse mensuelle d'activité (non approuvée pour les rapports)`,
     metricKeys: ["demo.ops.events.count", "demo.schedule.events.count", "demo.hr.events.count"], maxPeriodDays: 92, requiredPermission: "m28:read_operations"},
-  {reportKey: "demo.billing.monthly", nameEn: `Monthly billing activity (${LABEL})`, nameFr: `Activité mensuelle de facturation (${LABEL})`,
+  {reportKey: "demo.billing.monthly", nameEn: `Monthly billing activity (${LABEL})`, nameFr: `Activité mensuelle de facturation (non approuvée pour les rapports)`,
     metricKeys: ["demo.billing.events.count"], maxPeriodDays: 92, requiredPermission: "m28:read_financial"},
 ];
 const day = d => d.toISOString().slice(0, 10), now = new Date();

@@ -175,5 +175,28 @@
    "read": "/api/registry/proxy/identity-proof-settings",
    "valuePath": "documentTypes"
   }
+ },
+ {
+  "key": "m01.identityProof.registrarMayProve",
+  "module": "M01",
+  "labelEn": "The person who registered a patient may also prove the identity",
+  "labelFr": "La personne qui a enregistré un patient peut aussi prouver son identité",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/identity-proof-settings",
+  "writeApi": "POST /api/v1/clinical/patients/identity-proof-settings",
+  "screenId": "M01-S06",
+  "permission": "patient:identity-settings",
+  "effect": "immediate",
+  "basis": "Shortest real path by default (AGENTS section 4): one person at the desk registers and books. Off: a colleague proves a provisional identity. Stamped on each proof and checked by the database (V1401); scheduling follows the signed proof (V572). A verified identity always has two people.",
+  "table": "patient_identity_proof_settings",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/registry/proxy/identity-proof-settings",
+   "valuePath": "registrarMayProve"
+  }
  }
 ]

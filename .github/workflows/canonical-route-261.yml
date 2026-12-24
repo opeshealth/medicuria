@@ -58,7 +58,7 @@ jobs:
           done
           cat /tmp/medicuria-261-next.log
           exit 1
-      - name: Verify 44 canonical operations workstations, legacy redirects and signed-out refusals in English and French
+      - name: Verify 45 canonical operations workstations, legacy redirects and signed-out refusals in English and French
         run: node tests/canonical_operations_workstations.browser.cjs
       - name: Audit all 261 live URLs and seven screen layouts at three responsive widths
         run: node tests/canonical_261_route_browser.mjs

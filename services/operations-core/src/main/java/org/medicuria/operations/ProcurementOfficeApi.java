@@ -25,24 +25,24 @@ public final class ProcurementOfficeApi {
  private org.medicuria.operations.domain.OperationWorkflow.Actor actor(Jwt jwt) { return admission.requireAuthoritativeGrant(jwt); }
 
  @GetMapping("/requisitions")
- public List<Map<String, Object>> requisitions(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.requisitions(actor(jwt), limit);
+ public List<Map<String, Object>> requisitions(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.requisitions(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/orders")
- public List<Map<String, Object>> orders(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.orders(actor(jwt), limit);
+ public List<Map<String, Object>> orders(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.orders(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/receipts")
- public List<Map<String, Object>> receipts(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.receipts(actor(jwt), limit);
+ public List<Map<String, Object>> receipts(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.receipts(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/invoices")
- public List<Map<String, Object>> invoices(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.invoices(actor(jwt), limit);
+ public List<Map<String, Object>> invoices(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.invoices(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/suppliers")
- public List<Map<String, Object>> suppliers(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
-  return service.suppliers(actor(jwt), limit);
+ public List<Map<String, Object>> suppliers(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String q, @AuthenticationPrincipal Jwt jwt) {
+  return service.suppliers(actor(jwt), ListPage.of(limit, offset, q));
  }
  @GetMapping("/quotations-overview")
  public List<Map<String, Object>> quotations(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {

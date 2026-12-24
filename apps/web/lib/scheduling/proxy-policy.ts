@@ -34,6 +34,8 @@ const GET_ROUTES = [
   "facility/settings",
   // Hospital setting m02.reception.mayPublishSlots (default ON) plus whether this viewer may publish, and block or reopen, slots now.
   "reception-publish-settings",
+  // Hospital setting m02.doctor.mayManageAppointments (default ON, V570) plus whether this viewer may act on appointments now.
+  "doctor-appointment-settings",
   // Doctor follow-ups (V100): own list, or the facility's with m02:read.
   "follow-ups",
 ].map(re);
@@ -54,6 +56,8 @@ const POST_ROUTES = [
   "recurrence-rules",
   "facility/settings",
   "reception-publish-settings",
+  // Administrators change m02.doctor.mayManageAppointments (m02:facility_settings, audited, optimistic version).
+  "doctor-appointment-settings",
   // PA-08: link, move or switch off one staff member's roster link (m02:facility_settings, optimistic version). Shift ingest/revoke stay machine to machine.
   "staff-resources",
   "follow-ups",

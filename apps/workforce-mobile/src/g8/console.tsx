@@ -5,31 +5,32 @@
 import React from 'react';
 import { Image, Pressable, StyleProp, StyleSheet, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { AppText } from '../components';
+import { AppText, ICONS } from '../components';
 import type { AppTextProps } from '../components/AppText';
 import { useA11y } from '../a11y/A11yProvider';
 import { fonts, minTarget, space } from '../theme';
 import type { Acuity } from '../staff/types';
 import type { ConsultPatient } from './api';
+import { vitalFlag } from './vitals';
 import type { G8Strings } from '../i18n/g8';
 
 export const ICON = {
-  queue: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
-  patients: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
-  lab: 'M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7 15h10',
-  bed: 'M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9',
-  bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
-  temp: 'M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z',
-  heart: 'M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 12 5a5.5 5.5 0 0 0-10 3.5c0 2.3 1.5 4 3 5.5l7 7z',
-  pulse: 'M22 12h-4l-3 9L9 3l-3 9H2',
-  drop: 'M12 2.7l5.7 5.7a8 8 0 1 1-11.3 0z',
-  wind: 'M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2M17.5 8a2.5 2.5 0 1 1 2 4H2',
+  queue: ICONS.list,
+  patients: ICONS.user,
+  lab: ICONS.flask,
+  bed: ICONS.bed,
+  bell: ICONS.bell,
+  temp: ICONS.thermo,
+  heart: ICONS.heart,
+  pulse: ICONS.activity,
+  drop: ICONS.drop,
+  wind: ICONS.wind,
   weight: 'M6 3h12l3 18H3zM12 7v4',
-  pill: 'M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7zM8.5 8.5l7 7',
-  chevronRight: 'M9 6l6 6-6 6',
-  chevronLeft: 'M15 6l-6 6 6 6',
-  steth: 'M6 3v6a4 4 0 0 0 8 0V3M10 13v2a5 5 0 0 0 10 0v-3M20 10a2 2 0 1 0 0-.01',
-  note: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',
+  pill: ICONS.pill,
+  chevronRight: ICONS.go,
+  chevronLeft: ICONS.back,
+  steth: ICONS.steth,
+  note: ICONS.note,
 } as const;
 
 export function Icon({ d, size = 24, color, strokeWidth = 1.8 }: { d: string; size?: number; color: string; strokeWidth?: number }) {
@@ -150,44 +151,6 @@ export function ActionButton({ label, d, onPress, kind = 'light', disabled, pres
   );
 }
 
-/** Staff bottom tab bar (DoctorPhone design) — same home buttons for every console role. */
-export type Tab = { label: string; icon: string; on?: boolean; go: () => void };
-
-export function StaffTabBar({ items, label }: { items: Tab[]; label: string }) {
-  const c = useConsole();
-  return (
-    <View accessibilityRole="tablist" accessibilityLabel={label} style={[styles.tabBar, { backgroundColor: c.panel, borderTopColor: c.border }]}>
-      {items.map((x) => (
-        <Pressable key={x.label} onPress={x.go} accessibilityRole="tab" accessibilityLabel={x.label}
-          accessibilityState={{ selected: !!x.on }} style={styles.tab}>
-          <Icon d={x.icon} size={24} color={x.on ? c.text : c.sub} />
-          <T size={13} weight="semibold" color={x.on ? c.text : c.sub}>{x.label}</T>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-/** Tablet side rail: seal + icon buttons (DoctorTablet / NurseTablet rail). */
-export function ConsoleRail({ items, label }: { items: Tab[]; label: string }) {
-  const c = useConsole();
-  const { highContrast } = useA11y();
-  return (
-    <View accessibilityRole="menu" accessibilityLabel={label} style={[styles.rail, { backgroundColor: c.bg }]}>
-      <Image source={require('../../assets/medicuria-seal.png')} style={{ width: 48, height: 48, marginBottom: 18 }} resizeMode="contain"
-        accessibilityIgnoresInvertColors accessible={false} />
-      {items.map((r) => (
-        <Pressable key={r.label} onPress={r.go} accessibilityRole="button" accessibilityLabel={r.label}
-          accessibilityState={{ selected: !!r.on }}
-          style={[styles.railBtn, { backgroundColor: r.on ? c.primary : 'transparent', borderWidth: r.on && highContrast ? 2 : 0, borderColor: '#FFFFFF' }]}>
-          <Icon d={r.icon} size={28} color={r.on || highContrast ? c.onPrimary : c.sub} />
-          <T size={12} weight="semibold" numberOfLines={1} color={r.on || highContrast ? c.onPrimary : c.sub}>{r.label}</T>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 // ---------- anatomy figure ----------
 
 const FIGURES = {
@@ -229,10 +192,10 @@ const num = (v: Record<string, unknown> | null | undefined, ...keys: string[]) =
 };
 export const vitalNum = num;
 
-export type VitalTile = { key: string; short: string; long: string; value: string; unit: string; icon: string; high: boolean };
+export type VitalTile = { key: string; short: string; long: string; value: string; unit: string; icon: string; /** Outside the usual range, said in words. */ flag: 'high' | 'low' | null };
 
-/** Only vitals that were actually recorded. `high` = outside the usual adult range (shown in words too). */
-export function vitalTiles(v: Record<string, unknown> | null | undefined, t: G8Strings): VitalTile[] {
+/** Only vitals that were actually recorded. Outside the usual range they are said to be high or low (vitals.ts). */
+export function vitalTiles(v: Record<string, unknown> | null | undefined, t: G8Strings, age?: number | null): VitalTile[] {
   const sys = num(v, 'bp_sys', 'bp_systolic', 'systolic');
   const dia = num(v, 'bp_dia', 'bp_diastolic', 'diastolic');
   const temp = num(v, 'temp', 'temperature');
@@ -241,12 +204,12 @@ export function vitalTiles(v: Record<string, unknown> | null | undefined, t: G8S
   const rr = num(v, 'rr', 'resp_rate', 'respiratory_rate');
   const wt = num(v, 'weight', 'weight_kg');
   const list: (VitalTile | null)[] = [
-    temp ? { key: 'temp', short: t.dr.temp, long: t.temperature, value: temp, unit: '°C', icon: ICON.temp, high: Number(temp) >= 37.5 } : null,
-    hr ? { key: 'hr', short: t.dr.heart, long: t.pulse, value: hr, unit: 'bpm', icon: ICON.heart, high: Number(hr) > 100 } : null,
-    sys ? { key: 'bp', short: t.dr.bp, long: t.bp, value: `${sys}/${dia ?? '–'}`, unit: 'mmHg', icon: ICON.pulse, high: Number(sys) >= 140 } : null,
-    spo2 ? { key: 'spo2', short: t.dr.spo2, long: t.spo2, value: spo2, unit: '%', icon: ICON.drop, high: Number(spo2) < 94 } : null,
-    rr ? { key: 'rr', short: t.dr.resp, long: t.rr, value: rr, unit: '/min', icon: ICON.wind, high: Number(rr) > 20 } : null,
-    wt ? { key: 'wt', short: t.dr.weight, long: t.weight, value: wt, unit: 'kg', icon: ICON.weight, high: false } : null,
+    temp ? { key: 'temp', short: t.dr.temp, long: t.temperature, value: temp, unit: '°C', icon: ICON.temp, flag: vitalFlag('temp', temp, age) } : null,
+    hr ? { key: 'hr', short: t.dr.heart, long: t.pulse, value: hr, unit: 'bpm', icon: ICON.heart, flag: vitalFlag('hr', hr, age) } : null,
+    sys ? { key: 'bp', short: t.dr.bp, long: t.bp, value: `${sys}/${dia ?? '–'}`, unit: 'mmHg', icon: ICON.pulse, flag: vitalFlag('bp', sys, age) } : null,
+    spo2 ? { key: 'spo2', short: t.dr.spo2, long: t.spo2, value: spo2, unit: '%', icon: ICON.drop, flag: vitalFlag('spo2', spo2, age) } : null,
+    rr ? { key: 'rr', short: t.dr.resp, long: t.rr, value: rr, unit: '/min', icon: ICON.wind, flag: vitalFlag('rr', rr, age) } : null,
+    wt ? { key: 'wt', short: t.dr.weight, long: t.weight, value: wt, unit: 'kg', icon: ICON.weight, flag: null } : null,
   ];
   return list.filter((x): x is VitalTile => x !== null);
 }
@@ -265,10 +228,6 @@ const styles = StyleSheet.create({
   avatar: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   iconBtn: { width: minTarget, height: minTarget, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   action: { minHeight: 52, paddingHorizontal: 18, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space(2) },
-  tabBar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 8, paddingBottom: 12 },
-  tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  rail: { width: 84, alignItems: 'center', paddingVertical: 24, gap: 10 },
-  railBtn: { width: 64, minHeight: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 4 },
 });
 
 export const fontsBold = fonts.bold;

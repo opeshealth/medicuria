@@ -1,5 +1,5 @@
 import {cookies} from "next/headers";
-import {PatientPortalEntry} from "./PatientPortalEntry";
+import {PatientPortalEntry} from "./PatientPortalEntryLazy";
 import type {Screen} from "./PatientPortal";
 import {patientCookieName} from "../../lib/patient-portal/patient-policy";
 import type {Locale} from "../../lib/patient-portal/patient-i18n";

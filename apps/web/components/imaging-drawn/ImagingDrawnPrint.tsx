@@ -9,7 +9,7 @@ import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
 import {Printer} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
-import {showTime} from "../../lib/facility-profile";
+import {imagingTime as showTime} from "../../lib/imaging/department-settings";
 import {cx,imagingCss as css} from "../drawn-work/DrawnWork";
 import type {Lang} from "../drawn-work/DrawnWork";
 import "./imaging-drawn-print.css";
@@ -17,8 +17,8 @@ import {printWithRelease} from "../print/print-release";
 
 export type PrintLine={key:string;cells:string[]};
 export function ImagingPrintDoc({lang,label,title,head,lines,note,startOpen,buttonClass}:{lang:Lang;label:string;title:string;head:string[];lines:PrintLine[];note?:string;startOpen?:boolean;buttonClass?:string}){
- const model=usePrintLetterhead(lang);
  const [preview,setPreview]=useState(startOpen??false),[printedAt,setPrintedAt]=useState("");
+ const model=usePrintLetterhead(lang,preview||!!printedAt);
  useEffect(()=>{
   if(!printedAt)return;
   document.body.dataset.imagingPrint="register";
@@ -28,11 +28,11 @@ export function ImagingPrintDoc({lang,label,title,head,lines,note,startOpen,butt
   return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.imagingPrint;};
  },[printedAt]);
  const sheet=<article className="imaging-print-sheet mc-lh-paper" lang={lang}>
-  <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={title} lang={lang} date={printedAt?showTime(printedAt):undefined}/>
+  <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={title} lang={lang} date={printedAt?showTime(printedAt,{zone:true}):undefined}/>
   {note&&<p>{note}</p>}
   <table><thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
    <tbody>{lines.map(l=><tr key={l.key}>{l.cells.map((c,i)=><td key={i}>{c}</td>)}</tr>)}</tbody></table>
-  <PrintFooter model={model} lang={lang} printedAt={printedAt?showTime(printedAt):null}/>
+  <PrintFooter model={model} lang={lang} printedAt={printedAt?showTime(printedAt,{zone:true}):null}/>
  </article>;
  return <>
   <button type="button" className={buttonClass??cx("button-secondary",css.btn)} disabled={lines.length===0} aria-expanded={preview} onClick={()=>setPreview(p=>!p)}><Printer aria-hidden="true"/>{label}</button>

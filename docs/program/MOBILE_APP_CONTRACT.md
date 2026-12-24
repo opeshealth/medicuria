@@ -1,5 +1,7 @@
 # Mobile products — not a responsive website substitute
 
+> **Older document.** Parts of it are wrong now. For the phone apps, read [01-architecture.md](../spec/01-architecture.md).
+
 Two separately authorized native application shells share contracts/tokens but not identity/session grants:
 
 **Staff Android/iOS**: enrolled-device login, MFA and role/shift, verified patient context, assigned tasks/triage/vitals, doctor rounds and permitted note drafts, eMAR with device/barcode verification and server authority, lab specimen capture/handovers, dispensing verification, escalation, notifications, shift handover. Role/capability aware menus. No autonomous final medication authorization or administration when authoritative owner inaccessible. Native device camera/scanner permissions, accessibility, screen scaling, tablets/landscape, kiosk/ward profiles.

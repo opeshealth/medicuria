@@ -7,6 +7,7 @@
  * without saying so. The other drawn documents stay in Reports as the hospital's blank templates.
  */
 import {useEffect,useRef,useState,type ReactNode} from "react";
+import {WordIcon} from "../ui/WordIcon";
 import {Eye,Printer,QrCode,type LucideIcon} from "lucide-react";
 import qrcode from "qrcode-generator";
 import {SheetDialog,type Paper,type Sheet} from "../dashboards/office/ReceptionOutputs";
@@ -21,6 +22,7 @@ import {sexShort} from "../../lib/registry/patient-search";
 import {patientRef} from "../../lib/dashboards/nurse.mjs";
 import {OBSERVATION_CODES} from "../../lib/care-chart/care-chart.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {listClass} from "./NurseKit";
@@ -38,14 +40,14 @@ const TEXT={
  en:{wristband:"Print wristband",chart:"Print chart",preview:"Preview",documents:"Documents for this patient",document:"Document",paper:"Paper",action:"Action",preparing:"Preparing the document…",
   failed:"The document was not opened: a part of the record could not be read. Try again.",
   band:"Patient wristband",summary:"Patient chart summary",vitals:"Vital signs chart",mar:"Medication administration record",care:"Nursing care plan",
-  patient:"Patient",sex:"Sex",years:"years",location:"Location",allergy:"Allergy",noAllergy:"No known allergy",allergyUnknown:"Not checked yet",notRecorded:"Not recorded",qr:"QR code of this patient's record",
+  patient:"Patient",sex:"Sex",years:"years",location:"Location",allergy:"Allergy",noAllergy:"No known allergy",notRecorded:"Not recorded",qr:"QR code of this patient's record",
   time:"Time",by:"By",item:"Item",observation:"Observation",vitalSigns:"Vital signs",conscious:"Consciousness",none:"None",
   medicine:"Medicine",dose:"Dose",route:"Route",due:"Due",outcome:"Given / outcome",state:"State",problem:"Problem",goal:"Goal",actions:"Actions",review:"Review",
   nurse:"Nurse",witness:"Witness if required",author:"Author",approver:"Approver"},
  fr:{wristband:"Imprimer le bracelet",chart:"Imprimer le dossier",preview:"Aperçu",documents:"Documents de ce patient",document:"Document",paper:"Papier",action:"Action",preparing:"Préparation du document…",
   failed:"Le document n’a pas été ouvert : une partie du dossier n’a pas pu être lue. Réessayez.",
   band:"Bracelet d’identité",summary:"Résumé du dossier",vitals:"Feuille de surveillance",mar:"Feuille d’administration des médicaments",care:"Plan de soins infirmiers",
-  patient:"Patient",sex:"Sexe",years:"ans",location:"Lieu",allergy:"Allergie",noAllergy:"Aucune allergie connue",allergyUnknown:"Pas encore vérifiée",notRecorded:"Non renseigné",qr:"Code QR du dossier de ce patient",
+  patient:"Patient",sex:"Sexe",years:"ans",location:"Lieu",allergy:"Allergie",noAllergy:"Aucune allergie connue",notRecorded:"Non renseigné",qr:"Code QR du dossier de ce patient",
   time:"Heure",by:"Par",item:"Objet",observation:"Observation",vitalSigns:"Constantes",conscious:"Conscience",none:"Néant",
   medicine:"Médicament",dose:"Dose",route:"Voie",due:"Prévu",outcome:"Réel / issue",state:"État",problem:"Problème",goal:"Objectif",actions:"Actions",review:"Revue",
   nurse:"Infirmier(ère)",witness:"Témoin si requis",author:"Auteur",approver:"Approbateur"},
@@ -104,7 +106,7 @@ function usePatientDocuments(patientId:string,encounterId:string){
   const x=TEXT[l],allergy=l==="fr"?allergyFr:allergyEn,round=WARD_ROUND_TEXT[l] as Record<string,string>;
   const facts:[string,string][]=[[x.patient,[who?.name??"—",patientRef(pid)].join(" · ")],
    [x.sex,[sexShort(who?.sex,l)||x.notRecorded,who?.age!=null?who.age+" "+x.years:""].filter(Boolean).join(" · ")],[x.location,d.where||"—"],
-   [x.allergy,allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:x.allergyUnknown]];
+   [x.allergy,allergy.status==="present"?allergy.summary:allergy.status==="none"?x.noAllergy:allergyGapWords(allergy.why,l)]];
   const meta=<div className="cx-meta" key="meta">{facts.flatMap(([k,v])=>[<span key={k}>{k}</span>,<b key={k+"-v"}>{v}</b>])}</div>;
   const table=(key:string,head:string[],rows:string[][])=><table className="cx-items" key={key}><thead><tr>{head.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
    <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,k)=><td key={k}>{c}</td>)}</tr>):<tr><td colSpan={head.length}>{x.none}</td></tr>}</tbody></table>;
@@ -113,8 +115,8 @@ function usePatientDocuments(patientId:string,encounterId:string){
   const times=[...new Set(d.readings.map(r=>r.measuredAt))].sort((a,b)=>Date.parse(a)-Date.parse(b));
   const chartHead=[x.time,x.by,x.item,x.observation];
   const chart=times.map(at=>{const set=d.readings.filter(r=>r.measuredAt===at);
-   return [showTime(at),[...new Set(set.map(r=>r.author).filter((a):a is string=>!!a))].map(a=>staffName(staff,a,l)).join(", ")||"—",x.vitalSigns,set.map(words).join(" · ")];});
-  const time=(v:unknown)=>str(v)?showTime(str(v)):"—";
+   return [showTime(at,{zone:true}),[...new Set(set.map(r=>r.author).filter((a):a is string=>!!a))].map(a=>staffName(staff,a,l)).join(", ")||"—",x.vitalSigns,set.map(words).join(" · ")];});
+  const time=(v:unknown)=>str(v)?showTime(str(v),{zone:true}):"—";
   const medicine=(r:Json)=>str(r.medicationDisplay)||"—",state=(r:Json)=>stateLabel(str(r.status),l);
   const sheet=(title:string,head:string[],rows:string[][],signs:string[],body:ReactNode):Sheet=>({title,file:d.id+"-"+patientRef(pid),head,rows,signs,body,record:{documentType:"NURSING_SHEET",subjectRef:pid,documentRef:"nurse-"+d.id+":"+pid}});
   if(d.id==="band"){
@@ -157,7 +159,7 @@ export function NursePatientDocuments({patientId,encounterId}:{patientId:string;
  const {t,busy,open,host}=usePatientDocuments(patientId,encounterId);
  return <section className="cx-card" aria-labelledby="nurse-patient-docs" data-nurse-patient-documents="">
   <h2 id="nurse-patient-docs">{t.documents}</h2>
-  <table className={listClass} aria-labelledby="nurse-patient-docs"><thead><tr><th scope="col">{t.document}</th><th scope="col">{t.paper}</th><th scope="col">{t.action}</th></tr></thead>
+  <table className={listClass} aria-labelledby="nurse-patient-docs"><thead><tr><th scope="col"><WordIcon words={t.document}/>{t.document}</th><th scope="col"><WordIcon words={t.paper}/>{t.paper}</th><th scope="col"><WordIcon words={t.action}/>{t.action}</th></tr></thead>
    <tbody>{(Object.keys(PAPER) as DocId[]).map(id=><tr key={id}><td data-label={t.document}><b>{TEXT.en[id]}</b><small lang="fr">{TEXT.fr[id]}</small></td><td data-label={t.paper}>{PAPER[id]}</td>
     <td data-label={t.action}><button type="button" className="button-secondary" disabled={!!busy} aria-busy={busy===id||undefined} onClick={()=>void open(id)} data-nurse-patient-document={id}><Eye aria-hidden="true"/><span>{t.preview}</span></button></td></tr>)}</tbody></table>
   {host}

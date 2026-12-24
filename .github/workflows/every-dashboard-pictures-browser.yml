@@ -1,0 +1,89 @@
+name: Every dashboard pictures
+# Every sidebar page of every job, photographed and judged, in four parallel groups on the synthetic stack. Run by hand, or when the test itself changes.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/e2e_every_dashboard_pictures_browser.cjs'
+      - 'tests/helpers/page-evidence.cjs'
+      - 'tests/helpers/arrive-patient.cjs'
+      - '.github/workflows/every-dashboard-pictures-browser.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  pictures:
+    name: Pictures, group ${{ matrix.group }}
+    strategy:
+      # Each group has a stack of its own; one that fails does not stop the others.
+      fail-fast: false
+      matrix:
+        group: ['1', '2', '3', '4']
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # The rights of the hospital's job roles and patients in scope once registered, as on the running system.
+      MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
+      MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
+      MEDICURIA_SYNTHETIC_OIDC_PORT: '443'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Boot every synthetic backend with its fixture configuration
+        id: backend_boot
+        env:
+          MEDICURIA_E2E_BFF_BACKENDS: '1'
+          MEDICURIA_SYNTHETIC_TIMEOUT: '900'
+          # SYNTHETIC-DEMO dose policy (init/seed-dose-policy.sh), as in nav-m09-browser.yml: without an active policy the medication round answers 503.
+          MEDICURIA_SYNTHETIC_DEMO_DOSE_POLICY: '1'
+          # The access administration screens (M33) need the identity database (compose.identity.yaml) and staff sign-in overlay, as on the demo.
+          MEDICURIA_SYNTHETIC_EXTRA_COMPOSE: compose.staff-signin.yaml,compose.identity.yaml
+          # The issuer is not served under /oidc here, so staff-signin-init needs the public address of the sign-in pages
+          # (otherwise its ${MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL:?} check exits 2), as in m03-triage-to-consultation.yml.
+          MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL: https://web-synthetic.test:13443/staff-signin
+        run: bash deploy/synthetic/e2e/up-e2e.sh
+      # up-e2e.sh prepares the staff sign-in overlay but does not start its service; the issuer sends every sign-in to it (without it: 502).
+      - name: Build and start the staff sign-in service
+        run: |
+          set -euo pipefail
+          dc=(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml -f deploy/synthetic/compose.staff-signin.yaml -f deploy/synthetic/compose.identity.yaml)
+          "${dc[@]}" build staff-signin > /tmp/e2e-build-staff-signin.log 2>&1 || { echo "build failed: staff-signin"; tail -30 /tmp/e2e-build-staff-signin.log | cut -c1-200; exit 1; }
+          # The seed writes the hospital's sign-in settings: without that row the screen lock and the staff accounts answer 503.
+          "${dc[@]}" run --rm --no-deps -T staff-signin-seed
+          "${dc[@]}" up -d --no-build --no-deps --wait --wait-timeout 180 staff-signin
+      - name: Install browser driver
+        run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Name the stack's two hosts on this machine (the set-up scripts use ordinary name resolution)
+        run: |
+          for host in web-synthetic.test oidc-synthetic.test; do
+            grep -q "[[:space:]]$host\$" /etc/hosts || echo "127.0.0.1 $host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      # Every record is invented and made through the application's own routes. A script that fails leaves its list empty, which is said here.
+      - name: Fill the lists with invented data
+        env:
+          DEMO_WEB_ORIGIN: https://web-synthetic.test:13443
+          MEDICURIA_SYNTHETIC_PG_CONTAINER: medicuria-synthetic-postgres-1
+        run: |
+          for s in signing-authority facility-profile staff-config registration-payments charge-tariff clinical-config roster consultation-points; do
+            timeout 600 node deploy/synthetic/e2e/seed-demo-$s.mjs > /tmp/seed-$s.log 2>&1 && echo "filled $s" || { echo "::warning::$s not filled"; tail -4 /tmp/seed-$s.log | cut -c1-240; }
+          done
+      - name: Photograph and judge every sidebar page of the jobs in this group
+        timeout-minutes: 25
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-every-dashboard-results
+          PICTURE_GROUP: ${{ matrix.group }}
+        run: node tests/e2e_every_dashboard_pictures_browser.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-every-dashboard-results-${{ matrix.group }}
+          path: e2e-every-dashboard-results
+      - name: Explicit denial
+        if: always()
+        run: echo "Synthetic data and throw-away secrets only. Layout evidence; no production, clinical or security acceptance is implied."

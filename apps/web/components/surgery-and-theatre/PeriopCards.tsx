@@ -18,13 +18,14 @@ import {cssdError,newCommand,post,useCssd} from "./cssd-data";
 
 type Assessment={assessmentId:string;asaClass:number;emergency:boolean;airway:string;lastFoodAt:string|null;plannedAnaesthesia:string;bloodReserved:boolean;resultsSeen:boolean;correctsId:string|null;recordedBy:string;recordedAt:string};
 type OpNote={noteId:string;procedureDone:string;findings:string;bloodLossMl:number;postOpOrders:string;countedAtClosing:boolean;correctsId:string|null;correctionReason:string|null;recordedBy:string;recordedAt:string;signedBy?:string|null;signedAt?:string|null};
-type Medication={entryId:string;kind:string;name:string;dose:string;route:string;givenAt:string;givenBy:string;correctsId:string|null;correctionReason:string|null;recordedAt:string};
+type Medication={entryId:string;kind:string;name:string;dose:string;route:string;givenAt:string;givenBy:string;correctsId:string|null;correctionReason:string|null;recordedAt:string;allergiesChecked?:boolean|null};
 
 const PLANS:[string,string,string][]=[["GENERAL","General","Générale"],["SPINAL","Spinal","Rachianesthésie"],["EPIDURAL","Epidural","Péridurale"],["REGIONAL_BLOCK","Regional block","Bloc régional"],["LOCAL","Local","Locale"],["SEDATION","Sedation","Sédation"]];
 const ROUTES=["IV","IM","SC","PO","INHALED","EPIDURAL","SPINAL","INFILTRATION","OTHER"];
 const yes=(l:L,v:boolean)=>v?pick(l,"Yes","Oui"):pick(l,"No","Non");
 const path=(caseId:string,leaf:string)=>"cases/"+encodeURIComponent(caseId)+"/"+leaf;
 const refusal=(l:L,code:string)=>code==="m14_periop_wrong_case_state"?pick(l,"This cannot be recorded at this step of the case.","Ceci ne peut pas être noté à cette étape de l'intervention.")
+ :code==="m14_allergy_check_missing"?pick(l,"Tick that the allergies were checked before giving the medicine.","Cochez que les allergies ont été vérifiées avant de donner le médicament.")
  :code.startsWith("invalid_")?pick(l,"Check the values.","Vérifiez les valeurs."):cssdError(l,code);
 /** The latest row that no later row corrects. */
 function current<T extends {correctsId:string|null}>(rows:T[],id:(r:T)=>string):T|undefined{
@@ -134,11 +135,14 @@ export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;can
     {name:"route",label:pick(lang,"Route","Voie"),type:"select",required:true,options:ROUTES.map(r=>[r,r] as [string,string]),value:form.corrects?.route},
     {name:"day",label:pick(lang,"Date","Date"),type:"date",required:true},{name:"at",label:w("Time"),type:"time",required:true},
     {name:"by",label:w("Given by"),type:"select",required:true,options:staff.people.map(p=>[p.practitionerId,p.displayName] as [string,string]),value:form.corrects?.givenBy},
+    // Drawn "Allergies checked" (V1315): ticked before a medicine; the service refuses a medicine without it while the hospital's setting is on (default).
+    {name:"allergy",label:pick(lang,"Allergies checked before giving the medicine","Allergies vérifiées avant de donner le médicament"),type:"checkbox",value:form.corrects?.allergiesChecked?"1":""},
     ...(form.corrects?[{name:"reason",label:pick(lang,"Reason for the correction","Motif de la correction"),type:"textarea" as const,required:true}]:[])]}
    onSubmit={async v=>{
     const at=v.day&&v.at?facilityInstant(v.day,v.at):null;if(!at)return w("Check the values.");
     if(form.corrects&&v.reason.length<8)return pick(lang,"Give the reason in at least 8 characters.","Indiquez le motif en 8 caractères au moins.");
     const err=await post(path(caseId,"medications"),{commandId:form.command,kind:v.kind,name:v.name,dose:v.dose,route:v.route,givenAt:at,givenBy:v.by,
+     ...(v.kind==="MEDICINE"?{allergiesChecked:v.allergy==="1"}:{}),
      ...(form.corrects?{correctsId:form.corrects.entryId,correctionReason:v.reason}:{})});
     if(err)return refusal(lang,err);
     setForm(null);void list.reload();return null;

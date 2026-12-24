@@ -1,4 +1,5 @@
 "use client";
+/** One list of all hospital documents, from the structured forms and the printed samples. */
 
 import {ChevronLeft,ChevronRight,ExternalLink,FileText,Files,FilterX,Monitor} from "lucide-react";
 import {moduleLabel,specificationLabel} from "../../lib/app-shell/workforce-routes.mjs";

@@ -4,34 +4,56 @@
  * FORMS.register): drawn rows, chips with counts, the six-step flow, and one panel per step. Every list and every command is the
  * laboratory service's own (the same routes the older screens used); nothing is invented. A drawn control with no service behind it keeps its
  * place, cannot be pressed and says why. Safety the service enforces stays: two identity checks and the label read-back at collection, a
- * second person to receive and to validate, critical results told to the doctor and acknowledged with a read-back, verified results only
+ * second person to validate (unless the hospital allows one person: setting lab.ownResultValidationAllowed) and to receive (setting lab.samePersonMayReceive), critical results told to the doctor and acknowledged with a read-back, verified results only
  * ever corrected by a new version.
  */
-import {Fragment,useCallback,useEffect,useState,useSyncExternalStore,type CSSProperties,type ReactNode} from "react";
+import Link from "next/link";
+import {DateInput} from "../../ui/DateInput";
+import {Fragment,useCallback,useEffect,useState,useSyncExternalStore,type CSSProperties,type MouseEvent as ReactMouseEvent,type ReactNode} from "react";
 import {createPortal} from "react-dom";
-import {AlertTriangle,Check,CircleCheck,ClipboardCheck,FileText,IdCard,Info,Languages,Phone,PhoneMissed,Plus,Printer,QrCode,RefreshCw,Send,Users,X} from "lucide-react";
-import {CriticalAlert,CriticalAlerts} from "../../dashboards/kit";
+import {AlertTriangle,Banknote,CalendarPlus,Check,CircleCheck,ClipboardCheck,Clock4,FileText,FlaskConical,IdCard,Info,Languages,NotebookPen,Pencil,Phone,PhoneMissed,Pill as PillIcon,Plus,Printer,QrCode,RefreshCw,ScanLine,Search,Send,Settings,UserRound,Users,X,type LucideIcon} from "lucide-react";
+import {CriticalAlert,CriticalAlerts,SameNameNote} from "../../dashboards/kit";
+import {sameNames,type SameName} from "../../../lib/registry/same-name";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {useActivePatient} from "../../../lib/patient-context/use-active-patient";
-import {usePatientIdentities,type PatientIdentity} from "../../shared-pickers/pickers";
+import {handOffActivePatient} from "../../../lib/patient-context/active-patient";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {LAB_RESULTS_CHANGED,labLabelPath,labPrintPath} from "../../../lib/lab/events";
+import {RecordLink} from "../../record-detail/RecordDetail";
+import {recordPath} from "../../record-detail/detail-routes.mjs";
+import {DETAIL_TEXT} from "../../record-detail/record-detail-text";
+import {EncounterPicker,usePatientIdentities,type PatientIdentity} from "../../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../../lib/allergies/allergy-reading.mjs";
 import {recordNumber,sexLabel,sexShort} from "../../../lib/registry/patient-search";
 import {showTime} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {bff,reason,uuid} from "../../../lib/clinical-bff";
 import {classifyQuery,phoneSearchRequest,searchRequest} from "../../../lib/registry/patient-search";
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
+import {PAYMENT_REFUSALS,isPaymentWait,paymentFilterOf,paymentFilters,paymentKind,paymentWords} from "../../../lib/payment-state";
 import {announceQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {staffName,useStaffNames,type StaffList} from "../../notes/use-staff-names";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import {currentPrintRelease,printWithRelease,subscribePrintRelease} from "../../print/print-release";
 import {useLab,useLabList,usePatientLabel,useTestNames,rows,s,when,words,type Row} from "../lab-kit";
-import {canCallPatient,labStepFor,type LabStep} from "../lab-workflow";
+import {populationText} from "../../../lib/lab/test-list";
+import {canMarkCritical,criticalGap} from "../../../lib/lab/critical-check.mjs";
+import {maySuggest} from "../../../lib/programmes/notifiable.mjs";
+import {ReportDisease} from "../../consultation/ReportDisease";
+import {CONTAINERS,asKeptCode,keptUnit,readNumber} from "../../../lib/lab/specimen-input.mjs";
+import {canCallPatient,labStepFor,linesLeftEmpty,mayAddLines,notReported,type LabStep} from "../lab-workflow";
 import {asCode,plainCode,type Lang} from "../lab-text";
 import {printLabel} from "../specimen-label";
+import {LAB_PAGE_ROUTES,LAB_PAGE_TEXT} from "../lab-pages-text";
 import {useSteps} from "./LabDrawnFrame";
+import {useLabRequestRight,useLabViewer,useMayOrderLab} from "./LabViewer";
+import {LabHeadMore} from "./LabMore";
 import {PrintWorklist} from "../LabWorklistPrint";
 import {pages,f} from "../lab-classes";
+import {EmptyLine,ReadLine,StaleLine} from "../lab-drawn-bits";
+import {PaperSheetLine} from "../../notes/PaperSheetLine";
+import {orderReason,paperLine} from "../../../lib/clinical/paper-sheet";
 
 const L=(lang:Lang)=>(en:string,fr:string)=>lang==="fr"?fr:en;
 const cols=(c:string)=>({"--cols":c} as CSSProperties);
@@ -46,6 +68,8 @@ const STAGE:Record<string,[number,string,string,string]>={REQUESTED:[0,"Requeste
 const stageOf=(r:Row)=>r.status==="VERIFIED"&&r.releasedAt?"RELEASED":s(r.status);
 const NEXT:[string,string][]=[["Accept","Accepter"],["Collect","Prélever"],["Receive","Réceptionner"],["Enter result","Saisir le résultat"],["Validate","Valider"],["Release","Libérer"],["View report","Voir le compte rendu"]];
 const FLOW:[string,string][]=[["1 Request","1 Demande"],["2 Collect","2 Prélever"],["3 Receive","3 Réceptionner"],["4 Enter result","4 Saisir le résultat"],["5 Validate","5 Valider"],["6 Release","6 Publier"]];
+/** Verified or released values changed: the laboratory's own event, and the queues that bill and follow the work read again. */
+function announceLabResults(){window.dispatchEvent(new Event(LAB_RESULTS_CHANGED));announceQueueChanged();}
 const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"—";
 
 export function Flow({now}:{now:number}){
@@ -55,52 +79,79 @@ export function Flow({now}:{now:number}){
 function Pill({tone,children}:{tone:string;children:ReactNode}){return <span className={pages.pill+" "+(pages[tone]??"")}>{children}</span>;}
 function Priority({code}:{code:unknown}){const {lang}=useLab();const c=s(code);return <Pill tone={c==="ROUTINE"?"info":"stat"}>{c==="STAT"?"STAT":stateLabel(c,lang)}</Pill>;}
 function Stage({status}:{status:unknown}){const {lang}=useLab();const x=STAGE[s(status)];return x?<Pill tone={x[3]}>{L(lang)(x[1],x[2])}</Pill>:<Pill tone="muted">{plainCode(s(status),lang)}</Pill>;}
-function NotYet({children,icon}:{children:ReactNode;icon:ReactNode}){
- const {lang}=useLab();const say=L(lang);
- return <button type="button" className={pages.chip} disabled aria-describedby="lab-not-yet">{icon}{children}<span className={f.new}>{say("Not available yet","Pas encore disponible")}</span></button>;
-}
-function NotYetReason(){const {lang}=useLab();return <span id="lab-not-yet" className={f.srOnly}>{L(lang)("The laboratory service does not offer this yet.","Le service de laboratoire ne le propose pas encore.")}</span>;}
 /** The name and the drawn second line of each listed patient: patient number, sex, age, from the patient registry. What is not recorded is left out. */
 function usePeople(list:Row[]){
  const {lang}=useLab();
  const known=usePatientIdentities(list.map(r=>s(r.patientId).toLowerCase()).filter(id=>uuid.test(id)));
+ const same=sameNames(list.map(r=>s(r.patientId).toLowerCase()),id=>known[id]);
  return (patientId:unknown)=>{const id=s(patientId).toLowerCase(),who=known[id];
-  return {name:who?.name??(who?.loading?L(lang)("Loading name…","Chargement du nom…"):recordNumber(id)),
+  return {same:same.get(id),name:who?.name??(who?.loading?L(lang)("Loading name…","Chargement du nom…"):recordNumber(id)),
    sub:[recordNumber(id),[sexShort(who?.sex,lang),who?.age!=null?String(who.age):""].filter(Boolean).join(", ")].filter(Boolean).join(" · ")};};
 }
 /** The drawn patient cell: round initials, name, second line. Pressing it opens the patient panel. */
-export function Who({patientId,name,sub}:{patientId:unknown;name:string;sub:string}){
- const {openPatient}=useSteps();
- return <button type="button" className={f.who} onClick={()=>openPatient(s(patientId).toLowerCase())}><span className={f.av} aria-hidden="true">{initials(name)}</span><span><b>{name}</b><small>{sub}</small></span></button>;
+export function Who({patientId,name,sub,same}:{patientId:unknown;name:string;sub:string;/** Set when another patient of the list has the same name. */same?:SameName}){
+ const {openPatient}=useSteps(),{lang}=useLab();
+ return <button type="button" className={f.who} onClick={()=>openPatient(s(patientId).toLowerCase())}><span className={f.av} aria-hidden="true">{initials(name)}</span><span><b>{name}</b><small>{sub}</small><SameNameNote is={same} lang={lang}/></span></button>;
 }
 const urgentPriority=(p:unknown)=>["STAT","ASAP","URGENT"].includes(s(p));
 function Row5({c,cells,urgent}:{c:string;cells:ReactNode[];urgent?:boolean}){return <div className={urgent?pages.row+" "+pages.rowUrgent:pages.row} style={cols(c)}>{cells.map((x,i)=><div key={i}>{x}</div>)}</div>;}
+
+/** A search in the list on screen, by patient, record number, test or specimen number. The drawing has none, so it opens from More. */
+function useFind(){
+ const {lang}=useLab();const [query,setQuery]=useState<string|null>(null);
+ const needle=(query??"").trim().toLowerCase(),label=L(lang)("Search this list","Rechercher dans la liste");
+ return {finds:(...text:unknown[])=>!needle||text.map(s).join(" ").toLowerCase().includes(needle),
+  item:{key:"find",icon:Search,label,onClick:()=>setQuery(q=>q===null?"":null)},
+  field:query!==null&&<div className={pages.bar}><input type="search" className={pages.input} aria-label={label} placeholder={label} autoFocus autoComplete="off" spellCheck={false} value={query} onChange={e=>setQuery(e.target.value)}/></div>};
+}
+/** True when the hospital has no active reference range or no active critical limit. Unknown (unread) is not reported as missing. */
+function RangesMissing(){
+ const {lang,t,get}=useLab();const [missing,setMissing]=useState(false);
+ useEffect(()=>{let live=true;
+  void Promise.all(["REFERENCE_INTERVAL","CRITICAL_LIMIT"].map(kind=>get<{versions:Row[]}>("config/"+kind,true))).then(found=>{
+   if(live)setMissing(found.every(Boolean)&&found.some(r=>!rows(r?.versions).some(v=>v.status==="ACTIVE")));});
+  return()=>{live=false;};},[get]);
+ return missing?<div className={pages.w+" "+f.wy}><Info aria-hidden="true"/><span>{t.rangesMissing}</span><Link className={pages.chip} href={LAB_PAGE_ROUTES.catalog}><Settings aria-hidden="true"/>{LAB_PAGE_TEXT[lang].title.catalog}</Link></div>:null;
+}
 
 // ---------------- Samples ----------------
 type Chip={key:string;en:string;fr:string;match:(r:Row)=>boolean};
 const SAMPLE_CHIPS:Chip[]=[{key:"all",en:"All",fr:"Tout",match:r=>["REQUESTED","ACCEPTED","RECOLLECT_REQUIRED","COLLECTED"].includes(s(r.status))},{key:"new",en:"New requests",fr:"Nouvelles demandes",match:r=>r.status==="REQUESTED"},
  {key:"collect",en:"To collect",fr:"À prélever",match:r=>r.status==="ACCEPTED"||r.status==="RECOLLECT_REQUIRED"},{key:"receive",en:"To receive",fr:"À réceptionner",match:r=>r.status==="COLLECTED"},
  {key:"received",en:"Received",fr:"Reçu",match:r=>["RECEIVED","PROCESSED","VERIFIED"].includes(s(r.status))}];
+/** Not a drawn chip: cancelled orders are listed from More, and the chip then stands with the others. */
+const CANCELLED_CHIP:Chip={key:"cancelled",en:"Cancelled",fr:"Annulées",match:r=>r.status==="CANCELLED"};
+/** Whether the tests are paid, on a request whose sample is still awaited: green paid, amber to pay or to price, blue when the patient pays later. */
+function PaymentPill({order}:{order:Row}){
+ const {lang}=useLab(),k=paymentKind(order);
+ return k?<span className={pages.pill+" "+(k==="paid"?pages.ok:k==="later"?pages.info:pages.warn)} data-payment={k}>{paymentWords(order,"lab",lang==="fr")}</span>:null;
+}
 export function Samples(){
- const {lang,t}=useLab();const say=L(lang);const {openOrder,openRegister,openScan,changed}=useSteps();
+ const {lang}=useLab();const say=L(lang);const {openOrder,openRegister,openScan,changed,toggleFollowUp}=useSteps();const {office}=useLabViewer();const mayRegister=useLabRequestRight();const find=useFind();
  const orders=useLabList("orders","orders");const testNames=useTestNames();
  const person=usePeople(orders.rows??[]);
  const [chip,setChip]=useState("all");
  useEffect(()=>{if(changed)void orders.load();},[changed]);// eslint-disable-line react-hooks/exhaustive-deps
- const list=(orders.rows??[]).filter(SAMPLE_CHIPS.find(c=>c.key===chip)!.match).sort((a,b)=>urgent(a,b,"requestedAt"));
+ const payChips:Chip[]=paymentFilters("lab",false).map((c,i)=>({key:c.key,en:c.text,fr:paymentFilters("lab",true)[i].text,match:r=>paymentFilterOf(r)===c.key}));
+ const chips=[...SAMPLE_CHIPS,...payChips,...(chip===CANCELLED_CHIP.key?[CANCELLED_CHIP]:[])];
+ const list=(orders.rows??[]).filter(chips.find(c=>c.key===chip)!.match).filter(r=>{const p=person(r.patientId);return find.finds(p.name,p.sub,testNames(r.testCodes));}).sort((a,b)=>urgent(a,b,"requestedAt"));
  return <div className={pages.page}>
-  <div className={pages.bar}>{SAMPLE_CHIPS.map(c=><button key={c.key} type="button" className={pages.chip} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({orders.rows?orders.rows.filter(c.match).length:"—"})</button>)}
+  <LabHeadMore items={[find.item,{key:"cancelled",icon:X,label:say("Cancelled orders","Demandes annulées"),onClick:()=>setChip(CANCELLED_CHIP.key)},
+   ...(office?[{key:"awaited",icon:Clock4,label:LAB_PAGE_TEXT[lang].awaited,onClick:toggleFollowUp}]:[])]}/>
+  {office&&<RangesMissing/>}
+  <div className={pages.bar}>{chips.map(c=><button key={c.key} type="button" className={pages.chip} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({orders.rows?orders.rows.filter(c.match).length:"—"})</button>)}
    <span className={pages.spacer}/><button type="button" className={pages.chip} aria-haspopup="dialog" onClick={openScan}><QrCode aria-hidden="true"/>{say("Scan","Scanner")}</button>
-   <button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={openRegister}><Plus aria-hidden="true"/>{say("Register sample","Enregistrer un échantillon")}</button></div>
+   {mayRegister&&<button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openRegister()}><Plus aria-hidden="true"/>{office?say("New request","Nouvelle demande"):say("Register sample","Enregistrer un échantillon")}</button>}</div>
+  {find.field}
   <Flow now={1}/>
-  {!orders.rows?<p className={pages.empty} role="status">{orders.failed?t.listFailedTitle:t.loading}</p>
+  {!orders.rows?<ReadLine failed={orders.failed} reload={()=>void orders.load()}/>
    :list.length?list.map(r=>{const stage=stageOf(r),st=STAGE[stage]?.[0]??6,rej=r.status==="RECOLLECT_REQUIRED";return <Row5 key={s(r.orderId)} urgent={urgentPriority(r.priority)} c="250px 1fr 100px 120px 190px" cells={[
     <Who key="w" patientId={r.patientId} {...person(r.patientId)}/>,
-    <><b>{testNames(r.testCodes)}</b><small>{say("requested","demandé")} {when(r.requestedAt)}</small></>,<Priority code={r.priority}/>,<Stage status={stage}/>,
-    <div className={pages.bar} style={{margin:0}}><button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{rej?say("Collect again","Prélever à nouveau"):say(...NEXT[Math.min(st,6)])}</button>
+    <><b>{testNames(r.testCodes)}</b><small>{say("requested","demandé")} {when(r.requestedAt)}</small><PaymentPill order={r}/></>,<Priority code={r.priority}/>,<Stage status={stage}/>,
+    <div className={pages.bar} style={{margin:0}}><button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{rej?say("Collect again","Prélever à nouveau"):r.status==="CANCELLED"?say("Open","Ouvrir"):say(...NEXT[Math.min(st,6)])}</button>
      {r.status==="COLLECTED"&&<button type="button" className={pages.chip} onClick={()=>openOrder(s(r.orderId),true)}>{say("Reject","Rejeter")}</button>}</div>]}/>;})
-   :<p className={pages.empty} role="status">{say("Nothing here.","Rien ici.")}</p>}
-  {orders.failed&&orders.rows&&<p className={pages.empty}>{t.refreshFailed}</p>}
+   :<EmptyLine>{say("Nothing here.","Rien ici.")}</EmptyLine>}
+  {orders.failed&&orders.rows&&<StaleLine reload={()=>void orders.load()}/>}
  </div>;
 }
 
@@ -108,23 +159,25 @@ export function Samples(){
 const BENCH_CHIPS:Chip[]=[{key:"all",en:"All",fr:"Tout",match:r=>r.orderStatus==="RECEIVED"||r.orderStatus==="PROCESSED"},{key:"enter",en:"To enter",fr:"À saisir",match:r=>r.orderStatus==="RECEIVED"},
  {key:"validate",en:"To validate",fr:"À valider",match:r=>r.orderStatus==="PROCESSED"},{key:"stat",en:"STAT and urgent",fr:"STAT et urgents",match:r=>(r.orderStatus==="RECEIVED"||r.orderStatus==="PROCESSED")&&s(r.priority)!=="ROUTINE"}];
 export function Worklist(){
- const {lang,t}=useLab();const say=L(lang);const {openOrder,changed}=useSteps();
+ const {lang}=useLab();const say=L(lang);const {openOrder,changed}=useSteps();const find=useFind();
  const bench=useLabList("worklist","specimens");const testNames=useTestNames();
  const person=usePeople(bench.rows??[]);
  const [chip,setChip]=useState("all");
  useEffect(()=>{if(changed)void bench.load();},[changed]);// eslint-disable-line react-hooks/exhaustive-deps
- const list=(bench.rows??[]).filter(BENCH_CHIPS.find(c=>c.key===chip)!.match).sort((a,b)=>urgent(a,b,"receivedAt"));
+ const list=(bench.rows??[]).filter(BENCH_CHIPS.find(c=>c.key===chip)!.match).filter(r=>{const p=person(r.patientId);return find.finds(p.name,p.sub,testNames(r.testCodes),r.accessionNo);}).sort((a,b)=>urgent(a,b,"receivedAt"));
  return <div className={pages.page}>
+  <LabHeadMore items={[find.item]}/>
   <div className={pages.bar}>{BENCH_CHIPS.map(c=><button key={c.key} type="button" className={pages.chip} style={c.key==="stat"&&chip!==c.key?{borderColor:"var(--danger)",color:"var(--danger)"}:undefined} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({bench.rows?bench.rows.filter(c.match).length:"—"})</button>)}
    <span className={pages.spacer}/><PrintWorklist list={bench} className={pages.chip}/></div>
+  {find.field}
   <Flow now={3}/>
-  {!bench.rows?<p className={pages.empty} role="status">{bench.failed?t.listFailedTitle:t.loading}</p>
+  {!bench.rows?<ReadLine failed={bench.failed} reload={()=>void bench.load()}/>
    :list.length?list.map(r=><Row5 key={s(r.specimenId)} urgent={urgentPriority(r.priority)} c="250px 1fr 100px 120px 190px" cells={[
     <Who key="w" patientId={r.patientId} {...person(r.patientId)}/>,
     <><b>{testNames(r.testCodes)}</b><small>{[plainCode(s(r.specimenTypeCode),lang),s(r.accessionNo)].filter(Boolean).join(" · ")||"—"} · {r.requestedAt?say("requested","demandé"):say("received","reçu")} {when(r.requestedAt??r.receivedAt)}</small></>,<Priority code={r.priority}/>,<Stage status={r.orderStatus}/>,
     <button key="n" type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{r.orderStatus==="PROCESSED"?say("Validate","Valider"):say("Enter result","Saisir le résultat")}</button>]}/>)
-   :<p className={pages.empty} role="status">{say("Nothing here.","Rien ici.")}</p>}
-  {bench.failed&&bench.rows&&<p className={pages.empty}>{t.refreshFailed}</p>}
+   :<EmptyLine>{say("Nothing here.","Rien ici.")}</EmptyLine>}
+  {bench.failed&&bench.rows&&<StaleLine reload={()=>void bench.load()}/>}
  </div>;
 }
 
@@ -137,15 +190,68 @@ function W({tone,icon,children}:{tone:"r"|"y"|"k"|"b";icon:ReactNode;children:Re
 function Act({primary,onClick,off,children}:{primary?:boolean;onClick?:()=>void;off?:boolean;children:ReactNode}){
  const {busy}=useLab();return <button type="button" className={pages.chip+(primary?" "+pages.chipPrimary:"")} disabled={busy||off} onClick={onClick}>{children}</button>;
 }
-function Problem({text}:{text:string}){return text?<p className={f.err} role="alert">{text}</p>:null;}
+/** What went wrong. Waiting for the cashier is no fault: it is a notice. */
+function Problem({text}:{text:string}){if(isPaymentWait(text))return <div role="status"><W tone="y" icon={<Banknote aria-hidden="true"/>}>{text}</W></div>;return text?<p className={f.err} role="alert">{text}</p>:null;}
 const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
 const fromLocal=(v:string)=>{const d=new Date(v);return Number.isFinite(d.getTime())?d.toISOString():"";};
+/** A stored time as the date field of this file shows it. */
+const toLocal=(iso:string)=>{const d=new Date(iso);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
+/** The sheet a request or a result is copied from after a power cut; it can be taken away again. */
+function PaperKept({line,onClear}:{line:string;onClear:()=>void}){
+ const {lang}=useLab();return <div className={f.m} role="status"><small>{line}</small><div className={f.acts}><Act onClick={onClear}><X aria-hidden="true"/>{L(lang)("Not from paper","Pas depuis le papier")}</Act></div></div>;
+}
 const ver=(x:Row|undefined)=>Number.isSafeInteger(x?.version)?{expectedVersion:x!.version as number}:{};
+
+const NEXT_STEPS:[string,LucideIcon,"chart"|"prescribe"|"orderImaging"|"writeNote"|"schedule"][]=[["M05-S01",UserRound,"chart"],["M08-S03",PillIcon,"prescribe"],["M12-S02",ScanLine,"orderImaging"],["M05-S02",NotebookPen,"writeNote"],["M02-S02",CalendarPlus,"schedule"]];
+/** The next clinical step for the same patient. The patient and visit go in memory, never in the address; the receiving page checks the right again. */
+function NextSteps({patientId,encounterId}:{patientId:unknown;encounterId?:unknown}){
+ const {t}=useLab();const {openRegister}=useSteps();const {office,next}=useLabViewer();const mayOrder=useMayOrderLab();
+ const patient=s(patientId).toLowerCase(),visit=s(encounterId).toLowerCase(),who={patient,encounter:uuid.test(visit)?visit:null};
+ if(!office||!uuid.test(patient))return null;
+ const carry=(event:ReactMouseEvent,target:string)=>{
+  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  handOffActivePatient({...who,target});
+ };
+ return <><b>{t.followUp}</b><div className={f.acts}>
+  {mayOrder&&<Act onClick={()=>openRegister(who)}><FlaskConical aria-hidden="true"/>{t.orderLab}</Act>}
+  {NEXT_STEPS.filter(([target])=>next.includes(target)).map(([target,Icon,word])=><Link key={target} className={pages.chip} href={screenPath(target)} onClick={e=>carry(e,target)}><Icon aria-hidden="true"/>{t[word]}</Link>)}</div></>;
+}
+/** The order's own record page: every step, person and report version. The laboratory reads the same order in this panel. */
+function OrderRecord({id}:{id:unknown}){
+ const {lang}=useLab();const {office}=useLabViewer();
+ return office?<RecordLink href={recordPath("labOrder",s(id))} label={DETAIL_TEXT[lang].openRecord}/>:null;
+}
+/** Cancelling a request that is not collected yet, or a collected sample that will not be examined. Collect has the drawn button of its own. */
+function CancelOrder({order}:{order:Row}){
+ const {lang,t,post,confirm}=useLab();const say=L(lang);const {toast,close}=useSteps();const testNames=useTestNames();const patient=usePatientLabel(order.patientId);
+ const [asking,setAsking]=useState(false),[why,setWhy]=useState(""),[err,setErr]=useState("");
+ const cancel=async()=>{
+  const code=asCode(why);if(!reason.test(code))return setErr(t.needReason);
+  setErr("");
+  if(!await confirm({title:t.cancelOrder,message:patient+" · "+testNames(order.tests??order.testCodes)+" · "+why.trim(),confirmLabel:t.cancelOrder}))return;
+  if(await post("orders/"+s(order.orderId)+"/cancel",{reasonCode:code,...ver(order)})){toast(say("Order cancelled with reason","Demande annulée avec motif"));close();}
+ };
+ return <>{asking&&<><label htmlFor="lo-why">{t.cancelReason}</label><input id="lo-why" className={f.in} maxLength={64} autoComplete="off" value={why} onChange={e=>setWhy(e.target.value)}/><Problem text={err}/></>}
+  <div className={f.acts}><Act onClick={()=>asking?void cancel():setAsking(true)}><X aria-hidden="true"/>{t.cancelOrder}</Act></div></>;
+}
+/** What follows the step of an order: entry again while nobody has validated, and for the other roles the record, the hospital forms and the next step. */
+function OrderFoot({order,reports,enter}:{order:Row;reports:Row[];enter?:()=>void}){
+ const {lang,t}=useLab();const say=L(lang);const {office}=useLabViewer();const id=s(order.orderId);
+ const label=rows(order.specimens).length?labLabelPath(id):"",report=reports.length?labPrintPath(id):"";
+ if(!office&&!enter)return null;
+ return <>{office&&(order.status==="REQUESTED"||order.status==="COLLECTED")&&<CancelOrder order={order}/>}
+  <div className={f.acts}>
+   {enter&&<Act onClick={enter}><Pencil aria-hidden="true"/>{say("Enter or correct results","Saisir ou corriger les résultats")}</Act>}
+   <OrderRecord id={id}/>
+   {office&&label&&<a className={pages.chip} href={label} target="_blank" rel="noopener"><Printer aria-hidden="true"/>{t.labelForm}</a>}
+   {office&&report&&<a className={pages.chip} href={report} target="_blank" rel="noopener"><Printer aria-hidden="true"/>{t.printReport}</a>}</div>
+  <NextSteps patientId={order.patientId} encounterId={order.encounterId}/></>;
+}
 
 /** One order, on its step. The panel reads the order, its results and its reports from the service each time it opens. */
 export function OrderPanel({id,problem,reject,correct}:{id:string;problem:string;reject?:boolean;correct?:boolean}){
- const {lang,get}=useLab();const say=L(lang);const staff=useCurrentStaff();
- const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[failed,setFailed]=useState(false);
+ const {lang,get}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();
+ const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[failed,setFailed]=useState(false),[entering,setEntering]=useState(false),[rejecting,setRejecting]=useState(false);
  const load=useCallback(async()=>{
   const [o,r,p]=await Promise.all([get<Row>("orders/"+id),get<{results:Row[]}>("orders/"+id+"/results"),get<{reports:Row[]}>("orders/"+id+"/reports",true)]);
   if(!o||s(o.orderId).toLowerCase()!==id||!r){setFailed(true);return;}
@@ -161,24 +267,34 @@ export function OrderPanel({id,problem,reject,correct}:{id:string;problem:string
   :order.status==="VERIFIED"&&latest?(results.some(r=>r.status==="VERIFIED"&&!inReport.has(s(r.resultId)))?"releaseCorrection":"report")
   :labStepFor(order,results,staff);
  const props={order,results,reports,problem};
+ const benchReject=(order.status==="RECEIVED"||order.status==="PROCESSED")&&rows(order.specimens).some(x=>x.status==="RECEIVED"&&!results.some(r=>s(r.specimenId)===s(x.specimenId)&&(r.status==="VERIFIED"||r.status==="AMENDED")));
  // The row button "Reject" opens the form at once, also for the person who collected the sample: rejecting needs no second person.
- if(reject&&(step==="receive"||step==="awaitReceipt"))return <Receive {...props} direct/>;
- switch(step){
+ if((reject&&(step==="receive"||step==="awaitReceipt"))||(rejecting&&benchReject))return <Receive {...props} direct/>;
+ // While a result waits for the second person, a value may still be corrected or a missing one entered. The service refuses who may not.
+ // Where lines may stay empty, the first verified line already completes the order: the rest can still be entered until the release.
+ const mayEnter=mayAddLines(order,!!latest,step);
+ const foot=<OrderFoot order={order} reports={reports} enter={mayEnter&&!entering?()=>setEntering(true):undefined}/>;
+ if(mayEnter&&entering)return <><Enter {...props} onReject={benchReject?()=>setRejecting(true):undefined}/>{foot}</>;
+ const panel=()=>{switch(step){
   case "accept":return <Accept {...props}/>;
   case "collect":return <Collect {...props}/>;
   case "awaitReceipt":return <Waiting {...props} title={say("Receive sample","Réceptionner l’échantillon")} now={2} text={say("You collected this sample, so another member of the laboratory team must receive it.","Vous avez prélevé cet échantillon : un autre membre du laboratoire doit le réceptionner.")}/>;
   case "receive":return <Receive {...props}/>;
-  case "enter":return <Enter {...props}/>;
+  case "enter":return <Enter {...props} onReject={benchReject?()=>setRejecting(true):undefined}/>;
   case "awaitVerify":return <Waiting {...props} title={say("Validate result","Valider le résultat")} now={4} text={say("You entered or accepted these results, so another qualified person must validate them.","Vous avez saisi ou accepté ces résultats : une autre personne qualifiée doit les valider.")}/>;
   case "verify":return <Validate {...props}/>;
   case "release":return <Release {...props}/>;
   case "releaseCorrection":return <ReleaseCorrection {...props}/>;
   case "report":return <Report {...props} correct={correct}/>;
   default:return <><h3 id="lab-step-title">{say("Laboratory order","Demande de laboratoire")}</h3><Ident patientId={order.patientId} detail={stateLabel(order.status,lang)}/><p className={pages.empty}>{say("There is nothing more to do on this order.","Il n’y a plus rien à faire sur cette demande.")}</p></>;
- }
+ }};
+ // A verified result that names a notifiable disease asks whoever may report it (the doctor on this page). The laboratory's own jobs hold no such right.
+ const naming=office?results.filter(r=>r.status==="VERIFIED").map(r=>({resultId:s(r.resultId),testCode:s(r.testCode),analyteCode:s(r.analyteCode),value:s(r.valueText)})).filter(maySuggest):[];
+ return <>{naming.length>0&&<ReportDisease lang={lang} patientId={s(order.patientId)} encounterId={s(order.encounterId)||null} results={naming} promptOnly box={f.m}/>}{panel()}{foot}</>;
 }
 /** A value the reader entered, or accepted from an analyser: somebody else must validate it. The laboratory service and the database refuse it too. */
-function mineToCheck(r:Row,staff:string|null|undefined){const me=(staff??"").toLowerCase();return !!me&&(s(r.enteredBy).toLowerCase()===me||s(r.acceptedBy).toLowerCase()===me);}
+const mineToCheck=(r:Row,staff:string|null|undefined)=>r.ownValidationAllowed!==true&&byMe(r,staff);
+function byMe(r:Row,staff:string|null|undefined){const me=(staff??"").toLowerCase();return !!me&&(s(r.enteredBy).toLowerCase()===me||s(r.acceptedBy).toLowerCase()===me);}
 type P={order:Row;results:Row[];reports:Row[];problem:string};
 function Head({title,now,order}:{title:string;now?:number;order:Row}){
  const testNames=useTestNames();
@@ -186,6 +302,8 @@ function Head({title,now,order}:{title:string;now?:number;order:Row}){
 }
 function Waiting({order,title,now,text}:P&{title:string;now:number;text:string}){return <><Head title={title} now={now} order={order}/><W tone="y" icon={<Users aria-hidden="true"/>}>{text}</W></>;}
 
+/** What the doctor asked for at the bedside (fasting, time of day): read before the sample is taken. */
+function CollectionNote({order}:{order:Row}){const {t}=useLab();return s(order.collectionConstraints)?<W tone="y" icon={<Info aria-hidden="true"/>}><b>{t.constraints}:</b> {s(order.collectionConstraints)}</W>:null;}
 /** Reasons a laboratory gives when it returns a request to the doctor (POST orders/{id}/return, V860). */
 const RETURN_WHY:[string,string,string][]=[["INCOMPLETE_REQUEST","Request incomplete","Demande incomplète"],["TEST_NOT_OFFERED","Test not offered here","Examen non réalisé ici"],["DUPLICATE_REQUEST","Duplicate request","Demande en double"],["WRONG_PATIENT_OR_TEST","Wrong patient or test","Mauvais patient ou examen"]];
 /** Drawn "Payment: cleared": the cashier's state of the ordered tests, read from billing. Information only; a failed read is said, never shown as unpaid. */
@@ -216,7 +334,8 @@ function Accept({order,problem}:P){
   if(await post("orders/"+s(order.orderId)+"/return",{reasonCode:why,...(note.trim()?{note:note.trim()}:{}),...ver(order)})){toast(say("Request returned to the doctor","Demande renvoyée au médecin"));close();}
  };
  return <><Head title={say("Accept request","Accepter la demande")} now={0} order={order}/>
-  <div className={f.m}><b>{say("Requested by","Demandé par")} {s(order.requestedByName)||staffName(people,s(order.orderingClinicianId)||null,lang)}</b><small>{when(order.requestedAt)}{s(order.indication)?" · “"+s(order.indication)+"”":""}</small></div>
+  <div className={f.m}><b>{say("Requested by","Demandé par")} {s(order.outsideDoctorName)?s(order.outsideDoctorName)+" · "+s(order.outsideDoctorPhone):s(order.requestedByName)||staffName(people,s(order.orderingClinicianId)||null,lang)}</b><small>{when(order.requestedAt)}{s(order.indication)?" · “"+s(order.indication)+"”":""}</small></div>
+  <CollectionNote order={order}/>
   <PaymentLine order={order}/>
   {returning&&<><label htmlFor="lr-why">{say("Why it goes back","Motif du renvoi")}</label><select id="lr-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">—</option>{RETURN_WHY.map(o=><option key={o[0]} value={o[0]}>{lang==="fr"?o[2]:o[1]}</option>)}</select>
    <label htmlFor="lr-note">{say("Note for the doctor","Note pour le médecin")}</label><input id="lr-note" className={f.in} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></>}
@@ -226,22 +345,24 @@ function Accept({order,problem}:P){
 }
 
 function Collect({order,problem}:P){
- const {lang,post,confirm}=useLab();const say=L(lang);const {toast,close}=useSteps();const testNames=useTestNames();const patient=usePatientLabel(order.patientId);
+ const {lang,t,post,confirm}=useLab();const say=L(lang);const {toast,close}=useSteps();const testNames=useTestNames();const patient=usePatientLabel(order.patientId);
  const waiting=rows(order.specimens).filter(x=>x.status==="AWAITING_COLLECTION");
  const [pick,setPick]=useState(s(waiting[0]?.specimenId));const chosen=waiting.find(x=>s(x.specimenId)===pick)??waiting[0];
  const [checks,setChecks]=useState<string[]>([]),[type,setType]=useState(""),[container,setContainer]=useState(""),[at,setAt]=useState(nowLocal),[readback,setReadback]=useState("");
- const [cancelWhy,setCancelWhy]=useState(""),[cancelling,setCancelling]=useState(false),[err,setErr]=useState("");
+ // Cancelling a request is the right of those who may order it (lab:order); laboratory staff return a request to the doctor instead.
+ const mayOrder=useMayOrderLab();
+ const [cancelWhy,setCancelWhy]=useState(""),[cancelling,setCancelling]=useState(false),[err,setErr]=useState(""),[unpaidWhy,setUnpaidWhy]=useState("");
  const typeName=plainCode(s(chosen?.specimenTypeCode),lang)||"—";
  const call=(callOutcome:"CALLED"|"NO_ANSWER")=>void post("orders/"+s(order.orderId)+"/call",{callOutcome,...ver(order)}).then(ok=>ok&&toast(callOutcome==="CALLED"?say("Patient called to the collection room","Patient appelé en salle de prélèvement"):say("Recorded: no answer","Enregistré : pas de réponse")));
  const submit=()=>{
   if(!chosen)return setErr(say("No sample waits for collection on this order.","Aucun échantillon n’attend de prélèvement sur cette demande."));
   if(checks.length<2)return setErr(say("Tick at least two identity checks.","Cochez au moins deux vérifications d’identité."));
   if(!type)return setErr(say("Confirm the sample type.","Confirmez le type d’échantillon."));
-  if(!container.trim())return setErr(say("Say which container you used.","Indiquez le contenant utilisé."));
+  if(!asKeptCode(container))return setErr(say("Say which container you used, for example EDTA tube.","Indiquez le contenant utilisé, par exemple tube EDTA."));
   if(!fromLocal(at))return setErr(say("Give the collection time.","Indiquez l’heure du prélèvement."));
   if(!ACCESSION.test(readback.trim().toUpperCase())||readback.trim().toUpperCase()!==s(chosen.accessionNo))return setErr(say("Type the specimen number exactly as read from the label.","Saisissez le numéro d’échantillon exactement comme lu sur l’étiquette."));
   setErr("");
-  void post("specimens/"+s(chosen.specimenId)+"/collect",{identifiersVerified:checks,labelReadback:readback.trim().toUpperCase(),containerCode:container.trim(),collectedAt:fromLocal(at),...ver(chosen)}).then(ok=>ok&&toast(say("Sample collected","Échantillon prélevé")));
+  void post("specimens/"+s(chosen.specimenId)+"/collect",{...(unpaidWhy.trim()?{paymentOverrideReason:unpaidWhy.trim()}:{}),identifiersVerified:checks,labelReadback:readback.trim().toUpperCase(),containerCode:asKeptCode(container),collectedAt:fromLocal(at),...ver(chosen)}).then(ok=>ok&&toast(say("Sample collected","Échantillon prélevé")));
  };
  const cancel=async()=>{
   const code=asCode(cancelWhy);if(!reason.test(code))return setErr(say("Give the reason for cancelling.","Indiquez le motif de l’annulation."));
@@ -251,12 +372,18 @@ function Collect({order,problem}:P){
  const label=()=>{if(chosen)printLabel({accession:s(chosen.accessionNo),patient,recordNo:recordNumber(s(order.patientId)),tests:testNames(order.tests??order.testCodes),type:typeName,collectedAt:showTime(fromLocal(at)||new Date().toISOString()),lang,recollect:!!chosen.replacesSpecimenId});};
  return <><Head title={say("Collect sample","Prélever l’échantillon")} now={1} order={order}/>
   {order.status==="RECOLLECT_REQUIRED"&&<W tone="r" icon={<RefreshCw aria-hidden="true"/>}>{say("The earlier sample was rejected. Collect again.","L’échantillon précédent a été rejeté. Prélevez à nouveau.")}</W>}
+  <CollectionNote order={order}/>
+  <PaymentLine order={order}/>
+  {/* Payment before the sample (V1249): the service decides again at that moment, so a payment made meanwhile is seen. */}
+  {order.paymentHolds===true&&<><W tone="y" icon={<Banknote aria-hidden="true"/>}>{say(...PAYMENT_REFUSALS[paymentKind(order)==="price"?"payment_price_missing":"payment_required"])}</W>
+   <label htmlFor="lc-unpaid">{say("Take it unpaid: write the reason","Prélever sans paiement : écrivez le motif")}</label><input id="lc-unpaid" className={f.in} maxLength={500} value={unpaidWhy} onChange={e=>{setUnpaidWhy(e.target.value);setErr("");}}/></>}
+  {s(order.indication)&&<p className={pages.hint}>{t.indication}: {s(order.indication)}</p>}
   {waiting.length>1&&<><label htmlFor="lc-pick">{say("Sample","Échantillon")}</label><select id="lc-pick" className={f.in} value={pick} onChange={e=>setPick(e.target.value)}>{waiting.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)} · {plainCode(s(x.specimenTypeCode),lang)}</option>)}</select></>}
   <W tone="y" icon={<IdCard aria-hidden="true"/>}>{say("Check identity with the patient. Tick at least two.","Vérifiez l’identité avec le patient. Cochez-en au moins deux.")}</W>
   {IDENTITY.map((c,i)=><label key={c} className={f.check}><input type="checkbox" checked={checks.includes(c)} onChange={e=>setChecks(x=>e.target.checked?[...x,c]:x.filter(y=>y!==c))}/>{say(...([["Full name","Nom complet"],["Date of birth","Date de naissance"],["Hospital number","Numéro d’hôpital"],["National identity number","Numéro d’identité nationale"]] as [string,string][])[i])}</label>)}
   <label htmlFor="lc-type">{say("Sample type","Type d’échantillon")}</label><select id="lc-type" className={f.in} value={type} onChange={e=>setType(e.target.value)}><option value="">{say("Confirm the type…","Confirmez le type…")}</option><option value="ok">{typeName}</option></select>
-  <label htmlFor="lc-cont">{say("Container used","Contenant utilisé")}</label><input id="lc-cont" className={f.in} value={container} onChange={e=>setContainer(e.target.value)}/>
-  <label htmlFor="lc-at">{say("Collection time","Heure du prélèvement")}</label><input id="lc-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
+  <label htmlFor="lc-cont">{say("Container used","Contenant utilisé")}</label><input id="lc-cont" className={f.in} list="lc-conts" maxLength={64} autoComplete="off" value={container} onChange={e=>setContainer(e.target.value)}/><datalist id="lc-conts">{CONTAINERS.map(c=><option key={c[0]} value={say(...c)}/>)}</datalist>
+  <label htmlFor="lc-at">{say("Collection time","Heure du prélèvement")}</label><DateInput id="lc-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
   {chosen&&<div className={f.m+" "+f.code}><b aria-hidden="true">||||| || |||| |||</b><small>{s(chosen.accessionNo)} · {patient} · {typeName}</small></div>}
   <label htmlFor="lc-read">{say("Specimen number read from the label","Numéro d’échantillon lu sur l’étiquette")}</label><input id="lc-read" className={f.in} value={readback} autoComplete="off" spellCheck={false} onChange={e=>setReadback(e.target.value)}/>
   {cancelling&&<><label htmlFor="lc-why">{say("Reason for cancelling","Motif de l’annulation")}</label><input id="lc-why" className={f.in} value={cancelWhy} onChange={e=>setCancelWhy(e.target.value)}/></>}
@@ -264,14 +391,15 @@ function Collect({order,problem}:P){
   <div className={f.acts}>
    <Act off={!canCallPatient(order)} onClick={()=>call("CALLED")}><Phone aria-hidden="true"/>{say("Call patient","Appeler le patient")}</Act>
    <Act off={!order.lastCalledAt} onClick={()=>call("NO_ANSWER")}><PhoneMissed aria-hidden="true"/>{say("No answer","Pas de réponse")}</Act>
-   <Act onClick={()=>cancelling?void cancel():setCancelling(true)}><X aria-hidden="true"/>{say("Cancel order","Annuler la demande")}</Act>
+   {mayOrder&&<Act onClick={()=>cancelling?void cancel():setCancelling(true)}><X aria-hidden="true"/>{say("Cancel order","Annuler la demande")}</Act>}
    <Act off={!chosen} onClick={label}><Printer aria-hidden="true"/>{say("Print label","Imprimer l’étiquette")}</Act>
    <Act primary onClick={submit}><Check aria-hidden="true"/>{say("Collected","Prélevé")}</Act></div></>;
 }
 
 function Receive({order,problem,direct=false}:P&{direct?:boolean}){
  const {lang,post,get}=useLab();const say=L(lang);const {toast,close}=useSteps();
- const collected=rows(order.specimens).filter(x=>x.status==="COLLECTED"&&(direct||x.collectedByMe!==true));
+ // A sample found clotted or too small on the bench can still be rejected, until one of its values is validated.
+ const collected=rows(order.specimens).filter(x=>x.status==="COLLECTED"&&(direct||order.mayReceiveOwn===true||x.collectedByMe!==true)||direct&&x.status==="RECEIVED");
  const [pick,setPick]=useState("");const chosen=collected.find(x=>s(x.specimenId)===pick)??collected[0];
  const [checks,setChecks]=useState([false,false,false]),[readback,setReadback]=useState(""),[rejecting,setRejecting]=useState(direct),[why,setWhy]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");
  const [reasons,setReasons]=useState<Row[]|null>(null);
@@ -290,7 +418,7 @@ function Receive({order,problem,direct=false}:P&{direct?:boolean}){
   {collected.length>1&&<><label htmlFor="lr-pick">{say("Sample","Échantillon")}</label><select id="lr-pick" className={f.in} value={s(chosen?.specimenId)} onChange={e=>setPick(e.target.value)}>{collected.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)} · {plainCode(s(x.specimenTypeCode),lang)}</option>)}</select></>}
   {chosen?<div className={f.m}><b>{s(chosen.accessionNo)} · {plainCode(s(chosen.specimenTypeCode),lang)}</b><small>{say("Collected by","Prélevé par")} {s(chosen.collectedByName)||"—"} · {when(chosen.collectedAt)}</small></div>:<p className={pages.empty}>{say("No sample waits for receipt here.","Aucun échantillon n’attend de réception ici.")}</p>}
   {!rejecting?<>
-   <W tone="y" icon={<Users aria-hidden="true"/>}>{say("A second person receives what someone else collected.","Une seconde personne réceptionne ce qu’une autre a prélevé.")}</W>
+   {order.mayReceiveOwn!==true&&<W tone="y" icon={<Users aria-hidden="true"/>}>{say("A second person receives what someone else collected.","Une seconde personne réceptionne ce qu’une autre a prélevé.")}</W>}
    {([["Label matches the request","L’étiquette correspond à la demande"],["Enough volume","Volume suffisant"],["No clot or haemolysis","Ni caillot ni hémolyse"]] as [string,string][]).map(([en,fr],i)=><label key={en} className={f.check}><input type="checkbox" checked={checks[i]} onChange={e=>setChecks(x=>x.map((v,k)=>k===i?e.target.checked:v))}/>{say(en,fr)}</label>)}
    <label htmlFor="lr-read">{say("Specimen number read from the label","Numéro d’échantillon lu sur l’étiquette")}</label><input id="lr-read" className={f.in} value={readback} autoComplete="off" spellCheck={false} onChange={e=>setReadback(e.target.value)}/>
    <Problem text={err||problem}/>
@@ -311,44 +439,59 @@ function useLines(order:Row,results:Row[],specimen:string){
   const mine=results.filter(r=>s(r.specimenId)===specimen&&s(r.testCode)===test&&s(r.analyteCode)===analyte);
   return {key:test+"|"+analyte,test,analyte,current:[...mine].reverse().find(r=>r.status==="ENTERED"||r.status==="VERIFIED")};}));
 }
-function Enter({order,results,problem}:P){
- const {lang,post,get}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();
- const specimen=s(rows(order.specimens).find(x=>x.status==="RECEIVED")?.specimenId);
+function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
+ const {lang,t,post,get}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();
+ // Several samples can be on the bench for one order: the values belong to the one chosen here.
+ const received=rows(order.specimens).filter(x=>x.status==="RECEIVED"),[pick,setPick]=useState("");
+ const specimen=s((received.find(x=>s(x.specimenId)===pick)??received[0])?.specimenId);
  const lines=useLines(order,results,specimen);
  const [vals,setVals]=useState<Record<string,{value:string;unit:string}>>({}),[kind,setKind]=useState("QUANTITY"),[method,setMethod]=useState(""),[at,setAt]=useState(nowLocal),[err,setErr]=useState("");
+ const [sheet,setSheet]=useState("");// number of the paper sheet the values are copied from; the real time then stands in "Measured at"
  const [ranges,setRanges]=useState<Record<string,Row>>({});
  const [analyzers,setAnalyzers]=useState<Row[]|null>(null),[analyzer,setAnalyzer]=useState("");
  useEffect(()=>{void get<{analyzers:Row[]}>("analyzers",true).then(r=>setAnalyzers(r?rows(r.analyzers):[]));},[get]);
- useEffect(()=>{void get<{versions:Row[]}>("config/REFERENCE_INTERVAL",true).then(r=>{const m:Record<string,Row>={};for(const v of rows(r?.versions))if(v.status==="ACTIVE")m[s(v.testCode)+"|"+s(v.analyteCode)]=v;setRanges(m);});},[get]);
+ useEffect(()=>{void get<{versions:Row[]}>("config/REFERENCE_INTERVAL",true).then(r=>{const m:Record<string,Row>={};for(const v of rows(r?.versions))if(v.status==="ACTIVE"&&!populationText(v,"en"))m[s(v.testCode)+"|"+s(v.analyteCode)]=v;setRanges(m);});},[get]);
  const val=(l:Line)=>vals[l.key]??{value:l.current&&l.current.status!=="VERIFIED"?rawValue(l.current):"",unit:s(l.current?.unit)||s(ranges[l.key]?.unit)};
+ // What a line is sent with: the number with a decimal point and the unit without spaces; other kinds keep the words.
+ const typed=(l:Line)=>{const v=val(l).value.trim(),n=kind==="QUANTITY"?readNumber(v):null;return n?.ok?n.value:v;};
  const submit=async()=>{
-  const todo=lines.filter(l=>l.current?.status!=="VERIFIED"&&val(l).value.trim()&&(!l.current||val(l).value.trim()!==rawValue(l.current)||val(l).unit.trim()!==s(l.current.unit)));
+  // A value already saved is sent again only when the person changed it here: its text, its unit, or the type of a line they touched.
+  const edited=(l:Line)=>!l.current||!!vals[l.key]&&(typed(l)!==rawValue(l.current)||kind!==s(l.current.valueKind)||kind==="QUANTITY"&&keptUnit(val(l).unit)!==s(l.current.unit));
+  const todo=lines.filter(l=>l.current?.status!=="VERIFIED"&&val(l).value.trim()&&edited(l));
   if(!specimen)return setErr(say("No received sample on this order.","Aucun échantillon reçu sur cette demande."));
   if(!todo.length)return setErr(say("Type at least one result.","Saisissez au moins un résultat."));
   if(!fromLocal(at))return setErr(say("Give the time it was measured.","Indiquez l’heure de la mesure."));
-  if(kind==="QUANTITY"&&todo.some(l=>!val(l).unit.trim()))return setErr(say("Give the unit of each number.","Indiquez l’unité de chaque nombre."));
+  for(const l of kind==="QUANTITY"?todo:[]){const n=readNumber(val(l).value);if(n.ok)continue;
+   const line=testNames(l.test)+" · "+plainCode(l.analyte,lang)+": ";
+   return setErr(line+(n.why==="ambiguous"?say("“"+val(l).value.trim()+"” can be read in two ways. Write the thousands without a comma (1234), or the decimals with a point (1.234).","« "+val(l).value.trim()+" » peut se lire de deux façons. Écrivez les milliers sans virgule (1234), ou les décimales avec un point (1.234).")
+    :say("write one number only, for example 5.4 or 5,4. For words, choose the result type Text.","écrivez un seul nombre, par exemple 5,4 ou 5.4. Pour des mots, choisissez le type de résultat Texte.")));}
+  if(method.trim()&&!asKeptCode(method))return setErr(say("Write the method in a few words.","Écrivez la méthode en quelques mots."));
+  if(kind==="QUANTITY"&&todo.some(l=>!keptUnit(val(l).unit)))return setErr(say("Give the unit of each number.","Indiquez l’unité de chaque nombre."));
   setErr("");
   for(const l of todo){const v=val(l);
-   const body={testCode:l.test,analyteCode:l.analyte,valueKind:kind,value:kind==="NOT_PERFORMED"?asCode(v.value):v.value.trim(),observedAt:fromLocal(at),...(kind==="QUANTITY"?{unit:v.unit.trim()}:{}),...(method.trim()?{methodCode:method.trim()}:{}),...(analyzer?{analyzerCode:analyzer}:{})};
+   const body={testCode:l.test,analyteCode:l.analyte,valueKind:kind,value:kind==="NOT_PERFORMED"?asCode(v.value):typed(l),observedAt:fromLocal(at),...(kind==="QUANTITY"?{unit:keptUnit(v.unit)}:{}),...(method.trim()?{methodCode:asKeptCode(method)}:{}),...(analyzer?{analyzerCode:analyzer}:{}),...(sheet?{paperSheet:sheet}:{})};
    if(!await(l.current?post("results/"+s(l.current.resultId)+"/supersede",body):post("specimens/"+specimen+"/results",body)))return;
   }
-  toast(say("Result saved, waiting for a second person","Résultat enregistré, en attente d’une seconde personne"));
+  toast(say("Result saved, waiting for validation","Résultat enregistré, en attente de validation"));
  };
  const range=(l:Line)=>{const r=ranges[l.key];return r?s(r.lowerBound??"…")+"–"+s(r.upperBound??"…"):say("range not set","intervalle non défini");};
  return <><Head title={say("Enter result","Saisir le résultat")} now={3} order={order}/>
-  {lines.map(l=><div key={l.key}><label htmlFor={"le-"+l.key}>{testNames(l.test)} · {plainCode(l.analyte,lang)} {say("result","résultat")}</label>
+  {received.length>1&&<><label htmlFor="le-pick">{say("Sample","Échantillon")}</label><select id="le-pick" className={f.in} value={specimen} onChange={e=>{setPick(e.target.value);setVals({});}}>{received.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)} · {plainCode(s(x.specimenTypeCode),lang)}</option>)}</select></>}
+  {lines.map(l=><div key={l.key}><label htmlFor={"le-"+l.key}>{testNames(l.test)} · {plainCode(l.analyte,lang)} {say("result","résultat")}{l.current&&<Flag r={l.current}/>}</label>
    <div className={f.f} style={{gap:8}}><input id={"le-"+l.key} className={f.in} value={val(l).value} disabled={l.current?.status==="VERIFIED"} placeholder={kind==="QUANTITY"?range(l):""} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),value:e.target.value}}))}/>
     {kind==="QUANTITY"&&<input className={f.in} style={{width:120}} aria-label={say("Unit","Unité")} value={val(l).unit} disabled={l.current?.status==="VERIFIED"} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),unit:e.target.value}}))}/>}</div></div>)}
   {!lines.length&&<p className={pages.empty}>{say("The tests of this order list no result line.","Les analyses de cette demande n’ont aucune ligne de résultat.")}</p>}
-  <label htmlFor="le-an">{say("Analyzer","Automate")}</label><select id="le-an" className={f.in} value={analyzer} disabled={analyzers===null} onChange={e=>setAnalyzer(e.target.value)}>
+  <label htmlFor="le-an">{say("Analyser","Automate")}</label><select id="le-an" className={f.in} value={analyzer} disabled={analyzers===null} onChange={e=>setAnalyzer(e.target.value)}>
    <option value="">{analyzers===null?say("Loading…","Chargement…"):say("Manual","Manuel")}</option>
-   {(analyzers??[]).map(a=><option key={s(a.analyzerId)||s(a.analyzerCode)} value={s(a.analyzerCode)}>{s(a.display)} ({s(a.analyzerCode)})</option>)}</select>
-  {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{say("No analyzer is registered yet. Register one on the Equipment page, or choose Manual.","Aucun automate n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou choisissez Manuel.")}</p>}
+   {(analyzers??[]).map(a=><option key={s(a.analyzerId)||s(a.analyzerCode)} value={s(a.analyzerCode)}>{s(a.display)} ({s(a.analyzerCode)}){a.qcFailed===true?" · "+t.analyzerQcFailed:a.status==="OUT_OF_SERVICE"?" · "+t.analyzerOut:""}</option>)}</select>
+  {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{say("No analyser is registered yet. Register one on the Equipment page, or choose Manual.","Aucun automate n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou choisissez Manuel.")}</p>}
   <label htmlFor="le-kind">{say("Result type","Type de résultat")}</label><select id="le-kind" className={f.in} value={kind} onChange={e=>setKind(e.target.value)}><option value="QUANTITY">{say("Number","Nombre")}</option><option value="TEXT">{say("Text","Texte")}</option><option value="NOT_PERFORMED">{say("Not done (give reason)","Non réalisé (motif)")}</option></select>
   <label htmlFor="le-m">{say("Method","Méthode")}</label><input id="le-m" className={f.in} value={method} placeholder={say("optional","facultatif")} onChange={e=>setMethod(e.target.value)}/>
-  <label htmlFor="le-at">{say("Measured at","Mesuré à")}</label><input id="le-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
+  <label htmlFor="le-at">{say("Measured at","Mesuré à")}</label><DateInput id="le-at" type="datetime-local" className={f.in} value={at} onChange={e=>setAt(e.target.value)}/>
+  {sheet?<PaperKept line={paperLine(sheet,at,lang)} onClear={()=>setSheet("")}/>:<PaperSheetLine beside lang={lang} onAdd={(_line,real,no)=>{setSheet(no);setAt(toLocal(real));}}/>}
   <Problem text={err||problem}/>
-  <div className={f.acts}><Act primary onClick={()=>void submit()}><Send aria-hidden="true"/>{say("Submit for verification","Envoyer pour vérification")}</Act></div></>;
+  <div className={f.acts}><Act primary onClick={()=>void submit()}><Send aria-hidden="true"/>{say("Submit for verification","Envoyer pour vérification")}</Act>
+   {onReject&&<Act onClick={onReject}><X aria-hidden="true"/>{say("Reject sample","Rejeter l’échantillon")}</Act>}</div></>;
 }
 
 /** The stored value: the results reads give valueNumeric or valueText by kind; the critical list gives one text, value. */
@@ -359,17 +502,33 @@ export function valueWords(r:Row,lang:Lang){
  return [rawValue(r),s(r.unit)].filter(Boolean).join(" ")||"—";
 }
 export function resultLine(r:Row,testNames:(c:unknown)=>string,lang:Lang){return [testNames(r.testCode),plainCode(s(r.analyteCode),lang)+":",valueWords(r,lang)].join(" ");}
-const rangeText=(r:Row)=>r.referenceLower!=null||r.referenceUpper!=null?s(r.referenceLower??"…")+"–"+s(r.referenceUpper??"…"):"";
+const rangeText=(r:Row,lang:Lang)=>r.referenceLower!=null||r.referenceUpper!=null?[s(r.referenceLower??"…")+"–"+s(r.referenceUpper??"…"),populationText(r,lang,["referenceSex","referenceAgeFromDays","referenceAgeToDays"])].filter(Boolean).join(" · "):"";
 /** The reason of a correction in the drawn words; any other stored code is read as words. */
 const amendWhy=(code:unknown,lang:Lang)=>{const x=AMEND.find(([en])=>asCode(en)===s(code));return x?L(lang)(x[0],x[1]):plainCode(s(code),lang);};
 function Flag({r}:{r:Row}){const {lang}=useLab();const v=s(r.interpretation);if(!v||v==="NOT_EVALUATED")return null;return <span className={v.startsWith("CRITICAL")?pages.red:undefined}> · {stateLabel(v,lang)}</span>;}
+/** Said to the person who validates or releases: no critical limit was compared with this value, so no critical alert follows. */
+function CriticalGap({r}:{r:Row}){const {lang}=useLab();const g=criticalGap(r,lang);return g&&<small className={g.warn?pages.red:undefined}>{g.words}</small>;}
+/** The laboratory marks a result critical itself, with the reason: a result in words is never compared with a limit. The doctor is told at once. */
+function MarkCritical({r}:{r:Row}){
+ const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const id="lv-crit-"+s(r.resultId);
+ const [open,setOpen]=useState(false),[why,setWhy]=useState(""),[done,setDone]=useState(false);
+ if(done||!canMarkCritical(r))return null;
+ if(!open)return <div className={f.acts}><Act onClick={()=>setOpen(true)}><AlertTriangle aria-hidden="true"/>{say("Mark as critical","Marquer comme critique")}</Act></div>;
+ return <><label htmlFor={id}>{say("Why it is critical","Pourquoi il est critique")}</label><input id={id} className={f.in} value={why} maxLength={300} autoComplete="off" onChange={e=>setWhy(e.target.value)}/>
+  <div className={f.acts}><Act primary off={why.trim().length<2} onClick={()=>void post("results/"+s(r.resultId)+"/critical",{reason:why.trim()}).then(ok=>{if(ok){setDone(true);announceLabResults();toast(say("Marked critical. The doctor is told.","Marqué critique. Le médecin est prévenu."));}})}><AlertTriangle aria-hidden="true"/>{say("Tell the doctor","Prévenir le médecin")}</Act>
+   <Act onClick={()=>setOpen(false)}><X aria-hidden="true"/>{say("Cancel","Annuler")}</Act></div></>;
+}
 function Validate({order,results,problem}:P){
  const {lang,post,get}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const staff=useCurrentStaff();const names=useStaffNames();
  const entered=results.filter(r=>r.status==="ENTERED");
  // What this person may send back, and what they may validate: never their own value, never an analyser value nobody accepted yet.
- const others=entered.filter(r=>!mineToCheck(r,staff)),ready=others.filter(r=>r.acceptanceRequired!==true);
+ const [left,setLeft]=useState<string[]>([]);
+ const theirs=entered.filter(r=>!mineToCheck(r,staff)),chosen=theirs.filter(r=>!left.includes(s(r.resultId))),ready=chosen.filter(r=>r.acceptanceRequired!==true);
+ // A person's own value is corrected, never returned to themselves.
+ const others=chosen.filter(r=>!byMe(r,staff)),own=theirs.some(r=>byMe(r,staff));
  const [returning,setReturning]=useState(false),[why,setWhy]=useState(""),[err,setErr]=useState("");
- const verify=async(list:Row[])=>{for(const r of list)if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED"}))return false;return true;};
+ const verify=async(list:Row[])=>{let done=0;for(const r of list){if(!await post("results/"+s(r.resultId)+"/verifications",{decision:"VERIFIED"}))break;done++;}
+  if(done)announceLabResults();return done===list.length;};
  const all=async()=>{
   const open=await get<{orders:Row[]}>("orders/status/PROCESSED");if(!open)return setErr(say("The orders waiting for validation could not be read.","Les demandes à valider n’ont pas pu être lues."));
   let n=0;
@@ -382,16 +541,19 @@ function Validate({order,results,problem}:P){
  return <><Head title={say("Validate result","Valider le résultat")} now={4} order={order}/>
   {entered.map(r=>{const old=r.amendsResultId?results.find(x=>s(x.resultId)===s(r.amendsResultId)):undefined;
    const before={valueKind:r.valueKind,valueNumeric:r.previousValueNumeric,valueText:r.previousValueText,unit:r.previousUnit};
-   return <div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b>
+   return <div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b><CriticalGap r={r}/><MarkCritical r={r}/>
     {!!r.amendsResultId&&<small>{say("Correction of","Correction de")} {old?valueWords(old,lang):"—"} · {amendWhy(r.amendmentReasonCode,lang)}</small>}
-    <small>{rangeText(r)?say("Range","Intervalle")+" "+rangeText(r)+" · ":""}{say("previous","précédent")}: {r.previousObservedAt?valueWords(before,lang)+" ("+when(r.previousObservedAt)+")":say("none","aucun")}</small>
+    <small>{rangeText(r,lang)?say("Range","Intervalle")+" "+rangeText(r,lang)+" · ":""}{say("previous","précédent")}: {r.previousObservedAt?valueWords(before,lang)+" ("+when(r.previousObservedAt)+")":say("none","aucun")}</small>
     <small>{r.source==="INBOUND_SUBMISSION"?say("From the analyser","De l’automate")+" "+s(r.sourceSystem)+(r.acceptedBy?" · "+say("accepted by","accepté par")+" "+staffName(names,s(r.acceptedBy),lang):"")
      :say("Entered by","Saisi par")+" "+staffName(names,s(r.enteredBy),lang)} · {when(r.observedAt)}</small>
+    {s(r.paperSheet)&&<small>{say("Copied from paper sheet","Recopié de la feuille papier")} {s(r.paperSheet)} · {say("typed","saisi")} {when(r.enteredAt)}</small>}
     {s(r.criticalToldTo)&&<small>{say("Critical value told to","Valeur critique signalée à")} {s(r.criticalToldTo)}</small>}
     {s(r.acceptanceNote)&&<small>{say("Comment","Commentaire")}: {s(r.acceptanceNote)}</small>}
     {r.acceptanceRequired===true?<small>{say("Not accepted yet. Accept it on the Analyser results page; another person then validates it here.","Pas encore accepté. Acceptez-le sur la page Résultats des automates ; une autre personne le valide ensuite ici.")}</small>
-     :mineToCheck(r,staff)&&<small>{say("You entered or accepted this one: another person validates it.","Vous avez saisi ou accepté celui-ci : une autre personne le valide.")}</small>}</div>;})}
-  <W tone="y" icon={<Users aria-hidden="true"/>}>{say("A second person validates.","Une seconde personne valide.")}</W>
+     :mineToCheck(r,staff)&&<small>{say("You entered or accepted this one: another person validates it.","Vous avez saisi ou accepté celui-ci : une autre personne le valide.")}</small>}
+    {/* Several values: each can be left out, so one is validated or returned without the others. */}
+    {theirs.length>1&&theirs.includes(r)&&<label className={f.check}><input type="checkbox" checked={!left.includes(s(r.resultId))} onChange={e=>setLeft(x=>e.target.checked?x.filter(y=>y!==s(r.resultId)):[...x,s(r.resultId)])}/>{say("Include this result","Inclure ce résultat")}</label>}</div>;})}
+  <W tone="y" icon={<Users aria-hidden="true"/>}>{own?say("You entered this result yourself. This hospital allows one person to validate it; the report will say so.","Vous avez saisi ce résultat vous-même. Cet hôpital permet à une seule personne de le valider ; le compte rendu l’indiquera."):say("A second person validates.","Une seconde personne valide.")}</W>
   {returning&&<><label htmlFor="lv-why">{say("What must be entered again","Ce qui doit être ressaisi")}</label><input id="lv-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}/></>}
   <Problem text={err||problem}/>
   <div className={f.acts}><Act primary off={!ready.length} onClick={()=>void verify(ready).then(ok=>ok&&toast(say("Result verified","Résultat vérifié")))}><ClipboardCheck aria-hidden="true"/>{say("Verify","Vérifier")}</Act>
@@ -401,12 +563,16 @@ function Validate({order,results,problem}:P){
 
 function Release({order,results,problem}:P){
  const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const names=useStaffNames();
- const verified=results.filter(r=>r.status==="VERIFIED");
+ const verified=results.filter(r=>r.status==="VERIFIED"),empty=linesLeftEmpty(order);const [fixing,setFixing]=useState(false);
+ if(fixing)return <Report order={order} results={results} reports={[]} problem={problem} correct/>;
  return <><Head title={say("Release result","Libérer le résultat")} now={5} order={order}/>
-  {verified.map(r=><div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b><small>{say("Validated by","Validé par")} {staffName(names,s(r.verifiedBy),lang)}</small></div>)}
+  {verified.map(r=><div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b><CriticalGap r={r}/><MarkCritical r={r}/><small>{say("Validated by","Validé par")} {staffName(names,s(r.verifiedBy),lang)}</small></div>)}
+  {empty.map(l=><div key={"n"+l.testCode+"|"+l.analyteCode} className={f.m}><b>{testNames(l.testCode)} {plainCode(l.analyteCode,lang)}: {say("Not reported","Non rendu")}</b></div>)}
+  {empty.length>0&&<W tone="y" icon={<AlertTriangle aria-hidden="true"/>}>{say("Lines without a value go out as “Not reported”. Enter them first if they were measured.","Les lignes sans valeur partent comme « Non rendu ». Saisissez-les d’abord si elles ont été mesurées.")}</W>}
   <W tone="b" icon={<Send aria-hidden="true"/>}>{say("The doctor sees it at once. The patient sees it when the hospital allows it.","Le médecin le voit aussitôt. Le patient le voit quand l’hôpital le permet.")}</W>
   <Problem text={problem}/>
-  <div className={f.acts}><Act primary onClick={()=>void post("orders/"+s(order.orderId)+"/report",{}).then(ok=>{if(ok){announceQueueChanged();toast(say("Released to the doctor","Libéré au médecin"));}})}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act></div></>;
+  <div className={f.acts}><Act primary onClick={()=>void post("orders/"+s(order.orderId)+"/report",{}).then(ok=>{if(ok){announceLabResults();toast(say("Released to the doctor","Libéré au médecin"));}})}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act>
+   <Act off={!verified.length} onClick={()=>setFixing(true)}><FileText aria-hidden="true"/>{say("Correct or withdraw","Corriger ou retirer")}</Act></div></>;
 }
 
 /**
@@ -417,13 +583,15 @@ function ReleaseCorrection({order,results,reports,problem}:P){
  const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const testNames=useTestNames();const names=useStaffNames();
  const latest=reports[reports.length-1],inReport=new Set(words(latest?.resultIds));
  const changed=results.filter(r=>r.status==="VERIFIED"&&!inReport.has(s(r.resultId)));
- const why=s(changed.find(r=>r.amendmentReasonCode)?.amendmentReasonCode);
- const release=()=>void post("reports/"+s(latest?.reportId)+"/amendments",{reasonCode:why}).then(ok=>{if(ok){announceQueueChanged();toast(say("Corrected report released to the doctor","Compte rendu corrigé libéré au médecin"));}});
+ // A line that was empty at the release and measured later corrects no earlier value: the new version says so.
+ const why=s(changed.find(r=>r.amendmentReasonCode)?.amendmentReasonCode)||(changed.length?"LATE_RESULT":""),[note,setNote]=useState("");
+ const release=()=>void post("reports/"+s(latest?.reportId)+"/amendments",{reasonCode:why,...(note.trim()?{note:note.trim()}:{})}).then(ok=>{if(ok){announceLabResults();toast(say("Corrected report released to the doctor","Compte rendu corrigé libéré au médecin"));}});
  return <><Head title={say("Release the corrected report","Libérer le compte rendu corrigé")} now={5} order={order}/>
-  {changed.map(r=>{const old=results.find(x=>s(x.resultId)===s(r.amendsResultId));return <div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b>
-   <small>{say("Correction of","Correction de")} {old?valueWords(old,lang):"—"} · {amendWhy(r.amendmentReasonCode,lang)}</small>
+  {changed.map(r=>{const old=results.find(x=>s(x.resultId)===s(r.amendsResultId));return <div key={s(r.resultId)} className={f.m}><b>{resultLine(r,testNames,lang)}<Flag r={r}/></b><CriticalGap r={r}/>
+   <small>{r.amendsResultId?<>{say("Correction of","Correction de")} {old?valueWords(old,lang):"—"} · {amendWhy(r.amendmentReasonCode,lang)}</>:say("Not reported before, added now","Non rendu auparavant, ajouté maintenant")}</small>
    <small>{say("Validated by","Validé par")} {staffName(names,s(r.verifiedBy),lang)} · {when(r.verifiedAt)}</small></div>;})}
   <W tone="y" icon={<RefreshCw aria-hidden="true"/>}>{say("The first report is kept. The new one is marked “Corrected” and the doctor is told.","Le premier compte rendu est conservé. Le nouveau est marqué « Corrigé » et le médecin est prévenu.")}</W>
+  <label htmlFor="la-note">{say("Note for the doctor (optional)","Note pour le médecin (facultatif)")}</label><input id="la-note" className={f.in} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/>
   <Problem text={problem}/>
   <div className={f.acts}><Act primary off={!latest||!why} onClick={release}><Send aria-hidden="true"/>{say("Release to doctor","Libérer au médecin")}</Act></div></>;
 }
@@ -448,7 +616,7 @@ function ReportPaper({order,results,report,critical,tests,names,who,model,lang,p
  const time=(v:unknown)=>v?when(v):"",version=s(report.reportVersion)||"1",number=of("accessionNo",s);
  const facts:[string,string][]=[["Patient",who?.name??"—"],[say("Hospital number","Numéro d’hôpital"),recordNumber(s(order.patientId))],
   [say("Sex, age","Sexe, âge"),[sexLabel(who?.sex,lang),who?.age!=null?String(who.age):""].filter(Boolean).join(", ")],[say("Visit","Visite"),s(order.requestingUnit)||"—"],
-  [say("Requested by","Demandé par"),staffName(names,s(order.orderingClinicianId),lang)],[say("Priority","Priorité"),order.priority==="STAT"?"STAT":stateLabel(order.priority,lang)],
+  [say("Requested by","Demandé par"),s(order.outsideDoctorName)||staffName(names,s(order.orderingClinicianId),lang)],[say("Priority","Priorité"),order.priority==="STAT"?"STAT":stateLabel(order.priority,lang)],
   [say("Specimen","Échantillon"),of("specimenTypeCode",v=>plainCode(s(v),lang))],[say("Specimen number","Numéro d’échantillon"),number],
   [say("Requested","Demandé"),when(order.requestedAt)],[say("Collected","Prélevé"),of("collectedAt",time)],[say("Received","Reçu"),of("receivedAt",time)],[say("Released","Libéré"),when(report.releasedAt)]];
  const byTest=new Map<string,Row[]>();for(const r of results)byTest.set(s(r.testCode),[...(byTest.get(s(r.testCode))??[]),r]);
@@ -456,7 +624,7 @@ function ReportPaper({order,results,report,critical,tests,names,who,model,lang,p
  const comments=results.filter(r=>s(r.interpretation).startsWith("CRITICAL")).map(r=>{
   const n=critical?.find(x=>s(x.resultId)===s(r.resultId)),what=say("Critical value","Valeur critique")+" "+plainCode(s(r.analyteCode),lang);
   return !n?what+say(": no call record could be read"," : aucun relevé d’appel n’a pu être lu")
-   :n.acknowledgedAt?what+say(" told to "," signalée à ")+staffName(names,s(n.toldStaffId??n.acknowledgedBy),lang)+", "+when(n.acknowledgedAt)+(n.readBackConfirmed===true?say(", read back",", relue"):"")
+   :n.acknowledgedAt?what+say(" told to "," signalée à ")+(s(n.outsideDoctorName)&&s(n.toldStaffId)===s(n.recipientId)?s(n.outsideDoctorName)+(s(n.acknowledgedBy)===s(n.recipientId)?" "+say("by","par")+" "+staffName(names,s(n.acknowledgedBy),lang)+say(", who entered the paper request",", qui a saisi la demande papier"):""):staffName(names,s(n.toldStaffId??n.acknowledgedBy),lang))+", "+when(n.acknowledgedAt)+(n.readBackConfirmed===true?say(", read back",", relue"):"")
    :what+say(": the doctor has not confirmed it yet"," : le médecin ne l’a pas encore confirmée");});
  if(report.amendsReportId)comments.unshift(say("Corrected report, it replaces version ","Compte rendu corrigé, il remplace la version ")+String(Number(version)-1)+" ("+amendWhy(report.amendmentReasonCode,lang)+(s(report.amendmentNote)?", "+s(report.amendmentNote):"")+")");
  const people=(k:string)=>[...new Set(results.map(r=>s(r[k])).filter(Boolean))].map(x=>staffName(names,x,lang)).join(", ")||"—";
@@ -470,13 +638,14 @@ function ReportPaper({order,results,report,critical,tests,names,who,model,lang,p
    <tbody>{[...byTest].map(([code,list])=>{const test=tests[code];return <Fragment key={code}>
     <tr><td colSpan={5} style={{border:0,padding:"9px 6px 3px"}}><b>{s(test?.display)||plainCode(code,lang)}</b> <span style={grey}>{[s(test?.terminologyCode)?(s(test?.terminologySystem)+" "+s(test?.terminologyCode)).trim():"",plainCode(s(test?.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</span></td></tr>
     {list.map(r=>{const flag=flagLetters(r);return <tr key={s(r.resultId)}><td style={cell}>{plainCode(s(r.analyteCode),lang)}</td><td style={{...cell,fontWeight:flag?700:500,color:flag?"var(--danger)":"inherit"}}>{r.valueKind==="NOT_PERFORMED"?valueWords(r,lang):rawValue(r)||"—"}</td>
-     <td style={{...cell,color:"var(--danger)",fontWeight:700}}>{flag}</td><td style={cell}>{s(r.unit)}</td><td style={cell}>{rangeText(r)||"—"}</td></tr>;})}</Fragment>;})}</tbody></table>
-  <p style={{...grey,marginTop:12}}>{say("H: above range · L: below range · HH or LL: critical value · !: outside the range. Ranges are those approved by this hospital's laboratory.","H : au-dessus de l’intervalle · L : au-dessous · HH ou LL : valeur critique · ! : hors intervalle. Les intervalles sont ceux approuvés par le laboratoire de cet hôpital.")}</p>
+     <td style={{...cell,color:"var(--danger)",fontWeight:700}}>{flag}</td><td style={cell}>{s(r.unit)}</td><td style={cell}>{rangeText(r,lang)||"—"}</td></tr>;})}
+    {notReported(report).filter(l=>l.testCode===code).map(l=><tr key={"n"+l.analyteCode}><td style={cell}>{plainCode(l.analyteCode,lang)}</td><td style={{...cell,...grey}} colSpan={4}>{say("Not reported","Non rendu")}</td></tr>)}</Fragment>;})}</tbody></table>
+  <p style={{...grey,marginTop:12}}>{say("H: above range · L: below range · HH or LL: critical value · !: outside the range. Ranges are those approved by this hospital's laboratory; one without a sex or an age is the same for every patient.","H : au-dessus de l’intervalle · L : au-dessous · HH ou LL : valeur critique · ! : hors intervalle. Les intervalles sont ceux approuvés par le laboratoire de cet hôpital ; un intervalle sans sexe ni âge est le même pour tous les patients.")}</p>
   <p style={{marginTop:8}}><b>{say("Comment:","Commentaire :")}</b> {comments.join(". ")||"—"}</p>
   <div style={{flex:1}}/>
   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 130px",gap:18,alignItems:"end",borderTop:"1px solid var(--border)",paddingTop:14,marginTop:18,breakInside:"avoid"}}>
    <div>{say("Entered by","Saisi par")}<br/><b>{people("enteredBy")}</b><br/><br/>{say("Signature:","Signature :")} ________________</div>
-   <div>{say("Verified by","Vérifié par")} <b>{people("verifiedBy")}</b><br/>{say("Released by","Libéré par")} <b>{staffName(names,s(report.releasedBy),lang)}</b><br/><br/>{say("Signature and stamp:","Signature et cachet :")} ________________</div>
+   <div>{say("Verified by","Vérifié par")} <b>{people("verifiedBy")}</b>{results.some(r=>r.validatedBySamePerson===true)&&<><br/>{say("Entered and validated by the same person: ","Saisi et validé par la même personne : ")}{results.filter(r=>r.validatedBySamePerson===true).map(r=>plainCode(s(r.analyteCode),lang)).join(", ")}</>}<br/>{say("Released by","Libéré par")} <b>{staffName(names,s(report.releasedBy),lang)}</b><br/><br/>{say("Signature and stamp:","Signature et cachet :")} ________________</div>
    <div style={{textAlign:"center"}}>{release?<>{say("Check code","Code de vérification")}<br/><b>{release.verificationCode}</b></>:<span style={grey}>{say("The check code is given when the report is printed","Le code de vérification est donné à l’impression")}</span>}</div></div>
   <PrintFooter model={model} lang={lang} printedAt={printedAt?when(printedAt):undefined} printedBy={printedBy||undefined}/>
  </>;
@@ -486,14 +655,14 @@ function ReportPaper({order,results,report,critical,tests,names,who,model,lang,p
  * release first, so the paper carries its copy number, QR and check code. While printing, the page holds only the copy kept directly under <body>.
  */
 function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
- const {lang,post,get}=useLab();const say=L(lang);const {toast,setWide}=useSteps();const testNames=useTestNames();const names=useStaffNames();const staff=useCurrentStaff();
+ const {lang,t,post,get}=useLab();const say=L(lang);const {toast,setWide}=useSteps();const testNames=useTestNames();const names=useStaffNames();const staff=useCurrentStaff();const {office}=useLabViewer();
  const patientId=s(order.patientId).toLowerCase(),who=usePatientIdentities(uuid.test(patientId)?[patientId]:[])[patientId];
  const latest=reports[reports.length-1],inReport=new Set(words(latest?.resultIds));
  const verified=results.filter(r=>r.status==="VERIFIED"),reported=results.filter(r=>inReport.has(s(r.resultId)));
  const [paperLang,setPaperLang]=useState<Lang>(lang),[printedAt,setPrintedAt]=useState("");
  const model=usePrintLetterhead(paperLang);
  const [critical,setCritical]=useState<Row[]|null>(null),[tests,setTests]=useState<Record<string,Row>>({});
- const [fixing,setFixing]=useState(correct===true&&verified.length>0),[which,setWhich]=useState(s(verified[0]?.resultId)),[value,setValue]=useState(""),[why,setWhy]=useState(""),[err,setErr]=useState("");
+ const [fixing,setFixing]=useState(correct===true&&verified.length>0),[which,setWhich]=useState(s(verified[0]?.resultId)),[value,setValue]=useState(""),[newUnit,setNewUnit]=useState<string|null>(null),[withdraw,setWithdraw]=useState(false),[why,setWhy]=useState(""),[otherWhy,setOtherWhy]=useState(""),[signNote,setSignNote]=useState(""),[err,setErr]=useState("");
  useEffect(()=>{setWide(!fixing);return()=>setWide(false);},[fixing,setWide]);
  useEffect(()=>{let live=true;
   void get<{notifications:Row[]}>("critical",true).then(r=>{if(live&&r)setCritical(rows(r.notifications));});
@@ -507,19 +676,31 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
   const frame=window.requestAnimationFrame(()=>void printWithRelease({documentKind:"LAB_RESULT_REPORT",documentRef:s(latest.reportId),documentVersion:Number(latest.reportVersion)||1,documentTitle:"Laboratory result report",language:paperLang,paper:"A4"}));
   return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.labPrint;};
  },[printedAt]);// eslint-disable-line react-hooks/exhaustive-deps
- // Reading and signing the report is the requesting doctor's own act; laboratory staff cannot do it for them. The service checks the right again.
- const signedAt=s(latest?.acknowledgedAt),mine=!!staff&&s(order.orderingClinicianId).toLowerCase()===staff.toLowerCase();
- const signOff=()=>void post("reports/"+s(latest?.reportId)+"/acknowledge",{}).then(ok=>ok&&toast(say("Report signed off","Compte rendu signé")));
- const r=verified.find(x=>s(x.resultId)===which);
+ // Reading and signing the report is the act of a clinician who orders tests, first of all the one who asked; laboratory staff cannot do it for
+ // them. A colleague on duty may sign from their own workspace. The service checks the right (lab:order) again and keeps one signature.
+ const signedAt=s(latest?.acknowledgedAt),mine=!!staff&&s(order.orderingClinicianId).toLowerCase()===staff.toLowerCase(),maySign=mine||office;
+ const signOff=()=>void post("reports/"+s(latest?.reportId)+"/acknowledge",signNote.trim()?{note:signNote.trim()}:{}).then(ok=>ok&&toast(say("Report signed off","Compte rendu signé")));
+ const r=verified.find(x=>s(x.resultId)===which),unit=(newUnit??s(r?.unit)).trim(),reasonCode=asCode(why==="OTHER"?otherWhy:why);
  const send=()=>{
-  if(!r)return;if(!value.trim())return setErr(say("Type the new result.","Saisissez le nouveau résultat."));if(!why)return setErr(say("Choose the reason.","Choisissez le motif."));
-  setErr("");void post("results/"+s(r.resultId)+"/amendments",{reasonCode:asCode(why),testCode:s(r.testCode),analyteCode:s(r.analyteCode),valueKind:s(r.valueKind),value:value.trim(),observedAt:s(r.observedAt)||new Date().toISOString(),
-   ...(r.methodCode?{methodCode:s(r.methodCode)}:{}),...(r.valueKind==="QUANTITY"?{unit:s(r.unit)}:{})}).then(ok=>ok&&toast(say("Correction waits for validation","La correction attend la validation")));
+  if(!r)return;if(!withdraw&&!value.trim())return setErr(say("Type the new result.","Saisissez le nouveau résultat."));if(!why)return setErr(say("Choose the reason.","Choisissez le motif."));
+  if(withdraw){
+   if(!reason.test(reasonCode))return setErr(t.needReason);
+   setErr("");void post("results/"+s(r.resultId)+"/amendments",{reasonCode,testCode:s(r.testCode),analyteCode:s(r.analyteCode),valueKind:"NOT_PERFORMED",value:reasonCode,observedAt:s(r.observedAt)||new Date().toISOString()})
+    .then(ok=>ok&&toast(say("Result withdrawn. The doctor is told; the withdrawal waits for validation","Résultat retiré. Le médecin est prévenu ; le retrait attend la validation")));
+   return;
+  }
+  if(r.valueKind==="QUANTITY"&&!unit)return setErr(say("Give the unit of the number.","Indiquez l’unité du nombre."));if(!reason.test(reasonCode))return setErr(t.needReason);
+  setErr("");void post("results/"+s(r.resultId)+"/amendments",{reasonCode,testCode:s(r.testCode),analyteCode:s(r.analyteCode),valueKind:s(r.valueKind),value:value.trim(),observedAt:s(r.observedAt)||new Date().toISOString(),
+   ...(r.methodCode?{methodCode:s(r.methodCode)}:{}),...(r.valueKind==="QUANTITY"?{unit}:{})}).then(ok=>ok&&toast(say("Correction waits for validation","La correction attend la validation")));
  };
  if(fixing)return <><Head title={say("Correct a released report","Corriger un compte rendu libéré")} now={6} order={order}/>
-  {verified.length>1&&<><label htmlFor="la-which">{say("Result","Résultat")}</label><select id="la-which" className={f.in} value={which} onChange={e=>setWhich(e.target.value)}>{verified.map(x=><option key={s(x.resultId)} value={s(x.resultId)}>{resultLine(x,testNames,lang)}</option>)}</select></>}
-  <label htmlFor="la-new">{say("New result","Nouveau résultat")}</label><input id="la-new" className={f.in} value={value} onChange={e=>setValue(e.target.value)}/>
-  <label htmlFor="la-why">{say("Reason","Motif")}</label><select id="la-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{AMEND.map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}</select>
+  {verified.length>1&&<><label htmlFor="la-which">{say("Result","Résultat")}</label><select id="la-which" className={f.in} value={which} onChange={e=>{setWhich(e.target.value);setNewUnit(null);}}>{verified.map(x=><option key={s(x.resultId)} value={s(x.resultId)}>{resultLine(x,testNames,lang)}</option>)}</select></>}
+  <label className={f.check}><input type="checkbox" checked={withdraw} onChange={e=>setWithdraw(e.target.checked)}/>{say("Withdraw: this result is not valid and there is no new value","Retirer : ce résultat n’est pas valable et il n’y a pas de nouvelle valeur")}</label>
+  {withdraw&&<W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("The doctor is told at once. The first value stays in the history. For a new sample, the doctor sends a new request.","Le médecin est prévenu aussitôt. La première valeur reste dans l’historique. Pour un nouvel échantillon, le médecin envoie une nouvelle demande.")}</W>}
+  {!withdraw&&<><label htmlFor="la-new">{say("New result","Nouveau résultat")}</label><input id="la-new" className={f.in} value={value} onChange={e=>setValue(e.target.value)}/></>}
+  {!withdraw&&r?.valueKind==="QUANTITY"&&<><label htmlFor="la-unit">{say("Unit","Unité")}</label><input id="la-unit" className={f.in} maxLength={64} autoComplete="off" spellCheck={false} value={newUnit??s(r.unit)} onChange={e=>setNewUnit(e.target.value)}/></>}
+  <label htmlFor="la-why">{say("Reason","Motif")}</label><select id="la-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{AMEND.map(([en,fr])=><option key={en} value={en}>{say(en,fr)}</option>)}<option value="OTHER">{say("Another reason","Autre motif")}</option></select>
+  {why==="OTHER"&&<><label htmlFor="la-other">{say("The reason in a few words","Le motif en quelques mots")}</label><input id="la-other" className={f.in} maxLength={64} autoComplete="off" value={otherWhy} onChange={e=>setOtherWhy(e.target.value)}/></>}
   <W tone="y" icon={<RefreshCw aria-hidden="true"/>}>{say("The first report is kept. The new one is marked “Corrected” and the doctor is told.","Le premier compte rendu est conservé. Le nouveau est marqué « Corrigé » et le médecin est prévenu.")}</W>
   <Problem text={err||problem}/>
   <div className={f.acts}><Act primary onClick={send}><Send aria-hidden="true"/>{say("Send for validation","Envoyer pour validation")}</Act></div></>;
@@ -530,10 +711,11 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
    <span role="group" aria-label={say("Language of the paper","Langue du document")} style={{display:"inline-flex",gap:8}}>{(["en","fr"] as const).map(x=><button key={x} type="button" className={pages.chip} aria-pressed={paperLang===x} onClick={()=>setPaperLang(x)}><Languages aria-hidden="true"/>{x==="en"?"English":"Français"}</button>)}</span>
    <span className={pages.spacer}/>
    <Act off={!verified.length} onClick={()=>setFixing(true)}><FileText aria-hidden="true"/>{say("Correct report","Corriger le compte rendu")}</Act>
-   <Act off={!!signedAt||!mine} onClick={signOff}><ClipboardCheck aria-hidden="true"/>{say("Doctor: sign off","Médecin : signer")}</Act>
+   <Act off={!!signedAt||!maySign} onClick={signOff}><ClipboardCheck aria-hidden="true"/>{say("Doctor: sign off","Médecin : signer")}</Act>
    <Act primary off={!!printedAt||!!who?.loading} onClick={()=>setPrintedAt(new Date().toISOString())}><Printer aria-hidden="true"/>{say("Print A4","Imprimer A4")}</Act></div>
-  {signedAt?<W tone="k" icon={<Check aria-hidden="true"/>}>{say("Signed off by","Signé par")} {staffName(names,s(latest.acknowledgedBy),lang)} · {when(signedAt)}</W>
-   :!mine&&<p className={pages.hint}>{say("Not signed off yet. Only the requesting doctor can sign, here or on their Results page.","Pas encore signé. Seul le médecin demandeur peut signer, ici ou sur sa page Résultats.")}</p>}
+  {signedAt?<W tone="k" icon={<Check aria-hidden="true"/>}>{say("Signed off by","Signé par")} {staffName(names,s(latest.acknowledgedBy),lang)} · {when(signedAt)}{s(latest.acknowledgementNote)?" · “"+s(latest.acknowledgementNote)+"”":""}</W>
+   :maySign?<><label htmlFor="la-sign">{t.signOffNote}</label><input id="la-sign" className={f.in} maxLength={300} value={signNote} onChange={e=>setSignNote(e.target.value)}/></>
+   :<p className={pages.hint}>{say("Not signed off yet. Only the requesting doctor can sign, here or on their Results page.","Pas encore signé. Seul le médecin demandeur peut signer, ici ou sur sa page Résultats.")}</p>}
   <Problem text={problem}/>
   <div style={{overflow:"auto",marginTop:10}}><article className="mc-lh-paper" lang={paperLang} style={{width:794,minHeight:1123,background:"var(--paper)",color:"var(--print-ink)",border:"1px solid var(--border-strong)",padding:"40px 44px",fontSize:12,lineHeight:1.45,margin:"0 auto",display:"flex",flexDirection:"column"}}>{paper}</article></div>
   {printedAt&&createPortal(<div className="lab-print-root" lang={paperLang} aria-hidden="true">
@@ -542,18 +724,27 @@ function Report({order,results,reports,problem,correct}:P&{correct?:boolean}){
    <article className="lab-print-sheet mc-lh-paper">{paper}</article></div>,document.body)}</>;
 }
 
+/** Where a critical value stands: the alert is sent at the entry, before the validation, and stays the same alert afterwards. */
+export function criticalState(r:Row,lang:Lang){const say=L(lang);
+ return r.resultState==="NOT_VALIDATED"?say("not yet validated","pas encore validé"):r.resultState==="REPLACED"
+  ?say("this value was replaced or withdrawn","cette valeur a été remplacée ou retirée")+(r.replacedByValue!=null?": "+valueWords({valueKind:r.replacedByKind,value:r.replacedByValue,unit:r.replacedByUnit},lang):"")
+  :say("validated","validé");}
 const METHODS=["PHONE","PAGER","IN_PERSON","SECURE_MESSAGE"] as const,OUTCOMES=["REACHED","NO_ANSWER","LEFT_MESSAGE","WRONG_CONTACT"] as const;
 /** The drawn "Tell the doctor: critical result" panel. The warning is the platform's one CriticalAlert (AGENTS.md section 6). */
 export function CriticalPanel({id,problem}:{id:string;problem:string}){
  const {lang,t,post}=useLab();const say=L(lang);const {toast,close}=useSteps();const testNames=useTestNames();
  const list=useLabList("critical/open","notifications");const row=list.rows?.find(r=>s(r.notificationId).toLowerCase()===id);
  const staff=useStaffNames();
- const [who,setWho]=useState(""),[how,setHow]=useState(""),[what,setWhat]=useState(""),[readBack,setReadBack]=useState(false),[err,setErr]=useState("");
+ const [who,setWho]=useState(""),[how,setHow]=useState(""),[what,setWhat]=useState(""),[readBack,setReadBack]=useState(false),[note,setNote]=useState(""),[err,setErr]=useState("");
  if(!list.rows)return <><h3 id="lab-step-title">{say("Tell the doctor: critical result","Prévenir le médecin : résultat critique")}</h3><p className={pages.empty} role="status">{list.failed?t.listFailedTitle:t.loading}</p></>;
  if(!row)return <><h3 id="lab-step-title">{say("Tell the doctor: critical result","Prévenir le médecin : résultat critique")}</h3><p className={pages.empty}>{say("This critical result is no longer waiting.","Ce résultat critique n’est plus en attente.")}</p></>;
  const finding=resultLine(row,testNames,lang),log=rows(row.attemptLog),recipient=s(row.recipientId).toLowerCase();
  // The requesting doctor is proposed first, as drawn. The last recorded call that reached somebody also serves for the read-back.
  const reachedBefore=[...log].reverse().find(a=>a.outcomeCode==="REACHED"),person=(who||recipient).toLowerCase();
+ // A paper request: the doctor to telephone does not work here. The call is kept against the person who entered the request. That person may
+ // record it alone, unless the hospital asks for a second person (lab.paperRequestCallSecondPerson); the line of the call then names who did both.
+ const outside=s(row.outsideDoctorName);
+ const reached=(a:Row)=>!a.reachedStaffId?"":" ("+(outside&&s(a.reachedStaffId).toLowerCase()===recipient?outside+(s(a.attemptedBy).toLowerCase()===recipient?", "+say("request entered and call made by","demande saisie et appel passé par")+" "+staffName(staff,recipient,lang):""):staffName(staff,s(a.reachedStaffId),lang))+")";
  // The doctor acknowledges in their own name; the laboratory records what the doctor read back on the telephone. The service says which one applies.
  const own=row.canAcknowledge===true,byPhone=!own&&row.canRecordPhoneAcknowledgement===true;
  const attempt=()=>{if(!how||!what)return setErr(say("Say how you tried and what happened.","Indiquez comment vous avez essayé et ce qui s’est passé."));if(what==="REACHED"&&!uuid.test(person))return setErr(say("Name the clinician who was reached.","Nommez le clinicien joint."));
@@ -564,26 +755,36 @@ export function CriticalPanel({id,problem}:{id:string;problem:string}){
    if(what==="REACHED"&&how&&uuid.test(person))told={methodCode:how,reachedStaffId:person};
    else if(!what&&!how&&reachedBefore)told={reachedStaffId:s(reachedBefore.reachedStaffId)};
    else return setErr(say("Say who was reached, how, and that the clinician was reached.","Indiquez qui a été joint, comment, et que le clinicien a été joint."));
-   if(!row.escalatedAt&&told.reachedStaffId!.toLowerCase()!==recipient)return setErr(say("The requesting doctor must be told. Another clinician can take the result only after it has escalated. You can still record this attempt.","Le médecin demandeur doit être prévenu. Un autre clinicien ne peut prendre le résultat qu’après l’escalade. Vous pouvez quand même enregistrer cette tentative."));
   }
-  setErr("");void post("critical/"+id+"/acknowledge",{readBackConfirmed:true,...told}).then(ok=>{if(ok){toast(say("Critical result recorded","Résultat critique enregistré"));close();}});};
+  setErr("");void post("critical/"+id+"/acknowledge",{readBackConfirmed:true,...told,...(note.trim()?{note:note.trim()}:{})}).then(ok=>{if(ok){toast(say("Critical result recorded","Résultat critique enregistré"));close();}});};
  return <><h3 id="lab-step-title">{say("Tell the doctor: critical result","Prévenir le médecin : résultat critique")}</h3>
   <Ident patientId={row.patientId} detail={testNames(row.testCode)}/>
-  <CriticalAlerts label={say("Critical result","Résultat critique")}><CriticalAlert title={finding} detail={stateLabel(row.interpretation,lang)}/></CriticalAlerts>
+  <CriticalAlerts label={say("Critical result","Résultat critique")}><CriticalAlert title={finding} detail={stateLabel(row.interpretation,lang)+" · "+criticalState(row,lang)}/></CriticalAlerts>
   <div className={f.m}><b>{say("Call back by","Rappeler avant")} {when(row.dueAt)}</b><small>{say("Contact attempts","Tentatives de contact")}: {s(row.attempts)||"0"}</small>
-   {log.map((a,i)=><small key={i}>{when(a.attemptedAt)} {t.attemptMethods[s(a.methodCode)]??plainCode(s(a.methodCode),lang)}: {t.attemptOutcomes[s(a.outcomeCode)]??plainCode(s(a.outcomeCode),lang)}{a.reachedStaffId?" ("+staffName(staff,s(a.reachedStaffId),lang)+")":""}</small>)}</div>
-  <label htmlFor="lk-who">{say("Who was reached","Personne jointe")}</label><select id="lk-who" className={f.in} value={person} onChange={e=>setWho(e.target.value)}>{!staff.people.some(p=>p.practitionerId.toLowerCase()===recipient)&&<option value={recipient}>{staffName(staff,recipient,lang)}</option>}{staff.people.map(p=><option key={p.practitionerId} value={p.practitionerId.toLowerCase()}>{p.displayName}{p.practitionerId.toLowerCase()===recipient?" ("+say("requesting doctor","médecin demandeur")+")":""}</option>)}</select>
+   {log.map((a,i)=><small key={i}>{when(a.attemptedAt)} {t.attemptMethods[s(a.methodCode)]??plainCode(s(a.methodCode),lang)}: {t.attemptOutcomes[s(a.outcomeCode)]??plainCode(s(a.outcomeCode),lang)}{reached(a)}</small>)}</div>
+  {outside&&<W tone="b" icon={<Phone aria-hidden="true"/>}>{outside+" · "+s(row.outsideDoctorPhone)}<br/>{row.callNeedsColleague===true?say("Outside doctor. You entered this paper request: ask a colleague to record the call.","Médecin extérieur. Vous avez saisi cette demande papier : demandez à un collègue d’enregistrer l’appel."):say("Outside doctor. Telephone them, then record the call here.","Médecin extérieur. Téléphonez-lui, puis enregistrez l’appel ici.")}</W>}
+  <label htmlFor="lk-who">{say("Who was reached","Personne jointe")}</label><select id="lk-who" className={f.in} value={person} onChange={e=>setWho(e.target.value)}>{!staff.people.some(p=>p.practitionerId.toLowerCase()===recipient)&&<option value={recipient}>{outside||staffName(staff,recipient,lang)}</option>}{staff.people.map(p=><option key={p.practitionerId} value={p.practitionerId.toLowerCase()}>{outside&&p.practitionerId.toLowerCase()===recipient?outside:p.displayName}{p.practitionerId.toLowerCase()===recipient?" ("+say("requesting doctor","médecin demandeur")+")":""}</option>)}</select>
   <label htmlFor="lk-how">{say("How you tried","Moyen utilisé")}</label><select id="lk-how" className={f.in} value={how} onChange={e=>setHow(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{METHODS.map(m=><option key={m} value={m}>{t.attemptMethods[m]}</option>)}</select>
   <label htmlFor="lk-what">{say("What happened","Ce qui s’est passé")}</label><select id="lk-what" className={f.in} value={what} onChange={e=>setWhat(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{OUTCOMES.map(m=><option key={m} value={m}>{t.attemptOutcomes[m]}</option>)}</select>
   <label className={f.check}><input type="checkbox" checked={readBack} onChange={e=>setReadBack(e.target.checked)}/>{say("The clinician read the result back correctly","Le clinicien a relu correctement le résultat")}</label>
-  {!own&&!byPhone&&<W tone="y" icon={<Info aria-hidden="true"/>}>{say("Only the requesting doctor, or a person allowed to record the doctor’s telephone read-back, can acknowledge this result.","Seul le médecin demandeur, ou une personne autorisée à enregistrer sa relecture au téléphone, peut accuser réception de ce résultat.")}</W>}
+  <label htmlFor="lk-n">{t.ackNote}</label><input id="lk-n" className={f.in} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/>
+  {!own&&!byPhone&&<W tone="y" icon={<Info aria-hidden="true"/>}>{say("The requesting doctor, a clinician caring for this patient, or a person allowed to record a telephone read-back can acknowledge this result.","Le médecin demandeur, un clinicien qui suit ce patient, ou une personne autorisée à enregistrer une relecture au téléphone peut accuser réception de ce résultat.")}</W>}
   <Problem text={err||problem}/>
-  <div className={f.acts}><Act off={row.canRecordCall!==true} onClick={attempt}><Phone aria-hidden="true"/>{say("Record attempt","Noter la tentative")}</Act><Act primary off={!own&&!byPhone} onClick={ack}><Check aria-hidden="true"/>{say("Record acknowledgement","Enregistrer l’accusé")}</Act></div></>;
+  <div className={f.acts}><Act off={row.canRecordCall!==true} onClick={attempt}><Phone aria-hidden="true"/>{say("Record attempt","Noter la tentative")}</Act><Act primary off={!own&&!byPhone} onClick={ack}><Check aria-hidden="true"/>{say("Record acknowledgement","Enregistrer l’accusé")}</Act></div>
+  <NextSteps patientId={row.patientId} encounterId={row.encounterId}/></>;
 }
 
-/** The drawn patient panel: allergy, today's laboratory orders of this patient with their step. Earlier results have no read here yet. */
+/** Critical results of this patient that still wait for a doctor, each opening its call panel. */
+function PatientCritical({patient}:{patient:string}){
+ const {lang}=useLab();const say=L(lang);const {openCritical}=useSteps();const testNames=useTestNames();
+ const mine=(useLabList("critical/open","notifications").rows??[]).filter(r=>s(r.patientId).toLowerCase()===patient);
+ return mine.length?<><b>{say("Critical results waiting","Résultats critiques en attente")}</b>{mine.map(r=><div key={s(r.notificationId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b className={pages.red}>{resultLine(r,testNames,lang)}</b><small>{criticalState(r,lang)} · {say("Call back by","Rappeler avant")} {when(r.dueAt)}</small></div>
+  <button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openCritical(s(r.notificationId).toLowerCase())}><Phone aria-hidden="true"/>{say("Open","Ouvrir")}</button></div>)}</>:null;
+}
+/** The drawn patient panel: allergy, this patient's laboratory orders of today and before, each opening on its next step. It is also where a patient
+ *  handed over from the chart or a list arrives, so nobody searches for the patient again. */
 export function PatientPanel({id}:{id:string}){
- const {lang,t,get}=useLab();const say=L(lang);const {openOrder}=useSteps();const testNames=useTestNames();
+ const {lang,t,get}=useLab();const say=L(lang);const {openOrder}=useSteps();const testNames=useTestNames();const {office}=useLabViewer();
  const [earlier,setEarlier]=useState<Row[]|null>(null),[earlierFailed,setEarlierFailed]=useState(false);
  useEffect(()=>{let live=true;
   void get<{orders:Row[]}>("patients/"+id+"/orders",true).then(r=>{
@@ -594,30 +795,39 @@ export function PatientPanel({id}:{id:string}){
  const orders=useLabList("orders","orders");const allergy=usePatientAllergyStatus(uuid.test(id)?id:null,lang);
  const mine=(orders.rows??[]).filter(r=>s(r.patientId).toLowerCase()===id).sort((a,b)=>s(b.requestedAt).localeCompare(s(a.requestedAt)));
  return <><h3 id="lab-step-title">{say("Patient","Patient")}</h3><Ident patientId={id} detail={say("Laboratory","Laboratoire")}/>
-  {allergy.status==="present"?<W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("Allergy","Allergie")}: {allergy.summary}</W>:allergy.status==="none"?<W tone="k" icon={<Check aria-hidden="true"/>}>{say("No known allergy","Aucune allergie connue")}</W>:<W tone="y" icon={<AlertTriangle aria-hidden="true"/>}>{say("Allergies not recorded","Allergies non renseignées")}</W>}
+  {allergy.status==="present"?<W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("Allergy","Allergie")}: {allergy.summary}</W>:allergy.status==="none"?<W tone="k" icon={<Check aria-hidden="true"/>}>{say("No known allergy","Aucune allergie connue")}</W>:<W tone="y" icon={<AlertTriangle aria-hidden="true"/>}>{allergyGapWords(allergy.why,lang)}</W>}
+  {office&&<PatientCritical patient={id}/>}
   <b>{say("Today","Aujourd’hui")}</b>
-  {!orders.rows?<p className={pages.empty} role="status">{orders.failed?t.listFailedTitle:t.loading}</p>:mine.length?mine.map(r=><div key={s(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{testNames(r.testCodes)}</b><small>{when(r.requestedAt)}</small></div><Stage status={stageOf(r)}/>
+  {!orders.rows?<p className={pages.empty} role="status">{orders.failed?t.listFailedTitle:t.loading}</p>:mine.length?mine.map(r=><div key={s(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{testNames(r.testCodes)}</b><small>{when(r.requestedAt)}</small></div><Stage status={stageOf(r)}/><OrderRecord id={r.orderId}/>
    {r.status!=="CANCELLED"&&<button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{say("Open","Ouvrir")}</button>}</div>):<p className={pages.empty}>{say("No laboratory order.","Aucune demande de laboratoire.")}</p>}
   <b>{say("Earlier results","Résultats antérieurs")}</b>
   {earlierFailed?<p className={pages.empty} role="alert">{t.listFailedTitle}</p>
    :earlier===null?<p className={pages.empty} role="status">{t.loading}</p>
    :(()=>{const mineIds=new Set(mine.map(r=>s(r.orderId)));
     const past=[...earlier].filter(r=>!mineIds.has(s(r.orderId))).sort((a,b)=>s(b.requestedAt).localeCompare(s(a.requestedAt)));
-    return past.length?past.map(r=><div key={s(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{testNames(r.testCodes)}</b><small>{when(r.requestedAt)}</small></div><Stage status={stageOf(r)}/>
+    return past.length?past.map(r=><div key={s(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{testNames(r.testCodes)}</b><small>{when(r.requestedAt)}</small></div><Stage status={stageOf(r)}/><OrderRecord id={r.orderId}/>
      {r.status!=="CANCELLED"&&<button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{say("Open","Ouvrir")}</button>}</div>)
-    :<p className={pages.empty}>{say("No earlier laboratory order.","Aucune demande de laboratoire antérieure.")}</p>;})()}</>;
+    :<p className={pages.empty}>{say("No earlier laboratory order.","Aucune demande de laboratoire antérieure.")}</p>;})()}
+  <NextSteps patientId={id}/></>;
 }
 
-/** The drawn "Register sample" panel: a walk-in or paper request for the patient open in the workspace, sent to the laboratory service. */
+/** The drawn "Register sample" panel: a walk-in or paper request, sent to the laboratory service. For a clinician it is the laboratory request itself:
+ *  the same fields, sent in their own name after a confirmation, and no label to print. */
+/** A person who may order gets the form; the laboratory desk gets it for the paper request of an outside doctor. The service would refuse the others. */
 export function RegisterPanel({problem}:{problem:string}){
- const {lang,get,post}=useLab();const say=L(lang);const {toast,close,lastId}=useSteps();const testNames=useTestNames();const active=useActivePatient();const patient=usePatientLabel(active.patient);
- const [catalog,setCatalog]=useState<Row[]|null>(null),[test,setTest]=useState(""),[priority,setPriority]=useState("ROUTINE"),[err,setErr]=useState("");
+ const {lang}=useLab();const say=L(lang);const right=useLabRequestRight();
+ if(right)return <RegisterForm problem={problem} paper={right==="paper"}/>;
+ return <><h3 id="lab-step-title">{say("Register sample","Enregistrer un échantillon")}</h3><p className={pages.empty}>{right===null?say("Loading…","Chargement…"):say("Your role cannot create a laboratory request. A doctor or another authorised person records the paper request; it then appears here at once.","Votre rôle ne peut pas créer une demande de laboratoire. Un médecin ou une autre personne autorisée enregistre la demande papier ; elle apparaît alors ici aussitôt.")}</p></>;
+}
+function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
+ const {lang,t,get,post,confirm}=useLab();const say=L(lang);const {toast,close,lastId}=useSteps();const {office}=useLabViewer();const testNames=useTestNames();const active=useActivePatient();const patient=usePatientLabel(active.patient);
+ const [catalog,setCatalog]=useState<Row[]|null>(null),[test,setTest]=useState(""),[more,setMore]=useState<string[]>([]),[indication,setIndication]=useState(""),[constraints,setConstraints]=useState(""),[visit,setVisit]=useState({patient:"",id:""}),[priority,setPriority]=useState("ROUTINE"),[err,setErr]=useState("");
  const [query,setQuery]=useState(""),[hits,setHits]=useState<{patientId:string;name:string|null}[]|null>(null),[chosenPatient,setChosenPatient]=useState<{patientId:string;name:string|null}|null>(null),[searchErr,setSearchErr]=useState("");
  const patientId=(chosenPatient?.patientId??active.patient).toLowerCase();
- const encounterId=chosenPatient&&chosenPatient.patientId.toLowerCase()!==active.patient.toLowerCase()?"":active.encounter.toLowerCase();
+ const encounterId=visit.patient===patientId?visit.id:patientId===active.patient.toLowerCase()?active.encounter.toLowerCase():"";
  const runSearch=async()=>{
   const q=classifyQuery(query);
-  if(q.kind==="empty"||q.kind==="short"){setSearchErr(say("Enter at least 2 letters of the name, or a phone number of 6 digits or more.","Saisissez au moins 2 lettres du nom, ou un téléphone de 6 chiffres ou plus."));return;}
+  if(q.kind==="empty"||q.kind==="short"){setSearchErr(say("Enter at least 2 letters of the name, the patient number, or a phone number of 6 digits or more.","Saisissez au moins 2 lettres du nom, le numéro du patient, ou un téléphone de 6 chiffres ou plus."));return;}
   setSearchErr("");setHits(null);
   try{
    if(q.kind==="reference"){
@@ -625,7 +835,7 @@ export function RegisterPanel({problem}:{problem:string}){
     setHits(d.ok&&d.data.patientId===q.patientId?[{patientId:q.patientId,name:d.data.legalName}]:[]);
     return;
    }
-   const body=q.kind==="phone"?phoneSearchRequest(q.phone,""):searchRequest(q.legalName,"");
+   const body=q.kind==="number"?{patientNumber:q.patientNumber}:q.kind==="phone"?phoneSearchRequest(q.phone,""):searchRequest(q.legalName,"");
    const r=await bff<{items:{patientId:string}[]}>("registry","POST","search",{body});
    if(!r.ok||!Array.isArray(r.data.items)){setSearchErr(say("The patient list could not be read. Try again in a moment.","La liste des patients n’a pas pu être lue. Réessayez dans un instant."));return;}
    const reads=await Promise.all(r.data.items.slice(0,10).map(async h=>{
@@ -636,26 +846,32 @@ export function RegisterPanel({problem}:{problem:string}){
   }catch{setSearchErr(say("The patient list could not be read. Try again in a moment.","La liste des patients n’a pas pu être lue. Réessayez dans un instant."));}
  };
  useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>setCatalog(rows(r?.versions).filter(v=>v.status==="ACTIVE"&&words(v.requiredAnalytes).length>0)));},[get]);
- const chosen=catalog?.find(c=>s(c.testCode)===test);
- const [unit,setUnit]=useState("");
+ const chosen=catalog?.find(c=>s(c.testCode)===test),tests=[...new Set([...more,test])].filter(Boolean),testLabel=(code:string)=>{const c=catalog?.find(x=>s(x.testCode)===code);return s(c?.display)||plainCode(code,lang);};
+ const [copied,setCopied]=useState("");// the line of the paper sheet the request is copied from
+ const [unit,setUnit]=useState(""),[doctor,setDoctor]=useState(""),[phone,setPhone]=useState("");
  const submit=async()=>{
-  if(!uuid.test(patientId)||!uuid.test(encounterId))return setErr(chosen
-   ?say("Open this patient's visit first, from the search at the top, then register the sample.","Ouvrez d’abord la consultation de ce patient, depuis la recherche en haut, puis enregistrez l’échantillon.")
-   :say("Open the patient and the visit first, from the search at the top.","Ouvrez d’abord le patient et la visite, depuis la recherche en haut."));
-  if(!chosen)return setErr(say("Choose the test.","Choisissez l’analyse."));
+  if(!uuid.test(patientId))return setErr(t.needPatient);
+  if(!paper&&!uuid.test(encounterId))return setErr(t.needEncounter);
+  if(paper&&doctor.trim().length<2)return setErr(say("Write the name of the doctor who signed the request.","Écrivez le nom du médecin qui a signé la demande."));
+  if(paper&&!/^\+?[0-9][0-9 ().-]{5,29}$/.test(phone.trim()))return setErr(say("Write the doctor’s telephone number.","Écrivez le numéro de téléphone du médecin."));
+  if(!tests.length)return setErr(say("Choose the test.","Choisissez l’analyse."));
+  const reasonText=orderReason(indication,copied,300);
+  if(reasonText===null)return setErr(say("The clinical indication is too long together with the paper sheet. Shorten it.","L’indication clinique est trop longue avec la feuille papier. Raccourcissez-la."));
   setErr("");
-  if(await post("orders",{patientId,encounterId,priority,tests:[test],...(unit.trim()?{requestingUnit:unit.trim().slice(0,120)}:{})})){
+  if(office&&!await confirm({title:t.send,message:t.sendConfirm+" "+(chosenPatient?.name??patient)+" · "+tests.map(testLabel).join(", ")+" · "+stateLabel(priority,lang),confirmLabel:t.send}))return;
+  if(await post("orders",{patientId,...(paper?{outsideDoctorName:doctor.trim(),outsideDoctorPhone:phone.trim()}:{encounterId}),priority,tests,...(reasonText?{indication:reasonText}:{}),...(constraints.trim()?{collectionConstraints:constraints.trim()}:{}),...(unit.trim()?{requestingUnit:unit.trim().slice(0,120)}:{})})){
    announceQueueChanged();
+   if(office){toast(say("Request sent to the laboratory","Demande envoyée au laboratoire"));close();return;}
    // Drawn "Register and print label": the service numbers the sample when it accepts the order, which it does at once unless the hospital
    // turned that setting off. The label leaves the collection time and the collector to be written by hand.
    const id=lastId(),made=uuid.test(id)?await get<Row>("orders/"+id,true):null,waiting=rows(made?.specimens).filter(x=>x.status==="AWAITING_COLLECTION");
-   const printed=waiting.map(x=>printLabel({accession:s(x.accessionNo),patient:chosenPatient?.name??patient,recordNo:recordNumber(patientId),tests:testNames([test]),type:plainCode(s(x.specimenTypeCode),lang)||"—",collectedAt:"________",lang}));
+   const printed=waiting.map(x=>printLabel({accession:s(x.accessionNo),patient:chosenPatient?.name??patient,recordNo:recordNumber(patientId),tests:testNames(tests),type:plainCode(s(x.specimenTypeCode),lang)||"—",collectedAt:"________",lang}));
    toast(printed.length&&printed.every(Boolean)?say("Sample registered, label sent to the printer","Échantillon enregistré, étiquette envoyée à l’imprimante")
     :made?.status==="REQUESTED"?say("Sample registered. Accept the request, then print its label.","Échantillon enregistré. Acceptez la demande, puis imprimez son étiquette.")
     :say("Sample registered. Print its label from the Collect panel.","Échantillon enregistré. Imprimez son étiquette depuis le panneau Prélever."));
    close();}
  };
- return <><h3 id="lab-step-title">{say("Register sample","Enregistrer un échantillon")}</h3><Flow now={1}/>
+ return <><h3 id="lab-step-title">{office?say("New laboratory request","Nouvelle demande de laboratoire"):say("Register sample","Enregistrer un échantillon")}</h3><Flow now={1}/>
   <label htmlFor="rg-p">{say("Patient","Patient")}</label><input id="rg-p" className={f.in} readOnly value={chosenPatient?chosenPatient.name??recordNumber(chosenPatient.patientId):uuid.test(active.patient)?patient:""} placeholder={say("Search by name or number","Rechercher par nom ou numéro")}/>
   <label htmlFor="rg-q">{say("Find a patient","Trouver un patient")}</label>
   <div className={f.f} style={{gap:8}}><input id="rg-q" className={f.in} value={query} autoComplete="off" spellCheck={false} placeholder={say("Name, phone or record number","Nom, téléphone ou numéro de dossier")} onChange={e=>setQuery(e.target.value)}
@@ -664,11 +880,21 @@ export function RegisterPanel({problem}:{problem:string}){
   {searchErr&&<p className={f.err} role="alert">{searchErr}</p>}
   {hits!==null&&!hits.length&&!searchErr&&<p className={pages.empty}>{say("No patient matches this search.","Aucun patient ne correspond à cette recherche.")}</p>}
   {hits?.map(h=><button key={h.patientId} type="button" className={pages.chip} style={{margin:"4px 4px 0 0"}} onClick={()=>setChosenPatient(h)}>{h.name??recordNumber(h.patientId)} · {recordNumber(h.patientId)}</button>)}
+  {paper&&<><p className={pages.empty}>{say("A new patient is registered at the reception first.","Un nouveau patient est d’abord inscrit à l’accueil.")}</p>
+   <label htmlFor="rg-dr">{say("Outside doctor","Médecin extérieur")}</label><input id="rg-dr" className={f.in} maxLength={120} autoComplete="off" value={doctor} onChange={e=>setDoctor(e.target.value)}/>
+   <label htmlFor="rg-dp">{say("Doctor’s telephone","Téléphone du médecin")}</label><input id="rg-dp" className={f.in} type="tel" maxLength={30} autoComplete="off" value={phone} onChange={e=>setPhone(e.target.value)}/></>}
+  {!paper&&uuid.test(patientId)&&<EncounterPicker key={patientId} id="rg-v" lang={lang} patient={patientId} value={encounterId} onChange={id=>setVisit({patient:patientId,id:id.toLowerCase()})}/>}
   <label htmlFor="rg-t">{say("Tests","Analyses")}</label><select id="rg-t" className={f.in} value={test} onChange={e=>setTest(e.target.value)}><option value="">{catalog?say("Choose…","Choisir…"):say("Loading…","Chargement…")}</option>{(catalog??[]).map(c=><option key={s(c.testCode)} value={s(c.testCode)}>{s(c.display)||plainCode(s(c.testCode),lang)}</option>)}</select>
-  <label htmlFor="rg-pr">{say("Priority","Priorité")}</label><select id="rg-pr" className={f.in} value={priority} onChange={e=>setPriority(e.target.value)}>{["ROUTINE","URGENT","STAT"].map(p=><option key={p} value={p}>{p==="STAT"?"STAT":stateLabel(p,lang)}</option>)}</select>
+  {catalog&&!catalog.length&&<p className={f.err}>{t.noCatalogue}</p>}
+  <div className={f.acts}><Act off={!test} onClick={()=>{setMore(tests);setTest("");}}><Plus aria-hidden="true"/>{say("Add another test","Ajouter une analyse")}</Act>
+   {more.map(code=><Act key={code} onClick={()=>setMore(x=>x.filter(y=>y!==code))}><X aria-hidden="true"/><span className={f.srOnly}>{say("Remove","Retirer")} </span>{testLabel(code)}</Act>)}</div>
+  <label htmlFor="rg-pr">{say("Priority","Priorité")}</label><select id="rg-pr" className={f.in} value={priority} onChange={e=>setPriority(e.target.value)}>{["ROUTINE","URGENT","ASAP","STAT"].map(p=><option key={p} value={p}>{p==="STAT"?"STAT":stateLabel(p,lang)}</option>)}</select>
   <label htmlFor="rg-u">{say("Where the request came from (optional)","Provenance de la demande (facultatif)")}</label><input id="rg-u" className={f.in} maxLength={120} value={unit} placeholder={say("Ward, clinic or outside doctor","Service, consultation ou médecin extérieur")} onChange={e=>setUnit(e.target.value)}/>
+  <label htmlFor="rg-in">{t.indicationOptional}</label><input id="rg-in" className={f.in} maxLength={300} value={indication} onChange={e=>setIndication(e.target.value)}/>
+  {copied?<PaperKept line={copied} onClear={()=>setCopied("")}/>:<PaperSheetLine beside lang={lang} onAdd={line=>setCopied(line)}/>}
+  <label htmlFor="rg-co">{t.constraintsOptional}</label><input id="rg-co" className={f.in} maxLength={300} value={constraints} onChange={e=>setConstraints(e.target.value)}/>
   <label htmlFor="rg-st">{say("Sample type","Type d’échantillon")}</label><input id="rg-st" className={f.in} readOnly value={chosen?plainCode(s(chosen.specimenTypeCode),lang):""}/>
-  <W tone="b" icon={<Info aria-hidden="true"/>}>{say("Normally the doctor's request is already here. Use this only for a walk-in or paper request.","Normalement la demande du médecin est déjà là. Utilisez ceci seulement pour un patient sans rendez-vous ou une demande papier.")}</W>
+  <W tone="b" icon={<Info aria-hidden="true"/>}>{paper?say("For the paper request of a doctor who does not work here. The patient pays at the cashier before the sample is taken.","Pour la demande papier d’un médecin extérieur. Le patient paie à la caisse avant le prélèvement."):office?t.requester:say("Normally the doctor's request is already here. Use this only for a walk-in or paper request.","Normalement la demande du médecin est déjà là. Utilisez ceci seulement pour un patient sans rendez-vous ou une demande papier.")}</W>
   <Problem text={err||problem}/>
-  <div className={f.acts}><Act primary onClick={()=>void submit()}><Printer aria-hidden="true"/>{say("Register and print label","Enregistrer et imprimer l’étiquette")}</Act></div></>;
+  <div className={f.acts}><Act primary onClick={()=>void submit()}>{office?<><Send aria-hidden="true"/>{t.send}</>:<><Printer aria-hidden="true"/>{say("Register and print label","Enregistrer et imprimer l’étiquette")}</>}</Act></div></>;
 }

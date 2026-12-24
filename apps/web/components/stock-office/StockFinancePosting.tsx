@@ -4,7 +4,8 @@
  * (Entry, Debit, Credit, Amount) in the shared DualPreview, Print preview first. The journal is read from the stock office service
  * (GET M22/stores/office/journal, last month: the month that is closed and posted at month end). "Send to finance" posts it once
  * (POST journal/post); the service refuses it until the month is closed (and signed when the hospital requires it). The finance side
- * imports the posting into the ledger from the operations outbox.
+ * imports the posting into the ledger from the operations outbox. "Send to finance" is not drawn: it follows the facility setting
+ * stock_show_send_to_finance (hidden as shipped). The preview is drawn in the page head.
  */
 import {useState} from "react";
 import {FileOutput,Send} from "lucide-react";
@@ -12,6 +13,7 @@ import {DualPreview,type PreviewContent} from "../drawn-support/DualPreview";
 import {Dw7} from "../drawn/Dw7";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
+import {useStockDisplay} from "./StockOfficeShared";
 
 type Line={entry?:string;debitAccount?:string;creditAccount?:string;costCentre?:string|null;amountMinor?:number};
 type Journal={currency?:string|null;lines?:Line[];totalMinor?:number;unvaluedMovements?:number};
@@ -34,10 +36,14 @@ function money(n:number|undefined,cur:string|null|undefined,fr:boolean){
  return new Intl.NumberFormat(fr?"fr-FR":"en-GB").format(n);
 }
 
-export function FinancePostingButton({lang}:{lang:"en"|"fr"}){
+/** S362: with inHead the buttons are drawn bare, for the page head's own action row (the drawing places "Finance posting preview" in the
+ * stock ledger head); without it they keep their own action row, as on Reports. */
+export function FinancePostingButton({lang,inHead}:{lang:"en"|"fr";inHead?:boolean}){
  const fr=lang==="fr";const [open,setOpen]=useState<PreviewContent|null>(null);
  const [busy,setBusy]=useState(false);const [status,setStatus]=useState<string|null>(null);
- const month=lastMonth();
+ const month=lastMonth();const display=useStockDisplay();
+ /** One command per month until the service has answered: a retry after a lost reply never posts twice. */
+ const [command,setCommand]=useState(uuidV4);
  const monthName=new Intl.DateTimeFormat(fr?"fr-FR":"en-GB",{month:"long",year:"numeric"}).format(new Date(month+"-15T12:00:00"));
  const title=(fr?"Écritures comptables, ":"Finance posting, ")+monthName;
  const preview=async()=>{
@@ -61,14 +67,15 @@ export function FinancePostingButton({lang}:{lang:"en"|"fr"}){
  };
  const send=async()=>{
   setBusy(true);setStatus(null);
-  try{await call("M22/stores/office/journal/post",{method:"POST",body:{month,commandId:uuidV4()}});setStatus(fr?"Journal envoyé à la comptabilité.":"Journal sent to finance.");}
+  try{await call("M22/stores/office/journal/post",{method:"POST",body:{month,commandId:command}});setCommand(uuidV4());setStatus(fr?"Journal envoyé à la comptabilité.":"Journal sent to finance.");}
   catch(e){const code=e instanceof OperationsError?e.message:"operations_unavailable";const t=REFUSAL[code];setStatus(t?(fr?t[1]:t[0]):(fr?"Échec de l’envoi : ":"Not sent: ")+code);}
   finally{setBusy(false);}
  };
- return <Dw7><div className="cx-acts">
+ const buttons=<>
   <button type="button" className="button-secondary b" onClick={()=>void preview()}><FileOutput aria-hidden="true"/><span>{fr?"Aperçu des écritures comptables":"Finance posting preview"}</span></button>
-  <button type="button" className="button-secondary b" disabled={busy} onClick={()=>void send()}><Send aria-hidden="true"/><span>{fr?"Envoyer à la comptabilité":"Send to finance"}</span></button>
-  {status&&<span role="status">{status}</span>}
- </div>
+  {display("stock_show_send_to_finance")&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void send()}><Send aria-hidden="true"/><span>{fr?"Envoyer à la comptabilité":"Send to finance"}</span></button>}
+  {status&&<span role="status">{status}</span>}</>;
+ if(inHead)return <>{buttons}<DualPreview content={open} lang={lang} onClose={()=>setOpen(null)}/></>;
+ return <Dw7><div className="cx-acts">{buttons}</div>
   <DualPreview content={open} lang={lang} onClose={()=>setOpen(null)}/></Dw7>;
 }

@@ -78,6 +78,21 @@ final class EncounterWorklistPgIntegrationTest {
  }
  private static long count(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}
 
+ /** REG-01: chart=true adds the visits of the record merged into the patient; without it a closed record's visit is never offered for new work. */
+ @Test void theChartReadIncludesTheVisitsOfAMergedRecord()throws Exception{
+  var a=ctx(fac,CAPS,Set.of(p1,p2));UUID own=UUID.randomUUID(),old=UUID.randomUUID();
+  provision(a,p1,own);provision(a,p2,old);
+  assertFalse(get("?patient="+p1+"&chart=true",tok("FULL")).body().contains(old.toString()));
+  try(Connection c=admin()){
+   exec(c,"SET session_replication_role = replica");
+   exec(c,"UPDATE patient_master_index SET identity_status='MERGED', merged_into_patient_id=?, revision=revision+1 WHERE patient_id=? AND tenant_id=?",p1,p2,tenant);
+  }
+  String chart=get("?patient="+p1+"&chart=true",tok("FULL")).body(),plain=get("?patient="+p1,tok("FULL")).body();
+  assertTrue(chart.contains(own.toString())&&chart.contains(old.toString()),chart);
+  assertTrue(chart.contains("\"chartPatientId\":\""+p1+"\"")&&chart.contains("\"patientId\":\""+p2+"\""),chart);
+  assertTrue(plain.contains(own.toString()));assertFalse(plain.contains(old.toString()));
+  assertEquals(400,get("?chart=true",tok("FULL")).statusCode());
+ }
  @Test void provisioningWritesOneRowAndCommandsAdvanceItInTheSameTransaction()throws Exception{
   var a=ctx(fac,CAPS,Set.of(p1,p2));UUID e=UUID.randomUUID();
   provision(a,p1,e);
@@ -96,9 +111,10 @@ final class EncounterWorklistPgIntegrationTest {
   try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT column_name,data_type FROM information_schema.columns WHERE table_name='encounter_worklist_index'");ResultSet r=s.executeQuery()){
    while(r.next()){columns.add(r.getString(1));if(r.getString(2).contains("char")||r.getString(2).equals("text"))assertEquals("stage",r.getString(1),"the only text column is the CHECK-bound stage");}
   }
-  // V480 adds two closed booleans for pending ADT steps; V492 the responsible clinician and care team (identifiers); still no column that could hold clinical text.
+  // V480 adds two closed booleans for pending ADT steps; V492 the responsible clinician and care team (identifiers); V1176 the proposed bed and V1182
+  // the ward of an accepted transfer (identifiers); still no column that could hold clinical text.
   assertEquals(Set.of("tenant_id","facility_id","patient_id","encounter_id","stage","revision","started_at","updated_at","admission_awaiting_approval","transfer_awaiting_acceptance",
-    "responsible_clinician","care_team"),columns);
+    "responsible_clinician","care_team","proposed_bed_id","transfer_accepted_ward_id"),columns);
   try(Connection c=admin()){
    assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"INSERT INTO encounter_worklist_index(tenant_id,facility_id,patient_id,encounter_id,stage,revision,updated_at) VALUES(?,?,?,?,'free text',0,now())",tenant,fac,p1,UUID.randomUUID())).getSQLState());
   }

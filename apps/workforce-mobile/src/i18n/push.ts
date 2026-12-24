@@ -1,3 +1,4 @@
+/** Words of phone alerts, which never show patient names or clinical details in English and French. */
 const en = {
   askTitle: 'Turn on alerts?',
   askBodyStaff: 'Medicuria can notify you when a patient needs you, even when the app is closed. Alerts never show patient names or clinical details.',

@@ -6,6 +6,7 @@
  */
 import {w13} from "../drawn-work/words13";
 import {useCallback,useEffect,useState} from "react";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {get,phaseOf,type Phase} from "./theatre-data";
 
 export type CssdSet={setId:string;code:string;name:string;pieces:number;state:string;lastCycleId:string|null;sterileUntil:string|null;reservedCaseId:string|null;version:number};
@@ -107,7 +108,9 @@ export function cssdError(lang:"en"|"fr",code:string):string{
 
 /** One M14 facility setting's value (GET M14/facility-settings), e.g. theatre_team_roles. null until read. */
 export function useM14Setting<T>(key:string):T|null{
- const r=useCssd<{settings:{key:string;value:unknown}[]}>("facility-settings");
+ // Not asked for a job that may not read theatre work.
+ const may=useMayRead("theatre");
+ const r=useCssd<{settings:{key:string;value:unknown}[]}>(may?"facility-settings":null);
  const v=r.data?.settings.find(x=>x.key===key)?.value;
  return v===undefined?null:v as T;
 }

@@ -43,6 +43,8 @@ final class MaintenancePgIntegrationTest {
    "VALUES(?,?,?,?,?,?,?,?,'external-protocol-synthetic',?,clock_timestamp()+?::interval,clock_timestamp()+?::interval,repeat('c',64))",UUID.randomUUID(),CELL,FAC,item,action,version,kind,ref,approver,from,until);
  }
  private void evidence(UUID item,String action,long version,String kind,String ref){evidence(item,action,version,kind,ref,ADMIN_APPROVER,"-1 minute","1 hour");}
+ /** The hospital switches the records office on for repairs. */
+ private void recordsOffice(){admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M23','repair_proof_by_records_office','1'::jsonb,?)",CELL,FAC,CHECKER);}
  private void grant(UUID actor,String[] permissions,String shiftFrom,String shiftUntil){
   admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
    "VALUES(?,?,?,1,?::text[],true,clock_timestamp()+?::interval,clock_timestamp()+?::interval,clock_timestamp()+interval '3 hours',?,'trusted-roster-synthetic') ON CONFLICT(cell_id,facility_id,actor_id) DO UPDATE SET permissions=EXCLUDED.permissions,shift_from=EXCLUDED.shift_from,shift_until=EXCLUDED.shift_until",
@@ -301,7 +303,7 @@ final class MaintenancePgIntegrationTest {
   assertEquals("WORK_VERIFIED",next(s,item,"VERIFY_WORK",checker(),Map.of("workOrderRef","WO-1")).status());
  }
  @Test void inspectionQueueListsOnlyWorkTheCallerMayIndependentlyVerifyAndFlagsMissingEvidence(){
-  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");
+  ready();recordsOffice();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");
   var w=assignedWork(s,asset);
   evidence(w.id(),"COMPLETE_WORK",w.version(),"biomed_inspection","WORK-INSPECT-1");
   w=next(s,w,"COMPLETE_WORK",checker(),Map.of("inspectionRef","WORK-INSPECT-1"));
@@ -346,8 +348,28 @@ final class MaintenancePgIntegrationTest {
   m.recordCalibration(maker(),asset.id(),new MaintenanceService.CalibrationRequest(performed.toString(),performed.plus(Duration.ofDays(180)).toString(),"CAL-CERT-9",UUID.randomUUID()));
   assertEquals("ACTIVE",next(s,asset,"RETURN_TO_SERVICE",checker(),Map.of("workOrderRef",work.id().toString())).status());
  }
+ @Test void asInstalledARepairNeedsNoRecordsOfficeAndKeepsItsOtherChecks(){
+  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"MEDIUM");var assigned=assignedWork(s,asset);
+  denied("trusted_evidence_reference_required",()->next(s,assigned,"COMPLETE_WORK",actor(TECH,"m23:maintenance"),Map.of()));
+  var done=next(s,assigned,"COMPLETE_WORK",actor(TECH,"m23:maintenance"),Map.of("inspectionRef","WORK-INSPECT-7"));
+  assertEquals(true,m.inspectionQueue(checker(),10).getFirst().get("evidenceReady"));
+  denied("verifier_must_be_independent_of_technician",()->next(s,done,"VERIFY_WORK",actor(TECH,"m23:return"),Map.of("workOrderRef","WO-1")));
+  var verified=next(s,done,"VERIFY_WORK",checker(),Map.of("workOrderRef","WO-1"));
+  assertEquals("ACTIVE",next(s,asset,"RETURN_TO_SERVICE",checker(),Map.of("workOrderRef",verified.id().toString())).status());
+  assertEquals(false,admin().queryForObject("SELECT records_office_proof_required FROM medicuria_operations.items WHERE id=?",Boolean.class,asset.id()));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND action='RETURN_TO_SERVICE' AND actor_id=?",Long.class,asset.id(),CHECKER));
+ }
+ @Test void theDatabaseItselfAsksForTheRecordsOfficeWhenTheHospitalDoes(){
+  ready();var s=store();var asset=offlineAsset(s,"MEDIUM");var w=assignedWork(s,asset);recordsOffice();
+  String sql="UPDATE medicuria_operations.items SET status='WORK_COMPLETE_PENDING_VERIFICATION',version=version+1,records_office_proof_required=false,fields=fields||'{\"inspectionRef\":\"X-1\"}'::jsonb WHERE id=?";
+  var e=assertThrows(Exception.class,()->admin().update(sql,w.id()));
+  assertTrue(String.valueOf(e.getMessage()).contains("records_office_proof_missing"),String.valueOf(e.getMessage()));
+  evidence(w.id(),"COMPLETE_WORK",w.version(),"biomed_inspection","X-1");
+  assertEquals(1,admin().update(sql,w.id()));
+  assertEquals(true,admin().queryForObject("SELECT records_office_proof_required FROM medicuria_operations.items WHERE id=?",Boolean.class,w.id()));
+ }
  @Test void expiredOrMissingInspectionEvidenceStillBlocksReturnToService(){
-  ready();var s=store();var asset=offlineAsset(s,"MEDIUM");var work=verifiedWork(s,asset);
+  ready();recordsOffice();var s=store();var asset=offlineAsset(s,"MEDIUM");var work=verifiedWork(s,asset);
   denied("trusted_evidence_required",()->next(s,asset,"RETURN_TO_SERVICE",checker(),Map.of("workOrderRef",work.id().toString())));
   evidence(asset.id(),"RETURN_TO_SERVICE",asset.version(),"biomed_inspection","BIO-INSPECT-1",ADMIN_APPROVER,"-3 hours","-1 hour");
   denied("trusted_evidence_required",()->next(s,asset,"RETURN_TO_SERVICE",checker(),Map.of("workOrderRef",work.id().toString())));
@@ -380,7 +402,7 @@ final class MaintenancePgIntegrationTest {
 
  // ------------------------------------------------------------------ external references, costs
  @Test void externalServiceReferencesAreUnattestedAndNeverSatisfyATrustedEvidenceGate(){
-  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");var w=assignedWork(s,asset);
+  ready();recordsOffice();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");var w=assignedWork(s,asset);
   var r=m.addServiceReference(maker(),w.id(),new MaintenanceService.ServiceReferenceRequest("ENGINEER_CERTIFICATE","ENG-CERT-77","Independent Biomedical Engineers Ltd",UUID.randomUUID()));
   assertEquals(false,r.get("attested"));
   denied("reference_already_recorded",()->m.addServiceReference(maker(),w.id(),new MaintenanceService.ServiceReferenceRequest("ENGINEER_CERTIFICATE","ENG-CERT-77","Independent Biomedical Engineers Ltd",UUID.randomUUID())));

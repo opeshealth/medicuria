@@ -1,0 +1,25 @@
+[
+ {
+  "key": "m10.doctor.mayReportIncidents",
+  "module": "M10",
+  "labelEn": "Doctors may report incidents and read their own reports (1 = yes, 0 = no)",
+  "labelFr": "Les médecins peuvent signaler des incidents et lire leurs propres signalements (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/incidents/settings",
+  "writeApi": "POST /api/v1/clinical/incidents/settings",
+  "screenId": "M28-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision of 21 December 2026: \"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\". The doctor's job holds incident:report and incident:read (pilot-roles.catalog); drawing 2-doctor.html shows the doctor reporting an incident and reading My reports, so the default is on. Stored on the append-only incident settings versions (V1207) with author, time, reason, audit row and outbox event; when 0 the service refuses a doctor (prescribing right, no hospital-list right) with 403 doctor_incident_reporting_off.",
+  "min": 0,
+  "max": 1,
+  "allowed": "0 or 1",
+  "helpEn": "Sent with the other incident settings (review due hours, alert severities). Left out of a change, the value in force is kept.",
+  "helpFr": "Envoyé avec les autres réglages des incidents (délai de revue, gravités qui alertent). Omis lors d’une modification, la valeur en vigueur est conservée."
+ }
+]

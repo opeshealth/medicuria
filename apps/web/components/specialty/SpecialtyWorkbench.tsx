@@ -1,4 +1,7 @@
 "use client";
+/** Specialty episodes: enrol, assess, treat, follow up and close. */
+import {stayOpen} from "../../lib/ui/forget-on-new-person";
+import {DateInput} from "../ui/DateInput";
 import {Archive,Ban,CalendarPlus,Check,FolderOpen,Link2,Pause,Play,Plus,RefreshCw,RotateCw,Save,Send,UserPlus,X} from "lucide-react";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -14,6 +17,7 @@ import styles from "../../app/workforce/specialties/specialties.module.css";
 export type Screen="M17-S01"|"M17-S02"|"M17-S03"|"M17-S04";
 import {RequestFence} from "../../lib/specialty/request-fence";
 import {refusalText,statusLabel} from "../../lib/specialty/labels";
+import {SessionPaidFirst} from "./SessionPaidFirst";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {Badge,Panel,PanelAction,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
@@ -78,7 +82,7 @@ const dictionary={
   noneYet:"Rien d’enregistré.",tryAgain:"Réessayer"}
 } as const;
 function Text({label,value,onChange,type,lang,required,hint,error}:{label:string;value:string;onChange:(v:string)=>void;type?:string;lang:Locale;required?:boolean;hint?:string;error?:string|null}){
- return <Field label={label} lang={lang} required={required} hint={hint} error={error}><input value={value} type={type??"text"} spellCheck={false}
+ return <Field label={label} lang={lang} required={required} hint={hint} error={error}><DateInput value={value} type={type??"text"} spellCheck={false}
   autoComplete="off" onChange={e=>onChange(e.target.value)}/></Field>;
 }
 /** Modules that can own a record linked to an episode. The owning service still has to confirm the record. */
@@ -122,7 +126,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const mod=(code:string)=>{const found=OWNERS.find(o=>o[0]===code);return found?found[lang==="fr"?2:1]:code;};
  const reasonText=(code:string)=>{const found=cfg?.closureReasons.find(r=>r.code===code);return found?(lang==="fr"?found.label_fr:found.label_en):code;};
  const fail=useCallback((status:number,error:string)=>{
-  setNotice(error);setState(status===401?"signin":status===403?"forbidden":"error");
+  setNotice(error);setState(status===401?stayOpen("ready","signin"):status===403?"forbidden":"error");
  },[]);
  // The list is read whole and sorted here, so the tabs can show how many episodes wait in each state.
  const refresh=useCallback(async(quiet?:boolean)=>{
@@ -133,7 +137,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   const refused=!list.ok?list:!conf.ok?conf:null;
   // A background refresh that fails for a passing reason keeps the list on screen; the next one tries again.
   if(!refused||(quiet===true&&refused.status!==401&&refused.status!==403))return;
-  if(list.ok)setCfg(null);
+  if(list.ok&&refused.status!==401)setCfg(null);
   fail(refused.status,refused.error);
  },[fail]);
  useEffect(()=>{void refresh();},[refresh]);
@@ -143,11 +147,12 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   if(id)setSelected(id);
  },[]);
  const loadDetail=useCallback(async(id:string)=>{
-  const request=details.current.begin();setDetail(null);setHist([]);
+  const request=details.current.begin();setDetail(now=>now?.id===id?now:null);setHist([]);
   const [d,h]=await Promise.all([api<Detail>("GET","detail/"+id,{signal:request.signal}),api<History[]>("GET","history/"+id,{query:{limit:100},signal:request.signal})]);
   if(!request.current())return;
   const denied=!d.ok?d:!h.ok?h:null;
-  if(denied&&(denied.status===401||denied.status===403)){setDetail(null);setHist([]);setRows([]);setCfg(null);fail(denied.status,denied.error);return;}
+  if(denied?.status===401){fail(401,denied.error);return;}
+  if(denied&&(denied.status===403)){setDetail(null);setHist([]);setRows([]);setCfg(null);fail(denied.status,denied.error);return;}
   if(d.ok&&h.ok&&d.data.id===id){setDetail(d.data);setHist(h.data);}
   else{setDetail(null);setHist([]);setNotice(t.denied+refusalText(!d.ok?d.error:!h.ok?h.error:"record_context_mismatch",lang));}
  },[t.denied,lang,fail]);
@@ -157,8 +162,8 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   setNotice("");
   {
    const r=await command.send<{id?:string;status?:string}>(route,body);
-   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:r.error==="referral_already_used"?t.referralUsed:t.denied+refusalText(r.error,lang));return;}
-   await refresh();if(selected)await loadDetail(selected);setNotice(t.success);after?.();
+   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:r.error==="referral_already_used"?t.referralUsed:t.denied+refusalText(r.error,lang));return r;}
+   await refresh();if(selected)await loadDetail(selected);setNotice(t.success);after?.();return r;
   }
  };
  const need=()=>{if(!detail){setNotice(t.noSelection);return false;}return true;};
@@ -318,6 +323,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
     {detail.closure_reason_code&&<div><dt>{t.reason}</dt><dd>{reasonText(detail.closure_reason_code)}</dd></div>}
     {detail.outcome&&<div><dt>{t.outcomeText}</dt><dd>{parsedOutcome(detail.outcome)}</dd></div>}</dl>}
    {detail&&screen==="M17-S03"&&<>
+    {!["CLOSED","CANCELLED"].includes(detail.status)&&activePkgs.some(p=>p.package_code===detail.package_code)&&<SessionPaidFirst key={detail.id} episode={detail.id} version={detail.version+":"+detail.assessments.length} lang={lang} busy={busy||!!pending} send={run}/>}
     <h2>{t.assessments} ({detail.assessments.length})</h2>
     {!detail.assessments.length?<StateMessage kind="empty" message={t.noneYet}/>:<ul>{detail.assessments.map(a=><li key={a.id}>{words(a.kind_code)} · {showTime(a.recorded_at)} · {parsedOutcome(a.content)}{a.supersedes_id?" ("+t.correction+")":""}</li>)}</ul>}
     {["REGISTERED","ASSESSED","TREATMENT_FOLLOWUP"].includes(detail.status)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();assess();}}>

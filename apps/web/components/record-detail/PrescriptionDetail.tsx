@@ -6,6 +6,8 @@
  * stop) open the task screens that already do them under the service's checks, carrying the order in memory; they are offered only
  * when the order's status allows them and the person's role menu has the screen. Coming back re-reads the order from the service.
  */
+// The drawing's own sheet first, so this page's overrides come after it.
+import {Dw5} from "../drawn/Dw5";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {ArrowRight,ClipboardCheck,FileText,PauseCircle,Pill,RefreshCw,ShieldCheck,Stethoscope,Syringe,Truck} from "lucide-react";
@@ -18,6 +20,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {dict,label} from "../medication/medication-i18n";
 import {recordPath} from "./detail-routes.mjs";
+import {routeWords} from "../../lib/medication/route-words.mjs";
 import {formularyEntryOf,prescriptionSteps,type PrescriptionStep} from "./medicine-links.mjs";
 import {Facts,RecordPage,RecordPatient,RecordRows,Timeline,detailCss as css,readJson,rows,s,useDetailText,useRecord,useWhen,useWho,type Row} from "./RecordDetail";
 
@@ -120,7 +123,7 @@ export function PrescriptionDetail({orderId}:{orderId:string}){
   <button type="button" className={steps.length?"button-secondary":"button"} onClick={()=>void reload()}><RefreshCw aria-hidden="true"/>{x.refresh}</button>
  </>:undefined;
 
- return <RecordPage kind="prescription" title={x.title} lead={medicine||undefined} state={state} onRetry={()=>void reload()} actions={actions}>
+ return <RecordPage kind="prescription" wrap={Dw5} title={x.title} lead={medicine||undefined} state={state} onRetry={()=>void reload()} actions={actions}>
   {o&&<>
    <RecordPatient patientId={o.patientId}/>
    <Facts title={x.details} icon={ClipboardCheck} facts={[
@@ -139,7 +142,7 @@ export function PrescriptionDetail({orderId}:{orderId:string}){
     <RecordRows caption={x.lines} rows={[o]} rowKey={()=>orderId} columns={[
      {key:"medicine",label:x.medicineCol,primary:true,render:()=>medicine||d.notRecorded},
      {key:"dose",label:m.dose,render:()=>amount(dose)||d.notRecorded},
-     {key:"route",label:m.routeCode,render:()=>route.code?word(route):d.notRecorded},
+     {key:"route",label:m.routeCode,render:()=>route.code?(word(route)===route.code?routeWords(route.code,lang):word(route)):d.notRecorded},
      {key:"frequency",label:m.freqCode,render:()=>frequency.code?word(frequency):d.notRecorded},
      {key:"asNeeded",label:m.asNeeded,render:()=>typeof dosage.asNeededBoolean==="boolean"?(dosage.asNeededBoolean?d.yes:d.no):d.notRecorded},
      {key:"duration",label:m.duration,render:()=>amount(duration)||d.notRecorded},

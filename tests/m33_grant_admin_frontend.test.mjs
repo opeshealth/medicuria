@@ -41,3 +41,18 @@ test("SY-12: a retried M33 action reuses its key until a success or a definite r
  await call("POST","grants/revoke",{body,key:"caller-key"});
  assert.equal(keys[5],"caller-key");
 });
+
+// 22 December 2026: Access reviews drew 500 rows (150 reviews, 150 grants, 200 history lines), each access naming every permission, under a counter of 150.
+test("access reviews are read a page at a time, with the number of permissions and the full list one step away",async()=>{
+ const {permissionCount,LIST_PAGE}=await import("../apps/web/lib/identity-and-access/admin-it/model.ts");
+ const {pageOf}=await import("../apps/web/lib/list-output.ts");
+ assert.equal(permissionCount(1),"1 permission");assert.equal(permissionCount(104),"104 permissions");
+ const last=pageOf(Array.from({length:150},(_,i)=>i),2,LIST_PAGE);
+ assert.deepEqual([last.pages,last.from,last.to,last.rows.length],[3,101,150,50]);
+ for(const s of ["rows={grantsAt.rows}","rows={auditAt.rows}","<Pages at={grantsAt} total={grantList.shown.length}","<Pages at={auditAt} total={audit.length}","<details><summary>{permissionCount(g.permissions.length)}</summary>{g.permissions.join"])assert.ok(ui.includes(s),s);
+ const register=read("apps/web/components/identity-and-access/admin-it/Register.tsx"),bindings=read("apps/web/lib/identity-and-access/admin-it/bindings.ts");
+ assert.ok(register.includes("at.rows.map(r=>")&&register.includes("<Pages at={at} total={shown.length}"));
+ // The file, the paper and the opened record still take the whole text of the whole list.
+ assert.ok(register.includes("rows:shown.map(r=>[...cols.map(c=>cell(r,c))"));
+ assert.ok(bindings.includes("short:{grant:permissionCount(arr(r.permissions).length)}")&&bindings.includes("grant:arr(r.permissions).map(x=>word(ctx.lang,x)).join"));
+});

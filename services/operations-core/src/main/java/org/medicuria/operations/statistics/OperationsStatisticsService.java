@@ -185,7 +185,7 @@ public class OperationsStatisticsService {
    "AND (x.occurred_at AT TIME ZONE ?)::date=(c.scheduled_start AT TIME ZONE ?)::date","count(*)",NONE,by,in[0],in[1],in[2],in[3],zone,zone));
   // A first booking moves PROPOSED to BOOKED; a booking audit row that starts from BOOKED is a new slot for a case that already had one.
   counts(r,"surgery.cases_rescheduled",grouped("SELECT DISTINCT c.case_id,"+dims+"FROM "+S+"m14_audit_events x "+join+
-   "WHERE x.cell_id=? AND x.facility_id=? AND x.action='CASE_BOOKED' AND x.from_state='BOOKED' AND x.occurred_at>=? AND x.occurred_at<?","count(*)",NONE,by,in));
+   "WHERE x.cell_id=? AND x.facility_id=? AND x.action IN('CASE_BOOKED','CASE_RESCHEDULED') AND x.from_state='BOOKED' AND x.occurred_at>=? AND x.occurred_at<?","count(*)",NONE,by,in));
   List<String> room=List.of("category","priority");
   counts(r,"surgery.theatre_minutes_booked",grouped("SELECT c.room_code AS d_category,c.priority AS d_priority,"+
    "floor(extract(epoch FROM (c.scheduled_end-c.scheduled_start))/60)::bigint AS mins FROM "+S+"m14_cases c "+

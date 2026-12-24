@@ -1,0 +1,467 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
+  "info": {
+    "title": "Medicuria clinical hand-offs",
+    "version": "1.0.0",
+    "description": "Links between the clinical service and the other services: what waits, what was not received, and sending it again."
+  },
+  "servers": [
+    {
+      "url": "https://{cellHost}",
+      "description": "The hospital's clinical service. Paths below are complete.",
+      "variables": {
+        "cellHost": {
+          "default": "hospital.example.invalid"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Hand-offs",
+      "description": "Messages between services."
+    }
+  ],
+  "paths": {
+    "/api/v1/clinical/hand-offs": {
+      "get": {
+        "operationId": "listHandOffs",
+        "tags": [
+          "Hand-offs"
+        ],
+        "summary": "Links between services and the messages nobody received",
+        "description": "Every link of the clinical service to another service at the caller's facility, and the messages that were given up. No message content and no patient name is returned. A link is late when its oldest message waits longer than MEDICURIA_HAND_OFF_LATE_MINUTES (default 15) or when it stands still.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "clinical:hand_offs"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "The links and the undelivered messages.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandOffs"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer. Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold clinical:hand_offs. Codes: permission_denied.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/hand-offs/{eventId}/send-again": {
+      "parameters": [
+        {
+          "name": "eventId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "sendHandOffAgain",
+        "tags": [
+          "Hand-offs"
+        ],
+        "summary": "Send one undelivered message again",
+        "description": "Puts a message that was given up back in line, with the caller and the time recorded in the same transaction. The same commandId answers the first result again.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "clinical:hand_offs"
+          ]
+        },
+        "x-retry": {
+          "strategy": "commandId",
+          "afterLostReply": "Send the same request with the same commandId."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendAgain"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The same command was already stored.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendAgainReceipt"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The message is waiting for delivery again.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendAgainReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Codes: invalid_request.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Codes: authentication_required.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Codes: permission_denied.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No undelivered message with this id at this facility. Codes: not_found.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Codes: command_id_reused, already_sent_again.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The staff member's access token, verified by the service. The hospital, facility, staff member and permissions are taken from it and from the staff roster, never from the request."
+      }
+    },
+    "headers": {
+      "X-Request-ID": {
+        "description": "An identifier the service generates for this answer, for support and tracing. It is never taken from the request.",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      }
+    },
+    "schemas": {
+      "Uuid": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "description": "A UUID in lowercase."
+      },
+      "Problem": {
+        "type": "object",
+        "description": "The body of every refusal. `status` repeats the HTTP status; `code` is a fixed word a screen can act on. There is no free text and no patient detail.",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "code"
+        ],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z_]{2,64}$"
+          }
+        }
+      },
+      "Link": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "aggregates",
+          "events",
+          "running",
+          "lastRoundAt",
+          "waiting",
+          "oldestWaitingAt",
+          "lastDeliveredAt",
+          "late"
+        ],
+        "properties": {
+          "aggregates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "lastRoundAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "waiting": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "oldestWaitingAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastDeliveredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "late": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Undelivered": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eventId",
+          "eventType",
+          "aggregateType",
+          "aggregateId",
+          "createdAt",
+          "givenUpAt",
+          "reason",
+          "attempts"
+        ],
+        "properties": {
+          "eventId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "aggregateType": {
+            "type": "string"
+          },
+          "aggregateId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "givenUpAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "HandOffs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lateAfterMinutes",
+          "links",
+          "undeliveredTotal",
+          "undelivered"
+        ],
+        "properties": {
+          "lateAfterMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            }
+          },
+          "undeliveredTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "undelivered": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Undelivered"
+            }
+          }
+        }
+      },
+      "SendAgain": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      },
+      "SendAgainReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eventId",
+          "status",
+          "replayed"
+        ],
+        "properties": {
+          "eventId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "status": {
+            "const": "WAITING"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

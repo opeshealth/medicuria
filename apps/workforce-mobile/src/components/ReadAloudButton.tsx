@@ -1,3 +1,4 @@
+/** Reads a text aloud for people who cannot read it. */
 import React from 'react';
 import { useA11y } from '../a11y/A11yProvider';
 import { Button } from './Button';

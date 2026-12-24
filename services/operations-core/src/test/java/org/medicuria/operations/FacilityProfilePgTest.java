@@ -69,6 +69,16 @@ final class FacilityProfilePgTest {
   var v3=s.change(manager(),request(2,UUID.randomUUID(),values("Synthetic Hospital","XAF")));
   assertNull(v3.values().city());assertNull(v3.values().sealMediaType());
  }
+ /** V1395: the letterhead reads these three; until then the service dropped them. */
+ @Test void openingHoursConfidentialityLineAndPaleSealAreKept(){
+  ready();var s=service();
+  var v1=s.change(manager(),request(0,UUID.randomUUID(),values("Synthetic Hospital","XAF")));
+  assertNull(v1.values().openingHours());assertEquals(Boolean.TRUE,v1.values().sealWatermark(),"shown unless the hospital hides it");
+  var with=new Values("Synthetic Hospital","XAF","fr","DD/MM/YYYY","24H",v1.values().address(),v1.values().phone(),v1.values().email(),null,null,null,null,null,null,null," 24 h/24 ","Confidentiel",false);
+  var v2=s.change(manager(),request(1,UUID.randomUUID(),with));
+  assertEquals("24 h/24",v2.values().openingHours());assertEquals("Confidentiel",v2.values().confidentialityLine());assertEquals(Boolean.FALSE,v2.values().sealWatermark());
+  assertEquals(List.of("openingHours","confidentialityLine","sealWatermark"),s.history(manager(),1).getFirst().changedFields());
+ }
  @Test void staleAndConcurrentChangesAreRefused()throws Exception{
   ready();var s=service();s.change(manager(),request(0,UUID.randomUUID(),values("Synthetic A","XAF")));
   denied("stale_version",()->s.change(manager(),request(0,UUID.randomUUID(),values("Synthetic B","XAF"))));

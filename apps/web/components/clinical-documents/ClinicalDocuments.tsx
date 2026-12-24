@@ -7,20 +7,25 @@
  * Before a patient is chosen the doctor sees the documents they wrote over all patients (MyDocuments). Notes carry the document number the
  * hospital's database gave them (DOC-n, V1177); the other kinds keep the number of their own form.
  */
+import {inChart} from "../../lib/patients/chart-of.mjs";
+import {PaperSheetLine} from "../notes/PaperSheetLine";
+import {withPaperLine} from "../../lib/clinical/paper-sheet";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {CalendarDays,ChartPie,ClipboardList,FileBadge,Files,FileSignature,FileText,FlaskConical,Hash,ListTree,LogOut,Lock,Check,MousePointerClick,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,X,type LucideIcon} from "lucide-react";
+import {CalendarDays,ChartPie,ClipboardList,FileBadge,Files,FileSignature,FileText,FlaskConical,Hash,ListTree,LogOut,Lock,Check,MousePointerClick,PenLine,Pill,Printer,RefreshCw,ScanLine,Send,TriangleAlert,UserSearch,X,type LucideIcon} from "lucide-react";
 import Link from "next/link";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {DateInput} from "../ui/DateInput";
 import {labPrintPath} from "../../lib/lab/events";
 import {dischargeSummaryPrintPath,referralLetterPrintPath} from "../../lib/print-bound/source-links";
 import {combineSources,dischargeDoc,documentDetail,documentRows,failureState,filterByType,labOrders,labReportDoc,mergeVisitReads,prescriptionDocs,referralDocs,
  sectionLabel,typeCounts,visitsToRead,MAX_LAB_ORDERS,MAX_REFERRAL_PAGES,MAX_VISITS,REFERRAL_PAGE,TYPES} from "../../lib/clinical-documents/clinical-documents.mjs";
 import {Badge,StateMessage,type StateProps,type Tone} from "../dashboards/kit";
+import type {MoreItem} from "../dashboards/doctor/PageMore";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {DetailPanel} from "../ui/DetailPanel";
 import type {EncounterRow} from "../shared-pickers/pickers";
@@ -45,7 +50,7 @@ type DocType="note"|"lab"|"imaging"|"referral"|"discharge"|"prescription";
 type Filter="all"|DocType;
 type SourceState="loading"|"ready"|"partial"|"limited"|"failed"|"denied"|"login"|"unavailable";
 type LabResult={id:string;testCode:string;analyteCode:string;value:string;unit:string;interpretation:string;status:string;referenceLower:unknown;referenceUpper:unknown;observedAt:string|null;verifiedAt:string|null;verifiedBy:string};
-/** patientId is set only on a document opened from the list over all patients; the others belong to the patient of the page. */
+/** patientId is set on a document opened from the list over all patients and on a note of a merged record; the others belong to the patient of the page. */
 type Doc={key:string;type:DocType;id:string;encounterId:string|null;patientId?:string;title:string;status:string;at:string|null;
  confidential?:boolean;parent?:string|null;visitAt?:string|null;visitStage?:string;data?:Record<string,unknown>};
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;signer:string|null;signedAt:string|null;cosignPending:boolean;sections:Record<string,string>};
@@ -55,7 +60,7 @@ type Opened={doc:Doc;phase:"loading"|"ready"|"denied"|"failed";note:Note|null};
 const READ_TIMEOUT_MS=20000;
 const ICON:Record<DocType,LucideIcon>={note:FileText,lab:FlaskConical,imaging:ScanLine,referral:Send,discharge:LogOut,prescription:Pill};
 const TEXT={
- en:{intro:"Notes, laboratory and imaging reports, referral letters, discharges and prescriptions of one patient, newest first.",
+ en:{intro:"Certificates, summaries and letters. A signed document cannot be changed, only amended.",onePatient:"One patient’s documents",pickFirst:"Choose the patient of this document first.",
   list:"Documents",types:"Document type",all:"All",note:"Notes",lab:"Lab reports",imaging:"Imaging reports",referral:"Referral letters",discharge:"Discharge summaries",prescription:"Prescriptions",
   one_note:"Clinical note",one_lab:"Laboratory report",one_imaging:"Imaging report",one_referral:"Referral letter",one_discharge:"Discharge summary",one_prescription:"Prescription",
   title:"Document",date:"Date",status:"Status",open:"Open",untitled:"Untitled note",confidential:"Confidential",amendment:"Amendment",
@@ -73,15 +78,15 @@ const TEXT={
   test:"Test",value:"Result",range:"Reference range",interpretation:"Interpretation",verified:"Verified on",verifiedBy:"Verified by",
   recipient:"Receiving facility",urgency:"Urgency",created:"Created on",updated:"Last change",deadline:"Reply expected by",
   medication:"Medicine",prescriber:"Prescriber",review:"Needs review",stop:"Release stopped",yes:"Yes",
-  newActions:"New document",notYet:"Not available yet",newSick:"New sick certificate",newDischarge:"New discharge summary",newReferral:"New referral letter",newReport:"New medical report",newNursingNote:"New nursing note",newCarePlan:"New care plan",newTransferNote:"New transfer note",newDischargeInstructions:"New discharge instructions",notBuilt:"Not built yet",nurseNotYet:"Not built yet: nursing notes, transfer notes and discharge instructions have no service to write them to.",
+  newActions:"New document",notYet:"Not available yet",newSick:"New sick certificate",newDischarge:"New discharge summary",newReferral:"New referral letter",newReport:"New medical report",newNursingNote:"New nursing note",newCarePlan:"New care plan",newTransferNote:"New transfer note",newDischargeInstructions:"New discharge instructions",notBuilt:"Not available yet",nurseNotYet:"Not available yet: nursing notes, transfer notes and discharge instructions have no service to write them to.",
   newNotYet:"Not available yet: sick certificates and medical reports have no service to write them to.",search:"Search this list",showing:"Showing {a}–{b} of {n}",
-  sickDays:"Days of sick leave *",sickReason:"Reason *",docTitle:"Title",docBody:"Text *",saveDraftDoc:"Save draft",savingDoc:"Saving…",savedDraftDoc:"Draft saved. Open it in the note editor to review and sign.",eDays:"Enter the days of sick leave (whole number)",eReasonDoc:"Write the reason",eBodyDoc:"Write the text",docRefused:"Not saved: the note service did not accept it. Check the text and try again.",docLost:"The answer did not arrive. Press Save draft again: nothing is written twice.",docConflict:"The visit changed while writing. Press Save draft again.",docNoVisits:"This patient has no visit to write on yet.",docLoadFailed:"The visits of this patient could not be read. Try again.",docSession:"Your session has ended. Sign in again.",docDenied:"Your role cannot write this document for this patient.",cancelDoc:"Cancel",closeDoc:"Close",visitDoc:"Visit",chooseVisitDoc:"Choose the visit",
+  sickDays:"Days of sick leave *",sickFrom:"From *",sickTo:"To (last day)",eFrom:"Choose the first day of sick leave",sickReason:"Reason (optional)",sickReasonNote:"The employer reads this paper. Leave the reason empty unless the patient wants it printed.",sickOffer:"Off work",docTitle:"Title",docBody:"Text *",saveDraftDoc:"Save draft",savingDoc:"Saving…",savedDraftDoc:"Draft saved. Open it in the note editor to review and sign.",eDays:"Enter the days of sick leave (whole number)",eReasonDoc:"Write the reason",eBodyDoc:"Write the text",docRefused:"Not saved: the note service did not accept it. Check the text and try again.",docLost:"The answer did not arrive. Press Save draft again: nothing is written twice.",docConflict:"The visit changed while writing. Press Save draft again.",docNoVisits:"This patient has no visit to write on yet.",docLoadFailed:"The visits of this patient could not be read. Try again.",docSession:"Your session has ended. Sign in again.",docDenied:"Your role cannot write this document for this patient.",cancelDoc:"Cancel",closeDoc:"Close",visitDoc:"Visit",chooseVisitDoc:"Choose the visit",
   charts:"Document charts",chartState:"Signed and draft",chartKind:"By kind",signed:"Signed",draft:"Draft",other:"Other",chartEmpty:"No document read yet.",
   ofN:"{a} of {b}",nurseIntro:"Certificates, summaries and letters. A signed document cannot be changed, only amended.",number:"Number",patient:"Patient",state:"State",action:"Action",
   oneDraft:"Draft",oneSigned:"Signed",stateTabs:"Document state",stateChips:"Show",noNumber:"This kind of document is numbered on its own form",
   jobPrints:"Documents this job prints",documents:"documents",platformTemplate:"Platform template",toBeBuilt:"To be built",notCounted:"not counted yet",
   male:"Male",female:"Female",years:"{n} years"},
- fr:{intro:"Notes, comptes rendus de laboratoire et d'imagerie, lettres d'orientation, sorties et ordonnances d'un patient, du plus récent au plus ancien.",
+ fr:{intro:"Certificats, résumés et lettres. Un document signé ne se modifie plus, il se rectifie.",onePatient:"Documents d’un patient",pickFirst:"Choisissez d’abord le patient de ce document.",
   list:"Documents",types:"Type de document",all:"Tous",note:"Notes",lab:"Comptes rendus de laboratoire",imaging:"Comptes rendus d'imagerie",referral:"Lettres d'orientation",discharge:"Résumés de sortie",prescription:"Ordonnances",
   one_note:"Note clinique",one_lab:"Compte rendu de laboratoire",one_imaging:"Compte rendu d'imagerie",one_referral:"Lettre d'orientation",one_discharge:"Résumé de sortie",one_prescription:"Ordonnance",
   title:"Document",date:"Date",status:"État",open:"Ouvrir",untitled:"Note sans titre",confidential:"Confidentiel",amendment:"Modification",
@@ -99,9 +104,9 @@ const TEXT={
   test:"Examen",value:"Résultat",range:"Valeurs de référence",interpretation:"Interprétation",verified:"Validé le",verifiedBy:"Validé par",
   recipient:"Établissement destinataire",urgency:"Urgence",created:"Créée le",updated:"Dernière modification",deadline:"Réponse attendue le",
   medication:"Médicament",prescriber:"Prescripteur",review:"À réévaluer",stop:"Délivrance bloquée",yes:"Oui",
-  newActions:"Nouveau document",notYet:"Pas encore disponible",newSick:"Nouveau certificat d'arrêt de travail",newDischarge:"Nouveau résumé de sortie",newReferral:"Nouvelle lettre d'orientation",newReport:"Nouveau rapport médical",newNursingNote:"Nouvelle note infirmière",newCarePlan:"Nouveau plan de soins",newTransferNote:"Nouvelle note de transfert",newDischargeInstructions:"Nouvelles consignes de sortie",notBuilt:"Pas encore construit",nurseNotYet:"Pas encore construit : aucun service n'enregistre encore les notes infirmières, les notes de transfert et les consignes de sortie.",
+  newActions:"Nouveau document",notYet:"Pas encore disponible",newSick:"Nouveau certificat d'arrêt de travail",newDischarge:"Nouveau résumé de sortie",newReferral:"Nouvelle lettre d'orientation",newReport:"Nouveau rapport médical",newNursingNote:"Nouvelle note infirmière",newCarePlan:"Nouveau plan de soins",newTransferNote:"Nouvelle note de transfert",newDischargeInstructions:"Nouvelles consignes de sortie",notBuilt:"Pas encore disponible",nurseNotYet:"Pas encore disponible : aucun service n'enregistre encore les notes infirmières, les notes de transfert et les consignes de sortie.",
   newNotYet:"Pas encore disponible : aucun service n'enregistre encore les certificats d'arrêt de travail et les rapports médicaux.",search:"Chercher dans la liste",showing:"Affichage {a}–{b} sur {n}",
-  sickDays:"Jours d’arrêt de travail *",sickReason:"Motif *",docTitle:"Titre",docBody:"Texte *",saveDraftDoc:"Enregistrer le brouillon",savingDoc:"Enregistrement…",savedDraftDoc:"Brouillon enregistré. Ouvrez-le dans l’éditeur de notes pour relire et signer.",eDays:"Indiquez le nombre de jours d’arrêt (nombre entier)",eReasonDoc:"Écrivez le motif",eBodyDoc:"Écrivez le texte",docRefused:"Non enregistré : le service des notes l’a refusé. Vérifiez le texte et réessayez.",docLost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Enregistrer le brouillon : rien n’est écrit deux fois.",docConflict:"La consultation a changé pendant l’écriture. Appuyez de nouveau sur Enregistrer le brouillon.",docNoVisits:"Ce patient n’a pas encore de consultation où écrire.",docLoadFailed:"Les consultations de ce patient n’ont pas pu être lues. Réessayez.",docSession:"Votre session a pris fin. Reconnectez-vous.",docDenied:"Votre rôle ne permet pas d’écrire ce document pour ce patient.",cancelDoc:"Annuler",closeDoc:"Fermer",visitDoc:"Consultation",chooseVisitDoc:"Choisir la consultation",
+  sickDays:"Jours d’arrêt de travail *",sickFrom:"Du *",sickTo:"Au (dernier jour)",eFrom:"Choisissez le premier jour d’arrêt",sickReason:"Motif (facultatif)",sickReasonNote:"L’employeur lit ce document. Laissez le motif vide, sauf si le patient souhaite qu’il soit imprimé.",sickOffer:"Arrêt de travail",docTitle:"Titre",docBody:"Texte *",saveDraftDoc:"Enregistrer le brouillon",savingDoc:"Enregistrement…",savedDraftDoc:"Brouillon enregistré. Ouvrez-le dans l’éditeur de notes pour relire et signer.",eDays:"Indiquez le nombre de jours d’arrêt (nombre entier)",eReasonDoc:"Écrivez le motif",eBodyDoc:"Écrivez le texte",docRefused:"Non enregistré : le service des notes l’a refusé. Vérifiez le texte et réessayez.",docLost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Enregistrer le brouillon : rien n’est écrit deux fois.",docConflict:"La consultation a changé pendant l’écriture. Appuyez de nouveau sur Enregistrer le brouillon.",docNoVisits:"Ce patient n’a pas encore de consultation où écrire.",docLoadFailed:"Les consultations de ce patient n’ont pas pu être lues. Réessayez.",docSession:"Votre session a pris fin. Reconnectez-vous.",docDenied:"Votre rôle ne permet pas d’écrire ce document pour ce patient.",cancelDoc:"Annuler",closeDoc:"Fermer",visitDoc:"Consultation",chooseVisitDoc:"Choisir la consultation",
   charts:"Graphiques des documents",chartState:"Signés et brouillons",chartKind:"Par nature",signed:"Signés",draft:"Brouillons",other:"Autres",chartEmpty:"Aucun document lu pour l'instant.",
   ofN:"{a} sur {b}",nurseIntro:"Certificats, résumés et lettres. Un document signé ne se modifie pas, il s’amende.",number:"Numéro",patient:"Patient",state:"État",action:"Action",
   oneDraft:"Brouillon",oneSigned:"Signé",stateTabs:"État du document",stateChips:"Afficher",noNumber:"Ce type de document porte le numéro de son propre formulaire",
@@ -142,17 +147,18 @@ const failedSource=(type:DocType,status:number):Source=>({type,state:failureStat
 async function readVisits(patient:string,visits:EncounterRow[],signal:AbortSignal):Promise<[Source,Source]>{
  const [notes,outcomes]=await Promise.all([
   Promise.all(visits.map(async visit=>{
-   const r=await getJson("/api/clinical/longitudinal/"+patient+"/"+visit.encounterId+"/note-index?limit=100",signal);
+   const r=await getJson("/api/clinical/longitudinal/"+visit.patientId+"/"+visit.encounterId+"/note-index?limit=100",signal);
    if(r.status!==200)return {kind:"failed" as const,status:r.status};
-   const found=documentRows(r.body,patient,visit) as Doc[]|null;
-   return found?{kind:"ok" as const,rows:found}:{kind:"failed" as const,status:502};
+   const found=documentRows(r.body,visit.patientId,visit) as Doc[]|null;
+   // A note of a record that was merged into this one is opened under the record it was written on.
+   return found?{kind:"ok" as const,rows:inChart({patientId:visit.patientId},patient)?found:found.map(d=>({...d,patientId:visit.patientId.toLowerCase()}))}:{kind:"failed" as const,status:502};
   })),
   Promise.all(visits.map(async visit=>{
    const r=await getJson("/api/beds/proxy/outcome/"+visit.encounterId,signal);
    // No outcome recorded for a visit is the ordinary case, not a failure.
    if(r.status===404)return {kind:"ok" as const,rows:[] as Doc[]};
    if(r.status!==200)return {kind:"failed" as const,status:r.status};
-   const doc=dischargeDoc(r.body,patient,visit) as Doc|null;
+   const doc=dischargeDoc(r.body,visit.patientId,visit) as Doc|null;
    return {kind:"ok" as const,rows:doc?[doc]:[]};
   }))
  ]);
@@ -174,7 +180,7 @@ async function readLab(patient:string,signal:AbortSignal):Promise<Source>{
 async function readReferrals(patient:string,signal:AbortSignal):Promise<Source>{
  const docs:Doc[]=[];let after="";
  for(let page=0;page<MAX_REFERRAL_PAGES;page++){
-  const r=await getJson("/api/referrals/proxy/page?limit="+REFERRAL_PAGE+(after?"&after="+encodeURIComponent(after):""),signal);
+  const r=await getJson("/api/referrals/proxy/page?patient="+patient.toLowerCase()+"&limit="+REFERRAL_PAGE+(after?"&after="+encodeURIComponent(after):""),signal);
   if(r.status!==200)return page===0?failedSource("referral",r.status):{type:"referral",state:"partial",docs};
   const found=referralDocs(r.body,patient) as Doc[]|null;
   if(!found)return page===0?failedSource("referral",502):{type:"referral",state:"partial",docs};
@@ -185,14 +191,13 @@ async function readReferrals(patient:string,signal:AbortSignal):Promise<Source>{
  }
  return {type:"referral",state:"limited",docs};
 }
-/** Imaging reports, patient-scoped through the imaging request worklist the Orders page already reads: the worklist rows
- *  carry the patient, procedure and lifecycle state; there is no per-patient report read yet, so the row is the document. */
+/** This patient's imaging requests, read by patient on the server: each row carries the procedure and lifecycle state and is the document. */
 async function readImaging(patient:string,signal:AbortSignal):Promise<Source>{
- const r=await getJson("/api/imaging/proxy/worklists/requests",signal);
+ const r=await getJson("/api/imaging/proxy/patients/"+patient.toLowerCase()+"/requests",signal);
  if(r.status!==200)return failedSource("imaging",r.status);
  const items=r.body&&typeof r.body==="object"&&Array.isArray((r.body as {items?:unknown}).items)?(r.body as {items:Record<string,unknown>[]}).items:null;
  if(!items)return failedSource("imaging",502);
- const docs:Doc[]=items.filter(x=>typeof x.patientId==="string"&&(x.patientId as string).toLowerCase()===patient.toLowerCase()&&typeof x.requestId==="string")
+ const docs:Doc[]=items.filter(x=>inChart(x,patient)&&typeof x.requestId==="string")
   .map(x=>({key:"imaging:"+String(x.requestId),type:"imaging" as const,id:String(x.requestId),encounterId:typeof x.encounterId==="string"?x.encounterId:null,
    title:typeof x.procedureDisplay==="string"?x.procedureDisplay:typeof x.modalityCode==="string"?x.modalityCode:"",
    status:typeof x.lifecycleState==="string"?x.lifecycleState:"",at:typeof x.requestedAt==="string"?x.requestedAt:typeof x.createdAt==="string"?x.createdAt:null,data:{}}));
@@ -220,16 +225,19 @@ function printDocument(node:HTMLElement|null,title:string){
 }
 
 /** role "nurse": the nurse drawing (3-nurse.html, Clinical documents) has its own four "New" buttons; every other role keeps the doctor set. */
-export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
+/** `pageMore`: the page's own More button (the doctor's page); with it, the patient chooser stands behind More or a New button, as the drawing has none. */
+export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMore?:(byPatient:MoreItem)=>ReactNode}={}){
+ const [byPatient,setByPatient]=useState(false);
  useFacilityProfile();
  const [lang]=useShellLanguage();
  const t=TEXT[lang as Lang];
- const head=usePrintLetterhead(lang as Lang);
  const staff=useStaffNames();
  const [patient,setPatient]=useState(""),[seeded,setSeeded]=useState(false);
  const [sources,setSources]=useState<Source[]|null>(null),[capped,setCapped]=useState(false);
  const [filter,setFilter]=useState<Filter>("all"),[reload,setReload]=useState(0),[query,setQuery]=useState("");
  const [opened,setOpened]=useState<Opened|null>(null);
+ // The letterhead is read when a document is opened, not for the list.
+ const head=usePrintLetterhead(lang as Lang,opened!==null);
  const [sending,setSending]=useState(false),[sendOk,setSendOk]=useState(false);
  const [createKind,setCreateKind]=useState<NurseDocumentKind|null>(null);
  const [doctorKind,setDoctorKind]=useState<"sick"|"report"|null>(null);
@@ -252,7 +260,7 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
   const controller=new AbortController(),signal=controller.signal;
   void (async()=>{
    const visitRead=(async():Promise<Source[]>=>{
-    const list=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-patient/"+patient);
+    const list=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-chart/"+patient);
     if(!list.ok)return [failedSource("note",list.status),failedSource("discharge",list.status)];
     const all=Array.isArray(list.data?.items)?list.data.items:null;
     if(!all)return [failedSource("note",502),failedSource("discharge",502)];
@@ -303,13 +311,15 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
 
  // The patient of the open document: its own when it was opened from the list over all patients.
  const openPatient=opened?.doc.patientId??patient;
+ // A note of a merged record is read and printed here; it is not taken further from the chart of the record in use.
+ const ofMerged=uuid.test(patient)&&openPatient.toLowerCase()!==patient.toLowerCase();
  const openNumber=opened?.doc.type==="note"?documentNo(numbers[opened.doc.id.toLowerCase()]??openedNo):"—";
  const d=opened?.doc,note=opened?.note,data=d?.data??{};
  const fact=(label:string,value:ReactNode,show=true)=>show?<div key={label}><dt>{label}</dt><dd>{value}</dd></div>:null;
  const results=Array.isArray(data.results)?data.results as LabResult[]:[];
  // 18 Dec: inside drawing 2's wrapper (Dw2Page), so the head, tabs, cards and list tools take the drawing's own classes.
  return <Dw2Page data-documents-drawn=""><section className={styles.root} lang={lang} data-clinical-documents="">
-  <DrawnHead icon={FileText} title={screenLabel("M31-S04",lang)} line={nurse?t.nurseIntro:t.intro}/>
+  <DrawnHead icon={FileText} title={screenLabel("M31-S04",lang)} line={nurse?t.nurseIntro:t.intro} actions={pageMore?.({key:"one-patient",icon:UserSearch,label:t.onePatient,onClick:()=>setByPatient(true)})}/>
   {role==="nurse"?<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="nurse">
    <button type="button" className={styles.newButton} aria-expanded={createKind==="nursing"} onClick={()=>setCreateKind(k=>k==="nursing"?null:"nursing")} data-nurse-new-note="nursing"><PenLine aria-hidden="true"/><span className={styles.newText}>{t.newNursingNote}</span></button>
    <button type="button" className={styles.newButton} aria-expanded={carePlanOpen} onClick={()=>setCarePlanOpen(v=>!v)} data-nurse-new-note="careplan"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newCarePlan}</span></button>
@@ -326,7 +336,8 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
   {role==="nurse"&&createKind&&uuid.test(patient)&&<NurseDocumentCreate patientId={patient} kind={createKind} onClose={()=>setCreateKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
   {role==="nurse"&&carePlanOpen&&<NurseCarePlanRoute/>}
   {!nurse&&doctorKind&&uuid.test(patient)&&<DoctorDocumentCreate patientId={patient} kind={doctorKind} lang={lang as Lang} onClose={()=>setDoctorKind(null)} onSaved={()=>setReload(n=>n+1)}/>}
-  {seeded&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setCreateKind(null);setPatient(next.patient);}}/>}
+  {!nurse&&doctorKind&&!uuid.test(patient)&&<StateMessage kind="empty" message={t.pickFirst}/>}
+  {seeded&&(!pageMore||byPatient||!!doctorKind||uuid.test(patient))&&<PatientContextBar idPrefix="cd" lang={lang as Lang} patient={patient} encounter="" visitRequired={false} onChange={next=>{setOpened(null);setCreateKind(null);setPatient(next.patient);}}/>}
   {nurse&&uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.stateTabs} active={stateTab} onChange={setStateTab}
    tabs={[{key:"all",label:t.all,icon:Files,count:docs.length},{key:"draft",label:t.oneDraft,icon:PenLine,count:stateCounts.draft},{key:"signed",label:t.oneSigned,icon:FileSignature,count:stateCounts.signed}]}/>}
   {!nurse&&uuid.test(patient)&&merged&&<DrawnTabs idPrefix="cd" label={t.types} active={filter} onChange={setFilter}
@@ -400,8 +411,8 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
    actions={d&&opened?.phase==="ready"&&<>
     <button type="button" className="button-primary" onClick={()=>printDocument(printable.current,titleOf(d,note))}><Printer className="icon-md" aria-hidden="true"/>{t.print}</button>
     {printForm(d)&&<a className="button-secondary" href={printForm(d)} target="_blank" rel="noopener"><FileSignature className="icon-md" aria-hidden="true"/>{t.printForm}</a>}
-    {d.type==="note"&&d.encounterId&&(d.status==="SIGNED"||d.status==="AMENDED"||d.status==="ENTERED_IN_ERROR")&&<PatientTaskLink screen="M05-S05" patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><FileSignature className="icon-md" aria-hidden="true"/>{t.signing}</PatientTaskLink>}
-    {d.type==="note"&&d.encounterId&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{d.status==="DRAFT"?t.editor:t.previewSign}</PatientTaskLink>}
+    {d.type==="note"&&d.encounterId&&!ofMerged&&(d.status==="SIGNED"||d.status==="AMENDED"||d.status==="ENTERED_IN_ERROR")&&<PatientTaskLink screen="M05-S05" patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><FileSignature className="icon-md" aria-hidden="true"/>{t.signing}</PatientTaskLink>}
+    {d.type==="note"&&d.encounterId&&!ofMerged&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{d.status==="DRAFT"?t.editor:t.previewSign}</PatientTaskLink>}
     <button type="button" className="button-secondary" disabled title={t.showFrNc} aria-label={t.showFr+". "+t.showFrNc}><ListTree className="icon-md" aria-hidden="true"/>{t.showFr}</button>
     {d.type==="note"&&(d.status==="SIGNED"||d.status==="AMENDED")&&<button type="button" className="button-secondary" onClick={()=>setSending(true)}><Send className="icon-md" aria-hidden="true"/>{t.sendPt}</button>}
    </>}>
@@ -476,7 +487,7 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
      {fact(t.review,t.yes,data.reviewRequired===true)}
      {fact(t.stop,t.yes,data.openStop===true)}
     </dl>}
-    <div className={styles.printOnlyTitle}><PrintFooter model={head} lang={lang as Lang} printedAt={showTime(new Date())}/></div>
+    <div className={styles.printOnlyTitle}><PrintFooter model={head} lang={lang as Lang} printedAt={showTime(new Date(),{zone:true})}/></div>
    </div>}
    {sending&&d&&<section className={styles.doc} aria-label={t.sendPt} data-send-to-patient="">
     <h3>{t.sendPt}</h3>
@@ -497,7 +508,9 @@ export default function ClinicalDocuments({role}:{role?:"nurse"}={}){
 function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:string;kind:"sick"|"report";lang:Lang;onClose:()=>void;onSaved?:()=>void}){
  const t=TEXT[lang];
  const [visits,setVisits]=useState<{phase:"loading"|"ready"|"failed";rows:{encounterId:string;stage:string;startedAt:string|null}[]}>({phase:"loading",rows:[]});
- const [encounter,setEncounter]=useState(""),[title,setTitle]=useState<string>(kind==="sick"?t.newSick:t.newReport),[days,setDays]=useState(""),[reason,setReason]=useState(""),[body,setBody]=useState("");
+ const [encounter,setEncounter]=useState(""),[title,setTitle]=useState<string>(kind==="sick"?t.newSick:t.newReport),[days,setDays]=useState(""),[reason,setReason]=useState(""),[body,setBody]=useState(""),[from,setFrom]=useState("");
+ // The last day follows from the first day and the number of days, the first day included.
+ const lastDay=/^\d{4}-\d{2}-\d{2}$/.test(from)&&/^\d{1,3}$/.test(days.trim())&&Number(days)>0?new Date(Date.parse(from+"T00:00:00Z")+(Number(days)-1)*86400000).toISOString().slice(0,10):"";
  const [busy,setBusy]=useState(false),[toast,setToast]=useState(""),[bad,setBad]=useState(""),[savedNote,setSavedNote]=useState<string|null>(null);
  const intent=useRef<{key:string;noteId:string;ids:string[];next:number;revision:number|null}|null>(null);
  const alive=useRef(true);
@@ -527,10 +540,10 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
   if(!encounter){setBad("visit");setToast(t.chooseVisitDoc);return;}
   if(kind==="sick"){
    if(!/^\d{1,3}$/.test(days.trim())||Number(days)<1){setBad("days");setToast(t.eDays);document.getElementById("ddc-days")?.focus();return;}
-   if(!reason.trim()){setBad("reason");setToast(t.eReasonDoc);document.getElementById("ddc-reason")?.focus();return;}
+   if(!lastDay){setBad("from");setToast(t.eFrom);document.getElementById("ddc-from")?.focus();return;}
   }
   if(!body.trim()){setBad("body");setToast(t.eBodyDoc);document.getElementById("ddc-body")?.focus();return;}
-  const text=[kind==="sick"?t.sickDays.replace(" *","")+": "+days.trim():null,kind==="sick"?t.sickReason.replace(" *","")+": "+reason.trim():null,body.trim()].filter(Boolean).join("\n").slice(0,8000);
+  const text=[kind==="sick"?t.sickDays.replace(" *","")+": "+days.trim():null,kind==="sick"?t.sickOffer+": "+showDate(from,lang)+" - "+showDate(lastDay,lang):null,kind==="sick"&&reason.trim()?t.sickReason.replace(/ \(.*\)$/,"")+": "+reason.trim():null,body.trim()].filter(Boolean).join("\n").slice(0,8000);
   const key=JSON.stringify([patientId,encounter,kind,title,text]);
   if(!intent.current||intent.current.key!==key)intent.current={key,noteId:uuidV4(),ids:[uuidV4(),uuidV4(),uuidV4()],next:0,revision:null};
   const cmd=intent.current;
@@ -545,7 +558,7 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
     if(!j||j.patientId?.toLowerCase()!==patientId.toLowerCase()||j.encounterId?.toLowerCase()!==encounter.toLowerCase()||!Number.isSafeInteger(j.data?.revision)){setToast(t.docLoadFailed);return;}
     cmd.revision=j.data!.revision as number;
    }
-   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:title.trim().slice(0,200)}],["note.write_draft",{noteId:cmd.noteId,body:text}]];
+   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:title.trim().slice(0,160)}],["note.write_draft",{noteId:cmd.noteId,body:text}]];
    for(let i=cmd.next;i<steps.length;i++){
     const rev=await runStep(steps[i][0],steps[i][1],cmd,base);
     if(rev===null){if(!toast.includes(t.docLost))for(let k=i;k<cmd.ids.length;k++)cmd.ids[k]=uuidV4();return;}
@@ -560,16 +573,20 @@ function DoctorDocumentCreate({patientId,kind,lang,onClose,onSaved}:{patientId:s
   <div className={styles.field}><label htmlFor="ddc-visit">{t.visitDoc}</label>
    <select id="ddc-visit" value={encounter} aria-invalid={bad==="visit"||undefined} disabled={visits.phase!=="ready"} onChange={e=>{intent.current=null;setEncounter(e.target.value);}}>
     <option value="">{t.chooseVisitDoc}</option>
-    {visits.rows.map(v=><option key={v.encounterId} value={v.encounterId}>{[v.stage,v.startedAt?showTime(v.startedAt):""].filter(Boolean).join(" · ")}</option>)}
+    {visits.rows.map(v=><option key={v.encounterId} value={v.encounterId}>{[v.stage?stateLabel(v.stage,lang):"",v.startedAt?showTime(v.startedAt):""].filter(Boolean).join(" · ")}</option>)}
    </select></div>
   <div className={styles.field}><label htmlFor="ddc-title">{t.docTitle}</label>
-   <input id="ddc-title" maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></div>
+   <input id="ddc-title" maxLength={160} value={title} onChange={e=>setTitle(e.target.value)}/></div>
   {kind==="sick"&&<>
    <div className={styles.field}><label htmlFor="ddc-days">{t.sickDays}</label>
     <input id="ddc-days" inputMode="numeric" maxLength={3} value={days} aria-invalid={bad==="days"||undefined} aria-required="true" onChange={e=>setDays(e.target.value)}/></div>
+   <div className={styles.field}><label htmlFor="ddc-from">{t.sickFrom}</label>
+    <DateInput id="ddc-from" type="date" value={from} aria-invalid={bad==="from"||undefined} aria-required="true" onChange={e=>setFrom(e.target.value)}/>
+    {lastDay&&<span role="status">{t.sickTo+": "+showDate(lastDay,lang)}</span>}</div>
    <div className={styles.field}><label htmlFor="ddc-reason">{t.sickReason}</label>
-    <input id="ddc-reason" maxLength={500} value={reason} aria-invalid={bad==="reason"||undefined} aria-required="true" onChange={e=>setReason(e.target.value)}/></div>
+    <input id="ddc-reason" maxLength={500} value={reason} aria-describedby="ddc-reason-note" onChange={e=>setReason(e.target.value)}/><span id="ddc-reason-note">{t.sickReasonNote}</span></div>
   </>}
+  <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line).slice(0,8000))}/>
   <div className={styles.field}><label htmlFor="ddc-body">{t.docBody}</label>
    <textarea id="ddc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
   {savedNote?<p role="status">{t.savedDraftDoc} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.editor}</PatientTaskLink></p>:null}

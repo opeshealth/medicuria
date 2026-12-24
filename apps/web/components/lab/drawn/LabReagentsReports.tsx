@@ -9,6 +9,8 @@
  * universal letterhead like the bench worklist and exported as CSV from the same read. Money stays in billing:
  * its report carries the verified-test counts and says amounts are not in the laboratory service.
  */
+import {formatMinor} from "../../../lib/billing-and-cashier/format";
+import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import Link from "next/link";
@@ -27,7 +29,8 @@ import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {uuidV4} from "../../../lib/uuid";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import type {LabPageText} from "../lab-pages-text";
-import {DrawnRow,DrawnTable,EmptyLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
+import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
+import {NO_RANGE,changeDay,periodDays} from "../lab-report-days";
 import {pages as css,f} from "../lab-classes";
 import {SidePanel} from "./SidePanel";
 import {LabPaperPreview} from "../LabPaperPreview";
@@ -67,6 +70,8 @@ export function Reagents({t}:{t:LabPageText}){
  const lots=stock.lots??[];
  // Every laboratory item of the stores, by the hospital's own words (setting m11.reagent_store_categories).
  const items=stock.labItems??[];
+ // The stores' expiry report leaves out a lot without an expiry date, so an item with no line here is named instead of being hidden.
+ const undated=items.filter(r=>!lots.some(l=>l.itemId===s(r.id))).map(r=>s((r.fields as Row)?.title)||s((r.fields as Row)?.sku)).filter(Boolean);
  const picked=lots.find(l=>lotKey===l.itemId+"|"+l.lot+"|"+l.bin);
  const open=(kind:FormKind,key="")=>{setForm(kind);setLotKey(key);setErr("");setDone(false);setCounted("");setReason("");setWitness("");};
  const fail=(e:unknown)=>setErr(noAnswer(e)?t.rgNoReply:t.rgErrOps);
@@ -133,7 +138,7 @@ export function Reagents({t}:{t:LabPageText}){
   }catch(e){if(!noAnswer(e))cmds.done("request",body);setRqErr(refusal(e));}finally{setBusy(false);}
  };
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
-  <div key={id}><label htmlFor={id}>{label}</label><input id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
+  <div key={id}><label htmlFor={id}>{label}</label><DateInput id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
  const lotSelect=(id:string)=> <div><label htmlFor={id}>{t.rgLot}</label>
   <select id={id} className={css.input} value={lotKey} onChange={e=>setLotKey(e.target.value)}>
    <option value="">{lang==="fr"?"Choisir…":"Choose…"}</option>
@@ -146,7 +151,7 @@ export function Reagents({t}:{t:LabPageText}){
    <span className={css.spacer}/>
    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} aria-haspopup="dialog" onClick={()=>ask()}><Send aria-hidden="true"/>{t.requestFromStore}</button>
   </div>
-  <p className={css.hint}>{t.rgMarkerNote}</p>
+  <p className={css.hint} style={{marginBlock:8}}>{t.rgMarkerNote}</p>
   {done&&<p className={css.okNote} role="status">{lt.saved}</p>}
   {sent&&<p className={css.okNote} role="status">{t.rgRequestSent} <Link href={"/workforce/stock-requests/"+sent}>{sent}</Link></p>}
   <SidePanel open={asking} onClose={()=>setAsking(false)} title={t.requestFromStore} closeLabel={t.close}>
@@ -205,7 +210,8 @@ export function Reagents({t}:{t:LabPageText}){
     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void submitDiscard()}><Trash2 aria-hidden="true"/>{t.rgDiscardSave}</button>
     <button type="button" className={css.chip} disabled={busy} onClick={()=>setForm(null)}>{t.cancel}</button></div>
   </div>}
-  {!stock.lots?<EmptyLine>{stock.failed?lt.listFailedTitle:lt.loading}</EmptyLine>
+  {/* Being read, refused, failed and empty each have their own words: a refused read is never an empty shelf. */}
+  {!stock.lots?stock.problem==="denied"?<EmptyLine kind="denied">{t.rgDenied}</EmptyLine>:<ReadLine failed={stock.problem==="failed"} reload={stock.reload} words={t.rgFailedRead}/>
    :lots.length?<div>{lots.map(l=>{
     const [tone,word]=statusOf(l,t),key=l.itemId+"|"+l.lot+"|"+l.bin;
     return <DrawnRow key={key} c="1fr 120px 130px 110px 130px 150px" children={[
@@ -218,8 +224,11 @@ export function Reagents({t}:{t:LabPageText}){
       ?<button key="a" type="button" className={css.chip} disabled={busy} onClick={()=>open("discard",key)}><Trash2 aria-hidden="true"/>{t.rgDiscard}</button>
       :<button key="a" type="button" className={css.chip} disabled={busy} aria-haspopup="dialog" onClick={()=>ask(l.itemId)}><Send aria-hidden="true"/>{t.rgRequestMore}</button>]} />;
    })}</div>
-   :<EmptyLine>{stock.failed?lt.listFailedTitle:t.rgNoStock}</EmptyLine>}
-  {stock.failed&&stock.lots&&<EmptyLine>{lt.refreshFailed}</EmptyLine>}
+   :<EmptyLine>{t.rgNoStock}</EmptyLine>}
+  {stock.problem&&stock.lots&&<StaleLine reload={stock.reload}/>}
+  {stock.lots&&stock.lowUnread&&<p className={css.hint} role="status">{t.rgLowUnread}</p>}
+  {stock.lots&&stock.partial&&<p className={css.hint} role="status">{t.rgPartial}</p>}
+  {stock.lots&&!stock.partial&&undated.length>0&&<p className={css.hint}>{t.rgUndated} {undated.join(", ")}.</p>}
  </div>;
 }
 
@@ -233,11 +242,13 @@ export function Reports({t}:{t:LabPageText}){
  const [report,setReport]=useState(0);
  const [section,setSection]=useState("");
  // Drawn From, To and Section: chosen hospital days, both included; empty means the period button decides.
- const [range,setRange]=useState({from:"",to:"",sec:""});
+ const [range,setRange]=useState(NO_RANGE);
  const ranged=Boolean(range.from&&range.to);
+ /** The days in the two boxes: the chosen ones, or those of the period button, so the page opens on today's hospital date as drawn. */
+ const shown=ranged?range:periodDays(period,facilityToday());
  const [data,setData]=useState<Row|null>(null),[failed,setFailed]=useState(false);
  const [printedAt,setPrintedAt]=useState(""),[previewAt,setPreviewAt]=useState("");
- const model=usePrintLetterhead(lang);
+ const model=usePrintLetterhead(lang,!!(printedAt||previewAt));
  const testNames=useTestNames();
  // The section of each test, from the hospital's own active test list.
  const [sectionOf,setSectionOf]=useState<Record<string,string>>({});
@@ -263,8 +274,8 @@ export function Reports({t}:{t:LabPageText}){
   void billingCall<Row[]>("GET","lab-money",{query:{from,to}}).then(r=>{if(live)setMoney(r.ok&&Array.isArray(r.data)?r.data:"refused");});
   return()=>{live=false;};
  },[report,data]);
- const amount=(minor:unknown,cur:unknown)=>{const m=Number(minor),c=s(cur);if(!Number.isFinite(m))return "—";let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:c}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
-  return (m/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp})+" "+c;};
+ const amount=(minor:unknown,row:Row)=>{const m=Number(minor),c=s(row.currency);if(!Number.isFinite(m))return "—";let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:c}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
+  return formatMinor(Math.round(m),dp,s(lang==="fr"?row.currencyNameFr:row.currencyNameEn)||c,lang==="fr"?"fr":"en");};
  useEffect(()=>{
   if(!printedAt)return;
   document.body.dataset.labPrint="reports";
@@ -323,14 +334,18 @@ export function Reports({t}:{t:LabPageText}){
     rows:(stock.lots??[]).map(l=>[l.title,l.lot||"—","—","—","—","—",num(l.onHand),l.expiryDate||"—","—"])};
    default:return Array.isArray(money)
     ?{note:money.length?"":t.repMoneyNone,head:[t.cols.test,t.repTestsBilledMoney,t.repAmount,t.repPaid,t.repFreeProgrammes],
-      rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r.currency),amount(r.paidMinor,r.currency),num(r.freeTests)]),
+      rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r),amount(r.paidMinor,r),num(r.freeTests)]),
       // Amounts are added only when every line is in the same currency.
-      total:money.length?[t.repTotal,num(sum(money,"testsBilled")),oneCurrency?amount(sum(money,"billedMinor"),money[0].currency):"—",oneCurrency?amount(sum(money,"paidMinor"),money[0].currency):"—",num(sum(money,"freeTests"))]:undefined}
+      total:money.length?[t.repTotal,num(sum(money,"testsBilled")),oneCurrency?amount(sum(money,"billedMinor"),money[0]):"—",oneCurrency?amount(sum(money,"paidMinor"),money[0]):"—",num(sum(money,"freeTests"))]:undefined}
     :{note:t.repMoneyNote,head:[t.cols.test,t.repTestsBilled,t.repAmount],
     rows:byTest.map(r=>[testNames(r.testCode),num(r.verified),"—"]),total:byTest.length?[t.repTotal,num(sum(byTest,"verified")),"—"]:undefined};
   }
  };
  const table=build();
+ // Reagent use is built from the stores: until they were read there is nothing to show, print or save, and it is never shown as an empty shelf.
+ const stockUnread=report===8&&!stock.lots,ready=Boolean(data)&&!stockUnread;
+ const nothing=stockUnread?stock.problem==="denied"?<EmptyLine inside kind="denied">{t.rgDenied}</EmptyLine>:<ReadLine inside failed={stock.problem==="failed"} reload={stock.reload} words={t.rgFailedRead}/>
+  :!table.rows.length&&<EmptyLine inside>{t.noRows}</EmptyLine>;
  // Drawn under Daily summary, on screen, on paper and in the export: where the requests of the period came from.
  const origins=rows(data?.byRequestingUnit);
  const origin:ReportTable|null=report===0&&origins.length?{head:[t.repWhereFrom,t.repOrdered,t.repVerified],rows:origins.map(r=>[s(r.requestingUnit)||t.repNotRecorded,num(r.orders),num(r.verified)]),
@@ -349,31 +364,31 @@ export function Reports({t}:{t:LabPageText}){
  const sections=[...new Set(byType.map(r=>s(r.specimenTypeCode)).filter(Boolean))];
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.repWindow}>
-   {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={!ranged&&period===p} onClick={()=>{setPeriod(p);setRange({from:"",to:"",sec:""});}}>{t.periods[p]}</button>)}
-   <input type="date" className={css.input} aria-label={lang==="fr"?"Du":"From"} max={facilityToday()} value={range.from} onChange={e=>setRange({...range,from:e.target.value})}/>
-   <input type="date" className={css.input} aria-label={lang==="fr"?"Au":"To"} min={range.from||undefined} value={range.to} onChange={e=>setRange({...range,to:e.target.value})}/>
-   <select className={css.input} aria-label={t.cols.section} value={range.sec} onChange={e=>setRange({from:range.from||facilityToday(),to:range.to||facilityToday(),sec:e.target.value})}>
+   {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={!ranged&&period===p} onClick={()=>{setPeriod(p);setRange(NO_RANGE);}}>{t.periods[p]}</button>)}
+   <DateInput type="date" className={css.input} aria-label={lang==="fr"?"Du":"From"} max={facilityToday()} value={shown.from} onChange={e=>setRange(changeDay(range,shown,"from",e.target.value))}/>
+   <DateInput type="date" className={css.input} aria-label={lang==="fr"?"Au":"To"} value={shown.to} onChange={e=>setRange(changeDay(range,shown,"to",e.target.value))}/>
+   <select className={css.input} aria-label={t.cols.section} value={range.sec} onChange={e=>setRange({from:shown.from,to:shown.to,sec:e.target.value})}>
     <option value="">{lang==="fr"?"Toutes les sections":"All sections"}</option>{(Array.isArray(data?.sections)?data.sections as string[]:range.sec?[range.sec]:[]).map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</select>
    <span className={css.spacer}/>
-   <button type="button" className={css.chip} disabled={!data} aria-haspopup="dialog" onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.print}</button>
+   <button type="button" className={css.chip} disabled={!ready} aria-haspopup="dialog" onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.print}</button>
    {/* The browser makes the PDF: this goes straight to its print window. */}
-   <button type="button" className={css.chip} disabled={!data||!!printedAt} title={t.repPdfHint} onClick={()=>setPrintedAt(new Date().toISOString())}><FileDown aria-hidden="true"/>{t.pdf}</button>
-   <button type="button" className={css.chip} disabled={!data} title={t.repCsv} onClick={csv}><Download aria-hidden="true"/>{t.excel}</button>
+   <button type="button" className={css.chip} disabled={!ready||!!printedAt} title={t.repPdfHint} onClick={()=>setPrintedAt(new Date().toISOString())}><FileDown aria-hidden="true"/>{t.pdf}</button>
+   <button type="button" className={css.chip} disabled={!ready} title={t.repCsv} onClick={csv}><Download aria-hidden="true"/>{t.excel}</button>
   </div>
   <div className={css.bar} role="group" aria-label={t.title.reports}>
-   {t.reportNames.map((n,i)=><button key={n} type="button" className={css.chip} aria-pressed={report===i} onClick={()=>setReport(i)}>{n}</button>)}
+   {t.reportNames.map((n,i)=><button key={n} type="button" className={i===4?css.chip+" "+css.chipCrit:css.chip} aria-pressed={report===i} onClick={()=>setReport(i)}>{n}</button>)}
   </div>
   {report===0&&sections.length>1&&<div className={css.bar}>
    <label htmlFor="rep-section">{t.repSection}</label>
    <select id="rep-section" className={css.input} value={section} onChange={e=>setSection(e.target.value)}>
     <option value="">{t.repAllTypes}</option>{sections.map(code=><option key={code} value={code}>{plainCode(code,lang)}</option>)}
    </select></div>}
-  {!data?<EmptyLine>{failed?lt.listFailedTitle:lt.loading}</EmptyLine>
+  {!data?<ReadLine failed={failed} reload={()=>void load()}/>
    :<>
     {report===0&&<Tiles values={[[num(totals.requested),t.reportTiles[0]],[num(totals.released),t.reportTiles[1]],[minutes(totals.medianReceiptToReleaseMinutes,lang),t.reportTiles[2]],[num(totals.rejected),t.reportTiles[3]]]} />}
-    {table.rows.length?<DrawnTable label={t.reportNames[report]} head={table.head}>
+    <DrawnTable label={t.reportNames[report]} head={table.head} note={nothing}>
      {table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}{totalRow(table)}
-    </DrawnTable>:<EmptyLine>{t.noRows}</EmptyLine>}
+    </DrawnTable>
     {table.note&&<p className={css.hint}>{table.note}</p>}
     {origin&&<DrawnTable label={t.repWhereFrom} head={origin.head}>
      {origin.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}{totalRow(origin)}
@@ -382,15 +397,15 @@ export function Reports({t}:{t:LabPageText}){
   <p className={css.foot}>{signature}</p>
   {(printedAt||previewAt)&&data&&(()=>{
    const stamp=printedAt||previewAt;
-   const line=signature+` (${showTime(s(data.periodStart))} - ${showTime(s(data.periodEnd))})`;
+   const line=signature+` (${showTime(s(data.periodStart),{zone:true})} - ${showTime(s(data.periodEnd),{zone:true})})`;
    const sheet=(x:ReportTable)=><table><thead><tr>{x.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>{x.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}{totalRow(x)}</tbody></table>;
    const grid=<>{sheet(table)}{origin&&sheet(origin)}{table.note&&<p>{table.note}</p>}</>;
    const paper=<>
     <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/>
-    <PrintTitle title={t.reportNames[report]} lang={lang} date={showTime(stamp)}/>
+    <PrintTitle title={t.reportNames[report]} lang={lang} date={showTime(stamp,{zone:true})}/>
     <p>{line}</p>{grid}
-    <PrintFooter model={model} lang={lang} printedAt={showTime(stamp)} printedBy={person||null}/>
+    <PrintFooter model={model} lang={lang} printedAt={showTime(stamp,{zone:true})} printedBy={person||null}/>
    </>;
    return <>
     {previewAt&&<LabPaperPreview title={t.reportNames[report]} lang={lang} paper={paper} onClose={()=>setPreviewAt("")} printDisabled={!!printedAt} onPrint={()=>setPrintedAt(new Date().toISOString())}

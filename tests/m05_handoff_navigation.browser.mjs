@@ -9,6 +9,7 @@ import {fileURLToPath} from "node:url";
 import {createServer} from "node:http";
 import {once} from "node:events";
 import {createHash} from "node:crypto";
+import {M05_ROUTE} from "../apps/web/lib/clinical-notes-and-diagnoses/task-context.ts";
 
 const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -20,6 +21,8 @@ const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.j
 const reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const ts=require.resolve("typescript");
 const P="11111111-1111-4111-8111-111111111111",P2="22222222-2222-4222-8222-222222222222",E="33333333-3333-4333-8333-333333333333",N="44444444-4444-4444-8444-444444444444",REVIEWER="55555555-5555-4555-8555-555555555555";
+/** The hospital patient numbers the registry gives with a patient; the banner shows these, never a piece of the internal reference. */
+const NUMBERS={[P]:"SPH-0000001",[P2]:"SPH-0000002"};
 let assertions=0,server,browser;
 const pass=()=>{assertions++;};
 const fresh=()=>({revision:1,notes:new Map([[N,{id:N,status:"DRAFT",author:REVIEWER,title:"Synthetic stored title",body:"Synthetic stored body",confidential:false,signer:null,signedAt:null,cosignPending:false,sections:{history:"Synthetic stored history",assessment:"Synthetic stored assessment"}}]]),commands:[],ledger:new Map(),nextStatus:0,invalidRevision:false,failAfterCommit:false,noteReadStatus:0,summaryReadStatus:0,concurrentReadWrite:false,commandHold:null,readHold:null});
@@ -39,8 +42,8 @@ try{
    if(url.pathname==="/"){res.setHeader("content-type","text/html");res.end('<!doctype html><html><head><meta charset="utf-8"><title>Synthetic M05 regression fixture</title><link rel="stylesheet" href="/styles.css"></head><body><a id="synthetic-shell-link" href="/shell-target">Synthetic shell navigation</a><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
    if(url.pathname==="/bundle.js"){res.setHeader("content-type","application/javascript");res.end(await readFile(path.join(temporary,"bundle.js")));return;}
    if(url.pathname==="/styles.css"){res.setHeader("content-type","text/css");res.end(await readFile(path.join(root,"apps/web/components/notes/note-workbench.css")));return;}
-   if(url.pathname==="/api/registry/proxy/page"){reply(res,200,{items:[{patientId:P,identityStatus:"VERIFIED"},{patientId:P2,identityStatus:"VERIFIED"}]});return;}
-   if(url.pathname.startsWith("/api/registry/proxy/read/")){reply(res,200,{legalName:"SYNTHETIC PATIENT",dateOfBirth:null});return;}
+   if(url.pathname==="/api/registry/proxy/page"){reply(res,200,{items:[P,P2].map(patientId=>({patientId,patientNumber:NUMBERS[patientId],identityStatus:"VERIFIED"}))});return;}
+   if(url.pathname.startsWith("/api/registry/proxy/read/")){const patientId=url.pathname.split("/").at(-1);reply(res,200,{patientId,patientNumber:NUMBERS[patientId],legalName:"SYNTHETIC PATIENT",dateOfBirth:null});return;}
    if(url.pathname.startsWith("/api/beds/proxy/encounter-worklist-patient/")){reply(res,200,{items:[{patientId:P,encounterId:E,stage:"ACTIVE",revision:fixture.revision,startedAt:null,updatedAt:"2026-11-28T00:00:00Z"}]});return;}
    const base=`/api/clinical/longitudinal/${P}/${E}`;
    if(url.pathname===base+"/note-index"){
@@ -83,26 +86,49 @@ try{
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext();
  await context.route(origin+"/**",async route=>{const url=new URL(route.request().url());const response=await route.fetch({url:transport+url.pathname+url.search});await route.fulfill({response});});
+ // The confirmed link leaves the page by its plain address. The answer 204 keeps this document open, so what was handed over can still be read.
+ const target=M05_ROUTE("M05-S02"),left=[];
+ await context.route(origin+target,route=>{left.push(route.request().url());return route.fulfill({status:204});});
  await context.addCookies([{name:"__Host-synq_ops_csrf",value:"synthetic-session-a",url:origin,secure:true,sameSite:"Strict"}]);
  const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.message));
- await page.goto(origin+"/");await page.locator('[data-clinical-status="ready"]').waitFor();
- assert.equal(await page.locator("#note-patient").inputValue(),P);assert.equal(await page.locator("#note-encounter").inputValue(),E);assert.equal(await page.locator("#note-id").inputValue(),N);
+ await page.goto(origin+"/");await page.locator('[data-clinical-status="ready"]').waitFor({state:"attached"});
+ // A patient handed over is shown at once in the banner, with the record number and the visit; the two lists appear only after Change patient.
+ await page.locator('[data-patient-context="note"]').getByText(NUMBERS[P]).waitFor();
+ const banner=(await page.locator('[data-patient-context="note"]').innerText()).toLowerCase();
+ assert.ok(banner.includes("synthetic patient"),"the banner names the handed-over patient");assert.ok(!banner.includes(P.slice(0,8)),"no piece of the internal patient reference");assert.ok(banner.includes(E.slice(0,8)),"the banner names the handed-over visit");
+ assert.equal(await page.locator("#note-id").inputValue(),N);
  assert.equal(await page.getByLabel("Title",{exact:true}).inputValue(),"Synthetic stored title");pass();
  assert.equal(await page.evaluate(()=>window.__taskContext.takeContext()),null,"actual takeContext consumed the handoff once under StrictMode");
  assert.equal(await page.evaluate(()=>sessionStorage.getItem(window.__taskContext.M05_CONTEXT_KEY)),null,"handoff never persists identifiers");pass();
- const outcome=await page.evaluate(({P,P2,E,N})=>{
-  const api=window.__taskContext,prior={patient:P2,encounter:E};let prompts=0,prevented=0;let permit=false;window.confirm=()=>{prompts++;return permit;};
+ const outcome=await page.evaluate(async({P,P2,E,N})=>{
+  const api=window.__taskContext,prior={patient:P2,encounter:E};let browserPrompts=0,prevented=0;window.confirm=()=>{browserPrompts++;return false;};
+  // The page asks in its own dialog (confirmAccessible): Keep editing first, Discard and continue second.
+  const asking=()=>[...document.querySelectorAll("dialog[open]")],settle=()=>new Promise(done=>setTimeout(done,0));
+  const same=()=>JSON.stringify(api.takeContext())===JSON.stringify(prior);
   const handler=window.__handoffHandlers["M05-S02"];
-  const primary={button:0,defaultPrevented:false,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false,preventDefault(){prevented++;}};
+  const primary={currentTarget:document.querySelector("a[data-m05-target=\"M05-S02\"]")??document.createElement("a"),button:0,defaultPrevented:false,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false,preventDefault(){prevented++;}};
   const unchanged=[];
-  for(const modifier of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{button:2},{defaultPrevented:true}]){if(!api.handOff(prior))throw Error("Missing synthetic session");handler({...primary,...modifier});unchanged.push(JSON.stringify(api.takeContext())===JSON.stringify(prior));}
-  const modifiedPrompts=prompts,modifiedPrevented=prevented;
-  api.handOff(prior);handler(primary);const cancelledUnchanged=JSON.stringify(api.takeContext())===JSON.stringify(prior);
-  permit=true;handler(primary);const value=api.takeContext();const consumedAgain=api.takeContext();
-  return {unchanged,modifiedPrompts,modifiedPrevented,cancelledUnchanged,prompts,prevented,value,consumedAgain};
+  for(const modifier of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{button:2},{defaultPrevented:true}]){if(!api.handOff(prior))throw Error("Missing synthetic session");handler({...primary,...modifier});await settle();unchanged.push(same());}
+  const modifiedPrompts=asking().length,modifiedPrevented=prevented;
+  const answer=async word=>{
+   const open=asking();if(open.length!==1)throw Error("Expected one question, found "+open.length);
+   const words=open[0].textContent,button=[...open[0].querySelectorAll("button")].find(b=>b.textContent===word);
+   if(!button)throw Error("No button "+word);
+   button.click();await settle();return words;
+  };
+  // While the question is open, and after Keep editing, the earlier handoff stands.
+  api.handOff(prior);handler(primary);await settle();const askedUnchanged=same();
+  api.handOff(prior);const words=await answer("Keep editing");const cancelledUnchanged=same(),closedAfterCancel=asking().length===0;
+  // Discard and continue replaces it with the patient, visit and note of this screen.
+  api.handOff(prior);handler(primary);await settle();await answer("Discard and continue");const closedAfterConfirm=asking().length===0;
+  const value=api.takeContext();const consumedAgain=api.takeContext();
+  return {unchanged,modifiedPrompts,modifiedPrevented,askedUnchanged,cancelledUnchanged,closedAfterCancel,closedAfterConfirm,words,browserPrompts,prevented,value,consumedAgain};
  },{P,P2,E,N});
  assert.ok(outcome.unchanged.every(Boolean));assert.equal(outcome.modifiedPrompts,0);assert.equal(outcome.modifiedPrevented,0);pass();
- assert.equal(outcome.cancelledUnchanged,true);assert.equal(outcome.prompts,2);assert.equal(outcome.prevented,1);pass();
+ assert.equal(outcome.askedUnchanged,true);assert.equal(outcome.cancelledUnchanged,true);assert.equal(outcome.closedAfterCancel,true);assert.equal(outcome.closedAfterConfirm,true);
+ assert.ok(outcome.words.includes("You have unsaved changes."),"the question says what would be lost");assert.equal(outcome.browserPrompts,0);
+ // The link never moves by itself while there are changes; only the confirmed answer leaves, once, to the address without identifiers.
+ assert.equal(outcome.prevented,2);for(let i=0;i<40&&!left.length;i++)await page.waitForTimeout(50);assert.deepEqual(left,[origin+target]);pass();
  assert.deepEqual(outcome.value,{patient:P,encounter:E,note:N});assert.equal(outcome.consumedAgain,null);pass();
  assert.equal(new URL(page.url()).search,"");assert.equal(new URL(page.url()).hash,"");assert.equal(fixture.commands.length,0);assert.deepEqual(clientErrors,[]);pass();
  console.log(JSON.stringify({qualification:"actual_React_development_StrictMode_real_Chrome_actual_M05_context_functions_controlled_HTTP",assertionGroups:assertions,modifiedClickCases:7,liveClinicalIntegration:false,sourceSHA256:createHash("sha256").update(await readFile(source)).digest("hex")}));

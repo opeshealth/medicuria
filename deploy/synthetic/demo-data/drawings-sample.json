@@ -178,10 +178,10 @@
     "currency": "XAF",
     "tariffNote": "Sample charge codes (SYN-DRAW-*) and prices copied from the cashier drawing's price list. A hospital's prices are its own settings: these are created on the demo only, or on live only with SEED_DRAWINGS_ALLOW_SAMPLE_TARIFF_ON_LIVE=yes.",
     "ledgerAccounts": [
-      {"code":"SYN-DRAW-REV","name":"SYNTHETIC-DEMO care income (drawings)","accountType":"REVENUE","normalSide":"CREDIT"},
-      {"code":"SYN-DRAW-6011","name":"SYNTHETIC-DEMO medicine purchases (drawings)","accountType":"EXPENSE","normalSide":"DEBIT"},
-      {"code":"SYN-DRAW-6051","name":"SYNTHETIC-DEMO electricity and water (drawings)","accountType":"EXPENSE","normalSide":"DEBIT"},
-      {"code":"SYN-DRAW-6052","name":"SYNTHETIC-DEMO medical gases (drawings)","accountType":"EXPENSE","normalSide":"DEBIT"}
+      {"code":"SYN-DRAW-REV","name":"Care income","accountType":"REVENUE","normalSide":"CREDIT"},
+      {"code":"SYN-DRAW-6011","name":"Medicine purchases","accountType":"EXPENSE","normalSide":"DEBIT"},
+      {"code":"SYN-DRAW-6051","name":"Electricity and water","accountType":"EXPENSE","normalSide":"DEBIT"},
+      {"code":"SYN-DRAW-6052","name":"Medical gases","accountType":"EXPENSE","normalSide":"DEBIT"}
     ],
     "prices": [
       {"code":"SYN-DRAW-CON-001","name":"General consultation","priceMinor":5000},

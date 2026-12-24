@@ -41,7 +41,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Bons de sortie",
-   "sub": "Chaque sortie de stock du magasin vers un service",
+   "sub": "Chaque sortie du magasin vers un département",
    "chips": [
     "Tout",
     "En attente de réception",
@@ -51,18 +51,18 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "filters": [
     "Catégorie",
     "Magasin",
-    "Service",
-    "Du",
+    "Département",
+    "De",
     "Au"
    ],
    "lists": [
     {
      "cols": [
       "Bon de sortie",
-      "Service",
+      "Département",
       "Lignes",
       "Valeur",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -105,7 +105,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no ward cupboard par levels exist yet."
   },
   "fr": {
-   "title": "Niveaux des unités",
+   "title": "Niveaux des services",
    "sub": "Stock d’armoire que les services doivent toujours avoir",
    "chips": [
     "Tout",
@@ -120,18 +120,18 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     {
      "cols": [
       "Article",
-      "Service",
-      "Niveau",
-      "En armoire",
+      "Département",
+      "Niveau de dotation",
+      "Dans l’armoire",
       "À compléter",
       ""
      ]
     },
     {
-     "title": "Jours de complément",
+     "title": "Jours de réappro",
      "cols": [
-      "Service",
-      "Jour de complément"
+      "Département",
+      "Jour de réappro"
      ]
     }
    ],
@@ -170,7 +170,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Transferts",
-   "sub": "Entre magasins. Le stock est en transit jusqu’à ce que le magasin destinataire l’accepte",
+   "sub": "Entre magasins. Le stock est en transit jusqu’à acceptation",
    "actions": [
     "Nouveau transfert"
    ],
@@ -180,7 +180,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "Reçu"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -190,7 +190,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
       "Article",
       "De et vers",
       "Quantité",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -228,7 +228,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Retours",
-   "sub": "Inspecter le stock retourné avant sa remise en rayon",
+   "sub": "Inspecter le stock retourné avant remise en rayon",
    "chips": [
     "Tout",
     "En attente d’inspection",
@@ -236,7 +236,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "Quarantaine"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -244,9 +244,9 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
      "cols": [
       "Retour",
       "Article",
-      "Service",
+      "Département",
       "Quantité",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -279,8 +279,8 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no loan or consignment record exists yet."
   },
   "fr": {
-   "title": "Prêts et dépôts",
-   "sub": "Stock prêté, emprunté ou en dépôt, chacun avec une échéance",
+   "title": "Prêts et consignation",
+   "sub": "Stock prêté, emprunté ou en consignation, avec échéance",
    "actions": [
     "Nouvel enregistrement"
    ],
@@ -288,17 +288,17 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "Tout",
     "En attente d’approbation",
     "Ouvert",
-    "Rendu",
+    "Retourné",
     "Nous prêtons",
     "Nous empruntons",
-    "Dépôt"
+    "Consignation"
    ],
    "lists": [
     {
      "cols": []
     }
    ],
-   "empty": "Aucun prêt ni dépôt enregistré",
+   "empty": "Aucun prêt ni consignation",
    "missing": "aucun enregistrement de prêt ou de dépôt n’existe encore."
   }
  },
@@ -339,16 +339,16 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Articles",
-   "sub": "Fichier des articles : une fiche pour chaque chose que l’hôpital stocke",
+   "sub": "Fiche article : un enregistrement pour chaque article stocké",
    "kpis": [
     "Articles actifs",
-    "Au seuil de commande ou en dessous",
+    "Au seuil de réappro ou en dessous",
     "En rupture",
     "Valeur du stock"
    ],
    "chips": [
     "Tout",
-    "Réapprovisionnement",
+    "Réapprovisionner",
     "Sous le minimum",
     "En rupture",
     "En stock"
@@ -424,20 +424,20 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Lots et péremption",
-   "sub": "L’alerte commence 90 jours avant la péremption (paramètre)",
+   "sub": "L’alerte commence 90 jours avant péremption (réglage)",
    "actions": [
     "Liste des péremptions"
    ],
    "kpis": [
-    "Périmés, encore en stock",
-    "Bientôt périmés",
+    "Périmé, encore en stock",
+    "Expire bientôt",
     "Valeur à risque",
-    "Bloqués, inutilisables"
+    "Bloqué, inutilisable"
    ],
    "chips": [
     "Tout",
     "Périmé",
-    "Bientôt périmé",
+    "Expire bientôt",
     "Quarantaine",
     "Rappelé",
     "Disponible"
@@ -445,7 +445,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "filters": [
     "Catégorie",
     "Magasin",
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -455,7 +455,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
       "Lot",
       "Péremption",
       "Quantité",
-      "Statut",
+      "État",
       ""
      ]
     },
@@ -488,12 +488,12 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no store and bin register exists yet."
   },
   "fr": {
-   "title": "Magasins et emplacements",
-   "sub": "Où se trouve le stock. Les emplacements sont créés par le responsable du magasin",
+   "title": "Magasins et casiers",
+   "sub": "Où se trouve le stock. Les casiers sont définis par le responsable",
    "lists": [
     {
      "cols": [
-      "Emplacement",
+      "Casier",
       "Lots",
       "Unités"
      ]
@@ -534,7 +534,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Chaîne du froid",
-   "sub": "La chambre froide doit rester entre 2 et 8 °C (paramètre)",
+   "sub": "La chambre froide doit rester entre 2 et 8 °C (réglage)",
    "actions": [
     "Relever la température"
    ],
@@ -545,7 +545,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
       "Date et heure",
       "Unité",
       "Température",
-      "Relevé par",
+      "Saisi par",
       "Résultat"
      ]
     },
@@ -555,7 +555,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
       "Article",
       "Lot",
       "Quantité",
-      "Statut"
+      "État"
      ]
     }
    ],
@@ -579,7 +579,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Kits",
-   "sub": "Un kit ajoute ses articles à une demande en une seule fois",
+   "sub": "Un kit ajoute ses articles à une demande en une fois",
    "lists": [
     {
      "cols": [
@@ -631,15 +631,15 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "File de réception",
-   "sub": "Les marchandises reçues restent en quarantaine jusqu’à l’inspection par une seconde personne",
+   "sub": "Les nouvelles marchandises restent en quarantaine jusqu’à inspection",
    "chips": [
     "Tout",
     "À inspecter",
     "Libéré",
-    "Refusé"
+    "Rejeté"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -658,7 +658,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
       "Fournisseur",
       "Commande",
       "Reçu par",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -722,7 +722,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "Suspendu"
    ],
    "filters": [
-    "Catégorie de fournisseurs",
+    "Catégorie de fournisseur",
     "Contrat"
    ],
    "lists": [
@@ -730,9 +730,9 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
      "cols": [
       "Fournisseur",
       "Catégorie",
-      "Note",
+      "Score",
       "Contrat",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -761,15 +761,15 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no supplier return list exists yet."
   },
   "fr": {
-   "title": "Retours fournisseurs",
-   "sub": "Le stock sort du magasin et un avoir est attendu",
+   "title": "Retours fournisseur",
+   "sub": "Le stock quitte le magasin et un avoir est attendu",
    "actions": [
     "Retour au fournisseur"
    ],
    "chips": [
     "Tout",
     "Avoir attendu",
-    "Avoir reçu"
+    "Crédité"
    ],
    "lists": [
     {
@@ -810,7 +810,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Dons",
-   "sub": "Le stock donné garde son donateur, sa valeur et toute restriction",
+   "sub": "Le stock donné garde son donateur, sa valeur et ses restrictions",
    "actions": [
     "Recevoir un don"
    ],
@@ -818,7 +818,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "Tout"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -872,7 +872,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Inventaires",
-   "sub": "Les compteurs ne voient jamais le chiffre du système. Une seconde personne approuve l’écart",
+   "sub": "Les compteurs ne voient pas le chiffre du système. Une seconde personne approuve",
    "actions": [
     "Planifier un inventaire"
    ],
@@ -881,22 +881,22 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "À compter",
     "En attente d’approbation",
     "Clôturé",
-    "Tournant",
+    "Cycle",
     "Complet"
    ],
    "filters": [
     "Catégorie",
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
     {
      "cols": [
       "Inventaire",
-      "Objet",
+      "Quoi",
       "Magasin",
       "Lignes",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -938,7 +938,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Ajustements",
-   "sub": "Casse, perte et stock retrouvé. Rien ne change tant qu’une autre personne n’a pas approuvé",
+   "sub": "Dégâts, pertes, trouvailles. Rien ne change sans une autre approbation",
    "actions": [
     "Nouvel ajustement"
    ],
@@ -947,10 +947,10 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "En attente",
     "Ouvert",
     "Approuvé",
-    "Refusé"
+    "Rejeté"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -960,7 +960,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
       "Article et lot",
       "Variation",
       "Motif",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -1004,8 +1004,8 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no recall action or held-batch list exists yet."
   },
   "fr": {
-   "title": "Rappels et quarantaine",
-   "sub": "Le stock bloqué ne peut être ni préparé ni servi",
+   "title": "Rappel et quarantaine",
+   "sub": "Le stock bloqué ne peut être ni prélevé ni sorti",
    "actions": [
     "Lancer un rappel"
    ],
@@ -1015,7 +1015,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "Rappelé"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -1029,7 +1029,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
       "Article",
       "Lot",
       "Quantité",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -1041,7 +1041,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
  "disposal": {
   "en": {
    "title": "Disposal",
-   "sub": "",
+   "sub": "Expired, damaged or recalled stock is destroyed with a witness and a certificate",
    "lists": [
     {
      "cols": []
@@ -1050,8 +1050,8 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no disposal workflow or certificate exists yet."
   },
   "fr": {
-   "title": "Destruction",
-   "sub": "",
+   "title": "Élimination",
+   "sub": "Le stock périmé, endommagé ou rappelé est détruit devant témoin, avec un certificat",
    "lists": [
     {
      "cols": []
@@ -1083,7 +1083,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Réclamations qualité",
-   "sub": "Produits suspectés de qualité inférieure ou falsifiés. Le lot est bloqué jusqu’à la décision du pharmacien",
+   "sub": "Produits suspects ou falsifiés. Le lot est bloqué jusqu’à décision du pharmacien",
    "actions": [
     "Signaler un produit"
    ],
@@ -1098,7 +1098,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
      "cols": []
     }
    ],
-   "empty": "Aucune réclamation enregistrée",
+   "empty": "Aucune réclamation",
    "missing": "aucun enregistrement de réclamation qualité n’existe encore."
   }
  },
@@ -1133,20 +1133,20 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no store inspection record exists yet."
   },
   "fr": {
-   "title": "Inspections du magasin",
-   "sub": "Propreté, lutte contre les nuisibles et cartographie des températures",
+   "title": "Inspections des magasins",
+   "sub": "Entretien, lutte antiparasitaire et températures",
    "actions": [
-    "Enregistrer une inspection"
+    "Noter une inspection"
    ],
    "chips": [
     "Tout",
-    "Conforme",
+    "Réussi",
     "Action requise",
     "Cartographie des températures",
-    "Lutte contre les nuisibles"
+    "Lutte antiparasitaire"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -1203,16 +1203,16 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no reconciliation of counts against the ledger exists yet."
   },
   "fr": {
-   "title": "Rapprochement des inventaires",
-   "sub": "Solde du registre face à l’inventaire physique",
+   "title": "Rapprochement d’inventaire",
+   "sub": "Solde du grand livre contre le comptage physique",
    "actions": [
-    "Préparer pour signature",
+    "Préparer la signature",
     "Rapport"
    ],
    "kpis": [
     "Lignes",
     "Équilibré",
-    "Écarts",
+    "Différences",
     "En attente"
    ],
    "chips": [
@@ -1223,7 +1223,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "En attente"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -1231,7 +1231,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
      "cols": [
       "Article ou compte",
       "Référence",
-      "Registre",
+      "Grand livre",
       "Compté",
       "Écart",
       "État",
@@ -1283,16 +1283,16 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no comparison of issued against received exists yet."
   },
   "fr": {
-   "title": "Servi et reçu",
-   "sub": "Ce que le magasin a servi face à ce que les services ont confirmé",
+   "title": "Sorti contre reçu",
+   "sub": "Ce que le magasin a sorti contre ce que les services ont confirmé",
    "actions": [
-    "Préparer pour signature",
+    "Préparer la signature",
     "Rapport"
    ],
    "kpis": [
     "Lignes",
     "Équilibré",
-    "Écarts",
+    "Différences",
     "En attente"
    ],
    "chips": [
@@ -1303,7 +1303,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "En attente"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -1311,7 +1311,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
      "cols": [
       "Article ou compte",
       "Référence",
-      "Servi",
+      "Délivré",
       "Reçu",
       "Écart",
       "État",
@@ -1359,16 +1359,16 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no controlled register reconciliation exists yet."
   },
   "fr": {
-   "title": "Registre des produits contrôlés",
-   "sub": "Solde du registre face à l’armoire fermée à clé",
+   "title": "Registre des stupéfiants",
+   "sub": "Solde du registre contre l’armoire fermée",
    "actions": [
-    "Préparer pour signature",
+    "Préparer la signature",
     "Rapport"
    ],
    "kpis": [
     "Lignes",
     "Équilibré",
-    "Écarts",
+    "Différences",
     "En attente"
    ],
    "chips": [
@@ -1437,16 +1437,16 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "batch trace exists in the stock service but has no list yet."
   },
   "fr": {
-   "title": "Traçabilité des lots",
-   "sub": "Pour chaque lot : reçu, moins servi et retiré, égale ce qui est en rayon",
+   "title": "Traçabilité de lot",
+   "sub": "Pour chaque lot : reçu moins sorti et retiré égale le rayon",
    "actions": [
-    "Préparer pour signature",
+    "Préparer la signature",
     "Rapport"
    ],
    "kpis": [
     "Lignes",
     "Équilibré",
-    "Écarts",
+    "Différences",
     "En attente"
    ],
    "chips": [
@@ -1459,7 +1459,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "filters": [
     "Catégorie",
     "Magasin",
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -1467,7 +1467,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
      "cols": [
       "Article ou compte",
       "Référence",
-      "Total du registre",
+      "Total du grand livre",
       "En rayon",
       "Écart",
       "État",
@@ -1515,7 +1515,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
   },
   "fr": {
    "title": "Rapports",
-   "sub": "Les documents à prévisualiser et imprimer d’abord, puis les graphiques",
+   "sub": "Documents à consulter d’abord, puis graphiques",
    "kpis": [
     "Valeur du stock",
     "Articles",
@@ -1524,10 +1524,10 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    ],
    "tabs": [
     "Stock",
-    "Consommation",
+    "Utilisation",
     "Péremption",
     "Demandes",
-    "Achats"
+    "Achat"
    ],
    "lists": [
     {
@@ -1579,10 +1579,10 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "no reorder list exists yet."
   },
   "fr": {
-   "title": "Réapprovisionnement",
+   "title": "Réapprovisionner",
    "sub": "Articles au seuil de commande ou en dessous. La suggestion complète jusqu’au maximum",
    "actions": [
-    "Liste de réapprovisionnement"
+    "Liste de réappro"
    ],
    "chips": [
     "Tout",
@@ -1643,14 +1643,14 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "sub": "Ce qu’il faut acheter, approuvé avant de consulter les fournisseurs",
    "chips": [
     "Tout",
-    "Envoyé",
+    "Transmis",
     "Approuvé",
     "Clôturé",
-    "Refusé"
+    "Rejeté"
    ],
    "filters": [
     "Catégorie",
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -1660,7 +1660,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
       "Motif",
       "Lignes",
       "Estimation",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -1716,7 +1716,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "filters": [
     "Catégorie",
     "Fournisseur",
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -1726,7 +1726,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
       "Fournisseur",
       "Échéance",
       "Valeur",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -1834,7 +1834,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "filters": [
     "Catégorie",
     "Magasin",
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -1947,13 +1947,13 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "title": "Rapprochement à trois",
    "sub": "Commande, réception et facture, ligne par ligne",
    "actions": [
-    "Préparer pour signature",
+    "Préparer la signature",
     "Rapport"
    ],
    "kpis": [
     "Lignes",
     "Équilibré",
-    "Écarts",
+    "Différences",
     "En attente"
    ],
    "chips": [
@@ -1964,7 +1964,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "En attente"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -2028,13 +2028,13 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "title": "Consommation des unités",
    "sub": "Stock détenu et servi à chaque unité face à ce qui a été utilisé",
    "actions": [
-    "Préparer pour signature",
+    "Préparer la signature",
     "Rapport"
    ],
    "kpis": [
     "Lignes",
     "Équilibré",
-    "Écarts",
+    "Différences",
     "En attente"
    ],
    "chips": [
@@ -2053,8 +2053,8 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
      "cols": [
       "Article ou compte",
       "Référence",
-      "Niveau",
-      "En armoire",
+      "Niveau de dotation",
+      "Dans l’armoire",
       "Écart",
       "État",
       ""
@@ -2109,13 +2109,13 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "title": "Relevés fournisseurs",
    "sub": "Relevé du fournisseur face à nos factures impayées moins les avoirs. Montants dans la devise de l'hôpital",
    "actions": [
-    "Préparer pour signature",
+    "Préparer la signature",
     "Rapport"
    ],
    "kpis": [
     "Lignes",
     "Équilibré",
-    "Écarts",
+    "Différences",
     "En attente"
    ],
    "chips": [
@@ -2127,7 +2127,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    ],
    "filters": [
     "Fournisseur",
-    "Catégorie de fournisseurs",
+    "Catégorie de fournisseur",
     "Contrat"
    ],
    "lists": [
@@ -2186,13 +2186,13 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "title": "Stock et comptabilité",
    "sub": "Valeur du stock selon le registre face au compte financier. Numéros de compte à confirmer par le comptable",
    "actions": [
-    "Préparer pour signature",
+    "Préparer la signature",
     "Rapport"
    ],
    "kpis": [
     "Lignes",
     "Équilibré",
-    "Écarts",
+    "Différences",
     "En attente"
    ],
    "chips": [
@@ -2257,7 +2257,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    "missing": "stores categories, stores and reorder rules are not readable here yet."
   },
   "fr": {
-   "title": "Paramètres",
+   "title": "Réglages",
    "sub": "Paramètres de l’administrateur. Chaque modification est enregistrée. Les valeurs par défaut sont choisies à l’installation",
    "lists": [
     {
@@ -2276,7 +2276,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
      "title": "Magasins",
      "cols": [
       "Magasin",
-      "Responsable",
+      "Magasinier",
       "Emplacements"
      ]
     },
@@ -2285,7 +2285,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
      "cols": [
       "Article",
       "Minimum",
-      "Réapprovisionnement",
+      "Réapprovisionner",
       "Maximum",
       ""
      ]
@@ -2331,7 +2331,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "Commandé"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -2392,7 +2392,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
     "Non concordant"
    ],
    "filters": [
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -2402,7 +2402,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
       "Montant commandé",
       "Montant reçu",
       "Montant facturé",
-      "Statut",
+      "État",
       ""
      ]
     }
@@ -2455,7 +2455,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
    ],
    "filters": [
     "Fournisseur",
-    "Du",
+    "De",
     "Au"
    ],
    "lists": [
@@ -2537,7 +2537,7 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
      "cols": [
       "Quand",
       "Qui",
-      "Objet"
+      "Quoi"
      ]
     }
    ],
@@ -2549,3 +2549,47 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
 export const STOCK_EXISTING:Partial<Record<StockSpecPage,string>>={"items": "M22-S01", "reorder": "M22-S01", "batches-and-expiry": "M22-S01", "receiving-queue": "M22-S02", "transfers": "M22-S04", "returns": "M22-S04", "stock-counts": "M22-S05", "adjustments": "M22-S05", "purchase-requisitions": "M21-S01", "purchase-orders": "M21-S04", "three-way-match": "M21-S05", "invoice-matching": "M21-S05", "suppliers": "M21-S06", "quotations": "M21-S03"};
 /** Pages that belong to buying (procurement, M21): their address is /workforce/procurement/<page>; the rest are /workforce/stores/<page>. */
 export const PROCUREMENT_PAGES:readonly StockSpecPage[]=["budgets", "contracts", "invoice-matching", "purchase-orders", "purchase-requisitions", "quotations", "reorder", "supplier-categories", "supplier-statements", "suppliers", "three-way-match"];
+
+// ---------------- Resume and Help role (S342, S355, round 3) ----------------
+/** Session keys: the last stock office record opened (for "Resume" on My work) and the home role (for the Help steps). Kept for the
+ * browser tab only (sessionStorage): they are cleared when the tab closes and hold an address and a label, never patient data. */
+const RESUME_KEY="medicuria.stock.resume",ROLE_KEY="medicuria.stock.role";
+export type StockHomeRole="storekeeper"|"procurement"|"manager"|"auditor"|"requester";
+/** Remember the record just opened, so "Resume" on My work brings the person back to it. Only addresses inside the workforce app. */
+export function rememberStockRecord(href:string,label:string):void{
+ if(typeof window==="undefined"||!href.startsWith("/workforce/"))return;
+ try{window.sessionStorage.setItem(RESUME_KEY,JSON.stringify({href,label}));}catch{/* storage switched off: Resume stays off */}
+}
+/** The last record opened in this tab, or null. */
+export function lastStockRecord():{href:string;label:string}|null{
+ if(typeof window==="undefined")return null;
+ try{const v=JSON.parse(window.sessionStorage.getItem(RESUME_KEY)??"null") as {href?:unknown;label?:unknown}|null;
+  return v&&typeof v.href==="string"&&v.href.startsWith("/workforce/")?{href:v.href,label:typeof v.label==="string"?v.label:""}:null;}catch{return null;}
+}
+/** The home records which role it showed; Help reads it to show that role's steps (storekeeper when unknown). */
+export function rememberStockRole(role:StockHomeRole):void{if(typeof window==="undefined")return;try{window.sessionStorage.setItem(ROLE_KEY,role);}catch{/* ignore */}}
+export function lastStockRole():StockHomeRole{
+ if(typeof window==="undefined")return "storekeeper";
+ let v:string|null=null;try{v=window.sessionStorage.getItem(ROLE_KEY);}catch{/* ignore */}
+ return v==="procurement"||v==="manager"||v==="auditor"||v==="requester"?v:"storekeeper";
+}
+/** Drawn Help "Your day" steps for each role (PAGES.Help of 7-stock-office.html), English and French. */
+export const STOCK_HELP_STEPS:Record<StockHomeRole,{title:[string,string];steps:[string,string][]}>={
+ storekeeper:{title:["Storekeeper","Magasinier"],steps:[["Open Request queue. Urgent ones are first.","Ouvrez la file des demandes. Les urgentes sont en tête."],
+  ["Pick: the batch that expires first is offered.","Préparez : le lot qui périme en premier est proposé."],["Issue. The department confirms what arrived.","Servez. Le service confirme ce qui est arrivé."],
+  ["Receive deliveries against the purchase order.","Recevez les livraisons sur le bon de commande."],["Count without looking at system figures.","Comptez sans regarder les chiffres du système."]]},
+ manager:{title:["Stores manager","Responsable des magasins"],steps:[["Approve or reduce requests.","Approuvez ou réduisez les demandes."],["Inspect new deliveries.","Contrôlez les nouvelles livraisons."],
+  ["Approve counts, adjustments and disposals made by others.","Approuvez les inventaires, ajustements et destructions faits par d’autres."],["Keep items, stores and rules in Settings.","Tenez à jour les articles, magasins et règles dans Paramètres."]]},
+ procurement:{title:["Procurement officer","Responsable des achats"],steps:[["Start from Reorder.","Commencez par Réapprovisionnement."],
+  ["Requisition, quotations, comparison, purchase order.","Demande d’achat, devis, comparaison, bon de commande."],["Match the invoice to order and goods received.","Rapprochez la facture de la commande et de la réception."]]},
+ requester:{title:["Department requester","Demandeur du service"],steps:[["New request: add items, a kit, or what is below par.","Nouvelle demande : ajoutez des articles, un kit ou ce qui est sous le niveau."],
+  ["Follow it in My requests.","Suivez-la dans Mes demandes."],["Count the delivery and confirm receipt.","Comptez la livraison et confirmez la réception."],["Return what you do not need.","Retournez ce dont vous n’avez pas besoin."]]},
+ auditor:{title:["Auditor / approver","Auditeur / approbateur"],steps:[["Approve large orders and write-offs.","Approuvez les grosses commandes et les sorties pour perte."],
+  ["Check the stock ledger and audit trail.","Vérifiez le registre du stock et la piste d’audit."],["Print reports.","Imprimez les rapports."]]},
+};
+/** What a count or an adjustment is called on screen: its own readable number (SC-0001, ADJ-0001) when the service gives one, otherwise where it was
+ *  made, when, and by whom. Never a piece of the internal number. */
+export const stockRecordName=(r:Record<string,unknown>,when:string,who?:string):string=>{
+ const no=typeof r.recordNo==="string"?r.recordNo.trim():"";
+ return no||[typeof r.bin==="string"?r.bin:"",when,who??""].filter(Boolean).join(" · ")||"—";
+};

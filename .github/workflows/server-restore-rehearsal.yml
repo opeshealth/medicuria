@@ -1,0 +1,46 @@
+# Installs a hospital on an empty runner, takes the nightly backup, deletes the installation, restores it from the second place and compares
+# (deploy/synthetic/tests/full_restore_rehearsal.sh). Engineering evidence on fictional data: not a qualification of a hospital's own server.
+name: Server restore rehearsal (engineering evidence only)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 2 * * 0'  # Sunday night: the whole stack is built, too long for every pull request
+  pull_request:
+    paths:
+      - 'deploy/synthetic/backup-nightly.sh'
+      - 'deploy/synthetic/restore-server.sh'
+      - 'deploy/synthetic/restore-drill.sh'
+      - 'deploy/synthetic/install-hospital.sh'
+      - 'deploy/synthetic/tests/full_restore_rehearsal.sh'
+      - '.github/workflows/server-restore-rehearsal.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Name the stack's two hosts on this machine
+        run: |
+          for host in web-synthetic.test oidc-synthetic.test; do
+            grep -q "[[:space:]]$host\$" /etc/hosts || echo "127.0.0.1 $host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      - name: A second place on a disk of its own
+        run: |
+          sudo mkdir -p /mnt/second-place
+          sudo mount -t tmpfs -o size=2g tmpfs /mnt/second-place
+          sudo chown 10001:10001 /mnt/second-place
+      - name: Install, back up, lose the server, restore, compare
+        # As root, like the installation on a hospital's server: the folders belong to the services' own user.
+        run: >-
+          sudo env MEDICURIA_RESTORE_REHEARSAL=this-machine-may-be-emptied MEDICURIA_BACKUP_NETWORK_DIR=/mnt/second-place
+          MEDICURIA_SYNTHETIC_TIMEOUT=900 bash deploy/synthetic/tests/full_restore_rehearsal.sh
+      - name: Container state on failure
+        if: failure()
+        run: |
+          sudo docker ps -a --format 'table {{.Names}}\t{{.Status}}'
+          for c in db-init staff-signin-init identity-init; do echo "== $c"; sudo docker logs --tail 25 "medicuria-synthetic-$c-1" 2>&1 || true; done

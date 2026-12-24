@@ -51,11 +51,30 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  private static final int MAX_CLEARANCE_READS=200;
  public TriageFacilityQueueHttpHandler withPaymentClearance(TriagePaymentClearance paymentClearance){this.clearance=paymentClearance;return this;}
  private static void fail(HttpExchange x,int code,String reason,UUID rid)throws IOException{ClinicalResponse.send(x,code,ClinicalResponse.problem(code,reason),rid);}
- private record Item(UUID patient,TriageReadService.Summary summary,TriagePaymentClearance.Answer live,Instant liveAt){
-  Item(UUID patient,TriageReadService.Summary summary){this(patient,summary,null,null);}
+ /**
+  * Where each signed patient stands for the doctor's queue, on the two lists of signed cases, so a screen does not ask one read for each case.
+  * It is the answer of the single handoff read, under the same right (triage:read) and the same evidence for the patient. A standing that
+  * could not be read, or beyond the limit of one request, is null and never left out silently. These lists are never answered from a kept
+  * copy: a ticket moves without a write to the triage case, and an old place must not be shown as the present one.
+  */
+ private volatile TriageReadHttpHandler.HandoffSource standings;
+ private static final int MAX_STANDING_READS=300;
+ public TriageFacilityQueueHttpHandler reportingStandings(TriageReadHttpHandler.HandoffSource source){this.standings=source;return this;}
+ private boolean withStandings(TriageAuthenticatedReadGateway.View kind){
+  return standings!=null&&(kind==TriageAuthenticatedReadGateway.View.AWAITING_ASSIGNMENT||kind==TriageAuthenticatedReadGateway.View.AWAITING_PRIORITY);
  }
- static boolean needsClearance(TriageReadService.Summary s){
-  return !s.emergency()&&!"EMERGENCY".equals(s.firstLook())&&(s.stage()==TriageCase.Stage.ARRIVED||s.stage()==TriageCase.Stage.WAITING);
+ private String standing(TrustedAccessContext actor,UUID patient,UUID caseId){
+  try{return TriageReadHttpHandler.handoff(within(database,()->standings.of(actor,patient,caseId)));}catch(RuntimeException unavailable){return "null";}
+ }
+ /** {@code standing}: written JSON, or null on a list that does not carry it. */
+ private record Item(UUID patient,TriageReadService.Summary summary,TriagePaymentClearance.Answer live,Instant liveAt,String standing){
+  Item(UUID patient,TriageReadService.Summary summary,TriagePaymentClearance.Answer live,Instant liveAt){this(patient,summary,live,liveAt,null);}
+  Item(UUID patient,TriageReadService.Summary summary){this(patient,summary,null,null,null);}
+ }
+ static boolean needsClearance(TriageReadService.Summary s){return needsClearance(s.stage(),s.emergency(),s.firstLook());}
+ /** Also asked by reception's list ({@link ConsultationEligibility#heldAtTriage}). */
+ static boolean needsClearance(TriageCase.Stage stage,boolean emergency,String firstLook){
+  return !emergency&&!"EMERGENCY".equals(firstLook)&&(stage==TriageCase.Stage.ARRIVED||stage==TriageCase.Stage.WAITING);
  }
  private static String quote(String s){return TriageReadHttpHandler.quoteJson(s);}
  private static String text(String s){return s==null?"null":quote(s);}
@@ -67,7 +86,8 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    ",\"emergency\":"+s.emergency()+",\"firstLook\":"+text(s.firstLook())+",\"paymentState\":"+text(i.live()!=null?i.live().state():s.paymentState())+
    ",\"paymentCheckedAt\":"+text(i.live()!=null?i.liveAt().toString():s.paymentCheckedAt()==null?null:s.paymentCheckedAt().toString())+
    ",\"paymentCleared\":"+(i.live()==null?"null":Boolean.toString(i.live().cleared()))+",\"priorityCode\":"+text(s.priorityCode())+",\"consultationPoint\":"+text(s.consultationPoint())+",\"arrivalChannel\":"+text(s.arrivalChannel())+
-   ",\"signedAt\":"+text(s.signedAt()==null?null:s.signedAt().toString())+"}";
+   ",\"signedAt\":"+text(s.signedAt()==null?null:s.signedAt().toString())+",\"visitReason\":"+text(s.visitReason())+
+   (i.standing()==null?"":",\"standing\":"+i.standing())+"}";
  }
  private String build(TrustedAccessContext actor,TriageAuthenticatedReadGateway.View kind,UUID station,Instant after,Instant now){
    var patients=new TreeSet<>(actor.permittedPatientIds());
@@ -90,6 +110,8 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    final UUID fStation=station;final Instant fAfter=after;
    final TriagePaymentClearance payment=kind==TriageAuthenticatedReadGateway.View.FACILITY_QUEUE||kind==TriageAuthenticatedReadGateway.View.STATION_QUEUE?clearance:null;
    final java.util.concurrent.atomic.AtomicInteger reads=new java.util.concurrent.atomic.AtomicInteger(MAX_CLEARANCE_READS);
+   final boolean asksStandings=withStandings(kind);
+   final java.util.concurrent.atomic.AtomicInteger standingReads=new java.util.concurrent.atomic.AtomicInteger(MAX_STANDING_READS);
    boolean[] cut={false};
    try(var pool=java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()){
     List<java.util.concurrent.Future<List<Item>>> futures=new ArrayList<>();
@@ -107,7 +129,8 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
          TriagePaymentClearance.Answer live;
          try{live=within(network,()->payment.current(actor,patient,s.id()));}catch(RuntimeException unavailable){live=TriagePaymentClearance.Answer.UNAVAILABLE;}
          out.add(new Item(patient,s,live==null?TriagePaymentClearance.Answer.UNAVAILABLE:live,now));
-        }else out.add(new Item(patient,s));
+        }else if(asksStandings)out.add(new Item(patient,s,null,null,standingReads.getAndDecrement()>0?standing(actor,patient,s.id()):"null"));
+        else out.add(new Item(patient,s));
        }
        return out;
       }
@@ -135,7 +158,17 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  private record Kept(String body,long gen,long at){}
  private final java.util.concurrent.ConcurrentHashMap<String,Kept> kept=new java.util.concurrent.ConcurrentHashMap<>();
  private final java.util.concurrent.ConcurrentHashMap<String,Object> locks=new java.util.concurrent.ConcurrentHashMap<>();
- private String cached(String key,TrustedAccessContext reader,java.util.function.Supplier<String> compute){
+ /** {@code live}: read again for every request, never from a kept copy, still under the limit of reads at once. */
+ private String cached(String key,TrustedAccessContext reader,boolean live,java.util.function.Supplier<String> compute){
+  if(live){
+   boolean held=false;
+   try{
+    held=RECOMPUTE.tryAcquire(WAIT_NANOS,java.util.concurrent.TimeUnit.NANOSECONDS);
+    if(!held)throw new IllegalStateException("triage_busy");
+    return compute.get();
+   }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException("triage_unavailable",e);}
+   finally{if(held)RECOMPUTE.release();}
+  }
   Kept k=kept.get(key);
   if(fresh(k,reader))return k.body();
   Object lock=locks.computeIfAbsent(key,z->new Object());
@@ -204,7 +237,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    if(!actor.capabilities().contains("triage:read")){fail(x,404,"not_found",rid);return;}
    final UUID fStation0=station;final Instant fAfter0=after;
    String key=actor.tenantId()+"|"+actor.facilityId()+"|"+actor.actorId()+"|"+q;
-   ClinicalResponse.send(x,200,cached(key,actor,()->build(actor,kind,fStation0,fAfter0,now)),rid);
+   ClinicalResponse.send(x,200,cached(key,actor,withStandings(kind),()->build(actor,kind,fStation0,fAfter0,now)),rid);
   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){fail(x,400,"invalid_request",rid);}
    catch(RuntimeException e){fail(x,503,"service_unavailable",rid);}
  }

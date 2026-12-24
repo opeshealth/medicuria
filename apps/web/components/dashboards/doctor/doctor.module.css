@@ -22,7 +22,7 @@
    17px semibold, centred, the icon 27px 10px from the words; the first navy. */
 .bigActions{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .bigActions li{min-width:0;display:flex}
-.root.root .bigActions .bigAction{width:100%;height:auto;min-height:60px;padding:0;gap:10px;justify-content:center;text-align:center;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font-size:17px;font-weight:600;line-height:normal;white-space:nowrap}
+.root.root .bigActions .bigAction{width:100%;height:auto;min-height:60px;padding:6px 14px;gap:10px;justify-content:center;text-align:center;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font-size:17px;font-weight:600;line-height:1.2;white-space:normal;text-wrap:balance}
 .root.root .bigActions .bigAction:hover:not(:disabled){background:var(--surface-subtle);border-color:var(--border-strong)}
 .root.root .bigActions .bigAction[data-primary]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .root.root .bigActions .bigAction[data-primary]:hover:not(:disabled){background:var(--navy-hover-drawn);border-color:var(--navy-hover-drawn)}
@@ -185,8 +185,9 @@
  .urgent li[data-critical-alert]>span{min-width:0;flex-basis:100%}
  .urgent li[data-critical-alert]>a{height:auto;min-height:33px;white-space:normal}
  .sideCard[data-card],.chartCard,.activity{min-height:0}
- /* The drawing hides the header line of its lists on a phone. */
- .activityTable{display:none}
+ /* The drawing hides the header line of its lists on a phone; the rows stay. */
+ .activityTable thead{display:none}
+ .footer{margin-top:16px}
 }
 @media(max-width:767px){.root.root .bigActions .bigAction{white-space:normal;overflow-wrap:anywhere;padding:6px 10px}.searchBox{max-width:100%}.more a,.rowActionLink,.expandBtn,.viewAll,.dayControl,.urgent li[data-critical-alert]>a{min-height:var(--control-height-touch)}.item{min-height:48px}}
 @media(forced-colors:active){.expandBtn,.searchBox,.tile,.sideCard,.item,.welcome,.dayControl,.chartCard,.activity,.viewAll{border-color:CanvasText}.expandBtn.expandBtn[aria-pressed="true"]{border-color:Highlight}}

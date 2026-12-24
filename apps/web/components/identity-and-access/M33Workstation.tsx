@@ -1,8 +1,8 @@
 import {notFound} from "next/navigation";
-import {GrantAdminWorkbench,type Screen} from "./GrantAdminWorkbench";
-import {ScreensWorkbench,type ScreensId} from "./ScreensWorkbench";
-import {PractitionerRegistry} from "../signing/PractitionerRegistry";
-import {AdminItWithClassic} from "./admin-it/AdminItWithClassic";
+import type {Screen} from "./GrantAdminWorkbench";
+import type {ScreensId} from "./ScreensWorkbench";
+import {GrantAdminWorkbench,PractitionerRegistry,ScreensWorkbench} from "./M33Lazy";
+import {AdminItWithClassic,StaffPageFromAddress} from "./admin-it/AdminItWithClassicLazy";
 import {pageFor,roleForProfile} from "../../lib/identity-and-access/admin-it/model";
 import type {ReactNode} from "react";
 const grantIds=["M33-S03","M33-S05"] as const;
@@ -13,7 +13,7 @@ export const M33_SCREEN_IDS=[...grantIds,...screenIds];
 function classic(screen:string):ReactNode{
  if(screen==="M33-S03"||screen==="M33-S05")return <GrantAdminWorkbench screen={screen as Screen}/>;
  if(screen==="M33-S04")return <><ScreensWorkbench screen="M33-S04"/><PractitionerRegistry/></>;
- if(screen==="M33-S02"||screen==="M33-S07")return <ScreensWorkbench screen={screen as ScreensId}/>;
+ if(screen==="M33-S07")return <ScreensWorkbench screen={screen as ScreensId}/>;
  return null;
 }
 
@@ -21,6 +21,8 @@ function classic(screen:string):ReactNode{
 function legacy(screen:string):ReactNode{
  if(screen==="M33-S03"||screen==="M33-S05")return <GrantAdminWorkbench screen={screen as Screen}/>;
  if(screen==="M33-S04")return <><ScreensWorkbench screen="M33-S04"/><PractitionerRegistry/></>;
+ // One way to add staff (22 December 2026): the older account form is replaced by the pages that start from the HR file.
+ if(screen==="M33-S01"||screen==="M33-S02")return <StaffPageFromAddress page={screen==="M33-S01"?"accounts":"onboarding"}/>;
  return <ScreensWorkbench screen={screen as ScreensId}/>;
 }
 

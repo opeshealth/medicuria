@@ -38,8 +38,9 @@ export const STOCK_WIRES:Record<string,Wire>={
  "purchase-requisitions/prno":{key:"itemId",path:id=>"M21/items/"+id+"/transitions",transition:"REJECT",
   body:v=>t(v.note)?{description:t(v.note)}:"reason_required"},
  "stock-counts/countok":{key:"countId",path:id=>OFFICE+"counts/"+id+"/sign",body:v=>t(v.code)?{reasonCode:t(v.code).toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,40),reason:t(v.why)||null}:"reason_required"},
- "suppliers/supst":{key:"supplierId",path:id=>"M21/items/"+id+"/transitions",transition:"SUSPEND",
-  body:v=>t(v.why)?{description:t(v.why)}:"reason_required"},
+ /** Suspension or reinstatement is asked for; another person confirms it with supok (V1316, status-requests). */
+ "suppliers/supst":{key:"supplierId",path:id=>"M21/procurement/forms/suppliers/"+id+"/status-requests",
+  body:(v,row)=>t(v.why).length>=5?{to:row.status==="SUPPLIER_SUSPENDED"?"SUPPLIER_QUALIFIED":"SUPPLIER_SUSPENDED",reason:t(v.why)}:"reason_required"},
 };
 
 /** Stock office forms register (V900, POST M22/stores/office/forms): the picked reference is the subject, the drawn fields are kept. */
@@ -96,6 +97,22 @@ Object.assign(STOCK_WIRES,{
  /** Approve / reject = the existing checker step (adjustments/{id}/decision): approval posts the ADJUST movement in the same transaction. */
  "adjustments/adjok":{key:"adjustmentId",path:(id:string)=>"M22/stores/adjustments/"+id+"/decision",body:()=>({accept:true})},
  "adjustments/adjno":{key:"adjustmentId",path:(id:string)=>"M22/stores/adjustments/"+id+"/decision",body:(v:Record<string,string>)=>t(v.note)?{accept:false}:"reason_required"},
+ /** New item (POST items): item, profile and reorder levels in one step; no stock. An item of the same name must be confirmed by the person. */
+ "items/newitem":{key:null,path:()=>OFFICE+"items",body:(v:Record<string,string>)=>{
+  if(!t(v.code)||!t(v.n)||!t(v.unit)||!t(v.cs))return "fields_required";
+  const n=(x:string|undefined)=>{const s=t(x).replace(/\s/g,"");return s===""?null:/^\d{1,10}$/.test(s)?Number(s):NaN;};
+  const min=n(v.min),rop=n(v.rop),max=n(v.max),ss=n(v.ss),lead=n(v.lead),cost=n(v.cost),pack=t(v.factor)?Number(t(v.factor).replace(",",".")):null;
+  if([min,rop,max,ss,lead,cost,pack].some(x=>x!==null&&!Number.isFinite(x)))return "fields_required";
+  if((min??0)>(rop??0)||(max!==null&&max<(rop??0)))return "level_order";
+  const money=t(v["$currency"]).toUpperCase();if(cost!==null&&!/^[A-Z]{3}$/.test(money))return "currency_missing";
+  // An amount is typed in whole currency; the service keeps minor units.
+  const digits=cost===null?0:new Intl.NumberFormat("en",{style:"currency",currency:money}).resolvedOptions().maximumFractionDigits??2;
+  return {sku:t(v.code).toUpperCase(),title:t(v.n),unit:t(v.unit),stockClass:t(v.cs),reorderPoint:rop,maximum:max,reorderQuantity:null,
+   confirmSimilarName:checked(v.same),coldChain:checked(v.cold),controlled:checked(v.ctl),standardCostMinor:cost===null?null:cost*10**digits,currency:cost===null?null:money,
+   profile:{titleFr:t(v.fr)||null,purchaseUnit:t(v.pack)||null,issueUnit:t(v.unit),packFactor:pack,lotTracked:checked(v.lots),expiryTracked:checked(v.lots),
+    sterile:checked(v.sterile),hazardous:checked(v.haz),assetFlag:checked(v.asset),freezeSensitive:null,venClass:checked(v.vital)?"V":null,abcClass:null,barcode:null,
+    storageCondition:t(v.cond)||null,defaultStore:null,defaultZone:null,defaultRack:null,defaultShelf:null,defaultBin:t(v.loc)||null,preferredSupplierRef:null,
+    leadTimeDays:lead,safetyStock:ss,minimumLevel:min}};}},
  /** Edit item = the existing item profile (items/{itemId}/profile): every profile value is sent, unchanged ones from the row. */
  "items/edititem":{key:"itemId",path:(id:string)=>OFFICE+"items/"+id+"/profile",
   prefill:(row:WireRow)=>({fr:String(row.titleFr??""),unit:String(row.issueUnit??row.unit??""),pack:String(row.purchaseUnit??""),factor:String(row.packFactor??""),
@@ -119,8 +136,9 @@ Object.assign(STOCK_WIRES,{
  "issue-notes/regular":signForm(true,"n",true),
  "returns/newret":reg("RETURN","returns",{subject:"lot",need:["q","why"]}),
  "batches-and-expiry/balchk":reg("BALANCE_CHECK","batches-and-expiry",{witness:"ph",need:["q"]}),
- "batches-and-expiry/quar":reg("QUARANTINE","batches-and-expiry",{need:["why"]}),
- "batches-and-expiry/recall":reg("BATCH_RECALL","batches-and-expiry",{need:["why"]}),
+ /** 07-H16: both hold the batch of the open record (its lot code, always from the service): the service refuses either without it. */
+ "batches-and-expiry/quar":reg("QUARANTINE","batches-and-expiry",{rowKeys:["lot"],need:["why"]}),
+ "batches-and-expiry/recall":reg("BATCH_RECALL","batches-and-expiry",{rowKeys:["lot"],need:["why"]}),
  "batches-and-expiry/newsret":reg("SUPPLIER_RETURN","batches-and-expiry",{subject:"lot",need:["sup","q","why"]}),
  "supplier-returns/newsret":reg("SUPPLIER_RETURN","supplier-returns",{subject:"lot",need:["sup","q","why"]}),
  "supplier-returns/credit":reg("CREDIT_NOTE","supplier-returns",{need:["cn"]}),
@@ -155,8 +173,8 @@ const supplierDetails=(v:Record<string,string>)=>({kind:t(v.kind)||null,category
  email:t(v.email)||null,address:t(v.address)||null,taxNumber:t(v.niu)||null});
 /** Drawn document choice -> V021 document register kind. */
 const DOC_KIND:Record<string,string>={"Business registration":"REGISTRATION","Tax clearance":"TAX_CERTIFICATE","Product authorisation":"LICENCE","Quality certificate":"QUALITY_CERTIFICATE"};
-/** Drawn forms the generator lists as page forms but the drawing opens from one record (supplier, comparison): shown on the record. */
-export const RECORD_FORMS:ReadonlySet<string>=new Set(["suppliers/supdoc","suppliers/rcenter","quotations/addq"]);
+/** Drawn forms the generator lists as page forms but the drawing opens from one record (batch, supplier, comparison): shown on the record. */
+export const RECORD_FORMS:ReadonlySet<string>=new Set(["batches-and-expiry/quar","suppliers/supdoc","suppliers/rcenter","quotations/addq"]);
 Object.assign(STOCK_WIRES,{
  "suppliers/newsup":{key:null,path:()=>FORMS21+"suppliers",body:v=>t(v.n)?{name:t(v.n),...supplierDetails(v),registrationValidUntil:t(v.docs)||null}:"fields_required"},
  "suppliers/supedit":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/edit",body:v=>{const d=supplierDetails(v);

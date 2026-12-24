@@ -1,30 +1,33 @@
 // Allow-list for the M19 browser-to-service proxy (pure functions, unit-tested). The M20 ledger routes
 // (/ledger/invoices, /ledger/allocations) and everything else are deliberately NOT reachable from the browser.
-// Every route listed here has a handler in BillingApi, PrintApi, ExpenseApi, LedgerReportApi, InvoiceAdjustmentApi or DepositApi (checked both ways by tests/m19_billing_frontend.test.mjs),
+// Every route listed here has a handler in BillingApi, PrintApi, ExpenseApi, LedgerReportApi, InvoiceAdjustmentApi, CorrectionRequestApi, ServicePaymentsApi or DepositApi (checked both ways by tests/m19_billing_frontend.test.mjs),
 // so no screen can call a route the service does not serve. "settings" is the one exception: the proxy sends it to the M19 facility settings.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const kind = "(?:currencies|ledger-accounts|system-accounts|tax-rates|charge-codes|tariff-prices|tender-types|clearance-policies|service-tariffs)";
 const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
- `config/${kind}`, "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`,
- "worklists/(?:unpaid|uninvoiced|unpriced|patient-debt|consultation-fees|cancellation-requests|uncleared-settlements|coverage-requests)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/cash-and-bank", "ledger/journals", `folios/${uuid}`, "deposits",
- "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations", "deposit-refunds", `invoices/${uuid}/credit-notes`, "credit-notes", "ledger/periods", "ledger/transfers", "ledger/(?:subledger|export)", "print/documents", `print/documents/${uuid}`, "lab-test-prices", "tariff-prices", "director-fees", "lab-money", "lab-payment",
+ `config/${kind}`, `config/${kind}/page`, "price-list", "price-list/new-item", "consultation-fees/setup", "print/templates", "verify", "settings", "me", "worklists/discount-requests", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", "payments/totals", `payments/${uuid}`,
+ "worklists/(?:unpaid|uninvoiced|unpriced|without-price|quantity-missing|cancelled-services|patient-debt|consultation-fees|cancellation-requests|correction-requests|insurer-shares|uncleared-settlements|coverage-requests)", `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/cash-and-bank", "ledger/journals", `folios/${uuid}`, "deposits",
+ "ledger/statements", "ledger/aging", "expenses", `expenses/${uuid}`, "reconciliations", "deposit-refunds", `invoices/${uuid}/credit-notes`, "credit-notes", "ledger/periods", "ledger/transfers", "ledger/(?:subledger|export)", "print/documents", `print/documents/${uuid}`, "lab-test-prices", "medicine-prices", "tariff-prices", "director-fees", "lab-money", "lab-payment", "payment-states",
  // Pharmacy batch cost and margin (PharmacyBatchCostApi, contract medicuria-operations-m19-batch-cost-v1); m19:read.
  "batch-cost",
  // Pharmacy prescription payment and cover (PharmacyCoverApi, contract medicuria-operations-m19-pharmacy-cover-v1); m19:read.
- "pharmacy-cover"
+ "pharmacy-cover",
+ // Inpatients whose bed waits for the cashier (V1325); billing readers, and the jobs that may release a patient.
+ "discharges/waiting"
 ].map(re);
 const POST_ROUTES = [
+ `discharges/${uuid}/release`,
  `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "print/templates", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages|payable-invoice)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|discount/decision|post|reverse)`,
  `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/(?:submit|close)`, "payments", "payments/batch",
- `payments/${uuid}/(?:lookup|refunds|receipt/print|verification)`, `print/invoices/${uuid}`, `print/shifts/${uuid}`, `print/credit-notes/${uuid}`, "print/statements",
+ `payments/${uuid}/(?:lookup|refunds|receipt/print|verification|not-received)`, `print/invoices/${uuid}`, `print/shifts/${uuid}`, `print/credit-notes/${uuid}`, "print/statements",
  "print/charge-requests", `print/advance-acknowledgments/${uuid}`, `print/cash-authorizations/${uuid}`, "print/daily-reports", `refunds/${uuid}/(?:decision|settle)`,
  "settings/[a-z][a-z0-9_]{1,63}", `consultation-fees/${uuid}/collect`, "folios/census-accrue", `folios/${uuid}/(?:bed-accrual|deposits|interim-bill)`,
  `invoices/${uuid}/allocations`, "ledger/journals", "expenses", `expenses/${uuid}/(?:approve|pay)`, "reconciliations", `reconciliations/${uuid}/close`,
  `print/deposits/${uuid}`, `print/refunds/${uuid}`, `print/accounts/${uuid}/(?:statement|preview-summary|discharge-receipt)`, "print/ledger/statements", `print/expenses/${uuid}`,
- `deposits/${uuid}/(?:applications|refunds)`, `deposit-refunds/${uuid}/(?:decision|settle)`,
- `accounts/${uuid}/discount-requests`, `invoices/${uuid}/cancellation-requests`, `invoices/${uuid}/credit-note`, `cancellation-requests/${uuid}/decision`, "payments/manual",
+ `deposits/${uuid}/(?:applications|refunds|verification|not-received)`, `deposit-refunds/${uuid}/(?:decision|settle)`,
+ `accounts/${uuid}/discount-requests`, `invoices/${uuid}/cancellation-requests`, `invoices/${uuid}/credit-note`, `cancellation-requests/${uuid}/decision`, `correction-requests/${uuid}/decision`, "payments/manual",
  "ledger/periods", "ledger/transfers", `ledger/journals/${uuid}/reverse`, `invoices/${uuid}/allocations/percent`, `invoices/${uuid}/allocations/${uuid}/(?:settle|release|write-off|clear-settlement)`,
  `print/exit-passes/${uuid}`, `print/proformas/${uuid}`, `print/instalment-plans/${uuid}`, `print/exemption-certificates/${uuid}`, `print/eligibility-slips/${uuid}`, `print/billetage/${uuid}`, `print/deposit-slips/${uuid}`, `print/transfer-slips/${uuid}`, "print/cash-book", `print/petty-cash-vouchers/${uuid}`, "print/aged-balances", `print/bank-reconciliation-statements/${uuid}`, "print/insurer-batch-statements", "print/remittances", "print/price-lists", `print/prior-authorizations/${uuid}`, `print/claim-forms/${uuid}`
 ].map(re);
@@ -43,14 +46,16 @@ export function isSettingsChange(method: string, path: string): boolean {
  return method === "POST" && path.startsWith("settings/");
 }
 export function isSafeSegments(parts: unknown): parts is string[] {
- return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
+ return Array.isArray(parts) && parts.length >= 1 && parts.length <= 5 && // the longest route has five parts: invoices/{id}/allocations/{id}/settle
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["status", "limit", "offset", "invoiceId", "sourceType", "sourceId", "kind", "accountCode", "doc", "sig", "view", "currency", "asOf", "from", "to", "batch", "product", "patient", "dispense", "account", "item"]);
+const QUERY_KEYS = new Set(["status", "unchecked", "limit", "offset", "invoiceId", "sourceType", "sourceId", "kind", "accountCode", "doc", "sig", "view", "currency", "asOf", "from", "to", "days", "batch", "product", "patient", "dispense", "account", "item", "ref",
+ // Price list and paged configuration lists: the search, its filters and its cursor.
+ "q", "group", "chargeCode", "sourceKind", "inForce", "sort", "dir", "after", "name"]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {
-  if (!QUERY_KEYS.has(k) || v.length > 80 || /[\u0000-\u001f]/.test(v)) return null;
+  if (!QUERY_KEYS.has(k) || v.length > (k === "name" ? 240 : 80) || /[\u0000-\u001f]/.test(v)) return null;
   out.append(k, v);
  }
  return out;

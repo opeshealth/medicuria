@@ -1,3 +1,4 @@
+/** Older coded addresses of these screens: each leads to its plain address, so saved links keep working. An unknown code is not found. */
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {notFound,redirect} from "next/navigation";
 import {screens} from "../../../../lib/devices-and-gateways/screens";

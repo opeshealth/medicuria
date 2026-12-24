@@ -3,7 +3,7 @@ package org.medicuria.operations;
 import static org.junit.jupiter.api.Assertions.*;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.UUID;
+import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.medicuria.operations.domain.WorkflowViolation;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,6 +26,13 @@ final class ShiftAuthorityFeedTest {
   assertTrue(f.coveringShift(UUID.randomUUID(),now).isEmpty());
   assertTrue(f.coveringShift(driver,Instant.parse("2026-11-08T16:00:00Z")).isEmpty());   // end exclusive
   assertTrue(f.coveringShift(driver,Instant.parse("2026-11-08T07:59:59Z")).isEmpty());
+ }
+ @Test void theFirstMomentWithoutAnybodyOnShiftIsFound(){
+  var f=ShiftAuthorityFeed.parse(json,feed("2026-11-08T09:58:00Z","M24_PUBLISHED_ROSTER","false",row("2026-11-08T08:00:00Z","2026-11-08T16:00:00Z")),now,Duration.ofMinutes(5));
+  Instant end=now.plus(Duration.ofHours(24)),until=Instant.parse("2026-11-08T16:00:00Z");
+  assertEquals(Optional.of(until),f.firstGap(List.of(driver),now,end));
+  assertEquals(Optional.empty(),f.firstGap(List.of(driver),now,until));
+  assertEquals(Optional.of(now),f.firstGap(List.of(UUID.randomUUID()),now,end));
  }
  @Test void everythingUnexpectedIsRejected(){
   String ok=row("2026-11-08T08:00:00Z","2026-11-08T16:00:00Z");

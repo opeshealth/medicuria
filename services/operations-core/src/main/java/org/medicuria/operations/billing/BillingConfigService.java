@@ -34,8 +34,44 @@ public class BillingConfigService {
   return Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations."+table+
    " WHERE cell_id=? AND facility_id=? AND "+keyCol+"=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),key));
  }
+ private static String oneOf(String v,Collection<String> allowed,String error){
+  if(v!=null&&!allowed.contains(v))throw BillingException.bad(error);
+  return v;
+ }
+ /**
+  * The plain lists answer every row: a price list has about 1,800 lines, and a reader of a cut list would believe an item does not exist.
+  * Past this many rows they refuse and say to read by page (/config/{kind}/page, /price-list); they never cut in silence.
+  */
+ static final int WHOLE_LIST=10_000;
+ private static List<Map<String,Object>> whole(List<Map<String,Object>> rows){
+  if(rows.size()>WHOLE_LIST)throw BillingException.conflict("list_too_long_use_paging");
+  return rows;
+ }
+ /** Each row with the hospital's own name of its currency (setting currency_display_names), for the jobs that may not read the billing settings. */
+ private List<Map<String,Object>> named(OperationWorkflow.Actor a,List<Map<String,Object>> rows){
+  if(rows.isEmpty())return rows;
+  Object names=org.medicuria.operations.FacilitySettings.storedOrDefault(core.jdbc,a.cell(),a.facility(),"M19","currency_display_names");
+  var en=BillingPrintService.PrintRender.currencyNames(names,"en");var fr=BillingPrintService.PrintRender.currencyNames(names,"fr");
+  return rows.stream().map(r->{
+   Map<String,Object> m=new LinkedHashMap<>(r);String c=String.valueOf(r.get("currency")).trim();
+   m.put("currencyNameEn",en.getOrDefault(c,c));m.put("currencyNameFr",fr.getOrDefault(c,c));return m;
+  }).toList();
+ }
  private void requireActive(OperationWorkflow.Actor a,String table,String keyCol,Object key,String err){
   if(!active(a,table,keyCol,key))throw BillingException.notConfigured(err);
+ }
+
+ /**
+  * A refused proposal (RETIRED, never approved) may be proposed again under the same name, with new content and its new proposer (V1324). Any other
+  * entry of that name stays as it is, and the proposal is refused.
+  */
+ private static String again(String table,String key,String...columns){
+  StringBuilder s=new StringBuilder(" ON CONFLICT(cell_id,facility_id,"+key+") DO UPDATE SET status='DRAFT',retired_at=NULL,created_by=EXCLUDED.created_by,created_at=clock_timestamp()");
+  for(String c:columns)s.append(',').append(c).append("=EXCLUDED.").append(c);
+  return s.append(" WHERE ").append(table).append(".status='RETIRED' AND ").append(table).append(".approved_by IS NULL").toString();
+ }
+ private void propose(String sql,Object...values){
+  if(core.jdbc.update(sql,values)==0)throw BillingException.conflict("config_name_in_use");
  }
 
  /** Create a DRAFT configuration entry. */
@@ -47,7 +83,7 @@ public class BillingConfigService {
    case "ledger-accounts"->Body.of(raw,"code","name","accountType","normalSide");
    case "system-accounts"->Body.of(raw,"role","accountCode");
    case "tax-rates"->Body.of(raw,"code","rateBp","basisRef");
-   case "charge-codes"->Body.of(raw,"code","description","currency","taxCode","revenueAccountCode","codeSystem");
+   case "charge-codes"->Body.of(raw,"code","description","currency","taxCode","revenueAccountCode","codeSystem","descriptionFr","category","unit");
    case "tariff-prices"->Body.of(raw,"chargeCode","currency","unitPriceMinor","effectiveFrom","effectiveUntil","basisRef");
    case "clearance-policies"->Body.of(raw,"routineCheck","acceptInsurance","acceptCredit","acceptExemption","maxCoverageDays","creditCurrency","maxCreditMinor","basisRef");
    case "service-tariffs"->Body.of(raw,"sourceKind","sourceCode","chargeCode");
@@ -55,32 +91,36 @@ public class BillingConfigService {
   };
   String req=BillingCore.fingerprint("config.create:"+kindName,"body",new TreeMap<>(raw));
   return core.command(c,req,()->{
+   // Owner decision 21 December 2026: the finance manager proposes (Propose new) only while finance_manager_may_propose_price is 1.
+   // Approval stays with another person: approve() refuses the creator (maker_checker_violation).
+   if(org.medicuria.operations.FacilitySettings.financeManagerRightOff(core.jdbc,a,"finance_manager_may_propose_price"))throw BillingException.denied("finance_manager_propose_off");
    Object key;
    switch(kindName){
     case "currencies"->{
      key=b.currency("code");
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_currencies(cell_id,facility_id,code,minor_digits,created_by) VALUES(?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_currencies(cell_id,facility_id,code,minor_digits,created_by) VALUES(?,?,?,?,?)"+again("m19_currencies","code","minor_digits"),
       a.cell(),a.facility(),key,b.integer("minorDigits",0,4),a.actor());
     }
     case "ledger-accounts"->{
      key=b.code("code");
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_ledger_accounts(cell_id,facility_id,code,name,account_type,normal_side,created_by) VALUES(?,?,?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_ledger_accounts(cell_id,facility_id,code,name,account_type,normal_side,created_by) VALUES(?,?,?,?,?,?,?)"+again("m19_ledger_accounts","code","name","account_type","normal_side"),
       a.cell(),a.facility(),key,b.text("name",160),b.text("accountType",10),b.text("normalSide",6),a.actor());
     }
     case "system-accounts"->{
      key=b.text("role",32);
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_system_accounts(cell_id,facility_id,role,account_code,created_by) VALUES(?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_system_accounts(cell_id,facility_id,role,account_code,created_by) VALUES(?,?,?,?,?)"+again("m19_system_accounts","role","account_code"),
       a.cell(),a.facility(),key,b.code("accountCode"),a.actor());
     }
     case "tax-rates"->{
      key=b.code("code");
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_tax_rates(cell_id,facility_id,code,rate_bp,basis_ref,created_by) VALUES(?,?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_tax_rates(cell_id,facility_id,code,rate_bp,basis_ref,created_by) VALUES(?,?,?,?,?,?)"+again("m19_tax_rates","code","rate_bp","basis_ref"),
       a.cell(),a.facility(),key,b.integer("rateBp",0,100000),b.text("basisRef",160),a.actor());
     }
     case "charge-codes"->{
      key=b.code("code");
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_charge_codes(cell_id,facility_id,code,description,currency,tax_code,revenue_account_code,created_by,code_system) VALUES(?,?,?,?,?,?,?,?,?)",
-      a.cell(),a.facility(),key,b.text("description",240),b.currency("currency"),b.optCode("taxCode"),b.code("revenueAccountCode"),a.actor(),b.optText("codeSystem",60));
+     propose("INSERT INTO medicuria_operations.m19_charge_codes(cell_id,facility_id,code,description,currency,tax_code,revenue_account_code,created_by,code_system,description_fr,category,unit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"+again("m19_charge_codes","code","description","currency","tax_code","revenue_account_code","code_system","description_fr","category","unit"),
+      a.cell(),a.facility(),key,b.text("description",240),b.currency("currency"),b.optCode("taxCode"),b.code("revenueAccountCode"),a.actor(),b.optText("codeSystem",60),
+      b.optText("descriptionFr",240),oneOf(b.optText("category",16),PriceListSql.GROUPS,"invalid_category"),oneOf(b.optText("unit",16),PriceListSql.UNITS,"invalid_unit"));
     }
     case "tariff-prices"->{
      UUID id=UUID.randomUUID();key=id;
@@ -103,7 +143,7 @@ public class BillingConfigService {
     }
     default->{
      key=b.code("code");
-     core.jdbc.update("INSERT INTO medicuria_operations.m19_tender_types(cell_id,facility_id,code,kind,requires_gateway,ledger_account_code,created_by) VALUES(?,?,?,?,?,?,?)",
+     propose("INSERT INTO medicuria_operations.m19_tender_types(cell_id,facility_id,code,kind,requires_gateway,ledger_account_code,created_by) VALUES(?,?,?,?,?,?,?)"+again("m19_tender_types","code","kind","requires_gateway","ledger_account_code"),
       a.cell(),a.facility(),key,b.text("kind",16),b.optBool("requiresGateway",false),b.code("ledgerAccountCode"),a.actor());
     }
    }
@@ -150,24 +190,27 @@ public class BillingConfigService {
   });
  }
 
+ /** Ends an entry in use, or refuses a proposal: a refused one was never in force and carries no approver (V1324). The audit row says which. */
  public Map<String,Object> retire(Cmd c,String kindName,String key){
   Kind k=kind(kindName);OperationWorkflow.Actor a=c.actor();a.require("m19:config_approve");
   return core.command(c,BillingCore.fingerprint("config.retire:"+kindName,"key",key),()->{
    Object keyVal=k.uuidKey()?uuid(key):key;
    Map<String,Object> row=load(a,k,keyVal);
-   if(!"ACTIVE".equals(row.get("status")))throw BillingException.conflict("invalid_state");
-   core.jdbc.update("UPDATE medicuria_operations."+k.table()+" SET status='RETIRED',retired_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND "+k.keyCol()+"=? AND status='ACTIVE'",
-    a.cell(),a.facility(),keyVal);
+   String from=String.valueOf(row.get("status"));boolean refused="DRAFT".equals(from);
+   if(!refused&&!"ACTIVE".equals(from))throw BillingException.conflict("invalid_state");
+   // A colleague may have decided in the meantime: the change applies only to the state that was read.
+   if(core.jdbc.update("UPDATE medicuria_operations."+k.table()+" SET status='RETIRED',retired_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND "+k.keyCol()+"=? AND status=?",
+    a.cell(),a.facility(),keyVal,from)!=1)throw BillingException.conflict("invalid_state");
    UUID entity=keyVal instanceof UUID u?u:UUID.nameUUIDFromBytes((kindName+"|"+key).getBytes());
-   core.event(c,"CONFIG_"+k.table(),entity,"RETIRED","ACTIVE","RETIRED",null,Map.of("kind",kindName,"key",key));
+   core.event(c,"CONFIG_"+k.table(),entity,refused?"REFUSED":"RETIRED",from,"RETIRED",null,Map.of("kind",kindName,"key",key));
    return Map.of("kind",kindName,"key",key,"status","RETIRED");
   });
  }
 
  public List<Map<String,Object>> list(OperationWorkflow.Actor a,String kindName){
   Kind k=kind(kindName);a.require("m19:read");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT * FROM medicuria_operations."+k.table()+" WHERE cell_id=? AND facility_id=? ORDER BY "+k.keyCol()+" LIMIT 500",
-   a.cell(),a.facility()).stream().map(r->{Map<String,Object> m=clean(r);m.put("proposedByMe",a.actor().equals(r.get("created_by")));return m;}).toList());
+  return core.scoped(a,()->whole(core.jdbc.queryForList("SELECT * FROM medicuria_operations."+k.table()+" WHERE cell_id=? AND facility_id=? ORDER BY "+k.keyCol()+" LIMIT "+(WHOLE_LIST+1),
+   a.cell(),a.facility())).stream().map(r->{Map<String,Object> m=clean(r);m.put("proposedByMe",a.actor().equals(r.get("created_by")));return m;}).toList());
  }
  /**
   * The price list in force (active charge codes with their current active price), read-only. For m19:config_read (a configuration
@@ -178,13 +221,13 @@ public class BillingConfigService {
   return core.scoped(a,()->tariffPricesIn(a));
  }
  private List<Map<String,Object>> tariffPricesIn(OperationWorkflow.Actor a){
-  return core.jdbc.queryForList(
+  return whole(core.jdbc.queryForList(
    "SELECT DISTINCT ON (cc.code) cc.code AS \"chargeCode\",cc.description,tp.unit_price_minor AS \"amountMinor\",tp.currency,tp.effective_from AS \"effectiveFrom\" "+
    "FROM medicuria_operations.m19_charge_codes cc JOIN medicuria_operations.m19_tariff_prices tp "+
    "ON tp.cell_id=cc.cell_id AND tp.facility_id=cc.facility_id AND tp.charge_code=cc.code AND tp.status='ACTIVE' "+
    "AND tp.effective_from<=clock_timestamp() AND (tp.effective_until IS NULL OR tp.effective_until>clock_timestamp()) "+
-   "WHERE cc.cell_id=? AND cc.facility_id=? AND cc.status='ACTIVE' ORDER BY cc.code,tp.effective_from DESC LIMIT 1000",
-   a.cell(),a.facility());
+   "WHERE cc.cell_id=? AND cc.facility_id=? AND cc.status='ACTIVE' ORDER BY cc.code,tp.effective_from DESC LIMIT "+(WHOLE_LIST+1),
+   a.cell(),a.facility()));
  }
  /**
   * The director's three drawn fee rows (GENERAL_CONSULTATION, SPECIALIST_CONSULTATION, DELIVERY): the charge code each one is set to
@@ -215,13 +258,25 @@ public class BillingConfigService {
  public List<Map<String,Object>> labTestPrices(OperationWorkflow.Actor a){
   // Billing admission keeps only m19:* grants, so the laboratory needs its own narrow billing grant (m19:lab_price_read); m19:read also reads.
   if(!a.permissions().contains("m19:lab_price_read"))a.require("m19:read");
-  return core.scoped(a,()->core.jdbc.queryForList(
+  return core.scoped(a,()->named(a,whole(core.jdbc.queryForList(
    "SELECT st.source_code AS \"testCode\", tp.unit_price_minor AS \"amountMinor\", tp.currency AS \"currency\", tp.charge_code AS \"chargeCode\" "+
    "FROM medicuria_operations.m19_service_tariffs st JOIN medicuria_operations.m19_tariff_prices tp "+
    "ON tp.cell_id=st.cell_id AND tp.facility_id=st.facility_id AND tp.charge_code=st.charge_code AND tp.status='ACTIVE' "+
    "AND tp.effective_from<=clock_timestamp() AND (tp.effective_until IS NULL OR tp.effective_until>clock_timestamp()) "+
-   "WHERE st.cell_id=? AND st.facility_id=? AND st.source_kind='LAB_TEST' AND st.status='ACTIVE' ORDER BY st.source_code, tp.effective_from DESC LIMIT 1000",
-   a.cell(),a.facility()));
+   "WHERE st.cell_id=? AND st.facility_id=? AND st.source_kind='LAB_TEST' AND st.status='ACTIVE' ORDER BY st.source_code, tp.effective_from DESC LIMIT "+(WHOLE_LIST+1),
+   a.cell(),a.facility()))));
+ }
+ /** Selling prices of medicines only (no cost, margin or other billing data): the ACTIVE DISPENSE mapping joined to its price in force. The product
+  * code is the one the pharmacy dispenses by. The pharmacy has its own narrow grant, as the laboratory has; m19:read also reads. */
+ public List<Map<String,Object>> medicinePrices(OperationWorkflow.Actor a){
+  if(!a.permissions().contains("m19:medicine_price_read"))a.require("m19:read");
+  return core.scoped(a,()->named(a,whole(core.jdbc.queryForList(
+   "SELECT st.source_code AS \"productCode\", tp.unit_price_minor AS \"amountMinor\", tp.currency AS \"currency\", tp.charge_code AS \"chargeCode\" "+
+   "FROM medicuria_operations.m19_service_tariffs st JOIN medicuria_operations.m19_tariff_prices tp "+
+   "ON tp.cell_id=st.cell_id AND tp.facility_id=st.facility_id AND tp.charge_code=st.charge_code AND tp.status='ACTIVE' "+
+   "AND tp.effective_from<=clock_timestamp() AND (tp.effective_until IS NULL OR tp.effective_until>clock_timestamp()) "+
+   "WHERE st.cell_id=? AND st.facility_id=? AND st.source_kind='DISPENSE' AND st.status='ACTIVE' ORDER BY st.source_code, tp.effective_from DESC LIMIT "+(WHOLE_LIST+1),
+   a.cell(),a.facility()))));
  }
  /** Payment state of one ordered laboratory test, for the laboratory's Accept panel (drawing 6: "Payment: cleared"). The state only, never an amount.
   * Same narrow grant as the price read. Information, never a hold: the laboratory service does not ask for it before accepting. */
@@ -251,14 +306,14 @@ public class BillingConfigService {
  public List<Map<String,Object>> labMoney(OperationWorkflow.Actor a,java.time.Instant from,java.time.Instant to){
   if(!a.permissions().contains("m19:lab_price_read"))a.require("m19:read");
   if(from==null||to==null||!from.isBefore(to)||java.time.Duration.between(from,to).toDays()>366)throw BillingException.bad("invalid_window");
-  return core.scoped(a,()->core.jdbc.queryForList(
+  return core.scoped(a,()->named(a,whole(core.jdbc.queryForList(
    "SELECT c.charge_code AS \"chargeCode\", max(c.description) AS \"description\", c.currency AS \"currency\", sum(c.quantity) AS \"testsBilled\", "+
    "sum(c.net_minor+c.tax_minor) AS \"billedMinor\", coalesce(sum(c.net_minor+c.tax_minor) FILTER (WHERE i.status='SETTLED'),0) AS \"paidMinor\", "+
    "coalesce(sum(c.quantity) FILTER (WHERE c.net_minor=0),0) AS \"freeTests\" "+
    "FROM medicuria_operations.m19_charges c LEFT JOIN medicuria_operations.m19_invoices i ON i.cell_id=c.cell_id AND i.facility_id=c.facility_id AND i.invoice_id=c.invoice_id "+
    "WHERE c.cell_id=? AND c.facility_id=? AND c.source_kind='LAB_TEST' AND c.status<>'REVERSED' AND c.created_at>=? AND c.created_at<? "+
-   "GROUP BY c.charge_code, c.currency ORDER BY c.charge_code LIMIT 500",
-   a.cell(),a.facility(),java.sql.Timestamp.from(from),java.sql.Timestamp.from(to)));
+   "GROUP BY c.charge_code, c.currency ORDER BY c.charge_code LIMIT "+(WHOLE_LIST+1),
+   a.cell(),a.facility(),java.sql.Timestamp.from(from),java.sql.Timestamp.from(to)))));
  }
  static Map<String,Object> clean(Map<String,Object> row){
   Map<String,Object> m=new LinkedHashMap<>(row);m.remove("cell_id");m.remove("facility_id");return m;

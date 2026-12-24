@@ -32,7 +32,7 @@ for (const p of people) {
     const hits = must(await paced(() => reg.post(R + "search", {legalName: p.legalName, dateOfBirth: p.dateOfBirth})), "duplicate search").items ?? [];
     if (hits.length) { reused++; continue; }
     must(await paced(() => reg.post(R + "register", {commandId: randomUUID(), legalName: p.legalName, dateOfBirth: p.dateOfBirth, estimatedAgeYears: null, birthInformation: "KNOWN",
-      language: p.language, administrativeSex: p.administrativeSex, duplicateReviewCleared: true})), "register");
+      language: p.language, administrativeSex: p.administrativeSex, duplicateReviewCleared: true, identityDocumentType: "NONE"})), "register");
     await sleep(1500);
     added++;
   } catch (e) { failed++; console.log(`${p.legalName}: FAILED ${e.message}`); }

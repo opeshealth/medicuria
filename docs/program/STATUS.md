@@ -1,5 +1,7 @@
 # Engineering and deployment status
 
+> **Older document.** Parts of it are wrong now. For the state of each module, read [README.md](../spec/05-modules/README.md).
+
 **29 November 2026. The installed synthetic demo is available for presentations. Hospital production release is denied.** The reviewed application source is [main at `9b136449`](https://github.com/Opesware-Technologies/medicuria/commit/9b136449b5e5dd0f085f9282f5db0e6a4c04d5bc). The earlier documented desktop snapshot served [application `d1d6def9`](https://github.com/Opesware-Technologies/medicuria/commit/d1d6def9306e4d2737c9ba68e13faf765aeb58cb), build `Fz_MkDSwjDHxxboaJK9rD`. A merge into `main` does not publish a desktop bundle.
 
 The [platform production gap register](handoffs/PLATFORM_PRODUCTION_GAP_REGISTER_2026-11-29.md) lists the findings and closure tests for all 40 modules, 261 screen actions, cross-module workflows, security controls and recovery.

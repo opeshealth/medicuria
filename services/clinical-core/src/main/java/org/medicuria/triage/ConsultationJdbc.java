@@ -7,6 +7,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.imaging.api.ImagingOrderReads;
+import org.medicuria.laboratory.api.LabCriticalReads;
 import org.medicuria.laboratory.api.LabOrderReads;
 import org.medicuria.safety.SafetySql;
 import org.medicuria.security.TrustedAccessContext;
@@ -58,6 +59,8 @@ public final class ConsultationJdbc {
   * patient is expected at, which is the point of the ticket or of the held request and not always the point asked for.
   */
  public record Enqueued(UUID entryId,boolean created,String state,boolean moved,UUID pointId){}
+ /** Why a ticket ended when the patient was sent to another point; ConsultationArrivals reads the moment of the move from it. */
+ static final String MOVED="moved to another consultation point";
  /** A held request that was closed before it could be queued (replaced, or queued already): nothing is placed for it. Never answered to a caller. */
  static final class HoldSpent extends RuntimeException {
   HoldSpent(){super("held request already closed");}
@@ -95,10 +98,17 @@ public final class ConsultationJdbc {
   * then nothing is written. The closing time is never before the time the request was held.
   */
  static boolean closeHold(Connection c,TrustedAccessContext a,UUID hold,UUID patient,String outcome,UUID entry,String action,String reason,Instant now) throws SQLException {
-  if(SafetySql.exec(c,"UPDATE consultation_held_requests SET released_by=?,released_at=GREATEST(?::timestamptz,held_at),release_outcome=?,release_entry_id=?::uuid WHERE hold_id=? AND released_at IS NULL",
-    a.actorId(),Timestamp.from(now),outcome,text(entry),hold)==0)return false;
+  if(SafetySql.exec(c,"UPDATE consultation_held_requests SET released_by=?,released_at=GREATEST(?::timestamptz,held_at),release_outcome=?,release_entry_id=?::uuid,"
+    // V1237: a request that ran out is told apart from one that was no longer wanted, so reception can list it and send the patient again.
+    +"expired_at="+("hold.expired".equals(action)?"GREATEST(?::timestamptz,held_at)":"?::timestamptz")+" WHERE hold_id=? AND released_at IS NULL",
+    a.actorId(),Timestamp.from(now),outcome,text(entry),"hold.expired".equals(action)?now.toString():null,hold)==0)return false;
   audit(c,a,hold,patient,action,reason,now);
   return true;
+ }
+ /** Takes a waiting ticket off the queue on the caller's transaction, with the reason in the ticket and in the audit. */
+ static void remove(Connection c,TrustedAccessContext a,UUID entry,UUID patient,String why,Instant now) throws SQLException {
+  SafetySql.exec(c,"UPDATE consultation_queue_entries SET state='REMOVED',ended_at=?,end_reason=?,revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",now,why,a.actorId(),now,entry);
+  audit(c,a,entry,patient,"queue.remove",why,now);
  }
  /** In the transaction that gives the patient a ticket at a point: a request held for that point became this ticket, a request held for another point is replaced by it. */
  private static void settleHolds(Connection c,TrustedAccessContext a,UUID patient,UUID point,UUID entry,Instant now) throws SQLException {
@@ -187,9 +197,26 @@ public final class ConsultationJdbc {
  public Optional<Entry> liveFor(UUID patient){
   return tx(c->SafetySql.one(c,ENTRY+"WHERE e.patient_id=? AND e.state IN "+LIVE,ConsultationJdbc::entry,patient));
  }
+ /** The visits in which a consultation of this patient was finished, other than for the ticket's own triage case: they belong to an earlier arrival. */
+ public Set<UUID> finishedVisits(Entry ticket){
+  return tx(c->Set.copyOf(SafetySql.query(c,"SELECT DISTINCT encounter_id FROM consultation_queue_entries WHERE patient_id=? AND state='COMPLETED' AND encounter_id IS NOT NULL AND entry_id<>? AND (triage_case_id IS NULL OR triage_case_id IS DISTINCT FROM ?::uuid)",
+   r->r.getObject(1,UUID.class),ticket.patient(),ticket.entryId(),text(ticket.triageCaseId()))));
+ }
  /** The consultation a doctor finished for this triage case, the latest if there were several. */
  public Optional<Entry> consultedFor(UUID patient,UUID triageCase){
   return tx(c->SafetySql.one(c,ENTRY+"WHERE e.patient_id=? AND e.triage_case_id=? AND e.state='COMPLETED' ORDER BY e.ended_at DESC,e.entry_id LIMIT 1",ConsultationJdbc::entry,patient,triageCase));
+ }
+ /** The latest finished consultation of a patient at one point, and how it was paid as the ticket recorded it (null: not recorded). */
+ public record Earlier(UUID pointId,Instant endedAt,String paymentState){}
+ /** One line per point, newest first, for the days a return counts as a follow-up (V1340); none when the hospital set 0. */
+ public List<Earlier> earlierFor(UUID patient,Instant now){
+  return tx(c->{
+   int days=homeSettings(c).followUpDays();
+   if(days==0)return List.of();
+   return SafetySql.query(c,"SELECT point_id,ended_at,payment_state FROM (SELECT DISTINCT ON (point_id) point_id,ended_at,payment_state FROM consultation_queue_entries "
+     +"WHERE patient_id=? AND state='COMPLETED' AND ended_at>=? ORDER BY point_id,ended_at DESC) x ORDER BY ended_at DESC LIMIT 20",
+    r->new Earlier(r.getObject(1,UUID.class),instant(r,2),r.getString(3)),patient,now.minus(days,java.time.temporal.ChronoUnit.DAYS));
+  });
  }
  /** How many of a member of staff's own consultations one answer shows. */
  public static final int OWN_CONSULTATIONS=20;
@@ -245,13 +272,17 @@ public final class ConsultationJdbc {
  public static final int LOOKBACK_DEFAULT=30,LOOKBACK_MAX=90;
  private static final Pattern SETTING_REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
  /** The settings in force: version 0 (with no author) while the facility uses the install defaults. */
- public record HomeSettings(boolean showAllWorkflows,int orderLookback,long version,Instant changedAt,UUID changedBy,String reasonCode){}
+ /** After how many hours an unfinished consultation no longer holds the patient (V1238); the CHECK there holds the same range. */
+ public static final int OPEN_HOURS_DEFAULT=24,OPEN_HOURS_MAX=168;
+ /** Within how many days a patient who comes back to the same point is proposed as a follow-up (V1340); 0 proposes nothing. The CHECK there holds the same range. */
+ public static final int FOLLOW_UP_DAYS_DEFAULT=15,FOLLOW_UP_DAYS_MAX=90;
+ public record HomeSettings(boolean showAllWorkflows,int orderLookback,int openTicketHours,boolean closeVisitAtFinish,int followUpDays,long version,Instant changedAt,UUID changedBy,String reasonCode){}
  public record HomeSettingsOutcome(boolean replayed,long version){}
  private static HomeSettings homeSettings(Connection c) throws SQLException {
   // Row level security limits the rows to the connection's tenant and facility.
-  return SafetySql.one(c,"SELECT show_all_workflows,order_lookback,version,changed_at,changed_by,reason_code FROM consultation_home_settings ORDER BY version DESC LIMIT 1",
-   r->new HomeSettings(r.getBoolean(1),r.getInt(2),r.getLong(3),instant(r,4),r.getObject(5,UUID.class),r.getString(6)))
-   .orElse(new HomeSettings(SHOW_ALL_WORKFLOWS_DEFAULT,LOOKBACK_DEFAULT,0,null,null,null));
+  return SafetySql.one(c,"SELECT show_all_workflows,order_lookback,open_ticket_hours,close_visit_at_finish,follow_up_days,version,changed_at,changed_by,reason_code FROM consultation_home_settings ORDER BY version DESC LIMIT 1",
+   r->new HomeSettings(r.getBoolean(1),r.getInt(2),r.getInt(3),r.getBoolean(4),r.getInt(5),r.getLong(6),instant(r,7),r.getObject(8,UUID.class),r.getString(9)))
+   .orElse(new HomeSettings(SHOW_ALL_WORKFLOWS_DEFAULT,LOOKBACK_DEFAULT,OPEN_HOURS_DEFAULT,false,FOLLOW_UP_DAYS_DEFAULT,0,null,null,null));
  }
  public HomeSettings homeSettings(){return tx(c->homeSettings(c));}
  /**
@@ -260,28 +291,41 @@ public final class ConsultationJdbc {
   * {@code conflict}. The settings row and its audit row are written in one transaction. No outbox event: nothing outside this service acts on it.
   */
  public HomeSettingsOutcome changeHomeSettings(TrustedAccessContext a,UUID command,long seenVersion,boolean showAllWorkflows,int orderLookback,String reasonCode,Instant now){
+  return changeHomeSettings(a,command,seenVersion,showAllWorkflows,orderLookback,null,null,null,reasonCode,now);
+ }
+ public HomeSettingsOutcome changeHomeSettings(TrustedAccessContext a,UUID command,long seenVersion,boolean showAllWorkflows,int orderLookback,Integer openTicketHours,String reasonCode,Instant now){
+  return changeHomeSettings(a,command,seenVersion,showAllWorkflows,orderLookback,openTicketHours,null,null,reasonCode,now);
+ }
+ /** {@code openTicketHours}, {@code closeVisit}, {@code followUpDays} null: the value in force is kept. */
+ public HomeSettingsOutcome changeHomeSettings(TrustedAccessContext a,UUID command,long seenVersion,boolean showAllWorkflows,int orderLookback,Integer openTicketHours,Boolean closeVisit,Integer followUpDays,String reasonCode,Instant now){
+  if(followUpDays!=null&&(followUpDays<0||followUpDays>FOLLOW_UP_DAYS_MAX))throw new IllegalArgumentException("settings");
+  if(openTicketHours!=null&&(openTicketHours<1||openTicketHours>OPEN_HOURS_MAX))throw new IllegalArgumentException("settings");
   if(command==null||seenVersion<0||orderLookback<1||orderLookback>LOOKBACK_MAX||reasonCode==null||!SETTING_REASON.matcher(reasonCode).matches())throw new IllegalArgumentException("settings");
   return tx(c->{
    // One writer per facility at a time, so versions stay gap-free.
    SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"m03-home-settings|"+a.tenantId()+"|"+a.facilityId());
-   var replay=SafetySql.one(c,"SELECT show_all_workflows,order_lookback,version,changed_by,reason_code FROM consultation_home_settings WHERE command_id=?",
-    r->new HomeSettings(r.getBoolean(1),r.getInt(2),r.getLong(3),null,r.getObject(4,UUID.class),r.getString(5)),command);
+   var replay=SafetySql.one(c,"SELECT show_all_workflows,order_lookback,open_ticket_hours,close_visit_at_finish,follow_up_days,version,changed_by,reason_code FROM consultation_home_settings WHERE command_id=?",
+    r->new HomeSettings(r.getBoolean(1),r.getInt(2),r.getInt(3),r.getBoolean(4),r.getInt(5),r.getLong(6),null,r.getObject(7,UUID.class),r.getString(8)),command);
    if(replay.isPresent()){
     var o=replay.get();
-    if(o.version()!=seenVersion+1||o.showAllWorkflows()!=showAllWorkflows||o.orderLookback()!=orderLookback||!a.actorId().equals(o.changedBy())||!reasonCode.equals(o.reasonCode()))throw new Refused("conflict");
+    if(o.version()!=seenVersion+1||o.showAllWorkflows()!=showAllWorkflows||o.orderLookback()!=orderLookback||openTicketHours!=null&&o.openTicketHours()!=openTicketHours||closeVisit!=null&&o.closeVisitAtFinish()!=closeVisit||followUpDays!=null&&o.followUpDays()!=followUpDays||!a.actorId().equals(o.changedBy())||!reasonCode.equals(o.reasonCode()))throw new Refused("conflict");
     return new HomeSettingsOutcome(true,o.version());
    }
-   if(homeSettings(c).version()!=seenVersion)throw new Refused("stale_revision");
+   var inForce=homeSettings(c);
+   if(inForce.version()!=seenVersion)throw new Refused("stale_revision");
+   int openHours=openTicketHours!=null?openTicketHours:inForce.openTicketHours();
+   boolean close=closeVisit!=null?closeVisit:inForce.closeVisitAtFinish();
+   int followUp=followUpDays!=null?followUpDays:inForce.followUpDays();
    long version=seenVersion+1;
-   SafetySql.exec(c,"INSERT INTO consultation_home_settings(tenant_id,facility_id,version,command_id,show_all_workflows,order_lookback,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),version,command,showAllWorkflows,orderLookback,reasonCode,a.actorId(),now);
-   audit(c,a,a.facilityId(),null,"home.settings_changed",reasonCode+"; showAllWorkflows="+showAllWorkflows+"; orderLookback="+orderLookback,now);
+   SafetySql.exec(c,"INSERT INTO consultation_home_settings(tenant_id,facility_id,version,command_id,show_all_workflows,order_lookback,open_ticket_hours,close_visit_at_finish,follow_up_days,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),version,command,showAllWorkflows,orderLookback,openHours,close,followUp,reasonCode,a.actorId(),now);
+   audit(c,a,a.facilityId(),null,"home.settings_changed",reasonCode+"; showAllWorkflows="+showAllWorkflows+"; orderLookback="+orderLookback+"; openTicketHours="+openHours+"; closeVisitAtFinish="+close+"; followUpDays="+followUp,now);
    return new HomeSettingsOutcome(false,version);
   });
  }
- /** The facility staff register (M05 practitioner_registry): id, profession code in {@code role}, name. */
+ /** The facility staff register (M05 practitioner_registry): id, profession code in {@code role}, name (without the set-up marker of an older installation). */
  public List<Staff> staffRegister(){
-  return tx(c->SafetySql.query(c,"SELECT practitioner_id,profession_code,display_name FROM practitioner_registry ORDER BY display_name,practitioner_id LIMIT 300",
+  return tx(c->SafetySql.query(c,"SELECT practitioner_id,profession_code,CASE WHEN display_name ~ '^SYNTHETIC +[^ ]' THEN upper(left(regexp_replace(display_name,'^SYNTHETIC +',''),1))||substr(regexp_replace(display_name,'^SYNTHETIC +',''),2) ELSE display_name END FROM practitioner_registry ORDER BY display_name,practitioner_id LIMIT 300",
    r->new Staff(r.getObject(1,UUID.class),r.getString(2),r.getString(3))));
  }
  public void viewed(TrustedAccessContext a,UUID entryId,UUID patient,Instant now){
@@ -296,6 +340,7 @@ public final class ConsultationJdbc {
   * visit, a request for a different case leaves the ticket without one. A patient's own check-in (source SCAN) never moves a ticket: it is answered with the ticket the patient
   * has, at the point staff chose. A patient in consultation is not moved, and a triage case already seen is not queued, moved or refreshed again.
   * The requests held for the patient are closed in the same transaction as the ticket they became or were replaced by.
+  * A consultation left open for longer than the hospital's limit (V1238) no longer holds the patient: its ticket is closed as not finished first.
   */
  public Enqueued enqueue(TrustedAccessContext a,NewEntry e,Instant now){return enqueue(a,e,null,now);}
  /** The same, on behalf of the held request {@code forHold}: when that request was closed meanwhile, nothing is placed and {@link HoldSpent} is thrown. */
@@ -308,8 +353,15 @@ public final class ConsultationJdbc {
    if(forHold!=null&&SafetySql.one(c,"SELECT 1 FROM consultation_held_requests WHERE hold_id=? AND released_at IS NULL",r->1,forHold).isEmpty())throw new HoldSpent();
    var anywhere=SafetySql.one(c,"SELECT entry_id FROM consultation_queue_entries WHERE patient_id=? AND state IN "+LIVE+" FOR NO KEY UPDATE",r->r.getObject(1,UUID.class),e.patient());
    Entry elsewhere=anywhere.isEmpty()?null:find(c,anywhere.get());
+   if(elsewhere!=null&&leftOpen(c,elsewhere,now)){
+    SafetySql.exec(c,"UPDATE consultation_queue_entries SET state='REMOVED',ended_at=?,end_reason=?,revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",now,NOT_FINISHED,a.actorId(),now,elsewhere.entryId());
+    audit(c,a,elsewhere.entryId(),e.patient(),"queue.not_finished",NOT_FINISHED,now);
+    elsewhere=null;
+   }
    // Asked on every path that would queue, move or refresh: a triage case that a doctor has finished is not sent to a doctor again.
    boolean seen=e.triageCaseId()!=null&&SafetySql.one(c,"SELECT 1 FROM consultation_queue_entries WHERE patient_id=? AND triage_case_id=? AND state='COMPLETED' LIMIT 1",r->1,e.patient(),e.triageCaseId()).isPresent();
+   // A patient who came back to the doctor, or whom the doctor sent on, is waiting again for that very case.
+   if(seen&&elsewhere!=null&&SafetySql.one(c,"SELECT 1 FROM consultation_queue_entries WHERE entry_id=? AND return_of IS NOT NULL",r->1,elsewhere.entryId()).isPresent())seen=false;
    // The visit a ticket carries belongs to its triage case. A request for another case that names no visit does not take the earlier
    // one along: starting the consultation would open that visit and the notes would be written in it. The opener then finds the visit.
    boolean sameCase=elsewhere==null||e.triageCaseId()==null||elsewhere.triageCaseId()==null||e.triageCaseId().equals(elsewhere.triageCaseId());
@@ -319,9 +371,9 @@ public final class ConsultationJdbc {
     // The patient's own scan does not undo where staff sent them: the ticket stays, and the answer names its point.
     if(e.source().equals("SCAN"))return new Enqueued(elsewhere.entryId(),false,elsewhere.state(),false,elsewhere.pointId());
     if(seen)throw new Refused("already_consulted");
-    SafetySql.exec(c,"UPDATE consultation_queue_entries SET state='REMOVED',ended_at=?,end_reason='moved to another consultation point',revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",
+    SafetySql.exec(c,"UPDATE consultation_queue_entries SET state='REMOVED',ended_at=?,end_reason='"+MOVED+"',revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",
      now,a.actorId(),now,elsewhere.entryId());
-    audit(c,a,elsewhere.entryId(),e.patient(),"queue.remove","moved to another consultation point",now);
+    audit(c,a,elsewhere.entryId(),e.patient(),"queue.remove",MOVED,now);
     UUID id=UUID.randomUUID();
     UUID triageCase=e.triageCaseId()!=null?e.triageCaseId():elsewhere.triageCaseId(),encounter=visit;
     // The wait already served counts at the new point only within one triage case; a ticket for another case starts waiting now.
@@ -362,6 +414,15 @@ public final class ConsultationJdbc {
    return new Enqueued(id,true,"WAITING",false,e.pointId());
   });
  }
+ /** Why a consultation nobody finished was closed (V1238). */
+ static final String NOT_FINISHED="not finished: open for longer than the hospital allows";
+ /** A consultation that was started longer ago than the hospital's limit and never finished. */
+ private static boolean leftOpen(Connection c,Entry e,Instant now) throws SQLException {
+  return e.state().equals("IN_CONSULTATION")&&e.startedAt()!=null&&e.startedAt().isBefore(now.minus(java.time.Duration.ofHours(homeSettings(c).openTicketHours())));
+ }
+ public boolean leftOpen(Entry e,Instant now){return tx(c->leftOpen(c,e,now));}
+ /** The oldest start a consultation may have and still hold its patient. */
+ static Instant openSince(Connection c,Instant now) throws SQLException {return now.minus(java.time.Duration.ofHours(homeSettings(c).openTicketHours()));}
  private static String text(UUID u){return u==null?null:u.toString();}
  private static Instant instant(ResultSet r,int i) throws SQLException {var t=r.getTimestamp(i);return t==null?null:t.toInstant();}
  private static final String ENTRY="SELECT e.entry_id,e.patient_id,e.point_id,p.code,p.name_en,p.name_fr,e.source,e.state,e.revision,e.triage_case_id,e.encounter_id,e.priority_code,e.emergency,e.payment_state,e.queued_at,e.called_at,e.started_at,e.started_by,e.reason_for_visit,e.triaged_at,e.paused_reason,e.paused_at "
@@ -456,6 +517,11 @@ public final class ConsultationJdbc {
    });
   }catch(Refused unavailable){return Map.of();}
  }
+ /** The hospital patient numbers of one answer, in one read; a patient without one here has no entry. */
+ public Map<UUID,String> patientNumbers(Collection<UUID> patients){
+  if(patients.isEmpty())return Map.of();
+  try{return tx(c->org.medicuria.registration.api.PatientRecordNumbers.of(c,patients));}catch(Refused unavailable){return Map.of();}
+ }
  /** A missed call returns the same ticket to waiting. Its last call time and append-only attempt history are retained. */
  public Entry act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,Instant now){
   act(a,entryId,action,expected,reason,null,null,now);
@@ -467,11 +533,31 @@ public final class ConsultationJdbc {
   * two identical requests at the same moment commit once.
   */
  public Acted act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID command,UUID encounter,Instant now){
+  return act(a,entryId,action,expected,reason,command,encounter,null,now);
+ }
+ /** The actions that belong to the person who started the consultation. A colleague first takes it over, with a reason. */
+ private static final Set<String> STARTERS=Set.of("COMPLETE","PAUSE","RESUME","REMOVE","SEND_TO");
+ /**
+  * The same, with the point a patient is sent on to. V1238: TAKE_OVER gives a consultation in progress to the caller; SEND_TO finishes it and queues the
+  * patient at {@code target} for the same triage case and visit; RETURN puts a patient whose consultation is finished back in the queue of the same
+  * point, for the doctor who saw them (or marks a paused patient as back). No new arrival, triage or fee belongs to either.
+  */
+ public Acted act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID command,UUID encounter,UUID target,Instant now){
+  return act(a,entryId,action,expected,reason,command,encounter,target,List.of(),now);
+ }
+ /**
+  * The same, with the critical results the doctor confirmed having seen when finishing. A critical result still open never stops the finish: the
+  * doctor has the final say. Each one is written to the audit with its id, as seen or as not confirmed, in the transaction that finishes.
+  */
+ public Acted act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID command,UUID encounter,UUID target,List<UUID> seen,Instant now){
   return tx(c->{
-   var row=SafetySql.one(c,"SELECT state,revision,patient_id,paused_at FROM consultation_queue_entries WHERE entry_id=? FOR NO KEY UPDATE",
-    r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class),r.getTimestamp(4)},entryId).orElseThrow(()->new Refused("not_found"));
+   boolean places=action.equals("SEND_TO")||action.equals("RETURN");
+   // A new ticket is placed under the patient's lock, taken before the row's as everywhere else.
+   if(places)lockPatient(c,a,SafetySql.one(c,"SELECT patient_id FROM consultation_queue_entries WHERE entry_id=?",r->r.getObject(1,UUID.class),entryId).orElseThrow(()->new Refused("not_found")));
+   var row=SafetySql.one(c,"SELECT state,revision,patient_id,paused_at,started_by FROM consultation_queue_entries WHERE entry_id=? FOR NO KEY UPDATE",
+    r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class),r.getTimestamp(4),r.getObject(5,UUID.class)},entryId).orElseThrow(()->new Refused("not_found"));
    String state=(String)row[0];
-   String digest=command==null?null:requestDigest(a,entryId,action,expected,reason);
+   String digest=command==null?null:requestDigest(a,entryId,action,expected,digestReason(reason,target,seen));
    if(command!=null){
     var prior=SafetySql.one(c,"SELECT entry_id,request_digest,result_state,result_revision,result_encounter_id FROM consultation_queue_commands WHERE command_id=?",
      r->new Object[]{r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getInt(4),r.getObject(5,UUID.class)},command);
@@ -482,6 +568,9 @@ public final class ConsultationJdbc {
     }
    }
    if((int)row[1]!=expected)throw new Refused("stale_revision");
+   UUID starter=(UUID)row[4];
+   boolean others=state.equals("IN_CONSULTATION")&&starter!=null&&!starter.equals(a.actorId());
+   if(others&&STARTERS.contains(action))throw new Refused("started_by_colleague");
    String next=switch(action){
     case "CALL"->state.equals("WAITING")||state.equals("CALLED")?"CALLED":null;
     // V750: reception marks a called patient as gone in. The ticket stays CALLED; only the stamp changes, once per call.
@@ -492,13 +581,17 @@ public final class ConsultationJdbc {
     // Pausing keeps the ticket IN_CONSULTATION (the same clinician's, resumable, still finishable); only the stamp changes.
     case "PAUSE"->state.equals("IN_CONSULTATION")&&row[3]==null?state:null;
     case "RESUME"->state.equals("IN_CONSULTATION")&&row[3]!=null?state:null;
+    case "TAKE_OVER"->others?state:null;
+    case "SEND_TO"->state.equals("IN_CONSULTATION")?"COMPLETED":null;
+    case "RETURN"->state.equals("COMPLETED")||state.equals("IN_CONSULTATION")&&row[3]!=null?state:null;
     case "REMOVE"->state.equals("COMPLETED")||state.equals("REMOVED")?null:"REMOVED";
     default->null;
    };
    if(next==null)throw new Refused("state_conflict");
-   boolean ends=next.equals("COMPLETED")||next.equals("REMOVED");
+   boolean ends=!action.equals("RETURN")&&(next.equals("COMPLETED")||next.equals("REMOVED"));
    Timestamp at=Timestamp.from(now);
-   boolean starts=next.equals("IN_CONSULTATION");
+   // Only START says when it began and by whom; a pause or a resume leaves both as they are.
+   boolean starts=action.equals("START");
    SafetySql.exec(c,"UPDATE consultation_queue_entries SET state=?,revision=revision+1,called_at=CASE WHEN ? THEN ?::timestamptz ELSE called_at END,started_at=CASE WHEN ? THEN ?::timestamptz ELSE started_at END,"
      +"started_by=CASE WHEN ? THEN ?::uuid ELSE started_by END,encounter_id=COALESCE(?::uuid,encounter_id),"
      +"ended_at=CASE WHEN ? THEN ?::timestamptz ELSE ended_at END,end_reason=CASE WHEN ? THEN ?::text ELSE end_reason END,paused_reason=CASE WHEN ? THEN ?::text WHEN ? THEN NULL ELSE paused_reason END,paused_at=CASE WHEN ? THEN ?::timestamptz WHEN ? THEN NULL ELSE paused_at END,updated_by=?,updated_at=? WHERE entry_id=?",
@@ -507,7 +600,13 @@ public final class ConsultationJdbc {
    if(action.equals("SENT_IN"))SafetySql.exec(c,"UPDATE consultation_queue_entries SET sent_in_at=?,sent_in_by=? WHERE entry_id=?",at,a.actorId(),entryId);
    else if((action.equals("CALL")||action.equals("NO_ANSWER"))&&SafetySql.one(c,"SELECT 1 FROM consultation_queue_entries WHERE entry_id=? AND sent_in_at IS NOT NULL",r->1,entryId).isPresent())
     SafetySql.exec(c,"UPDATE consultation_queue_entries SET sent_in_at=NULL,sent_in_by=NULL WHERE entry_id=?",entryId);
-   audit(c,a,entryId,(UUID)row[2],"queue."+action.toLowerCase(Locale.ROOT),reason,now);
+   if(action.equals("TAKE_OVER"))SafetySql.exec(c,"UPDATE consultation_queue_entries SET started_by=?,paused_reason=NULL,paused_at=NULL,returned_at=NULL WHERE entry_id=?",a.actorId(),entryId);
+   if(action.equals("PAUSE")||action.equals("RESUME"))SafetySql.exec(c,"UPDATE consultation_queue_entries SET returned_at=NULL WHERE entry_id=? AND returned_at IS NOT NULL",entryId);
+   if(action.equals("RETURN")&&state.equals("IN_CONSULTATION"))SafetySql.exec(c,"UPDATE consultation_queue_entries SET returned_at=? WHERE entry_id=?",at,entryId);
+   audit(c,a,entryId,(UUID)row[2],"queue."+action.toLowerCase(Locale.ROOT),action.equals("TAKE_OVER")?"from "+starter+": "+reason:reason,now);
+   if(action.equals("COMPLETE"))for(UUID result:LabCriticalReads.ofPatient(c,(UUID)row[2],seen))
+    audit(c,a,entryId,(UUID)row[2],seen.contains(result)?"queue.critical_seen":"queue.critical_not_confirmed","critical result "+result,now);
+   if(action.equals("SEND_TO")||action.equals("RETURN")&&state.equals("COMPLETED"))follow(c,a,find(c,entryId),action.equals("SEND_TO")?target:null,starter,now);
    // V490: a call or an unanswered call is recorded with the number and the door, and a call tells the patient (QueueCalls).
    QueueCalls.consultation(c,a,entryId,action,now);
    Entry after=find(c,entryId);
@@ -519,6 +618,56 @@ public final class ConsultationJdbc {
    return new Acted(entryId,after.state(),after.revision(),after.encounterId(),false);
   });
  }
+ /** The next ticket of a finished consultation, on the caller's transaction and under the patient's lock: same case, visit, priority and reason. */
+ private static void follow(Connection c,TrustedAccessContext a,Entry done,UUID target,UUID doctor,Instant now) throws SQLException {
+  boolean back=target==null;
+  UUID point=back?done.pointId():target;
+  if(!back&&point.equals(done.pointId()))throw new Refused("state_conflict");
+  boolean active=SafetySql.one(c,"SELECT active FROM consultation_points WHERE point_id=?",r->r.getBoolean(1),point).orElseThrow(()->new Refused("not_found"));
+  if(!active)throw new Refused("point_inactive");
+  if(SafetySql.one(c,"SELECT 1 FROM consultation_queue_entries WHERE patient_id=? AND state IN "+LIVE,r->1,done.patient()).isPresent())throw new Refused("state_conflict");
+  // A return belongs to a consultation whose tests the doctor still follows; later, the patient is registered as a new arrival.
+  if(back&&SafetySql.one(c,"SELECT 1 FROM consultation_queue_entries WHERE entry_id=? AND ended_at>=?",r->1,done.entryId(),now.minus(homeSettings(c).orderLookback(),java.time.temporal.ChronoUnit.DAYS)).isEmpty())throw new Refused("state_conflict");
+  UUID id=UUID.randomUUID();
+  SafetySql.exec(c,"INSERT INTO consultation_queue_entries (tenant_id,facility_id,entry_id,patient_id,point_id,source,triage_case_id,encounter_id,priority_code,emergency,payment_state,queued_at,created_by,updated_by,updated_at,reason_for_visit,triaged_at,return_of,return_to) "
+    +"VALUES (?,?,?,?,?,?,?::uuid,?::uuid,?,?,?,?,?,?,?,?,?,?,?::uuid)",
+   a.tenantId(),a.facilityId(),id,done.patient(),point,done.source(),text(done.triageCaseId()),text(done.encounterId()),done.priorityCode(),done.emergency(),done.paymentState(),now,a.actorId(),a.actorId(),now,
+   done.reasonForVisit(),done.triagedAt(),done.entryId(),back?text(doctor):null);
+  audit(c,a,id,done.patient(),back?"queue.returned":"queue.sent_on",back?"back with the same doctor":"sent on by the doctor",now);
+  settleHolds(c,a,done.patient(),point,id,now);
+ }
+ /** What a queue row adds for a patient who came back or was sent on (V1238): the earlier consultation, the doctor expected, and when a paused patient was back. */
+ public record Returning(UUID of,UUID to,Instant backAt){}
+ public Map<UUID,Returning> returning(Collection<Entry> entries){
+  if(entries.isEmpty())return Map.of();
+  return tx(c->{
+   Array ids=c.createArrayOf("uuid",entries.stream().map(Entry::entryId).toArray(UUID[]::new));
+   try{
+    Map<UUID,Returning> out=new HashMap<>();
+    SafetySql.query(c,"SELECT entry_id,return_of,return_to,returned_at FROM consultation_queue_entries WHERE entry_id=ANY(?) AND (return_of IS NOT NULL OR returned_at IS NOT NULL)",
+      r->Map.entry(r.getObject(1,UUID.class),new Returning(r.getObject(2,UUID.class),r.getObject(3,UUID.class),instant(r,4))),ids).forEach(x->out.put(x.getKey(),x.getValue()));
+    return out;
+   }finally{ids.free();}
+  });
+ }
+ /**
+  * A patient of a finished (or paused) consultation is back, with results or to be seen again: they join the queue of the same point, for the doctor who
+  * saw them. Asked again, it answers the ticket they already wait on, so nobody is queued twice. A patient being seen now is refused.
+  */
+ public Entry comeBack(TrustedAccessContext a,UUID patient,UUID command,Instant now){
+  var live=liveFor(patient);
+  if(live.isPresent()&&!live.get().state().equals("IN_CONSULTATION"))return live.get();
+  if(live.isPresent()&&live.get().pausedAt()==null)throw new Refused("in_consultation");
+  // Already marked as back while the consultation is paused: the same press after a lost reply, or a second person at the desk. Nothing is written again.
+  if(live.isPresent()){var back=returning(List.of(live.get())).get(live.get().entryId());if(back!=null&&back.backAt()!=null)return live.get();}
+  Entry of=live.isPresent()?live.get():tx(c->SafetySql.one(c,ENTRY+"WHERE e.patient_id=? AND e.state='COMPLETED' ORDER BY e.ended_at DESC,e.entry_id LIMIT 1",ConsultationJdbc::entry,patient)).orElseThrow(()->new Refused("not_found"));
+  act(a,of.entryId(),"RETURN",of.revision(),null,command,null,now);
+  return liveFor(patient).orElseThrow(()->new Refused("conflict"));
+ }
+ private static String digestReason(String reason,UUID target,List<UUID> seen){
+  String said=target==null?reason:"to "+target+"|"+(reason==null?"":reason);
+  return seen.isEmpty()?said:"seen "+seen.stream().sorted().map(UUID::toString).collect(java.util.stream.Collectors.joining(","))+"|"+(said==null?"":said);
+ }
  /** What makes two requests the same: the ticket, the action, the expected revision, the reason and the person. */
  private static String requestDigest(TrustedAccessContext a,UUID entryId,String action,int expected,String reason){
   return TriageAudit.hash("consultation-queue-v1|"+entryId+"|"+action+"|"+expected+"|"+(reason==null?"":reason.length()+":"+reason)+"|"+a.actorId());
@@ -528,10 +677,11 @@ public final class ConsultationJdbc {
   * else. It reads the receipt only and changes nothing. The answer holds what that person was already told (the ticket's state, revision and
   * visit at that moment), so it is safe to give before their permission and assignment are looked at again.
   */
- public Optional<Acted> replayed(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID command){
+ public Optional<Acted> replayed(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID command){return replayed(a,entryId,action,expected,reason,null,List.of(),command);}
+ public Optional<Acted> replayed(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,UUID target,List<UUID> seen,UUID command){
   if(command==null)return Optional.empty();
   return tx(c->SafetySql.one(c,"SELECT result_state,result_revision,result_encounter_id FROM consultation_queue_commands WHERE command_id=? AND entry_id=? AND request_digest=? AND actor_id=?",
-   r->new Acted(entryId,r.getString(1),r.getInt(2),r.getObject(3,UUID.class),true),command,entryId,requestDigest(a,entryId,action,expected,reason),a.actorId()));
+   r->new Acted(entryId,r.getString(1),r.getInt(2),r.getObject(3,UUID.class),true),command,entryId,requestDigest(a,entryId,action,expected,digestReason(reason,target,seen)),a.actorId()));
  }
  /**
   * Follows a triage command: a destination that is an active point code puts the patient in that point's queue (and takes the same case off another

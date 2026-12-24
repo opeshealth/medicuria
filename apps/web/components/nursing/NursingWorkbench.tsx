@@ -1,4 +1,10 @@
 "use client";
+// The drawing's own sheet first, so this page's overrides come after it.
+import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
+import {DateInput} from "../ui/DateInput";
+import {WordIcon} from "../ui/WordIcon";
+import "../drawn/Dw3";
+import "../drawn/Dw14";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {containDialogFocus} from "../../lib/ui/dialog";
@@ -15,6 +21,7 @@ import {FacilityDateTimeInput,Field,FormActions,FormSection,InFrontDialog,Patien
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {patientLabel,usePatientIdentities,WardPicker} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import actions from "../shared-pickers/actions.module.css";
@@ -32,9 +39,11 @@ import {useNurseSheet} from "./NursePrintSheet";
 import {TaskAssignment} from "./TaskAssignment";
 import {NurseTasksList,initials} from "./NurseTasksList";
 import {NurseHandoverRound,senderOf} from "./NurseHandoverRound";
+import {WardNotes} from "../wards-maternity/WardScreens";
 import d2 from "./nurse-drawn-2.module.css";
 import {DetailPanel} from "../ui/DetailPanel";
 import {HandoverCarryOver,HandoverCarryOverSummary,type CarryOverSelection} from "./HandoverCarryOver";
+import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {NURSING_REASONS,isNursingReason,type ReasonContext} from "../../lib/nursing/reason-codes";
 /**
  * M10 nursing screens M10-S01..S05 on the EXISTING canonical routes (GATED BUILD, Issue #71: disabled by default, fail closed).
@@ -47,7 +56,7 @@ type Locale="en"|"fr";
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const HANDOFF="synq.m10.worklist.encounter";
 const dict={
- en:{hoNotesTitle:"Shift handover: notes to accept",hoFrom:"From",hoState:"State",hoAction:"Action",hoSearch:"Search patient or note",writeHandover:"Write handover",
+ en:{hoNotesTitle:"Shift handover: notes to accept",hoNightTitle:"Night shift handover: notes to accept",hoFrom:"From",hoState:"State",hoAction:"Action",hoSearch:"Search patient or note",writeHandover:"Write handover",
   tWaiting:"Waiting for me",tUnstable:"Unstable patients",tSentOpen:"Sent, not accepted",tAccepted:"Accepted",tilesLabel:"Handover figures",noFigure:"No list yet",
   hoForMe:"For me",hoSentByMe:"Sent by me",hoHistory:"History",hoTabs:"Handover lists",hoList:"Handovers",hoNumber:"Number",hoShift:"Shift",hoTo:"To",hoPatients:"Patients",hoProgress:"Progress",hoOpen:"Open",me:"Me",
   stWritten:"Written",stSent:"Sent",stRead:"Read",stAccepted:"Accepted",sentPickStay:"Choose a patient with Write handover to see the handovers sent for that stay. The service has no list of every handover you sent yet.",
@@ -71,7 +80,7 @@ const dict={
   refHint:"The staff list could not be loaded. Enter the staff reference issued by the hospital.",reasonHint:"Capital letters, digits and underscores.",openTasks:"Outstanding tasks to hand over",noOpenTasks:"No open task for this stay.",sent:"Handovers of this stay",noHandovers:"No handover is waiting for you.",noSent:"No handover recorded for this stay.",withdraw:"Withdraw",submittedAt:"Submitted",
   reviewQueue:"Plans waiting for publication or review",noReview:"No plan is waiting.",openPlan:"Open plan",closePlan:"Close the care plan",complete:"Complete plan",cancelPlan:"Cancel plan",
   approve:"Approve revised plan",pending:"Pending revision",decisionReason:"Decision reason",noPending:"No revision is waiting for review.",retry:"Try again",roleRefused:"Your role does not allow this step. Your entries and the selected patient are kept.",noRole:"Your role cannot do this step.",chooseReason:"Choose a reason",staffDown:"The staff directory is unavailable, so a colleague cannot be chosen now. Nothing is lost; try again.",noStaff:"No colleague with a sign-in is listed in the staff directory.",policyWhere:"Task category rules are set on the Care plan review screen.",confirm:"{action} for {name}?",badAnswer:"The answer could not be read. Check the list before trying again.",tabs:"Task lists",tabWard:"Ward tasks",noVerify:"No task is waiting for verification.",wardFirst:"Choose a ward to see its tasks.",search:"Search patient, category or task",openFor:"Open for this patient",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",print:"Print handover",colleague:"Choose a colleague"},
- fr:{hoNotesTitle:"Transmission de l’équipe : notes à accepter",hoFrom:"De",hoState:"État",hoAction:"Action",hoSearch:"Chercher un patient ou une note",writeHandover:"Écrire la transmission",
+ fr:{hoNotesTitle:"Transmission de l’équipe : notes à accepter",hoNightTitle:"Transmission de nuit : notes à accepter",hoFrom:"De",hoState:"État",hoAction:"Action",hoSearch:"Chercher un patient ou une note",writeHandover:"Écrire la transmission",
   tWaiting:"À accepter",tUnstable:"Patients instables",tSentOpen:"Envoyées, non acceptées",tAccepted:"Acceptées",tilesLabel:"Chiffres des transmissions",noFigure:"Pas encore de liste",
   hoForMe:"Pour moi",hoSentByMe:"Envoyées par moi",hoHistory:"Historique",hoTabs:"Listes de transmissions",hoList:"Transmissions",hoNumber:"Numéro",hoShift:"Équipe",hoTo:"À",hoPatients:"Patients",hoProgress:"Avancement",hoOpen:"Ouvrir",me:"Moi",
   stWritten:"Écrite",stSent:"Envoyée",stRead:"Lue",stAccepted:"Acceptée",sentPickStay:"Choisissez un patient avec « Écrire la transmission » pour voir les transmissions envoyées pour ce séjour. Le service n’a pas encore la liste de toutes vos transmissions envoyées.",
@@ -203,7 +212,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const [view,setView]=useState<Screen>(nurseView(screen,drawnOnly));
  useEffect(()=>{setView(nurseView(screen,drawnOnly));},[screen,drawnOnly]);
  const [newTask,setNewTask]=useState(drawnOnly&&screen==="M10-S02"),[listRound,setListRound]=useState(0); // NURSE TOTAL REPLACEMENT
- useEffect(()=>{const sync=()=>{const id=screenIdForHref(location.pathname+location.search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(nurseView(id as Screen,drawnOnly));};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
+ useEffect(()=>{const sync=()=>{const id=screenIdForHref(fullAddress().pathname+fullAddress().search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(nurseView(id as Screen,drawnOnly));};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  // The handover sheet prints on the universal letterhead, from the notes read for this page.
  const handoverSheet=useNurseSheet(lang);
@@ -251,7 +260,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  useEffect(()=>{if(!confirmLeave)return;dialog.current?.showModal();return()=>dialog.current?.close();},[confirmLeave]);
  useEffect(()=>{
   const before=(event:BeforeUnloadEvent)=>{if(!allowLeave.current&&(dirty||writing.current)){event.preventDefault();event.returnValue="";}};
-  const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=event.target instanceof Element?event.target.closest("a[href]"):null;if(!(anchor instanceof HTMLAnchorElement)||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download"))return;const next=new URL(anchor.href,location.href);if(next.href===location.href||next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(!dirty&&!writing.current)return;event.preventDefault();event.stopImmediatePropagation();if(!writing.current)askLeave(()=>{allowLeave.current=true;location.assign(next.href);});};
+  const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=event.target instanceof Element?event.target.closest("a[href]"):null;if(!(anchor instanceof HTMLAnchorElement)||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download"))return;const next=linkAddress(anchor);if(next.href===fullAddress().href||next.pathname===fullAddress().pathname&&next.search===fullAddress().search&&next.hash)return;if(!dirty&&!writing.current)return;event.preventDefault();event.stopImmediatePropagation();if(!writing.current)askLeave(()=>{allowLeave.current=true;location.assign(next.href);});};
   window.addEventListener("beforeunload",before);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",before);document.removeEventListener("click",click,true);};
  },[dirty]);
  const [state,setState]=useState<"idle"|"ready"|"gated"|"integrated"|"signin"|"forbidden"|"error">("idle");
@@ -288,12 +297,12 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   // Hydrate patient, encounter, task, handover, and ward from URL query params, in-memory handoffs, or legacy M10 handoff without marking drafts dirty.
   // The patient and stay handed over in memory (an older address with identifiers is honoured once and cleaned by the same call).
   const handed=takeActivePatient();
-  const q=new URLSearchParams(window.location.search);
+  const q=new URLSearchParams(fullAddress().search);
   const qTask=q.get("taskId")??q.get("task")??"";
   const qHo=q.get("handoverId")??q.get("handover")??"";
   const qWard=q.get("ward")??"";
   if(q.has("patientId")||q.has("patient")||q.has("encounterId")||q.has("encounter")||q.has("taskId")||q.has("task")||q.has("handoverId")||q.has("handover")||q.has("ward")){
-   window.history.replaceState(window.history.state,"",window.location.pathname);
+   window.history.replaceState(window.history.state,"",fullAddress().pathname);
   }
   let legacyEnc="";
   try{const h=window.sessionStorage.getItem(HANDOFF)||"";window.sessionStorage.removeItem(HANDOFF);if(UUID.test(h))legacyEnc=h.toLowerCase();}catch{/* ignore */}
@@ -309,14 +318,17 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
    setF(s=>({...s,patient:s.patient||pat,encounter:s.encounter||enc,task:s.task||tsk,ward:s.ward||wrd}));
   }
  },[screen]);
+ /** Something was read or typed here: from then on an ended sign-in leaves the page open. */
+ const opened=useRef(false);opened.current||=dirty;
  const fail=useCallback((r:{error:string;status:number})=>{
   if(r.error==="module_not_authorized"){setState("gated");return;}
   if(r.error==="cell_not_integrated"){setState("integrated");return;}
-  if(r.status===401){setState("signin");return;}
+  // The sign-in ended: what was typed and the command ids stay, so the same person signs in again and presses the same button.
+  if(r.status===401){if(!opened.current)setState(now=>now==="idle"?"signin":now);setNotice(SIGN_IN_AGAIN[lang]);return;}
   // A refusal after the page has loaded is shown inline: drafts and the selected patient are kept. Only a refused first read shows the role refusal.
   if(r.status===403){if(stateRef.current==="idle"){setState("forbidden");return;}setNotice(t.roleRefused);return;}
   setNotice(t.refused+serverMessage(r.error,lang));
- },[t.refused]);
+ },[t.refused,lang]);
  const read=useCallback(async(route:string,query?:string)=>{
   const epoch=loadingEpoch.current;
   const r=await call("GET",route,undefined,query);
@@ -328,7 +340,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   if(writing.current)return;writing.current=true;setBusy(true);setNotice("");
   try{
    const r=await call("POST",route,{commandId:commandId(key+JSON.stringify(body)),...body});
-   if(!r.ok){if(r.status===403)setDeniedActs(d=>new Set(d).add(actKind(route)));fail(r);if(r.status!==0&&r.status!==503)delete pending.current[key+JSON.stringify(body)];return;}
+   if(!r.ok){if(r.status===403)setDeniedActs(d=>new Set(d).add(actKind(route)));fail(r);if(r.status!==0&&r.status!==401&&r.status!==503)delete pending.current[key+JSON.stringify(body)];return;}
    const identity=route.includes("care-plans")?"planId":route.startsWith("tasks/")||route.endsWith("/tasks")?"taskId":"handoverId";
    const expected=route.match(/^(?:care-plans|tasks|handovers)\/([a-f0-9-]{36})(?:\/|$)/)?.[1];
    if(!UUID.test(str(r.data[identity]))||expected&&r.data[identity]!==expected||typeof r.data.status!=="string"||identity!=="handoverId"&&(typeof r.data.version!=="number"||!Number.isSafeInteger(r.data.version)||r.data.version<1)){setNotice(t.badAnswer);return;}
@@ -344,10 +356,14 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   if(view==="M10-S03"||view==="M10-S01"&&source==="mine")await loadTasks("my-tasks","limit=100",quiet);
   else if(view==="M10-S01"&&source==="ward"&&ok(f.ward))await loadTasks("wards/"+f.ward.toLowerCase()+"/tasks","limit=100",quiet);
  };
- const loadPlan=async(id=f.plan)=>{setPlanDoc(null);if(!ok(id)){setNotice(t.invalid);return;}const d=await read("care-plans/"+id.toLowerCase());if(!d)return;if(str(d.planId)!==id.toLowerCase()||context.current.patient&&d.patientId!==context.current.patient||context.current.encounter&&d.encounterId!==context.current.encounter){setNotice(t.invalid);return;}setPlanDoc(d);};
+ const loadPlan=async(id=f.plan)=>{const visit=planEpoch.current;setPlanDoc(null);if(!ok(id)){setNotice(t.invalid);return;}const d=await read("care-plans/"+id.toLowerCase());if(!d||visit!==planEpoch.current)return;if(str(d.planId)!==id.toLowerCase()||context.current.patient&&d.patientId!==context.current.patient||context.current.encounter&&d.encounterId!==context.current.encounter){setNotice(t.invalid);return;}setPlanDoc(d);};
+ /** An answer that arrives after another visit was opened belongs to the previous patient: it is dropped (HAZ-23). */
+ const planEpoch=useRef(0);
  const loadPlans=async()=>{
+  const epoch=++planEpoch.current;setPlanDoc(null);
   if(!ok(f.encounter)){setNotice(t.invalid);return;}
   const d=await read("encounters/"+f.encounter.toLowerCase()+"/care-plans");
+  if(epoch!==planEpoch.current)return;
   const all=d?arr(d.carePlans):[];
   const chosen=all.find(p=>p.planId===context.current.plan)??[...all].reverse().find(p=>p.status!=="COMPLETED"&&p.status!=="CANCELLED")??all[all.length-1];
   if(chosen&&typeof chosen.planId==="string"){setF(s=>({...s,plan:chosen.planId as string}));await loadPlan(chosen.planId as string);}else setPlanDoc(null);
@@ -373,6 +389,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const stayTasks=useList(view==="M10-S04"&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/tasks":null,"tasks",tick,fail,"limit=100");
  const stayHandovers=useList(view==="M10-S04"&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/handovers":null,"handovers",tick,fail);
  const received=useList(view==="M10-S04"?"my-handovers":null,"handovers",tick,fail);
+ opened.current||=[toVerify,planList,reviewQueue,policies,stayTasks,stayHandovers,received].some(list=>list.rows!==null);
  const allergyStatus=usePatientAllergyStatus(f.patient,lang);
  const who=usePatientIdentities([f.patient,...[...tasks,...(toVerify.rows??[]),...(reviewQueue.rows??[]),...(received.rows??[])].map(r=>str(r.patientId))].filter(id=>UUID.test(id)));
  const patientName=(id:unknown)=>patientLabel(who[str(id)],lang);
@@ -388,6 +405,8 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const sure=async(label:string,patientId:unknown,run:()=>void,danger=false)=>{if(await ask({title:label,message:t.confirm.replace("{action}",label).replace("{name}",patientName(patientId)),confirmLabel:label,tone:danger?"danger":"primary"}))run();};
  const unread=(failure:ReadFailure,again:()=>void)=><div className={styles.unread}><UnreadList failure={failure} reading={false}/><button type="button" className={actions.secondary} onClick={again}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>;
  const when=(value:unknown)=>str(value)?showTime(str(value)):"—";
+ /** No published shift covered the sender (or, once accepted, the receiver): the handover stands and says so. */
+ const unverified=(h:Record<string,unknown>)=>h.senderShiftVerified===false||h.receiverShiftVerified===false?" · "+(lang==="fr"?"Service non vérifié":"Shift not verified"):"";
  const side=(list:Listing,empty:string,body:(rows:Json[])=>ReactNode)=>list.failure?unread(list.failure,()=>setTick(n=>n+1)):!list.rows?<StateMessage kind="loading" message={t.loading}/>:!list.rows.length?<StateMessage kind="empty" message={empty}/>:body(list.rows);
 
  const taskTable=(rows:Json[],open:(row:Json)=>void,label:string=t.open)=>!rows.length?<StateMessage kind="empty" message={t.empty}/>:
@@ -411,8 +430,10 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
  </>;
- const wipe=state==="gated"||state==="integrated"||state==="signin";
- useEffect(()=>{if(!wipe)return;loadingEpoch.current++;taskListEpoch.current++;setLoading(false);pending.current={};setTasks([]);setPlanDoc(null);setTaskDoc(null);clearDrafts();setF(previous=>({...previous,patient:"",encounter:"",task:"",plan:""}));},[wipe]);
+ const wipe=state==="gated"||state==="integrated";
+ const forget=()=>{loadingEpoch.current++;taskListEpoch.current++;setLoading(false);pending.current={};setTasks([]);setPlanDoc(null);setTaskDoc(null);clearDrafts();setF(previous=>({...previous,patient:"",encounter:"",task:"",plan:""}));};
+ useEffect(()=>{if(wipe)forget();},[wipe]);
+ useForgetOnNewPerson(()=>{forget();setCarry({outstandingTaskIds:[],dueDoseIds:[]});setSendBack(null);setHandoverOpen(false);setWritingHandover(false);});
  const revs=arr(planDoc?.revisions);
  const pendingRev=revs.find(r=>r.status==="PROPOSED");
  const activePolicies=(policies.rows??[]).filter(p=>p.status==="ACTIVE");
@@ -435,7 +456,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   :<InpatientPicker lang={lang} t={t} disabled={dirty} encounter={f.encounter} patientName={f.patient?patientName(f.patient):""} initialWard={f.ward} onPick={(patient,encounter)=>{pickStay(patient,encounter);if(patient&&encounter)setChangingStay(false);}}/>;
  const noSubmit=(e:FormEvent)=>e.preventDefault();
 
- // Drawn Handover page (3-nurse.html): the notes to accept come first, then "Print handover sheet" and "From today's ward round", then the page head.
+ // Drawn Handover page (3-nurse.html): the page heading, the notes to accept, then "Print handover sheet" and "From today's ward round".
  const staff=useStaffDirectory();
  const staffName=(ref:unknown)=>staff.find(str(ref))?.displayName??(staff.phase==="loading"?"…":"—");
  const hoOpen=(received.rows??[]).find(h=>str(h.handoverId)===hoOpenId)??null;
@@ -448,13 +469,15 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const hoFocused=(h:Json)=>!!focusHandoverId&&str(h.handoverId).toLowerCase()===focusHandoverId;
  const hoPaged=usePages([...hoShown.filter(hoFocused),...hoShown.filter(h=>!hoFocused(h))],hoQuery);
  const hoHead=(k:typeof hoSort.key,label:string)=><SortHead label={label} on={hoSort.key===k} dir={hoSort.dir===1?"asc":"desc"} onSort={()=>setHoSort(x=>({key:k,dir:x.key===k?(-x.dir as 1|-1):1}))}/>;
+ // The drawn title names the night shift: said when every note received was written for that shift.
+ const fromNight=!!received.rows?.length&&received.rows.every(h=>/\bnight\b|\bnuit\b/i.test(str(h.shiftLabel)));
  const hoTop=<>
   <section className={d2.notesCard} aria-labelledby="ho-notes-title" data-handover-notes="">
-   <h2 id="ho-notes-title">{t.hoNotesTitle}</h2><small>{t.acceptSub}</small>
+   <h2 id="ho-notes-title">{fromNight?t.hoNightTitle:t.hoNotesTitle}</h2><small>{t.acceptSub}</small>
    {side(received,t.noHandovers,rows=><>
     <ListTools lang={lang} query={hoQuery} onQuery={setHoQuery} shown={hoShown.length} total={rows.length} label={t.hoSearch}/>
     <div className={listIn}><table className={listClass}>
-     <thead><tr>{hoHead("patient",t.patient)}{hoHead("note",t.colNote)}{hoHead("from",t.hoFrom)}{hoHead("state",t.hoState)}<th scope="col">{t.hoAction}</th></tr></thead>
+     <thead><tr>{hoHead("patient",t.patient)}{hoHead("note",t.colNote)}{hoHead("from",t.hoFrom)}{hoHead("state",t.hoState)}<th scope="col"><WordIcon words={t.hoAction}/>{t.hoAction}</th></tr></thead>
      <tbody>{hoPaged.part.map(h=>{const id=str(h.handoverId),name=patientName(h.patientId);return <tr key={id} data-focused={hoFocused(h)||undefined}>
       <td data-label={t.patient}><span className={d2.who}><span className={d2.avatar} aria-hidden="true">{initials(who[str(h.patientId)]?.name??"")}</span><b>{name}</b></span></td>
       <td data-label={t.colNote}>{str(h.situation)||"—"}</td>
@@ -470,7 +493,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   </section>
   <PrintRow start><button type="button" className={printButton} disabled={!received.rows?.length} onClick={()=>handoverSheet.print(t.sheetTitle)}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
   {handoverSheet.sheet(t.sheetTitle,<table><thead><tr><th>{t.patient}</th><th>{t.colNote}</th><th>{t.colReceived}</th><th>{t.colState}</th></tr></thead>
-   <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
+   <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}{unverified(h)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
   <NurseHandoverRound lang={lang}/>
  </>;
  // <total-nurse-3> begin: Handover > Write handover is the drawn full page for the nurse (the side panel below stays for the other roles)
@@ -479,8 +502,10 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  </section>;
  // <total-nurse-3> end
  return <Dw3Page className={styles.root+" "+kit.page} lang={lang} data-real-screen-id={view}>
-  {view==="M10-S04"&&!locked&&hoTop}
   {head}
+  {view==="M10-S04"&&!locked&&hoTop}
+  {/* PATIENT SAFETY: the handover the last shift wrote for the whole ward, accepted here by another nurse. Not drawn: after the drawn page head. */}
+  {view==="M10-S04"&&!locked&&<WardNotes l={lang==="fr"?"fr":"en"}/>}
   {/* Drawn Tasks and Handover have no patient strip: it shows there only once a patient is chosen (a task or a handover opened). */}
   {!drawnOnly&&!locked&&(ok(f.patient)||(view!=="M10-S03"&&view!=="M10-S04"))?<section className={styles.context} aria-label={t.context}>
    {f.patient&&ok(f.patient)?<>
@@ -538,9 +563,9 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
     </FormSection>:null}
     <FormSection legend={t.planDetails} columns={2}>
      <Field lang={lang} label={t.title} required><input id="nw-title" value={f.title} maxLength={200} onChange={e=>set("title")(e.target.value)}/></Field>
-     <Field lang={lang} label={t.reviewDate}><input type="date" id="nw-rd" value={f.reviewDate} onChange={e=>set("reviewDate")(e.target.value)}/></Field>
+     <Field lang={lang} label={t.reviewDate}><DateInput type="date" id="nw-rd" value={f.reviewDate} onChange={e=>set("reviewDate")(e.target.value)}/></Field>
      <Field lang={lang} label={t.goals} wide><textarea id="nw-goals" rows={3} value={f.goals} onChange={e=>set("goals")(e.target.value)}/></Field>
-     <Field lang={lang} label={t.targetDate}><input type="date" id="nw-gd" value={f.targetDate} onChange={e=>set("targetDate")(e.target.value)}/></Field>
+     <Field lang={lang} label={t.targetDate}><DateInput type="date" id="nw-gd" value={f.targetDate} onChange={e=>set("targetDate")(e.target.value)}/></Field>
      <Field lang={lang} label={t.frequency}><input id="nw-fr" value={f.frequency} maxLength={100} onChange={e=>set("frequency")(e.target.value)}/></Field>
      <Field lang={lang} label={t.activities} wide><textarea id="nw-acts" rows={3} value={f.activities} onChange={e=>set("activities")(e.target.value)}/></Field>
     </FormSection>
@@ -622,10 +647,10 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
    <section id="ho-panel" role="tabpanel" aria-labelledby={"ho-tab-"+hoTab} className={d2.hoCard} data-handover-list="">
     <div className={d2.hoHead}><span aria-hidden="true"><LayoutGrid/></span><h2>{t.hoList}</h2></div>
     {hoTab==="me"?side(received,t.noHandovers,rows=><div className={listIn}><table className={listClass}>
-     <thead><tr><th scope="col">{t.hoNumber}</th><th scope="col">{t.hoShift}</th><th scope="col">{t.hoFrom}</th><th scope="col">{t.hoTo}</th><th scope="col">{t.hoPatients}</th><th scope="col">{t.hoProgress}</th><th scope="col">{t.hoAction}</th></tr></thead>
+     <thead><tr><th scope="col"><WordIcon words={t.hoNumber}/>{t.hoNumber}</th><th scope="col"><WordIcon words={t.hoShift}/>{t.hoShift}</th><th scope="col"><WordIcon words={t.hoFrom}/>{t.hoFrom}</th><th scope="col"><WordIcon words={t.hoTo}/>{t.hoTo}</th><th scope="col"><WordIcon words={t.hoPatients}/>{t.hoPatients}</th><th scope="col"><WordIcon words={t.hoProgress}/>{t.hoProgress}</th><th scope="col"><WordIcon words={t.hoAction}/>{t.hoAction}</th></tr></thead>
      <tbody>{rows.map(h=>{const id=str(h.handoverId);return <tr key={id} data-focused={focusHandoverId&&id.toLowerCase()===focusHandoverId||undefined}>
       <td data-label={t.hoNumber}><span title={t.noFigure}>—</span></td>
-      <td data-label={t.hoShift}>{when(h.submittedAt)}</td>
+      <td data-label={t.hoShift}>{when(h.submittedAt)}{unverified(h)}</td>
       <td data-label={t.hoFrom}>{staffName(senderOf(h))}</td>
       <td data-label={t.hoTo}>{t.me}</td>
       <td data-label={t.hoPatients}>{patientName(h.patientId)}</td>
@@ -634,7 +659,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
      </tr>;})}</tbody></table></div>)
     :hoTab==="sent"?(f.encounter?<>
      <div className="form-stack"><FormSection legend={t.reject+" / "+t.withdraw}>{reasonField("handover")}</FormSection></div>
-     {side(stayHandovers,t.noSent,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><p>{display(h.status)} · {t.submittedAt} {when(h.submittedAt)}</p>{progress(h)}{sbar(h)}
+     {side(stayHandovers,t.noSent,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><p>{display(h.status)} · {t.submittedAt} {when(h.submittedAt)}{unverified(h)}</p>{progress(h)}{sbar(h)}
       {h.status==="SUBMITTED"&&<div className={styles.actions}><button type="button" disabled={busy||!why("handover")} onClick={()=>void sure(t.withdraw,f.patient,()=>void act("ho-withdraw-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/withdraw",{reasonCode:f.reason}),true)}><Undo2 aria-hidden="true"/>{t.withdraw}</button></div>}</li>)}</ul>)}
     </>:<p className={d2.quiet} role="status">{t.sentPickStay}</p>)
     :<p className={d2.quiet} role="status">{t.historyNotYet}</p>}
@@ -642,7 +667,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
    {/* "Open": the whole note (SBAR, what is carried over), with Accept, Send back, the chart and printing. */}
    <DetailPanel open={!!hoOpen} onClose={()=>setHoOpenId("")} title={hoOpen?patientName(hoOpen.patientId):t.hoList} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
     {hoOpen&&<>
-     <p>{t.submittedAt} {when(hoOpen.submittedAt)} · {t.hoFrom} {staffName(senderOf(hoOpen))}</p>
+     <p>{t.submittedAt} {when(hoOpen.submittedAt)} · {t.hoFrom} {staffName(senderOf(hoOpen))}{unverified(hoOpen)}</p>
      {progress(hoOpen)}
      <HandoverCarryOverSummary handover={hoOpen}/>
      {sbar(hoOpen)}
@@ -685,7 +710,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
       const overdueCount=open.filter(r=>r.overdue===true).length;
       const criticalCount=open.filter(r=>r.critical===true).length;
       const activePlans=(planList.rows??[]).filter(p=>p.status==="ACTIVE"||p.status==="REVISED");
-      const allergyLine=allergyStatus.status==="present"?(lang==="fr"?`Allergies connues : ${allergyStatus.summary||"oui"}`:`Known allergies: ${allergyStatus.summary||"yes"}`):allergyStatus.status==="none"?(lang==="fr"?"Aucune allergie connue (NKDA)":"No known allergies (NKDA)"):(lang==="fr"?"Allergies à vérifier dans le dossier":"Allergies: verify in chart");
+      const allergyLine=allergyStatus.status==="present"?(lang==="fr"?`Allergies connues : ${allergyStatus.summary||"oui"}`:`Known allergies: ${allergyStatus.summary||"yes"}`):allergyStatus.status==="none"?(lang==="fr"?"Aucune allergie connue (NKDA)":"No known allergies (NKDA)"):allergyGapWords(allergyStatus.why,lang);
       setF(prev=>({
        ...prev,
        situation:prev.situation.trim()?prev.situation:(lang==="fr"?`${patientName(f.patient)} — Relève de poste. ${allergyLine}.`:`${patientName(f.patient)} — Shift handover. ${allergyLine}.`),

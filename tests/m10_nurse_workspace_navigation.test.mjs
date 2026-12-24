@@ -48,9 +48,11 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
  await writeFile(styleLoader,'module.exports=function(source){return "const style=document.createElement(\\"style\\");style.textContent="+JSON.stringify(source)+";document.head.append(style);export default new Proxy({},{get:(_,key)=>String(key)});";};');
  const link=path.join(directory,"link.js");
  await writeFile(link,'import React from "react";export default function Link({href,children,...props}){return React.createElement("a",{...props,href},children);}');
- const entry=path.join(directory,"entry.js");
- await writeFile(entry,`import ${JSON.stringify(path.join(root,"apps/web/app/globals.css").replaceAll("\\","/"))};import React from "react";import {createRoot} from "react-dom/client";import {NursingWorkbench} from ${JSON.stringify(path.join(root,"apps/web/components/nursing/NursingWorkbench.tsx").replaceAll("\\","/"))};createRoot(document.getElementById("root")).render(React.createElement(NursingWorkbench,{screen:"M10-S01"}));`);
- await new Promise((resolve,reject)=>webpack({mode:"production",entry,output:{path:bundleDirectory,filename:"fixture.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:styleLoader}]},resolve:{extensions:[".tsx",".ts",".js"],alias:{"next/link":link,react:path.dirname(workspace.resolve("react/package.json")),"react-dom":path.dirname(workspace.resolve("react-dom/package.json"))}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ // The menu of the application stands beside the page: one plain link plays its part, because the page has no strip of its own any more.
+ const entry=path.join(directory,"entry.js"),navigation=path.join(directory,"navigation.cjs");
+ await writeFile(navigation,"exports.usePathname=()=>window.location.pathname;exports.useSearchParams=()=>new URLSearchParams(window.location.search);exports.useParams=()=>({});const router={refresh(){},push(){},replace(){},prefetch(){}};exports.useRouter=()=>router;");
+ await writeFile(entry,`import ${JSON.stringify(path.join(root,"apps/web/app/globals.css").replaceAll("\\","/"))};import React from "react";import {createRoot} from "react-dom/client";import {NursingWorkbench} from ${JSON.stringify(path.join(root,"apps/web/components/nursing/NursingWorkbench.tsx").replaceAll("\\","/"))};import {screenIdForHref} from ${JSON.stringify(path.join(root,"apps/web/lib/app-shell/workforce-routes.mjs").replaceAll("\\","/"))};createRoot(document.getElementById("root")).render(React.createElement(React.Fragment,null,React.createElement("a",{href:"/workforce/nursing/shift-handover"},"Handover"),React.createElement(NursingWorkbench,{screen:screenIdForHref(location.pathname)??"M10-S01"})));`);
+ await new Promise((resolve,reject)=>webpack({mode:"production",entry,output:{path:bundleDirectory,filename:"fixture.js"},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:styleLoader}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],alias:{"next/link":link,"next/navigation$":navigation,react:path.dirname(workspace.resolve("react/package.json")),"react-dom":path.dirname(workspace.resolve("react-dom/package.json"))}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
 
  const PATIENT="11111111-1111-4111-8111-111111111111",ENCOUNTER="22222222-2222-4222-8222-222222222222",TASK="33333333-3333-4333-8333-333333333333",PLAN="44444444-4444-4444-8444-444444444444";
  const row={taskId:TASK,patientId:PATIENT,encounterId:ENCOUNTER,categoryDisplay:"Synthetic care task",description:"Synthetic task description",status:"ASSIGNED",priority:"ROUTINE",dueAt:"2026-11-28T09:00:00Z",overdue:true,assignedTo:""};
@@ -60,7 +62,7 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
  const server=createServer(async(request,response)=>{
   const url=new URL(request.url,"http://fixture.invalid");
   if(url.pathname==="/fixture.js"){response.writeHead(200,{"Content-Type":"application/javascript; charset=utf-8"});response.end(await readFile(path.join(bundleDirectory,"fixture.js")));return;}
-  if(!url.pathname.startsWith("/api/")){response.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});response.end('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>');return;}
+  if(!url.pathname.startsWith("/api/")){response.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});response.end('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><script>window.process={env:{}}</script><div id="root"></div><script src="/fixture.js"></script></body></html>');return;}
   if(fixture.deny){send(response,fixture.deny,{error:fixture.deny===503?"module_not_authorized":"permission_denied"});return;}
   if(url.pathname==="/api/hr/proxy/me/workday"){
    const date=url.searchParams.get("date")||"2026-11-29";
@@ -87,45 +89,47 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   browser=await chromium.launch({headless:true,...(process.env.MEDICURIA_CHROME_EXECUTABLE?{executablePath:process.env.MEDICURIA_CHROME_EXECUTABLE}:{})});
   const context=await browser.newContext({locale:"en-US",viewport:{width:1440,height:1000}});const page=await context.newPage();const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto(origin+"/workforce/nursing/ward-nursing-worklist");
-  await page.getByText("My shifts and attendance",{exact:true}).click();
-  await page.getByText(/Clock-out pending/).waitFor();
-  await page.getByLabel("Work date").fill("2026-11-28");
-  await page.getByText("No attendance recorded for this date.").waitFor();
-  await page.getByText("My shifts and attendance",{exact:true}).click();
+  // The nurse's own shifts are on My work now, not under every nursing page.
+  await page.getByRole("button",{name:"Open care plan",exact:true}).first().waitFor();assert.equal(await page.getByText("My shifts and attendance",{exact:true}).count(),0);
   await page.getByRole("button",{name:"Open care plan",exact:true}).click();
   await page.getByRole("heading",{name:"Nursing care plan",exact:true}).waitFor();
   assert.equal(new URL(page.url()).pathname,"/workforce/nursing/nursing-care-plan");
-  assert.equal(new URL(page.url()).search,"");assert.equal(await page.locator("#nw-pat").getAttribute("data-patient"),PATIENT);assert.equal(await page.locator("#nw-enc").inputValue(),ENCOUNTER);
+  assert.equal(new URL(page.url()).search,"");assert.equal(await page.locator("#nw-pat").getAttribute("data-patient"),PATIENT);assert.equal(await page.locator("#nw-enc").count(),0,"the patient came with the task: no second choice of patient is offered");
   await page.locator("#nw-title").fill("Synthetic care draft");
-  await page.getByRole("button",{name:"Handover",exact:true}).click();
+  await page.getByRole("link",{name:"Handover",exact:true}).click();
   await page.getByRole("button",{name:"Keep editing",exact:true}).click();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
-  assert.equal(await page.locator("#nw-enc").isDisabled(),true);
+  assert.equal(await page.locator("#nw-enc").count(),0);
   fixture.failSave=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();
-  await page.getByText(/Action refused: nursing unavailable/).waitFor();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
-  fixture.malformed=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();await page.getByText(/Action refused: invalid response/).waitFor();
+  await page.getByText(/Action refused: The service cannot be reached\./).waitFor();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
+  fixture.malformed=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();await page.getByText(/The answer could not be read\./).waitFor();
   assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft","malformed acknowledgement retains input");
   fixture.hold=true;await page.getByRole("button",{name:"Create draft",exact:true}).evaluate(element=>{element.click();element.click();});
   for(let i=0;i<50&&!fixture.complete;i++)await new Promise(resolve=>setTimeout(resolve,20));assert.ok(fixture.complete);
-  assert.equal(fixture.posts.length,3);assert.equal(fixture.posts[0].body.commandId,fixture.posts[1].body.commandId);assert.equal(fixture.posts[1].body.commandId,fixture.posts[2].body.commandId);assert.equal(fixture.posts[2].body.patientId,PATIENT);
+  assert.equal(fixture.posts.length,3);assert.equal(fixture.posts[0].body.commandId,fixture.posts[1].body.commandId);assert.equal(fixture.posts[1].body.commandId,fixture.posts[2].body.commandId);assert.equal(fixture.posts[2].body.patientId,PATIENT);assert.equal(fixture.posts[2].route.split("/encounters/")[1],ENCOUNTER+"/care-plans","the visit is named once, in the address");
   assert.equal(await page.locator("#nw-title").isDisabled(),true);fixture.hold=false;fixture.complete();fixture.complete=null;
   await page.waitForFunction(()=>!document.querySelector("fieldset[aria-busy=true]"));
-  await page.getByRole("button",{name:"Care tasks",exact:true}).click();await page.getByRole("button",{name:"Record task outcome",exact:true}).waitFor();
-  assert.equal(await page.locator("#nw-task").inputValue(),TASK);
-  fixture.wrongTask=true;await page.getByRole("button",{name:"Load",exact:true}).click();await page.getByText("Check the entered values.",{exact:true}).waitFor();
-  assert.equal(await page.getByRole("button",{name:"Record task outcome",exact:true}).count(),0,"wrong-patient detail never retains active task controls");
-  fixture.wrongTask=false;
-  await page.locator("#nw-task").selectOption("");assert.equal(await page.getByRole("button",{name:"Record task outcome",exact:true}).count(),0,"changing task hides old command controls");
-  await page.locator("#nw-task").selectOption(TASK);await page.getByRole("button",{name:"Record task outcome",exact:true}).waitFor();
+  // The task page: the task is chosen there and opens in a panel over the lists.
+  await page.goto(origin+"/workforce/nursing/nursing-task-execution");const outcome=page.getByRole("button",{name:"Record task outcome",exact:true});
+  const choose=async id=>{await page.locator(`#nw-task option[value="${id}"]`).waitFor({state:"attached"});await page.locator("#nw-task").selectOption(id);};
+  fixture.wrongTask=true;await choose(TASK);await page.locator("dialog[open]").getByText("Check the entered values.",{exact:true}).waitFor();
+  assert.equal(await outcome.count(),0,"wrong-patient detail never retains active task controls");
+  fixture.wrongTask=false;await page.getByRole("button",{name:"Close",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#nw-task").value==="");assert.equal(await outcome.count(),0,"closing the task hides its command controls");
+  await choose(TASK);await outcome.waitFor();assert.equal(await page.locator("#nw-task").inputValue(),TASK);
   await page.screenshot({path:path.join(artifactDirectory,"nurse-tasks-en-1440.png"),fullPage:true});
   await page.setViewportSize({width:320,height:1000});await page.screenshot({path:path.join(artifactDirectory,"nurse-tasks-en-320.png"),fullPage:true});
-  await page.getByRole("button",{name:"Back to worklist",exact:true}).click();await page.getByRole("button",{name:"Open care plan",exact:true}).waitFor();
-  await page.goBack();await page.getByRole("heading",{name:"Nursing task execution",exact:true}).waitFor();
-  await page.getByRole("combobox").selectOption("fr");await page.getByRole("heading",{name:"Exécution des tâches infirmières",exact:true}).waitFor();
-  for(const width of [320,768,1024,1440]){await page.setViewportSize({width,height:1000});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(overflow<=2,`overflow${width}:${overflow}`);assert.equal(await page.locator(".root").evaluate(element=>getComputedStyle(element).fontSize),"16px");if(width===320||width===1440)await page.screenshot({path:path.join(artifactDirectory,`nurse-tasks-fr-${width}.png`),fullPage:true});}
-  assert.ok((await page.locator("body").innerText()).includes("Assign\u00e9e"));assert.doesNotMatch(await page.locator("body").innerText(),/ASSIGNED|ROUTINE/);
-  assert.doesNotMatch(await page.locator(".eyebrow").innerText(),/M10|S0[1-5]/);
-  fixture.deny=403;await page.getByRole("button",{name:"Charger",exact:true}).click();await page.getByRole("alert").waitFor();assert.equal(await page.locator("#nw-task").count(),0);assert.equal((await page.locator("body").innerText()).includes(PATIENT),false);
-  fixture.deny=503;await page.goto(origin+"/workforce/nursing/ward-nursing-worklist");await page.getByRole("alert").waitFor();assert.equal(await page.locator("#nw-ward").count(),0);
+  await page.goto(origin+"/workforce/nursing/ward-nursing-worklist");await page.getByRole("button",{name:"Open care plan",exact:true}).first().waitFor();
+  await page.goBack();await page.getByRole("heading",{name:"Tasks",exact:true,level:1}).waitFor();
+  await page.evaluate(()=>localStorage.setItem("synq_lang","fr"));await page.reload();await page.getByRole("heading",{name:"Tâches",exact:true,level:1}).waitFor();
+  await choose(TASK);
+  for(const width of [320,768,1024,1440]){await page.setViewportSize({width,height:1000});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(overflow<=2,`overflow${width}:${overflow}`);assert.equal(await page.locator(".root").first().evaluate(element=>getComputedStyle(element).fontSize),"16px");if(width===320||width===1440)await page.screenshot({path:path.join(artifactDirectory,`nurse-tasks-fr-${width}.png`),fullPage:true});}
+  assert.ok((await page.locator("body").innerText()).includes("Assign\u00e9e"));assert.doesNotMatch(await page.locator("body").innerText(),/ASSIGNED|ROUTINE|M10-S0/);
+  // The owner's rule (RefusalState): what a role may not open, or what is switched off, is absent and carries no notice. So the locked page holds
+  // its one empty alert region, no list, no way to add a task, no patient and no task; anything shown beside the heading would fail here.
+  const locked=async()=>{await page.locator('[data-real-screen-id] [role="alert"]').waitFor({state:"attached"});assert.equal(await page.getByRole("alert",{includeHidden:true}).count(),1);
+   assert.equal(await page.locator("[data-refusal]").count(),0);assert.equal(await page.locator("[data-real-screen-id] :is(table,[data-nursing-kpis],[data-drawn-list],[data-nurse-new-task-open])").count(),0);};
+  fixture.deny=403;await page.reload();await locked();assert.equal(await page.locator("#nw-task").count(),0);assert.equal((await page.locator("body").innerText()).includes("Synthetic care task"),false);assert.equal((await page.content()).includes(PATIENT),false);
+  fixture.deny=503;await page.goto(origin+"/workforce/nursing/ward-nursing-worklist");await locked();assert.equal(await page.locator("#nw-ward").count(),0);
   assert.deepEqual(errors,[]);await writeFile(path.join(artifactDirectory,"results.json"),JSON.stringify({qualification:"real_react_chrome_synthetic_http_ui_only",clinicalAcceptance:false,passed:true,contextCarry:true,saveRetry:true,malformedAckRetention:true,wrongPatientDenial:true,denialScrubbing:true,widths:[320,768,1024,1440],languages:["en","fr"]},null,2));console.log(JSON.stringify({nurseUiArtifacts:artifactDirectory}));await context.close();
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));await rm(directory,{recursive:true,force:true});}
 });

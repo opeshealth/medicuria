@@ -17,8 +17,12 @@ test("not configured, malformed or unsafe answers give nothing",()=>{
 });
 test("the public route forwards no cookie or header of the visitor and is cached for 5 minutes",()=>{
  const r=read("apps/web/app/api/public/hospital-identity/route.ts");
- assert.ok(r.includes('"/api/v1/operations/public/hospital-identity"')&&r.includes("max-age=300")&&r.includes("publicIdentity("));
- assert.ok(!/cookies\(|request\.headers|Authorization|searchParams/.test(r),"nothing of the request is forwarded");
+ // The read is shared with the sign-in page since 22 December 2026 (lib/patient-portal/read-public-identity.ts); both files are checked.
+ const shared=read("apps/web/lib/patient-portal/read-public-identity.ts");
+ assert.ok(r.includes("readPublicIdentity(")&&r.includes("max-age=300"));
+ assert.ok(shared.includes('"/api/v1/operations/public/hospital-identity"')&&shared.includes("publicIdentity("));
+ for(const src of [r,shared])assert.ok(!/cookies\(|request\.headers|Authorization|searchParams/.test(src),"nothing of the request is forwarded");
+ assert.ok(shared.includes('headers:{Accept:"application/json"}'),"the only header sent");
  const s=read("services/operations-core/src/main/java/org/medicuria/operations/PublicHospitalIdentityApi.java");
  assert.ok(!/@RequestParam|@PathVariable|@RequestHeader/.test(s),"the facility never comes from the request");
  const sec=read("services/operations-core/src/main/java/org/medicuria/operations/OperationsSecurity.java");

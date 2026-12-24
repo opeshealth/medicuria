@@ -5,7 +5,7 @@ import * as ph from "../apps/web/lib/pharmacy/proxy-policy.ts";
 const read=p=>readFileSync(p,"utf8");
 const root="apps/web/";
 const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
-const NOT_BROWSER=new Set(["put /feed/orders/{order}","post /feed/stop-requests","post /exceptions/sweep"]);
+const NOT_BROWSER=new Set(["put /feed/orders/{order}","post /feed/stop-requests"]);
 
 test("the pharmacy BFF is dark by default and needs BOTH settings",()=>{
  assert.equal(ph.pharmacyModuleState({}),"module_not_authorized");
@@ -39,14 +39,15 @@ test("the BFF allows exactly the documented browser routes",()=>{
  let browser=0;
  for(const [path,ops] of Object.entries(spec.paths))for(const method of Object.keys(ops)){
   const rel=path.slice(base.length-1);
-  const concrete=path.slice(base.length).replaceAll(/\{(id|order)\}/g,ID).replace("{kind}","PRODUCT_CONTROL").replace("{days}","7");
+  const concrete=path.slice(base.length).replaceAll(/\{(id|order)\}/g,ID).replace("{kind}","PRODUCT_CONTROL").replace("{days}","7").replace("{from}","2026-12-01").replace("{to}","2026-12-31");
   if(NOT_BROWSER.has(method+" "+rel)){assert.ok(!ph.policy("POST",concrete)&&!ph.policy("GET",concrete)||concrete.startsWith("config/PRODUCT"),concrete);continue;}
   browser++;
   assert.ok(ph.policy(method.toUpperCase(),concrete),method+" "+concrete);
   assert.equal(ph.upstreamRoute(concrete),base+concrete);
  }
- assert.equal(browser,66);
- for(const r of ["feed/orders/"+ID,"feed/stop-requests","exceptions/sweep","config/versions/"+ID+"/purge","config/versions/nope/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
+ // 79 = the 81 contract routes less the two service feeds. The latest: tell-doctor, not-supplied, given-in-error, ward stock, the delivery of an order, the controlled register, and the check for overdue releases.
+ assert.equal(browser,79);
+ for(const r of ["feed/orders/"+ID,"feed/stop-requests","config/versions/"+ID+"/purge","config/versions/nope/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
  // Settings form on M13-S03 (gaps-forms): propose, independent review and retire go through the BFF; the service keeps maker-checker and the audit.
  for(const r of ["config/PRODUCT_CONTROL","config/RELEASE_TIMING","config/versions/"+ID+"/review","config/versions/"+ID+"/retire"])assert.ok(ph.policy("POST",r),r);
  assert.ok(!ph.policy("POST","config/lower_case")&&!ph.policy("POST","config/versions/"+ID));
@@ -59,7 +60,7 @@ test("M13-S01..S07 render through the one canonical route, bilingual, labelled, 
  const ui=read(root+"components/pharmacy/PharmacyWorkbench.tsx");
  const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register.filter(s=>s.module==="M13");
  assert.equal(canon.length,7);
- assert.ok(page.includes('screen.module==="M13"')&&page.includes("<PharmacyWorkbench screen={screenId as PharmacyScreen}/>"));
+ assert.ok(page.includes('screen.module==="M13"')&&page.includes("<PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true}/>"));
  // The register keeps the authority's action wording; the plain-wording pass (32b074062) renamed three buttons on screen.
  const plain={"Open dispensing workbench":"Verify and reserve","Reserve selected stock":"Reserve stock","Consume release authorization":"Confirm the release"};
  for(const c of canon){assert.ok(ui.includes('"'+c.id+'"'),c.id);assert.ok(ui.includes(c.name),c.name);assert.ok(ui.includes('"'+(plain[c.primary_action]??c.primary_action)+'"'),c.primary_action);}

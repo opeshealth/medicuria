@@ -78,26 +78,39 @@ public final class TransportTrackingService {
   });
  }
 
+ /** Drawn trips (V920) of the vehicle v, found through the assignment they were dispatched from. */
+ private static final String DRAWN_TRIP="SELECT 1 FROM medicuria_operations.transport_register_cases tr JOIN medicuria_operations.transport_register_cases ta "+
+  "ON ta.cell_id=tr.cell_id AND ta.facility_id=tr.facility_id AND ta.id=tr.source_case WHERE tr.cell_id=v.cell_id AND tr.facility_id=v.facility_id AND tr.screen='trips' "+
+  "AND "+TransportRegisterService.plate("ta.fields->>'f1'")+"="+TransportRegisterService.plate("v.fields->>'plate'");
  /** Latest fix per vehicle for the dispatch board, with an explicit freshness flag (STALE after staleMinutes). Never claims a position it does not have. */
  public List<Map<String,Object>> latestPositions(OperationWorkflow.Actor a,int staleMinutes,int limit){
   a.require("m25:read");
   if(limit<1||limit>100||staleMinutes<1||staleMinutes>1440)throw new WorkflowViolation("invalid_limit");
   Instant staleBefore=clock.instant().minus(Duration.ofMinutes(staleMinutes));
   return store.scoped(a,()->jdbc.queryForList(
-   "SELECT v.id AS vehicle_id,v.fields->>'plate' AS plate,v.status AS vehicle_status,p.latitude,p.longitude,p.accuracy_m,p.speed_kmh,p.heading_deg,p.recorded_at,"+
+   // The fleet register and the vehicle checks decide whether the vehicle may be used: same registration, same facility.
+   "SELECT v.id AS vehicle_id,v.fields->>'plate' AS plate,CASE WHEN fl.status='OUT_OF_SERVICE' OR fl.fault_check_id IS NOT NULL THEN 'OUT_OF_SERVICE' ELSE v.status END AS vehicle_status,"+
+   "fl.status AS fleet_status,fl.fault_check_id,fl.fault_check_version,p.latitude,p.longitude,p.accuracy_m,p.speed_kmh,p.heading_deg,p.recorded_at,"+
    "CASE WHEN p.position_id IS NULL THEN 'NO_FIX' WHEN p.recorded_at<? THEN 'STALE' ELSE 'CURRENT' END AS freshness,"+
-   "EXISTS(SELECT 1 FROM medicuria_operations.transport_assignments t WHERE t.cell_id=v.cell_id AND t.facility_id=v.facility_id AND t.vehicle_ref=v.id::text AND t.active) AS on_trip,"+
+   "EXISTS(SELECT 1 FROM medicuria_operations.transport_assignments t WHERE t.cell_id=v.cell_id AND t.facility_id=v.facility_id AND t.vehicle_ref=v.id::text AND t.active) "+
+   // ... or a drawn trip under way whose assignment names this plate (V1298)
+   " OR EXISTS("+DRAWN_TRIP+" AND tr.status IN('SENT','PROGRESS')) AS on_trip,"+
    // V921: the latest manual availability, shown only until the vehicle's next trip event (an assignment or an audited trip step) clears it.
    "(SELECT o.availability FROM medicuria_operations.transport_vehicle_availability_events o WHERE o.cell_id=v.cell_id AND o.facility_id=v.facility_id AND o.vehicle_ref=v.id "+
    " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.transport_assignments t WHERE t.cell_id=v.cell_id AND t.facility_id=v.facility_id AND t.vehicle_ref=v.id::text AND t.assigned_at>o.recorded_at) "+
    " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.audit_events e JOIN medicuria_operations.transport_assignments t ON t.cell_id=e.cell_id AND t.facility_id=e.facility_id AND t.item_id=e.item_id "+
    "  WHERE t.cell_id=v.cell_id AND t.facility_id=v.facility_id AND t.vehicle_ref=v.id::text AND e.occurred_at>o.recorded_at) "+
+   " AND NOT EXISTS("+DRAWN_TRIP+" AND tr.updated_at>o.recorded_at) "+
    " ORDER BY o.recorded_at DESC LIMIT 1) AS manual_availability,"+
    // Crew from the latest drawn Dispatch assignment (V920) that names this vehicle's plate.
    "(SELECT c.fields->>'f2' FROM medicuria_operations.transport_register_cases c WHERE c.cell_id=v.cell_id AND c.facility_id=v.facility_id AND c.screen='assign' "+
    " AND upper(btrim(c.fields->>'f1'))=upper(btrim(v.fields->>'plate')) ORDER BY c.created_at DESC LIMIT 1) AS crew "+
    "FROM medicuria_operations.items v LEFT JOIN LATERAL (SELECT * FROM medicuria_operations.vehicle_positions x WHERE x.cell_id=v.cell_id AND x.facility_id=v.facility_id AND x.vehicle_ref=v.id "+
    "ORDER BY x.recorded_at DESC,x.position_id LIMIT 1) p ON true "+
+   "LEFT JOIN LATERAL (SELECT f.status,k.check_id::text AS fault_check_id,k.version AS fault_check_version FROM medicuria_operations.transport_vehicles f "+
+   " LEFT JOIN LATERAL (SELECT q.check_id,q.version FROM medicuria_operations.transport_vehicle_checks q WHERE q.cell_id=f.cell_id AND q.facility_id=f.facility_id "+
+   "  AND q.vehicle_id=f.vehicle_id AND q.status='FAULT' ORDER BY q.created_at LIMIT 1) k ON true "+
+   " WHERE f.cell_id=v.cell_id AND f.facility_id=v.facility_id AND "+TransportRegisterService.plate("f.registration")+"="+TransportRegisterService.plate("v.fields->>'plate'")+" LIMIT 1) fl ON true "+
    "WHERE v.cell_id=? AND v.facility_id=? AND v.module_id='M25' AND v.record_type='VEHICLE' ORDER BY v.id LIMIT ?",
    java.sql.Timestamp.from(staleBefore),a.cell(),a.facility(),limit));
  }

@@ -46,7 +46,8 @@ export function FormDialog({spec,lang,ctx,onClose,onDone}:{spec:FormSpec;lang:La
   setBusy(true);setError("");
   try{
    const r=spec.row&&wire?await wire.run(spec.row,values,ctx):spec.create?await spec.create(values,ctx):{ok:false as const,code:"not_connected"};
-   if(!r.ok){setError(refusal(lang,r.code));return;}
+   // "nothing_changed" is this screen's own refusal (a correction with no changed field), said in the drawing's words.
+   if(!r.ok){setError(r.code==="nothing_changed"?(lang==="fr"?"Aucun changement.":"Nothing was changed."):refusal(lang,r.code));return;}
    if("shown" in r&&r.shown){setShown(r.shown);return;}
    if("text" in r&&r.text){onDone(r.text);return;}
    onDone(t.saved);

@@ -57,8 +57,20 @@ test("contracts document both staff worklists with a total",()=>{
  const m05=JSON.parse(readFileSync(new URL("../contracts/openapi/medicuria-m05-note-signature-worklist-v1.json",import.meta.url),"utf8"));
  const w=m09.paths["/api/v1/clinical/medication-administration-worklist"].get,n=m05.paths["/api/v1/clinical/notes/awaiting-signature"].get;
  // Updated 2026-12-19: the note worklist also takes scope=signed-today (V513, 34905b711), the notes the caller signed today.
- assert.deepEqual(n.parameters.find(p=>p.name==="scope")?.schema?.enum,["signed-today"]);
- for(const op of [w,n]){assert.deepEqual(op.parameters.map(p=>p.name).filter(x=>x!=="scope"),["page","size"]);assert.ok(op.responses["200"].content["application/json"].schema.required.includes("total"));}
+ // V1177 adds scope=mine (the writer's own documents) and scope=numbers (document numbers of one patient), with their own filters.
+ assert.deepEqual(n.parameters.find(p=>p.name==="scope")?.schema?.enum,["signed-today","mine","numbers"]);
+ assert.deepEqual(w.parameters.map(p=>p.name),["page","size"]);
+ assert.deepEqual(n.parameters.map(p=>p.name),["page","size","scope","state","from","to","patient"]);
+ for(const name of ["state","from","to"])assert.match(n.parameters.find(p=>p.name===name).description,/Only with scope=mine/,name);
+ assert.match(n.parameters.find(p=>p.name==="patient").description,/Only with scope=numbers\. A patient outside the care scope gives an empty list/);
+ assert.ok(w.responses["200"].content["application/json"].schema.required.includes("total"));
+ // Every answer of the note worklist carries the total, and no note title or text.
+ const answers=n.responses["200"].content["application/json"].schema.oneOf;assert.equal(answers.length,2);
+ for(const answer of answers){
+  assert.ok(answer.required.includes("total"));assert.equal(answer.additionalProperties,false);
+  assert.equal(answer.properties.items.items.additionalProperties,false);
+  for(const key of ["title","body","sections"])assert.ok(!(key in answer.properties.items.items.properties),key+" is never listed");
+ }
  assert.equal(w["x-capability"],"medication:read");assert.equal(n["x-capability"],"note.read");
  const java=readFileSync(new URL("../services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteSignatureWorklistHttpHandler.java",import.meta.url),"utf8");
  assert.ok(java.includes('PATH="/api/v1/clinical/notes/awaiting-signature"')&&java.includes('"note.read"'));

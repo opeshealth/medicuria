@@ -1,5 +1,5 @@
 /** The drawings' Tabler icon names as the Lucide icons of the same meaning (one stroke width, set by the sheet). */
-import {Activity,Ambulance,ArrowLeftRight,ArrowRight,Banknote,BookOpen,Car,ChartColumn,Check,CheckCheck,CircleCheck,CircleHelp,Clipboard,ClipboardCheck,Clock,Download,Droplet,Eye,FileBadge,FileCheck,FilePlus,FileText,FlaskConical,Gavel,HeartHandshake,House,IdCard,Landmark,ListChecks,Lock,Map,Paperclip,Pencil,PhoneCall,Play,Plus,Printer,Receipt,RefreshCw,Route,ScanLine,Search,Send,Settings,ShieldCheck,TestTube,Trash2,TriangleAlert,Truck,Undo2,X,Bell} from "lucide-react";
+import {Activity,Ambulance,ArrowLeftRight,ArrowRight,Banknote,BookOpen,Car,ChartColumn,Check,CheckCheck,CircleCheck,CircleHelp,Clipboard,ClipboardCheck,Clock,Download,Droplet,Eye,FileBadge,FileCheck,FilePlus,FileText,FlaskConical,Gavel,HeartHandshake,House,IdCard,Landmark,ListChecks,Lock,Map,Paperclip,Pencil,PhoneCall,Play,Plus,Printer,ReceiptText as Receipt,RefreshCw,Route,ScanLine,Search,Send,Settings,ShieldCheck,TestTube,Trash2,TriangleAlert,Truck,Undo2,X,Bell} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 
 const MAP:Record<string,LucideIcon>={

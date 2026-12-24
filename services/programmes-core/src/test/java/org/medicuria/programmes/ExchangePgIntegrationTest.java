@@ -406,6 +406,17 @@ class ExchangePgIntegrationTest {
   assertEquals("second_person_required",code(()->s.decideCondition(maker,k(),id(c),new Surveillance.Decision(v(c),true,"Synthetic approval"))));
   return b(s.decideCondition(checker,k(),id(c),new Surveillance.Decision(v(c),true,"Synthetic approval")));
  }
+ /** V106: the shipped list arrives as drafts, once, and one approval puts a condition in force with its ICD-10 codes. */
+ @Test void theShippedNotifiableDiseasesArriveAsDraftsOnceAndAPersonApprovesThem(){
+  var s=sur();
+  int added=((Number)b(s.loadCatalogue(checker,k())).get("added")).intValue();
+  assertTrue(added>10);assertEquals(0,((Number)b(s.loadCatalogue(maker,k())).get("added")).intValue());
+  assertEquals("permission_denied",code(()->s.loadCatalogue(new Actor(k(),cell,facility,Set.of(Perm.SURVEILLANCE_READ)),k())));
+  assertEquals(added,count("SELECT count(*) FROM "+T+"sur_conditions WHERE status='DRAFT'"));
+  UUID cholera=admin.queryForObject("SELECT id FROM "+T+"sur_conditions WHERE code='IDSR-CHOLERA' AND cell_id=?",UUID.class,cell);
+  var on=b(s.decideCondition(checker,k(),cholera,new Surveillance.Decision(1L,true,"Synthetic approval")));
+  assertEquals("ACTIVE",on.get("status"));assertEquals(List.of("A00"),on.get("icdPrefixes"));
+ }
  Map<String,Object> signal(Surveillance s,String source,UUID patient,String type,String rule){
   return b(s.raiseSignal(maker,k(),new Surveillance.SignalRequest(source,1,"SYN-COND",rule,patient,null,clock.now.minusSeconds(60),type,List.of("EV-"+source),true)));
  }
@@ -873,6 +884,12 @@ class ExchangePgIntegrationTest {
   row=((List<Map<String,Object>>)o.weeklyCounts(maker).get("items")).stream().filter(r->"SYN-COND".equals(r.get("conditionCode"))).findFirst().orElseThrow();
   assertEquals("ALERT",row.get("status"),"the threshold follows the facility setting");
   assertEquals("permission_denied",code(()->o.weeklyCounts(new Actor(k(),cell,facility,Set.of(Perm.FINANCE_READ)))));
+ }
+ /** 23:30 UTC is 00:30 in Douala: the week and the month have already changed at the hospital. */
+ @Test void theWeekAndTheMonthOfTheBoardsTurnAtMidnightInTheHospital(){
+  var o=new ProgrammeOverviews(db,"Africa/Douala");
+  clock.now=Instant.parse("2026-06-14T23:30:00Z");assertEquals("2026-06-15",o.weeklyCounts(maker).get("weekStart"));
+  clock.now=Instant.parse("2026-06-30T23:30:00Z");assertEquals("2026-07-01",o.malBreakdown(maker,1).get("from"));
  }
  @SuppressWarnings("unchecked") @Test void payersCarryBilledAndReceivedAndPreauthorisationsAreReadFromInsurance(){
   var views=new OwnerViews(db,ownerReads());UUID i1=k();

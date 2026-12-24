@@ -10,7 +10,8 @@ import {BRAND,sealSvg,uploadedSealUrl} from "../brand/marks.mjs";
  */
 export function useHomeSeal():{on:boolean;style:CSSProperties|undefined}{
  const fp=useFacilityProfile();
- if(!fp.configured)return {on:false,style:undefined};
+ // The server gives the public name and seal with the first picture, before the full profile is read.
+ if(!fp.configured&&!fp.values?.hospitalName)return {on:false,style:undefined};
  const {hospitalName,city,sealMediaType,sealBase64}=fp.values;
  const url=uploadedSealUrl(sealMediaType,sealBase64)??"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(sealSvg({hospitalName:hospitalName??"",city:city??"",id:"home-seal",color:BRAND.blue}));
  return {on:true,style:{"--hospital-seal":`url("${url}")`} as CSSProperties};

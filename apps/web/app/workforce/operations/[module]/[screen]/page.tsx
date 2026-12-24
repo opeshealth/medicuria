@@ -1,3 +1,4 @@
+/** Older coded address of the operations screens; only screens in the catalogue are known here. */
 import {screenPath} from "../../../../../lib/app-shell/workforce-routes.mjs";
 import {notFound,redirect} from "next/navigation";
 import catalog from "../../../../../lib/operations-screen-catalog.json";

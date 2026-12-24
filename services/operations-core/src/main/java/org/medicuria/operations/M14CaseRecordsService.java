@@ -63,6 +63,8 @@ public final class M14CaseRecordsService {
    var c=theatre.lockCase(a,caseId,false);
    jdbc.update("INSERT INTO "+S+"m14_case_incidents(cell_id,facility_id,incident_id,case_id,kind,narrative,reported_by) VALUES(?,?,?,?,?,?,?)",a.cell(),a.facility(),id,caseId,kind,narrative,a.actor());
    theatre.audit(a,b.get("commandId"),caseId,"incident:"+id,"CASE_INCIDENT_REPORTED",(String)c.get("state"),(String)c.get("state"),((Number)c.get("version")).longValue(),Map.of("kind",kind,"incident",id.toString()));
+   // Drawn: an incident is told at once to the surgeon and the theatre nurse (the kind and the story stay on the case).
+   theatre.tell(a,theatre.caseTeamAnd(a,caseId,"m14:intraop"),"Theatre incident / Incident au bloc","Open the case to read it."+M14Service.inRoom(c)+" / Ouvrez l’intervention pour le lire."+M14Service.inRoom(c));
    return Map.of("incidentId",id.toString(),"caseId",caseId.toString(),"kind",kind);
   });
  }

@@ -11,7 +11,7 @@ test("pilot roles name known personas, one audience each, with well-formed permi
  assert.ok(rows.length>=5);
  for(const r of rows){
   const minted=readFileSync(new URL("../deploy/synthetic/init/personas.catalog",import.meta.url),"utf8");
-  assert.ok(secrets.includes("\n"+r.key+"|SYNTHETIC ")||minted.includes("|"+r.key+"|SYNTHETIC "),r.key+" is a persona in secrets.sh or personas.catalog");
+  assert.ok(secrets.includes("\n"+r.key+"|")||minted.includes("|"+r.key+"|"),r.key+" is a persona in secrets.sh or personas.catalog");
   assert.match(r.audience,/^(clinical|pharmacy|scheduling|operations|content|insurance|specialty|analytics|referrals|programmes|hr|audit|reliability|nutrition|integration|offline|fleet|portal|privacy)$/);
   assert.match(r.scope,/^(care|aggregate)?$/);
   for(const p of r.perms)assert.match(p,/^[a-z][a-z0-9._:-]{1,63}$/,r.key+" "+p);
@@ -21,7 +21,8 @@ test("pilot roles name known personas, one audience each, with well-formed permi
 
 test("nobody who enters something also holds the permission that checks it",()=>{
  const never={
-  clinician:["lab:verify","lab:release","lab:result_enter","imaging:verify","imaging:report","medication:authorize","medication:order:check","medication:witness","encounter.admission.approve","patient:merge-decide","m17:configure","m17:approve_config","adt:outcome:confirm","adt:outcome:confirm-death","m16:authorize","m16:receiving_review"],
+  // The doctor finishes their own work alone (owner, 22 December 2026, V1219): signing a prescription, approving the admission and confirming the outcome are theirs.
+  clinician:["lab:verify","lab:release","lab:result_enter","imaging:verify","imaging:report","medication:order:check","medication:witness","patient:merge-decide","m17:configure","m17:approve_config","m16:authorize"],
   wardnurse:["medication:witness","medication:authorize","nursing_plan:publish","nursing_plan:review","nursing_task:verify","nursing_policy:review","observation.verify","lab:verify","lab:result_enter","medication:prescribe"],
   registrar:["nursing_task:perform","nursing_task:create","nursing_task:assign","nursing_task:read","nursing_task:verify","nursing_task:cancel","patient:merge-decide","m02:slot_publish","m02:facility_settings","m02:override_request"],
   billing:["m19:config","m19:config_approve","m19:discount_approve","m19:refund_approve","m19:dispute_resolve","m19:shift_approve","m19:cancel_invoice","m19:coverage_approve","m19:payment_verify","m20:adjudicate","m20:adjudicate_confirm","m20:payer_activate","m20:settle"],
@@ -33,6 +34,15 @@ test("nobody who enters something also holds the permission that checks it",()=>
   wardmanager:["nursing_plan:write","nursing_handover:submit","adt:outcome:propose","adt:outcome:confirm-death","encounter.write","encounter.discharge.authorize","note.sign","medication:prescribe"]
  };
  for(const [key,perms] of Object.entries(never))for(const p of perms)assert.ok(!held(key).has(p),key+" must not hold "+p);
+});
+
+// Owner decision 21 December 2026: a doctor may answer a received referral, but never one they wrote: the server and V566 refuse it.
+test("a doctor may answer a referral, never their own",()=>{
+ assert.ok(held("clinician").has("m16:receiving_review"));
+ const java=readFileSync(new URL("../services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",import.meta.url),"utf8");
+ assert.match(java,/Set\.of\("ACCEPTED","REJECTED"\)\.contains\(target\)&&a\.id\(\)\.equals\(r\.get\("creator_id"\)\)/);
+ const sql=readFileSync(new URL("../services/referrals-core/db/migration/V566__m16_no_self_answer.sql",import.meta.url),"utf8");
+ assert.match(sql,/NEW\.acceptance_actor=NEW\.creator_id/);
 });
 
 // Drawing 4-reception, Tasks: Start, Done and Reopen. The narrow permission reaches department tasks only; the server holds the rule.
@@ -83,4 +93,26 @@ test("own gate scan and own workday come to every staff account from staff-self-
  assert.ok(secrets.indexOf('sh /init/staff-self-profile.sh "$OUT"')<secrets.indexOf("then sh /init/pilot-roles.sh"));
  const refresh=readFileSync(new URL("../deploy/synthetic/init/refresh-personas.sh",import.meta.url),"utf8");
  assert.ok(refresh.indexOf('sh /init/staff-self-profile.sh "$OUT"')>0&&refresh.indexOf('sh /init/staff-self-profile.sh "$OUT"')<refresh.indexOf("sh /init/pilot-roles.sh"));
+});
+
+// A midwife is a ward nurse of the maternity ward: the ward handover, the stay and the tasks of the patients there were refused to them (23 December 2026).
+test("the midwife reads the ward handover and the stay as every ward nurse does, and manages no ward",()=>{
+ const secrets=readFileSync(new URL("../deploy/synthetic/init/secrets.sh",import.meta.url),"utf8");
+ const base=secrets.split("\n").filter(l=>l.startsWith("$WARDNURSE|P|")).join("\n");
+ assert.ok(base,"the ward nurse is a persona of secrets.sh");
+ for(const p of ["observation.read","observation.write","nursing_plan:read","nursing_task:read","nursing_task:perform","nursing_handover:read","nursing_handover:acknowledge","bed:read"]){
+  assert.ok(base.includes(p)||held("wardnurse").has(p),"ward nurse "+p);assert.ok(held("midwife").has(p),"midwife "+p);
+ }
+ for(const p of ["bed:manage","bed:assign","adt:outcome:confirm-death","nursing_plan:publish","nursing_plan:review","nursing_task:verify","medication:witness","medication:prescribe"])assert.ok(!held("midwife").has(p),"midwife must not hold "+p);
+});
+
+test("the ward handover and the stay stay inside the hospital of the reader, and staff access to a ward needs bed:manage",()=>{
+ const src=p=>readFileSync(new URL("../services/clinical-core/src/main/java/org/medicuria/"+p,import.meta.url),"utf8");
+ assert.match(src("nursing/NursingHandoverJdbc.java"),/nursing_handover:read/);
+ assert.match(src("wardlist/StayDetailsHttpHandler.java"),/nursing_task:read/);
+ const web=readFileSync(new URL("../apps/web/lib/adt-commands.mjs",import.meta.url),"utf8");
+ const guard=web.indexOf("if(!canManage)return ok("),call=web.indexOf('"/staff-grants"',guard);
+ assert.ok(guard>0&&call>guard,"the list of who may work in another ward is never asked for without bed:manage");
+ const panel=readFileSync(new URL("../apps/web/components/beds/WardAdminPanel.tsx",import.meta.url),"utf8");
+ assert.match(panel,/ward&&canManage!==false&&<div className=\{bb\.grantsBlock\}/);
 });

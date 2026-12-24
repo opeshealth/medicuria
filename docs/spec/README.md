@@ -1,6 +1,6 @@
 # Medicuria specification
 
-**Version 1 (draft for the owner's review), 13 December 2026.** Written against `main` 7a4c9c82a.
+**Version 1.1, checked against the code on 23 December 2026.** Still a draft for the owner's review.
 
 This folder is the one current specification of Medicuria: what we build, how it is built, and what each module must do. It replaces the many older specification documents as the place where decisions are written down. The older documents stay available as reference (see [archive-map.md](archive-map.md)).
 
@@ -20,14 +20,27 @@ When two documents disagree, the higher one wins. When this folder is silent, th
 
 | File | What it covers |
 |---|---|
-| [00-product.md](00-product.md) | What Medicuria is, for whom, scope, deliverables, out of scope, open decisions |
-| [01-architecture.md](01-architecture.md) | Stack, services, data and row-level security, transactions, audit, outbox, events, security, offline, deployment |
-| [02-api.md](02-api.md) | API-first rules, conventions, contract list and current deviations |
-| [03-ui.md](03-ui.md) | The one design system: tokens, layout, components, words, accessibility |
-| [04-configuration.md](04-configuration.md) | The settings model, installation profile, every blocker and two-person rule as a setting, the fixed rules |
-| [05-modules/](05-modules/README.md) | One file per module (40) plus integrated health programmes |
-| [06-quality-and-release.md](06-quality-and-release.md) | Definition of done, acceptance evidence, Issue #71, CI gates, deployment, hazards |
-| [archive-map.md](archive-map.md) | Where the content of every older specification now lives, and what happens to the old file |
+| [00-product.md](00-product.md) | What Medicuria is, for whom, decisions of the owner, scope |
+| [01-architecture.md](01-architecture.md) | Services, databases, web app, phones, hand-offs, with diagrams |
+| [02-api.md](02-api.md) | Contract rules and the list of all contracts |
+| [03-ui.md](03-ui.md) | The one design system |
+| [04-configuration.md](04-configuration.md) | Settings: where they are changed, the rules that can be switched, the fixed rules |
+| [05-modules/](05-modules/README.md) | **All modules in one table**, then one page for each |
+| [06-quality-and-release.md](06-quality-and-release.md) | When work is done, tests and automatic checks, Issue #71, hazards |
+| [07-jobs-and-rights.md](07-jobs-and-rights.md) | The jobs, and how a person gets rights |
+| [08-security-and-privacy.md](08-security-and-privacy.md) | Protection as designed |
+| [09-operations.md](09-operations.md) | Installation, release, going back, backup, restore |
+| [10-how-to-change.md](10-how-to-change.md) | Add a screen, an endpoint, a migration, a setting, a test |
+| [11-glossary.md](11-glossary.md) | Words |
+| [12-not-built-not-proven.md](12-not-built-not-proven.md) | What is missing or untested |
+| [archive-map.md](archive-map.md) | Where the content of older documents went |
+| [../workflows/](../workflows/README.md) | How people work, step by step |
+
+**Where to start**
+
+- New developer: 00, 01, the module table, 10. Then [the code tour](../handover/LEARN-THE-CODE.md).
+- The hospital's IT person: 00, 09, 07, 04, 12.
+- Hospital staff: the [workflows](../workflows/README.md).
 
 Approved feature specifications still live in `docs/specs/` (job roles, emergency access, advanced audit log, staff ID and PIN). They move to `docs/spec/features/` in a later step; until then they are part of this specification as they are.
 
@@ -45,13 +58,11 @@ Approved feature specifications still live in `docs/specs/` (job roles, emergenc
 The extracted requirement ledger is kept, not retyped:
 
 - `registers/acceptance/specifications/*.json`: 1,112 module requirements quoted from architecture v2.1 and UI/UX v1.1, 72 platform items, and 8 process rules.
-- `registers/acceptance/modules/*.json`: 1,852 tracked acceptance items, all unverified on 13 December 2026.
-- `registers/canonical-screens.json`: 272 screens.
+- `registers/acceptance/modules/*.json`: 1,857 tracked acceptance items, all unverified on 23 December 2026.
+- `registers/canonical-screens.json`: 273 screens.
 
 Every requirement ID and every screen appears in exactly one file under `05-modules/`, or in the "dropped, with reason" list in [archive-map.md](archive-map.md). A small check proves it; run it from the repository root:
 
 ```
 python tools/spec_coverage.py
 ```
-
-(Draft location of the check: `spec-coverage.py`, to be added as `tools/spec_coverage.py` with this folder.)

@@ -31,9 +31,35 @@ def test_quarantine_migrations_carry_no_authority():
             assert t.endswith("_quarantine"), (m.name, t)
 
 
+# The four quarantined tables, by name. A new or renamed one must be added here as an explicit decision.
+QUARANTINED_TABLES = {
+    "medicuria_appointment_reservations_quarantine",
+    "medicuria_appointment_command_audit_quarantine",
+    "medicuria_appointment_outbox_quarantine",
+    "medicuria_appointment_idempotency_quarantine",
+}
+
+
+def _statements(sql):
+    """The file without its whole-line comments. A trailing comment stays in, so nothing after code on a line can hide."""
+    return "\n".join(line for line in sql.splitlines() if not line.lstrip().startswith("--"))
+
+
+def test_the_quarantined_tables_are_exactly_the_named_ones():
+    created = {t for m in MIGRATIONS for t in re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", _text(m))}
+    assert created == QUARANTINED_TABLES
+
+
 def test_no_runtime_authority_overlay_touches_quarantine_tables():
-    for r in (CC / "db/runtime-authority").glob("*.sql"):
-        assert "appointment" not in _text(r).lower(), r.name
+    overlays = sorted((CC / "db/runtime-authority").glob("*.sql"))
+    assert overlays, "no overlay was read"
+    for r in overlays:
+        s = _text(r).lower()
+        # The quarantined tables may not be named at all, not even in a comment.
+        for t in QUARANTINED_TABLES:
+            assert t not in s, (r.name, t)
+        # No statement may name any appointment object. Comments may use the word: R1157 describes the live M03 arrival table.
+        assert "appointment" not in _statements(s), r.name
 
 
 def test_quarantined_java_slice_is_unreachable_from_the_rest_of_clinical_core():

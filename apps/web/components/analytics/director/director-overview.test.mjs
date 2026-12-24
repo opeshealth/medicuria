@@ -17,7 +17,7 @@ test("the audit card reads the latest events only on the quality page",()=>{
 test("the director jobs get read-only audit and the governance registers, never audit review or export",()=>{
  for(const j of ["hospitaldirector","actingdirector","deputydirector"]){
   const lines=catalog.split("\n").filter(l=>l.startsWith(j+"|"));
-  assert.ok(lines.some(l=>/^[a-z]+\|audit\|\|m34:read,m34:search$/.test(l)),j);
+  assert.ok(lines.some(l=>/^[a-z]+\|audit\|\|m34:read,m34:search,m34:activity_all$/.test(l)),j);
   assert.ok(lines.some(l=>l.includes("gov:read")),j);
   assert.ok(!lines.some(l=>/m34:(export_review|retention_review|hold_rescind|export_request)/.test(l)),j);
  }
@@ -102,7 +102,8 @@ test("a report leaves only after a different person approves it",()=>{
 });
 
 test("Approve and Refuse go to the module that owns the request, through its own proxy",()=>{
- for(const u of ["/api/operations/proxy/M21/items/","/first-signature","/api/operations/proxy/M22/stores/requests/","/api/billing-and-cashier/proxy/charges/","/api/billing-and-cashier/proxy/deposit-refunds/","/api/hr/proxy/leave-requests/","/api/hr/proxy/runs/"])assert.ok(ws.includes(u),u);
+ for(const u of ["/api/operations/proxy/M21/items/","/first-signature","/api/operations/proxy/M22/stores/requests/","/api/billing-and-cashier/proxy/charges/","/api/billing-and-cashier/proxy/deposit-refunds/","/api/hr/proxy/leave-requests/","/api/hr/proxy/runs/","/held-pay/approval"])assert.ok(ws.includes(u),u);
+ for(const w of ['PAYROLL_HELD_PAY:"M24-S06"',"Pay of an approver","Paie d’un approbateur"])assert.ok(ws.includes(w),w);
  assert.match(proxy,/M21\/procurement\/requisitions\/"\+uuid\+"\/first-signature\$/);
  assert.match(ws,/"Idempotency-Key":key/);
 });
@@ -132,7 +133,9 @@ test("Ask for more tells the requester through M37's api as governance, never by
  assert.doesNotMatch(gov,/add\("m37:create"\)/);
  assert.match(gov,/notices\.sendToStaff\(a,"GOV"/);
  assert.match(m37,/implements org\.medicuria\.operations\.api\.SystemMessages/);
- assert.match(m37,/fields\.put\("routingRef","module:"\+fromModule\)/);
+ // The sending module is handed to the shared message(...) step, which records it as routingRef.
+ assert.match(m37,/return message\(onBehalfOf,"module:"\+fromModule,commandId,/);
+ assert.match(m37,/fields\.put\("routingRef",routing\)/);
 });
 test("the register of decisions adds HR decisions read through the HR api",()=>{
  assert.match(ws,/\/api\/hr\/proxy\/decisions\/mine/);
@@ -160,4 +163,12 @@ test("Change head, Assign and Close incident are saved through their owning serv
  assert.match(ws,/onClick=\{form_\("closeInc"\)\}/);
  assert.ok(!ws.includes("Heads of department are held by HR; they cannot be changed from here yet."));
  assert.ok(!ws.includes("Following up an incident has no service for the director yet."));
+});
+
+test("an answer without a figure is not called a failed read, and a sum carries the hospital's currency",()=>{
+ // HR sends no number while no post is planned; billing and the ledger send an empty list before the first entry.
+ assert.match(ws,/n===null\?"unplanned" as const:null/);assert.match(ws,/No posts planned yet/);assert.match(ws,/Aucun poste planifié pour l’instant/);
+ assert.match(ws,/Array\.isArray\(read\)&&read\.length===0\?\{value:"—",tone:"off" as const,hint:tr\("Nothing recorded yet"/);
+ assert.match(ws,/owedToSuppliers\(statements,supPaid,cur,L\)/);
+ assert.match(ws,/wardList instanceof Map\?wardList\.get\(r\.dims\.ward\)/);
 });

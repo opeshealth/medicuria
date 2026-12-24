@@ -11,13 +11,19 @@ test("shift swap routes are reachable and nothing else under them",()=>{
  assert.equal(isAllowed("POST",`roster-swaps/${ID}/delete`),false);
  assert.equal(isAllowed("POST","roster-swaps/not-an-id/decision"),false);
 });
+test("the held-out pay of an approver is approved by POST only (V1546)",()=>{
+ assert.equal(isAllowed("POST",`runs/${ID}/held-pay/approval`),true);
+ assert.equal(isAllowed("GET",`runs/${ID}/held-pay/approval`),false);
+ assert.equal(isAllowed("POST",`runs/${ID}/held-pay`),false);
+});
 test("read-only HR lists are reachable by GET only",()=>{
  for(const p of ["contracts","credentials","badges",`staff/${ID}/account-link`,"roster-revisions","attendance/imports","overtime","visitors/on-site","visitors/blocked"]){
   assert.equal(isAllowed("GET",p),true,p);
  }
  assert.equal(isAllowed("POST","badges"),false);
  assert.equal(isAllowed("POST","overtime"),false);
- assert.equal(isAllowed("POST",`staff/${ID}/account-link`),false);
+ // V1540: the administrator who prepared the account asks for its link; the service still wants a second person of HR.
+ assert.equal(isAllowed("POST",`staff/${ID}/account-link`),true);
  assert.equal(isAllowed("GET","staff/not-an-id/account-link"),false);
  assert.equal(isAllowed("GET","attendance/imports/x"),false);
 });
@@ -70,4 +76,23 @@ test("V1520 head of department routes: list, name, second person's decision; not
  assert.equal(isAllowed("POST","department-head-changes/"+ID+"/decision"),true);
  assert.equal(isAllowed("GET","departments/"+ID+"/head"),false);
  assert.equal(isAllowed("POST","departments/heads"),false);
+});
+
+test("V1538 department heads and rosters: my departments, staff, what is missing, assistant, department and post; nothing more",async()=>{
+ const {safeQuery}=await import("./proxy-policy.ts");
+ for(const p of ["me/departments","departments/gaps",`departments/${ID}/staff`,`departments/${ID}/lead-history`,"rosters/awaiting-approval"])assert.equal(isAllowed("GET",p),true,p);
+ for(const p of [`departments/${ID}/assistant`,`departments/${ID}/assistant/end`,`department-assistant-changes/${ID}/decision`,`staff/${ID}/department-role`,
+  `rosters/${ID}/review`,`rosters/${ID}/submit`,`rosters/${ID}/copy-last-week`])assert.equal(isAllowed("POST",p),true,p);
+ for(const p of ["me/departments","departments/gaps",`departments/${ID}/staff`,"rosters/awaiting-approval"])assert.equal(isAllowed("POST",p),false,p);
+ assert.equal(isAllowed("GET",`staff/${ID}/department-role`),false);
+ assert.equal(safeQuery(new URLSearchParams("date=2026-12-22&unit=MED-1"),"rosters/shifts")?.toString(),"date=2026-12-22&unit=MED-1");
+ assert.equal(safeQuery(new URLSearchParams("date=22/12/2026"),"rosters/shifts"),null);
+ assert.equal(safeQuery(new URLSearchParams("date=2026-12-22&staffId="+ID),"rosters/shifts"),null);
+ assert.equal(safeQuery(new URLSearchParams("date=2026-12-22"),"rosters"),null);
+});
+
+test("V1539 people who leave: list, case, start and the drawn steps; nothing more",()=>{
+ for(const p of ["leavings",`leavings/${ID}`,`staff/${ID}/leaving`])assert.equal(isAllowed("GET",p),true,p);
+ for(const p of [`staff/${ID}/leaving`,`leavings/${ID}/steps/FINAL_PAY`,...["decision","urgent","vacate-shifts","cancel","complete","ask-access-again"].map(x=>`leavings/${ID}/${x}`)])assert.equal(isAllowed("POST",p),true,p);
+ for(const p of ["leavings",`leavings/${ID}`,`leavings/${ID}/delete`,`leavings/${ID}/steps/x`,"leavings/not-an-id/urgent"])assert.equal(isAllowed("POST",p),false,p);
 });

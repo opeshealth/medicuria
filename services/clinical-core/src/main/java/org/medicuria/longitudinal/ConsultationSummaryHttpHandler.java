@@ -25,9 +25,12 @@ import org.medicuria.security.TrustedAccessContext;
  *
  * GET /api/v1/clinical/consultations/history[?page=&size=[&patients=]] (note.read): the clinician's own past consultations, one row per patient, paged
  * ({@link ConsultationHistoryReads}).
+ *
+ * GET /api/v1/clinical/consultations/progress (note.read): how far each of the clinician's own consultations in progress has got, the whole list in one
+ * read ({@link ConsultationProgressReads}).
  */
 @Controller
-@RequestMapping({"/api/v1/clinical/consultations/summary","/api/v1/clinical/consultations/history"})
+@RequestMapping({"/api/v1/clinical/consultations/summary","/api/v1/clinical/consultations/history","/api/v1/clinical/consultations/progress"})
 public final class ConsultationSummaryHttpHandler {
  /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
  public static boolean owns(String rawPath){return handles(rawPath);}
@@ -36,7 +39,7 @@ public final class ConsultationSummaryHttpHandler {
  /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
  @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
 
- public static final String PATH="/api/v1/clinical/consultations/summary",HISTORY="/api/v1/clinical/consultations/history";
+ public static final String PATH="/api/v1/clinical/consultations/summary",HISTORY="/api/v1/clinical/consultations/history",PROGRESS="/api/v1/clinical/consultations/progress";
  static final int TOP=10;
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
  private final BearerAdmission bearer;private final Connections connections;private final Function<TrustedAccessContext,ZoneId> zone;private final Clock clock;
@@ -47,7 +50,10 @@ public final class ConsultationSummaryHttpHandler {
  public ConsultationSummaryHttpHandler(BearerAdmission bearer,Connections connections,Function<TrustedAccessContext,ZoneId> zone,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.zone=Objects.requireNonNull(zone);this.clock=Objects.requireNonNull(clock);
  }
- public static boolean handles(String rawPath){return PATH.equals(rawPath)||HISTORY.equals(rawPath);}
+ /** Who may read a patient's notes now (the check of the visit's note index). Until it is wired the notes steps of the progress read are null: not read. */
+ private LongitudinalHttpHandler.ClinicalEvidenceSource evidence;
+ public ConsultationSummaryHttpHandler evidence(LongitudinalHttpHandler.ClinicalEvidenceSource source){this.evidence=Objects.requireNonNull(source);return this;}
+ public static boolean handles(String rawPath){return PATH.equals(rawPath)||HISTORY.equals(rawPath)||PROGRESS.equals(rawPath);}
  private static void problem(ClinicalExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
  static String json(String s){
   if(s==null)return "null";StringBuilder b=new StringBuilder("\"");
@@ -72,6 +78,7 @@ public final class ConsultationSummaryHttpHandler {
    if(id.isEmpty()){problem(x,401,"authentication_required",rid);return;}
    var actor=id.get();
    if(!actor.capabilities().contains("note.read")){problem(x,403,"forbidden",rid);return;}
+   if(PROGRESS.equals(uri.getRawPath())){ClinicalResponse.send(x,200,ConsultationProgressReads.list(connections,actor,evidence,now),rid);return;}
    if(history){
     // An empty care scope is an empty list, never another clinician's patients.
     if(actor.permittedPatientIds().isEmpty()){ClinicalResponse.send(x,200,"{\"items\":[],\"page\":"+wanted.page()+",\"size\":"+wanted.size()+",\"total\":0}",rid);return;}

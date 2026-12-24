@@ -19,15 +19,17 @@ export const TRIAGE_ACTIONS=Object.freeze({
  QUEUE_CALL:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},
  QUEUE_PATIENT_UNAVAILABLE:{cap:"triage:queue",screens:["M03-S01","M03-S05"],shape:"none",rationale:true},
  ASSESSMENT_BEGIN:{cap:"triage:assess",screens:["M03-S01","M03-S03"],shape:"none"},
- OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03"],shape:"observation"},
+ OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03","M03-S04"],shape:"observation"},
  ASSESSMENT_NARRATIVE:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
  // The reason is required by the service (contract: rationale); without it the measurement not taken could never be recorded from the web.
- MEASUREMENT_DECLINED:{cap:"triage:assess",screens:["M03-S03"],shape:"text",rationale:true},
+ MEASUREMENT_DECLINED:{cap:"triage:assess",screens:["M03-S03","M03-S04"],shape:"text",rationale:true},
  // Sign and send (first delivery): signing may name the consultation point in `reference`; the sender must then also hold one of sendTo.
  ASSESSMENT_ATTEST:{cap:"triage:sign",screens:["M03-S03"],shape:"none",sendTo:["triage:queue","triage:handover"]},
- CLINICIAN_PRIORITY_SET:{cap:"triage:prioritize",screens:["M03-S03"],shape:"text"},
+ // Also from the repeat triage, when the first triage was signed without a priority.
+ CLINICIAN_PRIORITY_SET:{cap:"triage:prioritize",screens:["M03-S03","M03-S04"],shape:"text"},
  // Owner decision 2026-12-12: the nurse escalates from the assessment (a NEWS2 in the urgent or emergency range prompts it). The reason is required.
- ESCALATION_RAISED:{cap:"triage:prioritize",screens:["M03-S03"],shape:"none",rationale:true},
+ // Asking for help is part of the assessment: it needs triage:assess, never the right to set a priority.
+ ESCALATION_RAISED:{cap:"triage:assess",screens:["M03-S03","M03-S04"],shape:"none",rationale:true},
  REASSESSMENT_REQUESTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none",rationale:true},
  REASSESSMENT_STARTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none"},
  REASSESSMENT_DOCUMENTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"text"},
@@ -44,7 +46,7 @@ export const TRIAGE_ACTIONS=Object.freeze({
  HANDOVER_FINALIZED:{cap:"triage:handover",screens:["M03-S05"],shape:"none"}
 });
 /** A routine call waits for these; an emergency never does. */
-const ROUTINE_CALL_REFUSALS=["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured","consultation_fee_not_configured"];
+const ROUTINE_CALL_REFUSALS=["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured","consultation_fee_not_configured","maker_checker_required"];
 const ISO=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
 async function readBounded(request,max){
  if(!request.body)return null;

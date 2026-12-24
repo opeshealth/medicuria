@@ -10,7 +10,8 @@ import {AlertTriangle,Info,PackageCheck,Send,ShoppingCart,Truck} from "lucide-re
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {PHARMACY_UNIT,createMedicineRequest,failure,listMedicineRequests,newCommandId,receiveMedicineRequest,retryable,type MedicineRequest} from "../../lib/stock-requests/api";
 import {refusalText} from "../../lib/stock-requests/labels";
-import {B,Bar,Field,List,Note,Ok,Tag,useDrawer,useIo,useSay,type Lang} from "../pharmacy/drawn/kit";
+import {registeredFor,type Move} from "../../lib/stock-requests/registered";
+import {B,Bar,Field,List,Note,Ok,Tag,useDrawer,useIo,useRead,useSay,type Lang} from "../pharmacy/drawn/kit";
 import {useClock,useMedicineNames} from "../pharmacy/drawn/data";
 
 const STATE:Record<MedicineRequest["status"],{key:string;tone:string;en:string;fr:string}>={
@@ -65,13 +66,20 @@ function ReceiveForm({r,done}:{r:MedicineRequest;done:()=>void}){
 }
 
 export function PharmacyMedicineRequests(){
- const {lang,say}=useSay();const {toast}=useIo();const {date}=useClock();const drawer=useDrawer();
+ const {lang,say}=useSay();const {toast}=useIo();const {date}=useClock();const drawer=useDrawer();const moves=useRead<Move[]>("movements");
  const [rows,setRows]=useState<MedicineRequest[]|null>(null),[fail,setFail]=useState("");
  const load=useCallback(()=>{void listMedicineRequests("mine").then(r=>{setRows(r);setFail("");},e=>{setRows([]);setFail(why(e,lang));});},[lang]);
  useEffect(load,[load]);
  // The stores answer from their own page: read again every 30 seconds while this one is visible.
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return()=>clearInterval(id);},[load]);
  const ok=(message:string)=>()=>{drawer.close();toast(message);load();};
+ // The delivery and the inventory are two records: a received request shows both quantities, so a difference is seen here.
+ const inInventory=(r:MedicineRequest)=>{if(r.status!=="RECEIVED"||!r.quantityReceived||!Array.isArray(moves))return null;
+  const x=registeredFor(r.requestNo,moves),got=r.quantityReceived;
+  if(x.approved===got)return <><br/><small>{say(`${got} recorded in Inventory`,`${got} enregistrés dans l’inventaire`)}</small></>;
+  if(x.approved+x.waiting===got)return <><br/><small>{say("Recorded in Inventory, waiting for approval","Enregistré dans l’inventaire, en attente d’approbation")}</small></>;
+  return <><br/><Tag tone="Waiting" text={x.approved+x.waiting===0?say(`Not found in Inventory with source ${r.requestNo}`,`Introuvable dans l’inventaire avec la source ${r.requestNo}`)
+   :say(`Difference: ${got} received, ${x.approved+x.waiting} in Inventory`,`Écart : ${got} reçus, ${x.approved+x.waiting} dans l’inventaire`)}/></>;};
  const stateText=(r:MedicineRequest)=>say(STATE[r.status].en,STATE[r.status].fr);
  return <><Bar><B icon={ShoppingCart} primary onClick={()=>drawer.open({title:say("Request from stores","Demander au magasin"),body:<RequestForm done={ok(say("Request sent to the stores","Demande envoyée au magasin"))}/>})}>{say("Request from stores","Demander au magasin")}</B></Bar>
   {fail&&<Note tone="warn" icon={AlertTriangle}>{fail}</Note>}
@@ -80,7 +88,7 @@ export function PharmacyMedicineRequests(){
     {head:say("Request","Demande"),cell:r=><>{r.requestNo}<br/><small>{date(r.requestedAt)}</small></>,sort:r=>r.requestNo},
     {head:say("Medicine","Médicament"),cell:r=>r.medicineName,sort:r=>r.medicineName},
     {head:say("Quantity","Quantité"),cell:r=>r.quantityReceived!==null&&r.quantityReceived<r.quantity?say(`${r.quantityReceived} of ${r.quantity}`,`${r.quantityReceived} sur ${r.quantity}`):String(r.quantity)},
-    {head:say("State","État"),cell:r=><><Tag tone={STATE[r.status].tone} text={stateText(r)}/>{r.status==="REJECTED"&&r.decisionNote&&<><br/><small>{r.decisionNote}</small></>}</>,sort:stateText},
+    {head:say("State","État"),cell:r=><><Tag tone={STATE[r.status].tone} text={stateText(r)}/>{r.status==="REJECTED"&&r.decisionNote&&<><br/><small>{r.decisionNote}</small></>}{inInventory(r)}</>,sort:stateText},
     {head:"",cell:r=>r.status==="APPROVED"?<B icon={PackageCheck} onClick={()=>drawer.open({title:say("Confirm receipt","Confirmer la réception"),body:<ReceiveForm r={r} done={ok(say("Receipt confirmed. Record the batch under Inventory","Réception confirmée. Enregistrez le lot dans l’inventaire"))}/>})}>{say("Confirm receipt","Confirmer la réception")}</B>
      :r.status==="RECEIVED"&&r.quantityReceived?<B icon={Truck} href={screenPath("M22-S01")}>{say("Open Inventory","Ouvrir l’inventaire")}</B>:null}]}/>
   {drawer.node}</>;

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { AppText, Badge, Button, CriticalAlert, ListRow, RowAction, Screen, StateView, type IconName } from '../../src/components';
 import { space } from '../../src/theme';
 import { P, useCan } from '../../src/medicuria/permissions';
+import { showDateTime } from '../../src/drawn/wire/util';
 import { REF, UUID_RE } from '../../src/stores/ops';
 import { Chips, errorText, Field, NoticeView, useSender, useWords } from '../../src/stores/kit';
 import {
@@ -18,7 +19,7 @@ import {
 const W = {
   title: { en: 'Mortuary', fr: 'Morgue' },
   noAccess: { en: 'Your job does not include mortuary custody.', fr: 'Votre poste ne comprend pas la garde mortuaire.' },
-  rule: { en: 'No names are typed. Every step uses proofs issued by the responsible authority and is checked again by the server.', fr: 'Aucun nom n’est saisi. Chaque étape utilise des preuves délivrées par l’autorité responsable et revérifiées par le serveur.' },
+  rule: { en: 'No names are typed. Every step uses a proof from the responsible authority.', fr: 'Aucun nom n’est saisi. Chaque étape utilise une preuve de l’autorité responsable.' },
   intake: { en: 'Receive a body', fr: 'Admettre un corps' },
   decedent: { en: 'Deceased (record with current proofs)', fr: 'Défunt (dossier avec preuves en cours)' },
   noCandidates: { en: 'No deceased record has all intake proofs yet.', fr: 'Aucun dossier de défunt n’a encore toutes les preuves d’admission.' },
@@ -42,24 +43,25 @@ const W = {
   belongingsReleaseRef: { en: 'Belongings return receipt', fr: 'Récépissé de remise des effets' },
   noProof: { en: 'No current proof of this kind. It must be issued first.', fr: 'Aucune preuve en cours de ce type. Elle doit d’abord être délivrée.' },
   validUntil: { en: 'valid until', fr: 'valable jusqu’au' },
-  receive: { en: 'Record intake', fr: 'Enregistrer l’admission' },
+  receive: { en: 'Record intake', fr: 'Saisir l’admission' },
   received: { en: 'Intake recorded.', fr: 'Admission enregistrée.' },
   stepDone: { en: 'Step recorded. Check the new state and custody history.', fr: 'Étape enregistrée. Vérifiez le nouvel état et la chaîne de garde.' },
-  IDENTIFY: { en: 'Confirm identity', fr: 'Confirmer l’identité' }, STORE: { en: 'Record storage location', fr: 'Enregistrer l’emplacement' },
-  TRANSFER: { en: 'Move to another location', fr: 'Déplacer vers un autre emplacement' }, REVIEW_RELEASE: { en: 'Review release', fr: 'Examiner la remise' },
-  AUTHORIZE_RELEASE: { en: 'Authorise release', fr: 'Autoriser la remise' }, HANDOVER: { en: 'Release (handover)', fr: 'Remettre le corps' },
+  IDENTIFY: { en: 'Confirm identity', fr: 'Confirmer l’identité' }, STORE: { en: 'Set location', fr: 'Placer le corps' },
+  TRANSFER: { en: 'Move body', fr: 'Déplacer le corps' }, REVIEW_RELEASE: { en: 'Review release', fr: 'Examiner la remise' },
+  AUTHORIZE_RELEASE: { en: 'Authorise release', fr: 'Autoriser la remise' }, HANDOVER: { en: 'Hand over', fr: 'Remettre le corps' },
   RECEIVED: { en: 'Received', fr: 'Admis' }, IDENTIFIED: { en: 'Identity confirmed', fr: 'Identité confirmée' }, STORED: { en: 'In storage', fr: 'En conservation' },
   RELEASE_REVIEWED: { en: 'Release reviewed', fr: 'Remise examinée' }, RELEASE_AUTHORIZED: { en: 'Release authorised', fr: 'Remise autorisée' }, RELEASED: { en: 'Released', fr: 'Remis' },
   noCases: { en: 'No mortuary cases.', fr: 'Aucun dossier.' },
   location: { en: 'Location', fr: 'Emplacement' }, receivedAt: { en: 'Received', fr: 'Admis le' }, fromUnit: { en: 'From', fr: 'Provenance' },
   history: { en: 'Custody history', fr: 'Chaîne de garde' }, hide: { en: 'Hide history', fr: 'Masquer l’historique' }, noHistory: { en: 'No custody events.', fr: 'Aucun événement de garde.' },
 };
+/** Custody events, in the words of the steps that make them. */
+const EVENTS: Record<string, { en: string; fr: string }> = { INTAKE: W.RECEIVED, STORE: W.STORED, TRANSFER: { en: 'Moved', fr: 'Déplacé' }, HANDOVER: W.RELEASED };
 const ICON: Record<Action, IconName> = { IDENTIFY: 'fingerprint', STORE: 'archive', TRANSFER: 'swap', REVIEW_RELEASE: 'shieldCheck', AUTHORIZE_RELEASE: 'tick', HANDOVER: 'users' };
 const INTAKE_REFS = ['intakeRef', 'deathRef', 'authorizationRef', 'belongingsSealRef'] as const;
 /** Fields typed by the officer (not a proof pick): storage bay, seal, condition code. Staff ids come from the on-shift list or the proof. */
 const TYPED = new Set(['storageCode', 'sealRef', 'conditionCode']);
 const STAFF = new Set(['receivingStaffId', 'witnessStaffId']);
-const fmt = (iso: string | null | undefined) => (iso ? iso.replace('T', ' ').slice(0, 16) : '');
 
 export default function Mortuary() {
   const t = useWords(W);
@@ -101,7 +103,7 @@ export default function Mortuary() {
           return (
             <ListRow key={c.caseId} title={`${word(c.state)} · ${c.decedentRef.slice(0, 8)}`} subtitle={`${t.fromUnit} ${c.originatingUnitRef}`}
               leading={<Badge tone={c.state === 'RELEASED' ? 'success' : 'primary'} label={word(c.state)} />}
-              values={[{ label: t.location, value: c.currentStorage ?? t.none }, { label: t.receivedAt, value: fmt(c.receivedAt) }]}>
+              values={[{ label: t.location, value: c.currentStorage ?? t.none }, { label: t.receivedAt, value: showDateTime(c.receivedAt, t.lang) }]}>
               <View style={{ gap: space(2) }}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                   {actions.map((a) => <RowAction key={a} label={word(a)} icon={ICON[a]} tone={openAction === a ? 'primary' : 'secondary'}
@@ -128,7 +130,7 @@ function ProofPick({ label, options, value, onPick, t }: { label: string; option
     <View style={{ gap: space(1) }}>
       <AppText variant="secondary" weight="medium">{label}</AppText>
       {options.length ? (
-        <Chips words={Object.fromEntries(options.map((o) => [o.externalRef, `${o.externalRef} · ${o.authorityIssuer} · ${t.validUntil} ${fmt(o.validUntil)}`]))}
+        <Chips words={Object.fromEntries(options.map((o) => [o.externalRef, `${o.externalRef} · ${o.authorityIssuer} · ${t.validUntil} ${showDateTime(o.validUntil, t.lang)}`]))}
           value={value} onChange={(v) => { const o = options.find((x) => x.externalRef === v); if (o) onPick(o); }} />
       ) : <AppText variant="caption">{t.noProof}</AppText>}
     </View>
@@ -171,7 +173,7 @@ function IntakePanel({ t, sender, done }: { t: T; sender: Sender; done: () => vo
       {cands.length ? <Chips words={Object.fromEntries(cands.map((c) => [c.decedentRef, `${c.decedentRef.slice(0, 8)} · ${c.currentProofs} ${t.proofs}`]))} value={f.decedentRef ?? ''} onChange={pickDecedent} />
         : <StateView kind="empty" message={t.noCandidates} />}
       <AppText variant="secondary" weight="medium">{t.receiver}</AppText>
-      {recv.length ? <Chips words={Object.fromEntries(recv.map((r) => [r.staffId, `${r.staffId.slice(0, 8)} · ${t.until} ${fmt(r.shiftUntil)}`]))} value={f.receivingStaffId ?? ''} onChange={(v) => setF((s) => ({ ...s, receivingStaffId: v }))} />
+      {recv.length ? <Chips words={Object.fromEntries(recv.map((r) => [r.staffId, `${r.staffId.slice(0, 8)} · ${t.until} ${showDateTime(r.shiftUntil, t.lang)}`]))} value={f.receivingStaffId ?? ''} onChange={(v) => setF((s) => ({ ...s, receivingStaffId: v }))} />
         : <CriticalAlert headline={t.receiver} detail={t.noReceivers} />}
       <Field label={t.unit} value={f.originatingUnitRef ?? ''} onChangeText={(v) => setF((s) => ({ ...s, originatingUnitRef: v }))} autoCapitalize="characters" />
       {f.decedentRef ? INTAKE_REFS.map((k) => (
@@ -231,7 +233,7 @@ function ActionPanel({ c, action, t, sender, done }: { c: CaseView; action: Acti
           return (
             <View key={k} style={{ gap: space(1) }}>
               <AppText variant="secondary" weight="medium">{t[k]}</AppText>
-              {recv.length ? <Chips words={Object.fromEntries(recv.map((r) => [r.staffId, `${r.staffId.slice(0, 8)} · ${t.until} ${fmt(r.shiftUntil)}`]))} value={f[k] ?? ''} onChange={(v) => setF((s) => ({ ...s, [k]: v }))} />
+              {recv.length ? <Chips words={Object.fromEntries(recv.map((r) => [r.staffId, `${r.staffId.slice(0, 8)} · ${t.until} ${showDateTime(r.shiftUntil, t.lang)}`]))} value={f[k] ?? ''} onChange={(v) => setF((s) => ({ ...s, [k]: v }))} />
                 : <CriticalAlert headline={t[k]} detail={t.noReceivers} />}
             </View>
           );
@@ -259,7 +261,7 @@ function History({ c, t }: { c: CaseView; t: T }) {
     <View style={{ gap: space(1) }}>
       {rows.map((r) => (
         <AppText key={r.version} variant="caption">
-          {`v${r.version} · ${fmt(r.occurredAt)} · ${r.eventType}${r.toStorage ? ` → ${r.toStorage}` : ''}${r.sealRef ? ` · ${t.sealRef} ${r.sealRef}` : ''}`}
+          {`v${r.version} · ${showDateTime(r.occurredAt, t.lang)} · ${EVENTS[r.eventType]?.[t.lang] ?? r.eventType}${r.toStorage ? ` → ${r.toStorage}` : ''}${r.sealRef ? ` · ${t.sealRef} ${r.sealRef}` : ''}`}
         </AppText>
       ))}
     </View>

@@ -6,7 +6,12 @@ import { space } from '../../src/theme';
 import { Choices, Field } from '../../src/g5/ui';
 import { idempotencyKey } from '../../src/medicuria/gateway';
 import { getMyTasks, NURSING_REASONS, performTask, taskNotDone, type NursingTask } from '../../src/ward/api';
+import { maybeRecorded } from '../../src/ward/answers';
 import { useWardT, wardError } from '../../src/ward/i18n';
+import { showDateTime } from '../../src/drawn/wire/util';
+import { PRIORITY } from '../../src/drawn/wire/shared/care';
+import { tr } from '../../src/drawn/spec';
+
 
 /** Nursing tasks assigned to me (GET clinical/nursing/my-tasks): record done or not done with a reason. */
 export default function MyTasks() {
@@ -30,7 +35,7 @@ export default function MyTasks() {
   const say = (text: string) => { setMsg(text); AccessibilityInfo.announceForAccessibility(text); speak(text); };
   async function act(k: string, fn: (key: string) => Promise<void>, done: string) {
     setBusy(true);
-    try { await fn(keyFor(k)); delete keys.current[k]; haptic('tap'); say(done); load(); } catch (e) { say(wardError(t, e)); } finally { setBusy(false); }
+    try { await fn(keyFor(k)); delete keys.current[k]; haptic('tap'); say(done); load(); } catch (e) { if (!maybeRecorded(e)) delete keys.current[k]; say(wardError(t, e)); } finally { setBusy(false); }
   }
 
   return (
@@ -48,7 +53,7 @@ export default function MyTasks() {
                 onPress={() => act(`nd-${k.taskId}`, (key) => taskNotDone(k, reasons[k.taskId][0], notes[k.taskId], key), t.taskNotDone)} />
               <RowAction label={t.perform} icon="tick" tone="primary" disabled={busy} onPress={() => act(`do-${k.taskId}`, (key) => performTask(k, notes[k.taskId], key), t.taskDone)} />
             </>}>
-            <Badge tone={k.overdue ? 'danger' : k.critical ? 'warning' : 'neutral'} label={`${t.due} ${new Date(k.dueAt).toLocaleString()} · ${k.priority}${k.overdue ? ` · ${t.overdue}` : ''}`} />
+            <Badge tone={k.overdue ? 'danger' : k.critical ? 'warning' : 'neutral'} label={`${t.due} ${showDateTime(k.dueAt, language)}${PRIORITY[k.priority] ? ` · ${tr(PRIORITY[k.priority], language)}` : ''}${k.overdue ? ` · ${t.overdue}` : ''}`} />
             <Field label={t.note} value={notes[k.taskId] ?? ''} onChange={(v) => setNotes({ ...notes, [k.taskId]: v })} />
             <Choices<string> label={t.reason} value={reasons[k.taskId] ?? []} onChange={(v) => setReasons({ ...reasons, [k.taskId]: v })}
               options={NURSING_REASONS.task.map((r) => ({ value: r.code, label: language === 'fr' ? r.fr : r.en }))} />

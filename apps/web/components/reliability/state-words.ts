@@ -25,6 +25,27 @@ const W: Record<string, [string, string]> = {
   INBOUND: ["Incoming", "Entrant"], OUTBOUND: ["Outgoing", "Sortant"], PRIMARY: ["Main server", "Serveur principal"],
   REPLICA: ["Copy server", "Serveur copie"], STREAMING: ["Copying live", "Copie en direct"], CATCHUP: ["Catching up", "Rattrapage"],
 };
+/** The services and databases in the words of the hospital, for the health and backup pages; the server's own names stay unchanged. */
+const PARTS: Record<string, [string, string]> = {
+  "clinical": ["Patient care", "Soins aux patients"], "clinical-nutrition-delivery": ["Meal orders to the kitchen", "Régimes transmis à la cuisine"],
+  "analytics": ["Reports and figures", "Rapports et chiffres"], "analytics-feed": ["Figures sent to the reports", "Chiffres transmis aux rapports"],
+  "audit": ["Activity log", "Journal d’activité"], "audit-relay": ["Activity log transfer", "Transfert du journal d’activité"],
+  "cell-lifecycle": ["Hospital set-up", "Mise en place de l’hôpital"], "clinical-content": ["Medicine and code lists", "Listes de médicaments et de codes"],
+  "hr-payroll": ["Staff and pay", "Personnel et paie"], "insurance": ["Insurance", "Assurance"],
+  "integration-management": ["Partners and devices", "Partenaires et appareils"], "nutrition": ["Kitchen and diets", "Cuisine et régimes"],
+  "offline-sync": ["Work without network", "Travail sans réseau"], "operations": ["Stores, billing and theatre", "Magasin, facturation et bloc"],
+  "pharmacy": ["Pharmacy", "Pharmacie"], "portal": ["Patient portal", "Portail des patients"], "privacy": ["Privacy and consent", "Confidentialité et consentement"],
+  "programmes": ["Health programmes", "Programmes de santé"], "referrals": ["Referrals", "Références"], "reliability": ["System health", "Santé du système"],
+  "scheduling": ["Appointments", "Rendez-vous"], "specialty": ["Specialty care", "Soins spécialisés"], "identity": ["Staff accounts", "Comptes du personnel"],
+  "staff-signin": ["Staff sign-in", "Connexion du personnel"],
+};
+const LONG_ID = /[-_ ]?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+/** "clinical-core" or a backup name ending in an identifier: the part of the system in plain words, never the identifier. */
+export function partWord(lang: Lang, name: unknown): string {
+  const key = String(name ?? "").replace(LONG_ID, "").replace(/-core$/, "").toLowerCase();
+  const hit = PARTS[key];
+  return hit ? hit[lang === "fr" ? 1 : 0] : stateWord(lang, key);
+}
 export function stateWord(lang: Lang, code: unknown): string {
   if (typeof code !== "string" || !code) return "—";
   const hit = W[code.toUpperCase()];

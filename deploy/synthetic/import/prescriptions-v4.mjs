@@ -33,7 +33,7 @@ for (const r of rows) {
       commandId: sid(r.item_id, "draft"), patientId: r.patient_id, encounterId: r.encounter_id, formularyEntryId: entry.toLowerCase(), formularyVersion: 1, priority: "routine",
       dose: {value: String(Number(r.dose_quantity)), unitSystem: UNITS, unitCode: "UNIT"}, route: {system: ROUTES, code: "ORAL"}, frequency: {system: FREQ, code: frequency},
       asNeeded: r.as_needed, duration: {value: String(r.duration_days), unitSystem: UNITS, unitCode: "DAY"}, dispenseQuantity: {value: String(Number(r.quantity)), unitSystem: UNITS, unitCode: "UNIT"},
-      indicationText: "Demo dataset prescription - imported, not a clinical indication"});
+      indicationText: "Imported prescription, not a clinical indication"});
     if (!step("draft", draft)) { rec.stopped = "draft"; continue; }
     const orderId = draft.data.orderId ?? draft.data.id; rec.order = orderId;
     let d = (await doctor.get(med + "detail/" + orderId)).data;

@@ -1,9 +1,9 @@
 "use client";
 import {useEffect,useId,useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
-import {Activity,AlertTriangle,Camera,ClipboardList,ShieldAlert,ShieldCheck,User} from "lucide-react";
+import {AlertTriangle,Camera,ClipboardList,LayoutGrid,ListOrdered,ShieldAlert,ShieldCheck,User} from "lucide-react";
 import {failedPhase,parseCoverages,parseSummary,summaryUrl,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
-import {bloodGroupOf,sinceText,healthIdOf,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
+import {bloodGroupOf,sinceText,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
 import {sexShort} from "../../lib/registry/patient-search";
 import {api as insuranceApi} from "../../lib/insurance/client";
@@ -11,6 +11,7 @@ import {api as bloodBankApi} from "../../lib/blood-bank/client";
 import {showTime} from "../../lib/facility-profile";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {allergyGapWords,allergyWords} from "../../lib/allergies/allergy-reading.mjs";
 import styles from "./patient-summary-card.module.css";
 
 /**
@@ -25,19 +26,19 @@ export type CardAllergy={label:string;high:boolean};
 
 const T={
  en:{card:"Patient summary",photo:"Photo",addPhoto:"Add photo",addPhotoShort:"Add photo",photoLater:"Patient photos cannot be stored yet. This will come with photo storage in the patient record.",
-  years:"yrs",est:"est.",born:"born",record:"Record",bloodGroup:"Blood group",notTyped:"Not typed",groupConflict:"Results disagree: ask the laboratory",
+  est:"est.",bloodGroup:"Blood group",notTyped:"Not typed",groupConflict:"Results disagree: ask the laboratory",
   healthId:"Health ID",phone:"Phone",payer:"Payer",thisVisit:"This visit",arrived:"Arrived",priority:"Triage priority",doctor:"Doctor",
-  notRecorded:"Not recorded",notRead:"Not read",loading:"Reading…",selfPay:"No insurance recorded",emergency:"Emergency",noPriority:"No priority yet",
+  notLinked:"Not linked",linkWaits:"waiting for approval",notRecorded:"Not recorded",notRead:"Not read",loading:"Reading…",selfPay:"No insurance recorded",emergency:"Emergency",noPriority:"No priority yet",
   allergy:"Allergy",highRisk:"high risk",noKnownAllergy:"No known allergies",allergyUnread:"Allergies not read: check before prescribing",allergyNotAssessed:"Allergies not yet assessed",
-  fullRecord:"Full record",moreAllergies:"+{n} more",
-  problem:"Problem",scan:"Scan to open",qrAlt:"QR code that opens this patient's record",nameUnread:"Name not read",synthetic:"Synthetic"},
+  fullRecord:"Full record",stepView:"Step view",onePage:"One page",birth:"Date of birth",mrn:"MRN",age:"years",moreAllergies:"+{n} more",
+  problem:"Problem",scan:"Scan to open",qrAlt:"QR code that opens this patient's record",nameUnread:"Name not read"},
  fr:{card:"Résumé du patient",photo:"Photo",addPhoto:"Ajouter une photo",addPhotoShort:"Ajouter",photoLater:"Les photos des patients ne peuvent pas encore être enregistrées. Elles viendront avec le stockage des photos du dossier.",
-  years:"ans",est:"estimé",born:"né(e) le",record:"Dossier",bloodGroup:"Groupe sanguin",notTyped:"Non déterminé",groupConflict:"Résultats discordants : voir le laboratoire",
+  est:"estimé",bloodGroup:"Groupe sanguin",notTyped:"Non déterminé",groupConflict:"Résultats discordants : voir le laboratoire",
   healthId:"Identifiant santé",phone:"Téléphone",payer:"Payeur",thisVisit:"Cette consultation",arrived:"Arrivée",priority:"Priorité de triage",doctor:"Médecin",
-  notRecorded:"Non renseigné",notRead:"Non lu",loading:"Lecture…",selfPay:"Aucune assurance enregistrée",emergency:"Urgence",noPriority:"Pas encore de priorité",
+  notLinked:"Non lié",linkWaits:"en attente d’approbation",notRecorded:"Non renseigné",notRead:"Non lu",loading:"Lecture…",selfPay:"Aucune assurance enregistrée",emergency:"Urgence",noPriority:"Pas encore de priorité",
   allergy:"Allergie",highRisk:"risque élevé",noKnownAllergy:"Aucune allergie connue",allergyUnread:"Allergies non lues : vérifier avant de prescrire",allergyNotAssessed:"Allergies non encore évaluées",
-  fullRecord:"Dossier complet",moreAllergies:"+{n} autres",
-  problem:"Problème",scan:"Scanner pour ouvrir",qrAlt:"Code QR qui ouvre le dossier de ce patient",nameUnread:"Nom non lu",synthetic:"Synthétique"},
+  fullRecord:"Dossier complet",stepView:"Vue par étapes",onePage:"Une page",birth:"Date de naissance",mrn:"N° de dossier",age:"ans",moreAllergies:"+{n} autres",
+  problem:"Problème",scan:"Scanner pour ouvrir",qrAlt:"Code QR qui ouvre le dossier de ce patient",nameUnread:"Nom non lu"},
 } as const;
 
 async function getJson(url:string):Promise<{status:number;body:unknown}>{
@@ -49,7 +50,7 @@ async function getJson(url:string):Promise<{status:number;body:unknown}>{
 const birthDate=(iso:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso);return m?`${m[3]}/${m[2]}/${m[1]}`:iso;};
 const phaseOf=(status:number):SummaryPhase=>failedPhase(status)==="none"?"unavailable":failedPhase(status);
 
-export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,allergies,allergyState,problems,nameHint,stage}:{
+export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,allergies,allergyState,problems,nameHint,stage,view,onView,complaint}:{
  patientId:string;encounterId:string;entryId?:string|null;lang:Lang;
  /** Where the patient is when the queue does not say: ward and bed, or "outpatient". */
  place?:string;
@@ -63,6 +64,10 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  nameHint?:string;
  /** The visit's stage from the encounter service (for example ACTIVE), shown beside the name. */
  stage?:string;
+ /** On the consultation page the band switches the page: one page, step by step, or the full record. Without it Full record opens the details here. */
+ view?:"one"|"steps"|"record";onView?:(v:"one"|"steps"|"record")=>void;
+ /** Why the patient came, as triage wrote it. */
+ complaint?:string;
 }){
  const t=T[lang];
  const staff=useStaffNames();
@@ -105,7 +110,19 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
   }catch{if(live)setVisit({phase:"unavailable"});}
  })();return()=>{live=false;};},[patientId,encounterId,entryId]);
 
- const [full,setFull]=useState(false),detailsId=useId();
+ // The Health ID is a link to OHN kept by the identity service, not a patient identifier of the registry. Without the right to read it the card says so.
+ const [link,setLink]=useState<Read<{id:string;waits:boolean}|null>>({phase:"loading"});
+ useEffect(()=>{let live=true;setLink({phase:"loading"});void (async()=>{
+  try{
+   const r=await getJson("/api/programmes/proxy/identity/health-id-links?patientRef="+encodeURIComponent(patientId));
+   if(!live)return;
+   const items=(r.body as {items?:{patientRef?:string;healthId?:string|null;status?:string}[]}|null)?.items;
+   if(r.status!==200||!Array.isArray(items)){setLink({phase:r.status===200?"unavailable":phaseOf(r.status)});return;}
+   const x=items.find(i=>String(i.patientRef).toLowerCase()===patientId.toLowerCase()&&i.healthId);
+   setLink({phase:"ready",value:x?{id:String(x.healthId),waits:x.status==="PROPOSED"}:null});
+  }catch{if(live)setLink({phase:"unavailable"});}
+ })();return()=>{live=false;};},[patientId]);
+ const [open,setOpen]=useState(false),detailsId=useId(),full=view?view==="record":open;
  const qr=useMemo(()=>{
   const payload=patientQrPayload(patientId);if(!payload)return null;
   const code=qrcode(0,"M");code.addData(payload);code.make();return code.createDataURL(4,0);
@@ -115,15 +132,15 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  const name=d?.legalName??nameHint??(summary.phase==="loading"?t.loading:t.nameUnread);
  const pending=(r:{phase:string})=>r.phase==="loading"?t.loading:t.notRead;
  const facts=[
-  d?.ageYears!=null?`${d.ageYears} ${t.years}${d.ageEstimated?` (${t.est})`:""}`:null,
+  // The drawn order: sex, age, record number, why the patient came. The date of birth and the visit's state are in the details.
   sexShort(d?.administrativeSex,lang)||null,
-  d?.dateOfBirth?`${t.born} ${birthDate(d.dateOfBirth)}`:null,
-  recordNumber(patientId)?`${t.record} ${recordNumber(patientId)}`:null,
+  d?.ageYears!=null?`${d.ageYears} ${t.age}${d.ageEstimated?` (${t.est})`:""}`:null,
+  recordNumber(patientId)?`${t.mrn} ${recordNumber(patientId)}`:null,
+  complaint||null,
  ].filter(Boolean).join(" · ");
- const identifiers=summary.phase==="ready"?summary.value.identifiers:null;
  const contacts=summary.phase==="ready"?summary.value.contacts:null;
  const attrRead=summary.phase==="ready"&&summary.value.attributesStatus==="available";
- const healthId=summary.phase!=="ready"?pending(summary):!attrRead?t.notRead:healthIdOf(identifiers)??t.notRecorded;
+ const healthId=link.phase==="ready"&&link.value?link.value.id+(link.value.waits?" ("+t.linkWaits+")":""):link.phase==="ready"?t.notLinked:pending(link);
  const phone=summary.phase!=="ready"?pending(summary):!attrRead?t.notRead:maskPhone(phoneOf(contacts))??t.notRecorded;
  const active=cover.phase==="ready"?cover.value.filter(c=>(c.status??"").toUpperCase()==="ACTIVE"):[];
  const payer=cover.phase!=="ready"?pending(cover):active.length?active.map(c=>c.payer??c.policyRef??"—").join(", "):t.selfPay;
@@ -142,21 +159,24 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  // FINAL-doctor.html (13 Dec): the patient band (avatar, name, the facts line, the allergy pill, Full record). Everything the card held before
  // opens under the band with Full record; the allergy state is always in the band.
  const list=allergies??[];
- const allergyPill=allergyState===""?<span className={styles.pill} data-tone="urgent"><ShieldAlert aria-hidden="true"/>{t.allergyUnread}</span>
-  :list.length>0?<span className={styles.pill} data-tone="urgent"><AlertTriangle aria-hidden="true"/>{t.allergy}: {list[0].label}{list[0].high?` (${t.highRisk})`:""}{list.length>1?" "+t.moreAllergies.replace("{n}",String(list.length-1)):""}</span>
+ // Why no substance is named, in words; "no known allergies" only for that exact answer. A state nobody defined counts as not read.
+ const allergyGap=allergyState==="NOT_ASSESSED"?t.allergyNotAssessed:allergyState==="UNKNOWN"?allergyGapWords("incomplete",lang):allergyState==="HAS_ALLERGIES"?allergyWords({status:"present",summary:""},lang):t.allergyUnread;
+ const allergyPill=list.length>0?<span className={styles.pill} data-tone="urgent"><AlertTriangle aria-hidden="true"/>{t.allergy}: {list[0].label}{list[0].high?` (${t.highRisk})`:""}{list.length>1?" "+t.moreAllergies.replace("{n}",String(list.length-1)):""}</span>
   :allergies&&allergyState==="NO_KNOWN_ALLERGIES"?<span className={styles.pill} data-tone="good"><ShieldCheck aria-hidden="true"/>{t.noKnownAllergy}</span>
-  :allergies&&allergyState==="NOT_ASSESSED"?<span className={styles.pill} data-tone="warning"><Activity aria-hidden="true"/>{t.allergyNotAssessed}</span>
-  :<span className={styles.pill}>{t.allergy}: {t.loading}</span>;
+  :allergyState===null?<span className={styles.pill}>{t.allergy}: {t.loading}</span>
+  :<span className={styles.pill} data-tone={allergyState==="NOT_ASSESSED"||allergyState==="UNKNOWN"?"warning":"urgent"}><ShieldAlert aria-hidden="true"/>{allergyGap}</span>;
  return <section className={styles.card} aria-label={t.card} data-patient-summary-card data-full={full||undefined}>
   <div className={styles.band}>
    <span className={styles.avatar} aria-hidden="true"><User/></span>
    <div className={styles.bandText}>
-    <h2 className={styles.bandName}>{name}{/^synthetic/i.test(name)&&<span className={styles.chip}>{t.synthetic}</span>}</h2>
-    <span className={styles.bandFacts}>{[facts,stage?stateLabel(stage,lang):""].filter(Boolean).join(" · ")}</span>
+    <h2 className={styles.bandName}>{name}</h2>
+    <span className={styles.bandFacts}>{facts}</span>
    </div>
+   {v&&(v.emergency||priority!==t.noPriority)&&<span className={styles.pill} data-tone={v.emergency||/^(urgent|urgence|emergency|très urgent|very urgent|immédiat|immediate)/i.test(priority)?"urgent":undefined} data-band-priority="">{priority}</span>}
    {allergyPill}
    <span className={styles.bandSpace}/>
-   <button type="button" className={styles.bandButton} aria-expanded={full} aria-controls={detailsId} onClick={()=>setFull(x=>!x)}><User aria-hidden="true"/>{t.fullRecord}</button>
+   <button type="button" className={styles.bandButton} aria-expanded={full} aria-controls={detailsId} onClick={()=>{if(onView)onView(full?"one":"record");else setOpen(x=>!x);}}><User aria-hidden="true"/>{t.fullRecord}</button>
+   {onView&&<button type="button" className={styles.bandButton} data-step-view="" onClick={()=>onView(view==="steps"?"one":"steps")}>{view==="steps"?<LayoutGrid aria-hidden="true"/>:<ListOrdered aria-hidden="true"/>}{view==="steps"?t.onePage:t.stepView}</button>}
   </div>
   {full&&<div id={detailsId} className={styles.details}>
   <div className={styles.photo}>
@@ -167,6 +187,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
    {stage&&<p className={styles.name}><span className={styles.stage} data-stage={stage}><span className={styles.dot} aria-hidden="true"/>{stateLabel(stage,lang)}</span></p>}
    {photoNote&&<p className={styles.note} role="status">{t.photoLater}</p>}
    <dl className={styles.grid}>
+    <div><dt>{t.birth}</dt><dd>{d?.dateOfBirth?birthDate(d.dateOfBirth):summary.phase==="ready"?t.notRecorded:pending(summary)}</dd></div>
     <div><dt>{t.bloodGroup}</dt><dd data-blood-group={blood.phase==="ready"?blood.value.kind:blood.phase}>{groupCell}</dd></div>
     <div><dt>{t.healthId}</dt><dd>{healthId}</dd></div>
     <div><dt>{t.phone}</dt><dd>{phone}</dd></div>
@@ -176,14 +197,11 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
     <div><dt>{t.priority}</dt><dd className={v?.emergency?styles.urgent:undefined}>{priority}</dd></div>
     <div><dt>{t.doctor}</dt><dd>{doctor}</dd></div>
    </dl>
-   <ul className={styles.tags} aria-label={t.allergy+", "+t.problem}>
-    {allergies===null&&allergyState===null&&<li className={styles.tag}>{t.allergy}: {t.loading}</li>}
-    {allergyState===""&&<li className={styles.tag+" "+styles.tagDanger}><ShieldAlert aria-hidden="true"/>{t.allergyUnread}</li>}
-    {(allergies??[]).map(a=><li key={a.label} className={styles.tag+" "+styles.tagDanger}><AlertTriangle aria-hidden="true"/>{t.allergy}: {a.label}{a.high?` (${t.highRisk})`:""}</li>)}
-    {allergies&&allergies.length===0&&allergyState==="NO_KNOWN_ALLERGIES"&&<li className={styles.tag}><ShieldCheck aria-hidden="true"/>{t.noKnownAllergy}</li>}
-    {allergies&&allergies.length===0&&allergyState==="NOT_ASSESSED"&&<li className={styles.tag+" "+styles.tagWarn}><Activity aria-hidden="true"/>{t.allergyNotAssessed}</li>}
+   {/* The band above says the allergy state (none known, not read, the first allergy); only what it does not say is listed here. */}
+   {(list.length>1||problems.length>0)&&<ul className={styles.tags} aria-label={(list.length>1?t.allergy+", ":"")+t.problem}>
+    {list.slice(1).map(a=><li key={a.label} className={styles.tag+" "+styles.tagDanger}><AlertTriangle aria-hidden="true"/>{t.allergy}: {a.label}{a.high?` (${t.highRisk})`:""}</li>)}
     {problems.map(p=><li key={p} className={styles.tag}><ClipboardList aria-hidden="true"/>{p}</li>)}
-   </ul>
+   </ul>}
   </div>
   {qr&&<figure className={styles.qr}>
    {/* eslint-disable-next-line @next/next/no-img-element -- a generated data URL, nothing to optimise */}

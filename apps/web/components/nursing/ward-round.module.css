@@ -89,7 +89,7 @@
    as it computes in the drawing: no cell padding, 40px head, 56px rows), "Print round sheet" (.cx-row.end) and the two .cx-grid2 bar charts.
    The search control is the platform's 44px control height (the drawing's 38px is not a control height the app allows). */
 .bar{display:flex;gap:12px;align-items:center;padding:4px 0 8px}
-.search{flex:1;display:flex;align-items:center;gap:8px;max-width:420px;margin:0;padding:0 10px;font-size:13px;font-weight:700}
+.search.search{box-sizing:border-box;border:1px solid var(--border-strong);border-radius:var(--radius-control);flex:1;display:flex;align-items:center;gap:8px;max-width:420px;margin:0;padding:0 10px;font-size:13px;font-weight:700}
 .search:focus-within{outline:2px solid var(--navy)}
 .search svg{width:15px;height:15px;flex:none}
 .search input{border:0;outline:0;min-height:var(--control-height);width:100%;font:inherit;font-size:14px;font-weight:400;background:none;color:var(--text)}
@@ -105,7 +105,7 @@ table.roundList tbody tr:hover td{background:var(--surface-hover)}
 .printBtn{min-height:var(--control-height);padding:0 10px;font-size:16px}
 .printBtn svg{width:16px;height:16px}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin:12px 0 0}
-.chartCard{background:var(--surface);padding:16px;min-width:0}
+.chartCard{border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);padding:16px;min-width:0}
 .chartCard h2{margin:0;font-size:24px;font-weight:700;line-height:normal;color:var(--text)}
 .bar2{display:grid;grid-template-columns:150px 1fr 120px;gap:10px;align-items:center;padding:6px 0;font-size:13.5px}
 .bar2>span{min-width:0;overflow-wrap:anywhere}
@@ -115,7 +115,7 @@ table.roundList tbody tr:hover td{background:var(--surface-hover)}
 .charts [data-c="0"]{--c:var(--navy)}.charts [data-c="1"]{--c:var(--chart-teal)}.charts [data-c="2"]{--c:var(--chart-sky)}.charts [data-c="3"]{--c:var(--warning)}.charts [data-c="4"]{--c:var(--success)}
 .charts [data-c="5"]{--c:var(--danger)}.charts [data-c="6"]{--c:var(--muted)}.charts [data-c="7"]{--c:var(--link)}.charts [data-c="8"]{--c:var(--chart-gold)}
 @media(max-width:767px){table.roundList td,table.roundList td:first-child,table.roundList td:last-child{height:auto;padding:var(--space-1) var(--space-3)}}
-@media(max-width:700px){.bar2{grid-template-columns:110px 1fr 100px}.search{max-width:none}}
+@media(max-width:700px){.bar2{grid-template-columns:110px 1fr 100px}.search.search{max-width:none}}
 
 /* the drawing at phone width (max-width 700px) */
 @media(max-width:700px){
@@ -127,8 +127,9 @@ table.roundList tbody tr:hover td{background:var(--surface-hover)}
  .headActions,.kinds{flex-wrap:wrap;white-space:normal}
 }
 @media(forced-colors:active){.card,.head,.sm,.pill{border:1px solid CanvasText}}
-/* Drawn (3-nurse.html): "Use without connection" stands above the head card, at its right. */
-.offlineRow{display:flex;justify-content:flex-end;margin-bottom:12px}
+/* Drawn (3-nurse.html): "Use without connection" stands above the head card, small and at its left. */
+.offlineRow{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-start;margin-bottom:12px}
+.offlineRow>button{font-size:13px;padding-inline:12px}
 
 /* Drawn 17 Dec 2026 (COLOURS.md): an urgent row gets a thin, even red edge, never a thick side strip. The row says so with data-urgent. */
 table.roundList tr[data-urgent] td{border-top:1px solid var(--danger);border-bottom:1px solid var(--danger)}
