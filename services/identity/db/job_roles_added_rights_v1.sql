@@ -2,6 +2,9 @@
 -- the same owner. Safe to apply again. Creates no job and gives nobody a job.
 --
 --   JOB_HOSPITAL_DIRECTOR  m19:read, maternity:read        the director sees the money lists and the births (owner, 23 December 2026). Reading only.
+--   JOB_HOSPITAL_DIRECTOR  m19:refund_approve, discount_approve, coverage_approve  decides these requests, never their own (owner, 24 December 2026).
+--   JOB_MEDICAL_DIRECTOR   statistics:read, ops:statistics_read, gov:read, m24:on_duty_read, m24:roster_read  the directors' desk. Reading only.
+--   JOB_PAYROLL_OFFICER    m24:attendance_read, m22:request  lateness and absences behind the payroll; asks the store.   JOB_RECORDS_OFFICER  patient:merge-request
 --   JOB_TRIAGE_NURSE       allergy:record, allergy:assess  the allergy answer of the triage card goes to the allergy record.
 --   JOB_LABORATORY_*       lab:outside_request             the laboratory desk enters the paper request of an outside doctor.
 --   JOB_DOCTOR, JOB_NURSE, JOB_THEATRE_NURSE  m22:request  the page "Stock requests": asks the store for the person's own department. Issuing and the
@@ -30,7 +33,7 @@ DO $a$
 DECLARE j record; v_add text[];
 BEGIN
  FOR j IN SELECT r.cell_id,r.facility_id,r.profile_code,n.rights,r.permissions FROM medicuria_identity.role_profiles r
-   JOIN (VALUES('JOB_HOSPITAL_DIRECTOR',ARRAY['m19:read','maternity:read']),
+   JOIN (VALUES('JOB_HOSPITAL_DIRECTOR',ARRAY['m19:read','maternity:read','m19:refund_approve','m19:discount_approve','m19:coverage_approve']),
                ('JOB_TRIAGE_NURSE',ARRAY['allergy:record','allergy:assess']),
                ('JOB_LABORATORY_MANAGER',ARRAY['lab:outside_request']),('JOB_LABORATORY_SCIENTIST',ARRAY['lab:outside_request']),
                ('JOB_DOCTOR',ARRAY['m22:request','nursing_policy:read','observation:alert_acknowledge','observation:alert_act',
